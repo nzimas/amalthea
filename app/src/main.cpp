@@ -1203,7 +1203,7 @@ int main(int argc, char **argv) {
         }
       }
       // Incoming notes play the selected track; an incoming clock leads the tracker (tempo, start, stop).
-      const bool tracker=!editor.inAppliance()&&editor.page!=Page::Appliances;
+      const bool tracker=!editor.inAppliance()&&editor.page!=Page::Appliances&&!editor.homeSettings;
       midiPort.liveTrack=tracker?editor.track:-1;
       int follow=0;float incoming=midiPort.clockBpm.load();
       if(b.followClock&&incoming>0)follow=std::abs(incoming-float(editor.externalBpm))<.75f&&editor.externalBpm?editor.externalBpm:std::clamp(int(std::lround(incoming)),20,300);

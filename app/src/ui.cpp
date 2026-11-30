@@ -187,9 +187,10 @@ static void drawScreen(Canvas &c, const Editor &e, const AudioStats &audio, bool
     return;
   }
   drawAmaltheaMark(c,X(24),X(6),X(52),accent,1);
-  txt(88, 10, "TRACKER", 38, accent);
-  char b[160];
-  if(e.externalBpm>0)snprintf(b, sizeof b, "%s  %03d EXT", e.playing ? "PLAY" : "STOP", e.externalBpm);   // following a MIDI clock
+  txt(88, 10, e.homeSettings?"SETTINGS":"TRACKER", 38, accent);   // (opened from the home screen: no tracker here)
+  char b[160];b[0]=0;
+  if(e.homeSettings){}
+  else if(e.externalBpm>0)snprintf(b, sizeof b, "%s  %03d EXT", e.playing ? "PLAY" : "STOP", e.externalBpm);   // following a MIDI clock
   else snprintf(b, sizeof b, "%s  %03d BPM", e.playing ? "PLAY" : "STOP",
            e.project.bpm);
   txt(410, 18, b, 28);
@@ -327,7 +328,7 @@ static void drawScreen(Canvas &c, const Editor &e, const AudioStats &audio, bool
       bool bright=e.deviceItem==0;auto ink=bright?BG:FG;
       if(bright)rect(24,200,976,236,accent);
       txt(48,222,"BRIGHTNESS",40,ink);txt(748,216,std::to_string(e.device.brightness)+"%",60,ink);
-      rect(48,340,928,52,bright?0x1c2a24:LINE);rect(48,340,928*e.device.brightness/100,52,bright?BG:accent);
+      rect(48,340,928,52,bright?0x7d8ba3:LINE);rect(48,340,928*e.device.brightness/100,52,bright?BG:accent);
       ink=bright?FG:BG;if(!bright)rect(24,470,976,150,accent);
       txt(48,512,"BLUETOOTH",40,ink);
       fit(600,500,376,bluetoothSummary(e),60,ink);

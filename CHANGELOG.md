@@ -1,3 +1,12 @@
+## Build 72 — REPEATS rest a full count; settings from the home screen
+
+- TRACKER MOD cells (OFFSET, ARP): REPEATS 2 or more now plays that many cycles in a row and then
+  rests the condition's full count before the next group (1:3 with REPEATS 2: two on, three
+  off). The cell first waits for its occurrence (2:3, REPEATS 2: one off, two on, three off).
+  REPEATS 1 plays as a plain condition, as before.
+- Home screen: a short press of Bank (bottom middle) opens the general settings (BRIGHTNESS,
+  BLUETOOTH). Back, Home or Cancel return to the home screen.
+
 ## Build 71 — Bluetooth MIDI both ways; AMALTHEA STUDIO and RECORDER
 
 - Bluetooth MIDI (DEVICE SETTINGS > BLUETOOTH). The Brick is a BLE-MIDI device that a phone,

@@ -280,8 +280,9 @@ struct Audio::Impl {
     }
     for(auto &fx:step.fx)if(!device.insertEnabled(fx.type))fx={};
     // (OFFSET and ARP cells also play on their REPEATS.)
-    if(modifierMet(at(4),4,transport[t][4].currentCycle))step.modifier=at(4).modifier;
-    if(modifierMet(at(5),5,transport[t][5].currentCycle))step.modifier2=at(5).modifier2;
+    // (The resolved cell is met: REPEATS 1 under the step's plain 1:1, so nothing re-decides it.)
+    if(modifierMet(at(4),4,transport[t][4].currentCycle)){step.modifier=at(4).modifier;step.modifier.repeats=1;}
+    if(modifierMet(at(5),5,transport[t][5].currentCycle)){step.modifier2=at(5).modifier2;step.modifier2.repeats=1;}
     return step;
   }
   // The end of the current loop of the reference track: the longest (or shortest) loop

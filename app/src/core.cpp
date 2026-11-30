@@ -398,11 +398,16 @@ bool conditionMatches(Condition c, uint64_t cycle) {
   return c.every >= 1 && c.occurrence >= 1 && c.occurrence <= c.every &&
          cycle % c.every == c.occurrence - 1;
 }
+// REPEATS r (2 or more) on OCCURRENCE o of EVERY n: blocks of n + r cycles; the cell waits for its
+// occurrence, plays r cycles in a row, then rests n full cycles before the next group (1:3, r 2:
+// on on off off off). REPEATS 1 is the plain condition.
 bool modifierMet(const Step &s,int column,uint64_t cycle){
   const auto &m=cellModifier(s,column);const Condition c=eventCondition(s,column);
   const int repeats=repeatingModifier(m.type)?std::clamp(int(m.repeats),1,MaxRepeats):1;
-  for(int k=0;k<repeats&&uint64_t(k)<=cycle;k++)if(conditionMatches(c,cycle-k))return true;
-  return false;
+  if(repeats==1)return conditionMatches(c,cycle);
+  if(c.every<1||c.occurrence<1||c.occurrence>c.every)return false;
+  const uint64_t at=cycle%uint64_t(c.every+repeats),first=uint64_t(c.occurrence-1);
+  return at>=first&&at<first+uint64_t(repeats);
 }
 Condition cycleCondition(int index){
   index=std::clamp(index,0,CycleConditions-1);
@@ -961,7 +966,7 @@ void Editor::back() {
   if(powerPrompt||poweringOff||exitStage!=ExitStage::None||page==Page::Appliances||splash)return;
   // Leave an in-place edit mode first; otherwise step back one page.
   if(inFx()&&fxLevelEdit){fxLevelEdit=false;return;}
-  if(history.empty())return;
+  if(history.empty()){if(homeSettings&&page==Page::Device){page=Page::Appliances;homeSettings=false;}return;}
   auto to=history.back();history.pop_back();
   page=to.page;mixer=to.mixer;editing=fxLevelEdit=false;
   trackBanner=effectBanner=volumeBanner=false;notice.clear();
@@ -974,6 +979,8 @@ void Editor::dispatch(Action a) {
     else {
       if(a==Action::ShiftUp)shift=false;if(a==Action::Shift2Up)shift2=false;
 
+      // Bank (a short press): the general settings.
+      if(a==Action::Patterns){page=Page::Device;deviceItem=0;homeSettings=true;splash=false;return;}
       // Four appliances as a 2 x 2 grid: left / right within a row, up / down between rows.
       if(a==Action::Left||a==Action::Right)applianceItem^=1;
       if(a==Action::Up||a==Action::Down)applianceItem^=2;
@@ -1004,6 +1011,7 @@ void Editor::dispatch(Action a) {
   if((a==Action::Home||a==Action::Dashboard)&&inStudio()){studioAction(Action::Home);return;}
   if(a==Action::Home&&inFx()){fxAction(a);return;}
   if(a==Action::Dashboard&&inFx()){fxAction(Action::Home);return;}
+  if((a==Action::Home||a==Action::Dashboard)&&homeSettings){page=Page::Appliances;homeSettings=false;return;}
   if(a==Action::Home){
     page=Page::Pattern;editing=mixer=powerPrompt=powerYes=false;
     trackBanner=effectBanner=volumeBanner=false;notice.clear();return;
@@ -1122,7 +1130,7 @@ void Editor::dispatch(Action a) {
     return;
   }
   if(page==Page::Device){
-    if(a==Action::Cancel){page=Page::Dashboard;return;}
+    if(a==Action::Cancel){if(homeSettings){page=Page::Appliances;homeSettings=false;}else page=Page::Dashboard;return;}
     if(a==Action::Up||a==Action::Down){deviceItem=1-deviceItem;return;}
     if(deviceItem==1){if(a==Action::Enter||a==Action::Right){page=Page::Bluetooth;bluetoothItem=0;}return;}
     if(a==Action::Left||a==Action::Right){int d=a==Action::Right?1:-1;device.brightness=std::clamp(int(device.brightness)+d*(shift?10:5),0,100);}return;

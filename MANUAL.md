@@ -1,6 +1,6 @@
 # Amalthea manual
 
-Build 71. Everything the TRIMUI Brick does under Amalthea. To install, see [the installation guide](README.md#installing).
+Build 72. Everything the TRIMUI Brick does under Amalthea. To install, see [the installation guide](README.md#installing).
 
 ## The Brick under Amalthea
 
@@ -31,7 +31,8 @@ Amalthea names the Brick's buttons by what they do. The same names are used thro
 Power on: after the boot logo, the home screen, **AMALTHEA STUDIO**, shows the four appliances as cards, two per
 row: **TRACKER** and **FX RACK**, **LIFEBLOOD** and **RECORDER**. Left / right move within a row, up / down between
 the rows; **Enter** opens the selected one. The battery charge is shown top right (red at 15 % or less, a bolt while
-charging).
+charging). A short press of **Bank** opens the general settings (BRIGHTNESS, BLUETOOTH); Back, Home or Cancel
+return to the home screen.
 
 Every appliance **starts blank and stopped**. Nothing is recalled automatically and nothing is saved behind your
 back: you load and save sessions yourself, from the bank pages.
@@ -141,8 +142,9 @@ column's cycle, or until the next TRANSPOSE (`T+0` returns to the written notes)
 the whole sequence, one on step 9 only what follows it, and a TRANSPOSE with condition 1:2 transposes every other
 cycle while the others play as written. Sessions from before build 38 load their `+00` cells as empty.
 
-**REPEATS** (1–16, on OFFSET and ARP): once the cell's condition is met, it plays that many column cycles in a
-row; REPEATS 2 on 1:4 plays cycles 1 and 2 of every four.
+**REPEATS** (1–16, on OFFSET and ARP): the cell waits for its condition's occurrence, plays that many column
+cycles in a row, then rests the condition's full count before the next group. On 1:3, REPEATS 2 plays two cycles
+and rests three (on, on, off, off, off); on 2:3 it first waits one cycle. REPEATS 1 is the plain condition.
 
 A **RANDOM** cell (`RND`) redraws parameters of its row's note each time it is applied. Its TARGETS tab chooses
 them: ANY (the default: one of NOTE, LENGTH, PAN, VOLUME and the sends, drawn afresh each time) or up to three
@@ -561,7 +563,8 @@ A card from an earlier build keeps its takes: `AMALTHEA/STUDIO/` becomes `AMALTH
 The Brick does MIDI over Bluetooth LE (BLE-MIDI) both ways, and in both roles at once: a phone, tablet or computer
 can connect to it, and it can connect to BLE-MIDI controllers.
 
-Open it from the Tracker: **Dashboard (Shift + Back) > DEVICE > BLUETOOTH**. The page has four switches (Enter
+Open it from the home screen (a short press of **Bank**, then BLUETOOTH) or from the Tracker: **Dashboard
+(Shift + Back) > DEVICE > BLUETOOTH**. The page has four switches (Enter
 flips one; Left is OFF, Right is ON) and, below them, the devices:
 
 | Switch | What it does |

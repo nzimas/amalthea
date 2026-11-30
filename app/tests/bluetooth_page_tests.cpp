@@ -60,5 +60,20 @@ int main(){
     for(auto pixel:c.pixels)check((pixel>>24)==255,"the BLUETOOTH screens render opaque");
     if(shots&&width==1024)writePPM(c,std::string(shots)+"/bluetooth-"+std::to_string(view)+".ppm");
   }
+  // The general settings from the home screen: a short Bank press; Back, Home and Cancel return home.
+  {
+    Editor h;h.page=Page::Appliances;h.splash=false;
+    h.action(Action::Patterns);check(h.page==Page::Device&&h.homeSettings&&h.deviceItem==0,"Bank on the home screen opens the settings");
+    h.action(Action::Back);check(h.page==Page::Appliances&&!h.homeSettings,"Back returns home");
+    h.action(Action::Patterns);h.action(Action::Down);h.action(Action::Enter);check(h.page==Page::Bluetooth,"BLUETOOTH from there");
+    h.action(Action::Back);check(h.page==Page::Device,"Back steps to DEVICE SETTINGS");
+    h.action(Action::Back);check(h.page==Page::Appliances,"and then home");
+    h.action(Action::Patterns);h.action(Action::Home);check(h.page==Page::Appliances&&!h.homeSettings,"Home returns home");
+    h.action(Action::Patterns);h.action(Action::Cancel);check(h.page==Page::Appliances,"Cancel returns home");
+    h.action(Action::Enter);check(h.page==Page::Pattern&&!h.homeSettings,"the tracker still opens with Enter");
+    Editor d;d.page=Page::Device;d.action(Action::Cancel);check(d.page==Page::Dashboard,"from the tracker's dashboard, Cancel still returns there");
+    Editor v;v.page=Page::Appliances;v.splash=false;v.action(Action::Patterns);Canvas c(1024,768);drawUI(c,v,stats);
+    if(shots)writePPM(c,std::string(shots)+"/home-settings.ppm");
+  }
   puts("bluetooth page ok");
 }

@@ -391,6 +391,7 @@ struct Editor {
   BluetoothSettings bluetooth{};
   BluetoothView bluetoothView{};
   int deviceItem=0;      // DEVICE SETTINGS: 0 BRIGHTNESS, 1 BLUETOOTH
+  bool homeSettings=false;   // DEVICE SETTINGS opened from the home screen (Bank): leaving returns home
   int bluetoothItem=0;   // BLUETOOTH page: the toggles, then the devices
   // A connect (or disconnect) the main loop carries out, once per serial.
   struct BluetoothCommand { uint64_t serial=0; std::string address; uint8_t type=1; bool connect=true; } bluetoothCommand;
@@ -693,8 +694,8 @@ constexpr int CycleConditions=36;
 Condition cycleCondition(int index);
 int cycleConditionIndex(Condition);
 bool conditionMatches(Condition, uint64_t cycle);
-// A MOD cell plays on this cycle of its column: its condition is met, or (OFFSET, ARP) was met
-// on one of the REPEATS - 1 cycles before.
+// A MOD cell plays on this cycle of its column: its condition is met; with REPEATS r of 2 or more
+// (OFFSET, ARP), r cycles in a row from its occurrence, then n full cycles of rest (o:n).
 bool modifierMet(const Step &,int column,uint64_t cycle);
 Condition &eventCondition(Step &,int column);
 Condition eventCondition(const Step &,int column);

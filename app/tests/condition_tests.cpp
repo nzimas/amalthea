@@ -41,8 +41,16 @@ int main(){
   s.modifier={3,ModifierType::Offset};s.modifier.repeats=2;eventCondition(s,4)={1,4};
   s.modifier2={10,ModifierType::Offset};s.modifier2.repeats=3;eventCondition(s,5)={2,4};
   Audio audio;audio.submit(p,true);
-  for(int cycle=0;cycle<12;cycle++){tick(audio,cycle);int k=cycle%4;int expected=60+(k<=1?3:0)+(k>=1?10:0);
-   check(audio.stats.lastNote[0]==expected,"REPEATS: the cell plays that many cycles in a row, then the plain note");}
+  // MOD1 1:4, REPEATS 2: blocks of 6, on at 0-1. MOD2 2:4, REPEATS 3: blocks of 7, on at 1-3.
+  for(int cycle=0;cycle<21;cycle++){tick(audio,cycle);int a=cycle%6,b=cycle%7;int expected=60+(a<=1?3:0)+(b>=1&&b<=3?10:0);
+   check(audio.stats.lastNote[0]==expected,"REPEATS: the cell plays that many cycles in a row, then rests a full count");}
+  {auto pattern=[](int o,int n,int r){Step x;x.modifier={1,ModifierType::Offset};x.modifier.repeats=uint8_t(r);eventCondition(x,4)={uint8_t(o),uint8_t(n)};
+     std::string out;for(int k=0;k<12;k++)out+=modifierMet(x,4,uint64_t(k))?'#':'.';return out;};
+   check(pattern(1,3,1)=="#..#..#..#..","REPEATS 1 is the plain condition");
+   check(pattern(1,3,2)=="##...##...##","1:3 REPEATS 2: two on, three off");
+   check(pattern(1,3,3)=="###...###...","1:3 REPEATS 3: three on, three off");
+   check(pattern(2,3,2)==".##...##...#","2:3 REPEATS 2: waits for its occurrence, then two on, three off");
+   check(pattern(1,1,2)=="##.##.##.##.","1:1 REPEATS 2: two on, one off");}
   Project q;std::string err;check(decodeProject(q,encodeProject(p),err)&&q.tracks[0].steps[0].modifier.repeats==2&&q.tracks[0].steps[0].modifier2.repeats==3,"REPEATS round trip (AMAL33)");
   auto bad=encodeProject(p);bad[bad.size()-1]=MaxRepeats+1;{uint32_t c=~0u;for(size_t i=12;i<bad.size();i++){c^=bad[i];for(int j=0;j<8;j++)c=(c>>1)^(0xedb88320u&uint32_t(-int(c&1)));}c=~c;for(int j=0;j<4;j++)bad[8+j]=(c>>(8*j))&255;}
   check(!decodeProject(q,bad,err),"REPEATS beyond 16 refused");
