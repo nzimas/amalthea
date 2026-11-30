@@ -506,6 +506,22 @@ int scaleNote(int note, const Project &p) {
 extern "C" const char *amalthea_family(int, uint32_t);
 extern "C" int amalthea_native_percussive(int, unsigned);
 const char *patchFamily(const InstrumentPatch &p) { return amalthea_family(p.engine, p.seed); }
+const std::vector<std::string> &engineFamilies(int engine){
+  static std::array<std::vector<std::string>,SynthEngines> cache;static std::array<bool,SynthEngines> done{};
+  engine=std::clamp(engine,0,SynthEngines-1);
+  if(!done[engine]){
+    uint32_t seed=0x9e3779b9u;
+    for(int i=0;i<4096;i++){seed=seed*1664525u+1013904223u;std::string f=amalthea_family(engine,seed|1u);
+      if(std::find(cache[engine].begin(),cache[engine].end(),f)==cache[engine].end())cache[engine].push_back(f);}
+    std::sort(cache[engine].begin(),cache[engine].end());done[engine]=true;
+  }
+  return cache[engine];
+}
+std::string Editor::recipeFamily(int t,int slot)const{
+  if(t<0||t>=Tracks||slot<0||slot>=Instruments)return {};
+  const auto &c=recipeChoice[size_t(t)][size_t(slot)];
+  return c.engine==trackPatch(project,t,slot).engine?c.family:std::string();
+}
 int masterParameterCount(int module){if(macroIndex(module)>=0)return MacroParameters;return module==9?9:module==7?7:module>=7?5:MasterParameters;}
 // Master values in the units the bus DSP derives from them (effects.cpp, tal_reverb.cpp).
 std::string masterValueText(int module,int parameter,int value){
@@ -657,7 +673,10 @@ void Editor::randomizeColumn() {
     // the column, so the column always follows the instrument chosen there.
     auto slot = int(t.instrument);
     auto &patch = editTrackPatch(project,track,slot);
+    // RECIPE: draw until the sound falls in the chosen family (seeds decide the family).
+    const std::string wanted=recipeFamily(track,slot);
     patch.seed = freshSeed();
+    for(int tries=0;!wanted.empty()&&wanted!=patchFamily(patch)&&tries<20000;tries++)patch.seed=freshSeed();
     // A new sound is heard as drawn: the column's row variations are cleared with it.
     for(int r=0;r<length;r++){t.steps[r].instrument=uint8_t(slot);t.steps[r].variation=0;}
     status = std::string(instrumentName(patch.engine)) + " / " + patchFamily(patch) + " - UNDO AVAILABLE";
@@ -939,6 +958,7 @@ bool Editor::focusedSetting(std::string &name,std::string &value) const {
 void Editor::action(Action a) {
   // PERFORMANCE: F1 (or Back, HOME, DASH) leaves; whatever it did is dropped.
   if(page==Page::Performance&&(a==Action::Back||a==Action::PrevTrack)){page=Page::Pattern;leavePerformance();return;}
+  if(a==Action::Back&&recipeMenu){recipeMenu=false;return;}
   if(a==Action::Back){back();return;}
   Location before{page,mixer};bool wasFx=inFx(),wasLifeblood=inLifeblood(),wasStudio=inStudio();int trackBefore=track,columnBefore=column;
   std::string settingName,settingValue;bool setting=focusedSetting(settingName,settingValue);
@@ -1050,6 +1070,26 @@ void Editor::dispatch(Action a) {
     return;
   }
 
+  // RECIPE: Shift + Right on the INST column lists the instrument's families; Enter picks one for X.
+  if(recipeMenu&&project.tracks[track].instrument>=Instruments)recipeMenu=false;
+  if(recipeMenu){
+    const int slot=project.tracks[track].instrument,count=1+int(engineFamilies(trackPatch(project,track,slot).engine).size());
+    if(a==Action::Up||a==Action::Down)recipeItem=(recipeItem+(a==Action::Down?1:count-1))%count;
+    if(a==Action::Left||a==Action::Right)recipeItem=std::clamp(recipeItem+(a==Action::Right?7:-7),0,count-1);   // a page at a time
+    if(a==Action::Enter){
+      auto &c=recipeChoice[size_t(track)][size_t(slot)];c.engine=trackPatch(project,track,slot).engine;
+      c.family=recipeItem?engineFamilies(c.engine)[size_t(recipeItem-1)]:std::string();
+      notice="RECIPE";noticeDetail=c.family.empty()?"ANY":c.family;noticeMs=1200;noticeDetailSerial=++noticeSerial;
+      recipeMenu=false;
+    }
+    if(a==Action::Cancel)recipeMenu=false;
+    return;
+  }
+  if(shift&&!shift2&&a==Action::Right&&page==Page::Pattern&&column==1&&!editing&&!mixer&&project.tracks[track].instrument<Instruments){
+    const int slot=project.tracks[track].instrument;const auto &list=engineFamilies(trackPatch(project,track,slot).engine);
+    auto current=recipeFamily(track,slot);auto at=std::find(list.begin(),list.end(),current);
+    recipeItem=current.empty()||at==list.end()?0:1+int(at-list.begin());recipeMenu=true;return;
+  }
   // Shift + A: arm / disarm the STUDIO recorder, from any page of TRACKER, FX RACK or LIFEBLOOD.
   if(a==Action::ColumnSettings&&shift){
     if(recordSource()>=0){++recordRequests;return;}

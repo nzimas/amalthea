@@ -391,7 +391,13 @@ struct Editor {
   BluetoothSettings bluetooth{};
   BluetoothView bluetoothView{};
   int deviceItem=0;      // DEVICE SETTINGS: 0 BRIGHTNESS, 1 BLUETOOTH
-  bool homeSettings=false;   // DEVICE SETTINGS opened from the home screen (Bank): leaving returns home
+  bool homeSettings=false;
+  // RECIPE (Shift + Right on the INST column): the family X draws the track instrument's sounds from.
+  // Empty: ANY. Kept for the engine it was chosen on; an instrument now on another engine draws from any.
+  struct RecipeChoice { int engine=-1; std::string family; };
+  std::array<std::array<RecipeChoice,Instruments>,Tracks> recipeChoice{};
+  bool recipeMenu=false;int recipeItem=0;   // the overlay, and its cursor (0: ANY, then the families)
+  std::string recipeFamily(int track,int slot) const;   // DEVICE SETTINGS opened from the home screen (Bank): leaving returns home
   int bluetoothItem=0;   // BLUETOOTH page: the toggles, then the devices
   // A connect (or disconnect) the main loop carries out, once per serial.
   struct BluetoothCommand { uint64_t serial=0; std::string address; uint8_t type=1; bool connect=true; } bluetoothCommand;
@@ -720,6 +726,8 @@ struct ShuffleHit { bool play=true; int hits=1; bool flam=false; int tone=-1; };
 ShuffleHit applyShuffleVariation(const Modifier &, int recipe, int k, Step &step, int &note, const Track &, const Project &, uint32_t &seed);
 const char *instrumentName(int);
 const char *patchFamily(const InstrumentPatch &);
+// Every recipe family an engine's seeds cook (found once by sampling seeds, then cached), by name.
+const std::vector<std::string> &engineFamilies(int engine);
 const char *masterName(int);
 int masterParameterCount(int module);
 const char *masterParameterName(int module,int parameter);

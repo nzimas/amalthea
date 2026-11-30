@@ -1,6 +1,6 @@
 # Amalthea manual
 
-Build 72. Everything the TRIMUI Brick does under Amalthea. To install, see [the installation guide](README.md#installing).
+Build 73. Everything the TRIMUI Brick does under Amalthea. To install, see [the installation guide](README.md#installing).
 
 ## The Brick under Amalthea
 
@@ -206,6 +206,7 @@ X is the generator, everywhere in the Tracker.
 | Draw the column | Hold X |
 | Draw NOTE with pan, volume, sends and a condition for each parameter | Shift + hold X on NOTE |
 | New sound for the track's instrument (written on every INST row) | Hold X on INST; an overlay names it |
+| Choose the family that new sound is drawn from (RECIPE) | Shift + Right on INST |
 | Random instrument slots per step | Shift + hold X on INST |
 | A variation of each row's instrument (pitch kept) | FUNC + hold X on INST |
 | Draw the FX column: effects, mixes and their parameters | Hold X on FX1 / FX2 |
@@ -217,6 +218,12 @@ X is the generator, everywhere in the Tracker.
 **MODE** is RANDOM (each generator places the events) or EUCLIDEAN (events spread as evenly as possible over the
 column's steps, at a random rotation). **DENSITY** (left/right, Shift for ×10) is the exact share of active
 steps that receive an event; 45 % to begin with. Both are remembered per track and column and saved with patterns.
+
+**RECIPE** (Shift + Right on the INST column) lists the families of the track instrument's engine, with ANY first;
+the family in use is marked. Up / Down move, Left / Right a page at a time, Enter picks, Back or Cancel close.
+From then on, hold X on INST draws that instrument's new sounds from the chosen family only; ANY draws from all of
+them. The choice belongs to the instrument on its engine, lasts while the Tracker is open and is not saved in
+sessions.
 
 The NOTE generator draws an idiom (ostinato, pedal point, drone, walk, lament, stab, call and answer, arpeggio,
 spiral), a rhythm model (euclidean, metric, offbeat, cluster, scatter, anchored) and a register, always in the

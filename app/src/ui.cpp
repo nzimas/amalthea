@@ -770,6 +770,23 @@ static void drawScreen(Canvas &c, const Editor &e, const AudioStats &audio, bool
     panel.textFit(padding,X(284),contentWidth,description,X(26),DIM);
     c.blit(panel,(c.w-panel.w)/2,X(220));
   }
+  // RECIPE (Shift + Right on INST): ANY, then the instrument's families; the one X draws from is marked.
+  if(e.recipeMenu&&e.page==Page::Pattern&&e.project.tracks[e.track].instrument<Instruments){
+    const int slot=e.project.tracks[e.track].instrument,engine=trackPatch(e.project,e.track,slot).engine;
+    const auto &families=engineFamilies(engine);const auto chosen=e.recipeFamily(e.track,slot);
+    const int count=1+int(families.size()),visible=7,first=std::clamp(e.recipeItem-visible/2,0,std::max(0,count-visible));
+    const uint32_t frame=trackColor(e.track);
+    rect(48,118,928,620,0x101010);rect(48,118,928,6,frame);
+    txt(80,138,"RECIPE",40,frame);fit(330,146,620,instrumentName(engine),32,DIM);
+    for(int k=first;k<std::min(count,first+visible);k++){
+      const int y=204+(k-first)*74;const bool selected=k==e.recipeItem;
+      const std::string name=k?families[size_t(k-1)]:"ANY";const bool active=k?name==chosen:chosen.empty();
+      if(selected)rect(64,y,896,66,frame);
+      if(active)rect(84,y+21,24,24,selected?BG:MINT);
+      fit(132,y+12,800,name,40,selected?BG:FG);
+    }
+    if(count>visible){rect(964,204,4,visible*74,LINE);rect(964,204+first*visible*74/count,4,std::max(8,visible*visible*74/count),frame);}
+  }
   volumeOverlay();
 }
 void writePPM(const Canvas &c, const std::string &path) {

@@ -1,3 +1,12 @@
+## Build 73 — RECIPE: choose the family X draws from
+
+- TRACKER, INST column: Shift + Right opens RECIPE, the list of the track instrument's families
+  (its engine's recipes, ANY first). Up / Down move, Left / Right a page at a time, Enter picks,
+  Back or Cancel close. From then on, hold X on the INST column draws that instrument's new sounds
+  from the chosen family only; ANY draws from all of them, as before. The family in use is marked.
+- The choice belongs to the track's instrument and its engine (an instrument moved to another
+  engine draws from any family). It lasts while the TRACKER is open; it is not saved in sessions.
+
 ## Build 72 — REPEATS rest a full count; settings from the home screen
 
 - TRACKER MOD cells (OFFSET, ARP): REPEATS 2 or more now plays that many cycles in a row and then

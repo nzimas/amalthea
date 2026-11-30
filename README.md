@@ -20,7 +20,7 @@ New instruments arrive with new builds.
 
 **Website, manual and installation guide: <https://nzimas.github.io/amalthea/>**
 
-State: **build 72**. Each build is described in [CHANGELOG.md](CHANGELOG.md).
+State: **build 73**. Each build is described in [CHANGELOG.md](CHANGELOG.md).
 
 ## A platform for instruments
 

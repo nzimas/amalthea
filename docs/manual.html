@@ -76,7 +76,7 @@
 <a href="#effects">Effects</a>
 <a href="#updating-recovery-and-going-back-to-stock">Updating, recovery and going back to stock</a>
 </nav>
-<p>Build 72. Everything the TRIMUI Brick does under Amalthea. To install, see <a href="https://github.com/nzimas/amalthea/blob/main/install.html">the installation guide</a>.</p>
+<p>Build 73. Everything the TRIMUI Brick does under Amalthea. To install, see <a href="https://github.com/nzimas/amalthea/blob/main/install.html">the installation guide</a>.</p>
 <h2 id="the-brick-under-amalthea">The Brick under Amalthea</h2>
 <h3 id="buttons">Buttons</h3>
 <p>Amalthea names the Brick's buttons by what they do. The same names are used throughout this manual.</p>
@@ -183,6 +183,7 @@
 <tr><td>Draw the column</td><td>Hold X</td></tr>
 <tr><td>Draw NOTE with pan, volume, sends and a condition for each parameter</td><td>Shift + hold X on NOTE</td></tr>
 <tr><td>New sound for the track's instrument (written on every INST row)</td><td>Hold X on INST; an overlay names it</td></tr>
+<tr><td>Choose the family that new sound is drawn from (RECIPE)</td><td>Shift + Right on INST</td></tr>
 <tr><td>Random instrument slots per step</td><td>Shift + hold X on INST</td></tr>
 <tr><td>A variation of each row's instrument (pitch kept)</td><td>FUNC + hold X on INST</td></tr>
 <tr><td>Draw the FX column: effects, mixes and their parameters</td><td>Hold X on FX1 / FX2</td></tr>
@@ -192,6 +193,7 @@
 <tr><td>While editing an FX cell: new parameters / new effect</td><td>Hold X / Shift + hold X</td></tr>
 </table>
 <p><b>MODE</b> is RANDOM (each generator places the events) or EUCLIDEAN (events spread as evenly as possible over the column's steps, at a random rotation). <b>DENSITY</b> (left/right, Shift for ×10) is the exact share of active steps that receive an event; 45 % to begin with. Both are remembered per track and column and saved with patterns.</p>
+<p><b>RECIPE</b> (Shift + Right on the INST column) lists the families of the track instrument's engine, with ANY first; the family in use is marked. Up / Down move, Left / Right a page at a time, Enter picks, Back or Cancel close. From then on, hold X on INST draws that instrument's new sounds from the chosen family only; ANY draws from all of them. The choice belongs to the instrument on its engine, lasts while the Tracker is open and is not saved in sessions.</p>
 <p>The NOTE generator draws an idiom (ostinato, pedal point, drone, walk, lament, stab, call and answer, arpeggio, spiral), a rhythm model (euclidean, metric, offbeat, cluster, scatter, anchored) and a register, always in the session's root and scale. On a PERC track it writes a drum pattern on the kit's note map; on an FM DRUM track a one-voice rhythm around the recipe's pitch. Each boot starts from fresh entropy: draws never repeat between sessions.</p>
 <h3 id="track-settings-b">Track settings (B)</h3>
 <p>Up / down selects a row, left / right changes it, F1 / F2 switches tracks.</p>
@@ -418,7 +420,7 @@
 </ul></div>
     </main>
     <footer>
-      <p>Amalthea build 72. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
+      <p>Amalthea build 73. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
         <a href="https://github.com/nzimas/amalthea/blob/main/LICENSE">GNU GPL v3</a>. Not affiliated with TRIMUI.</p>
       <form class="donate donate-foot" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_top">
         <input type="hidden" name="cmd" value="_xclick">

@@ -47,6 +47,11 @@
   <div class="content">
     <main>
 <h1>Changelog</h1>
+<h2 id="build-73-recipe-choose-the-family-x-draws-from">Build 73 — RECIPE: choose the family X draws from</h2>
+<ul>
+<li>TRACKER, INST column: Shift + Right opens RECIPE, the list of the track instrument's families (its engine's recipes, ANY first). Up / Down move, Left / Right a page at a time, Enter picks, Back or Cancel close. From then on, hold X on the INST column draws that instrument's new sounds from the chosen family only; ANY draws from all of them, as before. The family in use is marked.</li>
+<li>The choice belongs to the track's instrument and its engine (an instrument moved to another engine draws from any family). It lasts while the TRACKER is open; it is not saved in sessions.</li>
+</ul>
 <h2 id="build-72-repeats-rest-a-full-count-settings-from-the-home-screen">Build 72 — REPEATS rest a full count; settings from the home screen</h2>
 <ul>
 <li>TRACKER MOD cells (OFFSET, ARP): REPEATS 2 or more now plays that many cycles in a row and then rests the condition's full count before the next group (1:3 with REPEATS 2: two on, three off). The cell first waits for its occurrence (2:3, REPEATS 2: one off, two on, three off). REPEATS 1 plays as a plain condition, as before.</li>
@@ -532,7 +537,7 @@
 </ul>
     </main>
     <footer>
-      <p>Amalthea build 72. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
+      <p>Amalthea build 73. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
         <a href="https://github.com/nzimas/amalthea/blob/main/LICENSE">GNU GPL v3</a>. Not affiliated with TRIMUI.</p>
       <form class="donate donate-foot" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_top">
         <input type="hidden" name="cmd" value="_xclick">
