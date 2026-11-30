@@ -62,7 +62,7 @@ void drawLifebloodUI(Canvas&c,const Editor&e,const AudioStats&audio){
  auto text=[&](int x,int y,int width,const std::string&s,int size,uint32_t color=Ivory){c.textFit(X(x),X(y),X(width),s,X(size),color);};
  auto centred=[&](float cx,int y,const std::string&s,int size,uint32_t color){int w=int(s.size())*X(size)*24/32;c.text(X(cx)-w/2,X(y),s,X(size),color);};
  static const LifebloodSession blank{};const auto&s=e.lifeblood?*e.lifeblood:blank;const auto&n=s.network;
- drawLifebloodMark(c,X(24),X(14),X(76),Accent);text(120,25,600,"AMALTHEA / LIFEBLOOD",38);
+ drawLifebloodMark(c,X(24),X(14),X(76),Accent);text(120,25,600,"AMALTHEA STUDIO / LIFEBLOOD",38);
  drawBattery(c,X(868),X(32),X(24),e.battery,e.charging,Dim);
  int state=audio.usbState.load(),channels=audio.usbChannels.load();
  std::string input=state==0?(audio.usbPort==1?"USB: COMPUTER LINK":audio.usbPort==2?"USB: STARTING HOST":audio.usbPort==3?"USB HOST: WAITING":audio.usbPort==4?"USB: PORT ERROR":"USB: WAITING"):state==1?std::string(fm1Name(audio.usbFirmware))+" / "+std::to_string(channels)+" TRACKS"+(audio.lifebloodMirror?" + FX":""):state==4?std::string(fm1Name(audio.usbFirmware))+" / STEREO":state==2?"USB: FORMAT UNSUPPORTED":state==5?"USB: NO AUDIO INPUT":"USB: OPEN FAILED";

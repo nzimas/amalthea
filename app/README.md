@@ -3,7 +3,7 @@
 First playable tracker prototype for the TRIMUI Brick and native Apple Silicon macOS.
 The source project lives here; the earlier FM-1 project remains separate in `../fugitive`.
 
-Version 0.21.3 has independent 1–16-step patterns on 12 tracks, one five-column editor (NOTE, INST, FX1, FX2, MOD), 16 or eight
+Version 0.21.3 has independent 1–16-step patterns on 12 tracks, one six-column editor (NOTE, INST, MOD1, MOD2, FX1, FX2), 16 or eight
 visible steps, a mixer, playback, transactional editing, seeded track randomizers,
 undo/redo and explicit session saving. Six native synth engines are integrated: VAP, PERC, CHIP, FIBER, HIVE and OP4. This is an incremental implementation, not completion of
 all milestones in the foundational PDF.
@@ -47,6 +47,7 @@ The launch command and project are under `/mnt/UDISK/tracker-linux`.
 | FUNC+hold X on INST | Give every row holding an instrument its own variation of that instrument's sound: non-pitch parameters (timbre, filter, envelopes, modulation amounts) are redrawn per row; pitch, tuning, glide and level never change. A small square marks a varied row. With rows selected (FUNC+F1/F2), only those rows; while editing an INST cell, only that row. At most 16 distinct variations per track (later rows of a longer column reuse their instrument's). Hold X on INST clears them; ERASE or a new instrument clears a row's; undo restores |
 | Shift+B (bottom face button) | Clear the entire current track |
 | A | Selected column settings; Back on other pages |
+| Shift+A (also in FX RACK and LIFEBLOOD) | Arm / disarm the STUDIO recorder: Play records a take into the loaded STUDIO session (docs/STUDIO.md) |
 | Y | Master effects / return to pattern |
 | F1 / F2, below the screen | Previous / next track, with a full-screen track banner |
 | FUNC+F1 / F2 on the spreadsheet | Select rows up / down from the cursor in the current column; Enter then edits all of them (only the changed fields are written), ERASE clears all of them; moving the cursor or Cancel clears the selection |
@@ -233,7 +234,7 @@ without clearing them. Stutter fades on Stop and granular freeze is released.
 See [macro DSP, references and audition](docs/MACRO-EFFECTS.md).
 
 Column settings: short A from the spreadsheet opens LENGTH, CLOCK and DIRECTION
-for the selected column (NOTE, INST, FX1, FX2 or MOD). Up/down selects a field;
+for the selected column (NOTE, INST, MOD1, MOD2, FX1 or FX2). Up/down selects a field;
 left/right selects its value. A or Enter returns, and F1/F2 switches tracks.
 Opening the page cancels any uncommitted step edit; Escape remains Cancel on Mac.
 Each field starts at TRACK, inheriting that track's corresponding setting. Explicit
@@ -242,7 +243,7 @@ it independently. Column clock ratios are relative to the session clock, not
 multiplied by the track ratio. Changing a track setting affects only inheriting
 fields; it cannot truncate or slow an explicitly configured column.
 
-All five columns have independent positions, clocks, traversal state and cycles.
+All six columns have independent positions, clocks, traversal state and cycles.
 Every cell has a positive cycle condition, initially1:1. Enter opens the Value tab;
 F1/F2 browses tabs, displaying only two at a time. NOTE adds Pan, Volume, Delay
 Send, Reverb Send, Abrasion Send, Corrosion Send and Modulation Send. Up/down traverses the36 choices in
@@ -275,8 +276,8 @@ Navigation and randomization respect the selected column's length; octave shifts
 respect NOTE length. Hidden content is preserved. NOTE generation also assigns
 the track's default instrument across active note/instrument cells.
 
-Track settings: B opens the selected track's settings. Up/down selects one of eight rows;
-left/right changes it. F1/F2 switches tracks in this page too. Length is 1–16 steps;
+Track settings: B opens the selected track's settings: INSTRUMENT, LENGTH, CLOCK, DIRECTION,
+VOLUME, PAN, then the five sends. Up/down selects a row; left/right changes it. F1/F2 switches tracks in this page too. Length is 1–16 steps;
 shortening keeps hidden notes so extending restores them. Clock offers 1/8, 1/4, 1/2,
 1x, 2x and 4x relative to the session's sixteenth-note clock. Tracks keep separate
 playheads and cycle counters. Tempo/rate changes preserve the remaining fraction
@@ -419,6 +420,11 @@ sends live in the note-event editor. Diode and Rat Drive are retired; the former
 low/high-pass entries are replaced by a six-mode resonant multimode filter. [Effects and cycle modifier guide](docs/EFFECTS-AND-REFERENCES.md)
 lists effect codes and per-cell cycle examples.
 
+There are two MOD columns, MOD1 and MOD2, beside each other after INST. Each holds every cell
+type below and runs on its own length, clock, direction and conditions. On one row their
+OFFSETs add up, and so do the TRANSPOSEs each holds; both RANDOM cells draw. A track plays one
+CHORD, SHUFFLE and ARP at a time: where both columns start one, MOD2's wins, and a SHUFFLE or
+ARP ends with the cycle of the column that started it.
 MOD cells start empty (`---`). Editing one, Up/Down sets semitones (an empty cell becomes
 an OFFSET) and Left/Right chooses OFFSET, TRANSPOSE or empty. An OFFSET (`+02`) shifts its
 own row's note. A TRANSPOSE (`T+2`) shifts every note from its row to the end of the MOD
@@ -432,6 +438,24 @@ ANY (the default: one of NOTE, LENGTH, PAN, VOLUME and the four sends, drawn afr
 time; TARGETS 2 and 3 are greyed out) or a parameter, and TARGETS 2 and 3 add up to two
 more, every one redrawn each time. A random NOTE is a note of the session scale and root
 note within an octave of the row's note.
+A SHUFFLE cell (`SHF`, TYPE after RANDOM) breaks the track up from its row to the end of
+the MOD column's cycle, whenever its condition is met. Its RECIPE replays the NOTE column's
+steps: ANY (a new recipe each time), AS WRITTEN, REPEAT, HALF TIME, DOUBLE, REVERSE, CHOP,
+ROLL or TRADE (another track's rhythm on this track's sound and notes; the track's own steps
+when no other track holds notes). Three tabs of depths (F2: RHYTHM, TONE, SENDS; 0 to 100%)
+vary every step played: ratchets, flams, gaps and lengths; note leaps, the instrument's tone,
+accents and pan; and throws of the five sends. Nothing is written into the steps.
+A CHORD cell (`TRI`, `IN1` .., TYPE after SHUFFLE) plays its row's note as a triad of the
+session scale: FORM (TRIAD, its inversions and open voicings, SUS2, SUS4, FOURTHS, FIFTHS,
+POWER, CLUSTER, LOW ROOT) and DEGREE (I .. VII above the note).
+An ARP cell (`ARP`, TYPE after CHORD) plays an arpeggio for LENGTH NOTE steps from its row,
+rooted on the row's note or the track's last; later notes in the span move it, a note-off ends
+it. MODE and REPEATS beside TYPE; F2: RATE, LENGTH, RANGE, GATE, then FORM, DENSITY, OCT RND and BASS.
+Every MOD cell's CONDITION is a tab of its own, always the last (F1 from the first tab reaches
+it); the other tabs hold the cell's values alone. OFFSET and ARP cells also have REPEATS
+(1 .. 16, beside the value on the first tab): once the condition is met, the cell plays that
+many cycles of its column in a row, then the column goes back to its plain cycles. An OFFSET
++3 on 1:4 with REPEATS 2 plays on cycles 1 and 2 of every four.
 Project format 2 imports version 1, activates its first 16 steps and preserves notes,
 instruments, level/pan commands and archived rows. Removed probability/gate/transpose
 commands and the former third/fourth FX slots are omitted during migration. Original
@@ -462,7 +486,7 @@ presenting this Brick as a bidirectional USB sound card to a computer.
 
 ANIMA, RUSSOLO, BAY AREA, RESURGENT and CALIGULA join the six existing engines.
 Choose instruments 01–11 directly in INST, or choose the default instrument in
-Track Settings. The ENGINE row can additionally replace a slot's engine on this track. Hold X on INST
+Track Settings (its first row). Hold X on INST
 draws a new patch for the selected slot on the current track. Shift+hold X still
 changes step instrument assignments, preserving the patches and track default.
 

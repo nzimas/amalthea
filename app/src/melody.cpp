@@ -431,7 +431,8 @@ const char *generateMelody(const MelodyRequest &q, int16_t *notes) {
   // Ties: sustained idioms hold into the following empty rows.
   static const int8_t sustain[IdiomCount] = {12, 10, 92, 30, 40, 4, 30, 0, 15};
   int hold = sustain[idiom];
-  if (idiom != Drone && r.chance(20)) hold = std::min(95, hold + 50);   // a legato variant
+  if (q.fewTies) { if (idiom != Drone) hold /= 3; }
+  else if (idiom != Drone && r.chance(20)) hold = std::min(95, hold + 50);   // a legato variant
   for (int i = 0; i < m; i++) {
     if (!r.chance(hold)) continue;
     int end = i + 1 < m ? rows[i + 1] : len;

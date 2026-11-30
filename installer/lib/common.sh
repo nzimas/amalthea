@@ -127,7 +127,7 @@ pull_stock_backup() {
 backup_sessions() {
   dest="$HERE/sessions-$SERIAL-$(date +%Y%m%d-%H%M%S)"
   mkdir -p "$dest"
-  for f in session-slots fx-session-slots lifeblood-session-slots session.amalthea device-settings.amalthea; do
+  for f in session-slots fx-session-slots lifeblood-session-slots studio-session-slots session.amalthea device-settings.amalthea bluetooth.amalthea; do
     "$ADB" -s "$SERIAL" pull "$DEV_SESSIONS/$f" "$dest/" >/dev/null 2>&1 || true
   done
   say "    Saved sessions copied to $dest"

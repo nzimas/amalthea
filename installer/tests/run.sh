@@ -20,6 +20,8 @@ expect() { [ "$(state)" = "$1" ] || { echo "FAIL: $2 (state $(state))"; exit 1; 
 
 "$I/install.sh" --yes >/dev/null; expect amalthea "install from stock"
 [ -f "$I"/backup-SIMSERIAL01/SHA256SUMS ] && echo "ok: stock backup on the computer"
+docker exec amalthea-sim sh -c 'test -x /mnt/UDISK/amalthea-linux/app/bluetooth/hciattach && test -s /mnt/UDISK/amalthea-linux/app/bluetooth/firmware/fw_xr829_bt.bin' \
+  || { echo "FAIL: Bluetooth files not beside the appliance"; exit 1; }; echo "ok: Bluetooth loader and firmware beside the appliance"
 "$I/install.sh" --yes | grep -q "Restarting the instruments"; echo "ok: update restarts only the instruments"
 docker exec amalthea-sim rm -rf /mnt/UDISK/amalthea-stock-backup
 "$I/restore.sh" --yes >/dev/null; expect stock "restore from the computer's backup"

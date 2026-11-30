@@ -20,15 +20,24 @@ namespace vr=vascular::resurgent;
 namespace {
 const char *animaNames[]={"HAZE","VOYAGE","GLASS","LILT","TOOL","OSTINATO","BELLS","GOLDEN","BREATH","GRIT","SWARM","TIDE","CHOIR","SHARDS","BOWL","DUST","MACHINE","PLUCK","REED","FOG","ORGAN","BITS","DRIFT","MURMUR","HOWL","SCRAPYARD","WIRE","ICE","EMBER","SPECTRAL","FRACTURE","RADIO"};
 const char *russoloNames[]={"SPARSE GLITCH","MICROGLITCH","SPACE PULSES","JUMP GLITCH","WANDERING WINDOW","WINDOW SPRAY","NOISE SAW","HARMONIC DRONE","QUAD BITBEND","LATCHED NOISE","DUST","FM NOISE","NOISE GATES","SAW CLICKS","NOISE NOR","DUST BURST","HIGH NOISE","VINYL","BIT CHAOS","SPARSE BITS","DUAL BITS","BIT FREEZE","BIT PING","BIT MIRROR","TRIPLE BITS","BIT SWEEP","TRIPLE B","RANDOM TRI","HARMONIC TRI","FAST TRI","PHRYGIAN","RING MOD","NOISE SQUARE","MAJOR TRI","BERNOULLI","PENTATONIC","CASCADE","NOR SQUARE","TRI OR SAW","TRI NOR","TRI XOR","XNOR SQUARE","NAND SQUARE","TWO SAWS","OR SQUARE"};
-const char *bayNames[]={"BUCHLA STRIKE","FOLDED BASS","METAL PLUCK","GLASS GATE","FM WIRE","BENT REED","DARK BELL","ELECTRIC WOOD","ACID GATE","RUSTED STRING","SINGING BOWL","FORMANT","DRY CIRCUIT","INDUSTRIAL LPG","SHATTER","SPARK","DENSE FM","WARM PULSE","CINEMA","SLOW BLOOM","HOLLOW","LOW GRINDER","BRIGHT SHARDS","AFTERIMAGE"};
+const char *bayNames[]={"BUCHLA STRIKE","FOLDED BASS","METAL PLUCK","GLASS GATE","FM WIRE","BENT REED","DARK BELL","ELECTRIC WOOD","ACID GATE","RUSTED STRING","SINGING BOWL","FORMANT","DRY CIRCUIT","INDUSTRIAL LPG","SHATTER","SPARK","DENSE FM","WARM PULSE","CINEMA","SLOW BLOOM","HOLLOW","LOW GRINDER","BRIGHT SHARDS","AFTERIMAGE",
+ // Build 58: industrial percussion (always struck, never held) and a few textures. Append only.
+ "ANVIL","PIPE HIT","RIVET","STEAM KICK","FOUNDRY KICK","SCRAP SNARE","SHEET METAL","GIRDER","CHAIN","PISTON",
+ "HAMMER","IRON TOM","STATIC SNARE","GEAR CLICK","FURNACE THUD","BOLT TICK","TANK DRUM","SPRING CLANG","WELD SPARK","RAIL STRIKE",
+ "SLAG HIT","PULSE KICK","RUST RIM","DUNGEON TOM","BOILER","CABLE SNAP","FORGE BELL","CRUSHER",
+ "TURBINE","RUST FIELD","SHORTWAVE","FURNACE BREATH","CORRODED AIR","GRAIN STORM"};
+// The first percussive family; BayPercussion of them, then BayTextures textures.
+constexpr int BayFirstPercussion=24,BayPercussion=28,BayTextures=6,BayFamilies=BayFirstPercussion+BayPercussion+BayTextures;
 const char *resNames[]={"OBSIDIAN PAD","RAZOR LEAD","IRON BASS","WIRE PLUCK","HOLLOW KEYS","ALLOY BELL","DUST TEXTURE","METAL DRUM","SYNTHWAVE","FILTER SWEEP","COMB ORGAN","FM GLASS","STRING SCULPTURE","WINDOW GRAIN","ALIAS CHOIR","TWIST MACHINE","DIODE BASS","FORMANT SIGNAL","PHASE RUIN","FEEDBACK REED","NEON BRASS","DARK SCORE","RING STRUCTURE","NOISE CHAMBER","DIGITAL WOUND","AUDIO RATE","HARMONIC STACK","ELECTRO HIT","BROKEN RADIO","FROZEN METAL","TWIN SCENE","CINEMA DRONE"};
 const char *calNames[]={"ETHER","GHOST","HAUNT","TEXTURE","SWARM","WASTELAND","INFERNO","STORM","DARK CHAMBER","CERAMIC","COPPER","SUBTERRANEAN","NERVE","PLASMA","TURBINE","ARC","SLOW RUIN","WRAITH","METAL RAIN","FEEDBACK CLOUD","SCORCHED","QUAKE","VOLTAGE","ORBIT"};
-int familyCount(int e){return e==6?32:e==7?45:e==8?24:e==9?32:24;}
+int familyCount(int e){return e==6?32:e==7?45:e==8?BayFamilies:e==9?32:24;}
 // Family draw weights: 0 retires a family that does not fit the instrument's
 // aesthetic, 2 favours the darker / heavier ones, 1 keeps the rest.
 const uint8_t animaWeight[32]={2,0,1,0,2,1,1,0,1,2,2,1,1,2,1,2,2,1,1,2,0,1,2,2,2,2,2,1,2,2,2,2};
 const uint8_t russoloWeight[45]={1,1,1,1,1,1,2,2,1,2,1,2,2,1,1,1,1,1,2,1,1,1,1,1,1,1,1,1,1,1,2,2,1,0,1,0,1,1,1,1,1,1,1,1,1};
-const uint8_t bayWeight[24]={1,2,1,1,2,1,2,0,1,2,1,0,1,2,2,1,2,0,0,1,1,2,1,1};
+// (The percussion is weighted to come up about as often as the original 24 together.)
+const uint8_t bayWeight[BayFamilies]={1,2,1,1,2,1,2,0,1,2,1,0,1,2,2,1,2,0,0,1,1,2,1,1,
+ 1,1,1,1,1,1,1,1,1,1, 1,1,1,1,1,1,1,1,1,1, 1,1,1,1,1,1,1,1, 1,1,1,1,1,1};
 const uint8_t resWeight[32]={2,1,2,1,0,1,2,2,2,1,1,1,1,1,2,1,2,1,2,1,0,2,2,2,2,1,1,1,2,2,1,2};
 int familyOf(int e,uint32_t seed){
  if(e==10)return seed%familyCount(e);
@@ -108,7 +117,59 @@ template<class T>T towardLog(T base,T target,float a){return base>0&&target>0?ba
 // variation never brings in or takes out an object the slider switches.
 inline void sameSide(float &v,float base,float edge){if(base<=edge)v=std::min(v,edge);else v=std::max(v,edge+1e-4f);}
 inline uint64_t variationSeed(int e,uint32_t var){return (uint64_t(var)<<8|uint64_t(e))^0xa11a7e5eedull;}
+// BAY AREA's percussion and textures: each slider (wave shape, folds, FM low, FM high, peak,
+// decay, reverb, drive) drawn in its own range; the FM ratios (inharmonic for metal), the
+// pitch multiplier (a kick sounds two octaves under its note) and the LFO's routing fixed per family.
+struct BayHit { float lo[8],hi[8];float r1lo,r1hi,r2lo,r2hi,bend;bool held;int lfo;float lfoLo,lfoHi,toPeak,toDecay,toFolds,toFm; };
+const BayHit bayHits[BayPercussion+BayTextures]={
+ // shape        folds        fm low       fm high      peak         decay        reverb       drive            r1          r2          bend held lfo rate     to: peak decay folds fm
+ {{0,.3f,.3f,.4f,.75f,.3f,0,.5f},{.2f,.6f,.6f,.7f,.95f,.45f,.15f,.75f}, 1.41f,1.73f,3.9f,5.4f,  1, 0,0,0,0, 0,0,0,0},     // ANVIL
+ {{.3f,.1f,.2f,.1f,.6f,.25f,0,.45f},{.5f,.3f,.4f,.3f,.8f,.4f,.2f,.7f},   2.7f,2.8f,5.3f,5.5f,    1, 0,0,0,0, 0,0,0,0},     // PIPE HIT
+ {{.2f,.5f,.2f,.6f,.85f,.05f,0,.5f},{.6f,.9f,.5f,.9f,1,.15f,.1f,.8f},     1.f,2.f,7.1f,11.3f,     2, 0,0,0,0, 0,0,0,0},     // RIVET
+ {{0,.1f,.1f,0,.35f,.3f,0,.6f},{.05f,.4f,.3f,.1f,.55f,.42f,.08f,.85f},  .5f,.5f,2.f,2.f,       .25f,0,0,0,0, 0,0,0,0},   // STEAM KICK
+ {{0,.5f,0,0,.45f,.25f,0,.7f},{.15f,.9f,.2f,.15f,.65f,.38f,.1f,.95f},  .5f,1.f,2.f,3.f,        .25f,0,0,0,0, 0,0,0,0},   // FOUNDRY KICK
+ {{.2f,.4f,.4f,.7f,.8f,.2f,0,.5f},{.6f,.8f,.7f,1,1,.33f,.2f,.8f},        1.9f,2.3f,9.7f,13.9f,  1, 0,0,0,0, 0,0,0,0},     // SCRAP SNARE
+ {{.1f,.2f,.5f,.5f,.7f,.4f,.1f,.45f},{.4f,.5f,.8f,.8f,.95f,.55f,.3f,.7f}, 3.1f,3.2f,6.8f,6.9f,   1, 0,0,0,0, 0,0,0,0},     // SHEET METAL
+ {{0,.2f,.4f,.3f,.55f,.4f,0,.5f},{.2f,.5f,.6f,.5f,.75f,.55f,.2f,.75f},   1.35f,1.4f,2.85f,2.95f,.5f, 0,0,0,0, 0,0,0,0},   // GIRDER
+ {{.2f,.3f,.2f,.5f,.6f,.3f,0,.5f},{.5f,.6f,.5f,.8f,.85f,.45f,.15f,.75f}, 1.5f,2.5f,4.2f,6.1f,   1, 0,3,6,10, .4f,0,0,0},  // CHAIN
+ {{.6f,.2f,0,0,.4f,.12f,0,.55f},{.9f,.5f,.2f,.2f,.6f,.22f,.08f,.85f},   1.f,2.f,2.f,4.f,        .5f,0,0,0,0, 0,0,0,0},    // PISTON
+ {{0,.6f,.2f,0,.6f,.2f,0,.7f},{.3f,1,.4f,.2f,.8f,.3f,.1f,.9f},           1.f,1.f,2.f,3.f,        .5f,0,0,0,0, 0,0,0,0},    // HAMMER
+ {{0,0,.1f,0,.45f,.32f,0,.55f},{.15f,.2f,.25f,.1f,.65f,.45f,.15f,.8f},   1.5f,1.5f,3.f,3.f,      .5f,0,0,0,0, 0,0,0,0},    // IRON TOM
+ {{.3f,.6f,.8f,.8f,.9f,.18f,0,.5f},{.7f,1,1,1,1,.3f,.15f,.75f},          7.3f,13.7f,11.f,17.f,  1, 0,0,0,0, 0,0,0,0},     // STATIC SNARE
+ {{.4f,.2f,.5f,.2f,.7f,.03f,0,.45f},{.8f,.5f,.8f,.5f,.9f,.1f,.05f,.7f},  3.3f,4.7f,5.f,7.f,      2, 0,0,0,0, 0,0,0,0},     // GEAR CLICK
+ {{0,.2f,0,0,.25f,.35f,.1f,.6f},{.2f,.5f,.2f,.1f,.4f,.5f,.25f,.9f},      .75f,1.f,2.f,2.f,       .25f,0,0,0,0, 0,0,0,0},   // FURNACE THUD
+ {{.3f,.2f,.1f,.3f,.9f,.02f,0,.4f},{.7f,.5f,.3f,.6f,1,.08f,.05f,.65f},   1.f,2.f,2.3f,2.3f,      4, 0,0,0,0, 0,0,0,0},     // BOLT TICK
+ {{0,0,.15f,0,.5f,.45f,.1f,.5f},{.1f,.2f,.3f,.1f,.7f,.6f,.3f,.75f},      2.f,2.f,3.f,3.f,        .5f,0,0,0,0, 0,0,0,0},    // TANK DRUM
+ {{.1f,.1f,.6f,.2f,.6f,.45f,.2f,.45f},{.4f,.4f,.9f,.4f,.85f,.6f,.4f,.7f}, 1.06f,1.12f,3.2f,3.4f, 1, 0,0,0,0, 0,0,0,0},     // SPRING CLANG
+ {{.3f,.4f,.7f,.7f,.9f,.08f,0,.45f},{.7f,.8f,1,1,1,.18f,.1f,.7f},        5.3f,8.9f,12.f,17.f,   2, 0,0,0,0, 0,0,0,0},     // WELD SPARK
+ {{0,.1f,.3f,.4f,.65f,.55f,.15f,.45f},{.2f,.3f,.5f,.6f,.85f,.68f,.35f,.7f},2.3f,2.35f,5.8f,5.85f,1, 0,0,0,0, 0,0,0,0},    // RAIL STRIKE
+ {{.5f,.8f,.1f,.1f,.7f,.15f,0,.8f},{.8f,1,.4f,.4f,.9f,.28f,.1f,.95f},    1.f,3.f,2.f,5.f,        1, 0,0,0,0, 0,0,0,0},     // SLAG HIT
+ {{.2f,.1f,.05f,0,.4f,.22f,0,.65f},{.4f,.3f,.15f,.05f,.55f,.32f,.05f,.9f},2.f,2.f,2.f,2.f,       .25f,0,0,0,0, 0,0,0,0},   // PULSE KICK
+ {{.7f,.3f,.1f,.1f,.75f,.06f,0,.5f},{1,.6f,.3f,.3f,.95f,.14f,.08f,.8f},   1.f,2.f,3.f,5.f,        1, 0,0,0,0, 0,0,0,0},     // RUST RIM
+ {{0,.1f,.2f,0,.3f,.4f,.2f,.55f},{.2f,.4f,.4f,.1f,.45f,.55f,.4f,.8f},    .75f,.75f,2.f,2.f,      .5f,0,0,0,0, 0,0,0,0},    // DUNGEON TOM
+ {{.1f,.4f,.3f,.2f,.45f,.5f,.1f,.6f},{.4f,.8f,.6f,.5f,.7f,.65f,.3f,.85f}, .5f,.52f,1.4f,1.6f,     .5f,0,1,.5f,3, 0,.3f,.4f,0},// BOILER
+ {{.3f,.2f,.6f,.3f,.85f,.04f,0,.45f},{.7f,.5f,.9f,.6f,1,.12f,.1f,.75f},  4.1f,6.3f,9.f,12.f,     1, 0,0,0,0, 0,0,0,0},     // CABLE SNAP
+ {{0,0,.3f,.4f,.6f,.6f,.2f,.4f},{.2f,.2f,.5f,.6f,.8f,.75f,.45f,.65f},     1.4f,1.42f,2.76f,2.78f, 1, 0,0,0,0, 0,0,0,0},     // FORGE BELL
+ {{.4f,.7f,.3f,.4f,.5f,.2f,0,.85f},{.8f,1,.6f,.8f,.75f,.35f,.1f,1},       .5f,1.5f,3.f,7.f,       .5f,0,0,0,0, 0,0,0,0},    // CRUSHER
+ // textures: held while the gate is open
+ {{.1f,.4f,.3f,.2f,.4f,.5f,.3f,.4f},{.4f,.7f,.6f,.5f,.6f,.7f,.5f,.6f},   .5f,.51f,2.f,3.f,       1, 1,0,.05f,.4f, 0,0,0,.4f},// TURBINE
+ {{.2f,.2f,.2f,.6f,.5f,.55f,.4f,.35f},{.5f,.5f,.4f,.9f,.7f,.75f,.7f,.55f},1.f,2.f,7.f,11.f,      1, 1,3,2,6, .6f,0,0,0},    // RUST FIELD
+ {{.3f,.1f,.6f,.1f,.5f,.5f,.2f,.35f},{.6f,.4f,.9f,.3f,.8f,.7f,.4f,.55f},  13.f,23.f,2.f,3.f,      1, 1,3,.5f,4, 0,0,0,.4f},  // SHORTWAVE
+ {{.85f,.7f,0,0,.3f,.55f,.4f,.4f},{1,1,.2f,.2f,.5f,.75f,.6f,.6f},         1.f,1.f,2.f,2.f,        .5f,1,0,.05f,.3f, 0,0,.7f,0},// FURNACE BREATH
+ {{.2f,.3f,.3f,.8f,.7f,.6f,.4f,.35f},{.5f,.6f,.6f,1,.9f,.8f,.6f,.55f},   1.f,3.f,11.f,17.f,      1, 1,2,.3f,2, .4f,0,0,0},  // CORRODED AIR
+ {{.2f,.3f,.3f,.5f,.5f,.65f,.4f,.4f},{.6f,.6f,.6f,.8f,.8f,.8f,.7f,.6f},   1.f,2.f,3.f,9.f,        1, 0,3,5,10, .7f,.3f,0,0},  // GRAIN STORM (struck, a long scattered tail)
+};
+bool bayStruck(int f){return f>=BayFirstPercussion&&f<BayFirstPercussion+BayPercussion;}
 void bayDraw(va::Random &r,int f,double *sliders,vb::Params &p){
+ if(f>=BayFirstPercussion){
+  const auto &h=bayHits[f-BayFirstPercussion];
+  for(int i=0;i<8;i++)sliders[i]=r.in(h.lo[i],h.hi[i]);
+  p.fm1Ratio=r.in(h.r1lo,h.r1hi);p.fm2Ratio=r.in(h.r2lo,h.r2hi);p.bend=h.bend;
+  p.asr=h.held;p.attack=h.held?r.in(.15f,1.2f):.003;
+  p.toShape=p.toFolds=p.toFm1=p.toFm2=p.toAttack=p.toPeak=p.toDecay=p.toReverb=0;
+  if(h.lfoHi>0){p.lfoShape=h.lfo;p.lfoFreq=r.in(h.lfoLo,h.lfoHi);p.toPeak=h.toPeak*r.in(.6f,1.f);p.toDecay=h.toDecay*r.in(.6f,1.f);p.toFolds=h.toFolds*r.in(.6f,1.f);p.toFm2=h.toFm*r.in(.6f,1.f);}
+  return;
+ }
  for(int i=0;i<8;i++)sliders[i]=r.in(.15f,.9f);sliders[4]=r.in(.4f,.85f);sliders[5]=r.in(.15f,.65f);sliders[6]=r.in(.03f,.32f);sliders[7]=r.in(.25f,.8f);
  if(f%6==0){sliders[1]=r.in(.6f,1.f);sliders[2]=r.in(.5f,.95f);}if(f%6==1){sliders[0]=r.in(.1f,.5f);sliders[5]=r.in(.5f,.85f);}if(f%6==2){sliders[3]=r.in(.5f,.95f);sliders[5]=r.in(.1f,.3f);}if(f>=18){p.attack=r.in(.06f,.4f);p.asr=true;}
  sliders[0]=std::clamp(sliders[0]*.5+(f%4)*.15,0.,1.);sliders[1]=std::clamp(sliders[1]*.5+(f/4%3)*.2,0.,1.);sliders[2]*=f%2?.9:.35;sliders[3]*=f%3==0?1.:.35;
@@ -309,4 +370,6 @@ NATIVE_ENGINE(ENG_BAYAREA,"BAY AREA",8,1)
 NATIVE_ENGINE(ENG_RESURGENT,"RESURGENT",9,0)
 NATIVE_ENGINE(ENG_CALIGULA,"CALIGULA",10,0)
 }
+// A BAY AREA percussion family: always struck (the NOTE generator writes it hits, never ties).
+extern "C" int amalthea_native_percussive(int e,unsigned seed){return e==8&&bayStruck(familyOf(e,seed));}
 extern "C" const char *amalthea_native_family(int e,unsigned seed){int f=familyOf(e,seed);return e==6?animaNames[f]:e==7?russoloNames[f]:e==8?bayNames[f]:e==9?resNames[f]:calNames[f];}

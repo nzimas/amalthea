@@ -138,7 +138,7 @@ function Pull-StockBackup {
 function Backup-Sessions {
   $dest = Join-Path $Here ("sessions-$($script:Serial)-" + (Get-Date -Format 'yyyyMMdd-HHmmss'))
   New-Item -ItemType Directory -Force -Path $dest | Out-Null
-  foreach ($f in 'session-slots', 'fx-session-slots', 'lifeblood-session-slots', 'session.amalthea', 'device-settings.amalthea') {
+  foreach ($f in 'session-slots', 'fx-session-slots', 'lifeblood-session-slots', 'studio-session-slots', 'session.amalthea', 'device-settings.amalthea', 'bluetooth.amalthea') {
     Pull "$DevSessions/$f" "$dest" | Out-Null
   }
   Say "    Saved sessions copied to $dest"

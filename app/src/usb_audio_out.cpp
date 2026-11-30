@@ -79,19 +79,21 @@ bool writeText(const std::string&path,const std::string&value){FILE*f=fopen(path
 double seconds(){return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();}
 bool moduleLoaded(){std::ifstream f("/proc/modules");std::string line;while(std::getline(f,line))if(line.rfind("usb_f_uac2 ",0)==0)return true;return false;}
 
-// Adds the UAC2 audio function next to ADB. The BSP adbd rebinds the UDC
-// itself after any unbind, so stage the link while bound, then unbind once.
+// Adds the UAC2 audio function next to ADB, and the STUDIO USB DRIVE (a removable
+// mass storage function, without media until USB DRIVE is switched on). The BSP adbd
+// rebinds the UDC itself after any unbind, so stage the links while bound, then unbind once.
 // Returns true when finished (or nothing to do on this system).
 bool provisionGadget(std::string&message){
  namespace fs=std::filesystem;std::error_code e;
  std::string g=Gadget,f=g+"/functions/uac2.usb0",l=g+"/configs/c.1/uac2.usb0";
+ std::string mf=g+"/functions/mass_storage.0",ml=g+"/configs/c.1/mass_storage.0";
  if(!fs::exists(g+"/UDC",e)){message="No configfs gadget; USB audio output unavailable";return true;}
  auto matches=[&]{return readLine(f+"/p_chmask")=="3"&&readLine(f+"/p_srate")==std::to_string(UsbAudioOut::Rate)&&readLine(f+"/p_ssize")=="2"&&readLine(f+"/c_chmask")=="0";};
- if(fs::is_symlink(l,e)&&matches())return true;
+ if(fs::is_symlink(l,e)&&matches()&&fs::is_symlink(ml,e))return true;
  if(readLine("/sys/devices/platform/soc/usbc0/otg_role")!="usb_device"){message="USB port in host mode; gadget audio deferred";return false;}
  // A function left with other settings (an earlier trial) must be unlinked
  // before its attributes can change; configfs unbinds the gadget for that.
- if(fs::is_symlink(l,e)&&unlink(l.c_str())!=0){message=std::string("USB audio function unlink failed: ")+strerror(errno);return true;}
+ if(fs::is_symlink(l,e)&&!matches()&&unlink(l.c_str())!=0){message=std::string("USB audio function unlink failed: ")+strerror(errno);return true;}
  if(!fs::exists(f,e)){
   if(!moduleLoaded()){
    auto module=fs::read_symlink("/proc/self/exe",e).parent_path()/"usb_f_uac2.ko";
@@ -102,15 +104,20 @@ bool provisionGadget(std::string&message){
   }
   if(mkdir(f.c_str(),0755)!=0&&errno!=EEXIST){message=std::string("USB audio function create failed: ")+strerror(errno);return true;}
  }
- bool ok=writeText(f+"/p_chmask","3")&&writeText(f+"/p_srate",std::to_string(UsbAudioOut::Rate))&&writeText(f+"/p_ssize","2")&&writeText(f+"/c_chmask","0");
+ // (A linked function that already matches keeps its attributes: they cannot change while linked.)
+ bool ok=(fs::is_symlink(l,e)&&matches())||(writeText(f+"/p_chmask","3")&&writeText(f+"/p_srate",std::to_string(UsbAudioOut::Rate))&&writeText(f+"/p_ssize","2")&&writeText(f+"/c_chmask","0"));
  if(!ok||!matches()){message="USB audio function configuration failed";return true;}
- if(symlink(f.c_str(),l.c_str())!=0){message=std::string("USB audio function link failed: ")+strerror(errno);return true;}
+ if(!fs::is_symlink(l,e)&&symlink(f.c_str(),l.c_str())!=0){message=std::string("USB audio function link failed: ")+strerror(errno);return true;}
+ // STUDIO USB DRIVE: removable, writable, no media (studio.cpp inserts the SD card).
+ if(!fs::exists(mf,e)&&mkdir(mf.c_str(),0755)!=0&&errno!=EEXIST)fprintf(stderr,"USB drive function create failed: %s\n",strerror(errno));
+ else if(!fs::is_symlink(ml,e)){writeText(mf+"/lun.0/removable","1");writeText(mf+"/lun.0/ro","0");
+  if(symlink(mf.c_str(),ml.c_str())!=0)fprintf(stderr,"USB drive function link failed: %s\n",strerror(errno));}
  // Composite device with an interface association.
  writeText(g+"/bDeviceClass","0xEF");writeText(g+"/bDeviceSubClass","0x02");writeText(g+"/bDeviceProtocol","0x01");
  writeText(g+"/UDC","\n");
  for(int i=0;i<20&&readLine(g+"/UDC").empty();i++)usleep(100000);
  if(readLine(g+"/UDC").empty())writeText(g+"/UDC",Udc);
- message="USB audio function added; UDC "+readLine(g+"/UDC");
+ message="USB audio and drive functions added; UDC "+readLine(g+"/UDC");
  return true;
 }
 }

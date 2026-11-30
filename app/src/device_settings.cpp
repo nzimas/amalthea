@@ -1,6 +1,9 @@
 // Device preferences are independent of every live/saved musical session.
 #include "core.hpp"
 #include <cstdio>
+#include <cstring>
+#include <fstream>
+#include <sstream>
 #include <filesystem>
 #include <fcntl.h>
 #include <unistd.h>
@@ -35,6 +38,39 @@ bool loadDeviceSettings(DeviceSettings&out,const std::string&path,std::string&er
  std::bitset<128> retired;for(auto t:{FxType::Diode,FxType::Rat,FxType::Lowpass,FxType::Highpass})retired.set(int(t));
  if(!ok||length!=size_t(payload+4)||b[0]!='A'||b[1]!='M'||b[2]!='D'||b[3]!='V'||b[4]<1||b[4]>3||stored!=checksum(b.data(),payload)||s.brightness>100||(s.disabledInserts&~(mask()|retired)).any()){error="INVALID DEVICE SETTINGS";return false;}
  s.disabledInserts&=mask();
+ out=s;return true;
+}
+
+// AMBT1, then one key=value per line. Unknown keys are ignored, so later builds can add some.
+bool saveBluetoothSettings(const BluetoothSettings&s,const std::string&path,std::string&error){
+ if(!s.remembered.empty()&&(s.remembered.size()!=17||s.remembered.find_first_of(" \n=")!=std::string::npos)){error="INVALID BLUETOOTH SETTINGS";return false;}
+ std::ostringstream o;
+ o<<"AMBT1\nenabled="<<s.enabled<<"\nclock="<<s.clockOut<<"\nnotes="<<s.notesOut<<"\nfollow="<<s.followClock<<"\n";
+ if(!s.remembered.empty())o<<"remember="<<s.remembered<<" "<<int(s.rememberedType)<<"\n";
+ auto text=o.str();
+ auto dir=std::filesystem::path(path).parent_path();std::error_code ec;if(!dir.empty())std::filesystem::create_directories(dir,ec);if(ec){error="CANNOT CREATE BLUETOOTH SETTINGS";return false;}
+ auto tmp=path+".tmp";FILE*f=fopen(tmp.c_str(),"wb");if(!f){error="CANNOT OPEN BLUETOOTH SETTINGS";return false;}
+ bool ok=fwrite(text.data(),1,text.size(),f)==text.size()&&fflush(f)==0&&fsync(fileno(f))==0;if(fclose(f))ok=false;if(ok)ok=rename(tmp.c_str(),path.c_str())==0;
+ if(!ok){remove(tmp.c_str());error="BLUETOOTH SETTINGS SAVE FAILED";return false;}
+ int fd=open(dir.empty()?".":dir.c_str(),O_RDONLY);if(fd>=0){fsync(fd);close(fd);}return true;
+}
+bool loadBluetoothSettings(BluetoothSettings&out,const std::string&path,std::string&error){
+ std::ifstream f(path);if(!f){error="CANNOT OPEN BLUETOOTH SETTINGS";return false;}
+ std::string line;if(!std::getline(f,line)||line!="AMBT1"){error="INVALID BLUETOOTH SETTINGS";return false;}
+ BluetoothSettings s;
+ while(std::getline(f,line)){
+  auto eq=line.find('=');if(eq==std::string::npos)continue;
+  auto key=line.substr(0,eq),value=line.substr(eq+1);
+  if(key=="enabled")s.enabled=value=="1";
+  else if(key=="clock")s.clockOut=value=="1";
+  else if(key=="notes")s.notesOut=value=="1";
+  else if(key=="follow")s.followClock=value=="1";
+  else if(key=="remember"){
+   auto space=value.find(' ');auto address=value.substr(0,space);
+   int type=space==std::string::npos?1:std::atoi(value.c_str()+space+1);
+   if(address.size()==17&&(type==1||type==2)){s.remembered=address;s.rememberedType=uint8_t(type);}
+  }
+ }
  out=s;return true;
 }
 }

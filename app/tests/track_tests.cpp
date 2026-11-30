@@ -24,8 +24,12 @@ int main() {
   for(int d=0;d<4;d++) {AmaltheaWalk a;amalthea_walk_start(&a,1);for(int r:expected[d])require(amalthea_walk_next(&a,d,4)==r,"standard direction order");}
   Editor e;e.project=blankProject();e.action(Action::TrackSettings);
   require(e.page==Page::Track,"B opens track settings");
-  e.action(Action::Left);require(e.project.tracks[0].length==15,"length edits");
-  e.trackField=2;e.action(Action::Left);require(e.project.tracks[0].direction==18,"direction wraps");
+  require(e.trackField==0&&TrackFieldOrder[0]==3,"INSTRUMENT first");
+  e.action(Action::Right);require(e.project.tracks[0].instrument==1,"instrument edits");e.action(Action::Left);
+  {std::string name,value;e.focusedSetting(name,value);require(name=="INSTRUMENT","the first row is INSTRUMENT");}
+  e.action(Action::Down);e.action(Action::Left);require(e.project.tracks[0].length==15,"length edits");
+  {int n=0;for(int i=0;i<TrackFields;i++){e.trackField=i;std::string name,value;e.focusedSetting(name,value);require(name!="ENGINE","no ENGINE row");n+=name=="REVERB SEND";}require(n==1&&TrackFields==11,"eleven rows, the sends last");}
+  e.trackField=3;e.action(Action::Left);require(e.project.tracks[0].direction==18,"direction wraps");
   e.action(Action::NextTrack);require(e.track==1&&e.page==Page::Track,"F2 navigates tracks inside settings");
   e.action(Action::TrackSettings);e.column=1;e.action(Action::Enter);e.action(Action::Up);
   require(e.pending.instrument==0,"instrument up from inherited selects first slot");
@@ -157,8 +161,8 @@ int main() {
     require(decodeProject(back,encodeProject(lp),err)&&back.tracks[3].steps[9].fx[1].random&&!back.tracks[3].steps[9].fx[0].random&&!back.tracks[3].steps[10].fx[0].random&&!back.tracks[0].steps[0].fx[0].random,"RANDOM FX cells survive save/load");
     // Step editor: FX has three tabs; RANDOM toggles YES/NO and commits with the step.
     Editor ed;ed.project=blankProject();ed.column=2;ed.action(Action::Enter);ed.action(Action::Up);
-    require(ed.eventTabCount()==3,"FX step editor has DRY/WET, LENGTH, RANDOM");
-    for(int k=0;k<2;k++)ed.action(Action::NextTrack);
+    require(ed.eventTabCount()==6,"FX step editor has DRY/WET, LENGTH, RANDOM, each with its CONDITION tab");
+    for(int k=0;k<4;k++)ed.action(Action::NextTrack);
     require(ed.randomTab()&&!ed.pending.fx[0].random,"RANDOM tab opens on NO");
     ed.action(Action::Up);require(ed.pending.fx[0].random,"UP sets RANDOM to YES");
     ed.action(Action::Down);require(!ed.pending.fx[0].random,"DOWN sets it to NO");
@@ -184,6 +188,19 @@ int main() {
       for(int b=0;b<44100*6/256;b++){a.render(out.data(),256);most=std::max(most,a.stats.voices.load());}
       require(most<=(engine==1?1:5)&&a.stats.steals.load()==0,"a busy track holds its note, three tails and one fading out at most (PERC: one kit voice)");
     }
+  }
+  // TRACK_SCREENSHOTS=1: the pattern grid (six columns), a MOD 2 SHUFFLE RHYTHM tab and TRACK settings.
+  if(std::getenv("TRACK_SCREENSHOTS")){
+    Editor v;v.project=blankProject();auto &t=v.project.tracks[0];AudioStats stats;Canvas c(1024,768);
+    for(int r=0;r<16;r++){t.steps[r].note=r%3?-1:60+r;t.steps[r].instrument=r%4?NoInstrument:2;}
+    t.steps[0].modifier={-12,ModifierType::Transpose};t.steps[3].modifier2={7,ModifierType::Offset};t.steps[6].modifier2.type=ModifierType::Shuffle;t.steps[9].modifier.type=ModifierType::Arp;
+    t.steps[0].fx[0]={FxType::Rings,40};t.steps[6].fx[1]={FxType::LoFi,70};
+    v.column=5;v.row=6;drawUI(c,v,stats);writePPM(c,"track-grid.ppm");
+    v.action(Action::Enter);v.action(Action::NextTrack);drawUI(c,v,stats);writePPM(c,"track-mod2-rhythm.ppm");
+    v.action(Action::NextTrack);v.action(Action::NextTrack);v.action(Action::NextTrack);drawUI(c,v,stats);writePPM(c,"track-mod2-condition.ppm");
+    v.action(Action::Cancel);v.column=5;v.row=3;v.action(Action::Enter);v.action(Action::Right);v.action(Action::Right);v.action(Action::Up);v.notice.clear();v.noticeDetail.clear();drawUI(c,v,stats);writePPM(c,"track-offset.ppm");
+    v.action(Action::Cancel);v.column=4;v.row=9;v.action(Action::Enter);v.notice.clear();v.noticeDetail.clear();drawUI(c,v,stats);writePPM(c,"track-arp.ppm");
+    v.action(Action::Cancel);v.column=5;v.row=6;v.action(Action::TrackSettings);drawUI(c,v,stats);writePPM(c,"track-settings.ppm");
   }
   puts("PASS: Fugitive directions, independent transport, track defaults/locks, persistence and overlay boundaries");
 }

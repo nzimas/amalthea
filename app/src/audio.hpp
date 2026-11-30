@@ -1,9 +1,11 @@
 #pragma once
 #include "core.hpp"
+#include "midi_port.hpp"
 #include "performance.hpp"
 #include <atomic>
 #include <memory>
 namespace amalthea {
+class StudioRecorder;
 // Orders pattern swaps: a deferred message holds the next pattern until the quantized bar;
 // messages older than the pattern the audio swapped in are dropped until the editor takes it.
 struct PatternSync { uint32_t generation=0; bool deferred=false, keepPending=false; uint8_t quantize=QuantizeLongest; };
@@ -44,6 +46,11 @@ public:
   void render(float *stereo, int frames);
   // PERFORMANCE: the chain to play now (producer thread; latest wins, never blocks).
   void perform(const PerfFrame &);
+  // STUDIO: every rendered block goes to the recorder (mix, and each track holding notes).
+  void setRecorder(StudioRecorder *);
+  // Bluetooth MIDI: incoming notes play the port's live track; each track's notes go out on
+  // channels 1..12, with clock, start and stop while playing (as the port's settings allow).
+  void setMidi(MidiPort *);
   AudioStats stats;
 
 private:

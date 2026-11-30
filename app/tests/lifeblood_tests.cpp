@@ -124,8 +124,8 @@ int main(int argc,char**argv){
   check(!loadLifeblood(loaded,path,error)&&scanLifeblood(dir.string())[4]==2,"a damaged session is refused and marked");
   std::filesystem::remove_all(dir);}
  // Gestures.
- {Editor e;e.page=Page::Appliances;e.action(Action::Right);e.action(Action::Right);check(e.applianceItem==2,"third tile is LIFEBLOOD");
-  e.action(Action::Left);e.action(Action::Left);e.action(Action::Left);check(e.applianceItem==2,"home wraps across three tiles");
+ {Editor e;e.page=Page::Appliances;e.action(Action::Down);check(e.applianceItem==2,"LIFEBLOOD is below TRACKER");
+  e.action(Action::Right);e.action(Action::Left);e.action(Action::Up);e.action(Action::Down);check(e.applianceItem==2,"the 2 x 2 grid wraps in both directions");
   e.action(Action::Enter);check(e.inLifeblood()&&e.page==Page::LifebloodField&&e.lifeblood,"Enter opens LIFEBLOOD");
   auto&s=*e.lifeblood;check(s.network.count()==0&&s.network.link[LifebloodIn][LifebloodOut]==100&&!s.angiogenesis.active,"starts blank: IN straight to OUT, stopped");
   e.action(Action::TrackSettings);check(!s.angiogenesis.active,"B on an empty network does nothing");
@@ -136,7 +136,8 @@ int main(int argc,char**argv){
    for(int i=0;i<12&&same;i++){same=!memcmp(&s.network.link,&before.link,sizeof before.link);if(same)e.action(Action::ColumnSettings);}
    check(!same&&lifebloodValid(s.network)&&s.network.generation==before.generation&&e.page==Page::LifebloodField,"A rewires the vessels in place");}
   {uint32_t seed=21;for(int i=0;i<500;i++){auto n=growLifeblood({uint8_t(i%LifebloodCharacters),7,pathOf(uint8_t(i%LifebloodCharacters))},seed,device);rewireLifeblood(n,seed);check(lifebloodValid(n)&&recipeRules(n),"every rewire keeps the network valid and the recipe rules");}}
-  e.action(Action::ShiftDown);e.action(Action::ColumnSettings);e.action(Action::ShiftUp);check(e.page==Page::LifebloodSettings,"Shift+A opens session settings");
+  {int r=e.recordRequests;auto pg=e.page;e.action(Action::ShiftDown);e.action(Action::ColumnSettings);e.action(Action::ShiftUp);check(e.recordRequests==r+1&&e.page==pg,"Shift+A arms the STUDIO recorder and stays on the page");}
+  e.action(Action::Session);e.action(Action::Enter);check(e.page==Page::LifebloodSettings,"Enter in the session bank opens session settings");
   e.action(Action::Right);check(e.notice=="TEMPO"&&e.noticeDetail=="121 BPM"&&e.noticeDetailSerial==e.noticeSerial,"a changed setting shows a large value overlay");
   e.action(Action::Left);
   e.lbClockBpm=127;e.action(Action::Right);check(s.tempo==120&&e.noticeDetail=="FM1 CLOCK 127 BPM","the FM1 clock holds the tempo; dialling names it");e.lbClockBpm=0;
@@ -255,7 +256,7 @@ int main(int argc,char**argv){
  // Mastering: COMP and EQ tabs, profiles, persistence and the DSP.
  {Editor e;e.page=Page::Appliances;e.applianceItem=2;e.action(Action::Enter);auto&s=*e.lifeblood;auto&m=s.master;
   check(!m.compOn&&!m.eqOn&&m.compProfile==CompGlue&&m.eqProfile==EqFlat,"mastering starts off: GLUE and FLAT ready");
-  e.action(Action::ShiftDown);e.action(Action::ColumnSettings);e.action(Action::ShiftUp);
+  e.action(Action::Session);e.action(Action::Enter);
   check(e.lbSettingsTab==0,"settings open on GENERAL");
   e.action(Action::NextTrack);check(e.lbSettingsTab==1&&e.lbSettingsField==0,"F2: COMP");
   e.action(Action::Right);check(m.compOn&&e.notice=="COMPRESSOR"&&e.noticeDetail=="ON","COMPRESSOR switches on");
@@ -309,7 +310,7 @@ int main(int argc,char**argv){
  {AudioStats stats;Editor e;e.applianceItem=2;e.page=Page::Appliances;
   for(int width:{640,1024})for(int view=0;view<8;view++){
    Editor v;v.page=Page::Appliances;v.applianceItem=2;if(view){v.action(Action::Enter);v.action(Action::RandomizerOptions);v.lbClock=view*.7f;}
-   if(view==2){v.action(Action::NextTrack);v.action(Action::Enter);}if(view==3)v.action(Action::Patterns);if(view==4)v.action(Action::Session);if(view>=5){v.action(Action::ShiftDown);v.action(Action::ColumnSettings);v.action(Action::ShiftUp);}
+   if(view==2){v.action(Action::NextTrack);v.action(Action::Enter);}if(view==3)v.action(Action::Patterns);if(view==4)v.action(Action::Session);if(view>=5){v.action(Action::Session);v.action(Action::Enter);}
    if(view>=6){v.action(Action::NextTrack);v.action(Action::Right);v.action(Action::Down);v.action(Action::Right);}   // COMP on, PUNCH
    if(view==7){v.action(Action::NextTrack);v.action(Action::Right);v.action(Action::Down);v.action(Action::Right);v.action(Action::Down);v.action(Action::Down);v.action(Action::Down);}   // EQ on, INDUSTRIAL, 125 Hz
    if(view!=1)v.notice.clear();

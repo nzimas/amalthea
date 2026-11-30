@@ -143,6 +143,13 @@ cmd_stage() {
   # copy inside the read-only root, and falls back to that copy if it fails to start.
   cp "$ST/amalthea" "$BASE/app/amalthea.next" && chmod 755 "$BASE/app/amalthea.next" && mv "$BASE/app/amalthea.next" "$BASE/app/amalthea"
   cp "$ST/usb_f_uac2.ko" "$BASE/app/usb_f_uac2.ko.next" && mv "$BASE/app/usb_f_uac2.ko.next" "$BASE/app/usb_f_uac2.ko"
+  # Bluetooth MIDI: the app runs the stock firmware loader with this firmware (older payloads lack them).
+  if test -f "$ST/bt-hciattach" && test -f "$ST/fw_xr829_bt.bin"; then
+    mkdir -p "$BASE/app/bluetooth/firmware"
+    cp "$ST/bt-hciattach" "$BASE/app/bluetooth/hciattach.next" && chmod 755 "$BASE/app/bluetooth/hciattach.next" && mv "$BASE/app/bluetooth/hciattach.next" "$BASE/app/bluetooth/hciattach"
+    cp "$ST/fw_xr829_bt.bin" "$BASE/app/bluetooth/firmware/fw_xr829_bt.bin.next" && mv "$BASE/app/bluetooth/firmware/fw_xr829_bt.bin.next" "$BASE/app/bluetooth/firmware/fw_xr829_bt.bin"
+    test "$(hash_of "$BASE/app/bluetooth/firmware/fw_xr829_bt.bin")" = "$(hash_of "$ST/fw_xr829_bt.bin")" || fail "Bluetooth firmware copy mismatch"
+  fi
   test "$(hash_of "$BASE/app/amalthea")" = "$(hash_of "$ST/amalthea")" || fail "Appliance copy mismatch"
   sync
   ok

@@ -229,30 +229,36 @@ void drawSystemUI(Canvas &c, const Editor &e) {
   auto text = [&](int x, int y, const std::string &s, int size, uint32_t color) { c.text(X(x), X(y), s, X(size), color); };
   if (e.splash) {
     drawAmaltheaMark(c, X(372), X(95), X(280), ember);
-    text(224, 415, "AMALTHEA", 96, ivory);
-    text(294, 569, "MUSICAL INSTRUMENTS", 32, dim);
-    box(440, 674, 144, 3, ember);
+    text(248, 400, "AMALTHEA", 88, ivory);
+    text(386, 530, "STUDIO", 56, ember);
+    text(294, 620, "MUSICAL INSTRUMENTS", 32, dim);
+    box(440, 700, 144, 3, ember);
     return;
   }
   drawAmaltheaMark(c, X(40), X(28), X(96), ember);
-  text(162, 46, "AMALTHEA", 64, ivory);
+  text(162, 54, "AMALTHEA STUDIO", 52, ivory);
   drawBattery(c, X(848), X(60), X(26), e.battery, e.charging, dim);
   box(40, 157, 944, 2, 0x25323a);
-  // Three appliances: TRACKER, FX RACK, LIFEBLOOD.
-  static const char *names[] = {"TRACKER", "FX RACK", "LIFEBLOOD"}, *lines[] = {"12-TRACK SYNTH", "USB AUDIO EFFECTS", "EFFECT NETWORKS"};
-  const uint32_t accents[] = {cyan, violet, ember};
-  for (int tile = 0; tile < 3; tile++) {
-    int left = 40 + tile * 324;
+  // Four appliances as cards, two per row: TRACKER, FX RACK / LIFEBLOOD, RECORDER.
+  static const char *names[] = {"TRACKER", "FX RACK", "LIFEBLOOD", "RECORDER"}, *lines[] = {"12-TRACK SYNTH", "USB AUDIO EFFECTS", "EFFECT NETWORKS", "RECORD & MASTER"};
+  const uint32_t accents[] = {cyan, violet, ember, StudioAccent};
+  constexpr int cardW = 462, cardH = 270, gap = 20, top = 196, mark = 190;
+  for (int tile = 0; tile < 4; tile++) {
+    int left = 40 + (tile % 2) * (cardW + gap), y = top + (tile / 2) * (cardH + gap);
     auto accent = accents[tile];
     bool active = e.applianceItem == tile;
-    box(left, 218, 296, 450, active ? accent : 0x25323a);
-    box(left + 3, 221, 290, 444, active ? 0x101a20 : 0x080d11);
-    text(left + 24, 243, tile == 0 ? "01" : tile == 1 ? "02" : "03", 30, active ? accent : dim);
-    if (tile == 2) drawLifebloodMark(c, X(left + 58), X(290), X(180), accent);
-    else drawAmaltheaMark(c, X(left + 58), X(290), X(180), accent, tile + 1);
-    auto centred = [&](int top, const std::string &s, int size, uint32_t color) { text(left + (296 - int(s.size()) * size * 24 / 32) / 2, top, s, size, color); };
-    centred(530, names[tile], 40, ivory);
-    centred(604, lines[tile], 22, active ? accent : dim);
+    box(left, y, cardW, cardH, active ? accent : 0x25323a);
+    box(left + 4, y + 4, cardW - 8, cardH - 8, active ? 0x101a20 : 0x080d11);
+    int mx = left + 24, my = y + (cardH - mark) / 2;
+    if (tile == 3) drawStudioMark(c, X(mx), X(my), X(mark), accent);
+    else if (tile == 2) drawLifebloodMark(c, X(mx), X(my), X(mark), accent);
+    else drawAmaltheaMark(c, X(mx), X(my), X(mark), accent, tile + 1);
+    // Name and line beside the mark, shrunk to the space left (a glyph is size * 24/32 wide).
+    int tx = mx + mark + 18, tw = left + cardW - 20 - tx;
+    auto fit = [&](const std::string &s, int size) { return std::min(size, tw * 32 / (24 * std::max(1, int(s.size())))); };
+    int ns = fit(names[tile], 46), ls = fit(lines[tile], 24);
+    text(tx, y + cardH / 2 - ns * 44 / 32 + 4, names[tile], ns, ivory);
+    text(tx, y + cardH / 2 + 18, lines[tile], ls, active ? accent : dim);
   }
 }
 } // namespace amalthea

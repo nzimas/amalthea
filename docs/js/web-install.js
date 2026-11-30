@@ -389,7 +389,7 @@ async function backupSessions() {
   const name = `sessions-${serial}-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
   const dest = await top.getDirectoryHandle(name, { create: true });
   await withSync(async (sync) => {
-    for (const f of ["session-slots", "fx-session-slots", "lifeblood-session-slots", "session.amalthea", "device-settings.amalthea"])
+    for (const f of ["session-slots", "fx-session-slots", "lifeblood-session-slots", "studio-session-slots", "session.amalthea", "device-settings.amalthea", "bluetooth.amalthea"])
       await pullTo(sync, `${DEV_SESSIONS}/${f}`, dest, f, true);
   });
   say(`    Saved sessions copied to ${top.name}/${name}`);

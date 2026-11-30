@@ -55,8 +55,6 @@ void Editor::lifebloodAction(Action a){
  if(a==Action::Patterns){page=Page::LifebloodSnapshots;return;}
  if(a==Action::Session){page=Page::LifebloodSessions;return;}
  if(a==Action::Mixer)return;
- // Shift+A, from any page: session settings.
- if(a==Action::ColumnSettings&&shift&&page!=Page::LifebloodSettings){page=Page::LifebloodSettings;lbSettingsField=lbSettingsTab=0;return;}
  if(a==Action::Play){lbBypass=!lbBypass;revision++;announce(lbBypass?"BYPASS: DRY INPUT":"NETWORK ON",1000);return;}
  if(page==Page::LifebloodSnapshots||page==Page::LifebloodSessions){
   bool snapshots=page==Page::LifebloodSnapshots;int&slot=snapshots?lbSnapshotSlot:lbSessionSlot;int count=snapshots?LifebloodSnapshots:LifebloodSessionSlots;

@@ -23,7 +23,7 @@ int main(){
    require(modifierText({2,ModifierType::Offset})=="+02"&&modifierText({-5,ModifierType::Transpose})=="T-5"&&modifierText({12,ModifierType::Transpose})=="T+12","offset and transpose texts");}
   // Older sessions: their default +00 cells load empty, other offsets stay offsets.
   {Project p=blankProject();p.tracks[0].steps[3].modifier={5,ModifierType::Offset};p.tracks[0].steps[4].modifier={0,ModifierType::Offset};
-   auto b=encodeProject(p);require(b[4]==29,"sessions are AMAL29");
+   auto b=encodeProject(p);require(b[4]==33,"sessions are AMAL33");
    for(auto&t:p.tracks)for(auto&s:t.steps)if(s.modifier.type==ModifierType::None)s.modifier.type=ModifierType::Offset;   // as AMAL24 wrote them
    auto old=twelveSlotBytes(encodeProject(p));old[4]=24;auto c=crc(old,12);for(int j=0;j<4;j++)old[8+j]=(c>>(8*j))&255;
    Project q;std::string err;require(decodeProject(q,old,err),"AMAL24 still loads");
@@ -40,7 +40,7 @@ int main(){
    e.action(Action::Right);e.action(Action::Up);require(e.pending.modifier.type==ModifierType::Offset&&e.pending.modifier.semitones==1,"UP on SEMITONES makes a +01 offset");
    e.action(Action::Left);e.action(Action::Up);require(e.pending.modifier.type==ModifierType::Transpose&&e.pending.modifier.semitones==1,"UP on TYPE turns it into a transpose");
    e.action(Action::Right);e.action(Action::Up);e.action(Action::Enter);require(e.project.tracks[0].steps[2].modifier.type==ModifierType::Transpose&&e.project.tracks[0].steps[2].modifier.semitones==2,"T+2 committed");
-   e.action(Action::Enter);e.action(Action::Up);require(e.pending.modifier.type==ModifierType::Random,"UP from TRANSPOSE: RANDOM");e.action(Action::Up);require(e.pending.modifier.type==ModifierType::None,"UP again empties the cell");e.action(Action::Down);require(e.pending.modifier.type==ModifierType::Random,"DOWN wraps back to RANDOM");e.action(Action::Down);require(e.pending.modifier.type==ModifierType::Transpose,"then TRANSPOSE");
+   e.action(Action::Enter);e.action(Action::Up);require(e.pending.modifier.type==ModifierType::Random,"UP from TRANSPOSE: RANDOM");e.action(Action::Up);require(e.pending.modifier.type==ModifierType::Shuffle,"UP from RANDOM: SHUFFLE");e.action(Action::Up);require(e.pending.modifier.type==ModifierType::Chord,"then CHORD");e.action(Action::Up);require(e.pending.modifier.type==ModifierType::Arp,"then ARP");e.action(Action::Up);require(e.pending.modifier.type==ModifierType::None,"UP again empties the cell");e.action(Action::Down);require(e.pending.modifier.type==ModifierType::Arp,"DOWN wraps back to ARP");e.action(Action::Down);e.action(Action::Down);require(e.pending.modifier.type==ModifierType::Shuffle,"then SHUFFLE");e.action(Action::Down);require(e.pending.modifier.type==ModifierType::Random,"then RANDOM");e.action(Action::Down);require(e.pending.modifier.type==ModifierType::Transpose,"then TRANSPOSE");
    e.action(Action::Cancel);
    e.action(Action::Undo);require(e.project.tracks[0].steps[2].modifier.type==ModifierType::None,"undo empties it again");}
   // TRANSPOSE on step 1 with no other changes transposes the whole sequence.
@@ -59,6 +59,23 @@ int main(){
   // A shorter MOD column restarts its transposition at each of its own cycles.
   {auto p=scale16();p.tracks[0].columns[4].length=4;p.tracks[0].steps[2].modifier={4,ModifierType::Transpose};
    auto n=played(p,16);for(int r=0;r<16;r++)require(n[r]==60+r%4+(r%4>=2?4:0),"transposition resets with the MOD column's cycle");}
+  // MOD 2: a second MOD column on its own cycle; the two columns' TRANSPOSEs and OFFSETs add up.
+  {auto p=scale16();p.tracks[0].steps[0].modifier={3,ModifierType::Transpose};p.tracks[0].steps[5].modifier2={2,ModifierType::Offset};p.tracks[0].steps[9].modifier={1,ModifierType::Offset};p.tracks[0].steps[9].modifier2={-4,ModifierType::Offset};
+   auto n=played(p,32);for(int i=0;i<32;i++){int r=i%16;require(n[i]==60+r%4+3+(r==5?2:r==9?-3:0),"MOD 1 and MOD 2 add up");}}
+  {auto p=scale16();p.tracks[0].steps[0].modifier={1,ModifierType::Transpose};p.tracks[0].columns[5].length=4;p.tracks[0].steps[2].modifier2={4,ModifierType::Transpose};
+   auto n=played(p,16);for(int r=0;r<16;r++)require(n[r]==60+r%4+1+(r%4>=2?4:0),"MOD 2's transposition resets with its own cycle, MOD 1's holds");}
+  {auto p=scale16();p.tracks[0].steps[0].modifier2={7,ModifierType::Transpose};eventCondition(p.tracks[0].steps[0],5)={1,2};
+   auto n=played(p,64);for(int i=0;i<64;i++)require(n[i]==60+i%4+((i/16)%2==0?7:0),"MOD 2 has its own condition");}
+  {Editor e;e.project=blankProject();require(columnPosition(4)==2&&columnPosition(5)==3&&ColumnOrder[3]==5,"NOTE, INST, MOD 1, MOD 2, FX 1, FX 2");
+   e.column=5;e.row=3;e.action(Action::Enter);e.action(Action::Right);e.action(Action::Up);e.action(Action::Up);e.action(Action::Enter);
+   require(e.project.tracks[0].steps[3].modifier2.type==ModifierType::Offset&&e.project.tracks[0].steps[3].modifier2.semitones==2&&e.project.tracks[0].steps[3].modifier.type==ModifierType::None,"editing MOD 2 leaves MOD 1 alone");
+   e.action(Action::Enter);for(int i=0;i<3;i++)e.action(Action::Up);require(e.pmod().type==ModifierType::Shuffle&&e.eventTabCount()==5,"MOD 2 has every type and its tabs");
+   e.action(Action::NextTrack);e.action(Action::Up);e.action(Action::Enter);require(e.project.tracks[0].steps[3].modifier2.depth[DepthRatchet]==35,"a MOD 2 SHUFFLE depth");
+   Project p=e.project;p.tracks[4].columns[5]={5,2,3};eventCondition(p.tracks[0].steps[3],5)={2,3};p.tracks[7].steps[200].modifier2.type=ModifierType::Arp;p.tracks[7].steps[200].modifier2.arp[ArpSetRate]=8;
+   Project q;std::string err;require(decodeProject(q,encodeProject(p),err),"AMAL32 round trip");
+   require(encodeProject(q)==encodeProject(p)&&q.tracks[0].steps[3].modifier2==p.tracks[0].steps[3].modifier2&&q.tracks[7].steps[200].modifier2.arp[ArpSetRate]==8,"MOD 2 cells round trip");
+   require(q.tracks[4].columns[5].length==5&&q.tracks[4].columns[5].clock==2&&q.tracks[4].columns[5].direction==3&&eventCondition(q.tracks[0].steps[3],5).every==3,"MOD 2 settings and condition round trip");
+   e.column=5;e.density[0][5]=50;e.action(Action::RandomizeColumn);int filled=0;for(int r=0;r<16;r++)filled+=e.project.tracks[0].steps[r].modifier2.type!=ModifierType::None;require(filled>0,"the generator fills MOD 2");}
   // The column generator places OFFSET and TRANSPOSE cells and leaves the others empty.
   {Editor e;e.project=blankProject();e.column=4;e.density[0][4]=50;e.action(Action::RandomizeColumn);int offsets=0,transposes=0,empty=0;
    for(int r=0;r<16;r++){auto m=e.project.tracks[0].steps[r].modifier;offsets+=m.type==ModifierType::Offset;transposes+=m.type==ModifierType::Transpose;empty+=m.type==ModifierType::None;}
@@ -74,13 +91,13 @@ int main(){
   // RANDOM: TYPE after TRANSPOSE, a TARGETS tab; ANY greys out targets 2 and 3.
   {require(modifierText({0,ModifierType::Random})=="RND","a RANDOM cell shows RND");
    Editor e;e.project=blankProject();e.column=4;e.row=5;e.action(Action::Enter);
-   require(e.eventTabCount()==1,"an empty MOD cell has one tab");
+   require(e.eventTabCount()==2,"an empty MOD cell: TYPE, then CONDITION");
    for(int i=0;i<3;i++)e.action(Action::Up);
-   require(e.pending.modifier.type==ModifierType::Random&&e.eventTabCount()==2,"RANDOM adds the TARGETS tab");
-   e.action(Action::Right);require(e.eventField==2,"RANDOM has no SEMITONES: RIGHT goes to CONDITION");
+   require(e.pending.modifier.type==ModifierType::Random&&e.eventTabCount()==3,"RANDOM adds the TARGETS tab");
+   e.action(Action::Right);require(e.eventField==0,"RANDOM has no SEMITONES: RIGHT stays on TYPE");
    e.action(Action::Left);e.action(Action::NextTrack);
    require(e.targetsTab()&&e.eventField==0&&e.pending.modifier.targets[0]==TargetAny,"TARGETS opens on TARGET 1, ANY by default");
-   e.action(Action::Right);require(e.eventField==3,"ANY: targets 2 and 3 are skipped");
+   e.action(Action::Right);require(e.eventField==0,"ANY: targets 2 and 3 are skipped");
    e.action(Action::Left);require(e.eventField==0,"and skipped back");
    e.action(Action::Up);require(e.pending.modifier.targets[0]==TargetNote,"after ANY: NOTE");
    e.action(Action::Right);require(e.eventField==1&&!e.targetGreyed(1),"a chosen first target opens target 2");
@@ -92,7 +109,7 @@ int main(){
    e.action(Action::Up);e.action(Action::Right);e.action(Action::Up);e.action(Action::Enter);
    auto m=e.project.tracks[0].steps[5].modifier;
    require(m.type==ModifierType::Random&&m.targets[0]==TargetNote&&m.targets[1]==TargetLength&&m.targets[2]==TargetNone,"NOTE + LENGTH committed");
-   Project q;std::string err;require(decodeProject(q,encodeProject(e.project),err),"AMAL29 round trip");
+   Project q;std::string err;require(decodeProject(q,encodeProject(e.project),err),"AMAL31 round trip");
    require(q.tracks[0].steps[5].modifier.type==ModifierType::Random&&q.tracks[0].steps[5].modifier.targets==m.targets,"RANDOM targets round trip");}
   // Applying RANDOM: chosen targets are all drawn; ANY draws exactly one parameter each time.
   {Project p=blankProject();uint32_t seed=7;

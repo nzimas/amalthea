@@ -6,6 +6,9 @@
 #include "sessions.hpp"
 #include "ui.hpp"
 #include "performance.hpp"
+#include "studio.hpp"
+#include "studio_recorder.hpp"
+#include "bluetooth.hpp"
 #include <SDL.h>
 #include <algorithm>
 #include <chrono>
@@ -17,8 +20,10 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <map>
 #include <optional>
+#include <sstream>
 #include <thread>
 #ifdef AMALTHEA_BRICK
 #include <alsa/asoundlib.h>
@@ -35,7 +40,7 @@ extern char **environ;
 using namespace amalthea;
 static volatile sig_atomic_t running = 1;
 static void stop(int) { running = 0; }
-struct AudioRouter {Audio&tracker;FxAudio&fx;void render(float*out,int n){if(fx.active())fx.render(out,n);else tracker.render(out,n);}};
+struct AudioRouter {Audio&tracker;FxAudio&fx;StudioPlayer&player;void render(float*out,int n){if(player.active())player.render(out,n);else if(fx.active())fx.render(out,n);else tracker.render(out,n);}};
 static void callback(void *p, Uint8 *stream, int len) {static_cast<AudioRouter*>(p)->render(reinterpret_cast<float*>(stream),len/8);}
 struct Button {
   int x, y, w, h;
@@ -177,6 +182,7 @@ struct Brick {
   std::atomic<uint64_t> maxRenderUs{0};
   // Shared USB audio output: every appliance renders through this thread.
   UsbAudioOut usbOut;
+  StudioPlayer *player=nullptr;   // STUDIO TAKES audition: plays instead of the appliances
   std::thread thread;
   static constexpr const char *governorPath="/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor";
   std::string previousGovernor;
@@ -289,7 +295,7 @@ struct Brick {
       while (audioRun) {
         bool fxMode=effects.active();
         auto renderStart=std::chrono::steady_clock::now();
-        if(effects.active())effects.render(data,256);else audio.render(data,256);
+        if(player&&player->active())player->render(data,256);else if(effects.active())effects.render(data,256);else audio.render(data,256);
         auto renderUs=std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now()-renderStart).count();
         maxRenderUs.store(std::max(maxRenderUs.load(),uint64_t(renderUs)));
         if(fxMode)audio.stats.fxRenderMaxUs.store(std::max(audio.stats.fxRenderMaxUs.load(),uint64_t(renderUs)));
@@ -423,7 +429,20 @@ int main(int argc, char **argv) {
   if (stress)
     for (auto &t : editor.project.tracks)
       t.mute = false;
-  Audio audio(budget);FxAudio effects(audio.stats);AudioRouter router{audio,effects};
+  // STUDIO: declared before the audio, so they outlive the audio thread.
+  StudioRecorder recorder;StudioPlayer player;
+  Audio audio(budget);FxAudio effects(audio.stats);AudioRouter router{audio,effects,player};
+  audio.setRecorder(&recorder);effects.setRecorder(&recorder);
+  // Bluetooth MIDI: the radio's thread and the audio meet in the port.
+  MidiPort midiPort;audio.setMidi(&midiPort);
+  const auto bluetoothPath=(std::filesystem::path(projectPath).parent_path()/"bluetooth.amalthea").string();
+  if(std::filesystem::exists(bluetoothPath)&&!loadBluetoothSettings(editor.bluetooth,bluetoothPath,err))std::fprintf(stderr,"%s\n",err.c_str());
+  Bluetooth bluetooth(midiPort,"/mnt/UDISK/amalthea-linux/app/bluetooth");
+  BluetoothSettings bluetoothApplied=editor.bluetooth,bluetoothSaved=editor.bluetooth;
+  bluetooth.enable(editor.bluetooth.enabled);
+  if(!editor.bluetooth.remembered.empty())bluetooth.remember(editor.bluetooth.remembered,editor.bluetooth.rememberedType);
+  uint64_t bluetoothShown=~0ull,bluetoothDone=editor.bluetoothCommand.serial;uint32_t midiStarts=0,midiStops=0;
+  auto bluetoothAt=std::chrono::steady_clock::now();
   Canvas canvas(w, h);
   editor.playing = autoplay;
   audio.submit(editor.project, editor.playing,-1,nullptr,&editor.device);
@@ -453,7 +472,7 @@ int main(int argc, char **argv) {
   SDL_Texture *texture = nullptr;
   SDL_AudioDeviceID device = 0;
 #ifdef AMALTHEA_BRICK
-  Brick brick;
+  Brick brick;brick.player=&player;
   if (!brick.init(audio,effects, editor.device.brightness)) {
     fprintf(stderr, "Brick initialization failed\n");
     return 1;
@@ -516,6 +535,11 @@ int main(int argc, char **argv) {
   SessionBank sessionBank(projectPath);
   const auto fxBankRoot=(std::filesystem::path(projectPath).parent_path()/"fx-session-slots").string();
   const auto lifebloodBankRoot=(std::filesystem::path(projectPath).parent_path()/"lifeblood-session-slots").string();
+  // STUDIO: session files beside the other banks; takes on the SD card (a local folder off the Brick).
+  const auto studioBankRoot=(std::filesystem::path(projectPath).parent_path()/"studio-session-slots").string();
+  const auto studioLocalCard=(std::filesystem::path(projectPath).parent_path()/"studio-card").string();
+  std::string studioCard;
+  bool savingStudio=false;
   editor.sessionState=sessionBank.scan();
   int saveSlot=0;
   bool savingPattern=false,exitAfterSave=false,savingFx=false,savingLifeblood=false;
@@ -559,12 +583,17 @@ int main(int argc, char **argv) {
       held=-1;sessionButton.down=randomizerButton.down=false;
       if(savePending){if(a==Action::ShiftUp||a==Action::Shift2Up)editor.action(a);return;}
       editor.action(a);
-      if(editor.exitSaveRequested){editor.exitSaveRequested=false;exitAfterSave=savePending=true;savingFx=editor.inFx();savingLifeblood=editor.inLifeblood();
-        saveSlot=savingLifeblood?(editor.lbActiveSession>=0?editor.lbActiveSession:editor.lbSessionSlot):savingFx?(editor.fxActiveSession>=0?editor.fxActiveSession:editor.fxSessionSlot):(editor.activeSession>=0?editor.activeSession:editor.sessionSlot);
+      if(editor.exitSaveRequested){editor.exitSaveRequested=false;exitAfterSave=savePending=true;savingFx=editor.inFx();savingLifeblood=editor.inLifeblood();savingStudio=editor.inStudio();
+        saveSlot=savingStudio?(editor.studio&&editor.studio->activeSession>=0?editor.studio->activeSession:editor.studio?editor.studio->sessionSlot:0):savingLifeblood?(editor.lbActiveSession>=0?editor.lbActiveSession:editor.lbSessionSlot):savingFx?(editor.fxActiveSession>=0?editor.fxActiveSession:editor.fxSessionSlot):(editor.activeSession>=0?editor.activeSession:editor.sessionSlot);
         saveAt=std::chrono::steady_clock::now()+std::chrono::milliseconds(180);}
       syncNeeded=true;return;
     }
     if(savePending){if(a==Action::ShiftUp||a==Action::Shift2Up)editor.action(a);return;}
+    // STUDIO bank: tap loads, hold saves the selected slot (the work is done below, with the files).
+    if(editor.inStudio()&&(a==Action::Save||a==Action::Load||a==Action::SaveSession||a==Action::LoadSession||a==Action::SavePattern||a==Action::LoadPattern)){
+      if(editor.page==Page::StudioSessions&&editor.studio)editor.studio->request=a==Action::Save||a==Action::SaveSession||a==Action::SavePattern?StudioState::SaveSession:StudioState::LoadSession;
+      syncNeeded=true;return;
+    }
     // Keyboard shortcuts resolve the current page; timed physical gestures carry
     // their bank identity from button-down, even if another control changes pages.
     // LIFEBLOOD banks: the editor handles snapshot gestures; session file work follows below.
@@ -620,8 +649,8 @@ int main(int argc, char **argv) {
     auto oldNotice=editor.noticeSerial;
     editor.action(a);
     if(editor.exitSaveRequested){
-      editor.exitSaveRequested=false;exitAfterSave=true;savePending=true;savingFx=editor.inFx();savingLifeblood=editor.inLifeblood();
-      saveSlot=savingLifeblood?(editor.lbActiveSession>=0?editor.lbActiveSession:editor.lbSessionSlot):savingFx?(editor.fxActiveSession>=0?editor.fxActiveSession:editor.fxSessionSlot):(editor.activeSession>=0?editor.activeSession:editor.sessionSlot);
+      editor.exitSaveRequested=false;exitAfterSave=true;savePending=true;savingFx=editor.inFx();savingLifeblood=editor.inLifeblood();savingStudio=editor.inStudio();
+      saveSlot=savingStudio?(editor.studio&&editor.studio->activeSession>=0?editor.studio->activeSession:editor.studio?editor.studio->sessionSlot:0):savingLifeblood?(editor.lbActiveSession>=0?editor.lbActiveSession:editor.lbSessionSlot):savingFx?(editor.fxActiveSession>=0?editor.fxActiveSession:editor.fxSessionSlot):(editor.activeSession>=0?editor.activeSession:editor.sessionSlot);
       saveAt=std::chrono::steady_clock::now()+std::chrono::milliseconds(180);
     }
     if(editor.exitStage!=Editor::ExitStage::None){held=-1;sessionButton.down=randomizerButton.down=false;}
@@ -666,6 +695,311 @@ int main(int argc, char **argv) {
     if(editor.noticeSerial!=oldNotice){noticeUntil=std::chrono::steady_clock::now()+std::chrono::milliseconds(editor.noticeMs);editor.noticeMs=1200;}
   };
   uint64_t auditionSeen=editor.auditionSerial;
+  // ---- STUDIO: the card, the session files, the recorder and the player (docs/STUDIO.md).
+  auto tell=[&](const std::string&text,int ms=1400){editor.say(text);noticeUntil=std::chrono::steady_clock::now()+std::chrono::milliseconds(ms);uiDirty=true;};
+  auto studioState=[&]()->StudioState&{if(!editor.studio)editor.studio=std::make_shared<StudioState>();return *editor.studio;};
+  auto studioRefresh=[&]{
+    auto&s=studioState();studioCard=studioCardRoot(studioLocalCard,s.storage);s.cardReady=!studioCard.empty();
+    s.takes=s.cardReady?scanStudioTakes(studioSessionFolder(studioCard,s.activeSession)):std::vector<StudioTake>{};
+    s.take=std::clamp(s.take,0,std::max(0,int(s.takes.size())-1));s.sessionState=scanStudioSessions(studioBankRoot);uiDirty=true;
+  };
+  auto studioSave=[&](int slot,std::string&why){studioRefresh();if(player.active())player.stop();bool ok=saveStudioSession(studioState(),studioBankRoot,studioCard,slot,why);studioRefresh();return ok;};
+  // STUDIO profiler: one background analysis at a time; it writes profile.txt beside the take.
+  std::thread profiler;std::atomic<float> profileProgress{0};std::atomic<bool> profileCancel{false},profileDone{false};
+  StudioProfile profileResult;std::string profileError;
+  auto stopProfiler=[&]{
+    if(profiler.joinable()){profileCancel=true;profiler.join();}
+    profileCancel=false;profileDone=false;if(editor.studio)editor.studio->profiling=false;
+  };
+  auto startProfiler=[&](const std::string&take,const std::string&folder){
+    stopProfiler();auto&s=studioState();
+    s.profiling=true;s.profileReady=false;s.profileTake=take;s.profileError.clear();s.profileProgress=0;profileProgress=0;
+    profiler=std::thread([&profileResult,&profileError,&profileProgress,&profileCancel,&profileDone,folder]{
+      StudioProfile r;std::string why;bool ok=analyseTake(folder+"/mix.wav",r,&profileProgress,&profileCancel,why);
+      if(ok)if(FILE*f=fopen((folder+"/profile.txt").c_str(),"w")){auto t=profileText(r);fwrite(t.data(),1,t.size(),f);fflush(f);fclose(f);}
+      profileResult=std::move(r);profileError=ok?std::string():why;profileDone.store(true,std::memory_order_release);
+    });
+  };
+  // STUDIO background jobs (a master, a remix, an export): one at a time, with progress.
+  struct Job { std::thread thread; std::atomic<float> progress{0}; std::atomic<bool> done{false}, cancel{false}; bool ok=false; std::string error; std::function<void(bool,const std::string&)> after; } job;
+  auto startJob=[&](const std::string&label,std::function<bool(std::atomic<float>&,std::atomic<bool>&,std::string&)> work,std::function<void(bool,const std::string&)> after){
+    auto&s=studioState();
+    if(job.thread.joinable()){tell("BUSY");return;}
+    s.busy=true;s.busyLabel=label;s.busyProgress=0;job.progress=0;job.done=false;job.cancel=false;job.after=std::move(after);
+    job.thread=std::thread([&job,work]{std::string why;bool ok=work(job.progress,job.cancel,why);job.ok=ok;job.error=why;job.done.store(true,std::memory_order_release);});
+  };
+  auto takeFolder=[&]()->std::string{auto&s=studioState();if(!s.cardReady||s.take>=int(s.takes.size()))return {};return (std::filesystem::path(studioSessionFolder(studioCard,s.activeSession))/s.takes[s.take].name).string();};
+  // The highest numbered "<prefix>N.wav" in a take folder (empty: none), and the next free number.
+  auto numbered=[](const std::string&folder,const std::string&prefix,int&next)->std::string{
+    int best=0;std::error_code ec;
+    for(auto&e:std::filesystem::directory_iterator(folder,ec)){auto n=e.path().filename().string();
+      if(n.size()>prefix.size()+4&&n.compare(0,prefix.size(),prefix)==0&&n.substr(n.size()-4)==".wav"){int v=atoi(n.c_str()+prefix.size());best=std::max(best,v);}}
+    next=best+1;return best?prefix+std::to_string(best)+".wav":std::string();
+  };
+  auto readValue=[](const std::string&path,const std::string&key,float fallback){std::ifstream f(path);std::string line;while(std::getline(f,line))if(line.rfind(key+"=",0)==0)return std::strtof(line.c_str()+key.size()+1,nullptr);return fallback;};
+  auto readText=[](const std::string&path,const std::string&key){std::ifstream f(path);std::string line;while(std::getline(f,line))if(line.rfind(key+"=",0)==0)return line.substr(key.size()+1);return std::string();};
+  auto masterLine=[&](const std::string&folder,const std::string&name){
+    auto txt=folder+"/"+name.substr(0,name.size()-4)+".txt";char b[160];
+    std::snprintf(b,sizeof b,"%s: %.1f LUFS, %.1f DBTP, PLR %.1f, SET BY %s",name.substr(0,name.size()-4).c_str(),readValue(txt,"integrated",0),readValue(txt,"true_peak",0),readValue(txt,"plr",0),readText(txt,"bound_by").c_str());
+    std::string line=b;for(auto&c:line)c=char(std::toupper((unsigned char)c));return line;
+  };
+  auto refreshTakeFiles=[&]{
+    auto&s=studioState();auto folder=takeFolder();if(folder.empty())return;int next;
+    s.latestMaster=numbered(folder,"master-",next);s.latestRemix=numbered(folder,"remix-",next);
+    if(!s.latestMaster.empty()){auto txt=folder+"/"+s.latestMaster.substr(0,s.latestMaster.size()-4)+".txt";s.masterLoudness=readValue(txt,"integrated",-14);s.masterStatus=masterLine(folder,s.latestMaster);s.masterSignature=readText(txt,"signature");}
+    else{s.masterStatus.clear();s.masterSignature.clear();}
+    if(s.latestRemix.empty())s.plan.source=0;
+  };
+  // USB DIRECT: the FX engine as a plain pass-through (no effects, full level, transport running).
+  FxRack directRack;directRack.levels.fill(100);directRack.running=true;bool directSubmitted=false;
+  // USB DRIVE: a card still given to a computer (the app restarted) is picked up, never mounted under it.
+  if(usbDriveInserted())studioState().drive=true;
+  auto driveCheck=std::chrono::steady_clock::now();
+  auto studioWork=[&]{
+    // USB DRIVE: the computer ejected the card (or the cable was pulled): it comes back to the Brick.
+    if(editor.studio&&std::chrono::steady_clock::now()>=driveCheck){
+      driveCheck=std::chrono::steady_clock::now()+std::chrono::milliseconds(500);
+      bool in=usbDriveInserted();auto&s=*editor.studio;
+      if(s.drive&&!in){s.drive=false;studioRefresh();tell("CARD BACK ON THE BRICK",1800);}
+      else if(!s.drive&&in){s.drive=true;studioRefresh();}
+    }
+    // Shift + A (TRACKER, FX RACK, LIFEBLOOD): arm into the loaded STUDIO session, or disarm.
+    while(editor.recordRequests>0){
+      editor.recordRequests--;
+      if(recorder.armed()){recorder.disarm();tell("RECORDER OFF");continue;}
+      int source=editor.recordSource();if(source<0)continue;
+      auto&s=studioState();
+      if(source==3&&s.drive){tell("USB DRIVE IS ON",1600);continue;}
+      studioRefresh();
+      if(studioCard.empty()){tell("NO SD CARD",1800);continue;}
+      std::string why;
+      if(recorder.arm(studioSessionFolder(studioCard,s.activeSession),StudioSource(source),s.stems,s.tailMax,why)){
+        if(source==3){s.direct=true;directSubmitted=false;}
+        tell(source==3?"USB DIRECT":"ARMED",1200);
+      }
+      else tell(why,2000);
+    }
+    // Only the appliance that armed it can be recorded: home disarms (and ends a take).
+    if(recorder.armed()&&editor.recordSource()<0)recorder.disarm();
+    StudioTakeResult take;
+    while(recorder.poll(take)){
+      tell(take.failed?"TAKE FAILED":"TAKE "+take.name.substr(5)+" SAVED",take.failed?2000:1400);
+      if(editor.inStudio())studioRefresh();
+    }
+    {
+      int state=recorder.armed()?std::max(int(RecordArmed),recorder.state()):0;
+      double seconds=state>=RecordRunning?recorder.seconds():0;bool dropout=state>=RecordRunning&&recorder.dropout(),failed=recorder.writeFailed();
+      if(state!=editor.recordState||int(seconds)!=int(editor.recordSeconds)||dropout!=editor.recordDropout||failed!=editor.recordFailed)uiDirty=true;
+      editor.recordState=state;editor.recordSeconds=seconds;editor.recordDropout=dropout;editor.recordFailed=failed;
+    }
+    if(player.active()&&!editor.inStudio())player.stop();
+    // USB DIRECT runs while its recorder is armed: the FX engine passes the device through.
+    if(editor.studio&&editor.studio->direct){
+      if(!recorder.armed()){editor.studio->direct=false;effects.activate(false);syncNeeded=true;}
+      else if(!directSubmitted){directSubmitted=effects.submit(directRack,editor.device);if(directSubmitted)effects.activate(true);}
+      if(editor.studio->direct){
+        int st=audio.stats.usbState.load(),ch=audio.stats.usbChannels.load(),port=audio.stats.usbPort.load();
+        std::string line=st==1?std::string(fm1Name(audio.stats.usbFirmware))+" / "+std::to_string(ch)+" CHANNELS":st==4?std::string(fm1Name(audio.stats.usbFirmware))+" / STEREO":port==1?"UNPLUG THE COMPUTER, THEN CONNECT THE DEVICE":"WAITING FOR THE USB DEVICE";
+        if(line!=editor.studio->directStatus){editor.studio->directStatus=line;uiDirty=true;}
+      }
+    }
+    if(job.done.load(std::memory_order_acquire)){
+      job.thread.join();job.done=false;auto&s=studioState();s.busy=false;
+      if(job.after)job.after(job.ok,job.error);
+      uiDirty=true;
+    }
+    if(editor.studio&&editor.studio->busy)editor.studio->busyProgress=job.progress.load(std::memory_order_relaxed);
+    // MASTER: propose the plan once the take's profile is there.
+    if(editor.page==Page::StudioMaster&&editor.studio){
+      auto&s=*editor.studio;
+      if(s.profileReady&&s.take<int(s.takes.size())&&s.profileTake==s.takes[s.take].name&&(!s.planReady||s.planTake!=s.profileTake)){
+        proposeMaster(s.profile,s.plan);s.planReady=true;s.planTake=s.profileTake;s.masterField=0;refreshTakeFiles();uiDirty=true;
+      }
+    }
+    if(profileDone.load(std::memory_order_acquire)){
+      profiler.join();profileDone=false;auto&s=studioState();s.profiling=false;
+      if(profileError.empty()){s.profile=std::move(profileResult);s.profileReady=true;}else s.profileError=profileError;
+      uiDirty=true;
+    }
+    if(editor.studio&&editor.studio->profiling){
+      if(!editor.inTakeWorkspace())stopProfiler();
+      else editor.studio->profileProgress=profileProgress.load(std::memory_order_relaxed);
+    }
+    if(editor.inStudio()){
+      bool playing=player.active();
+      if(playing!=editor.studioPlaying)uiDirty=true;
+      editor.studioPlaying=playing;editor.studioPosition=player.position();editor.studioLength=player.length();
+    }
+    if(!editor.studio||!editor.studio->request)return;
+    auto&s=*editor.studio;int request=s.request;s.request=StudioState::None;std::string why;
+    if(request==StudioState::Refresh)studioRefresh();
+    else if(request==StudioState::LoadSession){
+      if(player.active())player.stop();
+      if(loadStudioSession(s,studioBankRoot,s.sessionSlot,why))tell("RECORDER SESSION "+std::to_string(s.sessionSlot+1)+" LOADED");else tell(why);
+      studioRefresh();
+    }else if(request==StudioState::SaveSession){
+      int slot=s.sessionSlot;
+      tell(studioSave(slot,why)?"RECORDER SESSION "+std::to_string(slot+1)+" SAVED":"SAVE FAILED: "+why,1800);
+    }else if(request==StudioState::Profile||request==StudioState::Reprofile){
+      if(s.cardReady&&s.take<int(s.takes.size())){
+        const auto&t=s.takes[s.take];auto folder=(std::filesystem::path(studioSessionFolder(studioCard,s.activeSession))/t.name).string();
+        std::ifstream f(folder+"/profile.txt");std::stringstream text;if(f)text<<f.rdbuf();
+        StudioProfile loaded;
+        if(t.damaged){s.profileTake=t.name;s.profileReady=false;s.profileError="THIS TAKE IS DAMAGED OR UNFINISHED";}
+        else if(request==StudioState::Profile&&s.profileReady&&s.profileTake==t.name){}
+        else if(request==StudioState::Profile&&f&&parseProfile(text.str(),loaded)){stopProfiler();s.profile=std::move(loaded);s.profileReady=true;s.profileTake=t.name;s.profileError.clear();}
+        else startProfiler(t.name,folder);
+      }
+      uiDirty=true;
+    }else if(request==StudioState::Plan){
+      if(s.cardReady&&s.take<int(s.takes.size())){
+        const auto&t=s.takes[s.take];
+        if(s.planReady&&s.planTake==t.name)refreshTakeFiles();
+        else{s.planReady=false;s.request=StudioState::Profile;}   // the profile first; the plan follows it
+      }
+      uiDirty=true;
+    }else if(request==StudioState::RenderMaster){
+      auto folder=takeFolder();
+      if(!folder.empty()&&s.planReady){
+        if(player.active())player.stop();
+        int next;numbered(folder,"master-",next);int r;std::string remix=numbered(folder,"remix-",r);
+        std::string in=folder+"/"+(s.plan.source&&!remix.empty()?remix:std::string("mix.wav")),name="master-"+std::to_string(next);
+        auto plan=s.plan;s.rendering=true;
+        startJob("MASTERING",[in,folder,name,plan](std::atomic<float>&pr,std::atomic<bool>&stop,std::string&why){
+          MasterReport rep;
+          if(!renderMaster(in,folder+"/"+name+".wav",folder+"/master-work.tmp",plan,rep,&pr,&stop,why))return false;
+          if(FILE*f=fopen((folder+"/"+name+".txt").c_str(),"w")){auto t=masterText(plan,rep);fwrite(t.data(),1,t.size(),f);fclose(f);}
+          return true;
+        },[&,name](bool ok,const std::string&why){
+          auto&st=studioState();st.rendering=false;bool play=st.playAfterRender;st.playAfterRender=false;
+          if(ok){
+            refreshTakeFiles();std::string e2;
+            if(play&&!st.latestMaster.empty()){st.abMaster=true;if(!player.start(takeFolder()+"/"+st.latestMaster,e2,0,1.f))tell(e2);}
+            else tell("MASTER "+name.substr(7)+" READY",1600);
+          }else tell("MASTER FAILED",2000);
+        });
+      }
+    }else if(request==StudioState::PlayMaster||request==StudioState::SwitchAB||request==StudioState::PlayRemix){
+      auto folder=takeFolder();
+      if(!folder.empty()){
+        // The master always plays at its own level; the raw take is brought to the master's
+        // loudness for A/B (at most +12 dB), so the comparison is about the sound, not the level.
+        float raw=s.profileReady?s.profile.integrated:-14;
+        auto gainOf=[&](bool master){return master?1.f:std::pow(10.f,std::min(12.f,s.masterLoudness-raw)/20.f);};
+        if(request==StudioState::PlayRemix){
+          if(player.active())player.stop();
+          else if(s.latestRemix.empty())tell("NO REMIX");
+          else if(!player.start(folder+"/"+s.latestRemix,why))tell(why);
+        }else if(request==StudioState::PlayMaster){
+          if(player.active())player.stop();
+          else if(s.planReady&&(s.latestMaster.empty()||masterSignature(s.plan)!=s.masterSignature)){
+            // The settings on screen have not been rendered yet: render them, then play.
+            s.playAfterRender=true;s.request=StudioState::RenderMaster;
+          }else{
+            s.abMaster=!s.latestMaster.empty();
+            if(!s.abMaster)tell("RAW TAKE");
+            if(!player.start(folder+"/"+(s.abMaster?s.latestMaster:std::string("mix.wav")),why,0,1.f))tell(why);
+          }
+        }else if(player.active()&&!s.latestMaster.empty()&&s.profileReady){
+          uint64_t at=player.frame();s.abMaster=!s.abMaster;
+          if(!player.start(folder+"/"+(s.abMaster?s.latestMaster:std::string("mix.wav")),why,at,gainOf(s.abMaster)))tell(why);
+        }else if(s.latestMaster.empty())tell("NO MASTER");
+      }
+      uiDirty=true;
+    }else if(request==StudioState::Stems){
+      auto folder=takeFolder();
+      if(!folder.empty()){
+        std::vector<StudioState::Stem> list;std::error_code ec;
+        for(auto&e:std::filesystem::directory_iterator(folder,ec)){auto n=e.path().filename().string();
+          if(n.rfind("stem-",0)==0&&n.size()>12&&n.substr(n.size()-4)==".wav"){
+            StudioState::Stem st;st.file=n;std::string base=n.substr(8,n.size()-12);
+            for(auto&c:base)c=c=='-'?' ':char(std::toupper((unsigned char)c));
+            if(base.rfind("CHANNEL ",0)==0)base="CH "+base.substr(8);
+            st.name=base;list.push_back(st);}}
+        std::sort(list.begin(),list.end(),[](const auto&a,const auto&b){return a.file<b.file;});
+        bool same=s.stemsTake==s.takes[s.take].name&&list.size()==s.stemMix.size();
+        if(!same){s.stemMix=list;s.stem=0;s.mixRow=0;s.stemsTake=s.takes[s.take].name;}
+        refreshTakeFiles();
+      }
+      uiDirty=true;
+    }else if(request==StudioState::RenderRemix){
+      auto folder=takeFolder();
+      if(!folder.empty()&&!s.stemMix.empty()){
+        if(player.active())player.stop();
+        int next;numbered(folder,"remix-",next);std::string name="remix-"+std::to_string(next);auto stems=s.stemMix;
+        startJob("REMIXING",[folder,name,stems](std::atomic<float>&pr,std::atomic<bool>&stop,std::string&why){
+          std::vector<std::unique_ptr<StudioWavReader>> in;uint64_t frames=0;
+          for(auto&st:stems){in.push_back(std::make_unique<StudioWavReader>());if(!in.back()->open(folder+"/"+st.file,why))return false;frames=std::max(frames,in.back()->frames());}
+          StudioWavWriter out;if(!out.open(folder+"/"+name+".wav",32,why))return false;
+          constexpr size_t Chunk=8192;std::vector<float> sum(Chunk*2),buf(Chunk*2);uint64_t done=0;
+          while(done<frames){
+            if(stop){out.close();std::filesystem::remove(folder+"/"+name+".wav");why="CANCELLED";return false;}
+            size_t n=size_t(std::min<uint64_t>(Chunk,frames-done));std::fill(sum.begin(),sum.begin()+long(n*2),0.f);
+            for(size_t k=0;k<in.size();k++){
+              in[k]->read(buf.data(),n);
+              float g=stems[k].volOn?std::pow(10.f,stems[k].vol/20):1.f,gl=g,gr=g;
+              if(stems[k].panOn){float a=(stems[k].pan+1)*0.785398f;gl*=std::cos(a)*1.414214f;gr*=std::sin(a)*1.414214f;}
+              for(size_t i=0;i<n;i++){sum[i*2]+=buf[i*2]*gl;sum[i*2+1]+=buf[i*2+1]*gr;}
+            }
+            if(!out.write(sum.data(),n)){why="CARD WRITE FAILED";return false;}
+            done+=n;pr=float(double(done)/double(frames));
+          }
+          if(!out.close()){why="CARD WRITE FAILED";return false;}
+          if(FILE*f=fopen((folder+"/"+name+".txt").c_str(),"w")){fprintf(f,"STUDIO REMIX 1\n");for(auto&st:stems)fprintf(f,"stem=%s|vol=%s|pan=%s\n",st.file.c_str(),st.volOn?std::to_string(st.vol).c_str():"as recorded",st.panOn?std::to_string(st.pan).c_str():"as recorded");fclose(f);}
+          return true;
+        },[&,name](bool ok,const std::string&why){if(ok){refreshTakeFiles();tell("REMIX "+name.substr(6)+" READY",1600);}else tell("REMIX FAILED",2000);});
+      }
+    }else if(request==StudioState::Export){
+      auto folder=takeFolder();
+      if(!folder.empty()){
+        int next;std::string master=numbered(folder,"master-",next),remix=numbered(folder,"remix-",next);
+        std::vector<std::pair<std::string,std::string>> files;   // source, export name part
+        if(s.exportWhat==0){if(master.empty()){tell("NO MASTER YET");return;}files.push_back({master,master.substr(0,master.size()-4)});}
+        else if(s.exportWhat==1)files.push_back({"mix.wav","mix"});
+        else if(s.exportWhat==2){if(remix.empty()){tell("NO REMIX YET");return;}files.push_back({remix,remix.substr(0,remix.size()-4)});}
+        else{std::error_code ec;for(auto&e:std::filesystem::directory_iterator(folder,ec)){auto n=e.path().filename().string();if(n.rfind("stem-",0)==0&&n.substr(n.size()-4)==".wav")files.push_back({n,n.substr(0,n.size()-4)});}
+          std::sort(files.begin(),files.end());if(files.empty()){tell("THIS TAKE HAS NO STEMS");return;}}
+        int bits=s.exportBits;std::string take=s.takes[s.take].name;
+        startJob("EXPORTING",[folder,files,bits,take](std::atomic<float>&pr,std::atomic<bool>&stop,std::string&why){
+          std::error_code ec;auto dir=folder+"/EXPORT";std::filesystem::create_directories(dir,ec);
+          for(size_t i=0;i<files.size();i++){
+            StudioWavReader in;if(!in.open(folder+"/"+files[i].first,why))return false;
+            std::string base=dir+"/"+take+"-"+files[i].second+"-"+std::to_string(bits),path=base+".wav";
+            for(int k=2;std::filesystem::exists(path);k++)path=base+"-"+std::to_string(k)+".wav";
+            StudioWavWriter out;if(!out.open(path,bits,why))return false;
+            std::vector<float> buf(16384);uint64_t done=0;
+            while(size_t n=in.read(buf.data(),8192)){
+              if(stop){out.close();std::filesystem::remove(path);why="CANCELLED";return false;}
+              if(!out.write(buf.data(),n)){why="CARD WRITE FAILED";return false;}
+              done+=n;pr=float((double(i)+double(done)/double(std::max<uint64_t>(1,in.frames())))/double(files.size()));
+            }
+            if(!out.close()){why="CARD WRITE FAILED";return false;}
+          }
+          return true;
+        },[&,n=files.size(),take](bool ok,const std::string&why){
+          auto&st=studioState();st.exportStatus=ok?"EXPORTED":"EXPORT FAILED";(void)n;(void)why;
+          tell(st.exportStatus,1600);
+        });
+      }
+    }else if(request==StudioState::DriveOn){
+      if(recorder.armed()||recorder.busy())tell("RECORDER ARMED",1600);
+      else{
+        if(player.active())player.stop();
+        if(usbDriveInsert(why)){s.drive=true;studioRefresh();tell("USB DRIVE ON",1600);}
+        else{studioRefresh();tell(why,2200);}
+      }
+    }else if(request==StudioState::DriveOff){
+      if(usbDriveEject(why)){s.drive=false;studioRefresh();tell("CARD BACK ON THE BRICK",1800);}else tell(why,2400);
+    }else if(request==StudioState::Audition){
+      if(player.active())player.stop();
+      else if(s.cardReady&&s.take<int(s.takes.size())){
+        const auto&t=s.takes[s.take];
+        if(t.damaged)tell("DAMAGED TAKE");
+        else if(!player.start((std::filesystem::path(studioSessionFolder(studioCard,s.activeSession))/t.name/"mix.wav").string(),why))tell(why);
+      }
+      uiDirty=true;
+    }
+  };
 #ifdef AMALTHEA_BRICK
   // Battery charge from the AXP2202 fuel gauge, read on the UI thread every 20 s.
   auto pollBattery=[&]{
@@ -844,6 +1178,47 @@ int main(int argc, char **argv) {
       }
     }
 #endif
+    studioWork();
+    // ---- Bluetooth MIDI
+    {
+      auto &b=editor.bluetooth;
+      if(b.enabled!=bluetoothApplied.enabled)bluetooth.enable(b.enabled);
+      if(b.remembered!=bluetoothApplied.remembered&&!b.remembered.empty())bluetooth.remember(b.remembered,b.rememberedType);
+      bluetoothApplied=b;
+      if(b!=bluetoothSaved){if(!saveBluetoothSettings(b,bluetoothPath,err)){editor.say(err);noticeUntil=now+std::chrono::seconds(2);}bluetoothSaved=b;}
+      if(editor.bluetoothCommand.serial!=bluetoothDone){
+        bluetoothDone=editor.bluetoothCommand.serial;const auto &c=editor.bluetoothCommand;
+        if(c.connect)bluetooth.connect(c.address,c.type);else bluetooth.disconnect(c.address);
+      }
+      bluetooth.scan(b.enabled&&editor.page==Page::Bluetooth);
+      if(now>=bluetoothAt){
+        bluetoothAt=now+std::chrono::milliseconds(100);
+        auto st=bluetooth.status();
+        if(st.serial!=bluetoothShown){
+          bluetoothShown=st.serial;auto &v=editor.bluetoothView;
+          v.power=BluetoothView::Power(int(st.power));v.failure=st.failure;v.devices.clear();
+          for(auto &d:st.found)v.devices.push_back({d.name,d.address,d.addressType,d.connected,d.connecting,false});
+          for(auto &l:st.links)if(!l.central)v.devices.push_back({l.name,l.address,1,true,false,true});
+          if(editor.page==Page::Bluetooth||editor.page==Page::Device)uiDirty=true;
+        }
+      }
+      // Incoming notes play the selected track; an incoming clock leads the tracker (tempo, start, stop).
+      const bool tracker=!editor.inAppliance()&&editor.page!=Page::Appliances;
+      midiPort.liveTrack=tracker?editor.track:-1;
+      int follow=0;float incoming=midiPort.clockBpm.load();
+      if(b.followClock&&incoming>0)follow=std::abs(incoming-float(editor.externalBpm))<.75f&&editor.externalBpm?editor.externalBpm:std::clamp(int(std::lround(incoming)),20,300);
+      if(follow!=editor.externalBpm){editor.externalBpm=follow;syncNeeded=uiDirty=true;}
+      uint32_t starts=midiPort.starts.load(),stops=midiPort.stops.load();
+      if(starts!=midiStarts||stops!=midiStops){
+        if(b.followClock&&tracker){
+          if(starts!=midiStarts&&!editor.playing){editor.playing=true;syncNeeded=uiDirty=true;}
+          if(stops!=midiStops&&editor.playing){editor.playing=false;syncNeeded=uiDirty=true;}
+        }
+        midiStarts=starts;midiStops=stops;
+      }
+      midiPort.clockOut=b.clockOut&&!editor.externalBpm;   // (never echo a clock the tracker follows)
+      midiPort.notesOut=b.notesOut;
+    }
     if(editor.inLifeblood()){
       // FM1 inputs: a stereo firmware is one IN; separate tracks (6, or 3) are track inputs.
       int usb=audio.stats.usbState.load(),channels=audio.stats.usbChannels.load();
@@ -868,7 +1243,8 @@ int main(int argc, char **argv) {
       uiDirty=syncNeeded=true;
     }
     if(syncNeeded&&!editor.inAppliance()&&editor.queuedPattern>=0&&!editor.queueSubmitted){
-      editor.queueSubmitted=audio.submit(*editor.queuedProject,true,-1,nullptr,&editor.device,false,
+      auto queued=*editor.queuedProject;if(editor.externalBpm>0)queued.bpm=uint16_t(editor.externalBpm);
+      editor.queueSubmitted=audio.submit(queued,true,-1,nullptr,&editor.device,false,
         PatternSync{editor.queuedGeneration,true,false,editor.sessionDefaults.quantize});
     }
     if(syncNeeded&&!editor.inAppliance()&&(editor.queuedPattern<0||editor.queueSubmitted)){
@@ -881,13 +1257,13 @@ int main(int argc, char **argv) {
       }
     }
     if(savePending && now>=saveAt) {
-      bool saved=savingLifeblood?saveLifeblood(*editor.lifeblood,lifebloodPath(lifebloodBankRoot,saveSlot),err):savingFx?saveFxRack(*editor.fxRack,fxSessionPath(fxBankRoot,saveSlot),err):sessionBank.save(saveSlot,editor,err);
+      bool saved=savingStudio?studioSave(saveSlot,err):savingLifeblood?saveLifeblood(*editor.lifeblood,lifebloodPath(lifebloodBankRoot,saveSlot),err):savingFx?saveFxRack(*editor.fxRack,fxSessionPath(fxBankRoot,saveSlot),err):sessionBank.save(saveSlot,editor,err);
       if(saved) {
-        editor.dirty=false;if(savingLifeblood){editor.lbActiveSession=saveSlot;editor.lbSessionState=scanLifeblood(lifebloodBankRoot);}else if(savingFx){editor.fxActiveSession=saveSlot;editor.fxSessionState=scanFxSessions(fxBankRoot);}else {editor.activeSession=saveSlot;editor.sessionState=sessionBank.scan();}
-        editor.status=savingLifeblood?(editor.lifeblood->activeSnapshot>=0&&editor.page==Page::LifebloodSnapshots?"SNAPSHOT "+std::to_string(editor.lifeblood->activeSnapshot+1)+" STORED IN SESSION "+std::to_string(saveSlot+1):"LIFEBLOOD SESSION "+std::to_string(saveSlot+1)+" SAVED"):savingPattern?"PATTERN "+std::to_string(editor.patternSlot+1)+" SAVED":"SESSION "+std::to_string(saveSlot+1)+" SAVED";
+        editor.dirty=false;if(savingStudio){}else if(savingLifeblood){editor.lbActiveSession=saveSlot;editor.lbSessionState=scanLifeblood(lifebloodBankRoot);}else if(savingFx){editor.fxActiveSession=saveSlot;editor.fxSessionState=scanFxSessions(fxBankRoot);}else {editor.activeSession=saveSlot;editor.sessionState=sessionBank.scan();}
+        editor.status=savingStudio?"RECORDER SESSION "+std::to_string(saveSlot+1)+" SAVED":savingLifeblood?(editor.lifeblood->activeSnapshot>=0&&editor.page==Page::LifebloodSnapshots?"SNAPSHOT "+std::to_string(editor.lifeblood->activeSnapshot+1)+" STORED IN SESSION "+std::to_string(saveSlot+1):"LIFEBLOOD SESSION "+std::to_string(saveSlot+1)+" SAVED"):savingPattern?"PATTERN "+std::to_string(editor.patternSlot+1)+" SAVED":"SESSION "+std::to_string(saveSlot+1)+" SAVED";
       } else editor.status="SAVE FAILED: "+err;
       editor.say(editor.status);
-      savePending=false;savingPattern=false;savingFx=false;savingLifeblood=false;
+      savePending=false;savingPattern=false;savingFx=false;savingLifeblood=false;savingStudio=false;
       if(exitAfterSave){
         exitAfterSave=false;
         if(saved)editor.leaveAppliance();
@@ -952,8 +1328,10 @@ int main(int argc, char **argv) {
 #endif
     std::this_thread::sleep_for(std::chrono::milliseconds(4));
   }
+  stopProfiler();
+  if(job.thread.joinable()){job.cancel=true;job.thread.join();}
   if(savePending) {
-    bool saved=savingLifeblood?saveLifeblood(*editor.lifeblood,lifebloodPath(lifebloodBankRoot,saveSlot),err):savingFx?saveFxRack(*editor.fxRack,fxSessionPath(fxBankRoot,saveSlot),err):sessionBank.save(saveSlot,editor,err);
+    bool saved=savingStudio?studioSave(saveSlot,err):savingLifeblood?saveLifeblood(*editor.lifeblood,lifebloodPath(lifebloodBankRoot,saveSlot),err):savingFx?saveFxRack(*editor.fxRack,fxSessionPath(fxBankRoot,saveSlot),err):sessionBank.save(saveSlot,editor,err);
     if(!saved)fprintf(stderr,"%s\n",err.c_str());
   }
 #ifndef AMALTHEA_BRICK

@@ -1,6 +1,6 @@
 # Amalthea manual
 
-Build 56. Everything the TRIMUI Brick does under Amalthea. To install, see [the installation guide](README.md#installing).
+Build 71. Everything the TRIMUI Brick does under Amalthea. To install, see [the installation guide](README.md#installing).
 
 ## The Brick under Amalthea
 
@@ -28,8 +28,10 @@ Amalthea names the Brick's buttons by what they do. The same names are used thro
 
 ### Starting, leaving and switching off
 
-Power on: after the boot logo, the Amalthea home screen offers **TRACKER**, **FX RACK** and **LIFEBLOOD**. Choose one
-with the cross and press **Enter**. The battery charge is shown top right (red at 15 % or less, a bolt while charging).
+Power on: after the boot logo, the home screen, **AMALTHEA STUDIO**, shows the four appliances as cards, two per
+row: **TRACKER** and **FX RACK**, **LIFEBLOOD** and **RECORDER**. Left / right move within a row, up / down between
+the rows; **Enter** opens the selected one. The battery charge is shown top right (red at 15 % or less, a bolt while
+charging).
 
 Every appliance **starts blank and stopped**. Nothing is recalled automatically and nothing is saved behind your
 back: you load and save sessions yourself, from the bank pages.
@@ -47,37 +49,38 @@ progress finishes before the Brick shuts down.
 The volume keys set the output level; a bar shows it for 1.5 s in every appliance. Output goes to the
 headphone jack and the speaker as on the stock system.
 
-**USB audio out.** While the USB-C port is not hosting an FM-1 (that is, outside FX RACK and LIFEBLOOD's capture),
+**USB audio out.** While the USB-C port is not hosting a USB device (that is, outside FX RACK, LIFEBLOOD's capture
+and the RECORDER's USB DIRECT),
 the Brick presents itself to a connected computer or phone as a class-compliant audio input, *Amalthea Audio*
 (stereo, 44.1 kHz, 16-bit): record the instrument's mix with any audio software, no driver needed. It carries
 the mix before the volume keys, like a line output.
 
 ## TRACKER
 
-A twelve-track generative tracker. Each track is a pattern of up to 16 steps in five columns, each column with its
+A twelve-track generative tracker. Each track is a pattern of up to 16 steps in six columns, each column with its
 own length, clock and direction; each track has fifteen instrument slots, one synthesis engine each, and plays
 through two insert effects and the master chain.
 
 ### The pattern page
 
 The page shows the current track (its number large, top right, in the track's colour), 16 rows (or 8 larger
-rows) and five columns:
+rows) and six columns of equal width:
 
 | Column | Holds |
 | --- | --- |
 | NOTE | A pitch (in the session's scale), OFF or TIE; plus length, pan, volume and the sends, each with its own condition |
-| MOD | Empty (`---`), an OFFSET for that row's note (`+02`), a TRANSPOSE from that row on (`T+2`) or RANDOM (`RND`) |
 | INST | The instrument slot for that row (`--` follows the track's instrument) |
+| MOD1 / MOD2 | A modifier: empty (`---`), OFFSET (`+02`), TRANSPOSE (`T+2`), RANDOM (`RND`), SHUFFLE (`SHF`), CHORD or ARP |
 | FX1 / FX2 | An insert effect and its dry/wet mix, with a LENGTH in steps, RANDOM and their conditions |
 
 | To | Do this |
 | --- | --- |
 | Move | Cross |
 | Previous / next track | F1 / F2 (a full-screen banner names the track) |
-| Edit a cell | Enter; left / right select a field of the tab (its value, then its CONDITION), up / down change it; Enter commits, Back cancels |
-| Browse the cell's tabs while editing | F1 / F2 (two tabs visible at a time; CONDITION stays selected if it was) |
+| Edit a cell | Enter; left / right select a field of the tab, up / down change it; Enter commits, Back cancels |
+| Browse the cell's tabs while editing | F1 / F2 (two tabs visible at a time) |
 | Choose an effect while editing FX1 / FX2 | Up / down on EFFECT (a large name overlay appears); DRY/WET sets the mix |
-| Choose OFFSET, TRANSPOSE, RANDOM or empty while editing MOD | Up / down on TYPE; SEMITONES (−24 to +24) |
+| Choose the modifier while editing MOD1 / MOD2 | Up / down on TYPE: OFFSET, TRANSPOSE, RANDOM, SHUFFLE, CHORD, ARP or empty |
 | Transpose the whole track an octave | Shift + up / down |
 | Clear the whole track | Shift + B |
 | ERASE mode | Shift + Enter; move anywhere, Enter clears the cell; Shift + Enter or Back leaves |
@@ -86,6 +89,7 @@ rows) and five columns:
 | Play / stop | Play |
 | Track settings | B |
 | Column settings | A |
+| Arm / disarm the recorder | Shift + A (see [RECORDER](#recorder)) |
 | PERFORMANCE mode | Y (F1 leaves it) |
 | Master effects | Shift + Y |
 | Dashboard | Shift + Back |
@@ -100,32 +104,80 @@ track's own value (TRACK); up from TRACK starts at the track's value. Step volum
 note's PAN, VOLUME and sends hold from its start until the next note plays, and track level and pan glide over
 5 ms, so panning consecutive notes apart does not click.
 
+**INST tabs:** the slot, then its CONDITION on a tab of its own.
+
 **FX tabs:** EFFECT with its DRY/WET MIX (0 % dry, 100 % fully processed; a newly chosen effect starts at 50 %),
 LENGTH (1–64 steps: the effect stays on its slot over the following rows, empty rows keep it running, a new effect
 row replaces it) and RANDOM (YES / NO): with YES the effect takes a newly drawn set of its own parameters every time
 the step plays, never the same draw twice in a row, while its mix stays as set; a small square marks the cell. Each
-tab has its own CONDITION. Effects with memory (reverbs, delays, granular, resonators) ring out on their own when
+of the three is followed by a tab with its own CONDITION. Effects with memory (reverbs, delays, granular, resonators) ring out on their own when
 they end or are replaced. No effect can feed itself into a runaway: every insert stays within reach of a fading
 memory of its input, so tails always die away.
 
 **Conditions** A:B make a parameter act on cycle A of every B cycles of its own column, from 1:1 to 8:8
 (36 choices). Every parameter of a step has its own condition, independent of the others: a parameter whose
 condition is not met that cycle plays as if unset (a lock takes the track's value, LENGTH is one step, RANDOM is
-NO), and no note or effect plays when its own condition is not met. INST and MOD keep one condition each: INST
-chooses the slot or the track default; an inactive OFFSET adds nothing, and an inactive TRANSPOSE leaves the
-transposition as it was on that cycle.
+NO), and no note or effect plays when its own condition is not met. INST and each MOD cell keep one condition
+each: INST chooses the slot or the track default; an inactive OFFSET adds nothing, and an inactive TRANSPOSE
+leaves the transposition as it was on that cycle. Dialling a condition shows its value in the large overlay,
+named after its parameter (`PAN CONDITION`, `FX 1 LENGTH CONDITION` ...).
 
-**MOD.** Every MOD cell starts empty. An **OFFSET** shifts only its own row's note. A **TRANSPOSE** shifts every
-note from its row to the end of the MOD column's cycle, or until the next TRANSPOSE (`T+0` returns to the written
-notes); offsets are added on top, so `+02` under `T+1` plays three semitones up. Each MOD cycle starts
-untransposed: a TRANSPOSE on step 1 transposes the whole sequence, one on step 9 only what follows it, and a
-TRANSPOSE with condition 1:2 transposes every other cycle while the others play as written. Up / down on an
-empty cell makes an OFFSET. Sessions from before build 38 load their `+00` cells as empty.
+**MOD.** MOD1 and MOD2 are two independent modifier columns, each with its own length, clock, direction and
+conditions, and each holding every type. Every MOD cell starts empty; up / down on an empty cell makes an OFFSET.
+The cell's tabs hold its values, and its CONDITION is always on the last tab:
+
+| Type | Tabs before CONDITION |
+| --- | --- |
+| OFFSET | TYPE / SEMITONES / REPEATS |
+| TRANSPOSE | TYPE / SEMITONES |
+| RANDOM | TYPE; TARGETS |
+| SHUFFLE | TYPE / RECIPE; RHYTHM; TONE; SENDS |
+| CHORD | TYPE / FORM / DEGREE |
+| ARP | TYPE / MODE / REPEATS; ARP; NOTES |
+
+An **OFFSET** shifts only its own row's note. A **TRANSPOSE** shifts every note from its row to the end of the MOD
+column's cycle, or until the next TRANSPOSE (`T+0` returns to the written notes); offsets are added on top, so
+`+02` under `T+1` plays three semitones up. Each MOD cycle starts untransposed: a TRANSPOSE on step 1 transposes
+the whole sequence, one on step 9 only what follows it, and a TRANSPOSE with condition 1:2 transposes every other
+cycle while the others play as written. Sessions from before build 38 load their `+00` cells as empty.
+
+**REPEATS** (1–16, on OFFSET and ARP): once the cell's condition is met, it plays that many column cycles in a
+row; REPEATS 2 on 1:4 plays cycles 1 and 2 of every four.
 
 A **RANDOM** cell (`RND`) redraws parameters of its row's note each time it is applied. Its TARGETS tab chooses
 them: ANY (the default: one of NOTE, LENGTH, PAN, VOLUME and the sends, drawn afresh each time) or up to three
 named parameters, all redrawn each time. A random NOTE stays in the session's scale and root, within an octave of
 the written note.
+
+A **SHUFFLE** cell (`SHF`) breaks, shuffles and flams the NOTE column. With its condition met it holds from its row
+to the end of the MOD column's cycle (a later SHUFFLE starts a new draw): on step 1 with 4:4 it makes a fill every
+fourth cycle, on step 13 it breaks the last beat. Nothing is written into the steps.
+
+- **RECIPE** sets how the steps are replayed: ANY (the default: a new one each time it starts, never the same twice
+  running), AS WRITTEN, REPEAT (a window of 1, 2, 4 or 8 steps), HALF TIME, DOUBLE, REVERSE (windows of 4 or 8),
+  CHOP (the beats swapped, the first in place), ROLL (as written, rolling ratchets) and TRADE (another track's
+  rhythm, steps, lengths and locks, on this track's sound and notes).
+- **RHYTHM**, **TONE** and **SENDS** hold depths, each OFF to 100 % in fives: how often and how far each step played
+  is varied. RHYTHM: RATCHET (2 to 4 strikes in the step), FLAM (a soft grace strike 25 ms ahead), GAP (silent
+  steps, never the first), LENGTH. TONE: NOTE (octave leaps and notes of the scale within a fifth), TONE (one of
+  three variations of the step's sound), VOLUME (accents on the beat), PAN. SENDS: throws on DELAY, REVERB,
+  ABRASION, CORROSION and MODULATION. A new cell starts with RATCHET 30 %, FLAM 20 % and VOLUME 30 %.
+- Hold X on RECIPE or a depth draws it anew.
+
+A **CHORD** cell plays its row's note as a triad of the session's scale, each note a voice of its own; the
+quality (major, minor, diminished) is the scale's. **FORM**: TRIAD, INV 1, INV 2, OPEN, OPEN INV 1, OPEN INV 2,
+SUS2, SUS4, FOURTHS, FIFTHS, POWER, CLUSTER, LOW ROOT. **DEGREE** (I–VII) builds it on that degree of the scale
+above the note. SHUFFLE ratchets and flams strike the whole chord.
+
+An **ARP** cell, its condition met, plays an arpeggio rooted on its row's note (or the track's last) for LENGTH
+NOTE steps. A note written inside the span moves it, a note-off ends it. **MODE**: UP, DOWN, UP DOWN, DOWN UP, UP
+DOWN + (the ends twice), RANDOM (never twice running), WALK, CONVERGE, DIVERGE, PINKY, THUMB, SKIP, STUTTER. The
+**ARP** tab: RATE (1/4 to 4X notes a step), LENGTH (1–64 steps), RANGE (1–4 octaves), GATE. The **NOTES** tab:
+FORM (the note alone or any chord form), DENSITY (the chance each note plays), OCT RND, BASS (every 2 to 8 notes
+the lowest an octave down).
+
+**Two MOD columns on one row:** their OFFSETs add up, as do their TRANSPOSEs, and both RANDOMs draw. A track plays
+one CHORD, one SHUFFLE and one ARP at a time; when both columns start one, MOD2's wins.
 
 ### PERFORMANCE mode (Y)
 
@@ -174,14 +226,12 @@ sessions.
 
 Up / down selects a row, left / right changes it, F1 / F2 switches tracks.
 
+- **INSTRUMENT**: the track's default slot, 1–15.
 - **LENGTH** 1–16 steps (shortening keeps the hidden notes).
 - **CLOCK** 1/8, 1/4, 1/2, 1×, 2×, 4× of the session's sixteenth-note clock.
 - **DIRECTION**: forward, reverse, ping-pong, pendulum, odd-even, rocking, cascade, pairs, blocks reverse, blocks
   retro, converge, diverge, double, stride, drunk, meander, shuffle, random, fragments.
-- **INSTRUMENT** (the default slot, 1–15) and **ENGINE** (replace that slot's engine on this track).
 - **VOLUME**, **PAN** and the sends in chain order: ABRASION, CORROSION, MODULATION, DELAY, REVERB.
-- Three macro profiles (ABRASION, CORROSION, MODULATION): SOURCE MASTER follows the shared master settings;
-  editing makes a local TRACK profile; left on SOURCE returns to MASTER.
 
 ### Column settings (A)
 
@@ -257,8 +307,9 @@ save.
 ### Dashboard (Shift + Back)
 
 Five tiles: TRACK, MIXER, MASTER FX, INSERT FX and DEVICE. INSERT FX lists the processors: switching one off
-bypasses it on every track (without deleting it) and keeps it out of the draws. DEVICE sets the screen brightness.
-Both are device preferences, kept apart from sessions.
+bypasses it on every track (without deleting it) and keeps it out of the draws. DEVICE has two rows (Up / Down):
+BRIGHTNESS (Left / Right) and BLUETOOTH (Enter opens [Bluetooth MIDI](#bluetooth-midi)). All of these are device
+preferences, kept apart from sessions.
 
 ## FX RACK
 
@@ -269,7 +320,8 @@ runs each through two insert slots, every slot with its own 16-step sequencer of
 
 The Brick has one USB-C port. Open FX RACK first, with the computer (if any) still connected; the screen says
 USB: UNPLUG LAPTOP. Unplug it: after three seconds the port switches to host mode and powers the FM-1. Connect
-the FM-1 (after five seconds). To reconnect a computer, leave FX RACK first (FUNC then Shift).
+the FM-1 (after five seconds). To reconnect a computer, leave FX RACK first (FUNC then Shift). FX RACK and
+LIFEBLOOD do not open while the RECORDER's USB DRIVE is on (USB DRIVE IS ON).
 
 Each FM-1 firmware gives its own strips: Bigorna, Tonitor and Lilliput send six mono tracks, Norilsk three; a
 firmware in stereo mode gives one stereo strip. MIDI clock from the FM-1 (Bigorna sends it) drives tempo and
@@ -286,6 +338,7 @@ only above −0.2 dBFS.
 | New effect type with new parameters, this slot only | Hold X on FX1 / FX2 |
 | Same effect, new parameters | Shift + hold X on FX1 / FX2 |
 | Play / stop the internal transport | Play |
+| Arm / disarm the recorder | Shift + A (see [RECORDER](#recorder)) |
 | FX RACK sessions (64) | Bank |
 | Back / rack | Back / Home |
 
@@ -324,9 +377,9 @@ vessels between them and corpuscles travelling along the flow. It starts with IN
 | Enter | Open the node | — |
 | Play | Bypass: crossfade to the dry input and back | same |
 | Bank / Shift + Bank | Snapshots (32) / sessions (64) | same |
-| Shift + A | Session settings | same |
+| Shift + A | Arm / disarm the recorder (see [RECORDER](#recorder)) | same |
 
-**Session settings** have three tabs, two shown at a time: GENERAL, COMP and EQ (F1 / F2 move between them; up /
+**Session settings** open with Enter in the session bank (Shift + Bank). They have three tabs, two shown at a time: GENERAL, COMP and EQ (F1 / F2 move between them; up /
 down choose a row, left / right change it, Shift for coarse steps).
 
 GENERAL: TEMPO (while the FM-1's clock is locked it shows `EXT` and the FM-1's tempo, and cannot be dialled); PATH,
@@ -385,6 +438,152 @@ state BIGORNA sends (the FM-1's USB tracks are taken before its sends), and the 
 LIFEBLOOD is then the FM-1's own mix. Every insert, and the whole network, is
 loudness-matched to its input: engaging it changes the sound, not the level.
 
+## RECORDER
+
+Records the other appliances and external USB audio devices, then measures, masters, remixes and exports the
+takes. Takes are always recorded raw, as 32-bit float WAV at 44.1 kHz on the SD card, so nothing clips before
+mastering; mastering works afterwards, on the file, and never changes the take. Design and measurements:
+[app/docs/STUDIO.md](app/docs/STUDIO.md) (the appliance was first called STUDIO).
+
+### Recording (Shift + A)
+
+Recording happens where the music is: **Shift + A** in TRACKER, FX RACK or LIFEBLOOD arms the recorder without
+leaving the appliance.
+
+- A red frame surrounds the screen (dim while armed, solid while a take runs), with a pill at the bottom: ARMED,
+  REC and the take's time, or TAIL. A `!` after the time marks a dropout.
+- **Play** starts a take on the first sample of the transport start; arming while the transport runs starts it at
+  once.
+- After **Stop** the take runs on until the output stays below −90 dBFS for 1 s, so reverb and delay tails are kept,
+  up to the TAIL LIMIT. Play during the tail ends that take and starts the next. The recorder stays armed between
+  takes.
+- **Shift + A** again disarms it; a take in progress ends at once and is kept. Leaving the appliance disarms it.
+- FX RACK records by its own transport, or by the FM-1's MIDI transport while it sends clock. LIFEBLOOD (where Play
+  is the bypass) follows the FM-1's transport while it sends clock; without clock, arming starts the take at once
+  and Shift + A ends it.
+- Takes go into the loaded RECORDER session or, with none loaded, into **RECORDINGS**.
+
+| Source | Mix | Stems (with + STEMS) |
+| --- | --- | --- |
+| TRACKER | The output, as heard | Each track holding notes, after its own effects and before the master effects |
+| FX RACK | The rack output | Each channel, after its inserts |
+| LIFEBLOOD | The network output | IN (dry) and OUT, each stereo |
+| USB DIRECT | The device's channels summed | Each channel the device advertises |
+
+**USB DIRECT.** In RECORDER, **Shift + A** records an external USB audio device as it is, with no appliance in
+front of it. The bottom port becomes a USB host, as for FX RACK: the header says UNPLUG THE COMPUTER, THEN CONNECT
+THE DEVICE, then names the device and its channels. The take follows the device's MIDI transport while it sends
+clock; otherwise it starts on arming and Shift + A ends it. USB DIRECT is refused while USB DRIVE is on.
+
+### Takes and the take's workspace
+
+The header shows the session (RECORDINGS or SESSION N) and the card. TAKES lists the session's takes: number,
+source, length and `+N` stems; an orange mark is a dropout, DAMAGED a take that did not finish.
+
+| To | Do this |
+| --- | --- |
+| Select a take | Up / down (left / right jump 8) |
+| Listen / stop | Play |
+| Open the take's workspace | Enter |
+| PROFILE, MASTER, MIX, EXPORT | F1 / F2 |
+| Back to TAKES | A, or Home |
+| Sessions (64) | Bank |
+| General settings | Shift + Bank |
+| USB DIRECT | Shift + A |
+
+**PROFILE.** The first time, the take is measured in the background (about 14 s per 5 minutes) and the result kept
+beside it in `profile.txt`. The screen shows the integrated loudness in LUFS against its target, the closest
+family (NEUTRAL when none wins), the 31-band spectrum against the target curve (orange over, blue under) and up to
+four one-word chips for what to fix (MUDDY, HARSH, DULL, BASS WIDE ...) or CLEAN. Enter measures again; Play
+listens.
+
+**MASTER.** The plan comes from the profile: every move rests on a measurement. Up / down move between the rows:
+
+| Row | Does |
+| --- | --- |
+| TARGET | AUTO (from the evidence), STREAM (−14 LUFS) or LOUD (−10 LUFS), left / right; each tile shows the loudness it actually reaches |
+| WARM – BRIGHT | The character, left / right |
+| Stages | SUB, MONO, EQ, MUD, DE-ESS, AIR, WIDTH, GLUE, CLIP, LIMIT: left / right choose, Enter switches one (LIMIT stays on) |
+| MIX / REMIX | The source; shown only when a remix exists |
+| MASTER | Enter renders `master-N.wav` (24-bit, TPDF dither) and `master-N.txt`; older masters are kept |
+
+The large number at the top is the loudness the settings on screen reach: dim until they are rendered, gold once
+they are. Rendering shows a large percentage (5 minutes take about 46 s). **Play** plays the master at its own
+level, rendering the settings first if needed. **Y** switches A/B with the raw take at the same point, brought to
+the master's loudness (at most +12 dB); the RAW / MASTER tiles show which is playing. The loudness search keeps a
+floor on the peak-to-loudness ratio, so a dense take comes out quieter rather than crushed.
+
+**MIX** (takes with stems). One strip per stem, Tracker stems in their track's colour, each with a fader (−48 to
++12 dB) and a pan bar; a dim knob means as recorded. Left / right choose a strip, up / down the fader or the pan;
+Enter edits (up / down, Shift for larger steps) and Enter again ends; Y returns it to as recorded.
+**Shift + Enter** renders `remix-N.wav`; Play listens to the latest remix. The raw `mix.wav` never changes. Tracker
+stems are taken before the master effects, so a remix of them has no sends or master effects.
+
+**EXPORT.** Up / down choose a row, left / right a tile: what (MASTER, MIX, REMIX, STEMS: the latest master or
+remix) and format (24-BIT with TPDF dither, 16-BIT with TPDF dither and noise shaping); Enter on EXPORT writes the
+files into the take's `EXPORT/` folder as `TAKE-NNN-<what>-<bits>.wav`. Existing files are never overwritten.
+
+### Sessions and settings
+
+**Bank** opens the 8 × 8 bank of 64 RECORDER sessions: tap Bank loads the selected slot, hold Bank 0.8 s saves into
+it, Enter opens its settings: MIX ONLY / + STEMS (what the next takes record), LOAD and SAVE. A session holds its
+settings; its takes stay on the card. Saving RECORDINGS into an empty slot moves its takes into that session; a
+slot holding another session is refused, so nothing is overwritten. The session in use stays loaded while you
+switch appliances, so they record into it; a restart begins with RECORDINGS.
+
+**Shift + Bank** opens the general settings (up / down choose a row):
+
+- **USB DRIVE** (Enter): the SD card appears on a connected computer as an ordinary USB drive, no driver needed
+  (about 30 MB/s). Eject it on the computer, or pull the cable, and the card comes back to the Brick by itself
+  (CARD BACK ON THE BRICK); switching it off on the Brick works once the computer has let go of it. While the card
+  is on the computer, recording, FX RACK and LIFEBLOOD wait. USB DRIVE is refused while the recorder is armed.
+- **TAIL**: the TAIL LIMIT, 10, 30, 60 or 120 s (30 s at start).
+- **CARD**: the card's state; Enter checks it again.
+
+The card (FAT32 or exFAT) is mounted the first time RECORDER opens or the recorder is armed. Every take is
+flushed when it ends, and its WAV sizes are rewritten every 5 s, so a power loss keeps everything up to that
+point. On the card:
+
+```
+AMALTHEA/RECORDER/<RECORDINGS | SESSION-NN>/TAKE-NNN/
+  mix.wav, stem-NN-<name>.wav       the raw take
+  profile.txt                       the measurements
+  master-N.wav, master-N.txt        masters, with the settings they were made with
+  remix-N.wav, remix-N.txt          remixes
+  EXPORT/                           exported files
+```
+
+A card from an earlier build keeps its takes: `AMALTHEA/STUDIO/` becomes `AMALTHEA/RECORDER/` and `INBOX` becomes
+`RECORDINGS` the first time the card is read.
+
+## Bluetooth MIDI
+
+The Brick does MIDI over Bluetooth LE (BLE-MIDI) both ways, and in both roles at once: a phone, tablet or computer
+can connect to it, and it can connect to BLE-MIDI controllers.
+
+Open it from the Tracker: **Dashboard (Shift + Back) > DEVICE > BLUETOOTH**. The page has four switches (Enter
+flips one; Left is OFF, Right is ON) and, below them, the devices:
+
+| Switch | What it does |
+| --- | --- |
+| BLUETOOTH | The radio. Off by default; the setting is kept across restarts. |
+| CLOCK OUT | While the Tracker plays: MIDI clock (24 a beat), Start and Stop. Not sent while the Tracker follows a clock. |
+| NOTES OUT | Each track's notes on its own MIDI channel (track 1 on channel 1 .. track 12 on channel 12), with note offs at the end of each gate. |
+| FOLLOW CLOCK | An incoming clock sets the tempo (the header shows it as `EXT`; the session keeps its own tempo), and Start, Continue and Stop drive the transport. |
+
+- **Connecting to the Brick.** It advertises as **AMALTHEA**. On a Mac: Audio MIDI Setup > MIDI Studio >
+  Bluetooth (the Bluetooth icon), then Connect. On iOS: the Bluetooth MIDI page of your app. Once linked it is
+  listed on the page as LINKED, with its name; Enter on it disconnects it. The Brick keeps the same address, so a
+  host sees one Brick across restarts.
+- **Connecting to a controller.** With the page open, the Brick searches; BLE-MIDI devices it finds are listed.
+  Enter connects (a yellow square while linking, green and LINKED once connected). The Brick remembers that
+  controller and reconnects to it whenever it is switched on nearby. Enter on a linked controller disconnects and
+  forgets it.
+- **Playing in.** Notes from any linked device play the selected track's instrument, with velocity; a note off
+  releases it. All Notes Off and All Sound Off release every held note. Incoming notes are never sent back out.
+- **Pairing.** None to do in most cases. A controller that asks for encryption pairs by itself (no code); one that
+  asks for a passkey cannot be used, since the Brick has no keypad.
+
 ## Effects
 
 The same inserts serve every instrument: Tracker FX columns, FX RACK slots and LIFEBLOOD nodes. Every parameter is
@@ -411,8 +610,11 @@ and adaptations: [native effects](app/docs/NATIVE-EFFECTS.md), [ported inserts](
 - **Update:** run the installer of a newer release while Amalthea is on the home screen. It copies your sessions
   to the computer first.
 - **Sessions on the computer:** they live on the Brick in `/mnt/UDISK/tracker-linux` (`session-slots/`,
-  `fx-session-slots/`, `lifeblood-session-slots/`). The installer copies them on every update; you can also
+  `fx-session-slots/`, `lifeblood-session-slots/`, and `studio-session-slots/` for RECORDER). The installer
+  copies all four (and the device and Bluetooth settings) on every update; you can also
   `adb pull /mnt/UDISK/tracker-linux` at any time.
+- **Takes:** RECORDER's takes, masters and exports are on the SD card, under `AMALTHEA/RECORDER/`, never in the
+  internal memory. Copy them with USB DRIVE (RECORDER, Shift + Bank) or by reading the card in a computer.
 - **Recovery:** if an installation is interrupted, the Brick's boot manager never boots a half-written system: it
   stays in a RAM recovery shell reachable over USB (ADB). Run the installer again to finish, or the restore script.
 - **Stock:** `restore.sh` / `restore.bat` writes back the stock backup the installer took.

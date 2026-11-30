@@ -7,7 +7,7 @@ void drawFxUI(Canvas&c,const Editor&e,const AudioStats&audio){
  auto box=[&](int x,int y,int w,int h,uint32_t color){c.rect(X(x),X(y),X(w),X(h),color);};
  auto text=[&](int x,int y,int width,const std::string&s,int size,uint32_t color=0xe8edf1){c.textFit(X(x),X(y),X(width),s,X(size),color);};
  constexpr uint32_t accent=0xc4a0ff,dim=0x95a4b6,ink=0x0c1018;static const FxRack empty{};const auto&r=e.fxRack?*e.fxRack:empty;
- drawAmaltheaMark(c,X(24),X(12),X(76),accent,2);text(120,25,600,"AMALTHEA / FX RACK",38);
+ drawAmaltheaMark(c,X(24),X(12),X(76),accent,2);text(120,25,600,"AMALTHEA STUDIO / FX RACK",38);
  drawBattery(c,X(868),X(32),X(24),e.battery,e.charging,dim);
  int state=audio.usbState.load(),channels=audio.usbChannels.load();
  std::string input=state==0?(audio.usbPort==1?"USB: COMPUTER LINK":audio.usbPort==2?"USB: STARTING HOST":audio.usbPort==3?"USB HOST: WAITING":audio.usbPort==4?"USB: PORT ERROR":"USB: WAITING"):state==1?std::string(fm1Name(audio.usbFirmware))+" / "+std::to_string(channels)+" TRACKS":state==4?std::string(fm1Name(audio.usbFirmware))+" / STEREO MIX":state==2?"USB: FORMAT UNSUPPORTED":state==5?"USB: NO AUDIO INPUT":"USB: OPEN FAILED";

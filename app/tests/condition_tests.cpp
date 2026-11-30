@@ -13,11 +13,13 @@ static void check(bool b,const char*s){if(!b){fprintf(stderr,"FAIL: %s\n",s);exi
 static void tick(Audio&a,int n){float data[64];while(a.stats.advances[0].load()<uint64_t(n+1))a.render(data,32);}
 int main(){
  int i=0;for(int b=1;b<=8;b++)for(int a=1;a<=b;a++){auto c=cycleCondition(i);check(c.occurrence==a&&c.every==b&&cycleConditionIndex(c)==i,"Bigorna positive ordering");i++;}
- check(i==36&&Columns==5,"36 positive choices and five visible columns");
+ check(i==36&&Columns==6,"36 positive choices and six visible columns");
  for(int column=0;column<Columns;column++){
   Editor e;e.project=blankProject();e.column=column;e.track=3;e.project.tracks[3].steps[0].note=60;
   auto original=encodeProject(e.project);e.action(Action::Enter);check(e.editing&&e.eventTab==0&&e.eventField==0,"Enter opens the VALUE field");auto pending=e.pending;auto audition=e.auditionSerial;
-  e.action(Action::Right);e.action(Action::Right);check(e.track==3&&e.editing&&e.conditionField(),"RIGHT reaches the value's own CONDITION field, the last one");
+  // (a MOD cell's CONDITION is its last tab: F1 from the first)
+  auto toCondition=[&]{if(modColumn(column))e.action(Action::PrevTrack);else if(column==0){e.action(Action::Right);e.action(Action::Right);}else e.action(Action::NextTrack);};   // (INST, FX: the next tab)
+  toCondition();check(e.track==3&&e.editing&&e.conditionField(),"RIGHT (MOD: the last tab) reaches the value's own CONDITION field");
   e.action(Action::Right);check(e.conditionField(),"and stays there");
   for(int option=0;option<36;option++){check(cycleConditionIndex(eventCondition(e.pending,column))==option,"field traverses full positive catalog");e.action(Action::Up);}
   check(e.auditionSerial==audition&&e.pending.note==pending.note,"scrolling a condition never sounds the note");
@@ -25,15 +27,26 @@ int main(){
   check(eventCondition(e.pending,column).every==2&&encodeProject(e.project)==original,"pending condition is transactional");
   e.action(Action::Enter);auto committed=e.project.tracks[3].steps[0];check(!e.editing&&eventCondition(committed,column).every==2,"START commits the condition");
   for(int other=0;other<Columns;other++)if(other!=column)check(eventCondition(committed,other).every==1,"sibling cells untouched");
-  for(int tab=1;tab<e.eventTabCount();tab++)check(parameterCondition(committed,column,tab).always(),"the cell's other parameters keep their own conditions");
+  if(column==0)for(int tab=1;tab<e.eventTabCount();tab++)check(parameterCondition(committed,column,tab).always(),"the cell's other parameters keep their own conditions");
   e.action(Action::Undo);check(encodeProject(e.project)==original,"one undo restores condition and value");
-  e.action(Action::Enter);e.action(Action::Right);e.action(Action::Right);e.action(Action::Up);e.action(Action::Cancel);check(encodeProject(e.project)==original&&!e.editing,"A cancels pending condition");
-  e.action(Action::Enter);e.action(Action::Right);e.action(Action::Right);e.action(Action::Up);e.action(Action::Home);check(encodeProject(e.project)==original&&!e.editing,"Home discards pending condition");
+  e.action(Action::Enter);toCondition();e.action(Action::Up);e.action(Action::Cancel);check(encodeProject(e.project)==original&&!e.editing,"A cancels pending condition");
+  e.action(Action::Enter);toCondition();e.action(Action::Up);e.action(Action::Home);check(encodeProject(e.project)==original&&!e.editing,"Home discards pending condition");
  }
  // Independent conditions: NOTE 1:2, INST 2:3, FX1 1:2, FX2 2:2, MOD 1:4.
  Project p=blankProject();auto&t=p.tracks[0];t.length=1;t.instrument=0;auto&s=t.steps[0];s.note=60;s.instrument=1;s.condition={1,2};s.modifier={12,ModifierType::Offset};eventCondition(s,1)={2,3};eventCondition(s,4)={1,4};
  Audio audio;audio.submit(p,true);int notes=0;
  for(int cycle=0;cycle<24;cycle++){tick(audio,cycle);if(cycle%2==0){notes++;check(audio.stats.lastNote[0]==(cycle%4==0?72:60),"MOD follows its own event condition, independent of NOTE");check(audio.stats.lastInstrument[0]==(cycle%3==1?1:0),"INST condition selects override or track default");}check(audio.stats.triggers[0]==unsigned(notes),"NOTE condition gates only notes");}
+ // REPEATS: an OFFSET met on cycle 1 of every 4 also plays the next cycle (MOD 2: three cycles).
+ {Project p=blankProject();auto&t=p.tracks[0];t.length=1;auto&s=t.steps[0];s.note=60;
+  s.modifier={3,ModifierType::Offset};s.modifier.repeats=2;eventCondition(s,4)={1,4};
+  s.modifier2={10,ModifierType::Offset};s.modifier2.repeats=3;eventCondition(s,5)={2,4};
+  Audio audio;audio.submit(p,true);
+  for(int cycle=0;cycle<12;cycle++){tick(audio,cycle);int k=cycle%4;int expected=60+(k<=1?3:0)+(k>=1?10:0);
+   check(audio.stats.lastNote[0]==expected,"REPEATS: the cell plays that many cycles in a row, then the plain note");}
+  Project q;std::string err;check(decodeProject(q,encodeProject(p),err)&&q.tracks[0].steps[0].modifier.repeats==2&&q.tracks[0].steps[0].modifier2.repeats==3,"REPEATS round trip (AMAL33)");
+  auto bad=encodeProject(p);bad[bad.size()-1]=MaxRepeats+1;{uint32_t c=~0u;for(size_t i=12;i<bad.size();i++){c^=bad[i];for(int j=0;j<8;j++)c=(c>>1)^(0xedb88320u&uint32_t(-int(c&1)));}c=~c;for(int j=0;j<4;j++)bad[8+j]=(c>>(8*j))&255;}
+  check(!decodeProject(q,bad,err),"REPEATS beyond 16 refused");
+  Step plain=s;plain.modifier.type=ModifierType::Transpose;check(!modifierMet(plain,4,1),"TRANSPOSE has no REPEATS");}
  // Distinct FX conditions restore matching track defaults without touching peers.
  p=blankProject();auto&r=p.tracks[0];r.length=1;r.steps[0].note=60;r.steps[0].fx={Effect{FxType::Volume,0},Effect{FxType::Pan,0}};eventCondition(r.steps[0],2)={1,2};eventCondition(r.steps[0],3)={1,3};
  Audio fx;fx.submit(p,true);float data[512];
@@ -56,12 +69,14 @@ int main(){
  // geometry positions and density. The former shared condition migrates to NOTE.
  auto crc=[](const std::vector<uint8_t>&b,size_t first){uint32_t c=~0u;for(size_t n=first;n<b.size();n++){c^=b[n];for(int j=0;j<8;j++)c=(c>>1)^(0xedb88320u&-(c&1));}return ~c;};
  auto put=[](std::vector<uint8_t>&b,uint32_t v,int n){while(n--){b.push_back(v&255);v>>=8;}};
- auto legacyProject=legacyBankBytes(encodeProject(saved.project));legacyProject.resize(legacyProject.size()-EventConditionBytes-LegacyTrackPatchBytes);legacyProject[4]=12;auto sum=crc(legacyProject,12);for(int n=0;n<4;n++)legacyProject[8+n]=(sum>>(8*n))&255;
+ auto legacySource=saved.project;for(auto&t:legacySource.tracks){t.columns[5]={};for(auto&st:t.steps){st.eventConditions[4]={};st.modifier2={};}}   // (old banks have no MOD 2)
+ auto legacyProject=legacyBankBytes(encodeProject(legacySource));legacyProject.resize(legacyProject.size()-EventConditionBytes-LegacyTrackPatchBytes);legacyProject[4]=12;auto sum=crc(legacyProject,12);for(int n=0;n<4;n++)legacyProject[8+n]=(sum>>(8*n))&255;
  std::vector<uint8_t>old={'A','M','S','B',1,0,0,0,0,0,0,0};put(old,120,2);put(old,0,1);put(old,1,1);put(old,0,1);put(old,0,2);put(old,255,1);put(old,255,1);put(old,legacyProject.size(),4);old.insert(old.end(),legacyProject.begin(),legacyProject.end());
  for(const auto&density:saved.density)for(int c=0;c<6;c++)put(old,c==4?100:density[c==5?4:c],1);
  for(int slot=0;slot<32;slot++){put(old,0,1);put(old,0,2);put(old,255,1);put(old,255,1);}sum=crc(old,12);for(int n=0;n<4;n++)old[8+n]=(sum>>(8*n))&255;
  std::ofstream legacy(bank.path(1),std::ios::binary);legacy.write((char*)old.data(),old.size());legacy.close();Editor migrated;check(bank.load(1,migrated,error),"legacy AMSB1 and AMAL12 remain readable");
- check(migrated.density==saved.density&&migrated.project.tracks[2].columns[4].length==saved.project.tracks[2].columns[4].length,"legacy MOD geometry/density maps past removed condition lane");
+ auto expected=saved.density;for(auto&row:expected)row[5]=row[4];   // (MOD 2 starts on MOD 1's density)
+ check(migrated.density==expected&&migrated.project.tracks[2].columns[4].length==saved.project.tracks[2].columns[4].length,"legacy MOD geometry/density maps past removed condition lane");
  for(int c=1;c<Columns;c++)check(eventCondition(migrated.project.tracks[2].steps[11],c).every==1,"legacy non-NOTE cells start unconditional");
  AudioStats stats;for(int width:{640,1024})for(int c=0;c<Columns;c++)for(int tab=0;tab<2;tab++){Editor e;e.column=c;e.action(Action::Enter);if(tab)e.action(Action::NextTrack);Canvas view(width,width*3/4);drawUI(view,e,stats);for(auto pixel:view.pixels)check((pixel>>24)==255,"both event tabs render bounded and opaque");}
  // Per-parameter conditions: each NOTE parameter on its own cycle, independent of the note and of

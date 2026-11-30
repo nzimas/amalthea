@@ -3,6 +3,7 @@
 #include "fx_rack.hpp"
 #include "lifeblood.hpp"
 namespace amalthea {
+class StudioRecorder;
 class FxAudio {
  struct Impl;std::unique_ptr<Impl> impl;
 public:
@@ -22,5 +23,8 @@ public:
  void midi(uint8_t,double seconds);
  // LIFEBLOOD: BIGORNA's effects (its state received in the last 3 s) run after the network.
  bool mirroring()const;
+ // STUDIO: every rendered block goes to the recorder (FX RACK: mix and each live channel;
+ // LIFEBLOOD: mix, the dry IN and the OUT).
+ void setRecorder(StudioRecorder*);
 };
 }

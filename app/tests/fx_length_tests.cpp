@@ -17,15 +17,15 @@ int main(int argc,char**argv){
   // Editor: FX tabs are DRY/WET MIX, LENGTH, CONDITION; a new effect starts half wet.
   {
     Editor e;e.project=blankProject();e.column=2;e.row=3;
-    e.action(Action::Enter);check(e.eventTabCount()==3&&e.eventTab==0,"FX edit opens on DRY/WET MIX of three tabs");
+    e.action(Action::Enter);check(e.eventTabCount()==6&&e.eventTab==0&&e.fieldCount()==2,"FX edit opens on EFFECT / MIX: three parameters, each with a CONDITION tab");
     e.action(Action::Up);check(e.pending.fx[0].type!=FxType::None&&e.pending.fx[0].value==DefaultFxMix,"a newly chosen effect starts at 50% wet");
-    e.action(Action::NextTrack);check(e.lengthTab()&&e.track==0&&e.eventField==0,"F2 selects LENGTH");
+    e.action(Action::NextTrack);check(e.conditionField()&&e.fieldCount()==1,"F2: the effect's CONDITION");e.action(Action::NextTrack);check(e.lengthTab()&&e.track==0&&e.eventField==0,"then LENGTH");
     e.action(Action::Up);e.action(Action::Up);e.action(Action::Up);
-    e.action(Action::NextTrack);check(e.randomTab(),"then RANDOM");e.action(Action::NextTrack);check(e.eventTab==0,"and back to DRY/WET MIX");
-    e.eventTab=1;for(int i=0;i<200;i++)e.action(Action::Up);check(e.pending.fx[0].length==MaxFxLength,"length is bounded");
+    e.action(Action::NextTrack);e.action(Action::NextTrack);check(e.randomTab(),"then RANDOM");e.action(Action::NextTrack);check(e.conditionField(),"its CONDITION");e.action(Action::NextTrack);check(e.eventTab==0,"and back to EFFECT / MIX");
+    e.eventTab=2;for(int i=0;i<200;i++)e.action(Action::Up);check(e.pending.fx[0].length==MaxFxLength,"length is bounded");
     for(int i=0;i<MaxFxLength-4;i++)e.action(Action::Down);
     e.action(Action::Enter);check(e.project.tracks[0].steps[3].fx[0].length==4,"Enter commits FX LENGTH");
-    Canvas c(1024,768);AudioStats stats;e.action(Action::Enter);e.eventTab=1;e.eventField=1;drawUI(c,e,stats);
+    Canvas c(1024,768);AudioStats stats;e.action(Action::Enter);e.eventTab=2;e.eventField=0;drawUI(c,e,stats);
     if(argc>1)writePPM(c,std::string(argv[1])+"/fx-length.ppm");
     e.action(Action::Cancel);
     Project loaded;std::string error;

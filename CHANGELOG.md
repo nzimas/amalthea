@@ -1,3 +1,205 @@
+## Build 71 — Bluetooth MIDI both ways; AMALTHEA STUDIO and RECORDER
+
+- Bluetooth MIDI (DEVICE SETTINGS > BLUETOOTH). The Brick is a BLE-MIDI device that a phone,
+  tablet or computer connects to (it advertises as AMALTHEA), and it connects to BLE-MIDI
+  controllers it finds. Both at once. A controller picked on the page is remembered and
+  reconnected whenever it is seen. Linked devices show as LINKED.
+  - In: notes play the selected track's instrument (velocity too; a note off releases it).
+    With FOLLOW CLOCK, an incoming clock sets the tracker's tempo (the header shows it as
+    EXT; the session keeps its own tempo), and Start, Continue and Stop drive the transport.
+  - Out: NOTES OUT sends each track's notes on its own channel (track 1 on channel 1 ..
+    track 12 on 12), with note offs when the gate ends. CLOCK OUT sends clock, Start and
+    Stop while the tracker plays (not while it follows a clock).
+  - The settings live in bluetooth.amalthea beside the device settings, never in a session.
+  - The radio is the Brick's XR829, brought up with the stock firmware loader and firmware
+    (installed beside the app; the system's root and mounts are unchanged). The Brick keeps
+    one static address, from its serial number.
+- The platform is AMALTHEA STUDIO; the STUDIO appliance is RECORDER (on the card:
+  AMALTHEA/RECORDER/RECORDINGS; a card from before is renamed the first time it is read).
+- TRACKER: INST and FX cells have their CONDITION on a tab of its own (NOTE unchanged). The
+  grid has six even columns, each header centred over its values.
+
+## Build 70 — REPEATS; MOD conditions on their own tab
+
+- TRACKER MOD cells: OFFSET and ARP get REPEATS (1 .. 16) on their first tab, after the
+  semitones / mode. Once the cell's condition is met it plays that many column cycles in a
+  row (REPEATS 2 on 1:4: cycles 1 and 2 of every four).
+- Every MOD cell's CONDITION now has its own tab, always the last. The other tabs hold
+  only the cell's values (OFFSET: TYPE / SEMITONES / REPEATS; ARP: TYPE / MODE / REPEATS;
+  CHORD: TYPE / FORM / DEGREE; RANDOM: TYPE, then TARGETS).
+- Sessions: projects are AMAL33 (REPEATS in a sparse section). Older sessions load with
+  every cell playing once.
+
+## Build 69 — MOD 2, tracker cleanup, RECORDINGS
+
+- TRACKER: a second MOD column. The columns are now NOTE, INST, MOD1, MOD2, FX1, FX2.
+  MOD2 holds every MOD type, with its own length, clock, direction and conditions. On a
+  row the two columns' OFFSETs add up, as do their TRANSPOSEs; both RANDOMs draw. A track
+  plays one CHORD, SHUFFLE and ARP at a time: MOD2's wins when both start one.
+- SHUFFLE: the RHYTHM, TONE and SENDS tabs no longer repeat the cell's CONDITION; it sits
+  on TYPE / RECIPE only.
+- TRACK SETTINGS: the ENGINE row is gone. INSTRUMENT is first, then LENGTH, CLOCK,
+  DIRECTION, VOLUME, PAN and the five sends.
+- STUDIO: INBOX is now RECORDINGS, on screen and on the card (an INBOX folder already on
+  the card is renamed the first time STUDIO reads the card).
+- Sessions: projects are AMAL32 (MOD2 in its own section) and session banks AMSB4
+  (randomizer densities for six columns). Older sessions load with MOD2 empty; its
+  density starts at MOD1's.
+
+## Build 68 — MASTER does what the tiles say; home screen as 2 x 2 cards
+
+- MASTER: each target tile (AUTO / STREAM / LOUD) shows the loudness it actually reaches
+  (the PLR floor can hold LOUD back). The large number at the top follows the selection:
+  dim while those settings are not rendered, gold once they are.
+- Play with settings not yet rendered renders them first (large percentage), then plays.
+  What you hear always matches the screen.
+- The master now plays at its own level. Y switches to the raw take brought to the
+  master's loudness (at most +12 dB), so A/B compares sound, not level. Before, Play
+  levelled the master down to the raw take, which hid every target change.
+- master-N.txt records the settings it was made with (signature=).
+- Home: the four appliances as 2 x 2 cards, mark beside name, no numbers. Left/right
+  move within a row, up/down between rows.
+- tools/backup_sessions.py: also backs up STUDIO session files (.amstudio), and retries
+  each file up to three times. The first adb pull of a run sometimes fails; that used to
+  stop the install.
+
+## Build 67 — STUDIO screens redesigned
+
+- Large type, visuals instead of text, one action per screen, no instructions on screen.
+- PROFILE: one screen. The loudness in very large type with its target marked, the
+  closest family as one word, the spectrum as large bars against the target, and up to
+  four one-word chips for what to fix (or CLEAN).
+- MASTER: the latest master's loudness with RAW / MASTER tiles for A/B; AUTO / STREAM /
+  LOUD tiles; a WARM-BRIGHT slider; ten stage chips (Enter switches one); MIX / REMIX
+  when a remix exists; one large MASTER button. Rendering shows a large percentage.
+- MIX: strips in each track's colour, with a fader and a pan bar.
+- EXPORT: tiles for what and format, and one large EXPORT button.
+- TAKES, sessions and settings: larger rows and tiles; messages are status words only.
+
+## Build 66 — STUDIO, phases 4 and 5: mastering, MIX, EXPORT, USB DIRECT
+
+- A take's workspace: Enter on a take, then F1/F2 between PROFILE, MASTER, MIX, EXPORT.
+- MASTER: the plan comes from the profile. TARGET is AUTO, STREAMING -14 or LOUD -10;
+  CHARACTER is warmer/brighter; SOURCE is the mix or the latest remix. The ten stages
+  (subsonic, mono low end, corrective EQ, dynamic mud, de-ess, air, width, glue, soft
+  clip, true-peak limiter) each show their evidence, switch on/off and scale 0-200 %.
+  RENDER writes master-N.wav (24-bit, TPDF dither) and master-N.txt, keeping older
+  masters. The loudness search keeps the PLR floor and caps limiting. Play plays the
+  master; Y switches A/B with the raw take at the same point, level-matched.
+- Measured: a -5.9 LUFS / +2.6 dBTP take masters to -11.2 LUFS / -1.6 dBTP, PLR 9.6; a
+  quiet take to exactly -14.0 for STREAMING. 5 minutes take 46 s on the Brick
+  (profile 14 s).
+- MIX: stem strips with VOL / PAN overrides (AS RECORDED until set). Shift + Enter
+  renders remix-N.wav; Play listens.
+- EXPORT: the latest master, the mix, the latest remix or every stem, as 24-bit (TPDF)
+  or 16-bit (TPDF + Lipshitz noise shaping), into the take's EXPORT/ folder.
+- USB DIRECT: Shift + A in STUDIO records an external USB audio device as it is (one
+  stem per channel), through the FX engine as a pass-through.
+- Tools: studio_master (profile, plan and master from the command line).
+- docs/STUDIO-TESTING.md: the owner's test pass.
+
+## Build 63 — STUDIO, phase 3: the profiler
+
+- TAKES › Enter: PROFILE. The take is measured in the background (about 14 s per 5 minutes
+  on the Brick) and the result kept in profile.txt beside it. Three tabs: SUMMARY (loudness,
+  true peak, LRA, PLR, PSR, tempo, onsets, stereo, low end, family weights and the implied
+  target), SPECTRUM (31 third-octave bars against the target curve) and FINDINGS (each with
+  its evidence, problems first). Enter measures again.
+- ITU-R BS.1770-5 loudness with both gates, EBU Tech 3342 LRA, the ITU 4x true-peak filter,
+  a gated 4096-point STFT for spectrum and stereo, onset and tempo detection. Verified
+  against signals with known answers (tests/studio_profile_tests.cpp).
+- tools/studio_profile: the same measurement from the command line.
+
+## Build 62 — STUDIO, phase 2: USB DRIVE
+
+- STUDIO settings › USB DRIVE: the SD card appears on the computer as an ordinary USB drive
+  (no driver; about 30 MB/s). Takes are in AMALTHEA/STUDIO/. Eject it on the computer, or
+  pull the cable, and the card comes back to the Brick by itself. Switching it off on the
+  Brick works once the computer has let go of it.
+- While the card is on the computer: recording, FX RACK and LIFEBLOOD wait (they need the
+  card or the port), and nothing mounts the card on the Brick.
+- The drive function is added at start with the USB audio output, in the same rebind.
+
+## Build 61 — STUDIO, phase 1: the recorder
+
+- New appliance STUDIO (fourth home tile). Phase 1 of docs/STUDIO.md: recording, takes,
+  sessions and settings. Profiling, mastering, USB DRIVE and stems mixing follow.
+- Shift + A in TRACKER, FX RACK and LIFEBLOOD arms the recorder. A red frame and a bottom
+  pill show ARMED, REC with the take's time, or TAIL. Play starts a take at the transport
+  start; after Stop it runs on until the tail is silent (-90 dBFS for 1 s) or reaches the
+  TAIL LIMIT. Shift + A again ends a take at once. Leaving the appliance disarms it.
+- Takes are raw 32-bit float WAVs on the SD card (AMALTHEA/STUDIO/INBOX or SESSION-NN,
+  one TAKE-NNN folder each): the mix, and with RECORD: MIX + STEMS the Tracker tracks
+  holding notes, the FX RACK channels, or LIFEBLOOD's IN and OUT, sample-aligned.
+- STUDIO: TAKES (Play listens), the session bank on bottom-middle (tap loads, hold saves,
+  Enter: RECORD, LOAD, SAVE), general settings on Shift + bottom-middle (TAIL LIMIT, card).
+  Saving the INBOX into an empty slot moves its takes into the session; another
+  session's slot is refused. The SD card is mounted when first needed.
+- LIFEBLOOD: Shift + A now arms the recorder; session settings open with Enter in the
+  session bank, as before.
+- tools/backup_sessions.py also backs up studio-session-slots/.
+
+## Build 59 — CONDITION value overlay, ARP tabs
+
+- Step edit views: dialling a CONDITION shows its value in the large overlay, like every other
+  field (NOTE, INSTRUMENT, FX and MOD columns, every tab). The overlay names the parameter
+  (`MODIFIER CONDITION`, `PAN CONDITION`, `FX 1 LENGTH CONDITION` ..).
+- MOD column ARP: the ARP and NOTES tabs no longer repeat the cell's CONDITION; it sits on the
+  first tab only. Their four settings span the panel.
+
+## Build 58 — CHORD, ARP and BAY AREA percussion
+
+- MOD column: CHORD (TYPE after SHUFFLE). Its row's note plays as a triad of the session
+  scale, each note a voice of its own (native engines too). FORM (beside TYPE): TRIAD, INV 1,
+  INV 2, OPEN, OPEN INV 1, OPEN INV 2, SUS2, SUS4, FOURTHS, FIFTHS, POWER, CLUSTER, LOW ROOT,
+  after BIGORNA's and TONITOR's chord modes. DEGREE (I .. VII) builds it on that degree of the
+  scale above the note. Its quality (major, minor, diminished) is the scale's; in CHROMATIC the
+  shapes are a major triad's. The cell shows the form (`TRI`, `IN1` ..) and auditions the chord.
+  SHUFFLE ratchets and flams strike the whole chord.
+- MOD column: ARP (TYPE after CHORD). Its condition met, it plays an arpeggio for LENGTH NOTE
+  steps, rooted on its row's note (or the track's last). A note written inside the span moves
+  it, the pattern going on; a note-off ends it. MODE (beside TYPE): UP, DOWN, UP DOWN, DOWN UP,
+  UP DOWN + (the ends twice), RANDOM (never twice running), WALK, CONVERGE, DIVERGE, PINKY,
+  THUMB, SKIP, STUTTER. Two more tabs (F2): ARP (RATE 1/4 to 4X notes a step, LENGTH 1 to 64
+  steps, RANGE 1 to 4 octaves, GATE) and NOTES (FORM: the note alone or any chord form;
+  DENSITY, the chance each note plays; OCT RND; BASS, every 2 to 8 notes the lowest an octave down).
+- BAY AREA: 34 new families, appended. 28 industrial percussion families, always struck and
+  never held (ANVIL, PIPE HIT, RIVET, STEAM KICK, FOUNDRY KICK, SCRAP SNARE, SHEET METAL, GIRDER,
+  CHAIN, PISTON, HAMMER, IRON TOM, STATIC SNARE, GEAR CLICK, FURNACE THUD, BOLT TICK, TANK DRUM,
+  SPRING CLANG, WELD SPARK, RAIL STRIKE, SLAG HIT, PULSE KICK, RUST RIM, DUNGEON TOM, BOILER,
+  CABLE SNAP, FORGE BELL, CRUSHER), with inharmonic FM ratios for metal and kicks pitched two
+  octaves under their note. Six textures: TURBINE, RUST FIELD, SHORTWAVE, FURNACE BREATH,
+  CORRODED AIR, GRAIN STORM. The percussion comes up about as often as the original families
+  together. A BAY AREA seed may now draw a different family than before (no saved session on
+  the Brick used BAY AREA).
+- NOTE column generation: BAY AREA percussion writes drum-style hits, never a tie; other BAY
+  AREA sounds get a third of the ties and no legato variant (drones excepted).
+- Sessions are AMAL31 (CHORD and ARP cells). Older sessions load unchanged.
+
+## Build 57 — SHUFFLE
+
+- MOD column: a fourth modifier, SHUFFLE (`SHF`, TYPE after RANDOM), breaks, shuffles and
+  flams in one cell. With its condition met it holds from its row to the end of the MOD
+  column's cycle (a later SHUFFLE starts a new draw), so a cell on step 1 conditioned 4:4
+  makes a fill every fourth cycle, and one on step 13 breaks the last beat.
+  - RECIPE (beside TYPE) sets how the NOTE column's steps are replayed: ANY (the default: a
+    new one each time it starts, never the same twice running), AS WRITTEN, REPEAT (a window
+    of 1, 2, 4 or 8 steps), HALF TIME, DOUBLE, REVERSE (windows of 4 or 8, each first step in
+    place), CHOP (each 16 steps' beats swapped, the first in place), ROLL (as written, rolling
+    ratchets) and TRADE (another track's rhythm, its steps, lengths and locks, on this track's
+    sound and notes; a step it borrows on an empty row of its own plays its last note). The
+    break recipes use the track's own steps, so they work on any track; TRADE plays the track's
+    own steps when no other track holds notes. Nothing is written into the steps.
+  - Three tabs of DEPTHS (F2), each 0 (OFF) to 100% in fives, how often and how far every
+    step played is varied: RHYTHM (RATCHET: 2 to 4 strikes in the step; FLAM: a soft grace
+    strike, the full one 25 ms later; GAP: silent steps, never the first; LENGTH), TONE (NOTE:
+    octave leaps and notes of the scale within a fifth; TONE: one of three variations of the
+    step's instrument sound; VOLUME: accents on the beat, softer between; PAN: around the
+    step's place) and SENDS (DELAY, REVERB, ABRASION, CORROSION, MODULATION: throws up from
+    the step's send). A new cell starts with RATCHET 30%, FLAM 20% and VOLUME 30%.
+  - Hold X on a RECIPE or a depth draws it anew; a selection takes the whole edited cell.
+- Sessions are AMAL30 (SHUFFLE cells' recipes and depths). Older sessions load unchanged.
+
 ## Build 56 — LIFEBLOOD mastering, PERFORMANCE mode, a condition for every parameter, RANDOM FX and MOD
 
 - LIFEBLOOD's PATH gains ANY, the new default: each time X grows a network it takes

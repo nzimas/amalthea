@@ -16,6 +16,9 @@ struct MelodyRequest {
   // FM DRUM: one drum voice; a rhythm around note 60 (its recipes' design
   // pitch), mostly on one pitch with in-scale accents.
   bool hits = false;
+  // BAY AREA (and other struck instruments): ties are rare -- a third as many, and no legato
+  // variant -- except in a drone.
+  bool fewTies = false;
   // EUCLIDEAN mode: the onsets are exactly a Euclidean rhythm of `count` in `length`.
   bool euclid = false;
 };

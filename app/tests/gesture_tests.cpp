@@ -48,7 +48,7 @@ int main(){
     require(dim!=0&&dim!=accent,"playhead row has a dim track-color background");
     require(at(first,994,164+2*height+3)==dim,"playhead spans all six columns");
     require(at(second,390,164+2*height+3)==0&&at(second,390,164+3*height+3)==dim,"highlight moves and old row clears");
-    require(at(first,95,164+height+3)==accent&&at(second,95,164+height+3)==accent&&view.row==1,"bright editing cursor remains stationary");
+    require(at(first,99,164+height+3)==accent&&at(second,99,164+height+3)==accent&&view.row==1,"bright editing cursor remains stationary");
     view.playing=false;drawUI(second,view,stats);require(at(second,390,164+3*height+3)==0,"stopped transport has no moving row highlight");
   }
   puts("PASS: octave gestures, instrument-cell randomization and stationary-cursor playhead");

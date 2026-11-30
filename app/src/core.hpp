@@ -9,8 +9,10 @@
 #include <vector>
 #include <memory>
 namespace amalthea {
-constexpr int Tracks = 12, MaxRows = 256, Instruments = 15, PatternRows = 16, Columns = 5;
-constexpr int EventConditionBytes=Tracks*MaxRows*(Columns-1)*2;
+constexpr int Tracks = 12, MaxRows = 256, Instruments = 15, PatternRows = 16, Columns = 6;
+// The event conditions a Project payload holds in place: INST, FX 1, FX 2, MOD 1 (MOD 2's come in
+// its own AMAL32 section).
+constexpr int EventConditionBytes=Tracks*MaxRows*4*2;
 constexpr uint8_t NoInstrument = 255;
 constexpr int Directions = 19;
 enum class FxType : uint8_t {
@@ -65,6 +67,7 @@ constexpr int PortSettingsBytes=Tracks*2*(128+6+8*14+11+32+7+4+20+19+5);
 constexpr int ModulationSettingsBytes=Tracks*2*(11+11);   // AMAL22: FLANGER and PHASER profiles
 enum NoteParameter { NotePan,NoteVolume,NoteDelay,NoteReverb,NoteAbrasion,NoteCorrosion,NoteModulation };
 const std::array<FxType,GlobalInsertCount>& globalInsertTypes();
+struct Project;
 struct DeviceSettings {
   uint8_t brightness=100;
   // One bit per FxType (the native effects take the numbers past 63).
@@ -74,6 +77,24 @@ struct DeviceSettings {
   bool operator!=(const DeviceSettings&o)const{return !(*this==o);}
 };
 bool saveDeviceSettings(const DeviceSettings &,const std::string &,std::string &);
+// Bluetooth MIDI, device-wide (bluetooth.amalthea beside the device settings; never in a session).
+struct BluetoothSettings {
+  bool enabled=false, clockOut=true, notesOut=true, followClock=true;
+  std::string remembered;      // the controller the Brick reconnects to (AA:BB:CC:DD:EE:FF)
+  uint8_t rememberedType=1;
+  bool operator==(const BluetoothSettings&o)const{return enabled==o.enabled&&clockOut==o.clockOut&&notesOut==o.notesOut&&followClock==o.followClock&&remembered==o.remembered&&rememberedType==o.rememberedType;}
+  bool operator!=(const BluetoothSettings&o)const{return !(*this==o);}
+};
+bool saveBluetoothSettings(const BluetoothSettings &,const std::string &,std::string &);
+bool loadBluetoothSettings(BluetoothSettings &,const std::string &,std::string &);
+// What the BLUETOOTH page shows, copied from the radio by the main loop.
+struct BluetoothView {
+  enum Power { Off, Starting, On, Failed } power=Off;
+  std::string failure;
+  struct Device { std::string name,address; uint8_t type=1; bool connected=false,connecting=false,host=false; };
+  std::vector<Device> devices;   // controllers found (or connected), then computers and phones connected to the Brick
+};
+constexpr int BluetoothToggles=4;   // BLUETOOTH, CLOCK OUT, NOTES OUT, FOLLOW CLOCK; then the devices
 bool loadDeviceSettings(DeviceSettings &,const std::string &,std::string &);
 // A trigger condition: the OCCURRENCE-th of every EVERY cycles of its column (1:1 always).
 struct Condition {
@@ -105,8 +126,65 @@ constexpr bool ringingEffect(FxType t){return t==FxType::Space||t==FxType::Cloud
 // row to the end of the MOD column's cycle (or the next TRANSPOSE), offsets included.
 // RANDOM redraws up to three of the NOTE column's parameters of its row's note each time
 // it is applied (its condition met). Append only (sessions store the number).
-enum class ModifierType : uint8_t { None, Offset, Transpose, Random };
-constexpr int ModifierTypes = 4;
+// SHUFFLE (its condition met) holds from its row to the end of the MOD column's cycle (or the
+// next SHUFFLE, which draws anew): the NOTE column's steps are replayed by its RECIPE, and each
+// step played gets variations drawn by its DEPTHS (rhythm, note, tone, the NOTE locks).
+// CHORD plays its row's note as a triad of the session scale (its FORM, on a DEGREE of the scale
+// from the note). ARP plays its row's note (or the track's last) as an arpeggio for LENGTH NOTE
+// steps; a note written inside that span moves the arpeggio to it, a note-off ends it.
+enum class ModifierType : uint8_t { None, Offset, Transpose, Random, Shuffle, Chord, Arp };
+constexpr int ModifierTypes = 7;
+// Triad forms, as steps of the scale from the chord's root (in CHROMATIC, as semitones):
+// after BIGORNA's and TONITOR's chord modes. Stored numbers: append only.
+enum ChordForm : uint8_t { FormTriad, FormInv1, FormInv2, FormOpen, FormOpenInv1, FormOpenInv2, FormSus2, FormSus4, FormFourths, FormFifths, FormPower, FormCluster, FormLow, ChordForms };
+const char *chordFormName(int);
+const char *chordFormAbbreviation(int);
+constexpr int ChordDegrees = 7;   // I .. VII: the chord's root, so many steps of the scale above the note
+const char *chordDegreeName(int);
+// The three notes of a triad on `note` (clamped to 0 .. 119).
+std::array<int,3> chordNotes(int note,int form,int degree,const Project &);
+// ARP modes (after BIGORNA's arpeggiator). Stored numbers: append only.
+enum ArpMode : uint8_t { ArpUp, ArpDown, ArpUpDown, ArpDownUp, ArpUpDownInclusive, ArpRandom, ArpWalk, ArpConverge, ArpDiverge, ArpPinky, ArpThumb, ArpSkip, ArpStutter, ArpModes };
+const char *arpModeName(int);
+// ARP rates: notes per NOTE step.
+constexpr int ArpRates = 9;
+const char *arpRateName(int);
+double arpRate(int);
+// ARP settings, by stored number. FORM 0 is the note alone (spread over RANGE), else a chord form + 1.
+enum ArpSetting : uint8_t { ArpSetRate, ArpSetLength, ArpSetRange, ArpSetGate, ArpSetForm, ArpSetDensity, ArpSetOctave, ArpSetBass, ArpSettings };
+const char *arpSettingName(int);
+std::string arpSettingText(int setting,int value);
+int arpSettingMin(int),arpSettingMax(int);
+// The ARP tabs after TYPE / MODE: ARP (RATE, LENGTH, RANGE, GATE), NOTES (FORM, DENSITY, OCT RND, BASS).
+constexpr int ArpTabs = 2;
+std::vector<int> arpTabSettings(int tab);
+const char *arpTabName(int tab);
+// The notes an arpeggio walks, low to high: its FORM over RANGE octaves from `note`.
+// (Never more than MaxArpNotes; no allocation: the audio thread calls it.)
+constexpr int MaxArpNotes = 12;
+int arpPool(int note,const std::array<uint8_t,ArpSettings> &,const Project &,std::array<int,MaxArpNotes> &out);
+// The pool index the arpeggio plays at its `n`-th note (pool of `size`). seed: RANDOM / WALK.
+int arpIndex(int mode,int n,int size,int previous,uint32_t &seed);
+// SHUFFLE recipes: how the steps are replayed while it holds. ANY draws one of the others each
+// time it starts (never the same twice running); AS WRITTEN keeps the steps and only varies them.
+// REPEAT loops a window of 1..8 steps, HALF / DOUBLE play the steps at half / double speed,
+// REVERSE plays windows of 4 or 8 backwards (each first step in place), CHOP swaps the beats of
+// each 16 steps (the first in place), ROLL plays as written with more ratchets, TRADE plays
+// another track's rhythm (its steps, lengths and locks) on this track's sound and notes -- with
+// no other track holding notes, the track's own steps. Stored numbers: append only.
+enum ShuffleRecipe : uint8_t { RecipeAny, RecipeAsWritten, RecipeRepeat, RecipeHalf, RecipeDouble, RecipeReverse, RecipeChop, RecipeRoll, RecipeTrade, ShuffleRecipes };
+const char *shuffleRecipeName(int);
+// SHUFFLE depths, 0 (off) .. 100: how likely (and how far) each step played is varied.
+// The seven lock depths follow the NOTE parameters' order. Stored numbers: append only.
+enum ShuffleDepth : uint8_t { DepthRatchet, DepthFlam, DepthGap, DepthLength, DepthNote, DepthTone, DepthLock, ShuffleDepths = DepthLock + 7 };
+const char *shuffleDepthName(int);
+// The depths each SHUFFLE tab after TYPE / RECIPE holds: RHYTHM, TONE, SENDS.
+constexpr int ShuffleTabs = 3;
+std::vector<int> shuffleTabDepths(int tab);
+const char *shuffleTabName(int tab);
+// TONE: each instrument a SHUFFLE track plays gets this many variations of its sound to draw from.
+constexpr int ShuffleTones = 3;
+uint32_t shuffleToneVariation(const Project &,int track,int slot,int k);
 // RANDOM targets. ANY (first target only) draws one of the parameters each time and leaves
 // the other two targets unused; otherwise every chosen target is drawn. NOTE draws a note
 // of the session scale and root note within an octave of the row's note. Stored numbers.
@@ -117,7 +195,23 @@ struct Modifier {
   int8_t semitones = 0;
   ModifierType type = ModifierType::None;
   std::array<uint8_t,ModifierTargets> targets{{TargetAny,TargetNone,TargetNone}};
+  // SHUFFLE: the recipe and the depths (kept, but unused, by the other types).
+  uint8_t recipe = RecipeAny;
+  std::array<uint8_t,ShuffleDepths> depth{{30,20,0,0,0,0, 0,30,0,0,0,0,0}};
+  // CHORD: its form and degree (0: I).
+  uint8_t form = FormTriad, degree = 0;
+  // ARP: its mode and settings: RATE 2X, LENGTH 4, RANGE 1, GATE 50%, FORM TRIAD, DENSITY 100%,
+  // OCT RND 0%, BASS OFF.
+  uint8_t arpMode = ArpUp;
+  std::array<uint8_t,ArpSettings> arp{{6,4,1,50,1,100,0,0}};
+  // OFFSET and ARP: REPEATS, the column cycles in a row the cell plays once its condition is
+  // met (1: just that cycle). Kept, but unused, by the other types.
+  uint8_t repeats = 1;
+  bool operator==(const Modifier &o) const {return semitones==o.semitones&&type==o.type&&targets==o.targets&&recipe==o.recipe&&depth==o.depth&&form==o.form&&degree==o.degree&&arpMode==o.arpMode&&arp==o.arp&&repeats==o.repeats;}
+  bool operator!=(const Modifier &o) const {return !(*this==o);}
 };
+constexpr int MaxRepeats = 16;
+constexpr bool repeatingModifier(ModifierType t){return t==ModifierType::Offset||t==ModifierType::Arp;}
 constexpr bool validTargets(const std::array<uint8_t,ModifierTargets> &t){
   if(t[0]==TargetNone||t[0]>=RandomTargets)return false;
   for(int i=1;i<ModifierTargets;i++){if(t[i]>=RandomTargets||t[i]==TargetAny)return false;if(t[0]==TargetAny&&t[i]!=TargetNone)return false;
@@ -130,7 +224,8 @@ struct Step {
   std::array<Effect, 2> fx{};
   Condition condition{}; // NOTE condition; retained in the original file payload
   std::array<Condition,Columns-1> eventConditions{};
-  Modifier modifier{};
+  Modifier modifier{};    // MOD 1 (stored column 4)
+  Modifier modifier2{};   // MOD 2 (stored column 5)
   std::array<uint8_t,NoteParameters> locks{{Inherit,Inherit,Inherit,Inherit,Inherit,Inherit,Inherit}};
   // NOTE LENGTH in steps (1 .. 64). Reaching the next note makes a click-free legato into it.
   uint8_t length = 1;
@@ -147,10 +242,16 @@ struct Step {
 // track; later rows of a longer column reuse earlier rows' variations of the same instrument.
 constexpr int VariationsPerTrack = 16;
 constexpr int MaxNoteLength = 64;
-// On-screen / cursor order of the columns: NOTE, MOD (it modifies the note), INST, FX 1, FX 2.
-// Stored column numbers (sessions, settings, densities) are unchanged.
-constexpr int ColumnOrder[Columns]={0,4,1,2,3};
-constexpr int columnPosition(int c){return c==0?0:c==4?1:c+1;}
+// On-screen / cursor order of the columns: NOTE, INST, MOD 1, MOD 2, FX 1, FX 2.
+// Stored column numbers (sessions, settings, densities) are unchanged: MOD 2 is column 5.
+constexpr int ColumnOrder[Columns]={0,1,4,5,2,3};
+constexpr int columnPosition(int c){return c<=1?c:c==4?2:c==5?3:c+2;}
+// The two MOD columns: each runs on its own length, clock and direction, with its own condition.
+// On one row their OFFSETs (and the TRANSPOSEs in effect) add up and both RANDOMs draw; a track
+// plays one CHORD, SHUFFLE and ARP at a time: where both columns start one, MOD 2's wins.
+constexpr bool modColumn(int c){return c==4||c==5;}
+inline Modifier &cellModifier(Step &s,int column){return column==5?s.modifier2:s.modifier;}
+inline const Modifier &cellModifier(const Step &s,int column){return column==5?s.modifier2:s.modifier;}
 struct ColumnSettings {
   uint8_t length=0,clock=255,direction=255; // inherit the corresponding track value
 };
@@ -199,7 +300,8 @@ struct MasterSettings {
   uint8_t value(int module,int parameter) const { if(macroIndex(module)>=0)return macros[macroIndex(module)].value[parameter];if(module==7&&parameter>=5)return sidechain[parameter-5];return module>=7&&parameter==(module==9?8:4) ? busMix[module-7] : module==9&&parameter>=4 ? reverbSpace[parameter-4] : parameter ? extra[module][parameter-1] : amount[module]; }
 };
 enum class Page { Pattern, Session, Master, Track, Randomizer, Sessions, Column, Macro, Patterns, PatternSettings, Mixer, Dashboard, GlobalInserts, Device, Appliances, FxAppliance, FxSequencer, FxParameters, FxPreferences, FxSessions, FxSessionSettings, FxRandomizer,
-  LifebloodField, LifebloodNode, LifebloodSnapshots, LifebloodSessions, LifebloodSettings, Performance };
+  LifebloodField, LifebloodNode, LifebloodSnapshots, LifebloodSessions, LifebloodSettings, Performance,
+  StudioTakes, StudioSessions, StudioSessionSettings, StudioSettings, StudioProfile, StudioMaster, StudioMix, StudioExport, Bluetooth };
 struct Project {
   uint32_t seed = 0x414d414c;
   uint16_t bpm = 120, length = PatternRows;
@@ -282,9 +384,17 @@ bool trackAudible(const Project &,int);
 struct FxRack;
 struct Performance;
 struct LifebloodSession;
+struct StudioState;
 struct Editor {
   Project project{};
   DeviceSettings device{};
+  BluetoothSettings bluetooth{};
+  BluetoothView bluetoothView{};
+  int deviceItem=0;      // DEVICE SETTINGS: 0 BRIGHTNESS, 1 BLUETOOTH
+  int bluetoothItem=0;   // BLUETOOTH page: the toggles, then the devices
+  // A connect (or disconnect) the main loop carries out, once per serial.
+  struct BluetoothCommand { uint64_t serial=0; std::string address; uint8_t type=1; bool connect=true; } bluetoothCommand;
+  int externalBpm=0;     // an incoming MIDI clock's tempo while the tracker follows it, else 0
   int dashboardItem=0,globalInsertItem=0;
   int applianceItem=0;
   std::shared_ptr<FxRack> fxRack;
@@ -312,7 +422,25 @@ struct Editor {
   uint32_t lbGeneration=0;       // runtime topology counter
   float lbClock=0;               // animation time, seconds
   bool inLifeblood()const{return page==Page::LifebloodField||page==Page::LifebloodNode||page==Page::LifebloodSnapshots||page==Page::LifebloodSessions||page==Page::LifebloodSettings;}
-  bool inAppliance()const{return inFx()||inLifeblood();}
+  // STUDIO appliance (studio_editor.cpp). The state survives leaving an appliance: Route A
+  // records the other appliances into the loaded STUDIO session (docs/STUDIO.md).
+  std::shared_ptr<StudioState> studio;
+  bool inStudio()const{return page==Page::StudioTakes||page==Page::StudioSessions||page==Page::StudioSessionSettings||page==Page::StudioSettings||page==Page::StudioProfile||page==Page::StudioMaster||page==Page::StudioMix||page==Page::StudioExport;}
+  // A take's workspace: PROFILE, MASTER, MIX and EXPORT (F1 / F2 move between them).
+  bool inTakeWorkspace()const{return page==Page::StudioProfile||page==Page::StudioMaster||page==Page::StudioMix||page==Page::StudioExport;}
+  void studioAction(Action);
+  void openStudio();
+  // Shift + A in TRACKER, FX RACK or LIFEBLOOD: arm / disarm the recorder (the main loop
+  // carries out each request). The recorder's state, as the main loop last read it:
+  int recordRequests=0;
+  int recordState=0;            // 0 off, 1 armed, 2 recording, 3 tail (StudioRecordState)
+  double recordSeconds=0;
+  bool recordDropout=false,recordFailed=false;
+  // TAKES audition (from the player): playing, position and length in seconds.
+  bool studioPlaying=false;double studioPosition=0,studioLength=0;
+  // The appliance a Shift + A records: 0 TRACKER, 1 FX RACK, 2 LIFEBLOOD, 3 USB DIRECT (in STUDIO); -1 none (home).
+  int recordSource()const{return page==Page::Appliances?-1:inStudio()?3:inFx()?1:inLifeblood()?2:0;}
+  bool inAppliance()const{return inFx()||inLifeblood()||inStudio();}
   void lifebloodAction(Action);
   // Advance animation and angiogenesis; true when the network changed.
   bool lifebloodTick(float seconds);
@@ -428,17 +556,51 @@ struct Editor {
   // holds EFFECT and DRY/WET, MOD holds TYPE and SEMITONES, every other tab one VALUE. LEFT /
   // RIGHT select a field, UP / DOWN change it, START commits the step, A cancels it.
   bool fxColumn() const {return column==2||column==3;}
-  // MOD: TYPE / SEMITONES, and for a RANDOM cell its TARGETS (three targets, then CONDITION;
-  // the second and third are greyed out and skipped while the first is ANY).
-  int eventTabCount() const {return column==0?2+NoteParameters:fxColumn()?3:column==4&&pending.modifier.type==ModifierType::Random?2:1;}
-  int fieldCount() const {return targetsTab()?ModifierTargets+1:(fxColumn()&&eventTab==0)||column==4?3:2;}
-  bool targetsTab() const {return column==4&&eventTab==1;}
-  bool targetGreyed(int field) const {return targetsTab()&&field>0&&field<ModifierTargets&&pending.modifier.targets[0]==TargetAny;}
+  // The MOD cell being edited (MOD 1 or MOD 2).
+  Modifier &pmod() {return cellModifier(pending,column);}
+  const Modifier &pmod() const {return cellModifier(pending,column);}
+  // MOD: the type's tabs, then CONDITION on a tab of its own (always the last).
+  // OFFSET: TYPE / SEMITONES / REPEATS. TRANSPOSE, EMPTY: TYPE / SEMITONES. RANDOM: then TARGETS.
+  // SHUFFLE: TYPE / RECIPE, then its depths in three tabs (RHYTHM, TONE, SENDS).
+  // CHORD: TYPE, FORM, DEGREE. ARP: TYPE / MODE / REPEATS, then its two tabs.
+  int modContentTabs() const {auto t=pmod().type;return t==ModifierType::Random?2:t==ModifierType::Shuffle?1+ShuffleTabs:t==ModifierType::Arp?1+ArpTabs:1;}
+  bool modConditionTab() const {return modColumn(column)&&eventTab==modContentTabs();}
+  // INST and FX: each parameter's tab is followed by its CONDITION's tab, so the two tabs
+  // shown together are a parameter and its condition. NOTE keeps each tab's CONDITION beside
+  // its value (it has too many parameters for tabs of their own).
+  bool splitConditions() const {return column==1||fxColumn();}
+  int paramTabs() const {return column==0?2+NoteParameters:fxColumn()?3:1;}
+  int paramTab() const {return splitConditions()?eventTab/2:eventTab;}   // the parameter the tab belongs to
+  int eventTabCount() const {return modColumn(column)?modContentTabs()+1:splitConditions()?2*paramTabs():paramTabs();}
+  int fieldCount() const {
+    if(modColumn(column)){
+      if(modConditionTab())return 1;
+      if(targetsTab())return ModifierTargets;
+      if(shuffleTab()>=0)return int(shuffleTabDepths(shuffleTab()).size());
+      if(arpTab()>=0)return int(arpTabSettings(arpTab()).size());
+      auto t=pmod().type;return t==ModifierType::Chord||repeatingModifier(t)?3:2;
+    }
+    if(column==0)return 2;   // (the value, then its CONDITION)
+    return eventTab%2?1:fxColumn()&&eventTab==0?2:1;
+  }
+  int arpTab() const {return modColumn(column)&&pmod().type==ModifierType::Arp&&eventTab>=1&&eventTab<=ArpTabs?eventTab-1:-1;}
+  // The ARP setting the selected field holds (-1: none).
+  int arpSetting() const {if(arpTab()<0)return -1;auto d=arpTabSettings(arpTab());return eventField<int(d.size())?d[eventField]:-1;}
+  bool targetsTab() const {return modColumn(column)&&eventTab==1&&pmod().type==ModifierType::Random;}
+  int shuffleTab() const {return modColumn(column)&&pmod().type==ModifierType::Shuffle&&eventTab>=1&&eventTab<=ShuffleTabs?eventTab-1:-1;}
+  // The depth the selected SHUFFLE field holds (-1: none).
+  int shuffleDepth() const {if(shuffleTab()<0)return -1;auto d=shuffleTabDepths(shuffleTab());return eventField<int(d.size())?d[eventField]:-1;}
+  // The REPEATS field of an OFFSET or ARP cell's first tab.
+  bool repeatsField() const {return modColumn(column)&&eventTab==0&&eventField==2&&repeatingModifier(pmod().type);}
+  bool targetGreyed(int field) const {return targetsTab()&&field>0&&field<ModifierTargets&&pmod().targets[0]==TargetAny;}
   // A field LEFT / RIGHT skip: the greyed targets, and a RANDOM cell's SEMITONES.
-  bool fieldGreyed(int field) const {return targetGreyed(field)||(column==4&&eventTab==0&&field==1&&pending.modifier.type==ModifierType::Random);}
-  bool randomTab() const {return fxColumn()&&eventTab==2;}
-  bool lengthTab() const {return (column==0||fxColumn())&&eventTab==1;}
-  bool conditionField() const {return eventField==fieldCount()-1;}
+  bool fieldGreyed(int field) const {return targetGreyed(field)||(modColumn(column)&&eventTab==0&&field==1&&pmod().type==ModifierType::Random);}
+  bool randomTab() const {return fxColumn()&&eventTab==4;}
+  bool lengthTab() const {return (column==0&&eventTab==1)||(fxColumn()&&eventTab==2);}
+  // A CONDITION is a tab of its own: after each INST and FX parameter, last for a MOD cell.
+  // On NOTE every tab ends with its parameter's CONDITION.
+  bool hasConditionField() const {return modColumn(column)?modConditionTab():column==0?true:eventTab%2==1;}
+  bool conditionField() const {return hasConditionField()&&eventField==fieldCount()-1;}
   int lockTab() const {return column==0&&eventTab>=2?eventTab-2:-1;}
   int eventField=0;          // the selected field: value field(s), then CONDITION
   void closeEdit();
@@ -479,7 +641,7 @@ struct SessionButton {
   void press(uint64_t now,const Editor &e) {
     if(down)return;
     bool pattern=e.page==Page::Patterns||e.page==Page::PatternSettings||e.page==Page::LifebloodSnapshots;
-    bool session=e.page==Page::Sessions||e.page==Page::Session||e.page==Page::FxSessions||e.page==Page::FxSessionSettings||e.page==Page::LifebloodSessions;
+    bool session=e.page==Page::Sessions||e.page==Page::Session||e.page==Page::FxSessions||e.page==Page::FxSessionSettings||e.page==Page::LifebloodSessions||e.page==Page::StudioSessions;
     tap=e.shift2?Action::Mixer:e.shift?Action::Session:pattern?Action::LoadPattern:session?Action::LoadSession:Action::Patterns;
     hold=e.shift2||e.shift?Action::Reserved:pattern?Action::SavePattern:session?Action::SaveSession:Action::Reserved;
     press(now);
@@ -531,6 +693,9 @@ constexpr int CycleConditions=36;
 Condition cycleCondition(int index);
 int cycleConditionIndex(Condition);
 bool conditionMatches(Condition, uint64_t cycle);
+// A MOD cell plays on this cycle of its column: its condition is met, or (OFFSET, ARP) was met
+// on one of the REPEATS - 1 cycles before.
+bool modifierMet(const Step &,int column,uint64_t cycle);
 Condition &eventCondition(Step &,int column);
 Condition eventCondition(const Step &,int column);
 // The condition of one parameter (step editor tab) of a cell.
@@ -543,6 +708,15 @@ int triggeredNote(const Step &, uint64_t cycle, int transpose = 0);
 // A RANDOM MOD cell applied to the note it plays with: draws its targets into `note`
 // (already transposed and offset), `step.length` and `step.locks`.
 void applyRandomModifier(const Modifier &, Step &step, int &note, const Project &, uint32_t &seed);
+// The source position a SHUFFLE recipe plays for the k-th NOTE step since it started (window:
+// REPEAT / REVERSE's; chop: CHOP's beat order).
+int shuffleSource(int recipe,int k,int window,const std::array<uint8_t,4> &chop);
+// A SHUFFLE cell's per-step variations, drawn into a step about to play (its `note` already
+// transposed and offset). k: the NOTE step since the shuffle started. Returns false for a GAP
+// (the step is silent). `hits` (1 .. 4) and `flam` say how the step strikes, `tone` the
+// variation of its instrument to play (-1: as it is).
+struct ShuffleHit { bool play=true; int hits=1; bool flam=false; int tone=-1; };
+ShuffleHit applyShuffleVariation(const Modifier &, int recipe, int k, Step &step, int &note, const Track &, const Project &, uint32_t &seed);
 const char *instrumentName(int);
 const char *patchFamily(const InstrumentPatch &);
 const char *masterName(int);

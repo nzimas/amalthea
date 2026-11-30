@@ -31,7 +31,7 @@ int main() {
   }
   Canvas clearCursor(1024,768);
   editor=Editor{};editor.track=4;drawUI(clearCursor,editor,stats);
-  if(clearCursor.pixels[168*1024+95]!=(0xff000000u|trackColor(4)))return 3;
+  if(clearCursor.pixels[168*1024+99]!=(0xff000000u|trackColor(4)))return 3;
   for(int column=0;column<Columns;column++) {
     editor.column=column;editor.action(Action::Enter);editor.action(Action::Up);
     drawUI(clearCursor,editor,stats);writePPM(clearCursor,"magnify-"+std::to_string(column)+".ppm");

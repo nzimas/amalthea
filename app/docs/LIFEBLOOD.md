@@ -20,7 +20,7 @@ passes dry. Nothing is recalled until a session is loaded deliberately.
 | F1 / F2 | Previous / next vertex in flow order | Previous / next page (MATRIX, EQ, BIZTORTION) |
 | Enter | Open the selected node's parameters | — |
 | A | Rewire: new vessels between the same nodes, parameters kept | Back to the field |
-| Shift + A | Session settings (from any LIFEBLOOD page) | Session settings |
+| Shift + A | Arm / disarm the STUDIO recorder (docs/STUDIO.md) | Same |
 | Volume keys | Volume overlay, as in the Tracker | Same |
 | Play | Bypass: crossfade to the dry input and back | Same |
 | Bottom-middle, tap | Snapshots | Snapshots |

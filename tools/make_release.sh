@@ -4,7 +4,8 @@
 #   build/amalthea-<build>-installer.zip   (the installer folder + payload/)
 # Inputs (built in the development trees; see app/README.md and system/README.md):
 #   APP_BUILD  ../amalthea/build                 brick/amalthea, uac2_gadget/uac2mod/usb_f_uac2.ko
-#   SYS        ../amalthea-linux                 images/amalthea-boot.img, images/amalthea-rootfs.img, build/busybox
+#   SYS        ../amalthea-linux                 images/amalthea-boot.img, images/amalthea-rootfs.img, build/busybox,
+#                                                donor/usr/bin/hciattach, donor/lib/firmware/fw_xr829_bt.bin (Bluetooth)
 set -eu
 HERE=$(cd "$(dirname "$0")/.." && pwd)
 APP_BUILD=${APP_BUILD:-$HERE/../amalthea/build}
@@ -32,6 +33,9 @@ echo "$(shasum -a 256 "$SYS/images/amalthea-rootfs.img" | cut -d ' ' -f 1)  root
 echo "$(shasum -a 256 "$P/amalthea-boot.img" | cut -d ' ' -f 1)  boot.img" > "$P/boot.sha256"
 cp "$APP_BUILD/brick/amalthea" "$P/amalthea"
 cp "$APP_BUILD/uac2_gadget/uac2mod/usb_f_uac2.ko" "$P/usb_f_uac2.ko"
+# Bluetooth MIDI: the stock XR829 firmware loader and its firmware (vendor files, unmodified).
+cp "$SYS/donor/usr/bin/hciattach" "$P/bt-hciattach"
+cp "$SYS/donor/lib/firmware/fw_xr829_bt.bin" "$P/fw_xr829_bt.bin"
 file "$P/amalthea" | grep -q 'ARM aarch64' || { echo "payload/amalthea is not an AArch64 build" >&2; exit 1; }
 file "$P/busybox" | grep -q 'statically linked' || { echo "payload/busybox must be static" >&2; exit 1; }
 (cd "$P" && for f in *; do [ "$f" = SHA256SUMS ] || shasum -a 256 "$f"; done > SHA256SUMS)

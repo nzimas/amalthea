@@ -40,12 +40,12 @@ int main(){
       if(col==0){count+=s.note>=0;require(s.instrument==t.instrument,"generated notes carry default instrument");}
       if(col==1)count+=s.instrument!=NoInstrument;
       if(col==2||col==3)count+=s.fx[col-2].type!=FxType::None;
-      if(col==4)count+=s.modifier.semitones!=0;
+      if(modColumn(col))count+=cellModifier(s,col).semitones!=0;
       auto normalized=s;
       if(col==0){normalized.note=a.note;normalized.instrument=a.instrument;}
       if(col==1)normalized.instrument=a.instrument;
       if(col==2||col==3)normalized.fx[col-2]=a.fx[col-2];
-      if(col==4)normalized.modifier=a.modifier;
+      if(modColumn(col))cellModifier(normalized,col)=cellModifier(a,col);
 
       require(std::memcmp(&normalized,&a,sizeof(Step))==0,"other step columns preserved");
     }
@@ -92,7 +92,7 @@ int main(){
   for(int rows:{8,16})for(int width:{640,1024}){
     Editor e;e.visibleRows=rows;e.row=rows-1;e.column=4;Canvas c(width,width*3/4);drawUI(c,e,stats);
     auto at=[&](int x,int y){return c.pixels[(y*width/1024)*width+x*width/1024]&0xffffff;};
-    require(at(330,738)==trackColor(0),"last row reaches reclaimed footer area");
+    require(at(400,738)==trackColor(0),"last row reaches reclaimed footer area");
     require(at(855,750)==0,"rows stay within screen");
     e.page=Page::Randomizer;drawUI(c,e,stats);
     for(auto pixel:c.pixels)require((pixel>>24)==255,"options render opaque");
@@ -113,7 +113,7 @@ int main(){
     e.project.tracks[0].length=len;e.density[0][col]=uint8_t(EuclideanMode|pct);
     e.action(Action::RandomizeColumn);
     const auto &t=e.project.tracks[0];bool on[16]{};int count=0;
-    for(int r=0;r<len;r++){const auto &s=t.steps[r];on[r]=col==0?s.note>=0:col==1?s.instrument!=NoInstrument:col<4?s.fx[col-2].type!=FxType::None:s.modifier.semitones!=0;count+=on[r];}
+    for(int r=0;r<len;r++){const auto &s=t.steps[r];on[r]=col==0?s.note>=0:col==1?s.instrument!=NoInstrument:col<4?s.fx[col-2].type!=FxType::None:cellModifier(s,col).semitones!=0;count+=on[r];}
     int want=(len*pct+50)/100;
     require(count==want,"euclidean count follows density");
     bool match=false;
@@ -143,11 +143,12 @@ int main(){
     require(e.erasing&&!e.editing,"Shift+Enter on NOTE enters erase mode");
     Canvas c(1024,768);AudioStats stats;drawUI(c,e,stats);
     auto cell=[&](int x,int y){return c.pixels[y*1024+x]&0xffffff;};
-    require(cell(90,166)==0xff3b30&&cell(100,175)==(trackColor(0)&0xffffff),"erase cursor: red frame around the track colour");
+    require(cell(94,166)==0xff3b30&&cell(104,175)==(trackColor(0)&0xffffff),"erase cursor: red frame around the track colour");
     e.action(Action::Enter);
     require(steps[0].note==-1&&steps[0].length==1&&steps[0].locks[0]==Inherit&&steps[0].instrument==2&&steps[0].modifier.semitones==5&&e.erasing,"Enter erases the note and its controls only");
-    e.action(Action::Right);require(e.column==4,"navigation moves to MOD");e.action(Action::Enter);require(steps[0].modifier.semitones==0&&steps[0].instrument==2,"MOD cell erased");
-    e.action(Action::Right);e.action(Action::Enter);require(steps[0].instrument==NoInstrument,"INST cell erased");
+    e.action(Action::Right);require(e.column==1,"navigation moves to INST");e.action(Action::Enter);require(steps[0].instrument==NoInstrument&&steps[0].modifier.semitones==5,"INST cell erased");
+    e.action(Action::Right);require(e.column==4,"then MOD 1");e.action(Action::Enter);require(steps[0].modifier.semitones==0,"MOD cell erased");
+    e.action(Action::Right);require(e.column==5,"then MOD 2");
     e.action(Action::Right);e.action(Action::Down);e.action(Action::Down);e.action(Action::Enter);
     require(e.column==2&&steps[2].fx[0].type==FxType::None&&eventCondition(steps[2],2).every==Condition{}.every,"FX cell and its condition erased");
     size_t undo=e.undoStack.size();e.action(Action::Enter);require(e.undoStack.size()==undo,"empty cell adds no undo step");

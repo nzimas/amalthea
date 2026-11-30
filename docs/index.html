@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Oxanium:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/site.css?v=fac46c1e73">
+<link rel="stylesheet" href="css/site.css?v=7680b30997">
 </head>
 <body>
 <div class="layout">
@@ -47,7 +47,7 @@
   <div class="content">
     <main>
 <div class="hero">
-  <p class="eyebrow">TRIMUI Brick · Musical instruments</p>
+  <p class="eyebrow">TRIMUI Brick · Amalthea Studio</p>
   <h1>Turn your TrimUI Brick into multiple instruments</h1>
   <p>Amalthea is <b>not an app on top of the stock firmware</b>. It replaces the Brick's operating system with
     Amalthea Linux, a minimal distribution built for one purpose: a platform for musical instruments, running
@@ -63,14 +63,14 @@
     <a class="btn" href="screens.html">See the screens</a>
   </div>
   <img class="hero-shot" src="assets/screens/home.png" width="1024" height="768"
-       alt="The Amalthea home screen on the Brick, with a tile for each instrument and the battery charge">
+       alt="The AMALTHEA STUDIO home screen on the Brick: a card for each instrument and the battery charge">
 </div>
 
 <h2 id="platform">A platform for instruments</h2>
 <p>Amalthea is built to host a growing fleet of instruments. Underneath all of them sit the same resources: the
   synthesis engines, the effects, the generators, the master chain, the session banks and the audio and USB stack.
   Each instrument puts them to a different use: one sequences the engines, another runs effects over external audio,
-  another grows networks of effects. New instruments arrive with new builds, and the installer adds them in place.</p>
+  another grows networks of effects, another records and masters what the others play. New instruments arrive with new builds, and the installer adds them in place.</p>
 
 <h2 id="instruments">On the platform today</h2>
 <p>Choose an instrument on the home screen. Every one starts blank and stopped; nothing is saved or recalled behind
@@ -79,8 +79,8 @@
   <article class="machine tracker">
     <img src="assets/screens/tracker.png" width="1024" height="768" alt="The Tracker's pattern page" loading="lazy">
     <h3>Tracker</h3>
-    <p>Twelve tracks of fifteen instruments each, with five independently clocked columns (NOTE, MOD, INST, FX1,
-      FX2), 19 playback directions, a condition for every parameter of a step, per-step effects, transposition and
+    <p>Twelve tracks of fifteen instruments each, with six independently clocked columns (NOTE, INST, MOD1, MOD2,
+      FX1, FX2), 19 playback directions, a condition for every parameter of a step, per-step effects, transposition and
       random redraws. Hold X and any column is drawn for you, at random or euclidean, at the density you choose, in
       38 scales. PERFORMANCE mode plays effect chains and LFOs over the pattern without touching it.</p>
   </article>
@@ -97,6 +97,14 @@
       recipe, rewire it, and let it mutate on its own. Each track keeps the place the FM-1 pans it, and every
       synced effect follows the FM-1's clock. A mastering stage, a 10-band EQ into a bus compressor, has profiles for
       power noise, rhythmic noise, industrial techno, dark synthwave, dark ambient, acousmatic and textural work.</p>
+  </article>
+  <article class="machine recorder">
+    <img src="assets/screens/recorder.png" width="1024" height="768" alt="RECORDER: the takes on the SD card" loading="lazy">
+    <h3>Recorder</h3>
+    <p>Records what the other instruments play, the mix and each track's stem, to the SD card (Shift + A arms it
+      from the Tracker, FX Rack or Lifeblood). It measures each take and masters it from that evidence: clear,
+      present and loud enough, never squashed. Stems mix and export, and the card opens on a computer as a USB
+      drive.</p>
   </article>
 </div>
 
@@ -121,7 +129,7 @@
   <figure class="new">
     <figcaption>Amalthea Linux</figcaption>
     <ol>
-      <li class="app">Amalthea: Tracker · FX RACK · LIFEBLOOD<small>framebuffer and ALSA, no UI framework</small></li>
+      <li class="app">Amalthea Studio: Tracker · FX RACK · LIFEBLOOD · RECORDER<small>framebuffer and ALSA, no UI framework</small></li>
       <li>Supervisor: blank, stopped start; restart on failure</li>
       <li>BusyBox init, built from source; read-only root (13 MB)</li>
       <li class="kept">The same board helpers</li>
@@ -145,6 +153,10 @@
     LIFEBLOOD with 32 snapshots). Saved only when you save.</dd>
   <dt>FM-1 host</dt><dd>The Brick powers and hosts an M-VAVE FM-1 over USB-C: Bigorna, Tonitor and Lilliput's six
     tracks, Norilsk's three, and the FM-1's MIDI clock.</dd>
+  <dt>Bluetooth MIDI</dt><dd>Both ways, in both roles at once: phones, tablets and computers connect to the Brick,
+    and the Brick connects to BLE-MIDI controllers (and reconnects to the last one). Notes in play the selected
+    track; each track's notes go out on its own channel, with clock, Start and Stop, or the Tracker follows an
+    incoming clock.</dd>
   <dt>USB audio out</dt><dd>Plugged into a computer or phone, the Brick is a class-compliant stereo audio input.</dd>
   <dt>Recovery</dt><dd>A USB recovery shell in RAM, and a one-command return to the stock system.</dd>
 </dl>
@@ -157,7 +169,7 @@
 
     </main>
     <footer>
-      <p>Amalthea build 56. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
+      <p>Amalthea build 71. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
         <a href="https://github.com/nzimas/amalthea/blob/main/LICENSE">GNU GPL v3</a>. Not affiliated with TRIMUI.</p>
       <form class="donate donate-foot" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_top">
         <input type="hidden" name="cmd" value="_xclick">
@@ -170,6 +182,6 @@
     </footer>
   </div>
 </div>
-<script src="js/menu.js?v=fac46c1e73"></script>
+<script src="js/menu.js?v=7680b30997"></script>
 </body>
 </html>

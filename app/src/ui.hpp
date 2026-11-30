@@ -22,6 +22,12 @@ void drawLifebloodUI(Canvas &,const Editor &,const AudioStats &);
 // LIFEBLOOD's mark: nodes joined by vessels, in a size x size square.
 void drawLifebloodMark(Canvas &,int x,int y,int size,uint32_t accent);
 void drawSystemUI(Canvas &,const Editor &);
+constexpr uint32_t StudioAccent=0xf2c14e;
+void drawStudioUI(Canvas &,const Editor &);
+// STUDIO's mark: two tape reels joined by the tape, in a size x size square.
+void drawStudioMark(Canvas &,int x,int y,int size,uint32_t accent);
+// The recorder's state (ARMED / REC / TAIL) over every appliance page.
+void drawRecordBadge(Canvas &,const Editor &);
 uint32_t trackColor(int track);
 void drawUI(Canvas &, const Editor &, const AudioStats &, bool help = false);
 void writePPM(const Canvas &, const std::string &);

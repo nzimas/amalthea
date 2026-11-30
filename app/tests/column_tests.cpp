@@ -19,7 +19,7 @@ int main(){
  e.action(Action::Left);require(e.project.tracks[0].columns[2].direction==255,"direction returns to track inheritance");
  e.action(Action::Undo);require(e.project.tracks[0].columns[2].direction==0,"column settings undo");e.action(Action::ColumnSettings);require(e.page==Page::Pattern,"A closes settings");
  e.action(Action::Session);e.action(Action::ColumnSettings);require(e.page==Page::Pattern,"A remains Back on other pages");
- auto &edit=e.project.tracks[0];edit.length=3;edit.columns[0].length=11;e.column=0;e.row=10;e.action(Action::Down);require(e.row==0,"cursor uses column length above reference track length");e.action(Action::Left);require(e.column==3&&e.row==0,"column navigation clamps cursor to destination (left of NOTE wraps to FX 2)");e.action(Action::Right);e.action(Action::Right);require(e.column==4,"MOD is the second column");e.action(Action::Left);
+ auto &edit=e.project.tracks[0];edit.length=3;edit.columns[0].length=11;e.column=0;e.row=10;e.action(Action::Down);require(e.row==0,"cursor uses column length above reference track length");e.action(Action::Left);require(e.column==3&&e.row==0,"column navigation clamps cursor to destination (left of NOTE wraps to FX 2)");e.action(Action::Right);e.action(Action::Right);require(e.column==1,"INST is the second column");e.action(Action::Right);require(e.column==4,"MOD 1 is the third column");e.action(Action::Right);require(e.column==5,"MOD 2 is the fourth column");e.action(Action::Right);require(e.column==2,"then FX 1");for(int k=0;k<4;k++)e.action(Action::Left);
  e.column=0;e.density[0][0]=100;e.action(Action::RandomizeColumn);for(int r=0;r<11;r++)require(edit.steps[r].note>=0,"randomizer covers selected column effective length");require(edit.steps[11].note==-1,"randomizer leaves hidden pitches untouched");
  e.action(Action::ShiftDown);e.action(Action::Down);e.action(Action::ShiftUp);require(edit.steps[10].note>=0&&edit.steps[10].note<60,"octave gesture includes pitch rows beyond track length");
  edit.columns[3].length=16;edit.steps[14].note=80;e.column=3;e.row=14;e.action(Action::Enter);e.action(Action::ShiftDown);e.action(Action::Up);e.action(Action::ShiftUp);require(e.pending.note==80,"octave gesture preserves hidden pitch in an edited longer FX column");e.action(Action::Enter);require(edit.steps[14].note==80,"committing that FX cell cannot rewrite hidden pitch");
@@ -78,9 +78,9 @@ int main(){
   for(int c=0;c<Columns;c++)stats.columnRow[0][c].store(c+1);
   Canvas first(width,width*3/4),next(width,width*3/4);drawUI(first,view,stats);
   auto at=[&](const Canvas&canvas,int x,int y){return canvas.pixels[(y*width/1024)*width+x*width/1024]&0xffffff;};
-  /* stored column order; MOD shown second */ const int left[]={92,460,621,851,276};int height=rows==8?72:36;
+  /* stored column order; shown NOTE, INST, MOD 1, MOD 2, FX 1, FX 2 */ const int left[]={96,247,700,851,398,549};int height=rows==8?72:36;
   for(int c=0;c<Columns;c++){require(at(first,left[c]+3,164+(c+1)*height+3)!=0,"each column has its own moving cell highlight");require(at(first,left[c]+3,164+((c+2)%7+1)*height+3)==0,"column playhead does not spill to unrelated rows");}
-  for(int c=0;c<Columns;c++)stats.columnRow[0][c].store((c+2)%7+1);drawUI(next,view,stats);require(at(first,95,167)==trackColor(0)&&at(next,95,167)==trackColor(0)&&view.row==0,"editing cursor remains fixed while all five playheads move");
+  for(int c=0;c<Columns;c++)stats.columnRow[0][c].store((c+2)%7+1);drawUI(next,view,stats);require(at(first,99,167)==trackColor(0)&&at(next,99,167)==trackColor(0)&&view.row==0,"editing cursor remains fixed while all five playheads move");
  }
  puts("PASS: A settings, inheritance, five clock/direction/length transports, held values/FX, migration and independent playheads");
 }

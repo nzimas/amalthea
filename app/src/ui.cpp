@@ -69,13 +69,27 @@ uint32_t trackColor(int t) {
                                       0xffd36c, 0xf3a0b5, 0xa7d9ff, 0xd4ff91};
   return colors[(t % 12 + 12) % 12];
 }
+static void drawScreen(Canvas &c, const Editor &e, const AudioStats &audio, bool help);
+// BLUETOOTH on the DEVICE SETTINGS page: off, starting, failed, on, or how many devices are linked.
+static std::string bluetoothSummary(const Editor &e){
+  const auto &v=e.bluetoothView;
+  if(!e.bluetooth.enabled)return "OFF";
+  if(v.power==BluetoothView::Failed)return "FAILED";
+  if(v.power!=BluetoothView::On)return "...";
+  int linked=0;for(auto &d:v.devices)linked+=d.connected||d.host;
+  return linked?std::to_string(linked)+" LINKED":"ON";
+}
 void drawUI(Canvas &c, const Editor &e, const AudioStats &audio, bool help) {
+  drawScreen(c,e,audio,help);
+  if(!e.splash&&e.page!=Page::Appliances&&e.exitStage==Editor::ExitStage::None&&!e.powerPrompt&&!e.poweringOff)drawRecordBadge(c,e);
+}
+static void drawScreen(Canvas &c, const Editor &e, const AudioStats &audio, bool help) {
   if((e.splash||e.page==Page::Appliances)&&!e.powerPrompt&&!e.poweringOff){drawSystemUI(c,e);return;}
-  if(e.inAppliance()&&e.exitStage==Editor::ExitStage::None&&!e.powerPrompt){if(e.inLifeblood())drawLifebloodUI(c,e,audio);else drawFxUI(c,e,audio);
+  if(e.inAppliance()&&e.exitStage==Editor::ExitStage::None&&!e.powerPrompt){if(e.inLifeblood())drawLifebloodUI(c,e,audio);else if(e.inStudio())drawStudioUI(c,e);else drawFxUI(c,e,audio);
     // Volume keys: the same overlay as the Tracker's, in the appliance's colour.
     if(e.volumeBanner&&e.notice.empty()){
       float k=c.w/1024.f;auto R=[&](int x,int y,int w,int h,uint32_t col){c.rect(int(x*k),int(y*k),int(w*k),int(h*k),col);};
-      uint32_t accent=e.inLifeblood()?0x3fd9d0:0xc4a0ff;
+      uint32_t accent=e.inLifeblood()?0x3fd9d0:e.inStudio()?StudioAccent:0xc4a0ff;
       R(130,260,764,218,0x101822);R(130,260,764,4,accent);
       c.text(int(170*k),int(280*k),"VOLUME",std::max(15,int(40*k)),accent);
       c.text(int(640*k),int(280*k),std::to_string(e.volume)+"%",std::max(15,int(48*k)),0xf3f5fa);
@@ -90,10 +104,10 @@ void drawUI(Canvas &c, const Editor &e, const AudioStats &audio, bool help) {
      if(e.noticeDetailSerial==e.noticeSerial&&!e.noticeDetail.empty()){
       // Parameter popup: name above, value very large.
       int x=c.w/16,y=c.h*5/16,w=c.w*7/8,h=c.h*3/8,small=std::max(24,c.w*40/1024),big=std::max(48,c.w*120/1024);
-      c.rect(x,y,w,h,e.inLifeblood()?0x3fd9d0:0xc4a0ff);c.rect(x+b,y+b,w-2*b,h-2*b,0x101822);
+      c.rect(x,y,w,h,e.inLifeblood()?0x3fd9d0:e.inStudio()?StudioAccent:0xc4a0ff);c.rect(x+b,y+b,w-2*b,h-2*b,0x101822);
       c.textFit(x+32,y+h/8,w-64,e.notice,small,0x95a4b6);c.textFit(x+32,y+h/8+small+c.h/40,w-64,e.noticeDetail,big,0xf3f5fa);
      }else{int x=c.w/10,y=c.h*3/8,w=c.w*4/5,h=c.h/4,size=std::max(28,c.w*56/1024);
-      c.rect(x,y,w,h,0xc4a0ff);c.rect(x+b,y+b,w-2*b,h-2*b,0x101822);c.textFit(x+28,y+h/2-size/2,w-56,e.notice,size,0xf3f5fa);}}return;}
+      c.rect(x,y,w,h,e.inStudio()?StudioAccent:0xc4a0ff);c.rect(x+b,y+b,w-2*b,h-2*b,0x101822);c.textFit(x+28,y+h/2-size/2,w-56,e.notice,size,0xf3f5fa);}}return;}
   c.rect(0, 0, c.w, c.h, BG);
   float scale = c.w / 1024.f;
   auto X = [&](int n) { return int(n * scale); };
@@ -162,7 +176,7 @@ void drawUI(Canvas &c, const Editor &e, const AudioStats &audio, bool help) {
     rect(170,386,684*e.volume/100,40,0xffff00);
   };
   const bool bankPage=e.page==Page::Sessions||e.page==Page::Session||e.page==Page::Patterns||e.page==Page::PatternSettings;
-  const bool globalPage=e.page==Page::Dashboard||e.page==Page::GlobalInserts||e.page==Page::Device;
+  const bool globalPage=e.page==Page::Dashboard||e.page==Page::GlobalInserts||e.page==Page::Device||e.page==Page::Bluetooth;
   const auto accent = globalPage?0xc4d3eb:bankPage?0x739fff:trackColor(e.track);
   if (e.trackBanner) {
     txt(332, 180, "TRACK", 72, 0xffff00);
@@ -175,11 +189,12 @@ void drawUI(Canvas &c, const Editor &e, const AudioStats &audio, bool help) {
   drawAmaltheaMark(c,X(24),X(6),X(52),accent,1);
   txt(88, 10, "TRACKER", 38, accent);
   char b[160];
-  snprintf(b, sizeof b, "%s  %03d BPM", e.playing ? "PLAY" : "STOP",
+  if(e.externalBpm>0)snprintf(b, sizeof b, "%s  %03d EXT", e.playing ? "PLAY" : "STOP", e.externalBpm);   // following a MIDI clock
+  else snprintf(b, sizeof b, "%s  %03d BPM", e.playing ? "PLAY" : "STOP",
            e.project.bpm);
   txt(410, 18, b, 28);
   drawBattery(c, X(300), X(22), X(20), e.battery, e.charging, DIM);
-  const std::string trackBadge=globalPage?(e.page==Page::Dashboard?"MENU":e.page==Page::GlobalInserts?"FX":"SYS"):bankPage?(e.page==Page::Sessions||e.page==Page::Session?"S":"P")+((e.page==Page::Sessions||e.page==Page::Session?e.activeSession:e.activePattern)<0?"--":std::to_string((e.page==Page::Sessions||e.page==Page::Session?e.activeSession:e.activePattern)+1)):e.page==Page::Mixer?std::to_string(e.mixerPage+1)+"/2":e.page==Page::Performance?"LIVE":"T"+std::to_string(e.track+1);
+  const std::string trackBadge=globalPage?(e.page==Page::Dashboard?"MENU":e.page==Page::GlobalInserts?"FX":e.page==Page::Bluetooth?"BT":"SYS"):bankPage?(e.page==Page::Sessions||e.page==Page::Session?"S":"P")+((e.page==Page::Sessions||e.page==Page::Session?e.activeSession:e.activePattern)<0?"--":std::to_string((e.page==Page::Sessions||e.page==Page::Session?e.activeSession:e.activePattern)+1)):e.page==Page::Mixer?std::to_string(e.mixerPage+1)+"/2":e.page==Page::Performance?"LIVE":"T"+std::to_string(e.track+1);
   rect(788,6,204,104,accent);rect(780,14,220,88,accent);
   if(e.page==Page::Performance)fit(796,22,188,trackBadge,60,BG);
   else txt(780+(220-int(trackBadge.size())*54)/2,8,trackBadge,72,BG);
@@ -190,7 +205,7 @@ void drawUI(Canvas &c, const Editor &e, const AudioStats &audio, bool help) {
            instrumentName(trackPatch(e.project,e.track,instrument).engine),e.project.tracks[e.track].mute?" / MUTED":"");
   if(e.activePattern<0&&!bankPage)snprintf(b,sizeof b,"NEW PATTERN / %02d %s%s",instrument+1,instrumentName(trackPatch(e.project,e.track,instrument).engine),e.project.tracks[e.track].mute?" / MUTED":"");
   if(e.queuedPattern>=0&&!bankPage){size_t n=strlen(b);snprintf(b+n,sizeof b-n," > NEXT %02d",e.queuedPattern+1);}
-  if(globalPage)snprintf(b,sizeof b,"%s",e.page==Page::Dashboard?"DASHBOARD":e.page==Page::GlobalInserts?"GLOBAL INSERTS":"DEVICE SETTINGS");
+  if(globalPage)snprintf(b,sizeof b,"%s",e.page==Page::Dashboard?"DASHBOARD":e.page==Page::GlobalInserts?"GLOBAL INSERTS":e.page==Page::Bluetooth?"BLUETOOTH":"DEVICE SETTINGS");
   if(bankPage)snprintf(b,sizeof b,"%s",e.page==Page::Sessions||e.page==Page::Session?"SESSION BANK":"PATTERN BANK");
   // PERFORMANCE: what the last press did, else how to leave (no popup over the tiles).
   if(e.page==Page::Performance)snprintf(b,sizeof b,"%s",e.notice.empty()?"PERFORMANCE  -  F1 LEAVES, THE PATTERN UNTOUCHED":e.notice.c_str());
@@ -309,9 +324,38 @@ void drawUI(Canvas &c, const Editor &e, const AudioStats &audio, bool help) {
       rect(996,198,4,538,LINE);rect(996,198+first*538/GlobalInsertCount,4,538*8/GlobalInsertCount,accent);
     }else if(e.page==Page::Device){
       txt(32,132,"DEVICE SETTINGS",42,FG);
-      rect(24,244,976,164,accent);txt(48,268,"BRIGHTNESS",40,BG);
-      txt(748,262,std::to_string(e.device.brightness)+"%",60,BG);
-      rect(48,484,928,52,LINE);rect(48,484,928*e.device.brightness/100,52,accent);
+      bool bright=e.deviceItem==0;auto ink=bright?BG:FG;
+      if(bright)rect(24,200,976,236,accent);
+      txt(48,222,"BRIGHTNESS",40,ink);txt(748,216,std::to_string(e.device.brightness)+"%",60,ink);
+      rect(48,340,928,52,bright?0x1c2a24:LINE);rect(48,340,928*e.device.brightness/100,52,bright?BG:accent);
+      ink=bright?FG:BG;if(!bright)rect(24,470,976,150,accent);
+      txt(48,512,"BLUETOOTH",40,ink);
+      fit(600,500,376,bluetoothSummary(e),60,ink);
+    }else if(e.page==Page::Bluetooth){
+      txt(32,132,"BLUETOOTH MIDI",42,FG);
+      const auto &v=e.bluetoothView;
+      std::string power=!e.bluetooth.enabled?"":v.power==BluetoothView::Failed?v.failure:v.power==BluetoothView::Starting?"STARTING":v.power==BluetoothView::On?"":"";
+      fit(560,142,440,power,28,v.power==BluetoothView::Failed?0xff8060:DIM);
+      const char *names[BluetoothToggles]={"BLUETOOTH","CLOCK OUT","NOTES OUT","FOLLOW CLOCK"};
+      const bool flags[BluetoothToggles]={e.bluetooth.enabled,e.bluetooth.clockOut,e.bluetooth.notesOut,e.bluetooth.followClock};
+      const int devices=e.bluetooth.enabled?int(v.devices.size()):0,total=BluetoothToggles+devices,visible=7;
+      const int first=std::clamp(e.bluetoothItem-visible+1,0,std::max(0,total-visible));
+      for(int item=first;item<std::min(total,first+visible);item++){
+        int y=196+(item-first)*76;bool selected=item==e.bluetoothItem;auto ink=selected?BG:FG;
+        if(selected)rect(24,y,976,70,accent);
+        if(item<BluetoothToggles){
+          txt(48,y+14,names[item],36,ink);
+          txt(860,y+10,flags[item]?"ON":"OFF",42,selected?BG:flags[item]?MINT:DIM);
+        }else{
+          const auto &d=v.devices[size_t(item-BluetoothToggles)];
+          rect(48,y+22,26,26,selected?BG:d.connected||d.host?MINT:d.connecting?0xffd060:LINE);   // linked, linking, or found
+          fit(96,y+14,700,d.name.empty()?d.address:d.name,36,ink);
+          if(d.connected||d.host)txt(820,y+14,"LINKED",36,selected?BG:MINT);
+          else if(d.connecting)txt(880,y+14,"...",36,ink);
+        }
+      }
+      if(e.bluetooth.enabled&&v.power==BluetoothView::On&&!devices)txt(48,196+BluetoothToggles*76+20,"SEARCHING",32,DIM);
+      if(total>visible){rect(996,196,4,visible*76,LINE);rect(996,196+first*visible*76/total,4,visible*visible*76/total,accent);}
     }else if(e.page==Page::Column){
       const auto &t=e.project.tracks[e.track];const auto &cfg=t.columns[e.column];
       fit(32,135,952,std::string(columnName(e.column))+" / COLUMN",42,0xffff00);
@@ -382,7 +426,7 @@ void drawUI(Canvas &c, const Editor &e, const AudioStats &audio, bool help) {
         if(anySolo&&!t.solo)rect(x+20,264,116,3,0x434b58);
       }
     } else if(e.page==Page::Randomizer) {
-      const char *columns[]={"NOTE","INSTRUMENT","FX 1","FX 2","MODIFIER"};
+      const char *columns[]={"NOTE","INSTRUMENT","FX 1","FX 2","MODIFIER 1","MODIFIER 2"};
       txt(32,140,"RANDOMIZER",48,0xffff00);
       fit(32,220,952,std::string(columns[e.column])+" / "+std::to_string(columnLength(e.project.tracks[e.track],e.column))+" STEPS",40,accent);
       const auto setting=e.density[e.track][e.column];
@@ -412,19 +456,20 @@ void drawUI(Canvas &c, const Editor &e, const AudioStats &audio, bool help) {
     } else if(e.page==Page::Track) {
       const auto &t=e.project.tracks[e.track];
       txt(32,130,"TRACK SETTINGS",42,0xffff00);
-      const char *names[]={"LENGTH","CLOCK","DIRECTION","INSTRUMENT","VOLUME","PAN","ABRASION SEND","CORROSION SEND","MODULATION SEND","DELAY SEND","REVERB SEND","ENGINE"};
+      const char *names[]={"LENGTH","CLOCK","DIRECTION","INSTRUMENT","VOLUME","PAN","ABRASION SEND","CORROSION SEND","MODULATION SEND","DELAY SEND","REVERB SEND"};
       std::string values[]={std::to_string(t.length)+" STEPS",clockName(t.clock),amalthea_direction_name(t.direction),
         std::to_string(t.instrument+1)+" "+instrumentName(trackPatch(e.project,e.track,t.instrument).engine),
         std::to_string(t.level)+"%",units::pan((int(t.pan)+100)/2),
         std::to_string(t.macroSend[0])+"%",std::to_string(t.macroSend[1])+"%",std::to_string(t.macroSend[2])+"%",
-        std::to_string(t.delaySend)+"%",std::to_string(t.reverbSend)+"%",instrumentName(trackPatch(e.project,e.track,t.instrument).engine)};
+        std::to_string(t.delaySend)+"%",std::to_string(t.reverbSend)+"%"};
       int first=std::clamp(e.trackField-7,0,TrackFields-8);
       for(int i=first;i<std::min(first+8,TrackFields);i++) {
         int y=198+(i-first)*68;bool selected=i==e.trackField;
         if(selected)rect(24,y,976,62,accent);auto ink=selected?BG:FG;
-        txt(48,y+6,names[i],34,ink);
-        int x=std::max(420,970-int(values[i].size())*38*24/32);
-        fit(x,y+4,970-x,values[i],38,ink);
+        const int k=TrackFieldOrder[i];
+        txt(48,y+6,names[k],34,ink);
+        int x=std::max(420,970-int(values[k].size())*38*24/32);
+        fit(x,y+4,970-x,values[k],38,ink);
       }
       rect(996,198,4,538,LINE);rect(996,198+first*538/TrackFields,4,538*8/TrackFields,accent);
     } else if (e.page == Page::Session||e.page==Page::PatternSettings) {
@@ -501,16 +546,18 @@ void drawUI(Canvas &c, const Editor &e, const AudioStats &audio, bool help) {
     volumeOverlay();return;
   }
   {
-    // Columns sized to what they show (NOTE 3, INST 2, FX 5, FX 5, MOD up to 4 characters) with an equal
-    // space between the values, instead of five equal slots that left INST adrift.
-    // Laid out in ColumnOrder (NOTE, MOD, INST, FX 1, FX 2), indexed here by stored column.
-    const int leftAt[] = {92,276,460,621,851}, widthAt[] = {100,140,100,134,134};   // MOD fits T-12
-    int left[Columns],widths[Columns];
-    for(int p=0;p<Columns;p++){left[ColumnOrder[p]]=leftAt[p];widths[ColumnOrder[p]]=widthAt[p];}
-    const char *names[] = {"NOTE", "INST", "FX1", "FX2", "MOD"};
+    // Six equal slots across the width after ROW, in ColumnOrder (NOTE, INST, MOD 1, MOD 2, FX 1,
+    // FX 2), indexed here by stored column. Each column's values (NOTE 3, INST 2, MOD up to 4,
+    // FX 5 characters) form a block centred in its slot, and the header is centred over it.
+    constexpr int SlotLeft=96,SlotWidth=150,SlotStep=151;
+    const int chars[Columns]={3,2,5,5,4,4};
+    const int valueSize=e.visibleRows==8?38:32,glyph=valueSize*24/32;
+    int left[Columns],widths[Columns],block[Columns];
+    for(int p=0;p<Columns;p++){int c=ColumnOrder[p];left[c]=SlotLeft+p*SlotStep;widths[c]=SlotWidth;block[c]=left[c]+(SlotWidth-chars[c]*glyph)/2;}
+    const char *names[] = {"NOTE", "INST", "FX1", "FX2", "MOD1", "MOD2"};
     txt(24, 122, "ROW", 23, DIM);
     for (int col = 0; col < Columns; col++)
-      txt(left[col] + 8, 119, names[col], 28, col == e.column ? accent : DIM);
+      txt(left[col]+(SlotWidth-int(strlen(names[col]))*21)/2, 119, names[col], 28, col == e.column ? accent : DIM);
     int rh = e.visibleRows == 16 ? 36 : 72,
         base = (e.row / e.visibleRows) * e.visibleRows;
     std::array<int,Columns> play{};bool hasColumnStats=false;
@@ -540,7 +587,7 @@ void drawUI(Canvas &c, const Editor &e, const AudioStats &audio, bool help) {
       txt(27, y, b, 26, sel ? MINT : DIM);
       for (int col = 0; col < Columns; col++) {
         int length=columnLength(e.project.tracks[e.track],col);
-        if(row>=length){txt(left[col]+8,y+(e.visibleRows==8?12:0),"...",e.visibleRows==8?38:32,0x303030);continue;}
+        if(row>=length){txt(block[col],y+(e.visibleRows==8?12:0),"...",e.visibleRows==8?38:32,0x303030);continue;}
         if(!aligned && play[col]==row){rect(left[col],y,widths[col],rh,playColor);uint32_t edge=0;for(int shift=0;shift<24;shift+=8)edge|=(((accent>>shift)&255)*60/100)<<shift;rect(left[col],y,4,rh,edge);}
         if(row==length-1)rect(left[col],y+rh-1,widths[col]-4,1,LINE);
         bool picked=col==e.column&&e.rowSelected(row)&&!sel;
@@ -561,21 +608,20 @@ void drawUI(Canvas &c, const Editor &e, const AudioStats &audio, bool help) {
           val = step.instrument==NoInstrument?"--":b;
         } else if (col < 4)
           val = fxText(step.fx[col - 2]);
-        else val = modifierText(step.modifier);
-        txt(left[col] + 8, y + (e.visibleRows == 8 ? 12 : 0), val,
-            e.visibleRows == 8 ? 38 : 32,
+        else val = modifierText(cellModifier(step,col));
+        txt(block[col], y + (e.visibleRows == 8 ? 12 : 0), val, valueSize,
             sel && col == e.column ? BG : FG);
         // A varied row (FUNC + hold X): a small square after its instrument number.
         if(col==1&&step.variation&&step.instrument!=NoInstrument)
-          rect(left[col]+widths[col]-24,y+rh/2-5,10,10,sel&&col==e.column?BG:accent);
-        // A RANDOM FX cell (new parameters each time it plays): a small square after the cell.
+          rect(block[col]+chars[col]*glyph+6,y+rh/2-5,10,10,sel&&col==e.column?BG:accent);
+        // A RANDOM FX cell (new parameters each time it plays): a small square at the slot's edge.
         if((col==2||col==3)&&step.fx[col-2].random&&step.fx[col-2].type!=FxType::None)
-          rect(left[col]+widths[col]+2,y+rh/2-5,10,10,accent);
+          rect(left[col]+widths[col]-10,y+rh/2-5,8,10,sel&&col==e.column?BG:accent);
       }
     }
   }
   if (e.editing && !e.mixer) {
-    const char *columns[]={"NOTE", "INSTRUMENT", "FX 1", "FX 2", "MODIFIER"};
+    const char *columns[]={"NOTE", "INSTRUMENT", "FX 1", "FX 2", "MODIFIER 1", "MODIFIER 2"};
     // Render into a bounded surface, then center it with a full eighth-screen
     // margin on each side. No magnifier content can escape this surface.
     Canvas panel(X(768),X(336));
@@ -593,7 +639,12 @@ void drawUI(Canvas &c, const Editor &e, const AudioStats &audio, bool help) {
       int x=32+visible*352;bool selected=e.eventTab==tab;
       panel.rect(X(x),X(64),X(344),X(48),selected?accent:0x282828);
       bool fx=e.fxColumn();
-      label(x+16,70,312,e.column==4&&tab==1?"TARGETS":tab==0?(e.column==4?"TYPE / SEMITONES":fx?"EFFECT / MIX":"VALUE"):(e.column==0||fx)&&tab==1?"LENGTH":fx&&tab==2?"RANDOM":noteParameterName(tab-2),30,selected?BG:FG);
+      bool shuffleCell=modColumn(e.column)&&e.pmod().type==ModifierType::Shuffle,arpCell=modColumn(e.column)&&e.pmod().type==ModifierType::Arp,chordCell=modColumn(e.column)&&e.pmod().type==ModifierType::Chord;
+      const bool mod=modColumn(e.column),split=e.splitConditions(),conditionTab=mod?tab==e.modContentTabs():split&&tab%2==1;
+      const int t=split?tab/2:tab;   // (INST, FX: the parameter this tab or its CONDITION belongs to)
+      std::string name=conditionTab?"CONDITION":shuffleCell&&t>=1?shuffleTabName(t-1):shuffleCell?"TYPE / RECIPE":arpCell&&t>=1?arpTabName(t-1):arpCell?"TYPE / MODE":chordCell?"TYPE / CHORD":mod&&t==1?"TARGETS":
+        t==0?(mod?(e.pmod().type==ModifierType::Offset?"TYPE / OFFSET":"TYPE / SEMITONES"):fx?"EFFECT / MIX":"VALUE"):(e.column==0||fx)&&t==1?"LENGTH":fx&&t==2?"RANDOM":noteParameterName(t-2);
+      label(x+16,70,312,name,30,selected?BG:FG);
     }
     std::string value,description;
     if(e.lengthTab()&&e.fxColumn()){
@@ -624,10 +675,10 @@ void drawUI(Canvas &c, const Editor &e, const AudioStats &audio, bool help) {
       description=e.pending.instrument==NoInstrument?"TRACK DEFAULT / "+std::string(patchFamily(trackPatch(e.project,e.track,slot))):patchFamily(trackPatch(e.project,e.track,slot));
       if(e.pending.instrument!=NoInstrument&&e.pending.variation)description+=" / ROW VARIATION";
     }
-    // The tab's value field(s), then the parameter's own CONDITION. The selected field gets a
+    // The tab's value field(s) (a CONDITION tab: the condition alone). The selected field gets a
     // border in the track colour and yellow text on black (no inversion);
     // LEFT / RIGHT select, UP / DOWN change it.
-    auto condition=parameterCondition(e.pending,e.column,e.eventTab);
+    auto condition=parameterCondition(e.pending,e.column,e.paramTab());
     auto field=[&](int x,int width,int index,const char *name,const std::string &text,int size,bool greyed=false){
       bool selected=e.eventField==index;constexpr uint32_t Yellow=0xffff00,Greyed=0x3a3a3a;
       if(selected){panel.rect(X(x),X(124),X(width),X(144),accent);panel.rect(X(x+5),X(129),X(width-10),X(134),BG);}
@@ -635,34 +686,85 @@ void drawUI(Canvas &c, const Editor &e, const AudioStats &audio, bool help) {
       label(x+16,132,width-32,name,24,selected?Yellow:greyed?Greyed:DIM);
       panel.textFit(X(x+16),X(166),X(width-32),text,X(size),selected?Yellow:greyed?Greyed:FG);
     };
-    if(e.targetsTab()){
-      // RANDOM TARGETS: three targets, then the cell's CONDITION.
+    if(e.column!=0&&e.hasConditionField()){
+      // A CONDITION, alone on its tab.
+      field(32,704,0,"CONDITION",conditionText(condition),80);
+    } else if(e.arpTab()>=0){
+      // ARP settings: the tab's four across the panel.
+      const auto &m=e.pmod();auto settings=arpTabSettings(e.arpTab());
+      const int n=int(settings.size()),width=(712-8*n)/n;
+      for(int i=0;i<n;i++)field(32+i*(width+8),width,i,arpSettingName(settings[i]),arpSettingText(settings[i],m.arp[settings[i]]),36);
+      static const char *what[ArpSettings]={"NOTES PER NOTE STEP","HOW MANY NOTE STEPS IT PLAYS","OCTAVES IT SPANS","EACH NOTE'S LENGTH",
+        "THE NOTE ALONE, OR A TRIAD OF THE SCALE","THE CHANCE EACH NOTE PLAYS","THE CHANCE OF AN OCTAVE JUMP","EVERY SO MANY NOTES, THE LOWEST AN OCTAVE DOWN"};
+      int k=e.arpSetting();description=k>=0?what[k]:"";
+    } else if(modColumn(e.column)&&e.eventTab==0&&e.pmod().type==ModifierType::Chord){
+      // CHORD: TYPE, FORM, DEGREE.
+      const auto &m=e.pmod();
+      field(32,232,0,"TYPE","CHORD",48);
+      field(272,312,1,"FORM",chordFormName(m.form),44);
+      field(592,144,2,"DEGREE",chordDegreeName(m.degree),48);
+      static const char *what[ChordForms]={"ROOT, THIRD, FIFTH","THE THIRD AT THE BOTTOM","THE FIFTH BELOW THE ROOT","ROOT, FIFTH, THE THIRD AN OCTAVE UP",
+        "THE THIRD, THE ROOT AND FIFTH AN OCTAVE UP","THE FIFTH BELOW, THE THIRD, THE ROOT AN OCTAVE UP","THE THIRD REPLACED BY THE SECOND","THE THIRD REPLACED BY THE FOURTH",
+        "STACKED FOURTHS","STACKED FIFTHS","ROOT, FIFTH, OCTAVE","THREE NEIGHBOURING NOTES OF THE SCALE","THE ROOT AN OCTAVE DOWN, THE ROOT, THE FIFTH"};
+      description=e.eventField==2?(m.degree?std::string("BUILT ON DEGREE ")+chordDegreeName(m.degree)+" FROM THIS ROW'S NOTE":"BUILT ON THIS ROW'S NOTE"):e.eventField==1?what[m.form]:"A TRIAD OF THE SCALE ON THIS ROW'S NOTE";
+    } else if(e.shuffleTab()>=0){
+      // SHUFFLE depths: the tab's depths across the panel.
+      const auto &m=e.pmod();auto depths=shuffleTabDepths(e.shuffleTab());
+      const int n=int(depths.size()),width=(712-8*n)/n;
+      for(int i=0;i<n;i++){std::string name=shuffleDepthName(depths[i]);auto send=name.find(" SEND");if(send!=std::string::npos)name.erase(send);
+        int v=m.depth[depths[i]];field(32+i*(width+8),width,i,name.c_str(),v?std::to_string(v)+"%":"OFF",36);}
+      static const char *what[ShuffleDepths]={"STRIKES THE STEP 2 TO 4 TIMES","A SOFT GRACE STRIKE FIRST","LEAVES STEPS SILENT","A NEW NOTE LENGTH",
+        "OCTAVE LEAPS AND NOTES OF THE SCALE","A VARIATION OF THE STEP'S SOUND","PANS AROUND THE STEP'S PLACE","ACCENTS ON THE BEAT, SOFTER BETWEEN",
+        "DELAY THROWS","REVERB THROWS","ABRASION THROWS","CORROSION THROWS","MODULATION THROWS"};
+      int d=e.shuffleDepth();description=d>=0?std::string(what[d])+" - HOW OFTEN, HOW FAR":"";
+    } else if(e.targetsTab()){
+      // RANDOM TARGETS: three targets.
       static const char *names[ModifierTargets]={"TARGET 1","TARGET 2","TARGET 3"};
-      const auto &m=e.pending.modifier;
+      const auto &m=e.pmod();
       for(int i=0;i<ModifierTargets;i++){bool greyed=e.targetGreyed(i);std::string name=randomTargetName(m.targets[i]);auto send=name.find(" SEND");if(send!=std::string::npos)name.erase(send);   // (the banner names the send in full)
-        field(32+i*176,168,i,names[i],greyed?"---":name,36,greyed);}
-      field(560,176,ModifierTargets,"CONDITION",conditionText(condition),44);
+        field(32+i*240,232,i,names[i],greyed?"---":name,40,greyed);}
       int chosen=0;for(int i=1;i<ModifierTargets;i++)chosen+=m.targets[i]!=TargetNone;
       int t=m.targets[std::clamp(e.eventField,0,ModifierTargets-1)];
       description=m.targets[0]==TargetAny?"ONE PARAMETER AT RANDOM EACH TIME":
         e.eventField<ModifierTargets&&t==TargetNote?"A NOTE OF THE SCALE AND ROOT NOTE":
         chosen?"EVERY TARGET REDRAWN EACH TIME":"UP/DOWN: ADD MORE TARGETS";
-    } else if(e.fieldCount()==3){
+    } else if(modColumn(e.column)||(e.fxColumn()&&e.eventTab==0)){
       std::string first,second;const char *names[2];
-      if(e.column==4){auto m=e.pending.modifier;names[0]="TYPE";names[1]="SEMITONES";
-        first=m.type==ModifierType::None?"EMPTY":m.type==ModifierType::Offset?"OFFSET":m.type==ModifierType::Transpose?"TRANSPOSE":"RANDOM";
-        second=m.type==ModifierType::None||m.type==ModifierType::Random?"---":(m.semitones>0?"+":"")+std::to_string(m.semitones);
-        description=m.type==ModifierType::None?"EMPTY CELL":m.type==ModifierType::Offset?"OFFSETS THIS ROW'S NOTE":m.type==ModifierType::Transpose?"TRANSPOSES FROM HERE":"REDRAWS THIS NOTE - F2: TARGETS";}
+      if(modColumn(e.column)){auto m=e.pmod();names[0]="TYPE";names[1]="SEMITONES";
+        const bool shuffleCell=m.type==ModifierType::Shuffle,arpCell=m.type==ModifierType::Arp;if(shuffleCell)names[1]="RECIPE";if(arpCell)names[1]="MODE";
+        static const char *types[ModifierTypes]={"EMPTY","OFFSET","TRANSPOSE","RANDOM","SHUFFLE","CHORD","ARP"};
+        first=types[int(m.type)];
+        second=arpCell?arpModeName(m.arpMode):shuffleCell?shuffleRecipeName(m.recipe):m.type==ModifierType::None||m.type==ModifierType::Random?"---":(m.semitones>0?"+":"")+std::to_string(m.semitones);
+        static const char *recipes[ShuffleRecipes]={"A NEW RECIPE EACH TIME IT STARTS","THE STEPS AS WRITTEN, VARIED","LOOPS A FEW STEPS","THE STEPS AT HALF SPEED","THE STEPS AT DOUBLE SPEED",
+          "WINDOWS OF STEPS BACKWARDS","THE BEATS SWAPPED","AS WRITTEN, ROLLING RATCHETS","ANOTHER TRACK'S RHYTHM, THIS TRACK'S NOTES"};
+        static const char *modes[ArpModes]={"LOW TO HIGH","HIGH TO LOW","UP, THEN DOWN","DOWN, THEN UP","UP, THEN DOWN, ENDS TWICE","ANY NOTE, NEVER TWICE RUNNING",
+          "A STEP UP OR DOWN EACH TIME","FROM THE ENDS INWARD","FROM THE MIDDLE OUTWARD","THE TOP NOTE BETWEEN EACH OTHER","THE LOWEST NOTE BETWEEN EACH OTHER","1 3 2 4 3 5 ...","EACH NOTE TWICE"};
+        if(arpCell)description=e.eventField==1?std::string(modes[std::min<int>(m.arpMode,ArpModes-1)]):"AN ARPEGGIO FROM HERE - F2: RATE, LENGTH, NOTES";
+        else description=m.type==ModifierType::None?"EMPTY CELL":m.type==ModifierType::Offset?"OFFSETS THIS ROW'S NOTE":m.type==ModifierType::Transpose?"TRANSPOSES FROM HERE":m.type==ModifierType::Random?"REDRAWS THIS NOTE - F2: TARGETS":
+          e.eventField==1?std::string(recipes[std::min<int>(m.recipe,ShuffleRecipes-1)]):"VARIES FROM HERE TO THE CYCLE'S END - F2: DEPTHS";}
       else {auto fx=e.pending.fx[e.column-2];names[0]="EFFECT";names[1]="DRY/WET";
         first=fx.type==FxType::None?"NONE":fxName(fx.type);second=units::wet(fx.value);
         description=fx.type==FxType::None?"UP/DOWN: CHOOSE AN EFFECT":fx.value==0?"DRY":"";}
-      field(32,300,0,names[0],first,56);
-      field(344,196,1,names[1],second,56,e.fieldGreyed(1));
-      field(552,184,2,"CONDITION",conditionText(condition),52);
-    } else {
+      if(modColumn(e.column)){
+        // TYPE and its value; OFFSET and ARP add REPEATS.
+        const auto &m=e.pmod();
+        if(repeatingModifier(m.type)){
+          field(32,280,0,names[0],first,56);
+          field(320,248,1,names[1],second,m.type==ModifierType::Arp?40:56);
+          field(576,160,2,"REPEATS",m.repeats==1?"1":std::to_string(m.repeats),56);
+          if(e.eventField==2)description=m.repeats==1?"PLAYS ON ITS CONDITION'S CYCLE":"PLAYS "+std::to_string(m.repeats)+" CYCLES IN A ROW";
+        } else {
+          field(32,400,0,names[0],first,56);
+          field(440,296,1,names[1],second,56,e.fieldGreyed(1));
+        }
+      } else {
+        field(32,400,0,names[0],first,56);
+        field(440,296,1,names[1],second,56,e.fieldGreyed(1));
+      }
+    } else if(e.column==0){
       field(32,456,0,"VALUE",value,80);
       field(500,236,1,"CONDITION",conditionText(condition),64);
-    }
+    } else field(32,704,0,"VALUE",value,80);
     if(e.conditionField())description=condition.always()?"EVERY COLUMN CYCLE":"COLUMN CYCLE "+std::to_string(condition.occurrence)+" OF EVERY "+std::to_string(condition.every);
     panel.textFit(padding,X(284),contentWidth,description,X(26),DIM);
     c.blit(panel,(c.w-panel.w)/2,X(220));

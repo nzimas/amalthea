@@ -1,4 +1,5 @@
 #include "core.hpp"
+#include "studio.hpp"
 #include "melody.hpp"
 #include "fx_rack.hpp"
 #include "walk.h"
@@ -78,7 +79,7 @@ int columnLength(const Track&t,int c){return t.columns[c].length?t.columns[c].le
 int columnClock(const Track&t,int c){return t.columns[c].clock==255?t.clock:t.columns[c].clock;}
 int columnDirection(const Track&t,int c){return t.columns[c].direction==255?t.direction:t.columns[c].direction;}
 int trackDisplayLength(const Track&t){int length=1;for(int c=0;c<Columns;c++)length=std::max(length,columnLength(t,c));return length;}
-const char *columnName(int c){static const char *names[]={"NOTE","INSTRUMENT","FX 1","FX 2","MODIFIER"};return names[c];}
+const char *columnName(int c){static const char *names[]={"NOTE","INSTRUMENT","FX 1","FX 2","MODIFIER 1","MODIFIER 2"};return names[c];}
 int effectiveInstrument(const Track &t,const Step &s) { return s.instrument==NoInstrument?t.instrument:s.instrument; }
 double clockRate(int i) { static const double rates[]={.125,.25,.5,1,2,4};return rates[i]; }
 const char *clockName(int i) { static const char *names[]={"1/8","1/4","1/2","1X","2X","4X"};return names[i]; }
@@ -86,7 +87,7 @@ int noteParameterDefault(const Track&t,int parameter){
  switch(parameter){case NotePan:return (t.pan+100)/2;case NoteVolume:return DefaultTrackLevel;case NoteDelay:return t.delaySend;case NoteReverb:return t.reverbSend;default:return t.macroSend[parameter-NoteAbrasion];}
 }
 const char *noteParameterName(int p){static const std::array<const char*,NoteParameters> names={"PAN","VOLUME","DELAY SEND","REVERB SEND","ABRASION SEND","CORROSION SEND","MODULATION SEND"};return names[p];}
-Project Editor::previewProject() const {auto p=project;if(editing&&page==Page::Pattern){p.tracks[track].steps[row]=pending;if(pendingInsertSet&&(column==2||column==3))p.tracks[track].inserts[column-2]=pendingInsert;}return p;}
+Project Editor::previewProject() const {auto p=project;if(externalBpm>0)p.bpm=uint16_t(externalBpm);if(editing&&page==Page::Pattern){p.tracks[track].steps[row]=pending;if(pendingInsertSet&&(column==2||column==3))p.tracks[track].inserts[column-2]=pendingInsert;}return p;}
 void Editor::randomizePendingEffect(){
   auto &t=project.tracks[track];int slot=column-2;
   std::vector<FxType> types;for(auto type:selectableEffects())if(type!=FxType::None&&device.insertEnabled(type))types.push_back(type);
@@ -130,10 +131,13 @@ int Editor::modifierBaseNote() const {
   return -1;
 }
 // The MOD column auditions the note its OFFSET produces, so a change can be heard in context.
-void Editor::requestAudition(){auditionRoot=false;if((column==0&&pending.note>=0)||(column==4&&modifierBaseNote()>=0))++auditionSerial;}
+void Editor::requestAudition(){auditionRoot=false;if((column==0&&pending.note>=0)||(modColumn(column)&&modifierBaseNote()>=0))++auditionSerial;}
 Step Editor::previewStep() const {
   if(auditionRoot){Step s{};s.note=60+project.root%12;s.instrument=project.tracks[track].instrument;return s;}   // C4 = 60
-  auto s=pending;if(column!=0&&s.note<0)s.note=60;if(column==4){int base=modifierBaseNote();s.note=base<0?-1:std::clamp(base+(s.modifier.type==ModifierType::Offset||s.modifier.type==ModifierType::Transpose?int(s.modifier.semitones):0),0,119);}return s;}
+  auto s=pending;if(column!=0&&s.note<0)s.note=60;
+  if(modColumn(column)){s.modifier=cellModifier(pending,column);s.modifier2={};   // (the audition plays the edited MOD cell alone)
+    int base=modifierBaseNote();s.note=base<0?-1:std::clamp(base+(s.modifier.type==ModifierType::Offset||s.modifier.type==ModifierType::Transpose?int(s.modifier.semitones):0),0,119);}
+  return s;}
 TrackMix resolveTrackMix(const Track &t,const Step &s) {
   TrackMix m{t.level/100.f,t.pan/100.f,t.delaySend/100.f,t.reverbSend/100.f};
   for(int i=0;i<3;i++)m.macro[i]=t.macroSend[i]*.01f;
@@ -233,9 +237,158 @@ void applyRandomModifier(const Modifier &m,Step &s,int &note,const Project &p,ui
   if(m.targets[0]==TargetAny)draw(TargetNote+int(randomNext(seed)%uint32_t(RandomTargets-TargetNote)));
   else for(auto t:m.targets)draw(t);
 }
+const char *shuffleRecipeName(int r){
+  static const char *names[ShuffleRecipes]={"ANY","AS WRITTEN","REPEAT","HALF TIME","DOUBLE","REVERSE","CHOP","ROLL","TRADE"};
+  return r>=0&&r<ShuffleRecipes?names[r]:"---";
+}
+const char *shuffleDepthName(int d){
+  static const char *names[DepthLock]={"RATCHET","FLAM","GAP","LENGTH","NOTE","TONE"};
+  return d>=0&&d<DepthLock?names[d]:d<ShuffleDepths?noteParameterName(d-DepthLock):"---";
+}
+std::vector<int> shuffleTabDepths(int tab){
+  if(tab==0)return {DepthRatchet,DepthFlam,DepthGap,DepthLength};
+  if(tab==1)return {DepthNote,DepthTone,DepthLock+NoteVolume,DepthLock+NotePan};
+  return {DepthLock+NoteDelay,DepthLock+NoteReverb,DepthLock+NoteAbrasion,DepthLock+NoteCorrosion,DepthLock+NoteModulation};
+}
+const char *shuffleTabName(int tab){static const char *names[ShuffleTabs]={"RHYTHM","TONE","SENDS"};return tab>=0&&tab<ShuffleTabs?names[tab]:"";}
+uint32_t shuffleToneVariation(const Project &p,int track,int slot,int k){
+  // Never 0 (the patch as it is); fixed by the session's seed, so a tone sounds the same each time.
+  uint32_t h=p.seed^(0x5f356495u*uint32_t(track+1))^(0x2c1b3c6du*uint32_t(slot+1))^(0x297a2d39u*uint32_t(k+1));
+  h^=h>>15;h*=0x2c1b3c6du;h^=h>>12;h*=0x297a2d39u;h^=h>>15;
+  return h?h:1;
+}
+int shuffleSource(int recipe,int k,int window,const std::array<uint8_t,4> &chop){
+  window=std::max(1,window);
+  switch(recipe){
+    case RecipeRepeat:return k%window;
+    case RecipeHalf:return k/2;
+    case RecipeDouble:return 2*k;
+    case RecipeReverse:return k-k%window+(window-k%window)%window;   // (each window: 0 3 2 1)
+    case RecipeChop:return k-k%16+chop[(k%16)/4]*4+k%4;
+    default:return k;
+  }
+}
+ShuffleHit applyShuffleVariation(const Modifier &m,int recipe,int k,Step &s,int &note,const Track &t,const Project &p,uint32_t &seed){
+  ShuffleHit hit;
+  if(!seed)seed=1;
+  auto roll=[&](int depth){return depth>0&&int(randomNext(seed)%100)<depth;};
+  const auto &d=m.depth;
+  // GAP: a silent step -- never the one the shuffle starts on, so a fill keeps its downbeat.
+  if(k>0&&roll(d[DepthGap])){hit.play=false;return hit;}
+  // RATCHET: 2 .. 4 strikes in the step (more, and more often, the deeper; ROLL doubles the chance).
+  int ratchet=std::min(100,d[DepthRatchet]*(recipe==RecipeRoll?2:1)+(recipe==RecipeRoll?20:0));
+  if(roll(ratchet))hit.hits=2+int(randomNext(seed)%uint32_t(1+std::min(2,d[DepthRatchet]/40+(recipe==RecipeRoll))));
+  else if(roll(d[DepthFlam]))hit.flam=true;
+  if(roll(d[DepthLength])){static const uint8_t lengths[]={1,1,1,2,2,3,4,6,8};int n=1+d[DepthLength]*8/100;s.length=lengths[randomNext(seed)%uint32_t(std::min(9,n+1))];}
+  if(roll(d[DepthNote])){
+    if(randomNext(seed)%2)note=std::clamp(note+(randomNext(seed)%2?12:-12),0,119);   // an octave leap
+    else{
+      // A note of the session scale, the deeper the further (up to a fifth either way).
+      int range=std::max(1,d[DepthNote]*7/100);std::array<int,15> choices{};int count=0;
+      for(int n=std::max(0,note-range);n<=std::min(119,note+range);n++)if(n!=note&&scaleNote(60+n%12,p)==60+n%12)choices[count++]=n;
+      if(count)note=choices[randomNext(seed)%count];
+    }
+  }
+  if(roll(d[DepthTone]))hit.tone=int(randomNext(seed)%ShuffleTones);
+  for(int q=0;q<NoteParameters;q++){
+    int depth=d[DepthLock+q];if(!roll(depth))continue;
+    int base=s.locks[q]!=Inherit?s.locks[q]:noteParameterDefault(t,q),v;
+    if(q==NotePan)v=base+int(randomNext(seed)%uint32_t(depth+1))-depth/2;          // around the step's place
+    else if(q==NoteVolume)v=k%4==0?base:base-int(randomNext(seed)%uint32_t(depth*7/10+1));   // accents on the beat, softer between
+    else v=base+int(randomNext(seed)%uint32_t(depth+1));                           // send throws
+    s.locks[q]=uint8_t(std::clamp(v,0,100));
+  }
+  return hit;
+}
+// --- CHORD and ARP --------------------------------------------------------------
+namespace {
+struct FormShape { const char *name,*abbreviation;int8_t steps[3],semitones[3]; };
+const FormShape forms[ChordForms]={
+  {"TRIAD","TRI",{0,2,4},{0,4,7}},{"INV 1","IN1",{2,4,7},{4,7,12}},{"INV 2","IN2",{-3,0,2},{-5,0,4}},
+  {"OPEN","OPN",{0,4,9},{0,7,16}},{"OPEN INV 1","OP1",{2,7,11},{4,12,19}},{"OPEN INV 2","OP2",{-3,2,7},{-5,4,12}},
+  {"SUS2","SU2",{0,1,4},{0,2,7}},{"SUS4","SU4",{0,3,4},{0,5,7}},{"FOURTHS","4TH",{0,3,6},{0,5,10}},
+  {"FIFTHS","5TH",{0,4,8},{0,7,14}},{"POWER","PWR",{0,4,7},{0,7,12}},{"CLUSTER","CLU",{0,1,2},{0,1,2}},
+  {"LOW ROOT","LOW",{-7,0,4},{-12,0,7}}};
+// A note moved so many steps along the session scale (from the scale note at or below it).
+int scaleStep(int note,int steps,const Project &p){
+  int n=scaleNote(note,p);const uint16_t mask=scaleMask(p.scale);
+  auto in=[&](int x){return (mask>>(((x-p.root)%12+12)%12))&1;};
+  for(;steps>0;steps--)do n++;while(!in(n)&&n<200);
+  for(;steps<0;steps++)do n--;while(!in(n)&&n>-80);
+  return n;
+}
+}
+const char *chordFormName(int f){return f>=0&&f<ChordForms?forms[f].name:"---";}
+const char *chordFormAbbreviation(int f){return f>=0&&f<ChordForms?forms[f].abbreviation:"---";}
+const char *chordDegreeName(int d){static const char *n[ChordDegrees]={"I","II","III","IV","V","VI","VII"};return d>=0&&d<ChordDegrees?n[d]:"I";}
+std::array<int,3> chordNotes(int note,int form,int degree,const Project &p){
+  const auto &f=forms[std::clamp(form,0,ChordForms-1)];std::array<int,3> out{};
+  degree=std::clamp(degree,0,ChordDegrees-1);
+  if(scaleMask(p.scale)==0xfff){   // CHROMATIC: a major triad's shapes, its degrees the major scale's
+    static const int major[ChordDegrees]={0,2,4,5,7,9,11};
+    for(int i=0;i<3;i++)out[i]=std::clamp(note+major[degree]+f.semitones[i],0,119);
+  }else{
+    int root=scaleStep(note,degree,p);
+    for(int i=0;i<3;i++)out[i]=std::clamp(scaleStep(root,f.steps[i],p),0,119);
+  }
+  return out;
+}
+const char *arpModeName(int m){static const char *n[ArpModes]={"UP","DOWN","UP DOWN","DOWN UP","UP DOWN +","RANDOM","WALK","CONVERGE","DIVERGE","PINKY","THUMB","SKIP","STUTTER"};return m>=0&&m<ArpModes?n[m]:"---";}
+const char *arpRateName(int r){static const char *n[ArpRates]={"1/4","1/3","1/2","2/3","1X","3/2","2X","3X","4X"};return r>=0&&r<ArpRates?n[r]:"---";}
+double arpRate(int r){static const double v[ArpRates]={.25,1./3,.5,2./3,1,1.5,2,3,4};return v[std::clamp(r,0,ArpRates-1)];}
+const char *arpSettingName(int k){static const char *n[ArpSettings]={"RATE","LENGTH","RANGE","GATE","FORM","DENSITY","OCT RND","BASS"};return k>=0&&k<ArpSettings?n[k]:"---";}
+int arpSettingMin(int k){static const int v[ArpSettings]={0,1,1,10,0,5,0,0};return v[std::clamp(k,0,ArpSettings-1)];}
+int arpSettingMax(int k){static const int v[ArpSettings]={ArpRates-1,MaxNoteLength,4,100,ChordForms,100,100,8};return v[std::clamp(k,0,ArpSettings-1)];}
+std::string arpSettingText(int k,int v){
+  switch(k){
+    case ArpSetRate:return arpRateName(v);
+    case ArpSetLength:return std::to_string(v)+(v==1?" STEP":" STEPS");
+    case ArpSetRange:return std::to_string(v)+(v==1?" OCT":" OCTS");
+    case ArpSetForm:return v==0?"NOTE":chordFormName(v-1);
+    case ArpSetBass:return v==0?"OFF":"EVERY "+std::to_string(v);
+    case ArpSetOctave:return v?std::to_string(v)+"%":"OFF";
+    default:return std::to_string(v)+"%";
+  }
+}
+std::vector<int> arpTabSettings(int tab){if(tab==0)return {ArpSetRate,ArpSetLength,ArpSetRange,ArpSetGate};return {ArpSetForm,ArpSetDensity,ArpSetOctave,ArpSetBass};}
+const char *arpTabName(int tab){return tab==0?"ARP":"NOTES";}
+int arpPool(int note,const std::array<uint8_t,ArpSettings> &a,const Project &p,std::array<int,MaxArpNotes> &pool){
+  std::array<int,3> base{{note,note,note}};int n=1;
+  if(a[ArpSetForm]>0){base=chordNotes(note,a[ArpSetForm]-1,0,p);n=3;}
+  int size=0;
+  for(int o=0;o<std::clamp<int>(a[ArpSetRange],1,4);o++)for(int i=0;i<n;i++)if(base[i]+12*o<=119&&size<MaxArpNotes)pool[size++]=base[i]+12*o;
+  std::sort(pool.begin(),pool.begin()+size);size=int(std::unique(pool.begin(),pool.begin()+size)-pool.begin());
+  if(!size)pool[size++]=std::clamp(note,0,119);
+  return size;
+}
+int arpIndex(int mode,int n,int size,int previous,uint32_t &seed){
+  if(size<=1)return 0;
+  if(!seed)seed=1;
+  const int k=n%size;
+  auto converge=[&](int i){return i%2==0?i/2:size-1-i/2;};
+  switch(mode){
+    case ArpDown:return size-1-k;
+    case ArpUpDown:case ArpDownUp:{int period=2*size-2,i=n%period,up=i<size?i:period-i;return mode==ArpUpDown?up:size-1-up;}
+    case ArpUpDownInclusive:{int i=n%(2*size);return i<size?i:2*size-1-i;}
+    case ArpRandom:{   // (never the same note twice running)
+      if(previous<0||previous>=size)return int(randomNext(seed)%uint32_t(size));
+      int i=int(randomNext(seed)%uint32_t(size-1));return i>=previous?i+1:i;}
+    case ArpWalk:{if(previous<0)return 0;int step=randomNext(seed)%2?1:-1;int i=previous+step;return i<0?1:i>=size?size-2:i;}
+    case ArpConverge:return converge(k);
+    case ArpDiverge:return converge(size-1-k);
+    case ArpPinky:return n%2?size-1:(n/2)%(size-1);
+    case ArpThumb:return n%2?0:1+(n/2)%(size-1);
+    case ArpSkip:return (n/2+(n%2?2:0))%size;
+    case ArpStutter:return (n/2)%size;
+    default:return k;
+  }
+}
 std::string modifierText(Modifier m) {
+  if(m.type==ModifierType::Chord)return chordFormAbbreviation(m.form);
+  if(m.type==ModifierType::Arp)return "ARP";
   if(m.type==ModifierType::None)return "---";
   if(m.type==ModifierType::Random)return "RND";
+  if(m.type==ModifierType::Shuffle)return "SHF";
   char b[16];
   if(m.type==ModifierType::Transpose)snprintf(b, sizeof b, "T%+d", m.semitones);
   else snprintf(b, sizeof b, "%+03d", m.semitones);
@@ -244,6 +397,12 @@ std::string modifierText(Modifier m) {
 bool conditionMatches(Condition c, uint64_t cycle) {
   return c.every >= 1 && c.occurrence >= 1 && c.occurrence <= c.every &&
          cycle % c.every == c.occurrence - 1;
+}
+bool modifierMet(const Step &s,int column,uint64_t cycle){
+  const auto &m=cellModifier(s,column);const Condition c=eventCondition(s,column);
+  const int repeats=repeatingModifier(m.type)?std::clamp(int(m.repeats),1,MaxRepeats):1;
+  for(int k=0;k<repeats&&uint64_t(k)<=cycle;k++)if(conditionMatches(c,cycle-k))return true;
+  return false;
 }
 Condition cycleCondition(int index){
   index=std::clamp(index,0,CycleConditions-1);
@@ -273,8 +432,9 @@ Effect playedEffect(const Step&s,int slot,uint64_t cycle){
 int triggeredNote(const Step&s,uint64_t cycle,int transpose){
   if(s.note<0)return s.note;
   if(!conditionMatches(s.condition,cycle))return -1;
-  bool offset=s.modifier.type==ModifierType::Offset&&conditionMatches(eventCondition(s,4),cycle);
-  return std::clamp(int(s.note)+transpose+(offset?s.modifier.semitones:0),0,119);
+  int offset=0;   // (both MOD columns' OFFSETs add up)
+  for(int c=4;c<=5;c++){const auto &m=cellModifier(s,c);if(m.type==ModifierType::Offset&&modifierMet(s,c,cycle))offset+=m.semitones;}
+  return std::clamp(int(s.note)+transpose+offset,0,119);
 }
 const char *masterName(int i) {
   static const char *names[] = {"ABRASION", "LEGACY", "LEGACY", "CORROSION", "LEGACY", "MODULATION", "LEGACY", "COMPRESSOR", "DELAY", "REVERB", "OUTPUT LEVEL"};
@@ -339,6 +499,7 @@ int scaleNote(int note, const Project &p) {
   return note;
 }
 extern "C" const char *amalthea_family(int, uint32_t);
+extern "C" int amalthea_native_percussive(int, unsigned);
 const char *patchFamily(const InstrumentPatch &p) { return amalthea_family(p.engine, p.seed); }
 int masterParameterCount(int module){if(macroIndex(module)>=0)return MacroParameters;return module==9?9:module==7?7:module>=7?5:MasterParameters;}
 // Master values in the units the bus DSP derives from them (effects.cpp, tal_reverb.cpp).
@@ -509,7 +670,10 @@ void Editor::randomizeColumn() {
   if(column==0){
     MelodyRequest q;q.seed=freshSeed();q.length=length;q.count=count;q.root=project.root;q.scaleMask=scaleMask(project.scale);
     q.kit=trackPatch(project,track,t.instrument).engine==1;   // PERC: a drum pattern on the kit's note map
-    q.hits=trackPatch(project,track,t.instrument).engine==FmDrumEngine;   // FM DRUM: one voice's rhythm
+    const auto &sound=trackPatch(project,track,t.instrument);
+    // FM DRUM and BAY AREA's percussion: one voice's rhythm. The rest of BAY AREA: few ties.
+    q.hits=sound.engine==FmDrumEngine||amalthea_native_percussive(sound.engine,sound.seed);
+    q.fewTies=sound.engine==8;
     q.euclid=euclid;
     idiom=generateMelody(q,notes);
   }
@@ -542,12 +706,12 @@ void Editor::randomizeColumn() {
       }
       if(shift)eventCondition(s,column)=active[r]?cycleCondition(randomNext(project.seed)%CycleConditions):Condition{};
     } else {
-      s.modifier={};
+      auto &m=cellModifier(s,column);m={};
       if(active[r]) {
         static const int8_t shifts[]={-12,-7,-5,-3,-2,-1,1,2,3,5,7,12};
-        s.modifier.semitones=shifts[randomNext(project.seed)%12];
+        m.semitones=shifts[randomNext(project.seed)%12];
         // Mostly offsets; about one row in six transposes everything after it.
-        s.modifier.type=randomNext(project.seed)%6==0?ModifierType::Transpose:ModifierType::Offset;
+        m.type=randomNext(project.seed)%6==0?ModifierType::Transpose:ModifierType::Offset;
       }
     }
   }
@@ -584,7 +748,7 @@ void Editor::rotateColumn(int direction){
     if(c==0){to.note=from.note;to.length=from.length;to.locks=from.locks;to.lengthCondition=from.lengthCondition;to.lockConditions=from.lockConditions;}
     else if(c==1){to.instrument=from.instrument;to.variation=from.variation;}
     else if(c<4)to.fx[c-2]=from.fx[c-2];
-    else to.modifier=from.modifier;
+    else cellModifier(to,c)=cellModifier(from,c);
     eventCondition(to,c)=eventCondition(from,c);
   }
   if(std::memcmp(rotated.data(),t.steps.data(),sizeof(Step)*t.steps.size())==0){status="COLUMN UNCHANGED";return;}
@@ -598,7 +762,7 @@ void Editor::eraseCell(){
     if(column==0){s.note=-1;s.length=1;s.locks.fill(Inherit);s.lengthCondition={};s.lockConditions.fill({});}
     else if(column==1){s.instrument=NoInstrument;s.variation=0;}
     else if(column<4)s.fx[column-2]={};
-    else s.modifier={};
+    else cellModifier(s,column)={};
     eventCondition(s,column)={};
   }
   if(std::memcmp(before.data(),t.steps.data(),sizeof(Step)*t.steps.size())==0){status="ERASE MODE - CELL ALREADY EMPTY";return;}
@@ -642,18 +806,20 @@ void Editor::applyToSelection(){
       if(p.fx[k].random!=o.fx[k].random)s.fx[k].random=p.fx[k].random;
       if(s.fx[k].type==FxType::None)s.fx[k].random=false;
     }else{
-      if(p.modifier.semitones!=o.modifier.semitones||p.modifier.type!=o.modifier.type||p.modifier.targets!=o.modifier.targets)s.modifier=p.modifier;
+      if(cellModifier(p,column)!=cellModifier(o,column))cellModifier(s,column)=cellModifier(p,column);
     }
     // Every parameter's own condition, where this edit changed it.
-    for(int tab=0;tab<eventTabCount();tab++){auto pc=parameterCondition(p,column,tab),oc=parameterCondition(o,column,tab);
+    for(int tab=0;tab<paramTabs();tab++){auto pc=parameterCondition(p,column,tab),oc=parameterCondition(o,column,tab);
       if(pc.occurrence!=oc.occurrence||pc.every!=oc.every)parameterCondition(s,column,tab)=pc;}
   }
 }
 void Editor::leaveAppliance(){
   auto preferences=device;int output=volume,rows=visibleRows;
   auto resets=project.trackReset;auto serial=revision;
-  auto noise=entropy;
-  *this=Editor{};project=blankProject();device=preferences;volume=output;visibleRows=rows;
+  auto noise=entropy;auto studioState=studio;
+  auto radio=bluetooth;auto radioView=bluetoothView;auto radioCommand=bluetoothCommand;int clockBpm=externalBpm;
+  *this=Editor{};project=blankProject();device=preferences;volume=output;visibleRows=rows;studio=studioState;
+  bluetooth=radio;bluetoothView=radioView;bluetoothCommand=radioCommand;externalBpm=clockBpm;
   entropy=noise;if(entropy){project.seed^=randomNext(entropy);if(!project.seed)project.seed=1;randomizeBlankPatches();}
   for(int t=0;t<Tracks;t++)project.trackReset[t]=resets[t]+1;
   revision=serial+1;page=Page::Appliances;
@@ -664,7 +830,7 @@ void Editor::randomizeEventParameter(bool wholeColumn){
   uint32_t &seed=wholeColumn?project.seed:eventRandomSeed;
   auto apply=[&](Step &s,bool emptyNote){
     auto next=[&](){return randomNext(seed);};
-    if(conditionField())parameterCondition(s,column,eventTab)=cycleCondition(next()%CycleConditions);
+    if(conditionField())parameterCondition(s,column,paramTab())=cycleCondition(next()%CycleConditions);
     else if(randomTab()){auto &f=s.fx[column-2];if(f.type!=FxType::None)f.random=next()%2;}
     else if(lengthTab()){static const uint8_t lengths[]={1,1,1,2,2,2,3,3,4,4,6,8,12,16};auto n=lengths[next()%14];if(column==0)s.length=n;else s.fx[column-2].length=n;}
     else if(lockTab()>=0){int parameter=lockTab();s.locks[parameter]=parameter==NoteVolume?10+next()%91:next()%101;}
@@ -673,19 +839,32 @@ void Editor::randomizeEventParameter(bool wholeColumn){
       if(count)s.note=choices[next()%count];}}
     else if(column==1){auto before=s.instrument;s.instrument=next()%Instruments;if(s.instrument!=before)s.variation=0;}
     else if(column<4){auto &f=s.fx[column-2];if(f.type!=FxType::None)f.value=next()%101;}
-    else if(targetsTab()){if(s.modifier.type==ModifierType::Random&&!targetGreyed(eventField)){auto c=targetChoices(s.modifier,eventField);if(!c.empty())setTarget(s.modifier,eventField,c[next()%c.size()]);}}
-    else if(s.modifier.type==ModifierType::Random){}
-    else {s.modifier.semitones=int(next()%49)-24;if(s.modifier.type==ModifierType::None)s.modifier.type=ModifierType::Offset;}
+    else if(targetsTab()){if(cellModifier(s,column).type==ModifierType::Random&&!targetGreyed(eventField)){auto c=targetChoices(cellModifier(s,column),eventField);if(!c.empty())setTarget(cellModifier(s,column),eventField,c[next()%c.size()]);}}
+    else if(repeatsField()){if(repeatingModifier(cellModifier(s,column).type))cellModifier(s,column).repeats=uint8_t(1+next()%4);}
+    else if(cellModifier(s,column).type==ModifierType::Random){}
+    else if(cellModifier(s,column).type==ModifierType::Shuffle){
+      if(shuffleDepth()>=0)cellModifier(s,column).depth[shuffleDepth()]=uint8_t(10*(next()%11));
+      else if(eventTab==0&&eventField==1)cellModifier(s,column).recipe=uint8_t(next()%ShuffleRecipes);
+    }
+    else if(cellModifier(s,column).type==ModifierType::Chord){
+      if(eventField==1)cellModifier(s,column).form=uint8_t(next()%ChordForms);else if(eventField==2)cellModifier(s,column).degree=uint8_t(next()%ChordDegrees);
+    }
+    else if(cellModifier(s,column).type==ModifierType::Arp){
+      if(arpSetting()>=0){int k=arpSetting(),lo=arpSettingMin(k),hi=arpSettingMax(k);int v=lo+int(next()%uint32_t(hi-lo+1));
+        if(k==ArpSetGate||k==ArpSetDensity||k==ArpSetOctave)v=std::clamp(v-v%5,lo,hi);if(k==ArpSetBass&&v==1)v=0;cellModifier(s,column).arp[k]=uint8_t(v);}
+      else if(eventTab==0&&eventField==1)cellModifier(s,column).arpMode=uint8_t(next()%ArpModes);
+    }
+    else {cellModifier(s,column).semitones=int(next()%49)-24;if(cellModifier(s,column).type==ModifierType::None)cellModifier(s,column).type=ModifierType::Offset;}
   };
   auto copy=[&](const Step &from,Step &to){
-    if(conditionField())parameterCondition(to,column,eventTab)=parameterCondition(from,column,eventTab);
+    if(conditionField())parameterCondition(to,column,paramTab())=parameterCondition(from,column,paramTab());
     else if(randomTab()){if(to.fx[column-2].type!=FxType::None)to.fx[column-2].random=from.fx[column-2].random;}
     else if(lengthTab()){if(column==0)to.length=from.length;else to.fx[column-2].length=from.fx[column-2].length;}
     else if(lockTab()>=0)to.locks[lockTab()]=from.locks[lockTab()];
     else if(column==0)to.note=from.note;
     else if(column==1){to.instrument=from.instrument;to.variation=from.variation;}
     else if(column<4)to.fx[column-2].value=from.fx[column-2].value;
-    else to.modifier=from.modifier;
+    else cellModifier(to,column)=cellModifier(from,column);
   };
   if(wholeColumn){
     // NOTE column: only rows that hold a note (a parameter, length or condition on an empty, tied or
@@ -694,25 +873,25 @@ void Editor::randomizeEventParameter(bool wholeColumn){
     copy(t.steps[row],pending);eventRandomSeed=project.seed;
     notice="COLUMN PARAMETER RANDOMIZED";++noticeSerial;
   }else {apply(pending,true);eventRandomized=true;}
-  if((column==0&&eventTab==0&&!conditionField())||column==4)requestAudition();   // (the note itself only)
+  if((column==0&&eventTab==0&&!conditionField())||modColumn(column))requestAudition();   // (the note itself only)
 }
 bool Editor::focusedSetting(std::string &name,std::string &value) const {
   const auto &t=project.tracks[track];auto pct=[](int v){return std::to_string(v)+"%";};
   if(page==Page::Track){
-    static const char *names[]={"LENGTH","CLOCK","DIRECTION","INSTRUMENT","VOLUME","PAN","ABRASION SEND","CORROSION SEND","MODULATION SEND","DELAY SEND","REVERB SEND","ENGINE"};
-    if(trackField<0||trackField>=12)return false;
-    name=names[trackField];
-    switch(trackField){
+    static const char *names[]={"LENGTH","CLOCK","DIRECTION","INSTRUMENT","VOLUME","PAN","ABRASION SEND","CORROSION SEND","MODULATION SEND","DELAY SEND","REVERB SEND"};
+    if(trackField<0||trackField>=TrackFields)return false;
+    const int setting=TrackFieldOrder[trackField];
+    name=names[setting];
+    switch(setting){
       case 0:value=std::to_string(t.length)+" STEPS";break;
       case 1:value=clockName(t.clock);break;
       case 2:value=amalthea_direction_name(t.direction);break;
       case 3:value=std::to_string(t.instrument+1)+" "+instrumentName(trackPatch(project,track,t.instrument).engine);break;
       case 4:value=pct(t.level);break;
       case 5:value=units::pan((int(t.pan)+100)/2);break;
-      case 6:case 7:case 8:value=pct(t.macroSend[trackField-6]);break;
+      case 6:case 7:case 8:value=pct(t.macroSend[setting-6]);break;
       case 9:value=pct(t.delaySend);break;
-      case 10:value=pct(t.reverbSend);break;
-      default:value=instrumentName(trackPatch(project,track,t.instrument).engine);break;
+      default:value=pct(t.reverbSend);break;
     }
     return true;
   }
@@ -756,7 +935,7 @@ void Editor::action(Action a) {
   // PERFORMANCE: F1 (or Back, HOME, DASH) leaves; whatever it did is dropped.
   if(page==Page::Performance&&(a==Action::Back||a==Action::PrevTrack)){page=Page::Pattern;leavePerformance();return;}
   if(a==Action::Back){back();return;}
-  Location before{page,mixer};bool wasFx=inFx(),wasLifeblood=inLifeblood();int trackBefore=track,columnBefore=column;
+  Location before{page,mixer};bool wasFx=inFx(),wasLifeblood=inLifeblood(),wasStudio=inStudio();int trackBefore=track,columnBefore=column;
   std::string settingName,settingValue;bool setting=focusedSetting(settingName,settingValue);
   dispatch(a);
   if(before.page==Page::Performance&&page!=Page::Performance)leavePerformance();
@@ -775,7 +954,7 @@ void Editor::action(Action a) {
   Location after{page,mixer};
   if(after==before)return;
   if(before.page==Page::Performance||after.page==Page::Performance)return;   // (never in the history)
-  if(before.page==Page::Appliances||after.page==Page::Appliances||wasFx!=inFx()||wasLifeblood!=inLifeblood()||splash){history.clear();return;}
+  if(before.page==Page::Appliances||after.page==Page::Appliances||wasFx!=inFx()||wasLifeblood!=inLifeblood()||wasStudio!=inStudio()||splash){history.clear();return;}
   history.push_back(before);if(history.size()>32)history.erase(history.begin());
 }
 void Editor::back() {
@@ -795,11 +974,14 @@ void Editor::dispatch(Action a) {
     else {
       if(a==Action::ShiftUp)shift=false;if(a==Action::Shift2Up)shift2=false;
 
-      // Three appliances: TRACKER, FX, LIFEBLOOD.
-      if(a==Action::Left||a==Action::Up)applianceItem=(applianceItem+2)%3;
-      if(a==Action::Right||a==Action::Down)applianceItem=(applianceItem+1)%3;
+      // Four appliances as a 2 x 2 grid: left / right within a row, up / down between rows.
+      if(a==Action::Left||a==Action::Right)applianceItem^=1;
+      if(a==Action::Up||a==Action::Down)applianceItem^=2;
+      // USB DRIVE: FX RACK and LIFEBLOOD turn the bottom port into a USB host; the card stays the computer's.
+      if(a==Action::Enter&&(applianceItem==1||applianceItem==2)&&studio&&studio->drive){notice="USB DRIVE IS ON";noticeMs=1600;++noticeSerial;return;}
       if(a==Action::Enter){
-        if(applianceItem==2)openLifeblood();
+        if(applianceItem==3)openStudio();
+        else if(applianceItem==2)openLifeblood();
         else {page=applianceItem?Page::FxAppliance:Page::Pattern;if(applianceItem&&!fxRack)fxRack=std::make_shared<FxRack>();}
         splash=false;}
       return;
@@ -819,6 +1001,7 @@ void Editor::dispatch(Action a) {
     return;
   }
   if((a==Action::Home||a==Action::Dashboard)&&inLifeblood()){lifebloodAction(Action::Home);return;}
+  if((a==Action::Home||a==Action::Dashboard)&&inStudio()){studioAction(Action::Home);return;}
   if(a==Action::Home&&inFx()){fxAction(a);return;}
   if(a==Action::Dashboard&&inFx()){fxAction(Action::Home);return;}
   if(a==Action::Home){
@@ -859,8 +1042,13 @@ void Editor::dispatch(Action a) {
     return;
   }
 
+  // Shift + A: arm / disarm the STUDIO recorder, from any page of TRACKER, FX RACK or LIFEBLOOD.
+  if(a==Action::ColumnSettings&&shift){
+    if(recordSource()>=0){++recordRequests;return;}
+  }
   if(inFx()){fxAction(a);return;}
   if(inLifeblood()){lifebloodAction(a);return;}
+  if(inStudio()){studioAction(a);return;}
   if(page==Page::Performance){performanceAction(a);return;}
 
   if(shift && page==Page::Pattern && !mixer && (a==Action::Up || a==Action::Down)) {
@@ -935,7 +1123,30 @@ void Editor::dispatch(Action a) {
   }
   if(page==Page::Device){
     if(a==Action::Cancel){page=Page::Dashboard;return;}
-    if(a==Action::Left||a==Action::Right||a==Action::Up||a==Action::Down){int d=a==Action::Right||a==Action::Up?1:-1;device.brightness=std::clamp(int(device.brightness)+d*(shift?10:5),0,100);}return;
+    if(a==Action::Up||a==Action::Down){deviceItem=1-deviceItem;return;}
+    if(deviceItem==1){if(a==Action::Enter||a==Action::Right){page=Page::Bluetooth;bluetoothItem=0;}return;}
+    if(a==Action::Left||a==Action::Right){int d=a==Action::Right?1:-1;device.brightness=std::clamp(int(device.brightness)+d*(shift?10:5),0,100);}return;
+  }
+  if(page==Page::Bluetooth){
+    if(a==Action::Cancel){page=Page::Device;deviceItem=1;return;}
+    const int count=BluetoothToggles+(bluetooth.enabled?int(bluetoothView.devices.size()):0);
+    if(a==Action::Up||a==Action::Down){bluetoothItem=(bluetoothItem+(a==Action::Down?1:count-1))%count;return;}
+    bluetoothItem=std::min(bluetoothItem,count-1);
+    if(bluetoothItem<BluetoothToggles){
+      bool *flag[]={&bluetooth.enabled,&bluetooth.clockOut,&bluetooth.notesOut,&bluetooth.followClock};
+      if(a==Action::Enter)*flag[bluetoothItem]=!*flag[bluetoothItem];
+      if(a==Action::Left)*flag[bluetoothItem]=false;
+      if(a==Action::Right)*flag[bluetoothItem]=true;
+      return;
+    }
+    if(a==Action::Enter){
+      const auto &d=bluetoothView.devices[size_t(bluetoothItem-BluetoothToggles)];
+      bluetoothCommand.serial++;bluetoothCommand.address=d.address;bluetoothCommand.type=d.type;
+      bluetoothCommand.connect=!(d.connected||d.connecting);
+      if(bluetoothCommand.connect&&!d.host){bluetooth.remembered=d.address;bluetooth.rememberedType=d.type;}
+      else if(bluetooth.remembered==d.address)bluetooth.remembered.clear();
+    }
+    return;
   }
   if(page==Page::Mixer){
     if(a==Action::Cancel){if(editing)editing=false;else {page=Page::Pattern;mixer=false;}return;}
@@ -1031,9 +1242,10 @@ void Editor::dispatch(Action a) {
     editing=mixer=effectBanner=trackBanner=false;return;
   }
   if(editing&&page==Page::Pattern&&(a==Action::PrevTrack||a==Action::NextTrack)){
-    bool onCondition=conditionField();
+    bool onCondition=column==0&&conditionField();
     eventTab=(eventTab+(a==Action::NextTrack?1:eventTabCount()-1))%eventTabCount();effectBanner=false;
-    eventField=onCondition?fieldCount()-1:std::min(eventField,fieldCount()-2);if(fieldGreyed(eventField))eventField=0;return;
+    eventField=onCondition?fieldCount()-1:std::clamp(eventField,0,fieldCount()-(column==0?2:1));   // (NOTE: CONDITION keeps its place)
+    if(fieldGreyed(eventField))eventField=0;return;
   }
   if(shift2&&!shift&&!editing&&!mixer&&page==Page::Pattern&&(a==Action::PrevTrack||a==Action::NextTrack)){
     int last=columnLength(project.tracks[track],column)-1;
@@ -1066,17 +1278,17 @@ void Editor::dispatch(Action a) {
     if(a==Action::Left || a==Action::Right) {
       checkpoint();auto &t=project.tracks[track];int d=a==Action::Right?1:-1;
       auto change=[&](uint8_t &v,int lo,int hi,int delta) {v=std::clamp(int(v)+delta,lo,hi);};
-      switch(trackField) {
+      const int setting=TrackFieldOrder[std::clamp(trackField,0,TrackFields-1)];
+      switch(setting) {
         case 0: change(t.length,1,PatternRows,d);row=std::min(row,columnLength(t,column)-1);break;
         case 1: change(t.clock,0,5,d);break;
         case 2: t.direction=(t.direction+d+Directions)%Directions;break;
         case 3: change(t.instrument,0,Instruments-1,d);break;
         case 4: change(t.level,0,100,d*(shift?10:1));break;
         case 5: t.pan=std::clamp(int(t.pan)+d*(shift?20:2),-100,100);break;
-        case 6:case 7:case 8: change(t.macroSend[trackField-6],0,100,d*(shift?10:1));break;
+        case 6:case 7:case 8: change(t.macroSend[setting-6],0,100,d*(shift?10:1));break;
         case 9: change(t.delaySend,0,100,d*(shift?10:1));break;
         case 10: change(t.reverbSend,0,100,d*(shift?10:1));break;
-        case 11: {auto &p=editTrackPatch(project,track,t.instrument);p.engine=(p.engine+d+SynthEngines)%SynthEngines;p.seed=0;project.trackReset[track]++;break;}
       }
     }
     return;
@@ -1163,12 +1375,16 @@ void Editor::dispatch(Action a) {
       return;
     } else if (a == Action::Left || a == Action::Right) {
       int d=a==Action::Right?1:-1;
-      eventField=std::clamp(eventField+d,0,fieldCount()-1);
-      while(fieldGreyed(eventField))eventField+=d;   // (ANY: the other targets; RANDOM: SEMITONES)
+      int f=eventField+d;
+      while(f>=0&&f<fieldCount()&&fieldGreyed(f))f+=d;   // (ANY: the other targets; RANDOM: SEMITONES)
+      if(f>=0&&f<fieldCount())eventField=f;
       return;
     } else if(conditionField()&&(a==Action::Up||a==Action::Down)){
       int d=a==Action::Up?1:-1;
-      auto &c=parameterCondition(pending,column,eventTab);c=cycleCondition(std::clamp(cycleConditionIndex(c)+d*(shift?8:1),0,CycleConditions-1));
+      auto &c=parameterCondition(pending,column,paramTab());c=cycleCondition(std::clamp(cycleConditionIndex(c)+d*(shift?8:1),0,CycleConditions-1));
+      // The chosen condition, large, like every other field's value.
+      notice=std::string(lockTab()>=0?noteParameterName(lockTab()):lengthTab()?(column==0?"NOTE LENGTH":"FX "+std::to_string(column-1)+" LENGTH"):randomTab()?"FX "+std::to_string(column-1)+" RANDOM":columnName(column))+" CONDITION";
+      noticeDetail=conditionText(c);noticeMs=1000;noticeDetailSerial=++noticeSerial;
     } else if (a == Action::Up || a == Action::Down) {
       int d = a == Action::Up ? 1 : -1;
       if(lockTab()>=0){
@@ -1189,27 +1405,64 @@ void Editor::dispatch(Action a) {
             uint8_t(std::clamp((pending.instrument==NoInstrument?-1:int(pending.instrument)) + d, -1, Instruments - 1));
         if(pending.instrument!=before.instrument)pending.variation=0;   // a variation belongs to its instrument
       }
-      else if (column == 4 && eventTab == 0 && eventField == 0) {
+      else if (modColumn(column) && eventTab == 0 && eventField == 0) {
         // TYPE: EMPTY, OFFSET, TRANSPOSE, RANDOM.
-        auto &m=pending.modifier;
+        auto &m=pmod();
         m.type=ModifierType((int(m.type)+d+ModifierTypes)%ModifierTypes);
         if(!validTargets(m.targets))m.targets=Modifier{}.targets;
-        say(m.type==ModifierType::None?"MOD EMPTY":m.type==ModifierType::Offset?"OFFSET":m.type==ModifierType::Transpose?"TRANSPOSE":"RANDOM");++noticeSerial;
+        static const char *names[ModifierTypes]={"MOD EMPTY","OFFSET","TRANSPOSE","RANDOM","SHUFFLE","CHORD","ARP"};
+        say(names[int(m.type)]);++noticeSerial;
+      }
+      else if (modColumn(column) && eventTab == 0 && pmod().type==ModifierType::Chord) {
+        // FORM, then DEGREE.
+        auto &m=pmod();
+        if(eventField==1){m.form=uint8_t((m.form+d+ChordForms)%ChordForms);notice="CHORD FORM";noticeDetail=chordFormName(m.form);}
+        else{m.degree=uint8_t((m.degree+d+ChordDegrees)%ChordDegrees);notice="CHORD DEGREE";noticeDetail=chordDegreeName(m.degree);}
+        noticeMs=1000;noticeDetailSerial=++noticeSerial;
+      }
+      else if (repeatsField()) {
+        // REPEATS: the cycles in a row the cell plays once its condition is met.
+        auto &m=pmod();m.repeats=uint8_t(std::clamp(int(m.repeats)+d,1,MaxRepeats));
+        notice=std::string(columnName(column))+" REPEATS";noticeDetail=m.repeats==1?"ONCE":std::to_string(m.repeats)+" CYCLES";noticeMs=1000;noticeDetailSerial=++noticeSerial;
+      }
+      else if (modColumn(column) && eventTab == 0 && pmod().type==ModifierType::Arp) {
+        auto &m=pmod();m.arpMode=uint8_t((m.arpMode+d+ArpModes)%ArpModes);
+        notice="ARP MODE";noticeDetail=arpModeName(m.arpMode);noticeMs=1000;noticeDetailSerial=++noticeSerial;
+      }
+      else if (arpSetting()>=0) {
+        // An ARP setting: GATE, DENSITY and OCT RND in fives; BASS OFF, then EVERY 2 .. 8.
+        int k=arpSetting();auto &v=pmod().arp[k];
+        int step=k==ArpSetGate||k==ArpSetDensity||k==ArpSetOctave?5:1;
+        int x=std::clamp(int(v)+d*step,arpSettingMin(k),arpSettingMax(k));
+        if(k==ArpSetBass&&x==1)x=d>0?2:0;
+        v=uint8_t(x);
+        notice="ARP "+std::string(arpSettingName(k));noticeDetail=arpSettingText(k,v);noticeMs=1000;noticeDetailSerial=++noticeSerial;
+      }
+      else if (shuffleDepth()>=0) {
+        // A SHUFFLE depth: 0 (off) .. 100 in fives.
+        auto &v=pmod().depth[shuffleDepth()];
+        v=uint8_t(std::clamp(int(v)+d*5,0,100));
+        notice="SHUFFLE "+std::string(shuffleDepthName(shuffleDepth()));noticeDetail=v?std::to_string(v)+"%":"OFF";noticeMs=1000;noticeDetailSerial=++noticeSerial;
+      }
+      else if (modColumn(column) && eventTab == 0 && pmod().type==ModifierType::Shuffle) {
+        // RECIPE: how the steps are replayed.
+        auto &m=pmod();m.recipe=uint8_t((m.recipe+d+ShuffleRecipes)%ShuffleRecipes);
+        notice="SHUFFLE RECIPE";noticeDetail=shuffleRecipeName(m.recipe);noticeMs=1000;noticeDetailSerial=++noticeSerial;
       }
       else if (targetsTab()) {
         // TARGETS: the first ANY or a NOTE parameter, the others none or a further parameter.
-        auto &m=pending.modifier;
+        auto &m=pmod();
         if(!targetGreyed(eventField)){
           auto c=targetChoices(m,eventField);auto at=std::find(c.begin(),c.end(),m.targets[eventField]);
           int i=at==c.end()?0:int(at-c.begin());setTarget(m,eventField,c[(i+d+int(c.size()))%int(c.size())]);
           notice="RANDOM TARGET "+std::to_string(eventField+1);noticeDetail=randomTargetName(m.targets[eventField]);noticeMs=1000;noticeDetailSerial=++noticeSerial;
         }
       }
-      else if (column == 4) {
+      else if (modColumn(column)) {
         // SEMITONES: an empty cell becomes an OFFSET; RANDOM has none.
-        if(pending.modifier.type==ModifierType::Random)return;
-        if(pending.modifier.type==ModifierType::None)pending.modifier.type=ModifierType::Offset;
-        pending.modifier.semitones=std::clamp(int(pending.modifier.semitones)+d,-24,24);
+        if(pmod().type==ModifierType::Random)return;
+        if(pmod().type==ModifierType::None)pmod().type=ModifierType::Offset;
+        pmod().semitones=std::clamp(int(pmod().semitones)+d,-24,24);
       } else if (eventField == 0) {
         // EFFECT: the effect type.
         auto &f = pending.fx[column - 2];
@@ -1231,7 +1484,8 @@ void Editor::dispatch(Action a) {
     }
     // Only the note itself (or the MOD cell that moves it) sounds while scrolling; LENGTH,
     // the locks, conditions and other columns change silently.
-    if(column==0?pending.note!=before.note:column==4&&(before.modifier.type!=pending.modifier.type||before.modifier.semitones!=pending.modifier.semitones))requestAudition();
+    {const auto &was=cellModifier(before,column),&now=pmod();
+     if(column==0?pending.note!=before.note:modColumn(column)&&(was.type!=now.type||was.semitones!=now.semitones||(now.type==ModifierType::Chord&&(was.form!=now.form||was.degree!=now.degree))))requestAudition();}
     return;
   }
   switch (a) {
@@ -1392,7 +1646,7 @@ std::vector<uint8_t> encodeProject(const Project &p) {
   for(auto v:p.master.busMix)put(b,v,1);
   for(const auto&m:p.master.macros)for(auto v:m.value)put(b,v,1);
   for(const auto&t:p.tracks){for(auto v:t.macroSend)put(b,v,1);put(b,t.macroOverride,1);for(const auto&m:t.macros)for(auto v:m.value)put(b,v,1);}
-  for(const auto&t:p.tracks)for(const auto&s:t.steps)for(auto c:s.eventConditions){put(b,c.occurrence,1);put(b,c.every,1);}
+  for(const auto&t:p.tracks)for(const auto&s:t.steps)for(int k=0;k<4;k++){auto c=s.eventConditions[k];put(b,c.occurrence,1);put(b,c.every,1);}   // (INST, FX 1, FX 2, MOD 1)
   for(int tr=0;tr<Tracks;tr++){put(b,p.localPatchMask[tr],2);for(const auto &patch:p.trackPatches[tr]){put(b,patch.engine,1);put(b,patch.seed,4);}}
   for(const auto&t:p.tracks)for(const auto&s:t.steps)for(auto v:s.locks)put(b,v,1);
   for(const auto&t:p.tracks)for(const auto&i:t.inserts)for(auto v:i.filter)put(b,v,1);
@@ -1427,7 +1681,35 @@ std::vector<uint8_t> encodeProject(const Project &p) {
   {int count=0;for(const auto&t:p.tracks)for(const auto&s:t.steps)count+=s.modifier.type==ModifierType::Random;
    put(b,count,2);
    for(int tr=0;tr<Tracks;tr++)for(int r=0;r<MaxRows;r++){const auto&m=p.tracks[tr].steps[r].modifier;if(m.type==ModifierType::Random){put(b,tr,1);put(b,r,2);for(auto v:m.targets)put(b,v,1);}}}
-  std::vector<uint8_t> h={'A','M','A','L',29,0,0,0};put(h,crc(b),4);h.insert(h.end(),b.begin(),b.end());return h;
+  // AMAL30: SHUFFLE MOD cells, sparse: their count, then track, row (two bytes), the recipe and
+  // the depths (their count first, so later builds with more depths still read this payload).
+  {int count=0;for(const auto&t:p.tracks)for(const auto&s:t.steps)count+=s.modifier.type==ModifierType::Shuffle;
+   put(b,count,2);put(b,ShuffleDepths,1);
+   for(int tr=0;tr<Tracks;tr++)for(int r=0;r<MaxRows;r++){const auto&m=p.tracks[tr].steps[r].modifier;if(m.type==ModifierType::Shuffle){put(b,tr,1);put(b,r,2);put(b,m.recipe,1);for(auto v:m.depth)put(b,v,1);}}}
+  // AMAL31: CHORD cells (track, row, form, degree) and ARP cells (track, row, mode, then the
+  // settings, their count first), sparse, each preceded by its count.
+  {int count=0;for(const auto&t:p.tracks)for(const auto&s:t.steps)count+=s.modifier.type==ModifierType::Chord;
+   put(b,count,2);
+   for(int tr=0;tr<Tracks;tr++)for(int r=0;r<MaxRows;r++){const auto&m=p.tracks[tr].steps[r].modifier;if(m.type==ModifierType::Chord){put(b,tr,1);put(b,r,2);put(b,m.form,1);put(b,m.degree,1);}}
+   count=0;for(const auto&t:p.tracks)for(const auto&s:t.steps)count+=s.modifier.type==ModifierType::Arp;
+   put(b,count,2);put(b,ArpSettings,1);
+   for(int tr=0;tr<Tracks;tr++)for(int r=0;r<MaxRows;r++){const auto&m=p.tracks[tr].steps[r].modifier;if(m.type==ModifierType::Arp){put(b,tr,1);put(b,r,2);put(b,m.arpMode,1);for(auto v:m.arp)put(b,v,1);}}}
+  // AMAL32: the MOD 2 column. Its settings (length, clock, direction per track), then its cells,
+  // sparse: their count, the depth and ARP setting counts, then for each cell track, row (two
+  // bytes), type, semitones, condition, targets, recipe, depths, form, degree, mode, settings.
+  for(const auto&t:p.tracks){const auto&c=t.columns[5];put(b,c.length,1);put(b,c.clock,1);put(b,c.direction,1);}
+  {auto stored=[](const Step&s){return s.modifier2.type!=ModifierType::None||!s.eventConditions[4].always();};
+   int count=0;for(const auto&t:p.tracks)for(const auto&s:t.steps)count+=stored(s);
+   put(b,count,2);put(b,ShuffleDepths,1);put(b,ArpSettings,1);
+   for(int tr=0;tr<Tracks;tr++)for(int r=0;r<MaxRows;r++){const auto&s=p.tracks[tr].steps[r];if(!stored(s))continue;const auto&m=s.modifier2;
+     put(b,tr,1);put(b,r,2);put(b,uint8_t(m.type),1);put(b,uint8_t(m.semitones),1);put(b,s.eventConditions[4].occurrence,1);put(b,s.eventConditions[4].every,1);
+     for(auto v:m.targets)put(b,v,1);put(b,m.recipe,1);for(auto v:m.depth)put(b,v,1);put(b,m.form,1);put(b,m.degree,1);put(b,m.arpMode,1);for(auto v:m.arp)put(b,v,1);}}
+  // AMAL33: MOD cells' REPEATS, sparse: their count, then track, row (two bytes), column and repeats.
+  {int count=0;for(const auto&t:p.tracks)for(const auto&s:t.steps)count+=(s.modifier.repeats!=1)+(s.modifier2.repeats!=1);
+   put(b,count,2);
+   for(int tr=0;tr<Tracks;tr++)for(int r=0;r<MaxRows;r++)for(int c=4;c<=5;c++){const auto&m=cellModifier(p.tracks[tr].steps[r],c);
+     if(m.repeats!=1){put(b,tr,1);put(b,r,2);put(b,c,1);put(b,m.repeats,1);}}}
+  std::vector<uint8_t> h={'A','M','A','L',33,0,0,0};put(h,crc(b),4);h.insert(h.end(),b.begin(),b.end());return h;
 }
 bool saveProject(const Project &p,const std::string &path,std::string &err){
   auto b=encodeProject(p);
@@ -1467,15 +1749,19 @@ bool decodeProject(Project &out,const std::vector<uint8_t>&b,std::string &err){
   constexpr size_t RandomFxBytes=2+size_t(Tracks)*MaxRows*2*4;   // (the most a sparse AMAL27 tail can hold)
   constexpr size_t ParameterConditionBytes=2+size_t(Tracks)*MaxRows*12*6;   // (and an AMAL28 one)
   constexpr size_t RandomModifierBytes=2+size_t(Tracks)*MaxRows*6;   // (and an AMAL29 one)
+  constexpr size_t ShuffleModifierBytes=3+size_t(Tracks)*MaxRows*(4+255);   // (and an AMAL30 one)
+  constexpr size_t ChordArpBytes=5+size_t(Tracks)*MaxRows*(4+255);   // (and the AMAL31 ones)
+  constexpr size_t Mod2Bytes=Tracks*3+4+size_t(Tracks)*MaxRows*(14+255+255);   // (and AMAL32's)
+  constexpr size_t RepeatsBytes=2+size_t(Tracks)*MaxRows*2*5;                   // (and AMAL33's)
   auto size=std::streamoff(b.size());
   constexpr size_t legacySize = 12 + 8 + Tracks * (3 + MaxRows * 11);
   constexpr size_t extra = 2 + Instruments * 5 + MasterModules;
   constexpr size_t macroBytes=MacroCount*MacroParameters+Tracks*(MacroCount+1+MacroCount*MacroParameters);
-  if(size<std::streamoff(legacySize)||size>std::streamoff(legacySize+extra+MasterModules*3+Tracks*6+Tracks*2*InsertSettingsBytes+Tracks*6*3+4+Tracks*2*7+4+macroBytes+EventConditionBytes+TrackPatchBytes+NoteLockBytes+FilterSettingsBytes+PortSettingsBytes+2+Tracks*MaxRows+Tracks*MaxRows*2+ModulationSettingsBytes+2+Tracks*2*255*255+VariationBytes+RandomFxBytes+ParameterConditionBytes+RandomModifierBytes)){
+  if(size<std::streamoff(legacySize)||size>std::streamoff(legacySize+extra+MasterModules*3+Tracks*6+Tracks*2*InsertSettingsBytes+Tracks*6*3+4+Tracks*2*7+4+macroBytes+EventConditionBytes+TrackPatchBytes+NoteLockBytes+FilterSettingsBytes+PortSettingsBytes+2+Tracks*MaxRows+Tracks*MaxRows*2+ModulationSettingsBytes+2+Tracks*2*255*255+VariationBytes+RandomFxBytes+ParameterConditionBytes+RandomModifierBytes+ShuffleModifierBytes+ChordArpBytes+Mod2Bytes+RepeatsBytes)){
     err="INVALID PROJECT SIZE";return false;
   }
   if (b.size() != size || std::string(b.begin(), b.begin() + 4) != "AMAL" ||
-      (b[4] < 1 || b[4] > 29) || b[5] || b[6] || b[7]) {
+      (b[4] < 1 || b[4] > 33) || b[5] || b[6] || b[7]) {
     err = "INVALID PROJECT OR VERSION";
     return false;
   }
@@ -1499,7 +1785,24 @@ bool decodeProject(Project &out,const std::vector<uint8_t>&b,std::string &err){
   const size_t conditionEnd=randomEnd+(b[4]>=28?2+conditionCount*6:0);
   size_t modifierCount=0;
   if(b[4]>=29){if(conditionEnd+2>b.size()){err="VERSION SIZE MISMATCH";return false;}modifierCount=b[conditionEnd]|size_t(b[conditionEnd+1])<<8;}
-  if (size != std::streamoff(conditionEnd+(b[4]>=29?2+modifierCount*6:0))) {
+  const size_t modifierEnd=conditionEnd+(b[4]>=29?2+modifierCount*6:0);
+  size_t shuffleCount=0,shuffleWidth=0;
+  if(b[4]>=30){if(modifierEnd+3>b.size()){err="VERSION SIZE MISMATCH";return false;}shuffleCount=b[modifierEnd]|size_t(b[modifierEnd+1])<<8;shuffleWidth=b[modifierEnd+2];}
+  const size_t shuffleEnd=modifierEnd+(b[4]>=30?3+shuffleCount*(4+shuffleWidth):0);
+  size_t chordCount=0,arpCount=0,arpWidth=0,arpAt=0;
+  if(b[4]>=31){
+    if(shuffleEnd+2>b.size()){err="VERSION SIZE MISMATCH";return false;}
+    chordCount=b[shuffleEnd]|size_t(b[shuffleEnd+1])<<8;arpAt=shuffleEnd+2+chordCount*5;
+    if(arpAt+3>b.size()){err="VERSION SIZE MISMATCH";return false;}
+    arpCount=b[arpAt]|size_t(b[arpAt+1])<<8;arpWidth=b[arpAt+2];
+  }
+  const size_t arpEnd=b[4]>=31?arpAt+3+arpCount*(4+arpWidth):shuffleEnd;
+  size_t mod2Count=0,mod2Depths=0,mod2Arp=0;const size_t mod2At=arpEnd+Tracks*3;
+  if(b[4]>=32){if(mod2At+4>b.size()){err="VERSION SIZE MISMATCH";return false;}mod2Count=b[mod2At]|size_t(b[mod2At+1])<<8;mod2Depths=b[mod2At+2];mod2Arp=b[mod2At+3];}
+  const size_t mod2End=b[4]>=32?mod2At+4+mod2Count*(14+mod2Depths+mod2Arp):arpEnd;
+  size_t repeatsCount=0;
+  if(b[4]>=33){if(mod2End+2>b.size()){err="VERSION SIZE MISMATCH";return false;}repeatsCount=b[mod2End]|size_t(b[mod2End+1])<<8;}
+  if (size != std::streamoff(b[4]>=33?mod2End+2+repeatsCount*5:mod2End)) {
     err = "VERSION SIZE MISMATCH"; return false;
   }
   size_t i = 8;
@@ -1559,7 +1862,7 @@ bool decodeProject(Project &out,const std::vector<uint8_t>&b,std::string &err){
               s.condition.occurrence >= 1 &&
               s.condition.occurrence <= s.condition.every &&
               s.modifier.semitones >= -24 && s.modifier.semitones <= 24 &&
-              mode <= (b[4]>=29?3u:b[4]>=25?2u:1u);
+              mode <= (b[4]>=31?6u:b[4]>=30?4u:b[4]>=29?3u:b[4]>=25?2u:1u);
       }
     }
   }
@@ -1619,7 +1922,7 @@ bool decodeProject(Project &out,const std::vector<uint8_t>&b,std::string &err){
       if(f.type==FxType::Bitcrush||f.type==FxType::Redux)f.type=FxType::Corrosion;
     }
   }
-  if(b[4]>=13)for(auto&t:p.tracks)for(auto&s:t.steps)for(auto&c:s.eventConditions){c.occurrence=get(1);c.every=get(1);ok &= c.every>=1&&c.every<=8&&c.occurrence>=1&&c.occurrence<=c.every;}
+  if(b[4]>=13)for(auto&t:p.tracks)for(auto&s:t.steps)for(int k=0;k<4;k++){auto&c=s.eventConditions[k];c.occurrence=get(1);c.every=get(1);ok &= c.every>=1&&c.every<=8&&c.occurrence>=1&&c.occurrence<=c.every;}
   if(b[4]>=14)for(int tr=0;tr<Tracks;tr++){p.localPatchMask[tr]=get(b[4]>=15?2:1);ok &= p.localPatchMask[tr]<(1u<<storedInstruments);for(int slot=0;slot<storedInstruments;slot++){auto &patch=p.trackPatches[tr][slot];patch.engine=get(1);patch.seed=get(4);ok &= patch.engine<SynthEngines;}}
   if(b[4]>=16){
     for(auto&t:p.tracks)for(auto&s:t.steps)for(auto &v:s.locks){v=get(1);ok &= v<=100||v==Inherit;}
@@ -1658,6 +1961,38 @@ bool decodeProject(Project &out,const std::vector<uint8_t>&b,std::string &err){
   if(b[4]>=29){get(2);for(size_t k=0;k<modifierCount;k++){auto tr=get(1),r=get(2);std::array<uint8_t,ModifierTargets> t{};for(auto&v:t)v=uint8_t(get(1));
     ok &= tr<uint32_t(Tracks)&&r<uint32_t(MaxRows)&&validTargets(t);
     if(ok&&p.tracks[tr].steps[r].modifier.type==ModifierType::Random)p.tracks[tr].steps[r].modifier.targets=t;}}
+  // AMAL30: SHUFFLE recipes and depths; depths this build lacks are skipped, missing ones keep defaults.
+  if(b[4]>=30){get(3);for(size_t k=0;k<shuffleCount;k++){auto tr=get(1),r=get(2),recipe=get(1);std::array<uint8_t,ShuffleDepths> depth=Modifier{}.depth;
+    for(size_t v=0;v<shuffleWidth;v++){auto x=get(1);ok &= x<=100;if(v<size_t(ShuffleDepths))depth[v]=uint8_t(x);}
+    ok &= tr<uint32_t(Tracks)&&r<uint32_t(MaxRows)&&recipe<uint32_t(ShuffleRecipes);
+    if(ok&&p.tracks[tr].steps[r].modifier.type==ModifierType::Shuffle){auto &m=p.tracks[tr].steps[r].modifier;m.recipe=uint8_t(recipe);m.depth=depth;}}}
+  // AMAL31: CHORD forms and degrees, ARP modes and settings; settings this build lacks are skipped.
+  if(b[4]>=31){
+    get(2);for(size_t k=0;k<chordCount;k++){auto tr=get(1),r=get(2),form=get(1),degree=get(1);
+      ok &= tr<uint32_t(Tracks)&&r<uint32_t(MaxRows)&&form<uint32_t(ChordForms)&&degree<uint32_t(ChordDegrees);
+      if(ok&&p.tracks[tr].steps[r].modifier.type==ModifierType::Chord){auto &m=p.tracks[tr].steps[r].modifier;m.form=uint8_t(form);m.degree=uint8_t(degree);}}
+    get(3);for(size_t k=0;k<arpCount;k++){auto tr=get(1),r=get(2),mode=get(1);auto settings=Modifier{}.arp;
+      for(size_t v=0;v<arpWidth;v++){auto x=get(1);if(v<size_t(ArpSettings)){ok &= int(x)>=arpSettingMin(int(v))&&int(x)<=arpSettingMax(int(v))&&!(v==ArpSetBass&&x==1);settings[v]=uint8_t(x);}}
+      ok &= tr<uint32_t(Tracks)&&r<uint32_t(MaxRows)&&mode<uint32_t(ArpModes);
+      if(ok&&p.tracks[tr].steps[r].modifier.type==ModifierType::Arp){auto &m=p.tracks[tr].steps[r].modifier;m.arpMode=uint8_t(mode);m.arp=settings;}}
+  }
+  // AMAL32: the MOD 2 column; older payloads have it empty, on the track's traversal.
+  if(b[4]>=32){
+    for(auto&t:p.tracks){auto&c=t.columns[5];c.length=get(1);c.clock=get(1);c.direction=get(1);ok &= c.length<=PatternRows&&(c.clock<=5||c.clock==255)&&(c.direction<Directions||c.direction==255);}
+    get(4);for(size_t k=0;k<mod2Count;k++){
+      auto tr=get(1),r=get(2),type=get(1);Modifier m;m.type=ModifierType(type);m.semitones=int8_t(get(1));Condition c{uint8_t(get(1)),uint8_t(get(1))};
+      for(auto&v:m.targets)v=uint8_t(get(1));m.recipe=uint8_t(get(1));
+      for(size_t v=0;v<mod2Depths;v++){auto x=get(1);ok &= x<=100;if(v<size_t(ShuffleDepths))m.depth[v]=uint8_t(x);}
+      m.form=uint8_t(get(1));m.degree=uint8_t(get(1));m.arpMode=uint8_t(get(1));
+      for(size_t v=0;v<mod2Arp;v++){auto x=get(1);if(v<size_t(ArpSettings)){ok &= int(x)>=arpSettingMin(int(v))&&int(x)<=arpSettingMax(int(v))&&!(v==ArpSetBass&&x==1);m.arp[v]=uint8_t(x);}}
+      ok &= tr<uint32_t(Tracks)&&r<uint32_t(MaxRows)&&type<uint32_t(ModifierTypes)&&m.semitones>=-24&&m.semitones<=24&&c.every>=1&&c.every<=8&&c.occurrence>=1&&c.occurrence<=c.every&&
+            validTargets(m.targets)&&m.recipe<ShuffleRecipes&&m.form<ChordForms&&m.degree<ChordDegrees&&m.arpMode<ArpModes;
+      if(ok){auto &s=p.tracks[tr].steps[r];s.modifier2=m;s.eventConditions[4]=c;}}
+  }
+  // AMAL33: OFFSET and ARP REPEATS; older payloads play every cell once.
+  if(b[4]>=33){get(2);for(size_t k=0;k<repeatsCount;k++){auto tr=get(1),r=get(2),c=get(1),n=get(1);
+    ok &= tr<uint32_t(Tracks)&&r<uint32_t(MaxRows)&&(c==4||c==5)&&n>=1&&n<=uint32_t(MaxRepeats);
+    if(ok)cellModifier(p.tracks[tr].steps[r],int(c)).repeats=uint8_t(n);}}
   if (!ok) {
     err = "PROJECT VALUES OUT OF RANGE";
     return false;

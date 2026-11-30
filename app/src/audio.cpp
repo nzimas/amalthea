@@ -1,10 +1,12 @@
 #include "audio.hpp"
+#include "studio_recorder.hpp"
 #include "fx_rack.hpp"
 #include "native_engines.hpp"
 #include "walk.h"
 #include "effects.hpp"
 #include "track_macros.hpp"
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstring>
 #include <fstream>
@@ -37,8 +39,10 @@ struct Audio::Impl {
     alignas(16) uint8_t data[ENG_V_MAX]{};
     NativeVoicePtr native;
     bool active = false, released = false, audition = false;
+    bool live = false;   // played from an incoming MIDI note; its note off releases it
     int fadeOut = 0;   // samples left of a click-free kill fade (0: none)
     int engine = 0, track = 0, note = 60, instrumentSlot=-1;
+    int part = 0;   // a CHORD's second and third notes: voices of their own (native engines too)
     int64_t gate = 0;
     uint64_t age = 0;
     float volume = 1, pan = 0;
@@ -48,7 +52,9 @@ struct Audio::Impl {
   // Row variations (FUNC + hold X on the INSTRUMENT column): each varied (slot, variation)
   // of a track points at a patch cooked on the producer thread into the variant pool. The
   // pool's buffers are immutable while any message the audio may still read refers to them.
-  static constexpr int VariantRefs=2*VariationsPerTrack;   // (headroom for edited / pasted rows)
+  // (headroom for edited / pasted rows, and SHUFFLE TONE's variations of up to four instruments)
+  static constexpr int ShuffleToneSlots=4;
+  static constexpr int VariantRefs=2*VariationsPerTrack+ShuffleToneSlots*ShuffleTones;
   struct VariantRef { uint8_t slot=NoInstrument; uint32_t variation=0; const Patch *patch=nullptr; };
   using VariantTable=std::array<std::array<VariantRef,VariantRefs>,Tracks>;
   struct VariantBuffer { std::unique_ptr<Patch> patch; uint8_t engine=0; uint32_t seed=0,variation=0; unsigned lastRef=0; bool valid=false; };
@@ -144,9 +150,98 @@ struct Audio::Impl {
   // FX LENGTH: the effect a FX row triggered keeps its slot for that many FX-column
   // steps; empty rows inside it keep it running, a new effect replaces it.
   std::array<std::array<Effect,2>,Tracks> heldFx{};
-  // TRANSPOSE in effect on each track: set by a MOD row, back to 0 when the MOD column
-  // starts a new cycle.
-  std::array<int,Tracks> transposition{};
+  // TRANSPOSE in effect on each track, per MOD column: set by a MOD row, back to 0 when that
+  // column starts a new cycle. The two columns' add up.
+  std::array<std::array<int,2>,Tracks> transposition{};
+  // SHUFFLE in effect on each track: started by a MOD row (its condition met), held to the end of
+  // the MOD column's cycle (or the next SHUFFLE). k counts the NOTE steps since it started; the
+  // recipe replays the NOTE column from the walk as it stood then (anchor).
+  struct ShuffleRun {
+    bool on=false;Modifier cell{};int owner=4;   // the MOD column that started it
+    int recipe=RecipeAsWritten,window=4;std::array<uint8_t,4> chop{{0,1,2,3}};
+    int k=0,anchorRow=0;AmaltheaWalk anchor{};
+    int source=-1,sourceLeft=0;   // TRADE: the track whose rhythm plays, for so many more steps
+    int lastNote=-1;              // TRADE: the last note this track played (for a borrowed step on an empty row)
+    uint32_t seed=1;
+  };
+  std::array<ShuffleRun,Tracks> shuffle{};
+  std::array<int,Tracks> lastWritten=[]{std::array<int,Tracks>a{};a.fill(-1);return a;}();   // each track's last note, as written
+  std::array<int,Tracks> lastRecipe=[]{std::array<int,Tracks>a{};a.fill(-1);return a;}();
+  // Strikes still due inside the current NOTE step (SHUFFLE ratchets and flams), per track.
+  struct Strike { int64_t due=0,gate=0;std::array<int,3> notes{};int count=1,instrument=0,velocity=127;uint32_t variation=0;float gain=1; };
+  static constexpr int MaxStrikes=4;
+  struct Strikes { int count=0;std::array<Strike,MaxStrikes> at{}; };
+  std::array<Strikes,Tracks> strikes{};
+  // ARP in effect on each track: started by a MOD row (its condition met), it plays its notes on
+  // its own clock for LENGTH NOTE steps, rooted on the track's note (a later note moves it).
+  struct ArpRun {
+    bool on=false;Modifier cell{};int owner=4;   // the MOD column that started it
+    int root=-1,instrument=0,n=0,previous=-1,size=0;uint32_t variation=0,seed=1;
+    double countdown=0,left=0;std::array<int,MaxArpNotes> pool{};
+  };
+  std::array<ArpRun,Tracks> arps{};
+  std::array<int,Tracks> lastPlayed=[]{std::array<int,Tracks>a{};a.fill(-1);return a;}();   // each track's last note played
+  std::array<int,Tracks> lastSlot{};std::array<uint32_t,Tracks> lastVariation{};
+  void beginArp(int t,const Modifier &m,int owner){
+    auto &a=arps[t];const int root=a.on?a.root:lastPlayed[t];
+    a=ArpRun{};a.on=true;a.cell=m;a.owner=owner;a.left=stepFrames(t,0)*std::clamp<int>(m.arp[ArpSetLength],1,MaxNoteLength);
+    modifierPick^=modifierPick<<13;modifierPick^=modifierPick>>17;modifierPick^=modifierPick<<5;a.seed=modifierPick|1u;
+    a.instrument=lastSlot[t];a.variation=lastVariation[t];rootArp(t,root);
+  }
+  void rootArp(int t,int note){auto &a=arps[t];a.root=note;if(note>=0)a.size=arpPool(note,a.cell.arp,project,a.pool);if(a.previous>=a.size)a.previous=-1;}
+  // The arpeggio's notes due in this block.
+  void playArp(int t,AudioStats &stats){
+    auto &a=arps[t];if(!a.on)return;
+    const double interval=stepFrames(t,0)/arpRate(a.cell.arp[ArpSetRate]);
+    if(a.root>=0&&a.countdown<=0){
+      const auto &k=a.cell.arp;
+      int i=arpIndex(a.cell.arpMode,a.n,a.size,a.previous,a.seed),note=a.pool[std::clamp(i,0,a.size-1)];a.previous=i;
+      const bool bass=k[ArpSetBass]>=2&&a.n%k[ArpSetBass]==0;
+      if(bass)note=a.pool[0]-12;
+      else if(k[ArpSetOctave]&&int(randomNext(a.seed)%100)<k[ArpSetOctave])note+=randomNext(a.seed)%2?12:-12;
+      const bool plays=int(randomNext(a.seed)%100)<k[ArpSetDensity];
+      a.n++;
+      if(plays&&audible[t]&&note>=0&&note<=119){
+        for(auto &v:voices)if(v.active&&!v.audition&&!v.released&&v.track==t&&!nativeEngine(v.engine))release(v);
+        startVoice(t,note,a.instrument,std::max<int64_t>(ENG_BLK,int64_t(interval*k[ArpSetGate]/100)),false,stats,a.variation);
+      }
+      a.countdown+=interval;
+    }
+    a.countdown-=ENG_BLK;a.left-=ENG_BLK;
+    if(a.left<=0)a.on=false;
+  }
+  void beginShuffle(int t,const Modifier &m,int owner){
+    auto &r=shuffle[t];r=ShuffleRun{};r.on=true;r.cell=m;r.owner=owner;
+    modifierPick^=modifierPick<<13;modifierPick^=modifierPick>>17;modifierPick^=modifierPick<<5;
+    r.seed=modifierPick|1u;
+    auto rnd=[&](uint32_t n){return n?randomNext(r.seed)%n:0u;};
+    r.recipe=m.recipe;
+    if(r.recipe==RecipeAny||r.recipe>=ShuffleRecipes){   // (a breaking recipe, never the same twice running)
+      do r.recipe=RecipeRepeat+int(rnd(ShuffleRecipes-RecipeRepeat));while(r.recipe==lastRecipe[t]);
+    }
+    lastRecipe[t]=r.recipe;
+    static const uint8_t windows[6]={1,2,2,4,4,8};
+    r.window=r.recipe==RecipeRepeat?windows[rnd(6)]:r.recipe==RecipeReverse?(rnd(2)?8:4):4;
+    for(int i=1;i<4;i++)if(rnd(100)<60){int j=1+int(rnd(3));std::swap(r.chop[i],r.chop[j]);}
+    const auto &clock=transport[t][0];r.anchor=clock.walk;r.anchorRow=std::max(0,clock.row);
+  }
+  // The NOTE row k steps on from where the shuffle started, along the column's own walk.
+  int shuffleRow(int t,int k){
+    const auto &tr=project.tracks[t];auto &r=shuffle[t];
+    const int dir=columnDirection(tr,0),len=columnLength(tr,0),period=std::max(1,amalthea_walk_period(dir,len));
+    k%=period;if(k<=0)return r.anchorRow;
+    auto walk=r.anchor;int row=r.anchorRow;for(int i=0;i<k;i++)row=amalthea_walk_next(&walk,dir,len);
+    return row;
+  }
+  // The NOTE column's part of a row as it plays on its cycle (its locks, length on their conditions).
+  static Step noteStep(const Step &at,uint64_t cycle){
+    Step step;step.note=at.note;step.condition=at.condition;
+    step.length=conditionMatches(at.lengthCondition,cycle)?at.length:1;
+    if(conditionMatches(step.condition,cycle))for(int k=0;k<NoteParameters;k++)
+      if(conditionMatches(at.lockConditions[k],cycle))step.locks[k]=at.locks[k];
+    return step;
+  }
+  bool trackHasNotes(int tr)const{const auto &track=project.tracks[tr];for(int row=0;row<columnLength(track,0);row++)if(track.steps[row].note>=0)return true;return false;}
   std::array<std::array<int,2>,Tracks> heldLeft{};
   // The NOTE column's per-note parameters (pan, volume, sends) of the note playing on each track:
   // taken when a note starts and held until the next one, so the rows after it -- empty, tied or
@@ -157,9 +252,9 @@ struct Audio::Impl {
   std::array<float,Tracks> appliedLeft{},appliedRight{};
   void resetColumn(int t,int c,uint32_t seed){
     transport[t][c]=Transport{};
-    if(c==0)noteLocks[t].fill(Inherit);
+    if(c==0){noteLocks[t].fill(Inherit);strikes[t].count=0;arps[t].on=false;}
     if(c==2||c==3)heldLeft[t][c-2]=0;
-    if(c==4)transposition[t]=0;
+    if(modColumn(c)){transposition[t][c-4]=0;if(shuffle[t].owner==c)shuffle[t].on=false;if(arps[t].owner==c)arps[t].on=false;}
     // Equal inherited lanes retain the old track traversal, including random directions.
     amalthea_walk_start(&transport[t][c].walk,seed^(0x9e3779b9u*(t+1)));
   }
@@ -184,7 +279,9 @@ struct Audio::Impl {
       step.fx[slot]=f.type!=FxType::None?f:heldLeft[t][slot]>0?heldFx[t][slot]:Effect{};
     }
     for(auto &fx:step.fx)if(!device.insertEnabled(fx.type))fx={};
-    if(enabled(4))step.modifier=at(4).modifier;
+    // (OFFSET and ARP cells also play on their REPEATS.)
+    if(modifierMet(at(4),4,transport[t][4].currentCycle))step.modifier=at(4).modifier;
+    if(modifierMet(at(5),5,transport[t][5].currentCycle))step.modifier2=at(5).modifier2;
     return step;
   }
   // The end of the current loop of the reference track: the longest (or shortest) loop
@@ -286,6 +383,9 @@ struct Audio::Impl {
   std::array<float,Tracks> currentLeft{},currentRight{};
   uint64_t age = 0;
   float block[ENG_BLK * 2]{};
+  // STUDIO: the recorder (UI sets it once), and the tracks holding notes (their stems).
+  std::atomic<StudioRecorder*> recorder{nullptr};
+  std::array<bool,Tracks> material{};
   int cursor = ENG_BLK;
   explicit Impl(size_t capacity) : voices(capacity) {
     for (int i = 0; i < SynthEngines; i++) {
@@ -402,10 +502,13 @@ struct Audio::Impl {
     auto &clock=transport[t][c];const auto &tr=project.tracks[t];
     clock.row=amalthea_walk_next(&clock.walk,columnDirection(tr,c),columnLength(tr,c));
     clock.currentCycle=clock.cycle;
-    if(c==4){
-      if(clock.advances==0)transposition[t]=0;   // the first row of a MOD cycle
-      const auto &s=tr.steps[clock.row];
-      if(s.modifier.type==ModifierType::Transpose&&conditionMatches(eventCondition(s,4),clock.currentCycle))transposition[t]=s.modifier.semitones;
+    if(c==0){if(shuffle[t].on)shuffle[t].k++;strikes[t].count=0;}   // (a step's strikes end with it)
+    if(modColumn(c)){
+      if(clock.advances==0){transposition[t][c-4]=0;if(shuffle[t].owner==c)shuffle[t].on=false;}   // the first row of this MOD column's cycle
+      const auto &s=tr.steps[clock.row];const auto &m=cellModifier(s,c);const bool met=modifierMet(s,c,clock.currentCycle);
+      if(m.type==ModifierType::Transpose&&met)transposition[t][c-4]=m.semitones;
+      if(m.type==ModifierType::Shuffle&&met)beginShuffle(t,m,c);
+      if(m.type==ModifierType::Arp&&met)beginArp(t,m,c);
     }
     stats.columnRow[t][c].store(clock.row);stats.columnCycle[t][c].store(clock.currentCycle);stats.columnAdvances[t][c].fetch_add(1);
     if(c==0){stats.trackRow[t].store(clock.row);stats.trackCycle[t].store(clock.currentCycle);stats.advances[t].fetch_add(1);if(t==0){stats.row.store(clock.row);stats.cycle.store(clock.currentCycle);}}
@@ -423,8 +526,53 @@ struct Audio::Impl {
       }
     }
   }
-  void startVoice(int t,int note,int instrument,int64_t gate,bool preview,AudioStats &stats,uint32_t variation=0){
-    if(preview)for(auto &v:voices)if(v.active&&v.audition){if(v.released)v.active=false;else release(v);}
+  // ---- MIDI (Bluetooth): live notes in, each track's notes, clock and transport out.
+  std::atomic<MidiPort*> midiPort{nullptr};
+  bool startingLive=false;
+  struct PendingOff { uint8_t channel=0,note=0; int64_t due=0; };
+  std::array<PendingOff,256> offs{};int offCount=0;
+  double clockLeft=0;uint32_t blockMs=0;
+  static constexpr int64_t LiveGate=int64_t(1)<<60;
+  void midiOut(uint8_t a,uint8_t b,uint8_t c,int length){
+    auto *port=midiPort.load(std::memory_order_acquire);if(!port||!port->connected.load(std::memory_order_relaxed))return;
+    MidiEvent e;e.bytes[0]=a;e.bytes[1]=b;e.bytes[2]=c;e.length=uint8_t(length);e.milliseconds=blockMs;port->out.push(e);
+  }
+  // A sequenced note goes out on its track's channel; its note off follows when its gate ends
+  // (or sooner, when the same note plays again).
+  void sendNote(int t,int note,int velocity,int64_t gate){
+    auto *port=midiPort.load(std::memory_order_acquire);
+    if(!port||!port->connected.load(std::memory_order_relaxed)||!port->notesOut.load(std::memory_order_relaxed)||t>=16||note<0||note>127)return;
+    const uint8_t channel=uint8_t(t);
+    for(int i=0;i<offCount;i++)if(offs[i].channel==channel&&offs[i].note==note){midiOut(uint8_t(0x80|channel),uint8_t(note),0,3);offs[i]=offs[--offCount];break;}
+    midiOut(uint8_t(0x90|channel),uint8_t(note),uint8_t(std::clamp(velocity,1,127)),3);
+    if(offCount<int(offs.size()))offs[offCount++]={channel,uint8_t(note),std::max<int64_t>(gate,ENG_BLK)};
+    else midiOut(uint8_t(0x80|channel),uint8_t(note),0,3);
+  }
+  void flushNoteOffs(){for(int i=0;i<offCount;i++)midiOut(uint8_t(0x80|offs[i].channel),offs[i].note,0,3);offCount=0;}
+  void midiBlock(AudioStats &stats){
+    blockMs=uint32_t(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());
+    auto *port=midiPort.load(std::memory_order_acquire);if(!port)return;
+    MidiEvent e;
+    while(port->in.pop(e)){
+      const uint8_t kind=e.bytes[0]&0xf0;const int t=port->liveTrack.load(std::memory_order_relaxed);
+      if(t<0||t>=Tracks)continue;
+      if(kind==0x90&&e.length==3&&e.bytes[2]>0){
+        int instrument=project.tracks[t].instrument;if(instrument<0||instrument>=Instruments)continue;
+        startingLive=true;startVoice(t,e.bytes[1],instrument,LiveGate,false,stats,0,e.bytes[2]);startingLive=false;
+      }else if((kind==0x80||kind==0x90)&&e.length==3){
+        for(auto &v:voices)if(v.active&&v.live&&!v.released&&v.track==t&&v.note==e.bytes[1])release(v);
+      }else if(kind==0xb0&&e.length==3&&(e.bytes[1]==120||e.bytes[1]==123)){
+        for(auto &v:voices)if(v.active&&v.live&&!v.released)release(v);
+      }
+    }
+    for(int i=0;i<offCount;){offs[i].due-=ENG_BLK;if(offs[i].due<=0){midiOut(uint8_t(0x80|offs[i].channel),offs[i].note,0,3);offs[i]=offs[--offCount];}else i++;}
+    if(playing&&port->clockOut.load(std::memory_order_relaxed)){
+      clockLeft-=ENG_BLK;
+      for(int guard=0;clockLeft<=0&&guard<8;guard++){midiOut(0xf8,0,0,1);clockLeft+=44100.*60/(std::max<int>(project.bpm,20)*24);}
+    }
+  }
+  void startVoice(int t,int note,int instrument,int64_t gate,bool preview,AudioStats &stats,uint32_t variation=0,int velocity=127,float gain=1,int part=0){
+    if(preview&&!part)for(auto &v:voices)if(v.active&&v.audition){if(v.released)v.active=false;else release(v);}
       const auto &identity=trackPatch(project,t,instrument);
       // These cores are complete played instruments, with internal fingers,
       // LPGs, feedback/delay state and envelopes. Retrigger that track's own
@@ -439,12 +587,12 @@ struct Audio::Impl {
       // is a sound of its own, so it never retriggers a voice of another one).
       bool perfLive=false;uint32_t perfVariation=0;
       if(!preview)if(const Patch *moved=perfPatch(t,instrument,identity.engine,perfLive,perfVariation)){varied=moved;if(!perfLive)variation=perfVariation?perfVariation^0x7e4f0000u:0x7e4f0000u;}
-      if((nativeEngine(identity.engine)||kit)&&!preview)it=std::find_if(voices.begin(),voices.end(),[&](const Voice&v){return v.active&&!v.audition&&!v.fadeOut&&v.track==t&&v.instrumentSlot==instrument&&v.engine==identity.engine&&v.patchSeed==identity.seed&&v.variation==variation;});
+      if((nativeEngine(identity.engine)||kit)&&!preview)it=std::find_if(voices.begin(),voices.end(),[&](const Voice&v){return v.active&&!v.audition&&!v.fadeOut&&v.track==t&&v.instrumentSlot==instrument&&v.engine==identity.engine&&v.patchSeed==identity.seed&&v.variation==variation&&v.part==part;});
       bool retrigger=it!=voices.end();
       // A different variation of a retriggered instrument is a fresh voice: the one playing
       // goes into its own release (its tail stays bounded by limitTails) instead of stacking.
       if(!retrigger&&!preview&&(nativeEngine(identity.engine)||kit))
-        for(auto &o:voices)if(o.active&&!o.audition&&!o.released&&!o.fadeOut&&o.track==t&&o.instrumentSlot==instrument&&o.engine==identity.engine)release(o);
+        for(auto &o:voices)if(o.active&&!o.audition&&!o.released&&!o.fadeOut&&o.track==t&&o.instrumentSlot==instrument&&o.engine==identity.engine&&o.part==part)release(o);
       if(!retrigger)it=std::find_if(voices.begin(),voices.end(),[](const Voice&v){return !v.active;});
       if (it == voices.end()) {
         it = std::min_element(
@@ -456,24 +604,27 @@ struct Audio::Impl {
       v.active = true;
       v.released = false;
       v.fadeOut = 0;
-      v.audition=preview;
+      v.audition=preview;v.live=startingLive;
       v.engine = trackPatch(project,t,instrument).engine;
       v.patch = varied?*varied:patches[t*Instruments+instrument];
       v.patchSeed = trackPatch(project,t,instrument).seed;v.variation=variation;
-      v.track = t;v.instrumentSlot=instrument;
+      v.track = t;v.instrumentSlot=instrument;v.part=part;
       v.note = note;
       if(preview){stats.auditions.fetch_add(1);stats.auditionNote.store(note);}
       else{stats.triggers[t].fetch_add(1, std::memory_order_relaxed);stats.lastNote[t].store(note, std::memory_order_relaxed);}
+      if(!preview&&!startingLive)sendNote(t,note,velocity,gate);
       v.age = ++age;
       if(!preview)limitTails(t,&v);
       v.gate = gate;
-      v.volume = 1;
+      // (A native or kit voice is retriggered: a change of its gain would click, so it takes the
+      // velocity alone. Other voices are fresh at every note.)
+      v.volume = nativeEngine(v.engine)||kit?1.f:gain;
       stats.lastInstrument[t].store(instrument);
       if (v.engine < SynthEngines) {
         auto e = engines[v.engine];
-        if(retrigger&&kit)e->on(v.data,v.patch.data,v.note*65536,127);
-        else if(retrigger)retriggerNativeVoice(v.data,v.note,127);
-        else {if(nativeEngine(v.engine))bindNativeVoice(v.data,v.native.get());e->reset(v.data);e->on(v.data,v.patch.data,v.note*65536,127);}
+        if(retrigger&&kit)e->on(v.data,v.patch.data,v.note*65536,velocity);
+        else if(retrigger)retriggerNativeVoice(v.data,v.note,velocity);
+        else {if(nativeEngine(v.engine))bindNativeVoice(v.data,v.native.get());e->reset(v.data);e->on(v.data,v.patch.data,v.note*65536,velocity);}
       }
   }
   void triggerNote(int t,AudioStats &stats) {
@@ -481,9 +632,37 @@ struct Audio::Impl {
       auto s=resolvedStep(t);uint64_t cycle=clock.currentCycle;
       if (!audible[t])
         return;
+      // SHUFFLE: the NOTE column's part of the step comes from the recipe's row (or, TRADE,
+      // another track's step with this track's note).
+      auto &run=shuffle[t];const bool shuffled=run.on;
+      if(shuffled){
+        Step from;
+        if(run.recipe==RecipeTrade){
+          if(run.sourceLeft<=0){
+            std::array<int,Tracks> pool{};int n=0;for(int o=0;o<Tracks;o++)if(o!=t&&trackHasNotes(o))pool[n++]=o;
+            static const uint8_t pieces[4]={2,4,4,8};
+            run.source=n?pool[randomNext(run.seed)%uint32_t(n)]:-1;run.sourceLeft=pieces[randomNext(run.seed)%4];
+          }
+          run.sourceLeft--;
+          if(run.source>=0){
+            const auto &other=transport[run.source][0];
+            from=noteStep(project.tracks[run.source].steps[std::max(0,other.row)],other.currentCycle);
+            const bool plays=conditionMatches(from.condition,other.currentCycle);from.condition={};
+            if(plays&&from.note>=0){
+              // This track's note: its own row's, else its last one, else its column's first.
+              int own=tr.steps[std::max(0,clock.row)].note,pitch=own>=0?own:lastWritten[t];
+              for(int row=0;pitch<0&&row<columnLength(tr,0);row++)if(tr.steps[row].note>=0)pitch=tr.steps[row].note;
+              from.note=int16_t(pitch);
+            }
+            else if(!(plays&&from.note==-2))from.note=-1;
+          }else from=noteStep(tr.steps[std::max(0,clock.row)],cycle);
+        }else from=noteStep(tr.steps[shuffleRow(t,shuffleSource(run.recipe,run.k,run.window,run.chop))],cycle);
+        s.note=from.note;s.condition=from.condition;s.length=from.length;s.locks=from.locks;
+      }
       if (!conditionMatches(s.condition, cycle))
         return;
       if (s.note == -2) {
+        arps[t].on=false;   // (a note-off ends an arpeggio)
         for (auto &v : voices)
           if (v.active && v.track == t && !v.audition)
             release(v);
@@ -491,12 +670,19 @@ struct Audio::Impl {
       }
       if (s.note < 0)
         return;
-      int note = triggeredNote(s, cycle, transposition[t]);
+      int note = triggeredNote(s, cycle, transposition[t][0]+transposition[t][1]);
       if (note < 0)
         return;
       // A RANDOM MOD cell on this row (its condition met): new values for its targets.
+      // (MOD 1's, then MOD 2's.)
       if(s.modifier.type==ModifierType::Random)applyRandomModifier(s.modifier,s,note,project,modifierPick);
-      float volume = 1;
+      if(s.modifier2.type==ModifierType::Random)applyRandomModifier(s.modifier2,s,note,project,modifierPick);
+      lastWritten[t]=s.note;
+      ShuffleHit hit;
+      if(shuffled){hit=applyShuffleVariation(run.cell,run.recipe,run.k,s,note,tr,project,run.seed);if(!hit.play)return;}
+      {const int slot=effectiveInstrument(tr,s);lastPlayed[t]=note;lastSlot[t]=slot;lastVariation[t]=s.instrument==NoInstrument?0:s.variation;}
+      // An ARP running on the track: the note moves it (with its locks) instead of sounding.
+      if(arps[t].on){noteLocks[t]=s.locks;arps[t].instrument=lastSlot[t];arps[t].variation=lastVariation[t];rootArp(t,note);return;}
       const int period=amalthea_walk_period(columnDirection(tr,0),columnLength(tr,0));
       int ties = 1;
       auto lookahead=clock.walk;
@@ -507,13 +693,47 @@ struct Audio::Impl {
       int distance=1;
       auto ahead=clock.walk;
       while(distance<period){int n=tr.steps[amalthea_walk_next(&ahead,columnDirection(tr,0),columnLength(tr,0))].note;if(n>=0||n==-2)break;distance++;}
-      const bool legato=length>=distance;
+      const bool legato=!shuffled&&length>=distance;   // (a shuffled step: its own length, never tied on)
       // Monophonic tracks: a note still held when this one starts goes into its own envelope
       // release (never a hard cut: no click), and this one starts with its own attack.
       for(auto &v:voices)if(v.active&&!v.audition&&!v.released&&v.track==t&&!nativeEngine(v.engine))release(v);
       noteLocks[t]=s.locks;   // this note's pan / volume / sends, until the next note
       int instrument=effectiveInstrument(tr,s);
-      startVoice(t,note,instrument,int64_t(stepFrames(t)*(legato?length:length-.2)),false,stats,s.instrument==NoInstrument?0:s.variation);
+      uint32_t variation=s.instrument==NoInstrument?0:s.variation;
+      if(hit.tone>=0)variation=shuffleToneVariation(project,t,instrument,hit.tone);
+      int64_t gate=int64_t(stepFrames(t)*(legato?length:shuffled?s.length-.2:length-.2));
+      // CHORD: the row's note as a triad, each note a voice of its own.
+      std::array<int,3> notes{{note,note,note}};int count=1;
+      {const auto &m=s.modifier2.type==ModifierType::Chord?s.modifier2:s.modifier;   // (MOD 2's CHORD wins)
+       if(m.type==ModifierType::Chord){notes=chordNotes(note,m.form,m.degree,project);count=3;}}
+      auto &due=strikes[t];due.count=0;
+      if(hit.hits>1){
+        // RATCHET: the step's strikes evenly through it, each a little softer.
+        const int64_t interval=int64_t(stepFrames(t)/hit.hits);gate=std::max<int64_t>(ENG_BLK,interval*7/10);
+        for(int i=1;i<hit.hits&&due.count<MaxStrikes;i++)due.at[due.count++]={interval*i,gate,notes,count,instrument,127-14*i,variation,1-.1f*i};
+      }else if(hit.flam){
+        // FLAM: a soft grace strike now, the full one 25 ms later.
+        due.at[due.count++]={FlamFrames,std::max<int64_t>(ENG_BLK,gate-FlamFrames),notes,count,instrument,127,variation,1};
+        strike(t,notes,count,instrument,FlamFrames,stats,variation,64,.5f);
+        return;
+      }
+      strike(t,notes,count,instrument,gate,stats,variation);
+  }
+  void strike(int t,const std::array<int,3> &notes,int count,int instrument,int64_t gate,AudioStats &stats,uint32_t variation,int velocity=127,float gain=1){
+    for(int i=0;i<count;i++)startVoice(t,notes[i],instrument,gate,false,stats,variation,velocity,gain,i);
+  }
+  static constexpr int64_t FlamFrames=1100;
+  // The strikes due in this block (SHUFFLE ratchets, a flam's main strike).
+  void playStrikes(int t,AudioStats &stats){
+    auto &due=strikes[t];
+    for(int i=0;i<due.count;){
+      auto &k=due.at[i];k.due-=ENG_BLK;
+      if(k.due>0){i++;continue;}
+      Strike hit=k;due.at[i]=due.at[--due.count];
+      if(!audible[t])continue;
+      for(auto &v:voices)if(v.active&&!v.audition&&!v.released&&v.track==t&&!nativeEngine(v.engine))release(v);
+      strike(t,hit.notes,hit.count,hit.instrument,hit.gate,stats,hit.variation,hit.velocity,hit.gain);
+    }
   }
   void makeBlock(AudioStats &stats) {
     auto t = tail.load(std::memory_order_relaxed);
@@ -601,6 +821,7 @@ struct Audio::Impl {
       bool anySolo=false;for(const auto&t:project.tracks)anySolo|=t.solo;
       for(int tr=0;tr<Tracks;tr++)audible[tr]=!project.tracks[tr].mute&&(!anySolo||project.tracks[tr].solo);
       patches = m.patches;random=m.random;params=m.params;variants=m.variants;appliedSeq=m.seq;
+      for(int tr=0;tr<Tracks;tr++){bool any=false;const auto&tk=project.tracks[tr];for(int row=0;row<columnLength(tk,0)&&!any;row++)any=tk.steps[row].note>=0;material[tr]=any;}
       for(int tr=0;tr<Tracks;tr++)for(int slot=0;slot<2;slot++)inserts[tr][slot].attachPorted(m.ported[tr*2+slot]);
       for(int tr=0;tr<Tracks;tr++)for(int slot=0;slot<2;slot++){
         auto &insert=inserts[tr][slot];insert.setSettings(project.tracks[tr].inserts[slot]);
@@ -629,10 +850,14 @@ struct Audio::Impl {
       if (start) {
         for(int tr=0;tr<Tracks;tr++) {resetTrack(tr,project.seed);for(int c=0;c<Columns;c++)resetStats(tr,c,stats); }
         stats.cycle.store(0);
+        if(auto *port=midiPort.load(std::memory_order_acquire);port&&port->clockOut.load(std::memory_order_relaxed))midiOut(0xfa,0,0,1);
+        clockLeft=0;   // the first clock goes with the downbeat
       }
       if (!m.playing && playing) {
         // Stop the transport, release gates, and keep rendering every effect tail.
         for (auto &v : voices)if(v.active)release(v);
+        flushNoteOffs();
+        if(auto *port=midiPort.load(std::memory_order_acquire);port&&port->clockOut.load(std::memory_order_relaxed))midiOut(0xfc,0,0,1);
         stats.row.store(-1);
         for(auto &r:stats.trackRow)r.store(-1);
         for(auto &tr:stats.columnRow)for(auto &r:tr)r.store(-1);
@@ -654,7 +879,9 @@ struct Audio::Impl {
           auditionMixActive[tr]=false;
           for(int slot=0;slot<2;slot++)inserts[tr][slot].configure(resolveRandom(tr,slot,resolvedStep(tr).fx[slot]),project.bpm);
         }
-        startVoice(tr,m.auditionStep.note,effectiveInstrument(project.tracks[tr],m.auditionStep),8820,true,stats,m.auditionStep.instrument==NoInstrument?0:m.auditionStep.variation);
+        {const auto &a=m.auditionStep;const bool chord=a.modifier.type==ModifierType::Chord;   // (a CHORD cell auditions its triad)
+         std::array<int,3> notes{{a.note,a.note,a.note}};if(chord)notes=chordNotes(a.note,a.modifier.form,a.modifier.degree,project);
+         for(int i=0;i<(chord?3:1);i++)startVoice(tr,notes[i],effectiveInstrument(project.tracks[tr],a),8820,true,stats,a.instrument==NoInstrument?0:a.variation,127,1,i);}
       }
       playing = m.playing;
       eng_bpm10 = project.bpm * 10;
@@ -662,15 +889,17 @@ struct Audio::Impl {
   }
   void renderBlock(AudioStats &stats) {
     applyPerformance();
-    if(playing)for(int tr=0;tr<Tracks;tr++) {
-      bool noteDue=false;
-      // Advance every due value lane before sampling them for a simultaneous NOTE tick.
-      for(int c=0;c<Columns;c++){
+    midiBlock(stats);
+    if(playing){
+      // Advance every due value lane of every track before sampling them for a simultaneous
+      // NOTE tick (a SHUFFLE TRADE reads another track's step as it plays in this block).
+      std::array<bool,Tracks> noteDue{};
+      for(int tr=0;tr<Tracks;tr++)for(int c=0;c<Columns;c++){
         auto &lane=transport[tr][c];
-        if(lane.remaining<=0){advanceColumn(tr,c,stats);if(c==0)noteDue=true;}
+        if(lane.remaining<=0){advanceColumn(tr,c,stats);if(c==0)noteDue[tr]=true;}
         lane.remaining-=ENG_BLK;
       }
-      if(noteDue)triggerNote(tr,stats);
+      for(int tr=0;tr<Tracks;tr++){if(noteDue[tr])triggerNote(tr,stats);playStrikes(tr,stats);playArp(tr,stats);}
     }
     std::fill(std::begin(block), std::end(block), 0.f);
     std::array<float, Tracks> peak{};
@@ -729,6 +958,13 @@ struct Audio::Impl {
     for (int frame=0;frame<ENG_BLK;frame++) {
       block[2*frame] = std::clamp(block[2*frame], -.95f, .95f);
       block[2*frame+1] = std::clamp(block[2*frame+1], -.95f, .95f);
+    }
+    if(auto *rec=recorder.load(std::memory_order_acquire)){
+      static_assert(Tracks==StudioStemSlots,"one stem per track");
+      static const float silent[ENG_BLK*2]={};
+      const float *stems[StudioStemSlots]{};
+      for(int tr=0;tr<Tracks;tr++)if(material[tr])stems[tr]=audible[tr]||auditionActive[tr]?trackAudio[tr].data():silent;
+      rec->block(block,ENG_BLK,stems,playing);
     }
     for (int t = 0; t < Tracks; t++) {
       float old = stats.meters[t].load(std::memory_order_relaxed);
@@ -881,6 +1117,14 @@ bool Audio::submit(const Project &p, bool play,int auditionTrack,const Step *aud
       const auto &track=p.tracks[tr];
       for(int row=0;row<columnLength(track,1);row++)consider(track.steps[row]);
       if(auditionStep&&auditionTrack==tr)consider(*auditionStep);
+      // SHUFFLE TONE: a few variations of each instrument the track plays (the track's own first).
+      bool tone=false;for(int c=4;c<=5;c++)for(int row=0;row<columnLength(track,c);row++){const auto &m=cellModifier(track.steps[row],c);tone|=m.type==ModifierType::Shuffle&&m.depth[DepthTone]>0;}
+      if(tone){
+        std::array<uint8_t,Impl::ShuffleToneSlots> slots{};int used=0;
+        auto add=[&](int slot){if(slot<0||slot>=Instruments||used>=Impl::ShuffleToneSlots)return;for(int k=0;k<used;k++)if(slots[k]==slot)return;slots[used++]=uint8_t(slot);};
+        add(track.instrument);for(int row=0;row<columnLength(track,1);row++)add(track.steps[row].instrument);
+        for(int k=0;k<used;k++)for(int v=0;v<ShuffleTones;v++){Step s;s.instrument=slots[k];s.variation=shuffleToneVariation(p,tr,slots[k],v);consider(s);}
+      }
     }
   }
   auto &m=a.messages[h % a.messages.size()];
@@ -912,6 +1156,8 @@ void Audio::render(float *stereo, int frames) {
   asm volatile("msr fpcr, %0" :: "r"(previousFpcr));
 #endif
 }
+void Audio::setRecorder(StudioRecorder *r) { impl->recorder.store(r, std::memory_order_release); }
+void Audio::setMidi(MidiPort *port) { impl->midiPort.store(port, std::memory_order_release); }
 void writeWav(const std::string &path, const float *data, size_t n) {
   std::ofstream f(path, std::ios::binary);
   auto put = [&](uint32_t v, int count) {

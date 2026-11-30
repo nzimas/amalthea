@@ -1,4 +1,5 @@
 #include "fx_audio.hpp"
+#include "studio_recorder.hpp"
 #include "effects.hpp"
 #include "usb_role.hpp"
 #include "audio_probe.hpp"
@@ -74,6 +75,7 @@ struct SlotDSP {
 struct FxAudio::Impl {
  std::unique_ptr<AudioProbe> probe;
  AudioStats&stats;std::atomic<bool> enabled{false},alive{true};std::thread usb;
+ std::atomic<StudioRecorder*> recorder{nullptr};float netIn[512]{},rackOut[6][512]{};bool lastRunning=false;
  std::array<std::array<float,12>,Ring> ring{};std::atomic<uint64_t> written{0},consumed{0};
  std::atomic<bool> resetRequested{false};OutputLimiter limiter;SincTable sinc;uint64_t validFrom=0;   // (taps before it, from before a reset, read silence)
  std::atomic<int> inputRate{44100},inputChannels{6};double read=0,drift=0;bool primed=false;float inputGain=0;std::array<float,12> lastInput{};
@@ -252,6 +254,7 @@ struct FxAudio::Impl {
   int clouds=0,spaces=0;for(auto*g:{&graph,&fadingGraph}){if(g==&fadingGraph&&!crossfading)continue;for(auto&k:g->net.node)if(k.active){clouds+=k.effect.type==FxType::Clouds;spaces+=k.effect.type==FxType::Space;}}
   for(auto*g:{&graph,&fadingGraph})for(auto*d:g->dsp)if(d){d->effect.setGrainLimit(std::clamp(128/std::max(1,clouds),4,32));d->effect.setSpaceLineLimit(std::clamp(36/std::max(1,spaces),2,12));}
   constexpr float FadeStep=1.f/22050,WetStep=1.f/2205;   // 0.5 s network crossfade, 50 ms wet
+  std::copy(in,in+frames*2,netIn);   // (the STUDIO IN stem)
   std::array<float,LifebloodVertices> peaks{};float wetNew[512],wetOld[512];
   // During a crossfade the outgoing network renders on a worker at the same time.
   bool parallel=crossfading;
@@ -525,6 +528,7 @@ struct FxAudio::Impl {
     for(int c=0;c<count;c++)for(int ch=0;ch<2;ch++)lanes[c][i*2+ch]=lastInput[c*2+ch]*inputGain;
    }
   }
+  lastRunning=running;
   if(networkMode){renderNetwork(lanes,count,out,frames,external?int(bpm):netTempo);}
   else {
   mirrorDrain(readAt[frames-1]);mirrorOn=false;   // (FX: the queue kept moving; the stage is LIFEBLOOD's)
@@ -536,8 +540,9 @@ struct FxAudio::Impl {
    {std::lock_guard<std::mutex>lock(jobMutex);remaining=2;generation++;}jobReady.notify_all();channel(0);channel(1);
    std::unique_lock<std::mutex>lock(jobMutex);jobDone.wait(lock,[&]{return remaining==0;});
   }else for(int c=0;c<6;c++)channel(c);
+  auto*rec=recorder.load(std::memory_order_acquire);bool keep=rec&&rec->armed();
   for(int c=0;c<6;c++){
-   float peak=0,gain=rack.levels[c]*.01f;for(int i=0;i<frames*2;i++){float v=lanes[c][i]*gain;peak=std::max(peak,std::abs(v));if(c<count)out[i]+=v;}stats.fxMeters[c]=c<count?std::max(peak,stats.fxMeters[c].load()*.94f):0;
+   float peak=0,gain=rack.levels[c]*.01f;for(int i=0;i<frames*2;i++){float v=lanes[c][i]*gain;peak=std::max(peak,std::abs(v));if(c<count)out[i]+=v;if(keep)rackOut[c][i]=v;}stats.fxMeters[c]=c<count?std::max(peak,stats.fxMeters[c].load()*.94f):0;
   }
   }
   consumed.store(uint64_t(read),std::memory_order_release);
@@ -546,6 +551,14 @@ struct FxAudio::Impl {
     limiter.process(l,r);out[i*2]=l;out[i*2+1]=r;
   }
   if(probe)probe->output(out,frames);
+  if(auto*rec=recorder.load(std::memory_order_acquire)){
+   const float*stems[StudioStemSlots]{};
+   if(networkMode){stems[0]=netIn;stems[1]=out;}
+   else if(rec->armed())for(int c=0;c<count&&c<6;c++)stems[c]=rackOut[c];
+   // LIFEBLOOD has no transport of its own: the FM1's MIDI transport while it sends clock, else always running.
+   bool run=networkMode?(external?stats.usbRunning.load():true):lastRunning;
+   rec->block(out,frames,stems,run);
+  }
  }
 };
 FxAudio::FxAudio(AudioStats&s):impl(std::make_unique<Impl>(s)){}
@@ -590,4 +603,5 @@ void FxAudio::feed(const float*data,int frames,int channels,int rate){impl->push
 void FxAudio::inputDiscontinuity(){impl->resetRequested=true;}
 void FxAudio::midi(uint8_t b,double seconds){impl->byte(b,seconds);}
 bool FxAudio::mirroring()const{return impl->mirrorOn;}
+void FxAudio::setRecorder(StudioRecorder*r){impl->recorder.store(r,std::memory_order_release);}
 }

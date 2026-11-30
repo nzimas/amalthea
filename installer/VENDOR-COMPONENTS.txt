@@ -21,6 +21,12 @@ Root image (amalthea-rootfs.img)
   - Runtime libraries: glibc 2.33 (LGPL-2.1), libstdc++/libgcc_s (GPL-3.0 with
     the GCC runtime exception), alsa-lib (LGPL-2.1), tinyalsa/tinymix (BSD).
 
+Beside the appliance (internal storage, amalthea-linux/app/bluetooth)
+  - hciattach, the stock Bluetooth UART loader (BlueZ, GPL-2.0, with the
+    vendor's XRadio initialisation), and fw_xr829_bt.bin, the XR829 Bluetooth
+    controller firmware. Used only for Bluetooth MIDI; the loader runs in a
+    mount namespace of its own and the root image is unchanged.
+
 Everything else, including BusyBox 1.37.0 (GPL-2.0, built from source) and the
 Amalthea appliance (GPL-3.0), is built from the sources in
 https://github.com/nzimas/amalthea (system/ and app/). The installer never

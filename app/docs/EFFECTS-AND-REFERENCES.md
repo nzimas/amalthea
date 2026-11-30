@@ -105,6 +105,7 @@ through8:8; Enter commits, Cancel/Home discards. No shared COND column remains.
 - MOD+02 with2:2 offsets that row's note by two semitones on alternate MOD-column cycles.
 - MOD T+3 with1:2 on step 1 transposes the whole sequence (offsets included) on cycles 1, 3, 5 ...;
   cycles 2, 4 ... play as written.
+- MOD SHF with 4:4 on step 1 plays every fourth cycle as a fill (its RECIPE and depths); on step 13 with 1:1 it breaks the last beat of every cycle.
 
 Different column clocks/lengths/directions combine with independent conditions.
 Conditions do not nest against NOTE occurrences. NOTE always follows its own gate;
