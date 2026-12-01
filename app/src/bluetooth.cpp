@@ -21,6 +21,15 @@
 #include <sys/wait.h>
 #include <unistd.h>
 #endif
+// Helpers start with vfork(): the child borrows the app's memory until it execs or exits. fork()
+// would copy the app's mappings, and the Brick's kernel (4.9, heuristic overcommit) refuses that as
+// soon as one committed mapping (the heap, ~410 MB with every appliance loaded) is larger than the
+// memory free at that moment: Bluetooth and Wi-Fi then never start. Children only make system calls.
+#if defined(__linux__)
+#define AMALTHEA_SPAWN vfork
+#else
+#define AMALTHEA_SPAWN fork
+#endif
 namespace amalthea {
 namespace {
 double now(){return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();}
@@ -164,7 +173,7 @@ struct Bluetooth::Impl {
       auto rfkill=rfkillState();
       if(!rfkill.empty()){writeText(rfkill,"0");std::this_thread::sleep_for(std::chrono::milliseconds(300));writeText(rfkill,"1");std::this_thread::sleep_for(std::chrono::milliseconds(500));}
       const char *path=loaderPath.c_str(),*source=firmware.c_str();
-      pid_t pid=fork();
+      pid_t pid=AMALTHEA_SPAWN();
       if(pid==0){
         // The firmware loader sees the firmware folder at /lib/firmware in a mount namespace of its
         // own; the system's mounts never change. It ends with this thread.

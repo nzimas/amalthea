@@ -1,3 +1,9 @@
+## Build 86 — Wi-Fi and Bluetooth start again
+
+- Wi-Fi and Bluetooth showed FAILED and kept failing: with every appliance loaded, the app had grown
+  large enough that the Brick's kernel refused to copy it to start the Wi-Fi driver and the Bluetooth
+  loader. They are now started without a copy, however much memory the appliances use.
+
 ## Build 85 — GRANOLA: snapshots, sessions, DELAY and REVERB; LIFEBLOOD as a plug-in
 
 - SNAPSHOTS (bottom-middle): every track's sound, 32 per session; the cross picks, a tap loads, a hold

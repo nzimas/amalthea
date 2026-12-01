@@ -1,6 +1,6 @@
 # Amalthea manual
 
-Build 85. Everything the TRIMUI Brick does under Amalthea. To install, see [the installation guide](README.md#installing).
+Build 86. Everything the TRIMUI Brick does under Amalthea. To install, see [the installation guide](README.md#installing).
 
 ## The Brick under Amalthea
 

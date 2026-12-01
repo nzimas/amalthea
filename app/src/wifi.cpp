@@ -27,6 +27,17 @@
 #include <sys/un.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#include <vector>
+extern char **environ;
+#endif
+// Helpers start with vfork(): the child borrows the app's memory until it execs or exits. fork()
+// would copy the app's mappings, and the Brick's kernel (4.9, heuristic overcommit) refuses that as
+// soon as one committed mapping (the heap, ~410 MB with every appliance loaded) is larger than the
+// memory free at that moment: Wi-Fi and Bluetooth then never start. Children only make system calls.
+#if defined(__linux__)
+#define AMALTHEA_SPAWN vfork
+#else
+#define AMALTHEA_SPAWN fork
 #endif
 namespace amalthea {
 namespace wifi {
@@ -171,7 +182,7 @@ struct Wifi::Impl {
     // Loaded in a mount namespace of its own in which the firmware folder sits at /lib/firmware (a
     // probe that reads its firmware while the module loads finds it there); the system's mounts
     // never change.
-    pid_t pid=fork();
+    pid_t pid=AMALTHEA_SPAWN();
     if(pid==0){
       if(unshare(CLONE_NEWNS))_exit(10);
       if(mount(nullptr,"/",nullptr,MS_REC|MS_PRIVATE,nullptr))_exit(11);
@@ -216,15 +227,19 @@ struct Wifi::Impl {
     const std::string config=std::string(Run)+"/wpa.conf";
     writeText(config,std::string("ctrl_interface=")+Run+"\nupdate_config=0\nap_scan=1\n");
     unlink((std::string(Run)+"/"+Interface).c_str());
-    const std::string program=assets+"/wpa_supplicant",library=assets;
-    pid_t pid=fork();
+    const std::string program=assets+"/wpa_supplicant",library="LD_LIBRARY_PATH="+assets;
+    // Everything the child needs is made before it exists (it may not allocate).
+    std::vector<char*> env;
+    for(char **e=environ;e&&*e;e++)if(std::strncmp(*e,"LD_LIBRARY_PATH=",16))env.push_back(*e);
+    env.push_back(const_cast<char*>(library.c_str()));env.push_back(nullptr);
+    const char *argv[]={"wpa_supplicant","-i",Interface,"-D","nl80211","-c",config.c_str(),nullptr};
+    pid_t pid=AMALTHEA_SPAWN();
     if(pid==0){
       prctl(PR_SET_PDEATHSIG,SIGTERM);
       for(int fd=3;fd<1024;fd++)close(fd);
       int out=open(Log,O_WRONLY|O_CREAT|O_TRUNC,0644),none=open("/dev/null",O_RDONLY);
       if(out>=0){dup2(out,1);dup2(out,2);}if(none>=0)dup2(none,0);
-      setenv("LD_LIBRARY_PATH",library.c_str(),1);
-      execl(program.c_str(),"wpa_supplicant","-i",Interface,"-D","nl80211","-c",config.c_str(),static_cast<char*>(nullptr));
+      execve(program.c_str(),const_cast<char*const*>(argv),env.data());
       _exit(13);
     }
     if(pid<0)return false;
