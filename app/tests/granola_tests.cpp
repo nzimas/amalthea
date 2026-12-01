@@ -1,0 +1,274 @@
+// GRANOLA: the engine's quality claims (no clicks from the stereo placement, no aliasing when
+// pitched up, a BODY that only rings in key), the key a recording suggests, the controls, LIFEBLOOD
+// over the six tracks, and the screens (GRANOLA_SCREENSHOTS=<dir> writes them).
+#include "core.hpp"
+#include "fx_audio.hpp"
+#include "granola.hpp"
+#include "granola_dsp.hpp"
+#include "lifeblood.hpp"
+#include "ui.hpp"
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <string>
+#include <vector>
+using namespace amalthea;
+static void check(bool b, const char *m) { if (!b) { fprintf(stderr, "FAIL: %s\n", m); exit(1); } }
+static const double Pi = 3.14159265358979323846;
+
+static std::vector<float> tone(double seconds, std::initializer_list<double> hz, double amp = .3) {
+  size_t n = size_t(seconds * 44100);
+  std::vector<float> v(n * 2);
+  for (size_t i = 0; i < n; ++i) {
+    double x = 0;
+    for (double f : hz) x += std::sin(2 * Pi * f * double(i) / 44100);
+    v[i * 2] = v[i * 2 + 1] = float(x * amp / double(hz.size()));
+  }
+  return v;
+}
+static double goertzel(const std::vector<float> &stereo, size_t from, double hz) {
+  double k = 2 * std::cos(2 * Pi * hz / 44100), s1 = 0, s2 = 0;
+  for (size_t i = from; i < stereo.size() / 2; ++i) { double s = (stereo[i * 2] + stereo[i * 2 + 1]) * .5 + k * s1 - s2; s2 = s1; s1 = s; }
+  return std::sqrt(std::max(0.0, s1 * s1 + s2 * s2 - k * s1 * s2));
+}
+static std::vector<float> run(GranolaAudio &a, double seconds) {
+  std::vector<float> out(size_t(seconds * 44100) * 2);
+  for (size_t at = 0; at < out.size() / 2; at += 256) a.render(out.data() + at * 2, int(std::min<size_t>(256, out.size() / 2 - at)));
+  return out;
+}
+static double rms(const std::vector<float> &v, size_t from = 0) { double s = 0; for (size_t i = from * 2; i < v.size(); ++i) s += double(v[i]) * v[i]; return std::sqrt(s / double(std::max<size_t>(1, v.size() - from * 2))); }
+
+int main(int argc, char **argv) {
+  // ---- the key a recording suggests: an A minor triad, then a D major one
+  {
+    auto am = granolaFromFrames(tone(4, {220, 261.63, 329.63, 440}), 44100, "AM");
+    check(am->keyFound && am->root == 9 && am->scale == 2, "an A minor triad suggests A MINOR");
+    auto d = granolaFromFrames(tone(4, {146.83, 185.0, 220, 293.66}), 44100, "D");
+    check(d->keyFound && d->root == 2 && d->scale == 3, "a D major triad suggests D MAJOR");
+    std::vector<float> silence(44100 * 4, 0.f);
+    check(!granolaFromFrames(silence, 44100, "S")->keyFound, "silence suggests no key");
+    // A 48 kHz file is converted to 44.1 kHz and keeps its pitch.
+    auto at48 = std::vector<float>(48000 * 2 * 2);
+    for (size_t i = 0; i < at48.size() / 2; ++i) at48[i * 2] = at48[i * 2 + 1] = float(.5 * std::sin(2 * Pi * 1000 * double(i) / 48000));
+    auto s48 = granolaFromFrames(at48, 48000, "48");
+    check(std::abs(s48->frames - 88200) < 4, "48 kHz becomes 44.1 kHz");
+    std::vector<float> back(size_t(s48->frames) * 2);
+    for (size_t i = 0; i < back.size(); ++i) back[i] = s48->level[0][i] / 32768.f;
+    check(goertzel(back, 1000, 1000) > 20 * goertzel(back, 1000, 1100), "the converted tone stays at 1 kHz");
+  }
+  // ---- the engine: a smooth sine through a busy, wide cloud never clicks
+  {
+    GranolaAudio a;a.activate(true);
+    GranolaState st;st.playing = true;
+    auto s = granolaFromFrames(tone(3, {220}, .7), 44100, "SINE", false);
+    std::array<std::shared_ptr<const GranolaSample>, GranolaTracks> samples{};samples[0] = s;
+    auto &t = st.track[0];
+    t.value[GPosition] = .3f; t.value[GSize] = .5f; t.value[GDensity] = .8f; t.value[GSpray] = .3f; t.width = 1; t.reverb = 0;
+    a.submit(st, samples);
+    auto out = run(a, 3);
+    double r = rms(out, 22050);
+    check(r > .05, "the cloud sounds");
+    float jump = 0, peak = 0;
+    for (size_t i = 22050; i + 1 < out.size() / 2; ++i)
+      for (int c = 0; c < 2; ++c) { jump = std::max(jump, std::fabs(out[(i + 1) * 2 + c] - out[i * 2 + c])); peak = std::max(peak, std::fabs(out[i * 2 + c])); }
+    // A 220 Hz sine moves at most 2*pi*220/44100 ~ 0.031 of its amplitude per sample; a click is many times that.
+    check(jump < .06f * std::max(.2f, peak) * 3, "no step larger than the sine's own slope allows");
+    check(peak <= .98f, "the limiter holds the ceiling");
+    // Pitched up two octaves, an 8 kHz tone would alias to ~12 kHz; band-limited, it is gone.
+    GranolaAudio b;b.activate(true);
+    auto hi = granolaFromFrames(tone(3, {8000}, .7), 44100, "HI", false);
+    samples[0] = hi;
+    st.track[0].tune = 24;
+    b.submit(st, samples);
+    auto up = run(b, 2);
+    st.track[0].tune = 0;
+    GranolaAudio c;c.activate(true);c.submit(st, samples);
+    auto plain = run(c, 2);
+    check(rms(plain, 22050) > .05, "the 8 kHz tone sounds at its own pitch");
+    check(rms(up, 22050) < rms(plain, 22050) * .05, "two octaves up, nothing folds back");
+    // Stopped: the cloud stops making grains and falls silent.
+    st.playing = false; c.submit(st, samples);
+    auto after = run(c, 2);
+    check(rms(after, 44100) < 1e-4, "STOP silences the cloud");
+    // The REVERB send: the cloud's tail rings on after STOP.
+    st.playing = true; st.track[0].reverb = 1; st.fx.reverbDecay = 70;
+    GranolaAudio rv;rv.activate(true);rv.submit(st, samples);run(rv, 2);
+    st.playing = false; rv.submit(st, samples);
+    auto tail = run(rv, 1);
+    check(rms(tail, 11025) > 1e-3, "the reverb rings on after STOP");
+    // The DELAY send: an echo after the cloud stops.
+    st.playing = true; st.track[0].reverb = 0; st.track[0].delay = 1; st.fx.delayFeedback = 70;
+    GranolaAudio d;d.activate(true);d.submit(st, samples);run(d, 2);
+    st.playing = false; d.submit(st, samples);
+    auto echo = run(d, 1);
+    check(rms(echo, 11025) > 1e-3, "the delay echoes after STOP");
+  }
+  // ---- the BODY rings in key: noise through it, energy on the strings' notes
+  {
+    GranolaAudio a;a.activate(true);
+    std::vector<float> noise(44100 * 4 * 2);
+    uint32_t s = 7;
+    for (auto &v : noise) { s = s * 1664525u + 1013904223u; v = float(int32_t(s) >> 8) / 8388608.f * .5f; }
+    GranolaState st;st.playing = true;st.root = 0;st.scale = 2;   // C MINOR
+    auto smp = granolaFromFrames(noise, 44100, "NOISE", false);
+    std::array<std::shared_ptr<const GranolaSample>, GranolaTracks> samples{};samples[0] = smp;
+    st.track[0].value[GBody] = 1;st.track[0].ring = .8f;
+    a.submit(st, samples);
+    auto out = run(a, 4);
+    auto notes = granolaBodyNotes(0, 2);
+    check(notes[0] == 48 && notes[3] == 63, "C MINOR strings: C3 .. and the minor third Eb4");
+    // Each string's note against the semitone above it (the strongest bin within +-1 Hz of each).
+    auto band = [&](double hz) { double m = 0; for (double f = hz - 1; f <= hz + 1; f += .25) m = std::max(m, goertzel(out, 44100, f)); return m; };
+    double on = 0, off = 0;
+    for (int k = 0; k < 3; ++k) { double hz = 440 * std::pow(2.0, (notes[size_t(k)] - 69) / 12.0); on += band(hz); off += band(hz * 1.0594631); }
+    if (getenv("GRANOLA_PROBE")) fprintf(stderr, "on %.1f off %.1f rms %.3f\n", on, off, rms(out, 44100));
+    check(on > 3 * off, "the strings ring on their notes, not a semitone away");
+    check(rms(out, 44100) < .9, "the strings stay bounded");
+  }
+  // ---- the controls
+  {
+    Editor e;e.page = Page::Appliances;
+    for (int i = 0; i < 2; ++i) e.action(Action::Down);
+    e.applianceItem = 3;e.action(Action::Right);e.action(Action::Right);
+    check(e.applianceItem == 5, "GRANOLA is the sixth card");
+    e.action(Action::Enter);
+    check(e.inGranola() && e.page == Page::GranolaTrack && e.granola, "Enter opens GRANOLA on its track page");
+    auto &g = *e.granola;
+    e.action(Action::Play);check(g.playing, "PLAY starts the clouds");
+    e.action(Action::Down);e.action(Action::Down);check(g.param == GSize, "DOWN chooses the next parameter");
+    float before = g.track[0].value[GSize];
+    e.action(Action::Right);check(g.track[0].value[GSize] > before, "RIGHT raises it");
+    e.action(Action::NextTrack);check(g.selected == 1, "F2: the next track");
+    e.action(Action::RandomizeColumn);check(g.track[1].value[GSize] != granolaParamDefault(GSize) || g.track[1].value[GDensity] != granolaParamDefault(GDensity), "X held draws a new cloud");
+    e.action(Action::ColumnSettings);
+    bool any = false;for (auto &l : g.track[1].lfo) any |= l.shape != GLfoOff;
+    check(any, "A draws LFOs");
+    e.action(Action::LockFxLfos);
+    any = false;for (auto &l : g.track[1].lfo) any |= l.shape != GLfoOff;
+    check(!any, "A held clears them");
+    e.action(Action::TrackSettings);check(e.page == Page::GranolaSettings, "B: track settings");
+    e.action(Action::Down);e.action(Action::Right);check(g.track[1].tune == 1, "TUNE in semitones");
+    e.action(Action::TrackSettings);check(e.page == Page::GranolaTrack, "B again returns");
+    // SNAPSHOTS: bottom-middle; hold stores, tap recalls.
+    e.action(Action::Patterns);check(e.page == Page::GranolaSnapshots, "bottom-middle: the snapshots");
+    e.action(Action::Right);e.action(Action::SavePattern);
+    check(g.stored[1] && g.activeSnapshot == 1, "a hold stores snapshot 2");
+    float kept = g.track[1].value[GSize];
+    g.track[1].value[GSize] = kept > .5f ? .1f : .9f;
+    e.action(Action::LoadPattern);check(g.track[1].value[GSize] == kept, "a tap brings it back");
+    e.action(Action::Cancel);check(e.page == Page::GranolaTrack, "and back to the track");
+    // SESSIONS: SHIFT + bottom-middle; ENTER opens the session's settings: KEY, DELAY, REVERB.
+    e.action(Action::Session);check(e.page == Page::GranolaSessions, "SHIFT + bottom-middle: the sessions");
+    e.action(Action::SaveSession);check(g.sessionRequest == 2, "a hold asks for a save");g.sessionRequest = 0;
+    e.action(Action::Enter);check(e.page == Page::GranolaSessionSettings && g.settingsTab == GtKey, "ENTER: the session's settings, KEY first");
+    e.action(Action::Right);check(g.root == 1 && g.keySet, "ROOT steps");
+    e.action(Action::Down);e.action(Action::Right);check(g.scale == 3, "SCALE steps");
+    e.action(Action::NextTrack);check(g.settingsTab == GtDelay, "F2: DELAY");
+    int time = g.fx.delayTime;e.action(Action::Right);check(g.fx.delayTime == time + 1, "TIME steps");
+    e.action(Action::NextTrack);check(g.settingsTab == GtReverb, "F2: REVERB");
+    e.action(Action::Cancel);check(e.page == Page::GranolaTrack, "back to the track");
+    // The sends in TRACK SETTINGS.
+    e.action(Action::TrackSettings);while (g.setting != GsReverb) e.action(Action::Down);
+    float send = g.track[1].reverb;e.action(Action::Right);check(g.track[1].reverb > send, "the REVERB send");
+    e.action(Action::TrackSettings);
+    e.action(Action::Master);check(e.inLifeblood() && e.inGranola() && g.lifeblood, "Y: LIFEBLOOD over the tracks");
+    check(e.lifeblood && e.lifeblood->network.inputs == GranolaTracks, "its inputs are the six tracks");
+    e.action(Action::RandomizeColumn);   // LIFEBLOOD's own X: a network grows
+    check(e.lifeblood->network.count() > 0, "LIFEBLOOD's controls take over");
+    // LIFEBLOOD is a plug-in here: SHIFT + bottom-middle opens its settings (it has no sessions).
+    e.action(Action::Session);check(e.page == Page::LifebloodSettings, "SHIFT + bottom-middle: LIFEBLOOD's settings");
+    e.action(Action::Back);check(e.page == Page::LifebloodField, "BACK: the field");
+    e.action(Action::Patterns);check(e.page == Page::LifebloodSnapshots, "bottom-middle: LIFEBLOOD's snapshots");
+    e.action(Action::Back);
+    e.action(Action::Back);check(e.page == Page::GranolaTrack, "BACK returns to the track");
+    // Leaving: the exit prompt, YES leaves without a save step; the state is kept, stopped.
+    e.action(Action::Shift2Down);e.action(Action::ShiftDown);e.action(Action::ShiftUp);e.action(Action::Shift2Up);
+    check(e.exitStage == Editor::ExitStage::Confirm, "FUNC then SHIFT asks to leave");
+    e.action(Action::Right);e.action(Action::Enter);
+    check(e.exitStage == Editor::ExitStage::Save, "YES asks whether to save");
+    e.action(Action::Enter);   // NO
+    check(e.page == Page::Appliances && !e.inGranola() && e.granola && !e.granola->playing, "NO leaves, the state kept, stopped");
+  }
+  // ---- sessions: everything, with LIFEBLOOD beside it
+  {
+    auto dir = std::filesystem::temp_directory_path() / "granola-session-test";
+    std::filesystem::remove_all(dir);
+    GranolaState g;g.root = 7;g.scale = 3;g.keySet = true;g.lifeblood = true;g.fx.reverbDecay = 61;
+    g.track[2].path = "/card/AMALTHEA/SAMPLES/MUSIC/M0007 TEXTURE.wav";g.track[2].value[GSize] = .123f;g.track[2].tune = -5;g.track[2].reverb = .4f;
+    g.track[2].lfo[0] = {GLfoSquare, GBody, 1.5f, .25f, .5f};
+    g.snapshots[4][2].value[GDensity] = .77f;g.stored[4] = true;
+    LifebloodSession net;uint32_t seed = 9;
+    net.network = growLifeblood({CharacterAny, 4, PathAny, GranolaTracks, 0x3f}, seed, DeviceSettings{});net.mix = 66;net.tempo = 97;
+    std::string error;
+    check(saveGranola(g, net, dir.string(), 3, error), "a session saves");
+    check(scanGranola(dir.string())[3] == 1 && scanGranola(dir.string())[0] == 0, "the bank shows it");
+    GranolaState back;LifebloodSession netBack;
+    check(loadGranola(back, netBack, dir.string(), 3, error), "and loads");
+    check(back.root == 7 && back.scale == 3 && back.keySet && back.lifeblood && back.fx.reverbDecay == 61, "key, LIFEBLOOD on, effects");
+    check(back.track[2].path == g.track[2].path && back.track[2].name == "M0007 TEXTURE", "the sample's path and name");
+    check(std::fabs(back.track[2].value[GSize] - .123f) < 1e-5f && back.track[2].tune == -5 && std::fabs(back.track[2].reverb - .4f) < 1e-5f, "the track's sound");
+    check(back.track[2].lfo[0].shape == GLfoSquare && back.track[2].lfo[0].target == GBody, "its LFOs");
+    check(back.stored[4] && !back.stored[3] && std::fabs(back.snapshots[4][2].value[GDensity] - .77f) < 1e-5f, "the snapshots");
+    check(netBack.mix == 66 && netBack.tempo == 97 && netBack.network.count() == net.network.count(), "LIFEBLOOD's settings and network");
+    { std::ofstream f(granolaSessionPath(dir.string(), 5)); f << "nonsense\n"; }
+    check(scanGranola(dir.string())[5] == 2 && !loadGranola(back, netBack, dir.string(), 5, error), "a damaged file is refused and marked");
+    std::filesystem::remove_all(dir);
+  }
+  // ---- LIFEBLOOD fed by the six tracks
+  {
+    AudioStats stats;FxAudio fx(stats);GranolaAudio g;g.activate(true);
+    GranolaState st;st.playing = true;
+    std::array<std::shared_ptr<const GranolaSample>, GranolaTracks> samples{};
+    samples[2] = granolaFromFrames(tone(3, {330}, .7), 44100, "T3", false);
+    g.submit(st, samples);
+    fx.setSource(&g);
+    LifebloodNetwork n = blankLifeblood();uint32_t seed = 3;
+    lifebloodSetInputs(n, GranolaTracks, 0x3f, seed);n.generation = 1;
+    DeviceSettings device;
+    check(fx.submit(n, 120, 50, false, device), "the network is accepted");
+    fx.activate(true);
+    std::vector<float> out(44100 * 2 * 2);
+    for (size_t at = 0; at < out.size() / 2; at += 256) fx.render(out.data() + at * 2, int(std::min<size_t>(256, out.size() / 2 - at)));
+    check(rms(out, 22050) > .03, "the tracks reach LIFEBLOOD's output");
+    check((stats.lifebloodHeard.load() >> 2) & 1, "track 3 is heard");
+  }
+  // ---- a real file (GRANOLA_WAV=<path>): loads, suggests a key, and plays
+  if (const char *wav = getenv("GRANOLA_WAV")) {
+    std::string error;auto s = granolaLoad(wav, error);
+    check(bool(s), error.c_str());
+    GranolaAudio a;a.activate(true);GranolaState st;st.playing = true;
+    std::array<std::shared_ptr<const GranolaSample>, GranolaTracks> samples{};samples[0] = s;
+    st.track[0].value[GBody] = .5f;a.submit(st, samples);
+    auto out = run(a, 3);
+    printf("%s: %.1f s, key %s %s%s, rms %.3f\n", s->name.c_str(), s->seconds(), granolaRootName(s->root), scaleName(s->scale), s->keyFound ? "" : " (none found)", rms(out, 22050));
+    check(rms(out, 22050) > .01, "the file's cloud sounds");
+  }
+  // ---- the screens
+  if (const char *dir = getenv("GRANOLA_SCREENSHOTS")) {
+    Editor e;e.openGranola();auto &g = *e.granola;
+    auto s = granolaFromFrames(tone(3, {220, 330, 440}, .6), 44100, "M0007 TEXTURE");
+    g.track[0].name = s->name;g.track[0].peaks = s->peaks;g.track[0].seconds = s->seconds();g.track[0].path = "x";
+    for (size_t i = 0; i < g.track[0].peaks.size(); ++i) g.track[0].peaks[i] *= float(.3 + .7 * std::fabs(std::sin(i * .02)));
+    g.track[2].path = "y";g.meter[0] = .5f;g.meter[2] = .3f;g.playing = true;g.keySet = true;g.root = 9;
+    g.live[0] = g.track[0].value;g.live[0][GPosition] = .37f;g.live[0][GSpray] = .4f;g.head[0] = .37f;
+    for (int i = 0; i < 24; ++i) g.grains[0][size_t(i)] = {float(.37 + .05 * std::sin(i * 1.3)), float(i) / 24};
+    g.track[0].lfo[0] = {GLfoSine, GSize, .3f, .4f, 0};g.live[0][GSize] = .7f;
+    AudioStats st;
+    auto shot = [&](const std::string &name) { Canvas c(1024, 768); drawUI(c, e, st); writePPM(c, std::string(dir) + "/granola-" + name + ".ppm"); };
+    shot("track");
+    e.notice = "SIZE";e.noticeDetail = "120 MS";e.noticeDetailSerial = ++e.noticeSerial;shot("popup");e.notice.clear();
+    e.page = Page::GranolaSettings;shot("settings");
+    g.shelves = {{"MUSIC", {{"a", "M0001 BALANCED"}, {"b", "M0002 CHAOTIC"}, {"c", "M0007 TEXTURE"}}}, {"VOICES", {{"d", "V0001 POLITICS"}}}};
+    g.auditionPath = "b";g.entry = 1;e.page = Page::GranolaPicker;shot("picker");
+    g.stored[0] = g.stored[3] = g.stored[9] = true;g.activeSnapshot = 3;g.snapshotSlot = 9;e.page = Page::GranolaSnapshots;shot("snapshots");
+    g.sessionState[0] = g.sessionState[1] = 1;g.activeSession = 1;e.page = Page::GranolaSessions;shot("sessions");
+    e.page = Page::GranolaSessionSettings;g.settingsTab = GtKey;shot("settings-key");
+    g.settingsTab = GtReverb;g.settingsField = 2;shot("settings-reverb");
+    e.page = Page::Appliances;e.applianceItem = 5;shot("home");
+  }
+  (void)argc;(void)argv;
+  puts("granola ok");
+  return 0;
+}

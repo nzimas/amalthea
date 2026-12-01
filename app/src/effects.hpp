@@ -34,6 +34,7 @@ public:
   void process(float &left, float &right);
   void setRedux(float jitter,float slew) { reduxJitter=jitter;reduxSlew=slew; }
   Effect setting() const { return effect; }
+  const InsertSettings &currentSettings() const { return settings; }
   // Effects with memory (reverb, delay, granular, resonator) ring out after their
   // step ends or another effect replaces them, rendered from silence on their own
   // processor and added to the slot output until they decay.

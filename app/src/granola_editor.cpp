@@ -1,0 +1,225 @@
+// GRANOLA's controls (docs/GRANOLA.md).
+//   TRACK page   UP / DOWN choose a parameter, LEFT / RIGHT change it (SHIFT: ten times further).
+//                F1 / F2 change track. PLAY starts and stops every cloud.
+//   X held       new values for the track's cloud.
+//   A            new LFOs for the track; held, the LFOs are cleared.
+//   B            TRACK SETTINGS (SAMPLE opens the picker); B again returns.
+//   Y            LIFEBLOOD with the six tracks as its inputs; BACK (L2) returns to the track.
+//   Bottom-middle  SNAPSHOTS (tap loads, hold stores); SHIFT + bottom-middle SESSIONS (tap loads,
+//                hold saves, ENTER: SESSION SETTINGS: KEY, DELAY, REVERB).
+#include "core.hpp"
+#include "granola.hpp"
+#include "lifeblood.hpp"
+#include <algorithm>
+#include <cmath>
+namespace amalthea {
+
+void Editor::openGranola() {
+  if (!granola) granola = std::make_shared<GranolaState>();
+  if (!granolaLifeblood) {
+    granolaLifeblood = std::make_shared<LifebloodSession>();
+    auto &n = granolaLifeblood->network;
+    uint32_t seed = granolaLifeblood->seed;
+    lifebloodSetInputs(n, GranolaTracks, 0x3f, seed);
+    granolaLifeblood->seed = seed;
+  }
+  lifeblood = granolaLifeblood;
+  if (!lifeblood->network.generation) lifeblood->network.generation = ++lbGeneration;
+  lbInputs = GranolaTracks;
+  granolaMode = true;
+  page = Page::GranolaTrack;
+  granola->playing = false;
+  ++granola->revision;
+}
+
+void Editor::granolaAction(Action a) {
+  if (!granola) openGranola();
+  auto &g = *granola;
+  auto &t = g.track[size_t(g.selected)];
+  auto say = [&](const std::string &name, const std::string &value) { notice = name; noticeDetail = value; noticeMs = 900; noticeDetailSerial = ++noticeSerial; };
+  auto plain = [&](const std::string &text, int ms = 1300) { notice = text; noticeDetail.clear(); noticeMs = ms; ++noticeSerial; };
+  auto changed = [&] { ++g.revision; revision++; };
+  auto toTrack = [&] {
+    if (page == Page::GranolaPicker && !g.auditionPath.empty()) { g.auditionPath.clear(); ++g.audition; }
+    page = Page::GranolaTrack;
+  };
+  if (a == Action::ShiftDown || a == Action::ShiftUp) { shift = a == Action::ShiftDown; return; }
+  if (a == Action::Shift2Down || a == Action::Shift2Up) { shift2 = a == Action::Shift2Down; return; }
+  // ---- leaving LIFEBLOOD (and the other pages) for the track
+  if (a == Action::Back || a == Action::Home) {
+    // LIFEBLOOD's inner pages return to its field first, the field to the track.
+    if (inLifeblood()) { page = page == Page::LifebloodField ? Page::GranolaTrack : Page::LifebloodField; return; }
+    toTrack(); return;
+  }
+  if (a == Action::Play) {
+    g.playing = !g.playing; changed();
+    plain(g.playing ? "PLAY" : "STOP", 700);
+    return;
+  }
+  if (a == Action::Master) {   // Y: LIFEBLOOD over the six tracks
+    if (page == Page::GranolaPicker) toTrack();
+    if (!g.lifeblood) { g.lifeblood = true; changed(); }
+    page = Page::LifebloodField; lbVertex = LifebloodTrackBase;
+    return;
+  }
+  if ((a == Action::PrevTrack || a == Action::NextTrack) && page != Page::GranolaSessionSettings) {
+    if (page == Page::GranolaPicker || page == Page::GranolaSnapshots || page == Page::GranolaSessions) return;
+    g.selected = (g.selected + (a == Action::NextTrack ? 1 : GranolaTracks - 1)) % GranolaTracks;
+    say("TRACK " + std::to_string(g.selected + 1), g.track[size_t(g.selected)].name.empty() ? "EMPTY" : g.track[size_t(g.selected)].name);
+    revision++;
+    return;
+  }
+  // ---- SNAPSHOTS (bottom-middle) and SESSIONS (SHIFT + bottom-middle)
+  if (a == Action::Patterns) { if (page == Page::GranolaSnapshots) toTrack(); else { toTrack(); page = Page::GranolaSnapshots; } return; }
+  if (a == Action::Session) { if (page == Page::GranolaSessions) toTrack(); else { toTrack(); page = Page::GranolaSessions; ++g.browse; } return; }
+  if (page == Page::GranolaSnapshots || page == Page::GranolaSessions) {
+    const bool snapshots = page == Page::GranolaSnapshots;
+    int &slot = snapshots ? g.snapshotSlot : g.sessionSlot;
+    const int count = snapshots ? GranolaSnapshots : GranolaSessionSlots;
+    if (a == Action::Left) slot = (slot + count - 1) % count;
+    if (a == Action::Right) slot = (slot + 1) % count;
+    if (a == Action::Up) slot = (slot + count - 8) % count;
+    if (a == Action::Down) slot = (slot + 8) % count;
+    if (a == Action::Cancel || a == Action::TrackSettings) { toTrack(); return; }
+    if (a == Action::Enter) { page = Page::GranolaSessionSettings; g.settingsTab = GtKey; g.settingsField = 0; return; }
+    if (snapshots && a == Action::SavePattern) {
+      for (int k = 0; k < GranolaTracks; ++k) g.snapshots[size_t(slot)][size_t(k)] = g.track[size_t(k)];
+      g.stored[size_t(slot)] = true; g.activeSnapshot = slot;
+      plain("SNAPSHOT " + std::to_string(slot + 1) + " STORED", 1200);
+    }
+    if (snapshots && a == Action::LoadPattern) {
+      if (!g.stored[size_t(slot)]) { plain("EMPTY SNAPSHOT"); return; }
+      for (int k = 0; k < GranolaTracks; ++k) { static_cast<GranolaSound &>(g.track[size_t(k)]) = g.snapshots[size_t(slot)][size_t(k)]; g.heads[size_t(k)]++; }
+      g.activeSnapshot = slot; changed();
+      plain("SNAPSHOT " + std::to_string(slot + 1), 1000);
+    }
+    // The main loop does the file work and reports it.
+    if (!snapshots && a == Action::LoadSession) g.sessionRequest = 1;
+    if (!snapshots && a == Action::SaveSession) g.sessionRequest = 2;
+    return;
+  }
+  // ---- SESSION SETTINGS: KEY, DELAY, REVERB (F1 / F2)
+  if (page == Page::GranolaSessionSettings) {
+    if (a == Action::Cancel || a == Action::Enter || a == Action::TrackSettings) { toTrack(); return; }
+    if (a == Action::PrevTrack || a == Action::NextTrack) { g.settingsTab = (g.settingsTab + (a == Action::NextTrack ? 1 : GranolaSettingsTabs - 1)) % GranolaSettingsTabs; g.settingsField = 0; return; }
+    const int fields = granolaSettingsFields(g.settingsTab);
+    if (a == Action::Up) { g.settingsField = (g.settingsField + fields - 1) % fields; return; }
+    if (a == Action::Down) { g.settingsField = (g.settingsField + 1) % fields; return; }
+    int d = a == Action::Right ? 1 : a == Action::Left ? -1 : 0;
+    if (!d) return;
+    granolaSettingsStep(g, g.settingsTab, g.settingsField, d, shift);
+    say(granolaSettingsFieldName(g.settingsTab, g.settingsField), granolaSettingsValue(g, g.settingsTab, g.settingsField));
+    changed();
+    return;
+  }
+  // ---- the picker
+  if (page == Page::GranolaPicker) {
+    auto audition = [&] {
+      const auto &shelves = g.shelves;
+      if (g.shelf < int(shelves.size()) && g.entry < int(shelves[size_t(g.shelf)].entries.size()))
+        g.auditionPath = shelves[size_t(g.shelf)].entries[size_t(g.entry)].path;
+      else g.auditionPath.clear();
+      ++g.audition;
+    };
+    if (a == Action::Cancel || a == Action::TrackSettings) { if (!g.auditionPath.empty()) { g.auditionPath.clear(); ++g.audition; } page = Page::GranolaSettings; return; }
+    const int shelves = int(g.shelves.size());
+    if (!shelves) return;
+    if (a == Action::Left || a == Action::Right) {
+      g.shelf = (g.shelf + (a == Action::Right ? 1 : shelves - 1)) % shelves; g.entry = 0; audition(); return;
+    }
+    const int n = int(g.shelves[size_t(g.shelf)].entries.size());
+    if (!n) return;
+    if (a == Action::Up || a == Action::Down) { g.entry = std::clamp(g.entry + (a == Action::Down ? 1 : -1) * (shift ? 5 : 1), 0, n - 1); audition(); return; }
+    if (a == Action::Play) { audition(); return; }
+    if (a == Action::Enter) {
+      g.loadPath = g.shelves[size_t(g.shelf)].entries[size_t(g.entry)].path; g.loadTrack = g.selected; ++g.load;
+      page = Page::GranolaTrack;
+      return;
+    }
+    return;
+  }
+  // ---- TRACK SETTINGS (B)
+  if (a == Action::TrackSettings) {
+    if (page == Page::GranolaSettings) toTrack(); else { page = Page::GranolaSettings; }
+    return;
+  }
+  if (page == Page::GranolaSettings) {
+    if (a == Action::Cancel) { toTrack(); return; }
+    if (a == Action::Up) { g.setting = (g.setting + GranolaSettings - 1) % GranolaSettings; return; }
+    if (a == Action::Down) { g.setting = (g.setting + 1) % GranolaSettings; return; }
+    if (g.setting == GsSample) {
+      if (a == Action::Enter || a == Action::Right) {
+        page = Page::GranolaPicker; ++g.browse;
+        // Start on the shelf and entry of the track's own sample when it has one.
+        for (int s = 0; s < int(g.shelves.size()); ++s)
+          for (int e = 0; e < int(g.shelves[size_t(s)].entries.size()); ++e)
+            if (g.shelves[size_t(s)].entries[size_t(e)].path == t.path) { g.shelf = s; g.entry = e; }
+        g.auditionPath.clear(); ++g.audition;
+      }
+      return;
+    }
+    int d = a == Action::Right ? 1 : a == Action::Left ? -1 : 0;
+    if (!d) return;
+    const int big = shift ? 10 : 1;
+    auto percent = [](float v) { return std::to_string(int(std::lround(v * 100))) + "%"; };
+    switch (g.setting) {
+    case GsTune: t.tune = std::clamp(t.tune + d * (shift ? 12 : 1), -24, 24); say("TUNE", (t.tune > 0 ? "+" : "") + std::to_string(t.tune)); break;
+    case GsFine: t.fine = std::clamp(t.fine + d * big, -50, 50); say("FINE", (t.fine > 0 ? "+" : "") + std::to_string(t.fine) + " CENTS"); break;
+    case GsPan: t.pan = std::clamp(std::round((t.pan + d * .02f * big) * 50) / 50, -1.f, 1.f);
+      say("PAN", std::fabs(t.pan) < .01f ? "CENTRE" : (t.pan < 0 ? "LEFT " : "RIGHT ") + percent(std::fabs(t.pan))); break;
+    case GsWidth: t.width = std::clamp(t.width + d * .01f * big, 0.f, 1.f); say("WIDTH", percent(t.width)); break;
+    case GsRing: t.ring = std::clamp(t.ring + d * .01f * big, 0.f, 1.f); say("RING", percent(t.ring)); break;
+    case GsBright: t.bright = std::clamp(t.bright + d * .01f * big, 0.f, 1.f); say("BRIGHT", percent(t.bright)); break;
+    case GsDelay: t.delay = std::clamp(t.delay + d * .01f * big, 0.f, 1.f); say("DELAY SEND", percent(t.delay)); break;
+    case GsReverb: t.reverb = std::clamp(t.reverb + d * .01f * big, 0.f, 1.f); say("REVERB SEND", percent(t.reverb)); break;
+    }
+    changed();
+    return;
+  }
+  // ---- the TRACK page
+  if (a == Action::RandomizeColumn) {   // X held
+    uint32_t seed = project.seed ^ uint32_t(g.revision * 0x9e3779b9u) ^ uint32_t(g.selected * 7919);
+    if (entropy) seed ^= randomNext(entropy);
+    if (!seed) seed = 1;
+    granolaRandomize(t, seed);
+    g.heads[size_t(g.selected)]++;   // the playhead jumps to the new POSITION
+    changed(); plain("NEW CLOUD", 900);
+    return;
+  }
+  if (a == Action::ColumnSettings) {   // A
+    uint32_t seed = project.seed ^ uint32_t(g.revision * 0x85ebca6bu) ^ uint32_t(g.selected * 104729);
+    if (entropy) seed ^= randomNext(entropy);
+    if (!seed) seed = 1;
+    granolaRandomizeLfos(t, seed);
+    changed();
+    std::string text;
+    for (auto &l : t.lfo) if (l.shape != GLfoOff) text += (text.empty() ? "" : " + ") + std::string(granolaParamName(l.target));
+    say("LFO", text);
+    return;
+  }
+  if (a == Action::LockFxLfos) {   // A held
+    granolaClearLfos(t); changed(); plain("LFOS OFF", 900);
+    return;
+  }
+  if (a == Action::Up) { g.param = (g.param + GranolaParams - 1) % GranolaParams; revision++; return; }
+  if (a == Action::Down) { g.param = (g.param + 1) % GranolaParams; revision++; return; }
+  if (a == Action::Left || a == Action::Right) {
+    const float d = (a == Action::Right ? 1.f : -1.f) * (shift ? .1f : .01f);
+    auto &v = t.value[size_t(g.param)];
+    if (g.param == GPosition) {
+      // From where the playhead is now (it may have travelled), wrapping round the sample.
+      float from = g.head[size_t(g.selected)];
+      v = from + d; v -= std::floor(v);
+      g.heads[size_t(g.selected)]++;
+      changed();
+      return;   // the playhead itself shows it
+    }
+    v = std::clamp(std::round((v + d) * 1000) / 1000, 0.f, 1.f);
+    // TONE and SCAN rest at their centres on the way through.
+    if ((g.param == GTone || g.param == GScan) && std::fabs(v - .5f) < .004f) v = .5f;
+    changed();
+    say(granolaParamName(g.param), granolaParamValue(g.param, v));
+    return;
+  }
+}
+} // namespace amalthea

@@ -119,17 +119,19 @@ static void drawUpdate(Canvas &c,const Editor &e){
 }
 static void drawScreen(Canvas &c, const Editor &e, const AudioStats &audio, bool help) {
   if((e.splash||e.page==Page::Appliances)&&!e.powerPrompt&&!e.poweringOff){drawSystemUI(c,e);if(!e.splash&&e.update.state!=Editor::UpdateOffer::None)drawUpdate(c,e);return;}
-  if(e.inAppliance()&&e.exitStage==Editor::ExitStage::None&&!e.powerPrompt){if(e.inLifeblood())drawLifebloodUI(c,e,audio);else if(e.inStudio())drawStudioUI(c,e);else drawFxUI(c,e,audio);
+  if(e.inAppliance()&&e.exitStage==Editor::ExitStage::None&&!e.powerPrompt){if(e.inLifeblood())drawLifebloodUI(c,e,audio);else if(e.inStudio())drawStudioUI(c,e);else if(e.inHarvest())drawHarvestUI(c,e);else if(e.inGranola())drawGranolaUI(c,e);else drawFxUI(c,e,audio);
     // Volume keys: the same overlay as the Tracker's, in the appliance's colour.
     if(e.volumeBanner&&e.notice.empty()){
       float k=c.w/1024.f;auto R=[&](int x,int y,int w,int h,uint32_t col){c.rect(int(x*k),int(y*k),int(w*k),int(h*k),col);};
-      uint32_t accent=e.inLifeblood()?0x3fd9d0:e.inStudio()?StudioAccent:0xc4a0ff;
+      uint32_t accent=e.inLifeblood()?0x3fd9d0:e.inStudio()?StudioAccent:e.inHarvest()?HarvestAccent:e.inGranola()?GranolaAccent:0xc4a0ff;
       R(130,260,764,218,0x101822);R(130,260,764,4,accent);
       c.text(int(170*k),int(280*k),"VOLUME",std::max(15,int(40*k)),accent);
       c.text(int(640*k),int(280*k),std::to_string(e.volume)+"%",std::max(15,int(48*k)),0xf3f5fa);
       R(170,386,684,40,0x26303c);R(170,386,684*std::clamp(e.volume,0,100)/100,40,accent);
       return;
     }
+    // GRANOLA draws its own popups (over the parameters, never over the waveform).
+    if(e.inGranola()&&!e.inLifeblood())return;
     // LIFEBLOOD keeps the field visible: plain notices sit in the bar beneath it.
     if(!e.notice.empty()&&e.inLifeblood()&&!(e.noticeDetailSerial==e.noticeSerial&&!e.noticeDetail.empty())){
       int y=c.h*702/768,h=c.h*62/768,size=std::max(18,c.w*34/1024);c.rect(0,y,c.w,h,0x07080b);c.rect(c.w*24/1024,y,c.w*976/1024,std::max(2,c.w/512),0xe8603c);
@@ -138,10 +140,10 @@ static void drawScreen(Canvas &c, const Editor &e, const AudioStats &audio, bool
      if(e.noticeDetailSerial==e.noticeSerial&&!e.noticeDetail.empty()){
       // Parameter popup: name above, value very large.
       int x=c.w/16,y=c.h*5/16,w=c.w*7/8,h=c.h*3/8,small=std::max(24,c.w*40/1024),big=std::max(48,c.w*120/1024);
-      c.rect(x,y,w,h,e.inLifeblood()?0x3fd9d0:e.inStudio()?StudioAccent:0xc4a0ff);c.rect(x+b,y+b,w-2*b,h-2*b,0x101822);
+      c.rect(x,y,w,h,e.inLifeblood()?0x3fd9d0:e.inStudio()?StudioAccent:e.inHarvest()?HarvestAccent:0xc4a0ff);c.rect(x+b,y+b,w-2*b,h-2*b,0x101822);
       c.textFit(x+32,y+h/8,w-64,e.notice,small,0x95a4b6);c.textFit(x+32,y+h/8+small+c.h/40,w-64,e.noticeDetail,big,0xf3f5fa);
      }else{int x=c.w/10,y=c.h*3/8,w=c.w*4/5,h=c.h/4,size=std::max(28,c.w*56/1024);
-      c.rect(x,y,w,h,e.inStudio()?StudioAccent:0xc4a0ff);c.rect(x+b,y+b,w-2*b,h-2*b,0x101822);c.textFit(x+28,y+h/2-size/2,w-56,e.notice,size,0xf3f5fa);}}return;}
+      c.rect(x,y,w,h,e.inStudio()?StudioAccent:e.inHarvest()?HarvestAccent:0xc4a0ff);c.rect(x+b,y+b,w-2*b,h-2*b,0x101822);c.textFit(x+28,y+h/2-size/2,w-56,e.notice,size,0xf3f5fa);}}return;}
   c.rect(0, 0, c.w, c.h, BG);
   float scale = c.w / 1024.f;
   auto X = [&](int n) { return int(n * scale); };
@@ -720,6 +722,10 @@ static void drawScreen(Canvas &c, const Editor &e, const AudioStats &audio, bool
         // A RANDOM FX cell (new parameters each time it plays): a small square at the slot's edge.
         if((col==2||col==3)&&step.fx[col-2].random&&step.fx[col-2].type!=FxType::None)
           rect(left[col]+widths[col]-10,y+rh/2-5,8,10,sel&&col==e.column?BG:accent);
+        // An FX cell with an LFO: a small wave under its text.
+        if((col==2||col==3)&&step.fx[col-2].lfo.shape!=LfoOff&&step.fx[col-2].type!=FxType::None){
+          const uint32_t ink=sel&&col==e.column?BG:accent;const int x0=left[col]+6,y0=y+rh-4;
+          for(int k=0;k<4;k++)rect(x0+k*8,y0-(k%2?4:0),8,3,ink);}
       }
     }
   }
@@ -746,7 +752,7 @@ static void drawScreen(Canvas &c, const Editor &e, const AudioStats &audio, bool
       const bool mod=modColumn(e.column),split=e.splitConditions(),conditionTab=mod?tab==e.modContentTabs():split&&tab%2==1;
       const int t=split?tab/2:tab;   // (INST, FX: the parameter this tab or its CONDITION belongs to)
       std::string name=conditionTab?"CONDITION":shuffleCell&&t>=1?shuffleTabName(t-1):shuffleCell?"TYPE / RECIPE":arpCell&&t>=1?arpTabName(t-1):arpCell?"TYPE / MODE":chordCell?"TYPE / CHORD":mod&&t==1?"TARGETS":
-        t==0?(mod?(e.pmod().type==ModifierType::Offset?"TYPE / OFFSET":"TYPE / SEMITONES"):fx?"EFFECT / MIX":"VALUE"):(e.column==0||fx)&&t==1?"LENGTH":fx&&t==2?"RANDOM":noteParameterName(t-2);
+        t==0?(mod?(e.pmod().type==ModifierType::Offset?"TYPE / OFFSET":"TYPE / SEMITONES"):fx?"EFFECT / MIX":"VALUE"):(e.column==0||fx)&&t==1?"LENGTH":fx&&t==2?"RANDOM":fx&&t==3?"LFO":noteParameterName(t-2);
       label(x+16,70,312,name,30,selected?BG:FG);
     }
     std::string value,description;
@@ -831,6 +837,34 @@ static void drawScreen(Canvas &c, const Editor &e, const AudioStats &audio, bool
       description=m.targets[0]==TargetAny?"ONE PARAMETER AT RANDOM EACH TIME":
         e.eventField<ModifierTargets&&t==TargetNote?"A NOTE OF THE SCALE AND ROOT NOTE":
         chosen?"EVERY TARGET REDRAWN EACH TIME":"UP/DOWN: ADD MORE TARGETS";
+    } else if(e.randomTab()){
+      // RANDOM, and how often it redraws: every CYCLE (when the step loads) or every STEP of its LENGTH.
+      const auto &fx=e.pending.fx[e.column-2];
+      field(32,340,0,"RANDOM",fx.random?"YES":"NO",64);
+      field(380,356,1,"EVERY",fx.randomEveryStep?"STEP":"CYCLE",64,!fx.random);
+      description=fx.type==FxType::None?"":!fx.random?"THE TRACK'S PARAMETERS":fx.randomEveryStep?"NEW PARAMETERS ON EACH OF ITS "+std::to_string(fx.length)+(fx.length==1?" STEP":" STEPS"):"NEW PARAMETERS EACH TIME THE STEP LOADS";
+    } else if(e.lfoTab()){
+      // LFO: SHAPE, RATE, DEPTH, TARGETS and the die; beneath, the parameters it moves.
+      const auto &fx=e.pending.fx[e.column-2];const auto &l=fx.lfo;const bool off=l.shape==LfoOff;
+      const InsertSettings &is=e.project.tracks[e.track].inserts[e.column-2];
+      label(248,20,488,fx.type==FxType::None?"":fxName(fx.type),32,FG);
+      char hz[16];float f=fxLfoHz(l.rate);std::snprintf(hz,sizeof hz,f<1?"%.2f":f<10?"%.1f":"%.0f",double(f));
+      const int eligible=fxLfoEligible(fx.type,is);
+      field(32,160,0,"SHAPE",fxLfoShapeName(l.shape),40);
+      field(200,136,1,"HZ",hz,44,off);
+      field(344,128,2,"DEPTH",std::to_string(l.depth)+"%",40,off);
+      field(480,140,3,"TARGETS",l.targets==LfoAllTargets||l.targets>=eligible?"ALL "+std::to_string(eligible):std::to_string(std::max<int>(l.targets,1))+"/"+std::to_string(eligible),40,off);
+      field(628,108,4,"","",40);
+      // The die: a face of pips, turning with each roll.
+      {const bool chosen=e.eventField==4;const uint32_t ink=chosen?0xffff00:FG;const int face=int(e.lfoRolls%6)+1,x0=650,y0=150,sz=64;
+       panel.rect(X(x0),X(y0),X(sz),X(sz),ink);panel.rect(X(x0+4),X(y0+4),X(sz-8),X(sz-8),chosen?BG:0x1a1a1a);
+       static const int pips[7][6][2]={{},{{1,1}},{{0,0},{2,2}},{{0,0},{1,1},{2,2}},{{0,0},{2,0},{0,2},{2,2}},{{0,0},{2,0},{1,1},{0,2},{2,2}},{{0,0},{2,0},{0,1},{2,1},{0,2},{2,2}}};
+       for(int k=0;k<face;k++)panel.rect(X(x0+12+pips[face][k][0]*16),X(y0+12+pips[face][k][1]*16),X(10),X(10),ink);}
+      if(fx.type!=FxType::None&&!off){
+        std::array<FxLfoTarget,MaxLfoTargets> targets{};const int n=fxLfoTargets(fx.type,is,l,targets);
+        for(int k=0;k<n&&k<4;k++)description+=(k?"  ":"")+fxLfoTargetName(fx.type,is,targets[size_t(k)]);
+        if(n>4)description+="  +"+std::to_string(n-4);
+      }
     } else if(modColumn(e.column)||(e.fxColumn()&&e.eventTab==0)){
       std::string first,second;const char *names[2];
       if(modColumn(e.column)){auto m=e.pmod();names[0]="TYPE";names[1]="SEMITONES";

@@ -1,6 +1,6 @@
 # Amalthea manual
 
-Build 73. Everything the TRIMUI Brick does under Amalthea. To install, see [the installation guide](README.md#installing).
+Build 85. Everything the TRIMUI Brick does under Amalthea. To install, see [the installation guide](README.md#installing).
 
 ## The Brick under Amalthea
 
@@ -578,6 +578,87 @@ AMALTHEA/RECORDER/<RECORDINGS | SESSION-NN>/TAKE-NNN/
 
 A card from an earlier build keeps its takes: `AMALTHEA/STUDIO/` becomes `AMALTHEA/RECORDER/` and `INBOX` becomes
 `RECORDINGS` the first time the card is read.
+
+## HARVESTER
+
+HARVESTER finds sound on the open internet, cuts out the part worth having, and keeps what you choose in the
+card's sample archive, the store GRANOLA's picker reads. It needs Wi-Fi and the SD card.
+
+- **MUSIC** draws from YouTube Music (with yt-dlp on the card), the Internet Archive and Wikimedia Commons. Its
+  TYPE is **PASSAGES** (stretches of recordings, gated against pulse, silence and speech) or **ONE-SHOTS**
+  (single sounds, an attack and its decay) of a KIND: ANY, PERCUSSIVE, METAL, GLASS, WOOD, MACHINES, FOUND,
+  ELECTRONIC, NOISE. MIN and MAX set the length in seconds.
+- **VOICES** draws spoken word on a TOPIC from YouTube, the Internet Archive, podcasts and live talk radio, cut
+  at pauses so no word is ever split: WORDS, SENTENCE, PASSAGE or MIXED.
+
+| Page | Keys |
+| --- | --- |
+| HARVEST | The cross chooses a sample. Enter keeps it (again: gives it back), or harvests when there is nothing yet. Play auditions. X replaces the chosen sample; hold X for a whole new harvest. Y opens SETTINGS. Bank opens the LIBRARY. |
+| SETTINGS (Y) | Up / down for a row, left / right for its value. Enter on COUNT harvests. |
+| SOURCES (Shift + Bank) | Enter switches YOUTUBE, ARCHIVE, COMMONS, PODCASTS and RADIO on or off. |
+| LIBRARY (Bank) | F1 / F2 switch between the MUSIC and VOICES shelves. Play auditions. X deletes (YES / NO). |
+
+Kept samples live in `AMALTHEA/SAMPLES/MUSIC` and `AMALTHEA/SAMPLES/VOICES` on the card, each with a `.txt`
+beside it saying where it came from. For YouTube, put yt-dlp's standalone `yt-dlp_linux_aarch64` at
+`AMALTHEA/HARVESTER/yt-dlp` on the card; without it HARVESTER uses the other sources.
+
+## GRANOLA
+
+Six granular tracks, each a cloud of grains drawn from a sample on the card, with a BODY of strings tuned to the
+session's key. The waveform is the picture: its playhead, the grains as they start, and the lit stretch where
+they may start.
+
+### The track page
+
+UP / DOWN choose one of ten parameters, LEFT / RIGHT change it (Shift: ten times further). F1 / F2 change track,
+Play starts and stops every cloud.
+
+| Parameter | What it does |
+| --- | --- |
+| POSITION | The playhead, anywhere in the sample |
+| SCAN | How the playhead travels while playing: backwards x2, still, forwards x2 |
+| SIZE | Grain length, 5 ms to 1 s |
+| DENSITY | 1 to 120 grains a second |
+| SPRAY | How far from the playhead grains may start, up to 2 s |
+| SHAPE | The grain's envelope: SMOOTH, ROUND, FLAT, STRUCK, SHARP |
+| HARMONY | The share of grains moved to an octave or a fifth |
+| BODY | How much of the sound the strings take |
+| TONE | Below the centre a resonant low-pass closes, above it a high-pass opens |
+| LEVEL | The track's level |
+
+- **Hold X:** a new cloud for the track (LEVEL, TUNE and FINE are kept).
+- **A:** one or two new LFOs for the track. **Hold A:** LFOs off. A bar an LFO moves has a bright marker riding on it.
+- **B:** TRACK SETTINGS: SAMPLE, TUNE (semitones), FINE (cents), PAN, WIDTH, RING (the strings' decay),
+  BRIGHT (their tone), and the DELAY and REVERB sends. Enter on SAMPLE opens the picker: left / right change
+  folder, up / down move through the samples, each heard as soon as the cursor rests on it; Enter keeps it.
+  Any folder of WAV files under `AMALTHEA/SAMPLES` on the card is a folder here. A sample keeps its first 40 s.
+- **Y:** LIFEBLOOD over the six tracks, as a plug-in (below).
+
+### Key
+
+Every session has one ROOT and SCALE. The first sample loaded proposes it; tune the others to it by ear with
+TUNE and FINE. The strings and HARMONY only ever use the key's root, fifth, octaves and third, so they stay in key
+whatever the sample.
+
+### Snapshots and sessions
+
+As in the Tracker and LIFEBLOOD:
+
+- **Bank:** SNAPSHOTS. The cross chooses one of 32; a tap loads it, a hold stores it. A snapshot holds every
+  track's sound, not the samples or the key.
+- **Shift + Bank:** SESSIONS. A tap loads, a hold saves. Enter opens the SESSION SETTINGS: KEY (ROOT,
+  SCALE), DELAY (TIME, FEEDBACK, TONE, LEVEL) and REVERB (DECAY, PREDELAY, WIDTH, LOW, HIGH, LEVEL); F1 / F2
+  move between them.
+
+A session keeps the samples, every track, the snapshots, the effects and LIFEBLOOD. Leaving GRANOLA offers to
+save it.
+
+### LIFEBLOOD inside GRANOLA
+
+Y opens LIFEBLOOD with the six tracks as its inputs. Its controls are LIFEBLOOD's own; Bank opens its snapshots
+and Shift + Bank its settings. It has no USB input and no sessions of its own: it is saved with the GRANOLA
+session. Back returns to the field and then to the track, and the network keeps playing until you leave
+GRANOLA. The DELAY and REVERB follow the network.
 
 ## Bluetooth MIDI
 

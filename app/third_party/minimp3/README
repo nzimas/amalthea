@@ -1,0 +1,6 @@
+minimp3 (https://github.com/lieff/minimp3), CC0 / public domain.
+This copy comes from the Tencent TVS SDK, whose one change to upstream is that
+mp3dec_decode_frame takes its scratch space from TVS_MALLOC / TVS_FREE instead of
+the stack. The file is kept as received; src/harvest_decode.cpp defines those two
+macros (a per-thread buffer, no allocation per frame).
+Decodes the MP3 excerpts HARVESTER fetches.

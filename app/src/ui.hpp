@@ -26,6 +26,14 @@ constexpr uint32_t StudioAccent=0xf2c14e;
 void drawStudioUI(Canvas &,const Editor &);
 // STUDIO's mark: two tape reels joined by the tape, in a size x size square.
 void drawStudioMark(Canvas &,int x,int y,int size,uint32_t accent);
+// HARVESTER (harvest_ui.cpp): its colour, its mark and its screens.
+constexpr uint32_t HarvestAccent=0x9bd35a;
+void drawHarvesterMark(Canvas &,int x,int y,int size,uint32_t accent);
+void drawHarvestUI(Canvas &,const Editor &);
+// GRANOLA (granola_ui.cpp): its colour, its mark and its screens.
+constexpr uint32_t GranolaAccent=0xe8b04a;
+void drawGranolaMark(Canvas &,int x,int y,int size,uint32_t accent);
+void drawGranolaUI(Canvas &,const Editor &);
 // The recorder's state (ARMED / REC / TAIL) over every appliance page.
 void drawRecordBadge(Canvas &,const Editor &);
 uint32_t trackColor(int track);

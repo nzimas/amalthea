@@ -381,8 +381,10 @@ struct Wifi::Impl {
       bool on,scanning;std::string name,pass;uint64_t serial;
       {std::lock_guard<std::mutex> l(mutex);on=wantOn;scanning=wantScan;name=wantSsid;pass=wantPass;serial=wantSerial;}
       // A start that failed (early after boot the radio can be slow to come up) is tried again, a few times.
-      if(on&&power==WifiStatus::Power::Failed&&startFailures<4&&now()>=retryAt){log("%s","starting again");power=WifiStatus::Power::Off;}
-      if(on&&power==WifiStatus::Power::Off){powerUp();if(power==WifiStatus::Power::Failed){startFailures++;retryAt=now()+5*startFailures;}else if(power==WifiStatus::Power::On)startFailures=0;}
+      // It keeps trying while Wi-Fi is meant to be on (backing off to every 30 s): giving up left the
+      // radio off after a start that failed (a busy /tmp after an install, a slow radio).
+      if(on&&power==WifiStatus::Power::Failed&&now()>=retryAt){log("%s","starting again");power=WifiStatus::Power::Off;}
+      if(on&&power==WifiStatus::Power::Off){powerUp();if(power==WifiStatus::Power::Failed){startFailures++;retryAt=now()+std::min(30,5*startFailures);}else if(power==WifiStatus::Power::On)startFailures=0;}
       if(!on)startFailures=0;
       if(!on&&power!=WifiStatus::Power::Off){powerDown();publish();}
       if(power==WifiStatus::Power::On){

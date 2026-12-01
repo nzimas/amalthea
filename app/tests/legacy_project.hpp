@@ -2,9 +2,11 @@
 #include "core.hpp"
 namespace amalthea {
 inline void legacyCrc(std::vector<uint8_t> &b){uint32_t crc=~0u;for(size_t i=12;i<b.size();i++){crc^=b[i];for(int j=0;j<8;j++)crc=(crc>>1)^(0xedb88320u&uint32_t(-int(crc&1)));}crc=~crc;for(int j=0;j<4;j++)b[8+j]=(crc>>(8*j))&255;}
-// A current (AMAL33, fifteen-slot) payload rewritten as AMAL25 with the twelve slots it had
+// A current (AMAL34, fifteen-slot) payload rewritten as AMAL25 with the twelve slots it had
 // before OBRADOR, RINGS and PLAITS. Other payloads are returned unchanged.
 inline std::vector<uint8_t> twelveSlotBytes(std::vector<uint8_t> b) {
+ if(b[4]==35){b.resize(b.size()-2);b[4]=34;}   // RANDOM EVERY STEP (AMAL35; fixtures hold none)
+ if(b[4]==34){b.resize(b.size()-2);b[4]=33;}   // FX LFOs (AMAL34; fixtures hold none)
  if(b[4]==33){b.resize(b.size()-2);b[4]=32;}   // MOD REPEATS (AMAL33; fixtures hold none)
  if(b[4]==32){b.resize(b.size()-Tracks*3-4);b[4]=31;}   // the MOD 2 column (AMAL32; fixtures hold no cells)
  if(b[4]==31){b.resize(b.size()-5);b[4]=30;}   // CHORD and ARP MOD cells (AMAL31; fixtures hold none)

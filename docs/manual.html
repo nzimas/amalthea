@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Oxanium:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/site.css?v=6242162014">
+<link rel="stylesheet" href="css/site.css?v=533915910a">
 </head>
 <body>
 <div class="layout">
@@ -72,12 +72,18 @@
 <a href="#recording-shift-a" class="sub">Recording (Shift + A)</a>
 <a href="#takes-and-the-takes-workspace" class="sub">Takes and the take&#x27;s workspace</a>
 <a href="#sessions-and-settings" class="sub">Sessions and settings</a>
+<a href="#harvester">HARVESTER</a>
+<a href="#granola">GRANOLA</a>
+<a href="#the-track-page" class="sub">The track page</a>
+<a href="#key" class="sub">Key</a>
+<a href="#snapshots-and-sessions" class="sub">Snapshots and sessions</a>
+<a href="#lifeblood-inside-granola" class="sub">LIFEBLOOD inside GRANOLA</a>
 <a href="#bluetooth-midi">Bluetooth MIDI</a>
 <a href="#wi-fi">Wi-Fi</a>
 <a href="#effects">Effects</a>
 <a href="#updating-recovery-and-going-back-to-stock">Updating, recovery and going back to stock</a>
 </nav>
-<p>Build 73. Everything the TRIMUI Brick does under Amalthea. To install, see <a href="https://github.com/nzimas/amalthea/blob/main/install.html">the installation guide</a>.</p>
+<p>Build 85. Everything the TRIMUI Brick does under Amalthea. To install, see <a href="https://github.com/nzimas/amalthea/blob/main/install.html">the installation guide</a>.</p>
 <h2 id="the-brick-under-amalthea">The Brick under Amalthea</h2>
 <h3 id="buttons">Buttons</h3>
 <p>Amalthea names the Brick's buttons by what they do. The same names are used throughout this manual.</p>
@@ -385,6 +391,54 @@
   remix-N.wav, remix-N.txt          remixes
   EXPORT/                           exported files</code></pre>
 <p>A card from an earlier build keeps its takes: <code>AMALTHEA/STUDIO/</code> becomes <code>AMALTHEA/RECORDER/</code> and <code>INBOX</code> becomes <code>RECORDINGS</code> the first time the card is read.</p>
+<h2 id="harvester">HARVESTER</h2>
+<p>HARVESTER finds sound on the open internet, cuts out the part worth having, and keeps what you choose in the card's sample archive, the store GRANOLA's picker reads. It needs Wi-Fi and the SD card.</p>
+<ul>
+<li><b>MUSIC</b> draws from YouTube Music (with yt-dlp on the card), the Internet Archive and Wikimedia Commons. Its TYPE is <b>PASSAGES</b> (stretches of recordings, gated against pulse, silence and speech) or <b>ONE-SHOTS</b> (single sounds, an attack and its decay) of a KIND: ANY, PERCUSSIVE, METAL, GLASS, WOOD, MACHINES, FOUND, ELECTRONIC, NOISE. MIN and MAX set the length in seconds.</li>
+<li><b>VOICES</b> draws spoken word on a TOPIC from YouTube, the Internet Archive, podcasts and live talk radio, cut at pauses so no word is ever split: WORDS, SENTENCE, PASSAGE or MIXED.</li>
+</ul>
+<table>
+<tr><th>Page</th><th>Keys</th></tr>
+<tr><td>HARVEST</td><td>The cross chooses a sample. Enter keeps it (again: gives it back), or harvests when there is nothing yet. Play auditions. X replaces the chosen sample; hold X for a whole new harvest. Y opens SETTINGS. Bank opens the LIBRARY.</td></tr>
+<tr><td>SETTINGS (Y)</td><td>Up / down for a row, left / right for its value. Enter on COUNT harvests.</td></tr>
+<tr><td>SOURCES (Shift + Bank)</td><td>Enter switches YOUTUBE, ARCHIVE, COMMONS, PODCASTS and RADIO on or off.</td></tr>
+<tr><td>LIBRARY (Bank)</td><td>F1 / F2 switch between the MUSIC and VOICES shelves. Play auditions. X deletes (YES / NO).</td></tr>
+</table>
+<p>Kept samples live in <code>AMALTHEA/SAMPLES/MUSIC</code> and <code>AMALTHEA/SAMPLES/VOICES</code> on the card, each with a <code>.txt</code> beside it saying where it came from. For YouTube, put yt-dlp's standalone <code>yt-dlp_linux_aarch64</code> at <code>AMALTHEA/HARVESTER/yt-dlp</code> on the card; without it HARVESTER uses the other sources.</p>
+<h2 id="granola">GRANOLA</h2>
+<p>Six granular tracks, each a cloud of grains drawn from a sample on the card, with a BODY of strings tuned to the session's key. The waveform is the picture: its playhead, the grains as they start, and the lit stretch where they may start.</p>
+<h3 id="the-track-page">The track page</h3>
+<p>UP / DOWN choose one of ten parameters, LEFT / RIGHT change it (Shift: ten times further). F1 / F2 change track, Play starts and stops every cloud.</p>
+<table>
+<tr><th>Parameter</th><th>What it does</th></tr>
+<tr><td>POSITION</td><td>The playhead, anywhere in the sample</td></tr>
+<tr><td>SCAN</td><td>How the playhead travels while playing: backwards x2, still, forwards x2</td></tr>
+<tr><td>SIZE</td><td>Grain length, 5 ms to 1 s</td></tr>
+<tr><td>DENSITY</td><td>1 to 120 grains a second</td></tr>
+<tr><td>SPRAY</td><td>How far from the playhead grains may start, up to 2 s</td></tr>
+<tr><td>SHAPE</td><td>The grain's envelope: SMOOTH, ROUND, FLAT, STRUCK, SHARP</td></tr>
+<tr><td>HARMONY</td><td>The share of grains moved to an octave or a fifth</td></tr>
+<tr><td>BODY</td><td>How much of the sound the strings take</td></tr>
+<tr><td>TONE</td><td>Below the centre a resonant low-pass closes, above it a high-pass opens</td></tr>
+<tr><td>LEVEL</td><td>The track's level</td></tr>
+</table>
+<ul>
+<li><b>Hold X:</b> a new cloud for the track (LEVEL, TUNE and FINE are kept).</li>
+<li><b>A:</b> one or two new LFOs for the track. <b>Hold A:</b> LFOs off. A bar an LFO moves has a bright marker riding on it.</li>
+<li><b>B:</b> TRACK SETTINGS: SAMPLE, TUNE (semitones), FINE (cents), PAN, WIDTH, RING (the strings' decay), BRIGHT (their tone), and the DELAY and REVERB sends. Enter on SAMPLE opens the picker: left / right change folder, up / down move through the samples, each heard as soon as the cursor rests on it; Enter keeps it. Any folder of WAV files under <code>AMALTHEA/SAMPLES</code> on the card is a folder here. A sample keeps its first 40 s.</li>
+<li><b>Y:</b> LIFEBLOOD over the six tracks, as a plug-in (below).</li>
+</ul>
+<h3 id="key">Key</h3>
+<p>Every session has one ROOT and SCALE. The first sample loaded proposes it; tune the others to it by ear with TUNE and FINE. The strings and HARMONY only ever use the key's root, fifth, octaves and third, so they stay in key whatever the sample.</p>
+<h3 id="snapshots-and-sessions">Snapshots and sessions</h3>
+<p>As in the Tracker and LIFEBLOOD:</p>
+<ul>
+<li><b>Bank:</b> SNAPSHOTS. The cross chooses one of 32; a tap loads it, a hold stores it. A snapshot holds every track's sound, not the samples or the key.</li>
+<li><b>Shift + Bank:</b> SESSIONS. A tap loads, a hold saves. Enter opens the SESSION SETTINGS: KEY (ROOT, SCALE), DELAY (TIME, FEEDBACK, TONE, LEVEL) and REVERB (DECAY, PREDELAY, WIDTH, LOW, HIGH, LEVEL); F1 / F2 move between them.</li>
+</ul>
+<p>A session keeps the samples, every track, the snapshots, the effects and LIFEBLOOD. Leaving GRANOLA offers to save it.</p>
+<h3 id="lifeblood-inside-granola">LIFEBLOOD inside GRANOLA</h3>
+<p>Y opens LIFEBLOOD with the six tracks as its inputs. Its controls are LIFEBLOOD's own; Bank opens its snapshots and Shift + Bank its settings. It has no USB input and no sessions of its own: it is saved with the GRANOLA session. Back returns to the field and then to the track, and the network keeps playing until you leave GRANOLA. The DELAY and REVERB follow the network.</p>
 <h2 id="bluetooth-midi">Bluetooth MIDI</h2>
 <p>The Brick does MIDI over Bluetooth LE (BLE-MIDI) both ways, and in both roles at once: a phone, tablet or computer can connect to it, and it can connect to BLE-MIDI controllers.</p>
 <p>Open it from the home screen (a short press of <b>Bank</b>, then BLUETOOTH) or from the Tracker: <b>Dashboard (Shift + Back) &gt; DEVICE &gt; BLUETOOTH</b>. The page has four switches (Enter flips one; Left is OFF, Right is ON) and, below them, the devices:</p>
@@ -426,7 +480,7 @@
 </ul></div>
     </main>
     <footer>
-      <p>Amalthea build 78. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
+      <p>Amalthea build 85. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
         <a href="https://github.com/nzimas/amalthea/blob/main/LICENSE">GNU GPL v3</a>. Not affiliated with TRIMUI.</p>
       <form class="donate donate-foot" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_top">
         <input type="hidden" name="cmd" value="_xclick">
@@ -439,6 +493,6 @@
     </footer>
   </div>
 </div>
-<script src="js/menu.js?v=6242162014"></script>
+<script src="js/menu.js?v=533915910a"></script>
 </body>
 </html>

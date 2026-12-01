@@ -161,7 +161,7 @@ int main() {
     require(decodeProject(back,encodeProject(lp),err)&&back.tracks[3].steps[9].fx[1].random&&!back.tracks[3].steps[9].fx[0].random&&!back.tracks[3].steps[10].fx[0].random&&!back.tracks[0].steps[0].fx[0].random,"RANDOM FX cells survive save/load");
     // Step editor: FX has three tabs; RANDOM toggles YES/NO and commits with the step.
     Editor ed;ed.project=blankProject();ed.column=2;ed.action(Action::Enter);ed.action(Action::Up);
-    require(ed.eventTabCount()==6,"FX step editor has DRY/WET, LENGTH, RANDOM, each with its CONDITION tab");
+    require(ed.eventTabCount()==8,"FX step editor has DRY/WET, LENGTH, RANDOM, LFO, each with its CONDITION tab");
     for(int k=0;k<4;k++)ed.action(Action::NextTrack);
     require(ed.randomTab()&&!ed.pending.fx[0].random,"RANDOM tab opens on NO");
     ed.action(Action::Up);require(ed.pending.fx[0].random,"UP sets RANDOM to YES");

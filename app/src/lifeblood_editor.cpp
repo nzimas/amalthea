@@ -53,7 +53,9 @@ void Editor::lifebloodAction(Action a){
  };
  if(a==Action::Home){page=Page::LifebloodField;return;}
  if(a==Action::Patterns){page=Page::LifebloodSnapshots;return;}
- if(a==Action::Session){page=Page::LifebloodSessions;return;}
+ // In GRANOLA, LIFEBLOOD is a plug-in: no sessions of its own (it is saved with GRANOLA's);
+ // SHIFT + bottom-middle opens its settings.
+ if(a==Action::Session){if(granolaMode){page=Page::LifebloodSettings;lbSettingsField=lbSettingsTab=0;}else page=Page::LifebloodSessions;return;}
  if(a==Action::Mixer)return;
  if(a==Action::Play){lbBypass=!lbBypass;revision++;announce(lbBypass?"BYPASS: DRY INPUT":"NETWORK ON",1000);return;}
  if(page==Page::LifebloodSnapshots||page==Page::LifebloodSessions){
@@ -77,7 +79,8 @@ void Editor::lifebloodAction(Action a){
    for(int k=0;k<LifebloodMaxNodes;k++)if(s.angiogenesis.wither[k]>0){copy.node[k].active=false;dropped=true;for(int v=0;v<LifebloodVertices;v++)copy.link[v][2+k]=copy.link[2+k][v]=0;}
    if(dropped){uint32_t seed=s.seed;lifebloodRepair(copy,seed);}
    s.snapshots[slot]=copy;s.stored[slot]=true;s.activeSnapshot=slot;revision++;
-   if(lbActiveSession>=0){lbSessionRequest=3;announce("SNAPSHOT "+std::to_string(slot+1)+" STORED",1400);}
+   if(granolaMode)announce("SNAPSHOT "+std::to_string(slot+1)+" STORED",1400);
+   else if(lbActiveSession>=0){lbSessionRequest=3;announce("SNAPSHOT "+std::to_string(slot+1)+" STORED",1400);}
    else announce("SNAPSHOT "+std::to_string(slot+1)+" STORED / SAVE A SESSION TO KEEP IT",2200);
   }
   return;

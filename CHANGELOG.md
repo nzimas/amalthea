@@ -1,3 +1,113 @@
+## Build 85 — GRANOLA: snapshots, sessions, DELAY and REVERB; LIFEBLOOD as a plug-in
+
+- SNAPSHOTS (bottom-middle): every track's sound, 32 per session; the cross picks, a tap loads, a hold
+  stores. The samples and the key stay as they are.
+- SESSIONS (SHIFT + bottom-middle): 64 slots; a tap loads, a hold saves, as in the TRACKER and
+  LIFEBLOOD. A session keeps the samples, every track, the snapshots, the effects and LIFEBLOOD
+  (its network, snapshots and settings). Leaving GRANOLA offers to save.
+- SESSION SETTINGS (ENTER on SESSIONS): KEY (ROOT, SCALE), DELAY and REVERB, F1 / F2 between them.
+  The KEY page reached from bottom-middle is gone.
+- Master DELAY and REVERB, the TRACKER's own, with a DELAY and a REVERB send on every track (TRACK
+  SETTINGS). Their returns follow LIFEBLOOD.
+- LIFEBLOOD inside GRANOLA is a plug-in: no USB at all (no capture, no FM1 clock, no USB line on its
+  screen), no sessions of its own. SHIFT + bottom-middle opens its SETTINGS; bottom-middle its
+  SNAPSHOTS, which are kept in the GRANOLA session.
+
+## Build 84 — GRANOLA, the sixth appliance
+
+- GRANOLA: six granular tracks, each a cloud of grains drawn from a sample on the card
+  (AMALTHEA/SAMPLES: HARVESTER's MUSIC and VOICES, and any folder of WAV files you add).
+- A new grain engine, written from scratch for the Brick: grains start at a jittered rate (no buzz at
+  the grain rate), each keeps its own place in the stereo field for its whole life (no swinging
+  image), grains pitched up read band-limited copies of the sample (no aliasing), Hermite
+  interpolation, and a window that morphs from SMOOTH through FLAT to SHARP.
+- BODY: six sympathetic strings tuned to the session's key, played by the cloud. They only ring at
+  the key's root, fifth, octaves and the scale's third, so whatever the sample is, BODY stays in key.
+- The track page: the waveform with its playhead and grains, and ten parameters as bars: POSITION,
+  SCAN, SIZE, DENSITY, SPRAY, SHAPE, HARMONY, BODY, TONE, LEVEL. UP / DOWN choose, LEFT / RIGHT change
+  (SHIFT: ten times further), F1 / F2 change track, PLAY starts and stops every cloud.
+- Hold X: a new cloud for the track. A: new LFOs (one or two); hold A: LFOs off.
+- B: TRACK SETTINGS: SAMPLE (the picker: shelves left / right, samples up / down, each auditioned as
+  the cursor rests on it, ENTER keeps it), TUNE, FINE, PAN, WIDTH, RING, BRIGHT.
+- Bottom-middle: the session's KEY (ROOT and SCALE). The first sample loaded proposes it; tune the
+  others to it by ear with TUNE and FINE.
+- Y: LIFEBLOOD over the six tracks, its own controls in charge; BACK (L2) returns to the track and the
+  network keeps playing.
+- Samples keep their first 40 seconds. GRANOLA has no saved sessions yet.
+
+## Build 83 — HARVESTER: SOURCES, ONE-SHOTS, a length range in seconds
+
+- SOURCES (Shift + bottom-middle in HARVESTER): switch YOUTUBE, ARCHIVE, COMMONS (MUSIC), PODCASTS and
+  RADIO (VOICES) on or off. YOUTUBE is slower; leave it off for quicker harvests.
+- MUSIC has a TYPE: PASSAGES (as before) or ONE-SHOTS, single sounds cut at a clean attack and ending as
+  they die away. ONE-SHOTS have a KIND: ANY, PERCUSSIVE, METAL, GLASS, WOOD, MACHINES, FOUND, ELECTRONIC,
+  NOISE.
+- New source, no account or key needed: Wikimedia Commons (recorded sounds, field recordings). The
+  Internet Archive's sound-effect and field-recording items and YouTube's sound-effect uploads feed
+  ONE-SHOTS too. A sample's author and license are kept beside it when the source gives them.
+- MUSIC length is MIN and MAX in seconds (0.25 to 60) instead of SHORT, MEDIUM, LONG; PASSAGES and
+  ONE-SHOTS each keep their own.
+- Wi-Fi stays on, and remembers its network, when you leave an appliance. Leaving one used to switch
+  Wi-Fi off and save that, so every start asked for the network and the password again.
+- Wi-Fi and Bluetooth keep trying to start while they are switched on (every 30 s at most), instead of
+  giving up after a start that failed.
+- The clock is set from a time server once Wi-Fi is up (the Brick started in 1970), and kept in its
+  hardware clock. YouTube in HARVESTER needs it: certificates do not check out against 1970.
+
+## Build 82 — HARVESTER, the fifth appliance
+
+- HARVESTER finds sound on the open internet, cuts the part worth having and keeps what you choose in
+  the card's sample archive (AMALTHEA/SAMPLES/MUSIC and VOICES), which the samplers to come will read.
+- MUSIC: YouTube Music and the Internet Archive, analysed, gated and drawn as in the macOS Sample
+  Harvester: CHARACTER, LENGTH, PULSE, SURPRISE, VARIETY and COUNT (4, 8 or 12). No descriptors, no key or scale.
+- VOICES: spoken word on a TOPIC (ANY and 15 others) from YouTube, the Internet Archive, podcasts and
+  live talk radio, cut at pauses so no word is ever split: WORDS, SENTENCE, PASSAGE or MIXED.
+- The harvest is a grid of waveforms. ENTER keeps a sample (again: gives it back), PLAY auditions, X
+  replaces one, hold X harvests anew, Y opens SETTINGS, bottom-middle the LIBRARY (F1 / F2 change shelf,
+  X deletes after a YES).
+- YouTube needs yt-dlp's `yt-dlp_linux_aarch64` at AMALTHEA/HARVESTER/yt-dlp on the card; HARVESTER
+  installs it, and the libraries it needs, itself. Without it the other sources still harvest.
+- The home screen has five appliances: TRACKER, FX RACK and LIFEBLOOD above; RECORDER and HARVESTER below.
+
+## Build 81 — FX LFO you can hear; TARGETS by number; RANDOM every STEP
+
+- FX LFO: it runs free on each FX slot, so a step opens a window onto it instead of restarting it at zero
+  (with LENGTH 1 it used to barely move). It keeps running while the step editor is open. DEPTH 100 now
+  takes a parameter end to end.
+- TARGETS: any number from 1 to ALL of the parameters the effect may move (shown as 2/3, ALL 3 ...); the
+  die still draws 3 to ALL.
+- RANDOM has a second field, EVERY: CYCLE (a new parameter set each time the step loads, as before) or
+  STEP (a new set on every step of the effect's LENGTH).
+- Sessions are AMAL35 (EVERY STEP); older sessions load as before.
+
+## Build 80 — An LFO on every FX step
+
+- TRACKER, FX step editor: a new LFO tab (after RANDOM), with its own CONDITION tab. SHAPE (OFF, SINE,
+  TRIANGLE, RANDOM; OFF by default), HZ (0.05 to 12), DEPTH (up to the whole range, either way), TARGETS
+  (3 up to ALL of the effect's parameters it may move) and a die: UP or DOWN on the die draws a new LFO.
+- The LFO starts with its step and runs for the effect's whole LENGTH, across the empty FX rows the effect
+  holds. Its targets are named beneath the fields; an FX cell with an LFO shows a small wave in the grid.
+- It never moves anything that shifts or glides pitch: no pitch, tuning, transposition, delay or buffer
+  time, speed, wow, flutter or vibrato, nor the frequency of a tuned resonator, comb or oscillator. Nor a
+  level, feedback or switch. STUTTER takes no LFO; an effect with fewer than three such parameters also
+  moves its DRY/WET. Shift + hold X on the LFO tab draws an LFO for every FX step of the column.
+- Sessions are AMAL34 (the LFOs); older sessions load as before.
+
+## Build 79 — CHIP goes 1980s; ARP carries pan, volume and sends across its length
+
+- An ARP plays the pan, volume and sends of every NOTE row it spans (its LENGTH in steps). Rows under
+  it that hold no note still carry these parameters. Where a row sets none, the values of the note
+  that started the ARP carry on: with nothing on its rows, every step repeats that note's values.
+- Shift + hold X on NOTE (notes with their parameters), and Shift + hold X on a pan, volume or send
+  field (that parameter over the column), also fill the rows an ARP spans.
+- CHIP's recipes are rewritten around the golden age of home-computer game music: SID LEAD (the SID
+  sawtooth with vibrato and glide), PWM LEAD (the sweeping pulse), UNISON SAW and UNISON SQUARE (three
+  detuned voices), CHORD ARP (a whole chord from one voice at the 50 Hz frame rate), SID BASS (pulse or saw
+  through the resonant filter), OCTAVE BASS, TRIANGLE BASS, PLUCK, SID PAD, and the noise-and-sweep KICK,
+  SNARE and HATS. Clean, 12 to 16 bits; the lasers, LFSR storms and aliasing families are gone.
+- CHIP has a ninth model, SUPER SAW: three detuned band-limited saws.
+- CHIP sounds in saved sessions are drawn again from the new recipes, so they sound different.
+
 ## Build 78 — Wi-Fi starts reliably after a reboot
 
 - Wi-Fi: a start that fails right after the Brick boots (the radio not ready yet) is tried again,

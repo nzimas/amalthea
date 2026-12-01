@@ -123,6 +123,20 @@ struct Condition {
   uint8_t occurrence = 1, every = 1;
   bool always() const {return occurrence==1&&every==1;}
 };
+// FX LFO (the step editor's LFO tab): one oscillator moving 3 .. all of the effect's parameters for
+// the effect's whole LENGTH. Never a parameter that shifts or glides pitch (delay times, tuning, speed,
+// wow, vibrato ...), nor a level, feedback or switch (fx_lfo.cpp says which). OFF by default.
+enum FxLfoShape : uint8_t { LfoOff, LfoSine, LfoTriangle, LfoRandom, LfoShapes };
+constexpr uint8_t LfoAllTargets = 255;
+struct FxLfo {
+  uint8_t shape = LfoOff;
+  uint8_t rate = 40;      // 0 .. 100: 0.05 .. 12 Hz
+  uint8_t depth = 40;     // 0 .. 100: at 100 the parameter can go end to end, either way
+  uint8_t targets = 3;    // how many parameters, 1 .. all (LfoAllTargets); the die draws 3 .. all
+  uint32_t seed = 1;      // which ones, and the RANDOM shape's draws
+  bool operator==(const FxLfo &o) const {return shape==o.shape&&rate==o.rate&&depth==o.depth&&targets==o.targets&&seed==o.seed;}
+  bool operator!=(const FxLfo &o) const {return !(*this==o);}
+};
 struct Effect {
   FxType type = FxType::None;
   uint8_t value = 0;   // DRY/WET MIX: 0 dry .. 100 fully wet
@@ -130,9 +144,11 @@ struct Effect {
   // RANDOM (step editor): each time the step plays (its condition allows it), the chosen
   // effect gets a newly drawn parameter set; the step's DRY/WET MIX stays as set.
   bool random = false;
+  bool randomEveryStep = false;   // RANDOM's EVERY: CYCLE (when the step loads) or STEP (each step of its LENGTH)
   // Each FX parameter's own condition, on the FX column's cycle. Not met: LENGTH plays as one
   // step, RANDOM as NO. (The effect itself, with its DRY/WET MIX, uses the cell's condition.)
   Condition lengthCondition{}, randomCondition{};
+  FxLfo lfo{};Condition lfoCondition{};   // (not met: the LFO stays off)
 };
 constexpr int MaxFxLength = 64;
 constexpr uint8_t DefaultFxMix = 50; // a newly chosen effect starts half wet
@@ -185,6 +201,10 @@ const char *arpTabName(int tab);
 // (Never more than MaxArpNotes; no allocation: the audio thread calls it.)
 constexpr int MaxArpNotes = 12;
 int arpPool(int note,const std::array<uint8_t,ArpSettings> &,const Project &,std::array<int,MaxArpNotes> &out);
+struct Track;
+// The NOTE rows an ARP spans: from each row with an ARP cell (MOD 1 or MOD 2), its LENGTH in NOTE
+// steps (wrapping round the column). Their pan, volume and sends play under the arpeggio.
+std::array<bool,PatternRows> arpRows(const Track &);
 // The pool index the arpeggio plays at its `n`-th note (pool of `size`). seed: RANDOM / WALK.
 int arpIndex(int mode,int n,int size,int previous,uint32_t &seed);
 // SHUFFLE recipes: how the steps are replayed while it holds. ANY draws one of the others each
@@ -323,7 +343,9 @@ struct MasterSettings {
 };
 enum class Page { Pattern, Session, Master, Track, Randomizer, Sessions, Column, Macro, Patterns, PatternSettings, Mixer, Dashboard, GlobalInserts, Device, Appliances, FxAppliance, FxSequencer, FxParameters, FxPreferences, FxSessions, FxSessionSettings, FxRandomizer,
   LifebloodField, LifebloodNode, LifebloodSnapshots, LifebloodSessions, LifebloodSettings, Performance,
-  StudioTakes, StudioSessions, StudioSessionSettings, StudioSettings, StudioProfile, StudioMaster, StudioMix, StudioExport, Bluetooth, Wifi, WifiPassword };
+  StudioTakes, StudioSessions, StudioSessionSettings, StudioSettings, StudioProfile, StudioMaster, StudioMix, StudioExport, Bluetooth, Wifi, WifiPassword,
+  HarvestGrid, HarvestSettings, HarvestLibrary, HarvestSources,
+  GranolaTrack, GranolaSettings, GranolaPicker, GranolaSnapshots, GranolaSessions, GranolaSessionSettings };
 struct Project {
   uint32_t seed = 0x414d414c;
   uint16_t bpm = 120, length = PatternRows;
@@ -411,6 +433,8 @@ struct FxRack;
 struct Performance;
 struct LifebloodSession;
 struct StudioState;
+struct HarvestState;
+struct GranolaState;
 struct Editor {
   Project project{};
   DeviceSettings device{};
@@ -487,8 +511,22 @@ struct Editor {
   // TAKES audition (from the player): playing, position and length in seconds.
   bool studioPlaying=false;double studioPosition=0,studioLength=0;
   // The appliance a Shift + A records: 0 TRACKER, 1 FX RACK, 2 LIFEBLOOD, 3 USB DIRECT (in STUDIO); -1 none (home).
-  int recordSource()const{return page==Page::Appliances?-1:inStudio()?3:inFx()?1:inLifeblood()?2:0;}
-  bool inAppliance()const{return inFx()||inLifeblood()||inStudio();}
+  int recordSource()const{return page==Page::Appliances||inHarvest()||granolaMode?-1:inStudio()?3:inFx()?1:inLifeblood()?2:0;}
+  bool inAppliance()const{return inFx()||inLifeblood()||inStudio()||inHarvest()||granolaMode;}
+  // HARVESTER appliance (harvest_editor.cpp): the state survives leaving it, like STUDIO's; the
+  // main loop owns the engine, the card and the player (docs/HARVESTER.md).
+  std::shared_ptr<HarvestState> harvest;
+  bool inHarvest()const{return page==Page::HarvestGrid||page==Page::HarvestSettings||page==Page::HarvestLibrary||page==Page::HarvestSources;}
+  void harvestAction(Action);
+  void openHarvest();
+  // GRANOLA appliance (granola_editor.cpp): six granular tracks. Its pages, and LIFEBLOOD's while
+  // Y has it over the tracks (granolaMode stays set). The state survives leaving it, like STUDIO's.
+  std::shared_ptr<GranolaState> granola;
+  std::shared_ptr<LifebloodSession> granolaLifeblood;   // the LIFEBLOOD network Y opens
+  bool granolaMode=false;
+  bool inGranola()const{return granolaMode;}
+  void granolaAction(Action);
+  void openGranola();
   void lifebloodAction(Action);
   // Advance animation and angiogenesis; true when the network changed.
   bool lifebloodTick(float seconds);
@@ -617,7 +655,7 @@ struct Editor {
   // shown together are a parameter and its condition. NOTE keeps each tab's CONDITION beside
   // its value (it has too many parameters for tabs of their own).
   bool splitConditions() const {return column==1||fxColumn();}
-  int paramTabs() const {return column==0?2+NoteParameters:fxColumn()?3:1;}
+  int paramTabs() const {return column==0?2+NoteParameters:fxColumn()?4:1;}   // (FX: EFFECT, LENGTH, RANDOM, LFO)
   int paramTab() const {return splitConditions()?eventTab/2:eventTab;}   // the parameter the tab belongs to
   int eventTabCount() const {return modColumn(column)?modContentTabs()+1:splitConditions()?2*paramTabs():paramTabs();}
   int fieldCount() const {
@@ -629,7 +667,7 @@ struct Editor {
       auto t=pmod().type;return t==ModifierType::Chord||repeatingModifier(t)?3:2;
     }
     if(column==0)return 2;   // (the value, then its CONDITION)
-    return eventTab%2?1:fxColumn()&&eventTab==0?3:1;   // (FX: EFFECT, DRY/WET, LENGTH)
+    return eventTab%2?1:fxColumn()&&eventTab==0?3:lfoTab()?5:randomTab()?2:1;   // (RANDOM: YES / NO, then EVERY)   // (FX: EFFECT, DRY/WET, LENGTH; LFO: SHAPE, RATE, DEPTH, TARGETS, the die)
   }
   int arpTab() const {return modColumn(column)&&pmod().type==ModifierType::Arp&&eventTab>=1&&eventTab<=ArpTabs?eventTab-1:-1;}
   // The ARP setting the selected field holds (-1: none).
@@ -644,6 +682,8 @@ struct Editor {
   // A field LEFT / RIGHT skip: the greyed targets, and a RANDOM cell's SEMITONES.
   bool fieldGreyed(int field) const {return targetGreyed(field)||(modColumn(column)&&eventTab==0&&field==1&&pmod().type==ModifierType::Random);}
   bool randomTab() const {return fxColumn()&&eventTab==4;}
+  bool lfoTab() const {return fxColumn()&&eventTab==6;}
+  enum LfoField { LfoShapeField, LfoRateField, LfoDepthField, LfoTargetsField, LfoDieField };
   // NOTE's LENGTH tab; FX's LENGTH tab, and LENGTH beside EFFECT and DRY/WET on its first tab.
   bool lengthTab() const {return (column==0&&eventTab==1)||(fxColumn()&&(eventTab==2||(eventTab==0&&eventField==2)));}
   // A CONDITION is a tab of its own: after each INST and FX parameter, last for a MOD cell.
@@ -652,6 +692,7 @@ struct Editor {
   bool conditionField() const {return hasConditionField()&&eventField==fieldCount()-1;}
   int lockTab() const {return column==0&&eventTab>=2?eventTab-2:-1;}
   int eventField=0;          // the selected field: value field(s), then CONDITION
+  uint64_t lfoRolls=0;       // FX LFO: the die's rolls (the screen shakes it)
   void closeEdit();
   void action(Action);
   // Back (L2) returns to the previous page. History stays inside the current
@@ -674,6 +715,19 @@ int insertParameterCount(FxType,int module,const InsertSettings &);
 const char *insertParameterName(FxType,int field,int module,const InsertSettings &);
 uint8_t &insertParameter(Effect &,InsertSettings &,int field,int module);
 bool steppedInsertParameter(FxType,int field,int module,const InsertSettings &);
+// FX LFO (fx_lfo.cpp). A target: a parameter (module, field), or the step's DRY/WET (module -1), which
+// only fills in for an effect with fewer than three parameters an LFO may move.
+struct FxLfoTarget { int8_t module = 0; uint8_t field = 0; };
+constexpr int MaxLfoTargets = 128;
+int insertModules(FxType);
+bool fxLfoMovable(FxType,int field,int module,const InsertSettings &);
+int fxLfoEligible(FxType,const InsertSettings &,std::array<FxLfoTarget,MaxLfoTargets> *all=nullptr);
+int fxLfoTargets(FxType,const InsertSettings &,const FxLfo &,std::array<FxLfoTarget,MaxLfoTargets> &);   // no allocation
+float fxLfoHz(int rate);
+float fxLfoValue(uint8_t shape,float phase,float held);   // -1 .. 1
+void drawFxLfo(FxLfo &,uint32_t &seed,int eligible);      // the die: a shape (never OFF), rate, depth, targets
+std::string fxLfoTargetName(FxType,const InsertSettings &,FxLfoTarget);
+const char *fxLfoShapeName(int);
 std::string insertParameterDescription(FxType,int field,int module,const InsertSettings &,int value);
 uint32_t randomNext(uint32_t &);
 constexpr int TrackPatchBytes=Tracks*(2+Instruments*5);
@@ -689,8 +743,8 @@ struct SessionButton {
   void press(uint64_t now) { if(!down) {down=true;fired=false;pressedAt=now;} }
   void press(uint64_t now,const Editor &e) {
     if(down)return;
-    bool pattern=e.page==Page::Patterns||e.page==Page::PatternSettings||e.page==Page::LifebloodSnapshots;
-    bool session=e.page==Page::Sessions||e.page==Page::Session||e.page==Page::FxSessions||e.page==Page::FxSessionSettings||e.page==Page::LifebloodSessions||e.page==Page::StudioSessions;
+    bool pattern=e.page==Page::Patterns||e.page==Page::PatternSettings||e.page==Page::LifebloodSnapshots||e.page==Page::GranolaSnapshots;
+    bool session=e.page==Page::Sessions||e.page==Page::Session||e.page==Page::FxSessions||e.page==Page::FxSessionSettings||e.page==Page::LifebloodSessions||e.page==Page::StudioSessions||e.page==Page::GranolaSessions;
     tap=e.shift2?Action::Mixer:e.shift?Action::Session:pattern?Action::LoadPattern:session?Action::LoadSession:Action::Patterns;
     hold=e.shift2||e.shift?Action::Reserved:pattern?Action::SavePattern:session?Action::SaveSession:Action::Reserved;
     press(now);

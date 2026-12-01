@@ -124,8 +124,9 @@ int main(int argc,char**argv){
   check(!loadLifeblood(loaded,path,error)&&scanLifeblood(dir.string())[4]==2,"a damaged session is refused and marked");
   std::filesystem::remove_all(dir);}
  // Gestures.
- {Editor e;e.page=Page::Appliances;e.action(Action::Down);check(e.applianceItem==2,"LIFEBLOOD is below TRACKER");
-  e.action(Action::Right);e.action(Action::Left);e.action(Action::Up);e.action(Action::Down);check(e.applianceItem==2,"the 2 x 2 grid wraps in both directions");
+ {Editor e;e.page=Page::Appliances;e.action(Action::Right);e.action(Action::Right);check(e.applianceItem==2,"LIFEBLOOD ends the top row");
+  e.action(Action::Right);e.action(Action::Left);check(e.applianceItem==2,"the top row wraps");
+  e.action(Action::Down);check(e.applianceItem==5,"GRANOLA is below LIFEBLOOD");e.action(Action::Up);check(e.applianceItem==2,"and back up");
   e.action(Action::Enter);check(e.inLifeblood()&&e.page==Page::LifebloodField&&e.lifeblood,"Enter opens LIFEBLOOD");
   auto&s=*e.lifeblood;check(s.network.count()==0&&s.network.link[LifebloodIn][LifebloodOut]==100&&!s.angiogenesis.active,"starts blank: IN straight to OUT, stopped");
   e.action(Action::TrackSettings);check(!s.angiogenesis.active,"B on an empty network does nothing");

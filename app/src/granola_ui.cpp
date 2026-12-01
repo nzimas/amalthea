@@ -1,0 +1,266 @@
+// GRANOLA's screens (docs/GRANOLA.md): the selected track's waveform is the picture, with its
+// playhead and its grains; the ten parameters sit beneath it as bars. Big type, no instructions.
+#include "core.hpp"
+#include "granola.hpp"
+#include "ui.hpp"
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+namespace amalthea {
+
+// Grains in a loose cloud above a wave, in a size x size square.
+void drawGranolaMark(Canvas &c, int x, int y, int size, uint32_t accent) {
+  const float u = size / 128.f;
+  auto disc = [&](float cx, float cy, float r, uint32_t color) {
+    for (int py = int(cy - r - 1); py <= int(cy + r + 1); ++py)
+      for (int px = int(cx - r - 1); px <= int(cx + r + 1); ++px) {
+        float dx = px + .5f - cx, dy = py + .5f - cy;
+        if (dx * dx + dy * dy <= r * r) c.rect(px, py, 1, 1, color);
+      }
+  };
+  static const float grains[][3] = {{30, 40, 9}, {52, 26, 12}, {78, 34, 10}, {100, 48, 8}, {44, 58, 7}, {66, 54, 9}, {88, 70, 6}, {24, 66, 5}, {112, 28, 5}, {60, 12, 5}};
+  for (int i = 0; i < 10; ++i) disc(x + grains[i][0] * u, y + grains[i][1] * u, grains[i][2] * u, i % 3 ? accent : 0xf3ead8);
+  for (int i = 0; i < 112; ++i) {
+    float px = x + (8 + i) * u, py = y + (100 + 12 * std::sin(i * .11f) * std::sin(i * .031f + 1)) * u;
+    c.rect(int(px), int(py - 2 * u), std::max(1, int(u + .5f)), std::max(2, int(4 * u)), 0xf3ead8);
+  }
+}
+
+void drawGranolaUI(Canvas &c, const Editor &e) {
+  c.rect(0, 0, c.w, c.h, 0);
+  if (!e.granola) return;
+  const auto &g = *e.granola;
+  const float scale = c.w / 1024.f;
+  auto X = [&](float n) { return int(n * scale); };
+  auto box = [&](float x, float y, float w, float h, uint32_t color) { c.rect(X(x), X(y), std::max(1, X(w)), std::max(1, X(h)), color); };
+  auto frame = [&](int x, int y, int w, int h, int t, uint32_t color) { box(x, y, w, t, color); box(x, y + h - t, w, t, color); box(x, y, t, h, color); box(x + w - t, y, t, h, color); };
+  auto text = [&](int x, int y, int width, const std::string &s, int size, uint32_t color) { c.textFit(X(x), X(y), X(width), s, X(size), color); };
+  auto centre = [&](int x, int y, int w, const std::string &s, int size, uint32_t color) {
+    size = std::min(size, (w - 8) * 32 / (24 * std::max(1, int(s.size()))));
+    text(x + (w - int(s.size()) * size * 24 / 32) / 2, y, w, s, size, color);
+  };
+  constexpr uint32_t accent = GranolaAccent, bright = 0xf6f1e7, dim = 0x8c8577, panel = 0x16130e, line = 0x2c271e, ink = 0x14100a;
+  const int sel = g.selected;
+  const auto &t = g.track[size_t(sel)];
+  const bool popup = !e.notice.empty();
+
+  // ---- track tabs: the number, big; a level bar beneath; the selected one filled.
+  auto tabs = [&](int y) {
+    for (int k = 0; k < GranolaTracks; ++k) {
+      const int x = 24 + k * 164, w = 156;
+      const bool on = k == sel, filled = !g.track[size_t(k)].path.empty();
+      box(x, y, w, 78, on ? accent : panel);
+      centre(x, y + 8, w, std::to_string(k + 1), 48, on ? ink : filled ? bright : dim);
+      float m = std::min(1.f, g.meter[size_t(k)] * 1.4f);
+      if (m > .01f) box(x + 8, y + 68, (w - 16) * m, 5, on ? ink : accent);
+    }
+  };
+
+  // ================= SNAPSHOTS and SESSIONS: a grid of numbered cells, as in LIFEBLOOD
+  if (e.page == Page::GranolaSnapshots || e.page == Page::GranolaSessions) {
+    const bool snapshots = e.page == Page::GranolaSnapshots;
+    const int count = snapshots ? GranolaSnapshots : GranolaSessionSlots, rows = count / 8, slot = snapshots ? g.snapshotSlot : g.sessionSlot;
+    const int active = snapshots ? g.activeSnapshot : g.activeSession;
+    text(24, 24, 700, snapshots ? "SNAPSHOTS" : "SESSIONS", 52, accent);
+    if (active >= 0) text(760, 30, 240, std::to_string(active + 1), 44, bright);
+    const int top = 112, cellW = 118, cellH = snapshots ? 150 : 76, gap = 4;
+    for (int k = 0; k < count; ++k) {
+      const int x = 24 + (k % 8) * (cellW + gap), y = top + (k / 8) * (cellH + gap);
+      const bool full = snapshots ? g.stored[size_t(k)] : g.sessionState[size_t(k)] == 1, damaged = !snapshots && g.sessionState[size_t(k)] == 2;
+      const bool on = k == slot;
+      box(x, y, cellW, cellH, full ? 0x4a3a1c : damaged ? 0x4a1c1c : panel);
+      if (k == active) box(x, y + cellH - 8, cellW, 8, bright);
+      if (on) frame(x, y, cellW, cellH, 5, accent);
+      centre(x, y + cellH / 2 - (snapshots ? 26 : 20), cellW, std::to_string(k + 1), snapshots ? 44 : 34, on ? bright : full ? 0xe6d2a8 : dim);
+    }
+    (void)rows;
+    goto popups;
+  }
+  // ================= SESSION SETTINGS: KEY, DELAY, REVERB
+  if (e.page == Page::GranolaSessionSettings) {
+    for (int k = 0; k < GranolaSettingsTabs; ++k) {
+      const bool on = k == g.settingsTab;
+      box(24 + k * 330, 14, 316, 78, on ? accent : panel);
+      centre(24 + k * 330, 24, 316, granolaSettingsTabName(k), 44, on ? ink : dim);
+    }
+    const int fields = granolaSettingsFields(g.settingsTab), rowH = g.settingsTab == GtKey ? 290 : 104;
+    for (int f = 0; f < fields; ++f) {
+      const int y = 112 + f * rowH;
+      const bool on = g.settingsField == f;
+      box(24, y, 976, rowH - 10, on ? 0x2a2214 : panel);
+      if (on) frame(24, y, 976, rowH - 10, 5, accent);
+      const std::string value = granolaSettingsValue(g, g.settingsTab, f);
+      if (g.settingsTab == GtKey) {
+        text(60, y + 20, 400, granolaSettingsFieldName(g.settingsTab, f), 40, on ? accent : dim);
+        text(60, y + 86, 900, value, f ? 96 : 140, on ? bright : dim);
+        continue;
+      }
+      text(52, y + 26, 300, granolaSettingsFieldName(g.settingsTab, f), 40, on ? accent : dim);
+      const float bar = granolaSettingsBar(g, g.settingsTab, f);
+      box(360, y + 38, 420, 18, line);
+      box(360, y + 34, std::max(6.f, 420 * bar), 26, on ? accent : dim);
+      text(810, y + 24, 180, value, 40, on ? bright : dim);
+    }
+    goto popups;
+  }
+  // ================= PICKER
+  if (e.page == Page::GranolaPicker) {
+    box(24, 14, 156, 78, accent);
+    centre(24, 22, 156, std::to_string(sel + 1), 48, ink);
+    if (!g.problem.empty()) { text(220, 30, 780, g.problem, 44, 0xff7a4a); goto popups; }
+    for (int s = 0; s < int(g.shelves.size()) && s < 4; ++s) {
+      const int first = std::max(0, g.shelf - 3), k = first + s;
+      if (k >= int(g.shelves.size())) break;
+      const bool on = k == g.shelf;
+      box(200 + s * 202, 14, 192, 78, on ? 0x2a2214 : panel);
+      if (on) frame(200 + s * 202, 14, 192, 78, 4, accent);
+      centre(200 + s * 202, 26, 192, g.shelves[size_t(k)].name, 36, on ? bright : dim);
+    }
+    if (g.shelves.empty() || g.shelves[size_t(std::min<int>(g.shelf, int(g.shelves.size()) - 1))].entries.empty()) {
+      drawGranolaMark(c, X(412), X(300), X(200), line);
+      goto popups;
+    }
+    {
+      const auto &list = g.shelves[size_t(g.shelf)].entries;
+      const int rows = 7, first = std::clamp(g.entry - rows / 2, 0, std::max(0, int(list.size()) - rows));
+      for (int i = first; i < int(list.size()) && i < first + rows; ++i) {
+        const int y = 112 + (i - first) * 92;
+        const bool on = i == g.entry;
+        box(24, y, 976, 82, on ? 0x2a2214 : (i % 2 ? panel : 0x110f0b));
+        if (on) frame(24, y, 976, 82, 5, accent);
+        text(56, y + 14, 840, list[size_t(i)].name, 44, on ? bright : dim);
+        if (on && !g.auditionPath.empty()) {   // a sounding speaker: three bars
+          float now = float(std::fmod(std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(), 10.0));
+          for (int b = 0; b < 3; ++b) { float hgt = 18 + 22 * (.5f + .5f * std::sin(now * 9 + b * 1.7f)); box(920 + b * 22, y + 41 - hgt / 2, 14, hgt, accent); }
+        }
+      }
+      if (int(list.size()) > rows) {   // where in the list
+        float h = 640.f * rows / float(list.size()), at = 112 + 640.f * float(first) / float(list.size());
+        box(1006, at, 10, h, line);
+      }
+    }
+    goto popups;
+  }
+  // ================= TRACK SETTINGS
+  if (e.page == Page::GranolaSettings) {
+    tabs(14);
+    auto percent = [](float v) { return std::to_string(int(std::lround(v * 100))) + "%"; };
+    for (int r = 0; r < GranolaSettings; ++r) {
+      const int y = 104 + r * 72;
+      const bool on = g.setting == r;
+      box(24, y, 976, 66, on ? 0x2a2214 : panel);
+      if (on) frame(24, y, 976, 66, 5, accent);
+      text(52, y + 12, 300, granolaSettingName(r), 36, on ? accent : dim);
+      std::string value;
+      switch (r) {
+      case GsSample: value = t.name.empty() ? "EMPTY" : t.name; break;
+      case GsTune: value = (t.tune > 0 ? "+" : "") + std::to_string(t.tune); break;
+      case GsFine: value = (t.fine > 0 ? "+" : "") + std::to_string(t.fine); break;
+      case GsPan: value = std::fabs(t.pan) < .01f ? "CENTRE" : (t.pan < 0 ? "L " : "R ") + percent(std::fabs(t.pan)); break;
+      case GsWidth: value = percent(t.width); break;
+      case GsRing: value = percent(t.ring); break;
+      case GsBright: value = percent(t.bright); break;
+      case GsDelay: value = percent(t.delay); break;
+      case GsReverb: value = percent(t.reverb); break;
+      }
+      if (r == GsSample || r == GsTune || r == GsFine) text(360, y + 8, 620, value, 44, on ? bright : dim);
+      else {   // a bar, and its number
+        const float v = r == GsPan ? (t.pan + 1) / 2 : r == GsWidth ? t.width : r == GsRing ? t.ring : r == GsBright ? t.bright : r == GsDelay ? t.delay : t.reverb;
+        box(360, y + 26, 440, 16, line);
+        if (r == GsPan) box(360 + 220 + std::min(0.f, (v - .5f) * 440), y + 22, std::max(6.f, std::fabs(v - .5f) * 440), 24, on ? accent : dim);
+        else box(360, y + 22, std::max(6.f, 440 * v), 24, on ? accent : dim);
+        text(830, y + 12, 160, value, 36, on ? bright : dim);
+      }
+    }
+    goto popups;
+  }
+  // ================= TRACK
+  {
+    tabs(14);
+    // ---- the waveform
+    const int wx = 24, wy = 104, ww = 976, wh = 340;
+    box(wx, wy, ww, wh, panel);
+    const auto &live = g.live[size_t(sel)];
+    const float head = g.head[size_t(sel)];
+    if (t.peaks.empty()) {
+      box(wx + 40, wy + wh / 2 - 2, ww - 80, 4, line);
+      centre(wx, wy + wh / 2 - 90, ww, g.loading ? "LOADING" : "EMPTY", 56, g.loading ? accent : dim);
+    } else {
+      const int cols = int(t.peaks.size());
+      const float colW = float(ww - 16) / float(cols);
+      // The spray: where grains may start, around the playhead.
+      const float spraySec = 2.f * live[GSpray] * live[GSpray];
+      const float sprayShare = t.seconds > 0 ? float(spraySec / t.seconds) : 0;
+      const float lo = live[GPosition] - sprayShare, hi = live[GPosition] + sprayShare;
+      for (int i = 0; i < cols; ++i) {
+        const float at = (i + .5f) / float(cols);
+        const bool near = at >= lo && at <= hi;
+        const float half = std::max(1.5f, t.peaks[size_t(i)] * (wh / 2 - 14));
+        box(wx + 8 + i * colW, wy + wh / 2 - half, std::max(1.f, colW - .5f), half * 2, near ? 0xb09060 : 0x5a5244);
+      }
+      // Recent grains: bright marks where they started, fading as they age.
+      for (const auto &gr : g.grains[size_t(sel)]) {
+        if (gr.age >= 1) continue;
+        const float a = 1 - gr.age;
+        const uint32_t col = (uint32_t(0xf6 * a + 0x16 * (1 - a)) << 16) | (uint32_t(0xd0 * a + 0x13 * (1 - a)) << 8) | uint32_t(0x80 * a + 0x0e * (1 - a));
+        const float gx = wx + 8 + gr.at * (ww - 16);
+        box(gx - 4, wy + 22 + (1 - a) * 40, 8, 26, col);
+        box(gx - 4, wy + wh - 48 - (1 - a) * 40, 8, 26, col);
+      }
+      // The playhead.
+      const float px = wx + 8 + live[GPosition] * (ww - 16);
+      box(px - 3, wy + 6, 6, wh - 12, bright);
+      box(px - 12, wy + 6, 24, 8, bright);
+      (void)head;
+      // The sample's name, and the session's key, small and quiet.
+      text(wx + 16, wy + 10, 600, t.name, 28, dim);
+    }
+    // Playing: a triangle; stopped: a square (bottom-left of the waveform).
+    if (g.playing) for (int r = 0; r < 36; ++r) box(wx + 18, wy + wh - 54 + r, 2 + (r < 18 ? r : 36 - r) * 1.3f, 1, accent);
+    else box(wx + 18, wy + wh - 52, 30, 30, dim);
+    {
+      const std::string key = std::string(granolaRootName(g.root)) + " " + scaleName(g.scale);
+      text(wx + ww - 16 - int(key.size()) * 28 * 24 / 32, wy + 10, 420, key, 28, g.keySet ? dim : line);
+    }
+    if (g.lifeblood) { box(wx + ww - 128, wy + wh - 50, 112, 36, 0x3fd9d0); centre(wx + ww - 128, wy + wh - 48, 112, "LB", 30, ink); }
+    if (g.loading && !t.peaks.empty()) centre(wx, wy + wh / 2 - 40, ww, "LOADING", 56, accent);
+
+    // ---- the parameters: two rows of five bars
+    if (!popup)
+      for (int p = 0; p < GranolaParams; ++p) {
+        const int x = 24 + (p % 5) * 198, y = 462 + (p / 5) * 148, w = 188, h = 138;
+        const bool on = g.param == p;
+        box(x, y, w, h, on ? 0x2a2214 : panel);
+        if (on) frame(x, y, w, h, 5, accent);
+        text(x + 12, y + 10, w - 24, granolaParamName(p), 28, on ? accent : dim);
+        const float base = t.value[size_t(p)], now = p == GPosition ? live[GPosition] : live[size_t(p)];
+        const bool centred = p == GTone || p == GScan;
+        const int bx = x + 12, by = y + 64, bw = w - 24, bh = 22;
+        box(bx, by, bw, bh, line);
+        const float shown = p == GPosition ? now : base;
+        if (centred) box(bx + bw / 2 + std::min(0.f, (shown - .5f) * bw), by, std::max(4.f, std::fabs(shown - .5f) * bw), bh, on ? accent : 0x9a8a6a);
+        else box(bx, by, std::max(4.f, shown * bw), bh, on ? accent : 0x9a8a6a);
+        if (centred) box(bx + bw / 2 - 1, by - 6, 3, bh + 12, dim);
+        // An LFO moving it: a bright marker riding on the bar, and a small wave by the name.
+        bool moved = false;
+        for (const auto &l : t.lfo) moved |= l.shape != GLfoOff && l.target == p;
+        if (moved) {
+          box(bx + now * bw - 3, by - 8, 6, bh + 16, bright);
+          for (int i = 0; i < 28; ++i) box(x + w - 46 + i, y + 26 + 7 * std::sin(i * .45f), 2, 3, bright);
+        }
+        const std::string value = granolaParamValue(p, p == GPosition ? now : base);
+        text(x + 12, y + 96, w - 24, value, 28, on ? bright : dim);
+      }
+  }
+popups:
+  // Value popups sit over the parameters, never over the waveform: the name, then the value large.
+  if (popup) {
+    const bool detail = e.noticeDetailSerial == e.noticeSerial && !e.noticeDetail.empty();
+    const int y = e.page == Page::GranolaTrack ? 462 : 470, h = e.page == Page::GranolaTrack ? 286 : 280;
+    box(24, y, 976, h, accent);
+    box(30, y + 6, 964, h - 12, 0x14110c);
+    if (detail) { text(60, y + 24, 900, e.notice, 40, dim); text(60, y + 90, 900, e.noticeDetail, 110, bright); }
+    else centre(24, y + h / 2 - 40, 976, e.notice, 64, bright);
+  }
+}
+} // namespace amalthea

@@ -23,7 +23,7 @@ int main(){
    require(modifierText({2,ModifierType::Offset})=="+02"&&modifierText({-5,ModifierType::Transpose})=="T-5"&&modifierText({12,ModifierType::Transpose})=="T+12","offset and transpose texts");}
   // Older sessions: their default +00 cells load empty, other offsets stay offsets.
   {Project p=blankProject();p.tracks[0].steps[3].modifier={5,ModifierType::Offset};p.tracks[0].steps[4].modifier={0,ModifierType::Offset};
-   auto b=encodeProject(p);require(b[4]==33,"sessions are AMAL33");
+   auto b=encodeProject(p);require(b[4]==35,"sessions are AMAL35");
    for(auto&t:p.tracks)for(auto&s:t.steps)if(s.modifier.type==ModifierType::None)s.modifier.type=ModifierType::Offset;   // as AMAL24 wrote them
    auto old=twelveSlotBytes(encodeProject(p));old[4]=24;auto c=crc(old,12);for(int j=0;j<4;j++)old[8+j]=(c>>(8*j))&255;
    Project q;std::string err;require(decodeProject(q,old,err),"AMAL24 still loads");

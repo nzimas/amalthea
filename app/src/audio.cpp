@@ -150,6 +150,49 @@ struct Audio::Impl {
   // FX LENGTH: the effect a FX row triggered keeps its slot for that many FX-column
   // steps; empty rows inside it keep it running, a new effect replaces it.
   std::array<std::array<Effect,2>,Tracks> heldFx{};
+  // FX LFO: started by a FX step with an LFO (its condition met), it moves its targets around the
+  // settings the effect started with, for as long as the effect holds its slot (LENGTH).
+  struct FxLfoRun {
+    bool on=false;FxLfo lfo{};Effect effect{};InsertSettings base{};
+    std::array<FxLfoTarget,MaxLfoTargets> target{};int targets=0;
+    float phase=0,held=0;uint32_t seed=0x6d2b79f5u;int blocks=0;
+  };
+  std::array<std::array<FxLfoRun,2>,Tracks> fxLfo{};
+  static constexpr int FxLfoBlocks=20;   // settings re-applied every 20 blocks (about 15 ms; PERFORMANCE mode: 20 ms)
+  void startFxLfo(int t,int slot,const Effect &f){
+    auto &run=fxLfo[t][slot];run.on=false;
+    if(f.lfo.shape==LfoOff||f.type==FxType::None||f.type==FxType::Random)return;
+    const auto &insert=inserts[t][slot];
+    run.effect=insert.setting();run.base=insert.currentSettings();run.lfo=f.lfo;
+    run.targets=fxLfoTargets(run.effect.type,run.base,run.lfo,run.target);
+    if(!run.targets)return;
+    // (Free-running: the phase goes on from wherever this slot's LFO is; a step opens a window onto it.)
+    run.on=true;run.blocks=FxLfoBlocks;   // (applied at once)
+  }
+  // Each block: the oscillator moves on; every FxLfoBlocks, the moved settings go to the insert.
+  void runFxLfo(int t){
+    for(int slot=0;slot<2;slot++){
+      auto &run=fxLfo[t][slot];
+      if(run.seed==0x6d2b79f5u)run.seed^=uint32_t(t*2+slot+1)*0x9e3779b9u;   // (each slot its own draws)
+      run.phase+=fxLfoHz(run.lfo.rate)*ENG_BLK/44100.f;   // (free-running, on or off)
+      if(run.phase>=1){run.phase-=std::floor(run.phase);run.held=float(randomNext(run.seed)%2001u)/1000.f-1;}
+      if(!run.on)continue;
+      auto &insert=inserts[t][slot];
+      if(insert.setting().type!=run.effect.type){run.on=false;continue;}   // (replaced, or ended)
+      if(++run.blocks<FxLfoBlocks)continue;
+      run.blocks=0;
+      const float v=fxLfoValue(run.lfo.shape,run.phase,run.held)*run.lfo.depth;   // (+-100 at full depth: end to end)
+      Effect e=run.effect,be=run.effect;InsertSettings s=run.base,bs=run.base;bool mix=false;   // (be, bs: read only)
+      for(int k=0;k<run.targets;k++){
+        const auto &g=run.target[size_t(k)];
+        if(g.module<0){e.value=uint8_t(std::clamp(int(std::lround(run.effect.value+v)),0,100));mix=true;continue;}
+        const int base=insertParameter(be,bs,g.field,g.module);
+        insertParameter(e,s,g.field,g.module)=uint8_t(std::clamp(int(std::lround(base+v)),0,100));
+      }
+      insert.setSettings(s);
+      if(mix&&e.value!=insert.setting().value)insert.configure(e,project.bpm);
+    }
+  }
   // TRANSPOSE in effect on each track, per MOD column: set by a MOD row, back to 0 when that
   // column starts a new cycle. The two columns' add up.
   std::array<std::array<int,2>,Tracks> transposition{};
@@ -253,7 +296,7 @@ struct Audio::Impl {
   void resetColumn(int t,int c,uint32_t seed){
     transport[t][c]=Transport{};
     if(c==0){noteLocks[t].fill(Inherit);strikes[t].count=0;arps[t].on=false;}
-    if(c==2||c==3)heldLeft[t][c-2]=0;
+    if(c==2||c==3){heldLeft[t][c-2]=0;fxLfo[t][c-2].on=false;}
     if(modColumn(c)){transposition[t][c-4]=0;if(shuffle[t].owner==c)shuffle[t].on=false;if(arps[t].owner==c)arps[t].on=false;}
     // Equal inherited lanes retain the old track traversal, including random directions.
     amalthea_walk_start(&transport[t][c].walk,seed^(0x9e3779b9u*(t+1)));
@@ -522,8 +565,13 @@ struct Audio::Impl {
       if(trigger){heldFx[t][slot]=f;heldLeft[t][slot]=std::clamp(int(f.length),1,MaxFxLength);}
       if(!auditionMixActive[t]){
         auto &insert=inserts[t][slot];
-        if(trigger){insert.setSettings(tr.inserts[slot]);f=resolveRandom(t,slot,f);if(!device.insertEnabled(f.type))f={};insert.configure(f,project.bpm);}
-        else if(heldLeft[t][slot]<=0&&insert.setting().type!=FxType::None){insert.setSettings(tr.inserts[slot]);insert.configure({},project.bpm);}   // the effect ends; its tail rings out
+        if(trigger){insert.setSettings(tr.inserts[slot]);f=resolveRandom(t,slot,f);if(!device.insertEnabled(f.type))f={};insert.configure(f,project.bpm);startFxLfo(t,slot,f);}
+        else if(heldLeft[t][slot]<=0&&insert.setting().type!=FxType::None){fxLfo[t][slot].on=false;insert.setSettings(tr.inserts[slot]);insert.configure({},project.bpm);}   // the effect ends; its tail rings out
+        else if(heldLeft[t][slot]>0&&heldFx[t][slot].random&&heldFx[t][slot].randomEveryStep&&insert.setting().type==heldFx[t][slot].type){
+          // RANDOM, EVERY STEP: a new parameter set on each step the effect holds (the LFO moves around it).
+          resolveRandom(t,slot,heldFx[t][slot]);
+          if(fxLfo[t][slot].on)fxLfo[t][slot].base=insert.currentSettings();
+        }
       }
     }
   }
@@ -660,6 +708,10 @@ struct Audio::Impl {
         }else from=noteStep(tr.steps[shuffleRow(t,shuffleSource(run.recipe,run.k,run.window,run.chop))],cycle);
         s.note=from.note;s.condition=from.condition;s.length=from.length;s.locks=from.locks;
       }
+      // ARP: every NOTE step it spans brings the pan / volume / sends its row sets (those it leaves
+      // empty keep theirs), so a 16-step arpeggio can move through 16 rows of them.
+      if(arps[t].on&&conditionMatches(s.condition,cycle))
+        for(int k=0;k<NoteParameters;k++)if(s.locks[k]!=Inherit)noteLocks[t][k]=s.locks[k];
       if (!conditionMatches(s.condition, cycle))
         return;
       if (s.note == -2) {
@@ -900,7 +952,7 @@ struct Audio::Impl {
         if(lane.remaining<=0){advanceColumn(tr,c,stats);if(c==0)noteDue[tr]=true;}
         lane.remaining-=ENG_BLK;
       }
-      for(int tr=0;tr<Tracks;tr++){if(noteDue[tr])triggerNote(tr,stats);playStrikes(tr,stats);playArp(tr,stats);}
+      for(int tr=0;tr<Tracks;tr++){if(noteDue[tr])triggerNote(tr,stats);playStrikes(tr,stats);playArp(tr,stats);runFxLfo(tr);}
     }
     std::fill(std::begin(block), std::end(block), 0.f);
     std::array<float, Tracks> peak{};

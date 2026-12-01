@@ -75,7 +75,7 @@ struct SlotDSP {
 struct FxAudio::Impl {
  std::unique_ptr<AudioProbe> probe;
  AudioStats&stats;std::atomic<bool> enabled{false},alive{true};std::thread usb;
- std::atomic<StudioRecorder*> recorder{nullptr};float netIn[512]{},rackOut[6][512]{};bool lastRunning=false;
+ std::atomic<StudioRecorder*> recorder{nullptr};std::atomic<FxTrackSource*> source{nullptr};float netIn[512]{},rackOut[6][512]{};bool lastRunning=false;
  std::array<std::array<float,12>,Ring> ring{};std::atomic<uint64_t> written{0},consumed{0};
  std::atomic<bool> resetRequested{false};OutputLimiter limiter;SincTable sinc;uint64_t validFrom=0;   // (taps before it, from before a reset, read silence)
  std::atomic<int> inputRate{44100},inputChannels{6};double read=0,drift=0;bool primed=false;float inputGain=0;std::array<float,12> lastInput{};
@@ -201,8 +201,10 @@ struct FxAudio::Impl {
   graph.dsp=m.netDsp;graph.sort();
  }
  void renderNetwork(float (*lanes)[512],int count,float*out,int frames,int bpm){
-  bool stereo=stats.usbState.load()==4;
-  float in[512],peakIn=0;bool tracksIn=!stereo&&count>1;
+  // A local source (GRANOLA) sends six stereo tracks, placed already: no FM1 pans, no mirrored stage.
+  const bool local=source.load(std::memory_order_acquire)!=nullptr;
+  bool stereo=!local&&stats.usbState.load()==4;
+  float in[512],peakIn=0;bool tracksIn=local||(!stereo&&count>1);
   // Separate FM1 tracks: each at unity and placed where the FM1 pans it, with the FM1's own
   // mixer law (cos / sin, 0.707 at the centre), so the dry sum is the FM1's own mix bus.
   // The FM1's stems are taken before its pan; it reports each track's pan as CC 10
@@ -210,7 +212,7 @@ struct FxAudio::Impl {
   // their sum is the stereo IN.
   std::fill(&trackIn[0][0],&trackIn[0][0]+LifebloodTracks*512,0.f);
   std::array<float,LifebloodTracks> pl0{},pr0{},pl1{},pr1{};
-  if(tracksIn)for(int c=0;c<count&&c<LifebloodTracks;c++){
+  if(tracksIn&&!local)for(int c=0;c<count&&c<LifebloodTracks;c++){
    int v=stats.usbPan[c].load(std::memory_order_relaxed);float target=v<0?.5f:midiPanPosition(v);
    float from=panNow[c];panNow[c]=target>from?std::min(target,from+frames/2205.f):std::max(target,from-frames/2205.f);
    pl0[c]=std::cos(from*1.5707963f);pr0[c]=std::sin(from*1.5707963f);pl1[c]=std::cos(panNow[c]*1.5707963f);pr1[c]=std::sin(panNow[c]*1.5707963f);
@@ -218,6 +220,7 @@ struct FxAudio::Impl {
   for(int i=0;i<frames;i++){
    float l=0,r=0,k=float(i+1)/frames;
    if(!tracksIn){l=lanes[0][i*2];r=lanes[0][i*2+1];}
+   else if(local)for(int c=0;c<count&&c<LifebloodTracks;c++){float tl=lanes[c][i*2],tr=lanes[c][i*2+1];trackIn[c][i*2]=tl;trackIn[c][i*2+1]=tr;l+=tl;r+=tr;}
    else for(int c=0;c<count&&c<LifebloodTracks;c++){
     float x=lanes[c][i*2],tl=x*(pl0[c]+(pl1[c]-pl0[c])*k),tr=x*(pr0[c]+(pr1[c]-pr0[c])*k);
     trackIn[c][i*2]=tl;trackIn[c][i*2+1]=tr;l+=tl;r+=tr;
@@ -227,7 +230,7 @@ struct FxAudio::Impl {
   // The mirrored output stage: messages reached by the read, each 32-frame chunk; the sends glide
   // over a chunk (as the FM1's over its block), the returns' ducking over a few.
   std::array<std::array<int32_t,3>,16> duckChunk{};int chunks=(frames+BigornaMasterBlock-1)/BigornaMasterBlock;
-  if(!tracksIn)mirrorOn=false;
+  if(!tracksIn||local)mirrorOn=false;
   for(int c=0;c<chunks;c++){
    int i0=c*BigornaMasterBlock,i1=std::min(frames,i0+BigornaMasterBlock);mirrorDrain(readAt[i0]);
    for(int t=0;t<LifebloodTracks;t++)for(int k=0;k<3;k++){float a=sendNow[t*3+k],b=sendTarget[t*3+k];
@@ -246,7 +249,7 @@ struct FxAudio::Impl {
   // Which tracks are sounding: any sample above -70 dBFS within the last 30 seconds.
   uint8_t heard=0;
   for(int c=0;c<LifebloodTracks;c++){
-   float p=0;if(tracksIn&&c<count)for(int i=0;i<frames;i++)p=std::max(p,std::abs(lanes[c][i*2]));
+   float p=0;if(tracksIn&&c<count)for(int i=0;i<frames;i++)p=std::max(p,std::max(std::abs(lanes[c][i*2]),local?std::abs(lanes[c][i*2+1]):0.f));
    if(p>.0003f)silentFor[c]=0;else silentFor[c]=std::min<int64_t>(silentFor[c]+frames,int64_t(1)<<40);
    if(tracksIn&&c<count&&silentFor[c]<44100LL*30)heard|=uint8_t(1u<<c);
   }
@@ -413,7 +416,7 @@ struct FxAudio::Impl {
    health();double check=nowSeconds();
    if(check>=nextCounter){nextCounter=check+.1;auto a=stats.usbUnderruns.load(),b=stats.usbOverruns.load(),c=stats.overruns.load();
     if(a!=previousStarvation||b!=previousOverflow||c!=previousOutput){record("counter_change");previousStarvation=a;previousOverflow=b;previousOutput=c;}}
-   if(!enabled){if(pcm){nextHealth=0;health();close();}lastCapture=0;port.poll(false,nowSeconds());stats.usbPort=port.state;diagnostic("FX appliance inactive; capture closed");std::this_thread::sleep_for(std::chrono::milliseconds(40));continue;}
+   if(!enabled||source.load()){if(pcm){nextHealth=0;health();close();}lastCapture=0;port.poll(false,nowSeconds());stats.usbPort=port.state;diagnostic("FX appliance inactive; capture closed");std::this_thread::sleep_for(std::chrono::milliseconds(40));continue;}
    double leaseTime=nowSeconds();
    if(leaseTime>=nextLease){nextLease=leaseTime+.25;int pid=0;std::ifstream lease("/tmp/amalthea-packet-transition.pid");lease>>pid;
     packetLease=pid>0&&(kill(pid,0)==0||errno==EPERM);
@@ -504,14 +507,16 @@ struct FxAudio::Impl {
   if(!primed&&available-consumed.load()>=PrimeFrames){read=consumed.load();primed=true;}
   auto epoch=clockEpoch.load();if(epoch!=lastEpoch){lastEpoch=epoch;nativeTransportRestart();lastTicks=clockTicks.load();current.fill(-1);phase.fill(0);for(int k=0;k<12;k++)amalthea_walk_start(&walks[k],rack.seed+k);}
   auto ticks=clockTicks.load();uint64_t delta=ticks>=lastTicks?ticks-lastTicks:0;lastTicks=ticks;
-  bool external=stats.usbClock.load();bool running=external?stats.usbRunning.load():rack.running;float bpm=external?stats.usbBpm.load():float(rack.tempo);if(bpm<30||bpm>300)bpm=rack.tempo;
+  bool external=stats.usbClock.load()&&!source.load(std::memory_order_acquire);bool running=external?stats.usbRunning.load():rack.running;float bpm=external?stats.usbBpm.load():float(rack.tempo);if(bpm<30||bpm>300)bpm=rack.tempo;
   double pulses=external?double(delta):double(frames)*rack.tempo*24/(60*44100);
   double fill=double(available)-read;stats.usbFill=std::max(0,int(fill));
   if(primed)drift+=(std::clamp((fill-TargetFrames)*.000002,-.002,.002)-drift)*.005;
   double ratio=double(inputRate.load())/44100*(1+drift);
   float lanes[6][512]{};std::fill(out,out+frames*2,0);
   int rate=inputRate.load();sinc.build(rate>44100?44100.0/rate*.96:1.0);
-  for(int i=0;i<frames;i++){
+  auto*local=source.load(std::memory_order_acquire);
+  if(local){local->tracks(lanes,frames);count=6;read=double(available);primed=false;for(int i=0;i<frames;i++)readAt[i]=uint64_t(read);}
+  else for(int i=0;i<frames;i++){
    readAt[i]=uint64_t(read);
    if(primed&&uint64_t(read)+SincHalf<available){auto index=uint64_t(read);float h[SincTaps];sinc.taps(read-double(index),h);
     inputGain=std::min(1.f,inputGain+1.f/128);
@@ -604,4 +609,5 @@ void FxAudio::inputDiscontinuity(){impl->resetRequested=true;}
 void FxAudio::midi(uint8_t b,double seconds){impl->byte(b,seconds);}
 bool FxAudio::mirroring()const{return impl->mirrorOn;}
 void FxAudio::setRecorder(StudioRecorder*r){impl->recorder.store(r,std::memory_order_release);}
+void FxAudio::setSource(FxTrackSource*s){if(s!=impl->source.load())impl->resetRequested=true;impl->source.store(s,std::memory_order_release);}
 }

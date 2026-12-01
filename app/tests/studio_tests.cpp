@@ -162,9 +162,12 @@ int main() {
 
   // ---- Controls.
   {
-    Editor e; e.page = Page::Appliances; e.applianceItem = 2;
-    e.action(Action::Right); check(e.applianceItem == 3, "STUDIO is beside LIFEBLOOD");
-    e.action(Action::Up); check(e.applianceItem == 1, "FX RACK above it");
+    Editor e; e.page = Page::Appliances; e.applianceItem = 0;
+    e.action(Action::Down); check(e.applianceItem == 3, "STUDIO is below TRACKER");
+    e.action(Action::Right); check(e.applianceItem == 4, "HARVESTER beside it");
+    e.action(Action::Right); check(e.applianceItem == 5, "GRANOLA ends the bottom row");
+    e.action(Action::Right); check(e.applianceItem == 3, "the bottom row wraps");
+    e.action(Action::Up); check(e.applianceItem == 0, "TRACKER above it");
     e.action(Action::Down); check(e.applianceItem == 3, "back to STUDIO");
     e.action(Action::Enter); check(e.page == Page::StudioTakes && e.studio && e.studio->request == StudioState::Refresh, "Enter opens STUDIO on its takes");
     e.studio->request = 0;

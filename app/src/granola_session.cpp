@@ -1,0 +1,109 @@
+// GRANOLA's session files (granola.hpp). Plain text, one fact a line, written to a temporary file
+// and renamed into place, so a session on the card is always whole.
+#include "granola.hpp"
+#include "lifeblood.hpp"
+#include <algorithm>
+#include <cctype>
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <sstream>
+namespace amalthea {
+namespace {
+constexpr const char *Magic = "AMALTHEA GRANOLA 1";
+void writeSound(std::ostream &o, const GranolaSound &s) {
+  for (float v : s.value) o << v << ' ';
+  o << s.tune << ' ' << s.fine << ' ' << s.pan << ' ' << s.width << ' ' << s.ring << ' ' << s.bright << ' ' << s.delay << ' ' << s.reverb;
+  for (auto &l : s.lfo) o << ' ' << int(l.shape) << ' ' << int(l.target) << ' ' << l.rate << ' ' << l.depth << ' ' << l.phase;
+}
+bool readSound(std::istream &in, GranolaSound &s) {
+  GranolaSound r;
+  for (auto &v : r.value) { in >> v; v = std::clamp(v, 0.f, 1.f); }
+  in >> r.tune >> r.fine >> r.pan >> r.width >> r.ring >> r.bright >> r.delay >> r.reverb;
+  for (auto &l : r.lfo) { int shape = 0, target = 0; in >> shape >> target >> l.rate >> l.depth >> l.phase; l.shape = uint8_t(std::clamp(shape, 0, GranolaLfoShapes - 1)); l.target = uint8_t(std::clamp(target, 0, GranolaParams - 1)); }
+  if (!in) return false;
+  r.tune = std::clamp(r.tune, -24, 24); r.fine = std::clamp(r.fine, -50, 50);
+  r.pan = std::clamp(r.pan, -1.f, 1.f);
+  for (float *v : {&r.width, &r.ring, &r.bright, &r.delay, &r.reverb}) *v = std::clamp(*v, 0.f, 1.f);
+  s = r;
+  return true;
+}
+} // namespace
+
+std::string granolaSessionPath(const std::string &root, int slot) { char b[32]; std::snprintf(b, sizeof b, "/slot-%02d.granola", slot + 1); return root + b; }
+std::string granolaNetworkPath(const std::string &root, int slot) { char b[32]; std::snprintf(b, sizeof b, "/slot-%02d.lifeblood", slot + 1); return root + b; }
+
+bool saveGranola(const GranolaState &g, const LifebloodSession &network, const std::string &root, int slot, std::string &error) {
+  std::error_code ec;
+  std::filesystem::create_directories(root, ec);
+  if (!saveLifeblood(network, granolaNetworkPath(root, slot), error)) return false;
+  const auto path = granolaSessionPath(root, slot), next = path + ".next";
+  {
+    std::ofstream o(next, std::ios::trunc);
+    o.precision(7);
+    o << Magic << '\n' << "key " << g.root << ' ' << g.scale << ' ' << int(g.keySet) << '\n' << "lifeblood " << int(g.lifeblood) << '\n';
+    const auto &x = g.fx;
+    o << "fx " << x.delayTime << ' ' << x.delayFeedback << ' ' << x.delayTone << ' ' << x.delayLevel << ' ' << x.reverbDecay << ' ' << x.reverbPredelay
+      << ' ' << x.reverbWidth << ' ' << x.reverbLow << ' ' << x.reverbHigh << ' ' << x.reverbLevel << '\n';
+    for (int t = 0; t < GranolaTracks; ++t) {
+      o << "track " << t << ' ';writeSound(o, g.track[size_t(t)]);o << '\n';
+      o << "sample " << t << ' ' << g.track[size_t(t)].path << '\n';
+    }
+    for (int k = 0; k < GranolaSnapshots; ++k) {
+      if (!g.stored[size_t(k)]) continue;
+      for (int t = 0; t < GranolaTracks; ++t) { o << "snapshot " << k << ' ' << t << ' '; writeSound(o, g.snapshots[size_t(k)][size_t(t)]); o << '\n'; }
+    }
+    o << "end\n";
+    o.flush();
+    if (!o) { error = "CANNOT WRITE THE SESSION"; return false; }
+  }
+  std::filesystem::rename(next, path, ec);
+  if (ec) { error = "CANNOT WRITE THE SESSION"; return false; }
+  return true;
+}
+
+bool loadGranola(GranolaState &g, LifebloodSession &network, const std::string &root, int slot, std::string &error) {
+  std::ifstream in(granolaSessionPath(root, slot));
+  if (!in) { error = "EMPTY SESSION SLOT"; return false; }
+  std::string line;
+  if (!std::getline(in, line) || line != Magic) { error = "DAMAGED SESSION"; return false; }
+  GranolaState r;bool ended = false;
+  while (std::getline(in, line)) {
+    std::istringstream l(line);std::string word;l >> word;
+    if (word == "end") { ended = true; break; }
+    if (word == "key") { int set = 0; l >> r.root >> r.scale >> set; r.root = ((r.root % 12) + 12) % 12; r.scale = std::clamp(r.scale, 0, Scales - 1); r.keySet = set; }
+    else if (word == "lifeblood") { int on = 0; l >> on; r.lifeblood = on; }
+    else if (word == "fx") { auto &x = r.fx; l >> x.delayTime >> x.delayFeedback >> x.delayTone >> x.delayLevel >> x.reverbDecay >> x.reverbPredelay >> x.reverbWidth >> x.reverbLow >> x.reverbHigh >> x.reverbLevel;
+      for (int *v : {&x.delayTime, &x.delayFeedback, &x.delayTone, &x.delayLevel, &x.reverbDecay, &x.reverbPredelay, &x.reverbWidth, &x.reverbLow, &x.reverbHigh, &x.reverbLevel}) *v = std::clamp(*v, 0, 100); }
+    else if (word == "track") { int t = -1; l >> t; if (t < 0 || t >= GranolaTracks || !readSound(l, r.track[size_t(t)])) { error = "DAMAGED SESSION"; return false; } }
+    else if (word == "sample") { int t = -1; l >> t; if (t < 0 || t >= GranolaTracks) { error = "DAMAGED SESSION"; return false; }
+      std::string path; std::getline(l, path); if (!path.empty() && path[0] == ' ') path.erase(0, 1);
+      auto &tr = r.track[size_t(t)]; tr.path = path;
+      if (!path.empty()) { auto name = std::filesystem::path(path).stem().string(); for (auto &c : name) c = char(std::toupper((unsigned char)c)); tr.name = name; } }
+    else if (word == "snapshot") { int k = -1, t = -1; l >> k >> t;
+      if (k < 0 || k >= GranolaSnapshots || t < 0 || t >= GranolaTracks || !readSound(l, r.snapshots[size_t(k)][size_t(t)])) { error = "DAMAGED SESSION"; return false; }
+      r.stored[size_t(k)] = true; }
+  }
+  if (!ended) { error = "DAMAGED SESSION"; return false; }
+  LifebloodSession net;
+  if (std::filesystem::exists(granolaNetworkPath(root, slot)) && !loadLifeblood(net, granolaNetworkPath(root, slot), error)) return false;
+  // What the session holds replaces the work; the screens' places and the shelves stay.
+  g.track = r.track;
+  for (auto &t : g.track) { t.peaks.clear(); t.seconds = 0; }
+  g.root = r.root; g.scale = r.scale; g.keySet = r.keySet; g.lifeblood = r.lifeblood; g.fx = r.fx;
+  g.snapshots = r.snapshots; g.stored = r.stored; g.activeSnapshot = -1;
+  network = net;
+  return true;
+}
+
+std::array<uint8_t, GranolaSessionSlots> scanGranola(const std::string &root) {
+  std::array<uint8_t, GranolaSessionSlots> state{};
+  for (int k = 0; k < GranolaSessionSlots; ++k) {
+    std::ifstream in(granolaSessionPath(root, k));
+    if (!in) continue;
+    std::string line;
+    state[size_t(k)] = std::getline(in, line) && line == Magic ? 1 : 2;
+  }
+  return state;
+}
+} // namespace amalthea

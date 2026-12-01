@@ -86,6 +86,35 @@ int main(){
    // A condition: cycle 2 plays the note as written.
    p=major();p.tracks[0].steps[0].note=60;p.tracks[0].steps[0].modifier=cell(ModifierType::Arp);eventCondition(p.tracks[0].steps[0],4)={1,2};h=hits(p,32);
    require(h.size()==9&&h[8].step==16&&h[8].note==60,"its condition not met: the note alone");}
+  // ARP spans its LENGTH: the pan, volume and sends of every row it spans play, note or not.
+  {Project p=major();auto &t=p.tracks[0];t.steps[0].note=60;auto m=cell(ModifierType::Arp);m.arp[ArpSetLength]=8;t.steps[0].modifier=m;
+   t.steps[3].locks[NotePan]=0;t.steps[5].locks[NotePan]=100;   // empty rows: hard left, then hard right
+   Audio a;a.submit(p,true);std::vector<float> x(32*2);std::array<double,16> left{},right{};
+   for(int guard=0;guard<800000;guard++){a.render(x.data(),32);int step=int(a.stats.advances[0].load())-1;if(step>=8)break;if(step<0)continue;
+     for(int i=0;i<32;i++){left[size_t(step)]+=x[size_t(2*i)]*x[size_t(2*i)];right[size_t(step)]+=x[size_t(2*i+1)]*x[size_t(2*i+1)];}}
+   require(left[1]>0&&right[1]>0&&std::abs(left[1]-right[1])<.2*(left[1]+right[1]),"before: the note's own pan (centre)");
+   require(left[4]>20*right[4],"row 4 of the arpeggio: hard left, from its row");
+   require(right[6]>20*left[6],"row 6: hard right, from its row");
+   auto rows=arpRows(t);require(rows[0]&&rows[7]&&!rows[8],"an ARP spans its LENGTH in NOTE rows");
+   // Nothing on the rows it spans: every step repeats the values of the note that started it.
+   {Project q=major();auto &u=q.tracks[0];u.steps[0].note=60;u.steps[0].modifier=m;u.steps[0].locks[NotePan]=0;
+    Audio b;b.submit(q,true);std::array<double,16> l{},r{};
+    for(int guard=0;guard<800000;guard++){b.render(x.data(),32);int step=int(b.stats.advances[0].load())-1;if(step>=8)break;if(step<0)continue;
+      for(int i=0;i<32;i++){l[size_t(step)]+=x[size_t(2*i)]*x[size_t(2*i)];r[size_t(step)]+=x[size_t(2*i+1)]*x[size_t(2*i+1)];}}
+    for(int k=0;k<8;k++)require(l[size_t(k)]>0&&l[size_t(k)]>20*r[size_t(k)],"no values on its rows: the starting note's pan on every step");}
+   m.arp[ArpSetLength]=20;t.steps[12].modifier=m;rows=arpRows(t);int on=0;for(bool b:rows)on+=b;require(on==16,"a long one wraps round the column");}
+  // Drawing NOTE with its parameters (Shift + hold X), or one parameter over the column: the rows an
+  // ARP spans get pan, volume and sends too.
+  {Editor e;e.project=major();auto &t=e.project.tracks[0];auto m=cell(ModifierType::Arp);m.arp[ArpSetLength]=16;t.steps[0].modifier=m;
+   e.column=0;e.density[0][0]=25;e.action(Action::ShiftDown);e.action(Action::RandomizeColumn);e.action(Action::ShiftUp);
+   int empty=0,drawn=0;for(int r=0;r<16;r++)if(t.steps[r].note<0){empty++;drawn+=t.steps[r].locks[NotePan]!=Inherit&&t.steps[r].locks[NoteVolume]!=Inherit;}
+   require(empty>0&&drawn==empty,"Shift + hold X on NOTE: every row under the ARP gets its pan and volume");
+   Editor w;w.project=major();auto &u=w.project.tracks[0];u.steps[0].note=60;u.steps[0].modifier=m;
+   w.column=0;w.row=0;w.action(Action::Enter);w.eventTab=2+NotePan;w.eventField=0;w.action(Action::ShiftDown);w.action(Action::RandomizeColumn);w.action(Action::ShiftUp);
+   int set=0;for(int r=0;r<16;r++)set+=u.steps[r].locks[NotePan]!=Inherit;require(set==16,"one parameter over the column: the ARP's rows too");
+   Editor plain;plain.project=major();auto &v=plain.project.tracks[0];v.steps[0].note=60;
+   plain.column=0;plain.row=0;plain.action(Action::Enter);plain.eventTab=2+NotePan;plain.eventField=0;plain.action(Action::ShiftDown);plain.action(Action::RandomizeColumn);plain.action(Action::ShiftUp);
+   set=0;for(int r=0;r<16;r++)set+=v.steps[r].locks[NotePan]!=Inherit;require(set==1,"without an ARP: only rows that hold a note");}
   // Every step view's CONDITION gets the value overlay (here a NOTE lock tab).
   {Editor e;e.project=major();e.column=0;e.row=0;e.action(Action::Enter);e.eventTab=2;e.eventField=e.fieldCount()-1;
    require(e.conditionField(),"a lock tab's CONDITION");e.action(Action::Up);
@@ -122,7 +151,7 @@ int main(){
    require(arp.arpMode==ArpUpDown&&arp.arp[ArpSetRate]==7&&arp.arp[ArpSetLength]==6&&arp.arp[ArpSetBass]==2,"ARP committed");
    Project q;std::string err;require(decodeProject(q,encodeProject(e.project),err),"AMAL32 round trip");
    require(q.tracks[0].steps[1].modifier==chord&&q.tracks[0].steps[2].modifier==arp,"CHORD and ARP cells round trip");
-   auto b=encodeProject(e.project);auto bad=b;bad[bad.size()-1-(Tracks*3+4+2+5)]=1;legacyCrc(bad);require(!decodeProject(q,bad,err),"BASS 1 is refused");   // (the empty MOD 2 column and REPEATS, one cell, follow)
+   auto b=encodeProject(e.project);auto bad=b;bad[bad.size()-1-(Tracks*3+4+2+2+2+5)]=1;legacyCrc(bad);require(!decodeProject(q,bad,err),"BASS 1 is refused");   // (the empty MOD 2 column, REPEATS and FX LFOs follow)
    // Hold X on a setting draws it alone.
    e.action(Action::Enter);e.action(Action::NextTrack);auto before=e.pending.modifier;for(int i=0;i<6;i++)e.randomizeEventParameter(false);
    auto now=e.pending.modifier;now.arp[ArpSetRate]=before.arp[ArpSetRate];require(now==before,"hold X: the selected setting only");e.action(Action::Cancel);}

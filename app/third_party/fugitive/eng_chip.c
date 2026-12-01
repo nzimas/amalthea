@@ -18,7 +18,7 @@ enum {
     CHIP_P_ATT, CHIP_P_DEC, CHIP_P_SUS, CHIP_P_REL, CHIP_P_CUT, CHIP_P_RES, CHIP_P_FENV,
     CHIP_P_CRUSH, CHIP_P_DECIM, CHIP_P_PLAYMODE, CHIP_P_GLIDE, CHIP_P_VOL, CHIP_NPAR
 };
-enum { CHIP_PULSE, CHIP_SID, CHIP_NOISE, CHIP_FM, CHIP_SUPER, CHIP_ZAP, CHIP_ARPCHORD, CHIP_DRUM };
+enum { CHIP_PULSE, CHIP_SID, CHIP_NOISE, CHIP_FM, CHIP_SUPER, CHIP_ZAP, CHIP_ARPCHORD, CHIP_DRUM, CHIP_SUPERSAW };   /* (Amalthea: + SUPER SAW) */
 enum { CHIP_IDLE, CHIP_ATT, CHIP_DEC, CHIP_SUS, CHIP_REL };
 enum { CHIP_ALWAYS, CHIP_OVERLAP, CHIP_LEGATO };
 
@@ -28,7 +28,7 @@ enum { CHIP_ALWAYS, CHIP_OVERLAP, CHIP_LEGATO };
 #define CHIP_NHELD 8                     /* the SDK's kMaxHeldNotes */
 
 static const eng_par_t CHIP_PAR[CHIP_NPAR] = {
-    {"MODEL", 0, 458752, 0, 0, 1, 0, 20},                  /* 0: 0 .. 7 */
+    {"MODEL", 0, 524288, 0, 0, 1, 0, 20},                  /* 0: 0 .. 8 (Amalthea: 8 SUPER SAW) */
     {"TUNE", -1572864, 1572864, 0, 0, 0, 0, 21},           /* 1: -24 .. 24 semitones */
     {"FINE", -6553600, 6553600, 0, 0, 0, 0, 22},           /* 2: -100 .. 100 cents */
     {"DUTY / SHAPE", 0, 65536, 22938, 0, 0, 0, 23},        /* 3: 0 .. 1, 0.35 */
@@ -67,7 +67,7 @@ static const eng_macro_t CHIP_MACRO[6] = {
 };
 
 static const char *const CHIP_E_MODEL[] = {"2A03 PULSE", "SID SAW/TRI", "NOISE / LFSR", "FM BELL",
-                                           "SUPER SQUARE", "ZAP / LASER", "ARP CHORD", "CHIP DRUM", 0};
+                                           "SUPER SQUARE", "ZAP / LASER", "ARP CHORD", "CHIP DRUM", "SUPER SAW", 0};
 static const char *const CHIP_E_ARP[] = {"OFF", "OCTAVE", "FIFTH", "MAJOR", "MINOR", "SUS4", "MAJ7", "MIN7", 0};
 static const char *const CHIP_E_MODE[] = {"ALWAYS", "OVERLAP", "LEGATO", 0};
 static const char *const *const CHIP_ENUMS[CHIP_NPAR] = {
@@ -218,7 +218,7 @@ static void chip_cook(void *ckp, const int32_t *val)
     uint32_t sp, s8;
     int i;
 
-    c->model = (uint8_t)clampi((val[CHIP_P_MODEL] + 32768) >> 16, 0, 7);
+    c->model = (uint8_t)clampi((val[CHIP_P_MODEL] + 32768) >> 16, 0, 8);
     c->base16 = clampi(chip_round16(val[CHIP_P_TUNE]), -32, 32) * 65536;
     x = val[CHIP_P_FINE];
     c->base16 += x >= 0 ? (x + 50) / 100 : -((-x + 50) / 100);
@@ -520,6 +520,18 @@ static int chip_render(void *vp, const void *ckp, int32_t *l, int32_t *r)
             p2 = (ph2 < duty ? 32768 : -32768) + chip_blep(ph2, inc2, rdt2) - chip_blep(ph2 - duty, inc2, rdt2);
             p3 = (ph3 < duty ? 32768 : -32768) + chip_blep(ph3, inc3, rdt3) - chip_blep(ph3 - duty, inc3, rdt3);
             sig = (int32_t)(((int64_t)p1 * 365072220 + (int64_t)(p2 + p3) * 292057776) >> 30);
+            break;
+        }
+        case CHIP_SUPERSAW: {            /* Amalthea: the super square's three detuned voices, as band-limited saws */
+            uint32_t inc2 = (uint32_t)(((uint64_t)inc * c->m2) >> 30), inc3 = (uint32_t)(((uint64_t)inc * c->m3) >> 30);
+            uint32_t rdt2 = (uint32_t)(((uint64_t)v->rdt * c->r2) >> 30), rdt3 = (uint32_t)(((uint64_t)v->rdt * c->r3) >> 30);
+            int32_t s1, s2, s3;
+            ph2 += inc2;
+            ph3 += inc3;
+            s1 = (int32_t)(ph >> 16) - 32768 - chip_blep(ph, inc, v->rdt);
+            s2 = (int32_t)(ph2 >> 16) - 32768 - chip_blep(ph2, inc2, rdt2);
+            s3 = (int32_t)(ph3 >> 16) - 32768 - chip_blep(ph3, inc3, rdt3);
+            sig = (int32_t)(((int64_t)s1 * 365072220 + (int64_t)(s2 + s3) * 292057776) >> 30);
             break;
         }
         case CHIP_DRUM: {

@@ -239,26 +239,27 @@ void drawSystemUI(Canvas &c, const Editor &e) {
   text(162, 54, "AMALTHEA STUDIO", 52, ivory);
   drawBattery(c, X(848), X(60), X(26), e.battery, e.charging, dim);
   box(40, 157, 944, 2, 0x25323a);
-  // Four appliances as cards, two per row: TRACKER, FX RACK / LIFEBLOOD, RECORDER.
-  static const char *names[] = {"TRACKER", "FX RACK", "LIFEBLOOD", "RECORDER"}, *lines[] = {"12-TRACK SYNTH", "USB AUDIO EFFECTS", "EFFECT NETWORKS", "RECORD & MASTER"};
-  const uint32_t accents[] = {cyan, violet, ember, StudioAccent};
-  constexpr int cardW = 462, cardH = 270, gap = 20, top = 196, mark = 190;
-  for (int tile = 0; tile < 4; tile++) {
-    int left = 40 + (tile % 2) * (cardW + gap), y = top + (tile / 2) * (cardH + gap);
+  // Six appliances: TRACKER, FX RACK, LIFEBLOOD above; RECORDER, HARVESTER and GRANOLA below.
+  // Each card is its mark and its name.
+  static const char *names[] = {"TRACKER", "FX RACK", "LIFEBLOOD", "RECORDER", "HARVESTER", "GRANOLA"};
+  const uint32_t accents[] = {cyan, violet, ember, StudioAccent, HarvestAccent, GranolaAccent};
+  constexpr int cardW = 301, cardH = 270, gap = 20, top = 196, mark = 150;
+  for (int tile = 0; tile < 6; tile++) {
+    const int row = tile < 3 ? 0 : 1, column = row ? tile - 3 : tile;
+    const int left = 40 + column * (cardW + gap), y = top + row * (cardH + gap);
     auto accent = accents[tile];
     bool active = e.applianceItem == tile;
     box(left, y, cardW, cardH, active ? accent : 0x25323a);
     box(left + 4, y + 4, cardW - 8, cardH - 8, active ? 0x101a20 : 0x080d11);
-    int mx = left + 24, my = y + (cardH - mark) / 2;
-    if (tile == 3) drawStudioMark(c, X(mx), X(my), X(mark), accent);
+    int mx = left + (cardW - mark) / 2, my = y + 18;
+    if (tile == 5) drawGranolaMark(c, X(mx), X(my), X(mark), accent);
+    else if (tile == 4) drawHarvesterMark(c, X(mx), X(my), X(mark), accent);
+    else if (tile == 3) drawStudioMark(c, X(mx), X(my), X(mark), accent);
     else if (tile == 2) drawLifebloodMark(c, X(mx), X(my), X(mark), accent);
     else drawAmaltheaMark(c, X(mx), X(my), X(mark), accent, tile + 1);
-    // Name and line beside the mark, shrunk to the space left (a glyph is size * 24/32 wide).
-    int tx = mx + mark + 18, tw = left + cardW - 20 - tx;
-    auto fit = [&](const std::string &s, int size) { return std::min(size, tw * 32 / (24 * std::max(1, int(s.size())))); };
-    int ns = fit(names[tile], 46), ls = fit(lines[tile], 24);
-    text(tx, y + cardH / 2 - ns * 44 / 32 + 4, names[tile], ns, ivory);
-    text(tx, y + cardH / 2 + 18, lines[tile], ls, active ? accent : dim);
+    const std::string name = names[tile];
+    const int size = std::min(42, (cardW - 36) * 32 / (24 * int(name.size())));
+    text(left + (cardW - int(name.size()) * size * 24 / 32) / 2, y + cardH - 30 - size * 44 / 32, name, size, active ? ivory : dim);
   }
 }
 } // namespace amalthea

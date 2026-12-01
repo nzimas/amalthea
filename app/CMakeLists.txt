@@ -20,7 +20,7 @@ add_library(amalthea_mbedtls STATIC ${AMALTHEA_MBEDTLS_SOURCES})
 target_include_directories(amalthea_mbedtls PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/third_party/mbedtls/include)
 target_compile_options(amalthea_mbedtls PRIVATE -w)
 set_target_properties(amalthea_mbedtls PROPERTIES POSITION_INDEPENDENT_CODE ON)
-add_library(amalthea_core src/core.cpp src/brand.cpp src/fx_rack.cpp src/fx_audio.cpp src/bigorna_master.c src/persistent_audio_log.cpp src/usb_role.cpp src/usb_audio_out.cpp src/audio_probe.cpp src/fx_ui.cpp src/native_fx.cpp src/lifeblood.cpp src/lifeblood_master.cpp src/performance.cpp src/lifeblood_editor.cpp src/lifeblood_ui.cpp src/ported_inserts.cpp src/discovery_inserts.cpp src/modulation_inserts.cpp src/mi_rings.cpp src/mi_plaits.cpp third_party/smartelectronix/crazyivan/Flanger.cpp third_party/smartelectronix/crazyivan/TriOsc.cpp third_party/smartelectronix/crazyivan/OnePoleLP.cpp third_party/smartelectronix/crazyivan/EnvFollower.cpp src/native_engines.cpp src/device_settings.cpp src/sessions.cpp src/insert_settings.cpp src/nornios_insert.cpp third_party/nornios/BiztortionEngine.cpp src/audio.cpp src/effects.cpp src/lush_reverb.cpp src/tal_reverb.cpp src/track_macros.cpp third_party/cloudseed/DSP/Biquad.cpp third_party/cloudseed/DSP/RandomBuffer.cpp src/motif.c src/melody.cpp src/patches.c src/studio.cpp src/studio_recorder.cpp src/studio_editor.cpp src/studio_ui.cpp src/studio_profile.cpp src/studio_master.cpp src/ble_midi.cpp src/bluetooth.cpp src/wifi.cpp src/updater.cpp)
+add_library(amalthea_core src/core.cpp src/brand.cpp src/fx_rack.cpp src/fx_audio.cpp src/bigorna_master.c src/persistent_audio_log.cpp src/usb_role.cpp src/usb_audio_out.cpp src/audio_probe.cpp src/fx_ui.cpp src/native_fx.cpp src/lifeblood.cpp src/lifeblood_master.cpp src/performance.cpp src/lifeblood_editor.cpp src/lifeblood_ui.cpp src/ported_inserts.cpp src/discovery_inserts.cpp src/modulation_inserts.cpp src/mi_rings.cpp src/mi_plaits.cpp third_party/smartelectronix/crazyivan/Flanger.cpp third_party/smartelectronix/crazyivan/TriOsc.cpp third_party/smartelectronix/crazyivan/OnePoleLP.cpp third_party/smartelectronix/crazyivan/EnvFollower.cpp src/native_engines.cpp src/device_settings.cpp src/sessions.cpp src/insert_settings.cpp src/nornios_insert.cpp third_party/nornios/BiztortionEngine.cpp src/audio.cpp src/effects.cpp src/lush_reverb.cpp src/tal_reverb.cpp src/track_macros.cpp third_party/cloudseed/DSP/Biquad.cpp third_party/cloudseed/DSP/RandomBuffer.cpp src/motif.c src/melody.cpp src/patches.c src/studio.cpp src/studio_recorder.cpp src/studio_editor.cpp src/studio_ui.cpp src/studio_profile.cpp src/studio_master.cpp src/ble_midi.cpp src/bluetooth.cpp src/wifi.cpp src/updater.cpp src/fx_lfo.cpp src/harvest_dsp.cpp src/harvest_net.cpp src/harvest_decode.cpp src/harvest_sources.cpp src/harvester.cpp src/harvest_editor.cpp src/harvest_ui.cpp src/granola.cpp src/granola_dsp.cpp src/granola_editor.cpp src/granola_ui.cpp src/granola_session.cpp)
 add_library(clouds_dsp
  third_party/clouds/clouds/dsp/correlator.cc third_party/clouds/clouds/dsp/granular_processor.cc
  third_party/clouds/clouds/dsp/mu_law.cc third_party/clouds/clouds/resources.cc
@@ -54,6 +54,32 @@ target_include_directories(amalthea_core PUBLIC src third_party/fugitive)
 target_compile_options(amalthea_core PRIVATE -O3 -fno-math-errno -fwrapv -Wno-unused-function)
 find_package(Threads REQUIRED)
 target_link_libraries(amalthea_core PUBLIC Threads::Threads amalthea_mbedtls)
+# HARVESTER: libopus, linked statically (the Brick has none): Homebrew's on the Mac, libopus-dev in the build image.
+find_path(OPUS_INCLUDE opus/opus.h PATHS /opt/homebrew/opt/opus/include /usr/local/opt/opus/include /usr/include NO_DEFAULT_PATH REQUIRED)
+find_library(OPUS_STATIC NAMES libopus.a PATHS /opt/homebrew/opt/opus/lib /usr/local/opt/opus/lib /usr/lib/aarch64-linux-gnu /usr/lib/x86_64-linux-gnu NO_DEFAULT_PATH REQUIRED)
+target_include_directories(amalthea_core PRIVATE ${OPUS_INCLUDE})
+target_link_libraries(amalthea_core PUBLIC ${OPUS_STATIC})
+# HARVESTER on the Brick: the two libraries yt-dlp's loader needs and the Brick lacks (libz from
+# the build image; libutil built here from public glibc calls), embedded in the app and written
+# beside yt-dlp when it is installed from the card.
+if(AMALTHEA_BRICK)
+  set(HARVEST_LIBUTIL ${CMAKE_CURRENT_BINARY_DIR}/libutil.so.1)
+  add_custom_command(OUTPUT ${HARVEST_LIBUTIL}
+    COMMAND ${CMAKE_C_COMPILER} -shared -fPIC -O2 -Wl,-soname,libutil.so.1 -Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/tools/harvester/libutil.map -o ${HARVEST_LIBUTIL} ${CMAKE_CURRENT_SOURCE_DIR}/tools/harvester/libutil.c
+    DEPENDS tools/harvester/libutil.c tools/harvester/libutil.map)
+  find_file(HARVEST_LIBZ libz.so.1 PATHS /lib/aarch64-linux-gnu /usr/lib/aarch64-linux-gnu NO_DEFAULT_PATH REQUIRED)
+  set(HARVEST_HELPERS ${CMAKE_CURRENT_BINARY_DIR}/harvest_helpers.cpp)
+  add_custom_command(OUTPUT ${HARVEST_HELPERS}
+    COMMAND ${CMAKE_COMMAND} -DOUT=${HARVEST_HELPERS} "-DINPUTS=libz.so.1=${HARVEST_LIBZ}\;libutil.so.1=${HARVEST_LIBUTIL}" -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/harvester/embed.cmake
+    DEPENDS ${HARVEST_LIBUTIL} tools/harvester/embed.cmake)
+  target_compile_definitions(amalthea_core PRIVATE AMALTHEA_HARVEST_BRICK)
+else()
+  set(HARVEST_HELPERS ${CMAKE_CURRENT_BINARY_DIR}/harvest_helpers.cpp)
+  add_custom_command(OUTPUT ${HARVEST_HELPERS}
+    COMMAND ${CMAKE_COMMAND} -DOUT=${HARVEST_HELPERS} -DINPUTS= -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/harvester/embed.cmake
+    DEPENDS tools/harvester/embed.cmake)
+endif()
+target_sources(amalthea_core PRIVATE ${HARVEST_HELPERS})
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(SDL2 REQUIRED IMPORTED_TARGET sdl2)
 add_executable(amalthea src/main.cpp src/ui.cpp)
@@ -110,6 +136,17 @@ add_test(NAME wifi COMMAND wifi_tests)
 add_executable(update_tests tests/update_tests.cpp src/ui.cpp)
 target_link_libraries(update_tests PRIVATE amalthea_core)
 add_test(NAME update COMMAND update_tests)
+add_executable(chip_recipe_tests tests/chip_recipe_tests.cpp)
+target_link_libraries(chip_recipe_tests PRIVATE amalthea_core)
+add_test(NAME chip_recipes COMMAND chip_recipe_tests)
+add_executable(harvest_cli tools/harvest_cli.cpp)
+target_link_libraries(harvest_cli PRIVATE amalthea_core)
+add_executable(harvest_tests tests/harvest_tests.cpp)
+target_link_libraries(harvest_tests PRIVATE amalthea_core)
+add_test(NAME harvester COMMAND harvest_tests)
+add_executable(fx_lfo_tests tests/fx_lfo_tests.cpp src/ui.cpp)
+target_link_libraries(fx_lfo_tests PRIVATE amalthea_core)
+add_test(NAME fx_lfo COMMAND fx_lfo_tests)
 add_executable(midi_engine_tests tests/midi_engine_tests.cpp)
 target_link_libraries(midi_engine_tests PRIVATE amalthea_core)
 add_test(NAME midi_engine COMMAND midi_engine_tests)
@@ -299,3 +336,8 @@ target_link_libraries(benchmark_instruments PRIVATE amalthea_core)
 add_executable(pan_glide_tests tests/pan_glide_tests.cpp)
 target_link_libraries(pan_glide_tests PRIVATE amalthea_core)
 add_test(NAME note_pan_held_and_glided COMMAND pan_glide_tests)
+add_executable(granola_tests tests/granola_tests.cpp src/ui.cpp)
+target_link_libraries(granola_tests PRIVATE amalthea_core)
+add_test(NAME granola COMMAND granola_tests)
+add_executable(benchmark_granola tools/benchmark_granola.cpp)
+target_link_libraries(benchmark_granola PRIVATE amalthea_core)

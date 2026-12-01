@@ -1,0 +1,64 @@
+#pragma once
+// GRANOLA's audio (docs/GRANOLA.md). Six tracks, each a cloud of grains read from its sample:
+//   - grains start at a jittered rate (never a fixed pulse, so no buzz at the grain rate),
+//   - each grain has its own place in the stereo field, fixed for its life (no swinging image),
+//   - a grain pitched up reads a band-limited copy of the sample an octave or two down (no aliasing),
+//   - read with 4-point Hermite interpolation, shaped by a window that morphs SMOOTH .. SHARP,
+// then the BODY (six sympathetic strings tuned to the session key, played by the cloud), the
+// TONE filter, LEVEL and PAN. The tracks are mixed and limited, or handed to LIFEBLOOD as its six
+// inputs (FxAudio's track source).
+#include "granola.hpp"
+#include "fx_audio.hpp"
+#include <atomic>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <vector>
+namespace amalthea {
+
+constexpr int GranolaRate = 44100;
+constexpr double GranolaMaxSeconds = 40;   // longer files keep their first 40 seconds
+
+// A loaded sample, never changed once made: 16-bit stereo at 44.1 kHz, with band-limited copies
+// at half and a quarter of the rate for grains pitched up.
+struct GranolaSample {
+  std::string path, name;
+  int frames = 0;                                // at level 0
+  std::array<std::vector<int16_t>, 3> level;    // interleaved stereo; level k has frames >> k frames
+  std::vector<float> peaks;                      // the waveform: GranolaPeaks columns, 0 .. 1
+  bool keyFound = false;int root = 0, scale = 2; // the key it suggests
+  double seconds() const { return double(frames) / GranolaRate; }
+};
+constexpr int GranolaPeaks = 480;
+// Reads a WAV (PCM 8 .. 32-bit or float, any channel count and rate) into a sample. With
+// `proposeKey`, also finds the key it suggests.
+std::shared_ptr<GranolaSample> granolaLoad(const std::string &path, std::string &error, bool proposeKey = true);
+// The same from frames already in memory (tests).
+std::shared_ptr<GranolaSample> granolaFromFrames(const std::vector<float> &stereo, int rate, const std::string &name, bool proposeKey = true);
+
+class GranolaAudio : public FxTrackSource {
+public:
+  GranolaAudio();
+  ~GranolaAudio() override;
+  void activate(bool);
+  bool active() const { return enabled.load(std::memory_order_acquire); }
+  // UI thread: what to play. The samples are kept alive here until the audio has let go of them.
+  void submit(const GranolaState &, const std::array<std::shared_ptr<const GranolaSample>, GranolaTracks> &);
+  // The picker's audition (nullptr stops it).
+  void audition(std::shared_ptr<const GranolaSample>);
+  bool auditioning() const { return auditionOn.load(std::memory_order_relaxed); }
+  // Copies the playheads, the live parameter values, recent grains and levels into the state.
+  void report(GranolaState &);
+  // Audio thread: the whole mix, limited.
+  void render(float *out, int frames);
+  // LIFEBLOOD on (the FxAudio rendering the network over tracks()) or off (nullptr). render() then
+  // runs the network itself, and the master DELAY and REVERB follow it.
+  void setLifeblood(FxAudio *);
+  // Audio thread (LIFEBLOOD): each track's stereo lane, level and pan applied.
+  void tracks(float (*lanes)[512], int frames) override;
+  struct Impl;
+private:
+  std::unique_ptr<Impl> impl;
+  std::atomic<bool> enabled{false}, auditionOn{false};
+};
+} // namespace amalthea

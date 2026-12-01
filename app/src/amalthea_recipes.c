@@ -6,7 +6,8 @@
  * under 1.5 s, no pitch movement, clean families drawn most often. Amalthea is aimed at dark synthwave,
  * dark ambient, industrial, EBM, electroacoustic and rhythmic noise, so these families are low, heavy,
  * resonant, crushed or slow, and allow long tails and small pitch motion (impacts, tape wow). Formant /
- * vowel / bright-bell recipes are gone. A family is still a seeded range: the same (engine, seed) always
+ * vowel / bright-bell recipes are gone (CHIP is the exception: since build 79 it is the 1980s home computer).
+ * A family is still a seeded range: the same (engine, seed) always
  * cooks the same patch. */
 
 /* ================================================================== VAP */
@@ -444,219 +445,262 @@ static const gen_fam_t AM_VAP[] = {
 };
 
 /* ================================================================== CHIP */
-static int32_t ac_crush_bass(sound_t *s, rnd_t *r)       /* a few bits and a heavy sub under a resonant low-pass */
+/* The 1980s home computer: the SID's sawtooth and pulse (with its pulse-width sweep), unison saws and squares,
+ * chords arpeggiated at the 50 Hz frame rate, octave-jumping and filter-swept basses, legato glides, and the
+ * noise-and-sweep drums of the game soundtracks. Clean or lightly crushed: no lasers, no aliasing as an effect.
+ * (MODEL 8, SUPER SAW, is Amalthea's: three detuned saws.) */
+#define GCM_SUPERSAW 8
+enum { GCA_OFF, GCA_OCT, GCA_FIFTH, GCA_MAJ, GCA_MIN, GCA_SUS4, GCA_MAJ7, GCA_MIN7 };
+static void ac_clean(sound_t *s, rnd_t *r)               /* SID-like resolution: 12 .. 16 bits, no decimation */
 {
-    G_P(GC_MODEL, GCM_PULSE, GCM_SID, GCM_PULSE);
-    G_U(GC_DUTY, GK(50), GK(450));
-    G_U(GC_SUB, GK(500), GK(900));
-    G_U(GC_BITS, GI(3), GI(6));
-    G_U(GC_DEC, GI(1), GI(3));
-    G_V(GC_A, 0);
-    G_L(GC_D, GK(120), GK(400));
-    G_U(GC_S, GK(350), GK(800));
-    G_L(GC_R, GK(50), GK(200));
-    G_L(GC_CUT, GHZ(300), GHZ(1500));
-    G_U(GC_RES, GK(300), GK(650));
-    G_U(GC_ENV, GK(300), GK(650));
-    return 65536;
+    G_U(GC_BITS, GI(12), GI(16));
+    G_V(GC_DEC, GI(1));
 }
-static int32_t ac_decay_square(sound_t *s, rnd_t *r)     /* a thin, decayed pulse lead with a slow, sick vibrato */
+static void ac_vibrato(sound_t *s, rnd_t *r, int lo, int hi)   /* the game-tune vibrato: 5 .. 7 Hz, shallow */
 {
-    G_E(GC_MODEL, GCM_PULSE);
-    G_U(GC_DUTY, GK(40), GK(200));
-    G_U(GC_PWMD, GK(50), GK(250));
-    G_L(GC_PWMR, GK(200), GK(1500));
-    G_U(GC_BITS, GI(5), GI(8));
-    G_U(GC_DEC, GI(1), GI(3));
-    G_L(GC_VIBR, GK(3500), GK(5500));
-    G_U(GC_VIBD, GK(10), GK(45));
-    G_L(GC_A, GK(2), GK(30));
-    G_L(GC_D, GK(300), GK(900));
-    G_U(GC_S, GK(500), GK(850));
-    G_L(GC_R, GK(300), GK(1100));
-    G_L(GC_CUT, GHZ(1400), GHZ(4500));
-    G_U(GC_RES, GK(150), GK(450));
-    G_U(GC_ENV, 0, GK(250));
-    return 65536;
+    G_L(GC_VIBR, GK(4800), GK(7000));
+    G_U(GC_VIBD, GK(lo), GK(hi));
 }
-static int32_t ac_zap_hit(sound_t *s, rnd_t *r)          /* a laser falling into the note: industrial percussion */
+static void ac_glide(sound_t *s, rnd_t *r, int chance)   /* portamento between legato notes */
 {
-    G_E(GC_MODEL, GCM_ZAP);
-    G_U(GC_DUTY, GK(100), GK(600));
-    G_V(GC_SWEEP, GI(24 + rnd_below(r, 13)));
-    G_L(GC_SWT, GK(40), GK(220));
-    G_U(GC_SUB, GK(200), GK(700));
-    G_U(GC_BITS, GI(4), GI(9));
-    G_V(GC_A, 0);
-    G_L(GC_D, GK(90), GK(350));
-    G_V(GC_S, 0);
-    G_L(GC_R, GK(60), GK(250));
-    G_L(GC_CUT, GHZ(1200), GHZ(6000));
-    G_U(GC_RES, GK(150), GK(500));
-    G_U(GC_ENV, GK(200), GK(600));
-    return 65536;
+    if (G_CH(chance)) {
+        G_E(GC_GM, 2);
+        G_L(GC_GT, GK(25), GK(140));
+    }
 }
-static int32_t ac_lfsr_storm(sound_t *s, rnd_t *r)       /* the metallic LFSR on the note under a resonant filter */
-{
-    G_E(GC_MODEL, GCM_NOISE);
-    G_U(GC_DUTY, GK(600), GK(1000));
-    G_V(GC_PWMD, 20480);
-    G_V(GC_TUNE, G_CH(50) ? GI(12) : GI(24));
-    G_U(GC_DEC, GI(1), GI(4));
-    G_U(GC_BITS, GI(4), GI(8));
-    G_L(GC_A, 0, GK(60));
-    G_L(GC_D, GK(300), GK(1200));
-    G_U(GC_S, GK(500), GK(900));
-    G_L(GC_R, GK(200), GK(1200));
-    G_L(GC_CUT, GHZ(500), GHZ(2500));
-    G_U(GC_RES, GK(400), GK(750));
-    G_U(GC_ENV, 0, GK(300));
-    return 60000;
-}
-static int32_t ac_noise_grit(sound_t *s, rnd_t *r)       /* long-sequence noise hits: crushed snare / static burst */
-{
-    G_E(GC_MODEL, GCM_NOISE);
-    G_U(GC_DUTY, 0, GK(400));
-    G_U(GC_DEC, GI(1), GI(6));
-    G_U(GC_BITS, GI(3), GI(7));
-    G_V(GC_A, 0);
-    G_L(GC_D, GK(60), GK(280));
-    G_V(GC_S, 0);
-    G_L(GC_R, GK(40), GK(200));
-    G_L(GC_CUT, GHZ(1500), GHZ(9000));
-    G_U(GC_RES, GK(100), GK(500));
-    G_U(GC_ENV, GK(100), GK(500));
-    return 55000;
-}
-static int32_t ac_dead_bell(sound_t *s, rnd_t *r)        /* an inharmonic FM bell, decimated and darkened */
-{
-    G_E(GC_MODEL, GCM_BELL);
-    G_U(GC_DUTY, GK(550), GK(1000));
-    G_U(GC_PWMD, GK(450), GK(950));
-    G_U(GC_DEC, GI(2), GI(6));
-    G_U(GC_BITS, GI(5), GI(8));
-    G_V(GC_A, 0);
-    G_L(GC_D, GK(500), GK(2000));
-    G_U(GC_S, 0, GK(120));
-    G_L(GC_R, GK(500), GK(2200));
-    G_L(GC_CUT, GHZ(1800), GHZ(6000));
-    G_U(GC_RES, GK(100), GK(400));
-    G_V(GC_ENV, 0);
-    G_U(GC_SUB, GK(100), GK(400));
-    return 60000;
-}
-static int32_t ac_sid_growl(sound_t *s, rnd_t *r)        /* SID ring-mod saw into a resonant, enveloped low-pass */
+static int32_t ac_sid_lead(sound_t *s, rnd_t *r)         /* the SID sawtooth lead: bright, a little vibrato, glides */
 {
     G_E(GC_MODEL, GCM_SID);
-    G_U(GC_DUTY, GK(750), GK(1000));
-    G_U(GC_PWMD, 0, GK(300));
-    G_U(GC_SUB, GK(300), GK(700));
-    G_U(GC_BITS, GI(6), GI(10));
+    G_U(GC_DUTY, GK(800), GK(1000));
+    G_U(GC_SUB, 0, GK(200));
+    ac_vibrato(s, r, 8, 30);
+    ac_glide(s, r, 55);
     G_V(GC_A, 0);
-    G_L(GC_D, GK(200), GK(600));
-    G_U(GC_S, GK(450), GK(850));
-    G_L(GC_R, GK(100), GK(400));
-    G_L(GC_CUT, GHZ(350), GHZ(1500));
-    G_U(GC_RES, GK(450), GK(800));
-    G_U(GC_ENV, GK(300), GK(650));
-    return 60000;
-}
-static int32_t ac_super_dread(sound_t *s, rnd_t *r)      /* a slow super-square pad, worn down to a few bits */
-{
-    G_E(GC_MODEL, GCM_SUPER);
-    G_U(GC_DUTY, GK(300), GK(900));
-    G_U(GC_PWMD, GK(100), GK(400));
-    G_L(GC_PWMR, GK(150), GK(900));
-    G_U(GC_BITS, GI(5), GI(9));
-    G_U(GC_DEC, GI(1), GI(2));
-    G_U(GC_SUB, GK(200), GK(500));
-    G_L(GC_A, GK(400), GK(2000));
-    G_L(GC_D, GK(800), GK(2000));
-    G_U(GC_S, GK(700), GK(1000));
-    G_L(GC_R, GK(1200), GK(4000));
-    G_L(GC_CUT, GHZ(600), GHZ(2200));
-    G_U(GC_RES, GK(150), GK(450));
-    G_U(GC_ENV, 0, GK(200));
-    return 65536;
-}
-static int32_t ac_drum_slam(sound_t *s, rnd_t *r)        /* CHIP DRUM's falling body, crushed: a pitched slam */
-{
-    G_E(GC_MODEL, GCM_DRUM);
-    G_U(GC_DUTY, GK(100), GK(800));
-    G_U(GC_SUB, GK(300), GK(800));
-    G_U(GC_BITS, GI(3), GI(8));
-    G_U(GC_DEC, GI(1), GI(4));
-    G_V(GC_A, 0);
-    G_L(GC_D, GK(120), GK(450));
-    G_V(GC_S, 0);
-    G_L(GC_R, GK(80), GK(300));
-    G_L(GC_CUT, GHZ(900), GHZ(5000));
-    G_U(GC_RES, GK(150), GK(450));
-    G_U(GC_ENV, GK(200), GK(500));
-    return 65536;
-}
-static int32_t ac_broken_chord(sound_t *s, rnd_t *r)     /* a minor chord arpeggiated at audio-ish speed: a smear */
-{
-    G_P(GC_MODEL, GCM_PULSE, GCM_SID, GCM_SUPER);
-    G_P(GC_ARP, 4, 7, 2, 1, 4);                  /* minor, min7, fifth, octave */
-    G_L(GC_ARPS, GHZ(28), GHZ(70));
-    G_U(GC_DUTY, GK(150), GK(600));
-    G_U(GC_BITS, GI(5), GI(9));
-    G_U(GC_DEC, GI(1), GI(3));
-    G_L(GC_A, 0, GK(40));
-    G_L(GC_D, GK(300), GK(900));
-    G_U(GC_S, GK(400), GK(800));
-    G_L(GC_R, GK(300), GK(1200));
-    G_L(GC_CUT, GHZ(900), GHZ(3500));
-    G_U(GC_RES, GK(200), GK(500));
-    G_U(GC_ENV, GK(100), GK(400));
-    return 60000;
-}
-static int32_t ac_alias_wound(sound_t *s, rnd_t *r)      /* decimated hard: screaming aliases, out of the scale */
-{
-    G_P(GC_MODEL, GCM_SID, GCM_PULSE, GCM_SUPER);
-    G_U(GC_DUTY, GK(200), GK(900));
-    G_U(GC_DEC, GI(8), GI(24));
-    G_U(GC_BITS, GI(3), GI(6));
-    G_V(GC_A, 0);
-    G_L(GC_D, GK(200), GK(700));
-    G_U(GC_S, GK(400), GK(900));
-    G_L(GC_R, GK(100), GK(500));
-    G_L(GC_CUT, GHZ(1200), GHZ(5000));
-    G_U(GC_RES, GK(200), GK(550));
+    G_L(GC_D, GK(300), GK(1200));
+    G_U(GC_S, GK(650), GK(950));
+    G_L(GC_R, GK(80), GK(350));
+    G_L(GC_CUT, GHZ(2500), GHZ(9000));
+    G_U(GC_RES, GK(80), GK(350));
     G_U(GC_ENV, 0, GK(300));
-    return 50000;
+    ac_clean(s, r);
+    return 60000;
 }
-static int32_t ac_pulse_drone(sound_t *s, rnd_t *r)      /* a narrow pulse breathing very slowly: a dark drone */
+static int32_t ac_pwm_lead(sound_t *s, rnd_t *r)         /* the pulse with its width sweeping: the C64's signature */
 {
     G_E(GC_MODEL, GCM_PULSE);
-    G_U(GC_DUTY, GK(60), GK(300));
-    G_U(GC_PWMD, GK(300), GK(800));
-    G_L(GC_PWMR, GK(100), GK(600));
-    G_U(GC_SUB, GK(400), GK(900));
-    G_U(GC_BITS, GI(6), GI(12));
-    G_L(GC_A, GK(600), GK(2500));
-    G_L(GC_D, GK(1000), GK(3000));
-    G_V(GC_S, GK(1000));
-    G_L(GC_R, GK(2000), GK(5000));
-    G_L(GC_CUT, GHZ(300), GHZ(1200));
-    G_U(GC_RES, GK(250), GK(550));
-    G_V(GC_ENV, 0);
+    G_U(GC_DUTY, GK(120), GK(450));
+    G_U(GC_PWMD, GK(350), GK(850));
+    G_L(GC_PWMR, GK(600), GK(4000));
+    G_U(GC_SUB, 0, GK(300));
+    ac_vibrato(s, r, 6, 28);
+    ac_glide(s, r, 45);
+    G_L(GC_A, 0, GK(12));
+    G_L(GC_D, GK(250), GK(1000));
+    G_U(GC_S, GK(600), GK(950));
+    G_L(GC_R, GK(80), GK(400));
+    G_L(GC_CUT, GHZ(2000), GHZ(8000));
+    G_U(GC_RES, GK(80), GK(300));
+    G_U(GC_ENV, 0, GK(250));
+    ac_clean(s, r);
+    return 62000;
+}
+static int32_t ac_unison_saw(sound_t *s, rnd_t *r)       /* three saws, detuned: busy, wide */
+{
+    G_E(GC_MODEL, GCM_SUPERSAW);
+    G_U(GC_DUTY, GK(250), GK(700));
+    G_U(GC_SUB, 0, GK(350));
+    ac_vibrato(s, r, 0, 15);
+    ac_glide(s, r, 30);
+    G_L(GC_A, 0, GK(25));
+    G_L(GC_D, GK(300), GK(1400));
+    G_U(GC_S, GK(650), GK(950));
+    G_L(GC_R, GK(100), GK(500));
+    G_L(GC_CUT, GHZ(2200), GHZ(10000));
+    G_U(GC_RES, GK(60), GK(300));
+    G_U(GC_ENV, 0, GK(350));
+    ac_clean(s, r);
+    return 56000;
+}
+static int32_t ac_unison_square(sound_t *s, rnd_t *r)    /* three squares, detuned, the width moving */
+{
+    G_E(GC_MODEL, GCM_SUPER);
+    G_U(GC_DUTY, GK(150), GK(550));
+    G_U(GC_PWMD, 0, GK(450));
+    G_L(GC_PWMR, GK(400), GK(2500));
+    G_U(GC_SUB, 0, GK(350));
+    ac_vibrato(s, r, 0, 15);
+    ac_glide(s, r, 25);
+    G_L(GC_A, 0, GK(20));
+    G_L(GC_D, GK(300), GK(1400));
+    G_U(GC_S, GK(600), GK(950));
+    G_L(GC_R, GK(100), GK(500));
+    G_L(GC_CUT, GHZ(2000), GHZ(9000));
+    G_U(GC_RES, GK(60), GK(300));
+    G_U(GC_ENV, 0, GK(300));
+    ac_clean(s, r);
+    return 58000;
+}
+static int32_t ac_chord_arp(sound_t *s, rnd_t *r)        /* a whole chord from one voice, at the 50 Hz frame rate */
+{
+    G_P(GC_MODEL, GCM_PULSE, GCM_SID, GCM_PULSE, GCM_SUPERSAW);
+    G_P(GC_ARP, GCA_MAJ, GCA_MIN, GCA_MIN, GCA_MAJ7, GCA_MIN7, GCA_SUS4);
+    G_V(GC_ARPS, G_CH(60) ? GHZ(50) : G_CH(60) ? GHZ(25) : GK(16667));
+    G_U(GC_DUTY, GK(150), GK(800));
+    G_U(GC_PWMD, 0, GK(400));
+    G_L(GC_PWMR, GK(500), GK(3000));
+    G_V(GC_A, 0);
+    G_L(GC_D, GK(250), GK(1000));
+    G_U(GC_S, GK(450), GK(900));
+    G_L(GC_R, GK(80), GK(400));
+    G_L(GC_CUT, GHZ(2500), GHZ(10000));
+    G_U(GC_RES, GK(60), GK(250));
+    G_U(GC_ENV, 0, GK(250));
+    ac_clean(s, r);
+    return 58000;
+}
+static int32_t ac_sid_bass(sound_t *s, rnd_t *r)         /* pulse or saw through the resonant filter, a fast envelope */
+{
+    G_P(GC_MODEL, GCM_PULSE, GCM_PULSE, GCM_SID);
+    G_U(GC_DUTY, GK(150), GK(500));
+    G_U(GC_PWMD, 0, GK(350));
+    G_L(GC_PWMR, GK(300), GK(1500));
+    G_U(GC_SUB, GK(250), GK(700));
+    ac_glide(s, r, 30);
+    G_V(GC_A, 0);
+    G_L(GC_D, GK(120), GK(450));
+    G_U(GC_S, GK(300), GK(750));
+    G_L(GC_R, GK(50), GK(200));
+    G_L(GC_CUT, GHZ(350), GHZ(1500));
+    G_U(GC_RES, GK(350), GK(680));
+    G_U(GC_ENV, GK(250), GK(650));
+    ac_clean(s, r);
     return 65536;
 }
+static int32_t ac_octave_bass(sound_t *s, rnd_t *r)      /* the bass that jumps an octave many times a note */
+{
+    G_P(GC_MODEL, GCM_PULSE, GCM_SID);
+    G_E(GC_ARP, GCA_OCT);
+    G_V(GC_ARPS, G_CH(50) ? GHZ(25) : GK(16667));
+    G_U(GC_DUTY, GK(150), GK(500));
+    G_U(GC_SUB, GK(200), GK(500));
+    G_V(GC_A, 0);
+    G_L(GC_D, GK(150), GK(500));
+    G_U(GC_S, GK(400), GK(800));
+    G_L(GC_R, GK(50), GK(200));
+    G_L(GC_CUT, GHZ(600), GHZ(3000));
+    G_U(GC_RES, GK(150), GK(450));
+    G_U(GC_ENV, GK(100), GK(400));
+    ac_clean(s, r);
+    return 62000;
+}
+static int32_t ac_tri_bass(sound_t *s, rnd_t *r)         /* the triangle: round, pure, under everything */
+{
+    G_E(GC_MODEL, GCM_SID);
+    G_U(GC_DUTY, 0, GK(60));
+    G_U(GC_SUB, 0, GK(350));
+    ac_glide(s, r, 25);
+    G_V(GC_A, 0);
+    G_L(GC_D, GK(200), GK(700));
+    G_U(GC_S, GK(550), GK(950));
+    G_L(GC_R, GK(60), GK(250));
+    G_V(GC_CUT, GHZ(18000));
+    G_V(GC_RES, 0);
+    G_V(GC_ENV, 0);
+    ac_clean(s, r);
+    return 65536;
+}
+static int32_t ac_kick(sound_t *s, rnd_t *r)             /* the game-tune kick: a body falling fast, a click of noise */
+{
+    G_E(GC_MODEL, GCM_DRUM);
+    G_U(GC_DUTY, 0, GK(250));
+    G_V(GC_SUB, 0);
+    G_V(GC_A, 0);
+    G_L(GC_D, GK(90), GK(260));
+    G_V(GC_S, 0);
+    G_L(GC_R, GK(40), GK(140));
+    G_L(GC_CUT, GHZ(3000), GHZ(12000));
+    G_V(GC_RES, 0);
+    G_V(GC_ENV, 0);
+    ac_clean(s, r);
+    return 65536;
+}
+static int32_t ac_snare(sound_t *s, rnd_t *r)            /* noise over a falling body: the C64 snare */
+{
+    G_E(GC_MODEL, GCM_DRUM);
+    G_U(GC_DUTY, GK(500), GK(740));
+    G_V(GC_SUB, 0);
+    G_V(GC_A, 0);
+    G_L(GC_D, GK(90), GK(260));
+    G_V(GC_S, 0);
+    G_L(GC_R, GK(50), GK(180));
+    G_L(GC_CUT, GHZ(4000), GHZ(14000));
+    G_V(GC_RES, 0);
+    G_V(GC_ENV, 0);
+    ac_clean(s, r);
+    return 60000;
+}
+static int32_t ac_hat(sound_t *s, rnd_t *r)              /* white noise, very short: the hats */
+{
+    G_E(GC_MODEL, GCM_NOISE);
+    G_U(GC_DUTY, 0, GK(300));
+    G_V(GC_A, 0);
+    G_L(GC_D, GK(25), GK(90));
+    G_V(GC_S, 0);
+    G_L(GC_R, GK(20), GK(70));
+    G_L(GC_CUT, GHZ(7000), GHZ(16000));
+    G_V(GC_RES, 0);
+    G_V(GC_ENV, 0);
+    ac_clean(s, r);
+    return 50000;
+}
+static int32_t ac_sid_pad(sound_t *s, rnd_t *r)          /* unison saws or squares, slow in, the width breathing */
+{
+    G_P(GC_MODEL, GCM_SUPERSAW, GCM_SUPER, GCM_PULSE);
+    G_U(GC_DUTY, GK(250), GK(650));
+    G_U(GC_PWMD, GK(200), GK(600));
+    G_L(GC_PWMR, GK(200), GK(1200));
+    G_U(GC_SUB, 0, GK(300));
+    ac_vibrato(s, r, 0, 12);
+    G_L(GC_A, GK(200), GK(1200));
+    G_L(GC_D, GK(800), GK(2000));
+    G_U(GC_S, GK(700), GK(1000));
+    G_L(GC_R, GK(600), GK(2500));
+    G_L(GC_CUT, GHZ(1500), GHZ(6000));
+    G_U(GC_RES, GK(60), GK(300));
+    G_U(GC_ENV, 0, GK(200));
+    ac_clean(s, r);
+    return 56000;
+}
+static int32_t ac_echo_lead(sound_t *s, rnd_t *r)        /* a short pulse pluck: the notes that run fast over the beat */
+{
+    G_P(GC_MODEL, GCM_PULSE, GCM_SID, GCM_SUPER);
+    G_U(GC_DUTY, GK(100), GK(500));
+    G_U(GC_PWMD, 0, GK(300));
+    G_L(GC_PWMR, GK(800), GK(3000));
+    G_V(GC_A, 0);
+    G_L(GC_D, GK(120), GK(400));
+    G_U(GC_S, GK(150), GK(450));
+    G_L(GC_R, GK(80), GK(300));
+    G_L(GC_CUT, GHZ(1800), GHZ(7000));
+    G_U(GC_RES, GK(150), GK(400));
+    G_U(GC_ENV, GK(150), GK(450));
+    ac_clean(s, r);
+    return 60000;
+}
 static const gen_fam_t AM_CHIP[] = {
-    {"CRUSH BASS", ac_crush_bass, GR_BASS, 0, 1000},
-    {"DECAY SQUARE", ac_decay_square, GR_MID | GR_HIGH, 0, 700},
-    {"ZAP HIT", ac_zap_hit, GR_MID, 0, 750},
-    {"LFSR STORM", ac_lfsr_storm, GR_MID | GR_PAD, GFL_EXP, 600},
-    {"NOISE GRIT", ac_noise_grit, GR_HIGH, GFL_EXP, 900},
-    {"DEAD BELL", ac_dead_bell, GR_HIGH | GR_MID, 0, 1000},
-    {"SID GROWL", ac_sid_growl, GR_BASS | GR_MID, 0, 1300},
-    {"SUPER DREAD", ac_super_dread, GR_PAD, GFL_SLOW, 600},
-    {"DRUM SLAM", ac_drum_slam, GR_BASS | GR_MID, 0, 1000},
-    {"BROKEN CHORD", ac_broken_chord, GR_MID, 0, 1100},
-    {"ALIAS WOUND", ac_alias_wound, GR_MID, GFL_EXP, 1100},
-    {"PULSE DRONE", ac_pulse_drone, GR_PAD | GR_BASS, GFL_SLOW, 650},
+    {"SID LEAD", ac_sid_lead, GR_MID | GR_HIGH, 0, 1300},
+    {"PWM LEAD", ac_pwm_lead, GR_MID | GR_HIGH, 0, 1300},
+    {"UNISON SAW", ac_unison_saw, GR_MID | GR_HIGH | GR_BASS, 0, 1300},
+    {"UNISON SQUARE", ac_unison_square, GR_MID | GR_HIGH, 0, 1100},
+    {"CHORD ARP", ac_chord_arp, GR_MID, 0, 1100},
+    {"SID BASS", ac_sid_bass, GR_BASS, 0, 1200},
+    {"OCTAVE BASS", ac_octave_bass, GR_BASS, 0, 900},
+    {"TRIANGLE BASS", ac_tri_bass, GR_BASS, 0, 800},
+    {"PLUCK", ac_echo_lead, GR_MID | GR_HIGH, 0, 900},
+    {"SID PAD", ac_sid_pad, GR_PAD, GFL_SLOW, 800},
+    {"KICK", ac_kick, GR_BASS, 0, 500},
+    {"SNARE", ac_snare, GR_MID, 0, 500},
+    {"HATS", ac_hat, GR_HIGH, 0, 400},
 };
 
 /* ================================================================== PERC: kit characters */

@@ -1,0 +1,703 @@
+// GRANOLA's audio: the grain clouds, the BODY strings, the TONE filter and the mix
+// (granola_dsp.hpp; docs/GRANOLA.md for the reasons behind each choice).
+#include "granola_dsp.hpp"
+#include "core.hpp"
+#include "effects.hpp"
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <condition_variable>
+#include <deque>
+#include <thread>
+#ifdef __linux__
+#include <pthread.h>
+#endif
+namespace amalthea {
+float granolaScanSpeed(float v);
+float granolaSizeSeconds(float v);
+float granolaDensityHz(float v);
+float granolaSpraySeconds(float v);
+namespace {
+constexpr int MaxGrains = 40;      // per track; a full cloud skips new grains (never cuts one short)
+constexpr int Table = 1024;
+constexpr double Pi = 3.14159265358979323846;
+
+// ---------------------------------------------------------------- loading
+uint32_t le32(const uint8_t *p) { return uint32_t(p[0]) | uint32_t(p[1]) << 8 | uint32_t(p[2]) << 16 | uint32_t(p[3]) << 24; }
+uint16_t le16(const uint8_t *p) { return uint16_t(p[0] | p[1] << 8); }
+double bessel0(double x) { double sum = 1, term = 1; for (int k = 1; k < 40; ++k) { term *= (x / (2 * k)) * (x / (2 * k)); sum += term; } return sum; }
+// A Kaiser-windowed sinc low-pass, `taps` long, cutoff as a share of Nyquist.
+std::vector<float> lowpass(int taps, double cutoff, double beta = 7) {
+  std::vector<float> h(static_cast<size_t>(taps), 0.f);
+  const double mid = (taps - 1) / 2.0, norm = bessel0(beta);
+  double sum = 0;
+  for (int i = 0; i < taps; ++i) {
+    double n = i - mid, x = n * cutoff, s = std::fabs(x) < 1e-9 ? 1 : std::sin(Pi * x) / (Pi * x), w = n / mid;
+    double v = cutoff * s * bessel0(beta * std::sqrt(std::max(0.0, 1 - w * w))) / norm;
+    h[size_t(i)] = float(v); sum += v;
+  }
+  for (auto &v : h) v = float(v / sum);
+  return h;
+}
+// Any rate to 44.1 kHz: a 48-tap Kaiser sinc per output frame (offline, once per load).
+std::vector<float> resample(const std::vector<float> &in, int rate) {
+  if (rate == GranolaRate) return in;
+  const size_t frames = in.size() / 2;
+  const double ratio = double(rate) / GranolaRate;   // input frames per output frame
+  const double cutoff = std::min(1.0, 1 / ratio) * .94;
+  const size_t outFrames = size_t(double(frames) / ratio);
+  std::vector<float> out(outFrames * 2);
+  constexpr int Half = 24;
+  const double norm = bessel0(7);
+  for (size_t o = 0; o < outFrames; ++o) {
+    double at = o * ratio;
+    long i0 = long(std::floor(at));
+    double l = 0, r = 0, sum = 0;
+    for (long k = i0 - Half + 1; k <= i0 + Half; ++k) {
+      double n = at - double(k), x = n * cutoff, s = std::fabs(x) < 1e-9 ? 1 : std::sin(Pi * x) / (Pi * x), w = n / Half;
+      double h = s * bessel0(7 * std::sqrt(std::max(0.0, 1 - w * w))) / norm;
+      sum += h;
+      if (k < 0 || k >= long(frames)) continue;
+      l += h * in[size_t(k) * 2]; r += h * in[size_t(k) * 2 + 1];
+    }
+    if (sum > 0) { l /= sum; r /= sum; }
+    out[o * 2] = float(l); out[o * 2 + 1] = float(r);
+  }
+  return out;
+}
+// Half the rate: low-pass at 0.45 of the new Nyquist, then every second frame.
+std::vector<float> halve(const std::vector<float> &in) {
+  static const std::vector<float> h = lowpass(47, .45);
+  const long frames = long(in.size() / 2), half = long(h.size() / 2);
+  std::vector<float> out(size_t(frames / 2) * 2);
+  for (long o = 0; o < frames / 2; ++o) {
+    float l = 0, r = 0;
+    for (long k = 0; k < long(h.size()); ++k) {
+      long i = o * 2 + k - half;
+      if (i < 0 || i >= frames) continue;
+      l += h[size_t(k)] * in[size_t(i) * 2]; r += h[size_t(k)] * in[size_t(i) * 2 + 1];
+    }
+    out[size_t(o) * 2] = l; out[size_t(o) * 2 + 1] = r;
+  }
+  return out;
+}
+std::vector<int16_t> quantize(const std::vector<float> &in) {
+  std::vector<int16_t> out(in.size());
+  for (size_t i = 0; i < in.size(); ++i) out[i] = int16_t(std::lrint(std::clamp(in[i], -1.f, 1.f) * 32767.f));
+  return out;
+}
+
+// ---------------------------------------------------------------- windows
+struct Windows {
+  // SMOOTH (Hann), FLAT (a Tukey with short tapers: keeps more of the source) and SHARP (a fast
+  // rise into an exponential fall: struck, percussive grains). SHAPE morphs across the three.
+  std::array<float, Table + 2> hann{}, tukey{}, struck{};
+  Windows() {
+    for (int i = 0; i <= Table + 1; ++i) {
+      double x = std::min(1.0, double(i) / Table);
+      hann[size_t(i)] = float(.5 - .5 * std::cos(2 * Pi * x));
+      constexpr double taper = .18;
+      tukey[size_t(i)] = float(x < taper ? .5 - .5 * std::cos(Pi * x / taper) : x > 1 - taper ? .5 - .5 * std::cos(Pi * (1 - x) / taper) : 1);
+      constexpr double rise = .035;
+      double tail = x < rise ? .5 - .5 * std::cos(Pi * x / rise) : std::exp(-6.9 * (x - rise) / (1 - rise));
+      struck[size_t(i)] = float(tail * (x > .97 ? (1 - x) / .03 : 1));
+    }
+  }
+};
+const Windows &windows() { static const Windows w; return w; }
+
+// ---------------------------------------------------------------- the BODY
+// Six plucked-string loops (Karplus-Strong) tuned to the key, excited by the cloud: they only ever
+// ring at their own pitches, so whatever the sample is, what they add is in key.
+struct Body {
+  static constexpr int Strings = 6, Line = 2048;
+  struct String { std::array<float, Line> line{}; int write = 0; float delay = 200, target = 200, lp = 0, gain = .99f; float panL = 1, panR = 1; };
+  std::array<String, Strings> s;
+  float hpState = 0, hpIn = 0, energy = 0;
+  bool tuned = false;
+  Body() {
+    static const float pans[Strings] = {-.2f, .25f, -.6f, .6f, -.85f, .85f};
+    for (int k = 0; k < Strings; ++k) { float a = (pans[k] + 1) * float(Pi) / 4; s[size_t(k)].panL = std::cos(a) * 1.4142f; s[size_t(k)].panR = std::sin(a) * 1.4142f; }
+  }
+  void tune(const std::array<int, 6> &notes, float ring, float bright, float lpCoef) {
+    const float t60 = .6f * std::pow(20.f, ring);   // 0.6 .. 12 s
+    for (int k = 0; k < Strings; ++k) {
+      auto &st = s[size_t(k)];
+      float f = 440.f * std::pow(2.f, (notes[size_t(k)] - 69) / 12.f);
+      // The loop's low-pass delays the signal by about (1 - c) / c samples at low frequencies.
+      float d = GranolaRate / f - (1 - lpCoef) / lpCoef;
+      st.target = std::clamp(d, 8.f, float(Line - 4));
+      if (!tuned) st.delay = st.target;
+      st.gain = std::pow(10.f, -3.f * (GranolaRate / f) / (t60 * GranolaRate));
+    }
+    tuned = true;
+    (void)bright;
+  }
+  // in / out: interleaved stereo; mix 0 .. 1 (the wet share). Returns the wet energy.
+  void process(float *io, int n, float mix0, float mix1, float lpCoef) {
+    for (auto &st : s) st.delay += (st.target - st.delay) * .08f;   // a key change glides
+    float e = 0;
+    const float hpC = .978f;   // ~150 Hz: the strings are played by the cloud's body, not its rumble
+    for (int f = 0; f < n; ++f) {
+      float x = (io[f * 2] + io[f * 2 + 1]) * .5f;
+      float hp = hpC * (hpState + x - hpIn); hpIn = x; hpState = hp;
+      float exc = hp * .12f;
+      float wl = 0, wr = 0;
+      for (auto &st : s) {
+        float rd = float(st.write) - st.delay;
+        if (rd < 0) rd += Line;
+        int i0 = int(rd); float fr = rd - float(i0);
+        float a = st.line[size_t(i0 & (Line - 1))], b = st.line[size_t((i0 + 1) & (Line - 1))];
+        float y = a + fr * (b - a);
+        st.lp += lpCoef * (y - st.lp);
+        float fb = st.lp * st.gain;
+        fb = fb / (1 + std::fabs(fb) * .25f);   // soft: a loud cloud saturates, never blows up
+        st.line[size_t(st.write)] = exc + fb;
+        st.write = (st.write + 1) & (Line - 1);
+        wl += y * st.panL; wr += y * st.panR;
+      }
+      e += wl * wl + wr * wr;
+      // BODY at full: the strings lead, a little of the cloud left under them.
+      float m = mix0 + (mix1 - mix0) * float(f + 1) / float(n), dry = 1 - .85f * m, wet = m * .55f;
+      io[f * 2] = io[f * 2] * dry + wl * wet;
+      io[f * 2 + 1] = io[f * 2 + 1] * dry + wr * wet;
+    }
+    energy = e / float(n);
+  }
+  void clear() { for (auto &st : s) { st.line.fill(0); st.lp = 0; } hpState = hpIn = 0; energy = 0; }
+};
+
+// ---------------------------------------------------------------- TONE
+// Two TPT state-variable filters in series: the low-pass closes below the centre, the high-pass
+// opens above it. Resonance rises with the distance from the centre.
+struct Svf {
+  float ic1[2]{}, ic2[2]{}, g = 1, k = 1.414f, a1 = 0, a2 = 0, a3 = 0;
+  void set(float hz, float q) { g = std::tan(float(Pi) * std::min(hz, 20000.f) / GranolaRate); k = 1 / q; a1 = 1 / (1 + g * (g + k)); a2 = g * a1; a3 = g * a2; }
+  float run(float v0, int c, bool high) {
+    float v3 = v0 - ic2[c], v1 = a1 * ic1[c] + a2 * v3, v2 = ic2[c] + a2 * ic1[c] + a3 * v3;
+    ic1[c] = 2 * v1 - ic1[c]; ic2[c] = 2 * v2 - ic2[c];
+    return high ? v0 - k * v1 - v2 : v2;
+  }
+};
+
+uint32_t xorshift(uint32_t &s) { s ^= s << 13; s ^= s >> 17; s ^= s << 5; return s; }
+float urand(uint32_t &s) { return float(xorshift(s) >> 8) * (1.f / 16777216.f); }
+
+struct Grain {
+  const GranolaSample *sample = nullptr;
+  int level = 0, left = 0, offset = 0;
+  uint64_t pos = 0, inc = uint64_t(1) << 32;   // 32.32 fixed point, in the level's frames
+  float phase = 0, phaseInc = 0, mix = 0, gl = 1, gr = 1;
+  const float *wa = nullptr, *wb = nullptr;   // the two windows SHAPE blends between
+};
+
+struct Patch {
+  struct Track {
+    std::array<float, GranolaParams> value{};
+    int tune = 0, fine = 0; float pan = 0, width = .6f, ring = .55f, bright = .5f, delay = 0, reverb = 0;
+    std::array<GranolaLfo, GranolaLfos> lfo{};
+    const GranolaSample *sample = nullptr;
+    uint64_t heads = 0;
+  };
+  std::array<Track, GranolaTracks> track{};
+  int root = 0, scale = 2;
+  bool playing = false;
+  std::array<int8_t, 8> harmony{};int harmonyCount = 0;   // HARMONY's intervals for the key
+  GranolaFx fx;
+};
+
+struct Report {
+  std::array<float, GranolaTracks> head{}, meter{};
+  std::array<std::array<float, GranolaParams>, GranolaTracks> live{};
+  std::array<std::array<GranolaState::Grain, 24>, GranolaTracks> grains{};
+  float audition = -1;
+};
+} // namespace
+
+struct GranolaAudio::Impl {
+  // UI side.
+  std::mutex pendingMutex;Patch pending;bool fresh = false;uint64_t submitted = 0;
+  std::array<std::shared_ptr<const GranolaSample>, GranolaTracks> held{};
+  std::shared_ptr<const GranolaSample> auditionHeld;
+  struct Retired { std::shared_ptr<const GranolaSample> sample; std::chrono::steady_clock::time_point at; uint64_t serial; };
+  std::deque<Retired> retired;
+  std::atomic<uint64_t> adopted{0};
+  std::mutex auditionMutex;const GranolaSample *auditionNext = nullptr;bool auditionFresh = false;
+  // Audio side.
+  Patch patch;
+  struct TrackDsp {
+    std::array<Grain, MaxGrains> grains{};int count = 0;
+    const GranolaSample *sample = nullptr;float fade = 1;bool swapping = false;const GranolaSample *next = nullptr;
+    double head = 0, toNext = 0;uint64_t heads = ~0ull;
+    std::array<double, GranolaLfos> lfoPhase{};std::array<float, GranolaLfos> held{}, drift{}, driftTarget{};
+    std::array<GranolaLfo, GranolaLfos> lfoSeen{};
+    Body body;Svf lowpass, highpass;float lpHz = 20000, hpHz = 20, bodyMix = 0, level = 0, panNow = 0;
+    float meter = 0;uint32_t rng = 1;float sendD = 0, sendR = 0;
+    std::array<GranolaState::Grain, 24> recent{};int recentAt = 0;
+    std::array<float, GranolaParams> live{};
+    float lane[512]{};
+  };
+  std::array<TrackDsp, GranolaTracks> t{};
+  // Audition voice.
+  const GranolaSample *aud = nullptr;double audPos = 0;float audGain = 0;bool audFading = false;const GranolaSample *audNext = nullptr;
+  // Output limiter: instant attack on a peak above -1 dBFS, 200 ms release.
+  float limitGain = 1;
+  // The master DELAY and REVERB (the TRACKER's buses), fed by each track's sends.
+  EffectBuses buses;GranolaFx fxSeen;bool fxConfigured = false;
+  float delayBus[512]{}, reverbBus[512]{};
+  std::atomic<FxAudio *> network{nullptr};
+  std::mutex reportMutex;Report report;
+  bool wasPlaying = false;
+
+  // Two workers share the tracks with the audio thread (the Brick has four cores).
+  std::array<std::thread, 2> workers;std::mutex jobMutex;std::condition_variable jobReady, jobDone;
+  uint64_t generation = 0;int remaining = 0, jobFrames = 0;bool exiting = false;
+  std::atomic<int> nextTrack{0};
+  void share(int n) { for (int k; (k = nextTrack.fetch_add(1, std::memory_order_relaxed)) < GranolaTracks;) renderTrack(k, n); }
+  static void realtime() {
+#ifdef __linux__
+    sched_param priority{};priority.sched_priority = 11;pthread_setschedparam(pthread_self(), SCHED_FIFO, &priority);
+#endif
+#if defined(__aarch64__)
+    uint64_t fpcr;asm volatile("mrs %0, fpcr" : "=r"(fpcr));fpcr |= uint64_t(1) << 24;asm volatile("msr fpcr, %0" ::"r"(fpcr));
+#endif
+  }
+  Impl() {
+    for (int k = 0; k < GranolaTracks; ++k) t[size_t(k)].rng = 0x9e3779b9u * uint32_t(k + 1) + 12345;
+    (void)windows();   // built here, never on the audio thread
+    for (int w = 0; w < 2; ++w) workers[size_t(w)] = std::thread([this, w] {
+      realtime();
+      std::unique_lock<std::mutex> lock(jobMutex);uint64_t seen = 0;
+      while (true) {
+        jobReady.wait(lock, [&] { return generation != seen || exiting; });
+        if (exiting) return;
+        seen = generation;int n = jobFrames;
+        lock.unlock();
+        share(n);
+        lock.lock();
+        if (--remaining == 0) jobDone.notify_one();
+      }
+    });
+  }
+  ~Impl() { { std::lock_guard<std::mutex> lock(jobMutex); exiting = true; } jobReady.notify_all(); for (auto &w : workers) if (w.joinable()) w.join(); }
+
+  void adopt() {
+    if (pendingMutex.try_lock()) {
+      if (fresh) { patch = pending; fresh = false; adopted.store(submitted, std::memory_order_release); }
+      if (!fxConfigured || patch.fx != fxSeen) {
+        fxSeen = patch.fx; fxConfigured = true;
+        MasterSettings m;
+        m.extra[8] = {{uint8_t(fxSeen.delayTime), uint8_t(fxSeen.delayFeedback), uint8_t(fxSeen.delayTone)}};
+        m.extra[9] = {{uint8_t(fxSeen.reverbDecay), uint8_t(fxSeen.reverbLow), uint8_t(fxSeen.reverbHigh)}};
+        m.reverbSpace = {{uint8_t(fxSeen.reverbPredelay), uint8_t(fxSeen.reverbWidth), 20, 75}};
+        buses.configureMaster(m);
+      }
+      pendingMutex.unlock();
+    }
+    if (auditionMutex.try_lock()) {
+      if (auditionFresh) { auditionFresh = false; if (aud) { audFading = true; audNext = auditionNext; } else { aud = auditionNext; audPos = 0; audGain = 0; } }
+      auditionMutex.unlock();
+    }
+  }
+
+  // One track over n frames into tr.lane (stereo, level and pan applied).
+  void renderTrack(int k, int n) {
+    auto &tr = t[size_t(k)];
+    const auto &p = patch.track[size_t(k)];
+    float *out = tr.lane;
+    std::fill(out, out + n * 2, 0.f);
+    // A new sample: the grains reading the old one fade out over this block, then it lets go.
+    if (p.sample != tr.sample && !tr.swapping) { tr.swapping = true; tr.next = p.sample; if (!tr.sample) tr.fade = 0; }
+    const double dt = double(n) / GranolaRate;
+    // ---- LFOs, at the block's start
+    std::array<float, GranolaParams> v = p.value;
+    float positionOffset = 0;
+    for (int l = 0; l < GranolaLfos; ++l) {
+      const auto &lfo = p.lfo[size_t(l)];
+      auto &seen = tr.lfoSeen[size_t(l)];
+      if (lfo.shape != seen.shape || lfo.target != seen.target || lfo.phase != seen.phase) { tr.lfoPhase[size_t(l)] = lfo.phase; tr.held[size_t(l)] = urand(tr.rng) * 2 - 1; tr.drift[size_t(l)] = 0; tr.driftTarget[size_t(l)] = urand(tr.rng) * 2 - 1; }
+      seen = lfo;
+      if (lfo.shape == GLfoOff || !granolaLfoTarget(lfo.target)) continue;
+      double before = tr.lfoPhase[size_t(l)];
+      tr.lfoPhase[size_t(l)] += lfo.rate * dt;
+      if (std::floor(tr.lfoPhase[size_t(l)]) != std::floor(before)) { tr.held[size_t(l)] = urand(tr.rng) * 2 - 1; tr.driftTarget[size_t(l)] = urand(tr.rng) * 2 - 1; }
+      tr.drift[size_t(l)] += (tr.driftTarget[size_t(l)] - tr.drift[size_t(l)]) * float(std::min(1.0, lfo.rate * dt * 4));
+      float m = granolaLfoValue(lfo.shape, tr.lfoPhase[size_t(l)], tr.held[size_t(l)], tr.drift[size_t(l)]) * lfo.depth * .5f;
+      if (lfo.target == GPosition) positionOffset += m;
+      else v[size_t(lfo.target)] = std::clamp(v[size_t(lfo.target)] + m, 0.f, 1.f);
+    }
+    const GranolaSample *s = tr.sample;
+    const int frames = s ? s->frames : 0;
+    // ---- the playhead: set by hand, else it travels at SCAN while playing
+    if (p.heads != tr.heads) { tr.heads = p.heads; tr.head = double(p.value[GPosition]) * frames; }
+    if (patch.playing && frames > 0) {
+      tr.head += granolaScanSpeed(v[GScan]) * n;
+      tr.head = std::fmod(tr.head, double(frames));
+      if (tr.head < 0) tr.head += frames;
+    }
+    v[GPosition] = frames > 0 ? float(tr.head / frames) : p.value[GPosition];
+    tr.live = v;
+    tr.live[GPosition] = frames > 0 ? float(std::fmod(std::fmod(tr.head / frames + positionOffset, 1.0) + 1, 1.0)) : v[GPosition];
+    // ---- new grains (only while playing)
+    const float size = granolaSizeSeconds(v[GSize]), density = granolaDensityHz(v[GDensity]);
+    const float overlap = size * density, norm = 1.15f / std::sqrt(std::max(1.f, overlap));
+    if (patch.playing && s && !tr.swapping) {
+      const double interval = GranolaRate / density;
+      const float spray = granolaSpraySeconds(v[GSpray]) * GranolaRate;
+      const float shape = v[GShape];
+      while (tr.toNext < n) {
+        int o = std::max(0, int(tr.toNext));
+        // The next onset, jittered by a third either way: the cloud never locks into a pulse.
+        tr.toNext += interval * (1 + .66 * (urand(tr.rng) - .5));
+        if (tr.count >= MaxGrains) continue;
+        Grain g;
+        g.sample = s; g.offset = o;
+        double semis = p.tune + p.fine * .01;
+        if (v[GHarmony] > 0 && patch.harmonyCount && urand(tr.rng) < v[GHarmony])
+          semis += patch.harmony[size_t(xorshift(tr.rng) % uint32_t(patch.harmonyCount))];
+        double ratio = std::pow(2.0, semis / 12);
+        g.level = ratio > 1.9 ? (ratio > 3.8 ? 2 : 1) : 0;
+        g.inc = uint64_t(ratio / double(1 << g.level) * 4294967296.0);
+        const int length = std::max(16, int(size * GranolaRate));
+        g.left = length;
+        double span = length * ratio;
+        double centre = (double(tr.live[GPosition]) * frames) + (urand(tr.rng) * 2 - 1) * spray;
+        double start = centre;
+        if (span < frames - 4) start = std::clamp(start, 0.0, double(frames) - span - 4);
+        else start = std::fmod(std::fmod(start, double(frames)) + frames, double(frames));
+        g.pos = uint64_t(std::max(0.0, start / double(1 << g.level)) * 4294967296.0);
+        g.phase = 0; g.phaseInc = float(Table) / float(length);
+        { const auto &W = windows(); g.wa = shape < .5f ? W.hann.data() : W.tukey.data(); g.wb = shape < .5f ? W.tukey.data() : W.struck.data(); g.mix = shape < .5f ? shape * 2 : shape * 2 - 1; }
+        // Its own place in the field, for its whole life: equal power, the source's stereo kept.
+        float place = (urand(tr.rng) * 2 - 1) * p.width, a = (place + 1) * float(Pi) / 4;
+        g.gl = std::min(1.f, std::cos(a) * 1.4142f) * norm; g.gr = std::min(1.f, std::sin(a) * 1.4142f) * norm;
+        tr.grains[size_t(tr.count++)] = g;
+        auto &r = tr.recent[size_t(tr.recentAt++ % int(tr.recent.size()))];
+        r.at = frames > 0 ? float(start / frames) : 0; r.age = 0;
+      }
+    } else if (!patch.playing) tr.toNext = std::min(tr.toNext, 0.0);
+    tr.toNext -= n;
+    for (auto &r : tr.recent) r.age = std::min(1.f, r.age + float(dt) * 1.5f);
+    // ---- the grains
+    for (int i = 0; i < tr.count;) {
+      Grain &g = tr.grains[size_t(i)];
+      const int16_t *d = g.sample->level[size_t(g.level)].data();
+      const long lf = long(g.sample->level[size_t(g.level)].size() / 2);
+      const uint64_t end = uint64_t(lf) << 32;
+      for (int f = g.offset; f < n && g.left > 0; ++f, --g.left) {
+        long i0 = long(g.pos >> 32);
+        float fr = float(uint32_t(g.pos)) * 2.3283064365386963e-10f;
+        float y[2];
+        if (i0 >= 1 && i0 + 2 < lf) {
+          const int16_t *q = d + (i0 - 1) * 2;
+          for (int c = 0; c < 2; ++c) {
+            float xm = q[c], x0 = q[2 + c], x1 = q[4 + c], x2 = q[6 + c];
+            float c1 = .5f * (x1 - xm), c2 = xm - 2.5f * x0 + 2 * x1 - .5f * x2, c3 = .5f * (x2 - xm) + 1.5f * (x0 - x1);
+            y[c] = ((c3 * fr + c2) * fr + c1) * fr + x0;
+          }
+        } else {
+          for (int c = 0; c < 2; ++c) {
+            auto at = [&](long j) { j %= lf; if (j < 0) j += lf; return float(d[j * 2 + c]); };
+            float xm = at(i0 - 1), x0 = at(i0), x1 = at(i0 + 1), x2 = at(i0 + 2);
+            float c1 = .5f * (x1 - xm), c2 = xm - 2.5f * x0 + 2 * x1 - .5f * x2, c3 = .5f * (x2 - xm) + 1.5f * (x0 - x1);
+            y[c] = ((c3 * fr + c2) * fr + c1) * fr + x0;
+          }
+        }
+        int wi = int(g.phase);
+        float wf = g.phase - float(wi);
+        wi = std::min(wi, Table);
+        float ea = g.wa[wi] + wf * (g.wa[wi + 1] - g.wa[wi]), eb = g.wb[wi] + wf * (g.wb[wi + 1] - g.wb[wi]);
+        float env = ea + g.mix * (eb - ea);
+        env *= (1.f / 32768.f);
+        out[f * 2] += y[0] * env * g.gl;
+        out[f * 2 + 1] += y[1] * env * g.gr;
+        g.pos += g.inc;
+        if (g.pos >= end) g.pos -= end;
+        g.phase += g.phaseInc;
+      }
+      g.offset = 0;
+      if (g.left <= 0) { tr.grains[size_t(i)] = tr.grains[size_t(--tr.count)]; continue; }
+      ++i;
+    }
+    // ---- swapping the sample: fade what is there, then let it go
+    if (tr.swapping) {
+      if (tr.sample) {
+        float f0 = tr.fade, f1 = 0;
+        for (int f = 0; f < n; ++f) { float g = f0 + (f1 - f0) * float(f + 1) / float(n); out[f * 2] *= g; out[f * 2 + 1] *= g; }
+      }
+      tr.count = 0; tr.sample = tr.next; tr.swapping = false; tr.fade = 1; tr.head = double(p.value[GPosition]) * (tr.sample ? tr.sample->frames : 0);
+      tr.toNext = 0;
+    }
+    // ---- BODY
+    const float mix = v[GBody];
+    const float lpCoef = .12f + .83f * p.bright;
+    if (mix > .001f || tr.bodyMix > .001f) {
+      tr.body.tune(granolaBodyNotes(patch.root, patch.scale), p.ring, p.bright, lpCoef);
+      tr.body.process(out, n, tr.bodyMix, mix, lpCoef);
+    } else if (tr.body.energy != 0) tr.body.clear();
+    tr.bodyMix = mix;
+    // ---- TONE
+    {
+      float d = (v[GTone] - .5f) * 2, a = std::fabs(d);
+      float lpTarget = d < 0 ? 20000.f * std::pow(150.f / 20000.f, a) : 20000.f;
+      float hpTarget = d > 0 ? 20.f * std::pow(6000.f / 20.f, a) : 20.f;
+      tr.lpHz += (lpTarget - tr.lpHz) * .35f; tr.hpHz += (hpTarget - tr.hpHz) * .35f;
+      float q = .707f + 1.6f * std::sin(a * float(Pi) * .8f);
+      tr.lowpass.set(tr.lpHz, d < 0 ? q : .707f); tr.highpass.set(tr.hpHz, d > 0 ? q : .707f);
+      if (tr.lpHz < 19500 || tr.hpHz > 21)
+        for (int f = 0; f < n; ++f)
+          for (int c = 0; c < 2; ++c) out[f * 2 + c] = tr.highpass.run(tr.lowpass.run(out[f * 2 + c], c, false), c, true);
+      // A resonant low-pass over a heavy cloud swells: trim it as it closes.
+      if (d < 0) { float trim = 1 - a * .45f; for (int f = 0; f < n * 2; ++f) out[f] *= trim; }
+    }
+    // ---- LEVEL and PAN (equal-power balance), gliding across the block
+    float level = v[GLevel] / .75f; level *= level;
+    float l0 = tr.level, p0 = tr.panNow, p1 = p.pan;
+    float peak = 0;
+    for (int f = 0; f < n; ++f) {
+      float k = float(f + 1) / float(n), lv = l0 + (level - l0) * k, pn = p0 + (p1 - p0) * k;
+      float a = (pn + 1) * float(Pi) / 4, bl = std::min(1.f, std::cos(a) * 1.4142f), br = std::min(1.f, std::sin(a) * 1.4142f);
+      out[f * 2] *= lv * bl; out[f * 2 + 1] *= lv * br;
+      if (!std::isfinite(out[f * 2]) || !std::isfinite(out[f * 2 + 1])) { out[f * 2] = out[f * 2 + 1] = 0; tr.body.clear(); }
+      peak = std::max(peak, std::max(std::fabs(out[f * 2]), std::fabs(out[f * 2 + 1])));
+    }
+    tr.level = level; tr.panNow = p1;
+    tr.meter = std::max(peak, tr.meter * .9f);
+  }
+
+  void auditionInto(float *out, int n) {
+    if (!aud) return;
+    const auto &d = aud->level[0];
+    const long frames = aud->frames;
+    for (int f = 0; f < n; ++f) {
+      if (audFading) { audGain -= 1.f / 256; if (audGain <= 0) { aud = audNext; audNext = nullptr; audFading = false; audPos = 0; audGain = 0; if (!aud) return; } }
+      else audGain = std::min(1.f, audGain + 1.f / 220);
+      long i = long(audPos);
+      if (i >= frames) { aud = nullptr; return; }
+      out[f * 2] += d[size_t(i) * 2] * (.8f / 32768.f) * audGain;
+      out[f * 2 + 1] += d[size_t(i) * 2 + 1] * (.8f / 32768.f) * audGain;
+      audPos += 1;
+    }
+  }
+
+  void publish() {
+    if (!reportMutex.try_lock()) return;
+    for (int k = 0; k < GranolaTracks; ++k) {
+      auto &tr = t[size_t(k)];
+      report.head[size_t(k)] = tr.sample && tr.sample->frames ? float(tr.head / tr.sample->frames) : patch.track[size_t(k)].value[GPosition];
+      report.meter[size_t(k)] = tr.meter;
+      report.live[size_t(k)] = tr.live;
+      report.grains[size_t(k)] = tr.recent;
+    }
+    report.audition = aud && aud->frames ? float(audPos / aud->frames) : -1;
+    reportMutex.unlock();
+  }
+
+  void lanes(float (*dst)[512], int frames) {
+    adopt();
+    for (int at = 0; at < frames; at += 256) {
+      int n = std::min(256, frames - at);
+      // The six tracks shared out between this thread and the two workers, a track at a time.
+      nextTrack.store(0, std::memory_order_relaxed);
+      { std::lock_guard<std::mutex> lock(jobMutex); jobFrames = n; remaining = 2; ++generation; }
+      jobReady.notify_all();
+      share(n);
+      { std::unique_lock<std::mutex> lock(jobMutex); jobDone.wait(lock, [&] { return remaining == 0; }); }
+      for (int k = 0; k < GranolaTracks; ++k) std::copy(t[size_t(k)].lane, t[size_t(k)].lane + n * 2, dst[k] + at * 2);
+      // The sends, post LEVEL and PAN, gliding across the block.
+      std::fill(delayBus + at * 2, delayBus + (at + n) * 2, 0.f);std::fill(reverbBus + at * 2, reverbBus + (at + n) * 2, 0.f);
+      for (int k = 0; k < GranolaTracks; ++k) {
+        auto &tr = t[size_t(k)];const auto &p = patch.track[size_t(k)];
+        const float d0 = tr.sendD, d1 = p.delay, r0 = tr.sendR, r1 = p.reverb;
+        if (d0 <= 0 && d1 <= 0 && r0 <= 0 && r1 <= 0) continue;
+        for (int f = 0; f < n; ++f) {
+          const float q = float(f + 1) / float(n), d = d0 + (d1 - d0) * q, r = r0 + (r1 - r0) * q;
+          for (int c = 0; c < 2; ++c) { float x = tr.lane[f * 2 + c]; delayBus[(at + f) * 2 + c] += x * d; reverbBus[(at + f) * 2 + c] += x * r; }
+        }
+        tr.sendD = d1; tr.sendR = r1;
+      }
+      // The audition rides on the first lane (with LIFEBLOOD on, it is heard through the network).
+      float a[512]{};
+      auditionInto(a, n);
+      for (int f = 0; f < n * 2; ++f) dst[0][at * 2 + f] += a[f];
+    }
+    publish();
+  }
+};
+
+GranolaAudio::GranolaAudio() : impl(std::make_unique<Impl>()) {}
+GranolaAudio::~GranolaAudio() = default;
+void GranolaAudio::activate(bool on) { enabled.store(on, std::memory_order_release); }
+
+void GranolaAudio::submit(const GranolaState &st, const std::array<std::shared_ptr<const GranolaSample>, GranolaTracks> &samples) {
+  auto &m = *impl;
+  const auto now = std::chrono::steady_clock::now();
+  const uint64_t serial = ++m.submitted;
+  Patch p;
+  for (int k = 0; k < GranolaTracks; ++k) {
+    const auto &s = st.track[size_t(k)];
+    auto &d = p.track[size_t(k)];
+    d.value = s.value; d.tune = s.tune; d.fine = s.fine; d.pan = s.pan; d.width = s.width; d.ring = s.ring; d.bright = s.bright; d.lfo = s.lfo;
+    d.delay = s.delay; d.reverb = s.reverb;
+    d.sample = samples[size_t(k)].get();
+    d.heads = st.heads[size_t(k)];
+    if (m.held[size_t(k)] != samples[size_t(k)]) { if (m.held[size_t(k)]) m.retired.push_back({m.held[size_t(k)], now, serial}); m.held[size_t(k)] = samples[size_t(k)]; }
+  }
+  auto iv = granolaHarmonyIntervals(st.scale);
+  p.harmonyCount = int(std::min<size_t>(iv.size(), p.harmony.size()));
+  for (int i = 0; i < p.harmonyCount; ++i) p.harmony[size_t(i)] = int8_t(iv[size_t(i)]);
+  p.root = st.root; p.scale = st.scale; p.playing = st.playing; p.fx = st.fx;
+  { std::lock_guard<std::mutex> lock(m.pendingMutex); m.pending = p; m.fresh = true; }
+  // A sample is freed once the audio has taken a later patch and had a moment to fade it out.
+  const auto adopted = m.adopted.load(std::memory_order_acquire);
+  while (!m.retired.empty() && m.retired.front().serial <= adopted && now - m.retired.front().at > std::chrono::seconds(1)) m.retired.pop_front();
+}
+
+void GranolaAudio::audition(std::shared_ptr<const GranolaSample> s) {
+  auto &m = *impl;
+  if (m.auditionHeld) m.retired.push_back({m.auditionHeld, std::chrono::steady_clock::now(), m.submitted + 1});
+  m.auditionHeld = s;
+  { std::lock_guard<std::mutex> lock(m.auditionMutex); m.auditionNext = s.get(); m.auditionFresh = true; }
+  auditionOn.store(bool(s), std::memory_order_relaxed);
+}
+
+void GranolaAudio::report(GranolaState &st) {
+  auto &m = *impl;
+  std::lock_guard<std::mutex> lock(m.reportMutex);
+  st.head = m.report.head; st.live = m.report.live; st.grains = m.report.grains; st.meter = m.report.meter;
+  if (m.report.audition < 0 && auditionOn.load() && m.auditionHeld) auditionOn.store(false);
+}
+
+namespace {
+// Denormals in the strings' and filters' tails cost hundreds of cycles each on the A53: flush them.
+struct FlushDenormals {
+#if defined(__aarch64__)
+  uint64_t previous = 0;
+  FlushDenormals() { asm volatile("mrs %0, fpcr" : "=r"(previous)); uint64_t v = previous | (uint64_t(1) << 24); asm volatile("msr fpcr, %0" ::"r"(v)); }
+  ~FlushDenormals() { asm volatile("msr fpcr, %0" ::"r"(previous)); }
+#endif
+};
+} // namespace
+void GranolaAudio::tracks(float (*lanes)[512], int frames) { FlushDenormals ftz; impl->lanes(lanes, frames); }
+void GranolaAudio::setLifeblood(FxAudio *network) { impl->network.store(network, std::memory_order_release); }
+
+void GranolaAudio::render(float *out, int frames) {
+  FlushDenormals ftz;
+  auto &m = *impl;
+  float lanes[GranolaTracks][512];
+  for (int at = 0; at < frames; at += 256) {
+    int n = std::min(256, frames - at);
+    float *o = out + at * 2;
+    // LIFEBLOOD on: the network renders the tracks (it calls tracks(), which also fills the sends).
+    if (auto *net = m.network.load(std::memory_order_acquire)) net->render(o, n);
+    else {
+      m.lanes(lanes, n);
+      for (int f = 0; f < n * 2; ++f) {
+        float x = 0;
+        for (int k = 0; k < GranolaTracks; ++k) x += lanes[k][f];
+        o[f] = x * .7f;
+      }
+    }
+    // The master DELAY and REVERB returns, after LIFEBLOOD: the tracks' sends at the same .7 as the mix.
+    const float dLevel = m.patch.fx.delayLevel * .01f, rLevel = m.patch.fx.reverbLevel * .01f;
+    for (int f = 0; f < n; ++f) {
+      float dl = 0, dr = 0, rl = 0, rr = 0;
+      m.buses.delay(m.delayBus[f * 2] * .7f, m.delayBus[f * 2 + 1] * .7f, dl, dr);
+      m.buses.reverb(m.reverbBus[f * 2] * .7f, m.reverbBus[f * 2 + 1] * .7f, rl, rr);
+      o[f * 2] += dl * dLevel + rl * rLevel; o[f * 2 + 1] += dr * dLevel + rr * rLevel;
+    }
+    // The limiter: peaks above -1 dBFS pull the gain down at once, it recovers over ~200 ms.
+    for (int f = 0; f < n; ++f) {
+      float peak = std::max(std::fabs(o[f * 2]), std::fabs(o[f * 2 + 1]));
+      float need = peak * m.limitGain > .89f ? .89f / peak : 1.f;
+      if (need < m.limitGain) m.limitGain = need; else m.limitGain += (1 - m.limitGain) * .00012f;
+      for (int c = 0; c < 2; ++c) { float y = o[f * 2 + c] * m.limitGain; o[f * 2 + c] = std::isfinite(y) ? std::clamp(y, -.98f, .98f) : 0.f; }
+    }
+  }
+}
+
+// ---------------------------------------------------------------- files
+std::shared_ptr<GranolaSample> granolaFromFrames(const std::vector<float> &stereo, int rate, const std::string &name, bool proposeKey) {
+  auto s = std::make_shared<GranolaSample>();
+  s->name = name;
+  std::vector<float> at44 = resample(stereo, rate);
+  const size_t maxFrames = size_t(GranolaMaxSeconds * GranolaRate);
+  if (at44.size() / 2 > maxFrames) at44.resize(maxFrames * 2);
+  // Normalise quiet files to -1 dBFS peak (a grain cloud of a faint recording is a whisper).
+  float peak = 0;
+  for (float v : at44) peak = std::max(peak, std::fabs(v));
+  if (peak > 1e-5f && peak < .89f) for (auto &v : at44) v *= .89f / peak;
+  s->frames = int(at44.size() / 2);
+  if (proposeKey) s->keyFound = granolaProposeKey(at44.data(), size_t(s->frames), GranolaRate, s->root, s->scale);
+  s->peaks.assign(GranolaPeaks, 0.f);
+  for (int i = 0; i < s->frames; ++i) {
+    int col = int(int64_t(i) * GranolaPeaks / std::max(1, s->frames));
+    s->peaks[size_t(col)] = std::max(s->peaks[size_t(col)], std::max(std::fabs(at44[size_t(i) * 2]), std::fabs(at44[size_t(i) * 2 + 1])));
+  }
+  s->level[0] = quantize(at44);
+  auto half = halve(at44);
+  s->level[1] = quantize(half);
+  s->level[2] = quantize(halve(half));
+  return s;
+}
+
+std::shared_ptr<GranolaSample> granolaLoad(const std::string &path, std::string &error, bool proposeKey) {
+  FILE *f = std::fopen(path.c_str(), "rb");
+  if (!f) { error = "CANNOT OPEN THE FILE"; return nullptr; }
+  std::vector<uint8_t> bytes;
+  std::fseek(f, 0, SEEK_END);
+  long size = std::ftell(f);
+  std::fseek(f, 0, SEEK_SET);
+  // Never more than the 40 seconds kept, at the most data-heavy format (8 ch, 64-bit, 192 kHz).
+  size = std::min(size, long(64) << 20);
+  bytes.resize(size_t(std::max(0L, size)));
+  size_t got = std::fread(bytes.data(), 1, bytes.size(), f);
+  std::fclose(f);
+  bytes.resize(got);
+  if (bytes.size() < 12 || std::memcmp(bytes.data(), "RIFF", 4) || std::memcmp(bytes.data() + 8, "WAVE", 4)) { error = "NOT A WAV FILE"; return nullptr; }
+  int format = 0, channels = 0, rate = 0, bits = 0;
+  size_t at = 12, dataAt = 0, dataSize = 0;
+  while (at + 8 <= bytes.size()) {
+    uint32_t len = le32(bytes.data() + at + 4);
+    const uint8_t *body = bytes.data() + at + 8;
+    if (!std::memcmp(bytes.data() + at, "fmt ", 4) && len >= 16 && at + 8 + 16 <= bytes.size()) {
+      format = le16(body); channels = le16(body + 2); rate = int(le32(body + 4)); bits = le16(body + 14);
+      if (format == 0xfffe && len >= 26 && at + 8 + 26 <= bytes.size()) format = le16(body + 24);
+    } else if (!std::memcmp(bytes.data() + at, "data", 4)) {
+      dataAt = at + 8;
+      dataSize = std::min<size_t>(len == 0 || len == 0xffffffffu ? bytes.size() - dataAt : len, bytes.size() - dataAt);
+      break;
+    }
+    at += 8 + len + (len & 1);
+  }
+  if (!dataAt || channels <= 0 || rate < 4000 || rate > 384000) { error = "UNREADABLE WAV FILE"; return nullptr; }
+  const bool isFloat = format == 3 && (bits == 32 || bits == 64), isPcm = format == 1 && (bits == 8 || bits == 16 || bits == 24 || bits == 32);
+  if (!isFloat && !isPcm) { error = "UNSUPPORTED WAV FORMAT"; return nullptr; }
+  const int width = bits / 8;
+  size_t frames = dataSize / size_t(width * channels);
+  frames = std::min(frames, size_t(GranolaMaxSeconds * rate) + 64);
+  if (frames < 64) { error = "THE FILE IS EMPTY"; return nullptr; }
+  std::vector<float> stereo(frames * 2);
+  auto value = [&](const uint8_t *q) -> float {
+    if (isFloat) { if (bits == 32) { float v; std::memcpy(&v, q, 4); return v; } double v; std::memcpy(&v, q, 8); return float(v); }
+    switch (bits) {
+    case 8: return (float(q[0]) - 128) / 128.f;
+    case 16: return float(int16_t(le16(q))) / 32768.f;
+    case 24: return float(int32_t(uint32_t(q[0]) << 8 | uint32_t(q[1]) << 16 | uint32_t(q[2]) << 24) >> 8) / 8388608.f;
+    default: return float(int32_t(le32(q))) / 2147483648.f;
+    }
+  };
+  for (size_t i = 0; i < frames; ++i) {
+    const uint8_t *q = bytes.data() + dataAt + i * size_t(width * channels);
+    float l = value(q), r = channels > 1 ? value(q + width) : l;
+    stereo[i * 2] = std::isfinite(l) ? l : 0; stereo[i * 2 + 1] = std::isfinite(r) ? r : 0;
+  }
+  auto name = path.substr(path.find_last_of('/') + 1);
+  if (name.size() > 4 && (name.substr(name.size() - 4) == ".wav" || name.substr(name.size() - 4) == ".WAV")) name.resize(name.size() - 4);
+  auto s = granolaFromFrames(stereo, rate, name, proposeKey);
+  s->path = path;
+  return s;
+}
+} // namespace amalthea

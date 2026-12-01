@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Oxanium:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/site.css?v=6242162014">
+<link rel="stylesheet" href="css/site.css?v=533915910a">
 </head>
 <body>
 <div class="layout">
@@ -47,6 +47,67 @@
   <div class="content">
     <main>
 <h1>Changelog</h1>
+<h2 id="build-85-granola-snapshots-sessions-delay-and-reverb-lifeblood-as-a-plug-in">Build 85 — GRANOLA: snapshots, sessions, DELAY and REVERB; LIFEBLOOD as a plug-in</h2>
+<ul>
+<li>SNAPSHOTS (bottom-middle): every track's sound, 32 per session; the cross picks, a tap loads, a hold stores. The samples and the key stay as they are.</li>
+<li>SESSIONS (SHIFT + bottom-middle): 64 slots; a tap loads, a hold saves, as in the TRACKER and LIFEBLOOD. A session keeps the samples, every track, the snapshots, the effects and LIFEBLOOD (its network, snapshots and settings). Leaving GRANOLA offers to save.</li>
+<li>SESSION SETTINGS (ENTER on SESSIONS): KEY (ROOT, SCALE), DELAY and REVERB, F1 / F2 between them. The KEY page reached from bottom-middle is gone.</li>
+<li>Master DELAY and REVERB, the TRACKER's own, with a DELAY and a REVERB send on every track (TRACK SETTINGS). Their returns follow LIFEBLOOD.</li>
+<li>LIFEBLOOD inside GRANOLA is a plug-in: no USB at all (no capture, no FM1 clock, no USB line on its screen), no sessions of its own. SHIFT + bottom-middle opens its SETTINGS; bottom-middle its SNAPSHOTS, which are kept in the GRANOLA session.</li>
+</ul>
+<h2 id="build-84-granola-the-sixth-appliance">Build 84 — GRANOLA, the sixth appliance</h2>
+<ul>
+<li>GRANOLA: six granular tracks, each a cloud of grains drawn from a sample on the card (AMALTHEA/SAMPLES: HARVESTER's MUSIC and VOICES, and any folder of WAV files you add).</li>
+<li>A new grain engine, written from scratch for the Brick: grains start at a jittered rate (no buzz at the grain rate), each keeps its own place in the stereo field for its whole life (no swinging image), grains pitched up read band-limited copies of the sample (no aliasing), Hermite interpolation, and a window that morphs from SMOOTH through FLAT to SHARP.</li>
+<li>BODY: six sympathetic strings tuned to the session's key, played by the cloud. They only ring at the key's root, fifth, octaves and the scale's third, so whatever the sample is, BODY stays in key.</li>
+<li>The track page: the waveform with its playhead and grains, and ten parameters as bars: POSITION, SCAN, SIZE, DENSITY, SPRAY, SHAPE, HARMONY, BODY, TONE, LEVEL. UP / DOWN choose, LEFT / RIGHT change (SHIFT: ten times further), F1 / F2 change track, PLAY starts and stops every cloud.</li>
+<li>Hold X: a new cloud for the track. A: new LFOs (one or two); hold A: LFOs off.</li>
+<li>B: TRACK SETTINGS: SAMPLE (the picker: shelves left / right, samples up / down, each auditioned as the cursor rests on it, ENTER keeps it), TUNE, FINE, PAN, WIDTH, RING, BRIGHT.</li>
+<li>Bottom-middle: the session's KEY (ROOT and SCALE). The first sample loaded proposes it; tune the others to it by ear with TUNE and FINE.</li>
+<li>Y: LIFEBLOOD over the six tracks, its own controls in charge; BACK (L2) returns to the track and the network keeps playing.</li>
+<li>Samples keep their first 40 seconds. GRANOLA has no saved sessions yet.</li>
+</ul>
+<h2 id="build-83-harvester-sources-one-shots-a-length-range-in-seconds">Build 83 — HARVESTER: SOURCES, ONE-SHOTS, a length range in seconds</h2>
+<ul>
+<li>SOURCES (Shift + bottom-middle in HARVESTER): switch YOUTUBE, ARCHIVE, COMMONS (MUSIC), PODCASTS and RADIO (VOICES) on or off. YOUTUBE is slower; leave it off for quicker harvests.</li>
+<li>MUSIC has a TYPE: PASSAGES (as before) or ONE-SHOTS, single sounds cut at a clean attack and ending as they die away. ONE-SHOTS have a KIND: ANY, PERCUSSIVE, METAL, GLASS, WOOD, MACHINES, FOUND, ELECTRONIC, NOISE.</li>
+<li>New source, no account or key needed: Wikimedia Commons (recorded sounds, field recordings). The Internet Archive's sound-effect and field-recording items and YouTube's sound-effect uploads feed ONE-SHOTS too. A sample's author and license are kept beside it when the source gives them.</li>
+<li>MUSIC length is MIN and MAX in seconds (0.25 to 60) instead of SHORT, MEDIUM, LONG; PASSAGES and ONE-SHOTS each keep their own.</li>
+<li>Wi-Fi stays on, and remembers its network, when you leave an appliance. Leaving one used to switch Wi-Fi off and save that, so every start asked for the network and the password again.</li>
+<li>Wi-Fi and Bluetooth keep trying to start while they are switched on (every 30 s at most), instead of giving up after a start that failed.</li>
+<li>The clock is set from a time server once Wi-Fi is up (the Brick started in 1970), and kept in its hardware clock. YouTube in HARVESTER needs it: certificates do not check out against 1970.</li>
+</ul>
+<h2 id="build-82-harvester-the-fifth-appliance">Build 82 — HARVESTER, the fifth appliance</h2>
+<ul>
+<li>HARVESTER finds sound on the open internet, cuts the part worth having and keeps what you choose in the card's sample archive (AMALTHEA/SAMPLES/MUSIC and VOICES), which the samplers to come will read.</li>
+<li>MUSIC: YouTube Music and the Internet Archive, analysed, gated and drawn as in the macOS Sample Harvester: CHARACTER, LENGTH, PULSE, SURPRISE, VARIETY and COUNT (4, 8 or 12). No descriptors, no key or scale.</li>
+<li>VOICES: spoken word on a TOPIC (ANY and 15 others) from YouTube, the Internet Archive, podcasts and live talk radio, cut at pauses so no word is ever split: WORDS, SENTENCE, PASSAGE or MIXED.</li>
+<li>The harvest is a grid of waveforms. ENTER keeps a sample (again: gives it back), PLAY auditions, X replaces one, hold X harvests anew, Y opens SETTINGS, bottom-middle the LIBRARY (F1 / F2 change shelf, X deletes after a YES).</li>
+<li>YouTube needs yt-dlp's <code>yt-dlp_linux_aarch64</code> at AMALTHEA/HARVESTER/yt-dlp on the card; HARVESTER installs it, and the libraries it needs, itself. Without it the other sources still harvest.</li>
+<li>The home screen has five appliances: TRACKER, FX RACK and LIFEBLOOD above; RECORDER and HARVESTER below.</li>
+</ul>
+<h2 id="build-81-fx-lfo-you-can-hear-targets-by-number-random-every-step">Build 81 — FX LFO you can hear; TARGETS by number; RANDOM every STEP</h2>
+<ul>
+<li>FX LFO: it runs free on each FX slot, so a step opens a window onto it instead of restarting it at zero (with LENGTH 1 it used to barely move). It keeps running while the step editor is open. DEPTH 100 now takes a parameter end to end.</li>
+<li>TARGETS: any number from 1 to ALL of the parameters the effect may move (shown as 2/3, ALL 3 ...); the die still draws 3 to ALL.</li>
+<li>RANDOM has a second field, EVERY: CYCLE (a new parameter set each time the step loads, as before) or STEP (a new set on every step of the effect's LENGTH).</li>
+<li>Sessions are AMAL35 (EVERY STEP); older sessions load as before.</li>
+</ul>
+<h2 id="build-80-an-lfo-on-every-fx-step">Build 80 — An LFO on every FX step</h2>
+<ul>
+<li>TRACKER, FX step editor: a new LFO tab (after RANDOM), with its own CONDITION tab. SHAPE (OFF, SINE, TRIANGLE, RANDOM; OFF by default), HZ (0.05 to 12), DEPTH (up to the whole range, either way), TARGETS (3 up to ALL of the effect's parameters it may move) and a die: UP or DOWN on the die draws a new LFO.</li>
+<li>The LFO starts with its step and runs for the effect's whole LENGTH, across the empty FX rows the effect holds. Its targets are named beneath the fields; an FX cell with an LFO shows a small wave in the grid.</li>
+<li>It never moves anything that shifts or glides pitch: no pitch, tuning, transposition, delay or buffer time, speed, wow, flutter or vibrato, nor the frequency of a tuned resonator, comb or oscillator. Nor a level, feedback or switch. STUTTER takes no LFO; an effect with fewer than three such parameters also moves its DRY/WET. Shift + hold X on the LFO tab draws an LFO for every FX step of the column.</li>
+<li>Sessions are AMAL34 (the LFOs); older sessions load as before.</li>
+</ul>
+<h2 id="build-79-chip-goes-1980s-arp-carries-pan-volume-and-sends-across-its-length">Build 79 — CHIP goes 1980s; ARP carries pan, volume and sends across its length</h2>
+<ul>
+<li>An ARP plays the pan, volume and sends of every NOTE row it spans (its LENGTH in steps). Rows under it that hold no note still carry these parameters. Where a row sets none, the values of the note that started the ARP carry on: with nothing on its rows, every step repeats that note's values.</li>
+<li>Shift + hold X on NOTE (notes with their parameters), and Shift + hold X on a pan, volume or send field (that parameter over the column), also fill the rows an ARP spans.</li>
+<li>CHIP's recipes are rewritten around the golden age of home-computer game music: SID LEAD (the SID sawtooth with vibrato and glide), PWM LEAD (the sweeping pulse), UNISON SAW and UNISON SQUARE (three detuned voices), CHORD ARP (a whole chord from one voice at the 50 Hz frame rate), SID BASS (pulse or saw through the resonant filter), OCTAVE BASS, TRIANGLE BASS, PLUCK, SID PAD, and the noise-and-sweep KICK, SNARE and HATS. Clean, 12 to 16 bits; the lasers, LFSR storms and aliasing families are gone.</li>
+<li>CHIP has a ninth model, SUPER SAW: three detuned band-limited saws.</li>
+<li>CHIP sounds in saved sessions are drawn again from the new recipes, so they sound different.</li>
+</ul>
 <h2 id="build-78-wi-fi-starts-reliably-after-a-reboot">Build 78 — Wi-Fi starts reliably after a reboot</h2>
 <ul>
 <li>Wi-Fi: a start that fails right after the Brick boots (the radio not ready yet) is tried again, up to four times, a little later each time; the log names the step that failed.</li>
@@ -561,7 +622,7 @@
 </ul>
     </main>
     <footer>
-      <p>Amalthea build 78. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
+      <p>Amalthea build 85. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
         <a href="https://github.com/nzimas/amalthea/blob/main/LICENSE">GNU GPL v3</a>. Not affiliated with TRIMUI.</p>
       <form class="donate donate-foot" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_top">
         <input type="hidden" name="cmd" value="_xclick">
@@ -574,6 +635,6 @@
     </footer>
   </div>
 </div>
-<script src="js/menu.js?v=6242162014"></script>
+<script src="js/menu.js?v=533915910a"></script>
 </body>
 </html>

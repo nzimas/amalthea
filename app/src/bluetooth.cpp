@@ -339,16 +339,21 @@ struct Bluetooth::Impl {
     s.serial=serial;
     std::lock_guard<std::mutex> l(mutex);shown=s;
   }
+  int startFailures=0;double retryAt=0;
   void run(){
     if(pipe2(wake,O_CLOEXEC|O_NONBLOCK)){wake[0]=wake[1]=-1;}
     std::vector<ble::Packer> packers;
     while(alive){
       bool on,scanWanted;uint64_t enabled;std::vector<std::pair<std::string,uint8_t>> toConnect;std::vector<std::string> toDrop;std::string again;
       {std::lock_guard<std::mutex> l(mutex);on=wantOn;scanWanted=wantScan;enabled=enableSerial;toConnect.swap(connects);toDrop.swap(disconnects);again=remembered;}
-      // A failure stays until Bluetooth is switched off and on again.
-      if(!on&&power!=BluetoothStatus::Power::Off){if(power!=BluetoothStatus::Power::Failed)shutdown();power=BluetoothStatus::Power::Off;}
-      if(on&&power==BluetoothStatus::Power::Failed&&enabled!=attempted)power=BluetoothStatus::Power::Off;
-      if(on&&power==BluetoothStatus::Power::Off){attempted=enabled;powerUp();}
+      // A start that failed is tried again while Bluetooth is meant to be on (backing off to every
+      // 30 s), and at once when it is switched off and on.
+      if(!on&&power!=BluetoothStatus::Power::Off){if(power!=BluetoothStatus::Power::Failed)shutdown();power=BluetoothStatus::Power::Off;startFailures=0;}
+      if(on&&power==BluetoothStatus::Power::Failed&&(enabled!=attempted||now()>=retryAt))power=BluetoothStatus::Power::Off;
+      if(on&&power==BluetoothStatus::Power::Off){
+        attempted=enabled;powerUp();
+        if(power==BluetoothStatus::Power::Failed){startFailures++;retryAt=now()+std::min(30,5*startFailures);}else startFailures=0;
+      }
       const double t=now();
       if(power==BluetoothStatus::Power::On){
         if(loader>0){int st;if(waitpid(loader,&st,WNOHANG)==loader){loader=-1;fail("BLUETOOTH STOPPED");continue;}}

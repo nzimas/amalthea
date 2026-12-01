@@ -1,0 +1,369 @@
+// HARVESTER: analysis, gates, phrase cuts and file I/O against synthetic sound with known answers,
+// plus the URL, JSON and RSS readers the sources depend on.
+#include "harvest_dsp.hpp"
+#include "harvest_net.hpp"
+#include "core.hpp"
+#include "harvester.hpp"
+#include <chrono>
+#include <functional>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <string>
+#include <vector>
+using namespace amalthea::harvest;
+static void check(bool b, const char *m) { if (!b) { fprintf(stderr, "FAIL: %s\n", m); exit(1); } }
+static const double Pi = 3.14159265358979323846;
+
+static Pcm make(int rate, double seconds, const std::function<double(double)> &fn) {
+  Pcm p; p.rate = rate; p.channels = 2;
+  const size_t n = size_t(seconds * rate);
+  p.data.resize(n * 2);
+  for (size_t i = 0; i < n; ++i) {
+    const double v = std::max(-1.0, std::min(1.0, fn(double(i) / rate)));
+    p.data[i * 2] = p.data[i * 2 + 1] = int16_t(std::lrint(v * 32000));
+  }
+  return p;
+}
+static double noise(uint64_t &s) { s = s * 6364136223846793005ull + 1442695040888963407ull; return double(int64_t(s >> 11) % 2000000) / 1e6 - 1.0 + 0.0; }
+
+struct Analysed { std::vector<float> mono; Frames f; std::vector<double> onsets; Descriptors d; double speech; };
+static Analysed analyse(const Pcm &p) {
+  Analysed a;
+  a.mono = resample(p, -1, AnalysisRate);
+  a.f = analyseFrames(a.mono);
+  a.onsets = detectOnsets(a.f.flux, a.f.hop);
+  a.d = aggregate(a.f, 0, a.f.count(), a.onsets, double(a.mono.size()) / AnalysisRate);
+  a.speech = speechLikelihood(a.f, 0, a.f.count());
+  return a;
+}
+
+int main() {
+  // Resampling keeps a tone's level and pitch (48k -> 22.05k), and stops aliasing above Nyquist.
+  {
+    auto tone = make(48000, 1.0, [](double t) { return 0.5 * std::sin(2 * Pi * 1000 * t); });
+    auto out = resample(tone, 0, AnalysisRate);
+    check(std::abs(long(out.size()) - long(AnalysisRate)) <= 2, "length follows the rate");
+    double sq = 0; for (size_t i = 2000; i < out.size() - 2000; ++i) sq += out[i] * out[i];
+    const double rms = std::sqrt(sq / double(out.size() - 4000));
+    check(std::fabs(rms - 0.5 * 32000 / 32768 / std::sqrt(2.0)) < 0.01, "a tone keeps its level");
+    auto high = make(48000, 1.0, [](double t) { return 0.5 * std::sin(2 * Pi * 16000 * t); });
+    auto alias = resample(high, 0, AnalysisRate);
+    sq = 0; for (size_t i = 2000; i < alias.size() - 2000; ++i) sq += alias[i] * alias[i];
+    check(std::sqrt(sq / double(alias.size() - 4000)) < 0.005, "16 kHz does not fold back into 22.05 kHz");
+  }
+  // A pitched tone: pitch found, harmonic, stable, no pulse.
+  {
+    auto a = analyse(make(44100, 6, [](double t) { return 0.4 * std::sin(2 * Pi * 220 * t) + 0.2 * std::sin(2 * Pi * 440 * t); }));
+    double pitch = 0; int n = 0;
+    for (int i = 0; i < a.f.count(); ++i) if (a.f.salience[size_t(i)] > 0.5f) { pitch += a.f.pitchHz[size_t(i)]; ++n; }
+    check(n > a.f.count() / 2, "a steady tone is voiced throughout");
+    pitch /= n;
+    check(std::fabs(pitch - 220) < 3, "pitch of 220 Hz is found");
+    check(a.d.harmonicity > 0.7, "a tone is harmonic");
+    check(a.d.pitchStability > 0.6, "a steady tone is pitch-stable");
+    check(a.d.rhythmicity < 0.2, "a drone has no pulse");
+    check(a.d.silence < 0.05, "a drone is not silent");
+    check(a.speech < 0.5, "a drone is not speech");
+  }
+  // A metronome: clicks every 0.5 s are pulsed; random clicks are not.
+  {
+    auto beat = analyse(make(44100, 12, [](double t) { const double ph = std::fmod(t, 0.5); return ph < 0.03 ? std::exp(-ph * 150) * std::sin(2 * Pi * 900 * t) : 0.0; }));
+    check(beat.onsets.size() >= 18 && beat.onsets.size() <= 26, "metronome onsets are found");
+    check(beat.d.rhythmicity > 0.6, "a metronome is pulsed");
+    uint64_t seed = 7;
+    std::vector<double> clicks;
+    double t = 0; while (t < 12) { t += 0.08 + 0.9 * (noise(seed) * 0.5 + 0.5); clicks.push_back(t); }
+    auto random = analyse(make(44100, 12, [&](double x) {
+      for (double c : clicks) if (x >= c && x < c + 0.03) return std::exp(-(x - c) * 150) * std::sin(2 * Pi * 900 * x);
+      return 0.0;
+    }));
+    check(random.d.rhythmicity < beat.d.rhythmicity - 0.3, "irregular clicks are far less pulsed");
+  }
+  // White noise: flat, noisy, unpitched.
+  {
+    uint64_t seed = 99;
+    auto a = analyse(make(44100, 4, [&](double) { return 0.3 * noise(seed); }));
+    check(a.d.flatness > 0.3, "noise is spectrally flat");
+    check(a.d.noisiness > 0.6, "noise reads as noisy");
+    check(a.d.harmonicity < 0.4, "noise is not harmonic");
+  }
+  // The gates: a mostly silent region and a pulsed one are refused; the drone is accepted.
+  {
+    MusicSettings s; s.minSeconds = 2; s.maxSeconds = 6; Rng rng(3);
+    auto quiet = analyse(make(44100, 20, [](double t) { return std::fmod(t, 5.0) < 1.0 ? 0.3 * std::sin(2 * Pi * 300 * t) : 0.0; }));
+    auto regions = musicRegions(quiet.f, quiet.onsets, 20, s, rng, 40);
+    int ok = 0; for (auto &r : regions) ok += r.qualified && r.d.silence > 0.4;
+    check(ok == 0, "regions over 40% silence never qualify");
+    uint64_t air = 17;
+    auto drone = analyse(make(44100, 20, [&](double t) {
+      return (0.3 + 0.1 * std::sin(2 * Pi * 0.13 * t)) * std::sin(2 * Pi * (110 + 3 * std::sin(t)) * t) + 0.1 * std::sin(2 * Pi * 165 * t) + 0.02 * noise(air);
+    }));
+    for (auto &r : musicRegions(drone.f, drone.onsets, 20, s, rng, 40))
+      check(speechLikelihood(drone.f, drone.f.index(r.start), drone.f.index(r.end)) < 0.5, "a drone never reads as speech");
+    regions = musicRegions(drone.f, drone.onsets, 20, s, rng, 40);
+    ok = 0; for (auto &r : regions) ok += r.qualified;
+    check(ok > 30, "a drone qualifies");
+    check(drawRegion(regions, s, {}, rng) >= 0, "a region is drawn");
+    for (auto &r : regions) check(r.end - r.start >= 2 - 1e-6 && r.end - r.start <= 6 + 1e-6, "every region within MIN and MAX");
+    for (auto range : {std::pair<double, double>{1, 1}, {4, 5}, {12, 60}, {30, 40}}) {
+      MusicSettings t; t.minSeconds = range.first; t.maxSeconds = range.second;
+      Rng r3(8);
+      auto rs = musicRegions(drone.f, drone.onsets, 20, t, r3, 30);
+      check(!rs.empty() || range.first > 20, "regions in range");
+      for (auto &r : rs) check(r.end - r.start >= std::min(range.first, 20.0) - 1e-6 && r.end - r.start <= range.second + 1e-6, "lengths stay in the range (or the source)");
+    }
+    s.character = Character::Drone;
+    auto droneScore = regions[0].d;
+    MusicSettings n = s; n.character = Character::Noise;
+    Rng r2(3);
+    auto again = musicRegions(drone.f, drone.onsets, 20, n, r2, 10);
+    check(again[0].score < 0.6, "a drone scores low as NOISE");
+    (void)droneScore;
+  }
+  // ONE-SHOTS: decaying hits between silences. Each cut starts just before its attack (to a few ms),
+  // ends once it has died away, and never reaches the next hit.
+  {
+    std::vector<double> hits{0.0, 0.73, 1.61, 2.9, 3.35, 4.4};
+    auto p = make(44100, 5.5, [&](double t) {
+      double v = 0;
+      for (double h : hits) if (t >= h && t < h + 0.4) v += 0.6 * std::exp(-(t - h) * 14) * std::sin(2 * Pi * (300 + 900 * h) * (t - h));
+      return v;
+    });
+    auto a = analyse(p);
+    auto shots = oneShotRegions(a.mono, a.f, a.onsets, 0.25, 4);
+    check(shots.size() >= 5, "the hits are found");
+    for (auto &r : shots) {
+      double nearest = 1e9, next = 1e9;
+      for (double h : hits) { if (std::fabs(h - r.start) < std::fabs(nearest - r.start)) nearest = h; if (h > r.start + 0.01) next = std::min(next, h); }
+      check(r.start <= nearest + 0.001 && r.start >= nearest - 0.006, "starts on its attack, within 6 ms before it");
+      check(r.end <= next + 1e-6, "never reaches the next hit");
+      check(r.end - r.start >= 0.25 - 1e-6 && r.end - r.start <= 4 + 1e-6, "within MIN and MAX");
+    }
+    // A short MAX trims the tail; a MIN longer than the gap to the next hit refuses that hit.
+    for (auto &r : oneShotRegions(a.mono, a.f, a.onsets, 0.1, 0.2)) check(r.end - r.start <= 0.2 + 1e-6, "MAX trims");
+    for (auto &r : oneShotRegions(a.mono, a.f, a.onsets, 1.0, 4)) check(std::fabs(r.start - 2.9) > 0.01, "a hit 0.45 s before the next is not a 1 s one-shot");
+    // Drone: no attacks, no one-shots.
+    auto drone = analyse(make(44100, 4, [](double t) { return 0.3 * std::sin(2 * Pi * 110 * t); }));
+    int clean = 0; for (auto &r : oneShotRegions(drone.mono, drone.f, drone.onsets, 0.25, 4)) clean += r.start > 0.05;
+    check(clean == 0, "a drone has no one-shots");
+  }
+  // Variety: with a region already taken, its twin is drawn far less often.
+  {
+    std::vector<Region> rs(2);
+    rs[0].qualified = rs[1].qualified = true; rs[0].score = rs[1].score = 0.8;
+    rs[0].d.rmsDB = -20; rs[0].d.harmonicity = 0.9;
+    rs[1].d.rmsDB = -20; rs[1].d.harmonicity = 0.1; rs[1].d.flatness = 0.4; rs[1].d.timbralChange = 0.8;
+    MusicSettings s; s.variety = 1; s.surprise = 0.5;
+    Rng rng(11); int twin = 0;
+    for (int i = 0; i < 400; ++i) twin += drawRegion(rs, s, {rs[0].d.vector()}, rng) == 0;
+    check(twin < 60, "variety steers away from what was already harvested");
+  }
+  // VOICES: syllable-like voiced bursts with pauses. Every cut lands inside a pause.
+  {
+    // "Words" of 3 syllables (0.18 s voiced, 0.05 s gaps), 0.15 s between words, 0.6 s between sentences.
+    struct Burst { double a, b; };
+    std::vector<Burst> bursts;
+    uint64_t seed = 5;
+    double t = 0.7;
+    while (t < 28) {
+      const int words = 4 + int((noise(seed) * 0.5 + 0.5) * 6);
+      for (int w = 0; w < words; ++w) {
+        for (int s = 0; s < 3; ++s) { bursts.push_back({t, t + 0.18}); t += 0.23; }
+        t += 0.15;
+      }
+      t += 0.6;
+    }
+    auto voice = make(44100, 30, [&](double x) {
+      for (auto &b : bursts) if (x >= b.a && x < b.b) {
+        const double env = std::sin(Pi * (x - b.a) / (b.b - b.a));
+        const double f0 = 140 + 40 * std::sin(2 * Pi * 0.7 * x) + 25 * std::sin(2 * Pi * 3 * b.a);
+        double v = 0; for (int h = 1; h <= 8; ++h) v += std::sin(2 * Pi * f0 * h * x) / h;
+        return 0.25 * env * v;
+      }
+      return 0.0;
+    });
+    auto a = analyse(voice);
+    check(a.speech > 0.5, "syllabic voiced bursts read as speech");
+    auto inPause = [&](double x) { for (auto &b : bursts) if (x > b.a - 0.005 && x < b.b + 0.005) return false; return true; };
+    for (auto length : {VoiceLength::Words, VoiceLength::Sentence, VoiceLength::Passage, VoiceLength::Mixed}) {
+      Rng rng(21);
+      auto phrases = speechPhrases(a.mono, a.f, length, rng);
+      check(!phrases.empty(), "phrases are found");
+      for (auto &p : phrases) {
+        check(inPause(p.start) && inPause(p.end), "cuts fall in pauses, never in a syllable");
+        check(p.start <= p.speechStart && p.end >= p.speechEnd, "the cut holds the whole phrase");
+        const double span = p.speechEnd - p.speechStart;
+        if (length == VoiceLength::Words) check(span >= 0.35 && span <= 2.2, "WORDS length");
+        if (length == VoiceLength::Sentence) check(span >= 1.8 && span <= 9, "SENTENCE length");
+        if (length == VoiceLength::Passage) check(span >= 8 && span <= 24, "PASSAGE length");
+      }
+      if (length == VoiceLength::Sentence) {
+        // A sentence starts after a sentence pause, not after a word gap.
+        for (auto &p : phrases) {
+          double gap = 1e9;
+          for (auto &b : bursts) if (b.b <= p.speechStart + 0.02) gap = std::min(gap, p.speechStart - b.b);
+          check(gap > 0.3, "SENTENCE begins after a sentence pause");
+        }
+      }
+    }
+    // Excerpt edges are not pauses: a burst running into the excerpt's start is never the start.
+    Rng rng(4);
+    auto cut = make(44100, 10, [&](double x) { return voice.data[size_t((x + 0.79) * 44100) * 2] / 32000.0; });
+    auto b = analyse(cut);
+    for (auto &p : speechPhrases(b.mono, b.f, VoiceLength::Words, rng)) check(p.speechStart > 0.1, "never starts on a word cut by the excerpt");
+    // Music is not voice.
+    auto drone = analyse(make(44100, 10, [](double t) { return 0.3 * std::sin(2 * Pi * 110 * t); }));
+    check(speechPhrases(drone.mono, drone.f, VoiceLength::Sentence, rng).empty(), "a drone yields no phrases");
+  }
+  // Render: level to -1 dBFS, fades to zero, DC gone; WAV round trip at 24 bits; peaks.
+  {
+    auto p = make(48000, 3, [](double t) { return 0.05 + 0.1 * std::sin(2 * Pi * 330 * t); });
+    auto out = renderRegion(p, 0.5, 2.5, 0.01, 0.02);
+    check(std::abs(long(out.size() / 2) - 88200) <= 2, "2 s at 44.1 kHz");
+    float top = 0; double mean = 0;
+    for (size_t i = 0; i < out.size(); ++i) { top = std::max(top, std::fabs(out[i])); mean += out[i]; }
+    check(std::fabs(top - 0.891f) < 0.01f, "peak at -1 dBFS");
+    check(std::fabs(mean / double(out.size())) < 0.01, "DC removed");
+    check(std::fabs(out[0]) < 1e-4f && std::fabs(out[out.size() - 1]) < 1e-4f, "fades reach silence");
+    const std::string path = "/tmp/harvest_test.wav";
+    std::string err;
+    check(writeWav24(path, out, err), "WAV written");
+    std::vector<float> back; int rate = 0;
+    check(readWav(path, back, rate, err), "WAV read");
+    check(rate == 44100 && back.size() == out.size(), "same shape");
+    double worst = 0; for (size_t i = 0; i < out.size(); ++i) worst = std::max(worst, double(std::fabs(back[i] - out[i])));
+    check(worst < 2.0 / 8388608.0, "24-bit round trip");
+    std::remove(path.c_str());
+    auto pk = peaks(out);
+    for (auto v : pk) check(v > 200, "a steady tone draws a flat thumbnail");
+    std::vector<float> swell(44100 * 2);
+    for (size_t i = 0; i < 44100; ++i) swell[i * 2] = swell[i * 2 + 1] = float(i) / 44100 * float(std::sin(i * 0.05));
+    auto sp = peaks(swell);
+    check(sp[0] < 20 && sp[47] > 240 && sp[12] < sp[36], "a swell draws a rising thumbnail");
+  }
+  // Cost: one minute of 48 kHz stereo analysed end to end.
+  {
+    uint64_t seed = 1;
+    auto p = make(48000, 60, [&](double t) { return 0.2 * std::sin(2 * Pi * 200 * t) + 0.05 * noise(seed); });
+    const auto t0 = std::chrono::steady_clock::now();
+    auto a = analyse(p);
+    MusicSettings s; Rng rng(1);
+    auto regions = musicRegions(a.f, a.onsets, 60, s, rng, 96);
+    const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+    printf("analysis of 60 s: %.0f ms (%zu regions)\n", ms, regions.size());
+  }
+  // URL, JSON, RSS.
+  {
+    Url u;
+    check(parseUrl("https://ia800.us.archive.org/12/items/x/a%20b.mp3", u) && u.tls && u.host == "ia800.us.archive.org" && u.port == 443 && u.path == "/12/items/x/a%20b.mp3", "https URL");
+    check(parseUrl("http://stream.example:8000", u) && !u.tls && u.port == 8000 && u.path == "/", "http URL with port");
+    check(urlEncode("a b&c/é") == "a%20b%26c%2F%C3%A9", "url encoding");
+    Json j;
+    check(parseJson(R"({"response":{"numFound":12,"docs":[{"identifier":"abc","title":"Té 🎵"}]},"x":[1,2.5,-3e2,true,null]})", j), "JSON parses");
+    check(j["response"]["numFound"].num() == 12 && j["response"]["docs"][0]["identifier"].str() == "abc", "JSON members");
+    check(j["response"]["docs"][0]["title"].str() == "T\xc3\xa9 \xf0\x9f\x8e\xb5", "JSON unicode escapes");
+    check(j["x"].size() == 5 && j["x"][2].num() == -300 && j["missing"]["deeper"].type == Json::Null, "JSON arrays and missing keys");
+    const std::string feed = R"(<rss><channel><item><title>One &amp; Two</title><enclosure url="https://a.example/1.mp3?x=1&amp;y=2" length="1234" type="audio/mpeg"/><itunes:duration>1:02:03</itunes:duration></item>
+<item><title>Video</title><enclosure url="https://a.example/2.mp4" type="video/mp4"/></item></channel></rss>)";
+    auto eps = parseFeed(feed);
+    check(eps.size() == 1 && eps[0].title == "One & Two" && eps[0].url == "https://a.example/1.mp3?x=1&y=2", "RSS audio enclosures only");
+    check(std::fabs(eps[0].seconds - 3723) < 1e-6 && eps[0].bytes == 1234, "RSS duration and size");
+    check(parseDuration("04:00") == 240 && std::fabs(parseDuration("240.42") - 240.42) < 1e-9, "durations");
+  }
+  // Controls.
+  {
+    using amalthea::Editor; using amalthea::Page; using amalthea::Action; using amalthea::HarvestState; using amalthea::HarvestTile; using amalthea::HarvestMode;
+    Editor e; e.page = Page::Appliances; e.applianceItem = 1;
+    e.action(Action::Down); check(e.applianceItem == 4, "HARVESTER sits below FX RACK");
+    e.action(Action::Enter); check(e.inHarvest() && e.page == Page::HarvestGrid && e.harvest && e.harvest->request == HarvestState::Open, "Enter opens HARVESTER");
+    check(e.inAppliance() && e.recordSource() < 0, "an appliance the recorder never arms");
+    auto &h = *e.harvest; h.request = HarvestState::None;
+    e.action(Action::Enter); check(h.request == HarvestState::Harvest, "ENTER harvests when there is nothing yet");
+    h.request = HarvestState::None;
+    h.tiles.assign(8, HarvestTile{});
+    for (auto &t : h.tiles) t.state = HarvestTile::Ready;
+    e.action(Action::Right); e.action(Action::Down); check(h.selected == 5, "a 4 x 2 grid for eight");
+    e.action(Action::Enter); check(h.request == HarvestState::Keep, "ENTER keeps the chosen one");
+    h.request = HarvestState::None;
+    e.action(Action::Play); check(h.request == HarvestState::Audition, "PLAY auditions");
+    h.request = HarvestState::None; h.playingTile = 5;
+    e.action(Action::Play); check(h.request == HarvestState::StopAudition, "PLAY again stops");
+    h.request = HarvestState::None; h.playingTile = -1;
+    e.action(Action::RandomizerOptions); check(h.request == HarvestState::Replace, "X replaces the chosen one");
+    h.request = HarvestState::None;
+    h.tiles[5].sample.kept = true;
+    e.action(Action::RandomizerOptions); check(h.request == HarvestState::None, "a kept sample is never replaced");
+    e.action(Action::RandomizeColumn); check(h.request == HarvestState::Harvest, "hold X: a new harvest");
+    h.request = HarvestState::None;
+    // SETTINGS: MUSIC has seven rows, VOICES five; COUNT cycles 4, 8, 12.
+    e.action(Action::Master); check(e.page == Page::HarvestSettings, "Y opens SETTINGS");
+    e.action(Action::Right); check(h.settings.mode == HarvestMode::Voices, "MODE flips to VOICES");
+    e.action(Action::Down); e.action(Action::Right); e.action(Action::Right); check(h.settings.topic == 2, "TOPIC steps");
+    e.action(Action::Up); e.action(Action::Up); check(h.settingsField == 4, "rows wrap (COUNT is last of five)");
+    e.action(Action::Right); check(h.settings.count == 12, "COUNT steps");
+    e.action(Action::Right); check(h.settings.count == 4, "and wraps");
+    e.action(Action::Cancel); check(e.page == Page::HarvestGrid, "back to the harvest");
+    // MUSIC: MIN and MAX in seconds, never crossing.
+    e.action(Action::Master); e.action(Action::Right); check(h.settings.mode == HarvestMode::Music, "back to MUSIC");
+    e.action(Action::Down); e.action(Action::Down); e.action(Action::Down); check(h.settingsField == 3, "MIN is the fourth row (after TYPE and CHARACTER)");
+    for (int k = 0; k < 9; ++k) e.action(Action::Right);
+    check(h.settings.music.minSeconds == 25 && h.settings.music.maxSeconds == 30, "MIN climbs the steps");
+    e.action(Action::Right); e.action(Action::Right); check(h.settings.music.minSeconds == 40 && h.settings.music.maxSeconds == 40, "MIN pushes MAX");
+    e.action(Action::Down);
+    for (int k = 0; k < 20; ++k) e.action(Action::Left);
+    check(h.settings.music.maxSeconds == 0.25 && h.settings.music.minSeconds == 0.25, "MAX pulls MIN down, 0.25 s at least");
+    for (int k = 0; k < 20; ++k) e.action(Action::Right);
+    check(h.settings.music.maxSeconds == 60, "60 s at most");
+    // TYPE: ONE-SHOTS has its own range and KIND instead of CHARACTER and PULSE.
+    e.action(Action::Up); e.action(Action::Up); e.action(Action::Up); check(h.settingsField == 1, "TYPE");
+    e.action(Action::Right); check(h.settings.type == amalthea::MusicType::OneShots, "ONE-SHOTS");
+    e.action(Action::Down); e.action(Action::Right); e.action(Action::Right); check(h.settings.kind == 2, "KIND steps (METAL)");
+    e.action(Action::Down); e.action(Action::Down); e.action(Action::Right);
+    check(h.settings.shotMax == 5 && h.settings.music.maxSeconds == 60, "ONE-SHOTS' MAX is its own");
+    e.action(Action::Up); e.action(Action::Up); e.action(Action::Up); e.action(Action::Right); check(h.settings.type == amalthea::MusicType::Passages, "back to PASSAGES");
+    e.action(Action::Up); e.action(Action::Left);   // VOICES again, as below
+    check(h.settings.mode == HarvestMode::Voices, "VOICES again");
+    e.action(Action::Cancel);
+    // SOURCES: Shift + bottom-middle, from any page; ENTER switches.
+    e.action(Action::Session); check(e.page == Page::HarvestSources, "Shift + bottom-middle opens SOURCES");
+    for (int i = 0; i < amalthea::HarvestSettings::Sources; ++i) check(std::string(amalthea::harvestSourceName(i)).size() > 3, "every source has a name");
+    e.action(Action::Enter); check(!h.settings.sources[amalthea::HarvestSettings::YouTube], "YOUTUBE off");
+    e.action(Action::Right); e.action(Action::Enter); check(!h.settings.sources[amalthea::HarvestSettings::Archive], "ARCHIVE off");
+    check(h.settings.anySource(), "VOICES still has PODCASTS and RADIO");
+    h.settings.mode = HarvestMode::Music; check(h.settings.anySource(), "MUSIC still has COMMONS");
+    e.action(Action::Right); e.action(Action::Enter); check(!h.settings.anySource(), "and then none");
+    e.action(Action::Down); check(h.sourceItem == 4 || h.sourceItem == 3, "down to the second row");
+    h.settings.mode = HarvestMode::Voices;
+    e.action(Action::Session); check(e.page == Page::HarvestGrid, "and closes it");
+    e.action(Action::Master); e.action(Action::Session); check(e.page == Page::HarvestSources, "from SETTINGS too");
+    e.action(Action::Cancel); check(e.page == Page::HarvestGrid, "B goes back");
+    h.settings.sources.fill(true);
+    // LIBRARY: shelves, and deleting needs a YES.
+    e.action(Action::Patterns); check(e.page == Page::HarvestLibrary && h.request == HarvestState::Library && h.shelf == 1, "LIBRARY opens on the mode's shelf");
+    h.request = HarvestState::None;
+    e.action(Action::PrevTrack); check(h.shelf == 0 && h.request == HarvestState::Library, "F1 changes shelf");
+    h.request = HarvestState::None;
+    h.library.resize(3);
+    e.action(Action::RandomizerOptions); check(h.confirmDelete && !h.deleteYes, "X asks first, NO chosen");
+    e.action(Action::Enter); check(!h.confirmDelete && h.request == HarvestState::None, "NO deletes nothing");
+    e.action(Action::RandomizerOptions); e.action(Action::Left); e.action(Action::Enter); check(h.request == HarvestState::Delete, "YES deletes");
+    h.request = HarvestState::None;
+    e.action(Action::Home); check(e.page == Page::HarvestGrid, "HOME returns to the harvest");
+    // Leaving: no SAVE step; the state stays for next time.
+    e.action(Action::Shift2Down); e.action(Action::ShiftDown); e.action(Action::ShiftUp); e.action(Action::Shift2Up);
+    check(e.exitStage == Editor::ExitStage::Confirm, "the exit asks");
+    e.action(Action::Right); e.action(Action::Enter);
+    check(e.page == Page::Appliances && e.harvest && e.harvest->settings.count == 4, "leaves straight home, keeping the settings");
+  }
+  // Leaving any appliance keeps the device's Wi-Fi and update state (it used to switch Wi-Fi off and forget the network).
+  {
+    using amalthea::Editor; using amalthea::Page;
+    Editor e; e.wifi.enabled = true; e.wifi.ssid = "home"; e.wifi.passphrase = "secret"; e.wifiJoins = 3; e.update.accepted = 2; e.auditionSerial = 9;
+    e.page = Page::HarvestGrid; e.leaveAppliance();
+    check(e.page == Page::Appliances && e.wifi.enabled && e.wifi.ssid == "home" && e.wifi.passphrase == "secret", "Wi-Fi stays on, network remembered");
+    check(e.wifiJoins == 3 && e.update.accepted == 2 && e.auditionSerial == 9, "no join, forget, update or audition is triggered");
+  }
+  printf("harvest tests passed\n");
+  return 0;
+}

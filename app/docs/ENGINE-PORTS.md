@@ -7,7 +7,8 @@ player have been removed from the application.
 
 ## Sources and adaptation
 
-- VAP, PERC and CHIP retain the Fugitive snapshot and seeded family recipes.
+- VAP, PERC and CHIP retain the Fugitive snapshot and seeded family recipes. CHIP gained a ninth model,
+  SUPER SAW (build 79; third_party/fugitive/AMALTHEA-CHANGES.md), and a 1980s home-computer recipe book.
   PERC draws a whole kit: its different voices are addressed by pitch.
 - FIBER uses Nuno Zimas's `mvave-fiber` build 28, commit
   `29e5936ffc1033ad63f9e2b1943f1a405dc7e50f`: the original two-oscillator virtual

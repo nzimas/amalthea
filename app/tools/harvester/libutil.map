@@ -1,0 +1,1 @@
+GLIBC_2.17 { global: openpty; forkpty; login_tty; local: *; };

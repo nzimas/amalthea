@@ -1,0 +1,688 @@
+#include "harvest_sources.hpp"
+#include "harvest_decode.hpp"
+#include <algorithm>
+#include <cctype>
+#include <chrono>
+#include <condition_variable>
+#include <mutex>
+#include <cmath>
+#include <csignal>
+#include <cstring>
+#include <fcntl.h>
+#include <poll.h>
+#include <regex>
+#include <spawn.h>
+#include <sys/wait.h>
+#include <thread>
+#include <unistd.h>
+extern char **environ;
+namespace amalthea {
+const char *harvestTopicName(int topic) {
+  static const char *names[HarvestTopics] = {"ANY", "POLITICS", "HISTORY", "GEOGRAPHY", "SCIENCE", "SPACE", "NATURE", "PHILOSOPHY",
+                                             "RELIGION", "ART", "MUSIC", "LITERATURE", "WAR", "ECONOMY", "TECHNOLOGY", "MEDICINE"};
+  return topic >= 0 && topic < HarvestTopics ? names[topic] : "ANY";
+}
+const char *harvestKindName(int kind) {
+  static const char *names[HarvestKinds] = {"ANY", "PERCUSSIVE", "METAL", "GLASS", "WOOD", "MACHINES", "FOUND", "ELECTRONIC", "NOISE"};
+  return kind >= 0 && kind < HarvestKinds ? names[kind] : "ANY";
+}
+} // namespace amalthea
+
+namespace amalthea::harvest {
+namespace {
+std::string lower(std::string s) { for (auto &c : s) c = char(std::tolower(uint8_t(c))); return s; }
+template <size_t N> const char *pick(const char *const (&pool)[N], Rng &rng) { return pool[size_t(rng.below(int(N)))]; }
+bool containsAny(const std::string &hay, const std::vector<const char *> &terms) {
+  for (auto *t : terms) if (hay.find(t) != std::string::npos) return true;
+  return false;
+}
+
+// ---- MUSIC: the desktop's TermPools (Granola's port of them), plus a few words per CHARACTER so a
+// search leans toward what is wanted without deciding it.
+const char *const Genre[] = {"electroacoustic", "acousmatic", "musique concrete", "tape music", "spectral music", "ambient", "drone",
+                             "experimental classical", "contemporary classical", "sound art", "soundscape composition", "abstract electronic",
+                             "minimalism", "field recording composition", "microsound", "computer music", "electronic studies", "avant-garde composition", "dark ambient", "industrial", "soundscape", "twentieth century classical", "spectralism", "noise music"};
+const char *const Instrumental[] = {"bowed metal", "prepared piano", "extended cello", "processed voice", "tape loops", "electronics", "string quartet",
+                                    "resonant objects", "bowed cymbal", "glass harmonica", "modular synthesizer", "pipe organ", "double bass harmonics",
+                                    "bass clarinet multiphonics", "waterphone", "singing bowls", "feedback system", "contact microphone",
+                                    "prepared guitar", "ondes martenot", "shortwave radio"};
+const char *const Descriptive[] = {"abstract", "sparse", "sustained", "textural", "sound mass", "cluster", "microscopic", "unstable", "evolving",
+                                   "granular", "shimmering", "static", "resonant", "diffuse", "spectral", "hovering", "corroded", "subterranean", "glacial"};
+const char *const Format[] = {"composition", "concert", "work", "piece", "album", "recording", "study", "etude"};
+const std::vector<const char *> &characterWords(Character c) {
+  static const std::vector<const char *> words[] = {
+      {}, {"drone", "sustained", "long tones", "held"}, {"textural", "granular", "dense", "swarm"}, {"noise", "harsh", "static", "distortion"},
+      {"sparse", "silence", "isolated", "quiet"}, {"chaotic", "free improvisation", "frantic", "collage"}, {"solo", "chamber", "melodic", "song"},
+      {"extreme", "maximal", "brutal", "piercing"}, {}};
+  return words[size_t(c) < 9 ? size_t(c) : 0];
+}
+
+// ---- VOICES: per TOPIC, subjects; then the spoken forms they are found in, and occasional eras,
+// institutions and other languages, so a search reaches past the obvious.
+const char *const Topics[HarvestTopics][16] = {
+    {nullptr},
+    {"parliament", "election night", "revolution", "the senate", "civil rights", "independence", "the united nations", "a general strike",
+     "the cold war", "democracy", "a coup", "the labour movement", "suffrage", "a referendum", "an assassination", "the european union"},
+    {"ancient rome", "the french revolution", "ancient egypt", "the silk road", "the industrial revolution", "the great depression",
+     "the ottoman empire", "medieval europe", "the aztecs", "the black death", "the meiji restoration", "the moon landing",
+     "the fall of the berlin wall", "the byzantine empire", "the mongol empire", "decolonisation"},
+    {"the amazon", "the sahara", "antarctica", "the himalayas", "siberia", "the pacific islands", "the arctic", "the mississippi",
+     "patagonia", "the mediterranean", "the steppe", "the nile", "volcanoes", "tectonic plates", "the monsoon", "the andes"},
+    {"quantum mechanics", "relativity", "evolution", "the double helix", "chemistry", "particle physics", "the brain", "thermodynamics",
+     "mathematics", "the origin of life", "genetics", "climate", "entropy", "the atom", "consciousness", "chaos theory"},
+    {"the apollo programme", "black holes", "the big bang", "mars", "the voyager probes", "the hubble telescope", "sputnik", "jupiter",
+     "the solar system", "dark matter", "exoplanets", "mission control", "the space shuttle", "astronauts", "the milky way", "cosmology"},
+    {"birds", "whales", "the rainforest", "insects", "the deep sea", "wolves", "coral reefs", "mushrooms", "bees", "the savanna",
+     "migration", "trees", "the ocean", "elephants", "wilderness", "extinction"},
+    {"existentialism", "stoicism", "the meaning of life", "free will", "ethics", "socrates", "nietzsche", "wittgenstein", "metaphysics",
+     "time", "the self", "truth", "language", "simone de beauvoir", "kant", "zen"},
+    {"the gospels", "buddhism", "the quran", "mysticism", "a monastery", "hinduism", "the afterlife", "faith", "prayer", "pilgrimage",
+     "the reformation", "sufism", "taoism", "judaism", "the soul", "ritual"},
+    {"painting", "sculpture", "the bauhaus", "surrealism", "picasso", "abstract expressionism", "architecture", "photography", "dada",
+     "the renaissance", "cinema", "fluxus", "the avant-garde", "modern art", "design", "performance art"},
+    {"composers", "john cage", "jazz", "stockhausen", "the blues", "opera", "a conductor", "electronic music pioneers", "the symphony",
+     "improvisation", "musique concrete", "folk song", "a recording studio", "rhythm", "harmony", "the orchestra"},
+    {"poetry", "james joyce", "a novelist", "shakespeare", "borges", "virginia woolf", "the beat generation", "a poet", "samuel beckett",
+     "kafka", "storytelling", "dostoevsky", "the epic", "the writer's craft", "tolkien", "translation"},
+    {"world war one", "world war two", "the vietnam war", "the trenches", "d-day", "the blitz", "the resistance", "the front line",
+     "the spanish civil war", "hiroshima", "a veteran", "the korean war", "napoleon", "the battle of britain", "the gulf war", "armistice"},
+    {"inflation", "the stock market", "the great crash", "capitalism", "keynes", "money", "globalisation", "a recession", "trade",
+     "the gold standard", "economics", "the factory", "wages", "markets", "debt", "the welfare state"},
+    {"computers", "the internet", "artificial intelligence", "the telephone", "television", "robots", "the transistor", "alan turing",
+     "nuclear power", "radio", "the printing press", "electricity", "cybernetics", "the silicon valley", "engineering", "the future"},
+    {"surgery", "the plague", "vaccines", "the heart", "psychiatry", "penicillin", "a hospital", "anatomy", "the immune system",
+     "epidemics", "the mind", "dreams", "sleep", "a doctor", "memory", "nursing"}};
+const char *const SpokenForm[] = {"lecture", "speech", "interview", "oral history", "radio broadcast", "documentary", "debate", "archival recording",
+                                  "address", "testimony", "conversation", "talk", "reading", "eyewitness account", "news report", "discussion"};
+const char *const SpokenEra[] = {"1930s", "1940s", "1950s", "1960s", "1970s", "1980s", "rare", "historic", "vintage", "original recording",
+                                 "BBC", "full", "archive", "public radio", "university", "museum"};
+const char *const SpokenAbroad[] = {"discurso", "conférence", "vortrag", "intervista", "palestra", "toespraak", "entrevista", "wywiad",
+                                    "föreläsning", "интервью", "講演", "演讲", "강연", "conferencia", "rozhovor", "haastattelu"};
+
+// ONE-SHOTS: per KIND, the sounds to look for; sometimes with how they were made.
+const char *const Kinds[HarvestKinds][12] = {
+    {nullptr},
+    {"impact", "knock", "thud", "strike", "slam", "hit", "stomp", "clap", "tom hit", "frame drum", "bass drum hit", "body percussion"},
+    {"metal hit", "metal clang", "metal pipe", "sheet metal", "chain", "anvil", "gong", "cymbal", "bell", "metal scrape", "spring", "steel drum"},
+    {"glass", "bottle", "glass break", "wine glass", "glass clink", "shatter", "glass bowl", "jar", "glass harmonica", "ceramic", "porcelain", "glass rub"},
+    {"wood knock", "wood creak", "wooden stick", "log", "door knock", "plank", "branch snap", "wood block", "chair creak", "floorboard", "bamboo", "marimba"},
+    {"machine", "motor", "engine", "industrial", "factory", "gears", "hydraulic", "typewriter", "printer", "servo", "compressor", "lift"},
+    {"found sound", "household", "kitchen", "paper", "plastic", "stone", "water drop", "rattle", "coins", "keys", "zipper", "cardboard"},
+    {"synth hit", "electronic blip", "glitch", "modular synthesizer", "oscillator", "feedback", "circuit bent", "laser", "bleep", "sine burst", "fm synthesis", "drum machine"},
+    {"noise burst", "static", "crackle", "hiss", "radio static", "white noise", "distortion", "vinyl crackle", "interference", "fizz", "buzz", "shortwave"}};
+const char *const Making[] = {"contact microphone", "hydrophone", "prepared", "bowed", "scraped", "dropped", "close-up", "field recording", "foley", "sound effect"};
+
+// The filters (Granola's port of DiscoveryEngine): wrong repertoire, wrong shapes, wrong channels.
+const std::vector<const char *> MusicNegative = {
+    "official video", "music video", "lyric", "remix", "bootleg", "dj set", "mixtape", "beat tape", "type beat", "trap", "drill", "house mix",
+    "techno set", "edm", "workout", "study beats", "lofi", "lo-fi hip hop", "podcast", "interview", "tutorial", "lesson", "how to",
+    "masterclass", "reaction", "review", "asmr", "sleep music", "meditation music", "karaoke", "cover version", "live stream", "gameplay",
+    "audiobook", "sermon", "news", "explained", "explainer", "documentary", "lecture", "seminar", "webinar", "keynote", "conference",
+    "panel", "discussion", "conversation", "commentary", "narration", "narrated", "audio drama", "radio show", "talk show", "q&a", "vlog",
+    "unboxing", "walkthrough", "guide", "tips", "tricks", "course", "training", "meditation", "hypnosis", "affirmation", "prayer",
+    "devotional", "bible", "quran", "story time", "storytime", "bedtime story", "fairy tale", "poetry reading", "speech", "debate",
+    "testimony", "briefing", "press", "report", "analysis", "mindset", "self help", "self-help", "productivity", "life hack", "motivational",
+    "raspberry pi", "arduino", "linux", "ham radio", "circuit", "soldering", "teardown", "firmware", "sound effect", "sfx", "ringtone",
+    "white noise", "brown noise", "pink noise", "rain sounds", "ocean sounds", "nature sounds", "8 hours", "10 hours", "1 hour",
+    "compilation", "top 10", "top 20", "best of", "playlist", "megamix", "greatest hits", "tier list", "trailer", "backing track",
+    "slowed", "reverb version", "sped up", "nightcore", "8d audio", "bass boosted"};
+const std::vector<const char *> MusicPositive = {
+    "electroacoustic", "acousmatic", "musique concrete", "concr\xc3\xa8te", "tape", "spectral", "drone", "ambient", "soundscape",
+    "field recording", "improvisation", "extended technique", "prepared", "experimental", "avant-garde", "avant garde", "contemporary",
+    "microtonal", "sound art", "installation", "study", "etude", "composition", "for orchestra", "quartet", "electronic music",
+    "computer music", "granular", "texture", "resonance", "sonata", "nocturne", "prelude", "fugue", "cantata", "requiem", "chamber",
+    "ensemble", "trio", "solo", "suite", "movement", "opus"};
+const std::vector<const char *> VoiceNegative = {
+    "asmr", "#shorts", "tts", "text to speech", "ai voice", "ai generated", "music video", "official video", "lyrics", "lyric video",
+    "karaoke", "remix", "instrumental", "sleep", "hypnosis", "affirmation", "1 hour loop", "compilation", "reaction", "gameplay",
+    "unboxing", "trailer", "song", "ft.", "feat.", "prank", "meme", "tiktok", "live stream", "livestream", "full movie", "audiobook full"};
+const std::vector<const char *> VoicePositive = {
+    "lecture", "speech", "interview", "oral history", "address", "debate", "documentary", "archival", "archive", "talk", "conversation",
+    "testimony", "reading", "broadcast", "radio", "recording", "rare", "historic", "eyewitness", "memoir", "discussion", "1940", "1950",
+    "1960", "1970", "bbc", "university"};
+} // namespace
+
+const char *sourceName(SourceKind k) {
+  static const char *n[] = {"YOUTUBE", "ARCHIVE", "PODCAST", "RADIO", "COMMONS"};
+  return k < SourceKind::Count ? n[size_t(k)] : "?";
+}
+
+std::string musicQuery(Character c, Rng &rng) {
+  auto g = [&] { return std::string(pick(Genre, rng)); };
+  auto i = [&] { return std::string(pick(Instrumental, rng)); };
+  auto d = [&] { return std::string(pick(Descriptive, rng)); };
+  auto f = [&] { return std::string(pick(Format, rng)); };
+  std::string q;
+  switch (rng.below(7)) {
+  case 0: q = g(); break;
+  case 1: q = g() + " " + f(); break;
+  case 2: q = g() + " " + i(); break;
+  case 3: q = d() + " " + i(); break;
+  case 4: q = d() + " " + g(); break;
+  case 5: q = i() + " " + f(); break;
+  default: q = d() + " " + g() + " " + i(); break;
+  }
+  const auto &words = characterWords(c);
+  if (!words.empty() && rng.uniform() < 0.35) q = std::string(words[size_t(rng.below(int(words.size())))]) + " " + q;
+  return q;
+}
+
+std::string voiceQuery(int topic, Rng &rng) {
+  if (topic <= 0 || topic >= HarvestTopics) topic = 1 + rng.below(HarvestTopics - 1);
+  const std::string subject = Topics[topic][rng.below(16)];
+  const std::string form = pick(SpokenForm, rng);
+  switch (rng.below(6)) {
+  case 0: return subject + " " + form;
+  case 1: return form + " on " + subject;
+  case 2: return std::string(pick(SpokenEra, rng)) + " " + subject + " " + form;
+  case 3: return subject + " " + pick(SpokenEra, rng);
+  case 4: return std::string(pick(SpokenAbroad, rng)) + " " + subject;   // past the English-speaking web
+  default: return subject + " " + form + " " + pick(SpokenEra, rng);
+  }
+}
+
+std::string archiveTerm(HarvestMode mode, int topic, Rng &rng) {
+  if (mode == HarvestMode::Music) {
+    switch (rng.below(3)) {
+    case 0: return pick(Genre, rng);
+    case 1: return pick(Instrumental, rng);
+    default: return pick(Descriptive, rng);
+    }
+  }
+  if (topic <= 0 || topic >= HarvestTopics) topic = 1 + rng.below(HarvestTopics - 1);
+  return Topics[topic][rng.below(16)];
+}
+
+std::string radioTag(int topic, Rng &rng) {
+  static const char *general[] = {"talk", "news", "spoken word", "public radio", "talk & speech", "news talk", "culture", "information"};
+  static const char *by[HarvestTopics] = {nullptr, "politics", "history", "culture", "science", "science", "nature", "philosophy",
+                                          "religion", "culture", "culture", "literature", "history", "business", "technology", "health"};
+  if (topic > 0 && topic < HarvestTopics && rng.uniform() < 0.5) return by[topic];
+  return general[rng.below(8)];
+}
+
+std::string passageQuery(Rng &rng) {
+  static const char *places[] = {"field recording", "soundscape", "ambience", "drone", "industrial", "factory", "church bells", "harbour",
+                                 "wind", "rain", "underwater", "train station", "machine room", "forest at night", "city", "cave",
+                                 "electromagnetic", "organ", "choir", "bells", "radio", "shortwave", "insects", "storm"};
+  return places[rng.below(int(sizeof places / sizeof places[0]))];
+}
+
+std::string oneShotQuery(int kind, Rng &rng) {
+  if (kind <= 0 || kind >= HarvestKinds) kind = 1 + rng.below(HarvestKinds - 1);
+  const std::string sound = Kinds[kind][rng.below(12)];
+  return rng.uniform() < 0.3 ? std::string(pick(Making, rng)) + " " + sound : sound;
+}
+
+bool musicPasses(const Candidate &c) {
+  if (c.oneShot) {
+    // Sound effects: no music, kits, loops or voices; anything up to an hour (cut from inside).
+    if (c.seconds > 3600) return false;
+    static const std::vector<const char *> no = {"kit", "beat", "trap", "loop", "remix", "vocal", "song", "music video", "lyrics", "midi",
+                                                 "preset", "tutorial", "how to", "review", "asmr", "compilation", "meme", "funny", "prank", "1 hour", "10 hours",
+                                                 "music", "dance", "album", "feat", "interview", "speech", "spoken", "lecture", "talk", "reflects",
+                                                 "story", "poem", "reading", "sermon", "news", "podcast", "episode", "oral history", "wikipedia"};
+    return !containsAny(lower(c.title + " " + c.channel), no);
+  }
+  if (c.seconds > 0 && (c.seconds < 45 || c.seconds > 2400)) return false;
+  const std::string hay = lower(c.title + " " + c.channel);
+  if (containsAny(hay, MusicNegative)) return false;
+  static const std::vector<std::regex> patterns = [] {
+    std::vector<std::regex> r;
+    for (const char *p : {R"(\bep\.?\s*\d+)", R"(\bepisode\s*\d+)", R"(\bpart\s*\d+\s*of\s*\d+)", R"((^|[^a-z0-9_])#\d{1,4}\b)",
+                          R"(\bs\d+e\d+\b)", R"(\b\d{1,2}:\d{2}\b)", R"(\b(how|why|what|when|who)\s+(i|we|to|you|they)\b)",
+                          R"(\b(dr|prof|professor|rev|sen|rep)\.?\s+[a-z])",
+                          R"(\b(neuroscientist|psychologist|psychiatrist|nutritionist|therapist|author|ceo|founder|entrepreneur|investor|expert|coach|journalist)\b)",
+                          R"(\b(change|fix|improve|boost|master|transform|heal|rewire|unlock)\s+your\b)"})
+      r.emplace_back(p, std::regex::icase | std::regex::optimize);
+    return r;
+  }();
+  for (auto &p : patterns) if (std::regex_search(hay, p)) return false;
+  static const std::regex channel(R"(\b(podcast|radio|fm|tv|news|media|talks?|show|academy|university|college|institute|school|church|ministry|gaming|gamer|reacts?|reviews?)\b)",
+                                  std::regex::icase | std::regex::optimize);
+  if (!c.channel.empty() && std::regex_search(lower(c.channel), channel)) return false;
+  return true;
+}
+
+bool voicePasses(const Candidate &c) {
+  if (c.kind == SourceKind::Radio) return true;
+  if (c.seconds > 0 && (c.seconds < 120 || c.seconds > 4 * 3600)) return false;
+  const std::string hay = lower(c.title + " " + c.channel);
+  return !containsAny(hay, VoiceNegative);
+}
+
+double rankCandidate(const Candidate &c, HarvestMode mode) {
+  const std::string hay = lower(c.title + " " + c.channel);
+  double score = 0;
+  for (auto *t : mode == HarvestMode::Music ? MusicPositive : VoicePositive) if (hay.find(t) != std::string::npos) score += 1;
+  // The query that found it is evidence too, lightly.
+  size_t at = 0;
+  const std::string q = lower(c.query);
+  while (at < q.size()) {
+    size_t e = q.find(' ', at); if (e == std::string::npos) e = q.size();
+    const std::string w = q.substr(at, e - at);
+    if (w.size() > 3 && hay.find(w) != std::string::npos) score += 0.35;
+    at = e + 1;
+  }
+  if (c.seconds > 300) score += 0.8; else if (c.seconds > 120) score += 0.4;
+  if (mode == HarvestMode::Music && c.seconds > 1800) score -= 0.3;
+  return score;
+}
+
+// ---- yt-dlp
+namespace {
+// yt-dlp is the heaviest thing HARVESTER runs (a whole Python); on the Brick one at a time, so the
+// app's memory is never at risk. The other worker carries on with the other sources meanwhile.
+#ifdef AMALTHEA_HARVEST_BRICK
+constexpr int YtDlpAtOnce = 1;
+#else
+constexpr int YtDlpAtOnce = 2;
+#endif
+std::mutex ytLock;
+std::condition_variable ytFree;
+int ytRunning = 0;
+} // namespace
+
+bool YtDlp::run(const std::vector<std::string> &args, std::string &out, size_t limit, double seconds,
+                const std::atomic<bool> *cancel, std::string &error) const {
+  out.clear();
+  if (exe.empty()) { error = "NO YT-DLP"; return false; }
+  {
+    std::unique_lock<std::mutex> l(ytLock);
+    while (ytRunning >= YtDlpAtOnce) {
+      if (cancel && cancel->load()) { error = "CANCELLED"; return false; }
+      ytFree.wait_for(l, std::chrono::milliseconds(250));
+    }
+    ++ytRunning;
+  }
+  struct Slot { ~Slot() { { std::lock_guard<std::mutex> l(ytLock); --ytRunning; } ytFree.notify_one(); } } slot;
+  int pipeFd[2];
+  if (pipe(pipeFd)) { error = "NO PIPE"; return false; }
+  fcntl(pipeFd[0], F_SETFD, FD_CLOEXEC);
+  std::vector<std::string> argv{exe, "--ignore-config", "--no-update", "--no-warnings", "--no-progress", "--socket-timeout", "20",
+                                "--cache-dir", home + "/cache"};
+  if (proxyPort) { argv.push_back("--proxy"); argv.push_back("http://127.0.0.1:" + std::to_string(proxyPort)); }
+  argv.insert(argv.end(), args.begin(), args.end());
+  std::vector<char *> av;
+  for (auto &a : argv) av.push_back(const_cast<char *>(a.c_str()));
+  av.push_back(nullptr);
+  // Its own world: HOME, a roomy TMPDIR (the one-file build unpacks itself there) and its libraries.
+  std::vector<std::string> envs{"HOME=" + home, "TMPDIR=" + home + "/tmp", "LD_LIBRARY_PATH=" + home + "/lib", "PYTHONUTF8=1",
+                                "LANG=C.UTF-8", "PATH=/usr/bin:/bin:/usr/sbin:/sbin"};
+  std::vector<char *> ev;
+  for (auto &e : envs) ev.push_back(const_cast<char *>(e.c_str()));
+  ev.push_back(nullptr);
+  const std::string errPath = home + "/tmp/stderr-" + std::to_string(uint64_t(std::hash<std::thread::id>{}(std::this_thread::get_id())) % 100000) + ".txt";
+  posix_spawn_file_actions_t fa;
+  posix_spawn_file_actions_init(&fa);
+  posix_spawn_file_actions_addopen(&fa, 0, "/dev/null", O_RDONLY, 0);
+  posix_spawn_file_actions_adddup2(&fa, pipeFd[1], 1);
+  posix_spawn_file_actions_addopen(&fa, 2, errPath.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
+  posix_spawn_file_actions_addclose(&fa, pipeFd[1]);
+  posix_spawnattr_t at;
+  posix_spawnattr_init(&at);
+  sigset_t none, defaults;
+  sigemptyset(&none);
+  sigemptyset(&defaults); sigaddset(&defaults, SIGPIPE); sigaddset(&defaults, SIGTERM); sigaddset(&defaults, SIGINT);
+  posix_spawnattr_setsigmask(&at, &none);
+  posix_spawnattr_setsigdefault(&at, &defaults);
+  posix_spawnattr_setflags(&at, POSIX_SPAWN_SETSIGMASK | POSIX_SPAWN_SETSIGDEF);
+  pid_t pid = 0;
+  const int spawned = posix_spawn(&pid, exe.c_str(), &fa, &at, av.data(), ev.data());
+  posix_spawn_file_actions_destroy(&fa);
+  posix_spawnattr_destroy(&at);
+  close(pipeFd[1]);
+  if (spawned) { close(pipeFd[0]); error = "YT-DLP WILL NOT START"; return false; }
+#ifdef __linux__
+  // Should memory run out, the kernel takes yt-dlp, never the app (its children inherit this).
+  if (FILE *f = std::fopen(("/proc/" + std::to_string(pid) + "/oom_score_adj").c_str(), "w")) { std::fputs("1000", f); std::fclose(f); }
+#endif
+  const auto start = std::chrono::steady_clock::now();
+  bool stopped = false, timedOut = false;
+  char buf[65536];
+  for (;;) {
+    if (cancel && cancel->load()) { stopped = true; break; }
+    if (std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count() > seconds) { timedOut = true; break; }
+    pollfd p{pipeFd[0], POLLIN, 0};
+    const int n = poll(&p, 1, 250);
+    if (n < 0 && errno != EINTR) break;
+    if (n <= 0) continue;
+    const ssize_t r = read(pipeFd[0], buf, sizeof buf);
+    if (r < 0 && (errno == EINTR || errno == EAGAIN)) continue;
+    if (r <= 0) break;
+    out.append(buf, size_t(r));
+    if (out.size() >= limit) { stopped = true; break; }
+  }
+  // Closing the pipe ends a download (yt-dlp gets EPIPE and exits, cleaning up after itself);
+  // TERM, then KILL, only if it lingers.
+  close(pipeFd[0]);
+  int status = 0;
+  bool exited = false;
+  for (int i = 0; i < 160; ++i) {
+    if (waitpid(pid, &status, WNOHANG) == pid) { exited = true; break; }
+    if (i == 40) kill(pid, SIGTERM);
+    if (i == 120) kill(pid, SIGKILL);
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+  }
+  if (!exited) waitpid(pid, &status, 0);
+  if (out.empty()) {
+    // The last line yt-dlp wrote to stderr says why.
+    std::string text;
+    if (FILE *f = std::fopen(errPath.c_str(), "r")) { char b[4096]; size_t n; while ((n = std::fread(b, 1, sizeof b, f)) > 0) text.append(b, n); std::fclose(f); }
+    while (!text.empty() && (text.back() == '\n' || text.back() == '\r')) text.pop_back();
+    const size_t nl = text.rfind('\n');
+    error = timedOut ? "YT-DLP TOO SLOW" : cancel && cancel->load() ? "CANCELLED" : text.empty() ? "YT-DLP FAILED" : text.substr(nl == std::string::npos ? 0 : nl + 1);
+    return false;
+  }
+  (void)stopped;
+  return true;
+}
+
+// ---- search
+std::vector<Candidate> searchYouTube(const SourceContext &cx, HarvestMode mode, const std::vector<std::string> &queries, std::string &error) {
+  std::vector<Candidate> out;
+  if (!cx.ytdlp || !cx.ytdlp->ready()) { error = "NO YT-DLP"; return out; }
+  // One run for all the queries: yt-dlp's start-up is the expensive part on the Brick.
+  std::vector<std::string> args{"--flat-playlist", "--playlist-end", "20", "--print", "%(id)s\t%(duration)s\t%(channel)s\t%(playlist_title)s\t%(title)s"};
+  for (auto &q : queries) {
+    if (mode == HarvestMode::Music) args.push_back("https://music.youtube.com/search?q=" + urlEncode(q) + "#songs");   // the catalogue of music, not all of YouTube
+    else args.push_back("ytsearch20:" + q);
+  }
+  std::string text;
+  if (!cx.ytdlp->run(args, text, 1 << 20, 120, cx.cancel, error)) return out;
+  size_t at = 0;
+  while (at < text.size()) {
+    size_t e = text.find('\n', at); if (e == std::string::npos) e = text.size();
+    std::string line = text.substr(at, e - at);
+    at = e + 1;
+    std::vector<std::string> f;
+    size_t s = 0;
+    for (int k = 0; k < 4; ++k) { size_t t = line.find('\t', s); if (t == std::string::npos) break; f.push_back(line.substr(s, t - s)); s = t + 1; }
+    if (f.size() < 4) continue;
+    Candidate c;
+    c.kind = SourceKind::YouTube;
+    c.id = f[0];
+    c.seconds = f[1] == "NA" ? 0 : std::atof(f[1].c_str());
+    c.channel = f[2] == "NA" ? "" : f[2];
+    c.query = f[3] == "NA" ? "" : f[3];
+    c.title = line.substr(s);
+    if (c.id.size() != 11) continue;
+    c.url = "https://www.youtube.com/watch?v=" + c.id;
+    out.push_back(c);
+  }
+  if (out.empty()) error = "NOTHING FOUND";
+  return out;
+}
+
+std::vector<Candidate> searchArchive(const SourceContext &cx, HarvestMode mode, const std::string &term, std::string &error, bool oneShots) {
+  std::vector<Candidate> out;
+  const std::string collections = mode == HarvestMode::Music ? "(netlabels OR opensource_audio OR 78rpm OR audio_music OR georgeblood)"
+                                                             : "(oldtimeradio OR librivoxaudio OR radioprograms OR audio_podcast OR podcasts OR speeches)";
+  const std::string q = oneShots ? "(\"" + term + "\") AND mediatype:(audio) AND subject:(\"sound effects\" OR \"sound effect\" OR sfx OR foley OR \"field recording\" OR \"found sound\")"
+                                 : "(\"" + term + "\") AND mediatype:(audio) AND collection:" + collections;
+  auto query = [&](int page, Json &j) {
+    const std::string url = "https://archive.org/advancedsearch.php?q=" + urlEncode(q) + "&fl%5B%5D=identifier&fl%5B%5D=title&fl%5B%5D=creator&rows=50&page=" +
+                            std::to_string(page) + "&output=json";
+    std::string text;
+    return cx.http->text(url, text, 2 << 20, error) && parseJson(text, j);
+  };
+  Json j;
+  if (!query(1, j)) { if (error.empty()) error = "ARCHIVE FAILED"; return out; }
+  const int found = int(j["response"]["numFound"].num());
+  // A page at random from the first 20, so the same term surfaces different recordings.
+  const int pages = std::min(20, (found + 49) / 50);
+  if (pages > 1) { Json k; if (query(1 + cx.rng->below(pages), k)) j = k; }
+  const Json &docs = j["response"]["docs"];
+  for (size_t i = 0; i < docs.size(); ++i) {
+    Candidate c;
+    c.kind = SourceKind::Archive;
+    c.id = docs[i]["identifier"].str();
+    const Json &title = docs[i]["title"], &creator = docs[i]["creator"];
+    c.title = title.type == Json::Array ? title[0].str() : title.str();
+    c.channel = creator.type == Json::Array ? creator[0].str() : creator.str();
+    c.query = term;
+    c.oneShot = oneShots;
+    if (!c.id.empty()) out.push_back(c);
+  }
+  if (out.empty()) error = "NOTHING FOUND";
+  return out;
+}
+
+std::vector<Candidate> searchYouTubeSounds(const SourceContext &cx, const std::vector<std::string> &queries, std::string &error) {
+  std::vector<std::string> q;
+  for (auto &t : queries) q.push_back(t + " sound effect");
+  auto out = searchYouTube(cx, HarvestMode::Voices, q, error);   // all of YouTube, as VOICES searches it
+  for (auto &c : out) c.oneShot = true;
+  return out;
+}
+
+std::vector<Candidate> searchCommons(const SourceContext &cx, const std::string &query, bool oneShots, std::string &error) {
+  std::vector<Candidate> out;
+  auto search = [&](int offset, Json &j) {
+    std::string text;
+    return cx.http->text("https://commons.wikimedia.org/w/api.php?action=query&format=json&list=search&srnamespace=6&srlimit=50&sroffset=" +
+                             std::to_string(offset) + "&srsearch=" + urlEncode(query + " filetype:audio"), text, 2 << 20, error) && parseJson(text, j);
+  };
+  Json j;
+  if (!search(0, j)) { if (error.empty()) error = "COMMONS FAILED"; return out; }
+  // Somewhere in the first 500 results, so the same words find different recordings.
+  const int total = int(j["query"]["searchinfo"]["totalhits"].num());
+  if (total > 50) { Json k; if (search(50 * cx.rng->below(std::min(10, (total + 49) / 50)), k)) j = k; }
+  const Json &r = j["query"]["search"];
+  for (size_t i = 0; i < r.size(); ++i) {
+    Candidate c;
+    c.kind = SourceKind::Commons;
+    c.id = r[i]["title"].str();
+    c.title = c.id.rfind("File:", 0) == 0 ? c.id.substr(5) : c.id;
+    c.query = query;
+    c.oneShot = oneShots;
+    if (!c.id.empty()) out.push_back(c);
+  }
+  if (out.empty()) error = "NOTHING FOUND";
+  return out;
+}
+
+std::vector<Candidate> searchPodcasts(const SourceContext &cx, const std::string &term, std::string &error) {
+  std::vector<Candidate> out;
+  std::string text;
+  Json j;
+  if (!cx.http->text("https://itunes.apple.com/search?media=podcast&entity=podcast&limit=40&term=" + urlEncode(term), text, 2 << 20, error) ||
+      !parseJson(text, j)) { if (error.empty()) error = "PODCASTS FAILED"; return out; }
+  const Json &r = j["results"];
+  for (size_t i = 0; i < r.size(); ++i) {
+    Candidate c;
+    c.kind = SourceKind::Podcast;
+    c.url = r[i]["feedUrl"].str();
+    c.title = r[i]["collectionName"].str();
+    c.channel = r[i]["artistName"].str();
+    c.id = c.url;
+    c.query = term;
+    if (!c.url.empty()) out.push_back(c);
+  }
+  if (out.empty()) error = "NOTHING FOUND";
+  return out;
+}
+
+std::vector<Candidate> searchRadio(const SourceContext &cx, const std::string &tag, std::string &error) {
+  std::vector<Candidate> out;
+  std::string text;
+  Json j;
+  if (!cx.http->text("https://de1.api.radio-browser.info/json/stations/search?tag=" + urlEncode(tag) +
+                         "&codec=MP3&hidebroken=true&order=random&limit=40", text, 2 << 20, error) || !parseJson(text, j)) {
+    if (error.empty()) error = "RADIO FAILED";
+    return out;
+  }
+  for (size_t i = 0; i < j.size(); ++i) {
+    Candidate c;
+    c.kind = SourceKind::Radio;
+    c.url = j[i]["url_resolved"].str();
+    if (c.url.empty()) c.url = j[i]["url"].str();
+    c.title = j[i]["name"].str();
+    c.channel = j[i]["country"].str();
+    c.id = j[i]["stationuuid"].str();
+    c.bitrate = j[i]["bitrate"].num();
+    c.query = tag;
+    if (!c.url.empty() && !c.id.empty()) out.push_back(c);
+  }
+  if (out.empty()) error = "NOTHING FOUND";
+  return out;
+}
+
+// ---- fetch
+namespace {
+std::string encodePath(const std::string &name) {
+  std::string out;
+  size_t at = 0;
+  while (at <= name.size()) {
+    size_t e = name.find('/', at); if (e == std::string::npos) e = name.size();
+    if (at) out += '/';
+    out += urlEncode(name.substr(at, e - at));
+    at = e + 1;
+  }
+  return out;
+}
+// A byte range of an MP3, decoded. `skip`: seconds dropped at the start (intros).
+bool fetchMp3(const SourceContext &cx, const std::string &url, long long from, long long bytes, double seconds, double skip,
+              Fetched &f, std::string &error) {
+  std::string body;
+  body.reserve(size_t(bytes));
+  HttpReply reply;
+  std::vector<std::string> headers;
+  if (from > 0) headers.push_back("Range: bytes=" + std::to_string(from) + "-" + std::to_string(from + bytes - 1));
+  const bool ok = cx.http->get(url, headers, [&](const char *p, size_t n) { body.append(p, n); return body.size() < size_t(bytes); }, reply);
+  if (!ok && body.size() < 64000) { error = reply.error.empty() ? "FETCH FAILED" : reply.error; return false; }
+  // A server that ignored the range sent the start: skip into it by time instead.
+  if (from > 0 && reply.status == 200) skip += 30;
+  f.url = url;
+  return decodeMp3(body, skip, seconds, f.pcm, error, from > 0);
+}
+} // namespace
+
+bool fetchCandidate(const SourceContext &cx, const Candidate &c, HarvestMode mode, double seconds, Fetched &f, std::string &error) {
+  Rng &rng = *cx.rng;
+  switch (c.kind) {
+  case SourceKind::Commons: {
+    // Every audio file on Commons has an MP3 transcode; its license and author come with it.
+    std::string text;
+    Json j;
+    if (!cx.http->text("https://commons.wikimedia.org/w/api.php?action=query&format=json&prop=videoinfo&viprop=url|derivatives|extmetadata&"
+                       "viextmetadatafilter=LicenseShortName|Artist&titles=" + urlEncode(c.id), text, 1 << 20, error) || !parseJson(text, j)) {
+      if (error.empty()) error = "COMMONS FAILED";
+      return false;
+    }
+    const Json &pages = j["query"]["pages"];
+    if (!pages.size()) { error = "NO AUDIO"; return false; }
+    const Json &info = pages.members[0].second["videoinfo"][0];
+    std::string mp3;
+    const Json &d = info["derivatives"];
+    for (size_t i = 0; i < d.size(); ++i) if (d[i]["type"].str().rfind("audio/mpeg", 0) == 0) { mp3 = d[i]["src"].str(); break; }
+    if (mp3.empty()) { error = "NO MP3"; return false; }
+    f.license = info["extmetadata"]["LicenseShortName"]["value"].str();
+    std::string artist = info["extmetadata"]["Artist"]["value"].str();
+    // The artist field is HTML: keep the text.
+    std::string plain; bool tag = false;
+    for (char ch : artist) { if (ch == '<') tag = true; else if (ch == '>') tag = false; else if (!tag) plain += ch; }
+    f.author = xmlUnescape(plain);
+    std::string body;
+    HttpReply reply;
+    const bool ok = cx.http->get(mp3, {}, [&](const char *p, size_t n) { body.append(p, n); return body.size() < 6000000; }, reply);
+    if (!ok && body.size() < 4000) { error = reply.error.empty() ? "FETCH FAILED" : reply.error; return false; }
+    f.url = info["url"].str();
+    f.offset = 0;
+    if (!decodeMp3(body, 0, 600, f.pcm, error, false)) return false;
+    // A long recording: one window from inside it.
+    if (f.pcm.seconds() > seconds + 1) {
+      const double from = rng.uniform() * (f.pcm.seconds() - seconds);
+      const size_t a = size_t(from * f.pcm.rate) * 2, b = a + size_t(seconds * f.pcm.rate) * 2;
+      f.pcm.data = std::vector<int16_t>(f.pcm.data.begin() + long(a), f.pcm.data.begin() + long(std::min(b, f.pcm.data.size())));
+      f.offset = from;
+    }
+    return true;
+  }
+  case SourceKind::YouTube: {
+    // The head of the audio stream (Opus), cut short by closing the pipe: MUSIC asks for the larger
+    // stream, VOICES for the leanest one, which reaches several times further into a long talk.
+    // ONE-SHOTS need far less: a minute of attacks.
+    const size_t limit = c.oneShot ? 1500000 : mode == HarvestMode::Music ? 3500000 : 4500000;
+    std::string bytes;
+    if (!cx.ytdlp->run({"--no-playlist", "-f", mode == HarvestMode::Music ? "251/250/249" : "249/250/251", "-o", "-", c.url}, bytes, limit, 150, cx.cancel, error))
+      return false;
+    const double available = webmSeconds(bytes);
+    if (available < 8) { error = "TOO SHORT"; return false; }
+    // Somewhere inside: past an opening (applause, a host's introduction) when there is room.
+    const double window = std::min(seconds, available);
+    const double lead = std::min(available - window, mode == HarvestMode::Voices ? 25.0 : 4.0);
+    const double from = lead + rng.uniform() * std::max(0.0, available - window - lead);
+    f.offset = from;
+    f.url = c.url;
+    return decodeWebmOpus(bytes, from, window, f.pcm, error);
+  }
+  case SourceKind::Archive: {
+    std::string text;
+    Json j;
+    if (!cx.http->text("https://archive.org/metadata/" + urlEncode(c.id), text, 4 << 20, error) || !parseJson(text, j)) { if (error.empty()) error = "ARCHIVE FAILED"; return false; }
+    const std::string server = j["server"].str(), dir = j["dir"].str();
+    struct File { std::string name; double length; long long size; };
+    std::vector<File> files;
+    const Json &list = j["files"];
+    for (size_t i = 0; i < list.size(); ++i) {
+      const std::string format = list[i]["format"].str(), name = list[i]["name"].str();
+      if (format.find("MP3") == std::string::npos) continue;
+      const double length = parseDuration(list[i]["length"].str());
+      const long long size = (long long)list[i]["size"].num();
+      if (c.oneShot ? (length < 0.2 || length > 3600 || size < 2000) : (length < (mode == HarvestMode::Music ? 45 : 90) || length > 4 * 3600 || size < 200000)) continue;
+      files.push_back({name, length, size});
+    }
+    if (files.empty() || server.empty()) { error = "NO AUDIO"; return false; }
+    const File &file = files[size_t(rng.below(int(files.size())))];
+    const double rate = double(file.size) / file.length;              // bytes per second
+    const double window = std::min(seconds, file.length);
+    const long long want = (long long)(window * rate) + 32000;
+    const double room = std::max(0.0, file.length - window);
+    const double lead = c.oneShot ? 0.0 : std::min(room, mode == HarvestMode::Voices ? 20.0 : 3.0);
+    const double at = lead + rng.uniform() * (room - lead);
+    f.offset = at;
+    // A short sound effect: the whole file, from its first byte (no range, no skipped frames).
+    if (c.oneShot && file.length <= seconds) { f.offset = 0; return fetchMp3(cx, "https://" + server + dir + "/" + encodePath(file.name), 0, file.size + 1, file.length + 1, 0, f, error); }
+    return fetchMp3(cx, "https://" + server + dir + "/" + encodePath(file.name), (long long)(at * rate), want, window, 0, f, error);
+  }
+  case SourceKind::Podcast: {
+    std::string xml;
+    if (!cx.http->text(c.url, xml, 6 << 20, error)) return false;
+    auto episodes = parseFeed(xml);
+    episodes.erase(std::remove_if(episodes.begin(), episodes.end(), [](const Episode &e) { return e.seconds > 0 && e.seconds < 240; }), episodes.end());
+    if (episodes.empty()) { error = "NO EPISODES"; return false; }
+    const Episode &e = episodes[size_t(rng.below(int(episodes.size())))];
+    const double rate = e.bytes > 0 && e.seconds > 0 ? double(e.bytes) / e.seconds : 16000;
+    const double window = seconds;
+    const long long want = (long long)(window * rate) + 32000;
+    long long from = 0;
+    // Into the middle of the episode, past the opening and its advertisements.
+    if (e.bytes > want * 3) from = (long long)((0.12 + 0.76 * rng.uniform()) * double(e.bytes - want));
+    f.offset = from / rate;
+    return fetchMp3(cx, e.url, from, want, window, from ? 0 : 60, f, error);
+  }
+  case SourceKind::Radio: {
+    // Live: what is on air now. Streams deliver a burst, then real time; the wait is bounded.
+    const double kbps = c.bitrate > 0 ? c.bitrate : 128;
+    const long long want = (long long)(std::min(seconds, 40.0) * kbps * 125);
+    Http &h = *cx.http;
+    const int idle = h.idleSeconds;
+    h.idleSeconds = 8;
+    std::string body;
+    HttpReply reply;
+    const auto start = std::chrono::steady_clock::now();
+    h.get(c.url, {}, [&](const char *p, size_t n) {
+      body.append(p, n);
+      return body.size() < size_t(want) && std::chrono::steady_clock::now() - start < std::chrono::seconds(32);
+    }, reply);
+    h.idleSeconds = idle;
+    if (body.size() < 100000) { error = reply.error.empty() ? "STATION SILENT" : reply.error; return false; }
+    f.url = c.url;
+    f.offset = 0;
+    return decodeMp3(body, 0, seconds, f.pcm, error);
+  }
+  default: error = "?"; return false;
+  }
+}
+} // namespace amalthea::harvest

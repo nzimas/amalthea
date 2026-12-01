@@ -11,8 +11,14 @@
 #include "bluetooth.hpp"
 #include "wifi.hpp"
 #include "updater.hpp"
+#include "harvester.hpp"
+#include "granola.hpp"
+#include "granola_dsp.hpp"
+#include "harvest_net.hpp"
 #include <SDL.h>
 #include <algorithm>
+#include <cctype>
+#include <deque>
 #include <chrono>
 #include <random>
 #include <cmath>
@@ -42,7 +48,7 @@ extern char **environ;
 using namespace amalthea;
 static volatile sig_atomic_t running = 1;
 static void stop(int) { running = 0; }
-struct AudioRouter {Audio&tracker;FxAudio&fx;StudioPlayer&player;void render(float*out,int n){if(player.active())player.render(out,n);else if(fx.active())fx.render(out,n);else tracker.render(out,n);}};
+struct AudioRouter {Audio&tracker;FxAudio&fx;StudioPlayer&player;GranolaAudio&granola;void render(float*out,int n){if(player.active())player.render(out,n);else if(granola.active())granola.render(out,n);else if(fx.active())fx.render(out,n);else tracker.render(out,n);}};
 static void callback(void *p, Uint8 *stream, int len) {static_cast<AudioRouter*>(p)->render(reinterpret_cast<float*>(stream),len/8);}
 struct Button {
   int x, y, w, h;
@@ -185,6 +191,7 @@ struct Brick {
   // Shared USB audio output: every appliance renders through this thread.
   UsbAudioOut usbOut;
   StudioPlayer *player=nullptr;   // STUDIO TAKES audition: plays instead of the appliances
+  GranolaAudio *granola=nullptr;  // GRANOLA: plays instead of the tracker while it is open
   std::thread thread;
   static constexpr const char *governorPath="/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor";
   std::string previousGovernor;
@@ -297,7 +304,7 @@ struct Brick {
       while (audioRun) {
         bool fxMode=effects.active();
         auto renderStart=std::chrono::steady_clock::now();
-        if(player&&player->active())player->render(data,256);else if(effects.active())effects.render(data,256);else audio.render(data,256);
+        if(player&&player->active())player->render(data,256);else if(granola&&granola->active())granola->render(data,256);else if(effects.active())effects.render(data,256);else audio.render(data,256);
         auto renderUs=std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now()-renderStart).count();
         maxRenderUs.store(std::max(maxRenderUs.load(),uint64_t(renderUs)));
         if(fxMode)audio.stats.fxRenderMaxUs.store(std::max(audio.stats.fxRenderMaxUs.load(),uint64_t(renderUs)));
@@ -432,8 +439,8 @@ int main(int argc, char **argv) {
     for (auto &t : editor.project.tracks)
       t.mute = false;
   // STUDIO: declared before the audio, so they outlive the audio thread.
-  StudioRecorder recorder;StudioPlayer player;
-  Audio audio(budget);FxAudio effects(audio.stats);AudioRouter router{audio,effects,player};
+  StudioRecorder recorder;StudioPlayer player;GranolaAudio granola;
+  Audio audio(budget);FxAudio effects(audio.stats);AudioRouter router{audio,effects,player,granola};
   audio.setRecorder(&recorder);effects.setRecorder(&recorder);
   // Bluetooth MIDI: the radio's thread and the audio meet in the port.
   MidiPort midiPort;audio.setMidi(&midiPort);
@@ -490,7 +497,7 @@ int main(int argc, char **argv) {
   SDL_Texture *texture = nullptr;
   SDL_AudioDeviceID device = 0;
 #ifdef AMALTHEA_BRICK
-  Brick brick;brick.player=&player;
+  Brick brick;brick.player=&player;brick.granola=&granola;
   if (!brick.init(audio,effects, editor.device.brightness)) {
     fprintf(stderr, "Brick initialization failed\n");
     return 1;
@@ -561,10 +568,13 @@ int main(int argc, char **argv) {
   editor.sessionState=sessionBank.scan();
   int saveSlot=0;
   bool savingPattern=false,exitAfterSave=false,savingFx=false,savingLifeblood=false;
+  bool granolaExitSave=false;   // GRANOLA: leave after saving (its file work is in granolaWork)
   SessionButton sessionButton;
   RandomizerButton randomizerButton;
   PerfButton perfButton;   // PERFORMANCE: B / A / Y tap or hold (lock)
-  auto perfKey=[&](Action a){return editor.page==Page::Performance&&(a==Action::TrackSettings||a==Action::ColumnSettings||a==Action::Master);};
+  // GRANOLA's track page: A taps (new LFOs) or, held, clears them (PerfButton's lock).
+  auto perfPage=[&]{return editor.page==Page::Performance||(editor.inGranola()&&editor.page==Page::GranolaTrack&&!editor.shift);};
+  auto perfKey=[&](Action a){return (editor.page==Page::Performance&&(a==Action::TrackSettings||a==Action::ColumnSettings||a==Action::Master))||(perfPage()&&editor.page!=Page::Performance&&a==Action::ColumnSettings);};
   PowerButton powerButton;
   auto shutdownAt=start;
   bool shutdownLaunched=false;
@@ -603,6 +613,7 @@ int main(int argc, char **argv) {
       held=-1;sessionButton.down=randomizerButton.down=false;
       if(savePending){if(a==Action::ShiftUp||a==Action::Shift2Up)editor.action(a);return;}
       editor.action(a);
+      if(editor.exitSaveRequested&&editor.inGranola()){editor.exitSaveRequested=false;granolaExitSave=true;}
       if(editor.exitSaveRequested){editor.exitSaveRequested=false;exitAfterSave=savePending=true;savingFx=editor.inFx();savingLifeblood=editor.inLifeblood();savingStudio=editor.inStudio();
         saveSlot=savingStudio?(editor.studio&&editor.studio->activeSession>=0?editor.studio->activeSession:editor.studio?editor.studio->sessionSlot:0):savingLifeblood?(editor.lbActiveSession>=0?editor.lbActiveSession:editor.lbSessionSlot):savingFx?(editor.fxActiveSession>=0?editor.fxActiveSession:editor.fxSessionSlot):(editor.activeSession>=0?editor.activeSession:editor.sessionSlot);
         saveAt=std::chrono::steady_clock::now()+std::chrono::milliseconds(180);}
@@ -612,6 +623,16 @@ int main(int argc, char **argv) {
     // STUDIO bank: tap loads, hold saves the selected slot (the work is done below, with the files).
     if(editor.inStudio()&&(a==Action::Save||a==Action::Load||a==Action::SaveSession||a==Action::LoadSession||a==Action::SavePattern||a==Action::LoadPattern)){
       if(editor.page==Page::StudioSessions&&editor.studio)editor.studio->request=a==Action::Save||a==Action::SaveSession||a==Action::SavePattern?StudioState::SaveSession:StudioState::LoadSession;
+      syncNeeded=true;return;
+    }
+    // GRANOLA's banks: SNAPSHOTS (the editor keeps them) and SESSIONS (granolaWork does the files).
+    if(editor.inGranola()&&!editor.inLifeblood()&&(a==Action::Save||a==Action::Load||a==Action::SaveSession||a==Action::LoadSession||a==Action::SavePattern||a==Action::LoadPattern)){
+      bool snapshots=editor.page==Page::GranolaSnapshots;
+      if(a==Action::Save)a=snapshots?Action::SavePattern:Action::SaveSession;
+      if(a==Action::Load)a=snapshots?Action::LoadPattern:Action::LoadSession;
+      auto before=editor.noticeSerial;
+      if(snapshots||editor.page==Page::GranolaSessions)editor.action(a);
+      if(editor.noticeSerial!=before){noticeUntil=std::chrono::steady_clock::now()+std::chrono::milliseconds(editor.noticeMs);editor.noticeMs=1200;}
       syncNeeded=true;return;
     }
     // Keyboard shortcuts resolve the current page; timed physical gestures carry
@@ -668,6 +689,7 @@ int main(int argc, char **argv) {
     auto oldAnnouncement = editor.effectAnnouncement;
     auto oldNotice=editor.noticeSerial;
     editor.action(a);
+    if(editor.exitSaveRequested&&editor.inGranola()){editor.exitSaveRequested=false;granolaExitSave=true;}
     if(editor.exitSaveRequested){
       editor.exitSaveRequested=false;exitAfterSave=true;savePending=true;savingFx=editor.inFx();savingLifeblood=editor.inLifeblood();savingStudio=editor.inStudio();
       saveSlot=savingStudio?(editor.studio&&editor.studio->activeSession>=0?editor.studio->activeSession:editor.studio?editor.studio->sessionSlot:0):savingLifeblood?(editor.lbActiveSession>=0?editor.lbActiveSession:editor.lbSessionSlot):savingFx?(editor.fxActiveSession>=0?editor.fxActiveSession:editor.fxSessionSlot):(editor.activeSession>=0?editor.activeSession:editor.sessionSlot);
@@ -775,6 +797,264 @@ int main(int argc, char **argv) {
   // USB DRIVE: a card still given to a computer (the app restarted) is picked up, never mounted under it.
   if(usbDriveInserted())studioState().drive=true;
   auto driveCheck=std::chrono::steady_clock::now();
+  // ---- HARVESTER: the engine, the card's archive and the audition (docs/HARVESTER.md).
+  Harvester harvester;
+  bool harvestActive=false,harvestReady=false;uint64_t harvestSeen=~0ull;
+  std::string harvestCard,harvestPreparedCard;std::vector<std::string> harvestPreparedDns;
+  auto harvestCheckAt=std::chrono::steady_clock::now();
+#ifdef AMALTHEA_BRICK
+  const std::string harvestHelpers="/mnt/UDISK/amalthea-linux/harvester";
+#else
+  const std::string harvestHelpers=(std::filesystem::path(projectPath).parent_path()/"harvester-helper").string();
+#endif
+  auto harvestDns=[&]{
+#ifdef AMALTHEA_BRICK
+    return wifiDns;
+#else
+    return wifiDns.empty()?std::vector<std::string>{"1.1.1.1","8.8.8.8"}:wifiDns;
+#endif
+  };
+  // Why nothing can be harvested right now (empty: ready). Mounts the card when it is there.
+  auto harvestCheck=[&]()->bool{
+    auto&h=*editor.harvest;std::string problem,status;
+    if(editor.studio&&editor.studio->drive)problem="USB DRIVE IS ON";
+    else{
+      harvestCard=studioCardRoot(studioLocalCard,status);
+      if(harvestCard.empty())problem="NO SD CARD";
+#ifdef AMALTHEA_BRICK
+      else if(editor.wifiView.link!=WifiView::Connected||wifiDns.empty())problem="NO WI-FI";
+      else if(std::time(nullptr)<1735689600)problem="SETTING THE CLOCK";   // 2025: certificates check out from here
+#endif
+    }
+    if(problem!=h.problem){h.problem=problem;uiDirty=true;}
+    return problem.empty();
+  };
+  auto harvestPrepare=[&]()->bool{
+    auto dns=harvestDns();
+    if(harvestReady&&harvestPreparedCard==harvestCard&&harvestPreparedDns==dns)return true;
+    tell("GETTING READY",4000);
+    Harvester::Environment env;env.cardRoot=harvestCard;env.helperRoot=harvestHelpers;env.dns=dns;
+    if(const char*y=std::getenv("AMALTHEA_YTDLP"))env.ytDlp=y;
+    env.entropy=uint64_t(std::chrono::steady_clock::now().time_since_epoch().count())^editor.entropy;
+    std::string why;
+    harvestReady=harvester.prepare(env,why);
+    if(!harvestReady){tell(why,2000);return false;}
+    harvestPreparedCard=harvestCard;harvestPreparedDns=dns;
+    editor.harvest->youtube=harvester.youtube();noticeUntil=std::chrono::steady_clock::now();uiDirty=true;
+    return true;
+  };
+  auto harvestStopAudition=[&]{auto&h=*editor.harvest;if(h.playingTile>=0||h.playingEntry>=0){player.stop();h.playingTile=h.playingEntry=-1;uiDirty=true;}};
+  // ---- GRANOLA: the samples (loaded off the UI thread), the picker's shelves and audition, the
+  // audio's state and LIFEBLOOD over the six tracks (docs/GRANOLA.md).
+  std::array<std::shared_ptr<const GranolaSample>,GranolaTracks> granolaSamples{};
+  std::shared_ptr<const GranolaSample> granolaPicked;   // the audition's sample (Enter keeps it)
+  struct GranolaJob { std::thread thread; std::atomic<bool> done{false}; std::shared_ptr<GranolaSample> sample; std::string path,error; bool keep=false; int track=0; ~GranolaJob(){if(thread.joinable())thread.join();} };
+  std::unique_ptr<GranolaJob> granolaJob;
+  // Loads waiting their turn, one at a time: a session brings up to six; a newer audition
+  // replaces one still waiting.
+  struct GranolaWant { std::string path; bool keep; int track; };
+  std::deque<GranolaWant> granolaQueue;
+  uint64_t granolaSeenRevision=~0ull,granolaSeenBrowse=0,granolaSeenAudition=0,granolaSeenLoad=0;
+  bool granolaActive=false,granolaNetworkDue=false;std::array<uint64_t,GranolaTracks> granolaSeenHeads{};
+  auto granolaAuditionAt=std::chrono::steady_clock::now();bool granolaAuditionDue=false;
+  const auto granolaBankRoot=(std::filesystem::path(projectPath).parent_path()/"granola-session-slots").string();
+  auto granolaScan=[&]{
+    auto&g=*editor.granola;std::string status;g.shelves.clear();g.problem.clear();
+    std::string card=studioCardRoot(studioLocalCard,status);
+    if(card.empty()){g.problem="NO SD CARD";return;}
+    namespace fs=std::filesystem;std::error_code ec;
+    fs::path root=fs::path(card)/"AMALTHEA"/"SAMPLES";
+    auto wav=[](const fs::path&p){auto e=p.extension().string();for(auto&ch:e)ch=char(std::toupper((unsigned char)ch));return e==".WAV";};
+    auto upper=[](std::string n){for(auto&ch:n)ch=char(std::toupper((unsigned char)ch));return n;};
+    auto shelfOf=[&](const fs::path&dir,const std::string&name){
+      GranolaShelf shelf;shelf.name=name;
+      for(fs::recursive_directory_iterator it(dir,fs::directory_options::skip_permission_denied,ec),end;it!=end&&!ec;it.increment(ec)){
+        if(it->is_regular_file(ec)&&wav(it->path())&&it->path().filename().string()[0]!='.')shelf.entries.push_back({it->path().string(),upper(it->path().stem().string())});
+      }
+      std::sort(shelf.entries.begin(),shelf.entries.end(),[](const GranolaEntry&a,const GranolaEntry&b){return a.name<b.name;});
+      if(!shelf.entries.empty())g.shelves.push_back(std::move(shelf));
+    };
+    std::vector<fs::path> dirs;GranolaShelf loose;loose.name="SAMPLES";
+    for(fs::directory_iterator it(root,ec),end;it!=end&&!ec;it.increment(ec)){
+      if(it->is_directory(ec))dirs.push_back(it->path());
+      else if(it->is_regular_file(ec)&&wav(it->path()))loose.entries.push_back({it->path().string(),upper(it->path().stem().string())});
+    }
+    std::sort(dirs.begin(),dirs.end());
+    for(auto&d:dirs)shelfOf(d,upper(d.filename().string()));
+    std::sort(loose.entries.begin(),loose.entries.end(),[](const GranolaEntry&a,const GranolaEntry&b){return a.name<b.name;});
+    if(!loose.entries.empty())g.shelves.push_back(std::move(loose));
+    if(g.shelves.empty())g.problem="NO SAMPLES";
+    g.shelf=std::clamp(g.shelf,0,std::max(0,int(g.shelves.size())-1));
+    g.entry=g.shelves.empty()?0:std::clamp(g.entry,0,std::max(0,int(g.shelves[size_t(g.shelf)].entries.size())-1));
+  };
+  auto granolaStartJob=[&](const std::string&path,bool keep,int track){
+    granolaJob=std::make_unique<GranolaJob>();auto*job=granolaJob.get();job->path=path;job->keep=keep;job->track=track;
+    job->thread=std::thread([job]{job->sample=granolaLoad(job->path,job->error);job->done=true;});
+  };
+  auto granolaKeep=[&](std::shared_ptr<const GranolaSample> s,int track){
+    auto&g=*editor.granola;auto&t=g.track[size_t(track)];
+    granolaSamples[size_t(track)]=s;t.path=s->path;t.name=s->name;t.seconds=s->seconds();t.peaks=s->peaks;
+    g.heads[size_t(track)]++;
+    // The first sample proposes the session's key; the others are tuned to it by ear (TUNE, FINE).
+    if(!g.keySet&&s->keyFound){g.root=s->root;g.scale=s->scale;g.keySet=true;
+      editor.notice="KEY";editor.noticeDetail=std::string(granolaRootName(g.root))+" "+scaleName(g.scale);editor.noticeDetailSerial=++editor.noticeSerial;noticeUntil=std::chrono::steady_clock::now()+std::chrono::milliseconds(1800);}
+    ++g.revision;uiDirty=true;
+  };
+  auto granolaWant=[&](const std::string&path,bool keep,int track){
+    if(!keep)granolaQueue.erase(std::remove_if(granolaQueue.begin(),granolaQueue.end(),[](const GranolaWant&w){return !w.keep;}),granolaQueue.end());
+    else granolaQueue.erase(std::remove_if(granolaQueue.begin(),granolaQueue.end(),[&](const GranolaWant&w){return w.keep&&w.track==track;}),granolaQueue.end());
+    granolaQueue.push_back({path,keep,track});
+  };
+  // A GRANOLA session: the file, its LIFEBLOOD, then the samples, one by one.
+  auto granolaSave=[&](int slot,std::string&why)->bool{
+    auto&g=*editor.granola;
+    static const LifebloodSession none{};
+    bool ok=saveGranola(g,editor.granolaLifeblood?*editor.granolaLifeblood:none,granolaBankRoot,slot,why);
+    if(ok)g.activeSession=slot;
+    g.sessionState=scanGranola(granolaBankRoot);
+    return ok;
+  };
+  auto granolaLoadSession=[&](int slot){
+    auto&g=*editor.granola;std::string why;
+    LifebloodSession network;
+    if(!loadGranola(g,network,granolaBankRoot,slot,why)){tell(why);return;}
+    // LIFEBLOOD: the session's network on the six tracks (a session without one starts it blank).
+    if(network.network.inputs!=GranolaTracks){uint32_t seed=network.seed;lifebloodSetInputs(network.network,GranolaTracks,0x3f,seed);network.seed=seed;}
+    network.network.generation=++editor.lbGeneration;
+    *editor.granolaLifeblood=network;editor.lbBypass=false;
+    granolaQueue.clear();granolaPicked.reset();granola.audition(nullptr);
+    for(int t=0;t<GranolaTracks;t++){
+      granolaSamples[size_t(t)].reset();g.heads[size_t(t)]++;
+      if(!g.track[size_t(t)].path.empty())granolaWant(g.track[size_t(t)].path,true,t);
+    }
+    g.activeSession=slot;++g.revision;granolaNetworkDue=true;
+    tell("GRANOLA SESSION "+std::to_string(slot+1)+" LOADED");
+  };
+  auto granolaWork=[&]{
+    if(!editor.inGranola()||!editor.granola){
+      if(granolaActive){
+        granolaActive=false;granola.audition(nullptr);granolaPicked.reset();granolaQueue.clear();
+        granola.setLifeblood(nullptr);effects.setSource(nullptr);effects.activate(false);granola.activate(false);
+        GranolaState stopped;if(editor.granola){stopped=*editor.granola;stopped.playing=false;}granola.submit(stopped,granolaSamples);
+      }
+      return;
+    }
+    auto&g=*editor.granola;
+    if(granolaExitSave){
+      granolaExitSave=false;std::string why;int slot=g.activeSession>=0?g.activeSession:g.sessionSlot;
+      if(granolaSave(slot,why)){tell("GRANOLA SESSION "+std::to_string(slot+1)+" SAVED");editor.leaveAppliance();uiDirty=syncNeeded=true;return;}
+      editor.exitStage=Editor::ExitStage::None;tell(why);
+    }
+    if(!granolaActive){granolaActive=true;granolaSeenRevision=~0ull;granolaSeenBrowse=g.browse;++g.browse;granolaSeenHeads.fill(~0ull);granola.activate(true);g.sessionState=scanGranola(granolaBankRoot);}
+    // LIFEBLOOD (Y): a plug-in over the six tracks, no USB involved, until GRANOLA is left.
+    if(g.lifeblood){effects.setSource(&granola);if(!effects.active())granolaNetworkDue=true;granola.setLifeblood(effects.active()?&effects:nullptr);}
+    else{granola.setLifeblood(nullptr);if(effects.active())effects.activate(false);effects.setSource(nullptr);}
+    if(g.browse!=granolaSeenBrowse){granolaSeenBrowse=g.browse;granolaScan();g.sessionState=scanGranola(granolaBankRoot);uiDirty=true;}
+    if(g.sessionRequest){
+      int request=g.sessionRequest;g.sessionRequest=0;std::string why;
+      if(request==1)granolaLoadSession(g.sessionSlot);
+      else if(granolaSave(g.sessionSlot,why))tell("GRANOLA SESSION "+std::to_string(g.sessionSlot+1)+" SAVED");else tell(why);
+    }
+    auto now=std::chrono::steady_clock::now();
+    // The audition follows the cursor, once it rests for a moment.
+    if(g.audition!=granolaSeenAudition){granolaSeenAudition=g.audition;granolaAuditionDue=true;granolaAuditionAt=now+std::chrono::milliseconds(g.auditionPath.empty()?0:220);}
+    if(granolaAuditionDue&&now>=granolaAuditionAt){
+      granolaAuditionDue=false;
+      if(g.auditionPath.empty()){granola.audition(nullptr);}
+      else if(granolaPicked&&granolaPicked->path==g.auditionPath)granola.audition(granolaPicked);
+      else granolaWant(g.auditionPath,false,g.selected);
+    }
+    if(g.load!=granolaSeenLoad){
+      granolaSeenLoad=g.load;granola.audition(nullptr);
+      if(granolaPicked&&granolaPicked->path==g.loadPath){granolaKeep(granolaPicked,g.loadTrack);granolaPicked.reset();}
+      else granolaWant(g.loadPath,true,g.loadTrack);
+      g.auditionPath.clear();
+    }
+    if(granolaJob&&granolaJob->done){
+      granolaJob->thread.join();auto job=std::move(granolaJob);
+      if(!job->sample){
+        if(job->keep){auto&t=g.track[size_t(job->track)];t.peaks.clear();t.seconds=0;granolaSamples[size_t(job->track)].reset();++g.revision;}
+        tell((job->keep?"TRACK "+std::to_string(job->track+1)+": ":std::string())+job->error,1800);
+      }
+      else if(job->keep)granolaKeep(job->sample,job->track);
+      else{granolaPicked=job->sample;if(editor.page==Page::GranolaPicker&&g.auditionPath==job->path)granola.audition(granolaPicked);}
+    }
+    if(!granolaJob&&!granolaQueue.empty()){auto w=granolaQueue.front();granolaQueue.pop_front();granolaStartJob(w.path,w.keep,w.track);}
+    g.loading=(granolaJob&&granolaJob->keep)||std::any_of(granolaQueue.begin(),granolaQueue.end(),[](const GranolaWant&w){return w.keep;});
+    if(editor.page!=Page::GranolaPicker&&granola.auditioning()&&g.auditionPath.empty())granola.audition(nullptr);
+    if(g.revision!=granolaSeenRevision||g.heads!=granolaSeenHeads){granolaSeenRevision=g.revision;granolaSeenHeads=g.heads;granola.submit(g,granolaSamples);}
+    granola.report(g);
+  };
+  auto harvestWork=[&]{
+    if(!editor.harvest)return;
+    auto&h=*editor.harvest;
+    if(!editor.inHarvest()){
+      // Leaving stops the work (what is kept is already in the archive).
+      if(harvestActive){harvester.cancel();harvestStopAudition();harvestActive=false;}
+      return;
+    }
+    harvestActive=true;
+    auto now=std::chrono::steady_clock::now();
+    if(now>=harvestCheckAt){harvestCheckAt=now+std::chrono::seconds(2);harvestCheck();}
+    auto request=h.request;h.request=HarvestState::None;
+    std::string why;
+    auto audition=[&](const std::string&path,int tile,int entry){
+      player.stop();h.playingTile=h.playingEntry=-1;
+      if(path.empty())return;
+      if(player.start(path,why,0,1.f)){h.playingTile=tile;h.playingEntry=entry;}else tell(why);
+    };
+    switch(request){
+    case HarvestState::Open:if(harvestCheck())harvestPrepare();else editor.harvest->youtube=false;break;
+    case HarvestState::Harvest:
+      if(!h.settings.anySource()){tell("NO SOURCE",1600);break;}
+      if(!harvestCheck()){tell(h.problem,1600);break;}
+      if(!harvestPrepare())break;
+      harvestStopAudition();harvester.start(h.settings);h.selected=0;break;
+    case HarvestState::Replace:
+      if(!h.settings.anySource()){tell("NO SOURCE",1600);break;}
+      if(!harvestCheck()){tell(h.problem,1600);break;}
+      if(!harvestPrepare())break;
+      if(h.playingTile==h.selected)harvestStopAudition();
+      harvester.replace(h.selected,h.settings);break;
+    case HarvestState::Keep:
+      if(h.selected<int(h.tiles.size())&&h.tiles[size_t(h.selected)].state==HarvestTile::Ready){
+        if(h.playingTile==h.selected)harvestStopAudition();   // the file moves
+        bool ok=h.tiles[size_t(h.selected)].sample.kept?harvester.unkeep(h.selected,why):harvester.keep(h.selected,why);
+        if(!ok&&!why.empty())tell(why);
+      }
+      break;
+    case HarvestState::Audition:
+      if(editor.page==Page::HarvestLibrary){if(h.libraryItem<int(h.library.size()))audition(h.library[size_t(h.libraryItem)].path,-1,h.libraryItem);}
+      else if(h.selected<int(h.tiles.size())&&h.tiles[size_t(h.selected)].state==HarvestTile::Ready)audition(h.tiles[size_t(h.selected)].sample.path,h.selected,-1);
+      else harvestStopAudition();
+      break;
+    case HarvestState::StopAudition:harvestStopAudition();break;
+    case HarvestState::Library:
+      harvestStopAudition();
+      h.library=harvestCheck()||!harvestCard.empty()?harvestLibrary(harvestCard,h.shelf==1):std::vector<HarvestSample>{};
+      h.libraryItem=std::clamp(h.libraryItem,0,std::max(0,int(h.library.size())-1));uiDirty=true;break;
+    case HarvestState::Delete:
+      if(h.libraryItem<int(h.library.size())){
+        harvestStopAudition();
+        const auto path=h.library[size_t(h.libraryItem)].path;
+        std::remove(path.c_str());std::remove((path.substr(0,path.size()-4)+".txt").c_str());
+        h.library=harvestLibrary(harvestCard,h.shelf==1);
+        h.libraryItem=std::clamp(h.libraryItem,0,std::max(0,int(h.library.size())-1));uiDirty=true;
+      }
+      break;
+    default:break;
+    }
+    if(request!=HarvestState::None)uiDirty=true;
+    if(harvester.serial()!=harvestSeen){
+      harvestSeen=harvester.serial();h.tiles=harvester.tiles();h.running=harvester.busy();
+      h.selected=std::clamp(h.selected,0,std::max(0,int(h.tiles.size())-1));uiDirty=true;
+    }
+    if(h.playingTile>=0||h.playingEntry>=0){
+      if(!player.active()){h.playingTile=h.playingEntry=-1;uiDirty=true;}
+      else{h.playPosition=player.position();h.playLength=player.length();}
+    }
+  };
+  std::thread clockThread;std::atomic<bool> clockDone{false},clockOk{false};bool clockSet=false;auto clockRetry=std::chrono::steady_clock::now();
   auto studioWork=[&]{
     // USB DRIVE: the computer ejected the card (or the cable was pulled): it comes back to the Brick.
     if(editor.studio&&std::chrono::steady_clock::now()>=driveCheck){
@@ -812,7 +1092,7 @@ int main(int argc, char **argv) {
       if(state!=editor.recordState||int(seconds)!=int(editor.recordSeconds)||dropout!=editor.recordDropout||failed!=editor.recordFailed)uiDirty=true;
       editor.recordState=state;editor.recordSeconds=seconds;editor.recordDropout=dropout;editor.recordFailed=failed;
     }
-    if(player.active()&&!editor.inStudio())player.stop();
+    if(player.active()&&!editor.inStudio()&&!editor.inHarvest())player.stop();
     // USB DIRECT runs while its recorder is armed: the FX engine passes the device through.
     if(editor.studio&&editor.studio->direct){
       if(!recorder.armed()){editor.studio->direct=false;effects.activate(false);syncNeeded=true;}
@@ -1064,7 +1344,7 @@ int main(int argc, char **argv) {
     if(auto gesture=powerButton.tick(millis());gesture!=Action::Reserved)apply(gesture);
     if(auto gesture=sessionButton.tick(millis());gesture!=Action::Reserved)apply(gesture);
     if(auto gesture=randomizerButton.tick(millis());gesture!=Action::Reserved)apply(gesture);
-    if(perfButton.down&&editor.page!=Page::Performance)perfButton.down=false;
+    if(perfButton.down&&!perfPage())perfButton.down=false;
     if(auto gesture=perfButton.tick(millis());gesture!=Action::Reserved)apply(gesture);
     if(!editor.notice.empty() && now>=noticeUntil && !savePending) {editor.notice.clear();uiDirty=true;}
     if (editor.effectBanner && now >= effectUntil) { editor.effectBanner=false;uiDirty=true; }
@@ -1102,7 +1382,7 @@ int main(int argc, char **argv) {
       }
       if(ev.type==EV_KEY && (ev.value==0||ev.value==1) && physical.count(ev.code) && (perfKey(physical[ev.code])||(ev.value==0&&perfButton.down&&perfButton.code==ev.code))) {
         if(ev.value==1)perfButton.press(millis(),physical[ev.code],ev.code);
-        else {auto gesture=perfButton.release(millis(),ev.code);if(gesture!=Action::Reserved&&editor.page==Page::Performance)apply(gesture);}
+        else {auto gesture=perfButton.release(millis(),ev.code);if(gesture!=Action::Reserved&&perfPage())apply(gesture);}
         continue;
       }
       if(ev.type==EV_KEY && physical.count(ev.code) && physical[ev.code]==Action::Session) {
@@ -1159,13 +1439,13 @@ int main(int argc, char **argv) {
         auto gesture=powerButton.release(millis());if(gesture!=Action::Reserved)apply(gesture);
       }
       if(ev.type==SDL_KEYUP && (ev.key.keysym.sym==SDLK_a||ev.key.keysym.sym==SDLK_b||ev.key.keysym.sym==SDLK_y)){
-        auto gesture=perfButton.release(millis(),int(ev.key.keysym.sym));if(gesture!=Action::Reserved&&editor.page==Page::Performance)apply(gesture);}
+        auto gesture=perfButton.release(millis(),int(ev.key.keysym.sym));if(gesture!=Action::Reserved&&perfPage())apply(gesture);}
       if(ev.type==SDL_KEYUP && ev.key.keysym.sym==SDLK_x){auto gesture=randomizerButton.release(millis());if(gesture!=Action::Reserved)apply(gesture);}
       if(ev.type==SDL_KEYUP && ev.key.keysym.sym==SDLK_p) {auto gesture=sessionButton.release(millis());if(gesture!=Action::Reserved)apply(gesture);}
       if(ev.type==SDL_WINDOWEVENT && ev.window.event==SDL_WINDOWEVENT_FOCUS_LOST){perfButton.down=false;sessionButton.down=false;powerButton.down=false;randomizerButton.down=false;}
       if (ev.type == SDL_MOUSEBUTTONUP) {
         auto randomGesture=randomizerButton.release(millis());if(randomGesture!=Action::Reserved)apply(randomGesture);
-        auto perfGesture=perfButton.release(millis(),-2);if(perfGesture!=Action::Reserved&&editor.page==Page::Performance)apply(perfGesture);
+        auto perfGesture=perfButton.release(millis(),-2);if(perfGesture!=Action::Reserved&&perfPage())apply(perfGesture);
         auto gesture=sessionButton.release(millis());if(gesture!=Action::Reserved)apply(gesture);
         apply(Action::ShiftUp);
         apply(Action::Shift2Up);
@@ -1210,6 +1490,8 @@ int main(int argc, char **argv) {
     }
 #endif
     studioWork();
+    harvestWork();
+    granolaWork();
     // ---- Wi-Fi
     {
       const auto &s=editor.wifi;
@@ -1228,6 +1510,15 @@ int main(int argc, char **argv) {
         }
       }
     }
+    // ---- The clock: set from a time server once Wi-Fi is up (the Brick starts in 1970). In the
+    // background; it never stalls the screen.
+#ifdef AMALTHEA_BRICK
+    if(!clockSet&&!clockThread.joinable()&&editor.wifiView.link==WifiView::Connected&&!wifiDns.empty()&&now>=clockRetry){
+      clockRetry=now+std::chrono::seconds(60);
+      clockThread=std::thread([dns=wifiDns,&clockDone,&clockOk]{std::string why;clockOk=harvest::syncClock(dns,why);if(!clockOk)std::fprintf(stderr,"clock: %s\n",why.c_str());clockDone=true;});
+    }
+    if(clockThread.joinable()&&clockDone){clockThread.join();clockDone=false;clockSet=clockOk;}
+#endif
     // ---- Updates
     {
       auto &u=editor.update;
@@ -1292,17 +1583,19 @@ int main(int argc, char **argv) {
       midiPort.clockOut=b.clockOut&&!editor.externalBpm;   // (never echo a clock the tracker follows)
       midiPort.notesOut=b.notesOut;
     }
-    if(editor.inLifeblood()){
+    if(editor.inLifeblood()||(editor.inGranola()&&editor.granola&&editor.granola->lifeblood)){
       // FM1 inputs: a stereo firmware is one IN; separate tracks (6, or 3) are track inputs.
+      // In GRANOLA the inputs are its six tracks.
       int usb=audio.stats.usbState.load(),channels=audio.stats.usbChannels.load();
-      editor.lbInputs=usb==4||(usb==1&&channels==1)?0:usb==1?std::min(channels,LifebloodTracks):-1;
+      editor.lbInputs=editor.inGranola()?GranolaTracks:usb==4||(usb==1&&channels==1)?0:usb==1?std::min(channels,LifebloodTracks):-1;
       editor.lbHeard=audio.stats.lifebloodHeard.load();
-      editor.lbClockBpm=audio.stats.usbClock.load()?int(audio.stats.usbBpm.load()+.5f):0;
+      editor.lbClockBpm=editor.inGranola()?0:audio.stats.usbClock.load()?int(audio.stats.usbBpm.load()+.5f):0;
       // Animation and angiogenesis run on the UI thread; the audio only sees networks.
       static auto lastTick=now;float dt=std::chrono::duration<float>(now-lastTick).count();lastTick=now;
       if(editor.lifebloodTick(std::min(dt,.1f)))syncNeeded=true;
     }
-    if(syncNeeded&&editor.inLifeblood()&&editor.lifeblood){
+    if((syncNeeded||granolaNetworkDue)&&(editor.inLifeblood()||(editor.inGranola()&&editor.granola&&editor.granola->lifeblood))&&editor.lifeblood){
+      granolaNetworkDue=false;
       auto&s=*editor.lifeblood;
       if(effects.submit(s.network,s.tempo,s.mix,editor.lbBypass,editor.device,s.master)){effects.activate(true);syncNeeded=false;}
     }
@@ -1423,5 +1716,6 @@ int main(int argc, char **argv) {
           (unsigned long long)audio.stats.steals.load());
   fprintf(stderr,"note auditions=%llu last=%d\n",(unsigned long long)audio.stats.auditions.load(),audio.stats.auditionNote.load());
   for(int t=0;t<Tracks;t++) fprintf(stderr,"track %02d triggers=%llu\n",t+1,(unsigned long long)audio.stats.triggers[t].load());
+  if(clockThread.joinable())clockThread.join();
   return 0;
 }

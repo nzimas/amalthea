@@ -1,0 +1,147 @@
+#pragma once
+// GRANOLA, the sixth appliance (docs/GRANOLA.md): six granular tracks, each a cloud of grains drawn
+// from a sample, with a tuned BODY (sympathetic strings in the session's key) that the cloud plays.
+// The editor, the screens and the main loop share GranolaState; the audio has its own copy
+// (granola_dsp.hpp), sent whenever the state changes.
+#include <array>
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <vector>
+namespace amalthea {
+
+constexpr int GranolaTracks = 6;
+constexpr int GranolaLfos = 2;
+// The track page's parameters, in screen order (two rows of five). Values are 0 .. 1.
+enum GranolaParam : int { GPosition, GScan, GSize, GDensity, GSpray, GShape, GHarmony, GBody, GTone, GLevel, GranolaParams };
+const char *granolaParamName(int);
+std::string granolaParamValue(int param, float value);   // as the popup shows it ("120 MS", "x0.5 >")
+float granolaParamDefault(int);
+// What an LFO may move: every parameter but LEVEL.
+constexpr bool granolaLfoTarget(int p) { return p >= 0 && p < GLevel; }
+
+// TRACK SETTINGS (B): the rows, top to bottom.
+enum GranolaSetting : int { GsSample, GsTune, GsFine, GsPan, GsWidth, GsRing, GsBright, GsDelay, GsReverb, GranolaSettings };
+const char *granolaSettingName(int);
+
+// LFO shapes; OFF is a cleared LFO.
+enum GranolaLfoShape : uint8_t { GLfoOff, GLfoSine, GLfoTriangle, GLfoRampUp, GLfoRampDown, GLfoSquare, GLfoHold, GLfoDrift, GranolaLfoShapes };
+const char *granolaLfoShapeName(int);
+struct GranolaLfo {
+  uint8_t shape = GLfoOff;
+  uint8_t target = GSize;
+  float rate = 0.2f;     // Hz
+  float depth = 0.3f;    // share of the parameter's travel, each way (0 .. 1)
+  float phase = 0;       // starting phase (0 .. 1)
+};
+
+// A track's sound: everything a SNAPSHOT holds (not the sample).
+struct GranolaSound {
+  std::array<float, GranolaParams> value{};
+  int tune = 0;          // semitones, -24 .. 24 (tuning a sample to the others, by ear)
+  int fine = 0;          // cents, -50 .. 50
+  float pan = 0;         // -1 .. 1
+  float width = 0.6f;    // each grain's place in the stereo field
+  float ring = 0.55f;    // BODY decay
+  float bright = 0.5f;   // BODY brightness
+  float delay = 0;        // sends to the master DELAY and REVERB (post LEVEL and PAN)
+  float reverb = 0.25f;
+  std::array<GranolaLfo, GranolaLfos> lfo{};
+  GranolaSound();
+};
+struct GranolaTrackState : GranolaSound {
+  std::string path, name; // the sample (empty: none)
+  double seconds = 0;
+  std::vector<float> peaks;   // the waveform, 0 .. 1, a column each
+};
+
+// The master DELAY and REVERB (the TRACKER's delay and TAL reverb), 0 .. 100 each.
+struct GranolaFx {
+  int delayTime = 55, delayFeedback = 50, delayTone = 100, delayLevel = 80;
+  int reverbDecay = 35, reverbPredelay = 10, reverbWidth = 100, reverbLow = 80, reverbHigh = 65, reverbLevel = 80;
+  bool operator==(const GranolaFx &o) const;
+  bool operator!=(const GranolaFx &o) const { return !(*this == o); }
+};
+// SESSION SETTINGS (Enter on SESSIONS): three tabs, F1 / F2 between them.
+enum GranolaSettingsTab : int { GtKey, GtDelay, GtReverb, GranolaSettingsTabs };
+int granolaSettingsFields(int tab);
+const char *granolaSettingsTabName(int tab);
+const char *granolaSettingsFieldName(int tab, int field);
+std::string granolaSettingsValue(const struct GranolaState &, int tab, int field);
+float granolaSettingsBar(const struct GranolaState &, int tab, int field);   // 0 .. 1, -1: no bar
+void granolaSettingsStep(struct GranolaState &, int tab, int field, int d, bool coarse);
+constexpr int GranolaSnapshots = 32, GranolaSessionSlots = 64;
+
+// A sample the picker offers: its shelf (a folder under the card's AMALTHEA/SAMPLES) and its file.
+struct GranolaEntry { std::string path, name; };
+struct GranolaShelf { std::string name; std::vector<GranolaEntry> entries; };
+
+struct GranolaState {
+  std::array<GranolaTrackState, GranolaTracks> track{};
+  int root = 0, scale = 2;    // the session's key (scale numbers as the TRACKER's: 2 MINOR, 3 MAJOR)
+  bool keySet = false;        // the key was chosen (by hand, or proposed by the first sample)
+  bool playing = false;
+  int selected = 0;           // the track shown
+  int param = GPosition;      // the parameter the cross changes
+  int setting = GsSample;     // TRACK SETTINGS' row
+  GranolaFx fx;
+  int settingsTab = 0, settingsField = 0;   // SESSION SETTINGS' tab and row
+  // SNAPSHOTS: every track's sound (not the samples), stored and recalled in the session.
+  std::array<std::array<GranolaSound, GranolaTracks>, GranolaSnapshots> snapshots{};
+  std::array<bool, GranolaSnapshots> stored{};
+  int snapshotSlot = 0, activeSnapshot = -1;
+  // SESSIONS: the main loop reads and writes the files (1 load, 2 save the selected slot).
+  int sessionSlot = 0, activeSession = -1, sessionRequest = 0;
+  std::array<uint8_t, GranolaSessionSlots> sessionState{};   // 0 empty, 1 saved, 2 damaged
+  // The picker: shelves of samples and the cursor. The main loop fills the shelves and plays the
+  // highlighted sample (the audition) whenever the cursor rests on one.
+  std::vector<GranolaShelf> shelves;
+  int shelf = 0, entry = 0;
+  std::string problem;        // why there is nothing to pick ("NO SD CARD")
+  bool lifeblood = false;     // Y was pressed: the tracks play through the LIFEBLOOD network
+  // What the audio reports back (the main loop copies it): each track's playhead (0 .. 1), its
+  // parameters as the LFOs move them, recent grains for the screen, and its level.
+  std::array<float, GranolaTracks> head{};
+  std::array<std::array<float, GranolaParams>, GranolaTracks> live{};
+  struct Grain { float at = 0, age = 0; };   // position 0 .. 1, age 0 (new) .. 1 (gone)
+  std::array<std::array<Grain, 24>, GranolaTracks> grains{};
+  std::array<float, GranolaTracks> meter{};
+  // Requests for the main loop (the file work and the audio): serials that change per request.
+  uint64_t revision = 0;      // anything the audio plays changed
+  uint64_t browse = 0;        // rescan the shelves
+  uint64_t audition = 0;      // play the highlighted entry (or stop: auditionPath empty)
+  std::string auditionPath;
+  uint64_t load = 0;          // load `loadPath` into track `loadTrack`
+  std::string loadPath;int loadTrack = 0;
+  bool loading = false;       // a load is in progress (the main loop sets and clears it)
+  std::array<uint64_t, GranolaTracks> heads{};   // POSITION set by hand (the playhead jumps there)
+};
+
+// The draws behind X and A. Deterministic for a given seed.
+void granolaRandomize(GranolaSound &, uint32_t &seed);
+void granolaRandomizeLfos(GranolaSound &, uint32_t &seed);
+void granolaClearLfos(GranolaSound &);
+// The LFO's value at `phase` (0 .. 1 cycles since it started): -1 .. 1. `held` is the sample and
+// hold's current value, `drift` the smooth random's.
+float granolaLfoValue(int shape, double phase, float held, float drift);
+// The session key a recording suggests: its root (0 = C) and the scale (2 MINOR or 3 MAJOR), from
+// the chroma of its tonal content (Krumhansl-Schmuckler). False when it has no clear pitch.
+bool granolaProposeKey(const float *stereo, size_t frames, int rate, int &root, int &scale);
+const char *granolaRootName(int);
+// The BODY's six strings for a key: MIDI notes (root, fifth and octaves, the scale's third).
+std::array<int, 6> granolaBodyNotes(int root, int scale);
+// The consonant intervals HARMONY scatters grains over (semitones), for a key.
+std::vector<int> granolaHarmonyIntervals(int scale);
+} // namespace amalthea
+namespace amalthea {
+struct LifebloodSession;
+// GRANOLA sessions (<bank>/slot-NN.granola, a text file): the key, the master effects, every track's
+// sample and sound, the snapshots, and whether LIFEBLOOD is on. LIFEBLOOD's own network, snapshots
+// and settings go beside it (slot-NN.lifeblood, LIFEBLOOD's format).
+std::string granolaSessionPath(const std::string &root, int slot);
+std::string granolaNetworkPath(const std::string &root, int slot);
+bool saveGranola(const GranolaState &, const LifebloodSession &, const std::string &root, int slot, std::string &error);
+// Reads a session into `g` (its samples' paths; the main loop loads them) and `network`.
+bool loadGranola(GranolaState &g, LifebloodSession &network, const std::string &root, int slot, std::string &error);
+std::array<uint8_t, GranolaSessionSlots> scanGranola(const std::string &root);
+} // namespace amalthea

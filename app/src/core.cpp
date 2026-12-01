@@ -1,4 +1,5 @@
 #include "core.hpp"
+#include "granola.hpp"
 #include "studio.hpp"
 #include "melody.hpp"
 #include "fx_rack.hpp"
@@ -27,6 +28,15 @@ static void applyMusical(Project &project,const MusicalSettings &session,const P
   project.scale=o.scale==255?session.scale:o.scale;
 }
 void Editor::applyMusicalSettings(){applyMusical(project,sessionDefaults,patternOverrides);}
+std::array<bool,PatternRows> arpRows(const Track &t){
+  std::array<bool,PatternRows> on{};const int length=std::clamp(columnLength(t,0),1,PatternRows);
+  for(int r=0;r<PatternRows;r++)for(int c:{4,5}){
+    const auto &m=cellModifier(t.steps[r],c);if(m.type!=ModifierType::Arp)continue;
+    const int span=std::min(std::clamp<int>(m.arp[ArpSetLength],1,MaxNoteLength),length);
+    for(int k=0;k<span;k++)on[size_t((r+k)%length)]=true;
+  }
+  return on;
+}
 const char *wifiKeyRow(int page,int row){
   static const char *rows[WifiKeyPages][WifiKeyRows]={
     {"1234567890","qwertyuiop","asdfghjkl-","zxcvbnm_.@"},
@@ -430,7 +440,7 @@ Condition &eventCondition(Step&s,int column){return column?s.eventConditions[col
 Condition eventCondition(const Step&s,int column){return column?s.eventConditions[column-1]:s.condition;}
 Condition &parameterCondition(Step&s,int column,int tab){
   if(column==0)return tab<=0?s.condition:tab==1?s.lengthCondition:s.lockConditions[std::min(tab-2,NoteParameters-1)];
-  if(column==2||column==3){auto &f=s.fx[column-2];if(tab==1)return f.lengthCondition;if(tab==2)return f.randomCondition;}
+  if(column==2||column==3){auto &f=s.fx[column-2];if(tab==1)return f.lengthCondition;if(tab==2)return f.randomCondition;if(tab==3)return f.lfoCondition;}
   return eventCondition(s,column);
 }
 Condition parameterCondition(const Step&s,int column,int tab){return parameterCondition(const_cast<Step&>(s),column,tab);}
@@ -439,6 +449,7 @@ Effect playedEffect(const Step&s,int slot,uint64_t cycle){
   Effect f=s.fx[slot];
   if(!conditionMatches(f.lengthCondition,cycle))f.length=1;
   if(!conditionMatches(f.randomCondition,cycle))f.random=false;
+  if(!conditionMatches(f.lfoCondition,cycle))f.lfo.shape=LfoOff;
   return f;
 }
 int triggeredNote(const Step&s,uint64_t cycle,int transpose){
@@ -712,6 +723,7 @@ void Editor::randomizeColumn() {
   for(int r=0;r<length;r++)order[r]=r;
   for(int i=length-1;i>0;i--)std::swap(order[i],order[randomNext(project.seed)%(i+1)]);
   std::array<bool,PatternRows> active{};
+  const auto arp=arpRows(t);   // (rows an ARP spans: their pan / volume / sends are drawn too)
   if(euclid){bool on[PatternRows]{};euclideanRows(length,count,int(randomNext(project.seed)%std::max(1,length)),on);for(int r=0;r<length;r++)active[r]=on[r];}
   else for(int i=0;i<count;i++)active[order[i]]=true;
   if(column==0)for(int r=0;r<length;r++)active[r]=notes[r]>=0;
@@ -722,9 +734,10 @@ void Editor::randomizeColumn() {
       s.instrument=t.instrument;
       if(shift){
         s.condition=active[r]?cycleCondition(randomNext(project.seed)%CycleConditions):Condition{};
-        for(int p=0;p<NoteParameters;p++)s.locks[p]=!active[r]?Inherit:p==NoteVolume?10+randomNext(project.seed)%91:randomNext(project.seed)%101;
+        const bool held=active[r]||arp[size_t(r)];
+        for(int p=0;p<NoteParameters;p++)s.locks[p]=!held?Inherit:p==NoteVolume?10+randomNext(project.seed)%91:randomNext(project.seed)%101;
         // Each parameter draws its own condition, independent of the note's and of each other.
-        for(auto &c:s.lockConditions)c=active[r]?cycleCondition(randomNext(project.seed)%CycleConditions):Condition{};
+        for(auto &c:s.lockConditions)c=held?cycleCondition(randomNext(project.seed)%CycleConditions):Condition{};
         s.lengthCondition=active[r]&&s.length>1?cycleCondition(randomNext(project.seed)%CycleConditions):Condition{};
       }
     } else if(column==1) {
@@ -847,10 +860,17 @@ void Editor::applyToSelection(){
 void Editor::leaveAppliance(){
   auto preferences=device;int output=volume,rows=visibleRows;
   auto resets=project.trackReset;auto serial=revision;
-  auto noise=entropy;auto studioState=studio;
+  auto noise=entropy;auto studioState=studio;auto harvestState=harvest;auto granolaState=granola;auto granolaNetwork=granolaLifeblood;
   auto radio=bluetooth;auto radioView=bluetoothView;auto radioCommand=bluetoothCommand;int clockBpm=externalBpm;
-  *this=Editor{};project=blankProject();device=preferences;volume=output;visibleRows=rows;studio=studioState;
+  // What belongs to the device, not the appliance, survives: Wi-Fi (its settings, status and the join
+  // counter the main loop watches: a reset would forget the network and save it switched off), the
+  // update offer (its accept counter), the battery, and the serials the main loop compares.
+  auto net=wifi;auto netView=wifiView;auto joins=wifiJoins;auto offer=update;int charge=battery;bool plugged=charging;
+  auto auditions=auditionSerial;auto performances=performanceSerial;
+  *this=Editor{};project=blankProject();device=preferences;volume=output;visibleRows=rows;studio=studioState;harvest=harvestState;
+  granola=granolaState;granolaLifeblood=granolaNetwork;if(granola)granola->playing=false;
   bluetooth=radio;bluetoothView=radioView;bluetoothCommand=radioCommand;externalBpm=clockBpm;
+  wifi=net;wifiView=netView;wifiJoins=joins;update=offer;battery=charge;charging=plugged;auditionSerial=auditions;performanceSerial=performances;
   entropy=noise;if(entropy){project.seed^=randomNext(entropy);if(!project.seed)project.seed=1;randomizeBlankPatches();}
   for(int t=0;t<Tracks;t++)project.trackReset[t]=resets[t]+1;
   revision=serial+1;page=Page::Appliances;
@@ -863,6 +883,7 @@ void Editor::randomizeEventParameter(bool wholeColumn){
     auto next=[&](){return randomNext(seed);};
     if(conditionField())parameterCondition(s,column,paramTab())=cycleCondition(next()%CycleConditions);
     else if(randomTab()){auto &f=s.fx[column-2];if(f.type!=FxType::None)f.random=next()%2;}
+    else if(lfoTab()){auto &f=s.fx[column-2];const int n=fxLfoEligible(f.type,project.tracks[track].inserts[column-2]);if(n)drawFxLfo(f.lfo,seed,n);}
     else if(lengthTab()){static const uint8_t lengths[]={1,1,1,2,2,2,3,3,4,4,6,8,12,16};auto n=lengths[next()%14];if(column==0)s.length=n;else s.fx[column-2].length=n;}
     else if(lockTab()>=0){int parameter=lockTab();s.locks[parameter]=parameter==NoteVolume?10+next()%91:next()%101;}
     else if(column==0){if(s.note>=0||emptyNote){int center=s.note>=0?s.note:60;std::array<int,25> choices{};int count=0;
@@ -889,7 +910,8 @@ void Editor::randomizeEventParameter(bool wholeColumn){
   };
   auto copy=[&](const Step &from,Step &to){
     if(conditionField())parameterCondition(to,column,paramTab())=parameterCondition(from,column,paramTab());
-    else if(randomTab()){if(to.fx[column-2].type!=FxType::None)to.fx[column-2].random=from.fx[column-2].random;}
+    else if(randomTab()){if(to.fx[column-2].type!=FxType::None){to.fx[column-2].random=from.fx[column-2].random;to.fx[column-2].randomEveryStep=from.fx[column-2].randomEveryStep;}}
+    else if(lfoTab()){if(to.fx[column-2].type!=FxType::None)to.fx[column-2].lfo=from.fx[column-2].lfo;}
     else if(lengthTab()){if(column==0)to.length=from.length;else to.fx[column-2].length=from.fx[column-2].length;}
     else if(lockTab()>=0)to.locks[lockTab()]=from.locks[lockTab()];
     else if(column==0)to.note=from.note;
@@ -900,7 +922,9 @@ void Editor::randomizeEventParameter(bool wholeColumn){
   if(wholeColumn){
     // NOTE column: only rows that hold a note (a parameter, length or condition on an empty, tied or
     // note-off row means nothing, and a pan there used to move the previous note's tail).
-    for(int r=0;r<columnLength(t,column);r++)if(column!=0||t.steps[r].note>=0)apply(t.steps[r],false);
+    // Under an ARP, every row it spans holds its pan / volume / sends (they play there), note or not.
+    const auto arp=arpRows(t);
+    for(int r=0;r<columnLength(t,column);r++)if(column!=0||t.steps[r].note>=0||(lockTab()>=0&&arp[size_t(r)]))apply(t.steps[r],false);
     copy(t.steps[row],pending);eventRandomSeed=project.seed;
     notice="COLUMN PARAMETER RANDOMIZED";++noticeSerial;
   }else {apply(pending,true);eventRandomized=true;}
@@ -966,8 +990,9 @@ void Editor::action(Action a) {
   // PERFORMANCE: F1 (or Back, HOME, DASH) leaves; whatever it did is dropped.
   if(page==Page::Performance&&(a==Action::Back||a==Action::PrevTrack)){page=Page::Pattern;leavePerformance();return;}
   if(a==Action::Back&&recipeMenu){recipeMenu=false;return;}
+  if(a==Action::Back&&granolaMode){granolaAction(a);return;}
   if(a==Action::Back){back();return;}
-  Location before{page,mixer};bool wasFx=inFx(),wasLifeblood=inLifeblood(),wasStudio=inStudio();int trackBefore=track,columnBefore=column;
+  Location before{page,mixer};bool wasFx=inFx(),wasLifeblood=inLifeblood(),wasStudio=inStudio(),wasHarvest=inHarvest();int trackBefore=track,columnBefore=column;
   std::string settingName,settingValue;bool setting=focusedSetting(settingName,settingValue);
   dispatch(a);
   if(before.page==Page::Performance&&page!=Page::Performance)leavePerformance();
@@ -986,7 +1011,7 @@ void Editor::action(Action a) {
   Location after{page,mixer};
   if(after==before)return;
   if(before.page==Page::Performance||after.page==Page::Performance)return;   // (never in the history)
-  if(before.page==Page::Appliances||after.page==Page::Appliances||wasFx!=inFx()||wasLifeblood!=inLifeblood()||wasStudio!=inStudio()||splash){history.clear();return;}
+  if(before.page==Page::Appliances||after.page==Page::Appliances||wasFx!=inFx()||wasLifeblood!=inLifeblood()||wasStudio!=inStudio()||wasHarvest!=inHarvest()||splash){history.clear();return;}
   history.push_back(before);if(history.size()>32)history.erase(history.begin());
 }
 void Editor::back() {
@@ -1021,13 +1046,19 @@ void Editor::dispatch(Action a) {
 
       // Bank (a short press): the general settings.
       if(a==Action::Patterns){page=Page::Device;deviceItem=0;homeSettings=true;splash=false;return;}
-      // Four appliances as a 2 x 2 grid: left / right within a row, up / down between rows.
-      if(a==Action::Left||a==Action::Right)applianceItem^=1;
-      if(a==Action::Up||a==Action::Down)applianceItem^=2;
+      // Six appliances: TRACKER, FX RACK, LIFEBLOOD above; RECORDER, HARVESTER, GRANOLA below.
+      // Left / right within a row; up / down to the card above or below.
+      if(a==Action::Left||a==Action::Right){
+        const int first=applianceItem<3?0:3;
+        applianceItem=first+(applianceItem-first+(a==Action::Right?1:2))%3;
+      }
+      if(a==Action::Up||a==Action::Down)applianceItem=(applianceItem+3)%6;
       // USB DRIVE: FX RACK and LIFEBLOOD turn the bottom port into a USB host; the card stays the computer's.
       if(a==Action::Enter&&(applianceItem==1||applianceItem==2)&&studio&&studio->drive){notice="USB DRIVE IS ON";noticeMs=1600;++noticeSerial;return;}
       if(a==Action::Enter){
-        if(applianceItem==3)openStudio();
+        if(applianceItem==5)openGranola();
+        else if(applianceItem==4)openHarvest();
+        else if(applianceItem==3)openStudio();
         else if(applianceItem==2)openLifeblood();
         else {page=applianceItem?Page::FxAppliance:Page::Pattern;if(applianceItem&&!fxRack)fxRack=std::make_shared<FxRack>();}
         splash=false;}
@@ -1041,14 +1072,18 @@ void Editor::dispatch(Action a) {
     if(a==Action::Right||a==Action::Down)exitChoice=true;
     if(a==Action::Cancel){exitStage=ExitStage::None;return;}
     if(a==Action::Enter){
+      // HARVESTER has nothing to save: kept samples are already in the archive.
+      if(exitStage==ExitStage::Confirm&&exitChoice&&inHarvest()){exitStage=ExitStage::None;leaveAppliance();return;}
       if(exitStage==ExitStage::Confirm){if(!exitChoice)exitStage=ExitStage::None;else {exitStage=ExitStage::Save;exitChoice=false;playing=false;}}
       else if(!exitChoice)leaveAppliance();
       else {exitSaveRequested=true;exitStage=ExitStage::Saving;}
     }
     return;
   }
+  if((a==Action::Home||a==Action::Dashboard)&&granolaMode){granolaAction(Action::Home);return;}
   if((a==Action::Home||a==Action::Dashboard)&&inLifeblood()){lifebloodAction(Action::Home);return;}
   if((a==Action::Home||a==Action::Dashboard)&&inStudio()){studioAction(Action::Home);return;}
+  if((a==Action::Home||a==Action::Dashboard)&&inHarvest()){harvestAction(Action::Home);return;}
   if(a==Action::Home&&inFx()){fxAction(a);return;}
   if(a==Action::Dashboard&&inFx()){fxAction(Action::Home);return;}
   if((a==Action::Home||a==Action::Dashboard)&&homeSettings){page=Page::Appliances;homeSettings=false;return;}
@@ -1115,8 +1150,11 @@ void Editor::dispatch(Action a) {
     if(recordSource()>=0){++recordRequests;return;}
   }
   if(inFx()){fxAction(a);return;}
+  // GRANOLA's own pages; on its LIFEBLOOD page LIFEBLOOD's controls take over (BACK returns).
+  if(granolaMode&&!inLifeblood()){granolaAction(a);return;}
   if(inLifeblood()){lifebloodAction(a);return;}
   if(inStudio()){studioAction(a);return;}
+  if(inHarvest()){harvestAction(a);return;}
   if(page==Page::Performance){performanceAction(a);return;}
 
   if(shift && page==Page::Pattern && !mixer && (a==Action::Up || a==Action::Down)) {
@@ -1497,7 +1535,7 @@ void Editor::dispatch(Action a) {
       int d=a==Action::Up?1:-1;
       auto &c=parameterCondition(pending,column,paramTab());c=cycleCondition(std::clamp(cycleConditionIndex(c)+d*(shift?8:1),0,CycleConditions-1));
       // The chosen condition, large, like every other field's value.
-      notice=std::string(lockTab()>=0?noteParameterName(lockTab()):lengthTab()?(column==0?"NOTE LENGTH":"FX "+std::to_string(column-1)+" LENGTH"):randomTab()?"FX "+std::to_string(column-1)+" RANDOM":columnName(column))+" CONDITION";
+      notice=std::string(lockTab()>=0?noteParameterName(lockTab()):lengthTab()?(column==0?"NOTE LENGTH":"FX "+std::to_string(column-1)+" LENGTH"):randomTab()?"FX "+std::to_string(column-1)+" RANDOM":lfoTab()?"FX "+std::to_string(column-1)+" LFO":columnName(column))+" CONDITION";
       noticeDetail=conditionText(c);noticeMs=1000;noticeDetailSerial=++noticeSerial;
     } else if (a == Action::Up || a == Action::Down) {
       int d = a == Action::Up ? 1 : -1;
@@ -1510,7 +1548,23 @@ void Editor::dispatch(Action a) {
       }
       else if(lengthTab()&&column==0)pending.length=uint8_t(std::clamp(int(pending.length)+d*(shift?4:1),1,MaxNoteLength));
       else if(lengthTab()){auto &n=pending.fx[column-2].length;n=uint8_t(std::clamp(int(n)+d*(shift?4:1),1,MaxFxLength));}
-      else if(randomTab()){auto &f=pending.fx[column-2];if(f.type!=FxType::None)f.random=d>0;}
+      else if(randomTab()){auto &f=pending.fx[column-2];if(f.type!=FxType::None){if(eventField==0)f.random=d>0;else f.randomEveryStep=d>0;}}
+      else if(lfoTab()){
+        auto &f=pending.fx[column-2];auto &l=f.lfo;
+        const InsertSettings &is=project.tracks[track].inserts[column-2];const int eligible=fxLfoEligible(f.type,is);
+        if(f.type==FxType::None||f.type==FxType::Random){say("CHOOSE AN EFFECT FIRST");noticeMs=1200;++noticeSerial;return;}
+        if(!eligible){say("NOTHING TO MOVE ON "+std::string(fxName(f.type)));noticeMs=1400;++noticeSerial;return;}
+        switch(eventField){
+          case LfoShapeField:l.shape=uint8_t((l.shape+d+LfoShapes)%LfoShapes);break;
+          case LfoRateField:l.rate=uint8_t(std::clamp(int(l.rate)+d*(shift?10:2),0,100));break;
+          case LfoDepthField:l.depth=uint8_t(std::clamp(int(l.depth)+d*(shift?10:5),0,100));break;
+          case LfoTargetsField:{   // 1 .. every one it may move (ALL)
+            int n=l.targets==LfoAllTargets?eligible:std::clamp<int>(l.targets,1,eligible);
+            n=std::clamp(n+d,1,eligible);l.targets=n>=eligible?LfoAllTargets:uint8_t(n);break;}
+          default:{   // the die (either way): a whole new LFO
+            uint32_t &seed=eventRandomSeed;if(!seed)seed=0x9e3779b9u;randomNext(seed);drawFxLfo(l,seed,eligible);++lfoRolls;break;}
+        }
+      }
       else if (column == 0){
         pending.note = std::clamp(int(pending.note) + d, -3, 119);
       }
@@ -1823,7 +1877,19 @@ std::vector<uint8_t> encodeProject(const Project &p) {
    put(b,count,2);
    for(int tr=0;tr<Tracks;tr++)for(int r=0;r<MaxRows;r++)for(int c=4;c<=5;c++){const auto&m=cellModifier(p.tracks[tr].steps[r],c);
      if(m.repeats!=1){put(b,tr,1);put(b,r,2);put(b,c,1);put(b,m.repeats,1);}}}
-  std::vector<uint8_t> h={'A','M','A','L',33,0,0,0};put(h,crc(b),4);h.insert(h.end(),b.begin(),b.end());return h;
+  // AMAL34: FX LFOs, sparse: their count, then track, row (two bytes), slot, shape, rate, depth, targets,
+  // seed (four bytes) and the LFO's condition (occurrence, every).
+  {auto stored=[](const Effect &f){return f.lfo!=FxLfo{}||!f.lfoCondition.always();};
+   int count=0;for(const auto&t:p.tracks)for(const auto&s:t.steps)for(const auto&f:s.fx)count+=stored(f);
+   put(b,count,2);
+   for(int tr=0;tr<Tracks;tr++)for(int r=0;r<MaxRows;r++)for(int k=0;k<2;k++){const auto&f=p.tracks[tr].steps[r].fx[k];if(!stored(f))continue;
+     put(b,tr,1);put(b,r,2);put(b,k,1);put(b,f.lfo.shape,1);put(b,f.lfo.rate,1);put(b,f.lfo.depth,1);put(b,f.lfo.targets,1);put(b,f.lfo.seed,4);
+     put(b,f.lfoCondition.occurrence,1);put(b,f.lfoCondition.every,1);}}
+  // AMAL35: RANDOM FX cells redrawn every step (EVERY STEP), sparse: their count, then track, row (two bytes), slot.
+  {int count=0;for(const auto&t:p.tracks)for(const auto&s:t.steps)for(const auto&f:s.fx)count+=f.randomEveryStep;
+   put(b,count,2);
+   for(int tr=0;tr<Tracks;tr++)for(int r=0;r<MaxRows;r++)for(int k=0;k<2;k++)if(p.tracks[tr].steps[r].fx[k].randomEveryStep){put(b,tr,1);put(b,r,2);put(b,k,1);}}
+  std::vector<uint8_t> h={'A','M','A','L',35,0,0,0};put(h,crc(b),4);h.insert(h.end(),b.begin(),b.end());return h;
 }
 bool saveProject(const Project &p,const std::string &path,std::string &err){
   auto b=encodeProject(p);
@@ -1867,15 +1933,17 @@ bool decodeProject(Project &out,const std::vector<uint8_t>&b,std::string &err){
   constexpr size_t ChordArpBytes=5+size_t(Tracks)*MaxRows*(4+255);   // (and the AMAL31 ones)
   constexpr size_t Mod2Bytes=Tracks*3+4+size_t(Tracks)*MaxRows*(14+255+255);   // (and AMAL32's)
   constexpr size_t RepeatsBytes=2+size_t(Tracks)*MaxRows*2*5;                   // (and AMAL33's)
+  constexpr size_t FxLfoBytes=2+size_t(Tracks)*MaxRows*2*14;                    // (and AMAL34's)
+  constexpr size_t EveryStepBytes=2+size_t(Tracks)*MaxRows*2*4;                 // (and AMAL35's)
   auto size=std::streamoff(b.size());
   constexpr size_t legacySize = 12 + 8 + Tracks * (3 + MaxRows * 11);
   constexpr size_t extra = 2 + Instruments * 5 + MasterModules;
   constexpr size_t macroBytes=MacroCount*MacroParameters+Tracks*(MacroCount+1+MacroCount*MacroParameters);
-  if(size<std::streamoff(legacySize)||size>std::streamoff(legacySize+extra+MasterModules*3+Tracks*6+Tracks*2*InsertSettingsBytes+Tracks*6*3+4+Tracks*2*7+4+macroBytes+EventConditionBytes+TrackPatchBytes+NoteLockBytes+FilterSettingsBytes+PortSettingsBytes+2+Tracks*MaxRows+Tracks*MaxRows*2+ModulationSettingsBytes+2+Tracks*2*255*255+VariationBytes+RandomFxBytes+ParameterConditionBytes+RandomModifierBytes+ShuffleModifierBytes+ChordArpBytes+Mod2Bytes+RepeatsBytes)){
+  if(size<std::streamoff(legacySize)||size>std::streamoff(legacySize+extra+MasterModules*3+Tracks*6+Tracks*2*InsertSettingsBytes+Tracks*6*3+4+Tracks*2*7+4+macroBytes+EventConditionBytes+TrackPatchBytes+NoteLockBytes+FilterSettingsBytes+PortSettingsBytes+2+Tracks*MaxRows+Tracks*MaxRows*2+ModulationSettingsBytes+2+Tracks*2*255*255+VariationBytes+RandomFxBytes+ParameterConditionBytes+RandomModifierBytes+ShuffleModifierBytes+ChordArpBytes+Mod2Bytes+RepeatsBytes+FxLfoBytes+EveryStepBytes)){
     err="INVALID PROJECT SIZE";return false;
   }
   if (b.size() != size || std::string(b.begin(), b.begin() + 4) != "AMAL" ||
-      (b[4] < 1 || b[4] > 33) || b[5] || b[6] || b[7]) {
+      (b[4] < 1 || b[4] > 35) || b[5] || b[6] || b[7]) {
     err = "INVALID PROJECT OR VERSION";
     return false;
   }
@@ -1916,7 +1984,13 @@ bool decodeProject(Project &out,const std::vector<uint8_t>&b,std::string &err){
   const size_t mod2End=b[4]>=32?mod2At+4+mod2Count*(14+mod2Depths+mod2Arp):arpEnd;
   size_t repeatsCount=0;
   if(b[4]>=33){if(mod2End+2>b.size()){err="VERSION SIZE MISMATCH";return false;}repeatsCount=b[mod2End]|size_t(b[mod2End+1])<<8;}
-  if (size != std::streamoff(b[4]>=33?mod2End+2+repeatsCount*5:mod2End)) {
+  const size_t repeatsEnd=b[4]>=33?mod2End+2+repeatsCount*5:mod2End;
+  size_t lfoCount=0;
+  if(b[4]>=34){if(repeatsEnd+2>b.size()){err="VERSION SIZE MISMATCH";return false;}lfoCount=b[repeatsEnd]|size_t(b[repeatsEnd+1])<<8;}
+  const size_t lfoEnd=b[4]>=34?repeatsEnd+2+lfoCount*14:repeatsEnd;
+  size_t everyCount=0;
+  if(b[4]>=35){if(lfoEnd+2>b.size()){err="VERSION SIZE MISMATCH";return false;}everyCount=b[lfoEnd]|size_t(b[lfoEnd+1])<<8;}
+  if (size != std::streamoff(b[4]>=35?lfoEnd+2+everyCount*4:lfoEnd)) {
     err = "VERSION SIZE MISMATCH"; return false;
   }
   size_t i = 8;
@@ -2107,6 +2181,11 @@ bool decodeProject(Project &out,const std::vector<uint8_t>&b,std::string &err){
   if(b[4]>=33){get(2);for(size_t k=0;k<repeatsCount;k++){auto tr=get(1),r=get(2),c=get(1),n=get(1);
     ok &= tr<uint32_t(Tracks)&&r<uint32_t(MaxRows)&&(c==4||c==5)&&n>=1&&n<=uint32_t(MaxRepeats);
     if(ok)cellModifier(p.tracks[tr].steps[r],int(c)).repeats=uint8_t(n);}}
+  if(b[4]>=34){get(2);for(size_t k=0;k<lfoCount;k++){auto tr=get(1),r=get(2),slot=get(1),shape=get(1),rate=get(1),depth=get(1),targets=get(1),seed=get(4),occ=get(1),every=get(1);
+    ok &= tr<uint32_t(Tracks)&&r<uint32_t(MaxRows)&&slot<2&&shape<LfoShapes&&rate<=100&&depth<=100&&(targets>=1||targets==LfoAllTargets)&&every>=1&&every<=8&&occ>=1&&occ<=every;
+    if(ok){auto &f=p.tracks[tr].steps[r].fx[slot];f.lfo={uint8_t(shape),uint8_t(rate),uint8_t(depth),uint8_t(targets),seed};f.lfoCondition={uint8_t(occ),uint8_t(every)};}}}
+  if(b[4]>=35){get(2);for(size_t k=0;k<everyCount;k++){auto tr=get(1),r=get(2),slot=get(1);
+    ok &= tr<uint32_t(Tracks)&&r<uint32_t(MaxRows)&&slot<2;if(ok)p.tracks[tr].steps[r].fx[slot].randomEveryStep=true;}}
   if (!ok) {
     err = "PROJECT VALUES OUT OF RANGE";
     return false;
