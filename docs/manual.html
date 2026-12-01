@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Oxanium:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/site.css?v=7680b30997">
+<link rel="stylesheet" href="css/site.css?v=6242162014">
 </head>
 <body>
 <div class="layout">
@@ -418,11 +418,11 @@
 <h2 id="updating-recovery-and-going-back-to-stock">Updating, recovery and going back to stock</h2>
 <ul>
 <li><b>Update over Wi-Fi:</b> with Wi-Fi joined, the home screen offers each new build (YES / NO). Only builds signed by the Amalthea release key are accepted; one that needs a new system asks for the installer.</li>
-<li><b>Update with the installer:</b> run the installer of a newer release while Amalthea is on the home screen. It copies your sessions to the computer first.</li>
+<li><b>Update from a computer:</b> the <a href="https://nzimas.github.io/amalthea/install.html">install page</a> with Amalthea on the home screen. It copies your sessions to the computer first.</li>
 <li><b>Sessions on the computer:</b> they live on the Brick in <code>/mnt/UDISK/tracker-linux</code> (<code>session-slots/</code>, <code>fx-session-slots/</code>, <code>lifeblood-session-slots/</code>, and <code>studio-session-slots/</code> for RECORDER). The installer copies all four (and the device and Bluetooth settings) on every update; you can also <code>adb pull /mnt/UDISK/tracker-linux</code> at any time.</li>
 <li><b>Takes:</b> RECORDER's takes, masters and exports are on the SD card, under <code>AMALTHEA/RECORDER/</code>, never in the internal memory. Copy them with USB DRIVE (RECORDER, Shift + Bank) or by reading the card in a computer.</li>
-<li><b>Recovery:</b> if an installation is interrupted, the Brick's boot manager never boots a half-written system: it stays in a RAM recovery shell reachable over USB (ADB). Run the installer again to finish, or the restore script.</li>
-<li><b>Stock:</b> <code>restore.sh</code> / <code>restore.bat</code> writes back the stock backup the installer took.</li>
+<li><b>Recovery:</b> if an installation is interrupted, the Brick's boot manager never boots a half-written system: it stays in a RAM recovery shell reachable over USB (ADB). Press Install on the install page again to finish it.</li>
+<li><b>Stock:</b> on the <a href="https://nzimas.github.io/amalthea/install.html">install page</a>, <i>Go back to the stock system</i> writes back the stock backup the installer took.</li>
 </ul></div>
     </main>
     <footer>
@@ -439,6 +439,6 @@
     </footer>
   </div>
 </div>
-<script src="js/menu.js?v=7680b30997"></script>
+<script src="js/menu.js?v=6242162014"></script>
 </body>
 </html>

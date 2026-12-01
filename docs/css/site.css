@@ -271,3 +271,45 @@ main .app h3 { margin: 26px 0 8px; font-size: 18px; }
 .wi-ask { margin: 10px 0; padding: 10px 12px; border-left: 3px solid var(--hot); font-family: "Atkinson Hyperlegible", system-ui, sans-serif; font-size: 15px; white-space: normal; }
 .wi-ask p { margin: 0 0 8px; } .wi-ask .btn { margin-right: 8px; }
 button.btn { font: inherit; font-weight: 600; cursor: pointer; } button.btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* ---------- the installer (install.html) ---------- */
+.in-card { background: var(--plate2); border: 1px solid var(--line); border-radius: 14px; padding: 28px 30px; margin: 24px 0; }
+.in-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 28px; }
+.in-steps > li { display: grid; grid-template-columns: 52px 1fr; gap: 18px; align-items: start; }
+main .in-steps h2 { margin: 6px 0 12px; padding: 0; border: 0; font-size: 22px; }
+main .in-steps h2::after { display: none; }
+.in-num { width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--hot); color: var(--hot); display: grid;
+  place-items: center; font-family: var(--head); font-weight: 600; font-size: 20px; }
+.in-hint { color: var(--dim); font-size: 15px; margin: 6px 0 0; }
+#in-download-size { margin-left: 10px; }
+.in-drop { display: block; margin-top: 14px; padding: 22px; border: 2px dashed var(--slate); border-radius: 12px; text-align: center;
+  cursor: pointer; color: var(--dim); transition: border-color .15s, background .15s; }
+.in-drop input { display: none; }
+.in-drop.over, .in-drop:hover { border-color: var(--cream); background: rgba(255, 255, 255, .03); }
+.in-drop.busy { border-color: var(--amber); color: var(--amber); }
+.in-drop.good { border-style: solid; border-color: var(--ok); color: var(--ok); font-weight: 700; font-size: 18px; }
+.in-drop.bad { border-color: var(--warn); color: var(--warn); }
+.btn.in-go { font-size: 22px; padding: 16px 48px; border-radius: 10px; margin-top: 4px; }
+.in-alert { background: var(--plate2); border-left: 4px solid var(--warn); border-radius: 6px; padding: 12px 16px; }
+.in-phases { list-style: none; margin: 0 0 18px; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.in-phases li { padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line); color: var(--slate); font-size: 14px; }
+.in-phases li.now { border-color: var(--hot); color: var(--cream); }
+.in-phases li.done { border-color: var(--ok); color: var(--ok); }
+.in-phases li.done::before { content: "✓ "; }
+.in-bar { height: 16px; border-radius: 999px; background: var(--line); overflow: hidden; }
+#in-bar-fill { height: 100%; width: 0; background: linear-gradient(90deg, var(--hot), #ff9a6e); border-radius: 999px; transition: width .3s ease; }
+.in-now { display: flex; justify-content: space-between; gap: 16px; margin: 12px 0 0; font-size: 17px; }
+#in-pct { color: var(--dim); font-variant-numeric: tabular-nums; }
+.in-ask { margin-top: 22px; padding: 18px 20px; border-radius: 10px; background: var(--plate); border: 1px solid var(--hot); }
+.in-ask p { margin: 0 0 14px; font-size: 17px; } .in-ask .btn { margin-right: 10px; }
+.in-end { margin-top: 22px; padding: 20px 22px; border-radius: 10px; background: var(--plate); }
+.in-end.good { border: 1px solid var(--ok); } .in-end.bad { border: 1px solid var(--warn); }
+.in-end-title { font-family: var(--head); font-size: 26px; margin: 0 0 6px; }
+.in-end.good .in-end-title { color: var(--ok); } .in-end.bad .in-end-title { color: var(--warn); }
+.in-end p { margin: 0 0 12px; }
+.in-log, .in-more { margin: 18px 0; color: var(--dim); }
+.in-log summary, .in-more summary { cursor: pointer; font-size: 15px; }
+.in-log pre { max-height: 360px; overflow: auto; background: var(--plate); border: 1px solid var(--line); border-radius: 8px;
+  padding: 12px 14px; font-size: 12px; line-height: 1.5; white-space: pre-wrap; color: var(--dim); }
+.in-log .btn { margin-right: 8px; }
+@media (max-width: 640px) { .in-card { padding: 20px 18px; } .in-steps > li { grid-template-columns: 40px 1fr; gap: 12px; } }

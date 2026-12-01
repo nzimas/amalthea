@@ -205,7 +205,7 @@ cmd_arm() {
 cmd_retry_install() {
   grep -q TG3040 $CPUINFO || fail "This is not a TRIMUI Brick (TG3040)"
   test "$(system_kind)" = recovery || fail "Retry is for Amalthea's RAM recovery only"
-  test -f "$BASE/rootfs.img" && (cd "$BASE" && sha256sum -c -s rootfs.sha256) || fail "No intact staged root image; restore the stock system with restore.sh"
+  test -f "$BASE/rootfs.img" && (cd "$BASE" && sha256sum -c -s rootfs.sha256) || fail "No intact staged root image; restore the stock system from the install page"
   test "$(hash_dev $BOOT $BOOT_BYTES)" = "$(hash_of "$BASE/boot.img")" || fail "The boot partition is not Amalthea's; nothing was changed"
   test "$(battery)" -ge 40 || fail "Battery below 40%; charge the Brick first"
   set_mode install

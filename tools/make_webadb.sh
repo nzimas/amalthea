@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-only
-# Build docs/js/vendor/webadb.js, the one third-party script of the browser installer (docs/web-install.html):
+# Build docs/js/vendor/webadb.js, the one third-party script of the installer (docs/install.html):
 # Tango / ya-webadb (ADB over WebUSB), fflate (unzip) and @noble/hashes (streaming SHA-256), at the exact
 # versions pinned in tools/webadb/package.json + package-lock.json. All MIT; their notices go next to it.
 set -eu

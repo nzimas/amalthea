@@ -643,8 +643,8 @@ and adaptations: [native effects](app/docs/NATIVE-EFFECTS.md), [ported inserts](
 
 - **Update over Wi-Fi:** with Wi-Fi joined, the home screen offers each new build (YES / NO). Only builds signed
   by the Amalthea release key are accepted; one that needs a new system asks for the installer.
-- **Update with the installer:** run the installer of a newer release while Amalthea is on the home screen. It
-  copies your sessions to the computer first.
+- **Update from a computer:** the [install page](https://nzimas.github.io/amalthea/install.html) with Amalthea on
+  the home screen. It copies your sessions to the computer first.
 - **Sessions on the computer:** they live on the Brick in `/mnt/UDISK/tracker-linux` (`session-slots/`,
   `fx-session-slots/`, `lifeblood-session-slots/`, and `studio-session-slots/` for RECORDER). The installer
   copies all four (and the device and Bluetooth settings) on every update; you can also
@@ -652,5 +652,5 @@ and adaptations: [native effects](app/docs/NATIVE-EFFECTS.md), [ported inserts](
 - **Takes:** RECORDER's takes, masters and exports are on the SD card, under `AMALTHEA/RECORDER/`, never in the
   internal memory. Copy them with USB DRIVE (RECORDER, Shift + Bank) or by reading the card in a computer.
 - **Recovery:** if an installation is interrupted, the Brick's boot manager never boots a half-written system: it
-  stays in a RAM recovery shell reachable over USB (ADB). Run the installer again to finish, or the restore script.
-- **Stock:** `restore.sh` / `restore.bat` writes back the stock backup the installer took.
+  stays in a RAM recovery shell reachable over USB (ADB). Press Install on the install page again to finish it.
+- **Stock:** on the [install page](https://nzimas.github.io/amalthea/install.html), *Go back to the stock system* writes back the stock backup the installer took.

@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-only
-# The browser installer (docs/web-install.html) against the simulated Brick of installer/tests, the same
+# The installer (docs/install.html) against the simulated Brick of installer/tests, the same
 # scenarios as ../run.sh: install from stock, update (instruments only), restore from the computer's backup,
 # interrupted root write + retry, low battery. The page runs in headless Chrome (a throwaway profile; WebUSB
 # is not used: ?sim= puts ADB on a WebSocket to fake_adbd.py, an emulation of the stock firmware's old adbd).
@@ -38,7 +38,7 @@ expect() { [ "$(state)" = "$1" ] || { echo "FAIL: $2 (state $(state))"; tail -n 
 page() {
   rm -f "$WORK/result.json"
   "$CHROME" --headless=new --user-data-dir="$WORK/profile" --no-first-run --no-default-browser-check \
-    "http://127.0.0.1:$PORT/web-install.html?sim=ws://127.0.0.1:$PORT/adb&zip=/payload.zip&opfs&yes&auto=$1" \
+    "http://127.0.0.1:$PORT/install.html?sim=ws://127.0.0.1:$PORT/adb&zip=/payload.zip&opfs&yes&auto=$1" \
     >/dev/null 2>&1 &
   CPID=$!
   n=0
@@ -53,8 +53,8 @@ open(sys.argv[2],"w").write("\n".join(d["log"])+"\n")' "$WORK/result.json" "$WOR
 
 [ "$(page install)" = ok ] || { cat "$WORK/log.txt"; exit 1; }; expect amalthea "install from stock"
 grep -q "Saved to .*backup-SIMSERIAL01" "$WORK/log.txt" && echo "ok: stock backup on the computer (OPFS)"
-[ "$(page install)" = ok ] && grep -q "Restarting the instruments" "$WORK/log.txt" && echo "ok: update restarts only the instruments"
-grep -q "Saved sessions copied" "$WORK/log.txt" && echo "ok: sessions copied before the update"
+[ "$(page install)" = ok ] && { grep -q "restarting the instruments only" "$WORK/log.txt" && echo "ok: update restarts only the instruments"; } || { echo "FAIL: update"; exit 1; }
+{ grep -q "sessions in " "$WORK/log.txt" && echo "ok: sessions copied before the update"; } || { echo "FAIL: sessions before the update"; exit 1; }
 docker exec "$SIM_CONTAINER" rm -rf /mnt/UDISK/amalthea-stock-backup
 [ "$(page restore)" = ok ] || { cat "$WORK/log.txt"; exit 1; }; expect stock "restore from the computer's backup"
 grep -q "Copying the stock backup to the Brick" "$WORK/log.txt" && echo "ok: backup pushed back from the computer"

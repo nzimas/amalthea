@@ -213,11 +213,7 @@ def fragments():
         ("screens.html", "screens.html", "Amalthea on the Brick's screen", "Screens",
          "Amalthea on the TRIMUI Brick's screen: the Tracker, the FX rack and LIFEBLOOD."),
         ("install.html", "install.html", "Install Amalthea", "Install",
-         "Install Amalthea Linux on a TRIMUI Brick over USB from macOS, Linux or Windows, update it, "
-         "or go back to the stock system."),
-        ("web-install.html", "web-install.html", "Install Amalthea from the browser (experimental)", "Install",
-         "Experimental: install Amalthea Linux on a TRIMUI Brick from Chrome or Edge over WebUSB, or go back "
-         "to the stock system."),
+         "Install or update Amalthea on a TRIMUI Brick from Chrome or Edge over USB."),
         ("projects.html", "projects.html", "Other projects by Nuno Zimas", "Other projects",
          "Firmware and instruments by Nuno Zimas for the M-VAVE FM-1, the Elektron Model:Cycles and Digitone II, "
          "the Ableton Move, the Akai MPC One and macOS."),
@@ -228,6 +224,10 @@ def fragments():
     for out, frag, title, cur, desc in pages:
         body = (src / frag).read_text().replace('src="js/web-install.js"', f'src="js/web-install.js?v={js_v}"')
         (DOCS / out).write_text(page(title, cur, body, desc))
+    # The installer's old address.
+    (DOCS / "web-install.html").write_text('<!doctype html>\n<meta charset="utf-8">\n<title>Install Amalthea</title>\n'
+        '<meta http-equiv="refresh" content="0; url=install.html">\n<link rel="canonical" href="install.html">\n'
+        '<p><a href="install.html">Install Amalthea</a></p>\n')
 
 
 def manual():
@@ -253,4 +253,4 @@ if __name__ == "__main__":
     manual()
     changelog()
     (DOCS / ".nojekyll").write_text("")
-    print("site: docs/index.html, screens.html, install.html, web-install.html, manual.html, changelog.html, projects.html, apps.html")
+    print("site: docs/index.html, screens.html, install.html (web-install.html redirects), manual.html, changelog.html, projects.html, apps.html")

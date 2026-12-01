@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""A stand-in for the stock Brick's ADB daemon, for testing docs/web-install.html without a Brick.
+"""A stand-in for the stock Brick's ADB daemon, for testing docs/install.html without a Brick.
 
 It speaks the ADB wire protocol as an old adbd does (protocol version 0x01000000, 4 KiB payloads, checksums,
 no features: no shell v2, `exec:` refused, sync v1 only, no exit codes) and carries out every request on the
