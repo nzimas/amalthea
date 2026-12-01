@@ -1,3 +1,13 @@
+## Build 74 — PERFORMANCE: lock a draw with a long press
+
+- PERFORMANCE mode: hold X, B, A or Y (0.8 s) to LOCK what that button drew (the chain, its
+  parameters, the chain LFOs, the instrument LFOs). A padlock shows on its tile. A short press
+  still turns it off and on, but while locked, on brings back the same draw instead of a new
+  one. Hold again to unlock; the next press draws anew.
+- B, A and Y now act on release in PERFORMANCE (X already did), so a hold can be told apart.
+- B's and A's draws belong to the chain: a new chain (X unlocked) releases their locks.
+- Locks survive leaving the mode with F1 (every button comes back off); a restart starts blank.
+
 ## Build 73 — RECIPE: choose the family X draws from
 
 - TRACKER, INST column: Shift + Right opens RECIPE, the list of the track instrument's families

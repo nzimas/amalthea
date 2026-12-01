@@ -38,7 +38,7 @@ int main(int argc,char**argv){
    for(int k=0;k<p.targets;k++){auto&t=p.target[size_t(k)];check(holding.count(t.track)&&t.length>=1&&t.length<=16&&t.start<16,"targets are tracks holding notes, on a stretch of rows");}
    auto generation=p.generation;
    e.action(Action::RandomizerOptions);check(!p.chainOn&&p.generation==generation,"X again bypasses");
-   e.action(Action::RandomizeColumn);check(p.chainOn&&p.generation==generation+1,"X again draws a new chain (hold X counts too)");
+   e.action(Action::RandomizerOptions);check(p.chainOn&&p.generation==generation+1,"X again draws a new chain");
    auto base=p.base;
    e.action(Action::TrackSettings);check(p.paramsOn,"B: new parameters");
    auto frame=perfFrame(p,0);bool differs=false;for(int i=0;i<p.stages;i++)differs|=memcmp(&frame.settings[size_t(i)],&base[size_t(i)],sizeof base[0])!=0;
@@ -59,6 +59,43 @@ int main(int argc,char**argv){
    check(e.page==Page::Pattern&&!p.chainOn&&!p.paramsOn&&!p.fxLfoOn&&encodeProject(e.project)==stored,"F1: everything dropped, the pattern as stored");
    e.action(Action::Master);e.action(Action::RandomizerOptions);e.action(Action::Home);
    check(e.page==Page::Pattern&&!e.performance->chainOn,"HOME also leaves and drops it");}
+  // Long presses lock a draw: off and on again brings the same one, until unlocked.
+  {Editor e;e.project=busy();e.entropy=77;auto stored=encodeProject(e.project);
+   e.action(Action::Master);auto&p=*e.performance;
+   e.action(Action::RandomizeColumn);check(!p.chainLocked&&e.notice=="NOTHING TO LOCK YET","no chain: nothing to lock");
+   e.action(Action::RandomizerOptions);auto effect=p.effect;auto target=p.target;auto stages=p.stages;auto generation=p.generation;
+   e.action(Action::RandomizeColumn);check(p.chainLocked&&p.chainOn,"X held: the chain locked, still playing");
+   e.action(Action::TrackSettings);auto drawn=p.drawn;e.action(Action::LockParams);check(p.paramsLocked,"B held: locked");
+   e.action(Action::ColumnSettings);auto lfo=p.lfo;e.action(Action::LockFxLfos);check(p.fxLfoLocked,"A held: locked");
+   e.action(Action::Master);auto engine=p.engineLfo;e.action(Action::LockEngineLfos);check(p.engineLfoLocked,"Y held: locked");
+   for(int n=0;n<3;n++){
+     e.action(Action::RandomizerOptions);check(!p.chainOn,"tap: off");
+     e.action(Action::RandomizerOptions);
+     check(p.chainOn&&p.stages==stages&&p.generation==generation&&!memcmp(&p.effect,&effect,sizeof effect)&&!memcmp(&p.target,&target,sizeof target),"locked: the same chain again");
+     e.action(Action::TrackSettings);e.action(Action::TrackSettings);check(p.paramsOn&&!memcmp(&p.drawn,&drawn,sizeof drawn),"locked: the same parameters");
+     e.action(Action::ColumnSettings);e.action(Action::ColumnSettings);
+     bool same=p.fxLfoOn;for(int i=0;i<PerfLfoCount;i++)same&=p.lfo[size_t(i)].stage==lfo[size_t(i)].stage&&p.lfo[size_t(i)].field==lfo[size_t(i)].field&&p.lfo[size_t(i)].rate==lfo[size_t(i)].rate;
+     check(same,"locked: the same chain LFOs");
+     e.action(Action::Master);e.action(Action::Master);
+     same=p.engineLfoOn;for(int i=0;i<PerfLfoCount;i++)same&=p.engineLfo[size_t(i)].target==engine[size_t(i)].target&&p.engineLfo[size_t(i)].param==engine[size_t(i)].param;
+     check(same,"locked: the same instrument LFOs");}
+   Canvas c(1024,768);AudioStats stats;drawUI(c,e,stats);
+   if(argc>1)writePPM(c,std::string(argv[1])+"/performance-locked.ppm");
+   // Leaving keeps the locks (every button off); coming back brings the same draws.
+   e.action(Action::PrevTrack);check(!p.chainOn&&!p.paramsOn&&!p.fxLfoOn&&!p.engineLfoOn&&p.chainLocked&&p.engineLfoLocked,"F1: off, locks kept");
+   e.action(Action::Master);auto&q=*e.performance;check(!q.chainOn&&q.chainLocked,"back in: all off, still locked");
+   e.action(Action::RandomizerOptions);check(!memcmp(&q.effect,&effect,sizeof effect),"back in: the locked chain");
+   e.action(Action::Master);check(q.engineLfoOn&&q.engineLfo[0].target==engine[0].target&&q.engineLfo[0].param==engine[0].param,"back in: the locked instrument LFOs");
+   // Unlocking: the next draw is new again. A new chain releases B's and A's locks.
+   e.action(Action::RandomizeColumn);check(!q.chainLocked&&e.notice=="CHAIN UNLOCKED","X held again: unlocked");
+   e.action(Action::RandomizerOptions);e.action(Action::RandomizerOptions);
+   check(q.generation!=generation&&!q.paramsLocked&&!q.fxLfoLocked&&!q.paramsOn,"unlocked: a new chain, B / A locks released");
+   e.action(Action::LockParams);check(!q.paramsLocked,"no parameters drawn for this chain: nothing to lock");
+   check(encodeProject(e.project)==stored,"nothing written");}
+  // Hold gestures: B / A / Y tap on release, lock once held 800 ms.
+  {PerfButton b;b.press(0,Action::TrackSettings,304);check(b.tick(500)==Action::Reserved&&b.release(600,304)==Action::TrackSettings,"tap B");
+   b.press(1000,Action::Master,307);check(b.tick(1700)==Action::Reserved&&b.tick(1800)==Action::LockEngineLfos&&b.release(2500,307)==Action::Reserved,"hold Y locks once");
+   b.press(3000,Action::ColumnSettings,305);check(b.release(3100,304)==Action::Reserved&&b.release(3100,305)==Action::ColumnSettings,"release of another key ignored");}
   // Many draws: always within the budget, never an empty chain, always tracks with notes.
   {Performance p;p.seed=99;Project pr=busy();DeviceSettings d;std::set<std::string> combos;
    for(int n=0;n<400;n++){p.chainOn=false;perfChain(p,pr,d);check(p.chainOn&&p.stages>=1,"a chain every time");

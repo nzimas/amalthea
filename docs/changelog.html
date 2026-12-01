@@ -47,6 +47,13 @@
   <div class="content">
     <main>
 <h1>Changelog</h1>
+<h2 id="build-74-performance-lock-a-draw-with-a-long-press">Build 74 — PERFORMANCE: lock a draw with a long press</h2>
+<ul>
+<li>PERFORMANCE mode: hold X, B, A or Y (0.8 s) to LOCK what that button drew (the chain, its parameters, the chain LFOs, the instrument LFOs). A padlock shows on its tile. A short press still turns it off and on, but while locked, on brings back the same draw instead of a new one. Hold again to unlock; the next press draws anew.</li>
+<li>B, A and Y now act on release in PERFORMANCE (X already did), so a hold can be told apart.</li>
+<li>B's and A's draws belong to the chain: a new chain (X unlocked) releases their locks.</li>
+<li>Locks survive leaving the mode with F1 (every button comes back off); a restart starts blank.</li>
+</ul>
 <h2 id="build-73-recipe-choose-the-family-x-draws-from">Build 73 — RECIPE: choose the family X draws from</h2>
 <ul>
 <li>TRACKER, INST column: Shift + Right opens RECIPE, the list of the track instrument's families (its engine's recipes, ANY first). Up / Down move, Left / Right a page at a time, Enter picks, Back or Cancel close. From then on, hold X on the INST column draws that instrument's new sounds from the chosen family only; ANY draws from all of them, as before. The family in use is marked.</li>
@@ -537,7 +544,7 @@
 </ul>
     </main>
     <footer>
-      <p>Amalthea build 73. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
+      <p>Amalthea build 74. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
         <a href="https://github.com/nzimas/amalthea/blob/main/LICENSE">GNU GPL v3</a>. Not affiliated with TRIMUI.</p>
       <form class="donate donate-foot" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_top">
         <input type="hidden" name="cmd" value="_xclick">

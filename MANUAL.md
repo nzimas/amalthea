@@ -186,6 +186,7 @@ one CHORD, one SHUFFLE and one ARP at a time; when both columns start one, MOD2'
 Y enters PERFORMANCE mode; F1, lit yellow, leaves it. Nothing done in the mode is written to the pattern: leaving
 drops all of it and the pattern plays as stored. Four tiles show what each button has done, placed as the buttons
 are; the header shows the last press. Every button is a toggle: on, off (bypass), then on with a new draw.
+In the mode B, A and Y act when released, as X does, so that a hold can be told apart from a tap.
 
 | Button | Does |
 | --- | --- |
@@ -195,6 +196,12 @@ are; the header shows the last press. Every button is a toggle: on, off (bypass)
 | Y | Six LFOs on the instruments of one to three tracks: live on VAP, PERC and CHIP's timbre; on the other engines, a walk through up to eight variations, note by note |
 
 Everything stays within the Brick's audio budget.
+
+**Locking a draw.** Hold X, B, A or Y for a moment to lock what it drew: a padlock appears on its tile. A tap
+still turns it off and on, but while it is locked, on brings back the same draw instead of a new one, so a chain
+you like can be dropped in and out all set. Hold again to unlock; the next tap draws anew. B's parameters and A's
+LFOs belong to the chain: a new chain (X unlocked) releases their locks. Locks are kept when F1 leaves the mode
+(every button comes back off) and are never saved: a restart starts blank.
 
 ### Drawing at random
 

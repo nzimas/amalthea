@@ -67,6 +67,11 @@ const char *perfComboName(int c){return Combos[std::clamp(c,0,ComboCount-1)].nam
 
 std::string perfChain(Performance&p,const Project&project,const DeviceSettings&device){
   if(p.chainOn){p.chainOn=false;return "CHAIN BYPASSED";}
+  auto describe=[&](std::string text){
+    text+=std::string(perfComboName(p.combo))+":";
+    for(int i=0;i<p.stages;i++)text+=std::string(i?" > ":" ")+fxName(p.effect[size_t(i)].type);
+    return text;};
+  if(p.chainLocked&&p.stages){p.chainOn=true;return describe("LOCKED ");}
   // Targets: one to three of the tracks holding notes, each on a stretch of its NOTE column.
   std::vector<int> holding;for(int t=0;t<Tracks;t++)if(tracksHolding(project,t))holding.push_back(t);
   if(holding.empty())return "NO TRACK HOLDS NOTES";
@@ -100,22 +105,27 @@ std::string perfChain(Performance&p,const Project&project,const DeviceSettings&d
     if(p.stages>=2)break;
   }
   if(p.stages<1)return "NO EFFECT FITS THE BUDGET";
-  p.drawn=p.base;p.paramsOn=false;
+  p.drawn=p.base;p.paramsOn=p.paramsDrawn=false;
+  // B's and A's locks belonged to the old chain's effects: a new chain releases them.
+  p.paramsLocked=p.fxLfoLocked=false;
   p.chainOn=true;++p.generation;
   if(p.fxLfoOn){p.fxLfoOn=false;perfFxLfos(p);}   // the LFOs follow the new chain
-  std::string text=std::string(perfComboName(p.combo))+":";
-  for(int i=0;i<p.stages;i++)text+=std::string(i?" > ":" ")+fxName(p.effect[size_t(i)].type);
-  return text;
+  else for(auto&l:p.lfo)l={};
+  return describe("");
 }
 std::string perfParams(Performance&p){
   if(!p.stages)return "PRESS X FOR A CHAIN FIRST";
   if(p.paramsOn){p.paramsOn=false;return "CHAIN PARAMETERS RESTORED";}
+  if(p.paramsLocked&&p.paramsDrawn){p.paramsOn=true;return "LOCKED CHAIN PARAMETERS";}
   for(int i=0;i<p.stages;i++){Effect e=p.effect[size_t(i)];drawStage(e,p.drawn[size_t(i)],p.seed);}
-  p.paramsOn=true;return "NEW CHAIN PARAMETERS";
+  p.paramsOn=p.paramsDrawn=true;return "NEW CHAIN PARAMETERS";
 }
 std::string perfFxLfos(Performance&p){
   if(p.fxLfoOn){p.fxLfoOn=false;return "CHAIN LFOS OFF";}
   if(!p.stages)return "PRESS X FOR A CHAIN FIRST";
+  auto count=[](const auto&lfos,auto used){int n=0;for(auto&l:lfos)n+=used(l);return n;};
+  if(p.fxLfoLocked){int n=count(p.lfo,[](const PerfLfo&l){return l.stage>=0;});
+    if(n){p.fxLfoOn=true;return std::to_string(n)+" LOCKED LFOS ON THE CHAIN";}}
   auto&seed=p.seed;int placed=0;
   for(auto&l:p.lfo){
     l={};
@@ -140,6 +150,10 @@ float perfLfoValue(const PerfLfo&l){return l.hold?l.held:std::sin(6.2831853f*l.p
 float perfLfoValue(const PerfEngineLfo&l){return l.hold?l.held:std::sin(6.2831853f*l.phase);}
 std::string perfEngineLfos(Performance&p,const Project&project){
   if(p.engineLfoOn){p.engineLfoOn=false;return "INSTRUMENT LFOS OFF";}
+  if(p.engineLfoLocked){int n=0;for(auto&l:p.engineLfo)n+=l.target>=0;
+    if(n){p.engineLfoOn=true;std::string text=std::to_string(n)+" LOCKED LFOS ON";
+      for(int k=0;k<p.instruments;k++)text+=" T"+std::to_string(p.instrument[size_t(k)].track+1);
+      return text;}}
   std::vector<int> holding;for(int t=0;t<Tracks;t++)if(tracksHolding(project,t))holding.push_back(t);
   if(holding.empty())return "NO TRACK HOLDS NOTES";
   auto&seed=p.seed;
@@ -178,6 +192,36 @@ std::string perfEngineLfos(Performance&p,const Project&project){
   std::string text=std::to_string(placed)+" LFOS ON";
   for(int k=0;k<p.instruments;k++)text+=" T"+std::to_string(p.instrument[size_t(k)].track+1);
   return text;
+}
+bool perfLocked(const Performance&p,PerfQuadrant q){
+  switch(q){case PerfChainQuadrant:return p.chainLocked;case PerfParamsQuadrant:return p.paramsLocked;
+    case PerfFxLfoQuadrant:return p.fxLfoLocked;default:return p.engineLfoLocked;}
+}
+std::string perfLock(Performance&p,PerfQuadrant q){
+  static const char*const names[]={"CHAIN","CHAIN PARAMETERS","CHAIN LFOS","INSTRUMENT LFOS"};
+  bool*lock=q==PerfChainQuadrant?&p.chainLocked:q==PerfParamsQuadrant?&p.paramsLocked:q==PerfFxLfoQuadrant?&p.fxLfoLocked:&p.engineLfoLocked;
+  std::string name=names[q];
+  if(*lock){*lock=false;return name+" UNLOCKED";}
+  bool drawn=false;
+  switch(q){
+    case PerfChainQuadrant:drawn=p.stages>0;break;
+    case PerfParamsQuadrant:drawn=p.stages>0&&p.paramsDrawn;break;
+    case PerfFxLfoQuadrant:for(auto&l:p.lfo)drawn|=l.stage>=0&&l.stage<p.stages;break;
+    case PerfEngineLfoQuadrant:for(auto&l:p.engineLfo)drawn|=l.target>=0;break;
+  }
+  if(!drawn)return "NOTHING TO LOCK YET";
+  *lock=true;return name+" LOCKED";
+}
+void perfLeave(Performance&p){
+  Performance kept;kept.seed=p.seed;kept.generation=p.generation;
+  kept.chainLocked=p.chainLocked;kept.paramsLocked=p.paramsLocked;kept.fxLfoLocked=p.fxLfoLocked;kept.engineLfoLocked=p.engineLfoLocked;
+  if(p.chainLocked){
+    kept.combo=p.combo;kept.stages=p.stages;kept.effect=p.effect;kept.base=p.base;kept.target=p.target;kept.targets=p.targets;
+    if(p.paramsLocked){kept.drawn=p.drawn;kept.paramsDrawn=p.paramsDrawn;}else kept.drawn=p.base;
+    if(p.fxLfoLocked)kept.lfo=p.lfo;
+  } else kept.paramsLocked=kept.fxLfoLocked=false;   // (they belong to the chain)
+  if(p.engineLfoLocked){kept.instrument=p.instrument;kept.instruments=p.instruments;kept.engineLfo=p.engineLfo;}
+  p=kept;
 }
 std::string perfEngineLfoName(const Performance&p,const PerfEngineLfo&l){
   if(l.target<0)return "";
@@ -223,12 +267,12 @@ void Editor::enterPerformance(){
   editing=mixer=trackBanner=effectBanner=false;selectAnchor=-1;erasing=false;
   if(!performance)performance=std::make_shared<Performance>();
   uint32_t seed=performance->seed^project.seed;if(entropy){randomNext(entropy);seed^=entropy*0x9e3779b9u;}
-  *performance=Performance{};performance->seed=seed?seed:1;
+  perfLeave(*performance);performance->seed=seed?seed:1;   // every button off; the locks kept
   page=Page::Performance;++performanceSerial;
   say("PERFORMANCE - F1 LEAVES");noticeMs=900;++noticeSerial;
 }
 void Editor::leavePerformance(){
-  if(performance){auto seed=performance->seed;*performance=Performance{};performance->seed=seed;}
+  if(performance)perfLeave(*performance);
   ++performanceSerial;
 }
 void Editor::performanceAction(Action a){
@@ -240,7 +284,11 @@ void Editor::performanceAction(Action a){
     case Action::Shift2Down:shift2=true;return;
     case Action::Shift2Up:shift2=false;return;
     case Action::Play:playing=!playing;return;
-    case Action::RandomizerOptions:case Action::RandomizeColumn:say(perfChain(p,project,device));break;   // X
+    case Action::RandomizerOptions:say(perfChain(p,project,device));break;   // X (tap)
+    case Action::RandomizeColumn:say(perfLock(p,PerfChainQuadrant));break;   // X held
+    case Action::LockParams:say(perfLock(p,PerfParamsQuadrant));break;       // B held
+    case Action::LockFxLfos:say(perfLock(p,PerfFxLfoQuadrant));break;       // A held
+    case Action::LockEngineLfos:say(perfLock(p,PerfEngineLfoQuadrant));break;   // Y held
     case Action::TrackSettings:say(perfParams(p));break;                                               // B
     case Action::ColumnSettings:say(perfFxLfos(p));break;                                              // A
     case Action::Master:say(perfEngineLfos(p,project));break;                                          // Y

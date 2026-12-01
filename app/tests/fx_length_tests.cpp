@@ -17,10 +17,11 @@ int main(int argc,char**argv){
   // Editor: FX tabs are DRY/WET MIX, LENGTH, CONDITION; a new effect starts half wet.
   {
     Editor e;e.project=blankProject();e.column=2;e.row=3;
-    e.action(Action::Enter);check(e.eventTabCount()==6&&e.eventTab==0&&e.fieldCount()==2,"FX edit opens on EFFECT / MIX: three parameters, each with a CONDITION tab");
+    e.action(Action::Enter);check(e.eventTabCount()==6&&e.eventTab==0&&e.fieldCount()==3,"FX edit opens on EFFECT / MIX: three parameters, each with a CONDITION tab");
     e.action(Action::Up);check(e.pending.fx[0].type!=FxType::None&&e.pending.fx[0].value==DefaultFxMix,"a newly chosen effect starts at 50% wet");
     e.action(Action::NextTrack);check(e.conditionField()&&e.fieldCount()==1,"F2: the effect's CONDITION");e.action(Action::NextTrack);check(e.lengthTab()&&e.track==0&&e.eventField==0,"then LENGTH");
     e.action(Action::Up);e.action(Action::Up);e.action(Action::Up);
+    if(const char *d=getenv("FX_SCREENSHOTS")){Editor v=e;AudioStats st;for(int k=0;k<6;k++){v.eventTab=k;v.eventField=0;v.notice.clear();Canvas c(1024,768);drawUI(c,v,st);writePPM(c,std::string(d)+"/fx-tab-"+std::to_string(k)+".ppm");}}
     e.action(Action::NextTrack);e.action(Action::NextTrack);check(e.randomTab(),"then RANDOM");e.action(Action::NextTrack);check(e.conditionField(),"its CONDITION");e.action(Action::NextTrack);check(e.eventTab==0,"and back to EFFECT / MIX");
     e.eventTab=2;for(int i=0;i<200;i++)e.action(Action::Up);check(e.pending.fx[0].length==MaxFxLength,"length is bounded");
     for(int i=0;i<MaxFxLength-4;i++)e.action(Action::Down);

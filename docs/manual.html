@@ -166,7 +166,7 @@
 <p>An <b>ARP</b> cell, its condition met, plays an arpeggio rooted on its row's note (or the track's last) for LENGTH NOTE steps. A note written inside the span moves it, a note-off ends it. <b>MODE</b>: UP, DOWN, UP DOWN, DOWN UP, UP DOWN + (the ends twice), RANDOM (never twice running), WALK, CONVERGE, DIVERGE, PINKY, THUMB, SKIP, STUTTER. The <b>ARP</b> tab: RATE (1/4 to 4X notes a step), LENGTH (1–64 steps), RANGE (1–4 octaves), GATE. The <b>NOTES</b> tab: FORM (the note alone or any chord form), DENSITY (the chance each note plays), OCT RND, BASS (every 2 to 8 notes the lowest an octave down).</p>
 <p><b>Two MOD columns on one row:</b> their OFFSETs add up, as do their TRANSPOSEs, and both RANDOMs draw. A track plays one CHORD, one SHUFFLE and one ARP at a time; when both columns start one, MOD2's wins.</p>
 <h3 id="performance-mode-y">PERFORMANCE mode (Y)</h3>
-<p>Y enters PERFORMANCE mode; F1, lit yellow, leaves it. Nothing done in the mode is written to the pattern: leaving drops all of it and the pattern plays as stored. Four tiles show what each button has done, placed as the buttons are; the header shows the last press. Every button is a toggle: on, off (bypass), then on with a new draw.</p>
+<p>Y enters PERFORMANCE mode; F1, lit yellow, leaves it. Nothing done in the mode is written to the pattern: leaving drops all of it and the pattern plays as stored. Four tiles show what each button has done, placed as the buttons are; the header shows the last press. Every button is a toggle: on, off (bypass), then on with a new draw. In the mode B, A and Y act when released, as X does, so that a hold can be told apart from a tap.</p>
 <table>
 <tr><th>Button</th><th>Does</th></tr>
 <tr><td>X</td><td>A chain of up to four effects (a COMBO: GRIND, ACID, CAVERN, HAUNT, LURCH, CORRODE) on one to three tracks that hold notes, after their own FX</td></tr>
@@ -175,6 +175,7 @@
 <tr><td>Y</td><td>Six LFOs on the instruments of one to three tracks: live on VAP, PERC and CHIP's timbre; on the other engines, a walk through up to eight variations, note by note</td></tr>
 </table>
 <p>Everything stays within the Brick's audio budget.</p>
+<p><b>Locking a draw.</b> Hold X, B, A or Y for a moment to lock what it drew: a padlock appears on its tile. A tap still turns it off and on, but while it is locked, on brings back the same draw instead of a new one, so a chain you like can be dropped in and out all set. Hold again to unlock; the next tap draws anew. B's parameters and A's LFOs belong to the chain: a new chain (X unlocked) releases their locks. Locks are kept when F1 leaves the mode (every button comes back off) and are never saved: a restart starts blank.</p>
 <h3 id="drawing-at-random">Drawing at random</h3>
 <p>X is the generator, everywhere in the Tracker.</p>
 <table>
@@ -420,7 +421,7 @@
 </ul></div>
     </main>
     <footer>
-      <p>Amalthea build 73. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
+      <p>Amalthea build 74. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
         <a href="https://github.com/nzimas/amalthea/blob/main/LICENSE">GNU GPL v3</a>. Not affiliated with TRIMUI.</p>
       <form class="donate donate-foot" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_top">
         <input type="hidden" name="cmd" value="_xclick">

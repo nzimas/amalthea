@@ -7,6 +7,9 @@
 //   A  six LFOs on the chain's parameters (sine or sample & hold)
 //   Y  six LFOs on the instruments' parameters
 // Every button is a toggle: on, then off (bypass), then on again with a new draw.
+// A long press LOCKS the button's draw (or, locked, unlocks it): while locked, turning it
+// back on brings the same draw again instead of a new one. Locks last until a long press
+// releases them (leaving the mode keeps them, every button off); a restart starts blank.
 #include "core.hpp"
 #include <array>
 namespace amalthea {
@@ -37,6 +40,8 @@ struct PerfEngineLfo {
 };
 struct Performance {
   bool chainOn=false,paramsOn=false,fxLfoOn=false,engineLfoOn=false;
+  bool chainLocked=false,paramsLocked=false,fxLfoLocked=false,engineLfoLocked=false;
+  bool paramsDrawn=false;   // B has drawn a set for this chain (what a lock keeps)
   uint32_t seed=0x51ed2701u;
   uint32_t generation=0;    // a new chain (X): the audio starts it on fresh processors
   uint8_t combo=0;int stages=0;
@@ -53,6 +58,12 @@ std::string perfChain(Performance&,const Project&,const DeviceSettings&);   // X
 std::string perfParams(Performance&);                                       // B
 std::string perfFxLfos(Performance&);                                       // A
 std::string perfEngineLfos(Performance&,const Project&);                    // Y
+// The long presses: lock (or unlock) X 0, B 1, A 2, Y 3.
+enum PerfQuadrant { PerfChainQuadrant, PerfParamsQuadrant, PerfFxLfoQuadrant, PerfEngineLfoQuadrant };
+std::string perfLock(Performance&,PerfQuadrant);
+bool perfLocked(const Performance&,PerfQuadrant);
+// Leaving the mode: every button off; the locked draws kept, the rest dropped.
+void perfLeave(Performance&);
 // An instrument LFO's target, for the screen: "T3 CUTOFF", "T5 VARIATIONS".
 std::string perfEngineLfoName(const Performance&,const PerfEngineLfo&);
 // What the audio plays now: the chain with B's parameters and A's LFOs applied. Advances

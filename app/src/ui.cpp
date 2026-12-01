@@ -221,20 +221,24 @@ static void drawScreen(Canvas &c, const Editor &e, const AudioStats &audio, bool
     static const Performance idle{};
     const Performance&p=e.performance?*e.performance:idle;
     constexpr uint32_t Yellow=0xffff00,Off=0x2c2c2c,Quiet=0x8a8f8c;
-    auto tile=[&](int x,int y,const char*key,const char*name,bool on){
+    // Locked (a long press): a yellow padlock beside ON / OFF; the draw comes back next time.
+    auto tile=[&](int x,int y,const char*key,const char*name,bool on,bool locked){
       if(on){rect(x,y,484,304,accent);rect(x+5,y+5,474,294,BG);}
       else{rect(x,y,484,304,Off);rect(x+2,y+2,480,300,0x0c0c0c);}
       // the button: a ring with its letter; the title; ON / OFF in the corner
       int cx=x+24,cy=y+20;rect(cx,cy,52,52,on?Yellow:0x3a3a3a);rect(cx+4,cy+4,44,44,on?BG:0x0c0c0c);
       fit(cx+13,cy+8,28,key,36,on?Yellow:Quiet);
-      fit(x+92,y+28,286,name,32,on?Yellow:Quiet);
+      fit(x+92,y+28,locked?236:286,name,32,on?Yellow:Quiet);
+      if(locked){int px=x+340,py=y+22;uint32_t hole=on?BG:0x0c0c0c;
+        rect(px+6,py,28,28,Yellow);rect(px+12,py+6,16,22,hole);   // the shackle
+        rect(px,py+20,40,28,Yellow);rect(px+17,py+28,6,12,hole);} // the body and its keyhole
       if(on){rect(x+392,y+26,70,40,accent);fit(x+402,y+32,50,"ON",28,BG);}
       else fit(x+398,y+32,60,"OFF",26,0x4a4a4a);
     };
     // The tiles sit as the buttons do, counterclockwise from the top left: X, Y, B, A.
     const int L=24,R=516,T=126,B=440;
     // X (top left): the chain and where it plays
-    tile(L,T,"X","CHAIN",p.chainOn);
+    tile(L,T,"X","CHAIN",p.chainOn,p.chainLocked);
     if(p.stages){
       fit(L+28,T+96,428,perfComboName(p.combo),44,p.chainOn?FG:Quiet);
       for(int i=0;i<p.stages;i++)fit(L+28+(i%2)*218,T+156+(i/2)*44,206,std::to_string(i+1)+" "+fxName(p.effect[size_t(i)].type),28,p.chainOn?FG:Quiet);
@@ -244,7 +248,7 @@ static void drawScreen(Canvas &c, const Editor &e, const AudioStats &audio, bool
         char name[8];snprintf(name,sizeof name,"T%d",t+1);txt(x+12,T+252,name,28,BG);x+=96;}
     } else fit(L+28,T+120,428,"PRESS X: A CHAIN ON SOME TRACKS",26,Quiet);
     // B (bottom right): the chain's parameters
-    tile(R,B,"B","PARAMETERS",p.paramsOn);
+    tile(R,B,"B","PARAMETERS",p.paramsOn,p.paramsLocked);
     if(p.stages){
       fit(R+28,B+96,428,p.paramsOn?"NEW SET":"THE CHAIN'S OWN",44,p.paramsOn?FG:Quiet);
       for(int i=0;i<p.stages;i++){int mix=p.effect[size_t(i)].value;
@@ -252,7 +256,7 @@ static void drawScreen(Canvas &c, const Editor &e, const AudioStats &audio, bool
         rect(R+236,B+164+i*34,210,10,0x222222);rect(R+236,B+164+i*34,210*mix/100,10,p.paramsOn?accent:0x555555);}
     } else fit(R+28,B+120,428,"NEEDS A CHAIN (X)",26,Quiet);
     // A (top right): six LFOs on the chain, each a moving marker on its parameter's line
-    tile(R,T,"A","CHAIN LFOS",p.fxLfoOn);
+    tile(R,T,"A","CHAIN LFOS",p.fxLfoOn,p.fxLfoLocked);
     {int row=0;
      for(const auto&l:p.lfo){if(l.stage<0||l.stage>=p.stages)continue;
       int y=T+88+row*34;auto type=p.effect[size_t(l.stage)].type;
@@ -264,7 +268,7 @@ static void drawScreen(Canvas &c, const Editor &e, const AudioStats &audio, bool
       if(++row==6)break;}
      if(!row)fit(R+28,T+120,428,p.stages?"PRESS A: SIX LFOS ON THE CHAIN":"NEEDS A CHAIN (X)",26,Quiet);}
     // Y (bottom left): the instruments
-    tile(L,B,"Y","INSTRUMENT LFOS",p.engineLfoOn);
+    tile(L,B,"Y","INSTRUMENT LFOS",p.engineLfoOn,p.engineLfoLocked);
     {int row=0;
      for(const auto&l:p.engineLfo){if(l.target<0)continue;
       int y=B+88+row*34;
@@ -648,13 +652,13 @@ static void drawScreen(Canvas &c, const Editor &e, const AudioStats &audio, bool
       label(x+16,70,312,name,30,selected?BG:FG);
     }
     std::string value,description;
-    if(e.lengthTab()&&e.fxColumn()){
+    if(e.lengthTab()&&e.fxColumn()&&e.eventTab==2){
       auto fx=e.pending.fx[e.column-2];int n=fx.length;
       label(248,20,488,fxName(fx.type),32,FG);
       value=std::to_string(n)+(n==1?" STEP":" STEPS");
       description=ringingEffect(fx.type)?"THEN ITS TAIL FADES OUT":"A NEW EFFECT REPLACES IT";
     }
-    else if(e.lengthTab()){
+    else if(e.lengthTab()&&e.column==0){
       int n=e.pending.length;value=std::to_string(n)+(n==1?" STEP":" STEPS");
       description="REACHING THE NEXT NOTE: LEGATO";
     }
@@ -759,8 +763,12 @@ static void drawScreen(Canvas &c, const Editor &e, const AudioStats &audio, bool
           field(440,296,1,names[1],second,56,e.fieldGreyed(1));
         }
       } else {
-        field(32,400,0,names[0],first,56);
-        field(440,296,1,names[1],second,56,e.fieldGreyed(1));
+        // EFFECT, DRY/WET and LENGTH: the steps the effect holds its slot.
+        const auto &fx=e.pending.fx[e.column-2];
+        field(32,320,0,names[0],first,48);
+        field(364,196,1,names[1],second,48,e.fieldGreyed(1));
+        field(572,164,2,"LENGTH",std::to_string(fx.length),56);
+        if(e.eventField==2)description=std::to_string(fx.length)+(fx.length==1?" STEP, ":" STEPS, ")+(ringingEffect(fx.type)?"THEN ITS TAIL FADES OUT":"THEN A NEW EFFECT REPLACES IT");
       }
     } else if(e.column==0){
       field(32,456,0,"VALUE",value,80);

@@ -360,7 +360,11 @@ enum class Action {
   Paste,
   TempoUp,
   TempoDown,
-  Back
+  Back,
+  // PERFORMANCE: B, A and Y held (X held is RandomizeColumn): lock / unlock that draw.
+  LockParams,
+  LockFxLfos,
+  LockEngineLfos
 };
 // SWITCH QUANTIZE: while playing, a pattern change waits for the end of the current loop
 // of the longest (or the shortest) sounding track; every track then restarts together.
@@ -588,7 +592,7 @@ struct Editor {
       auto t=pmod().type;return t==ModifierType::Chord||repeatingModifier(t)?3:2;
     }
     if(column==0)return 2;   // (the value, then its CONDITION)
-    return eventTab%2?1:fxColumn()&&eventTab==0?2:1;
+    return eventTab%2?1:fxColumn()&&eventTab==0?3:1;   // (FX: EFFECT, DRY/WET, LENGTH)
   }
   int arpTab() const {return modColumn(column)&&pmod().type==ModifierType::Arp&&eventTab>=1&&eventTab<=ArpTabs?eventTab-1:-1;}
   // The ARP setting the selected field holds (-1: none).
@@ -603,7 +607,8 @@ struct Editor {
   // A field LEFT / RIGHT skip: the greyed targets, and a RANDOM cell's SEMITONES.
   bool fieldGreyed(int field) const {return targetGreyed(field)||(modColumn(column)&&eventTab==0&&field==1&&pmod().type==ModifierType::Random);}
   bool randomTab() const {return fxColumn()&&eventTab==4;}
-  bool lengthTab() const {return (column==0&&eventTab==1)||(fxColumn()&&eventTab==2);}
+  // NOTE's LENGTH tab; FX's LENGTH tab, and LENGTH beside EFFECT and DRY/WET on its first tab.
+  bool lengthTab() const {return (column==0&&eventTab==1)||(fxColumn()&&(eventTab==2||(eventTab==0&&eventField==2)));}
   // A CONDITION is a tab of its own: after each INST and FX parameter, last for a MOD cell.
   // On NOTE every tab ends with its parameter's CONDITION.
   bool hasConditionField() const {return modColumn(column)?modConditionTab():column==0?true:eventTab%2==1;}
@@ -669,6 +674,22 @@ struct RandomizerButton {
     if(!down)return Action::Reserved;
     auto a=tick(now);down=false;
     return a==Action::RandomizeColumn?a:!fired?Action::RandomizerOptions:Action::Reserved;
+  }
+};
+// PERFORMANCE: B, A and Y tap on release (a toggle) or, held 800 ms, lock (fires while held).
+struct PerfButton {
+  bool down=false, fired=false;int code=-1;
+  Action tap=Action::Reserved;uint64_t pressedAt=0;
+  static Action lockOf(Action a){return a==Action::TrackSettings?Action::LockParams:a==Action::ColumnSettings?Action::LockFxLfos:a==Action::Master?Action::LockEngineLfos:Action::Reserved;}
+  void press(uint64_t now,Action a,int key) {if(!down){down=true;fired=false;pressedAt=now;tap=a;code=key;}}
+  Action tick(uint64_t now) {
+    if(down && !fired && now-pressedAt>=800){fired=true;return lockOf(tap);}
+    return Action::Reserved;
+  }
+  Action release(uint64_t now,int key) {
+    if(!down||key!=code)return Action::Reserved;
+    auto a=tick(now);down=false;
+    return a!=Action::Reserved?a:!fired?tap:Action::Reserved;
   }
 };
 // A long press opens the prompt. Its release never confirms it.

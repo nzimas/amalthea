@@ -545,6 +545,8 @@ int main(int argc, char **argv) {
   bool savingPattern=false,exitAfterSave=false,savingFx=false,savingLifeblood=false;
   SessionButton sessionButton;
   RandomizerButton randomizerButton;
+  PerfButton perfButton;   // PERFORMANCE: B / A / Y tap or hold (lock)
+  auto perfKey=[&](Action a){return editor.page==Page::Performance&&(a==Action::TrackSettings||a==Action::ColumnSettings||a==Action::Master);};
   PowerButton powerButton;
   auto shutdownAt=start;
   bool shutdownLaunched=false;
@@ -1044,6 +1046,8 @@ int main(int argc, char **argv) {
     if(auto gesture=powerButton.tick(millis());gesture!=Action::Reserved)apply(gesture);
     if(auto gesture=sessionButton.tick(millis());gesture!=Action::Reserved)apply(gesture);
     if(auto gesture=randomizerButton.tick(millis());gesture!=Action::Reserved)apply(gesture);
+    if(perfButton.down&&editor.page!=Page::Performance)perfButton.down=false;
+    if(auto gesture=perfButton.tick(millis());gesture!=Action::Reserved)apply(gesture);
     if(!editor.notice.empty() && now>=noticeUntil && !savePending) {editor.notice.clear();uiDirty=true;}
     if (editor.effectBanner && now >= effectUntil) { editor.effectBanner=false;uiDirty=true; }
     if (editor.volumeBanner && now >= volumeUntil) { editor.volumeBanner=false;uiDirty=true; }
@@ -1076,6 +1080,11 @@ int main(int argc, char **argv) {
       if(ev.type==EV_KEY && physical.count(ev.code) && physical[ev.code]==Action::RandomizeColumn) {
         if(ev.value==1)randomizerButton.press(millis());
         if(ev.value==0){auto gesture=randomizerButton.release(millis());if(gesture!=Action::Reserved)apply(gesture);}
+        continue;
+      }
+      if(ev.type==EV_KEY && (ev.value==0||ev.value==1) && physical.count(ev.code) && (perfKey(physical[ev.code])||(ev.value==0&&perfButton.down&&perfButton.code==ev.code))) {
+        if(ev.value==1)perfButton.press(millis(),physical[ev.code],ev.code);
+        else {auto gesture=perfButton.release(millis(),ev.code);if(gesture!=Action::Reserved&&editor.page==Page::Performance)apply(gesture);}
         continue;
       }
       if(ev.type==EV_KEY && physical.count(ev.code) && physical[ev.code]==Action::Session) {
@@ -1131,11 +1140,14 @@ int main(int argc, char **argv) {
       if(ev.type==SDL_KEYUP && (ev.key.keysym.sym==SDLK_F12 || ev.key.keysym.sym==SDLK_POWER)) {
         auto gesture=powerButton.release(millis());if(gesture!=Action::Reserved)apply(gesture);
       }
+      if(ev.type==SDL_KEYUP && (ev.key.keysym.sym==SDLK_a||ev.key.keysym.sym==SDLK_b||ev.key.keysym.sym==SDLK_y)){
+        auto gesture=perfButton.release(millis(),int(ev.key.keysym.sym));if(gesture!=Action::Reserved&&editor.page==Page::Performance)apply(gesture);}
       if(ev.type==SDL_KEYUP && ev.key.keysym.sym==SDLK_x){auto gesture=randomizerButton.release(millis());if(gesture!=Action::Reserved)apply(gesture);}
       if(ev.type==SDL_KEYUP && ev.key.keysym.sym==SDLK_p) {auto gesture=sessionButton.release(millis());if(gesture!=Action::Reserved)apply(gesture);}
-      if(ev.type==SDL_WINDOWEVENT && ev.window.event==SDL_WINDOWEVENT_FOCUS_LOST){sessionButton.down=false;powerButton.down=false;randomizerButton.down=false;}
+      if(ev.type==SDL_WINDOWEVENT && ev.window.event==SDL_WINDOWEVENT_FOCUS_LOST){perfButton.down=false;sessionButton.down=false;powerButton.down=false;randomizerButton.down=false;}
       if (ev.type == SDL_MOUSEBUTTONUP) {
         auto randomGesture=randomizerButton.release(millis());if(randomGesture!=Action::Reserved)apply(randomGesture);
+        auto perfGesture=perfButton.release(millis(),-2);if(perfGesture!=Action::Reserved&&editor.page==Page::Performance)apply(perfGesture);
         auto gesture=sessionButton.release(millis());if(gesture!=Action::Reserved)apply(gesture);
         apply(Action::ShiftUp);
         apply(Action::Shift2Up);
@@ -1144,6 +1156,7 @@ int main(int argc, char **argv) {
         auto k = ev.key.keysym.sym;
         if(k==SDLK_F12 || k==SDLK_POWER){if(!ev.key.repeat)powerButton.press(millis());}
         else if(ev.key.repeat && editor.shift && editor.page==Page::Pattern && !editor.mixer && (k==SDLK_UP || k==SDLK_DOWN))continue;
+        else if((k==SDLK_a||k==SDLK_b||k==SDLK_y)&&perfKey(*key(k))){if(!ev.key.repeat)perfButton.press(millis(),*key(k),int(k));}
         else if(k==SDLK_a){if(!ev.key.repeat)apply(Action::ColumnSettings);}
         else if(k==SDLK_x){if(!ev.key.repeat)randomizerButton.press(millis());}
         else if(k==SDLK_p) {if(!ev.key.repeat)sessionButton.press(millis(),editor);}
@@ -1174,7 +1187,7 @@ int main(int argc, char **argv) {
             my = int((ev.button.y - (hh - h * sc) / 2) / sc);
         for (auto b : buttons(w, h))
           if (mx >= b.x && mx < b.x + b.w && my >= b.y && my < b.y + b.h)
-            {if(b.action==Action::Session)sessionButton.press(millis(),editor);else if(b.action==Action::RandomizeColumn)randomizerButton.press(millis());else apply(b.action);}
+            {if(b.action==Action::Session)sessionButton.press(millis(),editor);else if(b.action==Action::RandomizeColumn)randomizerButton.press(millis());else if(perfKey(b.action))perfButton.press(millis(),b.action,-2);else apply(b.action);}
       }
     }
 #endif
