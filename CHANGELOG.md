@@ -1,3 +1,9 @@
+## Build 78 — Wi-Fi starts reliably after a reboot
+
+- Wi-Fi: a start that fails right after the Brick boots (the radio not ready yet) is tried again,
+  up to four times, a little later each time; the log names the step that failed.
+- The first build offered over Wi-Fi to build 77.
+
 ## Build 77 — Updates over Wi-Fi; the build in DEVICE SETTINGS
 
 - With Wi-Fi joined, the home screen looks for a newer build once a start. If there is one, a dialog

@@ -47,6 +47,11 @@
   <div class="content">
     <main>
 <h1>Changelog</h1>
+<h2 id="build-78-wi-fi-starts-reliably-after-a-reboot">Build 78 — Wi-Fi starts reliably after a reboot</h2>
+<ul>
+<li>Wi-Fi: a start that fails right after the Brick boots (the radio not ready yet) is tried again, up to four times, a little later each time; the log names the step that failed.</li>
+<li>The first build offered over Wi-Fi to build 77.</li>
+</ul>
 <h2 id="build-77-updates-over-wi-fi-the-build-in-device-settings">Build 77 — Updates over Wi-Fi; the build in DEVICE SETTINGS</h2>
 <ul>
 <li>With Wi-Fi joined, the home screen looks for a newer build once a start. If there is one, a dialog shows the installed build and the new one with its release date: YES downloads it and restarts (blank and stopped), NO waits for the next start. Builds signed by the release key only; a build that needs a new system says to use the installer. See docs/UPDATES.md.</li>
@@ -556,7 +561,7 @@
 </ul>
     </main>
     <footer>
-      <p>Amalthea build 77. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
+      <p>Amalthea build 78. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
         <a href="https://github.com/nzimas/amalthea/blob/main/LICENSE">GNU GPL v3</a>. Not affiliated with TRIMUI.</p>
       <form class="donate donate-foot" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_top">
         <input type="hidden" name="cmd" value="_xclick">

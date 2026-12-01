@@ -1,6 +1,7 @@
 #include "wifi.hpp"
 #include <algorithm>
 #include <cctype>
+#include <cerrno>
 #include <chrono>
 #include <cstdio>
 #include <cstring>
@@ -175,13 +176,13 @@ struct Wifi::Impl {
       if(unshare(CLONE_NEWNS))_exit(10);
       if(mount(nullptr,"/",nullptr,MS_REC|MS_PRIVATE,nullptr))_exit(11);
       if(mount(firmware.c_str(),"/lib/firmware",nullptr,MS_BIND,nullptr))_exit(12);
-      _exit(syscall(SYS_finit_module,fd,"",0)==0?0:20);
+      _exit(syscall(SYS_finit_module,fd,"",0)==0?0:errno==EEXIST?0:std::min(errno,99)+100);
     }
     close(fd);
     if(pid<0)return false;
     int st=0;waitpid(pid,&st,0);
     bool ok=WIFEXITED(st)&&WEXITSTATUS(st)==0;
-    if(!ok)log("%s did not load",name);
+    if(!ok){char why[96];std::snprintf(why,sizeof why,"%s did not load (%s %d)",name.c_str(),WIFEXITED(st)?"step":"signal",WIFEXITED(st)?WEXITSTATUS(st):WTERMSIG(st));log("%s",why);}
     return ok||moduleLoaded(name);
   }
   void powerUp(){
@@ -208,7 +209,7 @@ struct Wifi::Impl {
     if(!startSupplicant()){fail("WI-FI DID NOT START");return;}
     power=WifiStatus::Power::On;scanAt=0;joinedSerial=0;publish();
   }
-  int restarts=0;
+  int restarts=0,startFailures=0;double retryAt=0;
   bool startSupplicant(){
     if(ctrl>=0){close(ctrl);ctrl=-1;unlink(clientPath.c_str());}
     mkdir(Run,0700);
@@ -379,7 +380,10 @@ struct Wifi::Impl {
     while(alive){
       bool on,scanning;std::string name,pass;uint64_t serial;
       {std::lock_guard<std::mutex> l(mutex);on=wantOn;scanning=wantScan;name=wantSsid;pass=wantPass;serial=wantSerial;}
-      if(on&&power==WifiStatus::Power::Off)powerUp();
+      // A start that failed (early after boot the radio can be slow to come up) is tried again, a few times.
+      if(on&&power==WifiStatus::Power::Failed&&startFailures<4&&now()>=retryAt){log("%s","starting again");power=WifiStatus::Power::Off;}
+      if(on&&power==WifiStatus::Power::Off){powerUp();if(power==WifiStatus::Power::Failed){startFailures++;retryAt=now()+5*startFailures;}else if(power==WifiStatus::Power::On)startFailures=0;}
+      if(!on)startFailures=0;
       if(!on&&power!=WifiStatus::Power::Off){powerDown();publish();}
       if(power==WifiStatus::Power::On){
         if(supplicant>0){int st;if(waitpid(supplicant,&st,WNOHANG)==supplicant){
