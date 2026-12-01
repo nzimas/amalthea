@@ -95,6 +95,28 @@ struct BluetoothView {
   std::vector<Device> devices;   // controllers found (or connected), then computers and phones connected to the Brick
 };
 constexpr int BluetoothToggles=4;   // BLUETOOTH, CLOCK OUT, NOTES OUT, FOLLOW CLOCK; then the devices
+// Wi-Fi, device-wide (wifi.amalthea beside the device settings, readable by root only; never in a
+// session): on or off, and the one network the Brick joins whenever it is on.
+struct WifiSettings {
+  bool enabled=false;
+  std::string ssid,passphrase;   // raw bytes; no passphrase: an open network
+  bool operator==(const WifiSettings&o)const{return enabled==o.enabled&&ssid==o.ssid&&passphrase==o.passphrase;}
+  bool operator!=(const WifiSettings&o)const{return !(*this==o);}
+};
+bool saveWifiSettings(const WifiSettings &,const std::string &,std::string &);
+bool loadWifiSettings(WifiSettings &,const std::string &,std::string &);
+// What the WI-FI page shows, copied from the radio by the main loop.
+struct WifiView {
+  enum Power { Off, Starting, On, Failed } power=Off;
+  enum Link { Idle, Joining, Address, Connected, WrongPassword, NotFound } link=Idle;
+  std::string failure,address;int signal=-100;
+  struct Network { std::string ssid; int signal=-100; bool secured=false,supported=true; };
+  std::vector<Network> networks;
+};
+// The WI-FI password keyboard: three pages of keys, then a row of wide keys.
+constexpr int WifiKeyPages=3,WifiKeyRows=4;
+const char *wifiKeyRow(int page,int row);   // the keys of a row (ASCII)
+enum WifiWideKey { WifiKeyPage, WifiKeySpace, WifiKeyDelete, WifiKeyOk, WifiWideKeys };
 bool loadDeviceSettings(DeviceSettings &,const std::string &,std::string &);
 // A trigger condition: the OCCURRENCE-th of every EVERY cycles of its column (1:1 always).
 struct Condition {
@@ -211,7 +233,7 @@ struct Modifier {
   bool operator!=(const Modifier &o) const {return !(*this==o);}
 };
 constexpr int MaxRepeats = 16;
-constexpr bool repeatingModifier(ModifierType t){return t==ModifierType::Offset||t==ModifierType::Arp;}
+constexpr bool repeatingModifier(ModifierType t){return t==ModifierType::Offset||t==ModifierType::Transpose||t==ModifierType::Arp;}
 constexpr bool validTargets(const std::array<uint8_t,ModifierTargets> &t){
   if(t[0]==TargetNone||t[0]>=RandomTargets)return false;
   for(int i=1;i<ModifierTargets;i++){if(t[i]>=RandomTargets||t[i]==TargetAny)return false;if(t[0]==TargetAny&&t[i]!=TargetNone)return false;
@@ -301,7 +323,7 @@ struct MasterSettings {
 };
 enum class Page { Pattern, Session, Master, Track, Randomizer, Sessions, Column, Macro, Patterns, PatternSettings, Mixer, Dashboard, GlobalInserts, Device, Appliances, FxAppliance, FxSequencer, FxParameters, FxPreferences, FxSessions, FxSessionSettings, FxRandomizer,
   LifebloodField, LifebloodNode, LifebloodSnapshots, LifebloodSessions, LifebloodSettings, Performance,
-  StudioTakes, StudioSessions, StudioSessionSettings, StudioSettings, StudioProfile, StudioMaster, StudioMix, StudioExport, Bluetooth };
+  StudioTakes, StudioSessions, StudioSessionSettings, StudioSettings, StudioProfile, StudioMaster, StudioMix, StudioExport, Bluetooth, Wifi, WifiPassword };
 struct Project {
   uint32_t seed = 0x414d414c;
   uint16_t bpm = 120, length = PatternRows;
@@ -405,6 +427,21 @@ struct Editor {
   int bluetoothItem=0;   // BLUETOOTH page: the toggles, then the devices
   // A connect (or disconnect) the main loop carries out, once per serial.
   struct BluetoothCommand { uint64_t serial=0; std::string address; uint8_t type=1; bool connect=true; } bluetoothCommand;
+  // WI-FI: the settings, the radio's view, the page's cursor (0: WI-FI on / off, then the networks),
+  // the password keyboard, and the last join / forget for the main loop (the serial changes).
+  WifiSettings wifi{};
+  WifiView wifiView{};
+  int wifiItem=0;
+  struct WifiKeyboard { std::string network,typed; int page=0,row=0,column=0; } wifiKeyboard;
+  uint64_t wifiJoins=0;
+  // UPDATE: offered on the home screen when a newer build is online (the main loop checks and
+  // installs; the editor holds the dialog). YES installs and restarts; NO waits for the next start.
+  struct UpdateOffer {
+    enum State { None, Offered, NeedsInstaller, Downloading, Restarting, Failed } state=None;
+    int available=0;std::string date,failure;float progress=0;
+    bool yes=true;          // the button chosen
+    uint64_t accepted=0;    // YES pressed (the main loop starts the download when it changes)
+  } update;
   int externalBpm=0;     // an incoming MIDI clock's tempo while the tracker follows it, else 0
   int dashboardItem=0,globalInsertItem=0;
   int applianceItem=0;

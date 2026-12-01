@@ -150,6 +150,22 @@ cmd_stage() {
     cp "$ST/fw_xr829_bt.bin" "$BASE/app/bluetooth/firmware/fw_xr829_bt.bin.next" && mv "$BASE/app/bluetooth/firmware/fw_xr829_bt.bin.next" "$BASE/app/bluetooth/firmware/fw_xr829_bt.bin"
     test "$(hash_of "$BASE/app/bluetooth/firmware/fw_xr829_bt.bin")" = "$(hash_of "$ST/fw_xr829_bt.bin")" || fail "Bluetooth firmware copy mismatch"
   fi
+  # Wi-Fi: the stock driver modules, their firmware (the app shows the folder to the driver at
+  # /lib/firmware; firmware/lib/firmware -> .. covers the absolute names), wpa_supplicant and its library.
+  if test -f "$ST/wifi-xradio_wlan.ko" && test -f "$ST/wifi-wpa_supplicant"; then
+    W="$BASE/app/wifi"
+    mkdir -p "$W/firmware/lib"
+    for f in xradio_mac.ko xradio_core.ko xradio_wlan.ko wpa_supplicant libnl-tiny.so; do
+      cp "$ST/wifi-$f" "$W/$f.next" && mv "$W/$f.next" "$W/$f"
+      test "$(hash_of "$W/$f")" = "$(hash_of "$ST/wifi-$f")" || fail "Wi-Fi file copy mismatch"
+    done
+    chmod 755 "$W/wpa_supplicant"
+    for f in boot fw sdd etf; do
+      cp "$ST/wifi-${f}_xr829.bin" "$W/firmware/${f}_xr829.bin.next" && mv "$W/firmware/${f}_xr829.bin.next" "$W/firmware/${f}_xr829.bin"
+      test "$(hash_of "$W/firmware/${f}_xr829.bin")" = "$(hash_of "$ST/wifi-${f}_xr829.bin")" || fail "Wi-Fi firmware copy mismatch"
+    done
+    test -L "$W/firmware/lib/firmware" || ln -s .. "$W/firmware/lib/firmware"
+  fi
   test "$(hash_of "$BASE/app/amalthea")" = "$(hash_of "$ST/amalthea")" || fail "Appliance copy mismatch"
   sync
   ok

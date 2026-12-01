@@ -31,8 +31,13 @@ Amalthea names the Brick's buttons by what they do. The same names are used thro
 Power on: after the boot logo, the home screen, **AMALTHEA STUDIO**, shows the four appliances as cards, two per
 row: **TRACKER** and **FX RACK**, **LIFEBLOOD** and **RECORDER**. Left / right move within a row, up / down between
 the rows; **Enter** opens the selected one. The battery charge is shown top right (red at 15 % or less, a bolt while
-charging). A short press of **Bank** opens the general settings (BRIGHTNESS, BLUETOOTH); Back, Home or Cancel
-return to the home screen.
+charging). A short press of **Bank** opens the general settings (BRIGHTNESS, BLUETOOTH, WI-FI, and the installed
+build with its release date); Back, Home or Cancel return to the home screen.
+
+With Wi-Fi joined, the home screen looks for a newer build once a start. If there is one, a dialog shows the
+build you have and the new one, with its release date: **YES** downloads it and restarts Amalthea (your sessions
+stay as they are), **NO** asks again at the next start. A build that needs a new system says to use the
+installer instead.
 
 Every appliance **starts blank and stopped**. Nothing is recalled automatically and nothing is saved behind your
 back: you load and save sessions yourself, from the bank pages.
@@ -130,7 +135,7 @@ The cell's tabs hold its values, and its CONDITION is always on the last tab:
 | Type | Tabs before CONDITION |
 | --- | --- |
 | OFFSET | TYPE / SEMITONES / REPEATS |
-| TRANSPOSE | TYPE / SEMITONES |
+| TRANSPOSE | TYPE / SEMITONES / REPEATS |
 | RANDOM | TYPE; TARGETS |
 | SHUFFLE | TYPE / RECIPE; RHYTHM; TONE; SENDS |
 | CHORD | TYPE / FORM / DEGREE |
@@ -142,7 +147,7 @@ column's cycle, or until the next TRANSPOSE (`T+0` returns to the written notes)
 the whole sequence, one on step 9 only what follows it, and a TRANSPOSE with condition 1:2 transposes every other
 cycle while the others play as written. Sessions from before build 38 load their `+00` cells as empty.
 
-**REPEATS** (1–16, on OFFSET and ARP): the cell waits for its condition's occurrence, plays that many column
+**REPEATS** (1–16, on OFFSET, TRANSPOSE and ARP): the cell waits for its condition's occurrence, plays that many column
 cycles in a row, then rests the condition's full count before the next group. On 1:3, REPEATS 2 plays two cycles
 and rests three (on, on, off, off, off); on 2:3 it first waits one cycle. REPEATS 1 is the plain condition.
 
@@ -205,7 +210,8 @@ LFOs belong to the chain: a new chain (X unlocked) releases their locks. Locks a
 
 ### Drawing at random
 
-X is the generator, everywhere in the Tracker.
+X is the generator, everywhere in the Tracker. A NOTE draw never writes TIE rows: a note that sustains gets
+its LENGTH instead.
 
 | To | Do this |
 | --- | --- |
@@ -323,8 +329,9 @@ save.
 ### Dashboard (Shift + Back)
 
 Five tiles: TRACK, MIXER, MASTER FX, INSERT FX and DEVICE. INSERT FX lists the processors: switching one off
-bypasses it on every track (without deleting it) and keeps it out of the draws. DEVICE has two rows (Up / Down):
-BRIGHTNESS (Left / Right) and BLUETOOTH (Enter opens [Bluetooth MIDI](#bluetooth-midi)). All of these are device
+bypasses it on every track (without deleting it) and keeps it out of the draws. DEVICE has three rows (Up / Down):
+BRIGHTNESS (Left / Right), BLUETOOTH (Enter opens [Bluetooth MIDI](#bluetooth-midi)) and WI-FI (Enter opens
+[Wi-Fi](#wi-fi)); its title line shows the installed build and its release date. All of these are device
 preferences, kept apart from sessions.
 
 ## FX RACK
@@ -601,6 +608,16 @@ flips one; Left is OFF, Right is ON) and, below them, the devices:
 - **Pairing.** None to do in most cases. A controller that asks for encryption pairs by itself (no code); one that
   asks for a passkey cannot be used, since the Brick has no keypad.
 
+## Wi-Fi
+
+DEVICE SETTINGS > WI-FI joins one wireless network (WPA / WPA2 personal, or open). Switch WI-FI on: the networks
+in range are listed under it, strongest first, with their signal; secured ones carry a padlock. Enter on a
+network opens a keyboard for its password (the D-pad moves, Enter types; the wide keys switch to capitals or
+symbols, add a space, delete, and OK). The card at the top shows the network, its signal and the Brick's
+address. The network is remembered and rejoined at every start while Wi-Fi is on; Enter on it again forgets it.
+WEP and enterprise networks are not supported. Wi-Fi brings [updates](#updating-recovery-and-going-back-to-stock)
+without a computer.
+
 ## Effects
 
 The same inserts serve every instrument: Tracker FX columns, FX RACK slots and LIFEBLOOD nodes. Every parameter is
@@ -624,8 +641,10 @@ and adaptations: [native effects](app/docs/NATIVE-EFFECTS.md), [ported inserts](
 
 ## Updating, recovery and going back to stock
 
-- **Update:** run the installer of a newer release while Amalthea is on the home screen. It copies your sessions
-  to the computer first.
+- **Update over Wi-Fi:** with Wi-Fi joined, the home screen offers each new build (YES / NO). Only builds signed
+  by the Amalthea release key are accepted; one that needs a new system asks for the installer.
+- **Update with the installer:** run the installer of a newer release while Amalthea is on the home screen. It
+  copies your sessions to the computer first.
 - **Sessions on the computer:** they live on the Brick in `/mnt/UDISK/tracker-linux` (`session-slots/`,
   `fx-session-slots/`, `lifeblood-session-slots/`, and `studio-session-slots/` for RECORDER). The installer
   copies all four (and the device and Bluetooth settings) on every update; you can also

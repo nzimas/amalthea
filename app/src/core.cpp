@@ -27,6 +27,13 @@ static void applyMusical(Project &project,const MusicalSettings &session,const P
   project.scale=o.scale==255?session.scale:o.scale;
 }
 void Editor::applyMusicalSettings(){applyMusical(project,sessionDefaults,patternOverrides);}
+const char *wifiKeyRow(int page,int row){
+  static const char *rows[WifiKeyPages][WifiKeyRows]={
+    {"1234567890","qwertyuiop","asdfghjkl-","zxcvbnm_.@"},
+    {"1234567890","QWERTYUIOP","ASDFGHJKL-","ZXCVBNM_.@"},
+    {"!\"#$%&'()*","+,-./:;<=>","?@[\\]^_`{|","}~"}};
+  return rows[std::clamp(page,0,WifiKeyPages-1)][std::clamp(row,0,WifiKeyRows-1)];
+}
 const char *patternQuantizeName(int i){static const char *names[]={"LONGEST TRACK","SHORTEST TRACK"};return names[std::clamp(i,0,PatternQuantizeModes-1)];}
 bool Editor::savePattern(int slot){
   if(slot<0||slot>=32)return false;
@@ -689,17 +696,17 @@ void Editor::randomizeColumn() {
   // Prefer the motif's original onsets before filling gaps, retaining its pitch contour.
   const bool euclid=euclideanMode(density[track][column]);
   int count=(length*densityPercent(density[track][column])+50)/100;
-  int16_t notes[PatternRows];
+  int16_t notes[PatternRows];uint8_t lengths[PatternRows];
   const char *idiom="";
   if(column==0){
     MelodyRequest q;q.seed=freshSeed();q.length=length;q.count=count;q.root=project.root;q.scaleMask=scaleMask(project.scale);
     q.kit=trackPatch(project,track,t.instrument).engine==1;   // PERC: a drum pattern on the kit's note map
     const auto &sound=trackPatch(project,track,t.instrument);
-    // FM DRUM and BAY AREA's percussion: one voice's rhythm. The rest of BAY AREA: few ties.
+    // FM DRUM and BAY AREA's percussion: one voice's rhythm. The rest of BAY AREA: few long notes.
     q.hits=sound.engine==FmDrumEngine||amalthea_native_percussive(sound.engine,sound.seed);
-    q.fewTies=sound.engine==8;
+    q.shortNotes=sound.engine==8;
     q.euclid=euclid;
-    idiom=generateMelody(q,notes);
+    idiom=generateMelody(q,notes,lengths);
   }
   std::array<int,PatternRows> order{};
   for(int r=0;r<length;r++)order[r]=r;
@@ -711,7 +718,7 @@ void Editor::randomizeColumn() {
   for(int r=0;r<length;r++) {
     auto &s=t.steps[r];
     if(column==0) {
-      s.note=notes[r];
+      s.note=notes[r];s.length=lengths[r];   // sustain is the note's LENGTH, never a tie
       s.instrument=t.instrument;
       if(shift){
         s.condition=active[r]?cycleCondition(randomNext(project.seed)%CycleConditions):Condition{};
@@ -994,6 +1001,19 @@ void Editor::back() {
 void Editor::dispatch(Action a) {
   if(poweringOff)return;
   // The appliance shell captures navigation before tracker shortcuts.
+  if(page==Page::Appliances&&update.state!=UpdateOffer::None&&!splash&&!powerPrompt&&a!=Action::PowerPrompt&&a!=Action::PowerConfirm){
+    // The update dialog: YES / NO (left, right), Enter answers; a download cannot be interrupted.
+    auto &u=update;
+    if(a==Action::ShiftUp)shift=false;if(a==Action::Shift2Up)shift2=false;
+    if(u.state==UpdateOffer::Offered){
+      if(a==Action::Left||a==Action::Right)u.yes=!u.yes;
+      else if(a==Action::Cancel)u.state=UpdateOffer::None;
+      else if(a==Action::Enter){if(u.yes){u.state=UpdateOffer::Downloading;u.progress=0;++u.accepted;}else u.state=UpdateOffer::None;}
+    } else if(u.state==UpdateOffer::NeedsInstaller||u.state==UpdateOffer::Failed){
+      if(a==Action::Enter||a==Action::Cancel)u.state=UpdateOffer::None;
+    }
+    return;
+  }
   if(page==Page::Appliances){
     if(a==Action::PowerPrompt||a==Action::PowerConfirm||powerPrompt){}
     else {
@@ -1171,9 +1191,55 @@ void Editor::dispatch(Action a) {
   }
   if(page==Page::Device){
     if(a==Action::Cancel){if(homeSettings){page=Page::Appliances;homeSettings=false;}else page=Page::Dashboard;return;}
-    if(a==Action::Up||a==Action::Down){deviceItem=1-deviceItem;return;}
+    if(a==Action::Up||a==Action::Down){deviceItem=(deviceItem+(a==Action::Down?1:2))%3;return;}   // BRIGHTNESS, BLUETOOTH, WI-FI
     if(deviceItem==1){if(a==Action::Enter||a==Action::Right){page=Page::Bluetooth;bluetoothItem=0;}return;}
+    if(deviceItem==2){if(a==Action::Enter||a==Action::Right){page=Page::Wifi;wifiItem=0;}return;}
     if(a==Action::Left||a==Action::Right){int d=a==Action::Right?1:-1;device.brightness=std::clamp(int(device.brightness)+d*(shift?10:5),0,100);}return;
+  }
+  if(page==Page::Wifi){
+    if(a==Action::Cancel){page=Page::Device;deviceItem=2;return;}
+    const int count=1+(wifi.enabled?int(wifiView.networks.size()):0);
+    if(a==Action::Up||a==Action::Down){wifiItem=(wifiItem+(a==Action::Down?1:count-1))%count;return;}
+    wifiItem=std::min(wifiItem,count-1);
+    if(wifiItem==0){
+      if(a==Action::Enter)wifi.enabled=!wifi.enabled;
+      if(a==Action::Left)wifi.enabled=false;
+      if(a==Action::Right)wifi.enabled=true;
+      return;
+    }
+    if(a!=Action::Enter)return;
+    const auto n=wifiView.networks[size_t(wifiItem-1)];
+    if(n.ssid==wifi.ssid){   // the network in use: leave and forget it
+      wifi.ssid.clear();wifi.passphrase.clear();++wifiJoins;
+      say("WI-FI: "+n.ssid+" FORGOTTEN");noticeMs=1400;++noticeSerial;return;
+    }
+    if(!n.supported){say("WI-FI: THIS KIND OF NETWORK IS NOT SUPPORTED");noticeMs=1600;++noticeSerial;return;}
+    if(!n.secured){wifi.ssid=n.ssid;wifi.passphrase.clear();++wifiJoins;return;}
+    wifiKeyboard=WifiKeyboard{};wifiKeyboard.network=n.ssid;page=Page::WifiPassword;
+    return;
+  }
+  if(page==Page::WifiPassword){
+    auto &k=wifiKeyboard;
+    if(a==Action::Cancel){page=Page::Wifi;k=WifiKeyboard{};return;}
+    auto width=[&](int row){return row<WifiKeyRows?int(std::strlen(wifiKeyRow(k.page,row))):int(WifiWideKeys);};
+    if(a==Action::Up||a==Action::Down){
+      int was=width(k.row);k.row=(k.row+(a==Action::Down?1:WifiKeyRows))%(WifiKeyRows+1);
+      k.column=std::min(width(k.row)-1,k.column*width(k.row)/std::max(1,was));   // (about the same place across)
+      return;
+    }
+    if(a==Action::Left||a==Action::Right){int w=width(k.row);k.column=(k.column+(a==Action::Right?1:w-1))%w;return;}
+    if(a!=Action::Enter)return;
+    if(k.row<WifiKeyRows){if(k.typed.size()<63)k.typed+=wifiKeyRow(k.page,k.row)[k.column];return;}
+    switch(k.column){
+      case WifiKeyPage:k.page=(k.page+1)%WifiKeyPages;return;
+      case WifiKeySpace:if(k.typed.size()<63)k.typed+=' ';return;
+      case WifiKeyDelete:if(!k.typed.empty())k.typed.pop_back();return;
+      default:
+        if(k.typed.size()<8){say("8 CHARACTERS AT LEAST");noticeMs=1400;++noticeSerial;return;}
+        wifi.ssid=k.network;wifi.passphrase=k.typed;wifi.enabled=true;++wifiJoins;
+        page=Page::Wifi;wifiItem=0;k=WifiKeyboard{};
+        return;
+    }
   }
   if(page==Page::Bluetooth){
     if(a==Action::Cancel){page=Page::Device;deviceItem=1;return;}

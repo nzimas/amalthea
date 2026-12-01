@@ -139,11 +139,11 @@ int main(){
      Audio a;a.submit(p,true);std::vector<float> x(64*2);float peak=0;bool finite=true;
      for(int i=0;i<44100/64;i++){a.render(x.data(),64);for(float v:x){finite&=std::isfinite(v);peak=std::max(peak,std::fabs(v));}}
      if(!finite||peak<1e-3f){fprintf(stderr,"%s: peak %g\n",order[k].c_str(),peak);require(false,"every new family sounds");}}
-   // The NOTE generator: percussion gets hits (no ties); other BAY AREA sounds few ties.
+   // The NOTE generator: percussion gets hits (no long notes); other BAY AREA sounds few. Never a tie.
    auto ties=[&](uint32_t seed,int engine){Editor e;e.project=blankProject();editTrackPatch(e.project,0,0)={uint8_t(engine),seed};int n=0;
-     for(int k=0;k<60;k++){e.project.seed=uint32_t(k*7919+1);e.density[0][0]=50;e.action(Action::RandomizeColumn);for(int r=0;r<16;r++)n+=e.project.tracks[0].steps[r].note==-3;}return n;};
+     for(int k=0;k<60;k++){e.project.seed=uint32_t(k*7919+1);e.density[0][0]=50;e.action(Action::RandomizeColumn);for(int r=0;r<16;r++){const auto&s=e.project.tracks[0].steps[r];require(s.note!=-3,"never a tie");n+=s.note>=0&&s.length>1;}}return n;};
    uint32_t perc=0,melodic=0;for(auto s:firstSeed){if(!perc&&amalthea_native_percussive(8,s))perc=s;if(!melodic&&!amalthea_native_percussive(8,s)&&std::string(amalthea_native_family(8,s))!="GRAIN STORM")melodic=s;}
-   require(ties(perc,8)==0,"BAY AREA percussion: never a tie");
-   int bay=ties(melodic,8),vap=ties(1234,0);require(bay*2<vap,"other BAY AREA sounds: far fewer ties than before");}
+   require(ties(perc,8)==0,"BAY AREA percussion: never a long note");
+   int bay=ties(melodic,8),vap=ties(1234,0);require(bay*2<vap,"other BAY AREA sounds: far fewer long notes");}
   puts("chord / arp / bay area tests passed");
 }

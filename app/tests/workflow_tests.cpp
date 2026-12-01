@@ -74,13 +74,14 @@ int main() {
     std::set<std::vector<int>> patterns;std::set<std::string> idioms;int ties=0;
     for(int draw=0;draw<64;draw++){
       g.action(Action::RandomizeColumn);std::vector<int> line;
-      for(int r=0;r<16;r++){int n=g.project.tracks[0].steps[r].note;line.push_back(n);ties+=n==-3;
+      for(int r=0;r<16;r++){int n=g.project.tracks[0].steps[r].note;line.push_back(n);require(n!=-3,"note draws never write a tie");
+        ties+=n>=0&&g.project.tracks[0].steps[r].length>1;require(n>=0||g.project.tracks[0].steps[r].length==1,"empty rows keep LENGTH 1");
         if(n>=0)require(scaleNote(n,g.project)==n,"generated note in root/scale");}
       patterns.insert(line);idioms.insert(g.status.substr(0,g.status.find(" GENERATED")));
     }
     require(patterns.size()>=60,"note draws do not repeat");
     require(idioms.size()>=6,"note draws span several idioms");
-    require(ties>0,"sustained idioms tie into empty rows");
+    require(ties>0,"sustained idioms hold through their LENGTH");
     Editor kit;kit.project=blankProject();kit.project.patches[0].engine=1;kit.density[0][0]=75;
     kit.action(Action::RandomizeColumn);int pieces=0;
     for(int r=0;r<16;r++){int n=kit.project.tracks[0].steps[r].note;pieces+=n==60||n==62||n==64||n==66||n==68||n==70;}

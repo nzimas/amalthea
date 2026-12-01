@@ -1,5 +1,6 @@
 // Device preferences are independent of every live/saved musical session.
 #include "core.hpp"
+#include <cctype>
 #include <cstdio>
 #include <cstring>
 #include <fstream>
@@ -71,6 +72,35 @@ bool loadBluetoothSettings(BluetoothSettings&out,const std::string&path,std::str
    if(address.size()==17&&(type==1||type==2)){s.remembered=address;s.rememberedType=uint8_t(type);}
   }
  }
+ out=s;return true;
+}
+
+// AMWF1, then one key=value per line (the network name and the passphrase as hex). Readable by
+// root only: the passphrase is the network's.
+bool saveWifiSettings(const WifiSettings&s,const std::string&path,std::string&error){
+ auto hex=[](const std::string&v){static const char d[]="0123456789abcdef";std::string o;for(uint8_t c:v){o+=d[c>>4];o+=d[c&15];}return o;};
+ std::ostringstream o;o<<"AMWF1\nenabled="<<s.enabled<<"\nssid="<<hex(s.ssid)<<"\npass="<<hex(s.passphrase)<<"\n";
+ auto text=o.str();
+ auto dir=std::filesystem::path(path).parent_path();std::error_code ec;if(!dir.empty())std::filesystem::create_directories(dir,ec);if(ec){error="CANNOT CREATE WI-FI SETTINGS";return false;}
+ auto tmp=path+".tmp";int fd=open(tmp.c_str(),O_WRONLY|O_CREAT|O_TRUNC,0600);if(fd<0){error="CANNOT OPEN WI-FI SETTINGS";return false;}
+ bool ok=write(fd,text.data(),text.size())==ssize_t(text.size())&&fsync(fd)==0;if(close(fd))ok=false;if(ok)ok=rename(tmp.c_str(),path.c_str())==0;
+ if(!ok){remove(tmp.c_str());error="WI-FI SETTINGS SAVE FAILED";return false;}
+ int d=open(dir.empty()?".":dir.c_str(),O_RDONLY);if(d>=0){fsync(d);close(d);}return true;
+}
+bool loadWifiSettings(WifiSettings&out,const std::string&path,std::string&error){
+ std::ifstream f(path);if(!f){error="CANNOT OPEN WI-FI SETTINGS";return false;}
+ std::string line;if(!std::getline(f,line)||line!="AMWF1"){error="INVALID WI-FI SETTINGS";return false;}
+ auto unhex=[](const std::string&v,std::string&o){if(v.size()%2)return false;o.clear();
+   for(size_t i=0;i<v.size();i+=2){if(!std::isxdigit(uint8_t(v[i]))||!std::isxdigit(uint8_t(v[i+1])))return false;o+=char(std::stoi(v.substr(i,2),nullptr,16));}return true;};
+ WifiSettings s;
+ while(std::getline(f,line)){
+  auto eq=line.find('=');if(eq==std::string::npos)continue;
+  auto key=line.substr(0,eq),value=line.substr(eq+1);
+  if(key=="enabled")s.enabled=value=="1";
+  else if(key=="ssid"&&!unhex(value,s.ssid)){error="INVALID WI-FI SETTINGS";return false;}
+  else if(key=="pass"&&!unhex(value,s.passphrase)){error="INVALID WI-FI SETTINGS";return false;}
+ }
+ if(s.ssid.size()>32||s.passphrase.size()>63){error="INVALID WI-FI SETTINGS";return false;}
  out=s;return true;
 }
 }

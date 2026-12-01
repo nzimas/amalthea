@@ -9,6 +9,8 @@
 #include "studio.hpp"
 #include "studio_recorder.hpp"
 #include "bluetooth.hpp"
+#include "wifi.hpp"
+#include "updater.hpp"
 #include <SDL.h>
 #include <algorithm>
 #include <chrono>
@@ -443,6 +445,22 @@ int main(int argc, char **argv) {
   if(!editor.bluetooth.remembered.empty())bluetooth.remember(editor.bluetooth.remembered,editor.bluetooth.rememberedType);
   uint64_t bluetoothShown=~0ull,bluetoothDone=editor.bluetoothCommand.serial;uint32_t midiStarts=0,midiStops=0;
   auto bluetoothAt=std::chrono::steady_clock::now();
+  // Wi-Fi: its settings beside the others (root only); on at start when it was on, joining its network.
+  const auto wifiPath=(std::filesystem::path(projectPath).parent_path()/"wifi.amalthea").string();
+  if(std::filesystem::exists(wifiPath)&&!loadWifiSettings(editor.wifi,wifiPath,err))std::fprintf(stderr,"%s\n",err.c_str());
+  Wifi wifi("/mnt/UDISK/amalthea-linux/app/wifi");
+  WifiSettings wifiSaved=editor.wifi;bool wifiOn=editor.wifi.enabled;uint64_t wifiJoined=editor.wifiJoins,wifiShown=~0ull;
+  if(!editor.wifi.ssid.empty())wifi.join(editor.wifi.ssid,editor.wifi.passphrase);
+  wifi.enable(wifiOn);
+  auto wifiAt=std::chrono::steady_clock::now();
+  std::vector<std::string> wifiDns;
+  // Updates: checked once a start, on the home screen, once Wi-Fi is joined. The root image the
+  // installer last wrote decides whether a build can come over Wi-Fi or needs the installer.
+  std::string installedRoot;
+  {std::ifstream f("/mnt/UDISK/amalthea-linux/installed-root.sha256");f>>installedRoot;}
+  Updater updater("/mnt/UDISK/amalthea-linux/app/amalthea",AMALTHEA_BUILD,installedRoot,update::Base);
+  bool updateChecked=false;uint64_t updateShown=0,updateAccepted=editor.update.accepted;int updateOffered=0;
+  auto updateRestartAt=std::chrono::steady_clock::now();
   Canvas canvas(w, h);
   editor.playing = autoplay;
   audio.submit(editor.project, editor.playing,-1,nullptr,&editor.device);
@@ -1192,6 +1210,48 @@ int main(int argc, char **argv) {
     }
 #endif
     studioWork();
+    // ---- Wi-Fi
+    {
+      const auto &s=editor.wifi;
+      if(editor.wifiJoins!=wifiJoined){wifiJoined=editor.wifiJoins;if(s.ssid.empty())wifi.forget();else wifi.join(s.ssid,s.passphrase);}
+      if(s.enabled!=wifiOn){wifiOn=s.enabled;wifi.enable(wifiOn);}
+      if(s!=wifiSaved){if(!saveWifiSettings(s,wifiPath,err)){editor.say(err);noticeUntil=now+std::chrono::seconds(2);}wifiSaved=s;}
+      wifi.scan(s.enabled&&editor.page==Page::Wifi);
+      if(now>=wifiAt){
+        wifiAt=now+std::chrono::milliseconds(150);
+        auto st=wifi.status();
+        if(st.serial!=wifiShown){
+          wifiShown=st.serial;auto &v=editor.wifiView;
+          v.power=WifiView::Power(int(st.power));v.link=WifiView::Link(int(st.link));v.failure=st.failure;v.address=st.address;v.signal=st.signal;wifiDns=st.dns;
+          v.networks.clear();for(auto &n:st.found)v.networks.push_back({n.ssid,n.signal,n.secured,n.supported});
+          if(editor.page==Page::Wifi||editor.page==Page::Device)uiDirty=true;
+        }
+      }
+    }
+    // ---- Updates
+    {
+      auto &u=editor.update;
+#ifdef AMALTHEA_BRICK
+      if(!updateChecked&&editor.page==Page::Appliances&&!editor.splash&&editor.wifiView.link==WifiView::Connected&&!wifiDns.empty()){updateChecked=true;updater.check(wifiDns);}
+#endif
+      if(u.accepted!=updateAccepted){updateAccepted=u.accepted;updater.install();}
+      auto st=updater.status();
+      if(st.serial!=updateShown){
+        updateShown=st.serial;uiDirty=true;
+        using S=UpdateStatus::State;
+        if((st.state==S::Available||st.state==S::NeedsInstaller)&&u.state==Editor::UpdateOffer::None&&updateOffered!=st.info.build){
+          updateOffered=st.info.build;u.available=st.info.build;u.date=update::formatDate(st.info.date);u.yes=true;
+          u.state=st.state==S::Available?Editor::UpdateOffer::Offered:Editor::UpdateOffer::NeedsInstaller;
+        }
+        if(st.state==S::Downloading&&u.state==Editor::UpdateOffer::Downloading)u.progress=st.progress;
+        if(st.state==S::Ready&&u.state==Editor::UpdateOffer::Downloading){u.state=Editor::UpdateOffer::Restarting;u.progress=1;updateRestartAt=now+std::chrono::milliseconds(1500);}
+        if(st.state==S::Failed&&u.state==Editor::UpdateOffer::Downloading){u.state=Editor::UpdateOffer::Failed;u.failure=st.failure;}
+        if(st.state!=S::Checking)std::fprintf(stderr,"Update: state %d build %d %s\n",int(st.state),st.info.build,st.failure.c_str());
+      }
+      if(u.state==Editor::UpdateOffer::Downloading&&editor.page==Page::Appliances)uiDirty=true;
+      // The new binary is in place: the supervisor starts it, blank and stopped (never --load).
+      if(u.state==Editor::UpdateOffer::Restarting&&now>=updateRestartAt)running=0;
+    }
     // ---- Bluetooth MIDI
     {
       auto &b=editor.bluetooth;

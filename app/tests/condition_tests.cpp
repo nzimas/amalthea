@@ -54,7 +54,17 @@ int main(){
   Project q;std::string err;check(decodeProject(q,encodeProject(p),err)&&q.tracks[0].steps[0].modifier.repeats==2&&q.tracks[0].steps[0].modifier2.repeats==3,"REPEATS round trip (AMAL33)");
   auto bad=encodeProject(p);bad[bad.size()-1]=MaxRepeats+1;{uint32_t c=~0u;for(size_t i=12;i<bad.size();i++){c^=bad[i];for(int j=0;j<8;j++)c=(c>>1)^(0xedb88320u&uint32_t(-int(c&1)));}c=~c;for(int j=0;j<4;j++)bad[8+j]=(c>>(8*j))&255;}
   check(!decodeProject(q,bad,err),"REPEATS beyond 16 refused");
-  Step plain=s;plain.modifier.type=ModifierType::Transpose;check(!modifierMet(plain,4,1),"TRANSPOSE has no REPEATS");}
+  // TRANSPOSE takes REPEATS on exactly the same cycles as OFFSET (and ARP).
+  for(int o=1;o<=3;o++)for(int n=o;n<=4;n++)for(int r=1;r<=4;r++){Step x,y;x.modifier={1,ModifierType::Offset};y.modifier={1,ModifierType::Transpose};
+    x.modifier.repeats=y.modifier.repeats=uint8_t(r);eventCondition(x,4)=eventCondition(y,4)={uint8_t(o),uint8_t(n)};
+    for(uint64_t k=0;k<40;k++)check(modifierMet(x,4,k)==modifierMet(y,4,k),"TRANSPOSE REPEATS: the same cycles as OFFSET");}
+  {Project tp=blankProject();auto&tt=tp.tracks[0];tt.length=1;auto&ts=tt.steps[0];ts.note=60;
+   ts.modifier={5,ModifierType::Transpose};ts.modifier.repeats=2;eventCondition(ts,4)={1,3};
+   Audio ta;ta.submit(tp,true);
+   for(int cycle=0;cycle<15;cycle++){tick(ta,cycle);check(ta.stats.lastNote[0]==60+(cycle%5<=1?5:0),"TRANSPOSE 1:3 REPEATS 2: two cycles transposed, three not");}
+   Editor e;e.project=tp;e.column=4;e.row=0;e.action(Action::Enter);check(e.fieldCount()==3,"TRANSPOSE edit: TYPE, SEMITONES, REPEATS");
+   e.action(Action::Right);e.action(Action::Right);check(e.repeatsField(),"the cursor reaches REPEATS");
+   e.action(Action::Up);e.action(Action::Enter);check(e.project.tracks[0].steps[0].modifier.repeats==3,"REPEATS edited on a TRANSPOSE cell");}}
  // Distinct FX conditions restore matching track defaults without touching peers.
  p=blankProject();auto&r=p.tracks[0];r.length=1;r.steps[0].note=60;r.steps[0].fx={Effect{FxType::Volume,0},Effect{FxType::Pan,0}};eventCondition(r.steps[0],2)={1,2};eventCondition(r.steps[0],3)={1,3};
  Audio fx;fx.submit(p,true);float data[512];

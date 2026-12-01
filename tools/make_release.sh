@@ -36,6 +36,11 @@ cp "$APP_BUILD/uac2_gadget/uac2mod/usb_f_uac2.ko" "$P/usb_f_uac2.ko"
 # Bluetooth MIDI: the stock XR829 firmware loader and its firmware (vendor files, unmodified).
 cp "$SYS/donor/usr/bin/hciattach" "$P/bt-hciattach"
 cp "$SYS/donor/lib/firmware/fw_xr829_bt.bin" "$P/fw_xr829_bt.bin"
+# Wi-Fi: the stock XR829 driver modules, their firmware, wpa_supplicant and its library.
+for m in xradio_mac xradio_core xradio_wlan; do cp "$SYS/donor/lib/modules/4.9.191/$m.ko" "$P/wifi-$m.ko"; done
+cp -L "$SYS/donor/usr/sbin/wpa_supplicant" "$P/wifi-wpa_supplicant"
+cp -L "$SYS/donor/usr/lib/libnl-tiny.so" "$P/wifi-libnl-tiny.so"
+for f in boot fw sdd etf; do cp "$SYS/donor/lib/firmware/${f}_xr829.bin" "$P/wifi-${f}_xr829.bin"; done
 file "$P/amalthea" | grep -q 'ARM aarch64' || { echo "payload/amalthea is not an AArch64 build" >&2; exit 1; }
 file "$P/busybox" | grep -q 'statically linked' || { echo "payload/busybox must be static" >&2; exit 1; }
 (cd "$P" && for f in *; do [ "$f" = SHA256SUMS ] || shasum -a 256 "$f"; done > SHA256SUMS)

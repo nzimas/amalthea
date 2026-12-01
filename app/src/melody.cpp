@@ -335,8 +335,9 @@ void euclideanRows(int length, int count, int rotation, bool *on) {
   for (int i = 0; i < length; i++) on[(i + rotation) % length] = (i * count) % length < count;
 }
 
-const char *generateMelody(const MelodyRequest &q, int16_t *notes) {
+const char *generateMelody(const MelodyRequest &q, int16_t *notes, uint8_t *lengths) {
   const int len = std::clamp(q.length, 1, MaxLen), count = std::clamp(q.count, 0, len);
+  for (int i = 0; i < len; i++) lengths[i] = 1;
   Rng r(q.seed);
   Scale sc(q.scaleMask);
   bool euclid[MaxLen];
@@ -428,18 +429,20 @@ const char *generateMelody(const MelodyRequest &q, int16_t *notes) {
     while (n > 88) n -= 12;
     notes[rows[i]] = int16_t(n);
   }
-  // Ties: sustained idioms hold into the following empty rows.
+  // LENGTH: sustained idioms hold into the following empty rows (the note's own LENGTH, never
+  // tie rows; reaching the next note is a legato into it).
   static const int8_t sustain[IdiomCount] = {12, 10, 92, 30, 40, 4, 30, 0, 15};
   int hold = sustain[idiom];
-  if (q.fewTies) { if (idiom != Drone) hold /= 3; }
+  if (q.shortNotes) { if (idiom != Drone) hold /= 3; }
   else if (idiom != Drone && r.chance(20)) hold = std::min(95, hold + 50);   // a legato variant
   for (int i = 0; i < m; i++) {
     if (!r.chance(hold)) continue;
-    int end = i + 1 < m ? rows[i + 1] : len;
+    int end = i + 1 < m ? rows[i + 1] : len, steps = 1;
     for (int row = rows[i] + 1; row < end; row++) {
       if (row > rows[i] + 1 && r.chance(20)) break;
-      notes[row] = -3;
+      steps++;
     }
+    lengths[rows[i]] = uint8_t(steps);
   }
   return IdiomNames[idiom];
 }

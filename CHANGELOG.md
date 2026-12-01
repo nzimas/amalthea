@@ -1,3 +1,25 @@
+## Build 77 — Updates over Wi-Fi; the build in DEVICE SETTINGS
+
+- With Wi-Fi joined, the home screen looks for a newer build once a start. If there is one, a dialog
+  shows the installed build and the new one with its release date: YES downloads it and restarts
+  (blank and stopped), NO waits for the next start. Builds signed by the release key only; a build
+  that needs a new system says to use the installer. See docs/UPDATES.md.
+- DEVICE SETTINGS shows the installed build and its release date.
+
+## Build 76 — Wi-Fi; note draws use LENGTH, not ties; TRANSPOSE REPEATS
+
+(Build 75 was installed briefly: its Wi-Fi stopped when started on a freshly loaded driver.)
+
+- DEVICE SETTINGS > WI-FI: turn Wi-Fi on, pick a network from the list (strongest first, padlock
+  on secured ones), type its password on the big on-screen keyboard and press OK. The card at the
+  top shows the network, its signal and the Brick's address. The network is remembered and rejoined
+  at every start while Wi-Fi is on; Enter on it forgets it. WPA / WPA2 personal and open networks.
+  See docs/WIFI.md. From a computer, `tools/set_wifi.py` sets the network without the keyboard.
+- TRACKER, NOTE column: X never writes TIE rows any more. A note that sustains gets its LENGTH
+  instead (as many steps as the tie rows it used to have). TIE can still be entered by hand.
+- MOD cells: TRANSPOSE has REPEATS, as OFFSET and ARP do (the same cycles: REPEATS r on o:n plays
+  r cycles in a row, then rests n).
+
 ## Build 74 — PERFORMANCE: lock a draw with a long press
 
 - PERFORMANCE mode: hold X, B, A or Y (0.8 s) to LOCK what that button drew (the chain, its

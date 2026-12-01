@@ -27,6 +27,14 @@ Beside the appliance (internal storage, amalthea-linux/app/bluetooth)
     controller firmware. Used only for Bluetooth MIDI; the loader runs in a
     mount namespace of its own and the root image is unchanged.
 
+Beside the appliance (internal storage, amalthea-linux/app/wifi)
+  - xradio_mac.ko, xradio_core.ko, xradio_wlan.ko, the stock XR829 Wi-Fi driver
+    modules (GPL-2.0, the vendor's BSP kernel 4.9.191), and boot_xr829.bin,
+    fw_xr829.bin, sdd_xr829.bin, etf_xr829.bin, the XR829 Wi-Fi firmware.
+  - wpa_supplicant (BSD) and libnl-tiny.so (LGPL-2.1), from the stock firmware.
+    Used only for Wi-Fi; the modules load with the firmware folder mounted at
+    /lib/firmware in a namespace of their own, and the root image is unchanged.
+
 Everything else, including BusyBox 1.37.0 (GPL-2.0, built from source) and the
 Amalthea appliance (GPL-3.0), is built from the sources in
 https://github.com/nzimas/amalthea (system/ and app/). The installer never

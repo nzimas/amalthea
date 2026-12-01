@@ -1,0 +1,9 @@
+{
+  "name": "Mbed TLS",
+  "version": "2.28.8 (LTS)",
+  "source": "https://github.com/Mbed-TLS/mbedtls/archive/refs/tags/v2.28.8.tar.gz",
+  "sha256": "4fef7de0d8d542510d726d643350acb3cdb9dc76ad45611b59c9aa08372b4213",
+  "license": "Apache-2.0 (see LICENSE)",
+  "kept": "include/ and library/ unmodified; build files dropped (CMakeLists.txt builds library/*.c)",
+  "used_for": "the updater: TLS 1.2 to GitHub, ECDSA P-256 verification of signed update manifests, SHA-256"
+}

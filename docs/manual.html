@@ -73,6 +73,7 @@
 <a href="#takes-and-the-takes-workspace" class="sub">Takes and the take&#x27;s workspace</a>
 <a href="#sessions-and-settings" class="sub">Sessions and settings</a>
 <a href="#bluetooth-midi">Bluetooth MIDI</a>
+<a href="#wi-fi">Wi-Fi</a>
 <a href="#effects">Effects</a>
 <a href="#updating-recovery-and-going-back-to-stock">Updating, recovery and going back to stock</a>
 </nav>
@@ -98,7 +99,8 @@
 </table>
 <p>"Hold" means 0.8 s unless stated otherwise. A held button acts once; letting it go does not act again.</p>
 <h3 id="starting-leaving-and-switching-off">Starting, leaving and switching off</h3>
-<p>Power on: after the boot logo, the home screen, <b>AMALTHEA STUDIO</b>, shows the four appliances as cards, two per row: <b>TRACKER</b> and <b>FX RACK</b>, <b>LIFEBLOOD</b> and <b>RECORDER</b>. Left / right move within a row, up / down between the rows; <b>Enter</b> opens the selected one. The battery charge is shown top right (red at 15 % or less, a bolt while charging). A short press of <b>Bank</b> opens the general settings (BRIGHTNESS, BLUETOOTH); Back, Home or Cancel return to the home screen.</p>
+<p>Power on: after the boot logo, the home screen, <b>AMALTHEA STUDIO</b>, shows the four appliances as cards, two per row: <b>TRACKER</b> and <b>FX RACK</b>, <b>LIFEBLOOD</b> and <b>RECORDER</b>. Left / right move within a row, up / down between the rows; <b>Enter</b> opens the selected one. The battery charge is shown top right (red at 15 % or less, a bolt while charging). A short press of <b>Bank</b> opens the general settings (BRIGHTNESS, BLUETOOTH, WI-FI, and the installed build with its release date); Back, Home or Cancel return to the home screen.</p>
+<p>With Wi-Fi joined, the home screen looks for a newer build once a start. If there is one, a dialog shows the build you have and the new one, with its release date: <b>YES</b> downloads it and restarts Amalthea (your sessions stay as they are), <b>NO</b> asks again at the next start. A build that needs a new system says to use the installer instead.</p>
 <p>Every appliance <b>starts blank and stopped</b>. Nothing is recalled automatically and nothing is saved behind your back: you load and save sessions yourself, from the bank pages.</p>
 <p>To <b>leave an appliance</b>, hold <b>FUNC</b> first, then also hold <b>Shift</b>. (The reverse order does nothing.) A prompt asks CANCEL / OK; OK asks SAVE BEFORE EXIT?, NO / YES. YES saves to the loaded session slot (or the selected one) and returns home; NO discards the workspace and returns home.</p>
 <p>To <b>switch off</b>, hold <b>Power</b> about a second and release it. POWER OFF? starts on NO; left/up selects YES, right/down NO; a short press of Power confirms. The prompt warns when there are unsaved changes. A save already in progress finishes before the Brick shuts down.</p>
@@ -147,14 +149,14 @@
 <table>
 <tr><th>Type</th><th>Tabs before CONDITION</th></tr>
 <tr><td>OFFSET</td><td>TYPE / SEMITONES / REPEATS</td></tr>
-<tr><td>TRANSPOSE</td><td>TYPE / SEMITONES</td></tr>
+<tr><td>TRANSPOSE</td><td>TYPE / SEMITONES / REPEATS</td></tr>
 <tr><td>RANDOM</td><td>TYPE; TARGETS</td></tr>
 <tr><td>SHUFFLE</td><td>TYPE / RECIPE; RHYTHM; TONE; SENDS</td></tr>
 <tr><td>CHORD</td><td>TYPE / FORM / DEGREE</td></tr>
 <tr><td>ARP</td><td>TYPE / MODE / REPEATS; ARP; NOTES</td></tr>
 </table>
 <p>An <b>OFFSET</b> shifts only its own row's note. A <b>TRANSPOSE</b> shifts every note from its row to the end of the MOD column's cycle, or until the next TRANSPOSE (<code>T+0</code> returns to the written notes); offsets are added on top, so <code>+02</code> under <code>T+1</code> plays three semitones up. Each MOD cycle starts untransposed: a TRANSPOSE on step 1 transposes the whole sequence, one on step 9 only what follows it, and a TRANSPOSE with condition 1:2 transposes every other cycle while the others play as written. Sessions from before build 38 load their <code>+00</code> cells as empty.</p>
-<p><b>REPEATS</b> (1–16, on OFFSET and ARP): the cell waits for its condition's occurrence, plays that many column cycles in a row, then rests the condition's full count before the next group. On 1:3, REPEATS 2 plays two cycles and rests three (on, on, off, off, off); on 2:3 it first waits one cycle. REPEATS 1 is the plain condition.</p>
+<p><b>REPEATS</b> (1–16, on OFFSET, TRANSPOSE and ARP): the cell waits for its condition's occurrence, plays that many column cycles in a row, then rests the condition's full count before the next group. On 1:3, REPEATS 2 plays two cycles and rests three (on, on, off, off, off); on 2:3 it first waits one cycle. REPEATS 1 is the plain condition.</p>
 <p>A <b>RANDOM</b> cell (<code>RND</code>) redraws parameters of its row's note each time it is applied. Its TARGETS tab chooses them: ANY (the default: one of NOTE, LENGTH, PAN, VOLUME and the sends, drawn afresh each time) or up to three named parameters, all redrawn each time. A random NOTE stays in the session's scale and root, within an octave of the written note.</p>
 <p>A <b>SHUFFLE</b> cell (<code>SHF</code>) breaks, shuffles and flams the NOTE column. With its condition met it holds from its row to the end of the MOD column's cycle (a later SHUFFLE starts a new draw): on step 1 with 4:4 it makes a fill every fourth cycle, on step 13 it breaks the last beat. Nothing is written into the steps.</p>
 <ul>
@@ -177,7 +179,7 @@
 <p>Everything stays within the Brick's audio budget.</p>
 <p><b>Locking a draw.</b> Hold X, B, A or Y for a moment to lock what it drew: a padlock appears on its tile. A tap still turns it off and on, but while it is locked, on brings back the same draw instead of a new one, so a chain you like can be dropped in and out all set. Hold again to unlock; the next tap draws anew. B's parameters and A's LFOs belong to the chain: a new chain (X unlocked) releases their locks. Locks are kept when F1 leaves the mode (every button comes back off) and are never saved: a restart starts blank.</p>
 <h3 id="drawing-at-random">Drawing at random</h3>
-<p>X is the generator, everywhere in the Tracker.</p>
+<p>X is the generator, everywhere in the Tracker. A NOTE draw never writes TIE rows: a note that sustains gets its LENGTH instead.</p>
 <table>
 <tr><th>To</th><th>Do this</th></tr>
 <tr><td>Randomizer options for this column (MODE, DENSITY)</td><td>Tap X; tap again to return</td></tr>
@@ -244,7 +246,7 @@
 </table>
 <p><code>+</code> marks a saved slot, <code>!</code> a damaged one; the loaded slot is filled blue. A pattern holds everything about the twelve tracks; tempo, scale and root default to the session's. While playing, a pattern load waits (amber NEXT) until the end of the current loop of the longest or shortest track (SWITCH QUANTIZE). In the settings, START puts a value in edit mode, and the die beside SCALE / ROOT NOTE rolls a new pair from 38 scales. A session holds its 32 patterns, its working state and defaults. Saving is atomic and checked; nothing is ever written except when you save.</p>
 <h3 id="dashboard-shift-back">Dashboard (Shift + Back)</h3>
-<p>Five tiles: TRACK, MIXER, MASTER FX, INSERT FX and DEVICE. INSERT FX lists the processors: switching one off bypasses it on every track (without deleting it) and keeps it out of the draws. DEVICE has two rows (Up / Down): BRIGHTNESS (Left / Right) and BLUETOOTH (Enter opens <a href="#bluetooth-midi">Bluetooth MIDI</a>). All of these are device preferences, kept apart from sessions.</p>
+<p>Five tiles: TRACK, MIXER, MASTER FX, INSERT FX and DEVICE. INSERT FX lists the processors: switching one off bypasses it on every track (without deleting it) and keeps it out of the draws. DEVICE has three rows (Up / Down): BRIGHTNESS (Left / Right), BLUETOOTH (Enter opens <a href="#bluetooth-midi">Bluetooth MIDI</a>) and WI-FI (Enter opens <a href="#wi-fi">Wi-Fi</a>); its title line shows the installed build and its release date. All of these are device preferences, kept apart from sessions.</p>
 <h2 id="fx-rack">FX RACK</h2>
 <p>A twelve-slot effect rack for an M-VAVE FM-1. The Brick hosts the FM-1 over USB, takes its separate tracks and runs each through two insert slots, every slot with its own 16-step sequencer of parameter locks.</p>
 <h3 id="connecting-the-fm-1">Connecting the FM-1</h3>
@@ -399,6 +401,8 @@
 <li><b>Playing in.</b> Notes from any linked device play the selected track's instrument, with velocity; a note off releases it. All Notes Off and All Sound Off release every held note. Incoming notes are never sent back out.</li>
 <li><b>Pairing.</b> None to do in most cases. A controller that asks for encryption pairs by itself (no code); one that asks for a passkey cannot be used, since the Brick has no keypad.</li>
 </ul>
+<h2 id="wi-fi">Wi-Fi</h2>
+<p>DEVICE SETTINGS &gt; WI-FI joins one wireless network (WPA / WPA2 personal, or open). Switch WI-FI on: the networks in range are listed under it, strongest first, with their signal; secured ones carry a padlock. Enter on a network opens a keyboard for its password (the D-pad moves, Enter types; the wide keys switch to capitals or symbols, add a space, delete, and OK). The card at the top shows the network, its signal and the Brick's address. The network is remembered and rejoined at every start while Wi-Fi is on; Enter on it again forgets it. WEP and enterprise networks are not supported. Wi-Fi brings <a href="#updating-recovery-and-going-back-to-stock">updates</a> without a computer.</p>
 <h2 id="effects">Effects</h2>
 <p>The same inserts serve every instrument: Tracker FX columns, FX RACK slots and LIFEBLOOD nodes. Every parameter is shown in its real unit.</p>
 <ul>
@@ -413,7 +417,8 @@
 <p>Rhythmic effects follow the FM-1's MIDI clock or the session tempo and realign on Start. Their sources, licences and adaptations: <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/NATIVE-EFFECTS.md">native effects</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/INSERT-PORTS.md">ported inserts</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/EFFECTS-AND-REFERENCES.md">effects and references</a>.</p>
 <h2 id="updating-recovery-and-going-back-to-stock">Updating, recovery and going back to stock</h2>
 <ul>
-<li><b>Update:</b> run the installer of a newer release while Amalthea is on the home screen. It copies your sessions to the computer first.</li>
+<li><b>Update over Wi-Fi:</b> with Wi-Fi joined, the home screen offers each new build (YES / NO). Only builds signed by the Amalthea release key are accepted; one that needs a new system asks for the installer.</li>
+<li><b>Update with the installer:</b> run the installer of a newer release while Amalthea is on the home screen. It copies your sessions to the computer first.</li>
 <li><b>Sessions on the computer:</b> they live on the Brick in <code>/mnt/UDISK/tracker-linux</code> (<code>session-slots/</code>, <code>fx-session-slots/</code>, <code>lifeblood-session-slots/</code>, and <code>studio-session-slots/</code> for RECORDER). The installer copies all four (and the device and Bluetooth settings) on every update; you can also <code>adb pull /mnt/UDISK/tracker-linux</code> at any time.</li>
 <li><b>Takes:</b> RECORDER's takes, masters and exports are on the SD card, under <code>AMALTHEA/RECORDER/</code>, never in the internal memory. Copy them with USB DRIVE (RECORDER, Shift + Bank) or by reading the card in a computer.</li>
 <li><b>Recovery:</b> if an installation is interrupted, the Brick's boot manager never boots a half-written system: it stays in a RAM recovery shell reachable over USB (ADB). Run the installer again to finish, or the restore script.</li>
@@ -421,7 +426,7 @@
 </ul></div>
     </main>
     <footer>
-      <p>Amalthea build 74. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
+      <p>Amalthea build 77. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
         <a href="https://github.com/nzimas/amalthea/blob/main/LICENSE">GNU GPL v3</a>. Not affiliated with TRIMUI.</p>
       <form class="donate donate-foot" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_top">
         <input type="hidden" name="cmd" value="_xclick">

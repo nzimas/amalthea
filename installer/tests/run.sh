@@ -22,6 +22,8 @@ expect() { [ "$(state)" = "$1" ] || { echo "FAIL: $2 (state $(state))"; exit 1; 
 [ -f "$I"/backup-SIMSERIAL01/SHA256SUMS ] && echo "ok: stock backup on the computer"
 docker exec amalthea-sim sh -c 'test -x /mnt/UDISK/amalthea-linux/app/bluetooth/hciattach && test -s /mnt/UDISK/amalthea-linux/app/bluetooth/firmware/fw_xr829_bt.bin' \
   || { echo "FAIL: Bluetooth files not beside the appliance"; exit 1; }; echo "ok: Bluetooth loader and firmware beside the appliance"
+docker exec amalthea-sim sh -c 'W=/mnt/UDISK/amalthea-linux/app/wifi; test -x $W/wpa_supplicant && test -s $W/xradio_wlan.ko && test -s $W/libnl-tiny.so && test -s $W/firmware/fw_xr829.bin && test -s $W/firmware/lib/firmware/sdd_xr829.bin' \
+  || { echo "FAIL: Wi-Fi files not beside the appliance"; exit 1; }; echo "ok: Wi-Fi driver, firmware and supplicant beside the appliance"
 "$I/install.sh" --yes | grep -q "Restarting the instruments"; echo "ok: update restarts only the instruments"
 docker exec amalthea-sim rm -rf /mnt/UDISK/amalthea-stock-backup
 "$I/restore.sh" --yes >/dev/null; expect stock "restore from the computer's backup"

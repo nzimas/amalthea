@@ -42,7 +42,7 @@ int main(){
       if(col==2||col==3)count+=s.fx[col-2].type!=FxType::None;
       if(modColumn(col))count+=cellModifier(s,col).semitones!=0;
       auto normalized=s;
-      if(col==0){normalized.note=a.note;normalized.instrument=a.instrument;}
+      if(col==0){normalized.note=a.note;normalized.instrument=a.instrument;normalized.length=a.length;}   // (a NOTE draw sets each note's LENGTH)
       if(col==1)normalized.instrument=a.instrument;
       if(col==2||col==3)normalized.fx[col-2]=a.fx[col-2];
       if(modColumn(col))cellModifier(normalized,col)=cellModifier(a,col);
