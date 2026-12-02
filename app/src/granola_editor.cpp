@@ -1,6 +1,6 @@
 // GRANOLA's controls (docs/GRANOLA.md).
 //   TRACK page   UP / DOWN choose a parameter, LEFT / RIGHT change it (SHIFT: ten times further).
-//                F1 / F2 change track. PLAY starts and stops every cloud.
+//                F1 / F2 change track. PLAY starts and stops this track; SHIFT + PLAY every track.
 //   X held       new values for the track's cloud.
 //   A            the LFO page: LFOS (four LFOs: SHAPE, RATE, PHASE) and MATRIX (destinations x LFOs),
 //                F1 / F2 between them; the die (top right) rolls both. A again returns; held, clears.
@@ -29,7 +29,7 @@ void Editor::openGranola() {
   lbInputs = GranolaTracks;
   granolaMode = true;
   page = Page::GranolaTrack;
-  granola->playing = false;
+  granola->playAll(false);
   ++granola->revision;
 }
 
@@ -54,8 +54,10 @@ void Editor::granolaAction(Action a) {
     toTrack(); return;
   }
   if (a == Action::Play) {
-    g.playing = !g.playing; changed();
-    plain(g.playing ? "PLAY" : "STOP", 700);
+    // PLAY: this track. SHIFT + PLAY: every track (stops them all if any plays).
+    if (shift) { const bool on = !g.anyPlaying(); g.playAll(on); plain(on ? "PLAY ALL" : "STOP ALL", 700); }
+    else { auto &me = g.track[size_t(g.selected)]; me.playing = !me.playing; plain(me.playing ? "PLAY " + std::to_string(g.selected + 1) : "STOP " + std::to_string(g.selected + 1), 700); }
+    changed();
     return;
   }
   if (a == Action::Master) {   // Y: LIFEBLOOD over the six tracks

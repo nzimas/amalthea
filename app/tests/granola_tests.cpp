@@ -62,7 +62,7 @@ int main(int argc, char **argv) {
   // ---- the engine: a smooth sine through a busy, wide cloud never clicks
   {
     GranolaAudio a;a.activate(true);
-    GranolaState st;st.playing = true;
+    GranolaState st;st.playAll(true);
     auto s = granolaFromFrames(tone(3, {220}, .7), 44100, "SINE", false);
     std::array<std::shared_ptr<const GranolaSample>, GranolaTracks> samples{};samples[0] = s;
     auto &t = st.track[0];
@@ -90,19 +90,19 @@ int main(int argc, char **argv) {
     check(rms(plain, 22050) > .05, "the 8 kHz tone sounds at its own pitch");
     check(rms(up, 22050) < rms(plain, 22050) * .05, "two octaves up, nothing folds back");
     // Stopped: the cloud stops making grains and falls silent.
-    st.playing = false; c.submit(st, samples);
+    st.playAll(false); c.submit(st, samples);
     auto after = run(c, 2);
     check(rms(after, 44100) < 1e-4, "STOP silences the cloud");
     // The REVERB send: the cloud's tail rings on after STOP.
-    st.playing = true; st.track[0].reverb = 1; st.fx.reverbDecay = 70;
+    st.playAll(true); st.track[0].reverb = 1; st.fx.reverbDecay = 70;
     GranolaAudio rv;rv.activate(true);rv.submit(st, samples);run(rv, 2);
-    st.playing = false; rv.submit(st, samples);
+    st.playAll(false); rv.submit(st, samples);
     auto tail = run(rv, 1);
     check(rms(tail, 11025) > 1e-3, "the reverb rings on after STOP");
     // The DELAY send: an echo after the cloud stops.
-    st.playing = true; st.track[0].reverb = 0; st.track[0].delay = 1; st.fx.delayFeedback = 70;
+    st.playAll(true); st.track[0].reverb = 0; st.track[0].delay = 1; st.fx.delayFeedback = 70;
     GranolaAudio d;d.activate(true);d.submit(st, samples);run(d, 2);
-    st.playing = false; d.submit(st, samples);
+    st.playAll(false); d.submit(st, samples);
     auto echo = run(d, 1);
     check(rms(echo, 11025) > 1e-3, "the delay echoes after STOP");
   }
@@ -112,7 +112,7 @@ int main(int argc, char **argv) {
     std::vector<float> noise(44100 * 4 * 2);
     uint32_t s = 7;
     for (auto &v : noise) { s = s * 1664525u + 1013904223u; v = float(int32_t(s) >> 8) / 8388608.f * .5f; }
-    GranolaState st;st.playing = true;st.root = 0;st.scale = 2;   // C MINOR
+    GranolaState st;st.playAll(true);st.root = 0;st.scale = 2;   // C MINOR
     auto smp = granolaFromFrames(noise, 44100, "NOISE", false);
     std::array<std::shared_ptr<const GranolaSample>, GranolaTracks> samples{};samples[0] = smp;
     st.track[0].value[GBody] = 1;st.track[0].ring = .8f;
@@ -137,7 +137,12 @@ int main(int argc, char **argv) {
     e.action(Action::Enter);
     check(e.inGranola() && e.page == Page::GranolaTrack && e.granola, "Enter opens GRANOLA on its track page");
     auto &g = *e.granola;
-    e.action(Action::Play);check(g.playing, "PLAY starts the clouds");
+    e.action(Action::Play);check(g.track[0].playing && !g.track[1].playing, "PLAY starts the current track only");
+    e.action(Action::ShiftDown);e.action(Action::Play);e.action(Action::ShiftUp);check(!g.anyPlaying(), "SHIFT + PLAY stops every track when any plays");
+    e.action(Action::ShiftDown);e.action(Action::Play);e.action(Action::ShiftUp);
+    { bool all = true;for (auto &tk : g.track) all &= tk.playing;check(all, "and starts them all when none does"); }
+    e.action(Action::Play);check(!g.track[0].playing && g.track[1].playing, "PLAY stops just this one");
+    e.action(Action::Play);check(g.track[0].playing, "and starts it again");
     e.action(Action::Down);e.action(Action::Down);check(g.param == GSize, "DOWN chooses the next parameter");
     float before = g.track[0].value[GSize];
     e.action(Action::Right);check(g.track[0].value[GSize] > before, "RIGHT raises it");
@@ -217,7 +222,7 @@ int main(int argc, char **argv) {
     e.action(Action::Right);e.action(Action::Enter);
     check(e.exitStage == Editor::ExitStage::Save, "YES asks whether to save");
     e.action(Action::Enter);   // NO
-    check(e.page == Page::Appliances && !e.inGranola() && e.granola && !e.granola->playing, "NO leaves, the state kept, stopped");
+    check(e.page == Page::Appliances && !e.inGranola() && e.granola && !e.granola->anyPlaying(), "NO leaves, the state kept, stopped");
   }
   // ---- sessions: everything, with LIFEBLOOD beside it
   {
@@ -274,7 +279,7 @@ int main(int argc, char **argv) {
   // ---- LIFEBLOOD fed by the six tracks
   {
     AudioStats stats;FxAudio fx(stats);GranolaAudio g;g.activate(true);
-    GranolaState st;st.playing = true;
+    GranolaState st;st.playAll(true);
     std::array<std::shared_ptr<const GranolaSample>, GranolaTracks> samples{};
     samples[2] = granolaFromFrames(tone(3, {330}, .7), 44100, "T3", false);
     g.submit(st, samples);
@@ -294,7 +299,7 @@ int main(int argc, char **argv) {
     auto s = granolaFromFrames(tone(3, {220, 5000}, .5), 44100, "TWO");
     std::array<std::shared_ptr<const GranolaSample>, GranolaTracks> samples{};samples[0] = s;
     auto highs = [&](int mode) {
-      GranolaAudio a;a.activate(true);GranolaState st;st.playing = true;st.track[0].reverb = 0;
+      GranolaAudio a;a.activate(true);GranolaState st;st.playAll(true);st.track[0].reverb = 0;
       st.track[0].filter = mode;st.track[0].cutoff = .26f;st.track[0].resonance = .2f;   // ~120 Hz
       a.submit(st, samples);auto out = run(a, 1.5);
       double hi = 0, x1 = 0;for (size_t i = 22050; i + 1 < out.size() / 2; ++i) { double x = out[i * 2]; hi += (x - x1) * (x - x1); x1 = x; }
@@ -302,15 +307,15 @@ int main(int argc, char **argv) {
     };
     check(highs(GfLowPass) < highs(GfOff) * .01, "LOW PASS at 120 Hz takes the highs away");
     check(highs(GfHighPass) > highs(GfOff) * .5, "HIGH PASS at 120 Hz keeps them");
-    GranolaAudio a;a.activate(true);GranolaState st;st.playing = true;st.track[0].reverb = 0;st.track[0].delay = 1;
-    a.submit(st, samples);auto on = run(a, 1);st.playing = false;a.submit(st, samples);auto tail = run(a, 1.2);
+    GranolaAudio a;a.activate(true);GranolaState st;st.playAll(true);st.track[0].reverb = 0;st.track[0].delay = 1;
+    a.submit(st, samples);auto on = run(a, 1);st.playAll(false);a.submit(st, samples);auto tail = run(a, 1.2);
     check(rms(tail, 0) > rms(on, 0) * .15, "a full DELAY send is clearly heard once the cloud stops");
   }
   // ---- a MATRIX route moves its destination: LFO 1 on CUTOFF changes the sound over time
   {
     auto s = granolaFromFrames(tone(3, {220, 3000}, .5), 44100, "TWO");
     std::array<std::shared_ptr<const GranolaSample>, GranolaTracks> samples{};samples[0] = s;
-    GranolaAudio a;a.activate(true);GranolaState st;st.playing = true;st.track[0].reverb = 0;
+    GranolaAudio a;a.activate(true);GranolaState st;st.playAll(true);st.track[0].reverb = 0;
     st.track[0].filter = GfLowPass;st.track[0].cutoff = .55f;st.track[0].lfo[0] = {GLfoSquare, .5f, 0};st.track[0].mod[GdCutoff][0] = 100;
     a.submit(st, samples);auto out = run(a, 4);
     auto highs = [&](size_t from, size_t to) { double hi = 0, x1 = 0; for (size_t i = from; i < to; ++i) { double x = out[i * 2]; hi += (x - x1) * (x - x1); x1 = x; } return hi; };
@@ -322,7 +327,7 @@ int main(int argc, char **argv) {
     auto s = granolaFromFrames(tone(3, {220, 330}, .8), 44100, "LOUD");
     std::array<std::shared_ptr<const GranolaSample>, GranolaTracks> samples{};samples[0] = s;
     auto level = [&](int threshold) {
-      GranolaAudio a;a.activate(true);GranolaState st;st.playing = true;st.track[0].reverb = 0;st.fx.compThreshold = threshold;st.fx.compRatio = 100;
+      GranolaAudio a;a.activate(true);GranolaState st;st.playAll(true);st.track[0].reverb = 0;st.fx.compThreshold = threshold;st.fx.compRatio = 100;
       a.submit(st, samples);return rms(run(a, 2), 44100);
     };
     const double open = level(100), squeezed = level(5);
@@ -332,7 +337,7 @@ int main(int argc, char **argv) {
   if (const char *wav = getenv("GRANOLA_WAV")) {
     std::string error;auto s = granolaLoad(wav, error);
     check(bool(s), error.c_str());
-    GranolaAudio a;a.activate(true);GranolaState st;st.playing = true;
+    GranolaAudio a;a.activate(true);GranolaState st;st.playAll(true);
     std::array<std::shared_ptr<const GranolaSample>, GranolaTracks> samples{};samples[0] = s;
     st.track[0].value[GBody] = .5f;a.submit(st, samples);
     auto out = run(a, 3);
@@ -345,7 +350,7 @@ int main(int argc, char **argv) {
     auto s = granolaFromFrames(tone(3, {220, 330, 440}, .6), 44100, "M0007 TEXTURE");
     g.track[0].name = s->name;g.track[0].peaks = s->peaks;g.track[0].seconds = s->seconds();g.track[0].path = "x";
     for (size_t i = 0; i < g.track[0].peaks.size(); ++i) g.track[0].peaks[i] *= float(.3 + .7 * std::fabs(std::sin(i * .02)));
-    g.track[2].path = "y";g.meter[0] = .5f;g.meter[2] = .3f;g.playing = true;g.keySet = true;g.root = 9;
+    g.track[2].path = "y";g.meter[0] = .5f;g.meter[2] = .3f;g.playAll(true);g.track[1].playing = false;g.keySet = true;g.root = 9;
     g.live[0] = g.track[0].value;g.live[0][GPosition] = .37f;g.live[0][GSpray] = .4f;g.head[0] = .37f;
     for (int i = 0; i < 24; ++i) g.grains[0][size_t(i)] = {float(.37 + .05 * std::sin(i * 1.3)), float(i) / 24};
     g.track[0].lfo[0] = {GLfoSine, .3f, 0};g.track[0].mod[GdSize][0] = 40;g.live[0][GSize] = .7f;

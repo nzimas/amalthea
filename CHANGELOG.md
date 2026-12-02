@@ -1,3 +1,9 @@
+## Build 93 — GRANOLA: PLAY per track, SHIFT + PLAY for all
+
+- PLAY starts and stops only the track you are on; a small triangle on a track's tab shows it is
+  playing. SHIFT + PLAY starts every track, or stops them all when any is playing.
+- Loading a session or a snapshot leaves the playing tracks as they are.
+
 ## Build 92 — GRANOLA: COMP before the DELAY and REVERB
 
 - The master compressor now works on the dry mix before the DELAY and REVERB returns, as in the

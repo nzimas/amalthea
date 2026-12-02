@@ -28,7 +28,7 @@ int main(int argc, char **argv) {
   }
   auto sample = granolaFromFrames(src, 44100, "BENCH", false);
   GranolaAudio a;a.activate(true);
-  GranolaState st;st.playing = true;
+  GranolaState st;st.playAll(true);
   std::array<std::shared_ptr<const GranolaSample>, GranolaTracks> samples{};
   uint32_t seed = 12345;
   for (int k = 0; k < GranolaTracks; ++k) {

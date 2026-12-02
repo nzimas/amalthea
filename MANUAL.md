@@ -613,7 +613,8 @@ they may start.
 
 UP / DOWN choose one of ten cells, LEFT / RIGHT change it (Shift: ten times further). Two cells hold a second
 parameter under Shift: hold Shift on BODY and it becomes TONE, on LEFT / RIGHT and in its name; hold Shift on LEVEL
-and it becomes PAN. F1 / F2 change track, Play starts and stops every cloud. Each change shows its value and its
+and it becomes PAN. F1 / F2 change track. Play starts and stops the track you are on (its tab shows a triangle while it
+plays); Shift + Play starts every track, or stops them all if any is playing. Each change shows its value and its
 bar; SHAPE's also draws the grain's envelope as it morphs.
 
 | Parameter | What it does |

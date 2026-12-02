@@ -51,6 +51,8 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
       const bool on = k == sel, filled = !g.track[size_t(k)].path.empty();
       box(x, y, w, 78, on ? accent : panel);
       centre(x, y + 8, w, std::to_string(k + 1), 48, on ? ink : filled ? bright : dim);
+      // Playing: a small triangle in the corner.
+      if (g.track[size_t(k)].playing) for (int r = 0; r < 22; ++r) box(x + 10, y + 14 + r, 1 + (r < 11 ? r : 22 - r) * 1.2f, 1, on ? ink : accent);
       float m = std::min(1.f, g.meter[size_t(k)] * 1.4f);
       if (m > .01f) box(x + 8, y + 68, (w - 16) * m, 5, on ? ink : accent);
     }
@@ -309,7 +311,7 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
       text(wx + 16, wy + 10, 600, t.name, 28, dim);
     }
     // Playing: a triangle; stopped: a square (bottom-left of the waveform).
-    if (g.playing) for (int r = 0; r < 36; ++r) box(wx + 18, wy + wh - 54 + r, 2 + (r < 18 ? r : 36 - r) * 1.3f, 1, accent);
+    if (t.playing) for (int r = 0; r < 36; ++r) box(wx + 18, wy + wh - 54 + r, 2 + (r < 18 ? r : 36 - r) * 1.3f, 1, accent);
     else box(wx + 18, wy + wh - 52, 30, 30, dim);
     {
       const std::string key = std::string(granolaRootName(g.root)) + " " + scaleName(g.scale);

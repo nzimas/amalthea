@@ -47,7 +47,8 @@ are tuned to it by ear: TUNE (semitones) and FINE (cents) in TRACK SETTINGS. X n
 | LEFT / RIGHT | Change it (SHIFT: x10). POSITION moves the playhead itself. |
 | SHIFT on BODY / LEVEL | The cell becomes TONE / PAN (its name changes); LEFT / RIGHT change that |
 | F1 / F2 | Previous / next track |
-| PLAY | Start / stop every cloud |
+| PLAY | Start / stop this track (a triangle on its tab while it plays) |
+| SHIFT + PLAY | Every track: stops them all if any plays, else starts them all |
 | X held | A new cloud for this track (LEVEL, TUNE and FINE kept) |
 | A | The LFO page (A again returns): LFOS and MATRIX tabs (F1 / F2), the die top right |
 | A held | LFOs and routes off |

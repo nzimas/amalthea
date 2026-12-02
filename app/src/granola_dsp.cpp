@@ -224,12 +224,12 @@ struct Patch {
     int filter = GfOff; float cutoff = .7f, resonance = .3f;
     std::array<GranolaLfo, GranolaLfos> lfo{};
     GranolaMatrix mod{};
+    bool playing = false;
     const GranolaSample *sample = nullptr;
     uint64_t heads = 0;
   };
   std::array<Track, GranolaTracks> track{};
   int root = 0, scale = 2;
-  bool playing = false;
   std::array<int8_t, 8> harmony{};int harmonyCount = 0;   // HARMONY's intervals for the key
   GranolaFx fx;
 };
@@ -367,7 +367,7 @@ struct GranolaAudio::Impl {
     const int frames = s ? s->frames : 0;
     // ---- the playhead: set by hand, else it travels at SCAN while playing
     if (p.heads != tr.heads) { tr.heads = p.heads; tr.head = double(p.value[GPosition]) * frames; }
-    if (patch.playing && frames > 0) {
+    if (p.playing && frames > 0) {
       tr.head += granolaScanSpeed(v[GScan]) * n;
       tr.head = std::fmod(tr.head, double(frames));
       if (tr.head < 0) tr.head += frames;
@@ -378,7 +378,7 @@ struct GranolaAudio::Impl {
     // ---- new grains (only while playing)
     const float size = granolaSizeSeconds(v[GSize]), density = granolaDensityHz(v[GDensity]);
     const float overlap = size * density, norm = 1.15f / std::sqrt(std::max(1.f, overlap));
-    if (patch.playing && s && !tr.swapping) {
+    if (p.playing && s && !tr.swapping) {
       const double interval = GranolaRate / density;
       const float spray = granolaSpraySeconds(v[GSpray]) * GranolaRate;
       const float shape = v[GShape];
@@ -412,7 +412,7 @@ struct GranolaAudio::Impl {
         auto &r = tr.recent[size_t(tr.recentAt++ % int(tr.recent.size()))];
         r.at = frames > 0 ? float(start / frames) : 0; r.age = 0;
       }
-    } else if (!patch.playing) tr.toNext = std::min(tr.toNext, 0.0);
+    } else if (!p.playing) tr.toNext = std::min(tr.toNext, 0.0);
     tr.toNext -= n;
     for (auto &r : tr.recent) r.age = std::min(1.f, r.age + float(dt) * 1.5f);
     // ---- the grains
@@ -578,7 +578,7 @@ void GranolaAudio::submit(const GranolaState &st, const std::array<std::shared_p
   for (int k = 0; k < GranolaTracks; ++k) {
     const auto &s = st.track[size_t(k)];
     auto &d = p.track[size_t(k)];
-    d.value = s.value; d.tune = s.tune; d.fine = s.fine; d.pan = s.pan; d.width = s.width; d.ring = s.ring; d.filter = s.filter; d.cutoff = s.cutoff; d.resonance = s.resonance; d.lfo = s.lfo; d.mod = s.mod;
+    d.value = s.value; d.tune = s.tune; d.fine = s.fine; d.pan = s.pan; d.width = s.width; d.ring = s.ring; d.filter = s.filter; d.cutoff = s.cutoff; d.resonance = s.resonance; d.lfo = s.lfo; d.mod = s.mod; d.playing = s.playing;
     d.delay = s.delay; d.reverb = s.reverb;
     d.sample = samples[size_t(k)].get();
     d.heads = st.heads[size_t(k)];
@@ -587,7 +587,7 @@ void GranolaAudio::submit(const GranolaState &st, const std::array<std::shared_p
   auto iv = granolaHarmonyIntervals(st.scale);
   p.harmonyCount = int(std::min<size_t>(iv.size(), p.harmony.size()));
   for (int i = 0; i < p.harmonyCount; ++i) p.harmony[size_t(i)] = int8_t(iv[size_t(i)]);
-  p.root = st.root; p.scale = st.scale; p.playing = st.playing; p.fx = st.fx;
+  p.root = st.root; p.scale = st.scale; p.fx = st.fx;
   { std::lock_guard<std::mutex> lock(m.pendingMutex); m.pending = p; m.fresh = true; }
   // A sample is freed once the audio has taken a later patch and had a moment to fade it out.
   const auto adopted = m.adopted.load(std::memory_order_acquire);

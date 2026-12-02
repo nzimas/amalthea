@@ -79,6 +79,7 @@ struct GranolaSound {
 };
 struct GranolaTrackState : GranolaSound {
   std::string path, name; // the sample (empty: none)
+  bool playing = false;   // PLAY starts and stops this track; SHIFT + PLAY every track
   double seconds = 0;
   std::vector<float> peaks;   // the waveform, 0 .. 1, a column each
 };
@@ -115,7 +116,8 @@ struct GranolaState {
   std::array<GranolaTrackState, GranolaTracks> track{};
   int root = 0, scale = 2;    // the session's key (scale numbers as the TRACKER's: 2 MINOR, 3 MAJOR)
   bool keySet = false;        // the key was chosen (by hand, or proposed by the first sample)
-  bool playing = false;
+  void playAll(bool on) { for (auto &t : track) t.playing = on; }
+  bool anyPlaying() const { for (auto &t : track) if (t.playing) return true; return false; }
   int selected = 0;           // the track shown
   int param = GPosition;      // the cell's parameter the cross changes (granolaCellParam)
   // The value popup's bar: the parameter it shows (or GranolaPanCell), for notice `shownSerial`.

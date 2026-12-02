@@ -113,7 +113,9 @@ bool loadGranola(GranolaState &g, LifebloodSession &network, const std::string &
   LifebloodSession net;
   if (std::filesystem::exists(granolaNetworkPath(root, slot)) && !loadLifeblood(net, granolaNetworkPath(root, slot), error)) return false;
   // What the session holds replaces the work; the screens' places and the shelves stay.
+  std::array<bool, GranolaTracks> playing{};for (int k = 0; k < GranolaTracks; ++k) playing[size_t(k)] = g.track[size_t(k)].playing;
   g.track = r.track;
+  for (int k = 0; k < GranolaTracks; ++k) g.track[size_t(k)].playing = playing[size_t(k)];   // loading never starts or stops a track
   for (auto &t : g.track) { t.peaks.clear(); t.seconds = 0; }
   g.root = r.root; g.scale = r.scale; g.keySet = r.keySet; g.lifeblood = r.lifeblood; g.fx = r.fx;
   g.snapshots = r.snapshots; g.stored = r.stored; g.activeSnapshot = -1;

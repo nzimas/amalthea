@@ -935,7 +935,7 @@ int main(int argc, char **argv) {
       if(granolaActive){
         granolaActive=false;granola.audition(nullptr);granolaPicked.reset();granolaQueue.clear();
         granola.setLifeblood(nullptr);effects.setSource(nullptr);effects.activate(false);granola.activate(false);
-        GranolaState stopped;if(editor.granola){stopped=*editor.granola;stopped.playing=false;}granola.submit(stopped,granolaSamples);
+        GranolaState stopped;if(editor.granola){stopped=*editor.granola;stopped.playAll(false);}granola.submit(stopped,granolaSamples);
       }
       return;
     }

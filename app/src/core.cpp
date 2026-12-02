@@ -868,7 +868,7 @@ void Editor::leaveAppliance(){
   auto net=wifi;auto netView=wifiView;auto joins=wifiJoins;auto offer=update;int charge=battery;bool plugged=charging;
   auto auditions=auditionSerial;auto performances=performanceSerial;
   *this=Editor{};project=blankProject();device=preferences;volume=output;visibleRows=rows;studio=studioState;harvest=harvestState;
-  granola=granolaState;granolaLifeblood=granolaNetwork;if(granola)granola->playing=false;
+  granola=granolaState;granolaLifeblood=granolaNetwork;if(granola)granola->playAll(false);
   bluetooth=radio;bluetoothView=radioView;bluetoothCommand=radioCommand;externalBpm=clockBpm;
   wifi=net;wifiView=netView;wifiJoins=joins;update=offer;battery=charge;charging=plugged;auditionSerial=auditions;performanceSerial=performances;
   entropy=noise;if(entropy){project.seed^=randomNext(entropy);if(!project.seed)project.seed=1;randomizeBlankPatches();}
