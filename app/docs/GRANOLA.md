@@ -45,7 +45,7 @@ are tuned to it by ear: TUNE (semitones) and FINE (cents) in TRACK SETTINGS. X n
 | --- | --- |
 | UP / DOWN | Choose a parameter |
 | LEFT / RIGHT | Change it (SHIFT: x10). POSITION moves the playhead itself. |
-| SHIFT on BODY / LEVEL | The cell becomes TONE / PAN (its name changes); LEFT / RIGHT change that |
+| SHIFT on SPRAY / BODY / LEVEL | The cell becomes WIDTH / TONE / PAN (its name changes); LEFT / RIGHT change that |
 | F1 / F2 | Previous / next track |
 | PLAY | Start / stop this track (a triangle on its tab while it plays) |
 | SHIFT + PLAY | Every track: stops them all if any plays, else starts them all |

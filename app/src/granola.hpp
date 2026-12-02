@@ -16,14 +16,15 @@ constexpr int GranolaLfos = 4;
 // their numbers.
 enum GranolaParam : int { GPosition, GScan, GSize, GDensity, GSpray, GShape, GHarmony, GBody, GTone, GLevel, GPitch, GranolaParams };
 // The track page shows ten cells (two rows of five). Two of them have a second parameter under
-// SHIFT: BODY / TONE and LEVEL / PAN (PAN is the track setting, GranolaPanCell stands for it).
-constexpr int GranolaCells = 10, GranolaPanCell = -1;
+// SHIFT: SPRAY / WIDTH, BODY / TONE and LEVEL / PAN (PAN and WIDTH are track settings; the two
+// constants stand for them).
+constexpr int GranolaCells = 10, GranolaPanCell = -1, GranolaWidthCell = -3;
 constexpr int granolaCellParam(int cell) {
   constexpr int order[GranolaCells] = {GPosition, GScan, GSize, GDensity, GSpray, GShape, GHarmony, GBody, GPitch, GLevel};
   return cell >= 0 && cell < GranolaCells ? order[cell] : GPosition;
 }
 // What a cell edits and shows with SHIFT held (`param` is the cell's own parameter).
-constexpr int granolaShifted(int param, bool shift) { return !shift ? param : param == GBody ? int(GTone) : param == GLevel ? GranolaPanCell : param; }
+constexpr int granolaShifted(int param, bool shift) { return !shift ? param : param == GBody ? int(GTone) : param == GLevel ? GranolaPanCell : param == GSpray ? GranolaWidthCell : param; }
 int granolaPitchSemitones(float value);   // PITCH: -24 .. 24 semitones, 0 at the centre
 constexpr float granolaPitchStep = 1.f / 48;
 const char *granolaParamName(int);
@@ -120,7 +121,7 @@ struct GranolaState {
   bool anyPlaying() const { for (auto &t : track) if (t.playing) return true; return false; }
   int selected = 0;           // the track shown
   int param = GPosition;      // the cell's parameter the cross changes (granolaCellParam)
-  // The value popup's bar: the parameter it shows (or GranolaPanCell), for notice `shownSerial`.
+  // The value popup's bar: the parameter it shows (or GranolaPanCell, GranolaWidthCell), for notice `shownSerial`.
   int shown = -2;uint64_t shownSerial = 0;
   int setting = GsSample;     // TRACK SETTINGS' row
   // The LFO page (A): tab 0 LFOS (rows: an LFO's SHAPE, RATE, PHASE, four times), tab 1 MATRIX

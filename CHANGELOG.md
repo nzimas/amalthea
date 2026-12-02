@@ -1,3 +1,8 @@
+## Build 94 — GRANOLA: WIDTH under SHIFT on SPRAY
+
+- Holding SHIFT on SPRAY turns the cell into WIDTH, how far the grains spread across the stereo image
+  (the TRACK SETTINGS' WIDTH): a span grows out from the centre as it widens, MONO at 0.
+
 ## Build 93 — GRANOLA: PLAY per track, SHIFT + PLAY for all
 
 - PLAY starts and stops only the track you are on; a small triangle on a track's tab shows it is

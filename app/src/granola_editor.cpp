@@ -253,6 +253,12 @@ void Editor::granolaAction(Action a) {
     const int dir = a == Action::Right ? 1 : -1;
     const int edited = granolaShifted(g.param, shift);
     auto show = [&](int p, const std::string &name, const std::string &value) { say(name, value); g.shown = p; g.shownSerial = noticeSerial; };
+    if (edited == GranolaWidthCell) {   // SHIFT on SPRAY: the cloud's stereo WIDTH
+      t.width = std::clamp(std::round((t.width + dir * .02f) * 50) / 50, 0.f, 1.f);
+      changed();
+      show(GranolaWidthCell, "WIDTH", t.width < .01f ? "MONO" : std::to_string(int(std::lround(t.width * 100))) + "%");
+      return;
+    }
     if (edited == GranolaPanCell) {   // SHIFT on LEVEL: the track's PAN
       t.pan = std::clamp(std::round((t.pan + dir * .02f) * 50) / 50, -1.f, 1.f);
       changed();

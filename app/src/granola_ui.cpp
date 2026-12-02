@@ -330,6 +330,15 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
         const int p = on ? granolaShifted(own, e.shift) : own;
         box(x, y, w, h, on ? 0x2a2214 : panel);
         if (on) frame(x, y, w, h, 5, accent);
+        if (p == GranolaWidthCell) {   // the spread: a span growing out from the centre
+          text(x + 12, y + 10, w - 24, "WIDTH", 28, accent);
+          const int bx = x + 12, by = y + 64, bw = w - 24, bh = 22;
+          box(bx, by, bw, bh, line);
+          box(bx + bw / 2 - std::max(2.f, t.width * bw / 2), by, std::max(4.f, t.width * bw), bh, accent);
+          box(bx + bw / 2 - 1, by - 6, 3, bh + 12, dim);
+          text(x + 12, y + 96, w - 24, t.width < .01f ? "MONO" : std::to_string(int(std::lround(t.width * 100))) + "%", 28, bright);
+          continue;
+        }
         if (p == GranolaPanCell) {
           text(x + 12, y + 10, w - 24, "PAN", 28, accent);
           const int bx = x + 12, by = y + 64, bw = w - 24, bh = 22;
@@ -371,13 +380,14 @@ popups:
     const bool bar = detail && e.page == Page::GranolaTrack && g.shownSerial == e.noticeSerial && g.shown != -2;
     if (bar) {
       const int p = g.shown;
-      const float v = p == GranolaPanCell ? (t.pan + 1) / 2 : t.value[size_t(p)];
+      const float v = p == GranolaPanCell ? (t.pan + 1) / 2 : p == GranolaWidthCell ? t.width : t.value[size_t(p)];
       const bool centred = p == GranolaPanCell || p == GTone || p == GScan || p == GPitch;
       text(60, y + 24, 900, e.notice, 40, dim);
       text(60, y + 74, p == GShape ? 560 : 900, e.noticeDetail, 96, bright);
       const int bx = 60, by = y + 210, bw = 904, bh = 34;
       box(bx, by, bw, bh, line);
-      if (centred) { box(bx + bw / 2 + std::min(0.f, (v - .5f) * bw), by, std::max(6.f, std::fabs(v - .5f) * bw), bh, accent); box(bx + bw / 2 - 2, by - 8, 4, bh + 16, dim); }
+      if (p == GranolaWidthCell) { box(bx + bw / 2 - std::max(3.f, v * bw / 2), by, std::max(6.f, v * bw), bh, accent); box(bx + bw / 2 - 2, by - 8, 4, bh + 16, dim); }
+      else if (centred) { box(bx + bw / 2 + std::min(0.f, (v - .5f) * bw), by, std::max(6.f, std::fabs(v - .5f) * bw), bh, accent); box(bx + bw / 2 - 2, by - 8, 4, bh + 16, dim); }
       else box(bx, by, std::max(6.f, v * bw), bh, accent);
       if (p == GPitch) for (int s = -24; s <= 24; s += 12) box(bx + bw / 2 + s * bw / 48 - 1, by + bh, 3, 10, dim);   // octaves
       if (p == GShape) {

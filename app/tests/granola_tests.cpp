@@ -147,6 +147,10 @@ int main(int argc, char **argv) {
     float before = g.track[0].value[GSize];
     e.action(Action::Right);check(g.track[0].value[GSize] > before, "RIGHT raises it");
     // BODY / TONE and LEVEL / PAN share a cell: SHIFT edits the second one. PITCH steps semitones.
+    while (g.param != GSpray) e.action(Action::Down);
+    { float spray = g.track[0].value[GSpray], width = g.track[0].width;
+      e.action(Action::ShiftDown);e.action(Action::Right);e.action(Action::ShiftUp);
+      check(g.track[0].width > width && g.track[0].value[GSpray] == spray && e.notice == "WIDTH" && g.shown == GranolaWidthCell, "SHIFT on SPRAY widens the cloud"); }
     while (g.param != GBody) e.action(Action::Down);
     { float body = g.track[0].value[GBody], tone = g.track[0].value[GTone];
       e.action(Action::ShiftDown);e.action(Action::Left);e.action(Action::ShiftUp);
@@ -359,7 +363,7 @@ int main(int argc, char **argv) {
     shot("track");
     e.notice = "SIZE";e.noticeDetail = "120 MS";e.noticeDetailSerial = ++e.noticeSerial;shot("popup");e.notice.clear();
     g.param = GShape;e.action(Action::Right);shot("popup-shape");e.notice.clear();
-    g.param = GLevel;e.shift = true;shot("track-pan");e.shift = false;
+    g.param = GLevel;e.shift = true;shot("track-pan");g.param = GSpray;shot("track-width");e.shift = false;
     { uint32_t seed = 77;granolaRandomizeLfos(g.track[0], seed);g.lfoNow[0] = {.6f, -.3f, .9f, 0};
       e.page = Page::GranolaLfo;g.lfoTab = 0;g.lfoRow = 4;shot("lfos");
       g.lfoTab = 1;g.lfoRow = GdCutoff;g.lfoColumn = 1;g.lfoEdit = true;shot("matrix");g.lfoEdit = false;g.lfoRow = -1;shot("matrix-die"); }
