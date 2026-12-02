@@ -50,18 +50,69 @@ are tuned to it by ear: TUNE (semitones) and FINE (cents) in TRACK SETTINGS. X n
 | PLAY | Start / stop this track (a triangle on its tab while it plays) |
 | SHIFT + PLAY | Every track: stops them all if any plays, else starts them all |
 | X held | A new cloud for this track (LEVEL, TUNE and FINE kept) |
+| SHIFT + X held | (SYNTH) A new sound, from any recipe, and a new line; the cloud kept |
 | A | The LFO page (A again returns): LFOS and MATRIX tabs (F1 / F2), the die top right |
 | A held | LFOs and routes off |
-| B | TRACK SETTINGS: SAMPLE, TUNE, FINE, PAN, WIDTH, RING, FILTER (OFF, LOW PASS, HIGH PASS, BAND PASS, NOTCH), CUTOFF (20 Hz to 20 kHz), RESONANCE, DELAY and REVERB sends |
+| B | TRACK SETTINGS: SOURCE (SAMPLE / SYNTH), SAMPLE (the picker) or SYNTH (its page), TUNE, FINE, PAN, WIDTH, RING, FILTER (OFF, LOW PASS, HIGH PASS, BAND PASS, NOTCH), CUTOFF (20 Hz to 20 kHz), RESONANCE, DELAY and REVERB sends |
 | Y | LIFEBLOOD over the six tracks |
 | Bottom-middle | SNAPSHOTS: the cross picks a slot, a tap loads, a hold stores |
 | SHIFT + bottom-middle | SESSIONS: a tap loads, a hold saves; ENTER opens the SESSION SETTINGS |
 | FUNC then SHIFT | Leave, with the save prompt |
 
 The banks work as in the TRACKER and LIFEBLOOD. SESSION SETTINGS has four tabs (F1 / F2): KEY
-(ROOT, SCALE), DELAY (TIME, FEEDBACK, TONE, LEVEL), REVERB (DECAY, PREDELAY, WIDTH, LOW, HIGH,
+(ROOT, SCALE, TEMPO: the SYNTH lines' tempo), DELAY (TIME, FEEDBACK, TONE, LEVEL), REVERB (DECAY, PREDELAY, WIDTH, LOW, HIGH,
 LEVEL) and COMP (THRESHOLD, RATIO, ATTACK, RELEASE: the TRACKER's compressor, on the dry mix
 before the DELAY and REVERB returns, as in the TRACKER; THRESHOLD 100 % barely touches it).
+
+## SYNTH
+
+A track's SOURCE (TRACK SETTINGS, first row) is SAMPLE or SYNTH. A SYNTH track plays a melodic line
+through a hybrid synthesizer, renders it (one to four bars at the session's TEMPO, in its key) into
+the buffer the grains read, and granulates it like any sample: the line is never heard straight,
+only through the cloud. The track page draws the line as a step sequence where the waveform was
+(beats and bars, each note a block at its pitch, the sound's contour faint behind), with the
+playhead, the spray and the grains over it as usual. A track switched back to SAMPLE plays its
+sample again; its SYNTH is kept for a return.
+
+**The hybrid** (`granola_synth.h`, in `engine_bigorna.c`): Bigorna's 4-OP and HIVE, each kept to
+what only it does, through one shared voice:
+
+| Section | Parameters | From |
+| --- | --- | --- |
+| 4-OP | ALGO (the eight), RATIO A, RATIO B (B1 : B2), HARM, INHARM (4-OP's DETUNE: A and B2 pulled off their ratios), FEEDBACK, MOD A, MOD B, MOD DECAY (A's; B's keeps its distance), X / Y | The core: its carriers are the voice's pitch and body |
+| HIVE | WAVE, SPREAD, ANIMATE, NOISE | The swarm of six, without HIVE's main oscillator (4-OP's carriers are the core) |
+| BLEND | 4-OP alone to HIVE alone, equal power | Between the two |
+| VOICE | CUTOFF, RESONANCE, FILTER ENV, ATTACK, DECAY, SUSTAIN, RELEASE, DRIVE | Bigorna's FLTR / AMP / drive chain, once for both |
+
+There is one detune (HIVE's SPREAD), one tone shaper (the shared filter), one envelope (the
+shared AMP); the tests prove the independence (SPREAD changes nothing with BLEND all 4-OP,
+FEEDBACK nothing with BLEND all HIVE). What the page does not show (ratio C, the operator envelopes'
+shapes, the swarm's octave, the filter machine, LFOs) the recipe draws, from the seed, every time.
+
+**Recipes** (33): keys and plucks (GLASS HIVE, DX KEYS, TINE, MALLET, KALIMBA, TOY PIANO, HARP,
+COMB HARP, SITAR), winds and voices (REED, FLUTE BREATH, FM CHOIR, VOX, ORGAN, TAPE KEYS), pads
+(STRING HIVE, CRYSTAL PAD, BRASS FOG, SUPERSAW, DARK MATTER, STATIC CHOIR, SUB DRONE), bass and
+leads (SWARM BASS, ACID HIVE, SYNC LEAD) and metals and noise (GAMELAN, RUST BELL, METAL RAIN,
+HORNET FM, FEEDBACK STORM, SIREN, GLASS SHARDS, WIRE). Each has its register.
+
+**The line** (`granola_line.cpp`): VASCULAR's melody controller, ported. A rhythm engine (EUCLID,
+STREAM, CLAVE, AUTOMATON, THUE-MORSE, GOLDEN, BROKEN) lays onsets, a pitch engine (WEAVE, MARKOV,
+L-SYSTEM, WALK, RECAMAN, FIBONACCI, LORENZ, AUTOMATON) walks scale degrees, a phrase plan restates,
+answers or leaves the first bar, and the voicing sets lengths (LEGATO), dynamics (ACCENT), swing and
+a cadence home. DENSITY, COMPLEXITY (triplets, ratchets, a 3- or 5-beat cycle against the bar),
+RANGE (one to three octaves), LEAP, FORM, BARS and OCTAVE as in VASCULAR. What rings on past the
+last bar comes round to the start, so the buffer loops as the line does.
+
+**The SYNTH page** (B, SOURCE SYNTH, then ENTER on SYNTH): SOUND and LINE tabs (F1 / F2). UP / DOWN
+move through the cells (SHIFT: a row), LEFT / RIGHT change one (SHIFT: further; RATIO B: B1 with
+SHIFT, B2 without). RECIPE: LEFT / RIGHT step through the recipes (the same seed); ENTER draws the
+recipe again from a new seed. On LINE, ENTER keeps the design and draws a new seed. X held: a new
+sound in the recipe (SOUND) or a new line (LINE). Every change renders again a moment later, on its
+own thread (tens of milliseconds on a laptop).
+
+Sessions keep the SOURCE, the recipe, both seeds, every parameter, the line's design and the TEMPO
+(format 5; older sessions load as SAMPLE tracks at 100 BPM). Snapshots hold the cloud, as before,
+not the source.
 
 ## Snapshots and sessions
 

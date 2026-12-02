@@ -4,7 +4,11 @@
 //   X held       new values for the track's cloud.
 //   A            the LFO page: LFOS (four LFOs: SHAPE, RATE, PHASE) and MATRIX (destinations x LFOs),
 //                F1 / F2 between them; the die (top right) rolls both. A again returns; held, clears.
-//   B            TRACK SETTINGS (SAMPLE opens the picker); B again returns.
+//   SHIFT + X held  (SYNTH) a new sound and a new line: any recipe, new seeds.
+//   B            TRACK SETTINGS: SOURCE (SAMPLE / SYNTH), then SAMPLE (the picker) or SYNTH (its page:
+//                SOUND, the recipe and the hybrid's parameters, and LINE, VASCULAR's melody; F1 / F2
+//                between them; ENTER on RECIPE or on a LINE cell draws a new seed; X held: a new sound
+//                or a new line). B again returns.
 //   Y            LIFEBLOOD with the six tracks as its inputs; BACK (L2) returns to the track.
 //   Bottom-middle  SNAPSHOTS (tap loads, hold stores); SHIFT + bottom-middle SESSIONS (tap loads,
 //                hold saves, ENTER: SESSION SETTINGS: KEY, DELAY, REVERB).
@@ -12,6 +16,7 @@
 #include "granola.hpp"
 #include "lifeblood.hpp"
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 namespace amalthea {
 
@@ -40,6 +45,12 @@ void Editor::granolaAction(Action a) {
   auto say = [&](const std::string &name, const std::string &value) { notice = name; noticeDetail = value; noticeMs = 900; noticeDetailSerial = ++noticeSerial; };
   auto plain = [&](const std::string &text, int ms = 1300) { notice = text; noticeDetail.clear(); noticeMs = ms; ++noticeSerial; };
   auto changed = [&] { ++g.revision; revision++; };
+  auto fresh = [&](uint32_t salt) {
+    uint32_t seed = project.seed ^ uint32_t(g.revision * 0x9e3779b9u) ^ uint32_t((g.selected + 1) * salt);
+    if (entropy) seed ^= randomNext(entropy);
+    return seed ? seed : 1u;
+  };
+  auto resynth = [&] { t.name = granolaSynthRecipeName(t.syn.recipe); ++t.synthSerial; changed(); };
   auto toTrack = [&] {
     if (page == Page::GranolaPicker && !g.auditionPath.empty()) { g.auditionPath.clear(); ++g.audition; }
     page = Page::GranolaTrack;
@@ -66,7 +77,7 @@ void Editor::granolaAction(Action a) {
     page = Page::LifebloodField; lbVertex = LifebloodTrackBase;
     return;
   }
-  if ((a == Action::PrevTrack || a == Action::NextTrack) && page != Page::GranolaSessionSettings && page != Page::GranolaLfo) {
+  if ((a == Action::PrevTrack || a == Action::NextTrack) && page != Page::GranolaSessionSettings && page != Page::GranolaLfo && page != Page::GranolaSynth) {
     if (page == Page::GranolaPicker || page == Page::GranolaSnapshots || page == Page::GranolaSessions) return;
     g.selected = (g.selected + (a == Action::NextTrack ? 1 : GranolaTracks - 1)) % GranolaTracks;
     say("TRACK " + std::to_string(g.selected + 1), g.track[size_t(g.selected)].name.empty() ? "EMPTY" : g.track[size_t(g.selected)].name);
@@ -195,6 +206,46 @@ void Editor::granolaAction(Action a) {
     }
     changed(); return;
   }
+  // ---- SHIFT + X held, anywhere on a SYNTH track: a new sound (any recipe) and a new line
+  if (a == Action::RandomizeColumn && shift && t.synth && (page == Page::GranolaTrack || page == Page::GranolaSynth || page == Page::GranolaSettings)) {
+    granolaDrawSynthSound(t.syn, -1, fresh(2654435761u));
+    granolaDrawSynthLine(t.syn, fresh(40503u));
+    resynth();
+    plain("NEW SYNTH", 900);
+    return;
+  }
+  // ---- the SYNTH page: SOUND and LINE
+  if (page == Page::GranolaSynth) {
+    const bool line = g.synthTab == 1;
+    const int cells = line ? GranolaLineFields : GranolaSoundCells;
+    if (a == Action::Cancel || a == Action::TrackSettings) { page = Page::GranolaSettings; return; }
+    if (a == Action::PrevTrack || a == Action::NextTrack) { g.synthTab = 1 - g.synthTab; g.synthCell = std::min(g.synthCell, (g.synthTab ? GranolaLineFields : GranolaSoundCells) - 1); revision++; return; }
+    if (a == Action::Up || a == Action::Down) {   // SHIFT: a row (five cells) at a time
+      const int step = shift ? 5 : 1;
+      g.synthCell = (g.synthCell + (a == Action::Down ? step : cells - step % cells)) % cells;
+      revision++; return;
+    }
+    if (a == Action::RandomizeColumn || (a == Action::Enter && (line || g.synthCell == 0))) {
+      // X held: a new sound in the recipe, or a new line. ENTER on RECIPE: the recipe's sound from a new
+      // seed; on a LINE cell: the same design from a new seed.
+      if (!line) { granolaDrawSynthSound(t.syn, t.syn.recipe, fresh(2654435761u)); plain(a == Action::Enter ? "NEW " + granolaSynthRecipeName(t.syn.recipe) : "NEW SOUND", 900); }
+      else if (a == Action::Enter) { t.syn.lineSeed = fresh(40503u); plain("NEW SEED", 800); }
+      else { granolaDrawSynthLine(t.syn, fresh(40503u)); plain("NEW LINE", 900); }
+      resynth();
+      return;
+    }
+    if (a != Action::Left && a != Action::Right) return;
+    const int d = a == Action::Right ? 1 : -1;
+    if (line) {
+      granolaLineFieldStep(t.syn.line, g.synthCell, d, shift);
+      say(granolaLineFieldName(g.synthCell), granolaLineFieldValue(t.syn.line, g.synthCell));
+    } else {
+      granolaSoundCellStep(t.syn, g.synthCell, d, shift);
+      say(granolaSoundCellName(g.synthCell), granolaSoundCellValue(t.syn, g.synthCell));
+    }
+    resynth();
+    return;
+  }
   // ---- TRACK SETTINGS (B)
   if (a == Action::TrackSettings) {
     if (page == Page::GranolaSettings) toTrack(); else { page = Page::GranolaSettings; }
@@ -204,6 +255,25 @@ void Editor::granolaAction(Action a) {
     if (a == Action::Cancel) { toTrack(); return; }
     if (a == Action::Up) { g.setting = (g.setting + GranolaSettings - 1) % GranolaSettings; return; }
     if (a == Action::Down) { g.setting = (g.setting + 1) % GranolaSettings; return; }
+    if (g.setting == GsSource) {   // SAMPLE or SYNTH (a SYNTH never drawn is drawn now)
+      if (a != Action::Left && a != Action::Right && a != Action::Enter) return;
+      t.synth = !t.synth;
+      if (t.synth) {
+        if (!t.syn.seed) { granolaDrawSynthSound(t.syn, -1, fresh(2654435761u)); granolaDrawSynthLine(t.syn, fresh(40503u)); }
+        resynth();
+      } else {
+        t.name.clear();
+        if (!t.path.empty()) { auto n = t.path.substr(t.path.find_last_of('/') + 1); n = n.substr(0, n.find_last_of('.')); for (auto &ch : n) ch = char(std::toupper((unsigned char)ch)); t.name = n; }
+        t.steps.clear(); t.stepTicks = 0;
+        changed();
+      }
+      say("SOURCE", t.synth ? "SYNTH" : "SAMPLE");
+      return;
+    }
+    if (g.setting == GsSample && t.synth) {
+      if (a == Action::Enter || a == Action::Right) { page = Page::GranolaSynth; revision++; }
+      return;
+    }
     if (g.setting == GsSample) {
       if (a == Action::Enter || a == Action::Right) {
         page = Page::GranolaPicker; ++g.browse;

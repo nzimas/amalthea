@@ -633,7 +633,8 @@ bar; SHAPE's also draws the grain's envelope as it morphs.
 | LEVEL | The track's level |
 | PAN (Shift on LEVEL) | The track's place left to right |
 
-- **Hold X:** a new cloud for the track (LEVEL, TUNE and FINE are kept).
+- **Hold X:** a new cloud for the track (LEVEL, TUNE and FINE are kept). **Shift + hold X** on a SYNTH track: a
+  new sound, from any recipe, and a new line.
 - **A:** the LFO page; A again returns. **Hold A:** every LFO and route off. Two tabs, F1 / F2 between them:
   - **LFOS:** four LFOs, each with its picture, SHAPE (OFF, SINE, TRIANGLE, RAMP UP, RAMP DOWN, SQUARE, STEPS,
     DRIFT), RATE (0.03 to 4.5 Hz) and PHASE. Up / Down through the rows, Left / Right change them.
@@ -642,11 +643,35 @@ bar; SHAPE's also draws the grain's envelope as it morphs.
     parameters, PAN, WIDTH, CUTOFF, RESONANCE and the DELAY and REVERB sends (never LEVEL or PITCH).
   - **The die** (top right, Up from the first row, then Enter; or hold X) rolls both tabs at once.
   A bar an LFO moves has a bright marker riding on it.
-- **B:** TRACK SETTINGS: SAMPLE, TUNE (semitones), FINE (cents), PAN, WIDTH, RING (the strings' decay),
+- **B:** TRACK SETTINGS: SOURCE (SAMPLE or SYNTH, below), SAMPLE (or SYNTH), TUNE (semitones), FINE (cents), PAN, WIDTH, RING (the strings' decay),
   FILTER (OFF, LOW PASS, HIGH PASS, BAND PASS, NOTCH) with its CUTOFF and RESONANCE, and the DELAY and REVERB sends. Enter on SAMPLE opens the picker: left / right change
   folder, up / down move through the samples, each heard as soon as the cursor rests on it; Enter keeps it.
   Any folder of WAV files under `AMALTHEA/SAMPLES` on the card is a folder here. A sample keeps its first 40 s.
 - **Y:** LIFEBLOOD over the six tracks, as a plug-in (below).
+
+### SYNTH
+
+Set a track's SOURCE to SYNTH and it plays a melody through a hybrid synthesizer instead of a sample. The melody
+is never heard straight: it is recorded into the track and the grains play it, like any sample. Where the
+waveform was, the track page shows the melody as a step sequence (each note a block at its pitch), with the
+playhead and the grains over it.
+
+The synthesizer joins two of Amalthea's engines, each kept to what only it does: 4-OP's four operators (ALGO,
+RATIO A, RATIO B, HARM, INHARM, FEEDBACK, MOD A, MOD B, MOD DECAY, X / Y) and HIVE's swarm of six oscillators
+(WAVE, SPREAD, ANIMATE, NOISE), with BLEND between them, then one shared filter, envelope and drive (CUTOFF,
+RESONANCE, FILTER ENV, ATTACK, DECAY, SUSTAIN, RELEASE, DRIVE). 33 recipes cover keys, plucks, winds, voices,
+pads, bass, leads, metals and noise.
+
+The melodies come from VASCULAR: a pitch engine (WEAVE, MARKOV, L-SYSTEM, WALK, RECAMAN, FIBONACCI, LORENZ,
+AUTOMATON) and a rhythm engine (EUCLID, STREAM, CLAVE, AUTOMATON, THUE-MORSE, GOLDEN, BROKEN), with DENSITY,
+COMPLEXITY, RANGE, LEAP, FORM, ACCENT, LEGATO, SWING, one to four BARS and OCTAVE. They follow the session's key
+and its TEMPO.
+
+Enter on the SYNTH row opens its page. F1 / F2 switch between SOUND and LINE; Up / Down move through the cells
+(Shift: a row at a time), Left / Right change them. On RECIPE, Left / Right step through the recipes and Enter
+draws the recipe again; on LINE, Enter draws a new melody of the same design. Hold X on the page for a new sound
+or a new melody. Every change is heard a moment later. Switch the SOURCE back to SAMPLE and the track plays its
+sample again; the synth is kept for later.
 
 ### Key
 
@@ -661,7 +686,7 @@ As in the Tracker and LIFEBLOOD:
 - **Bank:** SNAPSHOTS. The cross chooses one of 32; a tap loads it, a hold stores it. A snapshot holds every
   track's sound, not the samples or the key.
 - **Shift + Bank:** SESSIONS. A tap loads, a hold saves. Enter opens the SESSION SETTINGS: KEY (ROOT,
-  SCALE), DELAY (TIME, FEEDBACK, TONE, LEVEL), REVERB (DECAY, PREDELAY, WIDTH, LOW, HIGH, LEVEL) and
+  SCALE, TEMPO), DELAY (TIME, FEEDBACK, TONE, LEVEL), REVERB (DECAY, PREDELAY, WIDTH, LOW, HIGH, LEVEL) and
   COMP (THRESHOLD, RATIO, ATTACK, RELEASE: the TRACKER's compressor, on the mix before the DELAY and REVERB); F1 / F2 move
   between them.
 

@@ -116,3 +116,539 @@ static void init_drum(void){fdf_init();}
 const eng_t ENG_FMDRUM={.name="FM DRUM",.desc="FM DRUM MACHINE",.v_size=sizeof(voice_t),.ck_size=sizeof(patch_t),.init=init_drum,.cook=cook_drum,.reset=reset,.on=on,.off=off,.render=render};
 const char *amalthea_bigorna_family(int hive,uint32_t seed){if(seed&&(seed&3u)>=2u)return DISCOVERY_NAMES[(seed>>2)%8];sound_t s;gen_sound(&s,hive?ENG_SWM:ENG_FMT,-1,-1,seed);return family_name(&s);}
 const char *amalthea_bigorna_drum_family(uint32_t seed){sound_t s;gen_sound(&s,ENG_FMD,-1,-1,seed?seed:1u);return family_name(&s);}
+
+/* ======================================================================== GRANOLA's SYNTH: 4-OP + HIVE ===
+ * (granola_synth.h) Two sounds drawn together by a hybrid recipe: `fm`, a 4-OP sound that carries the voice's
+ * FLTR, AMP and drive (the one chain both engines go through), and `sw`, whose SYN page is HIVE's swarm alone (its
+ * main oscillator off: 4-OP's carriers are the core). BLEND crossfades the two before the chain. 4-OP's DETUNE is
+ * INHARM here (A and B2 pulled off their ratios: a timbre, not a spread); the spread is HIVE's. */
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include "granola_synth.h"
+typedef struct { const char *name; uint8_t fmach; int8_t oct; void (*fn)(sound_t *f, sound_t *w, int32_t *blend, gctx_t *g); } hy_recipe_t;
+static void hy_fm(sound_t *f, int32_t algo, int32_t ratc, int32_t rata, int32_t ratb)
+{
+    fm_base(f);
+    SY(f, FT_ALGO, algo); SY(f, FT_RATC, ratc); SY(f, FT_RATA, rata); SY(f, FT_RATB, ratb); SY(f, FT_DTUN, 0);
+}
+static void hy_mod(sound_t *f, int32_t alev, int32_t adec, int32_t aend, int32_t blev, int32_t bdec, int32_t bend)
+{
+    SY(f, FT_ALEV, alev); SY(f, FT_ADEC, adec); SY(f, FT_AEND, aend);
+    SY(f, FT_BLEV, blev); SY(f, FT_BDEC, bdec); SY(f, FT_BEND, bend);
+}
+static void hy_sw(sound_t *w, int32_t wave, int32_t det, int32_t anim, int32_t nmod, int32_t semis)
+{
+    sw_base(w);
+    SY(w, SW_TUNE, 64 + semis); SY(w, SW_SWRM, wave); SY(w, SW_DET, det); SY(w, SW_MIX, 127);
+    SY(w, SW_MOCT, 2); SY(w, SW_MAIN, 0); SY(w, SW_ANIM, anim); SY(w, SW_NMOD, nmod);
+}
+#define HY(nm) static void nm(sound_t *f, sound_t *w, int32_t *b, gctx_t *g)
+/* ---- keys, mallets, plucks */
+HY(hy_glass_hive){
+    hy_fm(f, PICK(g, 0, 2, 6), RC_ONE, PICK(g, 13, 17, 21, 25), RATB(RI(g, 4, 8), RI(g, 4, 12)));
+    hy_mod(f, RI(g, 55, 90), RI(g, 55, 90), RI(g, 0, 15), RI(g, 40, 75), RI(g, 50, 85), 0);
+    SY(f, FT_DTUN, RI(g, 5, 30));
+    hy_sw(w, RI(g, 0, 30), RI(g, 15, 40), RI(g, 15, 45), 0, 12);
+    *b = RI(g, 25, 50);
+    amp_adsr(f, 0, RI(g, 60, 85), 0, RI(g, 45, 60));
+    filt(f, SH_LP, RI(g, 88, 115), RI(g, 0, 25), 0, 0, 64, 0, 64, 40);
+}
+HY(hy_dx_keys){
+    hy_fm(f, PICK(g, 0, 5), RC_ONE, PICK(g, 3, 3, 7), RATB(RC_ONE, PICK(g, 10, 12, 13)));
+    hy_mod(f, RI(g, 40, 70), RI(g, 45, 70), RI(g, 5, 25), RI(g, 50, 85), RI(g, 25, 45), 0);
+    SY(f, FT_FDBK, RI(g, 0, 30)); SY(f, FT_DTUN, RI(g, 0, 20));
+    hy_sw(w, RI(g, 0, 20), RI(g, 10, 30), RI(g, 20, 50), 0, 0);
+    *b = RI(g, 10, 30);
+    amp_adsr(f, 0, RI(g, 55, 80), RI(g, 20, 50), RI(g, 35, 50));
+    filt(f, SH_LP, RI(g, 80, 105), RI(g, 0, 20), RI(g, 5, 15), 0, RI(g, 40, 60), 0, 50, 50);
+    sends(f, 0, 0, RI(g, 20, 50));
+}
+HY(hy_tine){
+    hy_fm(f, 2, RC_ONE, PICK(g, 25, 27, 29), RATB(RC_ONE, RC_TWO));
+    hy_mod(f, RI(g, 70, 100), RI(g, 25, 40), 0, RI(g, 30, 55), RI(g, 50, 70), RI(g, 0, 20));
+    hy_sw(w, RI(g, 0, 15), RI(g, 5, 20), RI(g, 10, 30), 0, 0);
+    *b = RI(g, 5, 20);
+    amp_adsr(f, 0, RI(g, 62, 82), RI(g, 0, 30), RI(g, 38, 52));
+    filt(f, SH_LP, RI(g, 85, 110), RI(g, 5, 20), 0, 0, 64, 0, 64, 60);
+}
+HY(hy_mallet){
+    hy_fm(f, PICK(g, 0, 1), RC_ONE, PICK(g, 15, 23, 31), RATB(RC_ONE, RC_THREE));
+    hy_mod(f, RI(g, 50, 85), RI(g, 15, 30), 0, RI(g, 20, 50), RI(g, 20, 35), 0);
+    hy_sw(w, RI(g, 0, 10), RI(g, 0, 15), RI(g, 0, 20), 0, 0);
+    *b = RI(g, 0, 12);
+    amp_adsr(f, 0, RI(g, 45, 62), 0, RI(g, 30, 45));
+    filt(f, SH_LP, RI(g, 78, 100), RI(g, 10, 30), RI(g, 5, 18), 0, RI(g, 25, 40), 0, 30, 70);
+}
+HY(hy_kalimba){
+    hy_fm(f, 0, RC_ONE, PICK(g, 13, 14, 17), RATB(RI(g, 5, 9), RI(g, 4, 10)));
+    hy_mod(f, RI(g, 60, 95), RI(g, 12, 26), 0, RI(g, 40, 70), RI(g, 10, 24), 0);
+    SY(f, FT_DTUN, RI(g, 20, 60));
+    hy_sw(w, RI(g, 10, 40), RI(g, 0, 15), 0, 0, 12);
+    *b = RI(g, 0, 15);
+    amp_adsr(f, 0, RI(g, 40, 58), 0, RI(g, 30, 44));
+    filt(f, SH_LP, RI(g, 85, 112), RI(g, 0, 20), 0, 0, 64, 0, 64, 60);
+}
+HY(hy_toy_piano){
+    hy_fm(f, PICK(g, 3, 4), RC_ONE, PICK(g, 9, 13, 18), RATB(RI(g, 4, 9), RI(g, 5, 13)));
+    hy_mod(f, RI(g, 60, 90), RI(g, 20, 38), RI(g, 0, 10), RI(g, 50, 80), RI(g, 15, 30), 0);
+    SY(f, FT_DTUN, RI(g, 50, 100)); SY(f, FT_FDBK, RI(g, 10, 50));
+    hy_sw(w, RI(g, 40, 90), RI(g, 20, 45), RI(g, 10, 40), 0, 12);
+    *b = RI(g, 10, 30);
+    amp_adsr(f, 0, RI(g, 45, 65), 0, RI(g, 32, 48));
+    filt(f, SH_HP, RI(g, 30, 55), RI(g, 10, 30), 0, 0, 64, 0, 64, 0);
+}
+HY(hy_harp){
+    hy_fm(f, PICK(g, 1, 6), RC_ONE, PICK(g, 3, 7), RATB(RC_ONE, RC_TWO));
+    hy_mod(f, RI(g, 35, 65), RI(g, 25, 45), 0, RI(g, 25, 55), RI(g, 25, 40), 0);
+    SY(f, FT_FDBK, RI(g, 20, 55));
+    hy_sw(w, RI(g, 40, 100), RI(g, 15, 35), RI(g, 10, 30), 0, 0);
+    *b = RI(g, 25, 45);
+    amp_adsr(f, 0, RI(g, 52, 70), 0, RI(g, 40, 55));
+    filt(f, SH_LP, RI(g, 60, 82), RI(g, 15, 40), RI(g, 18, 34), 0, RI(g, 30, 50), 0, 40, 70);
+}
+HY(hy_comb_harp){
+    hy_fm(f, PICK(g, 0, 3), RC_ONE, PICK(g, 7, 11), RATB(RC_TWO, RC_THREE));
+    hy_mod(f, RI(g, 30, 60), RI(g, 15, 30), 0, RI(g, 20, 40), RI(g, 15, 30), 0);
+    hy_sw(w, RI(g, 60, 120), RI(g, 20, 50), RI(g, 20, 50), RI(g, 0, 30), 0);
+    *b = RI(g, 30, 60);
+    amp_adsr(f, 0, RI(g, 50, 68), 0, RI(g, 38, 52));
+    filt(f, SH_LP, 110, 0, 0, 0, 64, 0, 64, 0);
+    comb(f, g, CH(g, 40)); f->flt[F_KEYT] = 127;
+}
+HY(hy_sitar){
+    hy_fm(f, PICK(g, 0, 3), RC_ONE, PICK(g, 3, 7), RATB(RC_ONE, RC_TWO));
+    hy_mod(f, RI(g, 50, 80), RI(g, 40, 65), RI(g, 20, 50), RI(g, 30, 60), RI(g, 35, 55), RI(g, 10, 40));
+    SY(f, FT_FDBK, RI(g, 60, 110)); SY(f, FT_HARM, RI(g, 66, 80));
+    hy_sw(w, RI(g, 80, 120), RI(g, 10, 25), RI(g, 10, 30), RI(g, 0, 20), 0);
+    *b = RI(g, 15, 35);
+    amp_adsr(f, 0, RI(g, 58, 75), RI(g, 10, 40), RI(g, 40, 54));
+    filt(f, SH_BP, RI(g, 70, 95), RI(g, 40, 70), RI(g, 8, 20), 0, RI(g, 40, 60), RI(g, 30, 60), 50, 70);
+}
+/* ---- winds, voices, organs */
+HY(hy_reed){
+    hy_fm(f, PICK(g, 0, 3), RC_ONE, PICK(g, 7, 11), RATB(RC_ONE, RC_THREE));
+    hy_mod(f, RI(g, 45, 75), RI(g, 60, 90), RI(g, 50, 90), RI(g, 20, 45), RI(g, 50, 80), RI(g, 40, 80));
+    SY(f, FT_FDBK, RI(g, 40, 80)); SY(f, FT_HARM, RI(g, 56, 70));
+    hy_sw(w, RI(g, 0, 40), RI(g, 5, 18), RI(g, 10, 30), RI(g, 40, 80), 0);
+    *b = RI(g, 15, 35);
+    amp_adsr(f, RI(g, 8, 25), RI(g, 50, 70), RI(g, 90, 120), RI(g, 25, 40));
+    filt(f, SH_LP, RI(g, 62, 85), RI(g, 15, 35), RI(g, 4, 12), RI(g, 10, 30), RI(g, 40, 60), RI(g, 70, 110), 40, 50);
+    LFO(f, g, 0, LD_SYN(FT_HARM), LW_SINE, LR_FAST, 2, 5);
+}
+HY(hy_flute_breath){
+    hy_fm(f, 1, RC_ONE, PICK(g, 7, 3), RATB(RC_ONE, RC_TWO));
+    hy_mod(f, RI(g, 10, 30), RI(g, 60, 90), RI(g, 40, 80), RI(g, 0, 20), 50, 30);
+    hy_sw(w, RI(g, 0, 15), RI(g, 0, 10), RI(g, 10, 30), RI(g, 70, 120), 12);
+    *b = RI(g, 25, 45);
+    amp_adsr(f, RI(g, 15, 35), RI(g, 50, 70), RI(g, 95, 120), RI(g, 30, 45));
+    filt(f, SH_LP, RI(g, 70, 92), RI(g, 0, 20), RI(g, 0, 10), RI(g, 15, 35), 60, 100, 40, 60);
+    LFO(f, g, 0, LD_SYN(FT_ALEV), LW_RND, LR_MED, 4, 10); SPH(f, g, 0, 60, 100);
+}
+HY(hy_fm_choir){
+    hy_fm(f, PICK(g, 2, 5, 6), RC_ONE, PICK(g, 7, 11), RATB(RC_TWO, RC_THREE));
+    hy_mod(f, RI(g, 25, 50), RI(g, 70, 100), RI(g, 50, 90), RI(g, 15, 40), RI(g, 70, 100), RI(g, 40, 90));
+    hy_sw(w, RI(g, 30, 80), RI(g, 35, 65), RI(g, 35, 70), RI(g, 0, 25), 0);
+    *b = RI(g, 55, 80);
+    amp_adsr(f, RI(g, 40, 70), RI(g, 60, 90), RI(g, 100, 127), RI(g, 45, 58));
+    filt(f, SH_BP, RI(g, 72, 92), RI(g, 25, 50), 0, 0, 64, 0, 64, 40);
+    band(f, RI(g, 12, 25), 127);
+    LFO(f, g, 0, LD_FREQ, LW_SINE, LR_SLOW, 4, 10);
+    LFO(w, g, 0, LD_SYN(SW_SWRM), LW_TRI, LR_SLOW, 8, 20);
+}
+HY(hy_vox){
+    hy_fm(f, PICK(g, 4, 5), RC_ONE, PICK(g, 3, 7, 11), RATB(RC_ONE, RC_TWO));
+    hy_mod(f, RI(g, 35, 60), RI(g, 50, 80), RI(g, 40, 80), RI(g, 25, 55), RI(g, 50, 80), RI(g, 30, 70));
+    SY(f, FT_FDBK, RI(g, 30, 70));
+    hy_sw(w, RI(g, 20, 70), RI(g, 15, 35), RI(g, 25, 50), RI(g, 10, 40), 0);
+    *b = RI(g, 30, 55);
+    amp_adsr(f, RI(g, 10, 35), RI(g, 50, 70), RI(g, 90, 120), RI(g, 35, 50));
+    filt(f, SH_BP, RI(g, 66, 88), RI(g, 50, 85), RI(g, 0, 10), 0, 64, 0, 64, 30);
+    LFO(f, g, 0, LD_FREQ, LW_TRI, LR_MED, 6, 16);
+}
+HY(hy_organ){
+    hy_fm(f, 7, RC_ONE, PICK(g, 7, 11), RATB(RC_TWO, RI(g, 5, 7)));
+    hy_mod(f, RI(g, 50, 90), 127, 127, RI(g, 40, 80), 127, 127);
+    SY(f, FT_ATRG, 0); SY(f, FT_BTRG, 0); SY(f, FT_MIX, RI(g, 40, 90));
+    hy_sw(w, RI(g, 0, 30), RI(g, 5, 15), RI(g, 25, 50), 0, -12);
+    *b = RI(g, 10, 30);
+    amp_adsr(f, RI(g, 0, 6), 127, 127, RI(g, 20, 35));
+    filt(f, SH_LP, RI(g, 85, 110), RI(g, 0, 15), 0, 0, 64, 0, 64, 0);
+    sends(f, 0, 0, RI(g, 30, 60));
+}
+HY(hy_tape_keys){
+    hy_fm(f, PICK(g, 0, 5), RC_ONE, 3, RATB(RC_ONE, PICK(g, 10, 12)));
+    hy_mod(f, RI(g, 40, 70), RI(g, 45, 70), RI(g, 5, 25), RI(g, 45, 80), RI(g, 25, 45), 0);
+    hy_sw(w, RI(g, 0, 30), RI(g, 10, 30), RI(g, 30, 60), RI(g, 10, 30), 0);
+    *b = RI(g, 15, 35);
+    amp_adsr(f, 0, RI(g, 55, 78), RI(g, 20, 50), RI(g, 35, 50));
+    filt(f, SH_LP, RI(g, 62, 82), RI(g, 5, 25), 0, 0, 64, 0, 64, 30);
+    dirt(f, RI(g, 15, 35), RI(g, 25, 45), RI(g, 10, 30), 0, 0);
+    LFO(f, g, 0, LD_FREQ, LW_RND, LR_SLOW, 6, 14); SPH(f, g, 0, 70, 110);
+}
+/* ---- pads, strings, choirs of swarm */
+HY(hy_string_hive){
+    hy_fm(f, 1, RC_ONE, PICK(g, 3, 7), RATB(RC_ONE, RC_TWO));
+    hy_mod(f, RI(g, 10, 35), RI(g, 70, 100), RI(g, 30, 60), RI(g, 10, 30), 80, 40);
+    hy_sw(w, RI(g, 90, 120), RI(g, 45, 80), RI(g, 40, 80), 0, 0);
+    *b = RI(g, 75, 105);
+    amp_adsr(f, RI(g, 40, 80), RI(g, 60, 90), RI(g, 100, 127), RI(g, 45, 58));
+    filt(f, SH_LP, RI(g, 66, 90), RI(g, 0, 25), RI(g, 0, 10), RI(g, 40, 80), 80, 100, 60, 30);
+    LFO(w, g, 0, LD_SYN(SW_ANIM), LW_SINE, LR_SLOW, 10, 25);
+}
+HY(hy_crystal_pad){
+    hy_fm(f, PICK(g, 2, 6), RC_ONE, PICK(g, 21, 25, 29, 33), RATB(RI(g, 6, 11), RI(g, 6, 14)));
+    hy_mod(f, RI(g, 20, 50), RI(g, 80, 110), RI(g, 30, 70), RI(g, 20, 45), RI(g, 80, 110), RI(g, 30, 60));
+    SY(f, FT_AATK, RI(g, 40, 80)); SY(f, FT_BATK, RI(g, 50, 90));
+    hy_sw(w, RI(g, 0, 40), RI(g, 40, 70), RI(g, 30, 60), 0, 12);
+    *b = RI(g, 45, 70);
+    amp_adsr(f, RI(g, 55, 90), RI(g, 70, 100), RI(g, 100, 127), RI(g, 50, 62));
+    filt(f, SH_LP, RI(g, 85, 110), RI(g, 0, 25), 0, 0, 64, 0, 64, 20);
+    LFO(f, g, 0, LD_SYN(FT_ALEV), LW_TRI, LR_SLOW, 8, 20);
+}
+HY(hy_brass_fog){
+    hy_fm(f, PICK(g, 0, 3), RC_ONE, 3, RATB(RC_ONE, RC_ONE));
+    hy_mod(f, RI(g, 55, 85), RI(g, 40, 65), RI(g, 40, 70), RI(g, 30, 60), RI(g, 40, 65), RI(g, 30, 60));
+    SY(f, FT_AATK, RI(g, 20, 40)); SY(f, FT_FDBK, RI(g, 60, 100));
+    hy_sw(w, RI(g, 100, 120), RI(g, 25, 50), RI(g, 25, 50), 0, 0);
+    *b = RI(g, 35, 60);
+    amp_adsr(f, RI(g, 15, 35), RI(g, 55, 75), RI(g, 85, 115), RI(g, 30, 45));
+    filt(f, SH_LP, RI(g, 50, 72), RI(g, 15, 35), RI(g, 15, 30), RI(g, 25, 45), RI(g, 45, 65), RI(g, 40, 80), 40, 40);
+}
+HY(hy_supersaw){
+    hy_fm(f, 1, RC_ONE, 7, RATB(RC_ONE, RC_TWO));
+    hy_mod(f, RI(g, 10, 40), RI(g, 40, 70), RI(g, 10, 40), RI(g, 10, 30), 50, 20);
+    SY(f, FT_FDBK, RI(g, 70, 110));
+    hy_sw(w, RI(g, 105, 120), RI(g, 55, 95), RI(g, 30, 70), 0, 0);
+    *b = RI(g, 85, 115);
+    amp_adsr(f, RI(g, 0, 12), RI(g, 50, 70), RI(g, 90, 120), RI(g, 30, 45));
+    filt(f, SH_LP, RI(g, 70, 98), RI(g, 15, 40), RI(g, 5, 18), 0, RI(g, 40, 60), RI(g, 50, 90), 40, 40);
+}
+HY(hy_dark_matter){
+    hy_fm(f, PICK(g, 1, 4), RC_HALF, PICK(g, 1, 2, 3), RATB(RC_HALF, RC_ONE));
+    hy_mod(f, RI(g, 30, 70), 127, RI(g, 40, 80), RI(g, 30, 60), 127, RI(g, 30, 80));
+    SY(f, FT_AATK, RI(g, 60, 100)); SY(f, FT_BATK, RI(g, 60, 100)); SY(f, FT_FDBK, RI(g, 40, 90));
+    hy_sw(w, RI(g, 20, 80), RI(g, 50, 90), RI(g, 60, 110), RI(g, 30, 70), -12);
+    *b = RI(g, 50, 85);
+    amp_adsr(f, RI(g, 60, 100), 127, 127, RI(g, 52, 62));
+    filt(f, SH_LP, RI(g, 38, 60), RI(g, 20, 50), 0, 0, 64, 0, 64, 0);
+    LFO(f, g, 0, LD_SYN(FT_FDBK), LW_SINE, LR_SLOW, 10, 25);
+    LFO(w, g, 0, LD_SYN(SW_SWRM), LW_RND, LR_SLOW, 15, 35); SPH(w, g, 0, 70, 110);
+}
+HY(hy_static_choir){
+    hy_fm(f, PICK(g, 5, 6), RC_ONE, PICK(g, 7, 11, 15), RATB(RC_TWO, RC_THREE));
+    hy_mod(f, RI(g, 20, 40), 110, 80, RI(g, 10, 30), 110, 70);
+    hy_sw(w, RI(g, 40, 100), RI(g, 40, 80), RI(g, 40, 90), RI(g, 80, 127), 0);
+    *b = RI(g, 70, 100);
+    amp_adsr(f, RI(g, 40, 80), 110, 120, RI(g, 45, 58));
+    filt(f, SH_BP, RI(g, 70, 95), RI(g, 35, 65), 0, 0, 64, 0, 64, 30);
+    dirt(f, RI(g, 0, 20), RI(g, 20, 45), 0, 0, 0);
+}
+HY(hy_sub_drone){
+    hy_fm(f, PICK(g, 1, 7), RC_ONE, 3, RATB(RC_ONE, RC_TWO));
+    hy_mod(f, RI(g, 15, 40), 127, 80, RI(g, 10, 35), 127, 80);
+    SY(f, FT_ATRG, 0); SY(f, FT_BTRG, 0);
+    hy_sw(w, RI(g, 0, 60), RI(g, 20, 50), RI(g, 40, 90), RI(g, 0, 30), 0);
+    *b = RI(g, 40, 70);
+    amp_adsr(f, RI(g, 40, 80), 127, 127, RI(g, 50, 62));
+    filt(f, SH_LP, RI(g, 45, 68), RI(g, 10, 35), 0, 0, 64, 0, 64, 0);
+    LFO(f, g, 0, LD_FREQ, LW_SINE, LR_SLOW, 6, 16);
+}
+/* ---- bass and leads */
+HY(hy_swarm_bass){
+    hy_fm(f, PICK(g, 0, 3), RC_HALF, PICK(g, 1, 3), RATB(RC_ONE, RC_TWO));
+    hy_mod(f, RI(g, 40, 80), RI(g, 25, 50), RI(g, 10, 40), RI(g, 20, 50), RI(g, 30, 55), RI(g, 10, 30));
+    SY(f, FT_FDBK, RI(g, 20, 70));
+    hy_sw(w, RI(g, 90, 120), RI(g, 10, 30), RI(g, 5, 25), RI(g, 0, 20), 0);
+    *b = RI(g, 25, 55);
+    amp_adsr(f, 0, RI(g, 40, 62), RI(g, 50, 100), RI(g, 18, 32));
+    filt(f, SH_LP, RI(g, 50, 75), RI(g, 15, 45), RI(g, 12, 28), 0, RI(g, 30, 50), RI(g, 10, 40), 30, 20);
+    dirt(f, RI(g, 20, 50), 0, 0, 0, 0);
+}
+HY(hy_acid_hive){
+    hy_fm(f, 3, RC_ONE, 3, RATB(RC_ONE, RC_ONE));
+    hy_mod(f, RI(g, 20, 50), RI(g, 25, 45), RI(g, 0, 20), RI(g, 10, 30), 30, 0);
+    SY(f, FT_FDBK, RI(g, 80, 120));
+    hy_sw(w, RI(g, 100, 120), RI(g, 0, 12), RI(g, 0, 15), 0, 0);
+    *b = RI(g, 45, 75);
+    f->fmach = FLT_LP4;
+    amp_adsr(f, 0, RI(g, 40, 60), RI(g, 40, 90), RI(g, 18, 30));
+    filt(f, SH_LP, RI(g, 36, 58), RI(g, 85, 112), RI(g, 25, 45), 0, RI(g, 30, 48), 0, 25, 30);
+    dirt(f, RI(g, 30, 70), 0, 0, 1, 0);
+}
+HY(hy_sync_lead){
+    hy_fm(f, PICK(g, 0, 4), RC_ONE, PICK(g, 7, 11, 13), RATB(RC_TWO, RC_THREE));
+    hy_mod(f, RI(g, 60, 95), RI(g, 35, 60), RI(g, 30, 70), RI(g, 40, 75), RI(g, 35, 60), RI(g, 20, 60));
+    SY(f, FT_FDBK, RI(g, 60, 110)); SY(f, FT_HARM, RI(g, 60, 78));
+    hy_sw(w, RI(g, 80, 120), RI(g, 15, 35), RI(g, 15, 40), 0, 0);
+    *b = RI(g, 20, 45);
+    amp_adsr(f, RI(g, 0, 10), RI(g, 50, 70), RI(g, 80, 115), RI(g, 25, 42));
+    filt(f, SH_LP, RI(g, 70, 98), RI(g, 25, 55), RI(g, 5, 20), 0, RI(g, 40, 60), RI(g, 40, 80), 40, 50);
+    dirt(f, RI(g, 15, 45), 0, 0, 1, 0);
+    LFO(f, g, 0, LD_SYN(FT_ALEV), LW_TRI, LR_MED, 6, 14);
+}
+/* ---- metals, noise, grit */
+HY(hy_gamelan){
+    hy_fm(f, PICK(g, 0, 6), RC_ONE, PICK(g, 10, 14, 18, 22), RATB(RI(g, 5, 12), RI(g, 5, 15)));
+    hy_mod(f, RI(g, 60, 95), RI(g, 45, 75), RI(g, 0, 20), RI(g, 50, 90), RI(g, 40, 70), 0);
+    SY(f, FT_DTUN, RI(g, 30, 80));
+    hy_sw(w, RI(g, 0, 20), RI(g, 4, 12), RI(g, 0, 15), 0, 0);   /* (the beating of a gamelan's paired tunings) */
+    *b = RI(g, 30, 50);
+    amp_adsr(f, 0, RI(g, 62, 85), 0, RI(g, 45, 60));
+    filt(f, SH_LP, RI(g, 85, 112), RI(g, 5, 25), 0, 0, 64, 0, 64, 50);
+}
+HY(hy_rust_bell){
+    hy_fm(f, PICK(g, 2, 3, 6), RC_ONE, PICK(g, 12, 16, 19, 26), RATB(RI(g, 7, 14), RI(g, 3, 16)));
+    hy_mod(f, RI(g, 70, 110), RI(g, 50, 80), RI(g, 0, 30), RI(g, 60, 100), RI(g, 40, 70), 0);
+    SY(f, FT_DTUN, RI(g, 60, 120)); SY(f, FT_FDBK, RI(g, 30, 80));
+    hy_sw(w, RI(g, 60, 120), RI(g, 30, 70), RI(g, 20, 60), RI(g, 20, 60), 0);
+    *b = RI(g, 20, 45);
+    amp_adsr(f, 0, RI(g, 58, 80), 0, RI(g, 42, 56));
+    filt(f, SH_LP, RI(g, 70, 100), RI(g, 20, 50), 0, 0, 64, 0, 64, 40);
+    dirt(f, RI(g, 30, 60), RI(g, 20, 50), RI(g, 0, 25), 1, 0);
+}
+HY(hy_metal_rain){
+    hy_fm(f, PICK(g, 3, 4), RC_ONE, PICK(g, 19, 23, 27), RATB(RI(g, 8, 16), RI(g, 8, 18)));
+    hy_mod(f, RI(g, 80, 120), RI(g, 15, 30), 0, RI(g, 70, 110), RI(g, 15, 28), 0);
+    SY(f, FT_DTUN, RI(g, 70, 127)); SY(f, FT_FDBK, RI(g, 50, 100));
+    hy_sw(w, RI(g, 60, 120), RI(g, 60, 100), RI(g, 40, 80), RI(g, 40, 90), 24);
+    *b = RI(g, 15, 40);
+    amp_adsr(f, 0, RI(g, 30, 48), 0, RI(g, 24, 40));
+    filt(f, SH_HP, RI(g, 50, 75), RI(g, 20, 50), 0, 0, 64, 0, 64, 0);
+    comb(f, g, CH(g, 50));
+}
+HY(hy_hornet_fm){
+    hy_fm(f, PICK(g, 0, 3), RC_ONE, PICK(g, 7, 11), RATB(RC_TWO, RC_TWO));
+    hy_mod(f, RI(g, 40, 80), RI(g, 40, 70), RI(g, 30, 60), RI(g, 30, 60), RI(g, 40, 70), RI(g, 30, 60));
+    SY(f, FT_FDBK, RI(g, 60, 110));
+    hy_sw(w, RI(g, 60, 120), RI(g, 60, 110), RI(g, 50, 110), RI(g, 50, 110), 0);
+    *b = RI(g, 60, 95);
+    amp_adsr(f, RI(g, 0, 20), RI(g, 40, 70), RI(g, 60, 110), RI(g, 25, 45));
+    filt(f, SH_LP, 110, 0, 0, 0, 64, 0, 64, 0);
+    comb(f, g, CH(g, 60));
+    dirt(f, RI(g, 30, 80), CH(g, 40) ? RI(g, 20, 50) : 0, 0, 1, 0);
+}
+HY(hy_feedback_storm){
+    hy_fm(f, RI(g, 0, 7), RC_ONE, RI(g, 2, 20), RATB(RI(g, 3, 10), RI(g, 3, 12)));
+    hy_mod(f, RI(g, 60, 110), RI(g, 60, 110), RI(g, 40, 90), RI(g, 60, 110), RI(g, 60, 110), RI(g, 40, 90));
+    SY(f, FT_FDBK, RI(g, 100, 127)); SY(f, FT_DTUN, RI(g, 40, 110));
+    hy_sw(w, RI(g, 40, 120), RI(g, 40, 90), RI(g, 50, 110), RI(g, 40, 100), 0);
+    *b = RI(g, 30, 60);
+    amp_adsr(f, RI(g, 10, 40), RI(g, 60, 90), RI(g, 80, 120), RI(g, 40, 56));
+    filt(f, SH_LP, RI(g, 55, 90), RI(g, 30, 70), RI(g, 0, 20), 0, 64, 0, 64, 0);
+    dirt(f, RI(g, 40, 90), 0, 0, 1, 0);
+    LFO(f, g, 0, LD_SYN(FT_FDBK), LW_RND, LR_MED, 15, 35); SPH(f, g, 0, 40, 90);
+    LFO(f, g, 1, LD_SYN(FT_BLEV), LW_SINE, LR_SLOW, 15, 30);
+}
+HY(hy_siren){
+    hy_fm(f, PICK(g, 1, 4), RC_ONE, PICK(g, 3, 7), RATB(RC_ONE, RC_TWO));
+    hy_mod(f, RI(g, 40, 70), 110, 80, RI(g, 20, 50), 110, 80);
+    SY(f, FT_FDBK, RI(g, 40, 80));
+    hy_sw(w, RI(g, 50, 110), RI(g, 25, 55), RI(g, 50, 100), RI(g, 0, 40), 0);
+    *b = RI(g, 35, 65);
+    amp_adsr(f, RI(g, 20, 50), 100, 120, RI(g, 40, 54));
+    filt(f, SH_BP, RI(g, 60, 90), RI(g, 40, 75), 0, 0, 64, 0, 64, 40);
+    LFO(f, g, 0, LD_FREQ, LW_TRI, LR_MED, 18, 34);
+    LFO(f, g, 1, LD_SYN(FT_HARM), LW_SINE, LR_MED, 6, 14);
+}
+HY(hy_glass_shards){
+    hy_fm(f, 7, RC_ONE, PICK(g, 23, 27, 31, 35), RATB(RI(g, 10, 18), RI(g, 10, 18)));
+    hy_mod(f, RI(g, 60, 100), RI(g, 10, 25), 0, RI(g, 60, 100), RI(g, 10, 25), 0);
+    SY(f, FT_DTUN, RI(g, 20, 70));
+    hy_sw(w, RI(g, 0, 30), RI(g, 30, 60), RI(g, 20, 50), 0, 24);
+    *b = RI(g, 20, 40);
+    amp_adsr(f, 0, RI(g, 25, 42), 0, RI(g, 30, 46));
+    filt(f, SH_HP, RI(g, 60, 85), RI(g, 10, 35), 0, 0, 64, 0, 64, 0);
+}
+HY(hy_wire){
+    hy_fm(f, 0, RC_ONE, PICK(g, 3, 7), RATB(RC_ONE, RC_TWO));
+    hy_mod(f, RI(g, 50, 90), RI(g, 50, 80), RI(g, 20, 50), RI(g, 30, 70), RI(g, 50, 80), RI(g, 10, 40));
+    SY(f, FT_DTUN, RI(g, 30, 60)); SY(f, FT_FDBK, RI(g, 30, 70));
+    hy_sw(w, RI(g, 60, 110), RI(g, 10, 30), RI(g, 20, 50), RI(g, 10, 40), 0);
+    *b = RI(g, 25, 50);
+    amp_adsr(f, 0, RI(g, 60, 82), RI(g, 0, 30), RI(g, 45, 58));
+    filt(f, SH_LP, 110, 0, 0, 0, 64, 0, 64, 0);
+    comb(f, g, 0); f->flt[F_KEYT] = 127; f->flt[F_RESO] = (uint8_t)RI(g, 90, 118);
+}
+#undef HY
+static const hy_recipe_t HY_RECIPES[] = {
+    {"GLASS HIVE", FLT_MM, 1, hy_glass_hive},     {"DX KEYS", FLT_MM, 0, hy_dx_keys},
+    {"TINE", FLT_MM, 0, hy_tine},                 {"MALLET", FLT_MM, 0, hy_mallet},
+    {"KALIMBA", FLT_MM, 1, hy_kalimba},           {"TOY PIANO", FLT_MM, 1, hy_toy_piano},
+    {"HARP", FLT_MM, 0, hy_harp},                 {"COMB HARP", FLT_MM, 0, hy_comb_harp},
+    {"SITAR", FLT_MM, 0, hy_sitar},               {"REED", FLT_LP4, 0, hy_reed},
+    {"FLUTE BREATH", FLT_MM, 1, hy_flute_breath}, {"FM CHOIR", FLT_MM, 0, hy_fm_choir},
+    {"VOX", FLT_MM, 0, hy_vox},                   {"ORGAN", FLT_MM, 0, hy_organ},
+    {"TAPE KEYS", FLT_LP4, 0, hy_tape_keys},      {"STRING HIVE", FLT_LP4, 0, hy_string_hive},
+    {"CRYSTAL PAD", FLT_MM, 0, hy_crystal_pad},   {"BRASS FOG", FLT_LP4, 0, hy_brass_fog},
+    {"SUPERSAW", FLT_LP4, 0, hy_supersaw},        {"DARK MATTER", FLT_LP4, -1, hy_dark_matter},
+    {"STATIC CHOIR", FLT_MM, 0, hy_static_choir}, {"SUB DRONE", FLT_LP4, -1, hy_sub_drone},
+    {"SWARM BASS", FLT_LP4, -1, hy_swarm_bass},   {"ACID HIVE", FLT_LP4, -1, hy_acid_hive},
+    {"SYNC LEAD", FLT_MM, 0, hy_sync_lead},       {"GAMELAN", FLT_MM, 0, hy_gamelan},
+    {"RUST BELL", FLT_MM, 0, hy_rust_bell},       {"METAL RAIN", FLT_MM, 1, hy_metal_rain},
+    {"HORNET FM", FLT_LP4, 0, hy_hornet_fm},      {"FEEDBACK STORM", FLT_MM, 0, hy_feedback_storm},
+    {"SIREN", FLT_MM, 0, hy_siren},               {"GLASS SHARDS", FLT_MM, 1, hy_glass_shards},
+    {"WIRE", FLT_MM, 0, hy_wire},
+};
+#define HY_N ((int)(sizeof HY_RECIPES / sizeof HY_RECIPES[0]))
+int granola_synth_recipes(void) { return HY_N; }
+static int hy_ix(int r) { return r < 0 ? 0 : r >= HY_N ? HY_N - 1 : r; }
+const char *granola_synth_recipe_name(int r) { return HY_RECIPES[hy_ix(r)].name; }
+int granola_synth_recipe_octave(int r) { return HY_RECIPES[hy_ix(r)].oct; }
+static const granola_synth_param HY_PARAMS[GranolaSynthParams] = {
+    {"ALGO", 0, 7, 0, GsyFm},         {"RATIO A", 0, 35, 0, GsyFm},     {"RATIO B", 0, 360, 0, GsyFm},
+    {"HARM", 37, 89, 63, GsyFm},      {"INHARM", 0, 127, 0, GsyFm},     {"FEEDBACK", 0, 127, 0, GsyFm},
+    {"MOD A", 0, 127, 0, GsyFm},      {"MOD B", 0, 127, 0, GsyFm},      {"MOD DECAY", 0, 127, 0, GsyFm},
+    {"X / Y", 0, 127, 64, GsyFm},
+    {"WAVE", 0, 120, 0, GsyHive},     {"SPREAD", 0, 127, 0, GsyHive},   {"ANIMATE", 0, 127, 0, GsyHive},
+    {"NOISE", 0, 127, 0, GsyHive},
+    {"BLEND", 0, 127, 0, GsyVoice},
+    {"CUTOFF", 0, 127, 0, GsyVoice},  {"RESONANCE", 0, 127, 0, GsyVoice}, {"FILTER ENV", 0, 127, 64, GsyVoice},
+    {"ATTACK", 0, 127, 0, GsyVoice},  {"DECAY", 0, 127, 0, GsyVoice},   {"SUSTAIN", 0, 127, 0, GsyVoice},
+    {"RELEASE", 0, 127, 0, GsyVoice}, {"DRIVE", 0, 100, 0, GsyVoice},
+};
+const granola_synth_param *granola_synth_param_info(int p) { return &HY_PARAMS[p < 0 ? 0 : p >= GranolaSynthParams ? GranolaSynthParams - 1 : p]; }
+static void hy_draw(int r, uint32_t seed, sound_t *f, sound_t *w, int32_t *blend)
+{
+    gctx_t g;
+    const hy_recipe_t *rc = &HY_RECIPES[hy_ix(r)];
+    rnd_seed(&g.r, seed ? seed : 1u);
+    g.ind = RI(&g, 20, 80); g.idm = RI(&g, 20, 80); g.abs_ = RI(&g, 0, 100);
+    memset(f, 0, sizeof *f); memset(w, 0, sizeof *w);
+    lfos_off(f); lfos_off(w);
+    f->mach = ENG_FMT; w->mach = ENG_SWM;
+    f->fmach = rc->fmach; w->fmach = FLT_MM;
+    *blend = 0;
+    rc->fn(f, w, blend, &g);
+    f->amp[A_MODE] = 1;                          /* (ADSR, always: ATTACK, DECAY, SUSTAIN and RELEASE all mean something) */
+    if (!f->amp[A_VOL]) level(f, 112);
+    f->fx[X_OD] = (uint8_t)clampi(f->fx[X_OD] * 100 / 127, 0, 100);
+    f->seed = w->seed = seed;
+}
+static void hy_values(const sound_t *f, const sound_t *w, int32_t blend, int16_t *v)
+{
+    v[GsyAlgo] = f->syn[FT_ALGO]; v[GsyRatioA] = f->syn[FT_RATA]; v[GsyRatioB] = f->syn[FT_RATB]; v[GsyHarm] = f->syn[FT_HARM];
+    v[GsyInharm] = f->syn[FT_DTUN]; v[GsyFeedback] = f->syn[FT_FDBK]; v[GsyModA] = f->syn[FT_ALEV]; v[GsyModB] = f->syn[FT_BLEV];
+    v[GsyModDecay] = f->syn[FT_ADEC]; v[GsyXY] = f->syn[FT_MIX];
+    v[GsyWave] = w->syn[SW_SWRM]; v[GsySpread] = w->syn[SW_DET]; v[GsyAnimate] = w->syn[SW_ANIM]; v[GsyNoise] = w->syn[SW_NMOD];
+    v[GsyBlend] = (int16_t)blend;
+    v[GsyCutoff] = f->flt[F_FREQ]; v[GsyResonance] = f->flt[F_RESO]; v[GsyFilterEnv] = f->flt[F_ENV];
+    v[GsyAttack] = f->amp[A_ATK]; v[GsyDecay] = f->amp[A_DEC]; v[GsySustain] = f->amp[A_SUS]; v[GsyRelease] = f->amp[A_REL];
+    v[GsyDrive] = f->fx[X_OD];
+}
+static int16_t hy_c(const int16_t *v, int p) { const granola_synth_param *d = &HY_PARAMS[p]; return (int16_t)clampi(v[p], d->lo, d->hi); }
+static void hy_apply(const int16_t *v, sound_t *f, sound_t *w, int32_t *blend)
+{
+    int32_t bshift = (int32_t)hy_c(v, GsyModDecay) - f->syn[FT_ADEC];   /* (B's decay keeps its distance from A's) */
+    SY(f, FT_ALGO, hy_c(v, GsyAlgo)); SY(f, FT_RATA, hy_c(v, GsyRatioA)); SY(f, FT_RATB, hy_c(v, GsyRatioB)); SY(f, FT_HARM, hy_c(v, GsyHarm));
+    SY(f, FT_DTUN, hy_c(v, GsyInharm)); SY(f, FT_FDBK, hy_c(v, GsyFeedback)); SY(f, FT_ALEV, hy_c(v, GsyModA)); SY(f, FT_BLEV, hy_c(v, GsyModB));
+    SY(f, FT_ADEC, hy_c(v, GsyModDecay)); SY(f, FT_BDEC, clampi(f->syn[FT_BDEC] + bshift, 0, 127)); SY(f, FT_MIX, hy_c(v, GsyXY));
+    SY(w, SW_SWRM, hy_c(v, GsyWave)); SY(w, SW_DET, hy_c(v, GsySpread)); SY(w, SW_ANIM, hy_c(v, GsyAnimate)); SY(w, SW_NMOD, hy_c(v, GsyNoise));
+    *blend = hy_c(v, GsyBlend);
+    f->flt[F_FREQ] = (uint8_t)hy_c(v, GsyCutoff); f->flt[F_RESO] = (uint8_t)hy_c(v, GsyResonance); f->flt[F_ENV] = (uint8_t)hy_c(v, GsyFilterEnv);
+    f->amp[A_ATK] = (uint8_t)hy_c(v, GsyAttack); f->amp[A_DEC] = (uint8_t)hy_c(v, GsyDecay); f->amp[A_SUS] = (uint8_t)hy_c(v, GsySustain);
+    f->amp[A_REL] = (uint8_t)hy_c(v, GsyRelease); f->fx[X_OD] = (uint8_t)hy_c(v, GsyDrive);
+}
+void granola_synth_draw(int recipe, uint32_t seed, int16_t *values)
+{
+    sound_t f, w;
+    int32_t b;
+    hy_draw(recipe, seed, &f, &w, &b);
+    hy_values(&f, &w, b, values);
+}
+static void hy_ratio(char *t, int size, int32_t q)   /* (quarters) */
+{
+    if (q % 4 == 0) snprintf(t, (size_t)size, "%d", (int)(q / 4));
+    else snprintf(t, (size_t)size, "%d.%s", (int)(q / 4), q % 4 == 2 ? "5" : q % 4 == 1 ? "25" : "75");
+}
+void granola_synth_value_text(int p, int v, char *out, int size)
+{
+    const granola_synth_param *d = granola_synth_param_info(p);
+    char a[12], b[12];
+    if (size <= 0) return;
+    v = clampi(v, d->lo, d->hi);
+    if (p == GsyAlgo) snprintf(out, (size_t)size, "ALGO %d", v + 1);
+    else if (p == GsyRatioA) { hy_ratio(a, sizeof a, FT_RA4[v]); snprintf(out, (size_t)size, "x%s", a); }
+    else if (p == GsyRatioB) { hy_ratio(a, sizeof a, FT_RC4[v / 19]); hy_ratio(b, sizeof b, FT_RC4[v % 19]); snprintf(out, (size_t)size, "%s : %s", a, b); }
+    else if (d->mid) snprintf(out, (size_t)size, "%+d", v - d->mid);
+    else snprintf(out, (size_t)size, "%d%%", (int)((v - d->lo) * 100 / (d->hi - d->lo)));
+}
+/* the render: blocks of CTL samples, notes started and released at the block they fall in (under a millisecond) */
+typedef struct { vck_t chain; ftck_t ft; swck_t sw; } hy_ck_t;
+typedef struct {
+    vchain_t chain; ftv_t ft; swv_t sw; lfo_st_t lf, lw; hy_ck_t moving;
+    uint32_t random, blocks, age; int32_t note16, vel, off_at; uint8_t on, gate;
+} hy_voice_t;
+static void hy_cook(hy_ck_t *c, const sound_t *f, const sound_t *w)
+{
+    vck_cook(&c->chain, f);
+    ft_cook(&c->ft, f);
+    sw_cook(&c->sw, w);
+    c->sw.gm = 0;                                /* (HIVE's main oscillator off: 4-OP is the core) */
+    c->sw.gs = 13775;                            /* (each of the six as at MIX 127) */
+}
+#define HY_VOICES 8
+void granola_synth_render(int recipe, uint32_t seed, const int16_t *values, const granola_synth_note *notes, int count, float *out, int frames)
+{
+    sound_t f, w;
+    int32_t blend, gf, gw, i, n, at;
+    hy_ck_t ck;
+    int modulated = 0;
+    uint32_t k, stamp = 0;
+    hy_voice_t *v = (hy_voice_t *)calloc(HY_VOICES, sizeof(hy_voice_t));
+    if (!v) { memset(out, 0, sizeof(float) * (size_t)frames); return; }
+    hy_draw(recipe, seed, &f, &w, &blend);
+    hy_apply(values, &f, &w, &blend);
+    for (k = 0; k < NLFO; k++) modulated |= lfo_on(&f.lfo[k]) | lfo_on(&w.lfo[k]);
+    hy_cook(&ck, &f, &w);
+    /* BLEND: equal power (the swarm of six, unrelated phases, sits near the FM core's level as it is) */
+    {
+        double t = (double)blend / 127.0 * 1.5707963267948966;
+        gf = (int32_t)(cos(t) * 32767.0);
+        gw = (int32_t)(sin(t) * 32767.0);
+    }
+    n = 0;
+    for (at = 0; at < frames; at += CTL) {
+        int32_t mix[CTL];
+        const int32_t end = at + CTL;
+        memset(mix, 0, sizeof mix);
+        for (; n < count && notes[n].start < end; n++) {   /* (the notes starting in this block) */
+            hy_voice_t *x = &v[0];
+            for (k = 0; k < HY_VOICES; k++)               /* (a free voice, else the oldest) */
+                if (!v[k].on) { x = &v[k]; break; } else if (v[k].age < x->age) x = &v[k];
+            memset(x, 0, sizeof *x);
+            x->on = x->gate = 1; x->age = ++stamp;
+            x->note16 = clampi(notes[n].note, 12, 120) << 16; x->vel = clampi(notes[n].velocity, 1, 127);
+            x->off_at = notes[n].start + maxi(notes[n].length, CTL);
+            x->random = seed ^ (stamp * 0x9e3779b9u) ^ 0x2545f491u;
+            x->moving = ck;
+            vc_on(&x->chain, &ck.chain, 1);
+            ft_on(&x->ft, &ck.ft, 1);
+            sw_on(&x->sw, 1, seed ^ stamp);
+        }
+        for (k = 0; k < HY_VOICES; k++) {
+            hy_voice_t *x = &v[k];
+            int32_t a[CTL], b[CTL];
+            const hy_ck_t *c = &ck;
+            if (!x->on) continue;
+            if (x->gate && x->off_at < end) { x->gate = 0; vc_off(&x->chain, &x->moving.chain); ft_off(&x->ft); }
+            if (modulated) {
+                if ((x->blocks++ % LFO_EVERY) == 0) {
+                    int32_t mf[NLFO] = {0}, mw[NLFO] = {0};
+                    sound_t sf = f, sw = w;
+                    port_lfo_step(&sf, &x->lf, mf, &x->random, x->blocks == 1); lfo_apply(&sf, mf);
+                    port_lfo_step(&sw, &x->lw, mw, &x->random, x->blocks == 1); lfo_apply(&sw, mw);
+                    hy_cook(&x->moving, &sf, &sw);
+                }
+                c = &x->moving;
+            }
+            ft_render(&x->ft, &c->ft, note_inc(x->note16), x->note16, a);
+            if (gw) sw_render(&x->sw, &c->sw, x->note16, b); else memset(b, 0, sizeof b);
+            for (i = 0; i < CTL; i++) a[i] = mulq15(a[i], gf) + mulq15(b[i], gw);
+            if (!vc_block(&x->chain, &c->chain, a, x->note16, x->vel)) x->on = 0;
+            for (i = 0; i < CTL; i++) mix[i] += a[i];
+        }
+        for (i = 0; i < CTL && at + i < frames; i++) out[at + i] = (float)mix[i] * (1.f / 32768.f);
+    }
+    free(v);
+}

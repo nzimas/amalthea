@@ -33,8 +33,9 @@ float granolaParamDefault(int);
 // What an LFO may move: every parameter but LEVEL and PITCH.
 constexpr bool granolaLfoTarget(int p) { return p >= 0 && p < GLevel; }
 
-// TRACK SETTINGS (B): the rows, top to bottom.
-enum GranolaSetting : int { GsSample, GsTune, GsFine, GsPan, GsWidth, GsRing, GsFilter, GsCutoff, GsResonance, GsDelay, GsReverb, GranolaSettings };
+// TRACK SETTINGS (B): the rows, top to bottom. SOURCE: SAMPLE or SYNTH; the next row opens the picker
+// or the SYNTH page.
+enum GranolaSetting : int { GsSource, GsSample, GsTune, GsFine, GsPan, GsWidth, GsRing, GsFilter, GsCutoff, GsResonance, GsDelay, GsReverb, GranolaSettings };
 const char *granolaSettingName(int);
 // The track's multimode resonant filter (after TONE, before LEVEL).
 enum GranolaFilterMode : int { GfOff, GfLowPass, GfHighPass, GfBandPass, GfNotch, GranolaFilterModes };
@@ -61,6 +62,53 @@ using GranolaMatrix = std::array<std::array<int8_t, GranolaLfos>, GranolaDests>;
 std::string granolaRateText(float hz);
 constexpr float GranolaRateMin = 0.03f, GranolaRateMax = 4.5f;
 
+// ---- the SYNTH source (granola_line.cpp, granola_synth.cpp; the engine: granola_synth.h)
+// Its line: VASCULAR's melody controller. Ticks: 24 a beat, four beats a bar, one to four bars.
+constexpr int GranolaTicksPerBeat = 24, GranolaTicksPerBar = 96;
+enum GranolaPitchEngine : int { GlWeave, GlMarkov, GlLsystem, GlWalk, GlRecaman, GlFibonacci, GlLorenz, GlAutomaton, GranolaPitchEngines };
+enum GranolaRhythmEngine : int { GrEuclid, GrStream, GrClave, GrAutomaton, GrThueMorse, GrGolden, GrBroken, GranolaRhythmEngines };
+const char *granolaPitchEngineName(int);
+const char *granolaRhythmEngineName(int);
+struct GranolaLineDesign {
+  uint8_t pitch = GlWeave, rhythm = GrEuclid;
+  // 0 .. 100 each, as VASCULAR's controls (0 .. 1)
+  uint8_t density = 50, complexity = 35, range = 40, leap = 35, form = 40, swing = 0, accent = 50, legato = 60;
+  uint8_t bars = 2;
+  int8_t octave = 0;   // from the recipe's own register, -2 .. 2
+  bool operator==(const GranolaLineDesign &o) const;
+};
+struct GranolaNote { int tick, semitones, velocity, duration; };   // semitones above the key's root
+GranolaLineDesign granolaDrawLine(uint32_t seed);
+std::vector<GranolaNote> granolaLine(const GranolaLineDesign &, uint32_t seed, uint16_t scaleMask, int &ticks);
+// The LINE tab's cells.
+enum GranolaLineField : int { GlfPitch, GlfRhythm, GlfBars, GlfOctave, GlfDensity, GlfComplexity, GlfRange, GlfLeap, GlfForm, GlfAccent, GlfLegato, GlfSwing, GranolaLineFields };
+const char *granolaLineFieldName(int);
+std::string granolaLineFieldValue(const GranolaLineDesign &, int);
+float granolaLineFieldBar(const GranolaLineDesign &, int);   // 0 .. 1, -1: a name, no bar
+void granolaLineFieldStep(GranolaLineDesign &, int field, int d, bool coarse);
+constexpr int GranolaSynthValues = 23;   // granola_synth.h's GranolaSynthParams
+struct GranolaSynth {
+  int recipe = 0;
+  uint32_t seed = 0, lineSeed = 0;   // 0: never drawn
+  std::array<int16_t, GranolaSynthValues> value{};   // the hybrid's exposed parameters (granola_synth.h)
+  GranolaLineDesign line;
+  bool operator==(const GranolaSynth &o) const { return recipe == o.recipe && seed == o.seed && lineSeed == o.lineSeed && value == o.value && line == o.line; }
+  bool operator!=(const GranolaSynth &o) const { return !(*this == o); }
+};
+// New draws, deterministic for a seed: the sound (in `recipe`, or any when it is -1), the line.
+void granolaDrawSynthSound(GranolaSynth &, int recipe, uint32_t seed);
+void granolaDrawSynthLine(GranolaSynth &, uint32_t seed);
+std::string granolaSynthRecipeName(int);
+int granolaSynthRecipes();
+// The SYNTH page: SOUND (the recipe, then the hybrid's parameters) and LINE.
+constexpr int GranolaSoundCells = 1 + GranolaSynthValues;
+std::string granolaSoundCellName(int cell);
+std::string granolaSoundCellValue(const GranolaSynth &, int cell);
+float granolaSoundCellBar(const GranolaSynth &, int cell);   // 0 .. 1 (bipolar: .5 the centre), -1: none
+int granolaSoundCellSection(int cell);                       // 0 4-OP, 1 HIVE, 2 the voice, 3 the recipe
+void granolaSoundCellStep(GranolaSynth &, int cell, int d, bool coarse);
+constexpr int GranolaTempoMin = 40, GranolaTempoMax = 240;
+
 // A track's sound: everything a SNAPSHOT holds (not the sample).
 struct GranolaSound {
   std::array<float, GranolaParams> value{};
@@ -79,7 +127,12 @@ struct GranolaSound {
   GranolaSound();
 };
 struct GranolaTrackState : GranolaSound {
-  std::string path, name; // the sample (empty: none)
+  std::string path, name; // the sample (empty: none); name: the recipe's in SYNTH
+  bool synth = false;     // SOURCE: the SYNTH (its line rendered by the hybrid, then granulated)
+  GranolaSynth syn;
+  uint64_t synthSerial = 0;   // the SYNTH changed: render it again
+  std::vector<GranolaNote> steps;int stepTicks = 0;   // the rendered line, for the screen
+  bool filled() const { return synth || !path.empty(); }
   bool playing = false;   // PLAY starts and stops this track; SHIFT + PLAY every track
   double seconds = 0;
   std::vector<float> peaks;   // the waveform, 0 .. 1, a column each
@@ -117,13 +170,16 @@ struct GranolaState {
   std::array<GranolaTrackState, GranolaTracks> track{};
   int root = 0, scale = 2;    // the session's key (scale numbers as the TRACKER's: 2 MINOR, 3 MAJOR)
   bool keySet = false;        // the key was chosen (by hand, or proposed by the first sample)
+  int tempo = 100;            // BPM: the SYNTH tracks' lines play at it
   void playAll(bool on) { for (auto &t : track) t.playing = on; }
   bool anyPlaying() const { for (auto &t : track) if (t.playing) return true; return false; }
   int selected = 0;           // the track shown
   int param = GPosition;      // the cell's parameter the cross changes (granolaCellParam)
   // The value popup's bar: the parameter it shows (or GranolaPanCell, GranolaWidthCell), for notice `shownSerial`.
   int shown = -2;uint64_t shownSerial = 0;
-  int setting = GsSample;     // TRACK SETTINGS' row
+  int setting = GsSource;     // TRACK SETTINGS' row
+  int synthTab = 0, synthCell = 0;   // the SYNTH page: SOUND / LINE and the cell
+  bool rendering = false;     // a SYNTH render is under way (the main loop sets it)
   // The LFO page (A): tab 0 LFOS (rows: an LFO's SHAPE, RATE, PHASE, four times), tab 1 MATRIX
   // (rows: destinations, columns: LFOs; ENTER edits the cell). Row -1 is the die.
   int lfoTab = 0, lfoRow = 0, lfoColumn = 0;bool lfoEdit = false;

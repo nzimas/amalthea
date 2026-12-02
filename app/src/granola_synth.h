@@ -1,0 +1,35 @@
+#pragma once
+// GRANOLA's SYNTH source (docs/GRANOLA.md): a hybrid of Bigorna's 4-OP and HIVE, rendered offline into
+// the buffer the grains read. One voice is
+//   4-OP's four operators (ALGO, RATIO A/B, HARM, INHARM, FEEDBACK, MOD A/B and their decay, X/Y)
+//   + HIVE's swarm of six (WAVE, SPREAD, ANIMATE, NOISE) -- without HIVE's main oscillator: 4-OP is the core
+//   -> BLEND between them -> one FLTR / AMP / drive chain (Bigorna's voice.c), shared.
+// Each parameter belongs to one engine or to the shared chain; nothing does the same job twice.
+#include <stdint.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+enum {
+  GsyAlgo, GsyRatioA, GsyRatioB, GsyHarm, GsyInharm, GsyFeedback, GsyModA, GsyModB, GsyModDecay, GsyXY,   // 4-OP
+  GsyWave, GsySpread, GsyAnimate, GsyNoise,                                                            // HIVE
+  GsyBlend,                                                                                            // 4-OP <-> HIVE
+  GsyCutoff, GsyResonance, GsyFilterEnv, GsyAttack, GsyDecay, GsySustain, GsyRelease, GsyDrive,        // the voice
+  GranolaSynthParams
+};
+enum { GsyFm, GsyHive, GsyVoice };   // a parameter's section
+typedef struct { const char *name; int16_t lo, hi, mid; uint8_t section; } granola_synth_param;
+const granola_synth_param *granola_synth_param_info(int p);
+int granola_synth_recipes(void);
+const char *granola_synth_recipe_name(int recipe);
+int granola_synth_recipe_octave(int recipe);   // the register the recipe sounds best in, octaves from C3
+// The recipe's sound for `seed`: its exposed values (the rest is drawn again, from the seed, at render).
+void granola_synth_draw(int recipe, uint32_t seed, int16_t *values);
+// A parameter's value as the page shows it ("1:2", "ALGO 3", "64%").
+void granola_synth_value_text(int p, int value, char *out, int size);
+// A note of the line, in samples at 44.1 kHz.
+typedef struct { int32_t start, length; int16_t note; uint8_t velocity; } granola_synth_note;
+// Renders the notes into `out` (mono, `frames` long, written, not added), up to eight voices at once.
+void granola_synth_render(int recipe, uint32_t seed, const int16_t *values, const granola_synth_note *notes, int count, float *out, int frames);
+#ifdef __cplusplus
+}
+#endif

@@ -36,6 +36,10 @@ std::shared_ptr<GranolaSample> granolaLoad(const std::string &path, std::string 
 // The same from frames already in memory (tests).
 std::shared_ptr<GranolaSample> granolaFromFrames(const std::vector<float> &stereo, int rate, const std::string &name, bool proposeKey = true);
 
+// A SYNTH track's source: its line (filled in `steps`, `ticks` long) at `tempo` in the key, played by the
+// hybrid and made a sample (mono, looping: what rings past the end comes round to the start).
+std::shared_ptr<GranolaSample> granolaRenderSynth(const GranolaSynth &, int root, int scale, int tempo, std::vector<GranolaNote> &steps, int &ticks);
+
 class GranolaAudio : public FxTrackSource {
 public:
   GranolaAudio();

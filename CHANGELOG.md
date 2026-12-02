@@ -1,3 +1,21 @@
+## Build 95 — GRANOLA: SYNTH, a hybrid 4-OP + HIVE source played by VASCULAR's melodies
+
+- TRACK SETTINGS has a new first row, SOURCE: SAMPLE (as before) or SYNTH. A SYNTH track plays a
+  melody through a new hybrid synthesizer and granulates it: the line is only heard through the
+  cloud. Where the waveform was, the track page shows the line as a step sequence, with the
+  playhead, spray and grains over it.
+- The hybrid joins Bigorna's 4-OP (ALGO, RATIO A and B, HARM, INHARM, FEEDBACK, MOD A, MOD B, MOD
+  DECAY, X / Y) and HIVE's swarm (WAVE, SPREAD, ANIMATE, NOISE) with a BLEND between them, through one
+  shared filter, envelope and drive. Nothing does the same job twice. 33 recipes, from keys, plucks,
+  winds and pads to bass, leads, metals and noise.
+- The melodies are VASCULAR's: eight pitch engines, seven rhythm engines, phrase plans and voicing,
+  with DENSITY, COMPLEXITY, RANGE, LEAP, FORM, ACCENT, LEGATO, SWING, BARS and OCTAVE. They follow
+  the session's key and its new TEMPO (SESSION SETTINGS, KEY tab).
+- ENTER on the SYNTH row opens its page: SOUND and LINE tabs (F1 / F2). X held there draws a new
+  sound or a new line. SHIFT + X held on a SYNTH track draws a new sound from any recipe and a new
+  line. X held alone still draws a new cloud.
+- Sessions keep all of it; older sessions load as before.
+
 ## Build 94 — GRANOLA: WIDTH under SHIFT on SPRAY
 
 - Holding SHIFT on SPRAY turns the cell into WIDTH, how far the grains spread across the stereo image

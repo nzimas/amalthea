@@ -75,6 +75,7 @@
 <a href="#harvester">HARVESTER</a>
 <a href="#granola">GRANOLA</a>
 <a href="#the-track-page" class="sub">The track page</a>
+<a href="#synth" class="sub">SYNTH</a>
 <a href="#key" class="sub">Key</a>
 <a href="#snapshots-and-sessions" class="sub">Snapshots and sessions</a>
 <a href="#lifeblood-inside-granola" class="sub">LIFEBLOOD inside GRANOLA</a>
@@ -425,23 +426,28 @@
 <tr><td>PAN (Shift on LEVEL)</td><td>The track's place left to right</td></tr>
 </table>
 <ul>
-<li><b>Hold X:</b> a new cloud for the track (LEVEL, TUNE and FINE are kept).</li>
+<li><b>Hold X:</b> a new cloud for the track (LEVEL, TUNE and FINE are kept). <b>Shift + hold X</b> on a SYNTH track: a new sound, from any recipe, and a new line.</li>
 <li><b>A:</b> the LFO page; A again returns. <b>Hold A:</b> every LFO and route off. Two tabs, F1 / F2 between them:
 <ul>
 <li><b>LFOS:</b> four LFOs, each with its picture, SHAPE (OFF, SINE, TRIANGLE, RAMP UP, RAMP DOWN, SQUARE, STEPS, DRIFT), RATE (0.03 to 4.5 Hz) and PHASE. Up / Down through the rows, Left / Right change them.</li>
 <li><b>MATRIX:</b> destinations down, the four LFOs across. Move to a cell, Enter, then Left / Right set how far that LFO moves that destination (-100 to +100; Shift: by 25); Enter again stops. The destinations are the cloud's parameters, PAN, WIDTH, CUTOFF, RESONANCE and the DELAY and REVERB sends (never LEVEL or PITCH).</li>
 <li><b>The die</b> (top right, Up from the first row, then Enter; or hold X) rolls both tabs at once. A bar an LFO moves has a bright marker riding on it.</li>
 </ul></li>
-<li><b>B:</b> TRACK SETTINGS: SAMPLE, TUNE (semitones), FINE (cents), PAN, WIDTH, RING (the strings' decay), FILTER (OFF, LOW PASS, HIGH PASS, BAND PASS, NOTCH) with its CUTOFF and RESONANCE, and the DELAY and REVERB sends. Enter on SAMPLE opens the picker: left / right change folder, up / down move through the samples, each heard as soon as the cursor rests on it; Enter keeps it. Any folder of WAV files under <code>AMALTHEA/SAMPLES</code> on the card is a folder here. A sample keeps its first 40 s.</li>
+<li><b>B:</b> TRACK SETTINGS: SOURCE (SAMPLE or SYNTH, below), SAMPLE (or SYNTH), TUNE (semitones), FINE (cents), PAN, WIDTH, RING (the strings' decay), FILTER (OFF, LOW PASS, HIGH PASS, BAND PASS, NOTCH) with its CUTOFF and RESONANCE, and the DELAY and REVERB sends. Enter on SAMPLE opens the picker: left / right change folder, up / down move through the samples, each heard as soon as the cursor rests on it; Enter keeps it. Any folder of WAV files under <code>AMALTHEA/SAMPLES</code> on the card is a folder here. A sample keeps its first 40 s.</li>
 <li><b>Y:</b> LIFEBLOOD over the six tracks, as a plug-in (below).</li>
 </ul>
+<h3 id="synth">SYNTH</h3>
+<p>Set a track's SOURCE to SYNTH and it plays a melody through a hybrid synthesizer instead of a sample. The melody is never heard straight: it is recorded into the track and the grains play it, like any sample. Where the waveform was, the track page shows the melody as a step sequence (each note a block at its pitch), with the playhead and the grains over it.</p>
+<p>The synthesizer joins two of Amalthea's engines, each kept to what only it does: 4-OP's four operators (ALGO, RATIO A, RATIO B, HARM, INHARM, FEEDBACK, MOD A, MOD B, MOD DECAY, X / Y) and HIVE's swarm of six oscillators (WAVE, SPREAD, ANIMATE, NOISE), with BLEND between them, then one shared filter, envelope and drive (CUTOFF, RESONANCE, FILTER ENV, ATTACK, DECAY, SUSTAIN, RELEASE, DRIVE). 33 recipes cover keys, plucks, winds, voices, pads, bass, leads, metals and noise.</p>
+<p>The melodies come from VASCULAR: a pitch engine (WEAVE, MARKOV, L-SYSTEM, WALK, RECAMAN, FIBONACCI, LORENZ, AUTOMATON) and a rhythm engine (EUCLID, STREAM, CLAVE, AUTOMATON, THUE-MORSE, GOLDEN, BROKEN), with DENSITY, COMPLEXITY, RANGE, LEAP, FORM, ACCENT, LEGATO, SWING, one to four BARS and OCTAVE. They follow the session's key and its TEMPO.</p>
+<p>Enter on the SYNTH row opens its page. F1 / F2 switch between SOUND and LINE; Up / Down move through the cells (Shift: a row at a time), Left / Right change them. On RECIPE, Left / Right step through the recipes and Enter draws the recipe again; on LINE, Enter draws a new melody of the same design. Hold X on the page for a new sound or a new melody. Every change is heard a moment later. Switch the SOURCE back to SAMPLE and the track plays its sample again; the synth is kept for later.</p>
 <h3 id="key">Key</h3>
 <p>Every session has one ROOT and SCALE. The first sample loaded proposes it; tune the others to it by ear with TUNE and FINE. The strings and HARMONY only ever use the key's root, fifth, octaves and third, so they stay in key whatever the sample.</p>
 <h3 id="snapshots-and-sessions">Snapshots and sessions</h3>
 <p>As in the Tracker and LIFEBLOOD:</p>
 <ul>
 <li><b>Bank:</b> SNAPSHOTS. The cross chooses one of 32; a tap loads it, a hold stores it. A snapshot holds every track's sound, not the samples or the key.</li>
-<li><b>Shift + Bank:</b> SESSIONS. A tap loads, a hold saves. Enter opens the SESSION SETTINGS: KEY (ROOT, SCALE), DELAY (TIME, FEEDBACK, TONE, LEVEL), REVERB (DECAY, PREDELAY, WIDTH, LOW, HIGH, LEVEL) and COMP (THRESHOLD, RATIO, ATTACK, RELEASE: the TRACKER's compressor, on the mix before the DELAY and REVERB); F1 / F2 move between them.</li>
+<li><b>Shift + Bank:</b> SESSIONS. A tap loads, a hold saves. Enter opens the SESSION SETTINGS: KEY (ROOT, SCALE, TEMPO), DELAY (TIME, FEEDBACK, TONE, LEVEL), REVERB (DECAY, PREDELAY, WIDTH, LOW, HIGH, LEVEL) and COMP (THRESHOLD, RATIO, ATTACK, RELEASE: the TRACKER's compressor, on the mix before the DELAY and REVERB); F1 / F2 move between them.</li>
 </ul>
 <p>A session keeps the samples, every track, the snapshots, the effects and LIFEBLOOD. Leaving GRANOLA offers to save it.</p>
 <h3 id="lifeblood-inside-granola">LIFEBLOOD inside GRANOLA</h3>
@@ -487,7 +493,7 @@
 </ul></div>
     </main>
     <footer>
-      <p>Amalthea build 94. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
+      <p>Amalthea build 95. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
         <a href="https://github.com/nzimas/amalthea/blob/main/LICENSE">GNU GPL v3</a>. Not affiliated with TRIMUI.</p>
       <form class="donate donate-foot" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_top">
         <input type="hidden" name="cmd" value="_xclick">

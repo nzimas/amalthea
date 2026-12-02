@@ -11,9 +11,9 @@
 #include <sstream>
 namespace amalthea {
 namespace {
-// 4: four LFOs and the MOD MATRIX. 3: the filter replaces BRIGHT. 2: PITCH. Older files load
+// 5: the SYNTH source and the TEMPO. 4: four LFOs and the MOD MATRIX. 3: the filter replaces BRIGHT. 2: PITCH. Older files load
 // (their two LFOs become matrix routes, BRIGHT is dropped, PITCH centred).
-constexpr const char *Magic = "AMALTHEA GRANOLA 4", *MagicV3 = "AMALTHEA GRANOLA 3", *MagicV2 = "AMALTHEA GRANOLA 2", *MagicV1 = "AMALTHEA GRANOLA 1";
+constexpr const char *Magic = "AMALTHEA GRANOLA 5", *MagicV4 = "AMALTHEA GRANOLA 4", *MagicV3 = "AMALTHEA GRANOLA 3", *MagicV2 = "AMALTHEA GRANOLA 2", *MagicV1 = "AMALTHEA GRANOLA 1";
 void writeSound(std::ostream &o, const GranolaSound &s) {
   for (float v : s.value) o << v << ' ';
   o << s.tune << ' ' << s.fine << ' ' << s.pan << ' ' << s.width << ' ' << s.ring << ' ' << s.filter << ' ' << s.cutoff << ' ' << s.resonance << ' ' << s.delay << ' ' << s.reverb;
@@ -60,14 +60,22 @@ bool saveGranola(const GranolaState &g, const LifebloodSession &network, const s
   {
     std::ofstream o(next, std::ios::trunc);
     o.precision(7);
-    o << Magic << '\n' << "key " << g.root << ' ' << g.scale << ' ' << int(g.keySet) << '\n' << "lifeblood " << int(g.lifeblood) << '\n';
+    o << Magic << '\n' << "key " << g.root << ' ' << g.scale << ' ' << int(g.keySet) << '\n' << "tempo " << g.tempo << '\n' << "lifeblood " << int(g.lifeblood) << '\n';
     const auto &x = g.fx;
     o << "fx " << x.delayTime << ' ' << x.delayFeedback << ' ' << x.delayTone << ' ' << x.delayLevel << ' ' << x.reverbDecay << ' ' << x.reverbPredelay
       << ' ' << x.reverbWidth << ' ' << x.reverbLow << ' ' << x.reverbHigh << ' ' << x.reverbLevel
       << ' ' << x.compThreshold << ' ' << x.compRatio << ' ' << x.compAttack << ' ' << x.compRelease << '\n';
     for (int t = 0; t < GranolaTracks; ++t) {
       o << "track " << t << ' ';writeSound(o, g.track[size_t(t)]);o << '\n';
-      o << "sample " << t << ' ' << g.track[size_t(t)].path << '\n';
+      const auto &tr = g.track[size_t(t)];
+      if (tr.syn.seed) {   // the SYNTH (kept while the track plays its sample, for a return to it)
+        const auto &y = tr.syn;const auto &l = y.line;
+        o << "synth " << t << ' ' << int(tr.synth) << ' ' << y.recipe << ' ' << y.seed << ' ' << y.lineSeed;
+        for (auto v : y.value) o << ' ' << v;
+        for (int v : {int(l.pitch), int(l.rhythm), int(l.density), int(l.complexity), int(l.range), int(l.leap), int(l.form), int(l.swing), int(l.accent), int(l.legato), int(l.bars), int(l.octave)}) o << ' ' << v;
+        o << '\n';
+      }
+      o << "sample " << t << ' ' << tr.path << '\n';
     }
     for (int k = 0; k < GranolaSnapshots; ++k) {
       if (!g.stored[size_t(k)]) continue;
@@ -86,15 +94,30 @@ bool loadGranola(GranolaState &g, LifebloodSession &network, const std::string &
   std::ifstream in(granolaSessionPath(root, slot));
   if (!in) { error = "EMPTY SESSION SLOT"; return false; }
   std::string line;
-  if (!std::getline(in, line) || (line != Magic && line != MagicV3 && line != MagicV2 && line != MagicV1)) { error = "DAMAGED SESSION"; return false; }
+  if (!std::getline(in, line) || (line != Magic && line != MagicV4 && line != MagicV3 && line != MagicV2 && line != MagicV1)) { error = "DAMAGED SESSION"; return false; }
   const int values = line == MagicV1 ? GLevel + 1 : GranolaParams;
-  const bool filter = line == Magic || line == MagicV3, matrix = line == Magic;
+  const bool filter = line == Magic || line == MagicV4 || line == MagicV3, matrix = line == Magic || line == MagicV4;
   GranolaState r;bool ended = false;
   while (std::getline(in, line)) {
     std::istringstream l(line);std::string word;l >> word;
     if (word == "end") { ended = true; break; }
     if (word == "key") { int set = 0; l >> r.root >> r.scale >> set; r.root = ((r.root % 12) + 12) % 12; r.scale = std::clamp(r.scale, 0, Scales - 1); r.keySet = set; }
     else if (word == "lifeblood") { int on = 0; l >> on; r.lifeblood = on; }
+    else if (word == "tempo") { l >> r.tempo; r.tempo = std::clamp(r.tempo, GranolaTempoMin, GranolaTempoMax); }
+    else if (word == "synth") {
+      int t = -1, on = 0; GranolaSynth y; l >> t >> on >> y.recipe >> y.seed >> y.lineSeed;
+      for (auto &v : y.value) l >> v;
+      int f[12] = {};
+      for (int &v : f) l >> v;
+      if (!l || t < 0 || t >= GranolaTracks) { error = "DAMAGED SESSION"; return false; }
+      auto &d = y.line;
+      d.pitch = uint8_t(std::clamp(f[0], 0, GranolaPitchEngines - 1)); d.rhythm = uint8_t(std::clamp(f[1], 0, GranolaRhythmEngines - 1));
+      uint8_t *pc[] = {&d.density, &d.complexity, &d.range, &d.leap, &d.form, &d.swing, &d.accent, &d.legato};
+      for (int k = 0; k < 8; ++k) *pc[k] = uint8_t(std::clamp(f[2 + k], 0, 100));
+      d.bars = uint8_t(std::clamp(f[10], 1, 4)); d.octave = int8_t(std::clamp(f[11], -2, 2));
+      y.recipe = std::clamp(y.recipe, 0, granolaSynthRecipes() - 1);
+      auto &tr = r.track[size_t(t)]; tr.syn = y; tr.synth = on && y.seed;
+    }
     else if (word == "fx") { auto &x = r.fx; l >> x.delayTime >> x.delayFeedback >> x.delayTone >> x.delayLevel >> x.reverbDecay >> x.reverbPredelay >> x.reverbWidth >> x.reverbLow >> x.reverbHigh >> x.reverbLevel;
       // The COMPRESSOR came later: a session without it keeps the defaults.
       int c[4];if (l >> c[0] >> c[1] >> c[2] >> c[3]) { x.compThreshold = c[0]; x.compRatio = c[1]; x.compAttack = c[2]; x.compRelease = c[3]; }
@@ -104,7 +127,8 @@ bool loadGranola(GranolaState &g, LifebloodSession &network, const std::string &
     else if (word == "sample") { int t = -1; l >> t; if (t < 0 || t >= GranolaTracks) { error = "DAMAGED SESSION"; return false; }
       std::string path; std::getline(l, path); if (!path.empty() && path[0] == ' ') path.erase(0, 1);
       auto &tr = r.track[size_t(t)]; tr.path = path;
-      if (!path.empty()) { auto name = std::filesystem::path(path).stem().string(); for (auto &c : name) c = char(std::toupper((unsigned char)c)); tr.name = name; } }
+      if (tr.synth) tr.name = granolaSynthRecipeName(tr.syn.recipe);
+      else if (!path.empty()) { auto name = std::filesystem::path(path).stem().string(); for (auto &c : name) c = char(std::toupper((unsigned char)c)); tr.name = name; } }
     else if (word == "snapshot") { int k = -1, t = -1; l >> k >> t;
       if (k < 0 || k >= GranolaSnapshots || t < 0 || t >= GranolaTracks || !readSound(l, r.snapshots[size_t(k)][size_t(t)], values, filter, matrix)) { error = "DAMAGED SESSION"; return false; }
       r.stored[size_t(k)] = true; }
@@ -117,7 +141,7 @@ bool loadGranola(GranolaState &g, LifebloodSession &network, const std::string &
   g.track = r.track;
   for (int k = 0; k < GranolaTracks; ++k) g.track[size_t(k)].playing = playing[size_t(k)];   // loading never starts or stops a track
   for (auto &t : g.track) { t.peaks.clear(); t.seconds = 0; }
-  g.root = r.root; g.scale = r.scale; g.keySet = r.keySet; g.lifeblood = r.lifeblood; g.fx = r.fx;
+  g.root = r.root; g.scale = r.scale; g.keySet = r.keySet; g.tempo = r.tempo; g.lifeblood = r.lifeblood; g.fx = r.fx;
   g.snapshots = r.snapshots; g.stored = r.stored; g.activeSnapshot = -1;
   network = net;
   return true;
@@ -129,7 +153,7 @@ std::array<uint8_t, GranolaSessionSlots> scanGranola(const std::string &root) {
     std::ifstream in(granolaSessionPath(root, k));
     if (!in) continue;
     std::string line;
-    state[size_t(k)] = std::getline(in, line) && (line == Magic || line == MagicV3 || line == MagicV2 || line == MagicV1) ? 1 : 2;
+    state[size_t(k)] = std::getline(in, line) && (line == Magic || line == MagicV4 || line == MagicV3 || line == MagicV2 || line == MagicV1) ? 1 : 2;
   }
   return state;
 }

@@ -850,6 +850,11 @@ int main(int argc, char **argv) {
   std::shared_ptr<const GranolaSample> granolaPicked;   // the audition's sample (Enter keeps it)
   struct GranolaJob { std::thread thread; std::atomic<bool> done{false}; std::shared_ptr<GranolaSample> sample; std::string path,error; bool keep=false; int track=0; ~GranolaJob(){if(thread.joinable())thread.join();} };
   std::unique_ptr<GranolaJob> granolaJob;
+  // SYNTH tracks: their line rendered by the hybrid on a thread, one track at a time, a moment after the last edit.
+  struct GranolaSynthJob { std::thread thread; std::atomic<bool> done{false}; std::shared_ptr<GranolaSample> sample; std::vector<GranolaNote> steps; int ticks=0,track=0; uint64_t serial=0; ~GranolaSynthJob(){if(thread.joinable())thread.join();} };
+  std::unique_ptr<GranolaSynthJob> granolaSynthJob;
+  std::array<uint64_t,GranolaTracks> granolaSynthWanted{},granolaSynthDone{};std::array<bool,GranolaTracks> granolaWasSynth{};
+  std::array<std::chrono::steady_clock::time_point,GranolaTracks> granolaSynthAt{};
   // Loads waiting their turn, one at a time: a session brings up to six; a newer audition
   // replaces one still waiting.
   struct GranolaWant { std::string path; bool keep; int track; };
@@ -893,6 +898,7 @@ int main(int argc, char **argv) {
   };
   auto granolaKeep=[&](std::shared_ptr<const GranolaSample> s,int track){
     auto&g=*editor.granola;auto&t=g.track[size_t(track)];
+    if(t.synth){t.path=s->path;return;}   // (switched to SYNTH while it loaded: kept for SAMPLE)
     granolaSamples[size_t(track)]=s;t.path=s->path;t.name=s->name;t.seconds=s->seconds();t.peaks=s->peaks;
     g.heads[size_t(track)]++;
     // The first sample proposes the session's key; the others are tuned to it by ear (TUNE, FINE).
@@ -925,7 +931,9 @@ int main(int argc, char **argv) {
     granolaQueue.clear();granolaPicked.reset();granola.audition(nullptr);
     for(int t=0;t<GranolaTracks;t++){
       granolaSamples[size_t(t)].reset();g.heads[size_t(t)]++;
-      if(!g.track[size_t(t)].path.empty())granolaWant(g.track[size_t(t)].path,true,t);
+      auto&tr=g.track[size_t(t)];granolaWasSynth[size_t(t)]=tr.synth;granolaSynthWanted[size_t(t)]=granolaSynthDone[size_t(t)]=~0ull;
+      tr.steps.clear();tr.stepTicks=0;
+      if(!tr.synth&&!tr.path.empty())granolaWant(tr.path,true,t);
     }
     g.activeSession=slot;++g.revision;granolaNetworkDue=true;
     tell("GRANOLA SESSION "+std::to_string(slot+1)+" LOADED");
@@ -980,6 +988,31 @@ int main(int argc, char **argv) {
       else{granolaPicked=job->sample;if(editor.page==Page::GranolaPicker&&g.auditionPath==job->path)granola.audition(granolaPicked);}
     }
     if(!granolaJob&&!granolaQueue.empty()){auto w=granolaQueue.front();granolaQueue.pop_front();granolaStartJob(w.path,w.keep,w.track);}
+    // SOURCE: SAMPLE <-> SYNTH, and the SYNTH tracks' renders.
+    for(int k=0;k<GranolaTracks;k++){
+      auto&tr=g.track[size_t(k)];const size_t i=size_t(k);
+      if(tr.synth!=granolaWasSynth[i]){
+        granolaWasSynth[i]=tr.synth;granolaSamples[i].reset();tr.peaks.clear();tr.seconds=0;++g.revision;
+        if(tr.synth)granolaSynthDone[i]=~0ull;else if(!tr.path.empty())granolaWant(tr.path,true,k);
+      }
+      if(tr.synth&&tr.synthSerial!=granolaSynthWanted[i]){granolaSynthWanted[i]=tr.synthSerial;granolaSynthAt[i]=now+std::chrono::milliseconds(160);}
+    }
+    if(granolaSynthJob&&granolaSynthJob->done){
+      granolaSynthJob->thread.join();auto job=std::move(granolaSynthJob);auto&tr=g.track[size_t(job->track)];
+      if(tr.synth&&job->sample){
+        granolaSamples[size_t(job->track)]=job->sample;tr.seconds=job->sample->seconds();tr.peaks=job->sample->peaks;
+        tr.steps=std::move(job->steps);tr.stepTicks=job->ticks;granolaSynthDone[size_t(job->track)]=job->serial;++g.revision;
+      }
+    }
+    if(!granolaSynthJob)
+      for(int k=0;k<GranolaTracks;k++){
+        auto&tr=g.track[size_t(k)];const size_t i=size_t(k);
+        if(!tr.synth||granolaSynthDone[i]==granolaSynthWanted[i]||now<granolaSynthAt[i])continue;
+        granolaSynthJob=std::make_unique<GranolaSynthJob>();auto*job=granolaSynthJob.get();job->track=k;job->serial=granolaSynthWanted[i];
+        job->thread=std::thread([job,syn=tr.syn,root=g.root,scale=g.scale,tempo=g.tempo]{job->sample=granolaRenderSynth(syn,root,scale,tempo,job->steps,job->ticks);job->done=true;});
+        break;
+      }
+    g.rendering=granolaSynthJob!=nullptr;
     g.loading=(granolaJob&&granolaJob->keep)||std::any_of(granolaQueue.begin(),granolaQueue.end(),[](const GranolaWant&w){return w.keep;});
     if(editor.page!=Page::GranolaPicker&&granola.auditioning()&&g.auditionPath.empty())granola.audition(nullptr);
     if(g.revision!=granolaSeenRevision||g.heads!=granolaSeenHeads){granolaSeenRevision=g.revision;granolaSeenHeads=g.heads;granola.submit(g,granolaSamples);}
