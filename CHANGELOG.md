@@ -1,3 +1,8 @@
+## Build 92 — GRANOLA: COMP before the DELAY and REVERB
+
+- The master compressor now works on the dry mix before the DELAY and REVERB returns, as in the
+  TRACKER, so their tails stay natural instead of pumping with the music. Its tab is now COMP.
+
 ## Build 91 — GRANOLA: four LFOs and a MOD MATRIX
 
 - A opens each track's LFO page (A again returns, holding A clears it). The LFOS tab has four LFOs,

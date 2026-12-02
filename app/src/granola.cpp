@@ -68,7 +68,7 @@ float granolaCompRatio(int v) { return 1 + 19 * v / 100.f; }
 float granolaCompAttackSeconds(int v) { return .0001f * std::pow(1000.f, v / 100.f); }
 float granolaCompReleaseSeconds(int v) { return .01f * std::pow(200.f, v / 100.f); }
 int granolaSettingsFields(int tab) { return tab == GtKey ? 2 : tab == GtDelay || tab == GtCompressor ? 4 : 6; }
-const char *granolaSettingsTabName(int tab) { static const char *n[] = {"KEY", "DELAY", "REVERB", "COMPRESSOR"}; return n[std::clamp(tab, 0, 3)]; }
+const char *granolaSettingsTabName(int tab) { static const char *n[] = {"KEY", "DELAY", "REVERB", "COMP"}; return n[std::clamp(tab, 0, 3)]; }
 const char *granolaSettingsFieldName(int tab, int f) {
   static const char *key[] = {"ROOT", "SCALE"}, *delay[] = {"TIME", "FEEDBACK", "TONE", "LEVEL"},
                     *reverb[] = {"DECAY", "PREDELAY", "WIDTH", "LOW", "HIGH", "LEVEL"}, *comp[] = {"THRESHOLD", "RATIO", "ATTACK", "RELEASE"};

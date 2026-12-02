@@ -59,8 +59,8 @@ are tuned to it by ear: TUNE (semitones) and FINE (cents) in TRACK SETTINGS. X n
 
 The banks work as in the TRACKER and LIFEBLOOD. SESSION SETTINGS has four tabs (F1 / F2): KEY
 (ROOT, SCALE), DELAY (TIME, FEEDBACK, TONE, LEVEL), REVERB (DECAY, PREDELAY, WIDTH, LOW, HIGH,
-LEVEL) and COMPRESSOR (THRESHOLD, RATIO, ATTACK, RELEASE: the TRACKER's compressor, on the whole mix
-after the DELAY and REVERB returns, before the limiter; THRESHOLD 100 % barely touches it).
+LEVEL) and COMP (THRESHOLD, RATIO, ATTACK, RELEASE: the TRACKER's compressor, on the dry mix
+before the DELAY and REVERB returns, as in the TRACKER; THRESHOLD 100 % barely touches it).
 
 ## Snapshots and sessions
 

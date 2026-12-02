@@ -639,17 +639,8 @@ void GranolaAudio::render(float *out, int frames) {
         o[f] = x * .7f;
       }
     }
-    // The master DELAY and REVERB returns, after LIFEBLOOD: the tracks' sends at the same .7 as the mix.
-    // The shared delay bus returns at .65 for the TRACKER's mix; under a dense cloud its echoes
-    // vanished, so GRANOLA lifts the return: at a full send the echo is as loud as the dry track.
-    const float dLevel = m.patch.fx.delayLevel * .01f * 2.4f, rLevel = m.patch.fx.reverbLevel * .01f;
-    for (int f = 0; f < n; ++f) {
-      float dl = 0, dr = 0, rl = 0, rr = 0;
-      m.buses.delay(m.delayBus[f * 2] * .7f, m.delayBus[f * 2 + 1] * .7f, dl, dr);
-      m.buses.reverb(m.reverbBus[f * 2] * .7f, m.reverbBus[f * 2 + 1] * .7f, rl, rr);
-      o[f * 2] += dl * dLevel + rl * rLevel; o[f * 2 + 1] += dr * dLevel + rr * rLevel;
-    }
-    // The COMPRESSOR (the TRACKER's): a stereo-linked peak follower, hard knee.
+    // The COMPRESSOR, as in the TRACKER: on the dry mix, before the DELAY and REVERB returns, so
+    // their tails stay natural. A stereo-linked peak follower, hard knee.
     {
       const auto &x = m.patch.fx;
       const float threshold = granolaCompThreshold(x.compThreshold), ratio = granolaCompRatio(x.compRatio);
@@ -661,6 +652,16 @@ void GranolaAudio::render(float *out, int frames) {
         float gain = m.compEnvelope > threshold ? std::pow(threshold / std::max(m.compEnvelope, 1e-12f), 1 - 1 / ratio) : 1.f;
         o[f * 2] *= gain; o[f * 2 + 1] *= gain;
       }
+    }
+    // The master DELAY and REVERB returns, after LIFEBLOOD: the tracks' sends at the same .7 as the mix.
+    // The shared delay bus returns at .65 for the TRACKER's mix; under a dense cloud its echoes
+    // vanished, so GRANOLA lifts the return: at a full send the echo is as loud as the dry track.
+    const float dLevel = m.patch.fx.delayLevel * .01f * 2.4f, rLevel = m.patch.fx.reverbLevel * .01f;
+    for (int f = 0; f < n; ++f) {
+      float dl = 0, dr = 0, rl = 0, rr = 0;
+      m.buses.delay(m.delayBus[f * 2] * .7f, m.delayBus[f * 2 + 1] * .7f, dl, dr);
+      m.buses.reverb(m.reverbBus[f * 2] * .7f, m.reverbBus[f * 2 + 1] * .7f, rl, rr);
+      o[f * 2] += dl * dLevel + rl * rLevel; o[f * 2 + 1] += dr * dLevel + rr * rLevel;
     }
     // The limiter: peaks above -1 dBFS pull the gain down at once, it recovers over ~200 ms.
     for (int f = 0; f < n; ++f) {

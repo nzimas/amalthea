@@ -660,7 +660,7 @@ As in the Tracker and LIFEBLOOD:
   track's sound, not the samples or the key.
 - **Shift + Bank:** SESSIONS. A tap loads, a hold saves. Enter opens the SESSION SETTINGS: KEY (ROOT,
   SCALE), DELAY (TIME, FEEDBACK, TONE, LEVEL), REVERB (DECAY, PREDELAY, WIDTH, LOW, HIGH, LEVEL) and
-  COMPRESSOR (THRESHOLD, RATIO, ATTACK, RELEASE, the TRACKER's compressor on the whole mix); F1 / F2 move
+  COMP (THRESHOLD, RATIO, ATTACK, RELEASE: the TRACKER's compressor, on the mix before the DELAY and REVERB); F1 / F2 move
   between them.
 
 A session keeps the samples, every track, the snapshots, the effects and LIFEBLOOD. Leaving GRANOLA offers to
