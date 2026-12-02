@@ -157,12 +157,25 @@ int main(int argc, char **argv) {
     e.action(Action::Down);check(g.param == GPosition, "and wraps to POSITION");
     e.action(Action::NextTrack);check(g.selected == 1, "F2: the next track");
     e.action(Action::RandomizeColumn);check(g.track[1].value[GSize] != granolaParamDefault(GSize) || g.track[1].value[GDensity] != granolaParamDefault(GDensity), "X held draws a new cloud");
-    e.action(Action::ColumnSettings);
+    // A: the LFO page. The die (UP from the first row, ENTER) rolls LFOs and routes.
+    e.action(Action::ColumnSettings);check(e.page == Page::GranolaLfo && g.lfoTab == 0, "A opens the LFO page on LFOS");
+    g.lfoRow = 0;e.action(Action::Up);check(g.lfoRow == -1, "UP from the first row reaches the die");
+    e.action(Action::Enter);
     bool any = false;for (auto &l : g.track[1].lfo) any |= l.shape != GLfoOff;
-    check(any, "A draws LFOs");
+    int routes = 0;for (auto &row : g.track[1].mod) for (int k = 0; k < GranolaLfos; ++k) if (row[size_t(k)]) { routes++; check(g.track[1].lfo[size_t(k)].shape != GLfoOff, "every route comes from a running LFO"); }
+    check(any && routes >= 2, "the die draws LFOs and routes");
+    e.action(Action::Down);e.action(Action::Right);check(g.track[1].lfo[0].shape != GLfoOff, "RIGHT changes LFO 1's SHAPE");
+    e.action(Action::Down);{ float r = g.track[1].lfo[0].rate;e.action(Action::Right);check(g.track[1].lfo[0].rate > r || r >= GranolaRateMax, "and its RATE"); }
+    e.action(Action::NextTrack);check(g.lfoTab == 1 && g.selected == 1, "F2 on the LFO page: the MATRIX, same track");
+    g.lfoRow = GdCutoff;g.lfoColumn = 0;e.action(Action::Right);check(g.lfoColumn == 1, "RIGHT moves across the LFOs");
+    { int before = g.track[1].mod[GdCutoff][1];e.action(Action::Enter);check(g.lfoEdit, "ENTER edits the cell");
+      e.action(Action::Right);check(g.track[1].mod[GdCutoff][1] == std::min(100, before + 5), "RIGHT raises the amount by 5");
+      e.action(Action::Enter);check(!g.lfoEdit, "ENTER again stops editing"); }
+    e.action(Action::ColumnSettings);check(e.page == Page::GranolaTrack, "A returns to the track");
     e.action(Action::LockFxLfos);
     any = false;for (auto &l : g.track[1].lfo) any |= l.shape != GLfoOff;
-    check(!any, "A held clears them");
+    routes = 0;for (auto &row : g.track[1].mod) for (auto c : row) routes += c != 0;
+    check(!any && !routes, "A held clears LFOs and routes");
     e.action(Action::TrackSettings);check(e.page == Page::GranolaSettings, "B: track settings");
     e.action(Action::Down);e.action(Action::Right);check(g.track[1].tune == 1, "TUNE in semitones");
     e.action(Action::TrackSettings);check(e.page == Page::GranolaTrack, "B again returns");
@@ -213,7 +226,7 @@ int main(int argc, char **argv) {
     GranolaState g;g.root = 7;g.scale = 3;g.keySet = true;g.lifeblood = true;g.fx.reverbDecay = 61;g.fx.compThreshold = 42;g.fx.compRatio = 77;
     g.track[2].path = "/card/AMALTHEA/SAMPLES/MUSIC/M0007 TEXTURE.wav";g.track[2].value[GSize] = .123f;g.track[2].tune = -5;g.track[2].reverb = .4f;
     g.track[2].filter = GfBandPass;g.track[2].cutoff = .42f;g.track[2].resonance = .8f;
-    g.track[2].lfo[0] = {GLfoSquare, GBody, 1.5f, .25f, .5f};
+    g.track[2].lfo[0] = {GLfoSquare, 1.5f, .5f};g.track[2].mod[GdBody][0] = 25;g.track[2].mod[GdReverb][3] = -40;
     g.snapshots[4][2].value[GDensity] = .77f;g.stored[4] = true;
     LifebloodSession net;uint32_t seed = 9;
     net.network = growLifeblood({CharacterAny, 4, PathAny, GranolaTracks, 0x3f}, seed, DeviceSettings{});net.mix = 66;net.tempo = 97;
@@ -227,17 +240,20 @@ int main(int argc, char **argv) {
     check(back.track[2].path == g.track[2].path && back.track[2].name == "M0007 TEXTURE", "the sample's path and name");
     check(std::fabs(back.track[2].value[GSize] - .123f) < 1e-5f && back.track[2].tune == -5 && std::fabs(back.track[2].reverb - .4f) < 1e-5f, "the track's sound");
     check(back.track[2].filter == GfBandPass && std::fabs(back.track[2].cutoff - .42f) < 1e-5f && std::fabs(back.track[2].resonance - .8f) < 1e-5f, "its filter");
-    check(back.track[2].lfo[0].shape == GLfoSquare && back.track[2].lfo[0].target == GBody, "its LFOs");
+    check(back.track[2].lfo[0].shape == GLfoSquare && std::fabs(back.track[2].lfo[0].rate - 1.5f) < 1e-5f && back.track[2].mod[GdBody][0] == 25 && back.track[2].mod[GdReverb][3] == -40, "its LFOs and matrix");
     check(back.stored[4] && !back.stored[3] && std::fabs(back.snapshots[4][2].value[GDensity] - .77f) < 1e-5f, "the snapshots");
     check(netBack.mix == 66 && netBack.tempo == 97 && netBack.network.count() == net.network.count(), "LIFEBLOOD's settings and network");
     { // a session written before PITCH (ten values a sound) still loads, PITCH at its centre
       std::ifstream in(granolaSessionPath(dir.string(), 3));std::string all((std::istreambuf_iterator<char>(in)), {}), out, line;
       std::istringstream lines(all);
       while (std::getline(lines, line)) {
-        if (line == "AMALTHEA GRANOLA 3") line = "AMALTHEA GRANOLA 1";
+        if (line == "AMALTHEA GRANOLA 4") line = "AMALTHEA GRANOLA 1";
         if (line.rfind("track ", 0) == 0 || line.rfind("snapshot ", 0) == 0) {   // drop the eleventh value
           std::istringstream w(line);std::vector<std::string> f;std::string x;while (w >> x) f.push_back(x);
           size_t first = line[0] == 't' ? 2 : 3;
+          // the LFOs as they were: two, each with a target and a depth (LFO 1: SQUARE on BODY, 25 %)
+          f.resize(first + GranolaParams + 10);
+          for (const char *x : {"5", "7", "1.5", "0.25", "0.5", "0", "2", "0.2", "0.3", "0"}) f.push_back(x);
           auto filterAt = f.begin() + long(first + GranolaParams + 5);   // after TUNE FINE PAN WIDTH RING
           f.erase(filterAt, filterAt + 3);f.insert(f.begin() + long(first + GranolaParams + 5), "0.5");   // BRIGHT
           f.erase(f.begin() + long(first + GPitch));
@@ -248,7 +264,7 @@ int main(int argc, char **argv) {
       std::ofstream(granolaSessionPath(dir.string(), 6)) << out;
       GranolaState old;LifebloodSession oldNet;
       check(loadGranola(old, oldNet, dir.string(), 6, error), "an older session loads");
-      check(std::fabs(old.track[2].value[GSize] - .123f) < 1e-5f && old.track[2].value[GPitch] == .5f && old.track[2].lfo[0].target == GBody, "with its sound and PITCH centred");
+      check(std::fabs(old.track[2].value[GSize] - .123f) < 1e-5f && old.track[2].value[GPitch] == .5f && old.track[2].lfo[0].shape == GLfoSquare && old.track[2].mod[GdBody][0] == 25, "with its sound, its LFO as a route and PITCH centred");
       check(old.track[2].filter == GfOff && std::fabs(old.track[2].reverb - .4f) < 1e-5f, "BRIGHT dropped, the filter off, the sends kept");
     }
     { std::ofstream f(granolaSessionPath(dir.string(), 5)); f << "nonsense\n"; }
@@ -290,6 +306,17 @@ int main(int argc, char **argv) {
     a.submit(st, samples);auto on = run(a, 1);st.playing = false;a.submit(st, samples);auto tail = run(a, 1.2);
     check(rms(tail, 0) > rms(on, 0) * .15, "a full DELAY send is clearly heard once the cloud stops");
   }
+  // ---- a MATRIX route moves its destination: LFO 1 on CUTOFF changes the sound over time
+  {
+    auto s = granolaFromFrames(tone(3, {220, 3000}, .5), 44100, "TWO");
+    std::array<std::shared_ptr<const GranolaSample>, GranolaTracks> samples{};samples[0] = s;
+    GranolaAudio a;a.activate(true);GranolaState st;st.playing = true;st.track[0].reverb = 0;
+    st.track[0].filter = GfLowPass;st.track[0].cutoff = .55f;st.track[0].lfo[0] = {GLfoSquare, .5f, 0};st.track[0].mod[GdCutoff][0] = 100;
+    a.submit(st, samples);auto out = run(a, 4);
+    auto highs = [&](size_t from, size_t to) { double hi = 0, x1 = 0; for (size_t i = from; i < to; ++i) { double x = out[i * 2]; hi += (x - x1) * (x - x1); x1 = x; } return hi; };
+    const double open = highs(22050, 44100), shut = highs(22050 + 44100, 88200);   // square: up the first second, down the next
+    check(open > shut * 4, "a route on CUTOFF opens and closes the filter");
+  }
   // ---- the COMPRESSOR pulls a loud cloud down; at its default it leaves it alone
   {
     auto s = granolaFromFrames(tone(3, {220, 330}, .8), 44100, "LOUD");
@@ -321,13 +348,16 @@ int main(int argc, char **argv) {
     g.track[2].path = "y";g.meter[0] = .5f;g.meter[2] = .3f;g.playing = true;g.keySet = true;g.root = 9;
     g.live[0] = g.track[0].value;g.live[0][GPosition] = .37f;g.live[0][GSpray] = .4f;g.head[0] = .37f;
     for (int i = 0; i < 24; ++i) g.grains[0][size_t(i)] = {float(.37 + .05 * std::sin(i * 1.3)), float(i) / 24};
-    g.track[0].lfo[0] = {GLfoSine, GSize, .3f, .4f, 0};g.live[0][GSize] = .7f;
+    g.track[0].lfo[0] = {GLfoSine, .3f, 0};g.track[0].mod[GdSize][0] = 40;g.live[0][GSize] = .7f;
     AudioStats st;
     auto shot = [&](const std::string &name) { Canvas c(1024, 768); drawUI(c, e, st); writePPM(c, std::string(dir) + "/granola-" + name + ".ppm"); };
     shot("track");
     e.notice = "SIZE";e.noticeDetail = "120 MS";e.noticeDetailSerial = ++e.noticeSerial;shot("popup");e.notice.clear();
     g.param = GShape;e.action(Action::Right);shot("popup-shape");e.notice.clear();
     g.param = GLevel;e.shift = true;shot("track-pan");e.shift = false;
+    { uint32_t seed = 77;granolaRandomizeLfos(g.track[0], seed);g.lfoNow[0] = {.6f, -.3f, .9f, 0};
+      e.page = Page::GranolaLfo;g.lfoTab = 0;g.lfoRow = 4;shot("lfos");
+      g.lfoTab = 1;g.lfoRow = GdCutoff;g.lfoColumn = 1;g.lfoEdit = true;shot("matrix");g.lfoEdit = false;g.lfoRow = -1;shot("matrix-die"); }
     e.page = Page::GranolaSettings;shot("settings");
     g.shelves = {{"MUSIC", {{"a", "M0001 BALANCED"}, {"b", "M0002 CHAOTIC"}, {"c", "M0007 TEXTURE"}}}, {"VOICES", {{"d", "V0001 POLITICS"}}}};
     g.auditionPath = "b";g.entry = 1;e.page = Page::GranolaPicker;shot("picker");

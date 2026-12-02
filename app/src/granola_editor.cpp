@@ -2,7 +2,8 @@
 //   TRACK page   UP / DOWN choose a parameter, LEFT / RIGHT change it (SHIFT: ten times further).
 //                F1 / F2 change track. PLAY starts and stops every cloud.
 //   X held       new values for the track's cloud.
-//   A            new LFOs for the track; held, the LFOs are cleared.
+//   A            the LFO page: LFOS (four LFOs: SHAPE, RATE, PHASE) and MATRIX (destinations x LFOs),
+//                F1 / F2 between them; the die (top right) rolls both. A again returns; held, clears.
 //   B            TRACK SETTINGS (SAMPLE opens the picker); B again returns.
 //   Y            LIFEBLOOD with the six tracks as its inputs; BACK (L2) returns to the track.
 //   Bottom-middle  SNAPSHOTS (tap loads, hold stores); SHIFT + bottom-middle SESSIONS (tap loads,
@@ -63,7 +64,7 @@ void Editor::granolaAction(Action a) {
     page = Page::LifebloodField; lbVertex = LifebloodTrackBase;
     return;
   }
-  if ((a == Action::PrevTrack || a == Action::NextTrack) && page != Page::GranolaSessionSettings) {
+  if ((a == Action::PrevTrack || a == Action::NextTrack) && page != Page::GranolaSessionSettings && page != Page::GranolaLfo) {
     if (page == Page::GranolaPicker || page == Page::GranolaSnapshots || page == Page::GranolaSessions) return;
     g.selected = (g.selected + (a == Action::NextTrack ? 1 : GranolaTracks - 1)) % GranolaTracks;
     say("TRACK " + std::to_string(g.selected + 1), g.track[size_t(g.selected)].name.empty() ? "EMPTY" : g.track[size_t(g.selected)].name);
@@ -139,6 +140,59 @@ void Editor::granolaAction(Action a) {
     }
     return;
   }
+  // ---- the LFO page (A)
+  auto rollLfos = [&] {
+    uint32_t seed = project.seed ^ uint32_t(g.revision * 0x85ebca6bu) ^ uint32_t(g.selected * 104729);
+    if (entropy) seed ^= randomNext(entropy);
+    if (!seed) seed = 1;
+    granolaRandomizeLfos(t, seed);
+    changed();
+  };
+  if (a == Action::LockFxLfos) {   // A held, here or on the track page
+    granolaClearLfos(t); changed(); g.lfoEdit = false;
+    if (page == Page::GranolaLfo) toTrack();
+    plain("LFOS OFF", 900);
+    return;
+  }
+  if (a == Action::ColumnSettings) {
+    if (page == Page::GranolaLfo) toTrack();
+    else { toTrack(); page = Page::GranolaLfo; g.lfoEdit = false; if (g.lfoRow < -1) g.lfoRow = 0; }
+    revision++;
+    return;
+  }
+  if (page == Page::GranolaLfo) {
+    const bool matrix = g.lfoTab == 1;
+    const int rows = matrix ? GranolaDests : GranolaLfos * 3;
+    if (a == Action::Cancel || a == Action::TrackSettings) { if (g.lfoEdit && a == Action::Cancel) { g.lfoEdit = false; revision++; return; } toTrack(); return; }
+    if (a == Action::PrevTrack || a == Action::NextTrack) { g.lfoTab = 1 - g.lfoTab; g.lfoRow = std::min(g.lfoRow, (g.lfoTab ? GranolaDests : GranolaLfos * 3) - 1); g.lfoEdit = false; revision++; return; }
+    if (a == Action::RandomizeColumn) { rollLfos(); return; }   // X held: the die
+    if (a == Action::Up || a == Action::Down) {   // row -1 is the die
+      g.lfoEdit = false;
+      g.lfoRow = (g.lfoRow + 1 + (a == Action::Down ? 1 : rows)) % (rows + 1) - 1;
+      revision++; return;
+    }
+    if (a == Action::Enter) {
+      if (g.lfoRow < 0) { rollLfos(); return; }
+      if (matrix) { g.lfoEdit = !g.lfoEdit; revision++; }
+      return;
+    }
+    if (a != Action::Left && a != Action::Right) return;
+    const int d = a == Action::Right ? 1 : -1;
+    if (g.lfoRow < 0) return;
+    if (matrix) {
+      if (!g.lfoEdit) { g.lfoColumn = (g.lfoColumn + d + GranolaLfos) % GranolaLfos; revision++; return; }
+      auto &cell = t.mod[size_t(g.lfoRow)][size_t(g.lfoColumn)];
+      cell = int8_t(std::clamp(int(cell) + d * (shift ? 25 : 5), -100, 100));
+      changed(); return;
+    }
+    auto &l = t.lfo[size_t(g.lfoRow / 3)];
+    switch (g.lfoRow % 3) {
+    case 0: l.shape = uint8_t((l.shape + d + GranolaLfoShapes) % GranolaLfoShapes); break;
+    case 1: l.rate = std::clamp(l.rate * std::pow(shift ? 1.8f : 1.06f, float(d)), GranolaRateMin, GranolaRateMax); break;
+    case 2: l.phase = std::round((l.phase + d * (shift ? .25f : .05f)) * 20) / 20; l.phase -= std::floor(l.phase); break;
+    }
+    changed(); return;
+  }
   // ---- TRACK SETTINGS (B)
   if (a == Action::TrackSettings) {
     if (page == Page::GranolaSettings) toTrack(); else { page = Page::GranolaSettings; }
@@ -187,21 +241,6 @@ void Editor::granolaAction(Action a) {
     granolaRandomize(t, seed);
     g.heads[size_t(g.selected)]++;   // the playhead jumps to the new POSITION
     changed(); plain("NEW CLOUD", 900);
-    return;
-  }
-  if (a == Action::ColumnSettings) {   // A
-    uint32_t seed = project.seed ^ uint32_t(g.revision * 0x85ebca6bu) ^ uint32_t(g.selected * 104729);
-    if (entropy) seed ^= randomNext(entropy);
-    if (!seed) seed = 1;
-    granolaRandomizeLfos(t, seed);
-    changed();
-    std::string text;
-    for (auto &l : t.lfo) if (l.shape != GLfoOff) text += (text.empty() ? "" : " + ") + std::string(granolaParamName(l.target));
-    say("LFO", text);
-    return;
-  }
-  if (a == Action::LockFxLfos) {   // A held
-    granolaClearLfos(t); changed(); plain("LFOS OFF", 900);
     return;
   }
   int cell = 0;

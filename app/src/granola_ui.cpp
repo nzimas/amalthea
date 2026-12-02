@@ -141,6 +141,95 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
     }
     goto popups;
   }
+  // ================= LFO page: LFOS and MATRIX (F1 / F2), the die top right
+  if (e.page == Page::GranolaLfo) {
+    // Tabs: the track's number, LFOS, MATRIX.
+    box(24, 14, 120, 78, accent);
+    centre(24, 22, 120, std::to_string(sel + 1), 48, ink);
+    for (int k = 0; k < 2; ++k) {
+      const bool on = k == g.lfoTab;
+      box(156 + k * 300, 14, 288, 78, on ? 0x2a2214 : panel);
+      if (on) frame(156 + k * 300, 14, 288, 78, 5, accent);
+      centre(156 + k * 300, 24, 288, k ? "MATRIX" : "LFOS", 44, on ? bright : dim);
+    }
+    {   // the die: five pips; selected, it lights up
+      const bool on = g.lfoRow < 0;
+      const int x = 896, y = 14, s = 78;
+      box(x, y, s, s, on ? accent : panel);
+      if (on) frame(x, y, s, s, 4, bright);
+      const uint32_t pip = on ? ink : dim;
+      for (auto pt : {std::pair<int, int>{18, 18}, {60, 18}, {39, 39}, {18, 60}, {60, 60}}) box(x + pt.first - 6, y + pt.second - 6, 12, 12, pip);
+    }
+    const auto &now = g.lfoNow[size_t(sel)];
+    // A shape's picture over one cycle (STEPS and DRIFT as a fixed pattern).
+    auto wave = [&](int shape, float x, float y, float w, float h, uint32_t color) {
+      static const float steps[] = {.4f, -.7f, .9f, -.2f, .6f, -.9f, .1f, .7f};
+      for (int i = 0; i < int(w); i += 2) {
+        const float ph = i / w;
+        float v = shape == GLfoHold ? steps[int(ph * 8) % 8] : shape == GLfoDrift ? .8f * std::sin(ph * 6.283f * 1.3f + 1) * std::sin(ph * 6.283f * .45f + .3f)
+                                                                                   : granolaLfoValue(shape, ph, 0, 0);
+        box(x + i, y + h / 2 - v * (h / 2 - 3) - 2, 2, 5, color);
+      }
+    };
+    if (g.lfoTab == 0) {
+      static const char *fields[] = {"SHAPE", "RATE", "PHASE"};
+      for (int k = 0; k < GranolaLfos; ++k) {
+        const auto &l = t.lfo[size_t(k)];
+        const int y = 104 + k * 164, h = 156;
+        const bool off = l.shape == GLfoOff, mine = g.lfoRow >= 0 && g.lfoRow / 3 == k;
+        box(24, y, 976, h, mine ? 0x221c12 : panel);
+        // The number, then the shape's picture with a bright mark riding at its value now.
+        text(44, y + 46, 60, std::to_string(k + 1), 64, off ? line : accent);
+        box(112, y + 14, 260, h - 28, 0x0e0c08);
+        if (!off) {
+          wave(l.shape, 120, y + 22, 244, h - 44, 0x9a8a6a);
+          const float vy = y + 22 + (h - 44) / 2.f - now[size_t(k)] * ((h - 44) / 2.f - 3);
+          box(352, vy - 8, 16, 16, bright);
+        } else box(120, y + h / 2 - 2, 244, 4, line);
+        for (int f = 0; f < 3; ++f) {
+          const int fy = y + 8 + f * 48;
+          const bool on = g.lfoRow == k * 3 + f;
+          if (on) { box(392, fy, 600, 44, 0x2a2214); frame(392, fy, 600, 44, 4, accent); }
+          text(408, fy + 7, 180, fields[f], 30, on ? accent : off && f ? line : dim);
+          std::string value;float bar = -1;
+          if (f == 0) value = granolaLfoShapeName(l.shape);
+          else if (f == 1) { value = granolaRateText(l.rate); bar = std::log(l.rate / GranolaRateMin) / std::log(GranolaRateMax / GranolaRateMin); }
+          else { value = std::to_string(int(std::lround(l.phase * 360))) + " DEG"; bar = l.phase; }
+          if (bar >= 0) { box(600, fy + 16, 200, 12, line); box(600, fy + 14, std::max(4.f, 200 * bar), 16, on ? accent : off ? line : 0x9a8a6a); }
+          text(f == 0 ? 600 : 816, fy + 7, f == 0 ? 380 : 170, value, 30, on ? bright : off ? line : dim);
+        }
+      }
+    } else {
+      // Columns: the four LFOs (their shape, small, moving); rows: the destinations.
+      const int nameW = 300, cx = 24 + nameW + 8, cw = 164, top = 150, rh = 40;
+      for (int c = 0; c < GranolaLfos; ++c) {
+        const auto &l = t.lfo[size_t(c)];
+        const bool off = l.shape == GLfoOff;
+        const int x = cx + c * (cw + 4);
+        box(x, 104, cw, 40, panel);
+        text(x + 10, 110, 40, std::to_string(c + 1), 30, off ? line : g.lfoColumn == c ? accent : bright);
+        if (!off) { wave(l.shape, x + 44, 108, cw - 54, 32, 0x9a8a6a); box(x + cw - 12, 124 - now[size_t(c)] * 13 - 3, 8, 8, bright); }
+      }
+      for (int r = 0; r < GranolaDests; ++r) {
+        const int y = top + r * rh;
+        const bool row = g.lfoRow == r, moving = t.modulates(r);
+        box(24, y, nameW, rh - 4, row ? 0x2a2214 : panel);
+        text(36, y + 6, nameW - 24, granolaDestName(r), 26, row ? accent : moving ? bright : dim);
+        for (int c = 0; c < GranolaLfos; ++c) {
+          const int x = cx + c * (cw + 4), a = t.mod[size_t(r)][size_t(c)];
+          const bool on = row && g.lfoColumn == c, editing = on && g.lfoEdit, off = t.lfo[size_t(c)].shape == GLfoOff;
+          box(x, y, cw, rh - 4, editing ? accent : panel);
+          if (on && !editing) frame(x, y, cw, rh - 4, 4, accent);
+          const float bw = cw - 70.f, mid = x + 8 + bw / 2;
+          box(x + 8, y + 15, bw, 6, editing ? ink : line);
+          if (a) box(mid + std::min(0.f, a / 100.f * bw / 2), y + 11, std::max(4.f, std::fabs(a / 100.f) * bw / 2), 14, editing ? ink : off ? line : on ? accent : 0x9a8a6a);
+          box(mid - 1, y + 7, 2, 22, editing ? ink : dim);
+          if (a) text(x + cw - 58, y + 8, 56, (a > 0 ? "+" : "") + std::to_string(a), 22, editing ? ink : off ? line : bright);
+        }
+      }
+    }
+    goto popups;
+  }
   // ================= TRACK SETTINGS
   if (e.page == Page::GranolaSettings) {
     tabs(14);
@@ -260,7 +349,7 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
         if (centred) box(bx + bw / 2 - 1, by - 6, 3, bh + 12, dim);
         // An LFO moving it: a bright marker riding on the bar, and a small wave by the name.
         bool moved = false;
-        for (const auto &l : t.lfo) moved |= l.shape != GLfoOff && l.target == p;
+        moved = t.modulates(granolaDestOfParam(p));
         if (moved) {
           box(bx + now * bw - 3, by - 8, 6, bh + 16, bright);
           for (int i = 0; i < 28; ++i) box(x + w - 46 + i, y + 26 + 7 * std::sin(i * .45f), 2, 3, bright);

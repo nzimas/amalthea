@@ -137,25 +137,45 @@ void granolaRandomize(GranolaSound &t, uint32_t &seed) {
   t.width = between(seed, .3f, 1.f);
   t.ring = between(seed, .3f, .85f);
 }
-// A (short): one or two LFOs, each on a different parameter, slow enough to be music.
+// The die on the LFO page: two to four LFOs running, slow enough to be music, and two to six
+// routes, each from a running LFO to a different destination. POSITION moves least: past ~30 % the
+// cloud jumps around the sample instead of drifting.
 void granolaRandomizeLfos(GranolaSound &t, uint32_t &seed) {
-  static const uint8_t targets[] = {GPosition, GSize, GDensity, GSpray, GShape, GHarmony, GBody, GTone, GScan};
-  int count = unit(seed) < .45f ? 1 : 2;
-  int first = -1;
+  const int running = 2 + int(randomNext(seed) % 3);
   for (int k = 0; k < GranolaLfos; ++k) {
     auto &l = t.lfo[size_t(k)];
-    if (k >= count) { l = GranolaLfo{}; continue; }
-    int target;
-    do target = targets[randomNext(seed) % (sizeof targets)]; while (target == first);
-    first = target;
-    l.target = uint8_t(target);
-    l.shape = uint8_t(GLfoSine + randomNext(seed) % (GranolaLfoShapes - GLfoSine));
-    l.rate = .03f * std::pow(150.f, std::pow(unit(seed), 1.6f));   // 0.03 .. 4.5 Hz, mostly slow
-    l.depth = between(seed, .12f, target == GPosition ? .3f : .55f);
-    l.phase = unit(seed);
+    l.shape = k < running ? uint8_t(GLfoSine + randomNext(seed) % (GranolaLfoShapes - GLfoSine)) : uint8_t(GLfoOff);
+    l.rate = GranolaRateMin * std::pow(GranolaRateMax / GranolaRateMin, std::pow(unit(seed), 1.6f));   // mostly slow
+    l.phase = std::round(unit(seed) * 20) / 20;
+  }
+  t.mod = GranolaMatrix{};
+  const int routes = 2 + int(randomNext(seed) % 5);
+  for (int r = 0; r < routes; ++r) {
+    int dest = int(randomNext(seed) % GranolaDests), tries = 0;
+    while (tries++ < 20) {   // a destination nothing moves yet
+      bool used = false;for (auto a : t.mod[size_t(dest)]) used |= a != 0;
+      if (!used) break;
+      dest = int(randomNext(seed) % GranolaDests);
+    }
+    const int lfo = int(randomNext(seed) % uint32_t(running));
+    const float most = dest == GdPosition ? 30 : dest == GdResonance ? 40 : 70;
+    int amount = int(std::lround(between(seed, 15, most) / 5)) * 5;
+    if (unit(seed) < .3f) amount = -amount;
+    t.mod[size_t(dest)][size_t(lfo)] = int8_t(amount);
   }
 }
-void granolaClearLfos(GranolaSound &t) { for (auto &l : t.lfo) l = GranolaLfo{}; }
+void granolaClearLfos(GranolaSound &t) { for (auto &l : t.lfo) l = GranolaLfo{}; t.mod = GranolaMatrix{}; }
+bool GranolaSound::modulates(int dest) const {
+  if (dest < 0 || dest >= GranolaDests) return false;
+  for (int k = 0; k < GranolaLfos; ++k) if (lfo[size_t(k)].shape != GLfoOff && mod[size_t(dest)][size_t(k)] != 0) return true;
+  return false;
+}
+const char *granolaDestName(int d) {
+  static const char *names[] = {"POSITION", "SCAN", "SIZE", "DENSITY", "SPRAY", "SHAPE", "HARMONY", "BODY", "TONE",
+                                "PAN", "WIDTH", "CUTOFF", "RESONANCE", "DELAY SEND", "REVERB SEND"};
+  return d >= 0 && d < GranolaDests ? names[d] : "";
+}
+std::string granolaRateText(float hz) { return hz < 1 ? number("%.2f HZ", hz) : number("%.1f HZ", hz); }
 
 float granolaLfoValue(int shape, double phase, float held, float drift) {
   double p = phase - std::floor(phase);

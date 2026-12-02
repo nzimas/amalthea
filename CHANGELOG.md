@@ -1,3 +1,14 @@
+## Build 91 — GRANOLA: four LFOs and a MOD MATRIX
+
+- A opens each track's LFO page (A again returns, holding A clears it). The LFOS tab has four LFOs,
+  each with its picture, SHAPE, RATE and PHASE. The MATRIX tab is a grid of destinations against the
+  four LFOs: ENTER on a cell, then LEFT / RIGHT set the amount (-100 to +100), ENTER again stops.
+- Destinations: the cloud's parameters, PAN, WIDTH, the filter's CUTOFF and RESONANCE, and the DELAY
+  and REVERB sends. Never LEVEL or PITCH.
+- The die (top right; or X held on the page) rolls both tabs: LFOs and routes together.
+- Sessions and snapshots keep all of it. Older sessions load with their two LFOs as LFO 1 and 2, each
+  routed where it pointed.
+
 ## Build 90 — FIND UPDATE; GRANOLA: a master COMPRESSOR; the exit prompt names the appliance
 
 - DEVICE SETTINGS: a FIND UPDATE row under WI-FI. ENTER looks for a newer build now; the row says

@@ -632,7 +632,14 @@ bar; SHAPE's also draws the grain's envelope as it morphs.
 | PAN (Shift on LEVEL) | The track's place left to right |
 
 - **Hold X:** a new cloud for the track (LEVEL, TUNE and FINE are kept).
-- **A:** one or two new LFOs for the track. **Hold A:** LFOs off. A bar an LFO moves has a bright marker riding on it.
+- **A:** the LFO page; A again returns. **Hold A:** every LFO and route off. Two tabs, F1 / F2 between them:
+  - **LFOS:** four LFOs, each with its picture, SHAPE (OFF, SINE, TRIANGLE, RAMP UP, RAMP DOWN, SQUARE, STEPS,
+    DRIFT), RATE (0.03 to 4.5 Hz) and PHASE. Up / Down through the rows, Left / Right change them.
+  - **MATRIX:** destinations down, the four LFOs across. Move to a cell, Enter, then Left / Right set how far that
+    LFO moves that destination (-100 to +100; Shift: by 25); Enter again stops. The destinations are the cloud's
+    parameters, PAN, WIDTH, CUTOFF, RESONANCE and the DELAY and REVERB sends (never LEVEL or PITCH).
+  - **The die** (top right, Up from the first row, then Enter; or hold X) rolls both tabs at once.
+  A bar an LFO moves has a bright marker riding on it.
 - **B:** TRACK SETTINGS: SAMPLE, TUNE (semitones), FINE (cents), PAN, WIDTH, RING (the strings' decay),
   FILTER (OFF, LOW PASS, HIGH PASS, BAND PASS, NOTCH) with its CUTOFF and RESONANCE, and the DELAY and REVERB sends. Enter on SAMPLE opens the picker: left / right change
   folder, up / down move through the samples, each heard as soon as the cursor rests on it; Enter keeps it.

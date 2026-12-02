@@ -49,8 +49,8 @@ are tuned to it by ear: TUNE (semitones) and FINE (cents) in TRACK SETTINGS. X n
 | F1 / F2 | Previous / next track |
 | PLAY | Start / stop every cloud |
 | X held | A new cloud for this track (LEVEL, TUNE and FINE kept) |
-| A | One or two new LFOs for this track |
-| A held | LFOs off |
+| A | The LFO page (A again returns): LFOS and MATRIX tabs (F1 / F2), the die top right |
+| A held | LFOs and routes off |
 | B | TRACK SETTINGS: SAMPLE, TUNE, FINE, PAN, WIDTH, RING, FILTER (OFF, LOW PASS, HIGH PASS, BAND PASS, NOTCH), CUTOFF (20 Hz to 20 kHz), RESONANCE, DELAY and REVERB sends |
 | Y | LIFEBLOOD over the six tracks |
 | Bottom-middle | SNAPSHOTS: the cross picks a slot, a tap loads, a hold stores |
@@ -107,9 +107,17 @@ bypasses the network.
 | PITCH | the grains' transposition, a semitone a click (SHIFT: an octave), -24 to +24, on top of TUNE and FINE |
 | LEVEL | the track's level (SHIFT: PAN, the same as TRACK SETTINGS' PAN) |
 
-Each LFO moves one parameter (never LEVEL or PITCH) by up to half its travel each way: SINE, TRIANGLE, RAMP UP,
-RAMP DOWN, SQUARE, STEPS, DRIFT, at 0.03 to 4.5 Hz. A bar an LFO moves shows a bright marker riding
-on it.
+Four LFOs per track, on the LFO page (A). The LFOS tab sets each one's SHAPE (OFF, SINE, TRIANGLE,
+RAMP UP, RAMP DOWN, SQUARE, STEPS, DRIFT), RATE (0.03 to 4.5 Hz) and PHASE, with its picture and a
+mark riding at its value now: UP / DOWN through the rows, LEFT / RIGHT change (SHIFT: further). The
+MATRIX tab is a grid, destinations down, the four LFOs across: the cursor moves with the cross,
+ENTER edits the cell (LEFT / RIGHT by 5, SHIFT by 25, -100 to +100), ENTER again stops. 100 moves a
+destination half its travel each way; the cells of one destination add up. The destinations: the
+cloud's parameters (POSITION, SCAN, SIZE, DENSITY, SPRAY, SHAPE, HARMONY, BODY, TONE), PAN, WIDTH,
+CUTOFF, RESONANCE and the DELAY and REVERB sends; never LEVEL or PITCH. The die (UP from the first
+row, then ENTER; or X held) rolls both tabs: two to four LFOs running, two to six routes, POSITION
+at most 30. A bar an LFO moves shows a bright marker riding on it. Sessions from before the matrix
+load with their two LFOs as LFO 1 and 2, each routed where it pointed.
 
 ## Not yet
 

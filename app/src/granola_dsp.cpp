@@ -223,6 +223,7 @@ struct Patch {
     int tune = 0, fine = 0; float pan = 0, width = .6f, ring = .55f, delay = 0, reverb = 0;
     int filter = GfOff; float cutoff = .7f, resonance = .3f;
     std::array<GranolaLfo, GranolaLfos> lfo{};
+    GranolaMatrix mod{};
     const GranolaSample *sample = nullptr;
     uint64_t heads = 0;
   };
@@ -236,6 +237,7 @@ struct Patch {
 struct Report {
   std::array<float, GranolaTracks> head{}, meter{};
   std::array<std::array<float, GranolaParams>, GranolaTracks> live{};
+  std::array<std::array<float, GranolaLfos>, GranolaTracks> lfo{};
   std::array<std::array<GranolaState::Grain, 24>, GranolaTracks> grains{};
   float audition = -1;
 };
@@ -260,8 +262,9 @@ struct GranolaAudio::Impl {
     std::array<GranolaLfo, GranolaLfos> lfoSeen{};
     Body body;Svf lowpass, highpass;Multimode filter;float lpHz = 20000, hpHz = 20, bodyMix = 0, level = 0, panNow = 0;
     float meter = 0;uint32_t rng = 1;float sendD = 0, sendR = 0;
+    float delayNow = 0, reverbNow = 0;   // the sends as the matrix moves them (lanes() reads them)
     std::array<GranolaState::Grain, 24> recent{};int recentAt = 0;
-    std::array<float, GranolaParams> live{};
+    std::array<float, GranolaParams> live{};std::array<float, GranolaLfos> lfoNow{};
     float lane[512]{};
   };
   std::array<TrackDsp, GranolaTracks> t{};
@@ -336,23 +339,30 @@ struct GranolaAudio::Impl {
     // A new sample: the grains reading the old one fade out over this block, then it lets go.
     if (p.sample != tr.sample && !tr.swapping) { tr.swapping = true; tr.next = p.sample; if (!tr.sample) tr.fade = 0; }
     const double dt = double(n) / GranolaRate;
-    // ---- LFOs, at the block's start
+    // ---- LFOs, at the block's start, through the MOD MATRIX
     std::array<float, GranolaParams> v = p.value;
-    float positionOffset = 0;
+    std::array<float, GranolaLfos> lv{};
     for (int l = 0; l < GranolaLfos; ++l) {
       const auto &lfo = p.lfo[size_t(l)];
       auto &seen = tr.lfoSeen[size_t(l)];
-      if (lfo.shape != seen.shape || lfo.target != seen.target || lfo.phase != seen.phase) { tr.lfoPhase[size_t(l)] = lfo.phase; tr.held[size_t(l)] = urand(tr.rng) * 2 - 1; tr.drift[size_t(l)] = 0; tr.driftTarget[size_t(l)] = urand(tr.rng) * 2 - 1; }
+      if (lfo.shape != seen.shape || lfo.phase != seen.phase) { tr.lfoPhase[size_t(l)] = lfo.phase; tr.held[size_t(l)] = urand(tr.rng) * 2 - 1; tr.drift[size_t(l)] = 0; tr.driftTarget[size_t(l)] = urand(tr.rng) * 2 - 1; }
       seen = lfo;
-      if (lfo.shape == GLfoOff || !granolaLfoTarget(lfo.target)) continue;
+      if (lfo.shape == GLfoOff) continue;
       double before = tr.lfoPhase[size_t(l)];
       tr.lfoPhase[size_t(l)] += lfo.rate * dt;
       if (std::floor(tr.lfoPhase[size_t(l)]) != std::floor(before)) { tr.held[size_t(l)] = urand(tr.rng) * 2 - 1; tr.driftTarget[size_t(l)] = urand(tr.rng) * 2 - 1; }
       tr.drift[size_t(l)] += (tr.driftTarget[size_t(l)] - tr.drift[size_t(l)]) * float(std::min(1.0, lfo.rate * dt * 4));
-      float m = granolaLfoValue(lfo.shape, tr.lfoPhase[size_t(l)], tr.held[size_t(l)], tr.drift[size_t(l)]) * lfo.depth * .5f;
-      if (lfo.target == GPosition) positionOffset += m;
-      else v[size_t(lfo.target)] = std::clamp(v[size_t(lfo.target)] + m, 0.f, 1.f);
+      lv[size_t(l)] = granolaLfoValue(lfo.shape, tr.lfoPhase[size_t(l)], tr.held[size_t(l)], tr.drift[size_t(l)]);
     }
+    // Each destination moves by the sum of its cells: 100 is half its travel each way.
+    std::array<float, GranolaDests> off{};
+    for (int dd = 0; dd < GranolaDests; ++dd)
+      for (int l = 0; l < GranolaLfos; ++l) if (p.mod[size_t(dd)][size_t(l)]) off[size_t(dd)] += lv[size_t(l)] * p.mod[size_t(dd)][size_t(l)] * .005f;
+    const float positionOffset = off[GdPosition];
+    for (int dd = GdScan; dd <= GdTone; ++dd) v[size_t(dd)] = std::clamp(v[size_t(dd)] + off[size_t(dd)], 0.f, 1.f);
+    const float panNow = std::clamp(p.pan + off[GdPan] * 2, -1.f, 1.f), widthNow = std::clamp(p.width + off[GdWidth], 0.f, 1.f);
+    const float cutoffNow = std::clamp(p.cutoff + off[GdCutoff], 0.f, 1.f), resonanceNow = std::clamp(p.resonance + off[GdResonance], 0.f, 1.f);
+    tr.delayNow = std::clamp(p.delay + off[GdDelay], 0.f, 1.f); tr.reverbNow = std::clamp(p.reverb + off[GdReverb], 0.f, 1.f);
     const GranolaSample *s = tr.sample;
     const int frames = s ? s->frames : 0;
     // ---- the playhead: set by hand, else it travels at SCAN while playing
@@ -363,7 +373,7 @@ struct GranolaAudio::Impl {
       if (tr.head < 0) tr.head += frames;
     }
     v[GPosition] = frames > 0 ? float(tr.head / frames) : p.value[GPosition];
-    tr.live = v;
+    tr.live = v;tr.lfoNow = lv;
     tr.live[GPosition] = frames > 0 ? float(std::fmod(std::fmod(tr.head / frames + positionOffset, 1.0) + 1, 1.0)) : v[GPosition];
     // ---- new grains (only while playing)
     const float size = granolaSizeSeconds(v[GSize]), density = granolaDensityHz(v[GDensity]);
@@ -396,7 +406,7 @@ struct GranolaAudio::Impl {
         g.phase = 0; g.phaseInc = float(Table) / float(length);
         { const auto &W = windows(); g.wa = shape < .5f ? W.hann.data() : W.tukey.data(); g.wb = shape < .5f ? W.tukey.data() : W.struck.data(); g.mix = shape < .5f ? shape * 2 : shape * 2 - 1; }
         // Its own place in the field, for its whole life: equal power, the source's stereo kept.
-        float place = (urand(tr.rng) * 2 - 1) * p.width, a = (place + 1) * float(Pi) / 4;
+        float place = (urand(tr.rng) * 2 - 1) * widthNow, a = (place + 1) * float(Pi) / 4;
         g.gl = std::min(1.f, std::cos(a) * 1.4142f) * norm; g.gr = std::min(1.f, std::sin(a) * 1.4142f) * norm;
         tr.grains[size_t(tr.count++)] = g;
         auto &r = tr.recent[size_t(tr.recentAt++ % int(tr.recent.size()))];
@@ -479,11 +489,11 @@ struct GranolaAudio::Impl {
       if (d < 0) { float trim = 1 - a * .45f; for (int f = 0; f < n * 2; ++f) out[f] *= trim; }
     }
     // ---- the multimode FILTER
-    tr.filter.set(p.filter, granolaCutoffHz(p.cutoff), p.resonance);
+    tr.filter.set(p.filter, granolaCutoffHz(cutoffNow), resonanceNow);
     tr.filter.process(out, n);
     // ---- LEVEL and PAN (equal-power balance), gliding across the block
     float level = v[GLevel] / .75f; level *= level;
-    float l0 = tr.level, p0 = tr.panNow, p1 = p.pan;
+    float l0 = tr.level, p0 = tr.panNow, p1 = panNow;
     float peak = 0;
     for (int f = 0; f < n; ++f) {
       float k = float(f + 1) / float(n), lv = l0 + (level - l0) * k, pn = p0 + (p1 - p0) * k;
@@ -517,7 +527,7 @@ struct GranolaAudio::Impl {
       auto &tr = t[size_t(k)];
       report.head[size_t(k)] = tr.sample && tr.sample->frames ? float(tr.head / tr.sample->frames) : patch.track[size_t(k)].value[GPosition];
       report.meter[size_t(k)] = tr.meter;
-      report.live[size_t(k)] = tr.live;
+      report.live[size_t(k)] = tr.live;report.lfo[size_t(k)] = tr.lfoNow;
       report.grains[size_t(k)] = tr.recent;
     }
     report.audition = aud && aud->frames ? float(audPos / aud->frames) : -1;
@@ -539,7 +549,7 @@ struct GranolaAudio::Impl {
       std::fill(delayBus + at * 2, delayBus + (at + n) * 2, 0.f);std::fill(reverbBus + at * 2, reverbBus + (at + n) * 2, 0.f);
       for (int k = 0; k < GranolaTracks; ++k) {
         auto &tr = t[size_t(k)];const auto &p = patch.track[size_t(k)];
-        const float d0 = tr.sendD, d1 = p.delay, r0 = tr.sendR, r1 = p.reverb;
+        const float d0 = tr.sendD, d1 = tr.delayNow, r0 = tr.sendR, r1 = tr.reverbNow;
         if (d0 <= 0 && d1 <= 0 && r0 <= 0 && r1 <= 0) continue;
         for (int f = 0; f < n; ++f) {
           const float q = float(f + 1) / float(n), d = d0 + (d1 - d0) * q, r = r0 + (r1 - r0) * q;
@@ -568,7 +578,7 @@ void GranolaAudio::submit(const GranolaState &st, const std::array<std::shared_p
   for (int k = 0; k < GranolaTracks; ++k) {
     const auto &s = st.track[size_t(k)];
     auto &d = p.track[size_t(k)];
-    d.value = s.value; d.tune = s.tune; d.fine = s.fine; d.pan = s.pan; d.width = s.width; d.ring = s.ring; d.filter = s.filter; d.cutoff = s.cutoff; d.resonance = s.resonance; d.lfo = s.lfo;
+    d.value = s.value; d.tune = s.tune; d.fine = s.fine; d.pan = s.pan; d.width = s.width; d.ring = s.ring; d.filter = s.filter; d.cutoff = s.cutoff; d.resonance = s.resonance; d.lfo = s.lfo; d.mod = s.mod;
     d.delay = s.delay; d.reverb = s.reverb;
     d.sample = samples[size_t(k)].get();
     d.heads = st.heads[size_t(k)];
@@ -595,7 +605,7 @@ void GranolaAudio::audition(std::shared_ptr<const GranolaSample> s) {
 void GranolaAudio::report(GranolaState &st) {
   auto &m = *impl;
   std::lock_guard<std::mutex> lock(m.reportMutex);
-  st.head = m.report.head; st.live = m.report.live; st.grains = m.report.grains; st.meter = m.report.meter;
+  st.head = m.report.head; st.live = m.report.live; st.lfoNow = m.report.lfo; st.grains = m.report.grains; st.meter = m.report.meter;
   if (m.report.audition < 0 && auditionOn.load() && m.auditionHeld) auditionOn.store(false);
 }
 

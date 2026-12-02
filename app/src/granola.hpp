@@ -11,7 +11,7 @@
 namespace amalthea {
 
 constexpr int GranolaTracks = 6;
-constexpr int GranolaLfos = 2;
+constexpr int GranolaLfos = 4;
 // The track's parameters. Values are 0 .. 1. PITCH is last so older sessions' LFO targets keep
 // their numbers.
 enum GranolaParam : int { GPosition, GScan, GSize, GDensity, GSpray, GShape, GHarmony, GBody, GTone, GLevel, GPitch, GranolaParams };
@@ -46,11 +46,19 @@ enum GranolaLfoShape : uint8_t { GLfoOff, GLfoSine, GLfoTriangle, GLfoRampUp, GL
 const char *granolaLfoShapeName(int);
 struct GranolaLfo {
   uint8_t shape = GLfoOff;
-  uint8_t target = GSize;
   float rate = 0.2f;     // Hz
-  float depth = 0.3f;    // share of the parameter's travel, each way (0 .. 1)
   float phase = 0;       // starting phase (0 .. 1)
 };
+// The MOD MATRIX's destinations: the cloud's parameters (never LEVEL or PITCH), then PAN, WIDTH, the
+// filter and the sends. The first nine are the GranolaParam of the same number.
+enum GranolaDest : int { GdPosition, GdScan, GdSize, GdDensity, GdSpray, GdShape, GdHarmony, GdBody, GdTone,
+                         GdPan, GdWidth, GdCutoff, GdResonance, GdDelay, GdReverb, GranolaDests };
+const char *granolaDestName(int);
+constexpr int granolaDestOfParam(int p) { return p >= GPosition && p <= GTone ? p : -1; }
+// Each cell: how far an LFO moves a destination, -100 .. 100 (% of half its travel, each way).
+using GranolaMatrix = std::array<std::array<int8_t, GranolaLfos>, GranolaDests>;
+std::string granolaRateText(float hz);
+constexpr float GranolaRateMin = 0.03f, GranolaRateMax = 4.5f;
 
 // A track's sound: everything a SNAPSHOT holds (not the sample).
 struct GranolaSound {
@@ -65,6 +73,8 @@ struct GranolaSound {
   float delay = 0;        // sends to the master DELAY and REVERB (post LEVEL and PAN)
   float reverb = 0.25f;
   std::array<GranolaLfo, GranolaLfos> lfo{};
+  GranolaMatrix mod{};
+  bool modulates(int dest) const;   // an LFO that runs reaches it
   GranolaSound();
 };
 struct GranolaTrackState : GranolaSound {
@@ -111,6 +121,9 @@ struct GranolaState {
   // The value popup's bar: the parameter it shows (or GranolaPanCell), for notice `shownSerial`.
   int shown = -2;uint64_t shownSerial = 0;
   int setting = GsSample;     // TRACK SETTINGS' row
+  // The LFO page (A): tab 0 LFOS (rows: an LFO's SHAPE, RATE, PHASE, four times), tab 1 MATRIX
+  // (rows: destinations, columns: LFOs; ENTER edits the cell). Row -1 is the die.
+  int lfoTab = 0, lfoRow = 0, lfoColumn = 0;bool lfoEdit = false;
   GranolaFx fx;
   int settingsTab = 0, settingsField = 0;   // SESSION SETTINGS' tab and row
   // SNAPSHOTS: every track's sound (not the samples), stored and recalled in the session.
@@ -130,6 +143,7 @@ struct GranolaState {
   // parameters as the LFOs move them, recent grains for the screen, and its level.
   std::array<float, GranolaTracks> head{};
   std::array<std::array<float, GranolaParams>, GranolaTracks> live{};
+  std::array<std::array<float, GranolaLfos>, GranolaTracks> lfoNow{};   // each LFO's value now, -1 .. 1
   struct Grain { float at = 0, age = 0; };   // position 0 .. 1, age 0 (new) .. 1 (gone)
   std::array<std::array<Grain, 24>, GranolaTracks> grains{};
   std::array<float, GranolaTracks> meter{};
@@ -146,7 +160,7 @@ struct GranolaState {
 
 // The draws behind X and A. Deterministic for a given seed.
 void granolaRandomize(GranolaSound &, uint32_t &seed);
-void granolaRandomizeLfos(GranolaSound &, uint32_t &seed);
+void granolaRandomizeLfos(GranolaSound &, uint32_t &seed);   // the die: the four LFOs and the matrix
 void granolaClearLfos(GranolaSound &);
 // The LFO's value at `phase` (0 .. 1 cycles since it started): -1 .. 1. `held` is the sample and
 // hold's current value, `drift` the smooth random's.
