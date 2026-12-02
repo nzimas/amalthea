@@ -513,7 +513,7 @@ bool saveLifeblood(const LifebloodSession&s,const std::string&path,std::string&e
  writeNetwork(w,s.network);
  for(int i=0;i<LifebloodSnapshots;i++){w.put(s.stored[i],1);if(s.stored[i])writeNetwork(w,s.snapshots[i]);}
  uint32_t c=crc(w.b,9);for(int i=0;i<4;i++)w.b[5+i]=uint8_t(c>>(i*8));
- std::error_code ec;auto dir=std::filesystem::path(path).parent_path();if(!dir.empty())std::filesystem::create_directories(dir,ec);if(ec){error="CANNOT CREATE LIFEBLOOD BANK";return false;}
+ auto dir=std::filesystem::path(path).parent_path();if(!ensureFolder(dir.string())){error="CANNOT CREATE LIFEBLOOD BANK";return false;}
  auto tmp=path+".tmp";FILE*f=fopen(tmp.c_str(),"wb");if(!f){error="CANNOT OPEN LIFEBLOOD SESSION";return false;}
  bool ok=fwrite(w.b.data(),1,w.b.size(),f)==w.b.size()&&fflush(f)==0&&fsync(fileno(f))==0;if(fclose(f))ok=false;if(ok)ok=rename(tmp.c_str(),path.c_str())==0;
  if(!ok){remove(tmp.c_str());error="LIFEBLOOD SAVE FAILED";}return ok;

@@ -20,6 +20,16 @@ int main(){
  e.action(Action::Cancel);check(e.page==Page::Dashboard,"global inserts Back returns dashboard");e.page=Page::Device;e.action(Action::Left);check(e.device.brightness==95,"brightness is editable as percentage");e.action(Action::Right);check(e.device.brightness==100,"brightness maximum100");
  auto dir=std::filesystem::temp_directory_path()/("amalthea-device-test-"+std::to_string(getpid()));std::filesystem::create_directories(dir);auto file=(dir/"prefs").string();std::string error;
  check(saveDeviceSettings(e.device,file,error),"write synthetic device preferences");DeviceSettings loaded;check(loadDeviceSettings(loaded,file,error)&&loaded==e.device,"brightness and all insert switches roundtrip");
+ { // On the Brick /data/amalthea is a symlink to the real folder: the settings must still save there.
+  auto real=std::filesystem::temp_directory_path()/"amalthea-real",link=std::filesystem::temp_directory_path()/"amalthea-link";
+  std::filesystem::remove_all(real);std::filesystem::remove(link);std::filesystem::create_directories(real);std::filesystem::create_directory_symlink(real,link);
+  DeviceSettings d;d.brightness=37;std::string err;
+  check(saveDeviceSettings(d,(link/"device-settings.amalthea").string(),err),"device settings save through a symlinked folder");
+  DeviceSettings back;check(loadDeviceSettings(back,(link/"device-settings.amalthea").string(),err)&&back.brightness==37,"and the brightness comes back");
+  check(saveBluetoothSettings(BluetoothSettings{},(link/"bluetooth.amalthea").string(),err),"Bluetooth settings too");
+  check(saveWifiSettings(WifiSettings{},(link/"wifi.amalthea").string(),err),"and Wi-Fi settings");
+  std::filesystem::remove(link);std::filesystem::remove_all(real);
+ }
  std::fstream corrupt(file,std::ios::binary|std::ios::in|std::ios::out);corrupt.seekp(7);corrupt.put('x');corrupt.close();auto before=loaded;check(!loadDeviceSettings(loaded,file,error)&&loaded==before,"CRC failure leaves current preferences unchanged");
  e.savePattern(2);SessionBank bank((dir/"session.amalthea").string());check(bank.save(0,e,error),"synthetic session fixture");Editor recall;recall.device.brightness=35;recall.device.disabledInserts=std::bitset<128>().set(int(FxType::Fuzz));auto preferences=recall.device;check(bank.load(0,recall,error)&&recall.device==preferences,"session recall cannot replace global device preferences");
  // Every listed processor bypasses globally, with exact dry output from both slots.

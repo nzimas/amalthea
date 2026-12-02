@@ -20,11 +20,17 @@ uint32_t checksum(const uint8_t*b,int count){uint32_t c=~0u;for(int n=0;n<count;
 std::bitset<128> mask(){std::bitset<128> m;for(auto type:globalInsertTypes())m.set(int(type));return m;}
 }
 // AMDV3: brightness, then the disabled-insert bits (16 bytes); AMDV1/AMDV2 stored 4/8 bytes.
+bool ensureFolder(const std::string&dir){
+ if(dir.empty())return true;std::error_code ec;
+ if(std::filesystem::is_directory(dir,ec))return true;
+ std::filesystem::create_directories(dir,ec);
+ return std::filesystem::is_directory(dir,ec);
+}
 bool saveDeviceSettings(const DeviceSettings&s,const std::string&path,std::string&error){
  if(s.brightness>100||(s.disabledInserts&~mask()).any()){error="INVALID DEVICE SETTINGS";return false;}
  std::array<uint8_t,26>b{{'A','M','D','V',3,s.brightness}};for(int n=0;n<128;n++)if(s.disabledInserts[n])b[6+n/8]|=uint8_t(1<<(n%8));
  auto crc=checksum(b.data(),22);for(int n=0;n<4;n++)b[22+n]=(crc>>(8*n))&255;
- auto dir=std::filesystem::path(path).parent_path();std::error_code ec;if(!dir.empty())std::filesystem::create_directories(dir,ec);if(ec){error="CANNOT CREATE DEVICE SETTINGS";return false;}
+ auto dir=std::filesystem::path(path).parent_path();if(!ensureFolder(dir.string())){error="CANNOT CREATE DEVICE SETTINGS";return false;}
  auto tmp=path+".tmp";FILE*f=fopen(tmp.c_str(),"wb");if(!f){error="CANNOT OPEN DEVICE SETTINGS";return false;}
  bool ok=fwrite(b.data(),1,b.size(),f)==b.size()&&fflush(f)==0&&fsync(fileno(f))==0;if(fclose(f))ok=false;if(ok)ok=rename(tmp.c_str(),path.c_str())==0;
  if(!ok){remove(tmp.c_str());error="DEVICE SETTINGS SAVE FAILED";return false;}
@@ -49,7 +55,7 @@ bool saveBluetoothSettings(const BluetoothSettings&s,const std::string&path,std:
  o<<"AMBT1\nenabled="<<s.enabled<<"\nclock="<<s.clockOut<<"\nnotes="<<s.notesOut<<"\nfollow="<<s.followClock<<"\n";
  if(!s.remembered.empty())o<<"remember="<<s.remembered<<" "<<int(s.rememberedType)<<"\n";
  auto text=o.str();
- auto dir=std::filesystem::path(path).parent_path();std::error_code ec;if(!dir.empty())std::filesystem::create_directories(dir,ec);if(ec){error="CANNOT CREATE BLUETOOTH SETTINGS";return false;}
+ auto dir=std::filesystem::path(path).parent_path();if(!ensureFolder(dir.string())){error="CANNOT CREATE BLUETOOTH SETTINGS";return false;}
  auto tmp=path+".tmp";FILE*f=fopen(tmp.c_str(),"wb");if(!f){error="CANNOT OPEN BLUETOOTH SETTINGS";return false;}
  bool ok=fwrite(text.data(),1,text.size(),f)==text.size()&&fflush(f)==0&&fsync(fileno(f))==0;if(fclose(f))ok=false;if(ok)ok=rename(tmp.c_str(),path.c_str())==0;
  if(!ok){remove(tmp.c_str());error="BLUETOOTH SETTINGS SAVE FAILED";return false;}
@@ -81,7 +87,7 @@ bool saveWifiSettings(const WifiSettings&s,const std::string&path,std::string&er
  auto hex=[](const std::string&v){static const char d[]="0123456789abcdef";std::string o;for(uint8_t c:v){o+=d[c>>4];o+=d[c&15];}return o;};
  std::ostringstream o;o<<"AMWF1\nenabled="<<s.enabled<<"\nssid="<<hex(s.ssid)<<"\npass="<<hex(s.passphrase)<<"\n";
  auto text=o.str();
- auto dir=std::filesystem::path(path).parent_path();std::error_code ec;if(!dir.empty())std::filesystem::create_directories(dir,ec);if(ec){error="CANNOT CREATE WI-FI SETTINGS";return false;}
+ auto dir=std::filesystem::path(path).parent_path();if(!ensureFolder(dir.string())){error="CANNOT CREATE WI-FI SETTINGS";return false;}
  auto tmp=path+".tmp";int fd=open(tmp.c_str(),O_WRONLY|O_CREAT|O_TRUNC,0600);if(fd<0){error="CANNOT OPEN WI-FI SETTINGS";return false;}
  bool ok=write(fd,text.data(),text.size())==ssize_t(text.size())&&fsync(fd)==0;if(close(fd))ok=false;if(ok)ok=rename(tmp.c_str(),path.c_str())==0;
  if(!ok){remove(tmp.c_str());error="WI-FI SETTINGS SAVE FAILED";return false;}

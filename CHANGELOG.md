@@ -1,3 +1,15 @@
+## Build 89 — GRANOLA: a filter on every track, a DELAY you can hear; BRIGHTNESS kept
+
+- TRACK SETTINGS: BRIGHT is gone; in its place a multimode resonant FILTER on every track: OFF,
+  LOW PASS, HIGH PASS, BAND PASS, NOTCH, with CUTOFF (20 Hz to 20 kHz) and RESONANCE. It comes after
+  TONE and before LEVEL, and snapshots and sessions keep it.
+- The DELAY send was too quiet to hear under a cloud: its return is now 2.4 times louder, so at a
+  full send the echoes are as loud as the track.
+- Sessions saved before this build load as they were, the filter OFF.
+- DEVICE SETTINGS: BRIGHTNESS now persists. Saving the device, Bluetooth and Wi-Fi settings failed
+  with CANNOT CREATE DEVICE SETTINGS because their folder on the Brick is a link to internal storage;
+  a folder that is there is now used as it is.
+
 ## Build 88 — GRANOLA: PITCH, TONE and PAN under SHIFT, a SHAPE you can see
 
 - PITCH: a new cell that transposes the track's grains a semitone a click (SHIFT: an octave),

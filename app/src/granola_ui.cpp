@@ -146,11 +146,12 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
     tabs(14);
     auto percent = [](float v) { return std::to_string(int(std::lround(v * 100))) + "%"; };
     for (int r = 0; r < GranolaSettings; ++r) {
-      const int y = 104 + r * 72;
+      const int y = 104 + r * 60;
       const bool on = g.setting == r;
-      box(24, y, 976, 66, on ? 0x2a2214 : panel);
-      if (on) frame(24, y, 976, 66, 5, accent);
-      text(52, y + 12, 300, granolaSettingName(r), 36, on ? accent : dim);
+      const bool filterOff = (r == GsCutoff || r == GsResonance) && t.filter == GfOff;   // shown quiet
+      box(24, y, 976, 55, on ? 0x2a2214 : panel);
+      if (on) frame(24, y, 976, 55, 5, accent);
+      text(52, y + 8, 300, granolaSettingName(r), 34, on ? accent : filterOff ? line : dim);
       std::string value;
       switch (r) {
       case GsSample: value = t.name.empty() ? "EMPTY" : t.name; break;
@@ -159,17 +160,20 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
       case GsPan: value = std::fabs(t.pan) < .01f ? "CENTRE" : (t.pan < 0 ? "L " : "R ") + percent(std::fabs(t.pan)); break;
       case GsWidth: value = percent(t.width); break;
       case GsRing: value = percent(t.ring); break;
-      case GsBright: value = percent(t.bright); break;
+      case GsFilter: value = granolaFilterName(t.filter); break;
+      case GsCutoff: value = granolaCutoffText(t.cutoff); break;
+      case GsResonance: value = percent(t.resonance); break;
       case GsDelay: value = percent(t.delay); break;
       case GsReverb: value = percent(t.reverb); break;
       }
-      if (r == GsSample || r == GsTune || r == GsFine) text(360, y + 8, 620, value, 44, on ? bright : dim);
+      if (r == GsSample || r == GsTune || r == GsFine || r == GsFilter) text(360, y + 5, 620, value, 40, on ? bright : dim);
       else {   // a bar, and its number
-        const float v = r == GsPan ? (t.pan + 1) / 2 : r == GsWidth ? t.width : r == GsRing ? t.ring : r == GsBright ? t.bright : r == GsDelay ? t.delay : t.reverb;
-        box(360, y + 26, 440, 16, line);
-        if (r == GsPan) box(360 + 220 + std::min(0.f, (v - .5f) * 440), y + 22, std::max(6.f, std::fabs(v - .5f) * 440), 24, on ? accent : dim);
-        else box(360, y + 22, std::max(6.f, 440 * v), 24, on ? accent : dim);
-        text(830, y + 12, 160, value, 36, on ? bright : dim);
+        const float v = r == GsPan ? (t.pan + 1) / 2 : r == GsWidth ? t.width : r == GsRing ? t.ring : r == GsCutoff ? t.cutoff : r == GsResonance ? t.resonance : r == GsDelay ? t.delay : t.reverb;
+        const uint32_t fill = on ? accent : filterOff ? line : dim;
+        box(360, y + 20, 440, 14, line);
+        if (r == GsPan) box(360 + 220 + std::min(0.f, (v - .5f) * 440), y + 16, std::max(6.f, std::fabs(v - .5f) * 440), 22, fill);
+        else box(360, y + 16, std::max(6.f, 440 * v), 22, filterOff && !on ? 0x3a3428 : fill);
+        text(830, y + 8, 160, value, 34, on ? bright : filterOff ? line : dim);
       }
     }
     goto popups;

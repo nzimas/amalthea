@@ -633,7 +633,7 @@ bar; SHAPE's also draws the grain's envelope as it morphs.
 - **Hold X:** a new cloud for the track (LEVEL, TUNE and FINE are kept).
 - **A:** one or two new LFOs for the track. **Hold A:** LFOs off. A bar an LFO moves has a bright marker riding on it.
 - **B:** TRACK SETTINGS: SAMPLE, TUNE (semitones), FINE (cents), PAN, WIDTH, RING (the strings' decay),
-  BRIGHT (their tone), and the DELAY and REVERB sends. Enter on SAMPLE opens the picker: left / right change
+  FILTER (OFF, LOW PASS, HIGH PASS, BAND PASS, NOTCH) with its CUTOFF and RESONANCE, and the DELAY and REVERB sends. Enter on SAMPLE opens the picker: left / right change
   folder, up / down move through the samples, each heard as soon as the cursor rests on it; Enter keeps it.
   Any folder of WAV files under `AMALTHEA/SAMPLES` on the card is a folder here. A sample keeps its first 40 s.
 - **Y:** LIFEBLOOD over the six tracks, as a plug-in (below).

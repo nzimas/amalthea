@@ -27,7 +27,7 @@ no code is copied from it.
 Six Karplus-Strong strings per track, excited by the cloud (high-passed at ~150 Hz): the root, fifth,
 octave, the scale's third an octave up, the fifth above that and two octaves (`granolaBodyNotes`). A
 string only rings at its own pitch, so BODY can never add a note outside the key. RING sets the decay
-(0.6 to 12 s), BRIGHT the loop's low-pass. A soft clip in each loop keeps a loud cloud bounded. The
+(0.6 to 12 s); the loop's low-pass is fixed. A soft clip in each loop keeps a loud cloud bounded. The
 strings glide to a new key.
 
 HARMONY scatters grains over consonant intervals only: octaves (most often), the fifth, and the fifth
@@ -51,7 +51,7 @@ are tuned to it by ear: TUNE (semitones) and FINE (cents) in TRACK SETTINGS. X n
 | X held | A new cloud for this track (LEVEL, TUNE and FINE kept) |
 | A | One or two new LFOs for this track |
 | A held | LFOs off |
-| B | TRACK SETTINGS: SAMPLE, TUNE, FINE, PAN, WIDTH, RING, BRIGHT, DELAY and REVERB sends |
+| B | TRACK SETTINGS: SAMPLE, TUNE, FINE, PAN, WIDTH, RING, FILTER (OFF, LOW PASS, HIGH PASS, BAND PASS, NOTCH), CUTOFF (20 Hz to 20 kHz), RESONANCE, DELAY and REVERB sends |
 | Y | LIFEBLOOD over the six tracks |
 | Bottom-middle | SNAPSHOTS: the cross picks a slot, a tap loads, a hold stores |
 | SHIFT + bottom-middle | SESSIONS: a tap loads, a hold saves; ENTER opens the SESSION SETTINGS |
@@ -64,7 +64,7 @@ LEVEL).
 ## Snapshots and sessions
 
 A SNAPSHOT holds every track's sound: the ten parameters, the LFOs, TUNE, FINE, PAN, WIDTH, RING,
-BRIGHT and the sends. It does not hold the samples or the key. Recalling one moves the playheads to
+the filter and the sends. It does not hold the samples or the key. Recalling one moves the playheads to
 their stored POSITION. 32 per session.
 
 A SESSION (64 slots, `granola-session-slots/slot-NN.granola` beside the other banks, a text file)

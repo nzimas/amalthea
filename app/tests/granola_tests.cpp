@@ -212,6 +212,7 @@ int main(int argc, char **argv) {
     std::filesystem::remove_all(dir);
     GranolaState g;g.root = 7;g.scale = 3;g.keySet = true;g.lifeblood = true;g.fx.reverbDecay = 61;
     g.track[2].path = "/card/AMALTHEA/SAMPLES/MUSIC/M0007 TEXTURE.wav";g.track[2].value[GSize] = .123f;g.track[2].tune = -5;g.track[2].reverb = .4f;
+    g.track[2].filter = GfBandPass;g.track[2].cutoff = .42f;g.track[2].resonance = .8f;
     g.track[2].lfo[0] = {GLfoSquare, GBody, 1.5f, .25f, .5f};
     g.snapshots[4][2].value[GDensity] = .77f;g.stored[4] = true;
     LifebloodSession net;uint32_t seed = 9;
@@ -224,6 +225,7 @@ int main(int argc, char **argv) {
     check(back.root == 7 && back.scale == 3 && back.keySet && back.lifeblood && back.fx.reverbDecay == 61, "key, LIFEBLOOD on, effects");
     check(back.track[2].path == g.track[2].path && back.track[2].name == "M0007 TEXTURE", "the sample's path and name");
     check(std::fabs(back.track[2].value[GSize] - .123f) < 1e-5f && back.track[2].tune == -5 && std::fabs(back.track[2].reverb - .4f) < 1e-5f, "the track's sound");
+    check(back.track[2].filter == GfBandPass && std::fabs(back.track[2].cutoff - .42f) < 1e-5f && std::fabs(back.track[2].resonance - .8f) < 1e-5f, "its filter");
     check(back.track[2].lfo[0].shape == GLfoSquare && back.track[2].lfo[0].target == GBody, "its LFOs");
     check(back.stored[4] && !back.stored[3] && std::fabs(back.snapshots[4][2].value[GDensity] - .77f) < 1e-5f, "the snapshots");
     check(netBack.mix == 66 && netBack.tempo == 97 && netBack.network.count() == net.network.count(), "LIFEBLOOD's settings and network");
@@ -231,10 +233,13 @@ int main(int argc, char **argv) {
       std::ifstream in(granolaSessionPath(dir.string(), 3));std::string all((std::istreambuf_iterator<char>(in)), {}), out, line;
       std::istringstream lines(all);
       while (std::getline(lines, line)) {
-        if (line == "AMALTHEA GRANOLA 2") line = "AMALTHEA GRANOLA 1";
+        if (line == "AMALTHEA GRANOLA 3") line = "AMALTHEA GRANOLA 1";
         if (line.rfind("track ", 0) == 0 || line.rfind("snapshot ", 0) == 0) {   // drop the eleventh value
           std::istringstream w(line);std::vector<std::string> f;std::string x;while (w >> x) f.push_back(x);
-          size_t first = line[0] == 't' ? 2 : 3;f.erase(f.begin() + long(first + GPitch));
+          size_t first = line[0] == 't' ? 2 : 3;
+          auto filterAt = f.begin() + long(first + GranolaParams + 5);   // after TUNE FINE PAN WIDTH RING
+          f.erase(filterAt, filterAt + 3);f.insert(f.begin() + long(first + GranolaParams + 5), "0.5");   // BRIGHT
+          f.erase(f.begin() + long(first + GPitch));
           line.clear();for (auto &s : f) line += (line.empty() ? "" : " ") + s;
         }
         out += line + "\n";
@@ -243,6 +248,7 @@ int main(int argc, char **argv) {
       GranolaState old;LifebloodSession oldNet;
       check(loadGranola(old, oldNet, dir.string(), 6, error), "an older session loads");
       check(std::fabs(old.track[2].value[GSize] - .123f) < 1e-5f && old.track[2].value[GPitch] == .5f && old.track[2].lfo[0].target == GBody, "with its sound and PITCH centred");
+      check(old.track[2].filter == GfOff && std::fabs(old.track[2].reverb - .4f) < 1e-5f, "BRIGHT dropped, the filter off, the sends kept");
     }
     { std::ofstream f(granolaSessionPath(dir.string(), 5)); f << "nonsense\n"; }
     check(scanGranola(dir.string())[5] == 2 && !loadGranola(back, netBack, dir.string(), 5, error), "a damaged file is refused and marked");
@@ -265,6 +271,23 @@ int main(int argc, char **argv) {
     for (size_t at = 0; at < out.size() / 2; at += 256) fx.render(out.data() + at * 2, int(std::min<size_t>(256, out.size() / 2 - at)));
     check(rms(out, 22050) > .03, "the tracks reach LIFEBLOOD's output");
     check((stats.lifebloodHeard.load() >> 2) & 1, "track 3 is heard");
+  }
+  // ---- the filter cuts what it should; the delay is heard after the cloud stops
+  {
+    auto s = granolaFromFrames(tone(3, {220, 5000}, .5), 44100, "TWO");
+    std::array<std::shared_ptr<const GranolaSample>, GranolaTracks> samples{};samples[0] = s;
+    auto highs = [&](int mode) {
+      GranolaAudio a;a.activate(true);GranolaState st;st.playing = true;st.track[0].reverb = 0;
+      st.track[0].filter = mode;st.track[0].cutoff = .26f;st.track[0].resonance = .2f;   // ~120 Hz
+      a.submit(st, samples);auto out = run(a, 1.5);
+      double hi = 0, x1 = 0;for (size_t i = 22050; i + 1 < out.size() / 2; ++i) { double x = out[i * 2]; hi += (x - x1) * (x - x1); x1 = x; }
+      return hi;
+    };
+    check(highs(GfLowPass) < highs(GfOff) * .01, "LOW PASS at 120 Hz takes the highs away");
+    check(highs(GfHighPass) > highs(GfOff) * .5, "HIGH PASS at 120 Hz keeps them");
+    GranolaAudio a;a.activate(true);GranolaState st;st.playing = true;st.track[0].reverb = 0;st.track[0].delay = 1;
+    a.submit(st, samples);auto on = run(a, 1);st.playing = false;a.submit(st, samples);auto tail = run(a, 1.2);
+    check(rms(tail, 0) > rms(on, 0) * .15, "a full DELAY send is clearly heard once the cloud stops");
   }
   // ---- a real file (GRANOLA_WAV=<path>): loads, suggests a key, and plays
   if (const char *wav = getenv("GRANOLA_WAV")) {

@@ -33,8 +33,13 @@ float granolaParamDefault(int);
 constexpr bool granolaLfoTarget(int p) { return p >= 0 && p < GLevel; }
 
 // TRACK SETTINGS (B): the rows, top to bottom.
-enum GranolaSetting : int { GsSample, GsTune, GsFine, GsPan, GsWidth, GsRing, GsBright, GsDelay, GsReverb, GranolaSettings };
+enum GranolaSetting : int { GsSample, GsTune, GsFine, GsPan, GsWidth, GsRing, GsFilter, GsCutoff, GsResonance, GsDelay, GsReverb, GranolaSettings };
 const char *granolaSettingName(int);
+// The track's multimode resonant filter (after TONE, before LEVEL).
+enum GranolaFilterMode : int { GfOff, GfLowPass, GfHighPass, GfBandPass, GfNotch, GranolaFilterModes };
+const char *granolaFilterName(int);
+float granolaCutoffHz(float v);           // 20 Hz .. 20 kHz
+std::string granolaCutoffText(float v);
 
 // LFO shapes; OFF is a cleared LFO.
 enum GranolaLfoShape : uint8_t { GLfoOff, GLfoSine, GLfoTriangle, GLfoRampUp, GLfoRampDown, GLfoSquare, GLfoHold, GLfoDrift, GranolaLfoShapes };
@@ -55,7 +60,8 @@ struct GranolaSound {
   float pan = 0;         // -1 .. 1
   float width = 0.6f;    // each grain's place in the stereo field
   float ring = 0.55f;    // BODY decay
-  float bright = 0.5f;   // BODY brightness
+  int filter = GfOff;    // the multimode filter: mode, cutoff and resonance (0 .. 1)
+  float cutoff = 0.7f, resonance = 0.3f;
   float delay = 0;        // sends to the master DELAY and REVERB (post LEVEL and PAN)
   float reverb = 0.25f;
   std::array<GranolaLfo, GranolaLfos> lfo{};

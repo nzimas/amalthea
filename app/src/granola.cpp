@@ -48,9 +48,15 @@ std::string granolaParamValue(int p, float v) {
   }
 }
 const char *granolaSettingName(int s) {
-  static const char *names[] = {"SAMPLE", "TUNE", "FINE", "PAN", "WIDTH", "RING", "BRIGHT", "DELAY", "REVERB"};
+  static const char *names[] = {"SAMPLE", "TUNE", "FINE", "PAN", "WIDTH", "RING", "FILTER", "CUTOFF", "RESONANCE", "DELAY", "REVERB"};
   return s >= 0 && s < GranolaSettings ? names[s] : "";
 }
+const char *granolaFilterName(int f) {
+  static const char *names[] = {"OFF", "LOW PASS", "HIGH PASS", "BAND PASS", "NOTCH"};
+  return f >= 0 && f < GranolaFilterModes ? names[f] : "";
+}
+float granolaCutoffHz(float v) { return 20.f * std::pow(1000.f, v); }
+std::string granolaCutoffText(float v) { float hz = granolaCutoffHz(v); return hz < 1000 ? std::to_string(int(std::lround(hz))) + " HZ" : number("%.1f KHZ", hz / 1000); }
 bool GranolaFx::operator==(const GranolaFx &o) const {
   return delayTime == o.delayTime && delayFeedback == o.delayFeedback && delayTone == o.delayTone && delayLevel == o.delayLevel &&
          reverbDecay == o.reverbDecay && reverbPredelay == o.reverbPredelay && reverbWidth == o.reverbWidth &&
@@ -118,7 +124,6 @@ void granolaRandomize(GranolaSound &t, uint32_t &seed) {
   v[GTone] = unit(seed) < .3f ? .5f : between(seed, .12f, .88f);
   t.width = between(seed, .3f, 1.f);
   t.ring = between(seed, .3f, .85f);
-  t.bright = between(seed, .25f, .8f);
 }
 // A (short): one or two LFOs, each on a different parameter, slow enough to be music.
 void granolaRandomizeLfos(GranolaSound &t, uint32_t &seed) {

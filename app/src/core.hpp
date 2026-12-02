@@ -76,6 +76,11 @@ struct DeviceSettings {
   bool operator==(const DeviceSettings&o)const{return brightness==o.brightness&&disabledInserts==o.disabledInserts;}
   bool operator!=(const DeviceSettings&o)const{return !(*this==o);}
 };
+// A folder for a file about to be written. On the Brick /data/amalthea is a symlink to
+// /mnt/UDISK/tracker-linux, and the device's libstdc++ reports an error from create_directories for
+// it, which stopped the device, Bluetooth and Wi-Fi settings saving. A folder that is there (through
+// a symlink or not) is fine; only one that is missing and cannot be made is an error.
+bool ensureFolder(const std::string &dir);
 bool saveDeviceSettings(const DeviceSettings &,const std::string &,std::string &);
 // Bluetooth MIDI, device-wide (bluetooth.amalthea beside the device settings; never in a session).
 struct BluetoothSettings {

@@ -121,7 +121,7 @@ struct Body {
     static const float pans[Strings] = {-.2f, .25f, -.6f, .6f, -.85f, .85f};
     for (int k = 0; k < Strings; ++k) { float a = (pans[k] + 1) * float(Pi) / 4; s[size_t(k)].panL = std::cos(a) * 1.4142f; s[size_t(k)].panR = std::sin(a) * 1.4142f; }
   }
-  void tune(const std::array<int, 6> &notes, float ring, float bright, float lpCoef) {
+  void tune(const std::array<int, 6> &notes, float ring, float lpCoef) {
     const float t60 = .6f * std::pow(20.f, ring);   // 0.6 .. 12 s
     for (int k = 0; k < Strings; ++k) {
       auto &st = s[size_t(k)];
@@ -133,7 +133,6 @@ struct Body {
       st.gain = std::pow(10.f, -3.f * (GranolaRate / f) / (t60 * GranolaRate));
     }
     tuned = true;
-    (void)bright;
   }
   // in / out: interleaved stereo; mix 0 .. 1 (the wet share). Returns the wet energy.
   void process(float *io, int n, float mix0, float mix1, float lpCoef) {
@@ -182,6 +181,31 @@ struct Svf {
   }
 };
 
+// The track's multimode filter: one TPT state-variable filter, every response from the same state.
+struct Multimode {
+  float ic1[2]{}, ic2[2]{}, hz = 2000, g = .1f, k = 1, a1 = 0, a2 = 0, a3 = 0;int mode = GfOff;
+  void set(int m, float targetHz, float resonance) {
+    if (m != mode) { mode = m; clear(); hz = targetHz; }
+    hz += (targetHz - hz) * .35f;   // a cutoff change glides over a few blocks
+    g = std::tan(float(Pi) * std::min(hz, 19000.f) / GranolaRate);
+    k = 1 / (.5f + resonance * resonance * 15.5f);   // Q .5 .. 16
+    a1 = 1 / (1 + g * (g + k)); a2 = g * a1; a3 = g * a2;
+  }
+  void clear() { ic1[0] = ic1[1] = ic2[0] = ic2[1] = 0; }
+  void process(float *io, int n) {
+    if (mode == GfOff) return;
+    // Resonance raises the peak by about Q: trim the low and high pass so a sweep stays even.
+    const float trim = mode == GfLowPass || mode == GfHighPass ? std::min(1.f, 1.6f * k + .2f) : 1.f;
+    for (int f = 0; f < n; ++f)
+      for (int c = 0; c < 2; ++c) {
+        float v0 = io[f * 2 + c], v3 = v0 - ic2[c], v1 = a1 * ic1[c] + a2 * v3, v2 = ic2[c] + a2 * ic1[c] + a3 * v3;
+        ic1[c] = 2 * v1 - ic1[c]; ic2[c] = 2 * v2 - ic2[c];
+        float y = mode == GfLowPass ? v2 : mode == GfHighPass ? v0 - k * v1 - v2 : mode == GfBandPass ? k * v1 * 2 : v0 - k * v1;
+        io[f * 2 + c] = y * trim;
+      }
+  }
+};
+
 uint32_t xorshift(uint32_t &s) { s ^= s << 13; s ^= s >> 17; s ^= s << 5; return s; }
 float urand(uint32_t &s) { return float(xorshift(s) >> 8) * (1.f / 16777216.f); }
 
@@ -196,7 +220,8 @@ struct Grain {
 struct Patch {
   struct Track {
     std::array<float, GranolaParams> value{};
-    int tune = 0, fine = 0; float pan = 0, width = .6f, ring = .55f, bright = .5f, delay = 0, reverb = 0;
+    int tune = 0, fine = 0; float pan = 0, width = .6f, ring = .55f, delay = 0, reverb = 0;
+    int filter = GfOff; float cutoff = .7f, resonance = .3f;
     std::array<GranolaLfo, GranolaLfos> lfo{};
     const GranolaSample *sample = nullptr;
     uint64_t heads = 0;
@@ -233,7 +258,7 @@ struct GranolaAudio::Impl {
     double head = 0, toNext = 0;uint64_t heads = ~0ull;
     std::array<double, GranolaLfos> lfoPhase{};std::array<float, GranolaLfos> held{}, drift{}, driftTarget{};
     std::array<GranolaLfo, GranolaLfos> lfoSeen{};
-    Body body;Svf lowpass, highpass;float lpHz = 20000, hpHz = 20, bodyMix = 0, level = 0, panNow = 0;
+    Body body;Svf lowpass, highpass;Multimode filter;float lpHz = 20000, hpHz = 20, bodyMix = 0, level = 0, panNow = 0;
     float meter = 0;uint32_t rng = 1;float sendD = 0, sendR = 0;
     std::array<GranolaState::Grain, 24> recent{};int recentAt = 0;
     std::array<float, GranolaParams> live{};
@@ -432,9 +457,9 @@ struct GranolaAudio::Impl {
     }
     // ---- BODY
     const float mix = v[GBody];
-    const float lpCoef = .12f + .83f * p.bright;
+    const float lpCoef = .535f;   // the strings' loop low-pass (their brightness), fixed
     if (mix > .001f || tr.bodyMix > .001f) {
-      tr.body.tune(granolaBodyNotes(patch.root, patch.scale), p.ring, p.bright, lpCoef);
+      tr.body.tune(granolaBodyNotes(patch.root, patch.scale), p.ring, lpCoef);
       tr.body.process(out, n, tr.bodyMix, mix, lpCoef);
     } else if (tr.body.energy != 0) tr.body.clear();
     tr.bodyMix = mix;
@@ -453,6 +478,9 @@ struct GranolaAudio::Impl {
       // A resonant low-pass over a heavy cloud swells: trim it as it closes.
       if (d < 0) { float trim = 1 - a * .45f; for (int f = 0; f < n * 2; ++f) out[f] *= trim; }
     }
+    // ---- the multimode FILTER
+    tr.filter.set(p.filter, granolaCutoffHz(p.cutoff), p.resonance);
+    tr.filter.process(out, n);
     // ---- LEVEL and PAN (equal-power balance), gliding across the block
     float level = v[GLevel] / .75f; level *= level;
     float l0 = tr.level, p0 = tr.panNow, p1 = p.pan;
@@ -540,7 +568,7 @@ void GranolaAudio::submit(const GranolaState &st, const std::array<std::shared_p
   for (int k = 0; k < GranolaTracks; ++k) {
     const auto &s = st.track[size_t(k)];
     auto &d = p.track[size_t(k)];
-    d.value = s.value; d.tune = s.tune; d.fine = s.fine; d.pan = s.pan; d.width = s.width; d.ring = s.ring; d.bright = s.bright; d.lfo = s.lfo;
+    d.value = s.value; d.tune = s.tune; d.fine = s.fine; d.pan = s.pan; d.width = s.width; d.ring = s.ring; d.filter = s.filter; d.cutoff = s.cutoff; d.resonance = s.resonance; d.lfo = s.lfo;
     d.delay = s.delay; d.reverb = s.reverb;
     d.sample = samples[size_t(k)].get();
     d.heads = st.heads[size_t(k)];
@@ -602,7 +630,9 @@ void GranolaAudio::render(float *out, int frames) {
       }
     }
     // The master DELAY and REVERB returns, after LIFEBLOOD: the tracks' sends at the same .7 as the mix.
-    const float dLevel = m.patch.fx.delayLevel * .01f, rLevel = m.patch.fx.reverbLevel * .01f;
+    // The shared delay bus returns at .65 for the TRACKER's mix; under a dense cloud its echoes
+    // vanished, so GRANOLA lifts the return: at a full send the echo is as loud as the dry track.
+    const float dLevel = m.patch.fx.delayLevel * .01f * 2.4f, rLevel = m.patch.fx.reverbLevel * .01f;
     for (int f = 0; f < n; ++f) {
       float dl = 0, dr = 0, rl = 0, rr = 0;
       m.buses.delay(m.delayBus[f * 2] * .7f, m.delayBus[f * 2 + 1] * .7f, dl, dr);

@@ -170,7 +170,9 @@ void Editor::granolaAction(Action a) {
       say("PAN", std::fabs(t.pan) < .01f ? "CENTRE" : (t.pan < 0 ? "LEFT " : "RIGHT ") + percent(std::fabs(t.pan))); break;
     case GsWidth: t.width = std::clamp(t.width + d * .01f * big, 0.f, 1.f); say("WIDTH", percent(t.width)); break;
     case GsRing: t.ring = std::clamp(t.ring + d * .01f * big, 0.f, 1.f); say("RING", percent(t.ring)); break;
-    case GsBright: t.bright = std::clamp(t.bright + d * .01f * big, 0.f, 1.f); say("BRIGHT", percent(t.bright)); break;
+    case GsFilter: t.filter = (t.filter + d + GranolaFilterModes) % GranolaFilterModes; say("FILTER", granolaFilterName(t.filter)); break;
+    case GsCutoff: t.cutoff = std::clamp(t.cutoff + d * .01f * big, 0.f, 1.f); say("CUTOFF", granolaCutoffText(t.cutoff)); break;
+    case GsResonance: t.resonance = std::clamp(t.resonance + d * .01f * big, 0.f, 1.f); say("RESONANCE", percent(t.resonance)); break;
     case GsDelay: t.delay = std::clamp(t.delay + d * .01f * big, 0.f, 1.f); say("DELAY SEND", percent(t.delay)); break;
     case GsReverb: t.reverb = std::clamp(t.reverb + d * .01f * big, 0.f, 1.f); say("REVERB SEND", percent(t.reverb)); break;
     }
