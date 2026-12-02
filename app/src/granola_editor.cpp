@@ -43,7 +43,8 @@ void Editor::granolaAction(Action a) {
     if (page == Page::GranolaPicker && !g.auditionPath.empty()) { g.auditionPath.clear(); ++g.audition; }
     page = Page::GranolaTrack;
   };
-  if (a == Action::ShiftDown || a == Action::ShiftUp) { shift = a == Action::ShiftDown; return; }
+  // SHIFT also turns BODY into TONE and LEVEL into PAN on the track page: the cell's name changes.
+  if (a == Action::ShiftDown || a == Action::ShiftUp) { shift = a == Action::ShiftDown; revision++; return; }
   if (a == Action::Shift2Down || a == Action::Shift2Up) { shift2 = a == Action::Shift2Down; return; }
   // ---- leaving LIFEBLOOD (and the other pages) for the track
   if (a == Action::Back || a == Action::Home) {
@@ -201,11 +202,32 @@ void Editor::granolaAction(Action a) {
     granolaClearLfos(t); changed(); plain("LFOS OFF", 900);
     return;
   }
-  if (a == Action::Up) { g.param = (g.param + GranolaParams - 1) % GranolaParams; revision++; return; }
-  if (a == Action::Down) { g.param = (g.param + 1) % GranolaParams; revision++; return; }
+  int cell = 0;
+  for (int k = 0; k < GranolaCells; ++k) if (granolaCellParam(k) == g.param) cell = k;
+  if (a == Action::Up) { g.param = granolaCellParam((cell + GranolaCells - 1) % GranolaCells); revision++; return; }
+  if (a == Action::Down) { g.param = granolaCellParam((cell + 1) % GranolaCells); revision++; return; }
   if (a == Action::Left || a == Action::Right) {
-    const float d = (a == Action::Right ? 1.f : -1.f) * (shift ? .1f : .01f);
-    auto &v = t.value[size_t(g.param)];
+    const int dir = a == Action::Right ? 1 : -1;
+    const int edited = granolaShifted(g.param, shift);
+    auto show = [&](int p, const std::string &name, const std::string &value) { say(name, value); g.shown = p; g.shownSerial = noticeSerial; };
+    if (edited == GranolaPanCell) {   // SHIFT on LEVEL: the track's PAN
+      t.pan = std::clamp(std::round((t.pan + dir * .02f) * 50) / 50, -1.f, 1.f);
+      changed();
+      show(GranolaPanCell, "PAN", std::fabs(t.pan) < .01f ? "CENTRE" : (t.pan < 0 ? "LEFT " : "RIGHT ") + std::to_string(int(std::lround(std::fabs(t.pan) * 100))) + "%");
+      return;
+    }
+    // SHIFT moves ten times further, except where it chose the other parameter (TONE).
+    const bool coarse = shift && edited == g.param;
+    if (edited == GPitch) {   // one semitone a click, an octave with SHIFT
+      auto &v = t.value[GPitch];
+      int s = std::clamp(granolaPitchSemitones(v) + dir * (coarse ? 12 : 1), -24, 24);
+      v = .5f + float(s) * granolaPitchStep;
+      changed();
+      show(GPitch, "PITCH", granolaParamValue(GPitch, v));
+      return;
+    }
+    const float d = float(dir) * (coarse ? .1f : .01f);
+    auto &v = t.value[size_t(edited)];
     if (g.param == GPosition) {
       // From where the playhead is now (it may have travelled), wrapping round the sample.
       float from = g.head[size_t(g.selected)];
@@ -216,9 +238,9 @@ void Editor::granolaAction(Action a) {
     }
     v = std::clamp(std::round((v + d) * 1000) / 1000, 0.f, 1.f);
     // TONE and SCAN rest at their centres on the way through.
-    if ((g.param == GTone || g.param == GScan) && std::fabs(v - .5f) < .004f) v = .5f;
+    if ((edited == GTone || edited == GScan) && std::fabs(v - .5f) < .004f) v = .5f;
     changed();
-    say(granolaParamName(g.param), granolaParamValue(g.param, v));
+    show(edited, granolaParamName(edited), granolaParamValue(edited, v));
     return;
   }
 }

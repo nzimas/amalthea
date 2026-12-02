@@ -12,6 +12,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <sstream>
 #include <string>
 #include <vector>
 using namespace amalthea;
@@ -140,6 +141,20 @@ int main(int argc, char **argv) {
     e.action(Action::Down);e.action(Action::Down);check(g.param == GSize, "DOWN chooses the next parameter");
     float before = g.track[0].value[GSize];
     e.action(Action::Right);check(g.track[0].value[GSize] > before, "RIGHT raises it");
+    // BODY / TONE and LEVEL / PAN share a cell: SHIFT edits the second one. PITCH steps semitones.
+    while (g.param != GBody) e.action(Action::Down);
+    { float body = g.track[0].value[GBody], tone = g.track[0].value[GTone];
+      e.action(Action::ShiftDown);e.action(Action::Left);e.action(Action::ShiftUp);
+      check(g.track[0].value[GTone] < tone && g.track[0].value[GBody] == body && e.notice == "TONE", "SHIFT on BODY changes TONE");
+      check(g.shown == GTone && g.shownSerial == e.noticeSerial, "its popup carries TONE's bar"); }
+    e.action(Action::Down);check(g.param == GPitch, "PITCH follows BODY");
+    e.action(Action::Right);e.action(Action::Right);check(granolaPitchSemitones(g.track[0].value[GPitch]) == 2 && e.noticeDetail == "+2 ST", "each click is a semitone");
+    e.action(Action::ShiftDown);e.action(Action::Left);e.action(Action::ShiftUp);check(granolaPitchSemitones(g.track[0].value[GPitch]) == -10, "SHIFT: an octave");
+    e.action(Action::Down);check(g.param == GLevel, "LEVEL is last");
+    { float level = g.track[0].value[GLevel];
+      e.action(Action::ShiftDown);e.action(Action::Right);e.action(Action::ShiftUp);
+      check(g.track[0].pan > 0 && g.track[0].value[GLevel] == level && e.notice == "PAN", "SHIFT on LEVEL pans"); }
+    e.action(Action::Down);check(g.param == GPosition, "and wraps to POSITION");
     e.action(Action::NextTrack);check(g.selected == 1, "F2: the next track");
     e.action(Action::RandomizeColumn);check(g.track[1].value[GSize] != granolaParamDefault(GSize) || g.track[1].value[GDensity] != granolaParamDefault(GDensity), "X held draws a new cloud");
     e.action(Action::ColumnSettings);
@@ -212,6 +227,23 @@ int main(int argc, char **argv) {
     check(back.track[2].lfo[0].shape == GLfoSquare && back.track[2].lfo[0].target == GBody, "its LFOs");
     check(back.stored[4] && !back.stored[3] && std::fabs(back.snapshots[4][2].value[GDensity] - .77f) < 1e-5f, "the snapshots");
     check(netBack.mix == 66 && netBack.tempo == 97 && netBack.network.count() == net.network.count(), "LIFEBLOOD's settings and network");
+    { // a session written before PITCH (ten values a sound) still loads, PITCH at its centre
+      std::ifstream in(granolaSessionPath(dir.string(), 3));std::string all((std::istreambuf_iterator<char>(in)), {}), out, line;
+      std::istringstream lines(all);
+      while (std::getline(lines, line)) {
+        if (line == "AMALTHEA GRANOLA 2") line = "AMALTHEA GRANOLA 1";
+        if (line.rfind("track ", 0) == 0 || line.rfind("snapshot ", 0) == 0) {   // drop the eleventh value
+          std::istringstream w(line);std::vector<std::string> f;std::string x;while (w >> x) f.push_back(x);
+          size_t first = line[0] == 't' ? 2 : 3;f.erase(f.begin() + long(first + GPitch));
+          line.clear();for (auto &s : f) line += (line.empty() ? "" : " ") + s;
+        }
+        out += line + "\n";
+      }
+      std::ofstream(granolaSessionPath(dir.string(), 6)) << out;
+      GranolaState old;LifebloodSession oldNet;
+      check(loadGranola(old, oldNet, dir.string(), 6, error), "an older session loads");
+      check(std::fabs(old.track[2].value[GSize] - .123f) < 1e-5f && old.track[2].value[GPitch] == .5f && old.track[2].lfo[0].target == GBody, "with its sound and PITCH centred");
+    }
     { std::ofstream f(granolaSessionPath(dir.string(), 5)); f << "nonsense\n"; }
     check(scanGranola(dir.string())[5] == 2 && !loadGranola(back, netBack, dir.string(), 5, error), "a damaged file is refused and marked");
     std::filesystem::remove_all(dir);
@@ -259,6 +291,8 @@ int main(int argc, char **argv) {
     auto shot = [&](const std::string &name) { Canvas c(1024, 768); drawUI(c, e, st); writePPM(c, std::string(dir) + "/granola-" + name + ".ppm"); };
     shot("track");
     e.notice = "SIZE";e.noticeDetail = "120 MS";e.noticeDetailSerial = ++e.noticeSerial;shot("popup");e.notice.clear();
+    g.param = GShape;e.action(Action::Right);shot("popup-shape");e.notice.clear();
+    g.param = GLevel;e.shift = true;shot("track-pan");e.shift = false;
     e.page = Page::GranolaSettings;shot("settings");
     g.shelves = {{"MUSIC", {{"a", "M0001 BALANCED"}, {"b", "M0002 CHAOTIC"}, {"c", "M0007 TEXTURE"}}}, {"VOICES", {{"d", "V0001 POLITICS"}}}};
     g.auditionPath = "b";g.entry = 1;e.page = Page::GranolaPicker;shot("picker");

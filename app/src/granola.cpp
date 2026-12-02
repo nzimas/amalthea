@@ -14,11 +14,11 @@ std::string number(const char *format, double v) { char b[32]; std::snprintf(b, 
 } // namespace
 
 const char *granolaParamName(int p) {
-  static const char *names[] = {"POSITION", "SCAN", "SIZE", "DENSITY", "SPRAY", "SHAPE", "HARMONY", "BODY", "TONE", "LEVEL"};
+  static const char *names[] = {"POSITION", "SCAN", "SIZE", "DENSITY", "SPRAY", "SHAPE", "HARMONY", "BODY", "TONE", "LEVEL", "PITCH"};
   return p >= 0 && p < GranolaParams ? names[p] : "";
 }
 float granolaParamDefault(int p) {
-  static const float d[] = {0.f, 0.7f, 0.6f, 0.65f, 0.25f, 0.3f, 0.f, 0.f, 0.5f, 0.75f};
+  static const float d[] = {0.f, 0.7f, 0.6f, 0.65f, 0.25f, 0.3f, 0.f, 0.f, 0.5f, 0.75f, 0.5f};
   return p >= 0 && p < GranolaParams ? d[p] : 0.f;
 }
 GranolaSound::GranolaSound() { for (int p = 0; p < GranolaParams; ++p) value[size_t(p)] = granolaParamDefault(p); }
@@ -29,6 +29,7 @@ float granolaSizeSeconds(float v) { return .005f * std::pow(200.f, v); }        
 float granolaDensityHz(float v) { return std::pow(120.f, v); }                                          // 1 .. 120 a second
 float granolaSpraySeconds(float v) { return 2.f * v * v; }                                              // 0 .. 2 s
 
+int granolaPitchSemitones(float v) { return std::clamp(int(std::lround((v - .5f) * 48)), -24, 24); }
 std::string granolaParamValue(int p, float v) {
   switch (p) {
   case GPosition: return std::to_string(int(std::lround(v * 100))) + "%";
@@ -41,6 +42,7 @@ std::string granolaParamValue(int p, float v) {
   case GDensity: { float d = granolaDensityHz(v); return number(d < 10 ? "%.1f" : "%.0f", d) + " / S"; }
   case GSpray: { float s = granolaSpraySeconds(v); return s < 1 ? std::to_string(int(std::lround(s * 1000))) + " MS" : number("%.1f S", s); }
   case GShape: return v < .2f ? "SMOOTH" : v < .45f ? "ROUND" : v < .65f ? "FLAT" : v < .85f ? "STRUCK" : "SHARP";
+  case GPitch: { int s = granolaPitchSemitones(v); return s ? (s > 0 ? "+" : "") + std::to_string(s) + " ST" : "0 ST"; }
   case GTone: { float d = (v - .5f) * 2; if (std::fabs(d) < .02f) return "OPEN"; return (d < 0 ? "DARK " : "THIN ") + std::to_string(int(std::lround(std::fabs(d) * 100))) + "%"; }
   default: return std::to_string(int(std::lround(v * 100))) + "%";
   }
@@ -112,8 +114,8 @@ void granolaRandomize(GranolaSound &t, uint32_t &seed) {
   v[GSpray] = std::pow(unit(seed), 1.5f) * .7f;
   v[GShape] = between(seed, 0.f, .85f);
   v[GHarmony] = unit(seed) < .45f ? 0.f : between(seed, .1f, .6f);
-  v[GBody] = unit(seed) < .4f ? 0.f : between(seed, .15f, .75f);
-  v[GTone] = unit(seed) < .5f ? .5f : between(seed, .3f, .68f);
+  v[GBody] = unit(seed) < .3f ? 0.f : between(seed, .25f, .9f);
+  v[GTone] = unit(seed) < .3f ? .5f : between(seed, .12f, .88f);
   t.width = between(seed, .3f, 1.f);
   t.ring = between(seed, .3f, .85f);
   t.bright = between(seed, .25f, .8f);

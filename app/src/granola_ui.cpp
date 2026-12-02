@@ -227,14 +227,27 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
 
     // ---- the parameters: two rows of five bars
     if (!popup)
-      for (int p = 0; p < GranolaParams; ++p) {
-        const int x = 24 + (p % 5) * 198, y = 462 + (p / 5) * 148, w = 188, h = 138;
-        const bool on = g.param == p;
+      for (int cell = 0; cell < GranolaCells; ++cell) {
+        const int own = granolaCellParam(cell);
+        const int x = 24 + (cell % 5) * 198, y = 462 + (cell / 5) * 148, w = 188, h = 138;
+        const bool on = g.param == own;
+        // SHIFT on the selected cell shows (and edits) its second parameter: TONE, PAN.
+        const int p = on ? granolaShifted(own, e.shift) : own;
         box(x, y, w, h, on ? 0x2a2214 : panel);
         if (on) frame(x, y, w, h, 5, accent);
+        if (p == GranolaPanCell) {
+          text(x + 12, y + 10, w - 24, "PAN", 28, accent);
+          const int bx = x + 12, by = y + 64, bw = w - 24, bh = 22;
+          box(bx, by, bw, bh, line);
+          box(bx + bw / 2 + std::min(0.f, t.pan * bw / 2), by, std::max(4.f, std::fabs(t.pan) * bw / 2), bh, accent);
+          box(bx + bw / 2 - 1, by - 6, 3, bh + 12, dim);
+          const std::string value = std::fabs(t.pan) < .01f ? "CENTRE" : (t.pan < 0 ? "L " : "R ") + std::to_string(int(std::lround(std::fabs(t.pan) * 100))) + "%";
+          text(x + 12, y + 96, w - 24, value, 28, bright);
+          continue;
+        }
         text(x + 12, y + 10, w - 24, granolaParamName(p), 28, on ? accent : dim);
         const float base = t.value[size_t(p)], now = p == GPosition ? live[GPosition] : live[size_t(p)];
-        const bool centred = p == GTone || p == GScan;
+        const bool centred = p == GTone || p == GScan || p == GPitch;
         const int bx = x + 12, by = y + 64, bw = w - 24, bh = 22;
         box(bx, by, bw, bh, line);
         const float shown = p == GPosition ? now : base;
@@ -259,7 +272,36 @@ popups:
     const int y = e.page == Page::GranolaTrack ? 462 : 470, h = e.page == Page::GranolaTrack ? 286 : 280;
     box(24, y, 976, h, accent);
     box(30, y + 6, 964, h - 12, 0x14110c);
-    if (detail) { text(60, y + 24, 900, e.notice, 40, dim); text(60, y + 90, 900, e.noticeDetail, 110, bright); }
+    // A parameter's popup also carries its bar, so a change can be seen as well as read.
+    const bool bar = detail && e.page == Page::GranolaTrack && g.shownSerial == e.noticeSerial && g.shown != -2;
+    if (bar) {
+      const int p = g.shown;
+      const float v = p == GranolaPanCell ? (t.pan + 1) / 2 : t.value[size_t(p)];
+      const bool centred = p == GranolaPanCell || p == GTone || p == GScan || p == GPitch;
+      text(60, y + 24, 900, e.notice, 40, dim);
+      text(60, y + 74, p == GShape ? 560 : 900, e.noticeDetail, 96, bright);
+      const int bx = 60, by = y + 210, bw = 904, bh = 34;
+      box(bx, by, bw, bh, line);
+      if (centred) { box(bx + bw / 2 + std::min(0.f, (v - .5f) * bw), by, std::max(6.f, std::fabs(v - .5f) * bw), bh, accent); box(bx + bw / 2 - 2, by - 8, 4, bh + 16, dim); }
+      else box(bx, by, std::max(6.f, v * bw), bh, accent);
+      if (p == GPitch) for (int s = -24; s <= 24; s += 12) box(bx + bw / 2 + s * bw / 48 - 1, by + bh, 3, 10, dim);   // octaves
+      if (p == GShape) {
+        // The three grain windows SHAPE morphs through (SMOOTH, FLAT, STRUCK) as ticks, and the
+        // window itself as it is now, drawn beside the value.
+        for (int k = 0; k <= 2; ++k) box(bx + k * bw / 2 - (k ? (k == 2 ? 4 : 2) : 0), by - 8, 4, bh + 16, dim);
+        auto hann = [](float x) { return .5f - .5f * std::cos(2 * 3.14159265f * x); };
+        auto tukey = [&](float x) { return x < .15f ? hann(x / .3f) : x > .85f ? hann((1 - x) / .3f) : 1.f; };
+        auto struck = [](float x) { return x < .03f ? x / .03f : std::exp(-5 * (x - .03f)); };
+        const int ex = 640, ey = y + 70, ew = 320, eh = 120;
+        box(ex, ey + eh, ew, 3, line);
+        for (int i = 0; i < ew; i += 2) {
+          float xx = (i + .5f) / ew, a = v < .5f ? hann(xx) : tukey(xx), b = v < .5f ? tukey(xx) : struck(xx), m = v < .5f ? v * 2 : v * 2 - 1;
+          float env = a + m * (b - a);
+          box(ex + i, ey + eh - env * eh, 2, std::max(2.f, env * eh), accent);
+        }
+      }
+    }
+    else if (detail) { text(60, y + 24, 900, e.notice, 40, dim); text(60, y + 90, 900, e.noticeDetail, 110, bright); }
     else centre(24, y + h / 2 - 40, 976, e.notice, 64, bright);
   }
 }

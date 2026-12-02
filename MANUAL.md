@@ -610,8 +610,10 @@ they may start.
 
 ### The track page
 
-UP / DOWN choose one of ten parameters, LEFT / RIGHT change it (Shift: ten times further). F1 / F2 change track,
-Play starts and stops every cloud.
+UP / DOWN choose one of ten cells, LEFT / RIGHT change it (Shift: ten times further). Two cells hold a second
+parameter under Shift: hold Shift on BODY and it becomes TONE, on LEFT / RIGHT and in its name; hold Shift on LEVEL
+and it becomes PAN. F1 / F2 change track, Play starts and stops every cloud. Each change shows its value and its
+bar; SHAPE's also draws the grain's envelope as it morphs.
 
 | Parameter | What it does |
 | --- | --- |
@@ -620,11 +622,13 @@ Play starts and stops every cloud.
 | SIZE | Grain length, 5 ms to 1 s |
 | DENSITY | 1 to 120 grains a second |
 | SPRAY | How far from the playhead grains may start, up to 2 s |
-| SHAPE | The grain's envelope: SMOOTH, ROUND, FLAT, STRUCK, SHARP |
+| SHAPE | The grain's envelope, morphing from SMOOTH through FLAT to STRUCK |
 | HARMONY | The share of grains moved to an octave or a fifth |
 | BODY | How much of the sound the strings take |
-| TONE | Below the centre a resonant low-pass closes, above it a high-pass opens |
+| TONE (Shift on BODY) | Below the centre a resonant low-pass closes, above it a high-pass opens |
+| PITCH | Transposes the grains a semitone a click (Shift: an octave), -24 to +24 |
 | LEVEL | The track's level |
+| PAN (Shift on LEVEL) | The track's place left to right |
 
 - **Hold X:** a new cloud for the track (LEVEL, TUNE and FINE are kept).
 - **A:** one or two new LFOs for the track. **Hold A:** LFOs off. A bar an LFO moves has a bright marker riding on it.

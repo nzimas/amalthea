@@ -143,7 +143,7 @@ struct Body {
     for (int f = 0; f < n; ++f) {
       float x = (io[f * 2] + io[f * 2 + 1]) * .5f;
       float hp = hpC * (hpState + x - hpIn); hpIn = x; hpState = hp;
-      float exc = hp * .12f;
+      float exc = hp * .3f;
       float wl = 0, wr = 0;
       for (auto &st : s) {
         float rd = float(st.write) - st.delay;
@@ -159,8 +159,8 @@ struct Body {
         wl += y * st.panL; wr += y * st.panR;
       }
       e += wl * wl + wr * wr;
-      // BODY at full: the strings lead, a little of the cloud left under them.
-      float m = mix0 + (mix1 - mix0) * float(f + 1) / float(n), dry = 1 - .85f * m, wet = m * .55f;
+      // BODY at full: the strings lead, the cloud a little under them.
+      float m = mix0 + (mix1 - mix0) * float(f + 1) / float(n), dry = 1 - .6f * m, wet = m * .6f;
       io[f * 2] = io[f * 2] * dry + wl * wet;
       io[f * 2 + 1] = io[f * 2 + 1] * dry + wr * wet;
     }
@@ -354,10 +354,10 @@ struct GranolaAudio::Impl {
         if (tr.count >= MaxGrains) continue;
         Grain g;
         g.sample = s; g.offset = o;
-        double semis = p.tune + p.fine * .01;
+        double semis = p.tune + p.fine * .01 + granolaPitchSemitones(v[GPitch]);
         if (v[GHarmony] > 0 && patch.harmonyCount && urand(tr.rng) < v[GHarmony])
           semis += patch.harmony[size_t(xorshift(tr.rng) % uint32_t(patch.harmonyCount))];
-        double ratio = std::pow(2.0, semis / 12);
+        double ratio = std::pow(2.0, std::clamp(semis, -48.0, 36.0) / 12);
         g.level = ratio > 1.9 ? (ratio > 3.8 ? 2 : 1) : 0;
         g.inc = uint64_t(ratio / double(1 << g.level) * 4294967296.0);
         const int length = std::max(16, int(size * GranolaRate));
@@ -440,9 +440,10 @@ struct GranolaAudio::Impl {
     tr.bodyMix = mix;
     // ---- TONE
     {
-      float d = (v[GTone] - .5f) * 2, a = std::fabs(d);
-      float lpTarget = d < 0 ? 20000.f * std::pow(150.f / 20000.f, a) : 20000.f;
-      float hpTarget = d > 0 ? 20.f * std::pow(6000.f / 20.f, a) : 20.f;
+      // The square root makes the first steps either side of the centre already audible.
+      float d = (v[GTone] - .5f) * 2, a = std::fabs(d), s = std::sqrt(a);
+      float lpTarget = d < 0 ? 16000.f * std::pow(150.f / 16000.f, s) : 20000.f;
+      float hpTarget = d > 0 ? 60.f * std::pow(6000.f / 60.f, s) : 20.f;
       tr.lpHz += (lpTarget - tr.lpHz) * .35f; tr.hpHz += (hpTarget - tr.hpHz) * .35f;
       float q = .707f + 1.6f * std::sin(a * float(Pi) * .8f);
       tr.lowpass.set(tr.lpHz, d < 0 ? q : .707f); tr.highpass.set(tr.hpHz, d > 0 ? q : .707f);

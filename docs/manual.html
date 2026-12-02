@@ -408,7 +408,7 @@
 <h2 id="granola">GRANOLA</h2>
 <p>Six granular tracks, each a cloud of grains drawn from a sample on the card, with a BODY of strings tuned to the session's key. The waveform is the picture: its playhead, the grains as they start, and the lit stretch where they may start.</p>
 <h3 id="the-track-page">The track page</h3>
-<p>UP / DOWN choose one of ten parameters, LEFT / RIGHT change it (Shift: ten times further). F1 / F2 change track, Play starts and stops every cloud.</p>
+<p>UP / DOWN choose one of ten cells, LEFT / RIGHT change it (Shift: ten times further). Two cells hold a second parameter under Shift: hold Shift on BODY and it becomes TONE, on LEFT / RIGHT and in its name; hold Shift on LEVEL and it becomes PAN. F1 / F2 change track, Play starts and stops every cloud. Each change shows its value and its bar; SHAPE's also draws the grain's envelope as it morphs.</p>
 <table>
 <tr><th>Parameter</th><th>What it does</th></tr>
 <tr><td>POSITION</td><td>The playhead, anywhere in the sample</td></tr>
@@ -416,11 +416,13 @@
 <tr><td>SIZE</td><td>Grain length, 5 ms to 1 s</td></tr>
 <tr><td>DENSITY</td><td>1 to 120 grains a second</td></tr>
 <tr><td>SPRAY</td><td>How far from the playhead grains may start, up to 2 s</td></tr>
-<tr><td>SHAPE</td><td>The grain's envelope: SMOOTH, ROUND, FLAT, STRUCK, SHARP</td></tr>
+<tr><td>SHAPE</td><td>The grain's envelope, morphing from SMOOTH through FLAT to STRUCK</td></tr>
 <tr><td>HARMONY</td><td>The share of grains moved to an octave or a fifth</td></tr>
 <tr><td>BODY</td><td>How much of the sound the strings take</td></tr>
-<tr><td>TONE</td><td>Below the centre a resonant low-pass closes, above it a high-pass opens</td></tr>
+<tr><td>TONE (Shift on BODY)</td><td>Below the centre a resonant low-pass closes, above it a high-pass opens</td></tr>
+<tr><td>PITCH</td><td>Transposes the grains a semitone a click (Shift: an octave), -24 to +24</td></tr>
 <tr><td>LEVEL</td><td>The track's level</td></tr>
+<tr><td>PAN (Shift on LEVEL)</td><td>The track's place left to right</td></tr>
 </table>
 <ul>
 <li><b>Hold X:</b> a new cloud for the track (LEVEL, TUNE and FINE are kept).</li>
@@ -480,7 +482,7 @@
 </ul></div>
     </main>
     <footer>
-      <p>Amalthea build 86. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
+      <p>Amalthea build 88. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
         <a href="https://github.com/nzimas/amalthea/blob/main/LICENSE">GNU GPL v3</a>. Not affiliated with TRIMUI.</p>
       <form class="donate donate-foot" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_top">
         <input type="hidden" name="cmd" value="_xclick">

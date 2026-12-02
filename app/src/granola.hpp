@@ -12,12 +12,24 @@ namespace amalthea {
 
 constexpr int GranolaTracks = 6;
 constexpr int GranolaLfos = 2;
-// The track page's parameters, in screen order (two rows of five). Values are 0 .. 1.
-enum GranolaParam : int { GPosition, GScan, GSize, GDensity, GSpray, GShape, GHarmony, GBody, GTone, GLevel, GranolaParams };
+// The track's parameters. Values are 0 .. 1. PITCH is last so older sessions' LFO targets keep
+// their numbers.
+enum GranolaParam : int { GPosition, GScan, GSize, GDensity, GSpray, GShape, GHarmony, GBody, GTone, GLevel, GPitch, GranolaParams };
+// The track page shows ten cells (two rows of five). Two of them have a second parameter under
+// SHIFT: BODY / TONE and LEVEL / PAN (PAN is the track setting, GranolaPanCell stands for it).
+constexpr int GranolaCells = 10, GranolaPanCell = -1;
+constexpr int granolaCellParam(int cell) {
+  constexpr int order[GranolaCells] = {GPosition, GScan, GSize, GDensity, GSpray, GShape, GHarmony, GBody, GPitch, GLevel};
+  return cell >= 0 && cell < GranolaCells ? order[cell] : GPosition;
+}
+// What a cell edits and shows with SHIFT held (`param` is the cell's own parameter).
+constexpr int granolaShifted(int param, bool shift) { return !shift ? param : param == GBody ? int(GTone) : param == GLevel ? GranolaPanCell : param; }
+int granolaPitchSemitones(float value);   // PITCH: -24 .. 24 semitones, 0 at the centre
+constexpr float granolaPitchStep = 1.f / 48;
 const char *granolaParamName(int);
 std::string granolaParamValue(int param, float value);   // as the popup shows it ("120 MS", "x0.5 >")
 float granolaParamDefault(int);
-// What an LFO may move: every parameter but LEVEL.
+// What an LFO may move: every parameter but LEVEL and PITCH.
 constexpr bool granolaLfoTarget(int p) { return p >= 0 && p < GLevel; }
 
 // TRACK SETTINGS (B): the rows, top to bottom.
@@ -82,7 +94,9 @@ struct GranolaState {
   bool keySet = false;        // the key was chosen (by hand, or proposed by the first sample)
   bool playing = false;
   int selected = 0;           // the track shown
-  int param = GPosition;      // the parameter the cross changes
+  int param = GPosition;      // the cell's parameter the cross changes (granolaCellParam)
+  // The value popup's bar: the parameter it shows (or GranolaPanCell), for notice `shownSerial`.
+  int shown = -2;uint64_t shownSerial = 0;
   int setting = GsSample;     // TRACK SETTINGS' row
   GranolaFx fx;
   int settingsTab = 0, settingsField = 0;   // SESSION SETTINGS' tab and row

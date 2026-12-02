@@ -1,3 +1,15 @@
+## Build 88 — GRANOLA: PITCH, TONE and PAN under SHIFT, a SHAPE you can see
+
+- PITCH: a new cell that transposes the track's grains a semitone a click (SHIFT: an octave),
+  -24 to +24. It adds to TUNE and FINE.
+- BODY and TONE share a cell: SHIFT on BODY shows and changes TONE. LEVEL and PAN likewise: SHIFT on
+  LEVEL pans the track. The cell's name changes while SHIFT is held.
+- A parameter's popup now carries its bar. SHAPE's popup also draws the grain window as it is now,
+  with marks for the three windows it morphs through (SMOOTH, FLAT, STRUCK).
+- BODY rings much more clearly (the cloud plays the strings harder and keeps more of itself), and
+  TONE is audible from the first steps either side of the centre. X draws both more often.
+- Sessions saved before this build load as they were, PITCH at 0.
+
 ## Build 86 — Wi-Fi and Bluetooth start again
 
 - Wi-Fi and Bluetooth showed FAILED and kept failing: with every appliance loaded, the app had grown

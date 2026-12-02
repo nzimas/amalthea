@@ -45,6 +45,7 @@ are tuned to it by ear: TUNE (semitones) and FINE (cents) in TRACK SETTINGS. X n
 | --- | --- |
 | UP / DOWN | Choose a parameter |
 | LEFT / RIGHT | Change it (SHIFT: x10). POSITION moves the playhead itself. |
+| SHIFT on BODY / LEVEL | The cell becomes TONE / PAN (its name changes); LEFT / RIGHT change that |
 | F1 / F2 | Previous / next track |
 | PLAY | Start / stop every cloud |
 | X held | A new cloud for this track (LEVEL, TUNE and FINE kept) |
@@ -101,10 +102,11 @@ bypasses the network.
 | SHAPE | SMOOTH, ROUND, FLAT, STRUCK, SHARP |
 | HARMONY | share of grains moved to a consonant interval |
 | BODY | the strings' share of the sound |
-| TONE | below centre a resonant low-pass closes, above it a high-pass opens |
-| LEVEL | the track's level |
+| TONE (SHIFT on BODY) | below centre a resonant low-pass closes (16 kHz to 150 Hz), above it a high-pass opens (60 Hz to 6 kHz); the steps near the centre already count |
+| PITCH | the grains' transposition, a semitone a click (SHIFT: an octave), -24 to +24, on top of TUNE and FINE |
+| LEVEL | the track's level (SHIFT: PAN, the same as TRACK SETTINGS' PAN) |
 
-Each LFO moves one parameter (never LEVEL) by up to half its travel each way: SINE, TRIANGLE, RAMP UP,
+Each LFO moves one parameter (never LEVEL or PITCH) by up to half its travel each way: SINE, TRIANGLE, RAMP UP,
 RAMP DOWN, SQUARE, STEPS, DRIFT, at 0.03 to 4.5 Hz. A bar an LFO moves shows a bright marker riding
 on it.
 
