@@ -674,7 +674,7 @@ void GranolaAudio::render(float *out, int frames) {
 }
 
 // ---------------------------------------------------------------- files
-std::shared_ptr<GranolaSample> granolaFromFrames(const std::vector<float> &stereo, int rate, const std::string &name, bool proposeKey) {
+std::shared_ptr<GranolaSample> granolaFromFrames(const std::vector<float> &stereo, int rate, const std::string &name) {
   auto s = std::make_shared<GranolaSample>();
   s->name = name;
   std::vector<float> at44 = resample(stereo, rate);
@@ -685,7 +685,6 @@ std::shared_ptr<GranolaSample> granolaFromFrames(const std::vector<float> &stere
   for (float v : at44) peak = std::max(peak, std::fabs(v));
   if (peak > 1e-5f && peak < .89f) for (auto &v : at44) v *= .89f / peak;
   s->frames = int(at44.size() / 2);
-  if (proposeKey) s->keyFound = granolaProposeKey(at44.data(), size_t(s->frames), GranolaRate, s->root, s->scale);
   s->peaks.assign(GranolaPeaks, 0.f);
   for (int i = 0; i < s->frames; ++i) {
     int col = int(int64_t(i) * GranolaPeaks / std::max(1, s->frames));
@@ -698,7 +697,7 @@ std::shared_ptr<GranolaSample> granolaFromFrames(const std::vector<float> &stere
   return s;
 }
 
-std::shared_ptr<GranolaSample> granolaLoad(const std::string &path, std::string &error, bool proposeKey) {
+std::shared_ptr<GranolaSample> granolaLoad(const std::string &path, std::string &error) {
   FILE *f = std::fopen(path.c_str(), "rb");
   if (!f) { error = "CANNOT OPEN THE FILE"; return nullptr; }
   std::vector<uint8_t> bytes;
@@ -751,7 +750,7 @@ std::shared_ptr<GranolaSample> granolaLoad(const std::string &path, std::string 
   }
   auto name = path.substr(path.find_last_of('/') + 1);
   if (name.size() > 4 && (name.substr(name.size() - 4) == ".wav" || name.substr(name.size() - 4) == ".WAV")) name.resize(name.size() - 4);
-  auto s = granolaFromFrames(stereo, rate, name, proposeKey);
+  auto s = granolaFromFrames(stereo, rate, name);
   s->path = path;
   return s;
 }

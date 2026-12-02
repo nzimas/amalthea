@@ -58,7 +58,7 @@ std::shared_ptr<GranolaSample> granolaRenderSynth(const GranolaSynth &s, int roo
   const float gain = peak > 1e-6f ? .89f / peak : 1.f;
   std::vector<float> stereo(size_t(frames) * 2);
   for (int i = 0; i < frames; ++i) stereo[size_t(i) * 2] = stereo[size_t(i) * 2 + 1] = mono[size_t(i)] * gain;
-  auto sample = granolaFromFrames(stereo, GranolaRate, granola_synth_recipe_name(s.recipe), false);
+  auto sample = granolaFromFrames(stereo, GranolaRate, granola_synth_recipe_name(s.recipe));
   sample->path.clear();
   return sample;
 }

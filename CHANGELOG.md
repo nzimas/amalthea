@@ -1,3 +1,9 @@
+## Build 97 — GRANOLA: no key detection when a sample loads
+
+- Loading a sample no longer analyses it or sets the session's key. The key is set by hand in
+  SESSION SETTINGS and held by the SYNTH tracks, which are quantized to it; samples are tuned by ear
+  with PITCH (and TUNE and FINE) to fit what the SYNTH tracks play.
+
 ## Build 96 — GRANOLA SYNTH: each recipe plays its own kind of line, at its own tempo; no SYNTH page
 
 - Sound and melody now go together. Every recipe belongs to a kind (DRONE, PAD, TEXTURE, KEYS,

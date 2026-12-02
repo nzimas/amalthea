@@ -26,7 +26,7 @@ int main(int argc, char **argv) {
     float v = float(.3 * std::sin(i * .0314) + .2 * std::sin(i * .0471) + .1 * (int32_t(n) >> 8) / 8388608.0);
     src[i * 2] = v; src[i * 2 + 1] = v * .9f;
   }
-  auto sample = granolaFromFrames(src, 44100, "BENCH", false);
+  auto sample = granolaFromFrames(src, 44100, "BENCH");
   GranolaAudio a;a.activate(true);
   GranolaState st;st.playAll(true);
   std::array<std::shared_ptr<const GranolaSample>, GranolaTracks> samples{};

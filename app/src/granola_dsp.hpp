@@ -26,15 +26,13 @@ struct GranolaSample {
   int frames = 0;                                // at level 0
   std::array<std::vector<int16_t>, 3> level;    // interleaved stereo; level k has frames >> k frames
   std::vector<float> peaks;                      // the waveform: GranolaPeaks columns, 0 .. 1
-  bool keyFound = false;int root = 0, scale = 2; // the key it suggests
   double seconds() const { return double(frames) / GranolaRate; }
 };
 constexpr int GranolaPeaks = 480;
-// Reads a WAV (PCM 8 .. 32-bit or float, any channel count and rate) into a sample. With
-// `proposeKey`, also finds the key it suggests.
-std::shared_ptr<GranolaSample> granolaLoad(const std::string &path, std::string &error, bool proposeKey = true);
+// Reads a WAV (PCM 8 .. 32-bit or float, any channel count and rate) into a sample.
+std::shared_ptr<GranolaSample> granolaLoad(const std::string &path, std::string &error);
 // The same from frames already in memory (tests).
-std::shared_ptr<GranolaSample> granolaFromFrames(const std::vector<float> &stereo, int rate, const std::string &name, bool proposeKey = true);
+std::shared_ptr<GranolaSample> granolaFromFrames(const std::vector<float> &stereo, int rate, const std::string &name);
 
 // A SYNTH track's source: its line (filled in `steps`, `ticks` long) at its recipe's tempo in the key, played by the
 // hybrid and made a sample (mono, looping: what rings past the end comes round to the start).

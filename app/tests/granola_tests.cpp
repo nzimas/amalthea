@@ -43,14 +43,8 @@ static std::vector<float> run(GranolaAudio &a, double seconds) {
 static double rms(const std::vector<float> &v, size_t from = 0) { double s = 0; for (size_t i = from * 2; i < v.size(); ++i) s += double(v[i]) * v[i]; return std::sqrt(s / double(std::max<size_t>(1, v.size() - from * 2))); }
 
 int main(int argc, char **argv) {
-  // ---- the key a recording suggests: an A minor triad, then a D major one
+  // ---- loading
   {
-    auto am = granolaFromFrames(tone(4, {220, 261.63, 329.63, 440}), 44100, "AM");
-    check(am->keyFound && am->root == 9 && am->scale == 2, "an A minor triad suggests A MINOR");
-    auto d = granolaFromFrames(tone(4, {146.83, 185.0, 220, 293.66}), 44100, "D");
-    check(d->keyFound && d->root == 2 && d->scale == 3, "a D major triad suggests D MAJOR");
-    std::vector<float> silence(44100 * 4, 0.f);
-    check(!granolaFromFrames(silence, 44100, "S")->keyFound, "silence suggests no key");
     // A 48 kHz file is converted to 44.1 kHz and keeps its pitch.
     auto at48 = std::vector<float>(48000 * 2 * 2);
     for (size_t i = 0; i < at48.size() / 2; ++i) at48[i * 2] = at48[i * 2 + 1] = float(.5 * std::sin(2 * Pi * 1000 * double(i) / 48000));
@@ -64,7 +58,7 @@ int main(int argc, char **argv) {
   {
     GranolaAudio a;a.activate(true);
     GranolaState st;st.playAll(true);
-    auto s = granolaFromFrames(tone(3, {220}, .7), 44100, "SINE", false);
+    auto s = granolaFromFrames(tone(3, {220}, .7), 44100, "SINE");
     std::array<std::shared_ptr<const GranolaSample>, GranolaTracks> samples{};samples[0] = s;
     auto &t = st.track[0];
     t.value[GPosition] = .3f; t.value[GSize] = .5f; t.value[GDensity] = .8f; t.value[GSpray] = .3f; t.width = 1; t.reverb = 0;
@@ -80,7 +74,7 @@ int main(int argc, char **argv) {
     check(peak <= .98f, "the limiter holds the ceiling");
     // Pitched up two octaves, an 8 kHz tone would alias to ~12 kHz; band-limited, it is gone.
     GranolaAudio b;b.activate(true);
-    auto hi = granolaFromFrames(tone(3, {8000}, .7), 44100, "HI", false);
+    auto hi = granolaFromFrames(tone(3, {8000}, .7), 44100, "HI");
     samples[0] = hi;
     st.track[0].tune = 24;
     b.submit(st, samples);
@@ -114,7 +108,7 @@ int main(int argc, char **argv) {
     uint32_t s = 7;
     for (auto &v : noise) { s = s * 1664525u + 1013904223u; v = float(int32_t(s) >> 8) / 8388608.f * .5f; }
     GranolaState st;st.playAll(true);st.root = 0;st.scale = 2;   // C MINOR
-    auto smp = granolaFromFrames(noise, 44100, "NOISE", false);
+    auto smp = granolaFromFrames(noise, 44100, "NOISE");
     std::array<std::shared_ptr<const GranolaSample>, GranolaTracks> samples{};samples[0] = smp;
     st.track[0].value[GBody] = 1;st.track[0].ring = .8f;
     a.submit(st, samples);
@@ -398,7 +392,7 @@ int main(int argc, char **argv) {
     AudioStats stats;FxAudio fx(stats);GranolaAudio g;g.activate(true);
     GranolaState st;st.playAll(true);
     std::array<std::shared_ptr<const GranolaSample>, GranolaTracks> samples{};
-    samples[2] = granolaFromFrames(tone(3, {330}, .7), 44100, "T3", false);
+    samples[2] = granolaFromFrames(tone(3, {330}, .7), 44100, "T3");
     g.submit(st, samples);
     fx.setSource(&g);
     LifebloodNetwork n = blankLifeblood();uint32_t seed = 3;
@@ -450,7 +444,7 @@ int main(int argc, char **argv) {
     const double open = level(100), squeezed = level(5);
     check(squeezed < open * .6, "a low THRESHOLD compresses");
   }
-  // ---- a real file (GRANOLA_WAV=<path>): loads, suggests a key, and plays
+  // ---- a real file (GRANOLA_WAV=<path>): loads and plays
   if (const char *wav = getenv("GRANOLA_WAV")) {
     std::string error;auto s = granolaLoad(wav, error);
     check(bool(s), error.c_str());
@@ -458,7 +452,7 @@ int main(int argc, char **argv) {
     std::array<std::shared_ptr<const GranolaSample>, GranolaTracks> samples{};samples[0] = s;
     st.track[0].value[GBody] = .5f;a.submit(st, samples);
     auto out = run(a, 3);
-    printf("%s: %.1f s, key %s %s%s, rms %.3f\n", s->name.c_str(), s->seconds(), granolaRootName(s->root), scaleName(s->scale), s->keyFound ? "" : " (none found)", rms(out, 22050));
+    printf("%s: %.1f s, rms %.3f\n", s->name.c_str(), s->seconds(), rms(out, 22050));
     check(rms(out, 22050) > .01, "the file's cloud sounds");
   }
   // ---- the screens

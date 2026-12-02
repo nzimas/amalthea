@@ -35,9 +35,9 @@ below when the scale has a fourth.
 
 ## The key
 
-One ROOT and SCALE per session (bottom-middle). The first sample loaded proposes it
-(Krumhansl-Schmuckler on a peak chroma, 65 Hz to 2 kHz) when no key has been chosen. Other samples
-are tuned to it by ear: TUNE (semitones) and FINE (cents) in TRACK SETTINGS. X never changes them.
+One ROOT and SCALE per session, set by hand in SESSION SETTINGS. The SYNTH tracks hold it: their
+lines are quantized to it. A sample's key is never detected: samples are tuned by ear to fit the SYNTH
+tracks with PITCH (and TUNE and FINE in TRACK SETTINGS). X never changes them.
 
 ## Controls
 

@@ -901,9 +901,6 @@ int main(int argc, char **argv) {
     if(t.synth){t.path=s->path;return;}   // (switched to SYNTH while it loaded: kept for SAMPLE)
     granolaSamples[size_t(track)]=s;t.path=s->path;t.name=s->name;t.seconds=s->seconds();t.peaks=s->peaks;
     g.heads[size_t(track)]++;
-    // The first sample proposes the session's key; the others are tuned to it by ear (TUNE, FINE).
-    if(!g.keySet&&s->keyFound){g.root=s->root;g.scale=s->scale;g.keySet=true;
-      editor.notice="KEY";editor.noticeDetail=std::string(granolaRootName(g.root))+" "+scaleName(g.scale);editor.noticeDetailSerial=++editor.noticeSerial;noticeUntil=std::chrono::steady_clock::now()+std::chrono::milliseconds(1800);}
     ++g.revision;uiDirty=true;
   };
   auto granolaWant=[&](const std::string&path,bool keep,int track){

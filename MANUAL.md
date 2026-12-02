@@ -672,8 +672,8 @@ sample again; the synth is kept for later.
 
 ### Key
 
-Every session has one ROOT and SCALE. The first sample loaded proposes it; tune the others to it by ear with
-TUNE and FINE. The strings and HARMONY only ever use the key's root, fifth, octaves and third, so they stay in key
+Every session has one ROOT and SCALE, set in SESSION SETTINGS. The SYNTH tracks are quantized to it. Samples are
+not analysed when they load: tune each one by ear with PITCH (and TUNE and FINE) to fit what the SYNTH tracks play. The strings and HARMONY only ever use the key's root, fifth, octaves and third, so they stay in key
 whatever the sample.
 
 ### Snapshots and sessions

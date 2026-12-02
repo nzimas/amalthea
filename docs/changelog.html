@@ -47,6 +47,10 @@
   <div class="content">
     <main>
 <h1>Changelog</h1>
+<h2 id="build-97-granola-no-key-detection-when-a-sample-loads">Build 97 — GRANOLA: no key detection when a sample loads</h2>
+<ul>
+<li>Loading a sample no longer analyses it or sets the session's key. The key is set by hand in SESSION SETTINGS and held by the SYNTH tracks, which are quantized to it; samples are tuned by ear with PITCH (and TUNE and FINE) to fit what the SYNTH tracks play.</li>
+</ul>
 <h2 id="build-96-granola-synth-each-recipe-plays-its-own-kind-of-line-at-its-own-tempo-no-synth-page">Build 96 — GRANOLA SYNTH: each recipe plays its own kind of line, at its own tempo; no SYNTH page</h2>
 <ul>
 <li>Sound and melody now go together. Every recipe belongs to a kind (DRONE, PAD, TEXTURE, KEYS, PLUCK, BELL, BASS, LEAD, METAL), and its line is drawn in that kind's engines and ranges: drones hold a note or so a bar, pads a few long notes, textures wander, plucks run, metals clatter.</li>
@@ -683,7 +687,7 @@
 </ul>
     </main>
     <footer>
-      <p>Amalthea build 96. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
+      <p>Amalthea build 97. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
         <a href="https://github.com/nzimas/amalthea/blob/main/LICENSE">GNU GPL v3</a>. Not affiliated with TRIMUI.</p>
       <form class="donate donate-foot" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_top">
         <input type="hidden" name="cmd" value="_xclick">

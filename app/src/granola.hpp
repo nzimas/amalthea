@@ -167,7 +167,7 @@ struct GranolaShelf { std::string name; std::vector<GranolaEntry> entries; };
 struct GranolaState {
   std::array<GranolaTrackState, GranolaTracks> track{};
   int root = 0, scale = 2;    // the session's key (scale numbers as the TRACKER's: 2 MINOR, 3 MAJOR)
-  bool keySet = false;        // the key was chosen (by hand, or proposed by the first sample)
+  bool keySet = false;        // the key was chosen (by hand; samples are tuned to it with PITCH)
   void playAll(bool on) { for (auto &t : track) t.playing = on; }
   bool anyPlaying() const { for (auto &t : track) if (t.playing) return true; return false; }
   int selected = 0;           // the track shown
@@ -222,7 +222,6 @@ void granolaClearLfos(GranolaSound &);
 float granolaLfoValue(int shape, double phase, float held, float drift);
 // The session key a recording suggests: its root (0 = C) and the scale (2 MINOR or 3 MAJOR), from
 // the chroma of its tonal content (Krumhansl-Schmuckler). False when it has no clear pitch.
-bool granolaProposeKey(const float *stereo, size_t frames, int rate, int &root, int &scale);
 const char *granolaRootName(int);
 // The BODY's six strings for a key: MIDI notes (root, fifth and octaves, the scale's third).
 std::array<int, 6> granolaBodyNotes(int root, int scale);
