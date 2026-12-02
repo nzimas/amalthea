@@ -77,7 +77,7 @@ void Editor::granolaAction(Action a) {
     page = Page::LifebloodField; lbVertex = LifebloodTrackBase;
     return;
   }
-  if ((a == Action::PrevTrack || a == Action::NextTrack) && page != Page::GranolaSessionSettings && page != Page::GranolaLfo && page != Page::GranolaSynth) {
+  if ((a == Action::PrevTrack || a == Action::NextTrack) && page != Page::GranolaSessionSettings && page != Page::GranolaLfo) {
     if (page == Page::GranolaPicker || page == Page::GranolaSnapshots || page == Page::GranolaSessions) return;
     g.selected = (g.selected + (a == Action::NextTrack ? 1 : GranolaTracks - 1)) % GranolaTracks;
     say("TRACK " + std::to_string(g.selected + 1), g.track[size_t(g.selected)].name.empty() ? "EMPTY" : g.track[size_t(g.selected)].name);
@@ -207,43 +207,11 @@ void Editor::granolaAction(Action a) {
     changed(); return;
   }
   // ---- SHIFT + X held, anywhere on a SYNTH track: a new sound (any recipe) and a new line
-  if (a == Action::RandomizeColumn && shift && t.synth && (page == Page::GranolaTrack || page == Page::GranolaSynth || page == Page::GranolaSettings)) {
+  if (a == Action::RandomizeColumn && shift && t.synth && (page == Page::GranolaTrack || page == Page::GranolaSettings)) {
     granolaDrawSynthSound(t.syn, -1, fresh(2654435761u));
     granolaDrawSynthLine(t.syn, fresh(40503u));
     resynth();
     plain("NEW SYNTH", 900);
-    return;
-  }
-  // ---- the SYNTH page: SOUND and LINE
-  if (page == Page::GranolaSynth) {
-    const bool line = g.synthTab == 1;
-    const int cells = line ? GranolaLineFields : GranolaSoundCells;
-    if (a == Action::Cancel || a == Action::TrackSettings) { page = Page::GranolaSettings; return; }
-    if (a == Action::PrevTrack || a == Action::NextTrack) { g.synthTab = 1 - g.synthTab; g.synthCell = std::min(g.synthCell, (g.synthTab ? GranolaLineFields : GranolaSoundCells) - 1); revision++; return; }
-    if (a == Action::Up || a == Action::Down) {   // SHIFT: a row (five cells) at a time
-      const int step = shift ? 5 : 1;
-      g.synthCell = (g.synthCell + (a == Action::Down ? step : cells - step % cells)) % cells;
-      revision++; return;
-    }
-    if (a == Action::RandomizeColumn || (a == Action::Enter && (line || g.synthCell == 0))) {
-      // X held: a new sound in the recipe, or a new line. ENTER on RECIPE: the recipe's sound from a new
-      // seed; on a LINE cell: the same design from a new seed.
-      if (!line) { granolaDrawSynthSound(t.syn, t.syn.recipe, fresh(2654435761u)); plain(a == Action::Enter ? "NEW " + granolaSynthRecipeName(t.syn.recipe) : "NEW SOUND", 900); }
-      else if (a == Action::Enter) { t.syn.lineSeed = fresh(40503u); plain("NEW SEED", 800); }
-      else { granolaDrawSynthLine(t.syn, fresh(40503u)); plain("NEW LINE", 900); }
-      resynth();
-      return;
-    }
-    if (a != Action::Left && a != Action::Right) return;
-    const int d = a == Action::Right ? 1 : -1;
-    if (line) {
-      granolaLineFieldStep(t.syn.line, g.synthCell, d, shift);
-      say(granolaLineFieldName(g.synthCell), granolaLineFieldValue(t.syn.line, g.synthCell));
-    } else {
-      granolaSoundCellStep(t.syn, g.synthCell, d, shift);
-      say(granolaSoundCellName(g.synthCell), granolaSoundCellValue(t.syn, g.synthCell));
-    }
-    resynth();
     return;
   }
   // ---- TRACK SETTINGS (B)
@@ -270,8 +238,12 @@ void Editor::granolaAction(Action a) {
       say("SOURCE", t.synth ? "SYNTH" : "SAMPLE");
       return;
     }
-    if (g.setting == GsSample && t.synth) {
-      if (a == Action::Enter || a == Action::Right) { page = Page::GranolaSynth; revision++; }
+    if (g.setting == GsSample && t.synth) {   // the recipe: LEFT / RIGHT another, ENTER the same one drawn again
+      if (a == Action::Left || a == Action::Right) granolaStepSynthRecipe(t.syn, a == Action::Right ? 1 : -1);
+      else if (a == Action::Enter) { granolaDrawSynthSound(t.syn, t.syn.recipe, fresh(2654435761u)); granolaDrawSynthLine(t.syn, fresh(40503u)); }
+      else return;
+      resynth();
+      say("SYNTH", granolaSynthRecipeName(t.syn.recipe));
       return;
     }
     if (g.setting == GsSample) {

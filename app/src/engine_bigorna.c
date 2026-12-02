@@ -126,7 +126,7 @@ const char *amalthea_bigorna_drum_family(uint32_t seed){sound_t s;gen_sound(&s,E
 #include <stdio.h>
 #include <stdlib.h>
 #include "granola_synth.h"
-typedef struct { const char *name; uint8_t fmach; int8_t oct; void (*fn)(sound_t *f, sound_t *w, int32_t *blend, gctx_t *g); } hy_recipe_t;
+typedef struct { const char *name; uint8_t fmach; int8_t oct; uint8_t style; void (*fn)(sound_t *f, sound_t *w, int32_t *blend, gctx_t *g); } hy_recipe_t;
 static void hy_fm(sound_t *f, int32_t algo, int32_t ratc, int32_t rata, int32_t ratb)
 {
     fm_base(f);
@@ -472,29 +472,30 @@ HY(hy_wire){
 }
 #undef HY
 static const hy_recipe_t HY_RECIPES[] = {
-    {"GLASS HIVE", FLT_MM, 1, hy_glass_hive},     {"DX KEYS", FLT_MM, 0, hy_dx_keys},
-    {"TINE", FLT_MM, 0, hy_tine},                 {"MALLET", FLT_MM, 0, hy_mallet},
-    {"KALIMBA", FLT_MM, 1, hy_kalimba},           {"TOY PIANO", FLT_MM, 1, hy_toy_piano},
-    {"HARP", FLT_MM, 0, hy_harp},                 {"COMB HARP", FLT_MM, 0, hy_comb_harp},
-    {"SITAR", FLT_MM, 0, hy_sitar},               {"REED", FLT_LP4, 0, hy_reed},
-    {"FLUTE BREATH", FLT_MM, 1, hy_flute_breath}, {"FM CHOIR", FLT_MM, 0, hy_fm_choir},
-    {"VOX", FLT_MM, 0, hy_vox},                   {"ORGAN", FLT_MM, 0, hy_organ},
-    {"TAPE KEYS", FLT_LP4, 0, hy_tape_keys},      {"STRING HIVE", FLT_LP4, 0, hy_string_hive},
-    {"CRYSTAL PAD", FLT_MM, 0, hy_crystal_pad},   {"BRASS FOG", FLT_LP4, 0, hy_brass_fog},
-    {"SUPERSAW", FLT_LP4, 0, hy_supersaw},        {"DARK MATTER", FLT_LP4, -1, hy_dark_matter},
-    {"STATIC CHOIR", FLT_MM, 0, hy_static_choir}, {"SUB DRONE", FLT_LP4, -1, hy_sub_drone},
-    {"SWARM BASS", FLT_LP4, -1, hy_swarm_bass},   {"ACID HIVE", FLT_LP4, -1, hy_acid_hive},
-    {"SYNC LEAD", FLT_MM, 0, hy_sync_lead},       {"GAMELAN", FLT_MM, 0, hy_gamelan},
-    {"RUST BELL", FLT_MM, 0, hy_rust_bell},       {"METAL RAIN", FLT_MM, 1, hy_metal_rain},
-    {"HORNET FM", FLT_LP4, 0, hy_hornet_fm},      {"FEEDBACK STORM", FLT_MM, 0, hy_feedback_storm},
-    {"SIREN", FLT_MM, 0, hy_siren},               {"GLASS SHARDS", FLT_MM, 1, hy_glass_shards},
-    {"WIRE", FLT_MM, 0, hy_wire},
+    {"GLASS HIVE", FLT_MM, 1, GsyBell, hy_glass_hive},     {"DX KEYS", FLT_MM, 0, GsyKeys, hy_dx_keys},
+    {"TINE", FLT_MM, 0, GsyKeys, hy_tine},                 {"MALLET", FLT_MM, 0, GsyPluck, hy_mallet},
+    {"KALIMBA", FLT_MM, 1, GsyPluck, hy_kalimba},           {"TOY PIANO", FLT_MM, 1, GsyKeys, hy_toy_piano},
+    {"HARP", FLT_MM, 0, GsyPluck, hy_harp},                 {"COMB HARP", FLT_MM, 0, GsyPluck, hy_comb_harp},
+    {"SITAR", FLT_MM, 0, GsyLead, hy_sitar},               {"REED", FLT_LP4, 0, GsyLead, hy_reed},
+    {"FLUTE BREATH", FLT_MM, 1, GsyLead, hy_flute_breath}, {"FM CHOIR", FLT_MM, 0, GsyPad, hy_fm_choir},
+    {"VOX", FLT_MM, 0, GsyLead, hy_vox},                   {"ORGAN", FLT_MM, 0, GsyKeys, hy_organ},
+    {"TAPE KEYS", FLT_LP4, 0, GsyKeys, hy_tape_keys},      {"STRING HIVE", FLT_LP4, 0, GsyPad, hy_string_hive},
+    {"CRYSTAL PAD", FLT_MM, 0, GsyPad, hy_crystal_pad},   {"BRASS FOG", FLT_LP4, 0, GsyPad, hy_brass_fog},
+    {"SUPERSAW", FLT_LP4, 0, GsyLead, hy_supersaw},        {"DARK MATTER", FLT_LP4, -1, GsyDrone, hy_dark_matter},
+    {"STATIC CHOIR", FLT_MM, 0, GsyTexture, hy_static_choir}, {"SUB DRONE", FLT_LP4, -1, GsyDrone, hy_sub_drone},
+    {"SWARM BASS", FLT_LP4, -1, GsyBass, hy_swarm_bass},   {"ACID HIVE", FLT_LP4, -1, GsyBass, hy_acid_hive},
+    {"SYNC LEAD", FLT_MM, 0, GsyLead, hy_sync_lead},       {"GAMELAN", FLT_MM, 0, GsyBell, hy_gamelan},
+    {"RUST BELL", FLT_MM, 0, GsyBell, hy_rust_bell},       {"METAL RAIN", FLT_MM, 1, GsyMetal, hy_metal_rain},
+    {"HORNET FM", FLT_LP4, 0, GsyTexture, hy_hornet_fm},      {"FEEDBACK STORM", FLT_MM, 0, GsyTexture, hy_feedback_storm},
+    {"SIREN", FLT_MM, 0, GsyTexture, hy_siren},               {"GLASS SHARDS", FLT_MM, 1, GsyMetal, hy_glass_shards},
+    {"WIRE", FLT_MM, 0, GsyPluck, hy_wire},
 };
 #define HY_N ((int)(sizeof HY_RECIPES / sizeof HY_RECIPES[0]))
 int granola_synth_recipes(void) { return HY_N; }
 static int hy_ix(int r) { return r < 0 ? 0 : r >= HY_N ? HY_N - 1 : r; }
 const char *granola_synth_recipe_name(int r) { return HY_RECIPES[hy_ix(r)].name; }
 int granola_synth_recipe_octave(int r) { return HY_RECIPES[hy_ix(r)].oct; }
+int granola_synth_recipe_style(int r) { return HY_RECIPES[hy_ix(r)].style; }
 static const granola_synth_param HY_PARAMS[GranolaSynthParams] = {
     {"ALGO", 0, 7, 0, GsyFm},         {"RATIO A", 0, 35, 0, GsyFm},     {"RATIO B", 0, 360, 0, GsyFm},
     {"HARM", 37, 89, 63, GsyFm},      {"INHARM", 0, 127, 0, GsyFm},     {"FEEDBACK", 0, 127, 0, GsyFm},

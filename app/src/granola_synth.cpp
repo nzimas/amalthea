@@ -25,91 +25,24 @@ void granolaDrawSynthSound(GranolaSynth &s, int recipe, uint32_t seed) {
   s.seed = seed;
   granola_synth_draw(s.recipe, seed, s.value.data());
 }
+int granolaSynthStyle(const GranolaSynth &s) { return granola_synth_recipe_style(s.recipe); }
 void granolaDrawSynthLine(GranolaSynth &s, uint32_t seed) {
   if (!seed) seed = 1;
   s.lineSeed = seed;
-  s.line = granolaDrawLine(seed);
+  s.line = granolaDrawLine(seed, granolaSynthStyle(s));
+}
+int granolaSynthTempo(const GranolaSynth &s) { return granolaStyleTempo(granolaSynthStyle(s), s.lineSeed); }
+
+void granolaStepSynthRecipe(GranolaSynth &s, int dir) {
+  const int n = granola_synth_recipes(), was = granolaSynthStyle(s);
+  granolaDrawSynthSound(s, (s.recipe + dir % n + n) % n, s.seed);
+  if (granolaSynthStyle(s) != was) granolaDrawSynthLine(s, s.lineSeed);
 }
 
-// ---- the LINE tab
-const char *granolaLineFieldName(int f) {
-  static const char *n[] = {"PITCH", "RHYTHM", "BARS", "OCTAVE", "DENSITY", "COMPLEXITY", "RANGE", "LEAP", "FORM", "ACCENT", "LEGATO", "SWING"};
-  return n[std::clamp(f, 0, GranolaLineFields - 1)];
-}
-namespace {
-uint8_t *linePercent(GranolaLineDesign &d, int f) {
-  switch (f) {
-  case GlfDensity: return &d.density;
-  case GlfComplexity: return &d.complexity;
-  case GlfRange: return &d.range;
-  case GlfLeap: return &d.leap;
-  case GlfForm: return &d.form;
-  case GlfAccent: return &d.accent;
-  case GlfLegato: return &d.legato;
-  case GlfSwing: return &d.swing;
-  default: return nullptr;
-  }
-}
-} // namespace
-std::string granolaLineFieldValue(const GranolaLineDesign &d, int f) {
-  switch (f) {
-  case GlfPitch: return granolaPitchEngineName(d.pitch);
-  case GlfRhythm: return granolaRhythmEngineName(d.rhythm);
-  case GlfBars: return std::to_string(int(d.bars)) + (d.bars == 1 ? " BAR" : " BARS");
-  case GlfOctave: return d.octave ? (d.octave > 0 ? "+" : "") + std::to_string(int(d.octave)) : "0";
-  default: return std::to_string(int(*linePercent(const_cast<GranolaLineDesign &>(d), f))) + "%";
-  }
-}
-float granolaLineFieldBar(const GranolaLineDesign &d, int f) {
-  if (f == GlfPitch || f == GlfRhythm) return -1;
-  if (f == GlfBars) return (d.bars - 1) / 3.f;
-  if (f == GlfOctave) return (d.octave + 2) / 4.f;
-  return *linePercent(const_cast<GranolaLineDesign &>(d), f) / 100.f;
-}
-void granolaLineFieldStep(GranolaLineDesign &d, int f, int dir, bool coarse) {
-  switch (f) {
-  case GlfPitch: d.pitch = uint8_t((d.pitch + dir + GranolaPitchEngines) % GranolaPitchEngines); break;
-  case GlfRhythm: d.rhythm = uint8_t((d.rhythm + dir + GranolaRhythmEngines) % GranolaRhythmEngines); break;
-  case GlfBars: d.bars = uint8_t(std::clamp(d.bars + dir, 1, 4)); break;
-  case GlfOctave: d.octave = int8_t(std::clamp(d.octave + dir, -2, 2)); break;
-  default: { auto *v = linePercent(d, f); *v = uint8_t(std::clamp(int(*v) + dir * (coarse ? 10 : 1), 0, 100)); }
-  }
-}
-
-// ---- the SOUND tab: cell 0 the recipe, then the hybrid's parameters in its order (4-OP, HIVE, the voice)
-std::string granolaSoundCellName(int cell) { return cell == 0 ? "RECIPE" : granola_synth_param_info(cell - 1)->name; }
-std::string granolaSoundCellValue(const GranolaSynth &s, int cell) {
-  if (cell == 0) return granola_synth_recipe_name(s.recipe);
-  char b[24];
-  granola_synth_value_text(cell - 1, s.value[size_t(cell - 1)], b, sizeof b);
-  return b;
-}
-float granolaSoundCellBar(const GranolaSynth &s, int cell) {
-  if (cell <= 0 || cell - 1 == GsyAlgo) return -1;
-  const auto *d = granola_synth_param_info(cell - 1);
-  return float(std::clamp<int>(s.value[size_t(cell - 1)], d->lo, d->hi) - d->lo) / float(d->hi - d->lo);
-}
-int granolaSoundCellSection(int cell) { return cell == 0 ? 3 : granola_synth_param_info(cell - 1)->section; }
-void granolaSoundCellStep(GranolaSynth &s, int cell, int dir, bool coarse) {
-  if (cell == 0) {   // another recipe: its sound, drawn from the same seed
-    const int n = granola_synth_recipes();
-    granolaDrawSynthSound(s, (s.recipe + dir + n) % n, s.seed);
-    return;
-  }
-  const int p = cell - 1;
-  const auto *d = granola_synth_param_info(p);
-  const int range = d->hi - d->lo;
-  int step = 1;
-  if (p == GsyRatioB) step = coarse ? 19 : 1;   // (B1 with SHIFT, B2 without)
-  else if (coarse) step = std::max(1, range / 10);
-  auto &v = s.value[size_t(p)];
-  v = int16_t(std::clamp(int(v) + dir * step, int(d->lo), int(d->hi)));
-}
-
-// ---- the render: the line at the session's tempo, in its key, played by the hybrid
-std::shared_ptr<GranolaSample> granolaRenderSynth(const GranolaSynth &s, int root, int scale, int tempo, std::vector<GranolaNote> &steps, int &ticks) {
-  steps = granolaLine(s.line, s.lineSeed, scaleMask(scale), ticks);
-  const double perTick = GranolaRate * 60.0 / (std::clamp(tempo, GranolaTempoMin, GranolaTempoMax) * double(GranolaTicksPerBeat));
+// ---- the render: the line at its recipe's tempo, in the key, played by the hybrid
+std::shared_ptr<GranolaSample> granolaRenderSynth(const GranolaSynth &s, int root, int scale, std::vector<GranolaNote> &steps, int &ticks) {
+  steps = granolaLine(s.line, s.lineSeed, scaleMask(scale), ticks, granolaSynthStyle(s));
+  const double perTick = GranolaRate * 60.0 / (granolaSynthTempo(s) * double(GranolaTicksPerBeat));
   const int frames = std::max(1, int(std::lround(ticks * perTick))), tail = GranolaRate * 4;
   const int base = 48 + root + 12 * (granola_synth_recipe_octave(s.recipe) + s.line.octave);
   std::vector<granola_synth_note> notes;

@@ -1,3 +1,15 @@
+## Build 96 — GRANOLA SYNTH: each recipe plays its own kind of line, at its own tempo; no SYNTH page
+
+- Sound and melody now go together. Every recipe belongs to a kind (DRONE, PAD, TEXTURE, KEYS,
+  PLUCK, BELL, BASS, LEAD, METAL), and its line is drawn in that kind's engines and ranges: drones
+  hold a note or so a bar, pads a few long notes, textures wander, plucks run, metals clatter.
+- The tempo is the recipe's: drawn in its kind's range (DRONE 40–66 BPM up to METAL 110–170) from
+  the line's seed. The session TEMPO is gone; the KEY tab is ROOT and SCALE again.
+- The SYNTH page (SOUND and LINE) is gone: the sound and the melody are drawn in the background and
+  a SYNTH track shows only the grain controls, as in sample mode. The SYNTH row in TRACK SETTINGS
+  shows the recipe: LEFT / RIGHT choose another (with a line of its kind), ENTER draws it again.
+  SHIFT + X held still draws a new sound and line.
+
 ## Build 95 — GRANOLA: SYNTH, a hybrid 4-OP + HIVE source played by VASCULAR's melodies
 
 - TRACK SETTINGS has a new first row, SOURCE: SAMPLE (as before) or SYNTH. A SYNTH track plays a

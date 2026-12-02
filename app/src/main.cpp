@@ -1009,7 +1009,7 @@ int main(int argc, char **argv) {
         auto&tr=g.track[size_t(k)];const size_t i=size_t(k);
         if(!tr.synth||granolaSynthDone[i]==granolaSynthWanted[i]||now<granolaSynthAt[i])continue;
         granolaSynthJob=std::make_unique<GranolaSynthJob>();auto*job=granolaSynthJob.get();job->track=k;job->serial=granolaSynthWanted[i];
-        job->thread=std::thread([job,syn=tr.syn,root=g.root,scale=g.scale,tempo=g.tempo]{job->sample=granolaRenderSynth(syn,root,scale,tempo,job->steps,job->ticks);job->done=true;});
+        job->thread=std::thread([job,syn=tr.syn,root=g.root,scale=g.scale]{job->sample=granolaRenderSynth(syn,root,scale,job->steps,job->ticks);job->done=true;});
         break;
       }
     g.rendering=granolaSynthJob!=nullptr;

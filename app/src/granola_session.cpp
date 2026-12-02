@@ -60,7 +60,7 @@ bool saveGranola(const GranolaState &g, const LifebloodSession &network, const s
   {
     std::ofstream o(next, std::ios::trunc);
     o.precision(7);
-    o << Magic << '\n' << "key " << g.root << ' ' << g.scale << ' ' << int(g.keySet) << '\n' << "tempo " << g.tempo << '\n' << "lifeblood " << int(g.lifeblood) << '\n';
+    o << Magic << '\n' << "key " << g.root << ' ' << g.scale << ' ' << int(g.keySet) << '\n' << "lifeblood " << int(g.lifeblood) << '\n';
     const auto &x = g.fx;
     o << "fx " << x.delayTime << ' ' << x.delayFeedback << ' ' << x.delayTone << ' ' << x.delayLevel << ' ' << x.reverbDecay << ' ' << x.reverbPredelay
       << ' ' << x.reverbWidth << ' ' << x.reverbLow << ' ' << x.reverbHigh << ' ' << x.reverbLevel
@@ -103,7 +103,7 @@ bool loadGranola(GranolaState &g, LifebloodSession &network, const std::string &
     if (word == "end") { ended = true; break; }
     if (word == "key") { int set = 0; l >> r.root >> r.scale >> set; r.root = ((r.root % 12) + 12) % 12; r.scale = std::clamp(r.scale, 0, Scales - 1); r.keySet = set; }
     else if (word == "lifeblood") { int on = 0; l >> on; r.lifeblood = on; }
-    else if (word == "tempo") { l >> r.tempo; r.tempo = std::clamp(r.tempo, GranolaTempoMin, GranolaTempoMax); }
+    else if (word == "tempo") {}   // (build 95's session tempo: each SYNTH recipe has its own now)
     else if (word == "synth") {
       int t = -1, on = 0; GranolaSynth y; l >> t >> on >> y.recipe >> y.seed >> y.lineSeed;
       for (auto &v : y.value) l >> v;
@@ -141,7 +141,7 @@ bool loadGranola(GranolaState &g, LifebloodSession &network, const std::string &
   g.track = r.track;
   for (int k = 0; k < GranolaTracks; ++k) g.track[size_t(k)].playing = playing[size_t(k)];   // loading never starts or stops a track
   for (auto &t : g.track) { t.peaks.clear(); t.seconds = 0; }
-  g.root = r.root; g.scale = r.scale; g.keySet = r.keySet; g.tempo = r.tempo; g.lifeblood = r.lifeblood; g.fx = r.fx;
+  g.root = r.root; g.scale = r.scale; g.keySet = r.keySet; g.lifeblood = r.lifeblood; g.fx = r.fx;
   g.snapshots = r.snapshots; g.stored = r.stored; g.activeSnapshot = -1;
   network = net;
   return true;

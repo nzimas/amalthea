@@ -5,6 +5,7 @@
 // answer it and which leave it, and the whole is voiced -- durations, dynamics, a cadence -- last.
 // Everything is drawn from the seed, so a line comes back identical from a session.
 #include "granola.hpp"
+#include "granola_synth.h"
 #include <algorithm>
 #include <cmath>
 #include <functional>
@@ -384,22 +385,83 @@ const char *granolaRhythmEngineName(int k) {
   return n[std::clamp(k, 0, GranolaRhythmEngines - 1)];
 }
 
-GranolaLineDesign granolaDrawLine(uint32_t seed) {
+// ---- the melodic recipes: one for each kind of sound, so a drone drifts, a pad breathes, a pluck runs
+// and a metal clatters. Each sets the tempo range the line is drawn at (the grains travel through it at
+// their own pace; the tempo is where the notes fall in the buffer), the engines it may use, and the
+// ranges of the controls.
+namespace {
+constexpr uint8_t P(int e) { return uint8_t(1u << e); }
+struct Range { double lo, hi; };
+struct Style {
+  const char *name;
+  int tempoLo, tempoHi;
+  Range density, complexity, range, leap, form, accent, legato;
+  int swingChance;     // % of lines that swing
+  int barsLo, barsHi;
+  uint8_t pitch, rhythm;   // the engines it may draw (bits)
+  int perBar;          // at most this many notes a bar (0: as drawn)
+};
+const Style Styles[GranolaSynthStyles] = {
+  // DRONE: a note or so a bar, held into the next, near the centre, slow
+  {"DRONE", 40, 66, {0, .2}, {0, .12}, {.1, .35}, {.05, .3}, {.1, .4}, {.1, .3}, {.92, 1}, 0, 2, 4,
+   P(GlWeave) | P(GlWalk) | P(GlLorenz), P(GrEuclid) | P(GrGolden), 1},
+  // PAD: two or three long notes a bar, gently moving
+  {"PAD", 50, 80, {.1, .3}, {.05, .25}, {.15, .45}, {.1, .4}, {.2, .5}, {.2, .4}, {.85, 1}, 0, 2, 4,
+   P(GlWeave) | P(GlMarkov) | P(GlWalk) | P(GlLorenz), P(GrEuclid) | P(GrGolden) | P(GrClave), 3},
+  // TEXTURE: irregular, never quite periodic, wide
+  {"TEXTURE", 60, 110, {.2, .55}, {.3, .75}, {.3, .7}, {.3, .8}, {.4, .9}, {.3, .7}, {.4, .9}, 0, 2, 4,
+   P(GlLorenz) | P(GlAutomaton) | P(GlRecaman) | P(GlLsystem), P(GrGolden) | P(GrThueMorse) | P(GrAutomaton) | P(GrBroken), 0},
+  // KEYS: phrases, a little swing now and then
+  {"KEYS", 80, 124, {.35, .7}, {.15, .5}, {.25, .6}, {.2, .5}, {.2, .6}, {.4, .7}, {.45, .85}, 35, 1, 4,
+   P(GlWeave) | P(GlMarkov) | P(GlFibonacci) | P(GlLsystem), P(GrEuclid) | P(GrClave) | P(GrBroken) | P(GrStream), 0},
+  // PLUCK: running figures, short notes
+  {"PLUCK", 96, 150, {.5, .85}, {.2, .6}, {.3, .7}, {.25, .6}, {.2, .6}, {.5, .85}, {.15, .45}, 30, 1, 4,
+   P(GlFibonacci) | P(GlLsystem) | P(GlWeave) | P(GlWalk) | P(GlRecaman), P(GrStream) | P(GrEuclid) | P(GrClave), 0},
+  // BELL: spaced strikes that ring, wide leaps
+  {"BELL", 64, 110, {.2, .5}, {.1, .45}, {.3, .7}, {.3, .7}, {.2, .6}, {.4, .8}, {.2, .6}, 0, 1, 4,
+   P(GlWeave) | P(GlRecaman) | P(GlFibonacci) | P(GlMarkov), P(GrGolden) | P(GrEuclid) | P(GrClave), 0},
+  // BASS: a riff low down, an octave or so, syncopated
+  {"BASS", 96, 136, {.4, .75}, {.15, .5}, {.05, .3}, {.2, .6}, {.1, .5}, {.5, .9}, {.3, .7}, 35, 1, 2,
+   P(GlMarkov) | P(GlWalk) | P(GlWeave), P(GrEuclid) | P(GrBroken) | P(GrClave) | P(GrStream), 0},
+  // LEAD: a singing line, held, with leaps answered
+  {"LEAD", 84, 128, {.35, .65}, {.2, .55}, {.3, .65}, {.25, .6}, {.3, .7}, {.4, .75}, {.55, .95}, 25, 2, 4,
+   P(GlWeave) | P(GlMarkov) | P(GlLsystem), P(GrEuclid) | P(GrBroken) | P(GrClave), 0},
+  // METAL: fast, dense, ratcheting, clipped
+  {"METAL", 110, 170, {.45, .85}, {.5, .9}, {.3, .8}, {.4, .9}, {.3, .8}, {.5, .95}, {.05, .3}, 0, 1, 4,
+   P(GlAutomaton) | P(GlRecaman) | P(GlLorenz) | P(GlFibonacci), P(GrThueMorse) | P(GrAutomaton) | P(GrBroken) | P(GrEuclid), 0},
+};
+const Style &style(int k) { return Styles[std::clamp(k, 0, GranolaSynthStyles - 1)]; }
+int pickBit(uint8_t mask, int n, Rng &r) {
+  std::vector<int> c;
+  for (int k = 0; k < n; ++k) if (mask & (1u << k)) c.push_back(k);
+  return c.empty() ? 0 : c[size_t(r.below(int(c.size())))];
+}
+} // namespace
+
+const char *granolaStyleName(int k) { return style(k).name; }
+int granolaStyleTempo(int k, uint32_t lineSeed) {
+  const auto &st = style(k);
+  uint32_t h = lineSeed * 0x9e3779b1u; h ^= h >> 15; h *= 0x85ebca77u; h ^= h >> 13;
+  return st.tempoLo + int(h % uint32_t(st.tempoHi - st.tempoLo + 1));
+}
+GranolaLineDesign granolaDrawLine(uint32_t seed, int kind) {
+  const auto &st = style(kind);
   Rng r(seed ^ 0x51ed2701u);
-  auto pct = [&](double lo, double hi) { return uint8_t(std::lround(r.in(lo, hi) * 100)); };
+  auto pct = [&](Range x) { return uint8_t(std::lround(r.in(x.lo, x.hi) * 100)); };
   GranolaLineDesign d;
-  d.pitch = uint8_t(r.below(GranolaPitchEngines));
-  d.rhythm = uint8_t(r.below(GranolaRhythmEngines));
-  d.density = pct(.25, .8); d.complexity = pct(.1, .7); d.range = pct(.15, .7); d.leap = pct(.1, .7);
-  d.form = pct(.15, .75);
-  d.swing = r.unit() < .3 ? pct(.2, .6) : 0;
-  d.accent = pct(.3, .8); d.legato = pct(.3, .9);
-  d.bars = uint8_t(1 + r.below(4));
+  d.pitch = uint8_t(pickBit(st.pitch, GranolaPitchEngines, r));
+  d.rhythm = uint8_t(pickBit(st.rhythm, GranolaRhythmEngines, r));
+  d.density = pct(st.density); d.complexity = pct(st.complexity); d.range = pct(st.range); d.leap = pct(st.leap);
+  d.form = pct(st.form);
+  d.swing = r.below(100) < st.swingChance ? pct({.2, .6}) : 0;
+  d.accent = pct(st.accent); d.legato = pct(st.legato);
+  d.bars = uint8_t(st.barsLo + r.below(st.barsHi - st.barsLo + 1));
   d.octave = 0;
   return d;
 }
 
-std::vector<GranolaNote> granolaLine(const GranolaLineDesign &ld, uint32_t seed, uint16_t mask, int &ticksOut) {
+std::vector<GranolaNote> granolaLine(const GranolaLineDesign &ld, uint32_t seed, uint16_t mask, int &ticksOut, int kind) {
+  const int perBar = kind >= 0 ? style(kind).perBar : 0;
   const int bars = std::clamp(int(ld.bars), 1, 4);
   Design d{std::clamp(int(ld.pitch), 0, GranolaPitchEngines - 1), std::clamp(int(ld.rhythm), 0, GranolaRhythmEngines - 1),
            ld.density / 100.0, ld.complexity / 100.0, ld.range / 100.0, ld.leap / 100.0, ld.form / 100.0, ld.swing / 100.0, ld.accent / 100.0, ld.legato / 100.0};
@@ -433,6 +495,16 @@ std::vector<GranolaNote> granolaLine(const GranolaLineDesign &ld, uint32_t seed,
     if (!pitchesByLetter.count(letter)) pitchesByLetter[letter] = degrees;
     for (size_t i = 0; i < onsets.size() && i < degrees.size(); ++i)
       notes.push_back({start + onsets[i].tick, pool.semitones(degrees[i]), 0, onsets[i].ratchet});
+  }
+  // The style's ceiling: a drone's note or so a bar, a pad's few (the first of each bar kept, then evenly).
+  if (perBar > 0) {
+    std::vector<Raw> kept;
+    for (int bar = 0; bar < bars; ++bar) {
+      std::vector<Raw> in;
+      for (auto &n : notes) if (n.tick / GranolaTicksPerBar == bar) in.push_back(n);
+      for (int k = 0; k < std::min(perBar, int(in.size())); ++k) { auto n = in[size_t(k * int(in.size()) / perBar)]; n.duration = 1; kept.push_back(n); }
+    }
+    notes = kept;
   }
   // A cadence: the phrase comes home on its last note.
   if (!notes.empty() && r.unit() < .75) notes.back().semis = pool.semitones(pool.nearestTonic(pool.index(notes.back().semis)));

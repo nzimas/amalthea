@@ -19,7 +19,11 @@ enum {
 enum { GsyFm, GsyHive, GsyVoice };   // a parameter's section
 typedef struct { const char *name; int16_t lo, hi, mid; uint8_t section; } granola_synth_param;
 const granola_synth_param *granola_synth_param_info(int p);
+// The kind of line a recipe plays (granola_line.cpp holds what each means: its tempo range, its engines,
+// how dense, how held): sound and melody drawn to suit each other.
+enum { GsyDrone, GsyPad, GsyTexture, GsyKeys, GsyPluck, GsyBell, GsyBass, GsyLead, GsyMetal, GranolaSynthStyles };
 int granola_synth_recipes(void);
+int granola_synth_recipe_style(int recipe);
 const char *granola_synth_recipe_name(int recipe);
 int granola_synth_recipe_octave(int recipe);   // the register the recipe sounds best in, octaves from C3
 // The recipe's sound for `seed`: its exposed values (the rest is drawn again, from the seed, at render).

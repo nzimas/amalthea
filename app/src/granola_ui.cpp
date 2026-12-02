@@ -86,7 +86,7 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
       box(24 + k * 245, 14, 239, 78, on ? accent : panel);
       centre(24 + k * 245, 24, 239, granolaSettingsTabName(k), 44, on ? ink : dim);
     }
-    const int fields = granolaSettingsFields(g.settingsTab), rowH = g.settingsTab == GtKey ? 200 : 104;
+    const int fields = granolaSettingsFields(g.settingsTab), rowH = g.settingsTab == GtKey ? 290 : 104;
     for (int f = 0; f < fields; ++f) {
       const int y = 112 + f * rowH;
       const bool on = g.settingsField == f;
@@ -94,8 +94,8 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
       if (on) frame(24, y, 976, rowH - 10, 5, accent);
       const std::string value = granolaSettingsValue(g, g.settingsTab, f);
       if (g.settingsTab == GtKey) {
-        text(60, y + 16, 400, granolaSettingsFieldName(g.settingsTab, f), 36, on ? accent : dim);
-        text(60, y + 64, 900, value, f == 0 ? 112 : 96, on ? bright : dim);
+        text(60, y + 20, 400, granolaSettingsFieldName(g.settingsTab, f), 40, on ? accent : dim);
+        text(60, y + 86, 900, value, f ? 96 : 140, on ? bright : dim);
         continue;
       }
       text(52, y + 26, 300, granolaSettingsFieldName(g.settingsTab, f), 40, on ? accent : dim);
@@ -233,68 +233,6 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
     }
     goto popups;
   }
-  // ================= SYNTH: SOUND (the recipe and the hybrid's parameters) and LINE (the melody)
-  if (e.page == Page::GranolaSynth) {
-    box(24, 14, 120, 78, accent);
-    centre(24, 22, 120, std::to_string(sel + 1), 48, ink);
-    for (int k = 0; k < 2; ++k) {
-      const bool on = k == g.synthTab;
-      box(156 + k * 300, 14, 288, 78, on ? 0x2a2214 : panel);
-      if (on) frame(156 + k * 300, 14, 288, 78, 5, accent);
-      centre(156 + k * 300, 24, 288, k ? "LINE" : "SOUND", 44, on ? bright : dim);
-    }
-    if (g.rendering) text(780, 34, 220, "RENDERING", 30, accent);
-    // A cell: its name, its value, a bar (bipolar ones from the centre); the stripe on its left says
-    // whose it is: 4-OP, HIVE, the shared voice, or the recipe.
-    auto cellBox = [&](int x, int y, int w, int h, bool on, uint32_t stripe, const std::string &name, const std::string &value, float bar, bool centred) {
-      box(x, y, w, h, on ? 0x2a2214 : panel);
-      box(x, y, 8, h, stripe);
-      if (on) frame(x, y, w, h, 5, accent);
-      text(x + 20, y + 10, w - 30, name, 24, on ? accent : dim);
-      text(x + 20, y + 42, w - 30, value, 34, on ? bright : dim);
-      if (bar >= 0) {
-        const int bx = x + 20, by = y + h - 30, bw = w - 36, bh = 14;
-        box(bx, by, bw, bh, line);
-        if (centred) { box(bx + bw / 2 + std::min(0.f, (bar - .5f) * bw), by, std::max(4.f, std::fabs(bar - .5f) * bw), bh, on ? accent : 0x9a8a6a); box(bx + bw / 2 - 1, by - 4, 3, bh + 8, dim); }
-        else box(bx, by, std::max(4.f, bar * bw), bh, on ? accent : 0x9a8a6a);
-      }
-    };
-    if (g.synthTab == 0) {
-      static const uint32_t stripes[] = {0xe0903a, 0x3fd9d0, 0x8c8577, 0xf6f1e7};   // 4-OP, HIVE, voice, recipe
-      for (int k = 0; k < GranolaSoundCells; ++k) {
-        const int col = k % 5, row = k / 5, x = 24 + col * 197, y = 104 + row * 128, w = 189, h = 120;
-        const int sec = granolaSoundCellSection(k);
-        const float bar = granolaSoundCellBar(t.syn, k);
-        cellBox(x, y, w, h, g.synthCell == k, stripes[sec], granolaSoundCellName(k), granolaSoundCellValue(t.syn, k), bar,
-                k > 0 && (k - 1 == 3 || k - 1 == 9 || k - 1 == 17));   // (HARM, X / Y, FILTER ENV: centred)
-        if (k == 1 + GsyBlend) { box(x, y, 8, h / 2, stripes[0]); box(x, y + h / 2, 8, h - h / 2, stripes[1]); }   // (between the two)
-      }
-      // The legend, under the last row: whose each stripe is.
-      const char *who[] = {"4-OP", "HIVE", "VOICE"};
-      for (int k = 0; k < 3; ++k) { box(24 + 4 * 197 + 20, 104 + 4 * 128 + 18 + k * 34, 14, 24, stripes[k]); text(24 + 4 * 197 + 44, 104 + 4 * 128 + 16 + k * 34, 140, who[k], 24, dim); }
-    } else {
-      // The line, as the track page shows it, then its cells.
-      const int lx = 24, ly = 104, lw = 976, lh = 170;
-      box(lx, ly, lw, lh, panel);
-      if (t.steps.empty() || t.stepTicks <= 0) centre(lx, ly + 54, lw, g.rendering ? "RENDERING" : "NO LINE", 48, dim);
-      else {
-        int lo = 1 << 20, hi = -(1 << 20);
-        for (const auto &n : t.steps) { lo = std::min(lo, n.semitones); hi = std::max(hi, n.semitones); }
-        const float span = float(std::max(hi - lo, 7)), cw = float(lw - 32) / float(t.stepTicks);
-        for (int b = 0; b <= t.stepTicks; b += GranolaTicksPerBeat) box(lx + 16 + b * cw, ly + 10, 2, lh - 20, b % GranolaTicksPerBar ? line : dim);
-        for (const auto &n : t.steps) {
-          const float y = ly + lh - 24 - (n.semitones - lo) / span * (lh - 50);
-          box(lx + 16 + n.tick * cw, y, std::max(4.f, n.duration * cw - 2), 12, 0x9a8a6a + 0x101010 * uint32_t(std::min(5, n.velocity / 26)));
-        }
-      }
-      for (int k = 0; k < GranolaLineFields; ++k) {
-        const int col = k % 4, row = k / 4, x = 24 + col * 246, y = 290 + row * 152, w = 238, h = 144;
-        const float bar = granolaLineFieldBar(t.syn.line, k);
-        cellBox(x, y, w, h, g.synthCell == k, k < 2 ? 0xf6f1e7 : 0x8c8577, granolaLineFieldName(k), granolaLineFieldValue(t.syn.line, k), bar, k == GlfOctave);
-      }
-    }
-    goto popups;
-  }
   // ================= TRACK SETTINGS
   if (e.page == Page::GranolaSettings) {
     tabs(14);
@@ -309,7 +247,7 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
       std::string value;
       switch (r) {
       case GsSource: value = t.synth ? "SYNTH" : "SAMPLE"; break;
-      case GsSample: value = t.synth ? granolaSynthRecipeName(t.syn.recipe) + "  >" : t.name.empty() ? "EMPTY" : t.name; break;
+      case GsSample: value = t.synth ? granolaSynthRecipeName(t.syn.recipe) : t.name.empty() ? "EMPTY" : t.name; break;
       case GsTune: value = (t.tune > 0 ? "+" : "") + std::to_string(t.tune); break;
       case GsFine: value = (t.fine > 0 ? "+" : "") + std::to_string(t.fine); break;
       case GsPan: value = std::fabs(t.pan) < .01f ? "CENTRE" : (t.pan < 0 ? "L " : "R ") + percent(std::fabs(t.pan)); break;

@@ -60,14 +60,14 @@ are tuned to it by ear: TUNE (semitones) and FINE (cents) in TRACK SETTINGS. X n
 | FUNC then SHIFT | Leave, with the save prompt |
 
 The banks work as in the TRACKER and LIFEBLOOD. SESSION SETTINGS has four tabs (F1 / F2): KEY
-(ROOT, SCALE, TEMPO: the SYNTH lines' tempo), DELAY (TIME, FEEDBACK, TONE, LEVEL), REVERB (DECAY, PREDELAY, WIDTH, LOW, HIGH,
+(ROOT, SCALE), DELAY (TIME, FEEDBACK, TONE, LEVEL), REVERB (DECAY, PREDELAY, WIDTH, LOW, HIGH,
 LEVEL) and COMP (THRESHOLD, RATIO, ATTACK, RELEASE: the TRACKER's compressor, on the dry mix
 before the DELAY and REVERB returns, as in the TRACKER; THRESHOLD 100 % barely touches it).
 
 ## SYNTH
 
 A track's SOURCE (TRACK SETTINGS, first row) is SAMPLE or SYNTH. A SYNTH track plays a melodic line
-through a hybrid synthesizer, renders it (one to four bars at the session's TEMPO, in its key) into
+through a hybrid synthesizer, renders it (one to four bars at its recipe's tempo, in the session's key) into
 the buffer the grains read, and granulates it like any sample: the line is never heard straight,
 only through the cloud. The track page draws the line as a step sequence where the waveform was
 (beats and bars, each note a block at its pitch, the sound's contour faint behind), with the
@@ -86,7 +86,7 @@ what only it does, through one shared voice:
 
 There is one detune (HIVE's SPREAD), one tone shaper (the shared filter), one envelope (the
 shared AMP); the tests prove the independence (SPREAD changes nothing with BLEND all 4-OP,
-FEEDBACK nothing with BLEND all HIVE). What the page does not show (ratio C, the operator envelopes'
+FEEDBACK nothing with BLEND all HIVE). Beyond these (ratio C, the operator envelopes'
 shapes, the swarm's octave, the filter machine, LFOs) the recipe draws, from the seed, every time.
 
 **Recipes** (33): keys and plucks (GLASS HIVE, DX KEYS, TINE, MALLET, KALIMBA, TOY PIANO, HARP,
@@ -103,15 +103,32 @@ a cadence home. DENSITY, COMPLEXITY (triplets, ratchets, a 3- or 5-beat cycle ag
 RANGE (one to three octaves), LEAP, FORM, BARS and OCTAVE as in VASCULAR. What rings on past the
 last bar comes round to the start, so the buffer loops as the line does.
 
-**The SYNTH page** (B, SOURCE SYNTH, then ENTER on SYNTH): SOUND and LINE tabs (F1 / F2). UP / DOWN
-move through the cells (SHIFT: a row), LEFT / RIGHT change one (SHIFT: further; RATIO B: B1 with
-SHIFT, B2 without). RECIPE: LEFT / RIGHT step through the recipes (the same seed); ENTER draws the
-recipe again from a new seed. On LINE, ENTER keeps the design and draws a new seed. X held: a new
-sound in the recipe (SOUND) or a new line (LINE). Every change renders again a moment later, on its
-own thread (tens of milliseconds on a laptop).
+**Sound and line together.** Every recipe plays one kind of line, drawn in that kind's ranges and
+engines, at a tempo drawn in its range from the line's seed (there is no tempo to set: the grains
+travel through the buffer at their own pace, the tempo only places the notes in it). Changing the
+recipe to one of another kind draws a line of that kind.
 
-Sessions keep the SOURCE, the recipe, both seeds, every parameter, the line's design and the TEMPO
-(format 5; older sessions load as SAMPLE tracks at 100 BPM). Snapshots hold the cloud, as before,
+| Kind | Recipes | Tempo | The line |
+| --- | --- | --- | --- |
+| DRONE | DARK MATTER, SUB DRONE | 40–66 | A note or so a bar, held into the next; WEAVE, WALK, LORENZ |
+| PAD | FM CHOIR, STRING HIVE, CRYSTAL PAD, BRASS FOG | 50–80 | Up to three long notes a bar, moving gently |
+| TEXTURE | STATIC CHOIR, HORNET FM, FEEDBACK STORM, SIREN | 60–110 | Irregular (LORENZ, AUTOMATON, RECAMAN, L-SYSTEM over GOLDEN, THUE-MORSE, BROKEN) |
+| KEYS | DX KEYS, TINE, TOY PIANO, ORGAN, TAPE KEYS | 80–124 | Phrases, swung now and then |
+| PLUCK | MALLET, KALIMBA, HARP, COMB HARP, WIRE | 96–150 | Running figures, short notes |
+| BELL | GLASS HIVE, GAMELAN, RUST BELL | 64–110 | Spaced strikes that ring, wide leaps |
+| BASS | SWARM BASS, ACID HIVE | 96–136 | A riff in an octave or so, accented |
+| LEAD | SITAR, REED, FLUTE BREATH, VOX, SUPERSAW, SYNC LEAD | 84–128 | A singing, held line |
+| METAL | METAL RAIN, GLASS SHARDS | 110–170 | Fast, dense, ratcheting, clipped |
+
+**Controls.** None of the above is shown or edited: the sound's parameters and the line's design
+are drawn, and the track page shows only the grain controls, as for a sample. The SYNTH row (TRACK
+SETTINGS, under SOURCE) shows the recipe: LEFT / RIGHT step through the recipes (the same seed; a
+line of the new kind when the kind changes), ENTER draws the recipe again from a new seed with a new
+line. SHIFT + X held on a SYNTH track draws a new sound from any recipe and a new line; X held alone
+draws a new cloud. Every change renders again a moment later, on its own thread.
+
+Sessions keep the SOURCE, the recipe, both seeds, every parameter and the line's design
+(format 5; older sessions load as SAMPLE tracks; build 95's session tempo is ignored). Snapshots hold the cloud, as before,
 not the source.
 
 ## Snapshots and sessions

@@ -656,21 +656,18 @@ is never heard straight: it is recorded into the track and the grains play it, l
 waveform was, the track page shows the melody as a step sequence (each note a block at its pitch), with the
 playhead and the grains over it.
 
-The synthesizer joins two of Amalthea's engines, each kept to what only it does: 4-OP's four operators (ALGO,
-RATIO A, RATIO B, HARM, INHARM, FEEDBACK, MOD A, MOD B, MOD DECAY, X / Y) and HIVE's swarm of six oscillators
-(WAVE, SPREAD, ANIMATE, NOISE), with BLEND between them, then one shared filter, envelope and drive (CUTOFF,
-RESONANCE, FILTER ENV, ATTACK, DECAY, SUSTAIN, RELEASE, DRIVE). 33 recipes cover keys, plucks, winds, voices,
-pads, bass, leads, metals and noise.
+The synthesizer joins two of Amalthea's engines, 4-OP's operators and HIVE's swarm, through one shared filter,
+envelope and drive. The melodies come from VASCULAR. Everything about the sound and the melody is drawn at random
+in the background; the track shows only the usual grain controls, as in sample mode.
 
-The melodies come from VASCULAR: a pitch engine (WEAVE, MARKOV, L-SYSTEM, WALK, RECAMAN, FIBONACCI, LORENZ,
-AUTOMATON) and a rhythm engine (EUCLID, STREAM, CLAVE, AUTOMATON, THUE-MORSE, GOLDEN, BROKEN), with DENSITY,
-COMPLEXITY, RANGE, LEAP, FORM, ACCENT, LEGATO, SWING, one to four BARS and OCTAVE. They follow the session's key
-and its TEMPO.
+The SYNTH row in TRACK SETTINGS shows the recipe (33 of them: keys, plucks, winds, voices, pads, drones, bass,
+leads, metals and noise). Left / Right choose another; Enter draws the same recipe again with a new melody. Hold
+Shift + X on a SYNTH track for a new sound from any recipe and a new melody; X alone still draws a new cloud.
 
-Enter on the SYNTH row opens its page. F1 / F2 switch between SOUND and LINE; Up / Down move through the cells
-(Shift: a row at a time), Left / Right change them. On RECIPE, Left / Right step through the recipes and Enter
-draws the recipe again; on LINE, Enter draws a new melody of the same design. Hold X on the page for a new sound
-or a new melody. Every change is heard a moment later. Switch the SOURCE back to SAMPLE and the track plays its
+Sound and melody go together: each recipe plays its own kind of melody at its own tempo, in the session's key.
+Drones hold a note or so a bar at 40–66 BPM, pads breathe a few long notes, textures wander irregularly, keys play
+phrases, plucks run, bells ring out spaced strikes, basses riff, leads sing, metals clatter at up to 170 BPM. There
+is no tempo to set. Every change is heard a moment later. Switch the SOURCE back to SAMPLE and the track plays its
 sample again; the synth is kept for later.
 
 ### Key
@@ -686,7 +683,7 @@ As in the Tracker and LIFEBLOOD:
 - **Bank:** SNAPSHOTS. The cross chooses one of 32; a tap loads it, a hold stores it. A snapshot holds every
   track's sound, not the samples or the key.
 - **Shift + Bank:** SESSIONS. A tap loads, a hold saves. Enter opens the SESSION SETTINGS: KEY (ROOT,
-  SCALE, TEMPO), DELAY (TIME, FEEDBACK, TONE, LEVEL), REVERB (DECAY, PREDELAY, WIDTH, LOW, HIGH, LEVEL) and
+  SCALE), DELAY (TIME, FEEDBACK, TONE, LEVEL), REVERB (DECAY, PREDELAY, WIDTH, LOW, HIGH, LEVEL) and
   COMP (THRESHOLD, RATIO, ATTACK, RELEASE: the TRACKER's compressor, on the mix before the DELAY and REVERB); F1 / F2 move
   between them.
 

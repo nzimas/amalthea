@@ -249,7 +249,7 @@ int main(int argc, char **argv) {
             last = n.tick;
           }
         }
-    { GranolaLineDesign d = granolaDrawLine(5);int a = 0, b = 0;auto x = granolaLine(d, 5, minor, a), y = granolaLine(d, 5, minor, b);
+    { GranolaLineDesign d = granolaDrawLine(5, GsyKeys);int a = 0, b = 0;auto x = granolaLine(d, 5, minor, a), y = granolaLine(d, 5, minor, b);
       bool same = x.size() == y.size();for (size_t i = 0; same && i < x.size(); ++i) same = x[i].tick == y[i].tick && x[i].semitones == y[i].semitones;
       check(same && a == b, "a line comes back the same from its seed"); }
     // Every recipe sounds, at both ends of BLEND (4-OP alone, HIVE alone), and never blows up.
@@ -277,34 +277,60 @@ int main(int argc, char **argv) {
       a[GsyCutoff] = 20;b = a;b[GsyCutoff] = 110;
       check(render(a) != render(b), "CUTOFF is the shared voice's");
     }
-    // The render: the line's length at the tempo, its notes, a sample the grains can read.
+    // Sound and line go together: every recipe has a kind of line, its tempo in the kind's range; a drone
+    // holds a note or so a bar, a metal line runs faster than a pad's.
+    {
+      int seen[GranolaSynthStyles] = {};
+      for (int r = 0; r < granolaSynthRecipes(); ++r) {
+        const int st = granola_synth_recipe_style(r);
+        check(st >= 0 && st < GranolaSynthStyles, "a recipe has a kind of line");
+        ++seen[st];
+      }
+      bool all = true;for (int k : seen) all = all && k > 0;
+      check(all, "every kind of line has recipes");
+      double drone = 0, metal = 0, droneNotes = 0;int n = 0;
+      for (uint32_t seed = 1; seed <= 40; ++seed) {
+        GranolaSynth d, m;
+        granolaDrawSynthSound(d, 0, seed);while (granolaSynthStyle(d) != GsyDrone) granolaDrawSynthSound(d, (d.recipe + 1) % granolaSynthRecipes(), seed);
+        granolaDrawSynthSound(m, 0, seed);while (granolaSynthStyle(m) != GsyMetal) granolaDrawSynthSound(m, (m.recipe + 1) % granolaSynthRecipes(), seed);
+        granolaDrawSynthLine(d, seed * 7);granolaDrawSynthLine(m, seed * 7);
+        drone += granolaSynthTempo(d);metal += granolaSynthTempo(m);
+        check(granolaSynthTempo(d) >= 40 && granolaSynthTempo(d) <= 66 && granolaSynthTempo(m) >= 110 && granolaSynthTempo(m) <= 170, "each kind's tempo in its range");
+        int ticks = 0;auto notes = granolaLine(d.line, d.lineSeed, scaleMask(0), ticks, GsyDrone);
+        check(int(notes.size()) <= ticks / GranolaTicksPerBar, "a drone: a note or so a bar");
+        droneNotes += double(notes.size());++n;
+      }
+      check(metal / n > drone / n + 50, "a metal line runs faster than a drone's");
+      check(droneNotes > 0, "drones still sound");
+      GranolaSynth y;granolaDrawSynthSound(y, 0, 5);granolaDrawSynthLine(y, 6);
+      const int before = granolaSynthStyle(y);int steps = 0;
+      while (granolaSynthStyle(y) == before && steps++ < 40) granolaStepSynthRecipe(y, 1);
+      check(y.line == granolaDrawLine(6, granolaSynthStyle(y)), "another kind of recipe: a line of its kind");
+    }
+    // The render: the line's length at the recipe's tempo, its notes, a sample the grains can read.
     {
       GranolaSynth y;granolaDrawSynthSound(y, 1, 11);granolaDrawSynthLine(y, 12);y.line.bars = 2;
       std::vector<GranolaNote> steps;int ticks = 0;
-      auto s = granolaRenderSynth(y, 9, 2, 120, steps, ticks);
+      auto s = granolaRenderSynth(y, 9, 2, steps, ticks);
       check(s && ticks == 2 * GranolaTicksPerBar && !steps.empty(), "rendered, with its steps");
-      check(std::abs(s->frames - 4 * 44100) < 4, "two bars at 120 BPM: four seconds");
+      const int bpm = granolaSynthTempo(y);
+      check(std::abs(s->frames - int(std::lround(2 * 4 * 60.0 / bpm * 44100))) < 4, "two bars at the recipe's tempo");
       check(s->path.empty() && s->name == granolaSynthRecipeName(1) && s->peaks.size() == size_t(GranolaPeaks), "named for its recipe, a waveform for the screen");
       float peak = 0;for (float p : s->peaks) peak = std::max(peak, p);
       check(peak > .5f && peak < .95f, "brought up to a healthy level");
     }
-    // The controls: SOURCE, the SYNTH page, SHIFT + X held.
+    // The controls: SOURCE, the SYNTH row, SHIFT + X held.
     {
       Editor e;e.openGranola();auto &g = *e.granola;auto &t = g.track[0];
       e.action(Action::TrackSettings);check(g.setting == GsSource, "TRACK SETTINGS opens on SOURCE");
       const uint64_t before = t.synthSerial;
       e.action(Action::Right);check(t.synth && t.syn.seed && t.syn.lineSeed && t.synthSerial != before && t.name == granolaSynthRecipeName(t.syn.recipe), "SOURCE: SYNTH draws a sound and a line");
-      e.action(Action::Down);e.action(Action::Enter);check(e.page == Page::GranolaSynth && g.synthTab == 0, "the next row opens the SYNTH page");
-      const int recipe = t.syn.recipe;e.action(Action::Right);
-      check(t.syn.recipe == (recipe + 1) % granolaSynthRecipes(), "RECIPE steps through the recipes");
-      e.action(Action::Down);const int16_t algo = t.syn.value[GsyAlgo];e.action(algo < 7 ? Action::Right : Action::Left);
-      check(t.syn.value[GsyAlgo] != algo, "a parameter changes");
-      e.action(Action::NextTrack);check(g.synthTab == 1, "F2: LINE");
-      g.synthCell = GlfBars;const int bars = t.syn.line.bars;e.action(bars < 4 ? Action::Right : Action::Left);check(t.syn.line.bars != bars, "BARS changes");
-      const uint32_t lineSeed = t.syn.lineSeed;e.action(Action::Enter);check(t.syn.lineSeed != lineSeed, "ENTER: a new seed for the line");
+      e.action(Action::Down);const int recipe = t.syn.recipe;const auto drawn = t.syn;e.action(Action::Right);
+      check(e.page == Page::GranolaSettings && t.syn.recipe == (recipe + 1) % granolaSynthRecipes(), "the SYNTH row steps through the recipes, no page of its own");
+      check(granolaSynthStyle(t.syn) == granolaSynthStyle(drawn) ? t.syn.line == drawn.line : t.syn.line == granolaDrawLine(drawn.lineSeed, granolaSynthStyle(t.syn)), "a recipe of another kind: a line of its kind");
+      const auto before2 = t.syn;e.action(Action::Enter);check(t.syn.recipe == before2.recipe && t.syn.seed != before2.seed && t.syn.lineSeed != before2.lineSeed, "ENTER: the recipe drawn again, a new line");
       const auto sound = t.syn;e.action(Action::ShiftDown);e.action(Action::RandomizeColumn);e.action(Action::ShiftUp);
       check(t.syn.seed != sound.seed && t.syn.lineSeed != sound.lineSeed, "SHIFT + X held: a new sound and a new line");
-      e.action(Action::Cancel);check(e.page == Page::GranolaSettings, "back to TRACK SETTINGS");
       e.action(Action::Back);
       const auto cloud = t.value;const auto syn = t.syn;e.action(Action::RandomizeColumn);
       check(t.value != cloud && t.syn == syn, "X held alone: a new cloud, the sound kept");
@@ -320,7 +346,7 @@ int main(int argc, char **argv) {
     g.track[2].filter = GfBandPass;g.track[2].cutoff = .42f;g.track[2].resonance = .8f;
     g.track[2].lfo[0] = {GLfoSquare, 1.5f, .5f};g.track[2].mod[GdBody][0] = 25;g.track[2].mod[GdReverb][3] = -40;
     g.snapshots[4][2].value[GDensity] = .77f;g.stored[4] = true;
-    g.tempo = 133;g.track[4].synth = true;granolaDrawSynthSound(g.track[4].syn, 5, 77);granolaDrawSynthLine(g.track[4].syn, 78);
+    g.track[4].synth = true;granolaDrawSynthSound(g.track[4].syn, 5, 77);granolaDrawSynthLine(g.track[4].syn, 78);
     g.track[4].syn.value[GsyBlend] = 99;g.track[4].syn.line.octave = -1;g.track[4].path = "/card/kept.wav";
     LifebloodSession net;uint32_t seed = 9;
     net.network = growLifeblood({CharacterAny, 4, PathAny, GranolaTracks, 0x3f}, seed, DeviceSettings{});net.mix = 66;net.tempo = 97;
@@ -336,7 +362,7 @@ int main(int argc, char **argv) {
     check(back.track[2].filter == GfBandPass && std::fabs(back.track[2].cutoff - .42f) < 1e-5f && std::fabs(back.track[2].resonance - .8f) < 1e-5f, "its filter");
     check(back.track[2].lfo[0].shape == GLfoSquare && std::fabs(back.track[2].lfo[0].rate - 1.5f) < 1e-5f && back.track[2].mod[GdBody][0] == 25 && back.track[2].mod[GdReverb][3] == -40, "its LFOs and matrix");
     check(back.stored[4] && !back.stored[3] && std::fabs(back.snapshots[4][2].value[GDensity] - .77f) < 1e-5f, "the snapshots");
-    check(back.tempo == 133 && back.track[4].synth && back.track[4].syn == g.track[4].syn && back.track[4].path == "/card/kept.wav" && back.track[4].name == granolaSynthRecipeName(5), "the SYNTH, its sample kept, the tempo");
+    check(back.track[4].synth && back.track[4].syn == g.track[4].syn && back.track[4].path == "/card/kept.wav" && back.track[4].name == granolaSynthRecipeName(5), "the SYNTH, its sample kept");
     check(netBack.mix == 66 && netBack.tempo == 97 && netBack.network.count() == net.network.count(), "LIFEBLOOD's settings and network");
     { // a session written before PITCH (ten values a sound) still loads, PITCH at its centre
       std::ifstream in(granolaSessionPath(dir.string(), 3));std::string all((std::istreambuf_iterator<char>(in)), {}), out, line;
@@ -464,13 +490,10 @@ int main(int argc, char **argv) {
     g.settingsTab = GtCompressor;g.settingsField = 0;g.fx.compThreshold = 60;shot("settings-compressor");g.fx.compThreshold = 100;
     { // the SYNTH: its line where the waveform was, the grains over it; its page
       auto &y = g.track[3];y.synth = true;granolaDrawSynthSound(y.syn, 0, 5);granolaDrawSynthLine(y.syn, 9);y.syn.line.bars = 2;
-      auto s3 = granolaRenderSynth(y.syn, 9, 2, 100, y.steps, y.stepTicks);y.peaks = s3->peaks;y.seconds = s3->seconds();y.name = s3->name;
+      auto s3 = granolaRenderSynth(y.syn, 9, 2, y.steps, y.stepTicks);y.peaks = s3->peaks;y.seconds = s3->seconds();y.name = s3->name;
       g.selected = 3;g.live[3] = y.value;g.live[3][GPosition] = .3f;g.live[3][GSpray] = .5f;
       for (int i = 0; i < 24; ++i) g.grains[3][size_t(i)] = {float(.3 + .06 * std::sin(i * 1.7)), float(i) / 24};
       e.page = Page::GranolaTrack;g.param = GPosition;shot("synth-track");
-      e.page = Page::GranolaSynth;g.synthTab = 0;g.synthCell = 0;shot("synth-sound");
-      g.synthCell = 15;shot("synth-sound-blend");
-      g.synthTab = 1;g.synthCell = 2;shot("synth-line");
       e.page = Page::GranolaSettings;g.setting = GsSource;shot("settings-synth");g.selected = 0;
     }
     e.page = Page::Appliances;e.applianceItem = 5;shot("home");

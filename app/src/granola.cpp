@@ -67,10 +67,10 @@ float granolaCompThreshold(int v) { return .02f + .93f * v / 100.f; }
 float granolaCompRatio(int v) { return 1 + 19 * v / 100.f; }
 float granolaCompAttackSeconds(int v) { return .0001f * std::pow(1000.f, v / 100.f); }
 float granolaCompReleaseSeconds(int v) { return .01f * std::pow(200.f, v / 100.f); }
-int granolaSettingsFields(int tab) { return tab == GtKey ? 3 : tab == GtDelay || tab == GtCompressor ? 4 : 6; }
+int granolaSettingsFields(int tab) { return tab == GtKey ? 2 : tab == GtDelay || tab == GtCompressor ? 4 : 6; }
 const char *granolaSettingsTabName(int tab) { static const char *n[] = {"KEY", "DELAY", "REVERB", "COMP"}; return n[std::clamp(tab, 0, 3)]; }
 const char *granolaSettingsFieldName(int tab, int f) {
-  static const char *key[] = {"ROOT", "SCALE", "TEMPO"}, *delay[] = {"TIME", "FEEDBACK", "TONE", "LEVEL"},
+  static const char *key[] = {"ROOT", "SCALE"}, *delay[] = {"TIME", "FEEDBACK", "TONE", "LEVEL"},
                     *reverb[] = {"DECAY", "PREDELAY", "WIDTH", "LOW", "HIGH", "LEVEL"}, *comp[] = {"THRESHOLD", "RATIO", "ATTACK", "RELEASE"};
   if (f < 0 || f >= granolaSettingsFields(tab)) return "";
   return tab == GtKey ? key[f] : tab == GtDelay ? delay[f] : tab == GtCompressor ? comp[f] : reverb[f];
@@ -84,7 +84,7 @@ int *fxField(GranolaFx &x, int tab, int f) {
 }
 } // namespace
 std::string granolaSettingsValue(const GranolaState &g, int tab, int f) {
-  if (tab == GtKey) return f == 0 ? std::string(granolaRootName(g.root)) : f == 1 ? std::string(scaleName(g.scale)) : std::to_string(g.tempo) + " BPM";
+  if (tab == GtKey) return f == 0 ? std::string(granolaRootName(g.root)) : std::string(scaleName(g.scale));
   auto &x = const_cast<GranolaFx &>(g.fx);
   int v = *fxField(x, tab, f);
   if (tab == GtCompressor) {
@@ -97,14 +97,14 @@ std::string granolaSettingsValue(const GranolaState &g, int tab, int f) {
   return std::to_string(v) + "%";
 }
 float granolaSettingsBar(const GranolaState &g, int tab, int f) {
-  if (tab == GtKey) return f == 2 ? float(g.tempo - GranolaTempoMin) / (GranolaTempoMax - GranolaTempoMin) : -1;
+  if (tab == GtKey) return -1;
   return *fxField(const_cast<GranolaFx &>(g.fx), tab, f) / 100.f;
 }
 void granolaSettingsStep(GranolaState &g, int tab, int f, int d, bool coarse) {
   if (tab == GtKey) {
-    if (f == 2) { g.tempo = std::clamp(g.tempo + d * (coarse ? 10 : 1), GranolaTempoMin, GranolaTempoMax); }
-    else { if (f == 0) g.root = (g.root + d + 12) % 12; else g.scale = (g.scale + d + Scales) % Scales; g.keySet = true; }
-    for (auto &t : g.track) if (t.synth) ++t.synthSerial;   // the lines are in the key, at the tempo
+    if (f == 0) g.root = (g.root + d + 12) % 12; else g.scale = (g.scale + d + Scales) % Scales;
+    g.keySet = true;
+    for (auto &t : g.track) if (t.synth) ++t.synthSerial;   // the SYNTH lines are in the key
     return;
   }
   int &v = *fxField(g.fx, tab, f);
