@@ -53,7 +53,7 @@ int main(int argc,char**argv){
   // DEVICE SETTINGS > WI-FI: on, a network, the keyboard, OK joins; Enter on it forgets it.
   {Editor e;e.page=Page::Device;
    e.action(Action::Down);e.action(Action::Down);check(e.deviceItem==2,"down twice reaches WI-FI");
-   e.action(Action::Down);check(e.deviceItem==0,"and wraps");e.action(Action::Up);check(e.deviceItem==2,"up wraps back");
+   e.action(Action::Down);check(e.deviceItem==3,"then FIND UPDATE");e.action(Action::Down);check(e.deviceItem==0,"and wraps");e.action(Action::Up);check(e.deviceItem==3,"up wraps back");e.action(Action::Up);
    e.action(Action::Enter);check(e.page==Page::Wifi&&e.wifiItem==0,"Enter opens WI-FI");
    e.action(Action::Enter);check(e.wifi.enabled,"Enter turns it on");
    e.wifiView.power=WifiView::On;e.wifiView.networks={{"Home",-50,true,true},{"Cafe",-60,false,true},{"Work",-55,true,false}};

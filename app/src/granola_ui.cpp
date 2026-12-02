@@ -80,8 +80,8 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
   if (e.page == Page::GranolaSessionSettings) {
     for (int k = 0; k < GranolaSettingsTabs; ++k) {
       const bool on = k == g.settingsTab;
-      box(24 + k * 330, 14, 316, 78, on ? accent : panel);
-      centre(24 + k * 330, 24, 316, granolaSettingsTabName(k), 44, on ? ink : dim);
+      box(24 + k * 245, 14, 239, 78, on ? accent : panel);
+      centre(24 + k * 245, 24, 239, granolaSettingsTabName(k), 44, on ? ink : dim);
     }
     const int fields = granolaSettingsFields(g.settingsTab), rowH = g.settingsTab == GtKey ? 290 : 104;
     for (int f = 0; f < fields; ++f) {

@@ -252,7 +252,7 @@
 </table>
 <p><code>+</code> marks a saved slot, <code>!</code> a damaged one; the loaded slot is filled blue. A pattern holds everything about the twelve tracks; tempo, scale and root default to the session's. While playing, a pattern load waits (amber NEXT) until the end of the current loop of the longest or shortest track (SWITCH QUANTIZE). In the settings, START puts a value in edit mode, and the die beside SCALE / ROOT NOTE rolls a new pair from 38 scales. A session holds its 32 patterns, its working state and defaults. Saving is atomic and checked; nothing is ever written except when you save.</p>
 <h3 id="dashboard-shift-back">Dashboard (Shift + Back)</h3>
-<p>Five tiles: TRACK, MIXER, MASTER FX, INSERT FX and DEVICE. INSERT FX lists the processors: switching one off bypasses it on every track (without deleting it) and keeps it out of the draws. DEVICE has three rows (Up / Down): BRIGHTNESS (Left / Right), BLUETOOTH (Enter opens <a href="#bluetooth-midi">Bluetooth MIDI</a>) and WI-FI (Enter opens <a href="#wi-fi">Wi-Fi</a>); its title line shows the installed build and its release date. All of these are device preferences, kept apart from sessions.</p>
+<p>Five tiles: TRACK, MIXER, MASTER FX, INSERT FX and DEVICE. INSERT FX lists the processors: switching one off bypasses it on every track (without deleting it) and keeps it out of the draws. DEVICE has three rows (Up / Down): BRIGHTNESS (Left / Right), BLUETOOTH (Enter opens <a href="#bluetooth-midi">Bluetooth MIDI</a>), WI-FI (Enter opens <a href="#wi-fi">Wi-Fi</a>) and FIND UPDATE (Enter looks for a newer build now: the row says LOOKING, then UP TO DATE, or a newer build is offered with YES / NO; it needs Wi-Fi); its title line shows the installed build and its release date. All of these are device preferences, kept apart from sessions.</p>
 <h2 id="fx-rack">FX RACK</h2>
 <p>A twelve-slot effect rack for an M-VAVE FM-1. The Brick hosts the FM-1 over USB, takes its separate tracks and runs each through two insert slots, every slot with its own 16-step sequencer of parameter locks.</p>
 <h3 id="connecting-the-fm-1">Connecting the FM-1</h3>
@@ -436,7 +436,7 @@
 <p>As in the Tracker and LIFEBLOOD:</p>
 <ul>
 <li><b>Bank:</b> SNAPSHOTS. The cross chooses one of 32; a tap loads it, a hold stores it. A snapshot holds every track's sound, not the samples or the key.</li>
-<li><b>Shift + Bank:</b> SESSIONS. A tap loads, a hold saves. Enter opens the SESSION SETTINGS: KEY (ROOT, SCALE), DELAY (TIME, FEEDBACK, TONE, LEVEL) and REVERB (DECAY, PREDELAY, WIDTH, LOW, HIGH, LEVEL); F1 / F2 move between them.</li>
+<li><b>Shift + Bank:</b> SESSIONS. A tap loads, a hold saves. Enter opens the SESSION SETTINGS: KEY (ROOT, SCALE), DELAY (TIME, FEEDBACK, TONE, LEVEL), REVERB (DECAY, PREDELAY, WIDTH, LOW, HIGH, LEVEL) and COMPRESSOR (THRESHOLD, RATIO, ATTACK, RELEASE, the TRACKER's compressor on the whole mix); F1 / F2 move between them.</li>
 </ul>
 <p>A session keeps the samples, every track, the snapshots, the effects and LIFEBLOOD. Leaving GRANOLA offers to save it.</p>
 <h3 id="lifeblood-inside-granola">LIFEBLOOD inside GRANOLA</h3>
@@ -482,7 +482,7 @@
 </ul></div>
     </main>
     <footer>
-      <p>Amalthea build 89. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
+      <p>Amalthea build 90. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
         <a href="https://github.com/nzimas/amalthea/blob/main/LICENSE">GNU GPL v3</a>. Not affiliated with TRIMUI.</p>
       <form class="donate donate-foot" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_top">
         <input type="hidden" name="cmd" value="_xclick">

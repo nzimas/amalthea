@@ -57,9 +57,10 @@ are tuned to it by ear: TUNE (semitones) and FINE (cents) in TRACK SETTINGS. X n
 | SHIFT + bottom-middle | SESSIONS: a tap loads, a hold saves; ENTER opens the SESSION SETTINGS |
 | FUNC then SHIFT | Leave, with the save prompt |
 
-The banks work as in the TRACKER and LIFEBLOOD. SESSION SETTINGS has three tabs (F1 / F2): KEY
-(ROOT, SCALE), DELAY (TIME, FEEDBACK, TONE, LEVEL) and REVERB (DECAY, PREDELAY, WIDTH, LOW, HIGH,
-LEVEL).
+The banks work as in the TRACKER and LIFEBLOOD. SESSION SETTINGS has four tabs (F1 / F2): KEY
+(ROOT, SCALE), DELAY (TIME, FEEDBACK, TONE, LEVEL), REVERB (DECAY, PREDELAY, WIDTH, LOW, HIGH,
+LEVEL) and COMPRESSOR (THRESHOLD, RATIO, ATTACK, RELEASE: the TRACKER's compressor, on the whole mix
+after the DELAY and REVERB returns, before the limiter; THRESHOLD 100 % barely touches it).
 
 ## Snapshots and sessions
 

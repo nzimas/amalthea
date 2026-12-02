@@ -48,7 +48,8 @@ bool saveGranola(const GranolaState &g, const LifebloodSession &network, const s
     o << Magic << '\n' << "key " << g.root << ' ' << g.scale << ' ' << int(g.keySet) << '\n' << "lifeblood " << int(g.lifeblood) << '\n';
     const auto &x = g.fx;
     o << "fx " << x.delayTime << ' ' << x.delayFeedback << ' ' << x.delayTone << ' ' << x.delayLevel << ' ' << x.reverbDecay << ' ' << x.reverbPredelay
-      << ' ' << x.reverbWidth << ' ' << x.reverbLow << ' ' << x.reverbHigh << ' ' << x.reverbLevel << '\n';
+      << ' ' << x.reverbWidth << ' ' << x.reverbLow << ' ' << x.reverbHigh << ' ' << x.reverbLevel
+      << ' ' << x.compThreshold << ' ' << x.compRatio << ' ' << x.compAttack << ' ' << x.compRelease << '\n';
     for (int t = 0; t < GranolaTracks; ++t) {
       o << "track " << t << ' ';writeSound(o, g.track[size_t(t)]);o << '\n';
       o << "sample " << t << ' ' << g.track[size_t(t)].path << '\n';
@@ -80,7 +81,10 @@ bool loadGranola(GranolaState &g, LifebloodSession &network, const std::string &
     if (word == "key") { int set = 0; l >> r.root >> r.scale >> set; r.root = ((r.root % 12) + 12) % 12; r.scale = std::clamp(r.scale, 0, Scales - 1); r.keySet = set; }
     else if (word == "lifeblood") { int on = 0; l >> on; r.lifeblood = on; }
     else if (word == "fx") { auto &x = r.fx; l >> x.delayTime >> x.delayFeedback >> x.delayTone >> x.delayLevel >> x.reverbDecay >> x.reverbPredelay >> x.reverbWidth >> x.reverbLow >> x.reverbHigh >> x.reverbLevel;
-      for (int *v : {&x.delayTime, &x.delayFeedback, &x.delayTone, &x.delayLevel, &x.reverbDecay, &x.reverbPredelay, &x.reverbWidth, &x.reverbLow, &x.reverbHigh, &x.reverbLevel}) *v = std::clamp(*v, 0, 100); }
+      // The COMPRESSOR came later: a session without it keeps the defaults.
+      int c[4];if (l >> c[0] >> c[1] >> c[2] >> c[3]) { x.compThreshold = c[0]; x.compRatio = c[1]; x.compAttack = c[2]; x.compRelease = c[3]; }
+      for (int *v : {&x.delayTime, &x.delayFeedback, &x.delayTone, &x.delayLevel, &x.reverbDecay, &x.reverbPredelay, &x.reverbWidth, &x.reverbLow, &x.reverbHigh, &x.reverbLevel,
+                     &x.compThreshold, &x.compRatio, &x.compAttack, &x.compRelease}) *v = std::clamp(*v, 0, 100); }
     else if (word == "track") { int t = -1; l >> t; if (t < 0 || t >= GranolaTracks || !readSound(l, r.track[size_t(t)], values, filter)) { error = "DAMAGED SESSION"; return false; } }
     else if (word == "sample") { int t = -1; l >> t; if (t < 0 || t >= GranolaTracks) { error = "DAMAGED SESSION"; return false; }
       std::string path; std::getline(l, path); if (!path.empty() && path[0] == ' ') path.erase(0, 1);

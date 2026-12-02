@@ -60,19 +60,25 @@ std::string granolaCutoffText(float v) { float hz = granolaCutoffHz(v); return h
 bool GranolaFx::operator==(const GranolaFx &o) const {
   return delayTime == o.delayTime && delayFeedback == o.delayFeedback && delayTone == o.delayTone && delayLevel == o.delayLevel &&
          reverbDecay == o.reverbDecay && reverbPredelay == o.reverbPredelay && reverbWidth == o.reverbWidth &&
-         reverbLow == o.reverbLow && reverbHigh == o.reverbHigh && reverbLevel == o.reverbLevel;
+         reverbLow == o.reverbLow && reverbHigh == o.reverbHigh && reverbLevel == o.reverbLevel &&
+         compThreshold == o.compThreshold && compRatio == o.compRatio && compAttack == o.compAttack && compRelease == o.compRelease;
 }
-int granolaSettingsFields(int tab) { return tab == GtKey ? 2 : tab == GtDelay ? 4 : 6; }
-const char *granolaSettingsTabName(int tab) { static const char *n[] = {"KEY", "DELAY", "REVERB"}; return n[std::clamp(tab, 0, 2)]; }
+float granolaCompThreshold(int v) { return .02f + .93f * v / 100.f; }
+float granolaCompRatio(int v) { return 1 + 19 * v / 100.f; }
+float granolaCompAttackSeconds(int v) { return .0001f * std::pow(1000.f, v / 100.f); }
+float granolaCompReleaseSeconds(int v) { return .01f * std::pow(200.f, v / 100.f); }
+int granolaSettingsFields(int tab) { return tab == GtKey ? 2 : tab == GtDelay || tab == GtCompressor ? 4 : 6; }
+const char *granolaSettingsTabName(int tab) { static const char *n[] = {"KEY", "DELAY", "REVERB", "COMPRESSOR"}; return n[std::clamp(tab, 0, 3)]; }
 const char *granolaSettingsFieldName(int tab, int f) {
   static const char *key[] = {"ROOT", "SCALE"}, *delay[] = {"TIME", "FEEDBACK", "TONE", "LEVEL"},
-                    *reverb[] = {"DECAY", "PREDELAY", "WIDTH", "LOW", "HIGH", "LEVEL"};
+                    *reverb[] = {"DECAY", "PREDELAY", "WIDTH", "LOW", "HIGH", "LEVEL"}, *comp[] = {"THRESHOLD", "RATIO", "ATTACK", "RELEASE"};
   if (f < 0 || f >= granolaSettingsFields(tab)) return "";
-  return tab == GtKey ? key[f] : tab == GtDelay ? delay[f] : reverb[f];
+  return tab == GtKey ? key[f] : tab == GtDelay ? delay[f] : tab == GtCompressor ? comp[f] : reverb[f];
 }
 namespace {
 int *fxField(GranolaFx &x, int tab, int f) {
   if (tab == GtDelay) { int *d[] = {&x.delayTime, &x.delayFeedback, &x.delayTone, &x.delayLevel}; return d[f]; }
+  if (tab == GtCompressor) { int *c[] = {&x.compThreshold, &x.compRatio, &x.compAttack, &x.compRelease}; return c[f]; }
   int *r[] = {&x.reverbDecay, &x.reverbPredelay, &x.reverbWidth, &x.reverbLow, &x.reverbHigh, &x.reverbLevel};
   return r[f];
 }
@@ -81,6 +87,12 @@ std::string granolaSettingsValue(const GranolaState &g, int tab, int f) {
   if (tab == GtKey) return f == 0 ? std::string(granolaRootName(g.root)) : std::string(scaleName(g.scale));
   auto &x = const_cast<GranolaFx &>(g.fx);
   int v = *fxField(x, tab, f);
+  if (tab == GtCompressor) {
+    auto ms = [](float s) { return s < 1 ? (s < .01f ? number("%.1f MS", s * 1000) : std::to_string(int(std::lround(s * 1000))) + " MS") : number("%.1f S", s); };
+    if (f == 0) return number("%.1f DB", 20 * std::log10(granolaCompThreshold(v)));
+    if (f == 1) return number("%.1f : 1", granolaCompRatio(v));
+    return ms(f == 2 ? granolaCompAttackSeconds(v) : granolaCompReleaseSeconds(v));
+  }
   if (tab == GtDelay && f == 0) { double s = .02 * std::pow(100.0, v / 100.0); return s < 1 ? std::to_string(int(std::lround(s * 1000))) + " MS" : number("%.2f S", s); }
   return std::to_string(v) + "%";
 }

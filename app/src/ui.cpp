@@ -119,6 +119,7 @@ static void drawUpdate(Canvas &c,const Editor &e){
 }
 static void drawScreen(Canvas &c, const Editor &e, const AudioStats &audio, bool help) {
   if((e.splash||e.page==Page::Appliances)&&!e.powerPrompt&&!e.poweringOff){drawSystemUI(c,e);if(!e.splash&&e.update.state!=Editor::UpdateOffer::None)drawUpdate(c,e);return;}
+  if(e.page==Page::Device&&e.updateDialog()&&!e.poweringOff){drawUpdate(c,e);return;}
   if(e.inAppliance()&&e.exitStage==Editor::ExitStage::None&&!e.powerPrompt){if(e.inLifeblood())drawLifebloodUI(c,e,audio);else if(e.inStudio())drawStudioUI(c,e);else if(e.inHarvest())drawHarvestUI(c,e);else if(e.inGranola())drawGranolaUI(c,e);else drawFxUI(c,e,audio);
     // Volume keys: the same overlay as the Tracker's, in the appliance's colour.
     if(e.volumeBanner&&e.notice.empty()){
@@ -181,7 +182,7 @@ static void drawScreen(Canvas &c, const Editor &e, const AudioStats &audio, bool
     rect(64,242,896,322,0x101a20);rect(64,242,896,3,brand);
     bool save=e.exitStage==Editor::ExitStage::Save;
     bool saving=e.exitStage==Editor::ExitStage::Saving;
-    fit(108,281,808,saving?"SAVING SESSION":save?"SAVE BEFORE EXIT?":e.inLifeblood()?"EXIT LIFEBLOOD?":e.inFx()?"EXIT FX RACK?":"EXIT TRACKER?",54,FG);
+    fit(108,281,808,saving?"SAVING SESSION":save?"SAVE BEFORE EXIT?":(e.inGranola()?"EXIT GRANOLA?":e.inHarvest()?"EXIT HARVESTER?":e.inStudio()?"EXIT RECORDER?":e.inLifeblood()?"EXIT LIFEBLOOD?":e.inFx()?"EXIT FX RACK?":"EXIT TRACKER?"),54,FG);
     if(!saving)for(int choice=0;choice<2;choice++){
       bool selected=e.exitChoice==bool(choice);int x=108+choice*420;
       rect(x,409,388,108,selected?brand:0x26333b);
@@ -367,15 +368,19 @@ static void drawScreen(Canvas &c, const Editor &e, const AudioStats &audio, bool
       txt(32,132,"DEVICE SETTINGS",42,FG);
       fit(560,140,416,amaltheaBuildText(),30,DIM);   // BUILD n, its release date
       bool bright=e.deviceItem==0;auto ink=bright?BG:FG;
-      if(bright)rect(24,190,976,206,accent);
-      txt(48,206,"BRIGHTNESS",40,ink);txt(748,200,std::to_string(e.device.brightness)+"%",60,ink);
-      rect(48,312,928,52,bright?0x7d8ba3:LINE);rect(48,312,928*e.device.brightness/100,52,bright?BG:accent);
-      // BLUETOOTH and WI-FI: a row each, the state in big type
-      for(int row=0;row<2;row++){
-        bool selected=e.deviceItem==row+1;int y=420+row*160;ink=selected?BG:FG;
-        if(selected)rect(24,y,976,140,accent);
-        txt(48,y+42,row?"WI-FI":"BLUETOOTH",40,ink);
-        fit(560,y+30,416,row?wifiName(wifiSummary(e)):bluetoothSummary(e),row&&e.wifiView.link==WifiView::Connected?48:60,ink);
+      if(bright)rect(24,184,976,176,accent);
+      txt(48,196,"BRIGHTNESS",40,ink);txt(748,190,std::to_string(e.device.brightness)+"%",60,ink);
+      rect(48,284,928,48,bright?0x7d8ba3:LINE);rect(48,284,928*e.device.brightness/100,48,bright?BG:accent);
+      // BLUETOOTH, WI-FI and FIND UPDATE: a row each, the state in big type
+      for(int row=0;row<3;row++){
+        bool selected=e.deviceItem==row+1;int y=372+row*130;ink=selected?BG:FG;
+        if(selected)rect(24,y,976,120,accent);
+        txt(48,y+34,row==2?"FIND UPDATE":row?"WI-FI":"BLUETOOTH",40,ink);
+        std::string state;
+        if(row==2){using F=Editor::UpdateOffer;const auto f=e.update.find;
+          state=f==F::Looking?"LOOKING":f==F::UpToDate?"UP TO DATE":f==F::NoWifi?"NO WI-FI":f==F::NotFound?"NOT REACHED":"";}
+        else state=row?wifiName(wifiSummary(e)):bluetoothSummary(e);
+        fit(560,y+22,416,state,row==1&&e.wifiView.link==WifiView::Connected?48:60,e.update.find==Editor::UpdateOffer::NoWifi&&row==2&&!selected?0xff8060:ink);
       }
     }else if(e.page==Page::Wifi){
       const auto &v=e.wifiView;

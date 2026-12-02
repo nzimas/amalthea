@@ -466,7 +466,7 @@ int main(int argc, char **argv) {
   std::string installedRoot;
   {std::ifstream f("/mnt/UDISK/amalthea-linux/installed-root.sha256");f>>installedRoot;}
   Updater updater("/mnt/UDISK/amalthea-linux/app/amalthea",AMALTHEA_BUILD,installedRoot,update::Base);
-  bool updateChecked=false;uint64_t updateShown=0,updateAccepted=editor.update.accepted;int updateOffered=0;
+  bool updateChecked=false,updateLooking=false;uint64_t updateShown=0,updateAccepted=editor.update.accepted,updateFinds=editor.update.finds;int updateOffered=0;
   auto updateRestartAt=std::chrono::steady_clock::now();
   Canvas canvas(w, h);
   editor.playing = autoplay;
@@ -1525,6 +1525,16 @@ int main(int argc, char **argv) {
 #ifdef AMALTHEA_BRICK
       if(!updateChecked&&editor.page==Page::Appliances&&!editor.splash&&editor.wifiView.link==WifiView::Connected&&!wifiDns.empty()){updateChecked=true;updater.check(wifiDns);}
 #endif
+      // FIND UPDATE: look now (and offer again a build that was declined before).
+      if(u.finds!=updateFinds){
+        updateFinds=u.finds;uiDirty=true;
+#ifdef AMALTHEA_BRICK
+        if(editor.wifiView.link==WifiView::Connected&&!wifiDns.empty()){updateChecked=true;updateOffered=0;updateLooking=true;updater.check(wifiDns);}
+        else u.find=Editor::UpdateOffer::NoWifi;
+#else
+        u.find=Editor::UpdateOffer::NoWifi;
+#endif
+      }
       if(u.accepted!=updateAccepted){updateAccepted=u.accepted;updater.install();}
       auto st=updater.status();
       if(st.serial!=updateShown){
@@ -1537,9 +1547,13 @@ int main(int argc, char **argv) {
         if(st.state==S::Downloading&&u.state==Editor::UpdateOffer::Downloading)u.progress=st.progress;
         if(st.state==S::Ready&&u.state==Editor::UpdateOffer::Downloading){u.state=Editor::UpdateOffer::Restarting;u.progress=1;updateRestartAt=now+std::chrono::milliseconds(1500);}
         if(st.state==S::Failed&&u.state==Editor::UpdateOffer::Downloading){u.state=Editor::UpdateOffer::Failed;u.failure=st.failure;}
+        if(updateLooking&&st.state!=S::Checking){
+          updateLooking=false;
+          u.find=st.state==S::UpToDate?Editor::UpdateOffer::UpToDate:st.state==S::Failed?Editor::UpdateOffer::NotFound:Editor::UpdateOffer::Idle;
+        }
         if(st.state!=S::Checking)std::fprintf(stderr,"Update: state %d build %d %s\n",int(st.state),st.info.build,st.failure.c_str());
       }
-      if(u.state==Editor::UpdateOffer::Downloading&&editor.page==Page::Appliances)uiDirty=true;
+      if(u.state==Editor::UpdateOffer::Downloading&&(editor.page==Page::Appliances||editor.page==Page::Device))uiDirty=true;
       // The new binary is in place: the supervisor starts it, blank and stopped (never --load).
       if(u.state==Editor::UpdateOffer::Restarting&&now>=updateRestartAt)running=0;
     }

@@ -268,7 +268,7 @@ struct GranolaAudio::Impl {
   // Audition voice.
   const GranolaSample *aud = nullptr;double audPos = 0;float audGain = 0;bool audFading = false;const GranolaSample *audNext = nullptr;
   // Output limiter: instant attack on a peak above -1 dBFS, 200 ms release.
-  float limitGain = 1;
+  float limitGain = 1, compEnvelope = 0;
   // The master DELAY and REVERB (the TRACKER's buses), fed by each track's sends.
   EffectBuses buses;GranolaFx fxSeen;bool fxConfigured = false;
   float delayBus[512]{}, reverbBus[512]{};
@@ -638,6 +638,19 @@ void GranolaAudio::render(float *out, int frames) {
       m.buses.delay(m.delayBus[f * 2] * .7f, m.delayBus[f * 2 + 1] * .7f, dl, dr);
       m.buses.reverb(m.reverbBus[f * 2] * .7f, m.reverbBus[f * 2 + 1] * .7f, rl, rr);
       o[f * 2] += dl * dLevel + rl * rLevel; o[f * 2 + 1] += dr * dLevel + rr * rLevel;
+    }
+    // The COMPRESSOR (the TRACKER's): a stereo-linked peak follower, hard knee.
+    {
+      const auto &x = m.patch.fx;
+      const float threshold = granolaCompThreshold(x.compThreshold), ratio = granolaCompRatio(x.compRatio);
+      auto smoothing = [](float seconds) { return 1 - std::exp(-1 / (GranolaRate * seconds)); };
+      const float attack = smoothing(granolaCompAttackSeconds(x.compAttack)), release = smoothing(granolaCompReleaseSeconds(x.compRelease));
+      for (int f = 0; f < n; ++f) {
+        float peak = std::max(std::fabs(o[f * 2]), std::fabs(o[f * 2 + 1]));
+        m.compEnvelope += (peak > m.compEnvelope ? attack : release) * (peak - m.compEnvelope);
+        float gain = m.compEnvelope > threshold ? std::pow(threshold / std::max(m.compEnvelope, 1e-12f), 1 - 1 / ratio) : 1.f;
+        o[f * 2] *= gain; o[f * 2 + 1] *= gain;
+      }
     }
     // The limiter: peaks above -1 dBFS pull the gain down at once, it recovers over ~200 ms.
     for (int f = 0; f < n; ++f) {

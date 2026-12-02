@@ -1026,7 +1026,7 @@ void Editor::back() {
 void Editor::dispatch(Action a) {
   if(poweringOff)return;
   // The appliance shell captures navigation before tracker shortcuts.
-  if(page==Page::Appliances&&update.state!=UpdateOffer::None&&!splash&&!powerPrompt&&a!=Action::PowerPrompt&&a!=Action::PowerConfirm){
+  if(updateDialog()&&a!=Action::PowerPrompt&&a!=Action::PowerConfirm){
     // The update dialog: YES / NO (left, right), Enter answers; a download cannot be interrupted.
     auto &u=update;
     if(a==Action::ShiftUp)shift=false;if(a==Action::Shift2Up)shift2=false;
@@ -1229,7 +1229,8 @@ void Editor::dispatch(Action a) {
   }
   if(page==Page::Device){
     if(a==Action::Cancel){if(homeSettings){page=Page::Appliances;homeSettings=false;}else page=Page::Dashboard;return;}
-    if(a==Action::Up||a==Action::Down){deviceItem=(deviceItem+(a==Action::Down?1:2))%3;return;}   // BRIGHTNESS, BLUETOOTH, WI-FI
+    if(a==Action::Up||a==Action::Down){deviceItem=(deviceItem+(a==Action::Down?1:3))%4;return;}   // BRIGHTNESS, BLUETOOTH, WI-FI, FIND UPDATE
+    if(deviceItem==3){if(a==Action::Enter&&update.find!=UpdateOffer::Looking){update.find=UpdateOffer::Looking;++update.finds;}return;}
     if(deviceItem==1){if(a==Action::Enter||a==Action::Right){page=Page::Bluetooth;bluetoothItem=0;}return;}
     if(deviceItem==2){if(a==Action::Enter||a==Action::Right){page=Page::Wifi;wifiItem=0;}return;}
     if(a==Action::Left||a==Action::Right){int d=a==Action::Right?1:-1;device.brightness=std::clamp(int(device.brightness)+d*(shift?10:5),0,100);}return;

@@ -445,7 +445,7 @@ struct Editor {
   DeviceSettings device{};
   BluetoothSettings bluetooth{};
   BluetoothView bluetoothView{};
-  int deviceItem=0;      // DEVICE SETTINGS: 0 BRIGHTNESS, 1 BLUETOOTH
+  int deviceItem=0;      // DEVICE SETTINGS: 0 BRIGHTNESS, 1 BLUETOOTH, 2 WI-FI, 3 FIND UPDATE
   bool homeSettings=false;
   // RECIPE (Shift + Right on the INST column): the family X draws the track instrument's sounds from.
   // Empty: ANY. Kept for the engine it was chosen on; an instrument now on another engine draws from any.
@@ -470,7 +470,12 @@ struct Editor {
     int available=0;std::string date,failure;float progress=0;
     bool yes=true;          // the button chosen
     uint64_t accepted=0;    // YES pressed (the main loop starts the download when it changes)
+    // FIND UPDATE (DEVICE SETTINGS): ENTER asks the main loop to look now; it reports on the row.
+    enum Find { Idle, Looking, UpToDate, NoWifi, NotFound } find=Idle;
+    uint64_t finds=0;
   } update;
+  // The update dialog shows over the home screen and over DEVICE SETTINGS (after FIND UPDATE).
+  bool updateDialog()const{return update.state!=UpdateOffer::None&&!splash&&!powerPrompt&&(page==Page::Appliances||page==Page::Device);}
   int externalBpm=0;     // an incoming MIDI clock's tempo while the tracker follows it, else 0
   int dashboardItem=0,globalInsertItem=0;
   int applianceItem=0;

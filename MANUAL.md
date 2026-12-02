@@ -330,8 +330,9 @@ save.
 
 Five tiles: TRACK, MIXER, MASTER FX, INSERT FX and DEVICE. INSERT FX lists the processors: switching one off
 bypasses it on every track (without deleting it) and keeps it out of the draws. DEVICE has three rows (Up / Down):
-BRIGHTNESS (Left / Right), BLUETOOTH (Enter opens [Bluetooth MIDI](#bluetooth-midi)) and WI-FI (Enter opens
-[Wi-Fi](#wi-fi)); its title line shows the installed build and its release date. All of these are device
+BRIGHTNESS (Left / Right), BLUETOOTH (Enter opens [Bluetooth MIDI](#bluetooth-midi)), WI-FI (Enter opens
+[Wi-Fi](#wi-fi)) and FIND UPDATE (Enter looks for a newer build now: the row says LOOKING, then UP TO DATE,
+or a newer build is offered with YES / NO; it needs Wi-Fi); its title line shows the installed build and its release date. All of these are device
 preferences, kept apart from sessions.
 
 ## FX RACK
@@ -651,8 +652,9 @@ As in the Tracker and LIFEBLOOD:
 - **Bank:** SNAPSHOTS. The cross chooses one of 32; a tap loads it, a hold stores it. A snapshot holds every
   track's sound, not the samples or the key.
 - **Shift + Bank:** SESSIONS. A tap loads, a hold saves. Enter opens the SESSION SETTINGS: KEY (ROOT,
-  SCALE), DELAY (TIME, FEEDBACK, TONE, LEVEL) and REVERB (DECAY, PREDELAY, WIDTH, LOW, HIGH, LEVEL); F1 / F2
-  move between them.
+  SCALE), DELAY (TIME, FEEDBACK, TONE, LEVEL), REVERB (DECAY, PREDELAY, WIDTH, LOW, HIGH, LEVEL) and
+  COMPRESSOR (THRESHOLD, RATIO, ATTACK, RELEASE, the TRACKER's compressor on the whole mix); F1 / F2 move
+  between them.
 
 A session keeps the samples, every track, the snapshots, the effects and LIFEBLOOD. Leaving GRANOLA offers to
 save it.

@@ -75,5 +75,20 @@ int main(){
     Editor v;v.page=Page::Appliances;v.splash=false;v.action(Action::Patterns);Canvas c(1024,768);drawUI(c,v,stats);
     if(shots)writePPM(c,std::string(shots)+"/home-settings.ppm");
   }
+  // FIND UPDATE: the fourth row; ENTER asks for a check (once at a time), a found build opens the dialog here.
+  {
+    Editor f;f.page=Page::Appliances;f.splash=false;f.action(Action::Patterns);
+    for(int i=0;i<3;i++)f.action(Action::Down);
+    check(f.deviceItem==3,"down three times reaches FIND UPDATE");
+    f.action(Action::Enter);check(f.update.find==Editor::UpdateOffer::Looking&&f.update.finds==1,"ENTER looks for an update");
+    f.action(Action::Enter);check(f.update.finds==1,"not twice at once");
+    f.action(Action::Down);check(f.deviceItem==0,"and down wraps to BRIGHTNESS");
+    f.update.find=Editor::UpdateOffer::UpToDate;f.deviceItem=3;Canvas c(1024,768);drawUI(c,f,stats);
+    if(shots)writePPM(c,std::string(shots)+"/find-update.ppm");
+    f.update.state=Editor::UpdateOffer::Offered;f.update.available=AMALTHEA_BUILD+1;f.update.yes=true;
+    check(f.updateDialog(),"a found build is offered on DEVICE SETTINGS");
+    f.action(Action::Right);check(!f.update.yes,"the dialog takes the cursor");
+    f.action(Action::Enter);check(f.update.state==Editor::UpdateOffer::None&&f.page==Page::Device,"NO closes it, back on the settings");
+  }
   puts("bluetooth page ok");
 }

@@ -1,3 +1,16 @@
+## Build 90 — FIND UPDATE; GRANOLA: a master COMPRESSOR; the exit prompt names the appliance
+
+- DEVICE SETTINGS: a FIND UPDATE row under WI-FI. ENTER looks for a newer build now; the row says
+  LOOKING, then UP TO DATE (or NO WI-FI, NOT REACHED), and a newer build is offered right there with
+  YES / NO, as on the home screen. A build declined earlier is offered again.
+
+- GRANOLA's SESSION SETTINGS (ENTER on SESSIONS) has a fourth tab, COMPRESSOR: THRESHOLD, RATIO,
+  ATTACK and RELEASE, the TRACKER's compressor on the whole mix, after the DELAY and REVERB returns.
+  It starts at THRESHOLD 100 % (barely touching the mix), so saved sessions sound as before, and
+  sessions keep it. DELAY and REVERB keep their own tabs beside it.
+- Leaving an appliance asked "EXIT TRACKER?" in GRANOLA, HARVESTER and the RECORDER: the prompt now
+  names the appliance you are in.
+
 ## Build 89 — GRANOLA: a filter on every track, a DELAY you can hear; BRIGHTNESS kept
 
 - TRACK SETTINGS: BRIGHT is gone; in its place a multimode resonant FILTER on every track: OFF,

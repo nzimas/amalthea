@@ -210,7 +210,7 @@ int main(int argc, char **argv) {
   {
     auto dir = std::filesystem::temp_directory_path() / "granola-session-test";
     std::filesystem::remove_all(dir);
-    GranolaState g;g.root = 7;g.scale = 3;g.keySet = true;g.lifeblood = true;g.fx.reverbDecay = 61;
+    GranolaState g;g.root = 7;g.scale = 3;g.keySet = true;g.lifeblood = true;g.fx.reverbDecay = 61;g.fx.compThreshold = 42;g.fx.compRatio = 77;
     g.track[2].path = "/card/AMALTHEA/SAMPLES/MUSIC/M0007 TEXTURE.wav";g.track[2].value[GSize] = .123f;g.track[2].tune = -5;g.track[2].reverb = .4f;
     g.track[2].filter = GfBandPass;g.track[2].cutoff = .42f;g.track[2].resonance = .8f;
     g.track[2].lfo[0] = {GLfoSquare, GBody, 1.5f, .25f, .5f};
@@ -223,6 +223,7 @@ int main(int argc, char **argv) {
     GranolaState back;LifebloodSession netBack;
     check(loadGranola(back, netBack, dir.string(), 3, error), "and loads");
     check(back.root == 7 && back.scale == 3 && back.keySet && back.lifeblood && back.fx.reverbDecay == 61, "key, LIFEBLOOD on, effects");
+    check(back.fx.compThreshold == 42 && back.fx.compRatio == 77, "the COMPRESSOR");
     check(back.track[2].path == g.track[2].path && back.track[2].name == "M0007 TEXTURE", "the sample's path and name");
     check(std::fabs(back.track[2].value[GSize] - .123f) < 1e-5f && back.track[2].tune == -5 && std::fabs(back.track[2].reverb - .4f) < 1e-5f, "the track's sound");
     check(back.track[2].filter == GfBandPass && std::fabs(back.track[2].cutoff - .42f) < 1e-5f && std::fabs(back.track[2].resonance - .8f) < 1e-5f, "its filter");
@@ -289,6 +290,17 @@ int main(int argc, char **argv) {
     a.submit(st, samples);auto on = run(a, 1);st.playing = false;a.submit(st, samples);auto tail = run(a, 1.2);
     check(rms(tail, 0) > rms(on, 0) * .15, "a full DELAY send is clearly heard once the cloud stops");
   }
+  // ---- the COMPRESSOR pulls a loud cloud down; at its default it leaves it alone
+  {
+    auto s = granolaFromFrames(tone(3, {220, 330}, .8), 44100, "LOUD");
+    std::array<std::shared_ptr<const GranolaSample>, GranolaTracks> samples{};samples[0] = s;
+    auto level = [&](int threshold) {
+      GranolaAudio a;a.activate(true);GranolaState st;st.playing = true;st.track[0].reverb = 0;st.fx.compThreshold = threshold;st.fx.compRatio = 100;
+      a.submit(st, samples);return rms(run(a, 2), 44100);
+    };
+    const double open = level(100), squeezed = level(5);
+    check(squeezed < open * .6, "a low THRESHOLD compresses");
+  }
   // ---- a real file (GRANOLA_WAV=<path>): loads, suggests a key, and plays
   if (const char *wav = getenv("GRANOLA_WAV")) {
     std::string error;auto s = granolaLoad(wav, error);
@@ -323,6 +335,7 @@ int main(int argc, char **argv) {
     g.sessionState[0] = g.sessionState[1] = 1;g.activeSession = 1;e.page = Page::GranolaSessions;shot("sessions");
     e.page = Page::GranolaSessionSettings;g.settingsTab = GtKey;shot("settings-key");
     g.settingsTab = GtReverb;g.settingsField = 2;shot("settings-reverb");
+    g.settingsTab = GtCompressor;g.settingsField = 0;g.fx.compThreshold = 60;shot("settings-compressor");g.fx.compThreshold = 100;
     e.page = Page::Appliances;e.applianceItem = 5;shot("home");
   }
   (void)argc;(void)argv;

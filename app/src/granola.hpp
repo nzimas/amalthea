@@ -73,15 +73,22 @@ struct GranolaTrackState : GranolaSound {
   std::vector<float> peaks;   // the waveform, 0 .. 1, a column each
 };
 
-// The master DELAY and REVERB (the TRACKER's delay and TAL reverb), 0 .. 100 each.
+// The master DELAY, REVERB and COMPRESSOR (the TRACKER's), 0 .. 100 each.
 struct GranolaFx {
   int delayTime = 55, delayFeedback = 50, delayTone = 100, delayLevel = 80;
   int reverbDecay = 35, reverbPredelay = 10, reverbWidth = 100, reverbLow = 80, reverbHigh = 65, reverbLevel = 80;
+  // The master COMPRESSOR, the TRACKER's (same curves). THRESHOLD 100 barely touches the mix.
+  int compThreshold = 100, compRatio = 13, compAttack = 43, compRelease = 44;
   bool operator==(const GranolaFx &o) const;
   bool operator!=(const GranolaFx &o) const { return !(*this == o); }
 };
 // SESSION SETTINGS (Enter on SESSIONS): three tabs, F1 / F2 between them.
-enum GranolaSettingsTab : int { GtKey, GtDelay, GtReverb, GranolaSettingsTabs };
+enum GranolaSettingsTab : int { GtKey, GtDelay, GtReverb, GtCompressor, GranolaSettingsTabs };
+// The COMPRESSOR's units (the TRACKER's curves): linear threshold, ratio, smoothing times in seconds.
+float granolaCompThreshold(int v);
+float granolaCompRatio(int v);
+float granolaCompAttackSeconds(int v);
+float granolaCompReleaseSeconds(int v);
 int granolaSettingsFields(int tab);
 const char *granolaSettingsTabName(int tab);
 const char *granolaSettingsFieldName(int tab, int field);
