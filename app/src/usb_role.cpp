@@ -11,6 +11,7 @@
 #include <linux/i2c.h>
 #include <linux/i2c-dev.h>
 #include <sys/ioctl.h>
+#include <dirent.h>
 #endif
 namespace amalthea {
 namespace {
@@ -35,9 +36,23 @@ int setTypeC(TypeCMode mode){
  if(ioctl(fd,I2C_SLAVE_FORCE,0x34)==0&&transfer(I2C_SMBUS_READ,0xe3,&d)){
   uint8_t want=typeCModeValue(d.byte,mode);
   if(d.byte==want)result=1;
-  else{i2c_smbus_data w{};w.byte=want;if(transfer(I2C_SMBUS_WRITE,0xe3,&w)&&transfer(I2C_SMBUS_READ,0xe3,&d)&&d.byte==want){result=1;fprintf(stderr,"USB-C port mode: %s\n",mode==TypeCMode::Sink?"sink":"dual-role");}}
+  else{i2c_smbus_data w{};w.byte=want;if(transfer(I2C_SMBUS_WRITE,0xe3,&w)&&transfer(I2C_SMBUS_READ,0xe3,&d)&&d.byte==want){result=1;fprintf(stderr,"USB-C port mode: %s\n",mode==TypeCMode::Sink?"sink":mode==TypeCMode::Source?"source":"dual-role");}}
  }
  close(fd);return result;
+}
+// CC status (0xE7) bits 3:0; 6 = ATTACH_SRC: something is drawing power from us as a sink.
+int ccState(){
+ if(readLine("/sys/bus/i2c/devices/6-0034/name")!="axp2202")return -1;
+ int fd=open("/dev/i2c-6",O_RDWR|O_CLOEXEC);if(fd<0)return -1;
+ i2c_smbus_data d{};i2c_smbus_ioctl_data a{I2C_SMBUS_READ,0xe7,I2C_SMBUS_BYTE_DATA,&d};
+ int r=ioctl(fd,I2C_SLAVE_FORCE,0x34)==0&&ioctl(fd,I2C_SMBUS,&a)==0?d.byte&15:-1;
+ close(fd);return r;
+}
+// A USB device enumerated on any bus ("1-1" style entries; root hubs are "usbN").
+bool deviceEnumerated(){
+ DIR*d=opendir("/sys/bus/usb/devices");if(!d)return false;bool found=false;
+ while(auto*e=readdir(d)){const char*n=e->d_name;if(n[0]>='0'&&n[0]<='9'&&strchr(n,'-')&&!strchr(n,':')){found=true;break;}}
+ closedir(d);return found;
 }
 #endif
 }
@@ -55,14 +70,12 @@ BrickUsbRole::~BrickUsbRole(){
  // same mode, restoring here would force two USB renegotiations per restart,
  // and the board resets the AXP2202 CC mode to dual-role at every boot.
 }
-void BrickUsbRole::applyTypeC(bool hostCapable){
+void BrickUsbRole::applyTypeC(TypeCMode want){
 #ifdef AMALTHEA_USB_HOST
- // A phone only hosts a pure sink; FX hosting the FM1 needs dual-role.
- auto want=hostCapable?TypeCMode::Drp:TypeCMode::Sink;
  if(typeC==-2||typeC==int(want))return;
  int r=setTypeC(want);typeC=r==1?int(want):r<0?-2:typeC;
 #else
- (void)hostCapable;
+ (void)want;
 #endif
 }
 bool BrickUsbRole::restore(){
@@ -73,7 +86,9 @@ bool BrickUsbRole::restore(){
 void BrickUsbRole::poll(bool active,double now){
 #ifdef AMALTHEA_USB_HOST
  if(now<next)return;next=now+.25;
- applyTypeC(active||policy.owned);
+ // A phone only hosts a pure sink; FX hosting the FM1 needs dual-role; a powered
+ // Outbox needs the Brick to be SOURCE only once it hosts, or both ends stay hosts.
+ applyTypeC(policy.owned&&sourceOnly&&active?TypeCMode::Source:active||policy.owned?TypeCMode::Drp:TypeCMode::Sink);
  auto role=readLine(Role);if(role.empty()){state=0;return;}
  auto link=readLine(Link);auto action=policy.update(active,role,link,now);
  if(policy.owned&&role=="usb_device"&&!active){
@@ -82,6 +97,19 @@ void BrickUsbRole::poll(bool active,double now){
   return;
  }
  if(action==UsbRoleAction::Device){restore();state=error.empty()?0:4;return;}
+ // SOURCE-only hosting: a computer plugged in now becomes our sink but never
+ // enumerates (it won't be a USB device). Hand the port back so it can host us.
+ if(sourceOnly&&policy.owned&&role=="usb_host"){
+  if(ccState()==6&&!deviceEnumerated()){
+   if(sinkSince<0)sinkSince=now;
+   else if(now-sinkSince>=4){
+    fprintf(stderr,"USB-C: a sink attached but nothing enumerated; returning to device mode for a computer\n");
+    sinkSince=-1;restore();holdUntil=now+30;policy.detachedSince=-1;state=error.empty()?0:4;return;
+   }
+  }else sinkSince=-1;
+ }
+ if(link!="not attached"&&!link.empty())holdUntil=0;
+ if(action==UsbRoleAction::Host&&now<holdUntil)action=UsbRoleAction::None;
  if(action==UsbRoleAction::Host){
   auto power=readLine(Power);previousPower=power=="1";
   // Save ownership before a mode change, so supervisor restart can recover it.

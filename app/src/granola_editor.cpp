@@ -116,7 +116,7 @@ void Editor::granolaAction(Action a) {
   // ---- SESSION SETTINGS: KEY, DELAY, REVERB (F1 / F2)
   if (page == Page::GranolaSessionSettings) {
     if (a == Action::Cancel || a == Action::Enter || a == Action::TrackSettings) { toTrack(); return; }
-    if (a == Action::PrevTrack || a == Action::NextTrack) { g.settingsTab = (g.settingsTab + (a == Action::NextTrack ? 1 : GranolaSettingsTabs - 1)) % GranolaSettingsTabs; g.settingsField = 0; return; }
+    if (a == Action::PrevTrack || a == Action::NextTrack) { const int tabs = granolaSettingsTabCount(g); g.settingsTab = (g.settingsTab + (a == Action::NextTrack ? 1 : tabs - 1)) % tabs; g.settingsField = 0; return; }
     const int fields = granolaSettingsFields(g.settingsTab);
     if (a == Action::Up) { g.settingsField = (g.settingsField + fields - 1) % fields; return; }
     if (a == Action::Down) { g.settingsField = (g.settingsField + 1) % fields; return; }

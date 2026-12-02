@@ -1,5 +1,6 @@
 #pragma once
 #include <string>
+#include "usb_audio_out.hpp"
 namespace amalthea {
 enum class UsbRoleAction { None, Host, Device };
 // Pure policy: never switch while a laptop is attached. Host ownership is scoped to FX.
@@ -20,11 +21,14 @@ struct UsbRolePolicy {
 };
 class BrickUsbRole {
  UsbRolePolicy policy;double next=0;int previousPower=0;std::string error;
+ double sinkSince=-1,holdUntil=0; // computer detection while hosting SOURCE-only
  int typeC=-1; // applied AXP2202 CC mode; -2 when this board has none
  bool restore();
- void applyTypeC(bool hostCapable);
+ void applyTypeC(TypeCMode mode);
 public:
  int state=0; // 0 idle/unsupported, 1 device link present, 2 settling before host, 3 host, 4 error
+ // Host as SOURCE only: for a device with its own power that would otherwise take the host role.
+ bool sourceOnly=false;
  BrickUsbRole();~BrickUsbRole();
  void poll(bool active,double now);
  const std::string&failure()const{return error;}

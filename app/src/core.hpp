@@ -503,6 +503,10 @@ struct Editor {
   int lbClockBpm=0;              // the FM1's MIDI clock tempo while it is locked, else 0 (from the audio)
   uint32_t lbGeneration=0;       // runtime topology counter
   float lbClock=0;               // animation time, seconds
+  // OUTBOX 8 in GRANOLA: the network's OUT split into six lanes, lane k going where track k is
+  // mapped. lbLanes: an Outbox is connected (the field draws the lanes); lbLaneMask: the lanes
+  // mapped somewhere (drawn lanes land on them); lbLaneNames: each lane's destination.
+  bool lbLanes=false;uint8_t lbLaneMask=0x3f;std::array<std::string,6> lbLaneNames{};
   bool inLifeblood()const{return page==Page::LifebloodField||page==Page::LifebloodNode||page==Page::LifebloodSnapshots||page==Page::LifebloodSessions||page==Page::LifebloodSettings;}
   // STUDIO appliance (studio_editor.cpp). The state survives leaving an appliance: Route A
   // records the other appliances into the loaded STUDIO session (docs/STUDIO.md).

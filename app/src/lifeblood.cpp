@@ -452,7 +452,19 @@ bool Angiogenesis::step(LifebloodNetwork&n,float dt,int growth,int maxNodes,cons
  return true;
 }
 
-// Sessions: AMLB2 (AMLB1 also loads: one stereo IN, a 9 x 9 link matrix, no PATH).
+bool lifebloodAssignLanes(LifebloodNetwork&n,uint32_t&seed,uint8_t allowed){
+ allowed&=0x3f;if(!allowed)allowed=0x3f;int choices[LifebloodTracks],count=0;for(int k=0;k<LifebloodTracks;k++)if(allowed>>k&1)choices[count++]=k;
+ bool changed=false;
+ for(int v=0;v<LifebloodTrackBase;v++){
+  if(v==LifebloodOut||!n.link[v][LifebloodOut]||!n.live(v))continue;
+  int lane=n.lane[size_t(v)];if(lane&&(allowed>>(lane-1)&1))continue;
+  n.lane[size_t(v)]=uint8_t(choices[randomNext(seed)%uint32_t(count)]+1);changed=true;
+ }
+ return changed;
+}
+void lifebloodClearLanes(LifebloodNetwork&n){n.lane.fill(0);}
+
+// Sessions: AMLB4 (AMLB4 adds the OUTBOX 8 lanes as a trailer; AMLB1 also loads: one stereo IN, a 9 x 9 link matrix, no PATH).
 // Header, CRC-32, then the body. InsertSettings are written as a
 // list of (length, bytes) members in a fixed, append-only order, so a later build
 // whose profiles grow still reads these files (missing members keep defaults).
@@ -504,7 +516,7 @@ bool readNetwork(Reader&r,LifebloodNetwork&n,int version){
 }
 std::string lifebloodPath(const std::string&root,int slot){if(slot<0||slot>=LifebloodSessionSlots)return {};char name[32];snprintf(name,sizeof name,"slot-%02d.amalthea",slot+1);return (std::filesystem::path(root)/name).string();}
 bool saveLifeblood(const LifebloodSession&s,const std::string&path,std::string&error){
- Writer w;w.b={'A','M','L','B',3,0,0,0,0};
+ Writer w;w.b={'A','M','L','B',4,0,0,0,0};
  w.put(s.tempo,2);w.put(s.character,1);w.put(s.maxNodes,1);w.put(s.growth,1);w.put(s.mix,1);w.put(s.seed,4);w.put(uint32_t(s.activeSnapshot+1),1);w.put(s.path,1);
  // AMLB3: the mastering stage.
  const auto&m=s.master;
@@ -512,6 +524,10 @@ bool saveLifeblood(const LifebloodSession&s,const std::string&path,std::string&e
  for(auto b:m.band)w.put(uint8_t(b),1);
  writeNetwork(w,s.network);
  for(int i=0;i<LifebloodSnapshots;i++){w.put(s.stored[i],1);if(s.stored[i])writeNetwork(w,s.snapshots[i]);}
+ // AMLB4: the OUTBOX 8 lanes, a trailer (the network's, then each stored snapshot's), so the
+ // records before it stay as AMLB3 wrote them.
+ auto lanes=[&](const LifebloodNetwork&n){w.put(LifebloodVertices,1);for(auto v:n.lane)w.put(v,1);};
+ lanes(s.network);for(int i=0;i<LifebloodSnapshots;i++)if(s.stored[i])lanes(s.snapshots[i]);
  uint32_t c=crc(w.b,9);for(int i=0;i<4;i++)w.b[5+i]=uint8_t(c>>(i*8));
  auto dir=std::filesystem::path(path).parent_path();if(!ensureFolder(dir.string())){error="CANNOT CREATE LIFEBLOOD BANK";return false;}
  auto tmp=path+".tmp";FILE*f=fopen(tmp.c_str(),"wb");if(!f){error="CANNOT OPEN LIFEBLOOD SESSION";return false;}
@@ -522,7 +538,7 @@ bool loadLifeblood(LifebloodSession&out,const std::string&path,std::string&error
  std::ifstream f(path,std::ios::binary);if(!f){error="NO LIFEBLOOD SESSION";return false;}
  f.seekg(0,std::ios::end);auto size=f.tellg();if(size<9||size>4000000){error="INVALID LIFEBLOOD SIZE";return false;}f.seekg(0);
  std::vector<uint8_t>b(size);if(!f.read(reinterpret_cast<char*>(b.data()),size)){error="LIFEBLOOD READ FAILED";return false;}
- if(std::string(b.begin(),b.begin()+4)!="AMLB"||b[4]<1||b[4]>3){error="INVALID LIFEBLOOD HEADER";return false;}
+ if(std::string(b.begin(),b.begin()+4)!="AMLB"||b[4]<1||b[4]>4){error="INVALID LIFEBLOOD HEADER";return false;}
  const int version=b[4];
  uint32_t stored=b[5]|b[6]<<8|b[7]<<16|uint32_t(b[8])<<24;if(crc(b,9)!=stored){error="LIFEBLOOD CHECKSUM";return false;}
  Reader r{b,9};LifebloodSession s;
@@ -538,6 +554,11 @@ bool loadLifeblood(LifebloodSession&out,const std::string&path,std::string&error
  }
  if(r.ok)r.ok=readNetwork(r,s.network,version);
  for(int i=0;i<LifebloodSnapshots&&r.ok;i++){s.stored[i]=r.get(1);if(s.stored[i])r.ok=readNetwork(r,s.snapshots[i],version);}
+ if(version>=4){
+  auto lanes=[&](LifebloodNetwork&n){int count=int(r.get(1));r.ok&=count>=1&&count<=64;
+   for(int v=0;v<count&&r.ok;v++){auto l=r.get(1);r.ok&=l<=LifebloodTracks;if(v<LifebloodVertices)n.lane[size_t(v)]=uint8_t(l);}};
+  lanes(s.network);for(int i=0;i<LifebloodSnapshots&&r.ok;i++)if(s.stored[i])lanes(s.snapshots[i]);
+ }
  if(!r.ok||r.at!=b.size()){error="INVALID LIFEBLOOD CONTENT";return false;}
  if(!s.seed)s.seed=1;
  s.network.generation=out.network.generation+1;out=std::move(s);return true;

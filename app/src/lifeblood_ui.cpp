@@ -165,11 +165,14 @@ void drawLifebloodUI(Canvas&c,const Editor&e,const AudioStats&audio){
  if(shown.generation!=n.generation){shown.generation=n.generation;for(int a=0;a<LifebloodVertices;a++)for(int b=0;b<LifebloodVertices;b++)shown.edge[a][b]=n.link[a][b]*.01f;}
  auto colorOf=[&](int v){return lifebloodInput(v)?InColor:v==LifebloodOut?OutColor:familyColor(n.node[v-2].effect.type);};
  auto radiusOf=[&](int v){return float(X(v>=LifebloodTrackBase?24:v<2?36:28));};
+ // OUTBOX 8 (GRANOLA): OUT is six ports down the right edge, one per lane, each named for where it goes.
+ const bool lanes=e.granolaMode&&e.lbLanes;
+ auto laneY=[&](int k){return top+(.1f+.8f*(k+.5f)/LifebloodTracks)*height;};
  // Vessels.
  for(int a=0;a<LifebloodVertices;a++)for(int b=0;b<LifebloodVertices;b++){
   float target=n.live(a)&&n.live(b)?n.link[a][b]*.01f:0.f,&g=shown.edge[a][b];
   g+=(target-g)*std::min(1.f,dt*5);if(g<.01f&&target<=0){g=0;continue;}
-  float ax=X(px(a)),ay=X(py(a)),bx=X(px(b)),by=X(py(b)),dx=bx-ax,dy=by-ay,len=std::hypot(dx,dy);if(len<1)continue;
+  float ax=X(px(a)),ay=X(py(a)),bx=X(px(b)),by=X(lanes&&b==LifebloodOut?laneY(n.laneOf(a)):py(b)),dx=bx-ax,dy=by-ay,len=std::hypot(dx,dy);if(len<1)continue;
   float phase=(a*7+b*13)*.37f,sway=std::sin(.55f*t+phase)*(len*.035f+4*scale);
   float cx=(ax+bx)/2-dy/len*sway,cy=(ay+by)/2+dx/len*sway;
   int pieces=std::clamp(int(len/(11*scale)),6,40);float lx=ax,ly=ay;
@@ -182,7 +185,16 @@ void drawLifebloodUI(Canvas&c,const Editor&e,const AudioStats&audio){
  }
  // Nodes, then labels on top.
  for(int v=0;v<LifebloodVertices;v++){
-  if(!n.live(v))continue;bool linked=v<2||v>=LifebloodTrackBase;for(int u=0;u<LifebloodVertices;u++)linked|=n.link[u][v]||n.link[v][u];
+  if(!n.live(v))continue;
+  if(lanes&&v==LifebloodOut){
+   float level=std::min(1.f,audio.lifebloodLevels[v].load()*1.6f);
+   for(int k=0;k<LifebloodTracks;k++){bool used=false;for(int u=0;u<LifebloodVertices;u++)used|=n.link[u][LifebloodOut]&&n.laneOf(u)==k;
+    bool off=e.lbLaneNames[size_t(k)]=="OFF";float x=X(px(v)),y=X(laneY(k)),r=float(X(24)),alpha=off?.3f:used?1.f:.5f;
+    halo(c,x,y,r*2,OutColor,(.1f+(used?.3f*level:0))*alpha);disc(c,x,y,r,mixColor(0x0b0e14,OutColor,.2f),alpha);ring(c,x,y,r,3*scale,OutColor,alpha);
+    if(v==e.lbVertex)ring(c,x,y,r+9*scale,3*scale,0xffffff,1);}
+   continue;
+  }
+  bool linked=v<2||v>=LifebloodTrackBase;for(int u=0;u<LifebloodVertices;u++)linked|=n.link[u][v]||n.link[v][u];
   float level=std::min(1.f,audio.lifebloodLevels[v].load()*1.6f),breath=1+.06f*std::sin(1.35f*t+v*1.7f);
   float r=radiusOf(v)*breath,x=X(px(v)),y=X(py(v));uint32_t col=colorOf(v);float alpha=linked?1:.35f;
   if(v>=LifebloodTrackBase&&!(n.heard>>(v-LifebloodTrackBase)&1))alpha=.35f;   // a silent track, dimmed
@@ -194,6 +206,8 @@ void drawLifebloodUI(Canvas&c,const Editor&e,const AudioStats&audio){
  }
  for(int v=0;v<LifebloodVertices;v++){
   if(!n.live(v))continue;bool selected=v==e.lbVertex;
+  if(lanes&&v==LifebloodOut){for(int k=0;k<LifebloodTracks;k++){const auto&name=e.lbLaneNames[size_t(k)];int size=name.size()>2?18:24;
+    centred(px(v),int(laneY(k))-size*44/64,name,size,name=="OFF"?Dim:OutColor);}continue;}
   std::string label=v>=LifebloodTrackBase?std::to_string(v-LifebloodTrackBase+1):v==LifebloodIn?"IN":v==LifebloodOut?"OUT":lifebloodLabel(n.node[v-2].effect.type);
   float r=radiusOf(v)/scale;int size=selected?30:22;
   if(!lifebloodNodeVertex(v))centred(px(v),int(py(v))-size*44/64,label,size,colorOf(v));
@@ -203,7 +217,7 @@ void drawLifebloodUI(Canvas&c,const Editor&e,const AudioStats&audio){
  std::string name,detail;
  if(e.lbVertex==LifebloodIn){name="IN";detail=e.lbBypass?"BYPASS: PASSING DRY":"FM1 STEREO";}
  else if(e.lbVertex>=LifebloodTrackBase){int t=e.lbVertex-LifebloodTrackBase;name="TRACK "+std::to_string(t+1);detail=e.lbBypass?"BYPASS: PASSING DRY":(n.heard>>t&1)?"HEARD":"SILENT";}
- else if(e.lbVertex==LifebloodOut){name="OUT";detail=std::to_string(s.mix)+"% WET";}
+ else if(e.lbVertex==LifebloodOut){name=lanes?"OUT: OUTBOX 8":"OUT";detail=std::to_string(s.mix)+"% WET";}
  else if(n.live(e.lbVertex)){const auto&k=n.node[e.lbVertex-2];name=fxName(k.effect.type);detail="MIX "+std::to_string(k.effect.value)+"%";}
  text(24,712,560,name,34,lifebloodNodeVertex(e.lbVertex)&&n.live(e.lbVertex)?colorOf(e.lbVertex):Ivory);text(600,716,400,detail,28,Dim);
 }

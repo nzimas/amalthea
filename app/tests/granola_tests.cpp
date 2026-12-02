@@ -7,6 +7,7 @@
 #include "granola_dsp.hpp"
 #include "granola_synth.h"
 #include "lifeblood.hpp"
+#include "outbox.hpp"
 #include "ui.hpp"
 #include <cmath>
 #include <cstdio>
@@ -482,6 +483,18 @@ int main(int argc, char **argv) {
     e.page = Page::GranolaSessionSettings;g.settingsTab = GtKey;shot("settings-key");
     g.settingsTab = GtReverb;g.settingsField = 2;shot("settings-reverb");
     g.settingsTab = GtCompressor;g.settingsField = 0;g.fx.compThreshold = 60;shot("settings-compressor");g.fx.compThreshold = 100;
+    // OUTBOX 8: the routing grid (with an Outbox connected), and LIFEBLOOD's OUT as six lanes.
+    g.outboxPresent = true;g.outboxStatus = "OS 1.00E";g.outbox[GoMix] = 0;g.outbox[4] = 0;
+    g.outboxMeter = {.5f, .2f, .7f, .1f, 0, .4f, .6f, .55f};g.settingsTab = GtOutbox;g.settingsField = 2;shot("settings-outbox");
+    {
+      e.lifeblood = std::make_shared<LifebloodSession>();uint32_t seed = 21;DeviceSettings device;
+      e.lifeblood->network = growLifeblood({CharacterSpace, 5, PathAbstract, 6, 0x3f}, seed, device);
+      e.lbLanes = true;e.lbLaneMask = 0x2f;for (int k = 0; k < 6; ++k) e.lbLaneNames[size_t(k)] = outboxDestinationName(g.outbox[size_t(k)]);
+      lifebloodAssignLanes(e.lifeblood->network, seed, e.lbLaneMask);
+      e.lbInputs = 6;e.page = Page::LifebloodField;e.lbVertex = LifebloodOut;shot("lifeblood-lanes");
+      e.page = Page::GranolaSessionSettings;
+    }
+    g.outboxPresent = false;g.settingsTab = GtKey;
     { // the SYNTH: its line where the waveform was, the grains over it; its page
       auto &y = g.track[3];y.synth = true;granolaDrawSynthSound(y.syn, 0, 5);granolaDrawSynthLine(y.syn, 9);y.syn.line.bars = 2;
       auto s3 = granolaRenderSynth(y.syn, 9, 2, y.steps, y.stepTicks);y.peaks = s3->peaks;y.seconds = s3->seconds();y.name = s3->name;

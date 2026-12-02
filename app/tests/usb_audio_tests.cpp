@@ -42,6 +42,7 @@ int main(){
  check(typeCModeValue(0x13,TypeCMode::Sink)==0x11,"sink mode keeps prefer/current bits");
  check(typeCModeValue(0x11,TypeCMode::Drp)==0x13,"DRP restores the boot value");
  check(typeCModeValue(0xff,TypeCMode::Sink)==0xfd,"only port-mode bits change");
+ check(typeCModeValue(0x13,TypeCMode::Source)==0x12,"source-only keeps prefer/current bits");
 
  // A clean 441 Hz sine at 0.5 has |second difference| <= 0.5*(2*pi*441/44100)^2 = 0.00197.
  const double clean=0.5*std::pow(2*M_PI*441/44100.,2)*1.5;

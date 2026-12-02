@@ -188,6 +188,12 @@ row, then ENTER; or X held) rolls both tabs: two to four LFOs running, two to si
 at most 30. A bar an LFO moves shows a bright marker riding on it. Sessions from before the matrix
 load with their two LFOs as LFO 1 and 2, each routed where it pointed.
 
+## OUTBOX 8
+
+With an Elektron Outbox 8 connected, SESSION SETTINGS gains a fifth tab, OUTBOX. It routes each
+track, the DELAY and REVERB returns and the MIX to the Outbox's outputs. LIFEBLOOD's OUT becomes six
+lanes that follow the tracks' routing. See docs/OUTBOX8.md.
+
 ## Not yet
 
 - STUDIO recording of GRANOLA (Shift + A does nothing here yet).

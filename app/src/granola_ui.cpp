@@ -3,6 +3,7 @@
 #include "core.hpp"
 #include "granola.hpp"
 #include "granola_synth.h"
+#include "outbox.hpp"
 #include "ui.hpp"
 #include <algorithm>
 #include <chrono>
@@ -81,10 +82,33 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
   }
   // ================= SESSION SETTINGS: KEY, DELAY, REVERB
   if (e.page == Page::GranolaSessionSettings) {
-    for (int k = 0; k < GranolaSettingsTabs; ++k) {
+    const int tabCount = granolaSettingsTabCount(g), tabW = 980 / tabCount;
+    for (int k = 0; k < tabCount; ++k) {
       const bool on = k == g.settingsTab;
-      box(24 + k * 245, 14, 239, 78, on ? accent : panel);
-      centre(24 + k * 245, 24, 239, granolaSettingsTabName(k), 44, on ? ink : dim);
+      box(24 + k * tabW, 14, tabW - 6, 78, on ? accent : panel);
+      centre(24 + k * tabW, 24, tabW - 6, granolaSettingsTabName(k), 44, on ? ink : dim);
+    }
+    // OUTBOX: a source a row, the eight outputs across; where it goes is lit, with its level.
+    if (g.settingsTab == GtOutbox) {
+      const int rowH = 68, cellW = 88, x0 = 268;
+      for (int f = 0; f < GranolaOutboxSources; ++f) {
+        const int y = 108 + f * rowH;
+        const bool on = g.settingsField == f;
+        box(24, y, 976, rowH - 6, on ? 0x2a2214 : panel);
+        if (on) frame(24, y, 976, rowH - 6, 4, accent);
+        text(44, y + 12, 210, granolaSettingsFieldName(GtOutbox, f), 38, on ? accent : f < GranolaTracks ? bright : dim);
+        const int dest = g.outbox[size_t(f)];
+        const uint8_t mask = outboxDestinationMask(dest);
+        for (int o = 0; o < OutboxOutputs; ++o) {
+          const int x = x0 + o * (cellW + 4);
+          const bool lit = mask >> o & 1, joined = lit && (mask >> (o + 1) & 1) && dest >= OutboxFirstPair;
+          box(x, y + 8, cellW + (joined ? 4 : 0), rowH - 22, lit ? (on ? accent : 0x8a6a2c) : line);
+          centre(x, y + 12, cellW, std::to_string(o + 1), 34, lit ? ink : 0x4a443a);
+          if (lit) { float m = std::min(1.f, g.outboxMeter[size_t(o)] * 1.4f); if (m > .01f) box(x + 6, y + rowH - 22, (cellW - 12) * m, 4, ink); }
+        }
+      }
+      if (!g.outboxStatus.empty()) text(44, 724, 940, "OUTBOX 8  " + g.outboxStatus, 30, g.outboxStatus.rfind("OS ", 0) == 0 ? dim : 0xff7a4a);
+      goto popups;
     }
     const int fields = granolaSettingsFields(g.settingsTab), rowH = g.settingsTab == GtKey ? 290 : 104;
     for (int f = 0; f < fields; ++f) {

@@ -1,3 +1,31 @@
+## Build 100 — OUTBOX 8: the Brick takes the host role
+
+- Build 98's first test: the Outbox, powered on its own, stayed green (a host waiting for a device)
+  with the Brick on its DATA port, because both ends of the USB-C link were dual-role and the
+  Outbox won the host role. Once GRANOLA's port turns host, the Brick's USB-C CC mode is now SOURCE
+  only (AXP2202 register 0xE3 = 10, from the AXP717 datasheet), so the Outbox has to be the device,
+  as it is with the laptop (blue LED). Leaving GRANOLA returns the port to sink. FX RACK is unchanged.
+- A computer plugged in while GRANOLA hosts the port now gets it back: a sink that has been attached
+  for four seconds with nothing enumerated is taken to be a computer, and the port returns to device
+  mode.
+
+## Build 98 — OUTBOX 8: GRANOLA's tracks on eight outputs, LIFEBLOOD spread over six of them
+
+- The Brick drives an Elektron Outbox 8 as an eight-output USB interface (docs/OUTBOX8.md). It finds
+  the Outbox, reads its OS and profile over SysEx (read-only), and converts its 44.1 kHz audio to the
+  Outbox's 48 kHz with a windowed sinc that follows the Outbox's clock. Every output has a DC blocker,
+  because the outputs are DC-coupled.
+- GRANOLA: with an Outbox connected, SESSION SETTINGS has an OUTBOX tab, a grid of eight outputs for
+  each source:
+  - the six tracks, the DELAY and REVERB returns and the MIX each go to OFF, one output or a pair;
+  - by default the tracks go to 1–6 and both returns to 7-8;
+  - the routing is saved with the session.
+- LIFEBLOOD inside GRANOLA: OUT is split into six lanes, lane k going where track k goes. Tracks
+  passing straight keep their own lane, and every other vessel into OUT draws a lane, again at each X
+  and A. The field draws the lanes as six ports. LIFEBLOOD sessions are AMLB4 (older ones still load).
+- While GRANOLA is open and no computer is attached, the bottom port turns host after three seconds,
+  as FX RACK does for the FM1.
+
 ## Build 97 — GRANOLA: no key detection when a sample loads
 
 - Loading a sample no longer analyses it or sets the session's key. The key is set by hand in

@@ -138,7 +138,7 @@ main .shot h2 { margin: 0 0 8px; padding: 0; border: 0; font-size: 22px; }
 main .shot h2::after { display: none; }
 .shot p { margin: 0 0 8px; color: var(--dim); }
 .shot .app-tag { font-family: var(--head); font-size: 13px; letter-spacing: 0.2em; text-transform: uppercase; }
-.app-tag.tracker { color: var(--mint); } .app-tag.fx { color: var(--violet); } .app-tag.lifeblood { color: var(--blood); } .app-tag.recorder { color: var(--amber); } .app-tag.system { color: var(--hot); }
+.app-tag.tracker { color: var(--mint); } .app-tag.fx { color: var(--violet); } .app-tag.lifeblood { color: var(--blood); } .app-tag.recorder { color: var(--amber); } .app-tag.system { color: var(--hot); } .app-tag.granola { color: #e8b04a; }
 
 .steps { counter-reset: s; list-style: none; padding: 0; margin: 16px 0 0; }
 .steps > li { counter-increment: s; position: relative; padding: 4px 0 14px 54px; }

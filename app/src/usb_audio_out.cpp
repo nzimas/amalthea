@@ -1,4 +1,5 @@
 #include "usb_audio_out.hpp"
+#include "sinc_table.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -19,13 +20,18 @@
 #endif
 namespace amalthea {
 
-DriftBridge::DriftBridge(int c,int capacity,int t):lanes(c),size(capacity),goal(t),ring(size_t(c)*capacity){}
+DriftBridge::DriftBridge(int c,int capacity,int t,double n,bool sinc):lanes(c),size(capacity),goal(t),nominal(n),useSinc(sinc),ring(size_t(c)*capacity),currentRatio(n){
+ // Upsampling 44.1 to 48 kHz: the passband ends at 0.92 of the input's Nyquist (20.3 kHz), so
+ // the images above it stay out of the 48 kHz band.
+ if(useSinc){SincTable t;t.build(std::min(1.0,.92/std::max(1.0,nominal)));table=t.h;}
+}
 
 int DriftBridge::fill()const{return int(written.load(std::memory_order_acquire)-consumed.load(std::memory_order_acquire));}
 
 void DriftBridge::push(const float*in,int frames){
  auto w=written.load(std::memory_order_relaxed),r=consumed.load(std::memory_order_acquire);
- if(w-r+uint64_t(frames)>uint64_t(size)){droppedFrames.fetch_add(frames,std::memory_order_relaxed);return;}
+ // (The sinc reads up to SincTaps frames behind `consumed`: they must not be overwritten yet.)
+ if(w-r+uint64_t(frames)+uint64_t(SincTaps)>uint64_t(size)){droppedFrames.fetch_add(frames,std::memory_order_relaxed);return;}
  for(int i=0;i<frames;i++)std::memcpy(&ring[((w+i)%size)*lanes],in+size_t(i)*lanes,sizeof(float)*lanes);
  written.store(w+frames,std::memory_order_release);
 }
@@ -48,13 +54,24 @@ bool DriftBridge::pull(float*out,int frames){
  // makes the measured fill beat by up to one block; the slow loop and 2 s
  // smoothing keep the resulting pitch movement below half a cent.
  constexpr double Rate=44100,Kp=2.27e-6,Ki=5.67e-8,Limit=0.01;
- double dt=frames/Rate;
+ double dt=frames*nominal/Rate;   // (the input's seconds this pull consumes)
  filtered+=std::min(1.,dt/2.)*((avail-goal)-filtered);
  integral=std::clamp(integral+filtered*dt,-Limit/Ki,Limit/Ki);
- currentRatio=std::clamp(1+Kp*filtered+Ki*integral,1-Limit,1+Limit);
- // Cubic Hermite between frames idx+1 and idx+2 needs idx..idx+3.
- if(phase+currentRatio*frames+4>avail){underrunCount++;primed=false;return silence();}
- for(int i=0;i<frames;i++){
+ currentRatio=nominal*std::clamp(1+Kp*filtered+Ki*integral,1-Limit,1+Limit);
+ // Cubic Hermite between frames idx+1 and idx+2 needs idx..idx+3; the sinc, centred on the
+ // same pair, reaches SincHalf past idx+1 (and SincHalf-1 before it, already consumed).
+ const int ahead=useSinc?SincHalf+2:4;
+ if(phase+currentRatio*frames+ahead>avail){underrunCount++;primed=false;return silence();}
+ if(useSinc){
+  float h[SincTaps];
+  for(int i=0;i<frames;i++){
+   double p=phase+currentRatio*i;uint64_t idx=uint64_t(p);double t=p-double(idx);
+   double x=t*SincPhases;int ph=std::min(SincPhases-1,int(x));float m=float(x-ph);const float*a=&table[size_t(ph)*SincTaps],*b=a+SincTaps;
+   for(int k=0;k<SincTaps;k++)h[k]=a[k]+m*(b[k]-a[k]);
+   uint64_t first=r+idx+1-(SincHalf-1);
+   for(int c=0;c<lanes;c++){float v=0;for(int k=0;k<SincTaps;k++)v+=h[k]*at(first+k,c);out[size_t(i)*lanes+c]=v;}
+  }
+ }else for(int i=0;i<frames;i++){
   double p=phase+currentRatio*i;uint64_t idx=uint64_t(p);float t=float(p-double(idx));uint64_t base=r+idx;
   for(int c=0;c<lanes;c++){
    float y0=at(base,c),y1=at(base+1,c),y2=at(base+2,c),y3=at(base+3,c);

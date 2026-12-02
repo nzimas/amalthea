@@ -14,6 +14,7 @@
 #include "harvester.hpp"
 #include "granola.hpp"
 #include "granola_dsp.hpp"
+#include "outbox.hpp"
 #include "harvest_net.hpp"
 #include <SDL.h>
 #include <algorithm>
@@ -190,6 +191,9 @@ struct Brick {
   std::atomic<uint64_t> maxRenderUs{0};
   // Shared USB audio output: every appliance renders through this thread.
   UsbAudioOut usbOut;
+  // OUTBOX 8 (docs/OUTBOX8.md): eight outputs while one is connected. GRANOLA routes its tracks,
+  // returns and mix there; any other appliance's mix plays on OUT 1-2.
+  OutboxOut outbox;
   StudioPlayer *player=nullptr;   // STUDIO TAKES audition: plays instead of the appliances
   GranolaAudio *granola=nullptr;  // GRANOLA: plays instead of the tracker while it is open
   std::thread thread;
@@ -294,7 +298,7 @@ struct Brick {
       return false;
     }
     thread = std::thread([&audio, &effects, this]() {
-      float data[256 * 2];
+      float data[256 * 2], out8[256 * OutboxOutputs];
       int16_t pcmData[256 * 2];
       sched_param param{};
       param.sched_priority = 12;
@@ -304,7 +308,12 @@ struct Brick {
       while (audioRun) {
         bool fxMode=effects.active();
         auto renderStart=std::chrono::steady_clock::now();
-        if(player&&player->active())player->render(data,256);else if(granola&&granola->active())granola->render(data,256);else if(effects.active())effects.render(data,256);else audio.render(data,256);
+        const bool outboxOn=outbox.present();bool routed=false;
+        if(player&&player->active())player->render(data,256);else if(granola&&granola->active()){granola->render(data,256,outboxOn?out8:nullptr);routed=outboxOn;}else if(effects.active())effects.render(data,256);else audio.render(data,256);
+        if(outboxOn){
+          if(!routed){std::fill(out8,out8+256*OutboxOutputs,0.f);for(int i=0;i<256;i++){out8[i*OutboxOutputs]=data[i*2];out8[i*OutboxOutputs+1]=data[i*2+1];}}
+          outbox.push(out8,256);
+        }
         auto renderUs=std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now()-renderStart).count();
         maxRenderUs.store(std::max(maxRenderUs.load(),uint64_t(renderUs)));
         if(fxMode)audio.stats.fxRenderMaxUs.store(std::max(audio.stats.fxRenderMaxUs.load(),uint64_t(renderUs)));
@@ -554,6 +563,11 @@ int main(int argc, char **argv) {
     return 1;
   }
   SDL_PauseAudioDevice(device, 0);
+#endif
+#ifdef AMALTHEA_BRICK
+  OutboxOut&outboxDevice=brick.outbox;
+#else
+  OutboxOut outboxDevice;   // (nothing outside the Brick)
 #endif
   bool uiDirty = true, syncNeeded = false, savePending = false;
   auto start=std::chrono::steady_clock::now(), lastDraw=start, saveAt=start, noticeUntil=start;
@@ -936,6 +950,8 @@ int main(int argc, char **argv) {
     tell("GRANOLA SESSION "+std::to_string(slot+1)+" LOADED");
   };
   auto granolaWork=[&]{
+    // GRANOLA offers the OUTBOX 8: the bottom port turns host once no computer is attached.
+    outboxDevice.want(editor.inGranola()&&editor.granola);
     if(!editor.inGranola()||!editor.granola){
       if(granolaActive){
         granolaActive=false;granola.audition(nullptr);granolaPicked.reset();granolaQueue.clear();
@@ -951,6 +967,19 @@ int main(int argc, char **argv) {
       editor.exitStage=Editor::ExitStage::None;tell(why);
     }
     if(!granolaActive){granolaActive=true;granolaSeenRevision=~0ull;granolaSeenBrowse=g.browse;++g.browse;granolaSeenHeads.fill(~0ull);granola.activate(true);g.sessionState=scanGranola(granolaBankRoot);}
+    // OUTBOX 8: the tab, the status and LIFEBLOOD's lanes follow the connection and the routing.
+    {
+      const bool present=outboxDevice.present();
+      if(present!=g.outboxPresent){
+        g.outboxPresent=present;tell(present?"OUTBOX 8 CONNECTED":"OUTBOX 8 DISCONNECTED",1400);
+        if(!present&&g.settingsTab==GtOutbox){g.settingsTab=GtKey;g.settingsField=0;}
+        uiDirty=true;
+      }
+      auto status=outboxDevice.status();if(status!=g.outboxStatus){g.outboxStatus=status;uiDirty=true;}
+      uint8_t mask=0;std::array<std::string,6> names;
+      for(int k=0;k<GranolaTracks;k++){if(g.outbox[size_t(k)])mask|=uint8_t(1u<<k);names[size_t(k)]=outboxDestinationName(g.outbox[size_t(k)]);}
+      if(editor.lbLanes!=present||editor.lbLaneMask!=mask||editor.lbLaneNames!=names){editor.lbLanes=present;editor.lbLaneMask=mask;editor.lbLaneNames=names;uiDirty=true;}
+    }
     // LIFEBLOOD (Y): a plug-in over the six tracks, no USB involved, until GRANOLA is left.
     if(g.lifeblood){effects.setSource(&granola);if(!effects.active())granolaNetworkDue=true;granola.setLifeblood(effects.active()?&effects:nullptr);}
     else{granola.setLifeblood(nullptr);if(effects.active())effects.activate(false);effects.setSource(nullptr);}

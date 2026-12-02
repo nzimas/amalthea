@@ -146,7 +146,15 @@ struct GranolaFx {
   bool operator!=(const GranolaFx &o) const { return !(*this == o); }
 };
 // SESSION SETTINGS (Enter on SESSIONS): three tabs, F1 / F2 between them.
-enum GranolaSettingsTab : int { GtKey, GtDelay, GtReverb, GtCompressor, GranolaSettingsTabs };
+// OUTBOX is shown only while an OUTBOX 8 is connected (granolaSettingsTabCount).
+enum GranolaSettingsTab : int { GtKey, GtDelay, GtReverb, GtCompressor, GtOutbox, GranolaSettingsTabs };
+int granolaSettingsTabCount(const struct GranolaState &);
+// OUTBOX 8 (docs/OUTBOX8.md): what goes to its outputs. The six tracks (with LIFEBLOOD on, lane k of
+// its network, which carries track k where it passes straight), the DELAY and REVERB returns and the
+// whole MIX; each to OFF, one output (1..8) or a pair (outbox.hpp's destinations).
+enum GranolaOutboxSource : int { GoTrack1, GoDelay = 6, GoReverb, GoMix, GranolaOutboxSources };
+using GranolaOutboxRoutes = std::array<uint8_t, GranolaOutboxSources>;
+constexpr GranolaOutboxRoutes granolaOutboxDefault() { return {1, 2, 3, 4, 5, 6, 12, 12, 0}; }   // 1..6, both returns on 7-8
 // The COMPRESSOR's units (the TRACKER's curves): linear threshold, ratio, smoothing times in seconds.
 float granolaCompThreshold(int v);
 float granolaCompRatio(int v);
@@ -194,6 +202,10 @@ struct GranolaState {
   int shelf = 0, entry = 0;
   std::string problem;        // why there is nothing to pick ("NO SD CARD")
   bool lifeblood = false;     // Y was pressed: the tracks play through the LIFEBLOOD network
+  GranolaOutboxRoutes outbox = granolaOutboxDefault();   // OUTBOX 8 routing (saved with the session)
+  bool outboxPresent = false;  // an OUTBOX 8 is streaming (the main loop sets it)
+  std::string outboxStatus;    // "OS 1.00E" or what its profile does to the outputs
+  std::array<float, 8> outboxMeter{};   // each output's level (from the audio)
   // What the audio reports back (the main loop copies it): each track's playhead (0 .. 1), its
   // parameters as the LFOs move them, recent grains for the screen, and its level.
   std::array<float, GranolaTracks> head{};

@@ -684,8 +684,8 @@ As in the Tracker and LIFEBLOOD:
   track's sound, not the samples or the key.
 - **Shift + Bank:** SESSIONS. A tap loads, a hold saves. Enter opens the SESSION SETTINGS: KEY (ROOT,
   SCALE), DELAY (TIME, FEEDBACK, TONE, LEVEL), REVERB (DECAY, PREDELAY, WIDTH, LOW, HIGH, LEVEL) and
-  COMP (THRESHOLD, RATIO, ATTACK, RELEASE: the TRACKER's compressor, on the mix before the DELAY and REVERB); F1 / F2 move
-  between them.
+  COMP (THRESHOLD, RATIO, ATTACK, RELEASE: the TRACKER's compressor, on the mix before the DELAY and REVERB), and
+  OUTBOX while an Elektron Outbox 8 is connected (below); F1 / F2 move between them.
 
 A session keeps the samples, every track, the snapshots, the effects and LIFEBLOOD. Leaving GRANOLA offers to
 save it.
@@ -696,6 +696,39 @@ Y opens LIFEBLOOD with the six tracks as its inputs. Its controls are LIFEBLOOD'
 and Shift + Bank its settings. It has no USB input and no sessions of its own: it is saved with the GRANOLA
 session. Back returns to the field and then to the track, and the network keeps playing until you leave
 GRANOLA. The DELAY and REVERB follow the network.
+
+### Elektron Outbox 8
+
+GRANOLA can play through an Elektron Outbox 8, putting its tracks and effects on eight separate outputs.
+
+1. Power the Outbox from its USB POWER port (a charger or a computer).
+2. Open GRANOLA with nothing plugged into the Brick's USB-C port. After three seconds the port turns host.
+3. Connect the Outbox's USB DATA port to the Brick. Its light turns blue and OUTBOX 8 CONNECTED appears.
+
+If the Outbox was plugged in first, unplug it and plug it in again. A computer plugged in while GRANOLA hosts
+the port gets it back after a few seconds. Leaving GRANOLA returns the port to the computer too.
+
+**SESSION SETTINGS > OUTBOX** (shown only while the Outbox is connected) is a grid: a row for each of the six
+tracks, the DELAY, the REVERB and the MIX, and a column for each output, lit where the row goes and showing its
+level. Left / Right step a row through OFF, one output (1 to 8) or a pair (1-2, 3-4, 5-6, 7-8). By default the
+tracks go to 1 to 6 and both effects to 7-8. The routing is saved with the session.
+
+- A track is taken after its whole chain (grains, BODY, filter, LEVEL and PAN), before the compressor.
+- The DELAY and REVERB are their returns. The MIX is the finished mix, compressed and limited.
+- The Brick's own headphone jack keeps playing the whole mix.
+- The Outbox's setup is read, never changed: the bottom line shows its OS, or a warning (for example
+  OUT 7-8 ARE CV) to fix in Elektron's own setup page.
+
+<img src="assets/screens/granola-settings-outbox.png" width="1024" height="768" alt="The OUTBOX tab: a row for each track, effect and the mix, a column for each output" loading="lazy">
+
+With LIFEBLOOD playing (not bypassed), its OUT becomes six lanes, one for each track's destination, and its
+field draws them as six ports on the right. A track passing straight through keeps its own lane; every other
+vessel into OUT is given a lane at random, drawn again whenever the network grows (X) or rewires (A). So the
+network's effects wander across the Outbox's outputs. Bypassed, each track plays its own output again.
+
+<img src="assets/screens/granola-lifeblood-lanes.png" width="1024" height="768" alt="LIFEBLOOD inside GRANOLA with OUT split into six lanes" loading="lazy">
+
+Standalone LIFEBLOOD and FX RACK don't offer the Outbox: they use the USB-C port for the FM-1.
 
 ## Bluetooth MIDI
 

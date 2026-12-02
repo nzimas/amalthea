@@ -35,6 +35,8 @@ bool Editor::lifebloodTick(float seconds){
  }
  s.angiogenesis.path=s.path;
  changed|=s.angiogenesis.step(n,seconds,s.growth,s.maxNodes,device);
+ // GRANOLA: every vessel into OUT drains into one of the six output lanes (OUTBOX 8).
+ if(granolaMode)changed|=lifebloodAssignLanes(n,s.seed,lbLaneMask);
  if(!n.live(lbVertex)){lbVertex=LifebloodOut;for(int v=0;v<LifebloodVertices;v++)if(lifebloodInput(v)&&n.live(v)){lbVertex=v;break;}}
  if(changed&&page==Page::LifebloodNode&&!s.network.live(lbVertex))page=Page::LifebloodField;
  if(changed)revision++;
@@ -46,7 +48,7 @@ void Editor::lifebloodAction(Action a){
  auto reseedEntropy=[&]{if(entropy){randomNext(entropy);s.seed^=entropy*0x9e3779b9u;}if(!s.seed)s.seed=1;};
  auto grow=[&]{
   reseedEntropy();bool wasActive=s.angiogenesis.active;
-  n=growLifeblood({s.character,s.maxNodes,s.path,uint8_t(std::max(0,lbInputs)),lbInputs>0?lbHeard:uint8_t(0x3f)},s.seed,device);n.generation=++lbGeneration;s.activeSnapshot=-1;
+  n=growLifeblood({s.character,s.maxNodes,s.path,uint8_t(std::max(0,lbInputs)),lbInputs>0?lbHeard:uint8_t(0x3f)},s.seed,device);n.generation=++lbGeneration;s.activeSnapshot=-1;if(granolaMode)lifebloodAssignLanes(n,s.seed,lbLaneMask);
   if(wasActive)s.angiogenesis.start(n);
   lbVertex=LifebloodOut;for(int v=0;v<LifebloodVertices;v++)if(lifebloodInput(v)&&n.live(v)){lbVertex=v;break;}revision++;
   announce(std::string(lifebloodCharacterName(n.character))+" / "+std::to_string(n.count())+" NODES");
@@ -166,12 +168,12 @@ void Editor::lifebloodAction(Action a){
   if(!n.count()){announce("PRESS X TO GROW A NETWORK");return;}
   reseedEntropy();unsigned dormant=0;for(int k=0;k<LifebloodMaxNodes;k++)if(s.angiogenesis.wither[k]>0)dormant|=1u<<k;
   // A rewires the inputs too: which heard tracks feed which vessels, which pass straight.
-  if(lbInputs>0)n.heard=lbHeard;rewireLifeblood(n,s.seed,dormant);s.activeSnapshot=-1;revision++;announce("REWIRED",900);return;
+  if(lbInputs>0)n.heard=lbHeard;rewireLifeblood(n,s.seed,dormant);if(granolaMode){lifebloodClearLanes(n);lifebloodAssignLanes(n,s.seed,lbLaneMask);}s.activeSnapshot=-1;revision++;announce("REWIRED",900);return;
  }
  if(a==Action::Enter){
   if(lifebloodNodeVertex(lbVertex)&&n.live(lbVertex)){page=Page::LifebloodNode;lbParameter=lbPage=0;}
   else if(lbVertex>=LifebloodTrackBase){int t=lbVertex-LifebloodTrackBase;announce("FM1 TRACK "+std::to_string(t+1)+(n.source(lbVertex)&&(n.heard>>t&1)?" / HEARD":" / SILENT"),1200);}
-  else announce(lbVertex==LifebloodIn?"IN: FM1 USB AUDIO":"OUT: HEADPHONES AND USB",1200);
+  else announce(lbVertex==LifebloodIn?"IN: FM1 USB AUDIO":granolaMode&&lbLanes?"OUT: SIX LANES TO OUTBOX 8":"OUT: HEADPHONES AND USB",1200);
   return;
  }
  if(a==Action::PrevTrack||a==Action::NextTrack){

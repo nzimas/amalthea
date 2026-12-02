@@ -51,8 +51,9 @@ public:
   bool auditioning() const { return auditionOn.load(std::memory_order_relaxed); }
   // Copies the playheads, the live parameter values, recent grains and levels into the state.
   void report(GranolaState &);
-  // Audio thread: the whole mix, limited.
-  void render(float *out, int frames);
+  // Audio thread: the whole mix, limited. out8 (OUTBOX 8 connected, else null): the eight outputs
+  // as the session routes them (docs/OUTBOX8.md), interleaved.
+  void render(float *out, int frames, float *out8 = nullptr);
   // LIFEBLOOD on (the FxAudio rendering the network over tracks()) or off (nullptr). render() then
   // runs the network itself, and the master DELAY and REVERB follow it.
   void setLifeblood(FxAudio *);

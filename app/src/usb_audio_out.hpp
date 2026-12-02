@@ -11,7 +11,9 @@ namespace amalthea {
 // Channel layout: 1-2 stereo mix, then optional stems.
 class DriftBridge {
 public:
- DriftBridge(int channels,int capacity,int target);
+ // nominal: input frames per output frame (1 for the same rate; 44100/48000 for OUTBOX 8).
+ // sinc: read through the 32-tap windowed sinc (a rate change) instead of the cubic Hermite.
+ DriftBridge(int channels,int capacity,int target,double nominal=1,bool sinc=false);
  // Producer (render thread). Never blocks; drops the block when full.
  void push(const float*interleaved,int frames);
  // Consumer (USB writer). Always fills `frames`; writes silence while priming.
@@ -22,11 +24,11 @@ public:
  int channels()const{return lanes;}
  int target()const{return goal;}
  int fill()const;
- double ratio()const{return currentRatio;}
+ double ratio()const{return currentRatio;}   // input frames per output frame, now
  uint64_t dropped()const{return droppedFrames.load(std::memory_order_relaxed);}
  uint64_t underruns()const{return underrunCount;}
 private:
- int lanes,size,goal;
+ int lanes,size,goal;double nominal;bool useSinc;std::vector<float> table;   // (sinc taps: SincPhases+1 rows)
  std::vector<float> ring;
  std::atomic<uint64_t> written{0},consumed{0},droppedFrames{0};
  // Consumer-only state.
@@ -49,7 +51,9 @@ public:
 };
 
 // USB-C port mode on the TG3040 AXP2202 (register 0xE3 bits 1:0). A phone only
-// takes the host role when the Brick is a pure sink; FX hosting needs DRP.
-enum class TypeCMode{Sink=1,Drp=3};
+// takes the host role when the Brick is a pure sink; FX hosting needs DRP. A
+// self-powered Outbox 8 is itself DRP and wins the source role against DRP, so
+// while the Brick hosts it the port is SOURCE only (AXP717 datasheet: 10).
+enum class TypeCMode{Sink=1,Source=2,Drp=3};
 uint8_t typeCModeValue(uint8_t current,TypeCMode mode);
 }

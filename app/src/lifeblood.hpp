@@ -52,6 +52,11 @@ struct LifebloodNetwork {
  std::array<LifebloodNode,LifebloodMaxNodes> node{};
  // link[from][to]: edge gain 0..100 (0 = no edge). Only from lower to higher rank.
  std::array<std::array<uint8_t,LifebloodVertices>,LifebloodVertices> link{};
+ // OUTBOX 8 (GRANOLA): which of the six output lanes each vessel into OUT drains into (1..6;
+ // 0 not drawn yet). The lanes sum to OUT; GRANOLA sends lane k where track k is mapped. A track
+ // passing straight keeps its own lane; every other vertex's lane is drawn (lifebloodAssignLanes).
+ std::array<uint8_t,LifebloodVertices> lane{};
+ int laneOf(int v)const{return v>=LifebloodTrackBase?v-LifebloodTrackBase:lane[size_t(v)]?lane[size_t(v)]-1:0;}
  // Runtime topology identity (not saved): a new value makes the audio crossfade
  // from the old processors to fresh ones.
  uint32_t generation=0;
@@ -80,6 +85,11 @@ void rewireLifeblood(LifebloodNetwork&,uint32_t&seed,unsigned dormant=0);
 void lifebloodSetInputs(LifebloodNetwork&,int inputs,uint8_t heard,uint32_t&seed);
 // A heard track with no vessel at all passes straight to OUT. True when one was added.
 bool lifebloodConnectHeard(LifebloodNetwork&,uint32_t&seed);
+// OUTBOX 8 lanes: every vertex draining into OUT without a lane (or with one outside `allowed`,
+// bit k for lane k+1) draws one from `allowed` (all six when 0). True when a lane changed.
+bool lifebloodAssignLanes(LifebloodNetwork&,uint32_t&seed,uint8_t allowed);
+// Forget the drawn lanes (A rewires them along with the vessels).
+void lifebloodClearLanes(LifebloodNetwork&);
 // Y: new parameters for every node, keeping the types and the connections.
 void reseedLifeblood(LifebloodNetwork&,uint32_t&seed,int path=PathAny);
 // New parameters for one node, inside its family's bounds.

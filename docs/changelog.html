@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Oxanium:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/site.css?v=533915910a">
+<link rel="stylesheet" href="css/site.css?v=f147f2bdf2">
 </head>
 <body>
 <div class="layout">
@@ -47,6 +47,23 @@
   <div class="content">
     <main>
 <h1>Changelog</h1>
+<h2 id="build-100-outbox-8-the-brick-takes-the-host-role">Build 100 — OUTBOX 8: the Brick takes the host role</h2>
+<ul>
+<li>Build 98's first test: the Outbox, powered on its own, stayed green (a host waiting for a device) with the Brick on its DATA port, because both ends of the USB-C link were dual-role and the Outbox won the host role. Once GRANOLA's port turns host, the Brick's USB-C CC mode is now SOURCE only (AXP2202 register 0xE3 = 10, from the AXP717 datasheet), so the Outbox has to be the device, as it is with the laptop (blue LED). Leaving GRANOLA returns the port to sink. FX RACK is unchanged.</li>
+<li>A computer plugged in while GRANOLA hosts the port now gets it back: a sink that has been attached for four seconds with nothing enumerated is taken to be a computer, and the port returns to device mode.</li>
+</ul>
+<h2 id="build-98-outbox-8-granolas-tracks-on-eight-outputs-lifeblood-spread-over-six-of-them">Build 98 — OUTBOX 8: GRANOLA's tracks on eight outputs, LIFEBLOOD spread over six of them</h2>
+<ul>
+<li>The Brick drives an Elektron Outbox 8 as an eight-output USB interface (docs/OUTBOX8.md). It finds the Outbox, reads its OS and profile over SysEx (read-only), and converts its 44.1 kHz audio to the Outbox's 48 kHz with a windowed sinc that follows the Outbox's clock. Every output has a DC blocker, because the outputs are DC-coupled.</li>
+<li>GRANOLA: with an Outbox connected, SESSION SETTINGS has an OUTBOX tab, a grid of eight outputs for each source:
+<ul>
+<li>the six tracks, the DELAY and REVERB returns and the MIX each go to OFF, one output or a pair;</li>
+<li>by default the tracks go to 1–6 and both returns to 7-8;</li>
+<li>the routing is saved with the session.</li>
+</ul></li>
+<li>LIFEBLOOD inside GRANOLA: OUT is split into six lanes, lane k going where track k goes. Tracks passing straight keep their own lane, and every other vessel into OUT draws a lane, again at each X and A. The field draws the lanes as six ports. LIFEBLOOD sessions are AMLB4 (older ones still load).</li>
+<li>While GRANOLA is open and no computer is attached, the bottom port turns host after three seconds, as FX RACK does for the FM1.</li>
+</ul>
 <h2 id="build-97-granola-no-key-detection-when-a-sample-loads">Build 97 — GRANOLA: no key detection when a sample loads</h2>
 <ul>
 <li>Loading a sample no longer analyses it or sets the session's key. The key is set by hand in SESSION SETTINGS and held by the SYNTH tracks, which are quantized to it; samples are tuned by ear with PITCH (and TUNE and FINE) to fit what the SYNTH tracks play.</li>
@@ -687,7 +704,7 @@
 </ul>
     </main>
     <footer>
-      <p>Amalthea build 97. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
+      <p>Amalthea build 100. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
         <a href="https://github.com/nzimas/amalthea/blob/main/LICENSE">GNU GPL v3</a>. Not affiliated with TRIMUI.</p>
       <form class="donate donate-foot" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_top">
         <input type="hidden" name="cmd" value="_xclick">
@@ -700,6 +717,6 @@
     </footer>
   </div>
 </div>
-<script src="js/menu.js?v=533915910a"></script>
+<script src="js/menu.js?v=f147f2bdf2"></script>
 </body>
 </html>

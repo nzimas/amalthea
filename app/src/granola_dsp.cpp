@@ -1,6 +1,7 @@
 // GRANOLA's audio: the grain clouds, the BODY strings, the TONE filter and the mix
 // (granola_dsp.hpp; docs/GRANOLA.md for the reasons behind each choice).
 #include "granola_dsp.hpp"
+#include "outbox.hpp"
 #include "core.hpp"
 #include "effects.hpp"
 #include <algorithm>
@@ -232,10 +233,12 @@ struct Patch {
   int root = 0, scale = 2;
   std::array<int8_t, 8> harmony{};int harmonyCount = 0;   // HARMONY's intervals for the key
   GranolaFx fx;
+  GranolaOutboxRoutes outbox = granolaOutboxDefault();
 };
 
 struct Report {
   std::array<float, GranolaTracks> head{}, meter{};
+  std::array<float, OutboxOutputs> outbox{};
   std::array<std::array<float, GranolaParams>, GranolaTracks> live{};
   std::array<std::array<float, GranolaLfos>, GranolaTracks> lfo{};
   std::array<std::array<GranolaState::Grain, 24>, GranolaTracks> grains{};
@@ -275,6 +278,8 @@ struct GranolaAudio::Impl {
   // The master DELAY and REVERB (the TRACKER's buses), fed by each track's sends.
   EffectBuses buses;GranolaFx fxSeen;bool fxConfigured = false;
   float delayBus[512]{}, reverbBus[512]{};
+  // OUTBOX 8: each output's limiter gain and level (for the screen).
+  std::array<float, OutboxOutputs> outboxGain{}, outboxPeak{};
   std::atomic<FxAudio *> network{nullptr};
   std::mutex reportMutex;Report report;
   bool wasPlaying = false;
@@ -530,6 +535,7 @@ struct GranolaAudio::Impl {
       report.live[size_t(k)] = tr.live;report.lfo[size_t(k)] = tr.lfoNow;
       report.grains[size_t(k)] = tr.recent;
     }
+    report.outbox = outboxPeak;
     report.audition = aud && aud->frames ? float(audPos / aud->frames) : -1;
     reportMutex.unlock();
   }
@@ -587,7 +593,7 @@ void GranolaAudio::submit(const GranolaState &st, const std::array<std::shared_p
   auto iv = granolaHarmonyIntervals(st.scale);
   p.harmonyCount = int(std::min<size_t>(iv.size(), p.harmony.size()));
   for (int i = 0; i < p.harmonyCount; ++i) p.harmony[size_t(i)] = int8_t(iv[size_t(i)]);
-  p.root = st.root; p.scale = st.scale; p.fx = st.fx;
+  p.root = st.root; p.scale = st.scale; p.fx = st.fx; p.outbox = st.outbox;
   { std::lock_guard<std::mutex> lock(m.pendingMutex); m.pending = p; m.fresh = true; }
   // A sample is freed once the audio has taken a later patch and had a moment to fade it out.
   const auto adopted = m.adopted.load(std::memory_order_acquire);
@@ -605,7 +611,7 @@ void GranolaAudio::audition(std::shared_ptr<const GranolaSample> s) {
 void GranolaAudio::report(GranolaState &st) {
   auto &m = *impl;
   std::lock_guard<std::mutex> lock(m.reportMutex);
-  st.head = m.report.head; st.live = m.report.live; st.lfoNow = m.report.lfo; st.grains = m.report.grains; st.meter = m.report.meter;
+  st.head = m.report.head; st.live = m.report.live; st.lfoNow = m.report.lfo; st.grains = m.report.grains; st.meter = m.report.meter; st.outboxMeter = m.report.outbox;
   if (m.report.audition < 0 && auditionOn.load() && m.auditionHeld) auditionOn.store(false);
 }
 
@@ -622,16 +628,20 @@ struct FlushDenormals {
 void GranolaAudio::tracks(float (*lanes)[512], int frames) { FlushDenormals ftz; impl->lanes(lanes, frames); }
 void GranolaAudio::setLifeblood(FxAudio *network) { impl->network.store(network, std::memory_order_release); }
 
-void GranolaAudio::render(float *out, int frames) {
+void GranolaAudio::render(float *out, int frames, float *out8) {
   FlushDenormals ftz;
   auto &m = *impl;
   float lanes[GranolaTracks][512];
   for (int at = 0; at < frames; at += 256) {
     int n = std::min(256, frames - at);
     float *o = out + at * 2;
+    float dRet[512], rRet[512];
     // LIFEBLOOD on: the network renders the tracks (it calls tracks(), which also fills the sends).
-    if (auto *net = m.network.load(std::memory_order_acquire)) net->render(o, n);
-    else {
+    // For the OUTBOX 8 it also splits its OUT into six lanes (lane k: track k where it passes straight).
+    if (auto *net = m.network.load(std::memory_order_acquire)) {
+      if (!out8) net->render(o, n);
+      else if (!net->render(o, n, lanes)) for (auto &l : lanes) std::fill(l, l + n * 2, 0.f);
+    } else {
       m.lanes(lanes, n);
       for (int f = 0; f < n * 2; ++f) {
         float x = 0;
@@ -662,6 +672,7 @@ void GranolaAudio::render(float *out, int frames) {
       m.buses.delay(m.delayBus[f * 2] * .7f, m.delayBus[f * 2 + 1] * .7f, dl, dr);
       m.buses.reverb(m.reverbBus[f * 2] * .7f, m.reverbBus[f * 2 + 1] * .7f, rl, rr);
       o[f * 2] += dl * dLevel + rl * rLevel; o[f * 2 + 1] += dr * dLevel + rr * rLevel;
+      dRet[f * 2] = dl * dLevel; dRet[f * 2 + 1] = dr * dLevel; rRet[f * 2] = rl * rLevel; rRet[f * 2 + 1] = rr * rLevel;
     }
     // The limiter: peaks above -1 dBFS pull the gain down at once, it recovers over ~200 ms.
     for (int f = 0; f < n; ++f) {
@@ -669,6 +680,33 @@ void GranolaAudio::render(float *out, int frames) {
       float need = peak * m.limitGain > .89f ? .89f / peak : 1.f;
       if (need < m.limitGain) m.limitGain = need; else m.limitGain += (1 - m.limitGain) * .00012f;
       for (int c = 0; c < 2; ++c) { float y = o[f * 2 + c] * m.limitGain; o[f * 2 + c] = std::isfinite(y) ? std::clamp(y, -.98f, .98f) : 0.f; }
+    }
+    // OUTBOX 8: the tracks (at the mix's .7, before the COMPRESSOR, so each is its own), the returns
+    // and the MIX, each where it is sent; every output has its own limiter, as the mix has.
+    if (out8) {
+      float *d = out8 + at * OutboxOutputs;
+      std::fill(d, d + n * OutboxOutputs, 0.f);
+      const auto &route = m.patch.outbox;
+      for (int k = 0; k < GranolaTracks; ++k) {
+        if (!route[size_t(k)]) continue;
+        for (int f = 0; f < n * 2; ++f) lanes[k][f] *= .7f;
+        outboxAdd(lanes[k], n, route[size_t(k)], d);
+      }
+      outboxAdd(dRet, n, route[GoDelay], d);
+      outboxAdd(rRet, n, route[GoReverb], d);
+      outboxAdd(o, n, route[GoMix], d);
+      for (int c = 0; c < OutboxOutputs; ++c) {
+        float &gain = m.outboxGain[size_t(c)], peak = 0;
+        if (gain <= 0) gain = 1;
+        for (int f = 0; f < n; ++f) {
+          float &x = d[f * OutboxOutputs + c], a = std::fabs(x);
+          float need = a * gain > .89f ? .89f / a : 1.f;
+          if (need < gain) gain = need; else gain += (1 - gain) * .00012f;
+          x = std::isfinite(x) ? std::clamp(x * gain, -.98f, .98f) : 0.f;
+          peak = std::max(peak, std::fabs(x));
+        }
+        m.outboxPeak[size_t(c)] = std::max(peak, m.outboxPeak[size_t(c)] * .94f);
+      }
     }
   }
 }

@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Oxanium:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/site.css?v=533915910a">
+<link rel="stylesheet" href="css/site.css?v=f147f2bdf2">
 </head>
 <body>
 <div class="layout">
@@ -79,6 +79,7 @@
 <a href="#key" class="sub">Key</a>
 <a href="#snapshots-and-sessions" class="sub">Snapshots and sessions</a>
 <a href="#lifeblood-inside-granola" class="sub">LIFEBLOOD inside GRANOLA</a>
+<a href="#elektron-outbox-8" class="sub">Elektron Outbox 8</a>
 <a href="#bluetooth-midi">Bluetooth MIDI</a>
 <a href="#wi-fi">Wi-Fi</a>
 <a href="#effects">Effects</a>
@@ -447,11 +448,30 @@
 <p>As in the Tracker and LIFEBLOOD:</p>
 <ul>
 <li><b>Bank:</b> SNAPSHOTS. The cross chooses one of 32; a tap loads it, a hold stores it. A snapshot holds every track's sound, not the samples or the key.</li>
-<li><b>Shift + Bank:</b> SESSIONS. A tap loads, a hold saves. Enter opens the SESSION SETTINGS: KEY (ROOT, SCALE), DELAY (TIME, FEEDBACK, TONE, LEVEL), REVERB (DECAY, PREDELAY, WIDTH, LOW, HIGH, LEVEL) and COMP (THRESHOLD, RATIO, ATTACK, RELEASE: the TRACKER's compressor, on the mix before the DELAY and REVERB); F1 / F2 move between them.</li>
+<li><b>Shift + Bank:</b> SESSIONS. A tap loads, a hold saves. Enter opens the SESSION SETTINGS: KEY (ROOT, SCALE), DELAY (TIME, FEEDBACK, TONE, LEVEL), REVERB (DECAY, PREDELAY, WIDTH, LOW, HIGH, LEVEL) and COMP (THRESHOLD, RATIO, ATTACK, RELEASE: the TRACKER's compressor, on the mix before the DELAY and REVERB), and OUTBOX while an Elektron Outbox 8 is connected (below); F1 / F2 move between them.</li>
 </ul>
 <p>A session keeps the samples, every track, the snapshots, the effects and LIFEBLOOD. Leaving GRANOLA offers to save it.</p>
 <h3 id="lifeblood-inside-granola">LIFEBLOOD inside GRANOLA</h3>
 <p>Y opens LIFEBLOOD with the six tracks as its inputs. Its controls are LIFEBLOOD's own; Bank opens its snapshots and Shift + Bank its settings. It has no USB input and no sessions of its own: it is saved with the GRANOLA session. Back returns to the field and then to the track, and the network keeps playing until you leave GRANOLA. The DELAY and REVERB follow the network.</p>
+<h3 id="elektron-outbox-8">Elektron Outbox 8</h3>
+<p>GRANOLA can play through an Elektron Outbox 8, putting its tracks and effects on eight separate outputs.</p>
+<ol>
+<li>Power the Outbox from its USB POWER port (a charger or a computer).</li>
+<li>Open GRANOLA with nothing plugged into the Brick's USB-C port. After three seconds the port turns host.</li>
+<li>Connect the Outbox's USB DATA port to the Brick. Its light turns blue and OUTBOX 8 CONNECTED appears.</li>
+</ol>
+<p>If the Outbox was plugged in first, unplug it and plug it in again. A computer plugged in while GRANOLA hosts the port gets it back after a few seconds. Leaving GRANOLA returns the port to the computer too.</p>
+<p><b>SESSION SETTINGS &gt; OUTBOX</b> (shown only while the Outbox is connected) is a grid: a row for each of the six tracks, the DELAY, the REVERB and the MIX, and a column for each output, lit where the row goes and showing its level. Left / Right step a row through OFF, one output (1 to 8) or a pair (1-2, 3-4, 5-6, 7-8). By default the tracks go to 1 to 6 and both effects to 7-8. The routing is saved with the session.</p>
+<ul>
+<li>A track is taken after its whole chain (grains, BODY, filter, LEVEL and PAN), before the compressor.</li>
+<li>The DELAY and REVERB are their returns. The MIX is the finished mix, compressed and limited.</li>
+<li>The Brick's own headphone jack keeps playing the whole mix.</li>
+<li>The Outbox's setup is read, never changed: the bottom line shows its OS, or a warning (for example OUT 7-8 ARE CV) to fix in Elektron's own setup page.</li>
+</ul>
+<img src="assets/screens/granola-settings-outbox.png" width="1024" height="768" alt="The OUTBOX tab: a row for each track, effect and the mix, a column for each output" loading="lazy">
+<p>With LIFEBLOOD playing (not bypassed), its OUT becomes six lanes, one for each track's destination, and its field draws them as six ports on the right. A track passing straight through keeps its own lane; every other vessel into OUT is given a lane at random, drawn again whenever the network grows (X) or rewires (A). So the network's effects wander across the Outbox's outputs. Bypassed, each track plays its own output again.</p>
+<img src="assets/screens/granola-lifeblood-lanes.png" width="1024" height="768" alt="LIFEBLOOD inside GRANOLA with OUT split into six lanes" loading="lazy">
+<p>Standalone LIFEBLOOD and FX RACK don't offer the Outbox: they use the USB-C port for the FM-1.</p>
 <h2 id="bluetooth-midi">Bluetooth MIDI</h2>
 <p>The Brick does MIDI over Bluetooth LE (BLE-MIDI) both ways, and in both roles at once: a phone, tablet or computer can connect to it, and it can connect to BLE-MIDI controllers.</p>
 <p>Open it from the home screen (a short press of <b>Bank</b>, then BLUETOOTH) or from the Tracker: <b>Dashboard (Shift + Back) &gt; DEVICE &gt; BLUETOOTH</b>. The page has four switches (Enter flips one; Left is OFF, Right is ON) and, below them, the devices:</p>
@@ -493,7 +513,7 @@
 </ul></div>
     </main>
     <footer>
-      <p>Amalthea build 97. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
+      <p>Amalthea build 100. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
         <a href="https://github.com/nzimas/amalthea/blob/main/LICENSE">GNU GPL v3</a>. Not affiliated with TRIMUI.</p>
       <form class="donate donate-foot" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_top">
         <input type="hidden" name="cmd" value="_xclick">
@@ -506,6 +526,6 @@
     </footer>
   </div>
 </div>
-<script src="js/menu.js?v=533915910a"></script>
+<script src="js/menu.js?v=f147f2bdf2"></script>
 </body>
 </html>

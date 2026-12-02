@@ -273,12 +273,13 @@ int main(int argc,char**argv){
   e.action(Action::NextTrack);check(e.lbSettingsTab==0,"F2 wraps to GENERAL");e.action(Action::PrevTrack);check(e.lbSettingsTab==2,"F1 goes back");
   for(int p=1;p<CompProfiles;p++){LifebloodMaster x;applyCompProfile(x,p);check(masterValid(x)&&x.compProfile==p,"every COMP profile is valid");}
   for(int p=1;p<EqProfiles;p++){LifebloodMaster x;applyEqProfile(x,p);check(masterValid(x)&&x.eqProfile==p,"every EQ profile is valid");}
-  // Persistence: AMLB3 keeps it; the default is what older sessions load with.
+  // Persistence: AMLB3 (now AMLB4) keeps it; the default is what older sessions load with.
   auto dir=std::filesystem::temp_directory_path()/("amalthea-master-"+std::to_string(getpid()));std::string error;auto path=lifebloodPath(dir.string(),1);
   check(saveLifeblood(s,path,error),"a mastered session saves");LifebloodSession loaded;check(loadLifeblood(loaded,path,error)&&sameMaster(loaded.master,m),"mastering survives a save");
-  {std::ifstream f(path,std::ios::binary);char h[5];f.read(h,5);check(h[4]==3,"sessions are AMLB3");}
+  {std::ifstream f(path,std::ios::binary);char h[5];f.read(h,5);check(h[4]==4,"sessions are AMLB4 (the OUTBOX 8 lanes)");}
   {std::ifstream f(path,std::ios::binary);std::vector<uint8_t> b((std::istreambuf_iterator<char>(f)),{});
-   // Rewrite as AMLB2: drop the 22 mastering bytes after PATH.
+   // Rewrite as AMLB2: drop the AMLB4 lanes trailer and the 22 mastering bytes after PATH.
+   b.resize(b.size()-size_t(1+s.stored.count())*(1+LifebloodVertices));
    b.erase(b.begin()+9+12,b.begin()+9+12+22);b[4]=2;uint32_t c=~0u;for(size_t i=9;i<b.size();i++){c^=b[i];for(int j=0;j<8;j++)c=(c>>1)^(0xedb88320u&uint32_t(-int(c&1)));}c=~c;for(int i=0;i<4;i++)b[5+i]=uint8_t(c>>(i*8));
    auto old=lifebloodPath(dir.string(),2);{std::ofstream o(old,std::ios::binary);o.write((const char*)b.data(),b.size());}
    LifebloodSession o;check(loadLifeblood(o,old,error)&&sameMaster(o.master,LifebloodMaster{})&&o.tempo==s.tempo,"an AMLB2 session loads with mastering off");}
