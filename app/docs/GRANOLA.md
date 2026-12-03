@@ -53,7 +53,7 @@ tracks with PITCH (and TUNE and FINE in TRACK SETTINGS). X never changes them.
 | SHIFT + X held | (SYNTH) A new sound, from any recipe, and a new line; the cloud kept |
 | A | The LFO page (A again returns): LFOS and MATRIX tabs (F1 / F2), the die top right |
 | A held | LFOs and routes off |
-| B | TRACK SETTINGS: SOURCE (SAMPLE / SYNTH), SAMPLE (the picker) or SYNTH (its page), MODE (GRAINS / MANGLER, a SAMPLE track only), TUNE, FINE, PAN, WIDTH, RING, FILTER (OFF, LOW PASS, HIGH PASS, BAND PASS, NOTCH), CUTOFF (20 Hz to 20 kHz), RESONANCE, DELAY and REVERB sends |
+| B | TRACK SETTINGS, in four tabs (SHIFT + F1 / F2 between them; F1 / F2 alone still choose the track). SOURCE: SOURCE (SAMPLE / SYNTH), ENGINE (a SYNTH track), SAMPLE (the picker) or SYNTH (the recipe), MODE (GRAINS / MANGLER, a SAMPLE track only), MIN LOOP (MANGLER). TONE: TUNE, FINE, RING (not MANGLER), FILTER (OFF, LOW PASS, HIGH PASS, BAND PASS, NOTCH), CUTOFF (20 Hz to 20 kHz), RESONANCE. MIX: PAN, WIDTH, DELAY and REVERB sends. FADE: FADE IN and FADE OUT |
 | Y | LIFEBLOOD over the six tracks |
 | Bottom-middle | SNAPSHOTS: the cross picks a slot, a tap loads, a hold stores |
 | SHIFT + bottom-middle | SESSIONS: a tap loads, a hold saves; ENTER opens the SESSION SETTINGS |
@@ -195,6 +195,16 @@ what plays. Each track has its own; snapshots and sessions keep it.
 Snapshots and sessions hold the mangle, its design and MODE
 (format 6; older sessions load with MANGLER at its defaults, a plain loop of the whole sample).
 
+## FADE IN and FADE OUT
+
+TRACK SETTINGS' FADE tab. FADE IN is how long a track takes to rise to its level when PLAY starts it;
+FADE OUT how long it takes to fall to silence when PLAY stops it. Each runs from OFF through 50 ms to a
+minute (LEFT / RIGHT a step, SHIFT four). The rise and the fall are curved (the gain is the square of
+the time gone), so material enters and leaves gently. While fading out the track keeps playing (its
+playhead moves, grains and MANGLER go on) until it is silent. PLAY again mid-fade turns it round from
+where it is, with no jump. With FADE OUT at OFF a stopped track stops at once and its grains ring out,
+as before. Sessions and snapshots keep both.
+
 ## Snapshots and sessions
 
 A SNAPSHOT holds the whole machine as it was when it was stored (build 111). Every track: its sound
@@ -222,7 +232,7 @@ The TRACKER's master delay and TAL reverb (`EffectBuses`). Each track sends to t
 PAN (DELAY 0 %, REVERB 25 % to start). The returns join the mix after LIFEBLOOD, so the network
 processes the dry clouds and the spaces stay clean.
 
-The picker (SAMPLE, ENTER): LEFT / RIGHT change shelf (each folder under `AMALTHEA/SAMPLES`), UP /
+The picker (SAMPLE, ENTER): LEFT / RIGHT change shelf (each folder under `AMALTHEA/SAMPLES`: MUSIC and VOICES' loose samples, then a shelf for each folder within them, the HARVESTER's characters and topics), UP /
 DOWN move through the samples (SHIFT: by five). The highlighted sample plays as soon as the cursor
 rests on it. ENTER keeps it for the track, B or A (cancel) returns without changing it.
 
@@ -264,7 +274,9 @@ load with their two LFOs as LFO 1 and 2, each routed where it pointed.
 ## OUTBOX 8
 
 With an Elektron Outbox 8 connected, SESSION SETTINGS gains a fifth tab, OUTBOX. It routes each
-track, the DELAY and REVERB returns and the MIX to the Outbox's outputs. LIFEBLOOD's OUT becomes six
+track and the MIX to the Outbox's outputs. Every output carries the master DELAY, REVERB and
+COMPRESSOR (build 112): the one return is shared among the tracks by their sends, so a track that sends
+nothing comes out dry. LIFEBLOOD's OUT becomes six
 lanes that follow the tracks' routing. See docs/OUTBOX8.md.
 
 ## Not yet

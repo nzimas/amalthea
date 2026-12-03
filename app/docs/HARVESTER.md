@@ -136,9 +136,19 @@ are already in the archive, and there is no session. Settings last until the app
 
 ```
 <card>/AMALTHEA/HARVESTER/FRESH/F12.wav       the current harvest (cleared by the next one)
-<card>/AMALTHEA/SAMPLES/MUSIC/M0012 DRONE.wav  kept MUSIC
-<card>/AMALTHEA/SAMPLES/VOICES/V0007 HISTORY.wav kept VOICES
+<card>/AMALTHEA/SAMPLES/MUSIC/DRONE/M0012 DRONE.wav      kept MUSIC, in its CHARACTER's folder
+<card>/AMALTHEA/SAMPLES/VOICES/HISTORY/V0007 HISTORY.wav kept VOICES, in its TOPIC's folder
 ```
+
+Since build 113 a kept sample goes into a folder named for the CHARACTER (MUSIC) or TOPIC (VOICES) it
+was harvested through, so a card's samples can be found and managed by character, on the Brick
+(GRANOLA's picker has a shelf for each folder) and on a computer. Numbers still run across the whole
+shelf (M0012 is the twelfth MUSIC sample kept, whatever its folder). Samples kept by older builds sit
+loose on their shelf: the HARVESTER moves each into its folder (with its sidecar) when it gets ready
+and when the LIBRARY opens (`harvestSortArchive`). Its label comes from the sidecar, else from the file's
+name. A WAV put on a shelf by hand (no archive number) is left where it is. Deleting the last sample of
+a folder removes the folder. GRANOLA sessions that name a sample where it used to be find it by its
+file name under `AMALTHEA/SAMPLES`; the session file itself is not rewritten.
 
 Every WAV has a `.txt` sidecar beside it, with `mode`, `label`, `source`, `title`, `url`, `author` and
 `license` (when the source gives them, as Commons does), `at` (seconds into the source), `seconds` and

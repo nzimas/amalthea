@@ -91,11 +91,52 @@ bool readHarvestSidecar(const std::string &wav, HarvestSample &s) {
   return any;
 }
 
+std::string harvestLabelFolder(const std::string &label) {
+  std::string n;
+  for (char c : label) {
+    const unsigned char u = (unsigned char)c;
+    if (c == '/' || c == '\\' || c == ':' || c == '*' || c == '?' || c == '"' || c == '<' || c == '>' || c == '|' || u < 32) c = ' ';
+    n += char(std::toupper((unsigned char)c));
+  }
+  while (!n.empty() && (n.back() == ' ' || n.back() == '.')) n.pop_back();
+  while (!n.empty() && (n.front() == ' ' || n.front() == '.')) n.erase(0, 1);
+  return n.empty() ? "UNSORTED" : n;
+}
+
+int harvestSortArchive(const std::string &card) {
+  int moved = 0;
+  for (bool voices : {false, true}) {
+    const fs::path shelf = harvestShelfFolder(card, voices);
+    std::error_code ec;
+    std::vector<fs::path> loose;
+    for (auto &e : fs::directory_iterator(shelf, ec)) {
+      const std::string file = e.path().filename().string();
+      if (e.is_regular_file(ec) && file.size() > 4 && file.substr(file.size() - 4) == ".wav" && file[0] != '.' && archiveNumber(file, voices ? 'V' : 'M')) loose.push_back(e.path());
+    }
+    for (auto &wav : loose) {
+      HarvestSample s;
+      readHarvestSidecar(wav.string(), s);
+      const std::string file = wav.filename().string();
+      if (s.label.empty() && file.size() > 10) s.label = file.substr(6, file.size() - 10);   // "M0012 DRONE.wav"
+      const fs::path folder = shelf / harvestLabelFolder(s.label), to = folder / file;
+      fs::create_directories(folder, ec);
+      if (fs::exists(to, ec)) continue;
+      fs::rename(wav, to, ec);
+      if (ec) continue;
+      fs::rename(sidecarPath(wav.string()), sidecarPath(to.string()), ec);
+      ++moved;
+    }
+  }
+  return moved;
+}
+
 std::vector<HarvestSample> harvestLibrary(const std::string &card, bool voices) {
   std::vector<HarvestSample> out;
   std::error_code ec;
-  for (auto &e : fs::directory_iterator(harvestShelfFolder(card, voices), ec)) {
+  for (fs::recursive_directory_iterator it(harvestShelfFolder(card, voices), fs::directory_options::skip_permission_denied, ec), end; it != end && !ec; it.increment(ec)) {
+    const auto &e = *it;
     const std::string file = e.path().filename().string();
+    if (e.is_directory(ec) && file[0] == '.') { it.disable_recursion_pending(); continue; }
     if (file.size() < 5 || file.substr(file.size() - 4) != ".wav" || file[0] == '.') continue;
     HarvestSample s;
     const bool sidecar = readHarvestSidecar(e.path().string(), s);
@@ -185,6 +226,7 @@ bool Harvester::prepare(const Environment &env, std::string &error) {
   fs::create_directories(env.helperRoot + "/lib", ec);
   fs::create_directories(env.helperRoot + "/cache", ec);
   fs::create_directories(harvestFreshFolder(env.cardRoot), ec);
+  harvestSortArchive(env.cardRoot);   // samples kept before build 113 into their characters' folders
   // Unpacked copies a killed yt-dlp left behind.
   for (auto &e : fs::directory_iterator(env.helperRoot + "/tmp", ec))
     if (e.path().filename().string().rfind("_MEI", 0) == 0) fs::remove_all(e.path(), ec);
@@ -292,15 +334,17 @@ bool Harvester::keep(int tile, std::string &error) {
   if (tile < 0 || tile >= int(I.tiles.size()) || I.tiles[size_t(tile)].state != HarvestTile::Ready) return false;
   auto &s = I.tiles[size_t(tile)].sample;
   if (s.kept) return true;
-  const std::string shelf = harvestShelfFolder(I.env.cardRoot, s.voice);
+  // Into the folder of the CHARACTER (or TOPIC) it was harvested through; numbered across the shelf.
+  const std::string shelf = harvestShelfFolder(I.env.cardRoot, s.voice), folder = (fs::path(shelf) / harvestLabelFolder(s.label)).string();
   std::error_code ec;
-  fs::create_directories(shelf, ec);
+  fs::create_directories(folder, ec);
   int next = 1;
-  for (auto &e : fs::directory_iterator(shelf, ec)) next = std::max(next, archiveNumber(e.path().filename().string(), s.voice ? 'V' : 'M') + 1);
+  for (fs::recursive_directory_iterator it(shelf, fs::directory_options::skip_permission_denied, ec), end; it != end && !ec; it.increment(ec))
+    next = std::max(next, archiveNumber(it->path().filename().string(), s.voice ? 'V' : 'M') + 1);
   HarvestSample kept = s;
   kept.number = next;
   kept.kept = true;
-  kept.path = (fs::path(shelf) / (kept.name() + ".wav")).string();
+  kept.path = (fs::path(folder) / (kept.name() + ".wav")).string();
   if (std::rename(s.path.c_str(), kept.path.c_str())) { error = "CANNOT KEEP"; return false; }
   std::rename(sidecarPath(s.path).c_str(), sidecarPath(kept.path).c_str());
   s = kept;

@@ -92,20 +92,35 @@ would be a powered hub with the FM1 and the Outbox on it, which hasn't been trie
 
 SESSION SETTINGS gets a fifth tab, **OUTBOX**, shown only while an Outbox is streaming.
 
-- Each row is a source: the six tracks, the DELAY return, the REVERB return and the MIX.
+- Each row is a source: the six tracks and the MIX. (Until build 111 the DELAY and REVERB returns had
+  rows of their own; now every destination carries its own effects, below.)
 - Each row shows the eight outputs, with the ones it goes to lit and showing their level.
 - LEFT / RIGHT step the row's destination: OFF, one output 1–8 (left and right summed at -3 dB, so a
   centred source keeps its level), or a pair 1-2, 3-4, 5-6, 7-8.
-- The default sends the tracks to OUT 1–6 and both returns to 7-8, with the MIX off.
-- The routing is saved with the session as a line `outbox ...`. Older sessions load the default.
+- The default sends the tracks to OUT 1–6, with the MIX off: OUT 7-8 are free.
+- The routing is saved with the session as a line `outbox ...` (nine values; the two that routed the
+  returns are written 0 and ignored on loading). Older sessions load the default.
 - The bottom line shows the Outbox's OS, or its profile warning.
 
 Where each source is taken from:
 
 - **Tracks** are taken after their whole chain (grains, BODY, TONE, filter, LEVEL and PAN) at the
-  mix's level, before the COMPRESSOR, since that is a bus compressor.
-- **The returns** are the DELAY and REVERB as they join the mix.
-- **The MIX** is the finished stereo mix, compressed and limited.
+  mix's level.
+- **Every output carries the master effects** (build 112), with nothing run twice: one DELAY, one
+  REVERB and one COMPRESSOR serve the mix and all eight outputs.
+  - The COMPRESSOR's gain, worked out on the mix sample by sample, is applied to every track on its
+    way to its output, so each output is compressed exactly as its part of the mix is.
+  - The DELAY and REVERB return is shared out among the tracks, each getting the part its own sends
+    feed. A track with its sends at 0 carries no wet; two tracks sending alike share it evenly. The
+    shares always add up to the mix's own return.
+  - A track's part is held for as long as the effect's tail rings (from the DELAY's time and feedback,
+    the REVERB's decay), so after a track stops sending its tail stays on its output and fades there.
+  - Every output a track goes to gets its share, whatever the destination (one output or a pair).
+    No output is given to the returns themselves.
+  - Six tracks on six outputs, every send on, the whole of GRANOLA's audio with the eight outputs:
+    997 µs a block on the Brick (17 % of the 5.8 ms block, measured with the app running beside it);
+    on the Mac 49 µs, against 137 µs with an effect chain per output.
+- **The MIX** is the finished stereo mix with the master effects, compressed and limited.
 - The Brick's own jack keeps playing the full mix throughout.
 
 ## LIFEBLOOD inside GRANOLA: the second layer

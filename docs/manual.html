@@ -78,6 +78,7 @@
 <a href="#synth" class="sub">SYNTH</a>
 <a href="#mangler" class="sub">MANGLER</a>
 <a href="#key" class="sub">Key</a>
+<a href="#fade-in-and-fade-out" class="sub">Fade in and fade out</a>
 <a href="#snapshots-and-sessions" class="sub">Snapshots and sessions</a>
 <a href="#octave-shift-up-down" class="sub">Octave (Shift + up / down)</a>
 <a href="#mixer-func-bank" class="sub">Mixer (FUNC + Bank)</a>
@@ -410,7 +411,7 @@
 <tr><td>SOURCES (Shift + Bank)</td><td>Enter switches YOUTUBE, ARCHIVE, COMMONS, PODCASTS and RADIO on or off.</td></tr>
 <tr><td>LIBRARY (Bank)</td><td>F1 / F2 switch between the MUSIC and VOICES shelves. Play auditions. X deletes (YES / NO).</td></tr>
 </table>
-<p>Kept samples live in <code>AMALTHEA/SAMPLES/MUSIC</code> and <code>AMALTHEA/SAMPLES/VOICES</code> on the card, each with a <code>.txt</code> beside it saying where it came from. For YouTube, put yt-dlp's standalone <code>yt-dlp_linux_aarch64</code> at <code>AMALTHEA/HARVESTER/yt-dlp</code> on the card; without it HARVESTER uses the other sources.</p>
+<p>Kept samples live in <code>AMALTHEA/SAMPLES/MUSIC</code> and <code>AMALTHEA/SAMPLES/VOICES</code> on the card, in a folder named for the character (MUSIC) or topic (VOICES) they were harvested through, for example <code>MUSIC/DRONE/M0012 DRONE.wav</code>. Each has a <code>.txt</code> beside it saying where it came from. Samples kept by builds before 113 are moved into their folders the first time HARVESTER gets ready; WAVs you put on the card yourself stay where they are. For YouTube, put yt-dlp's standalone <code>yt-dlp_linux_aarch64</code> at <code>AMALTHEA/HARVESTER/yt-dlp</code> on the card; without it HARVESTER uses the other sources.</p>
 <h2 id="granola">GRANOLA</h2>
 <p>Six granular tracks, each a cloud of grains drawn from a sample on the card, with a BODY of strings tuned to the session's key. The waveform is the picture: its playhead, the grains as they start, and the lit stretch where they may start.</p>
 <h3 id="the-track-page">The track page</h3>
@@ -438,7 +439,16 @@
 <li><b>MATRIX:</b> destinations down, the four LFOs across. Move to a cell, Enter, then Left / Right set how far that LFO moves that destination (-100 to +100; Shift: by 25); Enter again stops. The destinations are the cloud's parameters, PAN, WIDTH, CUTOFF, RESONANCE and the DELAY and REVERB sends (never LEVEL or PITCH).</li>
 <li><b>The die</b> (top right, Up from the first row, then Enter; or hold X) rolls both tabs at once. A bar an LFO moves has a bright marker riding on it.</li>
 </ul></li>
-<li><b>B:</b> TRACK SETTINGS: SOURCE (SAMPLE or SYNTH, below), SAMPLE (or SYNTH), MODE (GRAINS or MANGLER, below; SAMPLE tracks only), TUNE (semitones), FINE (cents), PAN, WIDTH, RING (the strings' decay), FILTER (OFF, LOW PASS, HIGH PASS, BAND PASS, NOTCH) with its CUTOFF and RESONANCE, and the DELAY and REVERB sends. Enter on SAMPLE opens the picker: left / right change folder, up / down move through the samples, each heard as soon as the cursor rests on it; Enter keeps it. Any folder of WAV files under <code>AMALTHEA/SAMPLES</code> on the card is a folder here. A sample keeps its first 40 s.</li>
+<li><b>B:</b> TRACK SETTINGS, in four tabs. <b>Shift + F1 / F2</b> move between them; F1 / F2 alone still choose the track.
+<ul>
+<li><b>SOURCE:</b> SOURCE (SAMPLE or SYNTH, below), ENGINE (SYNTH tracks), SAMPLE (or SYNTH), MODE (GRAINS or MANGLER, below; SAMPLE tracks only), MIN LOOP (MANGLER).</li>
+<li><b>TONE:</b> TUNE (semitones), FINE (cents), RING (the strings' decay), FILTER (OFF, LOW PASS, HIGH PASS, BAND PASS, NOTCH) with its CUTOFF and RESONANCE.</li>
+<li><b>MIX:</b> PAN, WIDTH, and the DELAY and REVERB sends.</li>
+<li><b>FADE:</b> FADE IN and FADE OUT (below).</li>
+</ul></li>
+</ul>
+<p>Enter on SAMPLE opens the picker: left / right change folder, up / down move through the samples, each heard as soon as the cursor rests on it; Enter keeps it. Any folder of WAV files under <code>AMALTHEA/SAMPLES</code> on the card is a folder here, HARVESTER's characters and topics included. A sample keeps its first 40 s.</p>
+<ul>
 <li><b>Y:</b> LIFEBLOOD over the six tracks, as a plug-in (below).</li>
 </ul>
 <h3 id="synth">SYNTH</h3>
@@ -468,6 +478,9 @@
 <p>There is no tape in it: every change of pitch is sudden, never a slide. BODY, TONE and RING belong to the cloud and do nothing here; the filter, the sends, TUNE and FINE apply. On the LFO page, the first nine destinations become MANGLER's (POSITION to ECHO TIME). Snapshots and sessions keep the mangle.</p>
 <h3 id="key">Key</h3>
 <p>Every session has one ROOT and SCALE, set in SESSION SETTINGS. The SYNTH tracks are quantized to it. Samples are not analysed when they load: tune each one by ear with PITCH (and TUNE and FINE) to fit what the SYNTH tracks play. The strings and HARMONY only ever use the key's root, fifth, octaves and third, so they stay in key whatever the sample.</p>
+<h3 id="fade-in-and-fade-out">Fade in and fade out</h3>
+<p>TRACK SETTINGS' FADE tab sets how long a track takes to rise to its level when Play starts it (FADE IN) and to fall to silence when Play stops it (FADE OUT), from OFF to a minute (left / right a step, Shift four). Both follow a gentle curve, so material enters and leaves a performance smoothly. A fading track keeps playing until it is silent, and Play pressed mid-fade turns it round with no jump. At OFF a track starts and stops at once, as before. Sessions and snapshots keep both.</p>
+<img src="assets/screens/granola-settings-fade.png" width="1024" height="768" alt="TRACK SETTINGS' FADE tab: FADE IN and FADE OUT, each drawn as a ramp" loading="lazy">
 <h3 id="snapshots-and-sessions">Snapshots and sessions</h3>
 <p>As in the Tracker and LIFEBLOOD:</p>
 <ul>
@@ -482,21 +495,22 @@
 <h3 id="lifeblood-inside-granola">LIFEBLOOD inside GRANOLA</h3>
 <p>Y opens LIFEBLOOD with the six tracks as its inputs. Its controls are LIFEBLOOD's own; Bank opens its snapshots and Shift + Bank its settings. It has no USB input and no sessions of its own: it is saved with the GRANOLA session. Back returns to the field and then to the track, and the network keeps playing until you leave GRANOLA. The DELAY and REVERB follow the network.</p>
 <h3 id="elektron-outbox-8">Elektron Outbox 8</h3>
-<p>GRANOLA can play through an Elektron Outbox 8, putting its tracks and effects on eight separate outputs.</p>
+<p>GRANOLA can play through an Elektron Outbox 8, putting its tracks on eight separate outputs.</p>
 <ol>
 <li>Power the Outbox from its USB POWER port (a charger or a computer).</li>
 <li>Open GRANOLA with nothing plugged into the Brick's USB-C port. After three seconds the port turns host.</li>
 <li>Connect the Outbox's USB DATA port to the Brick. Its light turns blue and OUTBOX 8 CONNECTED appears.</li>
 </ol>
 <p>If the Outbox was plugged in first, unplug it and plug it in again. A computer plugged in while GRANOLA hosts the port gets it back after a few seconds. Leaving GRANOLA returns the port to the computer too.</p>
-<p><b>SESSION SETTINGS &gt; OUTBOX</b> (shown only while the Outbox is connected) is a grid: a row for each of the six tracks, the DELAY, the REVERB and the MIX, and a column for each output, lit where the row goes and showing its level. Left / Right step a row through OFF, one output (1 to 8) or a pair (1-2, 3-4, 5-6, 7-8). By default the tracks go to 1 to 6 and both effects to 7-8. The routing is saved with the session.</p>
+<p><b>SESSION SETTINGS &gt; OUTBOX</b> (shown only while the Outbox is connected) is a grid: a row for each of the six tracks and the MIX, and a column for each output, lit where the row goes and showing its level. Left / Right step a row through OFF, one output (1 to 8) or a pair (1-2, 3-4, 5-6, 7-8). By default the tracks go to 1 to 6, leaving 7-8 free. The routing is saved with the session.</p>
 <ul>
-<li>A track is taken after its whole chain (grains, BODY, filter, LEVEL and PAN), before the compressor.</li>
-<li>The DELAY and REVERB are their returns. The MIX is the finished mix, compressed and limited.</li>
+<li>A track is taken after its whole chain (grains, BODY, filter, LEVEL and PAN).</li>
+<li>Every output carries the master effects (build 112). Each track gets the compressor as the mix has it, and its share of the one DELAY and REVERB, set by its own sends: a track with its sends at 0 comes out dry, and a track's tail stays on its output after it stops. Nothing is run twice, so the Brick's load barely changes. The effects no longer have outputs of their own.</li>
+<li>The MIX is the finished mix, with the effects, compressed and limited.</li>
 <li>The Brick's own headphone jack keeps playing the whole mix.</li>
 <li>The Outbox's setup is read, never changed: the bottom line shows its OS, or a warning (for example OUT 7-8 ARE CV) to fix in Elektron's own setup page.</li>
 </ul>
-<img src="assets/screens/granola-settings-outbox.png" width="1024" height="768" alt="The OUTBOX tab: a row for each track, effect and the mix, a column for each output" loading="lazy">
+<img src="assets/screens/granola-settings-outbox.png" width="1024" height="768" alt="The OUTBOX tab: a row for each track and the mix, a column for each output" loading="lazy">
 <p>With LIFEBLOOD playing (not bypassed), its OUT becomes six lanes, one for each track's destination, and its field draws them as six ports on the right. A track passing straight through keeps its own lane; every other vessel into OUT is given a lane at random, drawn again whenever the network grows (X) or rewires (A). So the network's effects wander across the Outbox's outputs. Bypassed, each track plays its own output again.</p>
 <img src="assets/screens/granola-lifeblood-lanes.png" width="1024" height="768" alt="LIFEBLOOD inside GRANOLA with OUT split into six lanes" loading="lazy">
 <p>Standalone LIFEBLOOD and FX RACK don't offer the Outbox: they use the USB-C port for the FM-1.</p>
@@ -541,7 +555,7 @@
 </ul></div>
     </main>
     <footer>
-      <p>Amalthea build 111. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
+      <p>Amalthea build 113. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
         <a href="https://github.com/nzimas/amalthea/blob/main/LICENSE">GNU GPL v3</a>. Not affiliated with TRIMUI.</p>
       <form class="donate donate-foot" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_top">
         <input type="hidden" name="cmd" value="_xclick">

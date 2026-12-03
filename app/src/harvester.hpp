@@ -90,7 +90,13 @@ struct HarvestState {
 // ---- the archive
 std::string harvestFreshFolder(const std::string &cardRoot);       // <card>/AMALTHEA/HARVESTER/FRESH
 std::string harvestShelfFolder(const std::string &cardRoot, bool voices);   // <card>/AMALTHEA/SAMPLES/MUSIC|VOICES
-// Every kept sample on a shelf, newest first.
+// A kept sample lives in a folder named for the CHARACTER (MUSIC) or TOPIC (VOICES) it was harvested
+// through: <shelf>/<LABEL>/M0012 LABEL.wav, its sidecar beside it. The folder's name for a label.
+std::string harvestLabelFolder(const std::string &label);
+// Samples kept before build 113 sit loose on their shelf: each goes into its label's folder (its
+// sidecar with it; one put there by hand, with no archive number, stays). Returns how many moved.
+int harvestSortArchive(const std::string &cardRoot);
+// Every kept sample on a shelf (its folders included), newest first.
 std::vector<HarvestSample> harvestLibrary(const std::string &cardRoot, bool voices);
 bool readHarvestSidecar(const std::string &wav, HarvestSample &);
 

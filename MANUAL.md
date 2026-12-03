@@ -604,8 +604,10 @@ card's sample archive, the store GRANOLA's picker reads. It needs Wi-Fi and the 
 | SOURCES (Shift + Bank) | Enter switches YOUTUBE, ARCHIVE, COMMONS, PODCASTS and RADIO on or off. |
 | LIBRARY (Bank) | F1 / F2 switch between the MUSIC and VOICES shelves. Play auditions. X deletes (YES / NO). |
 
-Kept samples live in `AMALTHEA/SAMPLES/MUSIC` and `AMALTHEA/SAMPLES/VOICES` on the card, each with a `.txt`
-beside it saying where it came from. For YouTube, put yt-dlp's standalone `yt-dlp_linux_aarch64` at
+Kept samples live in `AMALTHEA/SAMPLES/MUSIC` and `AMALTHEA/SAMPLES/VOICES` on the card, in a folder named for
+the character (MUSIC) or topic (VOICES) they were harvested through, for example `MUSIC/DRONE/M0012 DRONE.wav`.
+Each has a `.txt` beside it saying where it came from. Samples kept by builds before 113 are moved into their
+folders the first time HARVESTER gets ready; WAVs you put on the card yourself stay where they are. For YouTube, put yt-dlp's standalone `yt-dlp_linux_aarch64` at
 `AMALTHEA/HARVESTER/yt-dlp` on the card; without it HARVESTER uses the other sources.
 
 ## GRANOLA
@@ -648,10 +650,15 @@ bar; SHAPE's also draws the grain's envelope as it morphs.
     parameters, PAN, WIDTH, CUTOFF, RESONANCE and the DELAY and REVERB sends (never LEVEL or PITCH).
   - **The die** (top right, Up from the first row, then Enter; or hold X) rolls both tabs at once.
   A bar an LFO moves has a bright marker riding on it.
-- **B:** TRACK SETTINGS: SOURCE (SAMPLE or SYNTH, below), SAMPLE (or SYNTH), MODE (GRAINS or MANGLER, below; SAMPLE tracks only), TUNE (semitones), FINE (cents), PAN, WIDTH, RING (the strings' decay),
-  FILTER (OFF, LOW PASS, HIGH PASS, BAND PASS, NOTCH) with its CUTOFF and RESONANCE, and the DELAY and REVERB sends. Enter on SAMPLE opens the picker: left / right change
-  folder, up / down move through the samples, each heard as soon as the cursor rests on it; Enter keeps it.
-  Any folder of WAV files under `AMALTHEA/SAMPLES` on the card is a folder here. A sample keeps its first 40 s.
+- **B:** TRACK SETTINGS, in four tabs. **Shift + F1 / F2** move between them; F1 / F2 alone still choose the track.
+  - **SOURCE:** SOURCE (SAMPLE or SYNTH, below), ENGINE (SYNTH tracks), SAMPLE (or SYNTH), MODE (GRAINS or MANGLER, below; SAMPLE tracks only), MIN LOOP (MANGLER).
+  - **TONE:** TUNE (semitones), FINE (cents), RING (the strings' decay), FILTER (OFF, LOW PASS, HIGH PASS, BAND PASS, NOTCH) with its CUTOFF and RESONANCE.
+  - **MIX:** PAN, WIDTH, and the DELAY and REVERB sends.
+  - **FADE:** FADE IN and FADE OUT (below).
+
+  Enter on SAMPLE opens the picker: left / right change folder, up / down move through the samples, each heard
+  as soon as the cursor rests on it; Enter keeps it. Any folder of WAV files under `AMALTHEA/SAMPLES` on the card
+  is a folder here, HARVESTER's characters and topics included. A sample keeps its first 40 s.
 - **Y:** LIFEBLOOD over the six tracks, as a plug-in (below).
 
 ### SYNTH
@@ -718,6 +725,16 @@ Every session has one ROOT and SCALE, set in SESSION SETTINGS. The SYNTH tracks 
 not analysed when they load: tune each one by ear with PITCH (and TUNE and FINE) to fit what the SYNTH tracks play. The strings and HARMONY only ever use the key's root, fifth, octaves and third, so they stay in key
 whatever the sample.
 
+### Fade in and fade out
+
+TRACK SETTINGS' FADE tab sets how long a track takes to rise to its level when Play starts it (FADE IN) and to fall
+to silence when Play stops it (FADE OUT), from OFF to a minute (left / right a step, Shift four). Both follow a
+gentle curve, so material enters and leaves a performance smoothly. A fading track keeps playing until it is
+silent, and Play pressed mid-fade turns it round with no jump. At OFF a track starts and stops at once, as before.
+Sessions and snapshots keep both.
+
+<img src="assets/screens/granola-settings-fade.png" width="1024" height="768" alt="TRACK SETTINGS' FADE tab: FADE IN and FADE OUT, each drawn as a ramp" loading="lazy">
+
 ### Snapshots and sessions
 
 As in the Tracker and LIFEBLOOD:
@@ -762,7 +779,7 @@ GRANOLA. The DELAY and REVERB follow the network.
 
 ### Elektron Outbox 8
 
-GRANOLA can play through an Elektron Outbox 8, putting its tracks and effects on eight separate outputs.
+GRANOLA can play through an Elektron Outbox 8, putting its tracks on eight separate outputs.
 
 1. Power the Outbox from its USB POWER port (a charger or a computer).
 2. Open GRANOLA with nothing plugged into the Brick's USB-C port. After three seconds the port turns host.
@@ -772,17 +789,21 @@ If the Outbox was plugged in first, unplug it and plug it in again. A computer p
 the port gets it back after a few seconds. Leaving GRANOLA returns the port to the computer too.
 
 **SESSION SETTINGS > OUTBOX** (shown only while the Outbox is connected) is a grid: a row for each of the six
-tracks, the DELAY, the REVERB and the MIX, and a column for each output, lit where the row goes and showing its
-level. Left / Right step a row through OFF, one output (1 to 8) or a pair (1-2, 3-4, 5-6, 7-8). By default the
-tracks go to 1 to 6 and both effects to 7-8. The routing is saved with the session.
+tracks and the MIX, and a column for each output, lit where the row goes and showing its level. Left / Right step
+a row through OFF, one output (1 to 8) or a pair (1-2, 3-4, 5-6, 7-8). By default the tracks go to 1 to 6, leaving
+7-8 free. The routing is saved with the session.
 
-- A track is taken after its whole chain (grains, BODY, filter, LEVEL and PAN), before the compressor.
-- The DELAY and REVERB are their returns. The MIX is the finished mix, compressed and limited.
+- A track is taken after its whole chain (grains, BODY, filter, LEVEL and PAN).
+- Every output carries the master effects (build 112). Each track gets the compressor as the mix has it, and its
+  share of the one DELAY and REVERB, set by its own sends: a track with its sends at 0 comes out dry, and a track's
+  tail stays on its output after it stops. Nothing is run twice, so the Brick's load barely changes. The effects
+  no longer have outputs of their own.
+- The MIX is the finished mix, with the effects, compressed and limited.
 - The Brick's own headphone jack keeps playing the whole mix.
 - The Outbox's setup is read, never changed: the bottom line shows its OS, or a warning (for example
   OUT 7-8 ARE CV) to fix in Elektron's own setup page.
 
-<img src="assets/screens/granola-settings-outbox.png" width="1024" height="768" alt="The OUTBOX tab: a row for each track, effect and the mix, a column for each output" loading="lazy">
+<img src="assets/screens/granola-settings-outbox.png" width="1024" height="768" alt="The OUTBOX tab: a row for each track and the mix, a column for each output" loading="lazy">
 
 With LIFEBLOOD playing (not bypassed), its OUT becomes six lanes, one for each track's destination, and its
 field draws them as six ports on the right. A track passing straight through keeps its own lane; every other

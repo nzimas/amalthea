@@ -885,13 +885,25 @@ int main(int argc, char **argv) {
     fs::path root=fs::path(card)/"AMALTHEA"/"SAMPLES";
     auto wav=[](const fs::path&p){auto e=p.extension().string();for(auto&ch:e)ch=char(std::toupper((unsigned char)ch));return e==".WAV";};
     auto upper=[](std::string n){for(auto&ch:n)ch=char(std::toupper((unsigned char)ch));return n;};
+    // A shelf for each folder that holds samples: the folder's own loose files under its name, then a
+    // shelf for each folder within (the HARVESTER's characters and topics), named for it.
     auto shelfOf=[&](const fs::path&dir,const std::string&name){
-      GranolaShelf shelf;shelf.name=name;
+      std::map<std::string,GranolaShelf> inner;GranolaShelf own;own.name=name;
       for(fs::recursive_directory_iterator it(dir,fs::directory_options::skip_permission_denied,ec),end;it!=end&&!ec;it.increment(ec)){
-        if(it->is_regular_file(ec)&&wav(it->path())&&it->path().filename().string()[0]!='.')shelf.entries.push_back({it->path().string(),upper(it->path().stem().string())});
+        const auto file=it->path().filename().string();
+        if(it->is_directory(ec)&&file[0]=='.'){it.disable_recursion_pending();continue;}
+        if(!it->is_regular_file(ec)||!wav(it->path())||file[0]=='.')continue;
+        GranolaEntry entry{it->path().string(),upper(it->path().stem().string())};
+        const auto parent=it->path().parent_path();
+        if(parent==dir){own.entries.push_back(entry);continue;}
+        auto rel=parent.lexically_relative(dir).generic_string();
+        auto&shelf=inner[rel];if(shelf.name.empty())shelf.name=upper(rel);
+        shelf.entries.push_back(entry);
       }
-      std::sort(shelf.entries.begin(),shelf.entries.end(),[](const GranolaEntry&a,const GranolaEntry&b){return a.name<b.name;});
-      if(!shelf.entries.empty())g.shelves.push_back(std::move(shelf));
+      auto byName=[](const GranolaEntry&a,const GranolaEntry&b){return a.name<b.name;};
+      std::sort(own.entries.begin(),own.entries.end(),byName);
+      if(!own.entries.empty())g.shelves.push_back(std::move(own));
+      for(auto&[rel,shelf]:inner){std::sort(shelf.entries.begin(),shelf.entries.end(),byName);g.shelves.push_back(std::move(shelf));}
     };
     std::vector<fs::path> dirs;GranolaShelf loose;loose.name="SAMPLES";
     for(fs::directory_iterator it(root,ec),end;it!=end&&!ec;it.increment(ec)){
@@ -931,10 +943,26 @@ int main(int argc, char **argv) {
     g.sessionState=scanGranola(granolaBankRoot);
     return ok;
   };
+  // A sample the session names that is no longer where it was (the HARVESTER's samples moved into their
+  // characters' folders in build 113): the file of the same name anywhere under SAMPLES.
+  // (The card is walked once, at the first such sample, for the whole load.)
+  auto granolaFind=[&](std::string&path,std::map<std::string,std::string>&index,bool&indexed){
+    namespace fs=std::filesystem;std::error_code ec;
+    if(path.empty()||fs::exists(path,ec))return;
+    if(!indexed){
+      indexed=true;std::string status,card=studioCardRoot(studioLocalCard,status);if(card.empty())return;
+      for(fs::recursive_directory_iterator it(fs::path(card)/"AMALTHEA"/"SAMPLES",fs::directory_options::skip_permission_denied,ec),end;it!=end&&!ec;it.increment(ec))
+        if(it->is_regular_file(ec))index.emplace(it->path().filename().string(),it->path().string());
+    }
+    auto at=index.find(fs::path(path).filename().string());if(at!=index.end())path=at->second;
+  };
   auto granolaLoadSession=[&](int slot){
     auto&g=*editor.granola;std::string why;
     LifebloodSession network;
     if(!loadGranola(g,network,granolaBankRoot,slot,why)){tell(why);return;}
+    {std::map<std::string,std::string> index;bool indexed=false;
+     for(auto&tr:g.track)granolaFind(tr.path,index,indexed);
+     for(int k=0;k<GranolaSnapshots;k++)if(g.stored[size_t(k)])for(auto&tr:g.snapshots[size_t(k)].track)granolaFind(tr.path,index,indexed);}
     // LIFEBLOOD: the session's network on the six tracks (a session without one starts it blank).
     if(network.network.inputs!=GranolaTracks){uint32_t seed=network.seed;lifebloodSetInputs(network.network,GranolaTracks,0x3f,seed);network.seed=seed;}
     network.network.generation=++editor.lbGeneration;
@@ -1099,6 +1127,7 @@ int main(int argc, char **argv) {
     case HarvestState::StopAudition:harvestStopAudition();break;
     case HarvestState::Library:
       harvestStopAudition();
+      if(harvestCheck()||!harvestCard.empty())harvestSortArchive(harvestCard);
       h.library=harvestCheck()||!harvestCard.empty()?harvestLibrary(harvestCard,h.shelf==1):std::vector<HarvestSample>{};
       h.libraryItem=std::clamp(h.libraryItem,0,std::max(0,int(h.library.size())-1));uiDirty=true;break;
     case HarvestState::Delete:
@@ -1106,6 +1135,8 @@ int main(int argc, char **argv) {
         harvestStopAudition();
         const auto path=h.library[size_t(h.libraryItem)].path;
         std::remove(path.c_str());std::remove((path.substr(0,path.size()-4)+".txt").c_str());
+        {std::error_code ec;auto folder=std::filesystem::path(path).parent_path();   // a character's folder left empty goes too
+         if(folder!=std::filesystem::path(harvestShelfFolder(harvestCard,h.shelf==1))&&std::filesystem::is_empty(folder,ec)&&!ec)std::filesystem::remove(folder,ec);}
         h.library=harvestLibrary(harvestCard,h.shelf==1);
         h.libraryItem=std::clamp(h.libraryItem,0,std::max(0,int(h.library.size())-1));uiDirty=true;
       }

@@ -7,6 +7,7 @@
 #include "granola_dsp.hpp"
 #include "lifeblood.hpp"
 #include "outbox.hpp"
+#include <chrono>
 #include "usb_audio_out.hpp"
 #include <cmath>
 #include <cstdio>
@@ -180,14 +181,70 @@ int main() {
     a.report(st);
     check(st.outboxMeter[2] > .01f && st.outboxMeter[0] == 0, "meters follow the outputs");
   }
+  // ---- every output carries the master effects, its share of them set by the sends of the tracks there
+  {
+    GranolaAudio a;a.activate(true);
+    GranolaState st;
+    std::vector<float> tone(44100 * 3 * 2);
+    for (size_t i = 0; i < tone.size() / 2; ++i) tone[i * 2] = tone[i * 2 + 1] = float(.5 * std::sin(2 * Pi * 330 * double(i) / 44100));
+    std::array<std::shared_ptr<const GranolaSample>, GranolaTracks> samples{};samples[0] = samples[1] = granolaFromFrames(tone, 44100, "T");
+    st.track[0].playing = st.track[1].playing = true;
+    st.track[0].reverb = .9f;st.track[0].delay = 0;   // track 1: a full REVERB send, on OUT 3
+    st.track[1].reverb = 0;st.track[1].delay = 0;     // track 2: dry, on OUT 1-2
+    st.track[2].playing = true;st.track[2].reverb = .3f;st.track[2].delay = 0;samples[2] = samples[0];   // track 3: a little, on OUT 5
+    st.fx.reverbDecay = 90;
+    st.outbox = granolaOutboxDefault();st.outbox[0] = 3;st.outbox[1] = 9;
+    st.outbox[2] = 5;
+    for (int k = 3; k < GranolaTracks; ++k) st.outbox[size_t(k)] = 0;
+    check(st.outbox[GoDelay] == 0 && st.outbox[GoReverb] == 0 && st.outbox[GoMix] == 0, "no output is given to the returns");
+    a.submit(st, samples);
+    std::vector<float> out(512), out8(256 * 8);std::array<double, 8> on{}, tail{};
+    for (int b = 0; b < 344; ++b) {   // two seconds playing
+      a.render(out.data(), 256, out8.data());
+      for (int i = 0; i < 256; ++i) for (int c = 0; c < 8; ++c) on[size_t(c)] += double(out8[size_t(i * 8 + c)]) * out8[size_t(i * 8 + c)];
+    }
+    st.playAll(false);a.submit(st, samples);
+    for (int b = 0; b < 172; ++b) {   // one second stopped: from 0.4 s on, only effect tails are left
+      a.render(out.data(), 256, out8.data());
+      if (b < 69) continue;
+      for (int i = 0; i < 256; ++i) for (int c = 0; c < 8; ++c) tail[size_t(c)] += double(out8[size_t(i * 8 + c)]) * out8[size_t(i * 8 + c)];
+    }
+    fprintf(stderr, "outputs' share of the effects: OUT 3 tail %.2f, OUT 5 tail %.2f, OUT 1 tail %.6f\n", tail[2], tail[4], tail[0]);
+    check(tail[4] > .01 && tail[2] > tail[4] * 4, "OUT 5 has a smaller share: its track sends less");
+    check(on[2] > 1 && on[0] > 1 && on[1] > 1, "both tracks reach their outputs");
+    check(tail[2] > .05, "OUT 3 carries track 1's REVERB tail");
+    check(tail[0] < 1e-4 && tail[1] < 1e-4, "OUT 1-2 has no tail: track 2 sends nothing");
+    check(on[6] == 0 && on[7] == 0 && tail[6] == 0 && tail[7] == 0, "no output of its own for the returns");
+  }
+  // ---- six destinations, every send on: the cost of a block
+  {
+    GranolaAudio a;a.activate(true);
+    GranolaState st;st.playAll(true);
+    std::vector<float> tone(44100 * 3 * 2);
+    for (size_t i = 0; i < tone.size() / 2; ++i) tone[i * 2] = tone[i * 2 + 1] = float(.5 * std::sin(2 * Pi * 220 * double(i) / 44100));
+    std::array<std::shared_ptr<const GranolaSample>, GranolaTracks> samples{};
+    for (auto &x : samples) x = granolaFromFrames(tone, 44100, "T");
+    for (int k = 0; k < GranolaTracks; ++k) { st.track[size_t(k)].delay = .5f; st.track[size_t(k)].reverb = .5f; st.outbox[size_t(k)] = uint8_t(k + 1); }
+    st.outbox[GoMix] = 12;
+    a.submit(st, samples);
+    std::vector<float> out(512), out8(256 * 8);
+    for (int b = 0; b < 20; ++b) a.render(out.data(), 256, out8.data());
+    auto t0 = std::chrono::steady_clock::now();
+    const int blocks = 200;
+    for (int b = 0; b < blocks; ++b) a.render(out.data(), 256, out8.data());
+    const double us = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t0).count() / blocks;
+    fprintf(stderr, "six destinations sharing the effects: %.0f us a block (the block lasts 5805 us)\n", us);
+    for (float v : out8) check(std::isfinite(v), "finite");
+  }
   // ---- the OUTBOX tab: there only while an Outbox is connected; routing saved with the session
   {
     GranolaState g;
     check(granolaSettingsTabCount(g) == GtOutbox, "no OUTBOX tab without an Outbox");
     g.outboxPresent = true;
     check(granolaSettingsTabCount(g) == GranolaSettingsTabs && std::string(granolaSettingsTabName(GtOutbox)) == "OUTBOX", "the OUTBOX tab appears");
-    check(granolaSettingsValue(g, GtOutbox, GoDelay) == "7-8" && granolaSettingsValue(g, GtOutbox, 0) == "1" && granolaSettingsValue(g, GtOutbox, GoMix) == "OFF", "default routing");
-    granolaSettingsStep(g, GtOutbox, GoMix, -1, false);
+    check(granolaSettingsFields(GtOutbox) == 7 && std::string(granolaSettingsFieldName(GtOutbox, 6)) == "MIX", "six tracks and the MIX: no rows for the returns");
+    check(granolaSettingsValue(g, GtOutbox, 0) == "1" && granolaSettingsValue(g, GtOutbox, 5) == "6" && granolaSettingsValue(g, GtOutbox, 6) == "OFF", "default routing");
+    granolaSettingsStep(g, GtOutbox, 6, -1, false);
     check(g.outbox[GoMix] == 12, "LEFT from OFF wraps to 7-8");
     auto root = (std::filesystem::temp_directory_path() / "outbox-granola").string();
     std::filesystem::create_directories(root);

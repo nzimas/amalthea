@@ -116,7 +116,7 @@ void granolaRecallSnapshot(GranolaState &g, int slot, LifebloodSession *network)
       const bool load = !s.synth && !t.synth && s.path != t.path;
       static_cast<GranolaSound &>(t) = s;
       t.path = s.path; t.name = s.name; t.synth = s.synth; t.mangler = s.mangler; t.octave = s.octave; t.minLoop = s.minLoop;
-      t.syn = s.syn; t.mute = s.mute; t.solo = s.solo;
+      t.syn = s.syn; t.mute = s.mute; t.solo = s.solo; t.fadeIn = s.fadeIn; t.fadeOut = s.fadeOut;
       if (render) ++t.synthSerial;
       if (load) ++g.reload[size_t(k)];
     }
@@ -149,6 +149,7 @@ bool saveGranola(const GranolaState &g, const LifebloodSession &network, const s
       if (tr.mangler) o << "mode " << t << " 1\n";
       if (tr.octave) o << "octave " << t << ' ' << tr.octave << '\n';   // (older builds pass the line over)
       if (tr.minLoop != GranolaMinLoopDefault) o << "minloop " << t << ' ' << tr.minLoop << '\n';   // MANGLER's MIN LOOP (older builds pass the line over)
+      if (tr.fadeIn || tr.fadeOut) o << "fade " << t << ' ' << tr.fadeIn << ' ' << tr.fadeOut << '\n';   // FADE IN / OUT (older builds pass the line over)
       if (tr.mute || tr.solo) o << "mix " << t << ' ' << int(tr.mute) << ' ' << int(tr.solo) << '\n';   // (older builds pass the line over)   // MANGLER (kept while the track plays a SYNTH)
       o << "sample " << t << ' ' << tr.path << '\n';
     }
@@ -163,7 +164,7 @@ bool saveGranola(const GranolaState &g, const LifebloodSession &network, const s
       o << "snapoutbox " << k;for (auto d : n.outbox) o << ' ' << int(d);o << '\n';
       for (int t = 0; t < GranolaTracks; ++t) {
         const auto &tr = n.track[size_t(t)];
-        o << "snaptrack " << k << ' ' << t << ' ' << int(tr.synth) << ' ' << int(tr.mangler) << ' ' << tr.octave << ' ' << tr.minLoop << ' ' << int(tr.mute) << ' ' << int(tr.solo) << '\n';
+        o << "snaptrack " << k << ' ' << t << ' ' << int(tr.synth) << ' ' << int(tr.mangler) << ' ' << tr.octave << ' ' << tr.minLoop << ' ' << int(tr.mute) << ' ' << int(tr.solo) << ' ' << tr.fadeIn << ' ' << tr.fadeOut << '\n';   // (the fades: build 112)
         if (tr.syn.seed) { o << "snapsynth " << k << ' ' << t << ' ';writeSynth(o, tr.syn);o << '\n'; }
         o << "snapsample " << k << ' ' << t << ' ' << tr.path << '\n';
       }
@@ -191,11 +192,12 @@ bool loadGranola(GranolaState &g, LifebloodSession &network, const std::string &
     if (word == "end") { ended = true; break; }
     if (word == "key") { int set = 0; l >> r.root >> r.scale >> set; r.root = ((r.root % 12) + 12) % 12; r.scale = std::clamp(r.scale, 0, Scales - 1); r.keySet = set; }
     else if (word == "lifeblood") { int on = 0; l >> on; r.lifeblood = on; }
-    else if (word == "outbox") { for (auto &d : r.outbox) { int v = 0; if (l >> v) d = uint8_t(std::clamp(v, 0, OutboxDestinations - 1)); } }
+    else if (word == "outbox") { for (auto &d : r.outbox) { int v = 0; if (l >> v) d = uint8_t(std::clamp(v, 0, OutboxDestinations - 1)); } r.outbox[GoDelay] = r.outbox[GoReverb] = 0; }   // (the returns' own outputs: gone in build 112)
     else if (word == "tempo") {}
     else if (word == "mangler") { int m = GranolaMinLoopDefault; if (l >> m) for (auto &tk : r.track) tk.minLoop = std::clamp(m, 0, GranolaMinLoopSteps - 1); }   // builds 106-107: one for the session
     else if (word == "octave") { int t = -1, v = 0; l >> t >> v; if (t < 0 || t >= GranolaTracks) { error = "DAMAGED SESSION"; return false; } r.track[size_t(t)].octave = std::clamp(v, -GranolaOctaves, GranolaOctaves); }
     else if (word == "minloop") { int t = -1, m = GranolaMinLoopDefault; l >> t >> m; if (t < 0 || t >= GranolaTracks) { error = "DAMAGED SESSION"; return false; } r.track[size_t(t)].minLoop = std::clamp(m, 0, GranolaMinLoopSteps - 1); }
+    else if (word == "fade") { int t = -1, i = 0, f = 0; l >> t >> i >> f; if (t < 0 || t >= GranolaTracks) { error = "DAMAGED SESSION"; return false; } r.track[size_t(t)].fadeIn = std::clamp(i, 0, GranolaFadeSteps - 1); r.track[size_t(t)].fadeOut = std::clamp(f, 0, GranolaFadeSteps - 1); }
     else if (word == "mix") { int t = -1, m = 0, s = 0; l >> t >> m >> s; if (t < 0 || t >= GranolaTracks) { error = "DAMAGED SESSION"; return false; } r.track[size_t(t)].mute = m == 1; r.track[size_t(t)].solo = s == 1; }
     else if (word == "mode") { int t = -1, m = 0; l >> t >> m; if (t < 0 || t >= GranolaTracks) { error = "DAMAGED SESSION"; return false; } r.track[size_t(t)].mangler = m == 1; }   // (build 95's session tempo: each SYNTH recipe has its own now)
     else if (word == "synth") {
@@ -219,10 +221,11 @@ bool loadGranola(GranolaState &g, LifebloodSession &network, const std::string &
       auto track = [&]() -> GranolaTrackState * { int t = -1; l >> t; return t < 0 || t >= GranolaTracks ? nullptr : &n.track[size_t(t)]; };
       if (word == "snapkey") { int set = 0, on = 0; l >> n.root >> n.scale >> set >> on; n.root = ((n.root % 12) + 12) % 12; n.scale = std::clamp(n.scale, 0, Scales - 1); n.keySet = set; n.lifeblood = on; n.whole = true; }
       else if (word == "snapfx") readFx(l, n.fx);
-      else if (word == "snapoutbox") { for (auto &d : n.outbox) { int v = 0; if (l >> v) d = uint8_t(std::clamp(v, 0, OutboxDestinations - 1)); } }
+      else if (word == "snapoutbox") { for (auto &d : n.outbox) { int v = 0; if (l >> v) d = uint8_t(std::clamp(v, 0, OutboxDestinations - 1)); } n.outbox[GoDelay] = n.outbox[GoReverb] = 0; }
       else if (word == "snaptrack") { auto *tr = track(); int sy = 0, mg = 0, oc = 0, ml = GranolaMinLoopDefault, mu = 0, so = 0; l >> sy >> mg >> oc >> ml >> mu >> so;
         if (!tr || !l) { error = "DAMAGED SESSION"; return false; }
-        tr->synth = sy == 1; tr->mangler = mg == 1; tr->octave = std::clamp(oc, -GranolaOctaves, GranolaOctaves); tr->minLoop = std::clamp(ml, 0, GranolaMinLoopSteps - 1); tr->mute = mu == 1; tr->solo = so == 1; }
+        tr->synth = sy == 1; tr->mangler = mg == 1; tr->octave = std::clamp(oc, -GranolaOctaves, GranolaOctaves); tr->minLoop = std::clamp(ml, 0, GranolaMinLoopSteps - 1); tr->mute = mu == 1; tr->solo = so == 1;
+        int fi = 0, fo = 0; if (l >> fi >> fo) { tr->fadeIn = std::clamp(fi, 0, GranolaFadeSteps - 1); tr->fadeOut = std::clamp(fo, 0, GranolaFadeSteps - 1); } }
       else if (word == "snapsynth") { auto *tr = track(); if (!tr || !readSynth(l, tr->syn)) { error = "DAMAGED SESSION"; return false; } }
       else if (word == "snapsample") { auto *tr = track(); if (!tr) { error = "DAMAGED SESSION"; return false; } tr->path = restOf(l); }
       else if (word == "snapnet") { std::string text; l >> text; LifebloodState st; if (!lifebloodStateFromText(text, st)) { error = "DAMAGED SESSION"; return false; } n.network = std::make_shared<const LifebloodState>(std::move(st)); }

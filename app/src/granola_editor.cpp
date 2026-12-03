@@ -88,6 +88,18 @@ void Editor::granolaAction(Action a) {
     page = Page::LifebloodField; lbVertex = LifebloodTrackBase;
     return;
   }
+  // TRACK SETTINGS' tabs: SHIFT + F1 / F2 (F1 / F2 alone still choose the track).
+  if (shift && page == Page::GranolaSettings && (a == Action::PrevTrack || a == Action::NextTrack)) {
+    int tab = granolaSettingTab(g.setting);
+    std::array<int, GranolaSettings> rows{};
+    for (int i = 0; i < GranolaTrackTabs; ++i) {   // (a tab with no rows for this track is passed over)
+      tab = (tab + (a == Action::NextTrack ? 1 : GranolaTrackTabs - 1)) % GranolaTrackTabs;
+      if (granolaSettingRows(t, tab, rows) > 0) break;
+    }
+    g.setting = rows[0];
+    revision++;
+    return;
+  }
   if ((a == Action::PrevTrack || a == Action::NextTrack) && page != Page::GranolaSessionSettings && page != Page::GranolaLfo) {
     if (page == Page::GranolaPicker || page == Page::GranolaSnapshots || page == Page::GranolaSessions) return;
     g.selected = (g.selected + (a == Action::NextTrack ? 1 : GranolaTracks - 1)) % GranolaTracks;
@@ -260,8 +272,8 @@ void Editor::granolaAction(Action a) {
   }
   if (page == Page::GranolaSettings) {
     if (a == Action::Cancel) { toTrack(); return; }
-    std::array<int, GranolaSettings> rows{};const int count = granolaSettingRows(t, rows);
-    if (a == Action::Up || a == Action::Down) {   // the track's own rows (a SYNTH track has no MODE; MANGLER its ranges)
+    std::array<int, GranolaSettings> rows{};const int count = granolaSettingRows(t, granolaSettingTab(g.setting), rows);
+    if (a == Action::Up || a == Action::Down) {   // the tab's rows for this track (a SYNTH track has no MODE; MANGLER its ranges)
       int at = int(std::find(rows.begin(), rows.begin() + count, g.setting) - rows.begin());
       if (at >= count) at = 0;
       g.setting = rows[size_t((at + (a == Action::Down ? 1 : count - 1)) % count)];
@@ -336,6 +348,8 @@ void Editor::granolaAction(Action a) {
     case GsReverb: t.reverb = std::clamp(t.reverb + d * .01f * big, 0.f, 1.f); say("REVERB SEND", percent(t.reverb)); break;
     case GsMinLoop: t.minLoop = std::clamp(t.minLoop + d * (shift ? 4 : 1), 0, GranolaMinLoopSteps - 1);
       say("MIN LOOP", std::to_string(int(std::lround(granolaMinLoopSeconds(t.minLoop) * 1000))) + " MS"); break;
+    case GsFadeIn: t.fadeIn = std::clamp(t.fadeIn + d * (shift ? 4 : 1), 0, GranolaFadeSteps - 1); say("FADE IN", granolaFadeText(t.fadeIn)); break;
+    case GsFadeOut: t.fadeOut = std::clamp(t.fadeOut + d * (shift ? 4 : 1), 0, GranolaFadeSteps - 1); say("FADE OUT", granolaFadeText(t.fadeOut)); break;
     }
     changed();
     return;

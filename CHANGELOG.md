@@ -1,3 +1,35 @@
+## Build 113 — HARVESTER: kept samples in their characters' folders
+
+- A kept sample now goes into a folder named for the CHARACTER (MUSIC) or TOPIC (VOICES) it was
+  harvested through: `SAMPLES/MUSIC/DRONE/M0012 DRONE.wav`, its sidecar beside it. Numbers still run
+  across the whole shelf.
+- Samples kept by older builds are moved into their folders (with their sidecars) when the HARVESTER
+  gets ready and when its LIBRARY opens. WAVs put there by hand stay where they are. The LIBRARY lists
+  every folder; deleting a folder's last sample removes the folder.
+- GRANOLA's picker has a shelf for each folder: MUSIC's and VOICES' loose samples, then one per
+  character and topic.
+- A GRANOLA session that names a sample where it used to be finds it by its file name anywhere under
+  `AMALTHEA/SAMPLES` (the session file is left as it is).
+
+## Build 112 — GRANOLA: track settings in tabs, FADE IN / OUT; every OUTBOX 8 output carries the master effects
+
+- TRACK SETTINGS is in four tabs: SOURCE (SOURCE, ENGINE, SAMPLE or SYNTH, MODE, MIN LOOP), TONE (TUNE,
+  FINE, RING, FILTER, CUTOFF, RESONANCE), MIX (PAN, WIDTH, the DELAY and REVERB sends) and FADE. SHIFT +
+  F1 / F2 move between them; F1 / F2 alone still choose the track. UP / DOWN stay within the tab.
+- FADE IN and FADE OUT, per track: how long the track takes to rise when PLAY starts it and to fall when
+  PLAY stops it, from OFF to a minute, on a curve. A fading track keeps playing until silent; PLAY
+  mid-fade turns it round with no jump. OFF keeps the old immediate start and stop. Sessions and
+  snapshots keep them (older builds pass the new values over).
+- With an Outbox 8, every output now carries the master DELAY, REVERB and COMPRESSOR, with nothing
+  run twice. Each track takes the COMPRESSOR's gain as the mix had it, and the one DELAY and REVERB
+  return is shared among the tracks by their sends: a track with its sends at 0 comes out dry, and a
+  track's tail stays on its output, fading as the effect's tail does. The shares add up to the mix's
+  own return.
+- The DELAY and REVERB returns no longer have outputs of their own: the OUTBOX tab has seven rows, the
+  six tracks and the MIX, each still to any output or pair. The default leaves OUT 7-8 free. Sessions
+  that sent the returns somewhere load without those two routes.
+- The Brick's own jack plays the full mix with the master effects, as before.
+
 ## Builds 109–111 — GRANOLA: RINGS as a SYNTH engine; OCTAVE; whole-machine snapshots
 
 - SHIFT + UP / DOWN on the track page moves the track an octave up or down (−3 .. +3), as in the

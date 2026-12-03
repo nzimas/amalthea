@@ -12,6 +12,8 @@
 #include <cstdlib>
 #include <string>
 #include <vector>
+#include <filesystem>
+#include <fstream>
 using namespace amalthea::harvest;
 namespace amalthea { int harvestSettingsRows(const HarvestSettings &); }
 static void check(bool b, const char *m) { if (!b) { fprintf(stderr, "FAIL: %s\n", m); exit(1); } }
@@ -435,6 +437,31 @@ int main() {
     e.page = Page::HarvestGrid; e.leaveAppliance();
     check(e.page == Page::Appliances && e.wifi.enabled && e.wifi.ssid == "home" && e.wifi.passphrase == "secret", "Wi-Fi stays on, network remembered");
     check(e.wifiJoins == 3 && e.update.accepted == 2 && e.auditionSerial == 9, "no join, forget, update or audition is triggered");
+  }
+  // The archive: kept samples in their CHARACTER's (MUSIC) or TOPIC's (VOICES) folder; loose ones of
+  // older builds sorted into theirs, with their sidecars; a hand-placed WAV stays; the library sees all.
+  {
+    namespace fs = std::filesystem;
+    const auto card = (fs::temp_directory_path() / "harvest-archive-test").string();
+    fs::remove_all(card);
+    const fs::path music = amalthea::harvestShelfFolder(card, false), voices = amalthea::harvestShelfFolder(card, true);
+    fs::create_directories(music);fs::create_directories(voices);
+    std::vector<float> st(4410 * 2, .1f);std::string err;
+    auto put = [&](const fs::path &wav, const char *label) { check(writeWav24(wav.string(), st, err), "a WAV is written"); if (label) { std::ofstream(wav.string().substr(0, wav.string().size() - 4) + ".txt") << "mode=MUSIC\nlabel=" << label << "\nseconds=0.1\n"; } };
+    put(music / "M0001 DRONE.wav", "DRONE");
+    put(music / "M0002 LO FI.wav", nullptr);            // no sidecar: the label from its name
+    put(music / "M0003 DRONE.wav", "DRONE");
+    put(music / "my loop.wav", nullptr);                // put there by hand
+    put(voices / "V0001 POLITICS.wav", "POLITICS");
+    check(amalthea::harvestLabelFolder("lo-fi / dusty") == "LO-FI   DUSTY" && amalthea::harvestLabelFolder(" ") == "UNSORTED", "a label's folder name");
+    check(amalthea::harvestSortArchive(card) == 4, "four older samples sorted");
+    check(fs::exists(music / "DRONE" / "M0001 DRONE.wav") && fs::exists(music / "DRONE" / "M0001 DRONE.txt") && fs::exists(music / "DRONE" / "M0003 DRONE.wav"), "into their CHARACTER's folder, with their sidecars");
+    check(fs::exists(music / "LO FI" / "M0002 LO FI.wav") && fs::exists(voices / "POLITICS" / "V0001 POLITICS.wav"), "a name's label, and VOICES by TOPIC");
+    check(fs::exists(music / "my loop.wav"), "a WAV put there by hand stays");
+    check(amalthea::harvestSortArchive(card) == 0, "sorted once");
+    auto lib = amalthea::harvestLibrary(card, false);
+    check(lib.size() == 4 && lib[0].number == 3 && lib[0].label == "DRONE" && lib[1].number == 2 && lib[1].label == "LO FI", "the library sees the folders, newest first");
+    fs::remove_all(card);
   }
   printf("harvest tests passed\n");
   return 0;

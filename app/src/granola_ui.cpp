@@ -129,13 +129,13 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
     // OUTBOX: a source a row, the eight outputs across; where it goes is lit, with its level.
     if (g.settingsTab == GtOutbox) {
       const int rowH = 68, cellW = 88, x0 = 268;
-      for (int f = 0; f < GranolaOutboxSources; ++f) {
+      for (int f = 0; f < GranolaOutboxRows; ++f) {
         const int y = 108 + f * rowH;
         const bool on = g.settingsField == f;
         box(24, y, 976, rowH - 6, on ? 0x2a2214 : panel);
         if (on) frame(24, y, 976, rowH - 6, 4, accent);
         text(44, y + 12, 210, granolaSettingsFieldName(GtOutbox, f), 38, on ? accent : f < GranolaTracks ? bright : dim);
-        const int dest = g.outbox[size_t(f)];
+        const int dest = g.outbox[size_t(granolaOutboxSourceOfRow(f))];
         const uint8_t mask = outboxDestinationMask(dest);
         for (int o = 0; o < OutboxOutputs; ++o) {
           const int x = x0 + o * (cellW + 4);
@@ -299,15 +299,22 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
   if (e.page == Page::GranolaSettings) {
     tabs(14);
     auto percent = [](float v) { return std::to_string(int(std::lround(v * 100))) + "%"; };
-    std::array<int, GranolaSettings> rows{};const int count = granolaSettingRows(t, rows);
+    // The tabs (SHIFT + F1 / F2), under the tracks'.
+    const int tab = granolaSettingTab(g.setting), tabW = 976 / GranolaTrackTabs;
+    for (int k = 0; k < GranolaTrackTabs; ++k) {
+      const bool here = k == tab;
+      box(24 + k * tabW, 102, tabW - 6, 60, here ? accent : panel);
+      centre(24 + k * tabW, 110, tabW - 6, granolaTrackTabName(k), 38, here ? ink : dim);
+    }
+    std::array<int, GranolaSettings> rows{};const int count = granolaSettingRows(t, tab, rows);
     for (int i = 0; i < count; ++i) {
-      const int r = rows[size_t(i)], y = 100 + i * 51;
+      const int r = rows[size_t(i)], y = 176 + i * 98;
       const bool on = g.setting == r;
       // Shown quiet: the filter's settings with the filter off.
       const bool filterOff = (r == GsCutoff || r == GsResonance) && t.filter == GfOff;
-      box(24, y, 976, 47, on ? 0x2a2214 : panel);
-      if (on) frame(24, y, 976, 47, 5, accent);
-      text(52, y + 6, 300, r == GsSample && t.synth ? "SYNTH" : granolaSettingName(r), 32, on ? accent : filterOff ? line : dim);
+      box(24, y, 976, 90, on ? 0x2a2214 : panel);
+      if (on) frame(24, y, 976, 90, 5, accent);
+      text(52, y + 22, 300, r == GsSample && t.synth ? "SYNTH" : granolaSettingName(r), 40, on ? accent : filterOff ? line : dim);
       std::string value;
       switch (r) {
       case GsSource: value = t.synth ? "SYNTH" : "SAMPLE"; break;
@@ -325,15 +332,30 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
       case GsDelay: value = percent(t.delay); break;
       case GsReverb: value = percent(t.reverb); break;
       case GsMinLoop: value = std::to_string(int(std::lround(granolaMinLoopSeconds(t.minLoop) * 1000))) + " MS"; break;
+      case GsFadeIn: value = granolaFadeText(t.fadeIn); break;
+      case GsFadeOut: value = granolaFadeText(t.fadeOut); break;
       }
-      if (r == GsSource || r == GsEngine || r == GsSample || r == GsMode || r == GsTune || r == GsFine || r == GsFilter) text(360, y + 4, 620, value, 38, on ? bright : filterOff ? line : dim);
+      if (r == GsSource || r == GsEngine || r == GsSample || r == GsMode || r == GsTune || r == GsFine || r == GsFilter) text(360, y + 18, 620, value, 48, on ? bright : filterOff ? line : dim);
       else {   // a bar, and its number
-        const float v = r == GsPan ? (t.pan + 1) / 2 : r == GsWidth ? t.width : r == GsRing ? t.ring : r == GsCutoff ? t.cutoff : r == GsResonance ? t.resonance : r == GsDelay ? t.delay : r == GsMinLoop ? float(t.minLoop) / (GranolaMinLoopSteps - 1) : t.reverb;
+        const float v = r == GsPan ? (t.pan + 1) / 2 : r == GsWidth ? t.width : r == GsRing ? t.ring : r == GsCutoff ? t.cutoff : r == GsResonance ? t.resonance : r == GsDelay ? t.delay : r == GsMinLoop ? float(t.minLoop) / (GranolaMinLoopSteps - 1)
+                      : r == GsFadeIn ? float(t.fadeIn) / (GranolaFadeSteps - 1) : r == GsFadeOut ? float(t.fadeOut) / (GranolaFadeSteps - 1) : t.reverb;
         const uint32_t fill = on ? accent : filterOff ? line : dim;
-        box(360, y + 17, 440, 14, line);
-        if (r == GsPan) box(360 + 220 + std::min(0.f, (v - .5f) * 440), y + 13, std::max(6.f, std::fabs(v - .5f) * 440), 22, fill);
-        else box(360, y + 13, std::max(6.f, 440 * v), 22, filterOff && !on ? 0x3a3428 : fill);
-        text(830, y + 6, 160, value, 32, on ? bright : filterOff ? line : dim);
+        if (r == GsFadeIn || r == GsFadeOut) {   // the fade's shape: a ramp as long as it lasts
+          const int x0 = 360, w = 440, h = 60, base = y + 75;
+          box(x0, base, w, 2, line);
+          const int len = std::max(4, int(w * v));
+          for (int c = 0; c < len; ++c) {
+            const float q = float(c + 1) / float(len), gain = q * q;
+            const int x = r == GsFadeIn ? x0 + c : x0 + len - 1 - c;
+            box(x, base - int(gain * h), 1, std::max(1, int(gain * h)), fill);
+          }
+          if (r == GsFadeIn) box(x0 + len, base - h, w - len, h, filterOff ? line : (on ? 0x5a4a2a : 0x3a3428));
+        } else {
+          box(360, y + 38, 440, 14, line);
+          if (r == GsPan) box(360 + 220 + std::min(0.f, (v - .5f) * 440), y + 34, std::max(6.f, std::fabs(v - .5f) * 440), 22, fill);
+          else box(360, y + 34, std::max(6.f, 440 * v), 22, filterOff && !on ? 0x3a3428 : fill);
+        }
+        text(830, y + 22, 160, value, 40, on ? bright : filterOff ? line : dim);
       }
     }
     goto popups;

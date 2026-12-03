@@ -69,11 +69,22 @@ float granolaMinLoopSeconds(int step);
 // the sample: 0 for none) and its pieces (SPLICE's, never shorter than MIN LOOP).
 double granolaMangleLoopSeconds(float length, float minLoop, double sampleSeconds);
 int granolaManglePiecesFit(float splice, float length, float minLoop, double sampleSeconds);
-enum GranolaSetting : int { GsSource, GsSample, GsMode, GsTune, GsFine, GsPan, GsWidth, GsRing, GsFilter, GsCutoff, GsResonance, GsDelay, GsReverb, GsMinLoop, GsEngine, GranolaSettings };
+enum GranolaSetting : int { GsSource, GsSample, GsMode, GsTune, GsFine, GsPan, GsWidth, GsRing, GsFilter, GsCutoff, GsResonance, GsDelay, GsReverb, GsMinLoop, GsEngine, GsFadeIn, GsFadeOut, GranolaSettings };
+// TRACK SETTINGS' tabs (SHIFT + F1 / F2): SOURCE (SOURCE, ENGINE, SAMPLE or SYNTH, MODE, MIN LOOP), TONE
+// (TUNE, FINE, RING, the filter), MIX (PAN, WIDTH, the sends), FADE (FADE IN, FADE OUT).
+enum GranolaTrackTab : int { TtSource, TtTone, TtMix, TtFade, GranolaTrackTabs };
+int granolaSettingTab(int setting);
+const char *granolaTrackTabName(int tab);
+// FADE IN / FADE OUT: how long a track takes to rise when PLAY starts it and to fall when PLAY stops it
+// (a step of this table: 0, the old immediate start and stop, up to a minute).
+constexpr int GranolaFadeSteps = 23;
+float granolaFadeSeconds(int step);
+std::string granolaFadeText(int step);
 // The rows a track's TRACK SETTINGS shows, in order (its count returned): a SYNTH track has its ENGINE
 // (HYBRID or RINGS) in place of MODE, before the recipe; a MANGLER track has its ranges (MIN LOOP)
 // after MODE and no RING (the cloud's BODY).
 int granolaSettingRows(const struct GranolaTrackState &, std::array<int, GranolaSettings> &rows);
+int granolaSettingRows(const struct GranolaTrackState &, int tab, std::array<int, GranolaSettings> &rows);   // one tab's
 const char *granolaSettingName(int);
 // The track's multimode resonant filter (after TONE, before LEVEL).
 enum GranolaFilterMode : int { GfOff, GfLowPass, GfHighPass, GfBandPass, GfNotch, GranolaFilterModes };
@@ -183,6 +194,7 @@ struct GranolaTrackState : GranolaSound {
   bool mangling() const { return mangler && !synth; }
   int octave = 0;   // OCTAVE, -3 .. 3
   int minLoop = GranolaMinLoopDefault;   // MANGLER's MIN LOOP (a step of granolaMinLoopSeconds)
+  int fadeIn = 0, fadeOut = 0;   // FADE IN and FADE OUT (steps of granolaFadeSeconds)
   GranolaSynth syn;
   uint64_t synthSerial = 0;   // the SYNTH changed: render it again
   std::vector<GranolaNote> steps;int stepTicks = 0;   // the rendered line, for the screen
@@ -207,16 +219,24 @@ struct GranolaFx {
 enum GranolaSettingsTab : int { GtKey, GtDelay, GtReverb, GtCompressor, GtOutbox, GranolaSettingsTabs };
 int granolaSettingsTabCount(const struct GranolaState &);
 // OUTBOX 8 (docs/OUTBOX8.md): what goes to its outputs. The six tracks (with LIFEBLOOD on, lane k of
-// its network, which carries track k where it passes straight), the DELAY and REVERB returns and the
-// whole MIX; each to OFF, one output (1..8) or a pair (outbox.hpp's destinations).
+// its network, which carries track k where it passes straight) and the whole MIX; each to OFF, one
+// output (1..8) or a pair (outbox.hpp's destinations). Every destination a track goes to carries its
+// own DELAY, REVERB and COMPRESSOR, fed by the sends of the tracks there. GoDelay and GoReverb: before
+// build 112 the returns had outputs of their own; their places stay (sessions keep nine), unused.
 enum GranolaOutboxSource : int { GoTrack1, GoDelay = 6, GoReverb, GoMix, GranolaOutboxSources };
 using GranolaOutboxRoutes = std::array<uint8_t, GranolaOutboxSources>;
-constexpr GranolaOutboxRoutes granolaOutboxDefault() { return {1, 2, 3, 4, 5, 6, 12, 12, 0}; }   // 1..6, both returns on 7-8
+constexpr GranolaOutboxRoutes granolaOutboxDefault() { return {1, 2, 3, 4, 5, 6, 0, 0, 0}; }   // the tracks on 1..6
+constexpr int GranolaOutboxRows = GranolaTracks + 1;   // the OUTBOX tab: the six tracks, then the MIX
+constexpr int granolaOutboxSourceOfRow(int row) { return row < GranolaTracks ? row : GoMix; }
 // The COMPRESSOR's units (the TRACKER's curves): linear threshold, ratio, smoothing times in seconds.
 float granolaCompThreshold(int v);
 float granolaCompRatio(int v);
 float granolaCompAttackSeconds(int v);
 float granolaCompReleaseSeconds(int v);
+// How long the DELAY's and the REVERB's tails take to fall by 1/e (seconds), from their settings: the
+// OUTBOX 8 shares their return among the tracks that fed them for that long.
+float granolaDelayTail(const GranolaFx &);
+float granolaReverbTail(const GranolaFx &);
 int granolaSettingsFields(int tab);
 const char *granolaSettingsTabName(int tab);
 const char *granolaSettingsFieldName(int tab, int field);
