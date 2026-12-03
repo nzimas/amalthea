@@ -174,9 +174,11 @@ std::string granolaSettingsValue(const GranolaState &g, int tab, int f) {
     if (f == 1) return number("%.1f : 1", granolaCompRatio(v));
     return ms(f == 2 ? granolaCompAttackSeconds(v) : granolaCompReleaseSeconds(v));
   }
+  if (tab == GtDelay && f == 2) return v < 50 ? "DARK" : v > 50 ? "BRIGHT" : "FLAT";
   if (tab == GtDelay && f == 0) { double s = .02 * std::pow(100.0, v / 100.0); return s < 1 ? std::to_string(int(std::lround(s * 1000))) + " MS" : number("%.2f S", s); }
   return std::to_string(v) + "%";
 }
+bool granolaSettingsCentred(int tab, int f) { return tab == GtDelay && f == 2; }
 float granolaSettingsBar(const GranolaState &g, int tab, int f) {
   if (tab == GtKey || tab == GtOutbox) return -1;
   return *fxField(const_cast<GranolaFx &>(g.fx), tab, f) / 100.f;
@@ -247,6 +249,7 @@ void granolaRandomizeMangler(GranolaSound &t, uint32_t &seed) {
 // routes, each from a running LFO to a different destination. POSITION moves least: past ~30 % the
 // cloud jumps around the sample instead of drifting.
 void granolaRandomizeLfos(GranolaSound &t, uint32_t &seed) {
+  t.lfoOff = false;
   const int running = 2 + int(randomNext(seed) % 3);
   for (int k = 0; k < GranolaLfos; ++k) {
     auto &l = t.lfo[size_t(k)];
@@ -270,9 +273,13 @@ void granolaRandomizeLfos(GranolaSound &t, uint32_t &seed) {
     t.mod[size_t(dest)][size_t(lfo)] = int8_t(amount);
   }
 }
-void granolaClearLfos(GranolaSound &t) { for (auto &l : t.lfo) l = GranolaLfo{}; t.mod = GranolaMatrix{}; }
+void granolaClearLfos(GranolaSound &t) { for (auto &l : t.lfo) l = GranolaLfo{}; t.mod = GranolaMatrix{}; t.lfoOff = false; }
+bool GranolaSound::hasLfos() const {
+  for (int d = 0; d < GranolaDests; ++d) for (int k = 0; k < GranolaLfos; ++k) if (lfo[size_t(k)].shape != GLfoOff && mod[size_t(d)][size_t(k)] != 0) return true;
+  return false;
+}
 bool GranolaSound::modulates(int dest) const {
-  if (dest < 0 || dest >= GranolaDests) return false;
+  if (dest < 0 || dest >= GranolaDests || lfoOff) return false;
   for (int k = 0; k < GranolaLfos; ++k) if (lfo[size_t(k)].shape != GLfoOff && mod[size_t(dest)][size_t(k)] != 0) return true;
   return false;
 }

@@ -42,6 +42,15 @@ void granola_synth_render(int recipe, uint32_t seed, const int16_t *values, cons
 int granola_rings_families(void);
 const char *granola_rings_family_name(int family);
 void granola_rings_render(int family, uint32_t seed, int root, const granola_synth_note *notes, int count, float *stereo, int frames);
+// The TRACKER's FIBER, ANIMA, RUSSOLO and OBRADOR (src/granola_engines.cpp), their families the recipes: each
+// family's kind of line and register, and the line rendered as a tracker track plays it, into `stereo`
+// (interleaved, `frames` long, written).
+enum { GranolaEngineFiber = 2, GranolaEngineAnima = 3, GranolaEngineRussolo = 4, GranolaEngineObrador = 5 };   // (GranolaSynthEngine's)
+int granola_engine_families(int engine);
+const char *granola_engine_family_name(int engine, int recipe);
+int granola_engine_family_style(int engine, int recipe);
+int granola_engine_family_octave(int engine, int recipe);
+void granola_engine_render(int engine, int recipe, uint32_t seed, const granola_synth_note *notes, int count, float *stereo, int frames);
 #ifdef __cplusplus
 }
 #endif

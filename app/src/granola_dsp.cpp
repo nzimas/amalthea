@@ -227,6 +227,7 @@ struct Patch {
     int filter = GfOff; float cutoff = .7f, resonance = .3f;
     std::array<GranolaLfo, GranolaLfos> lfo{};
     GranolaMatrix mod{};
+    bool lfoOff = false;   // switched off: no LFO runs (they start again from their phase when back on)
     bool playing = false, audible = true;
     float fadeIn = 0, fadeOut = 0;   // seconds
     const GranolaSample *sample = nullptr;
@@ -333,10 +334,11 @@ struct GranolaAudio::Impl {
       if (!fxConfigured || patch.fx != fxSeen) {
         fxSeen = patch.fx; fxConfigured = true;
         MasterSettings m;
-        m.extra[8] = {{uint8_t(fxSeen.delayTime), uint8_t(fxSeen.delayFeedback), uint8_t(fxSeen.delayTone)}};
+        m.extra[8] = {{uint8_t(fxSeen.delayTime), uint8_t(fxSeen.delayFeedback), 100}};
         m.extra[9] = {{uint8_t(fxSeen.reverbDecay), uint8_t(fxSeen.reverbLow), uint8_t(fxSeen.reverbHigh)}};
         m.reverbSpace = {{uint8_t(fxSeen.reverbPredelay), uint8_t(fxSeen.reverbWidth), 20, 75}};
         buses.configureMaster(m);
+        buses.setDelayColor(fxSeen.delayTone);   // TONE: dark, flat or bright repeats
       }
       pendingMutex.unlock();
     }
@@ -366,7 +368,7 @@ struct GranolaAudio::Impl {
     std::copy(p.value.begin(), p.value.end(), v.begin());std::copy(p.mangle.begin(), p.mangle.end(), v.begin() + MgPosition);
     std::array<float, GranolaLfos> lv{};
     for (int l = 0; l < GranolaLfos; ++l) {
-      const auto &lfo = p.lfo[size_t(l)];
+      const auto &lfo = p.lfoOff ? GranolaLfo{} : p.lfo[size_t(l)];
       auto &seen = tr.lfoSeen[size_t(l)];
       if (lfo.shape != seen.shape || lfo.phase != seen.phase) { tr.lfoPhase[size_t(l)] = lfo.phase; tr.held[size_t(l)] = urand(tr.rng) * 2 - 1; tr.drift[size_t(l)] = 0; tr.driftTarget[size_t(l)] = urand(tr.rng) * 2 - 1; }
       seen = lfo;
@@ -625,7 +627,7 @@ void GranolaAudio::submit(const GranolaState &st, const std::array<std::shared_p
   for (int k = 0; k < GranolaTracks; ++k) {
     const auto &s = st.track[size_t(k)];
     auto &d = p.track[size_t(k)];
-    d.value = s.value; d.tune = s.tune; d.fine = s.fine; d.pan = s.pan; d.width = s.width; d.ring = s.ring; d.filter = s.filter; d.cutoff = s.cutoff; d.resonance = s.resonance; d.lfo = s.lfo; d.mod = s.mod; d.playing = s.playing; d.fadeIn = granolaFadeSeconds(s.fadeIn); d.fadeOut = granolaFadeSeconds(s.fadeOut);
+    d.value = s.value; d.tune = s.tune; d.fine = s.fine; d.pan = s.pan; d.width = s.width; d.ring = s.ring; d.filter = s.filter; d.cutoff = s.cutoff; d.resonance = s.resonance; d.lfo = s.lfo; d.mod = s.mod; d.lfoOff = s.lfoOff; d.playing = s.playing; d.fadeIn = granolaFadeSeconds(s.fadeIn); d.fadeOut = granolaFadeSeconds(s.fadeOut);
     d.audible = st.audible(k); d.octave = s.octave;
     d.delay = s.delay; d.reverb = s.reverb;
     d.mangle = s.mangle; d.mangleSeed = s.mangleSeed; d.mangler = s.mangling(); d.minLoop = granolaMinLoopSeconds(s.minLoop);

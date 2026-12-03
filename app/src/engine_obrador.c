@@ -114,3 +114,4 @@ int amalthea_obrador_family_count(void) { return OB_NFAMILY; }
 int amalthea_obrador_family_index(uint32_t seed) { return ob_family_of(seed); }
 int amalthea_obrador_family_kind(int f) { return f >= 0 && f < OB_NFAMILY ? OB_FAMILY[f].kind : -1; }
 int amalthea_obrador_family_path(int f) { return f >= 0 && f < OB_NFAMILY ? OB_FAMILY[f].path : -1; }
+const char *amalthea_obrador_family_name(int f) { return OB_FAMILY[f >= 0 && f < OB_NFAMILY ? f : 0].name; }

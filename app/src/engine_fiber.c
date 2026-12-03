@@ -66,3 +66,10 @@ _Static_assert(sizeof(fb_design_t)<=ENG_CK_MAX,"Fiber patch storage");
 _Static_assert(sizeof(fb_voice_t)<=ENG_V_MAX,"Fiber voice storage");
 const eng_t ENG_FIBER={.name="FIBER",.desc="DUAL WAVETABLE",.v_size=sizeof(fb_voice_t),.ck_size=sizeof(fb_design_t),.cook=cook,.reset=reset,.on=on,.off=off,.render=render};
 const char *amalthea_fiber_family(uint32_t seed){fb_design_t d;fb_design(&d,-1,seed,fiber_path(seed),GEN_NOW);return FK_NAME[d.kind];}
+/* GRANOLA's FIBER (src/granola_engines.cpp): a family played by name. The path is the one that weighs the family most
+ * (its home), so the sound is drawn as that path draws it. */
+int granola_fiber_kinds(void){return FK_N;}
+const char *granola_fiber_kind_name(int k){return FK_NAME[(unsigned)k%FK_N];}
+static int granola_fiber_home(int k){int best=PATH_OPEN,p;for(p=0;p<PATH_N;p++)if(FK_W[p][k]>FK_W[best][k])best=p;return best;}
+int granola_fiber_kind_weight(int k){return FK_W[granola_fiber_home(k)][(unsigned)k%FK_N];}
+void granola_fiber_cook(void *p,int kind,uint32_t seed){kind=(int)((unsigned)kind%FK_N);fb_design(p,kind,seed?seed:1,(uint32_t)granola_fiber_home(kind),GEN_NOW);fb_voice_t probe;fb_measure_on(p,&probe);}

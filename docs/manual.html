@@ -433,7 +433,7 @@
 </table>
 <ul>
 <li><b>Hold X:</b> a new cloud for the track (LEVEL, TUNE and FINE are kept); on a MANGLER track, a new mangle. <b>Shift + hold X</b> on a SYNTH track: a new sound, from any recipe, and a new line.</li>
-<li><b>A:</b> the LFO page; A again returns. <b>Hold A:</b> every LFO and route off. Two tabs, F1 / F2 between them:
+<li><b>A:</b> the LFO page; A again returns. <b>Hold A:</b> the track's LFOs off; hold A again and they come back exactly as they were, routes and all. While off, the LFO page shows OFF and draws them still; only the die replaces them. Two tabs, F1 / F2 between them:
 <ul>
 <li><b>LFOS:</b> four LFOs, each with its picture, SHAPE (OFF, SINE, TRIANGLE, RAMP UP, RAMP DOWN, SQUARE, STEPS, DRIFT), RATE (0.03 to 4.5 Hz) and PHASE. Up / Down through the rows, Left / Right change them.</li>
 <li><b>MATRIX:</b> destinations down, the four LFOs across. Move to a cell, Enter, then Left / Right set how far that LFO moves that destination (-100 to +100; Shift: by 25); Enter again stops. The destinations are the cloud's parameters, PAN, WIDTH, CUTOFF, RESONANCE and the DELAY and REVERB sends (never LEVEL or PITCH).</li>
@@ -454,8 +454,15 @@
 <h3 id="synth">SYNTH</h3>
 <p>Set a track's SOURCE to SYNTH and it plays a melody through a hybrid synthesizer instead of a sample. The melody is never heard straight: it is recorded into the track and the grains play it, like any sample. Where the waveform was, the track page shows the melody as a step sequence (each note a block at its pitch), with the playhead and the grains over it.</p>
 <p>The synthesizer joins two of Amalthea's engines, 4-OP's operators and HIVE's swarm, through one shared filter, envelope and drive. The melodies come from VASCULAR. Everything about the sound and the melody is drawn at random in the background; the track shows only the usual grain controls, as in sample mode.</p>
-<p>A SYNTH track has an <b>ENGINE</b> row after SOURCE: HYBRID (the 4-OP + HIVE synthesizer) or <b>RINGS</b>, Amalthea's Mutable Instruments Rings resonator, as in the Tracker. With RINGS, the recipes are its 26 families (glass bowls, bells and gongs, bowed metal and strings, sympathetic drones, harps and plucks, FM tines and chimes, quantized chords, cathedral strings and the six Disastrous Peace string machines). Each note strums it and the bowed families are bowed for as long as the note lasts. Its sympathetic strings are tuned to the session's root, and it plays in stereo.</p>
-<p>The SYNTH row in TRACK SETTINGS shows the recipe (33 for the HYBRID: keys, plucks, winds, voices, pads, drones, bass, leads, metals and noise; 26 for RINGS). Left / Right choose another; Enter draws the same recipe again with a new melody. Hold Shift + X on a SYNTH track for a new sound from any recipe of its engine and a new melody; X alone still draws a new cloud.</p>
+<p>A SYNTH track has an <b>ENGINE</b> row after SOURCE: HYBRID (the 4-OP + HIVE synthesizer), <b>RINGS</b>, FIBER, ANIMA, RUSSOLO or OBRADOR. RINGS is Amalthea's Mutable Instruments Rings resonator, as in the Tracker. With RINGS, the recipes are its 26 families (glass bowls, bells and gongs, bowed metal and strings, sympathetic drones, harps and plucks, FM tines and chimes, quantized chords, cathedral strings and the six Disastrous Peace string machines). Each note strums it and the bowed families are bowed for as long as the note lasts. Its sympathetic strings are tuned to the session's root, and it plays in stereo.</p>
+<p>Four more of the Tracker's engines follow, their families the recipes, each playing the melody as a Tracker track does:</p>
+<ul>
+<li><b>FIBER:</b> its 87 tonal families (basses, pads, strings, keys, organs, leads, plucks, bells, drones, textures, metal hits). Its drum kit is left out: a melody of kicks and hats makes no sense here.</li>
+<li><b>ANIMA:</b> 28 families: hazes, choirs, bowls, bells, swarms, drifts, embers and the rest.</li>
+<li><b>RUSSOLO:</b> 43 families of glitch, noise, bits and logic-gate tones.</li>
+<li><b>OBRADOR:</b> the Oberheim-style poly's 20 families: strings, brass, PWM pads, basses, sync leads, keys, drones, swells, metal.</li>
+</ul>
+<p>The SYNTH row in TRACK SETTINGS shows the recipe (33 for the HYBRID: keys, plucks, winds, voices, pads, drones, bass, leads, metals and noise; 26 for RINGS, 87 for FIBER, 28 for ANIMA, 43 for RUSSOLO, 20 for OBRADOR). Left / Right choose another; Enter draws the same recipe again with a new melody. Hold Shift + X on a SYNTH track for a new sound from any recipe of its engine and a new melody; X alone still draws a new cloud.</p>
 <p>Sound and melody go together: each recipe plays its own kind of melody at its own tempo, in the session's key. Drones hold a note or so a bar at 40–66 BPM, pads breathe a few long notes, textures wander irregularly, keys play phrases, plucks run, bells ring out spaced strikes, basses riff, leads sing, metals clatter at up to 170 BPM. There is no tempo to set. Every change is heard a moment later. Switch the SOURCE back to SAMPLE and the track plays its sample again; the synth is kept for later.</p>
 <h3 id="mangler">MANGLER</h3>
 <p>Set a SAMPLE track's MODE to MANGLER and the sample is no longer granulated but played: a stretch of it loops, cut into pieces and spliced back in another order, then broken as each piece comes round. The first time you switch a track to MANGLER it draws a mangle at random. The track page lights the loop on the waveform, cut where its pieces are, with a playhead for each voice and a mark wherever a glitch broke a piece. Its ten cells:</p>
@@ -487,6 +494,7 @@
 <li><b>Bank:</b> SNAPSHOTS. The cross chooses one of 32; a tap loads it, a hold stores it. A snapshot holds the whole machine as it was when stored: every track (its sound and level, its sample or SYNTH with its engine, recipe and melody, MODE, MIN LOOP, octave, mute and solo), the key, the delay, reverb and compressor, the Outbox routing, whether LIFEBLOOD is on, and LIFEBLOOD's network with its settings. Only play and stop are left out: recalling a snapshot never starts or stops a track. It loads any sample that differs (the old one plays until the new one is in) and renders a SYNTH again when its sound, melody or key changed. Snapshots in sessions saved before build 111 held only the sounds and still recall those alone: store them again to make them whole.</li>
 <li><b>Shift + Bank:</b> SESSIONS. A tap loads, a hold saves. Enter opens the SESSION SETTINGS: KEY (ROOT, SCALE), DELAY (TIME, FEEDBACK, TONE, LEVEL), REVERB (DECAY, PREDELAY, WIDTH, LOW, HIGH, LEVEL) and COMP (THRESHOLD, RATIO, ATTACK, RELEASE: the TRACKER's compressor, on the mix before the DELAY and REVERB), and OUTBOX while an Elektron Outbox 8 is connected (below); F1 / F2 move between them.</li>
 </ul>
+<p>The DELAY's <b>TONE</b> colours the echoes against the source. FLAT sits in the middle of its bar; to the left the echoes turn DARK (a low-pass, down to 200 Hz), to the right BRIGHT (a low cut, up to 3 kHz). It works inside the delay's loop, as on tape and analogue delays: the first echo is coloured, and each repeat a little more, so dark echoes keep darkening as they fade.</p>
 <p>A session keeps the samples, every track (with its mute and solo), the snapshots, the effects and LIFEBLOOD. Leaving GRANOLA offers to save it.</p>
 <h3 id="octave-shift-up-down">Octave (Shift + up / down)</h3>
 <p>On the track page, <b>Shift + up / down</b> moves the track an octave up or down, three at most either way, as in the Tracker. It works whatever the track plays (a sample, MANGLER, or SYNTH, where the whole melody moves) and is heard at once. A large overlay shows the arrow and the octave for a moment; the track's tab keeps a small +1 or −2 while it is moved. Sessions and snapshots keep it.</p>
@@ -511,7 +519,7 @@
 <li>The Outbox's setup is read, never changed: the bottom line shows its OS, or a warning (for example OUT 7-8 ARE CV) to fix in Elektron's own setup page.</li>
 </ul>
 <img src="assets/screens/granola-settings-outbox.png" width="1024" height="768" alt="The OUTBOX tab: a row for each track and the mix, a column for each output" loading="lazy">
-<p>With LIFEBLOOD playing (not bypassed), its OUT becomes six lanes, one for each track's destination, and its field draws them as six ports on the right. A track passing straight through keeps its own lane; every other vessel into OUT is given a lane at random, drawn again whenever the network grows (X) or rewires (A). So the network's effects wander across the Outbox's outputs. Bypassed, each track plays its own output again.</p>
+<p>With LIFEBLOOD playing (not bypassed), its OUT becomes six lanes, one for each track's destination, and its field draws them as six ports on the right. A track passing straight through keeps its own lane; every other vessel into OUT is given a lane at random, drawn again whenever the network grows (X) or rewires (A). So the network's effects wander across the Outbox's outputs, never into a track whose row is set to OFF: set a row to OFF to keep LIFEBLOOD away from it. Bypassed, each track plays its own output again.</p>
 <img src="assets/screens/granola-lifeblood-lanes.png" width="1024" height="768" alt="LIFEBLOOD inside GRANOLA with OUT split into six lanes" loading="lazy">
 <p>Standalone LIFEBLOOD and FX RACK don't offer the Outbox: they use the USB-C port for the FM-1.</p>
 <h2 id="bluetooth-midi">Bluetooth MIDI</h2>
@@ -555,7 +563,7 @@
 </ul></div>
     </main>
     <footer>
-      <p>Amalthea build 113. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
+      <p>Amalthea build 115. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
         <a href="https://github.com/nzimas/amalthea/blob/main/LICENSE">GNU GPL v3</a>. Not affiliated with TRIMUI.</p>
       <form class="donate donate-foot" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_top">
         <input type="hidden" name="cmd" value="_xclick">

@@ -9,6 +9,7 @@
 #include <cmath>
 namespace amalthea {
 static_assert(GranolaSynthValues == GranolaSynthParams, "the hybrid's parameters");
+static_assert(GeFiber == GranolaEngineFiber && GeAnima == GranolaEngineAnima && GeRussolo == GranolaEngineRussolo && GeObrador == GranolaEngineObrador, "granola_synth.h's engines");
 
 bool GranolaLineDesign::operator==(const GranolaLineDesign &o) const {
   return pitch == o.pitch && rhythm == o.rhythm && density == o.density && complexity == o.complexity && range == o.range && leap == o.leap &&
@@ -48,15 +49,31 @@ const RingsRecipe ringsRecipes[] = {
   {GsyDrone, 0},   // PEACE SPACE
 };
 constexpr int RingsRecipes = int(sizeof ringsRecipes / sizeof ringsRecipes[0]);
-int recipesOf(int engine) { return engine == GeRings ? std::min(RingsRecipes, granola_rings_families()) : granola_synth_recipes(); }
-int styleOf(const GranolaSynth &s) { return s.engine == GeRings ? ringsRecipes[std::clamp(s.recipe, 0, RingsRecipes - 1)].style : granola_synth_recipe_style(s.recipe); }
-int octaveOf(const GranolaSynth &s) { return s.engine == GeRings ? ringsRecipes[std::clamp(s.recipe, 0, RingsRecipes - 1)].octave : granola_synth_recipe_octave(s.recipe); }
+bool tracker(int engine) { return engine >= GeFiber && engine <= GeObrador; }   // (granola_engines.cpp)
+int recipesOf(int engine) {
+  if (tracker(engine)) return granola_engine_families(engine);
+  return engine == GeRings ? std::min(RingsRecipes, granola_rings_families()) : granola_synth_recipes();
+}
+int styleOf(const GranolaSynth &s) {
+  if (tracker(s.engine)) return granola_engine_family_style(s.engine, s.recipe);
+  return s.engine == GeRings ? ringsRecipes[std::clamp(s.recipe, 0, RingsRecipes - 1)].style : granola_synth_recipe_style(s.recipe);
+}
+int octaveOf(const GranolaSynth &s) {
+  if (tracker(s.engine)) return granola_engine_family_octave(s.engine, s.recipe);
+  return s.engine == GeRings ? ringsRecipes[std::clamp(s.recipe, 0, RingsRecipes - 1)].octave : granola_synth_recipe_octave(s.recipe);
+}
 } // namespace
 
-const char *granolaSynthEngineName(int e) { return e == GeRings ? "RINGS" : "HYBRID"; }
+const char *granolaSynthEngineName(int e) {
+  static const char *const names[GranolaSynthEngines] = {"HYBRID", "RINGS", "FIBER", "ANIMA", "RUSSOLO", "OBRADOR"};
+  return names[std::clamp(e, 0, GranolaSynthEngines - 1)];
+}
 int granolaSynthRecipes(int engine) { return recipesOf(engine); }
 std::string granolaSynthRecipeName(int r) { return granola_synth_recipe_name(r); }
-std::string granolaSynthRecipeName(const GranolaSynth &s) { return s.engine == GeRings ? granola_rings_family_name(s.recipe) : granola_synth_recipe_name(s.recipe); }
+std::string granolaSynthRecipeName(const GranolaSynth &s) {
+  if (tracker(s.engine)) return granola_engine_family_name(s.engine, s.recipe);
+  return s.engine == GeRings ? granola_rings_family_name(s.recipe) : granola_synth_recipe_name(s.recipe);
+}
 
 void granolaDrawSynthSound(GranolaSynth &s, int recipe, uint32_t seed) {
   if (!seed) seed = 1;
@@ -64,7 +81,7 @@ void granolaDrawSynthSound(GranolaSynth &s, int recipe, uint32_t seed) {
   if (recipe < 0) recipe = int((uint64_t(seed) * 2654435761u >> 16) % uint32_t(n));
   s.recipe = std::clamp(recipe, 0, n - 1);
   s.seed = seed;
-  if (s.engine == GeRings) s.value.fill(0);   // RINGS draws its sound from the seed at render
+  if (s.engine != GeHybrid) s.value.fill(0);   // the TRACKER's engines draw their sound from the seed at render
   else granola_synth_draw(s.recipe, seed, s.value.data());
 }
 int granolaSynthStyle(const GranolaSynth &s) { return styleOf(s); }
@@ -100,7 +117,8 @@ std::shared_ptr<GranolaSample> granolaRenderSynth(const GranolaSynth &s, int roo
     notes.push_back({int32_t(std::lround(n.tick * perTick)), int32_t(std::lround(n.duration * perTick)), int16_t(std::clamp(base + n.semitones, 24, 108)), uint8_t(std::clamp(n.velocity, 1, 127))});
   // Rendered with a tail; what rings on past the end comes round to the start: the buffer loops as the line does.
   std::vector<float> stereo(size_t(frames + tail) * 2);
-  if (s.engine == GeRings) granola_rings_render(s.recipe, s.seed, root, notes.data(), int(notes.size()), stereo.data(), frames + tail);
+  if (tracker(s.engine)) granola_engine_render(s.engine, s.recipe, s.seed, notes.data(), int(notes.size()), stereo.data(), frames + tail);
+  else if (s.engine == GeRings) granola_rings_render(s.recipe, s.seed, root, notes.data(), int(notes.size()), stereo.data(), frames + tail);
   else {
     std::vector<float> mono(size_t(frames + tail));
     granola_synth_render(s.recipe, s.seed, s.value.data(), notes.data(), int(notes.size()), mono.data(), int(mono.size()));

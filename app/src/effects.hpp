@@ -82,6 +82,11 @@ public:
                float &outL, float &outR);
   void clear();
   void delay(float l,float r,float &ol,float &orr);
+  // GRANOLA's DELAY TONE: the colour of the repeats against the source, 0 .. 100, 50 flat. Below 50
+  // a low-pass, above it a low cut, both inside the loop: the first echo is coloured once, each
+  // repeat once more, so the echoes darken (or thin) as they fade. Set, it replaces configureMaster's
+  // TONE (the feedback-only low-pass the TRACKER keeps).
+  void setDelayColor(int);
   void reverb(float l,float r,float &ol,float &orr);
 
 private:
@@ -90,6 +95,7 @@ private:
   int echoLength = 11025;
   float echoFeedback=.45f,echoTone=1;
   std::array<float,2> echoLow{};
+  bool echoColored=false;float colorLow=1,colorHigh=0;std::array<float,2> colorLp{},colorHp{};
   TalReverbBus space;
 };
 class MasterEffects {

@@ -373,3 +373,5 @@ NATIVE_ENGINE(ENG_CALIGULA,"CALIGULA",10,0)
 // A BAY AREA percussion family: always struck (the NOTE generator writes it hits, never ties).
 extern "C" int amalthea_native_percussive(int e,unsigned seed){return e==8&&bayStruck(familyOf(e,seed));}
 extern "C" const char *amalthea_native_family(int e,unsigned seed){int f=familyOf(e,seed);return e==6?animaNames[f]:e==7?russoloNames[f]:e==8?bayNames[f]:e==9?resNames[f]:calNames[f];}
+// GRANOLA (src/granola_engines.cpp) plays a family by name: the index the seed draws.
+extern "C" int amalthea_native_family_index(int e,unsigned seed){return familyOf(e,seed);}

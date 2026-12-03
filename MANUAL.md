@@ -642,7 +642,9 @@ bar; SHAPE's also draws the grain's envelope as it morphs.
 
 - **Hold X:** a new cloud for the track (LEVEL, TUNE and FINE are kept); on a MANGLER track, a new mangle. **Shift + hold X** on a SYNTH track: a
   new sound, from any recipe, and a new line.
-- **A:** the LFO page; A again returns. **Hold A:** every LFO and route off. Two tabs, F1 / F2 between them:
+- **A:** the LFO page; A again returns. **Hold A:** the track's LFOs off; hold A again and they come back exactly
+  as they were, routes and all. While off, the LFO page shows OFF and draws them still; only the die replaces them.
+  Two tabs, F1 / F2 between them:
   - **LFOS:** four LFOs, each with its picture, SHAPE (OFF, SINE, TRIANGLE, RAMP UP, RAMP DOWN, SQUARE, STEPS,
     DRIFT), RATE (0.03 to 4.5 Hz) and PHASE. Up / Down through the rows, Left / Right change them.
   - **MATRIX:** destinations down, the four LFOs across. Move to a cell, Enter, then Left / Right set how far that
@@ -672,14 +674,25 @@ The synthesizer joins two of Amalthea's engines, 4-OP's operators and HIVE's swa
 envelope and drive. The melodies come from VASCULAR. Everything about the sound and the melody is drawn at random
 in the background; the track shows only the usual grain controls, as in sample mode.
 
-A SYNTH track has an **ENGINE** row after SOURCE: HYBRID (the 4-OP + HIVE synthesizer) or **RINGS**, Amalthea's
+A SYNTH track has an **ENGINE** row after SOURCE: HYBRID (the 4-OP + HIVE synthesizer), **RINGS**, FIBER, ANIMA,
+RUSSOLO or OBRADOR. RINGS is Amalthea's
 Mutable Instruments Rings resonator, as in the Tracker. With RINGS, the recipes are its 26 families (glass bowls,
 bells and gongs, bowed metal and strings, sympathetic drones, harps and plucks, FM tines and chimes, quantized chords,
 cathedral strings and the six Disastrous Peace string machines). Each note strums it and the bowed families are
 bowed for as long as the note lasts. Its sympathetic strings are tuned to the session's root, and it plays in stereo.
 
+Four more of the Tracker's engines follow, their families the recipes, each playing the melody as a Tracker track
+does:
+
+- **FIBER:** its 87 tonal families (basses, pads, strings, keys, organs, leads, plucks, bells, drones, textures,
+  metal hits). Its drum kit is left out: a melody of kicks and hats makes no sense here.
+- **ANIMA:** 28 families: hazes, choirs, bowls, bells, swarms, drifts, embers and the rest.
+- **RUSSOLO:** 43 families of glitch, noise, bits and logic-gate tones.
+- **OBRADOR:** the Oberheim-style poly's 20 families: strings, brass, PWM pads, basses, sync leads, keys, drones,
+  swells, metal.
+
 The SYNTH row in TRACK SETTINGS shows the recipe (33 for the HYBRID: keys, plucks, winds, voices, pads, drones, bass,
-leads, metals and noise; 26 for RINGS). Left / Right choose another; Enter draws the same recipe again with a new melody. Hold
+leads, metals and noise; 26 for RINGS, 87 for FIBER, 28 for ANIMA, 43 for RUSSOLO, 20 for OBRADOR). Left / Right choose another; Enter draws the same recipe again with a new melody. Hold
 Shift + X on a SYNTH track for a new sound from any recipe of its engine and a new melody; X alone still draws a new cloud.
 
 Sound and melody go together: each recipe plays its own kind of melody at its own tempo, in the session's key.
@@ -751,6 +764,11 @@ As in the Tracker and LIFEBLOOD:
   COMP (THRESHOLD, RATIO, ATTACK, RELEASE: the TRACKER's compressor, on the mix before the DELAY and REVERB), and
   OUTBOX while an Elektron Outbox 8 is connected (below); F1 / F2 move between them.
 
+  The DELAY's **TONE** colours the echoes against the source. FLAT sits in the middle of its bar; to the left the
+  echoes turn DARK (a low-pass, down to 200 Hz), to the right BRIGHT (a low cut, up to 3 kHz). It works inside the
+  delay's loop, as on tape and analogue delays: the first echo is coloured, and each repeat a little more, so dark
+  echoes keep darkening as they fade.
+
 A session keeps the samples, every track (with its mute and solo), the snapshots, the effects and LIFEBLOOD. Leaving GRANOLA offers to
 save it.
 
@@ -808,7 +826,8 @@ a row through OFF, one output (1 to 8) or a pair (1-2, 3-4, 5-6, 7-8). By defaul
 With LIFEBLOOD playing (not bypassed), its OUT becomes six lanes, one for each track's destination, and its
 field draws them as six ports on the right. A track passing straight through keeps its own lane; every other
 vessel into OUT is given a lane at random, drawn again whenever the network grows (X) or rewires (A). So the
-network's effects wander across the Outbox's outputs. Bypassed, each track plays its own output again.
+network's effects wander across the Outbox's outputs, never into a track whose row is set to OFF: set a row to
+OFF to keep LIFEBLOOD away from it. Bypassed, each track plays its own output again.
 
 <img src="assets/screens/granola-lifeblood-lanes.png" width="1024" height="768" alt="LIFEBLOOD inside GRANOLA with OUT split into six lanes" loading="lazy">
 

@@ -52,7 +52,7 @@ tracks with PITCH (and TUNE and FINE in TRACK SETTINGS). X never changes them.
 | X held | A new cloud for this track (LEVEL, TUNE and FINE kept); on a MANGLER track, a new mangle |
 | SHIFT + X held | (SYNTH) A new sound, from any recipe, and a new line; the cloud kept |
 | A | The LFO page (A again returns): LFOS and MATRIX tabs (F1 / F2), the die top right |
-| A held | LFOs and routes off |
+| A held | The LFOs and their routes off, kept as they are; held again, on as they were (only the die replaces them). The LFO page shows OFF and draws them still |
 | B | TRACK SETTINGS, in four tabs (SHIFT + F1 / F2 between them; F1 / F2 alone still choose the track). SOURCE: SOURCE (SAMPLE / SYNTH), ENGINE (a SYNTH track), SAMPLE (the picker) or SYNTH (the recipe), MODE (GRAINS / MANGLER, a SAMPLE track only), MIN LOOP (MANGLER). TONE: TUNE, FINE, RING (not MANGLER), FILTER (OFF, LOW PASS, HIGH PASS, BAND PASS, NOTCH), CUTOFF (20 Hz to 20 kHz), RESONANCE. MIX: PAN, WIDTH, DELAY and REVERB sends. FADE: FADE IN and FADE OUT |
 | Y | LIFEBLOOD over the six tracks |
 | Bottom-middle | SNAPSHOTS: the cross picks a slot, a tap loads, a hold stores |
@@ -65,6 +65,13 @@ The banks work as in the TRACKER and LIFEBLOOD. SESSION SETTINGS has four tabs (
 (ROOT, SCALE), DELAY (TIME, FEEDBACK, TONE, LEVEL), REVERB (DECAY, PREDELAY, WIDTH, LOW, HIGH,
 LEVEL), COMP (THRESHOLD, RATIO, ATTACK, RELEASE: the TRACKER's compressor, on the dry mix
 before the DELAY and REVERB returns, as in the TRACKER; THRESHOLD 100 % barely touches it).
+
+The DELAY's TONE (build 115) is the colour of the echoes against the source, its bar growing from the
+middle: FLAT in the middle, DARK to the left (a low-pass, 18 kHz down to 200 Hz), BRIGHT to the right
+(a low cut, 20 Hz up to 3 kHz). The filter sits inside the loop, on the echo before it is heard and
+sent round again, as in tape and analogue delays: the first echo is coloured once and each repeat once
+more, so DARK echoes grow darker as they fade. Before build 115 TONE only darkened, and only the
+repeats after the first; older sessions keep their cutoff (as DARK) or load as FLAT.
 
 ## SYNTH
 
@@ -97,8 +104,8 @@ COMB HARP, SITAR), winds and voices (REED, FLUTE BREATH, FM CHOIR, VOX, ORGAN, T
 leads (SWARM BASS, ACID HIVE, SYNC LEAD) and metals and noise (GAMELAN, RUST BELL, METAL RAIN,
 HORNET FM, FEEDBACK STORM, SIREN, GLASS SHARDS, WIRE). Each has its register.
 
-**RINGS**, the other ENGINE (TRACK SETTINGS, the row after SOURCE on a SYNTH track: HYBRID or
-RINGS). It is Amalthea's Mutable Instruments Rings (`mi_rings.cpp`, the TRACKER's RINGS instrument),
+**RINGS**, another ENGINE (TRACK SETTINGS, the row after SOURCE on a SYNTH track: HYBRID, RINGS,
+FIBER, ANIMA, RUSSOLO or OBRADOR). It is Amalthea's Mutable Instruments Rings (`mi_rings.cpp`, the TRACKER's RINGS instrument),
 its 26 families the recipes: GLASS BOWL, IRON BELL, DARK MALLET, TEMPLE GONG, BOWED METAL, SITAR
 HAZE, SYMPATHY, DARK HARP, NEON PLUCK, BOWED STRING, WIRE BASS, FM TINE, FM GROWL, FM CHIME, RING
 CHORDS, CHORD RAIN, CHORD DRONE, CATHEDRAL, SPACE PLUCK, GHOST STRING and the six Disastrous Peace
@@ -107,8 +114,23 @@ polyphony decides how many strings ring on, and the bowed families are bowed for
 lasts. Its FREQUENCY (the tonic the sympathetic strings are tuned from) is the session's root, so they
 ring in the key. It renders in stereo (ODD left, EVEN right). Each family plays a kind of line (bells,
 plucks, keys, pads, drones, textures, leads, a bass, a gong's metal). Changing ENGINE draws a recipe of
-the other engine from the same seed, and a line of its kind when the kind differs. Sessions keep the
+the new engine from the same seed, and a line of its kind when the kind differs. Sessions keep the
 ENGINE (sessions before build 109 load as HYBRID).
+
+**OBRADOR** (build 115): the TRACKER's Oberheim-style poly, its 20 families the recipes (strings,
+brass, PWM pads, bass, sync leads, notch and phase textures, metal, drones, keys, swells), a fresh
+voice at each note as FIBER plays.
+
+**FIBER, ANIMA, RUSSOLO** (build 114, `granola_engines.cpp`): the TRACKER's engines, their families the
+recipes, each with its kind of line and register. FIBER has its 87 tonal families (its drum kit --
+kicks, snares, hats, cymbals, toms, hand drums -- plays no line and is left out); ANIMA and RUSSOLO
+have every family the TRACKER draws (28 and 43: ANIMA's VOYAGE, LILT, GOLDEN and ORGAN and
+RUSSOLO's MAJOR TRI and PENTATONIC are retired there and here). They play the line as a TRACKER track
+plays them: FIBER a fresh voice at each note (eight ring at once at most, the oldest giving way),
+released when the note ends; ANIMA and RUSSOLO one voice, struck by the first note and retriggered by
+each later one. A family is played by name: FIBER draws it on the path that weighs it most (OPEN,
+AMBIENT or EXPERIMENTAL); ANIMA and RUSSOLO take the first seed from the drawn one that draws the
+family, so the sound is one the TRACKER can make. The same seed renders the same sound every time.
 
 **The line** (`granola_line.cpp`): VASCULAR's melody controller, ported. A rhythm engine (EUCLID,
 STREAM, CLAVE, AUTOMATON, THUE-MORSE, GOLDEN, BROKEN) lays onsets, a pitch engine (WEAVE, MARKOV,
@@ -268,7 +290,10 @@ destination half its travel each way; the cells of one destination add up. The d
 cloud's parameters (POSITION, SCAN, SIZE, DENSITY, SPRAY, SHAPE, HARMONY, BODY, TONE), PAN, WIDTH,
 CUTOFF, RESONANCE and the DELAY and REVERB sends; never LEVEL or PITCH. The die (UP from the first
 row, then ENTER; or X held) rolls both tabs: two to four LFOs running, two to six routes, POSITION
-at most 30. A bar an LFO moves shows a bright marker riding on it. Sessions from before the matrix
+at most 30. A bar an LFO moves shows a bright marker riding on it. A held switches the track's LFOs
+off and on again (build 115): off, nothing moves and the page shows OFF, but the LFOs and routes stay,
+editable, and come back as they were, each LFO from its PHASE. Only the die replaces them. Sessions and
+snapshots keep the switch. Sessions from before the matrix
 load with their two LFOs as LFO 1 and 2, each routed where it pointed.
 
 ## OUTBOX 8

@@ -4,7 +4,7 @@
 //   SHIFT + UP / DOWN  the track an octave up or down (-3 .. +3), any mode, at once.
 //   X held       new values for the track's cloud.
 //   A            the LFO page: LFOS (four LFOs: SHAPE, RATE, PHASE) and MATRIX (destinations x LFOs),
-//                F1 / F2 between them; the die (top right) rolls both. A again returns; held, clears.
+//                F1 / F2 between them; the die (top right) rolls both. A again returns; held, switches them off and on (kept).
 //   SHIFT + X held  (SYNTH) a new sound and a new line: any recipe, new seeds.
 //   B            TRACK SETTINGS: SOURCE (SAMPLE / SYNTH), then SAMPLE (the picker) or SYNTH (its page:
 //                SOUND, the recipe and the hybrid's parameters, and LINE, VASCULAR's melody; F1 / F2
@@ -212,10 +212,10 @@ void Editor::granolaAction(Action a) {
     granolaRandomizeLfos(t, seed);
     changed();
   };
-  if (a == Action::LockFxLfos) {   // A held, here or on the track page
-    granolaClearLfos(t); changed(); g.lfoEdit = false;
-    if (page == Page::GranolaLfo) toTrack();
-    plain("LFOS OFF", 900);
+  if (a == Action::LockFxLfos) {   // A held, here or on the track page: the LFOs off, or on again as they were
+    if (!t.hasLfos()) { plain("NO LFOS", 900); return; }
+    t.lfoOff = !t.lfoOff; changed(); g.lfoEdit = false;
+    plain(t.lfoOff ? "LFOS OFF" : "LFOS ON", 900);
     return;
   }
   if (a == Action::ColumnSettings) {

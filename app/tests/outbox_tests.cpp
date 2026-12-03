@@ -126,6 +126,10 @@ int main() {
       if (v >= LifebloodTrackBase) check(lane == v - LifebloodTrackBase, "a track passing straight keeps its own lane");
       else check(mask >> lane & 1, "a drawn lane is one that goes somewhere");
     }
+    // A rewires (as LIFEBLOOD's editor does in GRANOLA): the new vessels drain only into lanes that go somewhere.
+    rewireLifeblood(n, seed);lifebloodClearLanes(n);lifebloodAssignLanes(n, seed, mask);
+    for (int v = 0; v < LifebloodTrackBase; ++v)
+      if (v != LifebloodOut && n.link[size_t(v)][LifebloodOut] && n.live(v)) check(mask >> n.laneOf(v) & 1, "rewired: no lane drawn into an output set to OFF");
   }
   {
     LifebloodSession s;uint32_t seed = 5;

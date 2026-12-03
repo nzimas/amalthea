@@ -302,7 +302,7 @@ void EffectBuses::configureMaster(const MasterSettings &s) {
 void EffectBuses::clear() {
   std::fill(echo.begin(), echo.end(), 0);
   space.clear();
-  echoLow={};
+  echoLow={};colorLp={};colorHp={};
   echoPos = 0;
 }
 void EffectBuses::process(float dl, float dr, float rl, float rr, float &ol,
@@ -312,9 +312,26 @@ void EffectBuses::process(float dl, float dr, float rl, float rr, float &ol,
   reverb(rl,rr,a,b);
   ol+=a; oright+=b;
 }
+void EffectBuses::setDelayColor(int v) {
+  v=std::clamp(v,0,100);echoColored=true;
+  const auto coefficient=[](float hz){return 1-std::exp(-6.2831853f*hz/44100);};
+  colorLow=v<50?coefficient(200*std::pow(90.f,v/50.f)):1.f;          // 200 Hz .. 18 kHz, then open
+  colorHigh=v>50?coefficient(20*std::pow(150.f,(v-50)/50.f)):0.f;    // open, then 20 Hz .. 3 kHz
+}
 void EffectBuses::delay(float dl,float dr,float &ol,float &oright) {
   size_t read = (echoPos + 88200 - echoLength) % 88200;
   float el = echo[read * 2], er = echo[read * 2 + 1];
+  if(echoColored){
+    // The read tap coloured: what is heard and what goes round again are the same, coloured once more each time.
+    float *in[2]={&el,&er};
+    for(int c=0;c<2;c++){float &x=*in[c];colorLp[size_t(c)]+=colorLow*(x-colorLp[size_t(c)]);x=colorLp[size_t(c)];
+      if(colorHigh>0){colorHp[size_t(c)]+=colorHigh*(x-colorHp[size_t(c)]);x-=colorHp[size_t(c)];}}
+    echo[echoPos * 2] = std::clamp(dl + er * echoFeedback, -2.f, 2.f);
+    echo[echoPos * 2 + 1] = std::clamp(dr + el * echoFeedback, -2.f, 2.f);
+    echoPos = (echoPos + 1) % 88200;
+    ol = el * .65f;oright = er * .65f;
+    return;
+  }
   echoLow[0]+=echoTone*(el-echoLow[0]); echoLow[1]+=echoTone*(er-echoLow[1]);
   echo[echoPos * 2] = std::clamp(dl + echoLow[1] * echoFeedback, -2.f, 2.f);
   echo[echoPos * 2 + 1] = std::clamp(dr + echoLow[0] * echoFeedback, -2.f, 2.f);

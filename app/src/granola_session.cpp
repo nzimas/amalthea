@@ -22,6 +22,7 @@ void writeSound(std::ostream &o, const GranolaSound &s) {
   for (auto &row : s.mod) for (auto a : row) o << ' ' << int(a);
   o << ' ' << s.mangleSeed;
   for (float v : s.mangle) o << ' ' << v;
+  o << ' ' << int(s.lfoOff);   // (build 115: older builds stop before it)
 }
 bool readSound(std::istream &in, GranolaSound &s, int values, bool filter, bool matrix, bool mangle) {
   GranolaSound r;
@@ -44,6 +45,7 @@ bool readSound(std::istream &in, GranolaSound &s, int values, bool filter, bool 
   for (auto &l : r.lfo) { l.rate = std::clamp(l.rate, GranolaRateMin, GranolaRateMax); l.phase = std::clamp(l.phase, 0.f, 1.f); }
   if (mangle) { in >> r.mangleSeed; for (auto &v : r.mangle) { in >> v; v = std::clamp(v, 0.f, 1.f); } }
   if (!in) return false;
+  if (mangle) { int off = 0; if (in >> off) r.lfoOff = off != 0; else in.clear(); }   // (before build 115: on)
   r.tune = std::clamp(r.tune, -24, 24); r.fine = std::clamp(r.fine, -50, 50);
   r.pan = std::clamp(r.pan, -1.f, 1.f);
   r.filter = std::clamp(r.filter, 0, GranolaFilterModes - 1);
@@ -75,14 +77,17 @@ bool readSynth(std::istream &l, GranolaSynth &out) {
   return true;
 }
 void writeFx(std::ostream &o, const GranolaFx &x) {
-  o << x.delayTime << ' ' << x.delayFeedback << ' ' << x.delayTone << ' ' << x.delayLevel << ' ' << x.reverbDecay << ' ' << x.reverbPredelay
+  o << x.delayTime << ' ' << x.delayFeedback << ' ' << std::min(100, x.delayTone * 2) << ' ' << x.delayLevel << ' ' << x.reverbDecay << ' ' << x.reverbPredelay
     << ' ' << x.reverbWidth << ' ' << x.reverbLow << ' ' << x.reverbHigh << ' ' << x.reverbLevel
-    << ' ' << x.compThreshold << ' ' << x.compRatio << ' ' << x.compAttack << ' ' << x.compRelease;
+    << ' ' << x.compThreshold << ' ' << x.compRatio << ' ' << x.compAttack << ' ' << x.compRelease
+    << ' ' << x.delayTone;   // (build 115: TONE both ways; older builds read the darkening alone, third)
 }
 void readFx(std::istream &l, GranolaFx &x) {
   l >> x.delayTime >> x.delayFeedback >> x.delayTone >> x.delayLevel >> x.reverbDecay >> x.reverbPredelay >> x.reverbWidth >> x.reverbLow >> x.reverbHigh >> x.reverbLevel;
   // The COMPRESSOR came later: a session without it keeps the defaults.
   int c[4];if (l >> c[0] >> c[1] >> c[2] >> c[3]) { x.compThreshold = c[0]; x.compRatio = c[1]; x.compAttack = c[2]; x.compRelease = c[3]; }
+  // TONE: before build 115 a darkening alone (100 flat), here the dark half of the new one.
+  int tone = 0;if (l >> tone) x.delayTone = tone; else x.delayTone = std::clamp(x.delayTone, 0, 100) / 2;
   for (int *v : {&x.delayTime, &x.delayFeedback, &x.delayTone, &x.delayLevel, &x.reverbDecay, &x.reverbPredelay, &x.reverbWidth, &x.reverbLow, &x.reverbHigh, &x.reverbLevel,
                  &x.compThreshold, &x.compRatio, &x.compAttack, &x.compRelease}) *v = std::clamp(*v, 0, 100);
 }

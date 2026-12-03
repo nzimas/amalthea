@@ -137,8 +137,9 @@ const char *granolaStyleName(int style);
 int granolaStyleTempo(int style, uint32_t lineSeed);
 std::vector<GranolaNote> granolaLine(const GranolaLineDesign &, uint32_t seed, uint16_t scaleMask, int &ticks, int style = -1);
 constexpr int GranolaSynthValues = 23;   // granola_synth.h's GranolaSynthParams
-// The SYNTH's ENGINE: the HYBRID (4-OP + HIVE) or RINGS (its families the recipes).
-enum GranolaSynthEngine : int { GeHybrid, GeRings, GranolaSynthEngines };
+// The SYNTH's ENGINE: the HYBRID (4-OP + HIVE), or one of the TRACKER's (RINGS, FIBER, ANIMA, RUSSOLO,
+// their families the recipes; OBRADOR). Saved by number: append only.
+enum GranolaSynthEngine : int { GeHybrid, GeRings, GeFiber, GeAnima, GeRussolo, GeObrador, GranolaSynthEngines };
 const char *granolaSynthEngineName(int);
 struct GranolaSynth {
   int engine = GeHybrid;
@@ -158,7 +159,7 @@ int granolaSynthStyle(const GranolaSynth &);
 std::string granolaSynthRecipeName(int);              // a HYBRID recipe's
 std::string granolaSynthRecipeName(const GranolaSynth &);   // the synth's recipe, in its engine
 int granolaSynthRecipes(int engine = GeHybrid);
-// ENGINE changed: a recipe of the other engine drawn from the sound's seed, and a line of its kind
+// ENGINE changed: a recipe of the new engine drawn from the sound's seed, and a line of its kind
 // when the kind differs (as stepping the recipe does).
 void granolaSetSynthEngine(GranolaSynth &, int engine);
 // The SYNTH page: SOUND (the recipe, then the hybrid's parameters) and LINE.
@@ -182,7 +183,9 @@ struct GranolaSound {
   float reverb = 0.25f;
   std::array<GranolaLfo, GranolaLfos> lfo{};
   GranolaMatrix mod{};
-  bool modulates(int dest) const;   // an LFO that runs reaches it
+  bool lfoOff = false;   // A held: the LFOs and the MATRIX switched off, kept as they are (the die replaces them)
+  bool hasLfos() const;              // an LFO that runs and a route from it, switched on or not
+  bool modulates(int dest) const;   // an LFO that runs reaches it (never while switched off)
   float &at(int p) { return granolaIsMangler(p) ? mangle[size_t(p - MgPosition)] : value[size_t(p)]; }
   float at(int p) const { return granolaIsMangler(p) ? mangle[size_t(p - MgPosition)] : value[size_t(p)]; }
   GranolaSound();
@@ -207,7 +210,7 @@ struct GranolaTrackState : GranolaSound {
 
 // The master DELAY, REVERB and COMPRESSOR (the TRACKER's), 0 .. 100 each.
 struct GranolaFx {
-  int delayTime = 55, delayFeedback = 50, delayTone = 100, delayLevel = 80;
+  int delayTime = 55, delayFeedback = 50, delayTone = 50, delayLevel = 80;   // TONE: 0 dark .. 50 flat .. 100 bright (build 115)
   int reverbDecay = 35, reverbPredelay = 10, reverbWidth = 100, reverbLow = 80, reverbHigh = 65, reverbLevel = 80;
   // The master COMPRESSOR, the TRACKER's (same curves). THRESHOLD 100 barely touches the mix.
   int compThreshold = 100, compRatio = 13, compAttack = 43, compRelease = 44;
@@ -242,6 +245,7 @@ const char *granolaSettingsTabName(int tab);
 const char *granolaSettingsFieldName(int tab, int field);
 std::string granolaSettingsValue(const struct GranolaState &, int tab, int field);
 float granolaSettingsBar(const struct GranolaState &, int tab, int field);   // 0 .. 1, -1: no bar
+bool granolaSettingsCentred(int tab, int field);   // its bar grows from the middle (the DELAY's TONE)
 void granolaSettingsStep(struct GranolaState &, int tab, int field, int d, bool coarse);
 constexpr int GranolaSnapshots = 32, GranolaSessionSlots = 64;
 struct LifebloodState;struct LifebloodSession;

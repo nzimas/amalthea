@@ -163,7 +163,11 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
       text(52, y + 26, 300, granolaSettingsFieldName(g.settingsTab, f), 40, on ? accent : dim);
       const float bar = granolaSettingsBar(g, g.settingsTab, f);
       box(360, y + 38, 420, 18, line);
-      box(360, y + 34, std::max(6.f, 420 * bar), 26, on ? accent : dim);
+      if (granolaSettingsCentred(g.settingsTab, f)) {   // from the middle: left darker, right brighter
+        const float mid = 360 + 210, to = 360 + 420 * bar;
+        box(std::min(mid, to) - 3, y + 34, std::max(6.f, std::fabs(to - mid) + 6), 26, on ? accent : dim);
+        box(mid - 2, y + 26, 4, 42, on ? bright : dim);
+      } else box(360, y + 34, std::max(6.f, 420 * bar), 26, on ? accent : dim);
       text(810, y + 24, 180, value, 40, on ? bright : dim);
     }
     goto popups;
@@ -217,6 +221,7 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
       if (on) frame(156 + k * 300, 14, 288, 78, 5, accent);
       centre(156 + k * 300, 24, 288, k ? "MATRIX" : "LFOS", 44, on ? bright : dim);
     }
+    if (t.lfoOff) { box(756, 14, 128, 78, panel);frame(756, 14, 128, 78, 5, accent);centre(756, 24, 128, "OFF", 44, accent); }   // A held: switched off
     {   // the die: five pips; selected, it lights up
       const bool on = g.lfoRow < 0;
       const int x = 896, y = 14, s = 78;
@@ -241,15 +246,15 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
       for (int k = 0; k < GranolaLfos; ++k) {
         const auto &l = t.lfo[size_t(k)];
         const int y = 104 + k * 164, h = 156;
-        const bool off = l.shape == GLfoOff, mine = g.lfoRow >= 0 && g.lfoRow / 3 == k;
+        const bool off = l.shape == GLfoOff, mine = g.lfoRow >= 0 && g.lfoRow / 3 == k, paused = t.lfoOff;   // (switched off: drawn still and dim)
         box(24, y, 976, h, mine ? 0x221c12 : panel);
         // The number, then the shape's picture with a bright mark riding at its value now.
-        text(44, y + 46, 60, std::to_string(k + 1), 64, off ? line : accent);
+        text(44, y + 46, 60, std::to_string(k + 1), 64, off || paused ? line : accent);
         box(112, y + 14, 260, h - 28, 0x0e0c08);
         if (!off) {
-          wave(l.shape, 120, y + 22, 244, h - 44, 0x9a8a6a);
+          wave(l.shape, 120, y + 22, 244, h - 44, paused ? line : 0x9a8a6a);
           const float vy = y + 22 + (h - 44) / 2.f - now[size_t(k)] * ((h - 44) / 2.f - 3);
-          box(352, vy - 8, 16, 16, bright);
+          if (!paused) box(352, vy - 8, 16, 16, bright);
         } else box(120, y + h / 2 - 2, 244, 4, line);
         for (int f = 0; f < 3; ++f) {
           const int fy = y + 8 + f * 48;
@@ -269,11 +274,11 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
       const int nameW = 300, cx = 24 + nameW + 8, cw = 164, top = 150, rh = 40;
       for (int c = 0; c < GranolaLfos; ++c) {
         const auto &l = t.lfo[size_t(c)];
-        const bool off = l.shape == GLfoOff;
+        const bool off = l.shape == GLfoOff, paused = t.lfoOff;
         const int x = cx + c * (cw + 4);
         box(x, 104, cw, 40, panel);
-        text(x + 10, 110, 40, std::to_string(c + 1), 30, off ? line : g.lfoColumn == c ? accent : bright);
-        if (!off) { wave(l.shape, x + 44, 108, cw - 54, 32, 0x9a8a6a); box(x + cw - 12, 124 - now[size_t(c)] * 13 - 3, 8, 8, bright); }
+        text(x + 10, 110, 40, std::to_string(c + 1), 30, off || paused ? line : g.lfoColumn == c ? accent : bright);
+        if (!off) { wave(l.shape, x + 44, 108, cw - 54, 32, paused ? line : 0x9a8a6a); if (!paused) box(x + cw - 12, 124 - now[size_t(c)] * 13 - 3, 8, 8, bright); }
       }
       for (int r = 0; r < GranolaDests; ++r) {
         const int y = top + r * rh;
@@ -282,7 +287,7 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
         text(36, y + 6, nameW - 24, granolaDestName(r, t.mangling()), 26, row ? accent : moving ? bright : dim);
         for (int c = 0; c < GranolaLfos; ++c) {
           const int x = cx + c * (cw + 4), a = t.mod[size_t(r)][size_t(c)];
-          const bool on = row && g.lfoColumn == c, editing = on && g.lfoEdit, off = t.lfo[size_t(c)].shape == GLfoOff;
+          const bool on = row && g.lfoColumn == c, editing = on && g.lfoEdit, off = t.lfo[size_t(c)].shape == GLfoOff || t.lfoOff;
           box(x, y, cw, rh - 4, editing ? accent : panel);
           if (on && !editing) frame(x, y, cw, rh - 4, 4, accent);
           const float bw = cw - 70.f, mid = x + 8 + bw / 2;

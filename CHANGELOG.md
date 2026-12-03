@@ -1,3 +1,26 @@
+## Build 115 — GRANOLA: OBRADOR, the DELAY's TONE both ways, LFOs switched off and on
+
+- OBRADOR joins the SYNTH engines (after RUSSOLO): its 20 families are recipes, each voice fresh at
+  every note, as the TRACKER plays it.
+- The DELAY's TONE now goes both ways from FLAT in the middle: DARK to the left (a low-pass down to
+  200 Hz), BRIGHT to the right (a low cut up to 3 kHz). It colours the first echo too, and each repeat
+  once more, so dark echoes darken as they fade. Older sessions keep their darkening.
+- A held no longer clears the LFOs: it switches them off and, held again, back on with the same LFOs
+  and routes. The LFO page shows OFF. Only the die replaces them. Sessions and snapshots keep it.
+- OUTBOX: rows set to OFF are already left out when LIFEBLOOD draws its lanes, on X and on A (build
+  100); a test now covers the rewire as well.
+
+## Build 114 — GRANOLA: FIBER, ANIMA and RUSSOLO synth engines
+
+- A SYNTH track's ENGINE now goes HYBRID, RINGS, FIBER, ANIMA, RUSSOLO. The three new ones are the
+  TRACKER's engines; their families are the recipes the SYNTH row steps through, and each plays its
+  kind of line (pads, drones, keys, plucks, bells, leads, basses, metals, textures) in its register.
+- FIBER brings its 87 tonal families (its drums are left out: they play no line). ANIMA brings 28
+  families and RUSSOLO 43: every family the TRACKER draws.
+- The line plays them as a TRACKER track does: FIBER a fresh voice for each note, ANIMA and RUSSOLO one
+  voice retriggered by each note. The same seed gives the same sound every time.
+- Sessions and snapshots keep the ENGINE.
+
 ## Build 113 — HARVESTER: kept samples in their characters' folders
 
 - A kept sample now goes into a folder named for the CHARACTER (MUSIC) or TOPIC (VOICES) it was
