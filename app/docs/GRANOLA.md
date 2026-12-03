@@ -57,11 +57,12 @@ tracks with PITCH (and TUNE and FINE in TRACK SETTINGS). X never changes them.
 | Y | LIFEBLOOD over the six tracks |
 | Bottom-middle | SNAPSHOTS: the cross picks a slot, a tap loads, a hold stores |
 | SHIFT + bottom-middle | SESSIONS: a tap loads, a hold saves; ENTER opens the SESSION SETTINGS |
+| FUNC + bottom-middle | MIXER (the TRACKER's): a strip per track, LEVEL, MUTE and SOLO. LEFT / RIGHT choose the track, UP / DOWN the row; ENTER edits (UP / DOWN move LEVEL, SHIFT ten times further; any direction turns MUTE or SOLO); CANCEL ends the edit, then leaves; the gesture again returns |
 | FUNC then SHIFT | Leave, with the save prompt |
 
 The banks work as in the TRACKER and LIFEBLOOD. SESSION SETTINGS has four tabs (F1 / F2): KEY
 (ROOT, SCALE), DELAY (TIME, FEEDBACK, TONE, LEVEL), REVERB (DECAY, PREDELAY, WIDTH, LOW, HIGH,
-LEVEL) and COMP (THRESHOLD, RATIO, ATTACK, RELEASE: the TRACKER's compressor, on the dry mix
+LEVEL), COMP (THRESHOLD, RATIO, ATTACK, RELEASE: the TRACKER's compressor, on the dry mix
 before the DELAY and REVERB returns, as in the TRACKER; THRESHOLD 100 % barely touches it).
 
 ## SYNTH
@@ -170,6 +171,12 @@ heads); LEVEL and PITCH stay. Switching a track to MANGLER the first time draws 
 the first nine destinations become MANGLER's (POSITION, TRAVEL, LENGTH, SPLICE, GLITCH, DIRECTION,
 CRUSH, ECHO, ECHO TIME). The track page draws the loop lit on the waveform, cut at its pieces, one
 playhead per voice, and a mark wherever a glitch broke a piece.
+
+A MANGLER track's TRACK SETTINGS has its ranges after MODE, in place of RING (the cloud's). MIN LOOP
+(5 ms .. 500 ms, 50 ms unless set): nothing the track plays is shorter. A GLITCH stutter repeats
+fewer times (or not at all), a stick holds a longer span, the loop never shrinks below it whatever
+LENGTH says, and SPLICE cuts fewer pieces rather than shorter ones. The LENGTH and SPLICE cells show
+what plays. Each track has its own; snapshots leave it, sessions keep it.
 
 Snapshots hold the mangle and its design (MODE stays the track's, like SOURCE); sessions keep both
 (format 6; older sessions load with MANGLER at its defaults, a plain loop of the whole sample).

@@ -79,6 +79,7 @@
 <a href="#mangler" class="sub">MANGLER</a>
 <a href="#key" class="sub">Key</a>
 <a href="#snapshots-and-sessions" class="sub">Snapshots and sessions</a>
+<a href="#mixer-func-bank" class="sub">Mixer (FUNC + Bank)</a>
 <a href="#lifeblood-inside-granola" class="sub">LIFEBLOOD inside GRANOLA</a>
 <a href="#elektron-outbox-8" class="sub">Elektron Outbox 8</a>
 <a href="#bluetooth-midi">Bluetooth MIDI</a>
@@ -461,6 +462,7 @@
 <tr><td>VOICES (Shift on PITCH)</td><td>1, 2 or 3 voices in the loop at once, each elsewhere in it and at an interval of the key, spread by WIDTH</td></tr>
 <tr><td>LEVEL (PAN with Shift)</td><td>As for the cloud</td></tr>
 </table>
+<p>A MANGLER track's TRACK SETTINGS has <b>MIN LOOP</b> after MODE (in place of RING), 5 ms to 500 ms, 50 ms unless set: nothing the track plays is shorter. A GLITCH stutter repeats fewer times, a stick holds longer, the loop never shrinks below it whatever LENGTH says, and SPLICE cuts fewer pieces rather than shorter ones; the LENGTH and SPLICE cells show what plays. Each track has its own.</p>
 <p>There is no tape in it: every change of pitch is sudden, never a slide. BODY, TONE and RING belong to the cloud and do nothing here; the filter, the sends, TUNE and FINE apply. On the LFO page, the first nine destinations become MANGLER's (POSITION to ECHO TIME). Snapshots and sessions keep the mangle.</p>
 <h3 id="key">Key</h3>
 <p>Every session has one ROOT and SCALE, set in SESSION SETTINGS. The SYNTH tracks are quantized to it. Samples are not analysed when they load: tune each one by ear with PITCH (and TUNE and FINE) to fit what the SYNTH tracks play. The strings and HARMONY only ever use the key's root, fifth, octaves and third, so they stay in key whatever the sample.</p>
@@ -470,7 +472,9 @@
 <li><b>Bank:</b> SNAPSHOTS. The cross chooses one of 32; a tap loads it, a hold stores it. A snapshot holds every track's sound, not the samples or the key.</li>
 <li><b>Shift + Bank:</b> SESSIONS. A tap loads, a hold saves. Enter opens the SESSION SETTINGS: KEY (ROOT, SCALE), DELAY (TIME, FEEDBACK, TONE, LEVEL), REVERB (DECAY, PREDELAY, WIDTH, LOW, HIGH, LEVEL) and COMP (THRESHOLD, RATIO, ATTACK, RELEASE: the TRACKER's compressor, on the mix before the DELAY and REVERB), and OUTBOX while an Elektron Outbox 8 is connected (below); F1 / F2 move between them.</li>
 </ul>
-<p>A session keeps the samples, every track, the snapshots, the effects and LIFEBLOOD. Leaving GRANOLA offers to save it.</p>
+<p>A session keeps the samples, every track (with its mute and solo), the snapshots, the effects and LIFEBLOOD. Leaving GRANOLA offers to save it.</p>
+<h3 id="mixer-func-bank">Mixer (FUNC + Bank)</h3>
+<p>As in the Tracker: six channels, one per track, each with its level fader, a meter, mute and solo. Left / right choose the track, up / down the row; Enter begins and ends an edit: level uses up / down (Shift: ten times further), mute and solo any direction. Cancel ends the edit, then leaves; FUNC + Bank again returns to the track. The fader is the track page's LEVEL (so snapshots keep it), with a mark at 75 %, the track's own level. Several solos may be on; mute wins. A muted track is silent everywhere: its DELAY and REVERB sends, its LIFEBLOOD lane and its Outbox 8 output.</p>
 <h3 id="lifeblood-inside-granola">LIFEBLOOD inside GRANOLA</h3>
 <p>Y opens LIFEBLOOD with the six tracks as its inputs. Its controls are LIFEBLOOD's own; Bank opens its snapshots and Shift + Bank its settings. It has no USB input and no sessions of its own: it is saved with the GRANOLA session. Back returns to the field and then to the track, and the network keeps playing until you leave GRANOLA. The DELAY and REVERB follow the network.</p>
 <h3 id="elektron-outbox-8">Elektron Outbox 8</h3>
@@ -533,7 +537,7 @@
 </ul></div>
     </main>
     <footer>
-      <p>Amalthea build 105. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
+      <p>Amalthea build 108. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
         <a href="https://github.com/nzimas/amalthea/blob/main/LICENSE">GNU GPL v3</a>. Not affiliated with TRIMUI.</p>
       <form class="donate donate-foot" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_top">
         <input type="hidden" name="cmd" value="_xclick">

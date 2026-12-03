@@ -1151,7 +1151,7 @@ void Editor::dispatch(Action a) {
   }
   if(inFx()){fxAction(a);return;}
   // GRANOLA's own pages; on its LIFEBLOOD page LIFEBLOOD's controls take over (BACK returns).
-  if(granolaMode&&!inLifeblood()){granolaAction(a);return;}
+  if(granolaMode&&(!inLifeblood()||a==Action::Mixer)){granolaAction(a);return;}
   if(inLifeblood()){lifebloodAction(a);return;}
   if(inStudio()){studioAction(a);return;}
   if(inHarvest()){harvestAction(a);return;}

@@ -12,6 +12,7 @@
 //                MODE (a SAMPLE track): GRAINS or MANGLER, the sample played, cut and broken
 //                (its ten cells replace the cloud's; X held draws a new mangle).
 //   Y            LIFEBLOOD with the six tracks as its inputs; BACK (L2) returns to the track.
+//   FUNC + bottom-middle  the MIXER: LEVEL, MUTE and SOLO per track, as the TRACKER's.
 //   Bottom-middle  SNAPSHOTS (tap loads, hold stores); SHIFT + bottom-middle SESSIONS (tap loads,
 //                hold saves, ENTER: SESSION SETTINGS: KEY, DELAY, REVERB).
 #include "core.hpp"
@@ -73,6 +74,13 @@ void Editor::granolaAction(Action a) {
     changed();
     return;
   }
+  if (a == Action::Mixer) {   // FUNC + bottom-middle: the MIXER (the TRACKER's); again, the track
+    const bool open = page == Page::GranolaMixer;
+    toTrack(); g.mixerEdit = false;
+    if (!open) page = Page::GranolaMixer;
+    revision++;
+    return;
+  }
   if (a == Action::Master) {   // Y: LIFEBLOOD over the six tracks
     if (page == Page::GranolaPicker) toTrack();
     if (!g.lifeblood) { g.lifeblood = true; changed(); }
@@ -82,6 +90,7 @@ void Editor::granolaAction(Action a) {
   if ((a == Action::PrevTrack || a == Action::NextTrack) && page != Page::GranolaSessionSettings && page != Page::GranolaLfo) {
     if (page == Page::GranolaPicker || page == Page::GranolaSnapshots || page == Page::GranolaSessions) return;
     g.selected = (g.selected + (a == Action::NextTrack ? 1 : GranolaTracks - 1)) % GranolaTracks;
+    g.mixerEdit = false;
     say("TRACK " + std::to_string(g.selected + 1), g.track[size_t(g.selected)].name.empty() ? "EMPTY" : g.track[size_t(g.selected)].name);
     revision++;
     return;
@@ -114,6 +123,29 @@ void Editor::granolaAction(Action a) {
     if (!snapshots && a == Action::LoadSession) g.sessionRequest = 1;
     if (!snapshots && a == Action::SaveSession) g.sessionRequest = 2;
     return;
+  }
+  // ---- the MIXER: a strip per track (LEVEL, MUTE, SOLO), worked as the TRACKER's. LEFT / RIGHT choose
+  // the track (it is the selected one), UP / DOWN the row; ENTER edits it: UP / DOWN move LEVEL (SHIFT:
+  // ten times further), any direction turns MUTE or SOLO; CANCEL ends the edit, then leaves.
+  if (page == Page::GranolaMixer) {
+    if (a == Action::TrackSettings || a == Action::ColumnSettings || a == Action::LockFxLfos) { page = Page::GranolaTrack; g.mixerEdit = false; }   // B, A: their pages
+    else {
+      const bool arrow = a == Action::Up || a == Action::Down || a == Action::Left || a == Action::Right;
+      if (a == Action::Cancel) { if (g.mixerEdit) g.mixerEdit = false; else toTrack(); }
+      else if (a == Action::Enter) g.mixerEdit = !g.mixerEdit;
+      else if (g.mixerEdit && arrow) {
+        if (g.mixerField == 0) {
+          if (a == Action::Up || a == Action::Down) {
+            auto &v = t.value[GLevel];
+            v = std::clamp(std::round((v + (a == Action::Up ? 1 : -1) * (shift ? .1f : .01f)) * 100) / 100, 0.f, 1.f);
+            changed();
+          }
+        } else { bool &b = g.mixerField == 1 ? t.mute : t.solo; b = !b; changed(); }
+      } else if (a == Action::Left || a == Action::Right) g.selected = (g.selected + (a == Action::Right ? 1 : GranolaTracks - 1)) % GranolaTracks;
+      else if (a == Action::Up || a == Action::Down) g.mixerField = (g.mixerField + (a == Action::Down ? 1 : 2)) % 3;
+      revision++;
+      return;
+    }
   }
   // ---- SESSION SETTINGS: KEY, DELAY, REVERB (F1 / F2)
   if (page == Page::GranolaSessionSettings) {
@@ -223,12 +255,14 @@ void Editor::granolaAction(Action a) {
   }
   if (page == Page::GranolaSettings) {
     if (a == Action::Cancel) { toTrack(); return; }
-    if (a == Action::Up || a == Action::Down) {   // a SYNTH track has no MODE: the row is passed over
-      const int d = a == Action::Down ? 1 : GranolaSettings - 1;
-      g.setting = (g.setting + d) % GranolaSettings;
-      if (g.setting == GsMode && t.synth) g.setting = (g.setting + d) % GranolaSettings;
+    std::array<int, GranolaSettings> rows{};const int count = granolaSettingRows(t, rows);
+    if (a == Action::Up || a == Action::Down) {   // the track's own rows (a SYNTH track has no MODE; MANGLER its ranges)
+      int at = int(std::find(rows.begin(), rows.begin() + count, g.setting) - rows.begin());
+      if (at >= count) at = 0;
+      g.setting = rows[size_t((at + (a == Action::Down ? 1 : count - 1)) % count)];
       return;
     }
+    if (std::find(rows.begin(), rows.begin() + count, g.setting) == rows.begin() + count) return;   // a row this track does not show
     if (g.setting == GsMode) {   // GRAINS or MANGLER (a mangle never drawn is drawn now)
       if (t.synth || (a != Action::Left && a != Action::Right && a != Action::Enter)) return;
       t.mangler = !t.mangler;
@@ -288,6 +322,8 @@ void Editor::granolaAction(Action a) {
     case GsResonance: t.resonance = std::clamp(t.resonance + d * .01f * big, 0.f, 1.f); say("RESONANCE", percent(t.resonance)); break;
     case GsDelay: t.delay = std::clamp(t.delay + d * .01f * big, 0.f, 1.f); say("DELAY SEND", percent(t.delay)); break;
     case GsReverb: t.reverb = std::clamp(t.reverb + d * .01f * big, 0.f, 1.f); say("REVERB SEND", percent(t.reverb)); break;
+    case GsMinLoop: t.minLoop = std::clamp(t.minLoop + d * (shift ? 4 : 1), 0, GranolaMinLoopSteps - 1);
+      say("MIN LOOP", std::to_string(int(std::lround(granolaMinLoopSeconds(t.minLoop) * 1000))) + " MS"); break;
     }
     changed();
     return;
@@ -354,7 +390,7 @@ void Editor::granolaAction(Action a) {
         if (edited == MgTravel && std::fabs(v - .5f) < .004f) v = .5f;
       }
       changed();
-      show(edited, granolaParamName(edited), granolaParamValue(edited, v));
+      show(edited, granolaParamName(edited), granolaParamValue(g, g.selected, edited, v));
       return;
     }
     const float d = float(dir) * (coarse ? .1f : .01f);

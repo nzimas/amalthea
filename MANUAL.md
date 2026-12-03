@@ -697,6 +697,11 @@ are, with a playhead for each voice and a mark wherever a glitch broke a piece. 
 | VOICES (Shift on PITCH) | 1, 2 or 3 voices in the loop at once, each elsewhere in it and at an interval of the key, spread by WIDTH |
 | LEVEL (PAN with Shift) | As for the cloud |
 
+A MANGLER track's TRACK SETTINGS has **MIN LOOP** after MODE (in place of RING), 5 ms to 500 ms, 50 ms unless set:
+nothing the track plays is shorter. A GLITCH stutter repeats fewer times, a stick holds longer, the loop never
+shrinks below it whatever LENGTH says, and SPLICE cuts fewer pieces rather than shorter ones; the LENGTH and SPLICE
+cells show what plays. Each track has its own.
+
 There is no tape in it: every change of pitch is sudden, never a slide. BODY, TONE and RING belong to the cloud and
 do nothing here; the filter, the sends, TUNE and FINE apply. On the LFO page, the first nine destinations become
 MANGLER's (POSITION to ECHO TIME). Snapshots and sessions keep the mangle.
@@ -718,8 +723,17 @@ As in the Tracker and LIFEBLOOD:
   COMP (THRESHOLD, RATIO, ATTACK, RELEASE: the TRACKER's compressor, on the mix before the DELAY and REVERB), and
   OUTBOX while an Elektron Outbox 8 is connected (below); F1 / F2 move between them.
 
-A session keeps the samples, every track, the snapshots, the effects and LIFEBLOOD. Leaving GRANOLA offers to
+A session keeps the samples, every track (with its mute and solo), the snapshots, the effects and LIFEBLOOD. Leaving GRANOLA offers to
 save it.
+
+### Mixer (FUNC + Bank)
+
+As in the Tracker: six channels, one per track, each with its level fader, a meter, mute and solo. Left / right
+choose the track, up / down the row; Enter begins and ends an edit: level uses up / down (Shift: ten times
+further), mute and solo any direction. Cancel ends the edit, then leaves; FUNC + Bank again returns to the track.
+The fader is the track page's LEVEL (so snapshots keep it), with a mark at 75 %, the track's own level. Several
+solos may be on; mute wins. A muted track is silent everywhere: its DELAY and REVERB sends, its LIFEBLOOD lane
+and its Outbox 8 output.
 
 ### LIFEBLOOD inside GRANOLA
 

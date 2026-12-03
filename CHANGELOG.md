@@ -1,3 +1,21 @@
+## Builds 106–108 — GRANOLA: a MIXER, as the TRACKER's; MANGLER's MIN LOOP
+
+- FUNC + bottom-middle opens GRANOLA's MIXER, the same gesture and the same way of working as the
+  TRACKER's: six strips, each with its LEVEL fader, a meter, MUTE and SOLO. LEFT / RIGHT choose the
+  track, UP / DOWN the row, ENTER edits it (UP / DOWN move LEVEL, SHIFT ten times further; any
+  direction turns MUTE or SOLO); CANCEL ends the edit, then leaves. It opens from LIFEBLOOD too.
+- The fader is the track's LEVEL (the track page's cell, so snapshots keep it); its unity mark sits at 75 %.
+- MUTE and SOLO follow the TRACKER's rule (while any track is soloed, only soloed tracks are heard). They
+  silence the track before its sends, its LIFEBLOOD lane and its OUTBOX 8 output, faded so nothing
+  clicks, and the session keeps them (older builds pass the line over).
+- A MANGLER track's TRACK SETTINGS has MIN LOOP after MODE, in place of RING (the cloud's), its own for
+  each track (5 ms .. 500 ms, 50 ms unless set). Micro loops leaned too often on spans so short they
+  sounded like faults: now nothing the track plays is shorter. A GLITCH stutter repeats fewer times or
+  not at all, a scratched-disc stick holds a longer span, the loop never shrinks below it whatever
+  LENGTH says, and SPLICE cuts fewer pieces rather than shorter ones (the LENGTH and SPLICE cells show
+  what plays). Before this, sticks were 8 to 45 ms and stutters had no lower limit. Sessions keep it;
+  older sessions load with 50 ms.
+
 ## Build 105 — GRANOLA: MANGLER, a sample track's second play mode
 
 - TRACK SETTINGS has a MODE row for SAMPLE tracks: GRAINS (the cloud) or MANGLER. MANGLER plays the

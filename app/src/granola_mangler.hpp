@@ -26,6 +26,7 @@ struct ManglerControls {
   uint32_t seed = 1;         // the design: splice order, the voices' intervals, the ECHO's heads
   bool playing = false;
   std::array<int8_t, 8> harmony{};int harmonyCount = 0;   // the key's consonant intervals (granolaHarmonyIntervals)
+  float minLoop = .05f;      // MIN LOOP (seconds): nothing played is shorter (the track's TRACK SETTINGS)
 };
 
 class Mangler {
@@ -40,6 +41,8 @@ public:
   GranolaState::Mangle view() const;
   // The places (0 .. 1) where glitches happened since the last call, for the screen.
   int events(float *at, int most);
+  // The shortest span played since reset (seconds): a stutter's, a stick's or a piece.
+  double shortestLoop() const { return shortest; }
   struct Voice;
 private:
   struct Layout { double start = 0, length = 0, piece = 0; int pieces = 1; std::array<int8_t, MaxPieces> order{}; long key = -1; };
@@ -57,5 +60,6 @@ private:
   float crushHold[2]{}, crushPhase = 0;
   std::unique_ptr<NativeFx> echo;bool echoOn = false;uint8_t echoValues[12]{};
   float eventAt[16]{};int eventCount = 0;
+  double shortest = 1e9;
 };
 } // namespace amalthea

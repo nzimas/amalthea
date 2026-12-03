@@ -58,7 +58,19 @@ constexpr bool granolaLfoTarget(int p) { return (p >= 0 && p < GLevel) || (p >= 
 // TRACK SETTINGS (B): the rows, top to bottom. SOURCE: SAMPLE or SYNTH; the next row opens the picker
 // or the SYNTH page.
 // MODE: GRAINS or MANGLER (only for a SAMPLE track; a SYNTH track skips the row).
-enum GranolaSetting : int { GsSource, GsSample, GsMode, GsTune, GsFine, GsPan, GsWidth, GsRing, GsFilter, GsCutoff, GsResonance, GsDelay, GsReverb, GranolaSettings };
+// MANGLER's ranges (a MANGLER track's TRACK SETTINGS), per track. MIN LOOP: nothing MANGLER
+// repeats or splices is shorter (a GLITCH stutter or stick, a SPLICE piece, the loop itself), so micro loops
+// never shrink to a buzz. A step of the table below; 6 (50 ms) unless set.
+constexpr int GranolaMinLoopSteps = 17, GranolaMinLoopDefault = 6;
+float granolaMinLoopSeconds(int step);
+// What MANGLER plays with MIN LOOP applied: the loop's seconds (LENGTH, never under MIN LOOP, never over
+// the sample: 0 for none) and its pieces (SPLICE's, never shorter than MIN LOOP).
+double granolaMangleLoopSeconds(float length, float minLoop, double sampleSeconds);
+int granolaManglePiecesFit(float splice, float length, float minLoop, double sampleSeconds);
+enum GranolaSetting : int { GsSource, GsSample, GsMode, GsTune, GsFine, GsPan, GsWidth, GsRing, GsFilter, GsCutoff, GsResonance, GsDelay, GsReverb, GsMinLoop, GranolaSettings };
+// The rows a track's TRACK SETTINGS shows, in order (its count returned): a SYNTH track has no MODE; a
+// MANGLER track has its ranges (MIN LOOP) after MODE and no RING (the cloud's BODY).
+int granolaSettingRows(const struct GranolaTrackState &, std::array<int, GranolaSettings> &rows);
 const char *granolaSettingName(int);
 // The track's multimode resonant filter (after TONE, before LEVEL).
 enum GranolaFilterMode : int { GfOff, GfLowPass, GfHighPass, GfBandPass, GfNotch, GranolaFilterModes };
@@ -158,11 +170,13 @@ struct GranolaTrackState : GranolaSound {
   bool synth = false;     // SOURCE: the SYNTH (its line rendered by the hybrid, then granulated)
   bool mangler = false;   // MODE: the sample through MANGLER instead of the cloud (a SAMPLE track only)
   bool mangling() const { return mangler && !synth; }
+  int minLoop = GranolaMinLoopDefault;   // MANGLER's MIN LOOP (a step of granolaMinLoopSeconds; not in snapshots)
   GranolaSynth syn;
   uint64_t synthSerial = 0;   // the SYNTH changed: render it again
   std::vector<GranolaNote> steps;int stepTicks = 0;   // the rendered line, for the screen
   bool filled() const { return synth || !path.empty(); }
   bool playing = false;   // PLAY starts and stops this track; SHIFT + PLAY every track
+  bool mute = false, solo = false;   // the MIXER's (saved with the session, not in snapshots)
   double seconds = 0;
   std::vector<float> peaks;   // the waveform, 0 .. 1, a column each
 };
@@ -209,6 +223,11 @@ struct GranolaState {
   bool keySet = false;        // the key was chosen (by hand; samples are tuned to it with PITCH)
   void playAll(bool on) { for (auto &t : track) t.playing = on; }
   bool anyPlaying() const { for (auto &t : track) if (t.playing) return true; return false; }
+  bool anySolo() const { for (auto &t : track) if (t.solo) return true; return false; }
+  // Heard: not muted and, while any track is soloed, soloed itself (the TRACKER's rule).
+  bool audible(int k) const { const auto &t = track[size_t(k)]; return !t.mute && (t.solo || !anySolo()); }
+  // The MIXER (FUNC + bottom-middle): the selected track's row (0 LEVEL, 1 MUTE, 2 SOLO) and ENTER's edit.
+  int mixerField = 0;bool mixerEdit = false;
   int selected = 0;           // the track shown
   int param = GPosition;      // the cell's parameter the cross changes (granolaCellParam)
   // The value popup's bar: the parameter it shows (or GranolaPanCell, GranolaWidthCell), for notice `shownSerial`.
@@ -259,6 +278,8 @@ struct GranolaState {
   std::array<uint64_t, GranolaTracks> heads{};   // POSITION set by hand (the playhead jumps there)
 };
 
+// A parameter's value as the track plays it: MANGLER's LENGTH and SPLICE with MIN LOOP applied.
+std::string granolaParamValue(const GranolaState &, int track, int param, float value);
 // The draws behind X and A. Deterministic for a given seed.
 void granolaRandomize(GranolaSound &, uint32_t &seed);
 void granolaRandomizeMangler(GranolaSound &, uint32_t &seed);   // X on a MANGLER track

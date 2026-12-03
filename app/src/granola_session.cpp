@@ -80,7 +80,9 @@ bool saveGranola(const GranolaState &g, const LifebloodSession &network, const s
         for (int v : {int(l.pitch), int(l.rhythm), int(l.density), int(l.complexity), int(l.range), int(l.leap), int(l.form), int(l.swing), int(l.accent), int(l.legato), int(l.bars), int(l.octave)}) o << ' ' << v;
         o << '\n';
       }
-      if (tr.mangler) o << "mode " << t << " 1\n";   // MANGLER (kept while the track plays a SYNTH)
+      if (tr.mangler) o << "mode " << t << " 1\n";
+      if (tr.minLoop != GranolaMinLoopDefault) o << "minloop " << t << ' ' << tr.minLoop << '\n';   // MANGLER's MIN LOOP (older builds pass the line over)
+      if (tr.mute || tr.solo) o << "mix " << t << ' ' << int(tr.mute) << ' ' << int(tr.solo) << '\n';   // (older builds pass the line over)   // MANGLER (kept while the track plays a SYNTH)
       o << "sample " << t << ' ' << tr.path << '\n';
     }
     for (int k = 0; k < GranolaSnapshots; ++k) {
@@ -111,6 +113,9 @@ bool loadGranola(GranolaState &g, LifebloodSession &network, const std::string &
     else if (word == "lifeblood") { int on = 0; l >> on; r.lifeblood = on; }
     else if (word == "outbox") { for (auto &d : r.outbox) { int v = 0; if (l >> v) d = uint8_t(std::clamp(v, 0, OutboxDestinations - 1)); } }
     else if (word == "tempo") {}
+    else if (word == "mangler") { int m = GranolaMinLoopDefault; if (l >> m) for (auto &tk : r.track) tk.minLoop = std::clamp(m, 0, GranolaMinLoopSteps - 1); }   // builds 106-107: one for the session
+    else if (word == "minloop") { int t = -1, m = GranolaMinLoopDefault; l >> t >> m; if (t < 0 || t >= GranolaTracks) { error = "DAMAGED SESSION"; return false; } r.track[size_t(t)].minLoop = std::clamp(m, 0, GranolaMinLoopSteps - 1); }
+    else if (word == "mix") { int t = -1, m = 0, s = 0; l >> t >> m >> s; if (t < 0 || t >= GranolaTracks) { error = "DAMAGED SESSION"; return false; } r.track[size_t(t)].mute = m == 1; r.track[size_t(t)].solo = s == 1; }
     else if (word == "mode") { int t = -1, m = 0; l >> t >> m; if (t < 0 || t >= GranolaTracks) { error = "DAMAGED SESSION"; return false; } r.track[size_t(t)].mangler = m == 1; }   // (build 95's session tempo: each SYNTH recipe has its own now)
     else if (word == "synth") {
       int t = -1, on = 0; GranolaSynth y; l >> t >> on >> y.recipe >> y.seed >> y.lineSeed;

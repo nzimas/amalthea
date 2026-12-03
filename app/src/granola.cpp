@@ -65,8 +65,18 @@ std::string granolaParamValue(int p, float v) {
   }
 }
 const char *granolaSettingName(int s) {
-  static const char *names[] = {"SOURCE", "SAMPLE", "MODE", "TUNE", "FINE", "PAN", "WIDTH", "RING", "FILTER", "CUTOFF", "RESONANCE", "DELAY", "REVERB"};
+  static const char *names[] = {"SOURCE", "SAMPLE", "MODE", "TUNE", "FINE", "PAN", "WIDTH", "RING", "FILTER", "CUTOFF", "RESONANCE", "DELAY", "REVERB", "MIN LOOP"};
   return s >= 0 && s < GranolaSettings ? names[s] : "";
+}
+int granolaSettingRows(const GranolaTrackState &t, std::array<int, GranolaSettings> &rows) {
+  int n = 0;
+  for (int s : {int(GsSource), int(GsSample), int(GsMode), int(GsMinLoop), int(GsTune), int(GsFine), int(GsPan), int(GsWidth), int(GsRing),
+                int(GsFilter), int(GsCutoff), int(GsResonance), int(GsDelay), int(GsReverb)}) {
+    if (s == GsMode && t.synth) continue;
+    if ((s == GsMinLoop) != t.mangling() && (s == GsMinLoop || s == GsRing)) continue;
+    rows[size_t(n++)] = s;
+  }
+  return n;
 }
 const char *granolaFilterName(int f) {
   static const char *names[] = {"OFF", "LOW PASS", "HIGH PASS", "BAND PASS", "NOTCH"};
@@ -84,6 +94,25 @@ float granolaCompThreshold(int v) { return .02f + .93f * v / 100.f; }
 float granolaCompRatio(int v) { return 1 + 19 * v / 100.f; }
 float granolaCompAttackSeconds(int v) { return .0001f * std::pow(1000.f, v / 100.f); }
 float granolaCompReleaseSeconds(int v) { return .01f * std::pow(200.f, v / 100.f); }
+float granolaMinLoopSeconds(int step) {
+  static const short ms[GranolaMinLoopSteps] = {5, 10, 15, 20, 30, 40, 50, 60, 80, 100, 120, 150, 200, 250, 300, 400, 500};
+  return ms[std::clamp(step, 0, GranolaMinLoopSteps - 1)] * .001f;
+}
+double granolaMangleLoopSeconds(float length, float minLoop, double sampleSeconds) {
+  double s = std::max(double(granolaMangleLengthSeconds(length)), double(minLoop));
+  return sampleSeconds > 0 ? std::min(s, sampleSeconds) : s;
+}
+int granolaManglePiecesFit(float splice, float length, float minLoop, double sampleSeconds) {
+  const double loop = granolaMangleLoopSeconds(length, minLoop, sampleSeconds);
+  return std::clamp(std::min(granolaManglePieces(splice), int(loop / std::max(minLoop, .001f) + 1e-6)), 1, 16);
+}
+std::string granolaParamValue(const GranolaState &g, int track, int p, float v) {
+  const auto &t = g.track[size_t(std::clamp(track, 0, GranolaTracks - 1))];
+  const float least = granolaMinLoopSeconds(t.minLoop);
+  if (p == MgSplice) { int n = granolaManglePiecesFit(v, t.at(MgLength), least, t.seconds); return n == 1 ? "WHOLE" : std::to_string(n) + " PIECES"; }
+  if (p == MgLength) { double s = granolaMangleLoopSeconds(v, least, t.seconds); return s < 1 ? std::to_string(int(std::lround(s * 1000))) + " MS" : number(s < 10 ? "%.1f S" : "%.0f S", s); }
+  return granolaParamValue(p, v);
+}
 int granolaSettingsFields(int tab) { return tab == GtKey ? 2 : tab == GtDelay || tab == GtCompressor ? 4 : tab == GtOutbox ? GranolaOutboxSources : 6; }
 int granolaSettingsTabCount(const GranolaState &g) { return g.outboxPresent ? GranolaSettingsTabs : GtOutbox; }
 const char *granolaSettingsTabName(int tab) { static const char *n[] = {"KEY", "DELAY", "REVERB", "COMP", "OUTBOX"}; return n[std::clamp(tab, 0, GranolaSettingsTabs - 1)]; }

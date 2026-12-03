@@ -80,6 +80,42 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
     (void)rows;
     goto popups;
   }
+  // ================= MIXER: a strip per track, the TRACKER's (a fader, its meter, MUTE and SOLO)
+  if (e.page == Page::GranolaMixer) {
+    text(24, 24, 700, "MIXER", 52, accent);
+    const bool anySolo = g.anySolo();
+    for (int k = 0; k < GranolaTracks; ++k) {
+      const auto &tr = g.track[size_t(k)];
+      const int x = 24 + k * 164, w = 156;
+      const bool on = k == sel, heard = g.audible(k);
+      box(x, 100, w, 650, on ? 0x2a2214 : panel);
+      box(x, 100, w, 6, on ? accent : tr.filled() ? 0x6a5428 : line);
+      centre(x, 114, w, std::to_string(k + 1), 52, on ? accent : tr.filled() ? bright : dim);
+      if (tr.playing) for (int r = 0; r < 22; ++r) box(x + 12, 126 + r, 1 + (r < 11 ? r : 22 - r) * 1.2f, 1, accent);
+      const float level = tr.value[GLevel];
+      centre(x, 184, w, granolaParamValue(GLevel, level), 34, heard ? bright : dim);
+      // The fader: a recessed rail with ticks (the long one at unity), a handle and the meter beside.
+      const int top = 248, rail = 300, fy = top + int((1 - level) * rail);
+      if (on && g.mixerField == 0) { frame(x + 18, top - 18, w - 36, rail + 36, 4, g.mixerEdit ? accent : dim); }
+      box(x + 74, top, 8, rail, 0x050403);
+      for (int tick = 0; tick <= 10; ++tick) box(x + 40, top + tick * rail / 10, 18, tick % 5 ? 1 : 2, line);
+      box(x + 34, top + int(.25f * rail), 30, 3, dim);   // unity
+      box(x + 50, fy - 8, 56, 16, heard ? (on ? accent : 0xc9a050) : 0x4a443a);
+      box(x + 54, fy - 1, 48, 2, ink);
+      const float m = std::min(1.f, g.meter[size_t(k)] * 1.4f);
+      box(x + 120, top, 6, rail, line);
+      if (m > .01f) box(x + 120, top + rail - int(m * rail), 6, int(m * rail), accent);
+      for (int f = 1; f < 3; ++f) {
+        const int y = 598 + (f - 1) * 72;
+        const bool value = f == 1 ? tr.mute : tr.solo, focus = on && g.mixerField == f;
+        if (focus) frame(x + 6, y - 6, w - 12, 64, 4, g.mixerEdit ? accent : dim);
+        box(x + 12, y, w - 24, 52, value ? (f == 1 ? 0xc8643a : 0xd8c84a) : line);
+        centre(x + 12, y + 9, w - 24, f == 1 ? "MUTE" : "SOLO", 32, value ? ink : bright);
+      }
+      if (anySolo && !tr.solo) box(x + 20, 230, w - 40, 3, dim);
+    }
+    goto popups;
+  }
   // ================= SESSION SETTINGS: KEY, DELAY, REVERB
   if (e.page == Page::GranolaSessionSettings) {
     const int tabCount = granolaSettingsTabCount(g), tabW = 980 / tabCount;
@@ -261,11 +297,12 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
   if (e.page == Page::GranolaSettings) {
     tabs(14);
     auto percent = [](float v) { return std::to_string(int(std::lround(v * 100))) + "%"; };
-    for (int r = 0; r < GranolaSettings; ++r) {
-      const int y = 100 + r * 51;
+    std::array<int, GranolaSettings> rows{};const int count = granolaSettingRows(t, rows);
+    for (int i = 0; i < count; ++i) {
+      const int r = rows[size_t(i)], y = 100 + i * 51;
       const bool on = g.setting == r;
-      // Shown quiet: the filter's settings with the filter off, MODE on a SYNTH track, RING (the BODY's) in MANGLER.
-      const bool filterOff = ((r == GsCutoff || r == GsResonance) && t.filter == GfOff) || (r == GsMode && t.synth) || (r == GsRing && t.mangling());
+      // Shown quiet: the filter's settings with the filter off.
+      const bool filterOff = (r == GsCutoff || r == GsResonance) && t.filter == GfOff;
       box(24, y, 976, 47, on ? 0x2a2214 : panel);
       if (on) frame(24, y, 976, 47, 5, accent);
       text(52, y + 6, 300, r == GsSample && t.synth ? "SYNTH" : granolaSettingName(r), 32, on ? accent : filterOff ? line : dim);
@@ -284,10 +321,11 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
       case GsResonance: value = percent(t.resonance); break;
       case GsDelay: value = percent(t.delay); break;
       case GsReverb: value = percent(t.reverb); break;
+      case GsMinLoop: value = std::to_string(int(std::lround(granolaMinLoopSeconds(t.minLoop) * 1000))) + " MS"; break;
       }
       if (r == GsSource || r == GsSample || r == GsMode || r == GsTune || r == GsFine || r == GsFilter) text(360, y + 4, 620, value, 38, on ? bright : filterOff ? line : dim);
       else {   // a bar, and its number
-        const float v = r == GsPan ? (t.pan + 1) / 2 : r == GsWidth ? t.width : r == GsRing ? t.ring : r == GsCutoff ? t.cutoff : r == GsResonance ? t.resonance : r == GsDelay ? t.delay : t.reverb;
+        const float v = r == GsPan ? (t.pan + 1) / 2 : r == GsWidth ? t.width : r == GsRing ? t.ring : r == GsCutoff ? t.cutoff : r == GsResonance ? t.resonance : r == GsDelay ? t.delay : r == GsMinLoop ? float(t.minLoop) / (GranolaMinLoopSteps - 1) : t.reverb;
         const uint32_t fill = on ? accent : filterOff ? line : dim;
         box(360, y + 17, 440, 14, line);
         if (r == GsPan) box(360 + 220 + std::min(0.f, (v - .5f) * 440), y + 13, std::max(6.f, std::fabs(v - .5f) * 440), 22, fill);
@@ -463,7 +501,7 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
           box(bx + now * bw - 3, by - 8, 6, bh + 16, bright);
           for (int i = 0; i < 28; ++i) box(x + w - 46 + i, y + 26 + 7 * std::sin(i * .45f), 2, 3, bright);
         }
-        const std::string value = granolaParamValue(p, p == GPosition || p == MgPosition ? now : base);
+        const std::string value = granolaParamValue(g, sel, p, p == GPosition || p == MgPosition ? now : base);
         text(x + 12, y + 96, w - 24, value, 28, on ? bright : dim);
       }
   }

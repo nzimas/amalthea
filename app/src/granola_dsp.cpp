@@ -222,12 +222,12 @@ struct Grain {
 struct Patch {
   struct Track {
     std::array<float, GranolaParams> value{};
-    std::array<float, ManglerParams> mangle{};uint32_t mangleSeed = 1;bool mangler = false;
+    std::array<float, ManglerParams> mangle{};uint32_t mangleSeed = 1;bool mangler = false;float minLoop = .05f;
     int tune = 0, fine = 0; float pan = 0, width = .6f, ring = .55f, delay = 0, reverb = 0;
     int filter = GfOff; float cutoff = .7f, resonance = .3f;
     std::array<GranolaLfo, GranolaLfos> lfo{};
     GranolaMatrix mod{};
-    bool playing = false;
+    bool playing = false, audible = true;
     const GranolaSample *sample = nullptr;
     uint64_t heads = 0;
   };
@@ -487,7 +487,7 @@ struct GranolaAudio::Impl {
       mc.voices = granolaMangleVoices(v[MgVoices]);
       mc.semis = p.tune + p.fine * .01 + granolaPitchSemitones(v[GPitch]);
       mc.width = widthNow; mc.seed = p.mangleSeed ? p.mangleSeed : 1; mc.playing = p.playing;
-      mc.harmony = patch.harmony; mc.harmonyCount = patch.harmonyCount;
+      mc.harmony = patch.harmony; mc.harmonyCount = patch.harmonyCount; mc.minLoop = p.minLoop;
       tr.mangler.render(out, n, mc);
       float at[16];
       for (int e = 0, got = tr.mangler.events(at, 16); e < got; ++e) { auto &r = tr.recent[size_t(tr.recentAt++ % int(tr.recent.size()))]; r.at = at[e]; r.age = 0; }
@@ -520,6 +520,7 @@ struct GranolaAudio::Impl {
     tr.filter.process(out, n);
     // ---- LEVEL and PAN (equal-power balance), gliding across the block
     float level = v[GLevel] / .75f; level *= level;
+    if (!p.audible) level = 0;   // MUTE / SOLO: faded over the block, before the sends and the lanes
     float l0 = tr.level, p0 = tr.panNow, p1 = panNow;
     float peak = 0;
     for (int f = 0; f < n; ++f) {
@@ -608,8 +609,9 @@ void GranolaAudio::submit(const GranolaState &st, const std::array<std::shared_p
     const auto &s = st.track[size_t(k)];
     auto &d = p.track[size_t(k)];
     d.value = s.value; d.tune = s.tune; d.fine = s.fine; d.pan = s.pan; d.width = s.width; d.ring = s.ring; d.filter = s.filter; d.cutoff = s.cutoff; d.resonance = s.resonance; d.lfo = s.lfo; d.mod = s.mod; d.playing = s.playing;
+    d.audible = st.audible(k);
     d.delay = s.delay; d.reverb = s.reverb;
-    d.mangle = s.mangle; d.mangleSeed = s.mangleSeed; d.mangler = s.mangling();
+    d.mangle = s.mangle; d.mangleSeed = s.mangleSeed; d.mangler = s.mangling(); d.minLoop = granolaMinLoopSeconds(s.minLoop);
     d.sample = samples[size_t(k)].get();
     d.heads = st.heads[size_t(k)];
     if (m.held[size_t(k)] != samples[size_t(k)]) { if (m.held[size_t(k)]) m.retired.push_back({m.held[size_t(k)], now, serial}); m.held[size_t(k)] = samples[size_t(k)]; }

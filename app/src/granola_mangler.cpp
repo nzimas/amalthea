@@ -40,7 +40,7 @@ Mangler::Mangler() : voices(new Voice[MaxVoices]) {
 Mangler::~Mangler() = default;
 
 void Mangler::reset(const GranolaSample *s) {
-  sample = s;layout = Layout{};waiting = false;travelled = 0;idle = true;
+  sample = s;layout = Layout{};waiting = false;travelled = 0;idle = true;shortest = 1e9;
   for (int k = 0; k < MaxVoices; ++k) { auto &v = voices[size_t(k)]; uint32_t r = v.rng; v = Voice{}; v.rng = r; }
   if (echo) echo->clear();
   echoOn = false;
@@ -50,11 +50,13 @@ void Mangler::restart() { travelled = 0; jump = true; }
 Mangler::Layout Mangler::makeLayout(const ManglerControls &c) const {
   Layout l;
   const double frames = sample ? sample->frames : 0;
-  l.length = std::clamp(double(granolaMangleLengthSeconds(c.length)) * Rate, std::min(64.0, frames), frames);
+  // MIN LOOP: the loop is never shorter, nor cut into pieces shorter (granolaManglePiecesFit, for the screen).
+  const double least = std::max(64.0, double(c.minLoop) * Rate);
+  l.length = std::clamp(double(granolaMangleLengthSeconds(c.length)) * Rate, std::min(least, frames), frames);
   double start = std::fmod(double(c.position) * frames + travelled, frames);
   if (start < 0) start += frames;
   l.start = std::floor(start);
-  l.pieces = granolaManglePieces(c.splice);
+  l.pieces = std::clamp(std::min(granolaManglePieces(c.splice), int(l.length / least + 1e-6)), 1, MaxPieces);
   l.piece = l.length / l.pieces;
   for (int i = 0; i < l.pieces; ++i) l.order[size_t(i)] = int8_t(i);
   // Spliced in an order of its own for the design and the number of pieces: the same order for as
@@ -91,14 +93,17 @@ void Mangler::beginPiece(Voice &v, const ManglerControls &c, bool lead) {
   // GLITCH: the chance a piece is broken, and at the top a second break on top of the first.
   const float g = std::clamp(c.glitch, 0.f, 1.f);
   bool marked = false;
+  // A stutter or a stick repeats a span no shorter than MIN LOOP: fewer repeats, or none.
+  const double least = std::max(16.0, double(c.minLoop) * Rate);
+  auto fit = [&](int repeats) { repeats = std::min(repeats, int(length / least)); return repeats < 2 ? 1 : repeats; };
   for (int roll = 0; roll < 2; ++roll) {
     if (unit(v.rng) >= (roll ? g * g * .6f : g * .85f)) break;
     const float kind = unit(v.rng);
-    if (kind < .30f) { static const int r[] = {2, 2, 3, 4, 4, 6, 8, 16}; v.repeats = r[next(v.rng) % 8]; }          // a stutter
+    if (kind < .30f) { static const int r[] = {2, 2, 3, 4, 4, 6, 8, 16}; v.repeats = fit(r[next(v.rng) % 8]); }          // a stutter
     else if (kind < .50f) v.dir = -v.dir;                                                                       // turned round
     else if (kind < .64f) {                                                                                     // stuck, like a scratched disc
-      const double stick = Rate * (.008 + .037 * unit(v.rng));
-      v.repeats = std::clamp(int(length / std::max(stick, 16.0)), 2, 48);
+      const double stick = std::max(least, Rate * (.008 + .037 * unit(v.rng)));
+      v.repeats = fit(std::min(48, int(length / stick)));
     } else if (kind < .80f) {                                                                                   // an octave (or a fifth) away, at once
       const int iv = c.harmonyCount ? c.harmony[size_t(next(v.rng) % uint32_t(c.harmonyCount))] : 12;
       v.factor = std::pow(2.0, (unit(v.rng) < .35f ? -std::abs(iv) : iv) / 12.0);
@@ -108,6 +113,8 @@ void Mangler::beginPiece(Voice &v, const ManglerControls &c, bool lead) {
   }
   tune(v, c);
   v.span = std::max(8.0, length / v.repeats);
+  // The shortest thing played: the span a stutter or a stick repeats, else the piece.
+  shortest = std::min(shortest, (v.repeats > 1 ? v.span : layout.piece) / Rate);
   v.base = layout.start + layout.order[size_t(v.slot)] * layout.piece;
   v.repeat = 0; v.into = 0;
   if (marked && eventCount < 16 && sample && sample->frames) eventAt[eventCount++] = float(std::fmod(v.base, double(sample->frames)) / sample->frames);
