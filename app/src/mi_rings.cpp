@@ -16,6 +16,7 @@
 // native instruments), so its own polyphony decides how many strings ring at once, as on the
 // module.
 #include "eng.h"
+#include "granola_synth.h"
 #include "mi_resampler.hpp"
 #include "native_engines.hpp"
 #include "rings/dsp/part.h"
@@ -292,4 +293,43 @@ extern "C" int amalthea_rings_family_shape(int f, int *model, int *polyphony, in
 }
 namespace amalthea {
 size_t ringsStateBytes() { return sizeof(RingsState); }
+}
+// ------------------------------------------------------------------ GRANOLA's SYNTH (granola_synth.h)
+extern "C" int granola_rings_families(void) { return FamilyCount; }
+extern "C" const char *granola_rings_family_name(int f) { return families[std::clamp(f, 0, FamilyCount - 1)].name; }
+extern "C" void granola_rings_render(int family, uint32_t seed, int root, const granola_synth_note *notes, int count, float *stereo, int frames) {
+  if (frames <= 0) return;
+  std::fill(stereo, stereo + size_t(frames) * 2, 0.f);
+  RingsCooked c;
+  c.seed = seed ? seed : 1;
+  c.family = std::clamp(family, 0, FamilyCount - 1);
+  Rng r(c.seed ^ 0x41494e47ull);
+  draw(c, families[c.family], r);
+  // The tonic in the key: the family's lowest FREQUENCY, raised to the root's pitch class.
+  const float low = 12 + families[c.family].tonic.lo;
+  c.tonic = low + float((((root - int(low)) % 12) + 12) % 12);
+  measure(c);
+  std::unique_ptr<RingsState, void (*)(RingsState *)> held(static_cast<RingsState *>(::operator new(sizeof(RingsState), std::align_val_t(64))),
+                                                          [](RingsState *p) { ::operator delete(p, std::align_val_t(64)); });
+  RingsState &s = *held;
+  setup(s, c);
+  RandomScope rs(s.random);
+  // Notes land on 32-frame boundaries (0.7 ms); the gate closes when the note sounding last ends.
+  constexpr int Chunk = 32;
+  int next = 0, gateEnd = -1;
+  float l[Chunk], rr[Chunk];
+  for (int at = 0; at < frames; at += Chunk) {
+    const int n = std::min(Chunk, frames - at);
+    while (next < count && notes[next].start < at + n) {
+      strike(s, notes[next].note);
+      gateEnd = notes[next].start + std::max<int32_t>(1, notes[next].length);
+      ++next;
+    }
+    if (s.gate && gateEnd >= 0 && at >= gateEnd) s.gate = false;
+    s.resampler.process(l, rr, n, [&](float *bl, float *br) { block(s, c, bl, br); });
+    for (int i = 0; i < n; ++i) {
+      stereo[size_t(at + i) * 2] = std::isfinite(l[i]) ? std::clamp(l[i], -4.f, 4.f) : 0.f;
+      stereo[size_t(at + i) * 2 + 1] = std::isfinite(rr[i]) ? std::clamp(rr[i], -4.f, 4.f) : 0.f;
+    }
+  }
 }

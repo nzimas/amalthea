@@ -15,17 +15,59 @@ bool GranolaLineDesign::operator==(const GranolaLineDesign &o) const {
          form == o.form && swing == o.swing && accent == o.accent && legato == o.legato && bars == o.bars && octave == o.octave;
 }
 
-int granolaSynthRecipes() { return granola_synth_recipes(); }
+namespace {
+// RINGS' families as recipes: the kind of line each plays and its register (octaves from C3; the
+// families' own transposition comes on top, as in the TRACKER).
+struct RingsRecipe { int style, octave; };
+const RingsRecipe ringsRecipes[] = {
+  {GsyBell, 0},    // GLASS BOWL
+  {GsyBell, 0},    // IRON BELL
+  {GsyKeys, 0},    // DARK MALLET
+  {GsyMetal, 0},   // TEMPLE GONG
+  {GsyDrone, 0},   // BOWED METAL
+  {GsyPluck, 0},   // SITAR HAZE
+  {GsyDrone, 0},   // SYMPATHY
+  {GsyPluck, 0},   // DARK HARP
+  {GsyPluck, 0},   // NEON PLUCK
+  {GsyPad, 0},     // BOWED STRING
+  {GsyBass, 1},    // WIRE BASS (two octaves down of its own)
+  {GsyKeys, 0},    // FM TINE
+  {GsyLead, 0},    // FM GROWL
+  {GsyBell, 1},    // FM CHIME
+  {GsyPad, 0},     // RING CHORDS
+  {GsyTexture, 0}, // CHORD RAIN
+  {GsyDrone, 0},   // CHORD DRONE
+  {GsyPad, 0},     // CATHEDRAL
+  {GsyPluck, 0},   // SPACE PLUCK
+  {GsyLead, 0},    // GHOST STRING
+  {GsyTexture, 0}, // PEACE FORMANT
+  {GsyPad, 0},     // PEACE CHORUS
+  {GsyDrone, 0},   // PEACE REVERB
+  {GsyLead, 0},    // PEACE VOWEL
+  {GsyPad, 0},     // PEACE ENSEMB
+  {GsyDrone, 0},   // PEACE SPACE
+};
+constexpr int RingsRecipes = int(sizeof ringsRecipes / sizeof ringsRecipes[0]);
+int recipesOf(int engine) { return engine == GeRings ? std::min(RingsRecipes, granola_rings_families()) : granola_synth_recipes(); }
+int styleOf(const GranolaSynth &s) { return s.engine == GeRings ? ringsRecipes[std::clamp(s.recipe, 0, RingsRecipes - 1)].style : granola_synth_recipe_style(s.recipe); }
+int octaveOf(const GranolaSynth &s) { return s.engine == GeRings ? ringsRecipes[std::clamp(s.recipe, 0, RingsRecipes - 1)].octave : granola_synth_recipe_octave(s.recipe); }
+} // namespace
+
+const char *granolaSynthEngineName(int e) { return e == GeRings ? "RINGS" : "HYBRID"; }
+int granolaSynthRecipes(int engine) { return recipesOf(engine); }
 std::string granolaSynthRecipeName(int r) { return granola_synth_recipe_name(r); }
+std::string granolaSynthRecipeName(const GranolaSynth &s) { return s.engine == GeRings ? granola_rings_family_name(s.recipe) : granola_synth_recipe_name(s.recipe); }
 
 void granolaDrawSynthSound(GranolaSynth &s, int recipe, uint32_t seed) {
   if (!seed) seed = 1;
-  if (recipe < 0) recipe = int((uint64_t(seed) * 2654435761u >> 16) % uint32_t(granola_synth_recipes()));
-  s.recipe = std::clamp(recipe, 0, granola_synth_recipes() - 1);
+  const int n = recipesOf(s.engine);
+  if (recipe < 0) recipe = int((uint64_t(seed) * 2654435761u >> 16) % uint32_t(n));
+  s.recipe = std::clamp(recipe, 0, n - 1);
   s.seed = seed;
-  granola_synth_draw(s.recipe, seed, s.value.data());
+  if (s.engine == GeRings) s.value.fill(0);   // RINGS draws its sound from the seed at render
+  else granola_synth_draw(s.recipe, seed, s.value.data());
 }
-int granolaSynthStyle(const GranolaSynth &s) { return granola_synth_recipe_style(s.recipe); }
+int granolaSynthStyle(const GranolaSynth &s) { return styleOf(s); }
 void granolaDrawSynthLine(GranolaSynth &s, uint32_t seed) {
   if (!seed) seed = 1;
   s.lineSeed = seed;
@@ -34,9 +76,17 @@ void granolaDrawSynthLine(GranolaSynth &s, uint32_t seed) {
 int granolaSynthTempo(const GranolaSynth &s) { return granolaStyleTempo(granolaSynthStyle(s), s.lineSeed); }
 
 void granolaStepSynthRecipe(GranolaSynth &s, int dir) {
-  const int n = granola_synth_recipes(), was = granolaSynthStyle(s);
+  const int n = recipesOf(s.engine), was = granolaSynthStyle(s);
   granolaDrawSynthSound(s, (s.recipe + dir % n + n) % n, s.seed);
   if (granolaSynthStyle(s) != was) granolaDrawSynthLine(s, s.lineSeed);
+}
+void granolaSetSynthEngine(GranolaSynth &s, int engine) {
+  engine = std::clamp(engine, 0, GranolaSynthEngines - 1);
+  if (engine == s.engine) return;
+  const int was = granolaSynthStyle(s);
+  s.engine = engine;
+  granolaDrawSynthSound(s, -1, s.seed);
+  if (granolaSynthStyle(s) != was || !s.lineSeed) granolaDrawSynthLine(s, s.lineSeed ? s.lineSeed : s.seed);
 }
 
 // ---- the render: the line at its recipe's tempo, in the key, played by the hybrid
@@ -44,21 +94,25 @@ std::shared_ptr<GranolaSample> granolaRenderSynth(const GranolaSynth &s, int roo
   steps = granolaLine(s.line, s.lineSeed, scaleMask(scale), ticks, granolaSynthStyle(s));
   const double perTick = GranolaRate * 60.0 / (granolaSynthTempo(s) * double(GranolaTicksPerBeat));
   const int frames = std::max(1, int(std::lround(ticks * perTick))), tail = GranolaRate * 4;
-  const int base = 48 + root + 12 * (granola_synth_recipe_octave(s.recipe) + s.line.octave);
+  const int base = 48 + root + 12 * (octaveOf(s) + s.line.octave);
   std::vector<granola_synth_note> notes;
   for (const auto &n : steps)
     notes.push_back({int32_t(std::lround(n.tick * perTick)), int32_t(std::lround(n.duration * perTick)), int16_t(std::clamp(base + n.semitones, 24, 108)), uint8_t(std::clamp(n.velocity, 1, 127))});
-  std::vector<float> mono(size_t(frames + tail));
-  granola_synth_render(s.recipe, s.seed, s.value.data(), notes.data(), int(notes.size()), mono.data(), int(mono.size()));
-  // What rings on past the end comes round to the start: the buffer loops as the line does.
-  for (int i = 0; i < tail; ++i) mono[size_t(i % frames)] += mono[size_t(frames + i)];
-  mono.resize(size_t(frames));
+  // Rendered with a tail; what rings on past the end comes round to the start: the buffer loops as the line does.
+  std::vector<float> stereo(size_t(frames + tail) * 2);
+  if (s.engine == GeRings) granola_rings_render(s.recipe, s.seed, root, notes.data(), int(notes.size()), stereo.data(), frames + tail);
+  else {
+    std::vector<float> mono(size_t(frames + tail));
+    granola_synth_render(s.recipe, s.seed, s.value.data(), notes.data(), int(notes.size()), mono.data(), int(mono.size()));
+    for (size_t i = 0; i < mono.size(); ++i) stereo[i * 2] = stereo[i * 2 + 1] = mono[i];
+  }
+  for (int i = 0; i < tail * 2; ++i) stereo[size_t((i / 2) % frames) * 2 + size_t(i % 2)] += stereo[size_t(frames) * 2 + size_t(i)];
+  stereo.resize(size_t(frames) * 2);
   float peak = 0;
-  for (float v : mono) peak = std::max(peak, std::fabs(v));
+  for (float v : stereo) peak = std::max(peak, std::fabs(v));
   const float gain = peak > 1e-6f ? .89f / peak : 1.f;
-  std::vector<float> stereo(size_t(frames) * 2);
-  for (int i = 0; i < frames; ++i) stereo[size_t(i) * 2] = stereo[size_t(i) * 2 + 1] = mono[size_t(i)] * gain;
-  auto sample = granolaFromFrames(stereo, GranolaRate, granola_synth_recipe_name(s.recipe));
+  for (float &v : stereo) v *= gain;
+  auto sample = granolaFromFrames(stereo, GranolaRate, granolaSynthRecipeName(s));
   sample->path.clear();
   return sample;
 }

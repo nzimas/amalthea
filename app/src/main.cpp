@@ -862,7 +862,7 @@ int main(int argc, char **argv) {
   // audio's state and LIFEBLOOD over the six tracks (docs/GRANOLA.md).
   std::array<std::shared_ptr<const GranolaSample>,GranolaTracks> granolaSamples{};
   std::shared_ptr<const GranolaSample> granolaPicked;   // the audition's sample (Enter keeps it)
-  struct GranolaJob { std::thread thread; std::atomic<bool> done{false}; std::shared_ptr<GranolaSample> sample; std::string path,error; bool keep=false; int track=0; ~GranolaJob(){if(thread.joinable())thread.join();} };
+  struct GranolaJob { std::thread thread; std::atomic<bool> done{false}; std::shared_ptr<GranolaSample> sample; std::string path,error; bool keep=false; int track=0; uint64_t reload=0; ~GranolaJob(){if(thread.joinable())thread.join();} };
   std::unique_ptr<GranolaJob> granolaJob;
   // SYNTH tracks: their line rendered by the hybrid on a thread, one track at a time, a moment after the last edit.
   struct GranolaSynthJob { std::thread thread; std::atomic<bool> done{false}; std::shared_ptr<GranolaSample> sample; std::vector<GranolaNote> steps; int ticks=0,track=0; uint64_t serial=0; ~GranolaSynthJob(){if(thread.joinable())thread.join();} };
@@ -874,7 +874,7 @@ int main(int argc, char **argv) {
   struct GranolaWant { std::string path; bool keep; int track; };
   std::deque<GranolaWant> granolaQueue;
   uint64_t granolaSeenRevision=~0ull,granolaSeenBrowse=0,granolaSeenAudition=0,granolaSeenLoad=0;
-  bool granolaActive=false,granolaNetworkDue=false;std::array<uint64_t,GranolaTracks> granolaSeenHeads{};
+  bool granolaActive=false,granolaNetworkDue=false;std::array<uint64_t,GranolaTracks> granolaSeenHeads{},granolaSeenReload{};
   auto granolaAuditionAt=std::chrono::steady_clock::now();bool granolaAuditionDue=false;
   const auto granolaBankRoot=(std::filesystem::path(projectPath).parent_path()/"granola-session-slots").string();
   auto granolaScan=[&]{
@@ -907,7 +907,7 @@ int main(int argc, char **argv) {
     g.entry=g.shelves.empty()?0:std::clamp(g.entry,0,std::max(0,int(g.shelves[size_t(g.shelf)].entries.size())-1));
   };
   auto granolaStartJob=[&](const std::string&path,bool keep,int track){
-    granolaJob=std::make_unique<GranolaJob>();auto*job=granolaJob.get();job->path=path;job->keep=keep;job->track=track;
+    granolaJob=std::make_unique<GranolaJob>();auto*job=granolaJob.get();job->path=path;job->keep=keep;job->track=track;job->reload=editor.granola->reload[size_t(track)];
     job->thread=std::thread([job]{job->sample=granolaLoad(job->path,job->error);job->done=true;});
   };
   auto granolaKeep=[&](std::shared_ptr<const GranolaSample> s,int track){
@@ -966,7 +966,7 @@ int main(int argc, char **argv) {
       if(granolaSave(slot,why)){tell("GRANOLA SESSION "+std::to_string(slot+1)+" SAVED");editor.leaveAppliance();uiDirty=syncNeeded=true;return;}
       editor.exitStage=Editor::ExitStage::None;tell(why);
     }
-    if(!granolaActive){granolaActive=true;granolaSeenRevision=~0ull;granolaSeenBrowse=g.browse;++g.browse;granolaSeenHeads.fill(~0ull);granola.activate(true);g.sessionState=scanGranola(granolaBankRoot);}
+    if(!granolaActive){granolaActive=true;granolaSeenRevision=~0ull;granolaSeenBrowse=g.browse;++g.browse;granolaSeenHeads.fill(~0ull);granolaSeenReload=g.reload;granola.activate(true);g.sessionState=scanGranola(granolaBankRoot);}
     // OUTBOX 8: the tab, the status and LIFEBLOOD's lanes follow the connection and the routing.
     {
       const bool present=outboxDevice.present();
@@ -1010,8 +1010,17 @@ int main(int argc, char **argv) {
         if(job->keep){auto&t=g.track[size_t(job->track)];t.peaks.clear();t.seconds=0;granolaSamples[size_t(job->track)].reset();++g.revision;}
         tell((job->keep?"TRACK "+std::to_string(job->track+1)+": ":std::string())+job->error,1800);
       }
+      // (a snapshot recalled since, with another sample on the track: this one is no longer wanted)
+      else if(job->keep&&job->reload!=g.reload[size_t(job->track)]&&job->path!=g.track[size_t(job->track)].path){}
       else if(job->keep)granolaKeep(job->sample,job->track);
       else{granolaPicked=job->sample;if(editor.page==Page::GranolaPicker&&g.auditionPath==job->path)granola.audition(granolaPicked);}
+    }
+    // A snapshot set a track's sample: load it (none: the track falls silent).
+    for(int k=0;k<GranolaTracks;k++){
+      const size_t i=size_t(k);if(g.reload[i]==granolaSeenReload[i])continue;
+      granolaSeenReload[i]=g.reload[i];auto&tr=g.track[i];if(tr.synth)continue;
+      if(tr.path.empty()){granolaSamples[i].reset();tr.peaks.clear();tr.seconds=0;++g.revision;uiDirty=true;}
+      else if(!granolaSamples[i]||granolaSamples[i]->path!=tr.path)granolaWant(tr.path,true,k);
     }
     if(!granolaJob&&!granolaQueue.empty()){auto w=granolaQueue.front();granolaQueue.pop_front();granolaStartJob(w.path,w.keep,w.track);}
     // SOURCE: SAMPLE <-> SYNTH, and the SYNTH tracks' renders.
@@ -1476,7 +1485,7 @@ int main(int argc, char **argv) {
         if (held >= 0) {
           apply(Action(held));
           // Octave transposition is one gesture per physical press, not key repeat.
-          if(editor.shift && editor.page==Page::Pattern && !editor.mixer && ev.code==ABS_HAT0Y)held=-1;
+          if(editor.shift && ((editor.page==Page::Pattern && !editor.mixer) || editor.page==Page::GranolaTrack) && ev.code==ABS_HAT0Y)held=-1;
           repeat = now + std::chrono::milliseconds(350);
         }
       }
@@ -1512,7 +1521,7 @@ int main(int argc, char **argv) {
       if (ev.type == SDL_KEYDOWN) {
         auto k = ev.key.keysym.sym;
         if(k==SDLK_F12 || k==SDLK_POWER){if(!ev.key.repeat)powerButton.press(millis());}
-        else if(ev.key.repeat && editor.shift && editor.page==Page::Pattern && !editor.mixer && (k==SDLK_UP || k==SDLK_DOWN))continue;
+        else if(ev.key.repeat && editor.shift && ((editor.page==Page::Pattern && !editor.mixer) || editor.page==Page::GranolaTrack) && (k==SDLK_UP || k==SDLK_DOWN))continue;
         else if((k==SDLK_a||k==SDLK_b||k==SDLK_y)&&perfKey(*key(k))){if(!ev.key.repeat)perfButton.press(millis(),*key(k),int(k));}
         else if(k==SDLK_a){if(!ev.key.repeat)apply(Action::ColumnSettings);}
         else if(k==SDLK_x){if(!ev.key.repeat)randomizerButton.press(millis());}

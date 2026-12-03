@@ -65,14 +65,14 @@ std::string granolaParamValue(int p, float v) {
   }
 }
 const char *granolaSettingName(int s) {
-  static const char *names[] = {"SOURCE", "SAMPLE", "MODE", "TUNE", "FINE", "PAN", "WIDTH", "RING", "FILTER", "CUTOFF", "RESONANCE", "DELAY", "REVERB", "MIN LOOP"};
+  static const char *names[] = {"SOURCE", "SAMPLE", "MODE", "TUNE", "FINE", "PAN", "WIDTH", "RING", "FILTER", "CUTOFF", "RESONANCE", "DELAY", "REVERB", "MIN LOOP", "ENGINE"};
   return s >= 0 && s < GranolaSettings ? names[s] : "";
 }
 int granolaSettingRows(const GranolaTrackState &t, std::array<int, GranolaSettings> &rows) {
   int n = 0;
-  for (int s : {int(GsSource), int(GsSample), int(GsMode), int(GsMinLoop), int(GsTune), int(GsFine), int(GsPan), int(GsWidth), int(GsRing),
+  for (int s : {int(GsSource), int(GsEngine), int(GsSample), int(GsMode), int(GsMinLoop), int(GsTune), int(GsFine), int(GsPan), int(GsWidth), int(GsRing),
                 int(GsFilter), int(GsCutoff), int(GsResonance), int(GsDelay), int(GsReverb)}) {
-    if (s == GsMode && t.synth) continue;
+    if ((s == GsMode && t.synth) || (s == GsEngine && !t.synth)) continue;
     if ((s == GsMinLoop) != t.mangling() && (s == GsMinLoop || s == GsRing)) continue;
     rows[size_t(n++)] = s;
   }

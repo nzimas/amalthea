@@ -563,6 +563,49 @@ bool loadLifeblood(LifebloodSession&out,const std::string&path,std::string&error
  if(!s.seed)s.seed=1;
  s.network.generation=out.network.generation+1;out=std::move(s);return true;
 }
+LifebloodState lifebloodState(const LifebloodSession&s){
+ LifebloodState r;r.network=s.network;r.tempo=s.tempo;r.character=s.character;r.maxNodes=s.maxNodes;r.growth=s.growth;r.mix=s.mix;r.path=s.path;r.seed=s.seed;r.master=s.master;
+ bool dropped=false;
+ for(int k=0;k<LifebloodMaxNodes;k++)if(s.angiogenesis.wither[k]>0){r.network.node[k].active=false;dropped=true;for(int v=0;v<LifebloodVertices;v++)r.network.link[v][2+k]=r.network.link[2+k][v]=0;}
+ if(dropped){uint32_t seed=s.seed;lifebloodRepair(r.network,seed);}
+ return r;
+}
+void lifebloodApply(LifebloodSession&s,const LifebloodState&r){
+ const auto generation=s.network.generation;
+ s.network=r.network;s.network.generation=generation;s.network.heard=0x3f;
+ s.tempo=r.tempo;s.character=r.character;s.maxNodes=r.maxNodes;s.growth=r.growth;s.mix=r.mix;s.path=r.path;s.seed=r.seed?r.seed:1;s.master=r.master;
+ if(s.angiogenesis.active)s.angiogenesis.start(s.network);
+}
+std::string lifebloodStateText(const LifebloodState&s){
+ Writer w;
+ w.put(s.tempo,2);w.put(s.character,1);w.put(s.maxNodes,1);w.put(s.growth,1);w.put(s.mix,1);w.put(s.seed,4);w.put(s.path,1);
+ const auto&m=s.master;
+ for(int v:{int(m.compOn),int(m.compProfile),int(uint8_t(m.threshold)),int(m.ratio),int(m.attack),int(m.release),int(m.knee),int(m.makeup),int(m.sidechain),int(m.mix),int(m.eqOn),int(m.eqProfile)})w.put(uint32_t(v),1);
+ for(auto b:m.band)w.put(uint8_t(b),1);
+ writeNetwork(w,s.network);
+ w.put(LifebloodVertices,1);for(auto v:s.network.lane)w.put(v,1);
+ static const char*hex="0123456789abcdef";std::string out;out.reserve(w.b.size()*2);
+ for(auto c:w.b){out+=hex[c>>4];out+=hex[c&15];}
+ return out;
+}
+bool lifebloodStateFromText(const std::string&text,LifebloodState&out){
+ if(text.size()%2||text.size()>4000000)return false;
+ auto nib=[](char c)->int{return c>='0'&&c<='9'?c-'0':c>='a'&&c<='f'?c-'a'+10:c>='A'&&c<='F'?c-'A'+10:-1;};
+ std::vector<uint8_t>b(text.size()/2);
+ for(size_t i=0;i<b.size();i++){int h=nib(text[2*i]),l=nib(text[2*i+1]);if(h<0||l<0)return false;b[i]=uint8_t(h<<4|l);}
+ Reader r{b,0};LifebloodState s;
+ s.tempo=uint16_t(r.get(2));s.character=uint8_t(r.get(1));s.maxNodes=uint8_t(r.get(1));s.growth=uint8_t(r.get(1));s.mix=uint8_t(r.get(1));s.seed=r.get(4);s.path=uint8_t(r.get(1));
+ r.ok&=s.tempo>=30&&s.tempo<=300&&s.character<LifebloodCharacters&&s.maxNodes>=3&&s.maxNodes<=LifebloodMaxNodes&&s.growth<=100&&s.mix<=100&&s.path<LifebloodPaths;
+ auto&m=s.master;auto g=[&]{return uint8_t(r.get(1));};
+ m.compOn=g();m.compProfile=g();m.threshold=int8_t(g());m.ratio=g();m.attack=g();m.release=g();m.knee=g();m.makeup=g();m.sidechain=g();m.mix=g();m.eqOn=g();m.eqProfile=g();
+ for(auto&x:m.band)x=int8_t(g());
+ r.ok&=masterValid(m);
+ if(r.ok)r.ok=readNetwork(r,s.network,4);
+ if(r.ok){int count=int(r.get(1));r.ok&=count>=1&&count<=64;for(int v=0;v<count&&r.ok;v++){auto l=r.get(1);r.ok&=l<=LifebloodTracks;if(v<LifebloodVertices)s.network.lane[size_t(v)]=uint8_t(l);}}
+ if(!r.ok||r.at!=b.size())return false;
+ if(!s.seed)s.seed=1;
+ out=std::move(s);return true;
+}
 std::array<uint8_t,LifebloodSessionSlots> scanLifeblood(const std::string&root){
  std::array<uint8_t,LifebloodSessionSlots> state{};
  for(int i=0;i<LifebloodSessionSlots;i++){auto p=lifebloodPath(root,i);std::error_code ec;if(std::filesystem::exists(p,ec)){LifebloodSession s;std::string e;state[i]=loadLifeblood(s,p,e)?1:2;}}

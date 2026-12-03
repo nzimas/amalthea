@@ -1,3 +1,27 @@
+## Builds 109–111 — GRANOLA: RINGS as a SYNTH engine; OCTAVE; whole-machine snapshots
+
+- SHIFT + UP / DOWN on the track page moves the track an octave up or down (−3 .. +3), as in the
+  TRACKER, whatever it plays: a sample, MANGLER, or a SYNTH's whole line. It is heard at once (no
+  render), with no key repeat. A large overlay shows an arrow and the octave for a moment, and the
+  track's tab keeps a small badge while it is moved. Sessions and snapshots keep it.
+- A GRANOLA SNAPSHOT now holds the whole machine as it was stored: every track (its sound and LEVEL,
+  its SOURCE and sample or SYNTH, MODE, MIN LOOP, OCTAVE, MUTE, SOLO), the key, the master DELAY,
+  REVERB and COMPRESSOR, the OUTBOX routing, LIFEBLOOD on or off, and LIFEBLOOD's network with its
+  settings. Only the transport is left out. Recalling one loads the samples that differ, renders again
+  a SYNTH whose sound, line or key changed, and sends LIFEBLOOD its network. Sessions keep it all (new
+  lines older builds pass over). Snapshots in sessions saved before build 111 held only the sounds:
+  they still recall those alone; store them again to make them whole.
+- A SYNTH track has an ENGINE row in TRACK SETTINGS, after SOURCE: HYBRID (4-OP + HIVE, as before) or
+  RINGS, Amalthea's Mutable Instruments Rings (the TRACKER's RINGS instrument). Its 26 families are
+  RINGS' recipes, each with its kind of line and its register.
+- One Rings plays the line as a TRACKER track plays it: each note strums it, its own polyphony lets the
+  strings ring on, and the bowed families are bowed for as long as the note lasts. Its FREQUENCY is the
+  session's root, so the sympathetic strings ring in the key. It renders in stereo (ODD left, EVEN right);
+  the HYBRID stays mono.
+- Changing ENGINE draws a recipe of the other engine from the same seed. SHIFT + X held draws any recipe
+  of the track's engine. Sessions keep the ENGINE; older sessions load as HYBRID, and older builds read a
+  RINGS track's session as HYBRID.
+
 ## Builds 106–108 — GRANOLA: a MIXER, as the TRACKER's; MANGLER's MIN LOOP
 
 - FUNC + bottom-middle opens GRANOLA's MIXER, the same gesture and the same way of working as the

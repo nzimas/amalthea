@@ -34,6 +34,14 @@ void granola_synth_value_text(int p, int value, char *out, int size);
 typedef struct { int32_t start, length; int16_t note; uint8_t velocity; } granola_synth_note;
 // Renders the notes into `out` (mono, `frames` long, written, not added), up to eight voices at once.
 void granola_synth_render(int recipe, uint32_t seed, const int16_t *values, const granola_synth_note *notes, int count, float *out, int frames);
+// The other engine: Amalthea's RINGS (src/mi_rings.cpp, Mutable Instruments Rings), its families the
+// recipes. One Rings plays the line, as a tracker track plays it: each note strums it (its own polyphony
+// decides how many strings ring on), the bowed families bowed for as long as the note lasts. Renders into
+// `stereo` (interleaved, `frames` long, written): ODD left, EVEN right. FREQUENCY (the tonic its
+// sympathetic strings are tuned from) is the key's `root` (0 = C), so they ring in the key.
+int granola_rings_families(void);
+const char *granola_rings_family_name(int family);
+void granola_rings_render(int family, uint32_t seed, int root, const granola_synth_note *notes, int count, float *stereo, int frames);
 #ifdef __cplusplus
 }
 #endif

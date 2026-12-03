@@ -665,9 +665,15 @@ The synthesizer joins two of Amalthea's engines, 4-OP's operators and HIVE's swa
 envelope and drive. The melodies come from VASCULAR. Everything about the sound and the melody is drawn at random
 in the background; the track shows only the usual grain controls, as in sample mode.
 
-The SYNTH row in TRACK SETTINGS shows the recipe (33 of them: keys, plucks, winds, voices, pads, drones, bass,
-leads, metals and noise). Left / Right choose another; Enter draws the same recipe again with a new melody. Hold
-Shift + X on a SYNTH track for a new sound from any recipe and a new melody; X alone still draws a new cloud.
+A SYNTH track has an **ENGINE** row after SOURCE: HYBRID (the 4-OP + HIVE synthesizer) or **RINGS**, Amalthea's
+Mutable Instruments Rings resonator, as in the Tracker. With RINGS, the recipes are its 26 families (glass bowls,
+bells and gongs, bowed metal and strings, sympathetic drones, harps and plucks, FM tines and chimes, quantized chords,
+cathedral strings and the six Disastrous Peace string machines). Each note strums it and the bowed families are
+bowed for as long as the note lasts. Its sympathetic strings are tuned to the session's root, and it plays in stereo.
+
+The SYNTH row in TRACK SETTINGS shows the recipe (33 for the HYBRID: keys, plucks, winds, voices, pads, drones, bass,
+leads, metals and noise; 26 for RINGS). Left / Right choose another; Enter draws the same recipe again with a new melody. Hold
+Shift + X on a SYNTH track for a new sound from any recipe of its engine and a new melody; X alone still draws a new cloud.
 
 Sound and melody go together: each recipe plays its own kind of melody at its own tempo, in the session's key.
 Drones hold a note or so a bar at 40–66 BPM, pads breathe a few long notes, textures wander irregularly, keys play
@@ -716,8 +722,13 @@ whatever the sample.
 
 As in the Tracker and LIFEBLOOD:
 
-- **Bank:** SNAPSHOTS. The cross chooses one of 32; a tap loads it, a hold stores it. A snapshot holds every
-  track's sound, not the samples or the key.
+- **Bank:** SNAPSHOTS. The cross chooses one of 32; a tap loads it, a hold stores it. A snapshot holds the whole
+  machine as it was when stored: every track (its sound and level, its sample or SYNTH with its engine, recipe and
+  melody, MODE, MIN LOOP, octave, mute and solo), the key, the delay, reverb and compressor, the Outbox routing,
+  whether LIFEBLOOD is on, and LIFEBLOOD's network with its settings. Only play and stop are left out: recalling a
+  snapshot never starts or stops a track. It loads any sample that differs (the old one plays until the new one is
+  in) and renders a SYNTH again when its sound, melody or key changed. Snapshots in sessions saved before build 111
+  held only the sounds and still recall those alone: store them again to make them whole.
 - **Shift + Bank:** SESSIONS. A tap loads, a hold saves. Enter opens the SESSION SETTINGS: KEY (ROOT,
   SCALE), DELAY (TIME, FEEDBACK, TONE, LEVEL), REVERB (DECAY, PREDELAY, WIDTH, LOW, HIGH, LEVEL) and
   COMP (THRESHOLD, RATIO, ATTACK, RELEASE: the TRACKER's compressor, on the mix before the DELAY and REVERB), and
@@ -725,6 +736,13 @@ As in the Tracker and LIFEBLOOD:
 
 A session keeps the samples, every track (with its mute and solo), the snapshots, the effects and LIFEBLOOD. Leaving GRANOLA offers to
 save it.
+
+### Octave (Shift + up / down)
+
+On the track page, **Shift + up / down** moves the track an octave up or down, three at most either way, as in the
+Tracker. It works whatever the track plays (a sample, MANGLER, or SYNTH, where the whole melody moves) and is heard
+at once. A large overlay shows the arrow and the octave for a moment; the track's tab keeps a small +1 or −2 while
+it is moved. Sessions and snapshots keep it.
 
 ### Mixer (FUNC + Bank)
 

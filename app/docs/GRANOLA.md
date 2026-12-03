@@ -57,6 +57,7 @@ tracks with PITCH (and TUNE and FINE in TRACK SETTINGS). X never changes them.
 | Y | LIFEBLOOD over the six tracks |
 | Bottom-middle | SNAPSHOTS: the cross picks a slot, a tap loads, a hold stores |
 | SHIFT + bottom-middle | SESSIONS: a tap loads, a hold saves; ENTER opens the SESSION SETTINGS |
+| SHIFT + UP / DOWN | OCTAVE: the track an octave up or down (−3 .. +3), whatever it plays (SAMPLE, MANGLER, SYNTH: the whole line), at once. A large overlay shows the arrow and the octave; the track's tab keeps a small badge (+1, −2) while it is moved. Sessions and snapshots keep it. |
 | FUNC + bottom-middle | MIXER (the TRACKER's): a strip per track, LEVEL, MUTE and SOLO. LEFT / RIGHT choose the track, UP / DOWN the row; ENTER edits (UP / DOWN move LEVEL, SHIFT ten times further; any direction turns MUTE or SOLO); CANCEL ends the edit, then leaves; the gesture again returns |
 | FUNC then SHIFT | Leave, with the save prompt |
 
@@ -96,6 +97,19 @@ COMB HARP, SITAR), winds and voices (REED, FLUTE BREATH, FM CHOIR, VOX, ORGAN, T
 leads (SWARM BASS, ACID HIVE, SYNC LEAD) and metals and noise (GAMELAN, RUST BELL, METAL RAIN,
 HORNET FM, FEEDBACK STORM, SIREN, GLASS SHARDS, WIRE). Each has its register.
 
+**RINGS**, the other ENGINE (TRACK SETTINGS, the row after SOURCE on a SYNTH track: HYBRID or
+RINGS). It is Amalthea's Mutable Instruments Rings (`mi_rings.cpp`, the TRACKER's RINGS instrument),
+its 26 families the recipes: GLASS BOWL, IRON BELL, DARK MALLET, TEMPLE GONG, BOWED METAL, SITAR
+HAZE, SYMPATHY, DARK HARP, NEON PLUCK, BOWED STRING, WIRE BASS, FM TINE, FM GROWL, FM CHIME, RING
+CHORDS, CHORD RAIN, CHORD DRONE, CATHEDRAL, SPACE PLUCK, GHOST STRING and the six Disastrous Peace
+string machines. One Rings plays the line as a TRACKER track plays it: each note strums it, its own
+polyphony decides how many strings ring on, and the bowed families are bowed for as long as the note
+lasts. Its FREQUENCY (the tonic the sympathetic strings are tuned from) is the session's root, so they
+ring in the key. It renders in stereo (ODD left, EVEN right). Each family plays a kind of line (bells,
+plucks, keys, pads, drones, textures, leads, a bass, a gong's metal). Changing ENGINE draws a recipe of
+the other engine from the same seed, and a line of its kind when the kind differs. Sessions keep the
+ENGINE (sessions before build 109 load as HYBRID).
+
 **The line** (`granola_line.cpp`): VASCULAR's melody controller, ported. A rhythm engine (EUCLID,
 STREAM, CLAVE, AUTOMATON, THUE-MORSE, GOLDEN, BROKEN) lays onsets, a pitch engine (WEAVE, MARKOV,
 L-SYSTEM, WALK, RECAMAN, FIBONACCI, LORENZ, AUTOMATON) walks scale degrees, a phrase plan restates,
@@ -129,8 +143,8 @@ line. SHIFT + X held on a SYNTH track draws a new sound from any recipe and a ne
 draws a new cloud. Every change renders again a moment later, on its own thread.
 
 Sessions keep the SOURCE, the recipe, both seeds, every parameter and the line's design
-(format 5; older sessions load as SAMPLE tracks; build 95's session tempo is ignored). Snapshots hold the cloud, as before,
-not the source.
+(format 5; older sessions load as SAMPLE tracks; build 95's session tempo is ignored). Snapshots hold
+all of it too, the SOURCE included (build 111).
 
 ## MANGLER
 
@@ -176,16 +190,25 @@ A MANGLER track's TRACK SETTINGS has its ranges after MODE, in place of RING (th
 (5 ms .. 500 ms, 50 ms unless set): nothing the track plays is shorter. A GLITCH stutter repeats
 fewer times (or not at all), a stick holds a longer span, the loop never shrinks below it whatever
 LENGTH says, and SPLICE cuts fewer pieces rather than shorter ones. The LENGTH and SPLICE cells show
-what plays. Each track has its own; snapshots leave it, sessions keep it.
+what plays. Each track has its own; snapshots and sessions keep it.
 
-Snapshots hold the mangle and its design (MODE stays the track's, like SOURCE); sessions keep both
+Snapshots and sessions hold the mangle, its design and MODE
 (format 6; older sessions load with MANGLER at its defaults, a plain loop of the whole sample).
 
 ## Snapshots and sessions
 
-A SNAPSHOT holds every track's sound: the ten parameters, the LFOs, TUNE, FINE, PAN, WIDTH, RING,
-the filter and the sends. It does not hold the samples or the key. Recalling one moves the playheads to
-their stored POSITION. 32 per session.
+A SNAPSHOT holds the whole machine as it was when it was stored (build 111). Every track: its sound
+(the parameters, the LFOs and the matrix, TUNE, FINE, PAN, WIDTH, RING, the filter, the sends, LEVEL),
+its SOURCE and sample or SYNTH (ENGINE, recipe, sound and line), MODE and the mangle, MIN LOOP,
+OCTAVE, MUTE and SOLO. Then the key, the master DELAY, REVERB and COMPRESSOR, the OUTBOX routing,
+whether LIFEBLOOD is on, and LIFEBLOOD's network with its settings (TEMPO, PATH, CHARACTER, NODES,
+GROWTH, MIX, COMP and EQ). Only the transport is left out: recalling one never starts or stops a
+track. It moves the playheads to their stored POSITION, loads the samples that differ (the old one
+plays until the new one is in), renders again a SYNTH whose sound, line or key changed, and sends
+LIFEBLOOD its network. 32 per session.
+
+A session saved before build 111 kept only the sounds in its snapshots; those recall the sounds alone
+and leave the rest as it is. Store them again to make them whole.
 
 A SESSION (64 slots, `granola-session-slots/slot-NN.granola` beside the other banks, a text file)
 holds the key, the master DELAY and REVERB, each track's sample (its path on the card) and sound,

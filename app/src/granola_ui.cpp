@@ -57,6 +57,8 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
       if (g.track[size_t(k)].playing) for (int r = 0; r < 22; ++r) box(x + 10, y + 14 + r, 1 + (r < 11 ? r : 22 - r) * 1.2f, 1, on ? ink : accent);
       float m = std::min(1.f, g.meter[size_t(k)] * 1.4f);
       if (m > .01f) box(x + 8, y + 68, (w - 16) * m, 5, on ? ink : accent);
+      // OCTAVE moved: a small badge in the corner.
+      if (const int o = g.track[size_t(k)].octave) text(x + w - 46, y + 8, 42, (o > 0 ? "+" : "") + std::to_string(o), 26, on ? ink : accent);
     }
   };
 
@@ -310,7 +312,8 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
       switch (r) {
       case GsSource: value = t.synth ? "SYNTH" : "SAMPLE"; break;
       case GsMode: value = t.mangling() ? "MANGLER" : "GRAINS"; break;
-      case GsSample: value = t.synth ? granolaSynthRecipeName(t.syn.recipe) : t.name.empty() ? "EMPTY" : t.name; break;
+      case GsEngine: value = granolaSynthEngineName(t.syn.engine); break;
+      case GsSample: value = t.synth ? granolaSynthRecipeName(t.syn) : t.name.empty() ? "EMPTY" : t.name; break;
       case GsTune: value = (t.tune > 0 ? "+" : "") + std::to_string(t.tune); break;
       case GsFine: value = (t.fine > 0 ? "+" : "") + std::to_string(t.fine); break;
       case GsPan: value = std::fabs(t.pan) < .01f ? "CENTRE" : (t.pan < 0 ? "L " : "R ") + percent(std::fabs(t.pan)); break;
@@ -323,7 +326,7 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
       case GsReverb: value = percent(t.reverb); break;
       case GsMinLoop: value = std::to_string(int(std::lround(granolaMinLoopSeconds(t.minLoop) * 1000))) + " MS"; break;
       }
-      if (r == GsSource || r == GsSample || r == GsMode || r == GsTune || r == GsFine || r == GsFilter) text(360, y + 4, 620, value, 38, on ? bright : filterOff ? line : dim);
+      if (r == GsSource || r == GsEngine || r == GsSample || r == GsMode || r == GsTune || r == GsFine || r == GsFilter) text(360, y + 4, 620, value, 38, on ? bright : filterOff ? line : dim);
       else {   // a bar, and its number
         const float v = r == GsPan ? (t.pan + 1) / 2 : r == GsWidth ? t.width : r == GsRing ? t.ring : r == GsCutoff ? t.cutoff : r == GsResonance ? t.resonance : r == GsDelay ? t.delay : r == GsMinLoop ? float(t.minLoop) / (GranolaMinLoopSteps - 1) : t.reverb;
         const uint32_t fill = on ? accent : filterOff ? line : dim;
@@ -514,7 +517,24 @@ popups:
     box(30, y + 6, 964, h - 12, 0x14110c);
     // A parameter's popup also carries its bar, so a change can be seen as well as read.
     const bool bar = detail && e.page == Page::GranolaTrack && g.shownSerial == e.noticeSerial && g.shown != -2;
-    if (bar) {
+    if (bar && g.shown == GranolaOctaveCell) {
+      // OCTAVE: an arrow the way it moved (a bar at the limit), the octave large, and the seven places.
+      const int ax = 120, ay = y + 40, aw = 150, ah = 150;
+      if (g.octaveMove) for (int r = 0; r < ah / 2; ++r) {   // the head
+        const int yy = g.octaveMove > 0 ? ay + r : ay + ah - 1 - r, half = r * aw / ah;
+        box(ax + aw / 2 - half, yy, 2 * half + 1, 1, accent);
+      }
+      if (g.octaveMove) box(ax + aw / 2 - 22, g.octaveMove > 0 ? ay + ah / 2 : ay + 8, 44, ah / 2 - 8, accent);   // the shaft
+      else box(ax, ay + ah / 2 - 12, aw, 24, dim);
+      text(330, y + 30, 600, "OCTAVE", 40, dim);
+      text(330, y + 78, 600, e.noticeDetail, 120, bright);
+      const int sx = 60, sy = y + 222, sw = 904 / (2 * GranolaOctaves + 1);
+      for (int o = -GranolaOctaves; o <= GranolaOctaves; ++o) {
+        const int x = sx + (o + GranolaOctaves) * sw;
+        box(x + 4, sy, sw - 8, 34, o == t.octave ? accent : o == 0 ? 0x3a3428 : line);
+      }
+    }
+    else if (bar) {
       const int p = g.shown;
       const float v = p == GranolaPanCell ? (t.pan + 1) / 2 : p == GranolaWidthCell ? t.width : t.at(p);
       const bool centred = p == GranolaPanCell || p == GTone || p == GScan || p == GPitch || p == MgTravel;

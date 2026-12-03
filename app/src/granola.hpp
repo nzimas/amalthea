@@ -32,6 +32,8 @@ float granolaMangleLengthSeconds(float v);   // 5 ms .. 20 s (never more than th
 float granolaMangleTravel(float v);          // the loop's move each pass, in loop lengths: -1 .. 1
 float granolaMangleEchoSeconds(float v);     // 20 ms .. 2 s, in steps
 constexpr int GranolaCells = 10, GranolaPanCell = -1, GranolaWidthCell = -3;
+// OCTAVE (SHIFT + UP / DOWN on the track page, any mode): the whole track an octave up or down, at once.
+constexpr int GranolaOctaveCell = -4, GranolaOctaves = 3;   // (the popup's) and the reach, -3 .. +3
 constexpr int granolaCellParam(int cell, bool mangler = false) {
   constexpr int order[GranolaCells] = {GPosition, GScan, GSize, GDensity, GSpray, GShape, GHarmony, GBody, GPitch, GLevel};
   constexpr int mangle[GranolaCells] = {MgPosition, MgTravel, MgLength, MgSplice, MgGlitch, MgDirection, MgCrush, MgEcho, GPitch, GLevel};
@@ -67,9 +69,10 @@ float granolaMinLoopSeconds(int step);
 // the sample: 0 for none) and its pieces (SPLICE's, never shorter than MIN LOOP).
 double granolaMangleLoopSeconds(float length, float minLoop, double sampleSeconds);
 int granolaManglePiecesFit(float splice, float length, float minLoop, double sampleSeconds);
-enum GranolaSetting : int { GsSource, GsSample, GsMode, GsTune, GsFine, GsPan, GsWidth, GsRing, GsFilter, GsCutoff, GsResonance, GsDelay, GsReverb, GsMinLoop, GranolaSettings };
-// The rows a track's TRACK SETTINGS shows, in order (its count returned): a SYNTH track has no MODE; a
-// MANGLER track has its ranges (MIN LOOP) after MODE and no RING (the cloud's BODY).
+enum GranolaSetting : int { GsSource, GsSample, GsMode, GsTune, GsFine, GsPan, GsWidth, GsRing, GsFilter, GsCutoff, GsResonance, GsDelay, GsReverb, GsMinLoop, GsEngine, GranolaSettings };
+// The rows a track's TRACK SETTINGS shows, in order (its count returned): a SYNTH track has its ENGINE
+// (HYBRID or RINGS) in place of MODE, before the recipe; a MANGLER track has its ranges (MIN LOOP)
+// after MODE and no RING (the cloud's BODY).
 int granolaSettingRows(const struct GranolaTrackState &, std::array<int, GranolaSettings> &rows);
 const char *granolaSettingName(int);
 // The track's multimode resonant filter (after TONE, before LEVEL).
@@ -123,12 +126,16 @@ const char *granolaStyleName(int style);
 int granolaStyleTempo(int style, uint32_t lineSeed);
 std::vector<GranolaNote> granolaLine(const GranolaLineDesign &, uint32_t seed, uint16_t scaleMask, int &ticks, int style = -1);
 constexpr int GranolaSynthValues = 23;   // granola_synth.h's GranolaSynthParams
+// The SYNTH's ENGINE: the HYBRID (4-OP + HIVE) or RINGS (its families the recipes).
+enum GranolaSynthEngine : int { GeHybrid, GeRings, GranolaSynthEngines };
+const char *granolaSynthEngineName(int);
 struct GranolaSynth {
-  int recipe = 0;
+  int engine = GeHybrid;
+  int recipe = 0;   // the engine's
   uint32_t seed = 0, lineSeed = 0;   // 0: never drawn
   std::array<int16_t, GranolaSynthValues> value{};   // the hybrid's exposed parameters (granola_synth.h)
   GranolaLineDesign line;
-  bool operator==(const GranolaSynth &o) const { return recipe == o.recipe && seed == o.seed && lineSeed == o.lineSeed && value == o.value && line == o.line; }
+  bool operator==(const GranolaSynth &o) const { return engine == o.engine && recipe == o.recipe && seed == o.seed && lineSeed == o.lineSeed && value == o.value && line == o.line; }
   bool operator!=(const GranolaSynth &o) const { return !(*this == o); }
 };
 // New draws, deterministic for a seed: the sound (in `recipe`, or any when it is -1), the line (in the
@@ -137,14 +144,18 @@ void granolaDrawSynthSound(GranolaSynth &, int recipe, uint32_t seed);
 void granolaDrawSynthLine(GranolaSynth &, uint32_t seed);
 int granolaSynthTempo(const GranolaSynth &);
 int granolaSynthStyle(const GranolaSynth &);
-std::string granolaSynthRecipeName(int);
-int granolaSynthRecipes();
+std::string granolaSynthRecipeName(int);              // a HYBRID recipe's
+std::string granolaSynthRecipeName(const GranolaSynth &);   // the synth's recipe, in its engine
+int granolaSynthRecipes(int engine = GeHybrid);
+// ENGINE changed: a recipe of the other engine drawn from the sound's seed, and a line of its kind
+// when the kind differs (as stepping the recipe does).
+void granolaSetSynthEngine(GranolaSynth &, int engine);
 // The SYNTH page: SOUND (the recipe, then the hybrid's parameters) and LINE.
 // The SYNTH row in TRACK SETTINGS: the next or previous recipe, its sound from the same seed and, when its
 // kind of line differs, a line of the new kind. (Everything else is drawn, never shown.)
 void granolaStepSynthRecipe(GranolaSynth &, int dir);
 
-// A track's sound: everything a SNAPSHOT holds (not the sample).
+// A track's sound (a SNAPSHOT holds it, with the rest of the track: GranolaSnapshot).
 struct GranolaSound {
   std::array<float, GranolaParams> value{};
   std::array<float, ManglerParams> mangle{};   // MANGLER's values (at() reaches both kinds)
@@ -170,13 +181,14 @@ struct GranolaTrackState : GranolaSound {
   bool synth = false;     // SOURCE: the SYNTH (its line rendered by the hybrid, then granulated)
   bool mangler = false;   // MODE: the sample through MANGLER instead of the cloud (a SAMPLE track only)
   bool mangling() const { return mangler && !synth; }
-  int minLoop = GranolaMinLoopDefault;   // MANGLER's MIN LOOP (a step of granolaMinLoopSeconds; not in snapshots)
+  int octave = 0;   // OCTAVE, -3 .. 3
+  int minLoop = GranolaMinLoopDefault;   // MANGLER's MIN LOOP (a step of granolaMinLoopSeconds)
   GranolaSynth syn;
   uint64_t synthSerial = 0;   // the SYNTH changed: render it again
   std::vector<GranolaNote> steps;int stepTicks = 0;   // the rendered line, for the screen
   bool filled() const { return synth || !path.empty(); }
   bool playing = false;   // PLAY starts and stops this track; SHIFT + PLAY every track
-  bool mute = false, solo = false;   // the MIXER's (saved with the session, not in snapshots)
+  bool mute = false, solo = false;   // the MIXER's
   double seconds = 0;
   std::vector<float> peaks;   // the waveform, 0 .. 1, a column each
 };
@@ -212,6 +224,21 @@ std::string granolaSettingsValue(const struct GranolaState &, int tab, int field
 float granolaSettingsBar(const struct GranolaState &, int tab, int field);   // 0 .. 1, -1: no bar
 void granolaSettingsStep(struct GranolaState &, int tab, int field, int d, bool coarse);
 constexpr int GranolaSnapshots = 32, GranolaSessionSlots = 64;
+struct LifebloodState;struct LifebloodSession;
+// A SNAPSHOT: the whole machine as it was stored. Every track as it was set (its sound, its sample or
+// SYNTH, MODE, MIN LOOP, OCTAVE, LEVEL, MUTE and SOLO), the key, the master DELAY, REVERB and
+// COMPRESSOR, the OUTBOX routing, LIFEBLOOD on or off and its network with its settings. Not the
+// transport: recalling one never starts or stops a track. A session saved before build 111 holds
+// only the sounds (`whole` false): such a snapshot recalls those and leaves the rest as it is.
+struct GranolaSnapshot {
+  std::array<GranolaTrackState, GranolaTracks> track{};   // (the runtime parts left empty)
+  bool whole = false;
+  int root = 0, scale = 2;bool keySet = false;
+  GranolaFx fx;
+  GranolaOutboxRoutes outbox = granolaOutboxDefault();
+  bool lifeblood = false;
+  std::shared_ptr<const LifebloodState> network;   // LIFEBLOOD's (null: none was taken)
+};
 
 // A sample the picker offers: its shelf (a folder under the card's AMALTHEA/SAMPLES) and its file.
 struct GranolaEntry { std::string path, name; };
@@ -232,6 +259,7 @@ struct GranolaState {
   int param = GPosition;      // the cell's parameter the cross changes (granolaCellParam)
   // The value popup's bar: the parameter it shows (or GranolaPanCell, GranolaWidthCell), for notice `shownSerial`.
   int shown = -2;uint64_t shownSerial = 0;
+  int octaveMove = 0;         // the last OCTAVE move: 1 up, -1 down, 0 at its limit (the popup's arrow)
   int setting = GsSource;     // TRACK SETTINGS' row
   bool rendering = false;     // a SYNTH render is under way (the main loop sets it)
   // The LFO page (A): tab 0 LFOS (rows: an LFO's SHAPE, RATE, PHASE, four times), tab 1 MATRIX
@@ -239,8 +267,8 @@ struct GranolaState {
   int lfoTab = 0, lfoRow = 0, lfoColumn = 0;bool lfoEdit = false;
   GranolaFx fx;
   int settingsTab = 0, settingsField = 0;   // SESSION SETTINGS' tab and row
-  // SNAPSHOTS: every track's sound (not the samples), stored and recalled in the session.
-  std::array<std::array<GranolaSound, GranolaTracks>, GranolaSnapshots> snapshots{};
+  // SNAPSHOTS: the whole machine (GranolaSnapshot), stored and recalled in the session.
+  std::array<GranolaSnapshot, GranolaSnapshots> snapshots{};
   std::array<bool, GranolaSnapshots> stored{};
   int snapshotSlot = 0, activeSnapshot = -1;
   // SESSIONS: the main loop reads and writes the files (1 load, 2 save the selected slot).
@@ -276,7 +304,13 @@ struct GranolaState {
   std::string loadPath;int loadTrack = 0;
   bool loading = false;       // a load is in progress (the main loop sets and clears it)
   std::array<uint64_t, GranolaTracks> heads{};   // POSITION set by hand (the playhead jumps there)
+  std::array<uint64_t, GranolaTracks> reload{};  // a snapshot set the track's sample: load `path` (or none)
 };
+// SNAPSHOTS: store the machine in `slot` (LIFEBLOOD's network from `network`, when given) and recall it
+// (`network` takes LIFEBLOOD's part; the caller bumps its generation). Recall asks the main loop for
+// the samples that differ and the SYNTH renders the change needs.
+void granolaStoreSnapshot(GranolaState &, int slot, const LifebloodSession *network);
+void granolaRecallSnapshot(GranolaState &, int slot, LifebloodSession *network);
 
 // A parameter's value as the track plays it: MANGLER's LENGTH and SPLICE with MIN LOOP applied.
 std::string granolaParamValue(const GranolaState &, int track, int param, float value);

@@ -1,6 +1,7 @@
 // GRANOLA's controls (docs/GRANOLA.md).
 //   TRACK page   UP / DOWN choose a parameter, LEFT / RIGHT change it (SHIFT: ten times further).
 //                F1 / F2 change track. PLAY starts and stops this track; SHIFT + PLAY every track.
+//   SHIFT + UP / DOWN  the track an octave up or down (-3 .. +3), any mode, at once.
 //   X held       new values for the track's cloud.
 //   A            the LFO page: LFOS (four LFOs: SHAPE, RATE, PHASE) and MATRIX (destinations x LFOs),
 //                F1 / F2 between them; the die (top right) rolls both. A again returns; held, clears.
@@ -53,7 +54,7 @@ void Editor::granolaAction(Action a) {
     if (entropy) seed ^= randomNext(entropy);
     return seed ? seed : 1u;
   };
-  auto resynth = [&] { t.name = granolaSynthRecipeName(t.syn.recipe); ++t.synthSerial; changed(); };
+  auto resynth = [&] { t.name = granolaSynthRecipeName(t.syn); ++t.synthSerial; changed(); };
   auto toTrack = [&] {
     if (page == Page::GranolaPicker && !g.auditionPath.empty()) { g.auditionPath.clear(); ++g.audition; }
     page = Page::GranolaTrack;
@@ -109,14 +110,18 @@ void Editor::granolaAction(Action a) {
     if (a == Action::Cancel || a == Action::TrackSettings) { toTrack(); return; }
     if (a == Action::Enter) { page = Page::GranolaSessionSettings; g.settingsTab = GtKey; g.settingsField = 0; return; }
     if (snapshots && a == Action::SavePattern) {
-      for (int k = 0; k < GranolaTracks; ++k) g.snapshots[size_t(slot)][size_t(k)] = g.track[size_t(k)];
-      g.stored[size_t(slot)] = true; g.activeSnapshot = slot;
+      granolaStoreSnapshot(g, slot, granolaLifeblood.get());
+      g.activeSnapshot = slot;
       plain("SNAPSHOT " + std::to_string(slot + 1) + " STORED", 1200);
     }
     if (snapshots && a == Action::LoadPattern) {
       if (!g.stored[size_t(slot)]) { plain("EMPTY SNAPSHOT"); return; }
-      for (int k = 0; k < GranolaTracks; ++k) { static_cast<GranolaSound &>(g.track[size_t(k)]) = g.snapshots[size_t(slot)][size_t(k)]; g.heads[size_t(k)]++; }
-      g.activeSnapshot = slot; changed();
+      granolaRecallSnapshot(g, slot, granolaLifeblood.get());
+      if (granolaLifeblood) {
+        granolaLifeblood->network.generation = ++lbGeneration;
+        if (!granolaLifeblood->network.live(lbVertex)) lbVertex = LifebloodOut;
+      }
+      revision++;
       plain("SNAPSHOT " + std::to_string(slot + 1), 1000);
     }
     // The main loop does the file work and reports it.
@@ -272,6 +277,13 @@ void Editor::granolaAction(Action a) {
       say("MODE", t.mangler ? "MANGLER" : "GRAINS");
       return;
     }
+    if (g.setting == GsEngine) {   // the SYNTH's ENGINE: HYBRID or RINGS (a recipe of it drawn from the same seed)
+      if (a != Action::Left && a != Action::Right && a != Action::Enter) return;
+      granolaSetSynthEngine(t.syn, (t.syn.engine + (a == Action::Left ? GranolaSynthEngines - 1 : 1)) % GranolaSynthEngines);
+      resynth();
+      say(granolaSynthEngineName(t.syn.engine), granolaSynthRecipeName(t.syn));
+      return;
+    }
     if (g.setting == GsSource) {   // SAMPLE or SYNTH (a SYNTH never drawn is drawn now)
       if (a != Action::Left && a != Action::Right && a != Action::Enter) return;
       t.synth = !t.synth;
@@ -292,7 +304,7 @@ void Editor::granolaAction(Action a) {
       else if (a == Action::Enter) { granolaDrawSynthSound(t.syn, t.syn.recipe, fresh(2654435761u)); granolaDrawSynthLine(t.syn, fresh(40503u)); }
       else return;
       resynth();
-      say("SYNTH", granolaSynthRecipeName(t.syn.recipe));
+      say("SYNTH", granolaSynthRecipeName(t.syn));
       return;
     }
     if (g.setting == GsSample) {
@@ -342,6 +354,15 @@ void Editor::granolaAction(Action a) {
   // The cell keeps its place across tracks of either mode; its parameter is this mode's.
   const int cell = granolaCellOf(g.param);
   g.param = granolaCellParam(cell, mangling);
+  // SHIFT + UP / DOWN: the track an octave up or down (whatever it plays), shown large for a moment.
+  if (shift && (a == Action::Up || a == Action::Down)) {
+    const int to = std::clamp(t.octave + (a == Action::Up ? 1 : -1), -GranolaOctaves, GranolaOctaves);
+    g.octaveMove = to == t.octave ? 0 : to - t.octave;
+    if (to != t.octave) { t.octave = to; changed(); }
+    say("OCTAVE", t.octave ? (t.octave > 0 ? "+" : "") + std::to_string(t.octave) : "0");
+    g.shown = GranolaOctaveCell; g.shownSerial = noticeSerial;
+    return;
+  }
   if (a == Action::Up) { g.param = granolaCellParam((cell + GranolaCells - 1) % GranolaCells, mangling); revision++; return; }
   if (a == Action::Down) { g.param = granolaCellParam((cell + 1) % GranolaCells, mangling); revision++; return; }
   if (a == Action::Left || a == Action::Right) {

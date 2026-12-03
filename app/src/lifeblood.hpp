@@ -131,6 +131,18 @@ struct LifebloodSession {
  LifebloodMaster master{};        // COMP and EQ tabs: the mastering stage
  Angiogenesis angiogenesis{};      // runtime only
 };
+// LIFEBLOOD as a GRANOLA snapshot holds it: the network and the session settings, not its own snapshots.
+struct LifebloodState {
+ LifebloodNetwork network=blankLifeblood();
+ uint16_t tempo=120;uint8_t character=CharacterAny,maxNodes=6,growth=40,mix=50,path=PathAny;uint32_t seed=0x11feb10d;
+ LifebloodMaster master{};
+};
+// Taken from a session (a node still fading out of angiogenesis left out), put back (the network's
+// generation bumped by the caller), and as one line of text (hex) for GRANOLA's session file.
+LifebloodState lifebloodState(const LifebloodSession&);
+void lifebloodApply(LifebloodSession&,const LifebloodState&);
+std::string lifebloodStateText(const LifebloodState&);
+bool lifebloodStateFromText(const std::string&,LifebloodState&);
 // Session settings tabs (F1 / F2, two shown at a time): GENERAL (TEMPO, PATH, CHARACTER,
 // NODES, GROWTH, MIX), COMP and EQ.
 constexpr int LifebloodSettingsFields=6,LifebloodSettingsTabs=3;
