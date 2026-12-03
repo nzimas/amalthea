@@ -585,10 +585,15 @@ A card from an earlier build keeps its takes: `AMALTHEA/STUDIO/` becomes `AMALTH
 HARVESTER finds sound on the open internet, cuts out the part worth having, and keeps what you choose in the
 card's sample archive, the store GRANOLA's picker reads. It needs Wi-Fi and the SD card.
 
-- **MUSIC** draws from YouTube Music (with yt-dlp on the card), the Internet Archive and Wikimedia Commons. Its
+- **MUSIC** draws from YouTube (with yt-dlp on the card), the Internet Archive and Wikimedia Commons. Its
   TYPE is **PASSAGES** (stretches of recordings, gated against pulse, silence and speech) or **ONE-SHOTS**
   (single sounds, an attack and its decay) of a KIND: ANY, PERCUSSIVE, METAL, GLASS, WOOD, MACHINES, FOUND,
   ELECTRONIC, NOISE. MIN and MAX set the length in seconds.
+- PASSAGES have a **CHARACTER**, and it is a test the sound must pass, not just a search word: ANY, DRONE (a held
+  note), TEXTURE (a busy surface, found or composed: rain, fire, acousmatic and granular pieces), NOISE (steady and
+  unpitched), SPARSE (events with lulls between) or PITCHED (clear notes). DRONE, TEXTURE, NOISE and SPARSE mostly
+  search recordings of the world (field recordings, hours-long uploads cut from inside); a recording whose
+  stretches fail the test is passed over for the next one.
 - **VOICES** draws spoken word on a TOPIC from YouTube, the Internet Archive, podcasts and live talk radio, cut
   at pauses so no word is ever split: WORDS, SENTENCE, PASSAGE or MIXED.
 
@@ -633,7 +638,7 @@ bar; SHAPE's also draws the grain's envelope as it morphs.
 | LEVEL | The track's level |
 | PAN (Shift on LEVEL) | The track's place left to right |
 
-- **Hold X:** a new cloud for the track (LEVEL, TUNE and FINE are kept). **Shift + hold X** on a SYNTH track: a
+- **Hold X:** a new cloud for the track (LEVEL, TUNE and FINE are kept); on a MANGLER track, a new mangle. **Shift + hold X** on a SYNTH track: a
   new sound, from any recipe, and a new line.
 - **A:** the LFO page; A again returns. **Hold A:** every LFO and route off. Two tabs, F1 / F2 between them:
   - **LFOS:** four LFOs, each with its picture, SHAPE (OFF, SINE, TRIANGLE, RAMP UP, RAMP DOWN, SQUARE, STEPS,
@@ -643,7 +648,7 @@ bar; SHAPE's also draws the grain's envelope as it morphs.
     parameters, PAN, WIDTH, CUTOFF, RESONANCE and the DELAY and REVERB sends (never LEVEL or PITCH).
   - **The die** (top right, Up from the first row, then Enter; or hold X) rolls both tabs at once.
   A bar an LFO moves has a bright marker riding on it.
-- **B:** TRACK SETTINGS: SOURCE (SAMPLE or SYNTH, below), SAMPLE (or SYNTH), TUNE (semitones), FINE (cents), PAN, WIDTH, RING (the strings' decay),
+- **B:** TRACK SETTINGS: SOURCE (SAMPLE or SYNTH, below), SAMPLE (or SYNTH), MODE (GRAINS or MANGLER, below; SAMPLE tracks only), TUNE (semitones), FINE (cents), PAN, WIDTH, RING (the strings' decay),
   FILTER (OFF, LOW PASS, HIGH PASS, BAND PASS, NOTCH) with its CUTOFF and RESONANCE, and the DELAY and REVERB sends. Enter on SAMPLE opens the picker: left / right change
   folder, up / down move through the samples, each heard as soon as the cursor rests on it; Enter keeps it.
   Any folder of WAV files under `AMALTHEA/SAMPLES` on the card is a folder here. A sample keeps its first 40 s.
@@ -669,6 +674,32 @@ Drones hold a note or so a bar at 40–66 BPM, pads breathe a few long notes, te
 phrases, plucks run, bells ring out spaced strikes, basses riff, leads sing, metals clatter at up to 170 BPM. There
 is no tempo to set. Every change is heard a moment later. Switch the SOURCE back to SAMPLE and the track plays its
 sample again; the synth is kept for later.
+
+### MANGLER
+
+Set a SAMPLE track's MODE to MANGLER and the sample is no longer granulated but played: a stretch of it loops, cut
+into pieces and spliced back in another order, then broken as each piece comes round. The first time you switch a
+track to MANGLER it draws a mangle at random. The track page lights the loop on the waveform, cut where its pieces
+are, with a playhead for each voice and a mark wherever a glitch broke a piece. Its ten cells:
+
+| Parameter | What it does |
+| --- | --- |
+| POSITION | Where the loop starts. Moving it starts the loop there at once. |
+| TRAVEL | After each pass the loop jumps on, backwards or forwards, by a share of its length; STILL at the centre |
+| LENGTH | The loop, from 5 ms (a micro loop, a buzz) to 20 s, in steps |
+| SPLICE | WHOLE, or 2 to 16 pieces spliced back in another order |
+| GLITCH | The chance a piece breaks: a stutter, turned round, stuck like a scratched disc, an octave or a fifth away, a drop-out, or a skip to another piece |
+| DIRECTION | FORWARD, REVERSE, PING-PONG or SCATTER (pieces at random, either way), drawn as arrows |
+| CRUSH | Fewer bits and a lower rate, together |
+| ECHO | The track's own echo, Destroy FX TRANSVERB: two heads at their own pitches (octaves, fifths, a plain echo) feeding back into themselves, so the echoes climb or fall in steps. It rings on after Stop. |
+| ECHO TIME (Shift on ECHO) | The echo's buffer, 20 ms to 2 s |
+| PITCH | Semitones, -24 to +24 |
+| VOICES (Shift on PITCH) | 1, 2 or 3 voices in the loop at once, each elsewhere in it and at an interval of the key, spread by WIDTH |
+| LEVEL (PAN with Shift) | As for the cloud |
+
+There is no tape in it: every change of pitch is sudden, never a slide. BODY, TONE and RING belong to the cloud and
+do nothing here; the filter, the sends, TUNE and FINE apply. On the LFO page, the first nine destinations become
+MANGLER's (POSITION to ECHO TIME). Snapshots and sessions keep the mangle.
 
 ### Key
 

@@ -241,7 +241,7 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
         const int y = top + r * rh;
         const bool row = g.lfoRow == r, moving = t.modulates(r);
         box(24, y, nameW, rh - 4, row ? 0x2a2214 : panel);
-        text(36, y + 6, nameW - 24, granolaDestName(r), 26, row ? accent : moving ? bright : dim);
+        text(36, y + 6, nameW - 24, granolaDestName(r, t.mangling()), 26, row ? accent : moving ? bright : dim);
         for (int c = 0; c < GranolaLfos; ++c) {
           const int x = cx + c * (cw + 4), a = t.mod[size_t(r)][size_t(c)];
           const bool on = row && g.lfoColumn == c, editing = on && g.lfoEdit, off = t.lfo[size_t(c)].shape == GLfoOff;
@@ -262,15 +262,17 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
     tabs(14);
     auto percent = [](float v) { return std::to_string(int(std::lround(v * 100))) + "%"; };
     for (int r = 0; r < GranolaSettings; ++r) {
-      const int y = 102 + r * 55;
+      const int y = 100 + r * 51;
       const bool on = g.setting == r;
-      const bool filterOff = (r == GsCutoff || r == GsResonance) && t.filter == GfOff;   // shown quiet
-      box(24, y, 976, 50, on ? 0x2a2214 : panel);
-      if (on) frame(24, y, 976, 50, 5, accent);
-      text(52, y + 7, 300, r == GsSample && t.synth ? "SYNTH" : granolaSettingName(r), 32, on ? accent : filterOff ? line : dim);
+      // Shown quiet: the filter's settings with the filter off, MODE on a SYNTH track, RING (the BODY's) in MANGLER.
+      const bool filterOff = ((r == GsCutoff || r == GsResonance) && t.filter == GfOff) || (r == GsMode && t.synth) || (r == GsRing && t.mangling());
+      box(24, y, 976, 47, on ? 0x2a2214 : panel);
+      if (on) frame(24, y, 976, 47, 5, accent);
+      text(52, y + 6, 300, r == GsSample && t.synth ? "SYNTH" : granolaSettingName(r), 32, on ? accent : filterOff ? line : dim);
       std::string value;
       switch (r) {
       case GsSource: value = t.synth ? "SYNTH" : "SAMPLE"; break;
+      case GsMode: value = t.mangling() ? "MANGLER" : "GRAINS"; break;
       case GsSample: value = t.synth ? granolaSynthRecipeName(t.syn.recipe) : t.name.empty() ? "EMPTY" : t.name; break;
       case GsTune: value = (t.tune > 0 ? "+" : "") + std::to_string(t.tune); break;
       case GsFine: value = (t.fine > 0 ? "+" : "") + std::to_string(t.fine); break;
@@ -283,14 +285,14 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
       case GsDelay: value = percent(t.delay); break;
       case GsReverb: value = percent(t.reverb); break;
       }
-      if (r == GsSource || r == GsSample || r == GsTune || r == GsFine || r == GsFilter) text(360, y + 5, 620, value, 38, on ? bright : dim);
+      if (r == GsSource || r == GsSample || r == GsMode || r == GsTune || r == GsFine || r == GsFilter) text(360, y + 4, 620, value, 38, on ? bright : filterOff ? line : dim);
       else {   // a bar, and its number
         const float v = r == GsPan ? (t.pan + 1) / 2 : r == GsWidth ? t.width : r == GsRing ? t.ring : r == GsCutoff ? t.cutoff : r == GsResonance ? t.resonance : r == GsDelay ? t.delay : t.reverb;
         const uint32_t fill = on ? accent : filterOff ? line : dim;
-        box(360, y + 18, 440, 14, line);
-        if (r == GsPan) box(360 + 220 + std::min(0.f, (v - .5f) * 440), y + 14, std::max(6.f, std::fabs(v - .5f) * 440), 22, fill);
-        else box(360, y + 14, std::max(6.f, 440 * v), 22, filterOff && !on ? 0x3a3428 : fill);
-        text(830, y + 7, 160, value, 32, on ? bright : filterOff ? line : dim);
+        box(360, y + 17, 440, 14, line);
+        if (r == GsPan) box(360 + 220 + std::min(0.f, (v - .5f) * 440), y + 13, std::max(6.f, std::fabs(v - .5f) * 440), 22, fill);
+        else box(360, y + 13, std::max(6.f, 440 * v), 22, filterOff && !on ? 0x3a3428 : fill);
+        text(830, y + 6, 160, value, 32, on ? bright : filterOff ? line : dim);
       }
     }
     goto popups;
@@ -337,6 +339,22 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
           box(wx + 8 + n.tick * tw + 1, y, std::max(6.f, n.duration * tw - 3), 20, near ? 0xe0b070 : (v > .7f ? 0x8a7a5a : 0x5a5244));
           box(wx + 8 + n.tick * tw + 1, y, 4, 20, near ? bright : 0x9a8a6a);
         }
+      } else if (t.mangling()) {
+        // MANGLER: the loop lit (round the end if it runs past it), cut into its pieces.
+        const auto &mg = g.mangle[size_t(sel)];
+        const float ls = mg.start, len = std::min(1.f, mg.length);
+        auto inLoop = [&](float at) { float d = at - ls; d -= std::floor(d); return d < len; };
+        for (int i = 0; i < cols; ++i) {
+          const float at = (i + .5f) / float(cols);
+          const float half = std::max(1.5f, t.peaks[size_t(i)] * (wh / 2 - 14));
+          box(wx + 8 + i * colW, wy + wh / 2 - half, std::max(1.f, colW - .5f), half * 2, inLoop(at) ? 0xb09060 : 0x3a3428);
+        }
+        for (int k = 0; k <= mg.pieces; ++k) {
+          float at = ls + len * k / float(std::max(1, mg.pieces));
+          at -= std::floor(at);
+          const bool edge = k == 0 || k == mg.pieces;
+          box(wx + 8 + at * (ww - 16) - (edge ? 2 : 1), wy + (edge ? 30 : 60), edge ? 4 : 2, wh - (edge ? 60 : 120), edge ? accent : 0x8a7a5a);
+        }
       } else
       for (int i = 0; i < cols; ++i) {
         const float at = (i + .5f) / float(cols);
@@ -353,10 +371,20 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
         box(gx - 4, wy + 22 + (1 - a) * 40, 8, 26, col);
         box(gx - 4, wy + wh - 48 - (1 - a) * 40, 8, 26, col);
       }
-      // The playhead.
-      const float px = wx + 8 + live[GPosition] * (ww - 16);
-      box(px - 3, wy + 6, 6, wh - 12, bright);
-      box(px - 12, wy + 6, 24, 8, bright);
+      // The playhead (MANGLER: each voice's, the first brightest).
+      if (t.mangling()) {
+        const auto &mg = g.mangle[size_t(sel)];
+        for (int k = mg.voices - 1; k >= 0; --k) {
+          const float px = wx + 8 + mg.head[size_t(k)] * (ww - 16);
+          const uint32_t col = k ? 0xc8b48a : bright;
+          box(px - (k ? 2 : 3), wy + 6, k ? 4 : 6, wh - 12, col);
+          box(px - 12, k == 1 ? wy + wh - 14 : wy + 6, 24, 8, col);
+        }
+      } else {
+        const float px = wx + 8 + live[GPosition] * (ww - 16);
+        box(px - 3, wy + 6, 6, wh - 12, bright);
+        box(px - 12, wy + 6, 24, 8, bright);
+      }
       (void)head;
       // The sample's name, and the session's key, small and quiet.
       text(wx + 16, wy + 10, 600, t.name, 28, dim);
@@ -374,11 +402,11 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
     // ---- the parameters: two rows of five bars
     if (!popup)
       for (int cell = 0; cell < GranolaCells; ++cell) {
-        const int own = granolaCellParam(cell);
+        const int own = granolaCellParam(cell, t.mangling());
         const int x = 24 + (cell % 5) * 198, y = 462 + (cell / 5) * 148, w = 188, h = 138;
-        const bool on = g.param == own;
+        const bool on = granolaCellOf(g.param) == cell;
         // SHIFT on the selected cell shows (and edits) its second parameter: TONE, PAN.
-        const int p = on ? granolaShifted(own, e.shift) : own;
+        const int p = on ? granolaShifted(own, e.shift, t.mangling()) : own;
         box(x, y, w, h, on ? 0x2a2214 : panel);
         if (on) frame(x, y, w, h, 5, accent);
         if (p == GranolaWidthCell) {   // the spread: a span growing out from the centre
@@ -401,11 +429,30 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
           continue;
         }
         text(x + 12, y + 10, w - 24, granolaParamName(p), 28, on ? accent : dim);
-        const float base = t.value[size_t(p)], now = p == GPosition ? live[GPosition] : live[size_t(p)];
-        const bool centred = p == GTone || p == GScan || p == GPitch;
+        if (p == MgDirection || p == MgVoices) {   // pictures, not bars: the way it reads, the voices sounding
+          const uint32_t col = on ? accent : 0x9a8a6a;
+          const int bx = x + 12, by = y + 52, bw = w - 24, bh = 40, mid = by + bh / 2;
+          auto arrow = [&](int x0, int x1, bool head) {   // a shaft from x0 to x1, its head at x1
+            box(std::min(x0, x1), mid - 3, std::abs(x1 - x0), 6, col);
+            if (head) for (int r = 0; r < 16; ++r) { const int hx = x1 > x0 ? x1 - 16 : x1 + 15 - r; box(hx, mid - 16 + r, r + 1, 1, col); box(hx, mid + 16 - r, r + 1, 1, col); }
+          };
+          if (p == MgDirection) {
+            switch (granolaMangleDirection(t.at(p))) {
+            case MdForward: arrow(bx, bx + bw, true); break;
+            case MdReverse: arrow(bx + bw, bx, true); break;
+            case MdPingPong: arrow(bx + bw / 2, bx + bw, true); arrow(bx + bw / 2, bx, true); break;
+            default: for (int k = 0; k < 7; ++k) box(bx + k * bw / 7 + (k % 2) * 6, mid - 14 + (k * 37 % 5) * 6, 10, 10, col); break;
+            }
+          } else for (int k = 0; k < 3; ++k) box(bx + k * (bw / 3), by + 4, bw / 3 - 10, bh - 8, k < granolaMangleVoices(t.at(p)) ? col : line);
+          text(x + 12, y + 96, w - 24, granolaParamValue(p, t.at(p)), 28, on ? bright : dim);
+          if (t.modulates(granolaDestOfParam(p))) for (int i = 0; i < 28; ++i) box(x + w - 46 + i, y + 26 + 7 * std::sin(i * .45f), 2, 3, bright);
+          continue;
+        }
+        const float base = t.at(p), now = p == GPosition || p == MgPosition ? (p == MgPosition ? (t.playing ? g.mangle[size_t(sel)].start : base) : live[GPosition]) : live[size_t(p)];
+        const bool centred = p == GTone || p == GScan || p == GPitch || p == MgTravel;
         const int bx = x + 12, by = y + 64, bw = w - 24, bh = 22;
         box(bx, by, bw, bh, line);
-        const float shown = p == GPosition ? now : base;
+        const float shown = p == GPosition || p == MgPosition ? now : base;
         if (centred) box(bx + bw / 2 + std::min(0.f, (shown - .5f) * bw), by, std::max(4.f, std::fabs(shown - .5f) * bw), bh, on ? accent : 0x9a8a6a);
         else box(bx, by, std::max(4.f, shown * bw), bh, on ? accent : 0x9a8a6a);
         if (centred) box(bx + bw / 2 - 1, by - 6, 3, bh + 12, dim);
@@ -416,7 +463,7 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
           box(bx + now * bw - 3, by - 8, 6, bh + 16, bright);
           for (int i = 0; i < 28; ++i) box(x + w - 46 + i, y + 26 + 7 * std::sin(i * .45f), 2, 3, bright);
         }
-        const std::string value = granolaParamValue(p, p == GPosition ? now : base);
+        const std::string value = granolaParamValue(p, p == GPosition || p == MgPosition ? now : base);
         text(x + 12, y + 96, w - 24, value, 28, on ? bright : dim);
       }
   }
@@ -431,8 +478,8 @@ popups:
     const bool bar = detail && e.page == Page::GranolaTrack && g.shownSerial == e.noticeSerial && g.shown != -2;
     if (bar) {
       const int p = g.shown;
-      const float v = p == GranolaPanCell ? (t.pan + 1) / 2 : p == GranolaWidthCell ? t.width : t.value[size_t(p)];
-      const bool centred = p == GranolaPanCell || p == GTone || p == GScan || p == GPitch;
+      const float v = p == GranolaPanCell ? (t.pan + 1) / 2 : p == GranolaWidthCell ? t.width : t.at(p);
+      const bool centred = p == GranolaPanCell || p == GTone || p == GScan || p == GPitch || p == MgTravel;
       text(60, y + 24, 900, e.notice, 40, dim);
       text(60, y + 74, p == GShape ? 560 : 900, e.noticeDetail, 96, bright);
       const int bx = 60, by = y + 210, bw = 904, bh = 34;

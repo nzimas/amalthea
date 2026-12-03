@@ -41,6 +41,13 @@ static std::vector<float> run(GranolaAudio &a, double seconds) {
   for (size_t at = 0; at < out.size() / 2; at += 256) a.render(out.data() + at * 2, int(std::min<size_t>(256, out.size() / 2 - at)));
   return out;
 }
+static void liveFrom(std::array<float, GranolaAllParams> &live, const GranolaSound &s) { for (int p = 0; p < GranolaAllParams; ++p) live[size_t(p)] = s.at(p); }
+// The strongest of `hz` in frames [from, to) of the left channel (a Goertzel over the window).
+static double band(const std::vector<float> &stereo, size_t from, size_t to, double hz) {
+  double k = 2 * std::cos(2 * Pi * hz / 44100), s1 = 0, s2 = 0;
+  for (size_t i = from; i < to && i < stereo.size() / 2; ++i) { double s = stereo[i * 2] + k * s1 - s2; s2 = s1; s1 = s; }
+  return std::sqrt(std::max(0.0, s1 * s1 + s2 * s2 - k * s1 * s2));
+}
 static double rms(const std::vector<float> &v, size_t from = 0) { double s = 0; for (size_t i = from * 2; i < v.size(); ++i) s += double(v[i]) * v[i]; return std::sqrt(s / double(std::max<size_t>(1, v.size() - from * 2))); }
 
 int main(int argc, char **argv) {
@@ -182,7 +189,7 @@ int main(int argc, char **argv) {
     routes = 0;for (auto &row : g.track[1].mod) for (auto c : row) routes += c != 0;
     check(!any && !routes, "A held clears LFOs and routes");
     e.action(Action::TrackSettings);check(e.page == Page::GranolaSettings, "B: track settings");
-    e.action(Action::Down);e.action(Action::Down);e.action(Action::Right);check(g.track[1].tune == 1, "TUNE in semitones");
+    e.action(Action::Down);e.action(Action::Down);e.action(Action::Down);e.action(Action::Right);check(g.track[1].tune == 1, "TUNE in semitones");
     e.action(Action::TrackSettings);check(e.page == Page::GranolaTrack, "B again returns");
     // SNAPSHOTS: bottom-middle; hold stores, tap recalls.
     e.action(Action::Patterns);check(e.page == Page::GranolaSnapshots, "bottom-middle: the snapshots");
@@ -332,6 +339,80 @@ int main(int argc, char **argv) {
       e.action(Action::TrackSettings);g.setting = GsSource;e.action(Action::Left);check(!t.synth && t.syn == syn, "back to SAMPLE: the SYNTH kept for later");
     }
   }
+  // ---- MANGLER: the sample played, cut and broken; pitch only ever changes at once
+  {
+    auto sine = granolaFromFrames(tone(4, {220}, .7), 44100, "SINE");
+    std::array<std::shared_ptr<const GranolaSample>, GranolaTracks> samples{};samples[0] = sine;
+    auto setup = [&](GranolaState &st) { st.playAll(false);st.track[0].playing = true;st.track[0].mangler = true;st.track[0].reverb = 0;st.track[0].mangleSeed = 1234; };
+    // Plain: the loop is the sample, at its own pitch.
+    { GranolaAudio a;a.activate(true);GranolaState st;setup(st);a.submit(st, samples);auto out = run(a, 1);
+      check(rms(out, 4410) > .05, "MANGLER plays the sample");
+      check(band(out, 4410, 44100, 220) > 20 * band(out, 4410, 44100, 330), "at its own pitch"); }
+    // Spliced, stuttered, turned, dropped and skipped, three voices: every jump is crossfaded, never a click.
+    { GranolaAudio a;a.activate(true);GranolaState st;setup(st);auto &t = st.track[0];
+      t.at(MgLength) = .55f;t.at(MgSplice) = .6f;t.at(MgGlitch) = 1;t.at(MgDirection) = 1;t.at(MgVoices) = 1;
+      a.submit(st, samples);auto out = run(a, 3);
+      float jump = 0, peak = 0;
+      for (size_t i = 4410; i + 1 < out.size() / 2; ++i)
+        for (int c = 0; c < 2; ++c) { jump = std::max(jump, std::fabs(out[(i + 1) * 2 + c] - out[i * 2 + c])); peak = std::max(peak, std::fabs(out[i * 2 + c])); }
+      check(rms(out, 4410) > .03, "a broken loop still sounds");
+      // Three voices of a sine, at most an octave and a half up: each moves at most 2*pi*f/44100 per sample.
+      check(jump < .2f * std::max(.2f, peak), "no clicks from the glitches");
+      GranolaState::Mangle m;GranolaState view;a.report(view);m = view.mangle[0];
+      check(m.pieces == granolaManglePieces(.6f) && m.voices == 3, "the screen sees the pieces and the three voices"); }
+    // PITCH moves at once: right after a change to +12 the octave is there and nothing in between.
+    { GranolaAudio a;a.activate(true);GranolaState st;setup(st);a.submit(st, samples);auto before = run(a, .5);
+      st.track[0].value[GPitch] = .5f + 12 * granolaPitchStep;a.submit(st, samples);auto after = run(a, .3);
+      const size_t w0 = 441, w1 = 441 + 1764;   // 10 ms after the change, a 40 ms window
+      check(band(after, w0, w1, 440) > 10 * band(after, w0, w1, 330), "PITCH: the octave at once, no slide through the notes between");
+      check(band(after, w0, w1, 440) > 10 * band(after, w0, w1, 220), "and the old pitch gone");
+      (void)before; }
+    // A GLITCH octave is sudden too: across a long glitchy run, the between-notes stay quiet.
+    { GranolaAudio a;a.activate(true);GranolaState st;setup(st);st.track[0].at(MgGlitch) = .8f;st.track[0].at(MgLength) = .7f;st.track[0].at(MgSplice) = .3f;
+      a.submit(st, samples);auto out = run(a, 4);
+      // The notes a glitch may jump to (the key's intervals: octaves, fifths), and quarter-tones between.
+      double on = 0, between = 0;
+      for (int k : {-12, -7, 0, 7, 12, 19, 24}) { on += band(out, 4410, out.size() / 2, 220 * std::pow(2, k / 12.0));
+        between += band(out, 4410, out.size() / 2, 220 * std::pow(2, (k + 2.5) / 12.0)); }
+      if (getenv("GRANOLA_VERBOSE")) printf("on %.1f between %.1f\n", on, between);
+      check(on > 6 * between, "no glides: the energy sits on the notes, not between them"); }
+    // CRUSH holds samples (a lower rate) and ECHO rings on after STOP.
+    { GranolaAudio a;a.activate(true);GranolaState st;setup(st);st.track[0].at(MgCrush) = 1;a.submit(st, samples);auto out = run(a, 1);
+      int held = 0, all = 0;for (size_t i = 4410; i + 1 < out.size() / 2; ++i, ++all) held += out[i * 2] == out[(i + 1) * 2];
+      check(held > all / 2, "CRUSH: the rate falls"); }
+    { GranolaAudio a;a.activate(true);GranolaState st;setup(st);st.track[0].at(MgEcho) = .8f;st.track[0].at(MgEchoTime) = .5f;
+      a.submit(st, samples);auto on = run(a, 1);st.track[0].playing = false;a.submit(st, samples);auto tail = run(a, 1);
+      check(rms(tail, 4410) > 1e-3, "ECHO rings on after STOP"); (void)on; }
+    // The same design plays the same: a mangle comes back from its seed.
+    { auto render = [&](uint32_t seed) { GranolaAudio a;a.activate(true);GranolaState st;setup(st);st.track[0].mangleSeed = seed;st.track[0].at(MgSplice) = .5f;st.track[0].at(MgGlitch) = .5f;
+        a.submit(st, samples);return run(a, 1); };
+      check(render(7) == render(7) && render(7) != render(8), "a mangle is its seed"); }
+    // An LFO route reaches MANGLER's parameters through the first nine destinations.
+    { GranolaAudio a;a.activate(true);GranolaState st;setup(st);st.track[0].lfo[0] = {GLfoSquare, 2, 0};st.track[0].mod[GdSize][0] = 100;st.track[0].at(MgLength) = .4f;   // SIZE's row: LENGTH
+      a.submit(st, samples);run(a, .1);GranolaState v;a.report(v);
+      check(std::fabs(v.live[0][MgLength] - st.track[0].at(MgLength)) > .2f && v.live[0][GSize] == st.track[0].value[GSize], "a route moves LENGTH on a MANGLER track, not SIZE"); }
+    // The controls: MODE (a SAMPLE track only), the cells, SHIFT, X held.
+    { Editor e;e.openGranola();auto &g = *e.granola;auto &t = g.track[0];
+      e.action(Action::TrackSettings);e.action(Action::Down);e.action(Action::Down);check(g.setting == GsMode, "MODE follows SAMPLE");
+      e.action(Action::Right);check(t.mangler && t.mangleSeed, "MODE: MANGLER, with a mangle drawn");
+      e.action(Action::TrackSettings);check(g.param == MgPosition, "the cells are MANGLER's");
+      e.action(Action::Down);e.action(Action::Down);check(g.param == MgLength, "LENGTH third");
+      { float l = t.at(MgLength);e.action(Action::Right);check(std::fabs(t.at(MgLength) - (std::round(l * 64) + 1) / 64) < 1e-6f, "LENGTH moves a step a click"); }
+      e.action(Action::Down);e.action(Action::Down);e.action(Action::Down);check(g.param == MgDirection, "DIRECTION opens the second row");
+      { t.at(MgDirection) = 0;e.action(Action::Right);check(granolaMangleDirection(t.at(MgDirection)) == MdReverse && e.noticeDetail == "REVERSE", "DIRECTION steps"); }
+      e.action(Action::Down);e.action(Action::Down);check(g.param == MgEcho, "ECHO");
+      { float echo = t.at(MgEcho), time = t.at(MgEchoTime);e.action(Action::ShiftDown);e.action(Action::Right);e.action(Action::ShiftUp);
+        check(t.at(MgEcho) == echo && t.at(MgEchoTime) != time && e.notice == "ECHO TIME", "SHIFT on ECHO: ECHO TIME"); }
+      e.action(Action::Down);check(g.param == GPitch, "PITCH");
+      { t.at(MgVoices) = 0;e.action(Action::ShiftDown);e.action(Action::Right);e.action(Action::ShiftUp);
+        check(granolaMangleVoices(t.at(MgVoices)) == 2 && granolaPitchSemitones(t.value[GPitch]) == 0, "SHIFT on PITCH: VOICES"); }
+      { auto m = t.mangle;const auto cloud = t.value;e.action(Action::RandomizeColumn);check(t.mangle != m && t.value == cloud && e.notice == "NEW MANGLE", "X held: a new mangle, the cloud untouched"); }
+      e.action(Action::NextTrack);check(g.param == GPitch, "a GRAINS track keeps the cell");
+      e.action(Action::PrevTrack);
+      e.action(Action::TrackSettings);g.setting = GsSource;e.action(Action::Right);check(t.synth && !t.mangling(), "a SYNTH track is never mangled");
+      e.action(Action::Down);e.action(Action::Down);check(g.setting == GsTune, "and passes MODE over");
+      e.action(Action::Up);check(g.setting == GsSample, "both ways"); }
+  }
   // ---- sessions: everything, with LIFEBLOOD beside it
   {
     auto dir = std::filesystem::temp_directory_path() / "granola-session-test";
@@ -343,6 +424,7 @@ int main(int argc, char **argv) {
     g.snapshots[4][2].value[GDensity] = .77f;g.stored[4] = true;
     g.track[4].synth = true;granolaDrawSynthSound(g.track[4].syn, 5, 77);granolaDrawSynthLine(g.track[4].syn, 78);
     g.track[4].syn.value[GsyBlend] = 99;g.track[4].syn.line.octave = -1;g.track[4].path = "/card/kept.wav";
+    g.track[1].mangler = true;g.track[1].mangleSeed = 4242;g.track[1].at(MgSplice) = .4f;g.track[1].at(MgEcho) = .3f;g.snapshots[4][1].at(MgGlitch) = .6f;
     LifebloodSession net;uint32_t seed = 9;
     net.network = growLifeblood({CharacterAny, 4, PathAny, GranolaTracks, 0x3f}, seed, DeviceSettings{});net.mix = 66;net.tempo = 97;
     std::string error;
@@ -358,13 +440,15 @@ int main(int argc, char **argv) {
     check(back.track[2].lfo[0].shape == GLfoSquare && std::fabs(back.track[2].lfo[0].rate - 1.5f) < 1e-5f && back.track[2].mod[GdBody][0] == 25 && back.track[2].mod[GdReverb][3] == -40, "its LFOs and matrix");
     check(back.stored[4] && !back.stored[3] && std::fabs(back.snapshots[4][2].value[GDensity] - .77f) < 1e-5f, "the snapshots");
     check(back.track[4].synth && back.track[4].syn == g.track[4].syn && back.track[4].path == "/card/kept.wav" && back.track[4].name == granolaSynthRecipeName(5), "the SYNTH, its sample kept");
+    check(back.track[1].mangler && back.track[1].mangleSeed == 4242 && std::fabs(back.track[1].at(MgSplice) - .4f) < 1e-5f && std::fabs(back.track[1].at(MgEcho) - .3f) < 1e-5f, "MANGLER: the mode, the design, the mangle");
+    check(std::fabs(back.snapshots[4][1].at(MgGlitch) - .6f) < 1e-5f && !back.track[2].mangler, "a snapshot holds the mangle");
     check(netBack.mix == 66 && netBack.tempo == 97 && netBack.network.count() == net.network.count(), "LIFEBLOOD's settings and network");
     { // a session written before PITCH (ten values a sound) still loads, PITCH at its centre
       std::ifstream in(granolaSessionPath(dir.string(), 3));std::string all((std::istreambuf_iterator<char>(in)), {}), out, line;
       std::istringstream lines(all);
       while (std::getline(lines, line)) {
-        if (line == "AMALTHEA GRANOLA 5") line = "AMALTHEA GRANOLA 1";
-        if (line.rfind("tempo ", 0) == 0 || line.rfind("synth ", 0) == 0) continue;
+        if (line == "AMALTHEA GRANOLA 6") line = "AMALTHEA GRANOLA 1";
+        if (line.rfind("tempo ", 0) == 0 || line.rfind("synth ", 0) == 0 || line.rfind("mode ", 0) == 0) continue;
         if (line.rfind("track ", 0) == 0 || line.rfind("snapshot ", 0) == 0) {   // drop the eleventh value
           std::istringstream w(line);std::vector<std::string> f;std::string x;while (w >> x) f.push_back(x);
           size_t first = line[0] == 't' ? 2 : 3;
@@ -445,6 +529,17 @@ int main(int argc, char **argv) {
     const double open = level(100), squeezed = level(5);
     check(squeezed < open * .6, "a low THRESHOLD compresses");
   }
+  // ---- real sessions (GRANOLA_SESSIONS=<bank folder>, e.g. a backup): every saved slot still loads
+  if (const char *bank = getenv("GRANOLA_SESSIONS")) {
+    auto state = scanGranola(bank);
+    for (int k = 0; k < GranolaSessionSlots; ++k) {
+      if (!state[size_t(k)]) continue;
+      GranolaState g;LifebloodSession n;std::string error;
+      const bool ok = loadGranola(g, n, bank, k, error);
+      printf("slot %d: %s\n", k + 1, ok ? "loads" : error.c_str());
+      check(ok, "a saved session loads");
+    }
+  }
   // ---- a real file (GRANOLA_WAV=<path>): loads and plays
   if (const char *wav = getenv("GRANOLA_WAV")) {
     std::string error;auto s = granolaLoad(wav, error);
@@ -463,7 +558,7 @@ int main(int argc, char **argv) {
     g.track[0].name = s->name;g.track[0].peaks = s->peaks;g.track[0].seconds = s->seconds();g.track[0].path = "x";
     for (size_t i = 0; i < g.track[0].peaks.size(); ++i) g.track[0].peaks[i] *= float(.3 + .7 * std::fabs(std::sin(i * .02)));
     g.track[2].path = "y";g.meter[0] = .5f;g.meter[2] = .3f;g.playAll(true);g.track[1].playing = false;g.keySet = true;g.root = 9;
-    g.live[0] = g.track[0].value;g.live[0][GPosition] = .37f;g.live[0][GSpray] = .4f;g.head[0] = .37f;
+    liveFrom(g.live[0], g.track[0]);g.live[0][GPosition] = .37f;g.live[0][GSpray] = .4f;g.head[0] = .37f;
     for (int i = 0; i < 24; ++i) g.grains[0][size_t(i)] = {float(.37 + .05 * std::sin(i * 1.3)), float(i) / 24};
     g.track[0].lfo[0] = {GLfoSine, .3f, 0};g.track[0].mod[GdSize][0] = 40;g.live[0][GSize] = .7f;
     AudioStats st;
@@ -498,10 +593,21 @@ int main(int argc, char **argv) {
     { // the SYNTH: its line where the waveform was, the grains over it; its page
       auto &y = g.track[3];y.synth = true;granolaDrawSynthSound(y.syn, 0, 5);granolaDrawSynthLine(y.syn, 9);y.syn.line.bars = 2;
       auto s3 = granolaRenderSynth(y.syn, 9, 2, y.steps, y.stepTicks);y.peaks = s3->peaks;y.seconds = s3->seconds();y.name = s3->name;
-      g.selected = 3;g.live[3] = y.value;g.live[3][GPosition] = .3f;g.live[3][GSpray] = .5f;
+      g.selected = 3;liveFrom(g.live[3], y);g.live[3][GPosition] = .3f;g.live[3][GSpray] = .5f;
       for (int i = 0; i < 24; ++i) g.grains[3][size_t(i)] = {float(.3 + .06 * std::sin(i * 1.7)), float(i) / 24};
       e.page = Page::GranolaTrack;g.param = GPosition;shot("synth-track");
       e.page = Page::GranolaSettings;g.setting = GsSource;shot("settings-synth");g.selected = 0;
+    }
+    { // MANGLER: the loop lit and cut, the voices' playheads, the glitches as marks; its cells
+      auto &m = g.track[0];m.mangler = true;uint32_t seed = 31;granolaRandomizeMangler(m, seed);
+      m.at(MgSplice) = .4f;m.at(MgVoices) = 1;m.at(MgEcho) = .45f;m.at(MgLength) = .7f;
+      liveFrom(g.live[0], m);g.mangle[0] = {.22f, .41f, granolaManglePieces(.4f), 3, {.31f, .48f, .57f}};
+      for (int i = 0; i < 24; ++i) g.grains[0][size_t(i)] = {float(.22 + .41 * std::fabs(std::sin(i * 2.1))), float(i) / 24};
+      e.page = Page::GranolaTrack;g.selected = 0;g.param = MgSplice;shot("mangler");
+      g.param = MgEcho;e.shift = true;shot("mangler-echo-time");g.param = GPitch;shot("mangler-voices");e.shift = false;
+      g.param = MgDirection;e.action(Action::Right);shot("mangler-popup");e.notice.clear();
+      e.page = Page::GranolaSettings;g.setting = GsMode;shot("settings-mangler");
+      e.page = Page::GranolaLfo;g.lfoTab = 1;g.lfoRow = GdSize;shot("mangler-matrix");m.mangler = false;
     }
     e.page = Page::Appliances;e.applianceItem = 5;shot("home");
   }

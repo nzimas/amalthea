@@ -9,6 +9,8 @@
 //                SOUND, the recipe and the hybrid's parameters, and LINE, VASCULAR's melody; F1 / F2
 //                between them; ENTER on RECIPE or on a LINE cell draws a new seed; X held: a new sound
 //                or a new line). B again returns.
+//                MODE (a SAMPLE track): GRAINS or MANGLER, the sample played, cut and broken
+//                (its ten cells replace the cloud's; X held draws a new mangle).
 //   Y            LIFEBLOOD with the six tracks as its inputs; BACK (L2) returns to the track.
 //   Bottom-middle  SNAPSHOTS (tap loads, hold stores); SHIFT + bottom-middle SESSIONS (tap loads,
 //                hold saves, ENTER: SESSION SETTINGS: KEY, DELAY, REVERB).
@@ -221,8 +223,21 @@ void Editor::granolaAction(Action a) {
   }
   if (page == Page::GranolaSettings) {
     if (a == Action::Cancel) { toTrack(); return; }
-    if (a == Action::Up) { g.setting = (g.setting + GranolaSettings - 1) % GranolaSettings; return; }
-    if (a == Action::Down) { g.setting = (g.setting + 1) % GranolaSettings; return; }
+    if (a == Action::Up || a == Action::Down) {   // a SYNTH track has no MODE: the row is passed over
+      const int d = a == Action::Down ? 1 : GranolaSettings - 1;
+      g.setting = (g.setting + d) % GranolaSettings;
+      if (g.setting == GsMode && t.synth) g.setting = (g.setting + d) % GranolaSettings;
+      return;
+    }
+    if (g.setting == GsMode) {   // GRAINS or MANGLER (a mangle never drawn is drawn now)
+      if (t.synth || (a != Action::Left && a != Action::Right && a != Action::Enter)) return;
+      t.mangler = !t.mangler;
+      if (t.mangler && !t.mangleSeed) { uint32_t seed = fresh(0x27d4eb2fu); granolaRandomizeMangler(t, seed); g.heads[size_t(g.selected)]++; }
+      g.param = granolaCellParam(granolaCellOf(g.param), t.mangling());
+      changed();
+      say("MODE", t.mangler ? "MANGLER" : "GRAINS");
+      return;
+    }
     if (g.setting == GsSource) {   // SAMPLE or SYNTH (a SYNTH never drawn is drawn now)
       if (a != Action::Left && a != Action::Right && a != Action::Enter) return;
       t.synth = !t.synth;
@@ -278,22 +293,24 @@ void Editor::granolaAction(Action a) {
     return;
   }
   // ---- the TRACK page
+  const bool mangling = t.mangling();
   if (a == Action::RandomizeColumn) {   // X held
     uint32_t seed = project.seed ^ uint32_t(g.revision * 0x9e3779b9u) ^ uint32_t(g.selected * 7919);
     if (entropy) seed ^= randomNext(entropy);
     if (!seed) seed = 1;
-    granolaRandomize(t, seed);
-    g.heads[size_t(g.selected)]++;   // the playhead jumps to the new POSITION
-    changed(); plain("NEW CLOUD", 900);
+    if (mangling) granolaRandomizeMangler(t, seed); else granolaRandomize(t, seed);
+    g.heads[size_t(g.selected)]++;   // the playhead (MANGLER: the loop) jumps to the new POSITION
+    changed(); plain(mangling ? "NEW MANGLE" : "NEW CLOUD", 900);
     return;
   }
-  int cell = 0;
-  for (int k = 0; k < GranolaCells; ++k) if (granolaCellParam(k) == g.param) cell = k;
-  if (a == Action::Up) { g.param = granolaCellParam((cell + GranolaCells - 1) % GranolaCells); revision++; return; }
-  if (a == Action::Down) { g.param = granolaCellParam((cell + 1) % GranolaCells); revision++; return; }
+  // The cell keeps its place across tracks of either mode; its parameter is this mode's.
+  const int cell = granolaCellOf(g.param);
+  g.param = granolaCellParam(cell, mangling);
+  if (a == Action::Up) { g.param = granolaCellParam((cell + GranolaCells - 1) % GranolaCells, mangling); revision++; return; }
+  if (a == Action::Down) { g.param = granolaCellParam((cell + 1) % GranolaCells, mangling); revision++; return; }
   if (a == Action::Left || a == Action::Right) {
     const int dir = a == Action::Right ? 1 : -1;
-    const int edited = granolaShifted(g.param, shift);
+    const int edited = granolaShifted(g.param, shift, mangling);
     auto show = [&](int p, const std::string &name, const std::string &value) { say(name, value); g.shown = p; g.shownSerial = noticeSerial; };
     if (edited == GranolaWidthCell) {   // SHIFT on SPRAY: the cloud's stereo WIDTH
       t.width = std::clamp(std::round((t.width + dir * .02f) * 50) / 50, 0.f, 1.f);
@@ -315,6 +332,29 @@ void Editor::granolaAction(Action a) {
       v = .5f + float(s) * granolaPitchStep;
       changed();
       show(GPitch, "PITCH", granolaParamValue(GPitch, v));
+      return;
+    }
+    if (granolaIsMangler(edited)) {
+      auto &v = t.at(edited);
+      // The stepped ones move a step a click (SHIFT: several); the rest as the cloud's.
+      auto steps = [&](float count, int many) { v = std::clamp(std::round(v * count) + float(dir * (coarse ? many : 1)), 0.f, count) / count; };
+      if (edited == MgPosition) {   // from where the loop is now (TRAVEL may have moved it), wrapping
+        v = (t.playing ? g.mangle[size_t(g.selected)].start : v) + float(dir) * (coarse ? .1f : .01f); v -= std::floor(v);
+        g.heads[size_t(g.selected)]++;
+        changed();
+        return;   // the loop itself shows it
+      }
+      if (edited == MgDirection) steps(3, 1);
+      else if (edited == MgVoices) steps(2, 1);
+      else if (edited == MgSplice) steps(15, 4);
+      else if (edited == MgLength) steps(64, 8);
+      else if (edited == MgEchoTime) steps(32, 4);
+      else {
+        v = std::clamp(std::round((v + float(dir) * (coarse ? .1f : .01f)) * 1000) / 1000, 0.f, 1.f);
+        if (edited == MgTravel && std::fabs(v - .5f) < .004f) v = .5f;
+      }
+      changed();
+      show(edited, granolaParamName(edited), granolaParamValue(edited, v));
       return;
     }
     const float d = float(dir) * (coarse ? .1f : .01f);

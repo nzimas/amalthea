@@ -76,6 +76,7 @@
 <a href="#granola">GRANOLA</a>
 <a href="#the-track-page" class="sub">The track page</a>
 <a href="#synth" class="sub">SYNTH</a>
+<a href="#mangler" class="sub">MANGLER</a>
 <a href="#key" class="sub">Key</a>
 <a href="#snapshots-and-sessions" class="sub">Snapshots and sessions</a>
 <a href="#lifeblood-inside-granola" class="sub">LIFEBLOOD inside GRANOLA</a>
@@ -396,7 +397,8 @@
 <h2 id="harvester">HARVESTER</h2>
 <p>HARVESTER finds sound on the open internet, cuts out the part worth having, and keeps what you choose in the card's sample archive, the store GRANOLA's picker reads. It needs Wi-Fi and the SD card.</p>
 <ul>
-<li><b>MUSIC</b> draws from YouTube Music (with yt-dlp on the card), the Internet Archive and Wikimedia Commons. Its TYPE is <b>PASSAGES</b> (stretches of recordings, gated against pulse, silence and speech) or <b>ONE-SHOTS</b> (single sounds, an attack and its decay) of a KIND: ANY, PERCUSSIVE, METAL, GLASS, WOOD, MACHINES, FOUND, ELECTRONIC, NOISE. MIN and MAX set the length in seconds.</li>
+<li><b>MUSIC</b> draws from YouTube (with yt-dlp on the card), the Internet Archive and Wikimedia Commons. Its TYPE is <b>PASSAGES</b> (stretches of recordings, gated against pulse, silence and speech) or <b>ONE-SHOTS</b> (single sounds, an attack and its decay) of a KIND: ANY, PERCUSSIVE, METAL, GLASS, WOOD, MACHINES, FOUND, ELECTRONIC, NOISE. MIN and MAX set the length in seconds.</li>
+<li>PASSAGES have a <b>CHARACTER</b>, and it is a test the sound must pass, not just a search word: ANY, DRONE (a held note), TEXTURE (a busy surface, found or composed: rain, fire, acousmatic and granular pieces), NOISE (steady and unpitched), SPARSE (events with lulls between) or PITCHED (clear notes). DRONE, TEXTURE, NOISE and SPARSE mostly search recordings of the world (field recordings, hours-long uploads cut from inside); a recording whose stretches fail the test is passed over for the next one.</li>
 <li><b>VOICES</b> draws spoken word on a TOPIC from YouTube, the Internet Archive, podcasts and live talk radio, cut at pauses so no word is ever split: WORDS, SENTENCE, PASSAGE or MIXED.</li>
 </ul>
 <table>
@@ -427,14 +429,14 @@
 <tr><td>PAN (Shift on LEVEL)</td><td>The track's place left to right</td></tr>
 </table>
 <ul>
-<li><b>Hold X:</b> a new cloud for the track (LEVEL, TUNE and FINE are kept). <b>Shift + hold X</b> on a SYNTH track: a new sound, from any recipe, and a new line.</li>
+<li><b>Hold X:</b> a new cloud for the track (LEVEL, TUNE and FINE are kept); on a MANGLER track, a new mangle. <b>Shift + hold X</b> on a SYNTH track: a new sound, from any recipe, and a new line.</li>
 <li><b>A:</b> the LFO page; A again returns. <b>Hold A:</b> every LFO and route off. Two tabs, F1 / F2 between them:
 <ul>
 <li><b>LFOS:</b> four LFOs, each with its picture, SHAPE (OFF, SINE, TRIANGLE, RAMP UP, RAMP DOWN, SQUARE, STEPS, DRIFT), RATE (0.03 to 4.5 Hz) and PHASE. Up / Down through the rows, Left / Right change them.</li>
 <li><b>MATRIX:</b> destinations down, the four LFOs across. Move to a cell, Enter, then Left / Right set how far that LFO moves that destination (-100 to +100; Shift: by 25); Enter again stops. The destinations are the cloud's parameters, PAN, WIDTH, CUTOFF, RESONANCE and the DELAY and REVERB sends (never LEVEL or PITCH).</li>
 <li><b>The die</b> (top right, Up from the first row, then Enter; or hold X) rolls both tabs at once. A bar an LFO moves has a bright marker riding on it.</li>
 </ul></li>
-<li><b>B:</b> TRACK SETTINGS: SOURCE (SAMPLE or SYNTH, below), SAMPLE (or SYNTH), TUNE (semitones), FINE (cents), PAN, WIDTH, RING (the strings' decay), FILTER (OFF, LOW PASS, HIGH PASS, BAND PASS, NOTCH) with its CUTOFF and RESONANCE, and the DELAY and REVERB sends. Enter on SAMPLE opens the picker: left / right change folder, up / down move through the samples, each heard as soon as the cursor rests on it; Enter keeps it. Any folder of WAV files under <code>AMALTHEA/SAMPLES</code> on the card is a folder here. A sample keeps its first 40 s.</li>
+<li><b>B:</b> TRACK SETTINGS: SOURCE (SAMPLE or SYNTH, below), SAMPLE (or SYNTH), MODE (GRAINS or MANGLER, below; SAMPLE tracks only), TUNE (semitones), FINE (cents), PAN, WIDTH, RING (the strings' decay), FILTER (OFF, LOW PASS, HIGH PASS, BAND PASS, NOTCH) with its CUTOFF and RESONANCE, and the DELAY and REVERB sends. Enter on SAMPLE opens the picker: left / right change folder, up / down move through the samples, each heard as soon as the cursor rests on it; Enter keeps it. Any folder of WAV files under <code>AMALTHEA/SAMPLES</code> on the card is a folder here. A sample keeps its first 40 s.</li>
 <li><b>Y:</b> LIFEBLOOD over the six tracks, as a plug-in (below).</li>
 </ul>
 <h3 id="synth">SYNTH</h3>
@@ -442,6 +444,24 @@
 <p>The synthesizer joins two of Amalthea's engines, 4-OP's operators and HIVE's swarm, through one shared filter, envelope and drive. The melodies come from VASCULAR. Everything about the sound and the melody is drawn at random in the background; the track shows only the usual grain controls, as in sample mode.</p>
 <p>The SYNTH row in TRACK SETTINGS shows the recipe (33 of them: keys, plucks, winds, voices, pads, drones, bass, leads, metals and noise). Left / Right choose another; Enter draws the same recipe again with a new melody. Hold Shift + X on a SYNTH track for a new sound from any recipe and a new melody; X alone still draws a new cloud.</p>
 <p>Sound and melody go together: each recipe plays its own kind of melody at its own tempo, in the session's key. Drones hold a note or so a bar at 40–66 BPM, pads breathe a few long notes, textures wander irregularly, keys play phrases, plucks run, bells ring out spaced strikes, basses riff, leads sing, metals clatter at up to 170 BPM. There is no tempo to set. Every change is heard a moment later. Switch the SOURCE back to SAMPLE and the track plays its sample again; the synth is kept for later.</p>
+<h3 id="mangler">MANGLER</h3>
+<p>Set a SAMPLE track's MODE to MANGLER and the sample is no longer granulated but played: a stretch of it loops, cut into pieces and spliced back in another order, then broken as each piece comes round. The first time you switch a track to MANGLER it draws a mangle at random. The track page lights the loop on the waveform, cut where its pieces are, with a playhead for each voice and a mark wherever a glitch broke a piece. Its ten cells:</p>
+<table>
+<tr><th>Parameter</th><th>What it does</th></tr>
+<tr><td>POSITION</td><td>Where the loop starts. Moving it starts the loop there at once.</td></tr>
+<tr><td>TRAVEL</td><td>After each pass the loop jumps on, backwards or forwards, by a share of its length; STILL at the centre</td></tr>
+<tr><td>LENGTH</td><td>The loop, from 5 ms (a micro loop, a buzz) to 20 s, in steps</td></tr>
+<tr><td>SPLICE</td><td>WHOLE, or 2 to 16 pieces spliced back in another order</td></tr>
+<tr><td>GLITCH</td><td>The chance a piece breaks: a stutter, turned round, stuck like a scratched disc, an octave or a fifth away, a drop-out, or a skip to another piece</td></tr>
+<tr><td>DIRECTION</td><td>FORWARD, REVERSE, PING-PONG or SCATTER (pieces at random, either way), drawn as arrows</td></tr>
+<tr><td>CRUSH</td><td>Fewer bits and a lower rate, together</td></tr>
+<tr><td>ECHO</td><td>The track's own echo, Destroy FX TRANSVERB: two heads at their own pitches (octaves, fifths, a plain echo) feeding back into themselves, so the echoes climb or fall in steps. It rings on after Stop.</td></tr>
+<tr><td>ECHO TIME (Shift on ECHO)</td><td>The echo's buffer, 20 ms to 2 s</td></tr>
+<tr><td>PITCH</td><td>Semitones, -24 to +24</td></tr>
+<tr><td>VOICES (Shift on PITCH)</td><td>1, 2 or 3 voices in the loop at once, each elsewhere in it and at an interval of the key, spread by WIDTH</td></tr>
+<tr><td>LEVEL (PAN with Shift)</td><td>As for the cloud</td></tr>
+</table>
+<p>There is no tape in it: every change of pitch is sudden, never a slide. BODY, TONE and RING belong to the cloud and do nothing here; the filter, the sends, TUNE and FINE apply. On the LFO page, the first nine destinations become MANGLER's (POSITION to ECHO TIME). Snapshots and sessions keep the mangle.</p>
 <h3 id="key">Key</h3>
 <p>Every session has one ROOT and SCALE, set in SESSION SETTINGS. The SYNTH tracks are quantized to it. Samples are not analysed when they load: tune each one by ear with PITCH (and TUNE and FINE) to fit what the SYNTH tracks play. The strings and HARMONY only ever use the key's root, fifth, octaves and third, so they stay in key whatever the sample.</p>
 <h3 id="snapshots-and-sessions">Snapshots and sessions</h3>
@@ -513,7 +533,7 @@
 </ul></div>
     </main>
     <footer>
-      <p>Amalthea build 100. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
+      <p>Amalthea build 105. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
         <a href="https://github.com/nzimas/amalthea/blob/main/LICENSE">GNU GPL v3</a>. Not affiliated with TRIMUI.</p>
       <form class="donate donate-foot" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_top">
         <input type="hidden" name="cmd" value="_xclick">

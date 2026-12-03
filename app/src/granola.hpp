@@ -18,24 +18,47 @@ enum GranolaParam : int { GPosition, GScan, GSize, GDensity, GSpray, GShape, GHa
 // The track page shows ten cells (two rows of five). Two of them have a second parameter under
 // SHIFT: SPRAY / WIDTH, BODY / TONE and LEVEL / PAN (PAN and WIDTH are track settings; the two
 // constants stand for them).
+// MANGLER (a SAMPLE track's other play mode, docs/GRANOLA.md): the sample cut, looped, turned and
+// broken instead of granulated. Its parameters are numbered after the cloud's (one numbering for both,
+// so a cell, a popup and an LFO destination can name either); PITCH and LEVEL are shared.
+enum ManglerParam : int { MgPosition = GranolaParams, MgTravel, MgLength, MgSplice, MgGlitch, MgDirection, MgCrush, MgEcho, MgEchoTime, MgVoices, GranolaAllParams };
+constexpr int ManglerParams = GranolaAllParams - GranolaParams;
+constexpr bool granolaIsMangler(int p) { return p >= MgPosition && p < GranolaAllParams; }
+enum ManglerDirection : int { MdForward, MdReverse, MdPingPong, MdScatter, ManglerDirections };
+constexpr int granolaMangleDirection(float v) { return v < .167f ? MdForward : v < .5f ? MdReverse : v < .833f ? MdPingPong : MdScatter; }
+constexpr int granolaMangleVoices(float v) { return v < .25f ? 1 : v < .75f ? 2 : 3; }
+constexpr int granolaManglePieces(float v) { return v < .02f ? 1 : 1 + int(v * 15 + .5f); }
+float granolaMangleLengthSeconds(float v);   // 5 ms .. 20 s (never more than the sample), in steps
+float granolaMangleTravel(float v);          // the loop's move each pass, in loop lengths: -1 .. 1
+float granolaMangleEchoSeconds(float v);     // 20 ms .. 2 s, in steps
 constexpr int GranolaCells = 10, GranolaPanCell = -1, GranolaWidthCell = -3;
-constexpr int granolaCellParam(int cell) {
+constexpr int granolaCellParam(int cell, bool mangler = false) {
   constexpr int order[GranolaCells] = {GPosition, GScan, GSize, GDensity, GSpray, GShape, GHarmony, GBody, GPitch, GLevel};
-  return cell >= 0 && cell < GranolaCells ? order[cell] : GPosition;
+  constexpr int mangle[GranolaCells] = {MgPosition, MgTravel, MgLength, MgSplice, MgGlitch, MgDirection, MgCrush, MgEcho, GPitch, GLevel};
+  return cell >= 0 && cell < GranolaCells ? (mangler ? mangle[cell] : order[cell]) : (mangler ? int(MgPosition) : int(GPosition));
+}
+// The cell a parameter sits in (in either mode's order: a track of the other mode keeps the place).
+constexpr int granolaCellOf(int param) {
+  for (int k = 0; k < GranolaCells; ++k) if (granolaCellParam(k) == param || granolaCellParam(k, true) == param) return k;
+  return 0;
 }
 // What a cell edits and shows with SHIFT held (`param` is the cell's own parameter).
-constexpr int granolaShifted(int param, bool shift) { return !shift ? param : param == GBody ? int(GTone) : param == GLevel ? GranolaPanCell : param == GSpray ? GranolaWidthCell : param; }
+constexpr int granolaShifted(int param, bool shift, bool mangler = false) {
+  return !shift ? param : param == GBody ? int(GTone) : param == GLevel ? GranolaPanCell : param == GSpray ? GranolaWidthCell
+       : param == MgEcho ? int(MgEchoTime) : (mangler && param == GPitch) ? int(MgVoices) : param;
+}
 int granolaPitchSemitones(float value);   // PITCH: -24 .. 24 semitones, 0 at the centre
 constexpr float granolaPitchStep = 1.f / 48;
 const char *granolaParamName(int);
 std::string granolaParamValue(int param, float value);   // as the popup shows it ("120 MS", "x0.5 >")
 float granolaParamDefault(int);
-// What an LFO may move: every parameter but LEVEL and PITCH.
-constexpr bool granolaLfoTarget(int p) { return p >= 0 && p < GLevel; }
+// What an LFO may move: every parameter but LEVEL and PITCH (and MANGLER's VOICES).
+constexpr bool granolaLfoTarget(int p) { return (p >= 0 && p < GLevel) || (p >= MgPosition && p <= MgEchoTime); }
 
 // TRACK SETTINGS (B): the rows, top to bottom. SOURCE: SAMPLE or SYNTH; the next row opens the picker
 // or the SYNTH page.
-enum GranolaSetting : int { GsSource, GsSample, GsTune, GsFine, GsPan, GsWidth, GsRing, GsFilter, GsCutoff, GsResonance, GsDelay, GsReverb, GranolaSettings };
+// MODE: GRAINS or MANGLER (only for a SAMPLE track; a SYNTH track skips the row).
+enum GranolaSetting : int { GsSource, GsSample, GsMode, GsTune, GsFine, GsPan, GsWidth, GsRing, GsFilter, GsCutoff, GsResonance, GsDelay, GsReverb, GranolaSettings };
 const char *granolaSettingName(int);
 // The track's multimode resonant filter (after TONE, before LEVEL).
 enum GranolaFilterMode : int { GfOff, GfLowPass, GfHighPass, GfBandPass, GfNotch, GranolaFilterModes };
@@ -52,11 +75,13 @@ struct GranolaLfo {
   float phase = 0;       // starting phase (0 .. 1)
 };
 // The MOD MATRIX's destinations: the cloud's parameters (never LEVEL or PITCH), then PAN, WIDTH, the
-// filter and the sends. The first nine are the GranolaParam of the same number.
+// filter and the sends. The first nine are the GranolaParam of the same number; on a MANGLER track they
+// are MANGLER's first nine (POSITION .. ECHO TIME) instead.
 enum GranolaDest : int { GdPosition, GdScan, GdSize, GdDensity, GdSpray, GdShape, GdHarmony, GdBody, GdTone,
                          GdPan, GdWidth, GdCutoff, GdResonance, GdDelay, GdReverb, GranolaDests };
-const char *granolaDestName(int);
-constexpr int granolaDestOfParam(int p) { return p >= GPosition && p <= GTone ? p : -1; }
+const char *granolaDestName(int, bool mangler = false);
+constexpr int granolaDestOfParam(int p) { return p >= GPosition && p <= GTone ? p : p >= MgPosition && p <= MgEchoTime ? p - MgPosition : -1; }
+constexpr int granolaParamOfDest(int d, bool mangler) { return d >= 0 && d <= GdTone ? (mangler ? MgPosition + d : d) : -1; }
 // Each cell: how far an LFO moves a destination, -100 .. 100 (% of half its travel, each way).
 using GranolaMatrix = std::array<std::array<int8_t, GranolaLfos>, GranolaDests>;
 std::string granolaRateText(float hz);
@@ -110,6 +135,8 @@ void granolaStepSynthRecipe(GranolaSynth &, int dir);
 // A track's sound: everything a SNAPSHOT holds (not the sample).
 struct GranolaSound {
   std::array<float, GranolaParams> value{};
+  std::array<float, ManglerParams> mangle{};   // MANGLER's values (at() reaches both kinds)
+  uint32_t mangleSeed = 0;   // MANGLER's design: the splice order, the voices' intervals, the ECHO's heads (0: never drawn)
   int tune = 0;          // semitones, -24 .. 24 (tuning a sample to the others, by ear)
   int fine = 0;          // cents, -50 .. 50
   float pan = 0;         // -1 .. 1
@@ -122,11 +149,15 @@ struct GranolaSound {
   std::array<GranolaLfo, GranolaLfos> lfo{};
   GranolaMatrix mod{};
   bool modulates(int dest) const;   // an LFO that runs reaches it
+  float &at(int p) { return granolaIsMangler(p) ? mangle[size_t(p - MgPosition)] : value[size_t(p)]; }
+  float at(int p) const { return granolaIsMangler(p) ? mangle[size_t(p - MgPosition)] : value[size_t(p)]; }
   GranolaSound();
 };
 struct GranolaTrackState : GranolaSound {
   std::string path, name; // the sample (empty: none); name: the recipe's in SYNTH
   bool synth = false;     // SOURCE: the SYNTH (its line rendered by the hybrid, then granulated)
+  bool mangler = false;   // MODE: the sample through MANGLER instead of the cloud (a SAMPLE track only)
+  bool mangling() const { return mangler && !synth; }
   GranolaSynth syn;
   uint64_t synthSerial = 0;   // the SYNTH changed: render it again
   std::vector<GranolaNote> steps;int stepTicks = 0;   // the rendered line, for the screen
@@ -209,7 +240,10 @@ struct GranolaState {
   // What the audio reports back (the main loop copies it): each track's playhead (0 .. 1), its
   // parameters as the LFOs move them, recent grains for the screen, and its level.
   std::array<float, GranolaTracks> head{};
-  std::array<std::array<float, GranolaParams>, GranolaTracks> live{};
+  std::array<std::array<float, GranolaAllParams>, GranolaTracks> live{};
+  // MANGLER's picture: the loop (start and length, 0 .. 1 of the sample), its pieces, the voices' places.
+  struct Mangle { float start = 0, length = 1; int pieces = 1, voices = 1; std::array<float, 3> head{}; };
+  std::array<Mangle, GranolaTracks> mangle{};
   std::array<std::array<float, GranolaLfos>, GranolaTracks> lfoNow{};   // each LFO's value now, -1 .. 1
   struct Grain { float at = 0, age = 0; };   // position 0 .. 1, age 0 (new) .. 1 (gone)
   std::array<std::array<Grain, 24>, GranolaTracks> grains{};
@@ -227,6 +261,7 @@ struct GranolaState {
 
 // The draws behind X and A. Deterministic for a given seed.
 void granolaRandomize(GranolaSound &, uint32_t &seed);
+void granolaRandomizeMangler(GranolaSound &, uint32_t &seed);   // X on a MANGLER track
 void granolaRandomizeLfos(GranolaSound &, uint32_t &seed);   // the die: the four LFOs and the matrix
 void granolaClearLfos(GranolaSound &);
 // The LFO's value at `phase` (0 .. 1 cycles since it started): -1 .. 1. `held` is the sample and

@@ -1,6 +1,7 @@
 // GRANOLA's audio: the grain clouds, the BODY strings, the TONE filter and the mix
 // (granola_dsp.hpp; docs/GRANOLA.md for the reasons behind each choice).
 #include "granola_dsp.hpp"
+#include "granola_mangler.hpp"
 #include "outbox.hpp"
 #include "core.hpp"
 #include "effects.hpp"
@@ -221,6 +222,7 @@ struct Grain {
 struct Patch {
   struct Track {
     std::array<float, GranolaParams> value{};
+    std::array<float, ManglerParams> mangle{};uint32_t mangleSeed = 1;bool mangler = false;
     int tune = 0, fine = 0; float pan = 0, width = .6f, ring = .55f, delay = 0, reverb = 0;
     int filter = GfOff; float cutoff = .7f, resonance = .3f;
     std::array<GranolaLfo, GranolaLfos> lfo{};
@@ -239,7 +241,8 @@ struct Patch {
 struct Report {
   std::array<float, GranolaTracks> head{}, meter{};
   std::array<float, OutboxOutputs> outbox{};
-  std::array<std::array<float, GranolaParams>, GranolaTracks> live{};
+  std::array<std::array<float, GranolaAllParams>, GranolaTracks> live{};
+  std::array<GranolaState::Mangle, GranolaTracks> mangle{};
   std::array<std::array<float, GranolaLfos>, GranolaTracks> lfo{};
   std::array<std::array<GranolaState::Grain, 24>, GranolaTracks> grains{};
   float audition = -1;
@@ -267,7 +270,8 @@ struct GranolaAudio::Impl {
     float meter = 0;uint32_t rng = 1;float sendD = 0, sendR = 0;
     float delayNow = 0, reverbNow = 0;   // the sends as the matrix moves them (lanes() reads them)
     std::array<GranolaState::Grain, 24> recent{};int recentAt = 0;
-    std::array<float, GranolaParams> live{};std::array<float, GranolaLfos> lfoNow{};
+    std::array<float, GranolaAllParams> live{};std::array<float, GranolaLfos> lfoNow{};
+    Mangler mangler;bool mangling = false;
     float lane[512]{};
   };
   std::array<TrackDsp, GranolaTracks> t{};
@@ -345,7 +349,8 @@ struct GranolaAudio::Impl {
     if (p.sample != tr.sample && !tr.swapping) { tr.swapping = true; tr.next = p.sample; if (!tr.sample) tr.fade = 0; }
     const double dt = double(n) / GranolaRate;
     // ---- LFOs, at the block's start, through the MOD MATRIX
-    std::array<float, GranolaParams> v = p.value;
+    std::array<float, GranolaAllParams> v{};
+    std::copy(p.value.begin(), p.value.end(), v.begin());std::copy(p.mangle.begin(), p.mangle.end(), v.begin() + MgPosition);
     std::array<float, GranolaLfos> lv{};
     for (int l = 0; l < GranolaLfos; ++l) {
       const auto &lfo = p.lfo[size_t(l)];
@@ -364,14 +369,15 @@ struct GranolaAudio::Impl {
     for (int dd = 0; dd < GranolaDests; ++dd)
       for (int l = 0; l < GranolaLfos; ++l) if (p.mod[size_t(dd)][size_t(l)]) off[size_t(dd)] += lv[size_t(l)] * p.mod[size_t(dd)][size_t(l)] * .005f;
     const float positionOffset = off[GdPosition];
-    for (int dd = GdScan; dd <= GdTone; ++dd) v[size_t(dd)] = std::clamp(v[size_t(dd)] + off[size_t(dd)], 0.f, 1.f);
+    // On a MANGLER track the first nine destinations are MANGLER's parameters.
+    for (int dd = GdScan; dd <= GdTone; ++dd) { auto &x = v[size_t(granolaParamOfDest(dd, p.mangler))]; x = std::clamp(x + off[size_t(dd)], 0.f, 1.f); }
     const float panNow = std::clamp(p.pan + off[GdPan] * 2, -1.f, 1.f), widthNow = std::clamp(p.width + off[GdWidth], 0.f, 1.f);
     const float cutoffNow = std::clamp(p.cutoff + off[GdCutoff], 0.f, 1.f), resonanceNow = std::clamp(p.resonance + off[GdResonance], 0.f, 1.f);
     tr.delayNow = std::clamp(p.delay + off[GdDelay], 0.f, 1.f); tr.reverbNow = std::clamp(p.reverb + off[GdReverb], 0.f, 1.f);
     const GranolaSample *s = tr.sample;
     const int frames = s ? s->frames : 0;
     // ---- the playhead: set by hand, else it travels at SCAN while playing
-    if (p.heads != tr.heads) { tr.heads = p.heads; tr.head = double(p.value[GPosition]) * frames; }
+    if (p.heads != tr.heads) { tr.heads = p.heads; tr.head = double(p.value[GPosition]) * frames; tr.mangler.restart(); }
     if (p.playing && frames > 0) {
       tr.head += granolaScanSpeed(v[GScan]) * n;
       tr.head = std::fmod(tr.head, double(frames));
@@ -380,10 +386,11 @@ struct GranolaAudio::Impl {
     v[GPosition] = frames > 0 ? float(tr.head / frames) : p.value[GPosition];
     tr.live = v;tr.lfoNow = lv;
     tr.live[GPosition] = frames > 0 ? float(std::fmod(std::fmod(tr.head / frames + positionOffset, 1.0) + 1, 1.0)) : v[GPosition];
+    tr.live[MgPosition] = float(std::fmod(std::fmod(double(v[MgPosition]) + positionOffset, 1.0) + 1, 1.0));
     // ---- new grains (only while playing)
     const float size = granolaSizeSeconds(v[GSize]), density = granolaDensityHz(v[GDensity]);
     const float overlap = size * density, norm = 1.15f / std::sqrt(std::max(1.f, overlap));
-    if (p.playing && s && !tr.swapping) {
+    if (p.playing && s && !tr.swapping && !p.mangler) {
       const double interval = GranolaRate / density;
       const float spray = granolaSpraySeconds(v[GSpray]) * GranolaRate;
       const float shape = v[GShape];
@@ -469,9 +476,24 @@ struct GranolaAudio::Impl {
       }
       tr.count = 0; tr.sample = tr.next; tr.swapping = false; tr.fade = 1; tr.head = double(p.value[GPosition]) * (tr.sample ? tr.sample->frames : 0);
       tr.toNext = 0;
+      tr.mangler.reset(tr.sample);
+    }
+    // ---- MANGLER: the sample played, cut and broken (the grains of a cloud it took over die away)
+    if (p.mangler != tr.mangling) { tr.mangling = p.mangler; tr.mangler.reset(tr.sample); }
+    if (p.mangler && tr.sample && !tr.swapping) {
+      ManglerControls mc;
+      mc.position = tr.live[MgPosition]; mc.travel = v[MgTravel]; mc.length = v[MgLength]; mc.splice = v[MgSplice]; mc.glitch = v[MgGlitch];
+      mc.direction = v[MgDirection]; mc.crush = v[MgCrush]; mc.echo = v[MgEcho]; mc.echoTime = v[MgEchoTime];
+      mc.voices = granolaMangleVoices(v[MgVoices]);
+      mc.semis = p.tune + p.fine * .01 + granolaPitchSemitones(v[GPitch]);
+      mc.width = widthNow; mc.seed = p.mangleSeed ? p.mangleSeed : 1; mc.playing = p.playing;
+      mc.harmony = patch.harmony; mc.harmonyCount = patch.harmonyCount;
+      tr.mangler.render(out, n, mc);
+      float at[16];
+      for (int e = 0, got = tr.mangler.events(at, 16); e < got; ++e) { auto &r = tr.recent[size_t(tr.recentAt++ % int(tr.recent.size()))]; r.at = at[e]; r.age = 0; }
     }
     // ---- BODY
-    const float mix = v[GBody];
+    const float mix = p.mangler ? 0.f : v[GBody];   // BODY and TONE are the cloud's
     const float lpCoef = .535f;   // the strings' loop low-pass (their brightness), fixed
     if (mix > .001f || tr.bodyMix > .001f) {
       tr.body.tune(granolaBodyNotes(patch.root, patch.scale), p.ring, lpCoef);
@@ -481,7 +503,7 @@ struct GranolaAudio::Impl {
     // ---- TONE
     {
       // The square root makes the first steps either side of the centre already audible.
-      float d = (v[GTone] - .5f) * 2, a = std::fabs(d), s = std::sqrt(a);
+      float d = p.mangler ? 0.f : (v[GTone] - .5f) * 2, a = std::fabs(d), s = std::sqrt(a);
       float lpTarget = d < 0 ? 16000.f * std::pow(150.f / 16000.f, s) : 20000.f;
       float hpTarget = d > 0 ? 60.f * std::pow(6000.f / 60.f, s) : 20.f;
       tr.lpHz += (lpTarget - tr.lpHz) * .35f; tr.hpHz += (hpTarget - tr.hpHz) * .35f;
@@ -531,6 +553,7 @@ struct GranolaAudio::Impl {
     for (int k = 0; k < GranolaTracks; ++k) {
       auto &tr = t[size_t(k)];
       report.head[size_t(k)] = tr.sample && tr.sample->frames ? float(tr.head / tr.sample->frames) : patch.track[size_t(k)].value[GPosition];
+      report.mangle[size_t(k)] = tr.mangler.view();
       report.meter[size_t(k)] = tr.meter;
       report.live[size_t(k)] = tr.live;report.lfo[size_t(k)] = tr.lfoNow;
       report.grains[size_t(k)] = tr.recent;
@@ -586,6 +609,7 @@ void GranolaAudio::submit(const GranolaState &st, const std::array<std::shared_p
     auto &d = p.track[size_t(k)];
     d.value = s.value; d.tune = s.tune; d.fine = s.fine; d.pan = s.pan; d.width = s.width; d.ring = s.ring; d.filter = s.filter; d.cutoff = s.cutoff; d.resonance = s.resonance; d.lfo = s.lfo; d.mod = s.mod; d.playing = s.playing;
     d.delay = s.delay; d.reverb = s.reverb;
+    d.mangle = s.mangle; d.mangleSeed = s.mangleSeed; d.mangler = s.mangling();
     d.sample = samples[size_t(k)].get();
     d.heads = st.heads[size_t(k)];
     if (m.held[size_t(k)] != samples[size_t(k)]) { if (m.held[size_t(k)]) m.retired.push_back({m.held[size_t(k)], now, serial}); m.held[size_t(k)] = samples[size_t(k)]; }
@@ -611,7 +635,7 @@ void GranolaAudio::audition(std::shared_ptr<const GranolaSample> s) {
 void GranolaAudio::report(GranolaState &st) {
   auto &m = *impl;
   std::lock_guard<std::mutex> lock(m.reportMutex);
-  st.head = m.report.head; st.live = m.report.live; st.lfoNow = m.report.lfo; st.grains = m.report.grains; st.meter = m.report.meter; st.outboxMeter = m.report.outbox;
+  st.head = m.report.head; st.live = m.report.live; st.lfoNow = m.report.lfo; st.grains = m.report.grains; st.mangle = m.report.mangle; st.meter = m.report.meter; st.outboxMeter = m.report.outbox;
   if (m.report.audition < 0 && auditionOn.load() && m.auditionHeld) auditionOn.store(false);
 }
 

@@ -20,6 +20,7 @@ struct Candidate {
   double bitrate = 0;          // kbit/s, when the directory says (radio)
   double score = 0;
   bool oneShot = false;        // looked for as a source of ONE-SHOTS (sound effects, not music)
+  bool field = false;          // looked for as a recording of the world (rain, a hum, a weir), not as music
 };
 
 // yt-dlp, run as a child process with its stdout read by the app.
@@ -43,10 +44,11 @@ struct SourceContext {
 // ---- queries
 std::string musicQuery(Character, Rng &);               // the desktop's QueryGenerator shapes
 std::string voiceQuery(int topic, Rng &);              // a TOPIC's subjects in spoken forms
-std::string archiveTerm(HarvestMode, int topic, Rng &); // a short term for the Archive's index
+std::string archiveTerm(HarvestMode, int topic, Character, Rng &); // a short term for the Archive's index
 std::string radioTag(int topic, Rng &);
 std::string oneShotQuery(int kind, Rng &);
-std::string passageQuery(Rng &);                       // recorded places and textures (Commons' strength)             // a KIND's sounds, sometimes with a concrète flavour
+std::string fieldQuery(Character, Rng &);              // a CHARACTER's recorded sounds, as people title them
+std::string passageQuery(Character, Rng &);            // recorded places and sounds of that CHARACTER (Commons' strength)
 
 // ---- metadata filters and ranking (before a byte of audio is fetched)
 bool musicPasses(const Candidate &);
@@ -55,7 +57,9 @@ double rankCandidate(const Candidate &, HarvestMode);
 
 // ---- search: candidates for one query (empty on failure; `error` says why)
 std::vector<Candidate> searchYouTube(const SourceContext &, HarvestMode, const std::vector<std::string> &queries, std::string &error);
-std::vector<Candidate> searchArchive(const SourceContext &, HarvestMode, const std::string &term, std::string &error, bool oneShots = false);
+std::vector<Candidate> searchArchive(const SourceContext &, HarvestMode, const std::string &term, std::string &error, bool oneShots = false, bool field = false);
+// YouTube for recordings of the world: all of YouTube (rain, fire and hum are not in the music catalogue).
+std::vector<Candidate> searchYouTubeField(const SourceContext &, const std::vector<std::string> &queries, std::string &error);
 std::vector<Candidate> searchCommons(const SourceContext &, const std::string &query, bool oneShots, std::string &error);
 // YouTube for ONE-SHOTS: all of YouTube (sound-effect uploads are not in the music catalogue).
 std::vector<Candidate> searchYouTubeSounds(const SourceContext &, const std::vector<std::string> &queries, std::string &error);

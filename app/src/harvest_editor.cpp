@@ -20,9 +20,9 @@ using harvest::VoiceLength;
 enum class Field { Mode, Character, Topic, Length, Pulse, Surprise, Variety, Count, Min, Max, Type, Kind };
 std::vector<Field> fields(const HarvestSettings &s) {
   if (s.mode == HarvestMode::Music && s.type == MusicType::OneShots)
-    return {Field::Mode, Field::Type, Field::Kind, Field::Min, Field::Max, Field::Surprise, Field::Variety, Field::Count};
-  if (s.mode == HarvestMode::Music) return {Field::Mode, Field::Type, Field::Character, Field::Min, Field::Max, Field::Pulse, Field::Surprise, Field::Variety, Field::Count};
-  return {Field::Mode, Field::Topic, Field::Length, Field::Surprise, Field::Count};
+    return {Field::Mode, Field::Type, Field::Kind, Field::Min, Field::Max, Field::Count};
+  if (s.mode == HarvestMode::Music) return {Field::Mode, Field::Type, Field::Character, Field::Min, Field::Max, Field::Count};
+  return {Field::Mode, Field::Topic, Field::Length, Field::Count};
 }
 template <class E> E cycle(E v, int count, int step) { return E((int(v) + step + count) % count); }
 // MIN and MAX move along MusicLengthSteps; each pushes the other so MIN never passes MAX.
@@ -31,7 +31,6 @@ double lengthStep(double v, int step) {
   while (i + 1 < harvest::MusicLengthStepCount && harvest::MusicLengthSteps[i] < v - 1e-6) ++i;
   return harvest::MusicLengthSteps[std::clamp(i + step, 0, harvest::MusicLengthStepCount - 1)];
 }
-double nudge(double v, int step) { return std::clamp(std::round((v + 0.05 * step) * 20) / 20, 0.0, 1.0); }
 } // namespace
 
 // The rows the SETTINGS page shows, in order (harvest_ui.cpp draws them).
@@ -54,7 +53,6 @@ void Editor::harvestAction(Action a) {
   // Every change shows itself large, as everywhere else on the device: the name above, the value below.
   auto say = [&](const std::string &name, const std::string &value) { notice = name; noticeDetail = value; noticeMs = 1000; noticeDetailSerial = ++noticeSerial; };
   auto secondsText = [](double v) { char b[16]; std::snprintf(b, sizeof b, "%g S", v); return std::string(b); };
-  auto percent = [](double v) { return std::to_string(int(std::lround(v * 100))) + "%"; };
   if (a == Action::Home) { toGrid(); return; }
   // ---- SOURCES
   if (a == Action::Session) { if (page == Page::HarvestSources) toGrid(); else { toGrid(); page = Page::HarvestSources; } return; }
@@ -118,14 +116,12 @@ void Editor::harvestAction(Action a) {
       else { hi = lengthStep(hi, step); lo = std::min(lo, hi); }
       break;
     }
-    case Field::Pulse: s.music.pulse = nudge(s.music.pulse, step); break;
-    case Field::Surprise: if (s.mode == HarvestMode::Music) s.music.surprise = nudge(s.music.surprise, step); else s.voiceSurprise = nudge(s.voiceSurprise, step); break;
-    case Field::Variety: s.music.variety = nudge(s.music.variety, step); break;
     case Field::Count: {
       int i = 0; while (i < 2 && HarvestCounts[i] != s.count) ++i;
       s.count = HarvestCounts[(i + step + 3) % 3];
       break;
     }
+    default: break;
     }
     const bool shots = s.type == MusicType::OneShots;
     switch (field) {
@@ -137,9 +133,7 @@ void Editor::harvestAction(Action a) {
     case Field::Length: say("LENGTH", harvest::voiceLengthName(s.voiceLength)); break;
     case Field::Min: say("MINIMUM DURATION", secondsText(shots ? s.shotMin : s.music.minSeconds)); break;
     case Field::Max: say("MAXIMUM DURATION", secondsText(shots ? s.shotMax : s.music.maxSeconds)); break;
-    case Field::Pulse: say("PULSE", percent(s.music.pulse)); break;
-    case Field::Surprise: say("SURPRISE", percent(s.mode == HarvestMode::Music ? s.music.surprise : s.voiceSurprise)); break;
-    case Field::Variety: say("VARIETY", percent(s.music.variety)); break;
+    default: break;
     case Field::Count: say("COUNT", std::to_string(s.count)); break;
     }
     return;

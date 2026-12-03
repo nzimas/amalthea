@@ -1,7 +1,7 @@
 #pragma once
 // HARVESTER, the fifth appliance (docs/HARVESTER.md): finds sound on the open internet, cuts the
 // part worth having, and keeps what the player chooses in the card's sample archive.
-//   MUSIC   YouTube Music (through yt-dlp from the card) and the Internet Archive; regions are
+//   MUSIC   YouTube (through yt-dlp from the card), the Internet Archive and Commons; regions are
 //           analysed, gated and drawn as in the macOS Sample Harvester (harvest_dsp.hpp).
 //   VOICES  spoken word on a TOPIC from YouTube, the Internet Archive, podcasts and live talk radio,
 //           cut at pauses so no word is ever split.
@@ -53,7 +53,6 @@ struct HarvestSettings {
   double shotMin = 0.25, shotMax = 4;       // ONE-SHOTS' range
   int topic = 0;
   harvest::VoiceLength voiceLength = harvest::VoiceLength::Sentence;
-  double voiceSurprise = 0.6;
   int count = 8;
   // SOURCES (Shift + bottom-middle): where to look. PODCASTS and RADIO serve VOICES only.
   // COMMONS (Wikimedia Commons: recorded sounds, keyless) serves MUSIC only; PODCASTS and RADIO VOICES only.

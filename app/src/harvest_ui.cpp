@@ -157,9 +157,6 @@ void drawHarvestUI(Canvas &c, const Editor &e) {
       }
       case 10: value = s.type == MusicType::OneShots ? "ONE-SHOTS" : "PASSAGES"; break;
       case 11: value = harvestKindName(s.kind); break;
-      case 4: bar = s.music.pulse; break;
-      case 5: bar = s.mode == HarvestMode::Music ? s.music.surprise : s.voiceSurprise; break;
-      case 6: bar = s.music.variety; break;
       default: break;
       }
       if (f == 7) {

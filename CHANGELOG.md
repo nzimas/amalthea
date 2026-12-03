@@ -1,3 +1,67 @@
+## Build 105 — GRANOLA: MANGLER, a sample track's second play mode
+
+- TRACK SETTINGS has a MODE row for SAMPLE tracks: GRAINS (the cloud) or MANGLER. MANGLER plays the
+  sample instead of granulating it, with VASCULAR's sample player as the baseline: a loop cut into
+  pieces and spliced back in another order, then broken as each piece comes round.
+- Ten cells: POSITION, TRAVEL (the loop moves on after each pass), LENGTH (5 ms micro loops to 20 s),
+  SPLICE (up to 16 pieces), GLITCH (stutters, turned pieces, scratched-disc sticks, octave jumps,
+  drop-outs, skips), DIRECTION (FORWARD, REVERSE, PING-PONG, SCATTER), CRUSH (bits and rate), ECHO,
+  PITCH and LEVEL. SHIFT on ECHO: ECHO TIME. SHIFT on PITCH: VOICES (up to three in the track, at
+  intervals of the key). SHIFT on LEVEL: PAN.
+- ECHO is Destroy FX TRANSVERB, the strangest delay in the inventory: two heads at their own
+  pitches feeding back into themselves, so the echoes climb or fall in steps.
+- No tape sounds: every pitch change is sudden (crossfaded over 3 ms, never slid). LENGTH and
+  ECHO TIME move in steps, and PITCH is never an LFO destination.
+- X held on a MANGLER track draws a new mangle. On the LFO page the first nine destinations become
+  MANGLER's. Snapshots and sessions keep it (session format 6; older sessions load).
+
+## Build 104 — HARVESTER: TEXTURE includes synthesized and electroacoustic textures
+
+- TEXTURE searches music half the time, by its own names only: acousmatic, musique concrète, GRM,
+  IRCAM, granular synthesis, microsound, modular synthesis, and composers of that tradition
+  (Parmegiani, Bayle, Ferrari, Xenakis, Wishart, Smalley, Dhomont, Vaggione, Roads, Normandeau,
+  Tutschku, Ferreyra …). A genre word like "ambient" is no longer added, because it brought back songs.
+- The TEXTURE test allows what composed textures have and rain has not: resonance and pitch without a
+  clear line (pitch stability up to 0.55, harmonicity up to 0.75), more movement (drift up to 4.5 dB),
+  short gaps (up to 15 % silence), and gestures that move in time (only a clear beat, 0.6, is refused).
+  Calibrated on pieces fetched on the Brick: Vaggione, Tutschku, Ferreyra and Roads now pass; piano,
+  orchestra, a rock concert, a tanpura and a still waterfall still fail.
+- A texture can also be smooth: a sound mass whose colour keeps changing (drift 2 dB or more), with no
+  line in it (pitch stability up to 0.4, harmonicity up to 0.6).
+- A way of searching that keeps failing keeps 30 % of its share (was 10 %), so music is still asked
+  for even though rain passes more easily. (Build 103 had the first half of this and was installed
+  for one test.)
+
+## Build 102 — HARVESTER: DRONE, TEXTURE, NOISE and SPARSE search recordings of the world
+
+- Build 101 on the Brick looped without results for TEXTURE: most attempts went to YouTube Music,
+  whose "songs" for "granular texture" are ambient songs with chords, and the test refused every one.
+- YouTube Music is no longer searched at all (the owner's call): every YouTube search is all of
+  YouTube, filtered on titles as before.
+- DRONE, TEXTURE, NOISE and SPARSE now search where those sounds are: all of YouTube with sound words
+  ("heavy rain on tin roof", "crackling fire close up", "transformer hum"; hours-long uploads welcome,
+  cut from inside), only the field recordings in the Archive (aporee sound maps, field recording,
+  phonography), and Commons. Music in that character is still asked for, less often.
+- Within a harvest, a way of searching whose recordings keep failing the test is tried less, and one
+  that passes is tried more.
+
+## Build 101 — HARVESTER: CHARACTER means what it says
+
+- CHARACTER is now a test the sound must pass, not a lean. Before, it only tilted which stretch of a
+  random recording was cut, and the searches mentioned it a third of the time, so TEXTURE brought back
+  whatever came up. Now each region must pass its character's measured test, and a source with no
+  passing region is dropped for the next one (up to 16 per sample).
+- Six characters, each distinct: ANY, DRONE (a held note or colour), TEXTURE (a dense surface of small
+  events: rain, fire, swarms, granular clouds), NOISE (broadband, unpitched), SPARSE (sounds apart, a
+  third to three quarters silence), PITCHED (clear notes). BALANCED, CHAOTIC, EXTREME and ANYTHING are gone.
+- Every search on every source asks for the character: its own names for music on YouTube Music and the
+  Archive, its own recorded sounds on Commons and in the Archive's field recordings.
+- Commons is searched by file title, so "rain" no longer finds hour-long interviews.
+- PULSE, SURPRISE and VARIETY are gone from SETTINGS. A beat is always refused (PITCHED allows a gentle
+  one), and a harvest still avoids repeating itself, without a knob.
+- New measures: flicker, drift, grain and pitch hold (docs/HARVESTER.md). `harvest_probe` prints them
+  for any WAV.
+
 ## Build 100 — OUTBOX 8: the Brick takes the host role
 
 - Build 98's first test: the Outbox, powered on its own, stayed green (a host waiting for a device)

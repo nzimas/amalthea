@@ -49,11 +49,11 @@ tracks with PITCH (and TUNE and FINE in TRACK SETTINGS). X never changes them.
 | F1 / F2 | Previous / next track |
 | PLAY | Start / stop this track (a triangle on its tab while it plays) |
 | SHIFT + PLAY | Every track: stops them all if any plays, else starts them all |
-| X held | A new cloud for this track (LEVEL, TUNE and FINE kept) |
+| X held | A new cloud for this track (LEVEL, TUNE and FINE kept); on a MANGLER track, a new mangle |
 | SHIFT + X held | (SYNTH) A new sound, from any recipe, and a new line; the cloud kept |
 | A | The LFO page (A again returns): LFOS and MATRIX tabs (F1 / F2), the die top right |
 | A held | LFOs and routes off |
-| B | TRACK SETTINGS: SOURCE (SAMPLE / SYNTH), SAMPLE (the picker) or SYNTH (its page), TUNE, FINE, PAN, WIDTH, RING, FILTER (OFF, LOW PASS, HIGH PASS, BAND PASS, NOTCH), CUTOFF (20 Hz to 20 kHz), RESONANCE, DELAY and REVERB sends |
+| B | TRACK SETTINGS: SOURCE (SAMPLE / SYNTH), SAMPLE (the picker) or SYNTH (its page), MODE (GRAINS / MANGLER, a SAMPLE track only), TUNE, FINE, PAN, WIDTH, RING, FILTER (OFF, LOW PASS, HIGH PASS, BAND PASS, NOTCH), CUTOFF (20 Hz to 20 kHz), RESONANCE, DELAY and REVERB sends |
 | Y | LIFEBLOOD over the six tracks |
 | Bottom-middle | SNAPSHOTS: the cross picks a slot, a tap loads, a hold stores |
 | SHIFT + bottom-middle | SESSIONS: a tap loads, a hold saves; ENTER opens the SESSION SETTINGS |
@@ -130,6 +130,49 @@ draws a new cloud. Every change renders again a moment later, on its own thread.
 Sessions keep the SOURCE, the recipe, both seeds, every parameter and the line's design
 (format 5; older sessions load as SAMPLE tracks; build 95's session tempo is ignored). Snapshots hold the cloud, as before,
 not the source.
+
+## MANGLER
+
+A SAMPLE track's other play mode (TRACK SETTINGS, MODE: GRAINS or MANGLER; a SYNTH track has no MODE
+row). The sample is not granulated but played: cut, looped, turned and broken. Code:
+`src/granola_mangler.{hpp,cpp}`. The baseline is VASCULAR's sample player (vascular-ios
+`SamplePlayerCore.h`): a loop of the file, cut into pieces spliced back in another order, the same
+order for as long as SPLICE and the design are left alone.
+
+**No tape.** The owner does not want the sound of tape: no slowing down or speeding up you can hear.
+Every change of pitch is sudden. A piece plays at one speed from its start to its end; PITCH moves at
+once, and so does a glitch's octave. Each jump of the read (a splice, a turned piece, a stutter, a new
+pitch) is crossfaded over 3 ms so it does not click: the old read and the new overlap, neither slides.
+LENGTH and ECHO TIME move in steps (64 and 32), and a new loop takes over at a piece's end (or within
+250 ms), so neither a hand nor an LFO can sweep a pitch through a short loop. PITCH is never an LFO
+destination. The tests check that the octave is there 10 ms after PITCH moves, with nothing between,
+and that a glitchy run keeps its energy on its notes and not between them.
+
+| Cell | What it does |
+| --- | --- |
+| POSITION | Where the loop starts (0 to 100 % of the sample). Moving it starts the loop there at once. |
+| TRAVEL | After each pass the loop moves on by this share of its own length, backwards or forwards; STILL at the centre. It jumps, it never slides. |
+| LENGTH | The loop: 5 ms (a micro loop, a buzz) to 20 s, never more than the sample; in 64 steps |
+| SPLICE | WHOLE, or 2 to 16 pieces spliced back in the design's order |
+| GLITCH | The chance a piece is broken as it comes round (at the top, twice): a stutter (2 to 16 repeats of its start), turned round, stuck like a scratched disc (8 to 45 ms over and over), an octave or a fifth away (the key's intervals), dropped out, or a skip to another piece |
+| DIRECTION | FORWARD, REVERSE, PING-PONG (forwards, then the whole loop backwards) or SCATTER (each piece chosen at random, either way). Drawn as arrows. |
+| CRUSH | Bits (16 down to 4) and rate (down to 1/24) together |
+| ECHO | The track's own delay: Destroy FX TRANSVERB (`src/native/transverb.cpp`), the strangest delay in the inventory. Two read heads move through its buffer at their own pitches (an octave, a fifth, a plain echo, drawn from the design and the key) and feed back into themselves, so the echoes climb or fall in steps. ECHO is how much comes back (and how far it feeds back). After STOP it rings on, at most 12 s. |
+| ECHO TIME (SHIFT on ECHO) | TRANSVERB's buffer, 20 ms to 2 s, in steps |
+| PITCH | Semitones, -24 to +24, on top of TUNE and FINE. Shared with GRAINS. |
+| VOICES (SHIFT on PITCH) | 1, 2 or 3 voices read the loop at once: the second and third start elsewhere in it, at two intervals of the key (octaves, fifths), placed left and right by WIDTH, each broken by its own glitches. Drawn as three lanes. |
+| LEVEL (SHIFT: PAN) | As in GRAINS |
+
+BODY, TONE and RING are the cloud's: a MANGLER track has none (RING is shown quiet). The FILTER, the
+sends, WIDTH (the voices' spread), TUNE and FINE apply. X held draws a new mangle: the loop, the
+splice, the glitches, CRUSH, ECHO, VOICES and a new design (splice order, voices' intervals, the ECHO's
+heads); LEVEL and PITCH stay. Switching a track to MANGLER the first time draws one. On the LFO page
+the first nine destinations become MANGLER's (POSITION, TRAVEL, LENGTH, SPLICE, GLITCH, DIRECTION,
+CRUSH, ECHO, ECHO TIME). The track page draws the loop lit on the waveform, cut at its pieces, one
+playhead per voice, and a mark wherever a glitch broke a piece.
+
+Snapshots hold the mangle and its design (MODE stays the track's, like SOURCE); sessions keep both
+(format 6; older sessions load with MANGLER at its defaults, a plain loop of the whole sample).
 
 ## Snapshots and sessions
 

@@ -4,6 +4,7 @@
 #include "harvest_net.hpp"
 #include "core.hpp"
 #include "harvester.hpp"
+#include <algorithm>
 #include <chrono>
 #include <functional>
 #include <cmath>
@@ -12,6 +13,7 @@
 #include <string>
 #include <vector>
 using namespace amalthea::harvest;
+namespace amalthea { int harvestSettingsRows(const HarvestSettings &); }
 static void check(bool b, const char *m) { if (!b) { fprintf(stderr, "FAIL: %s\n", m); exit(1); } }
 static const double Pi = 3.14159265358979323846;
 
@@ -104,7 +106,7 @@ int main() {
     regions = musicRegions(drone.f, drone.onsets, 20, s, rng, 40);
     ok = 0; for (auto &r : regions) ok += r.qualified;
     check(ok > 30, "a drone qualifies");
-    check(drawRegion(regions, s, {}, rng) >= 0, "a region is drawn");
+    check(drawRegion(regions, {}, rng) >= 0, "a region is drawn");
     for (auto &r : regions) check(r.end - r.start >= 2 - 1e-6 && r.end - r.start <= 6 + 1e-6, "every region within MIN and MAX");
     for (auto range : {std::pair<double, double>{1, 1}, {4, 5}, {12, 60}, {30, 40}}) {
       MusicSettings t; t.minSeconds = range.first; t.maxSeconds = range.second;
@@ -113,13 +115,82 @@ int main() {
       check(!rs.empty() || range.first > 20, "regions in range");
       for (auto &r : rs) check(r.end - r.start >= std::min(range.first, 20.0) - 1e-6 && r.end - r.start <= range.second + 1e-6, "lengths stay in the range (or the source)");
     }
-    s.character = Character::Drone;
-    auto droneScore = regions[0].d;
     MusicSettings n = s; n.character = Character::Noise;
     Rng r2(3);
-    auto again = musicRegions(drone.f, drone.onsets, 20, n, r2, 10);
-    check(again[0].score < 0.6, "a drone scores low as NOISE");
-    (void)droneScore;
+    int noisy = 0; for (auto &r : musicRegions(drone.f, drone.onsets, 20, n, r2, 20)) noisy += r.qualified;
+    check(noisy == 0, "a drone never passes as NOISE");
+  }
+  // CHARACTER is a test: each kind of sound passes its own and not the ones it is not.
+  {
+    uint64_t seed = 99;
+    auto rnd = [&] { return noise(seed) * 0.5 + 0.5; };
+    const double len = 24;
+    auto drone = make(44100, len, [&](double t) {
+      return (0.3 + 0.05 * std::sin(2 * Pi * 0.07 * t)) * (std::sin(2 * Pi * 110 * t) + 0.5 * std::sin(2 * Pi * 220 * t) + 0.3 * std::sin(2 * Pi * 330 * t)) / 1.8 + 0.01 * noise(seed);
+    });
+    // Rain: a dense, irregular shower of tiny filtered noise grains over a soft wash.
+    std::vector<std::pair<double, double>> drops;
+    for (double t = 0; t < len; t += -std::log(std::max(1e-6, rnd())) / 40) drops.push_back({t, 0.15 + 0.85 * rnd()});
+    double lp = 0;
+    size_t next = 0;
+    std::vector<std::pair<double, double>> active;
+    auto texture = make(44100, len, [&](double t) {
+      while (next < drops.size() && drops[next].first <= t) active.push_back(drops[next++]);
+      double v = 0;
+      for (size_t i = 0; i < active.size();) {
+        const double age = t - active[i].first;
+        if (age > 0.03) { active[i] = active.back(); active.pop_back(); continue; }
+        v += active[i].second * std::exp(-age * 180) * noise(seed);
+        ++i;
+      }
+      lp += 0.5 * (noise(seed) - lp);
+      return 0.35 * v + 0.03 * lp;
+    });
+    auto white = make(44100, len, [&](double) { return 0.3 * noise(seed); });
+    // Drips: a decaying ping every 1.4 to 2.6 s, silence between.
+    std::vector<double> pings;
+    for (double t = 0.3; t < len; t += 1.4 + 1.2 * rnd()) pings.push_back(t);
+    auto sparse = make(44100, len, [&](double t) {
+      double v = 0;
+      for (double h : pings) if (t >= h && t < h + 0.5) v += 0.6 * std::exp(-(t - h) * 12) * std::sin(2 * Pi * (900 + 40 * h) * (t - h));
+      return v;
+    });
+    // A slow melody: harmonic notes, legato, of uneven lengths (free time, no beat).
+    const double notes[] = {220, 247, 262, 294, 330, 294, 262, 247};
+    std::vector<double> starts{0};
+    while (starts.back() < len) starts.push_back(starts.back() + 0.5 + 1.3 * rnd());
+    auto pitched = make(44100, len, [&](double t) {
+      const size_t k = size_t(std::upper_bound(starts.begin(), starts.end(), t) - starts.begin()) - 1;
+      const double f0 = notes[k % 8], ph = t - starts[k];
+      double v = 0; for (int h = 1; h <= 6; ++h) v += std::sin(2 * Pi * f0 * h * t) / (h * h);
+      return 0.35 * v * std::min(1.0, ph / 0.03);
+    });
+    struct Case { const char *name; const Pcm *pcm; Character own; std::vector<Character> never; };
+    const Case cases[] = {
+        {"drone", &drone, Character::Drone, {Character::Texture, Character::Noise, Character::Sparse}},
+        {"rain", &texture, Character::Texture, {Character::Drone, Character::Sparse, Character::Pitched}},
+        {"white noise", &white, Character::Noise, {Character::Texture, Character::Drone, Character::Sparse, Character::Pitched}},
+        {"drips", &sparse, Character::Sparse, {Character::Drone, Character::Texture, Character::Noise}},
+        {"melody", &pitched, Character::Pitched, {Character::Texture, Character::Noise, Character::Sparse}}};
+    for (const auto &c : cases) {
+      auto a = analyse(*c.pcm);
+      for (auto character : {c.own}) {
+        MusicSettings s; s.character = character; s.minSeconds = 4; s.maxSeconds = 10; Rng rng(5);
+        auto regions = musicRegions(a.f, a.onsets, len, s, rng, 30);
+        int ok = 0; for (auto &r : regions) ok += r.qualified;
+        if (ok < int(regions.size()) * 2 / 3) {
+          auto &d = regions[0].d;
+          fprintf(stderr, "%s as %s: %d of %zu (sil %.2f on %.2f fl %.2f dr %.2f harm %.2f ps %.2f noisy %.2f rhy %.2f)\n", c.name, characterName(character), ok, regions.size(),
+                  d.silence, d.transientDensity, d.flicker, d.drift, d.harmonicity, d.pitchStability, d.noisiness, d.rhythmicity);
+          check(false, "a sound passes its own CHARACTER");
+        }
+      }
+      for (auto character : c.never) {
+        MusicSettings s; s.character = character; s.minSeconds = 4; s.maxSeconds = 10; Rng rng(6);
+        int ok = 0; for (auto &r : musicRegions(a.f, a.onsets, len, s, rng, 30)) ok += r.qualified;
+        if (ok) { fprintf(stderr, "%s passed as %s %d times\n", c.name, characterName(character), ok); check(false, "a sound never passes a CHARACTER it is not"); }
+      }
+    }
   }
   // ONE-SHOTS: decaying hits between silences. Each cut starts just before its attack (to a few ms),
   // ends once it has died away, and never reaches the next hit.
@@ -154,9 +225,8 @@ int main() {
     rs[0].qualified = rs[1].qualified = true; rs[0].score = rs[1].score = 0.8;
     rs[0].d.rmsDB = -20; rs[0].d.harmonicity = 0.9;
     rs[1].d.rmsDB = -20; rs[1].d.harmonicity = 0.1; rs[1].d.flatness = 0.4; rs[1].d.timbralChange = 0.8;
-    MusicSettings s; s.variety = 1; s.surprise = 0.5;
     Rng rng(11); int twin = 0;
-    for (int i = 0; i < 400; ++i) twin += drawRegion(rs, s, {rs[0].d.vector()}, rng) == 0;
+    for (int i = 0; i < 400; ++i) twin += drawRegion(rs, {rs[0].d.vector()}, rng) == 0;
     check(twin < 60, "variety steers away from what was already harvested");
   }
   // VOICES: syllable-like voiced bursts with pauses. Every cut lands inside a pause.
@@ -296,14 +366,16 @@ int main() {
     e.action(Action::RandomizerOptions); check(h.request == HarvestState::None, "a kept sample is never replaced");
     e.action(Action::RandomizeColumn); check(h.request == HarvestState::Harvest, "hold X: a new harvest");
     h.request = HarvestState::None;
-    // SETTINGS: MUSIC has seven rows, VOICES five; COUNT cycles 4, 8, 12.
+    // SETTINGS: MUSIC has six rows, VOICES four; COUNT cycles 4, 8, 12.
     e.action(Action::Master); check(e.page == Page::HarvestSettings, "Y opens SETTINGS");
     e.action(Action::Right); check(h.settings.mode == HarvestMode::Voices, "MODE flips to VOICES");
     e.action(Action::Down); e.action(Action::Right); e.action(Action::Right); check(h.settings.topic == 2, "TOPIC steps");
-    e.action(Action::Up); e.action(Action::Up); check(h.settingsField == 4, "rows wrap (COUNT is last of five)");
+    e.action(Action::Up); e.action(Action::Up); check(h.settingsField == 3, "rows wrap (COUNT is last of four)");
     e.action(Action::Right); check(h.settings.count == 12, "COUNT steps");
     e.action(Action::Right); check(h.settings.count == 4, "and wraps");
     e.action(Action::Cancel); check(e.page == Page::HarvestGrid, "back to the harvest");
+    check(amalthea::harvestSettingsRows(h.settings) == 4, "VOICES: MODE, TOPIC, LENGTH, COUNT");
+    { auto m = h.settings; m.mode = HarvestMode::Music; check(amalthea::harvestSettingsRows(m) == 6, "MUSIC: MODE, TYPE, CHARACTER, MIN, MAX, COUNT"); }
     // MUSIC: MIN and MAX in seconds, never crossing.
     e.action(Action::Master); e.action(Action::Right); check(h.settings.mode == HarvestMode::Music, "back to MUSIC");
     e.action(Action::Down); e.action(Action::Down); e.action(Action::Down); check(h.settingsField == 3, "MIN is the fourth row (after TYPE and CHARACTER)");
@@ -315,7 +387,7 @@ int main() {
     check(h.settings.music.maxSeconds == 0.25 && h.settings.music.minSeconds == 0.25, "MAX pulls MIN down, 0.25 s at least");
     for (int k = 0; k < 20; ++k) e.action(Action::Right);
     check(h.settings.music.maxSeconds == 60, "60 s at most");
-    // TYPE: ONE-SHOTS has its own range and KIND instead of CHARACTER and PULSE.
+    // TYPE: ONE-SHOTS has its own range and KIND instead of CHARACTER.
     e.action(Action::Up); e.action(Action::Up); e.action(Action::Up); check(h.settingsField == 1, "TYPE");
     e.action(Action::Right); check(h.settings.type == amalthea::MusicType::OneShots, "ONE-SHOTS");
     e.action(Action::Down); e.action(Action::Right); e.action(Action::Right); check(h.settings.kind == 2, "KIND steps (METAL)");

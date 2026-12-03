@@ -1,5 +1,5 @@
 // GRANOLA's CPU on the device: six tracks with random clouds (X's draws), BODY on half of them,
-// LFOs on all, rendered in 256-frame blocks. Prints the mean and worst block against the 5.8 ms
+// LFOs on all, then six MANGLER tracks at their heaviest, rendered in 256-frame blocks. Prints the mean and worst block against the 5.8 ms
 // deadline. Run on the Brick: benchmark_granola [seconds]
 #include "granola.hpp"
 #include "granola_dsp.hpp"
@@ -40,18 +40,29 @@ int main(int argc, char **argv) {
   }
   // The worst case X can draw: long grains, as dense as its bound allows.
   for (int k = 0; k < 2; ++k) { st.track[size_t(k)].value[GSize] = .88f; st.track[size_t(k)].value[GDensity] = .9f; }
+  auto measure = [&](GranolaAudio &a, const char *name) {
+    std::vector<float> out(256 * 2);
+    const int blocks = int(seconds * 44100 / 256);
+    double total = 0, worst = 0;std::vector<double> all;
+    for (int b = 0; b < blocks; ++b) {
+      auto t0 = std::chrono::steady_clock::now();
+      a.render(out.data(), 256);
+      double us = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t0).count();
+      if (b > 50) { total += us; worst = std::max(worst, us); all.push_back(us); }
+    }
+    std::sort(all.begin(), all.end());
+    auto at = [&](double q) { return all.empty() ? 0.0 : all[size_t(q * double(all.size() - 1))]; };
+    std::printf("%s: mean %.0f us, 99%% %.0f us, 99.9%% %.0f us, worst %.0f us per 256-frame block (deadline 5805 us)\n", name, total / std::max(1, blocks - 51), at(.99), at(.999), worst);
+  };
   a.submit(st, samples);
-  std::vector<float> out(256 * 2);
-  const int blocks = int(seconds * 44100 / 256);
-  double total = 0, worst = 0;std::vector<double> all;
-  for (int b = 0; b < blocks; ++b) {
-    auto t0 = std::chrono::steady_clock::now();
-    a.render(out.data(), 256);
-    double us = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t0).count();
-    if (b > 50) { total += us; worst = std::max(worst, us); all.push_back(us); }
+  measure(a, "granola");
+  // MANGLER's worst case on every track: three voices, thick glitches, CRUSH and the ECHO (TRANSVERB).
+  GranolaAudio m;m.activate(true);
+  for (int k = 0; k < GranolaTracks; ++k) {
+    auto &t = st.track[size_t(k)];t.mangler = true;granolaRandomizeMangler(t, seed);
+    t.at(MgVoices) = 1;t.at(MgGlitch) = .9f;t.at(MgSplice) = .8f;t.at(MgEcho) = .7f;t.at(MgCrush) = .4f;t.at(MgLength) = .3f + .1f * k;
   }
-  std::sort(all.begin(), all.end());
-  auto at = [&](double q) { return all.empty() ? 0.0 : all[size_t(q * double(all.size() - 1))]; };
-  std::printf("granola: mean %.0f us, 99%% %.0f us, 99.9%% %.0f us, worst %.0f us per 256-frame block (deadline 5805 us)\n", total / std::max(1, blocks - 51), at(.99), at(.999), worst);
+  m.submit(st, samples);
+  measure(m, "mangler");
   return 0;
 }

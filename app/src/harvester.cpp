@@ -139,6 +139,15 @@ struct Harvester::Impl {
   uint64_t fileSerial = 0;
   // This harvest's discovery: candidates per source, what has been used, who has been heard.
   struct Pool { std::vector<Candidate> items; int failures = 0; bool dead = false; };
+  // One pool per source and kind of search: a replaced tile may ask with other settings.
+  static int poolKey(SourceKind kind, const HarvestSettings &s, bool field = false) {
+    if (s.mode == HarvestMode::Voices) return 100 + int(kind);
+    if (s.type == MusicType::OneShots) return 200 + 10 * s.kind + int(kind);
+    return 1000 + 100 * int(s.music.character) + 10 * int(field) + int(kind);
+  }
+  // How each way of searching has fared in this harvest: a route whose recordings keep failing the
+  // CHARACTER's test is tried less.
+  std::map<int, std::pair<int, int>> fared;   // poolKey -> (tried, passed)
   std::map<int, Pool> pools;
   std::mutex poolLock;                      // one search at a time per harvest (yt-dlp is heavy)
   std::set<std::string> used;
@@ -153,7 +162,7 @@ struct Harvester::Impl {
   }
   void workerLoop(uint64_t seed);
   bool harvestOne(const Job &, Rng &, Http &, HarvestSample &, double &at, std::string &error);
-  bool nextCandidate(SourceKind, const HarvestSettings &, const SourceContext &, Candidate &, std::string &error);
+  bool nextCandidate(SourceKind, bool field, const HarvestSettings &, const SourceContext &, Candidate &, std::string &error);
 };
 
 Harvester::Harvester() : impl(std::make_shared<Impl>()) { impl->changes = &changes; }
@@ -227,7 +236,7 @@ void Harvester::start(const HarvestSettings &settings) {
   I.stop.assign(size_t(n), nullptr);
   {
     std::lock_guard<std::mutex> p(I.poolLock);
-    I.pools.clear(); I.used.clear(); I.uploaders.clear(); I.chosen.clear();
+    I.pools.clear(); I.used.clear(); I.uploaders.clear(); I.chosen.clear(); I.fared.clear();
   }
   for (int t = 0; t < n; ++t) {
     I.tiles[size_t(t)].state = HarvestTile::Waiting;
@@ -347,11 +356,11 @@ void Harvester::Impl::workerLoop(uint64_t seed) {
   }
 }
 
-bool Harvester::Impl::nextCandidate(SourceKind kind, const HarvestSettings &s, const SourceContext &cx, Candidate &out, std::string &error) {
+bool Harvester::Impl::nextCandidate(SourceKind kind, bool field, const HarvestSettings &s, const SourceContext &cx, Candidate &out, std::string &error) {
   std::lock_guard<std::mutex> l(poolLock);
   const bool shots = s.mode == HarvestMode::Music && s.type == MusicType::OneShots;
   // One pool per source and kind of search (a replaced tile may ask with other settings).
-  Pool &pool = pools[int(kind) + (shots ? 10 : 0) + (s.mode == HarvestMode::Voices ? 100 : 0)];
+  Pool &pool = pools[poolKey(kind, s, field)];
   if (pool.dead) { error = "NOTHING FOUND"; return false; }
   const bool music = s.mode == HarvestMode::Music;
   // Refill with fresh searches when the pool runs low.
@@ -361,14 +370,18 @@ bool Harvester::Impl::nextCandidate(SourceKind kind, const HarvestSettings &s, c
     switch (kind) {
     case SourceKind::YouTube: {
       std::vector<std::string> queries;
-      for (int q = 0; q < 4; ++q) queries.push_back(shots ? oneShotQuery(s.kind, *cx.rng) : music ? musicQuery(s.music.character, *cx.rng) : voiceQuery(s.topic, *cx.rng));
-      found = shots ? searchYouTubeSounds(cx, queries, why) : searchYouTube(cx, s.mode, queries, why);
+      for (int q = 0; q < 4; ++q)
+        queries.push_back(shots ? oneShotQuery(s.kind, *cx.rng) : field ? fieldQuery(s.music.character, *cx.rng)
+                                : music ? musicQuery(s.music.character, *cx.rng) : voiceQuery(s.topic, *cx.rng));
+      found = shots ? searchYouTubeSounds(cx, queries, why) : field ? searchYouTubeField(cx, queries, why) : searchYouTube(cx, s.mode, queries, why);
       break;
     }
     case SourceKind::Archive:
-      found = shots ? searchArchive(cx, s.mode, oneShotQuery(s.kind, *cx.rng), why, true) : searchArchive(cx, s.mode, archiveTerm(s.mode, s.topic, *cx.rng), why);
+      found = shots ? searchArchive(cx, s.mode, oneShotQuery(s.kind, *cx.rng), why, true)
+            : field ? searchArchive(cx, s.mode, passageQuery(s.music.character, *cx.rng), why, false, true)
+                    : searchArchive(cx, s.mode, archiveTerm(s.mode, s.topic, s.music.character, *cx.rng), why);
       break;
-    case SourceKind::Commons: found = searchCommons(cx, shots ? oneShotQuery(s.kind, *cx.rng) : passageQuery(*cx.rng), shots, why); break;
+    case SourceKind::Commons: found = searchCommons(cx, shots ? oneShotQuery(s.kind, *cx.rng) : passageQuery(s.music.character, *cx.rng), shots, why); break;
     case SourceKind::Podcast: found = searchPodcasts(cx, voiceQuery(s.topic, *cx.rng), why); break;
     case SourceKind::Radio: found = searchRadio(cx, radioTag(s.topic, *cx.rng), why); break;
     default: break;
@@ -386,13 +399,12 @@ bool Harvester::Impl::nextCandidate(SourceKind kind, const HarvestSettings &s, c
     if (!added) { error = why.empty() ? "NOTHING FOUND" : why; if (++pool.failures >= 3) pool.dead = true; }
   }
   if (pool.items.empty()) { if (error.empty()) error = "NOTHING FOUND"; return false; }
-  // Qualified randomness, as the desktop's discovery: rank weighs, SURPRISE flattens, and a channel
-  // already heard in this harvest counts against itself.
-  const double surprise = music ? s.music.surprise : s.voiceSurprise;
+  // Qualified randomness, as the desktop's discovery: rank weighs (gently), and a channel already
+  // heard in this harvest counts against itself.
   std::vector<double> w;
   for (auto &c : pool.items) {
     const int heard = uploaders.count(c.channel) ? uploaders[c.channel] : 0;
-    w.push_back(std::exp((c.score - 1.5 * heard) * (1.6 * (1.0 - surprise))));
+    w.push_back(std::exp((c.score - 1.5 * heard) * 0.8));
   }
   const int k = std::max(0, cx.rng->weighted(w));
   out = pool.items[size_t(k)];
@@ -406,30 +418,57 @@ bool Harvester::Impl::harvestOne(const Job &job, Rng &rng, Http &http, HarvestSa
   const bool music = s.mode == HarvestMode::Music;
   SourceContext cx{&http, &ytdlp, job.stop.get(), &rng};
   // Where to look: YouTube carries the most, the others widen the net (and stand in without it).
-  std::vector<SourceKind> kinds;
-  std::vector<double> weights;
-  auto add = [&](SourceKind k, double w) { kinds.push_back(k); weights.push_back(w); };
+  // DRONE, TEXTURE, NOISE and SPARSE live mostly in recordings of the world (rain, a hum, a weir,
+  // drips), so they search those first: all of YouTube with sound words, the Archive's field
+  // recordings, Commons. Music of that character is still asked for, less often.
+  struct Route { SourceKind kind; bool field; double weight; };
+  std::vector<Route> routes;
   const auto &on = s.sources;
   const bool shots = music && s.type == MusicType::OneShots;
-  if (ytdlp.ready() && on[HarvestSettings::YouTube]) add(SourceKind::YouTube, shots ? 0.3 : music ? 0.6 : 0.45);
-  if (on[HarvestSettings::Archive]) add(SourceKind::Archive, shots ? 0.3 : music ? 0.3 : 0.2);
-  if (music && on[HarvestSettings::Commons]) add(SourceKind::Commons, shots ? 0.4 : 0.1);
-  if (!music && on[HarvestSettings::Podcasts]) add(SourceKind::Podcast, 0.25);
-  if (!music && on[HarvestSettings::Radio]) add(SourceKind::Radio, 0.1);
-  if (kinds.empty()) { error = "NO SOURCE"; return false; }
+  const Character ch = s.music.character;
+  const bool worldly = music && !shots && ch != Character::Any && ch != Character::Pitched;
+  const bool yt = ytdlp.ready() && on[HarvestSettings::YouTube];
+  if (worldly) {
+    // TEXTURE is as much composed and synthesized (acousmatic, granular, modular) as found.
+    const double musicShare = ch == Character::Texture ? 0.5 : ch == Character::Drone || ch == Character::Sparse ? 0.4 : 0.2;
+    if (yt) { routes.push_back({SourceKind::YouTube, true, 0.5 * (1 - musicShare)}); routes.push_back({SourceKind::YouTube, false, 0.5 * musicShare}); }
+    if (on[HarvestSettings::Archive]) { routes.push_back({SourceKind::Archive, true, 0.3 * (1 - musicShare)}); routes.push_back({SourceKind::Archive, false, 0.3 * musicShare}); }
+    if (on[HarvestSettings::Commons]) routes.push_back({SourceKind::Commons, true, 0.2});
+  } else {
+    if (yt) routes.push_back({SourceKind::YouTube, false, shots ? 0.3 : music ? 0.6 : 0.45});
+    if (on[HarvestSettings::Archive]) routes.push_back({SourceKind::Archive, false, shots ? 0.3 : music ? 0.3 : 0.2});
+    if (music && on[HarvestSettings::Commons]) routes.push_back({SourceKind::Commons, !shots, shots ? 0.4 : 0.1});
+    if (!music && on[HarvestSettings::Podcasts]) routes.push_back({SourceKind::Podcast, false, 0.25});
+    if (!music && on[HarvestSettings::Radio]) routes.push_back({SourceKind::Radio, false, 0.1});
+  }
+  if (routes.empty()) { error = "NO SOURCE"; return false; }
   std::string last = "NOTHING FOUND";
-  for (int attempt = 0; attempt < 8; ++attempt) {
+  // A CHARACTER refuses most sources, so it may take more of them to find one that passes.
+  const int attempts = music && !shots && ch != Character::Any ? 16 : 8;
+  for (int attempt = 0; attempt < attempts; ++attempt) {
     if (job.stop->load()) { error = "CANCELLED"; return false; }
+    std::vector<double> weights;
     {
       std::lock_guard<std::mutex> l(poolLock);
-      for (size_t i = 0; i < kinds.size(); ++i) if (pools[int(kinds[i])].dead) weights[i] = 0;
+      for (auto &r : routes) {
+        const int key = poolKey(r.kind, s, r.field);
+        const auto f = fared.count(key) ? fared[key] : std::pair<int, int>{0, 0};
+        // Each pass counts for two tries; a route that never passes keeps 30 % of its share (music is
+        // refused more often than rain, and must still be asked).
+        weights.push_back(pools[key].dead ? 0.0 : r.weight * std::max(0.3, (1.0 + 2.0 * f.second) / (1.0 + f.first)));
+      }
     }
-    const int pickKind = rng.weighted(weights);
-    if (pickKind < 0) break;
-    const SourceKind kind = kinds[size_t(pickKind)];
+    // HARVEST_ROUTE=music or =field (logs and calibration only) keeps to one kind of search.
+    if (const char *only = std::getenv("HARVEST_ROUTE"))
+      for (size_t i = 0; i < routes.size(); ++i) if (routes[i].field != (std::string(only) == "field")) weights[i] = 0;
+    const int pickRoute = rng.weighted(weights);
+    if (pickRoute < 0) break;
+    const SourceKind kind = routes[size_t(pickRoute)].kind;
+    const bool field = routes[size_t(pickRoute)].field;
+    const int routeKey = poolKey(kind, s, field);
     setState(job.tile, job.generation, HarvestTile::Searching);
     Candidate c;
-    if (!nextCandidate(kind, s, cx, c, last)) continue;
+    if (!nextCandidate(kind, field, s, cx, c, last)) continue;
     setState(job.tile, job.generation, HarvestTile::Fetching);
     Fetched f;
     // MUSIC analyses a long stretch (the desktop's excerpt); VOICES a shorter one, cut at pauses.
@@ -447,9 +486,7 @@ bool Harvester::Impl::harvestOne(const Job &job, Rng &rng, Http &http, HarvestSa
       const auto regions = oneShotRegions(mono, frames, onsets, s.shotMin, s.shotMax);
       std::vector<std::array<double, 10>> taken;
       { std::lock_guard<std::mutex> l(poolLock); taken = chosen; }
-      MusicSettings draw = s.music;
-      draw.character = Character::Balanced;   // weigh by the one-shot's own score (clean attack, natural decay)
-      const int r = drawRegion(regions, draw, taken, rng);
+      const int r = drawRegion(regions, taken, rng);   // weighed by the one-shot's own score (clean attack, natural decay)
       if (r < 0) { last = "NO ONE-SHOT"; continue; }
       start = regions[size_t(r)].start; end = regions[size_t(r)].end;
       { std::lock_guard<std::mutex> l(poolLock); chosen.push_back(regions[size_t(r)].d.vector()); }
@@ -460,7 +497,30 @@ bool Harvester::Impl::harvestOne(const Job &job, Rng &rng, Http &http, HarvestSa
       const auto regions = musicRegions(frames, onsets, duration, s.music, rng);
       std::vector<std::array<double, 10>> taken;
       { std::lock_guard<std::mutex> l(poolLock); taken = chosen; }
-      const int r = drawRegion(regions, s.music, taken, rng);
+      const int r = drawRegion(regions, taken, rng);
+      { std::lock_guard<std::mutex> l(poolLock); auto &f = fared[routeKey]; ++f.first; f.second += r >= 0; }
+      if (std::getenv("HARVEST_DEBUG")) {
+        // What the test saw: the median region's descriptors and how many passed.
+        int passed = 0; for (auto &g : regions) passed += g.qualified;
+        Descriptors m = regions.empty() ? Descriptors{} : regions[regions.size() / 2].d;
+        // Which parts of the test the regions failed, counted over all 96.
+        std::map<std::string, int> misses;
+        for (auto &g : regions) { const auto m = characterMisses(s.music.character, g.d); size_t a = 0;
+          while (a < m.size()) { size_t e = m.find(' ', a); if (e == std::string::npos) e = m.size(); ++misses[m.substr(a, e - a)]; a = e + 1; } }
+        std::string why; for (auto &k : misses) why += " " + k.first + ":" + std::to_string(k.second);
+        if (const char *keep = std::getenv("HARVEST_KEEP")) {
+          // A minute from the middle of what was analysed, to measure it again elsewhere.
+          const double mid = duration / 2, a = std::max(0.0, mid - 30), z = std::min(duration, mid + 30);
+          std::string kept = std::string(keep) + "/" + std::to_string(++fileSerial) + (r >= 0 ? "-pass" : "-fail") + ".wav", e2;
+          writeWav24(kept, renderRegion(f.pcm, a, z, 0.01, 0.01), e2);
+          std::fprintf(stderr, "  kept %s\n", kept.c_str());
+        }
+        std::fprintf(stderr, "  misses:%s\n", why.c_str());
+        std::fprintf(stderr, "[%s] %s%s %d/%zu passed | sil %.2f on %.2f fl %.2f dr %.2f harm %.2f ps %.2f noisy %.2f rhy %.2f | %s | %s\n",
+                     characterName(s.music.character), sourceName(c.kind), field ? " FIELD" : "", passed, regions.size(), m.silence, m.transientDensity, m.flicker, m.drift,
+                     m.harmonicity, m.pitchStability, m.noisiness, m.rhythmicity, c.query.c_str(), c.title.c_str());
+      }
+      // Nothing in this source passed the CHARACTER's test: drop it and try another.
       if (r < 0) { last = "NOTHING TO CUT"; continue; }
       start = regions[size_t(r)].start; end = regions[size_t(r)].end;
       { std::lock_guard<std::mutex> l(poolLock); chosen.push_back(regions[size_t(r)].d.vector()); }
@@ -471,8 +531,7 @@ bool Harvester::Impl::harvestOne(const Job &job, Rng &rng, Http &http, HarvestSa
       const auto phrases = speechPhrases(mono, frames, s.voiceLength, rng);
       if (phrases.empty()) { last = "NO PHRASE"; continue; }
       std::vector<double> w;
-      const double exponent = 6.0 * (1.0 - std::clamp(s.voiceSurprise, 0.0, 1.0));
-      for (auto &p : phrases) w.push_back(std::pow(std::max(1e-4, p.score), exponent));
+      for (auto &p : phrases) w.push_back(std::pow(std::max(1e-4, p.score), 2.4));   // clearer phrases likelier
       const int k = rng.weighted(w);
       if (k < 0) { last = "NO PHRASE"; continue; }
       start = phrases[size_t(k)].start; end = phrases[size_t(k)].end;

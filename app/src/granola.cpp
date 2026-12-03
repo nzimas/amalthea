@@ -15,14 +15,22 @@ std::string number(const char *format, double v) { char b[32]; std::snprintf(b, 
 } // namespace
 
 const char *granolaParamName(int p) {
-  static const char *names[] = {"POSITION", "SCAN", "SIZE", "DENSITY", "SPRAY", "SHAPE", "HARMONY", "BODY", "TONE", "LEVEL", "PITCH"};
-  return p >= 0 && p < GranolaParams ? names[p] : "";
+  static const char *names[] = {"POSITION", "SCAN", "SIZE", "DENSITY", "SPRAY", "SHAPE", "HARMONY", "BODY", "TONE", "LEVEL", "PITCH",
+                                "POSITION", "TRAVEL", "LENGTH", "SPLICE", "GLITCH", "DIRECTION", "CRUSH", "ECHO", "ECHO TIME", "VOICES"};
+  return p >= 0 && p < GranolaAllParams ? names[p] : "";
 }
 float granolaParamDefault(int p) {
-  static const float d[] = {0.f, 0.7f, 0.6f, 0.65f, 0.25f, 0.3f, 0.f, 0.f, 0.5f, 0.75f, 0.5f};
-  return p >= 0 && p < GranolaParams ? d[p] : 0.f;
+  // MANGLER at its defaults is a plain loop of the whole sample, forwards.
+  static const float d[] = {0.f, 0.7f, 0.6f, 0.65f, 0.25f, 0.3f, 0.f, 0.f, 0.5f, 0.75f, 0.5f,
+                            0.f, .5f, 1.f, 0.f, 0.f, 0.f, 0.f, 0.f, .5f, 0.f};
+  return p >= 0 && p < GranolaAllParams ? d[p] : 0.f;
 }
-GranolaSound::GranolaSound() { for (int p = 0; p < GranolaParams; ++p) value[size_t(p)] = granolaParamDefault(p); }
+GranolaSound::GranolaSound() { for (int p = 0; p < GranolaAllParams; ++p) at(p) = granolaParamDefault(p); }
+// MANGLER's units, shared with the audio. LENGTH and ECHO TIME move in steps, so a hand or an LFO on
+// them jumps from one loop (or echo) to the next and never sweeps a pitch through a short loop.
+float granolaMangleLengthSeconds(float v) { float q = std::round(std::clamp(v, 0.f, 1.f) * 64) / 64; return .005f * std::pow(4000.f, q); }
+float granolaMangleTravel(float v) { float d = (v - .5f) * 2; return (d < 0 ? -1.f : 1.f) * d * d; }
+float granolaMangleEchoSeconds(float v) { float q = std::round(std::clamp(v, 0.f, 1.f) * 32) / 32; return .02f * std::pow(100.f, q); }
 
 // The units, shared with the audio (granola_dsp.cpp keeps the same curves).
 float granolaScanSpeed(float v) { float d = (v - .5f) * 2; return (d < 0 ? -1.f : 1.f) * d * d * 2; }   // x real time
@@ -45,11 +53,19 @@ std::string granolaParamValue(int p, float v) {
   case GShape: return v < .2f ? "SMOOTH" : v < .45f ? "ROUND" : v < .65f ? "FLAT" : v < .85f ? "STRUCK" : "SHARP";
   case GPitch: { int s = granolaPitchSemitones(v); return s ? (s > 0 ? "+" : "") + std::to_string(s) + " ST" : "0 ST"; }
   case GTone: { float d = (v - .5f) * 2; if (std::fabs(d) < .02f) return "OPEN"; return (d < 0 ? "DARK " : "THIN ") + std::to_string(int(std::lround(std::fabs(d) * 100))) + "%"; }
+  case MgPosition: return std::to_string(int(std::lround(v * 100))) + "%";
+  case MgTravel: { float m = granolaMangleTravel(v); if (std::fabs(m) < .005f) return "STILL"; int pc = int(std::lround(std::fabs(m) * 100)); return m < 0 ? "< " + std::to_string(pc) + "%" : std::to_string(pc) + "% >"; }
+  case MgLength: { float s = granolaMangleLengthSeconds(v); return s < 1 ? std::to_string(int(std::lround(s * 1000))) + " MS" : number(s < 10 ? "%.1f S" : "%.0f S", s); }
+  case MgSplice: { int n = granolaManglePieces(v); return n == 1 ? "WHOLE" : std::to_string(n) + " PIECES"; }
+  case MgDirection: { static const char *d[] = {"FORWARD", "REVERSE", "PING-PONG", "SCATTER"}; return d[granolaMangleDirection(v)]; }
+  case MgGlitch: case MgCrush: case MgEcho: return v < .005f ? "OFF" : std::to_string(int(std::lround(v * 100))) + "%";
+  case MgEchoTime: { float s = granolaMangleEchoSeconds(v); return s < 1 ? std::to_string(int(std::lround(s * 1000))) + " MS" : number("%.1f S", s); }
+  case MgVoices: { int n = granolaMangleVoices(v); return n == 1 ? "1 VOICE" : std::to_string(n) + " VOICES"; }
   default: return std::to_string(int(std::lround(v * 100))) + "%";
   }
 }
 const char *granolaSettingName(int s) {
-  static const char *names[] = {"SOURCE", "SAMPLE", "TUNE", "FINE", "PAN", "WIDTH", "RING", "FILTER", "CUTOFF", "RESONANCE", "DELAY", "REVERB"};
+  static const char *names[] = {"SOURCE", "SAMPLE", "MODE", "TUNE", "FINE", "PAN", "WIDTH", "RING", "FILTER", "CUTOFF", "RESONANCE", "DELAY", "REVERB"};
   return s >= 0 && s < GranolaSettings ? names[s] : "";
 }
 const char *granolaFilterName(int f) {
@@ -145,6 +161,28 @@ void granolaRandomize(GranolaSound &t, uint32_t &seed) {
   t.width = between(seed, .3f, 1.f);
   t.ring = between(seed, .3f, .85f);
 }
+// X on a MANGLER track: a new loop, a new way of breaking it and a new ECHO (its heads drawn from the
+// seed), inside bounds that keep it music: the glitches never so thick that nothing is left of the
+// sample, CRUSH and ECHO absent as often as not. LEVEL and PITCH (the track's tuning) stay.
+void granolaRandomizeMangler(GranolaSound &t, uint32_t &seed) {
+  auto &m = t.mangle;
+  auto set = [&](int p, float v) { m[size_t(p - MgPosition)] = v; };
+  set(MgPosition, unit(seed));
+  float r = unit(seed);
+  set(MgTravel, r < .4f ? .5f : r < .6f ? between(seed, .2f, .42f) : between(seed, .58f, .85f));
+  set(MgLength, between(seed, .2f, 1.f));
+  set(MgSplice, unit(seed) < .4f ? 0.f : between(seed, .07f, 1.f));
+  set(MgGlitch, unit(seed) < .25f ? 0.f : between(seed, .12f, .75f));
+  r = unit(seed);
+  set(MgDirection, r < .45f ? 0.f : r < .6f ? 1 / 3.f : r < .8f ? 2 / 3.f : 1.f);
+  set(MgCrush, unit(seed) < .55f ? 0.f : between(seed, .1f, .7f));
+  set(MgEcho, unit(seed) < .35f ? 0.f : between(seed, .2f, .75f));
+  set(MgEchoTime, between(seed, .2f, .9f));
+  r = unit(seed);
+  set(MgVoices, r < .7f ? 0.f : r < .92f ? .5f : 1.f);
+  t.width = between(seed, .3f, 1.f);
+  t.mangleSeed = randomNext(seed) | 1u;
+}
 // The die on the LFO page: two to four LFOs running, slow enough to be music, and two to six
 // routes, each from a running LFO to a different destination. POSITION moves least: past ~30 % the
 // cloud jumps around the sample instead of drifting.
@@ -178,9 +216,10 @@ bool GranolaSound::modulates(int dest) const {
   for (int k = 0; k < GranolaLfos; ++k) if (lfo[size_t(k)].shape != GLfoOff && mod[size_t(dest)][size_t(k)] != 0) return true;
   return false;
 }
-const char *granolaDestName(int d) {
+const char *granolaDestName(int d, bool mangler) {
   static const char *names[] = {"POSITION", "SCAN", "SIZE", "DENSITY", "SPRAY", "SHAPE", "HARMONY", "BODY", "TONE",
                                 "PAN", "WIDTH", "CUTOFF", "RESONANCE", "DELAY SEND", "REVERB SEND"};
+  if (mangler && d >= 0 && d <= GdTone) return granolaParamName(MgPosition + d);
   return d >= 0 && d < GranolaDests ? names[d] : "";
 }
 std::string granolaRateText(float hz) { return hz < 1 ? number("%.2f HZ", hz) : number("%.1f HZ", hz); }

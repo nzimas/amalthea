@@ -49,12 +49,54 @@ const char *const Instrumental[] = {"bowed metal", "prepared piano", "extended c
 const char *const Descriptive[] = {"abstract", "sparse", "sustained", "textural", "sound mass", "cluster", "microscopic", "unstable", "evolving",
                                    "granular", "shimmering", "static", "resonant", "diffuse", "spectral", "hovering", "corroded", "subterranean", "glacial"};
 const char *const Format[] = {"composition", "concert", "work", "piece", "album", "recording", "study", "etude"};
-const std::vector<const char *> &characterWords(Character c) {
-  static const std::vector<const char *> words[] = {
-      {}, {"drone", "sustained", "long tones", "held"}, {"textural", "granular", "dense", "swarm"}, {"noise", "harsh", "static", "distortion"},
-      {"sparse", "silence", "isolated", "quiet"}, {"chaotic", "free improvisation", "frantic", "collage"}, {"solo", "chamber", "melodic", "song"},
-      {"extreme", "maximal", "brutal", "piercing"}, {}};
-  return words[size_t(c) < 9 ? size_t(c) : 0];
+// Per CHARACTER: what to search for, so the sources are asked for the right kind of sound in the
+// first place (the acoustic test then keeps only what really is). `music`: names of music in that
+// character, for YouTube and the Archive's netlabels; `sounds`: recordings of the world that
+// are that character, for Wikimedia Commons and the Archive's field recordings.
+struct Vocabulary { std::vector<const char *> music, sounds, words; };
+const Vocabulary &vocabulary(Character c) {
+  static const Vocabulary v[] = {
+      {},
+      // DRONE
+      {{"drone", "drone music", "long tones", "sustained tones", "dark ambient drone", "organ drone", "tanpura drone", "shruti box drone",
+        "deep listening", "just intonation drone", "drone composition", "minimalist drone", "bowed drone", "harmonium drone", "tibetan singing bowl drone",
+        "eleh", "phill niblock", "eliane radigue", "la monte young", "sine wave drone"},
+       {"hum", "electrical hum", "transformer hum", "engine idle", "ventilation", "air conditioner", "refrigerator hum", "organ pipe", "drone",
+        "turbine", "generator", "power line hum"},
+       {"drone", "sustained", "long tones", "held"}},
+      // TEXTURE
+      // Synthesized and composed textures as much as found ones: the acousmatic tradition (GRM,
+      // IRCAM, the Canadian and British schools), granular and computer music, modular synthesis.
+      {{"acousmatic", "musique concrete", "electroacoustic", "electroacoustic texture", "acousmatic music", "GRM", "IRCAM electronics",
+        "granular synthesis", "granular texture", "microsound", "sound mass", "spectral electronics", "tape music", "computer music",
+        "modular synthesizer texture", "buchla", "synthesizer texture", "glitch texture", "clicks and cuts", "noise texture",
+        "parmegiani de natura sonorum", "bernard parmegiani", "francois bayle", "luc ferrari", "xenakis persepolis", "xenakis bohor",
+        "xenakis concret ph", "trevor wishart", "denis smalley", "francis dhomont", "horacio vaggione", "curtis roads", "natasha barrett",
+        "robert normandeau", "gilles gobeil", "jonty harrison", "ake parmerud", "michel chion", "pierre henry", "francois-bernard mache",
+        "beatriz ferreyra", "elsa justel", "hans tutschku", "jean-claude risset", "kaija saariaho electronics", "florian hecker",
+        "kevin drumm", "tim hecker", "fennesz", "keith fullerton whitman", "thomas ankersmit", "stephan mathieu", "akira rabelais"},
+       {"rain", "heavy rain", "crackling fire", "insects", "cicadas", "crowd murmur", "gravel", "bubbling water", "frying", "swarm of bees",
+        "frogs", "rain on roof", "boiling water", "sizzling", "fizz", "applause", "pebbles", "crickets"},
+       {"textural", "granular", "dense", "swarm"}},
+      // NOISE
+      {{"harsh noise wall", "noise music", "japanoise", "harsh noise", "power electronics", "feedback noise", "static noise", "noise wall",
+        "shortwave static", "tape hiss", "industrial noise", "merzbow", "noise improvisation", "white noise composition"},
+       {"wind", "strong wind", "waterfall", "radio static", "static", "jet engine", "white noise", "rushing water", "storm", "surf",
+        "steam", "air hiss", "vacuum cleaner", "hair dryer"},
+       {"noise", "harsh", "static", "hiss"}},
+      // SPARSE
+      {{"sparse", "lowercase music", "onkyo", "reductionism improvisation", "wandelweiser", "quiet improvisation", "sparse electroacoustic",
+        "silence and sound", "sparse piano", "minimal improvisation", "sparse ambient", "isolated sounds", "morton feldman", "toshimaru nakamura"},
+       {"water drops", "dripping water", "cave drips", "distant bells", "bird call", "night field recording", "footsteps", "woodpecker",
+        "owl", "distant thunder", "foghorn", "single drops"},
+       {"sparse", "silence", "isolated", "quiet"}},
+      // PITCHED
+      {{"solo cello", "solo piano", "solo flute", "solo violin", "harp", "vibraphone", "glass harmonica", "singing bowls", "chant",
+        "solo clarinet", "lute", "celesta", "music box", "kalimba", "choir", "string quartet", "organ", "melodic ambient"},
+       {"bells", "church bells", "singing", "organ", "flute", "whistle", "wind chimes", "tuning fork", "violin", "birdsong", "music box",
+        "chimes"},
+       {"melodic", "solo", "tonal", "melody"}}};
+  return v[size_t(c) < 6 ? size_t(c) : 0];
 }
 
 // ---- VOICES: per TOPIC, subjects; then the spoken forms they are found in, and occasional eras,
@@ -152,19 +194,32 @@ std::string musicQuery(Character c, Rng &rng) {
   auto i = [&] { return std::string(pick(Instrumental, rng)); };
   auto d = [&] { return std::string(pick(Descriptive, rng)); };
   auto f = [&] { return std::string(pick(Format, rng)); };
-  std::string q;
-  switch (rng.below(7)) {
-  case 0: q = g(); break;
-  case 1: q = g() + " " + f(); break;
-  case 2: q = g() + " " + i(); break;
-  case 3: q = d() + " " + i(); break;
-  case 4: q = d() + " " + g(); break;
-  case 5: q = i() + " " + f(); break;
-  default: q = d() + " " + g() + " " + i(); break;
+  const auto &v = vocabulary(c);
+  if (c == Character::Texture) {
+    // Its own works, names and techniques only: a genre word ("ambient") brings back songs.
+    static const char *with[] = {"", "", " acousmatic", " electroacoustic", " texture", " live"};
+    return std::string(v.music[size_t(rng.below(int(v.music.size())))]) + with[rng.below(6)];
   }
-  const auto &words = characterWords(c);
-  if (!words.empty() && rng.uniform() < 0.35) q = std::string(words[size_t(rng.below(int(words.size())))]) + " " + q;
-  return q;
+  if (!v.music.empty()) {
+    // A CHARACTER asks for it every time: its own names, sometimes widened by a genre or an
+    // instrument, or one of its words in front of a genre.
+    auto own = [&](const std::vector<const char *> &p) { return std::string(p[size_t(rng.below(int(p.size())))]); };
+    switch (rng.below(5)) {
+    case 0: case 1: return own(v.music);
+    case 2: return own(v.music) + " " + f();
+    case 3: return own(v.words) + " " + g();
+    default: return own(v.words) + " " + i();
+    }
+  }
+  switch (rng.below(7)) {
+  case 0: return g();
+  case 1: return g() + " " + f();
+  case 2: return g() + " " + i();
+  case 3: return d() + " " + i();
+  case 4: return d() + " " + g();
+  case 5: return i() + " " + f();
+  default: return d() + " " + g() + " " + i();
+  }
 }
 
 std::string voiceQuery(int topic, Rng &rng) {
@@ -181,8 +236,14 @@ std::string voiceQuery(int topic, Rng &rng) {
   }
 }
 
-std::string archiveTerm(HarvestMode mode, int topic, Rng &rng) {
+std::string archiveTerm(HarvestMode mode, int topic, Character c, Rng &rng) {
   if (mode == HarvestMode::Music) {
+    const auto &v = vocabulary(c);
+    if (!v.music.empty()) {
+      // The Archive's music and its field recordings, both asked in the CHARACTER's words.
+      const auto &p = rng.below(2) ? v.music : v.sounds;
+      return p[size_t(rng.below(int(p.size())))];
+    }
     switch (rng.below(3)) {
     case 0: return pick(Genre, rng);
     case 1: return pick(Instrumental, rng);
@@ -201,7 +262,17 @@ std::string radioTag(int topic, Rng &rng) {
   return general[rng.below(8)];
 }
 
-std::string passageQuery(Rng &rng) {
+std::string fieldQuery(Character c, Rng &rng) {
+  const auto &v = vocabulary(c);
+  if (v.sounds.empty()) return passageQuery(c, rng);
+  static const char *as[] = {"field recording", "sound", "ambience", "recording", "close up", "sounds"};
+  const std::string sound = v.sounds[size_t(rng.below(int(v.sounds.size())))];
+  return rng.below(4) ? sound + " " + as[rng.below(6)] : sound;
+}
+
+std::string passageQuery(Character c, Rng &rng) {
+  const auto &v = vocabulary(c);
+  if (!v.sounds.empty()) return v.sounds[size_t(rng.below(int(v.sounds.size())))];
   static const char *places[] = {"field recording", "soundscape", "ambience", "drone", "industrial", "factory", "church bells", "harbour",
                                  "wind", "rain", "underwater", "train station", "machine room", "forest at night", "city", "cave",
                                  "electromagnetic", "organ", "choir", "bells", "radio", "shortwave", "insects", "storm"};
@@ -215,6 +286,16 @@ std::string oneShotQuery(int kind, Rng &rng) {
 }
 
 bool musicPasses(const Candidate &c) {
+  if (c.field) {
+    // A recording of the world: hours-long uploads are welcome (cut from inside); music, talk and
+    // edited compilations are not.
+    if (c.seconds > 0 && (c.seconds < 45 || c.seconds > 12 * 3600)) return false;
+    static const std::vector<const char *> no = {"music", "song", "remix", "lofi", "lo-fi", "piano", "guitar", "beat", "asmr", "talk", "podcast",
+                                                 "tutorial", "how to", "review", "reaction", "#shorts", "meme", "funny", "prank", "compilation",
+                                                 "meditation", "hypnosis", "affirmation", "binaural beats", "frequency", "hz ", "solfeggio",
+                                                 "interview", "speech", "lecture", "story", "reading", "sermon", "news", "episode", "trailer", "game"};
+    return !containsAny(lower(c.title + " " + c.channel), no);
+  }
   if (c.oneShot) {
     // Sound effects: no music, kits, loops or voices; anything up to an hour (cut from inside).
     if (c.seconds > 3600) return false;
@@ -225,8 +306,9 @@ bool musicPasses(const Candidate &c) {
     return !containsAny(lower(c.title + " " + c.channel), no);
   }
   if (c.seconds > 0 && (c.seconds < 45 || c.seconds > 2400)) return false;
-  const std::string hay = lower(c.title + " " + c.channel);
-  if (containsAny(hay, MusicNegative)) return false;
+  const std::string hay = lower(c.title + " " + c.channel), asked = lower(c.query);
+  // A refusing word the search itself asked for does not count (NOISE asks for "white noise").
+  for (auto *t : MusicNegative) if (hay.find(t) != std::string::npos && asked.find(t) == std::string::npos) return false;
   static const std::vector<std::regex> patterns = [] {
     std::vector<std::regex> r;
     for (const char *p : {R"(\bep\.?\s*\d+)", R"(\bepisode\s*\d+)", R"(\bpart\s*\d+\s*of\s*\d+)", R"((^|[^a-z0-9_])#\d{1,4}\b)",
@@ -384,10 +466,10 @@ std::vector<Candidate> searchYouTube(const SourceContext &cx, HarvestMode mode, 
   if (!cx.ytdlp || !cx.ytdlp->ready()) { error = "NO YT-DLP"; return out; }
   // One run for all the queries: yt-dlp's start-up is the expensive part on the Brick.
   std::vector<std::string> args{"--flat-playlist", "--playlist-end", "20", "--print", "%(id)s\t%(duration)s\t%(channel)s\t%(playlist_title)s\t%(title)s"};
-  for (auto &q : queries) {
-    if (mode == HarvestMode::Music) args.push_back("https://music.youtube.com/search?q=" + urlEncode(q) + "#songs");   // the catalogue of music, not all of YouTube
-    else args.push_back("ytsearch20:" + q);
-  }
+  // All of YouTube, never YouTube Music: its "songs" catalogue answers "granular texture" with
+  // ambient songs, and the owner chose to leave it out.
+  (void)mode;
+  for (auto &q : queries) args.push_back("ytsearch20:" + q);
   std::string text;
   if (!cx.ytdlp->run(args, text, 1 << 20, 120, cx.cancel, error)) return out;
   size_t at = 0;
@@ -414,12 +496,14 @@ std::vector<Candidate> searchYouTube(const SourceContext &cx, HarvestMode mode, 
   return out;
 }
 
-std::vector<Candidate> searchArchive(const SourceContext &cx, HarvestMode mode, const std::string &term, std::string &error, bool oneShots) {
+std::vector<Candidate> searchArchive(const SourceContext &cx, HarvestMode mode, const std::string &term, std::string &error, bool oneShots, bool field) {
   std::vector<Candidate> out;
   const std::string collections = mode == HarvestMode::Music ? "(netlabels OR opensource_audio OR 78rpm OR audio_music OR georgeblood)"
                                                              : "(oldtimeradio OR librivoxaudio OR radioprograms OR audio_podcast OR podcasts OR speeches)";
-  const std::string q = oneShots ? "(\"" + term + "\") AND mediatype:(audio) AND subject:(\"sound effects\" OR \"sound effect\" OR sfx OR foley OR \"field recording\" OR \"found sound\")"
-                                 : "(\"" + term + "\") AND mediatype:(audio) AND collection:" + collections;
+  const std::string q = field ? "(\"" + term + "\") AND mediatype:(audio) AND (collection:radio-aporee-maps OR subject:(\"field recording\" OR \"field recordings\" OR phonography OR soundscape))"
+                      : oneShots ? "(\"" + term + "\") AND mediatype:(audio) AND subject:(\"sound effects\" OR \"sound effect\" OR sfx OR foley OR \"field recording\" OR \"found sound\")"
+                                 : "(\"" + term + "\") AND mediatype:(audio) AND (collection:" + collections +
+                                       (mode == HarvestMode::Music ? " OR subject:(\"field recording\" OR \"field recordings\" OR soundscape))" : ")");
   auto query = [&](int page, Json &j) {
     const std::string url = "https://archive.org/advancedsearch.php?q=" + urlEncode(q) + "&fl%5B%5D=identifier&fl%5B%5D=title&fl%5B%5D=creator&rows=50&page=" +
                             std::to_string(page) + "&output=json";
@@ -442,26 +526,41 @@ std::vector<Candidate> searchArchive(const SourceContext &cx, HarvestMode mode, 
     c.channel = creator.type == Json::Array ? creator[0].str() : creator.str();
     c.query = term;
     c.oneShot = oneShots;
+    c.field = field;
     if (!c.id.empty()) out.push_back(c);
   }
   if (out.empty()) error = "NOTHING FOUND";
   return out;
 }
 
+std::vector<Candidate> searchYouTubeField(const SourceContext &cx, const std::vector<std::string> &queries, std::string &error) {
+  auto out = searchYouTube(cx, HarvestMode::Music, queries, error);
+  for (auto &c : out) c.field = true;
+  return out;
+}
+
 std::vector<Candidate> searchYouTubeSounds(const SourceContext &cx, const std::vector<std::string> &queries, std::string &error) {
   std::vector<std::string> q;
   for (auto &t : queries) q.push_back(t + " sound effect");
-  auto out = searchYouTube(cx, HarvestMode::Voices, q, error);   // all of YouTube, as VOICES searches it
+  auto out = searchYouTube(cx, HarvestMode::Music, q, error);
   for (auto &c : out) c.oneShot = true;
   return out;
 }
 
 std::vector<Candidate> searchCommons(const SourceContext &cx, const std::string &query, bool oneShots, std::string &error) {
   std::vector<Candidate> out;
+  // Every word in the file's title: Commons' full-text search reads the description pages, and
+  // "rain" there finds hour-long interviews that mention the weather.
+  std::string words;
+  for (size_t at = 0; at < query.size();) {
+    size_t e = query.find(' ', at); if (e == std::string::npos) e = query.size();
+    if (e > at) words += "intitle:" + query.substr(at, e - at) + " ";
+    at = e + 1;
+  }
   auto search = [&](int offset, Json &j) {
     std::string text;
     return cx.http->text("https://commons.wikimedia.org/w/api.php?action=query&format=json&list=search&srnamespace=6&srlimit=50&sroffset=" +
-                             std::to_string(offset) + "&srsearch=" + urlEncode(query + " filetype:audio"), text, 2 << 20, error) && parseJson(text, j);
+                             std::to_string(offset) + "&srsearch=" + urlEncode(words + "filetype:audio"), text, 2 << 20, error) && parseJson(text, j);
   };
   Json j;
   if (!search(0, j)) { if (error.empty()) error = "COMMONS FAILED"; return out; }
@@ -476,6 +575,7 @@ std::vector<Candidate> searchCommons(const SourceContext &cx, const std::string 
     c.title = c.id.rfind("File:", 0) == 0 ? c.id.substr(5) : c.id;
     c.query = query;
     c.oneShot = oneShots;
+    c.field = !oneShots;   // recordings of the world
     if (!c.id.empty()) out.push_back(c);
   }
   if (out.empty()) error = "NOTHING FOUND";

@@ -10,7 +10,8 @@ harmonisation. A sample is shown as its waveform.
 
 ## Modes
 
-**MUSIC** draws from the YouTube Music catalogue (through yt-dlp), from the Internet Archive's
+**MUSIC** draws from all of YouTube (through yt-dlp; never the YouTube Music catalogue, whose "songs"
+answer "granular texture" with ambient songs), from the Internet Archive's
 netlabel, open-audio and 78 rpm collections, and, for field recordings and soundscapes, from Wikimedia
 Commons. The desktop's QueryGenerator composes the queries from
 its term pools. Results are filtered on metadata before any audio is fetched (wrong repertoire, talk
@@ -24,16 +25,47 @@ pass at 22.05 kHz:
 - **Onsets and rhythmicity:** 0.55 × pulse + 0.20 × metrical + 0.25 × regularity, times the event guard.
 - **Speech likelihood:** syllabic modulation, voicing and pitch contour.
 
-96 candidate regions are drawn from the length buckets and gated. A region is refused when:
+**CHARACTER** says what kind of sound to bring back, and it is enforced twice:
 
-- its pulse is above PULSE,
-- it is more than 40 % silent,
-- its level is under −52 dBFS,
-- it is trivial,
-- or it reads as speech above 0.68.
+1. **The search asks for it.** Every query on every source (YouTube, the Archive, Commons) is built
+   from that character's own names for music and for recorded sounds. DRONE, TEXTURE, NOISE and
+   SPARSE mostly search recordings of the world (YouTube with sound words, hours-long uploads cut from
+   inside; only the Archive's field recordings; Commons), and music of that character less often.
+   Within a harvest, a way of searching whose recordings keep failing the test is tried less. TEXTURE
+   searches music half the time, by its own names only (acousmatic, GRM, IRCAM, granular synthesis,
+   modular; Parmegiani, Bayle, Xenakis, Wishart, Smalley, Vaggione, Roads, Tutschku …). TEXTURE asks
+   for "granular texture", "microsound", "rain", "crackling fire", "cicadas"; DRONE for "long tones",
+   "tanpura drone", "transformer hum". A refusing word the search itself asked for ("white noise" for
+   NOISE) does not refuse the result.
+2. **The sound must pass its test.** 96 candidate regions are drawn from the length buckets. A region is
+   cut only if it passes the common gates *and* the character's test; a source with no passing region
+   is dropped and the next one tried (up to 16 sources per sample).
 
-The survivors are scored by CHARACTER and drawn with weight (score × (1 − diversity penalty))^(6 × (1 −
-SURPRISE)). VARIETY sets how hard the diversity penalty pushes away from regions already in the harvest.
+The common gates refuse a region with a beat (rhythmicity above 0.35; 0.6 for PITCHED and TEXTURE,
+whose melodies and electroacoustic gestures move in time without one; songs read 0.67 and up), more than 40 %
+silence (80 % for SPARSE), a level under −52 dBFS, nothing happening at all, or speech (above 0.68). A
+recording where more than half the regions have a beat, more than a quarter read as speech, or fewer than
+one in sixteen pass the character's test, is not used at all.
+
+| CHARACTER | The test (per region) |
+|---|---|
+| ANY | the common gates only |
+| DRONE | a held note: silence ≤ 3 %, ≤ 0.8 onsets/s, ≥ 70 % of it pitched, ≥ 50 % of the pitch on one note (any octave), harmonicity ≥ 0.55, flicker ≤ 2 dB, drift ≤ 2.5 dB |
+| TEXTURE | a busy surface, found or composed (rain, fire, frogs; acousmatic, granular, modular): silence ≤ 15 %, drift ≤ 4.5 dB, no clear line or held note (pitch stability ≤ 0.55, harmonicity ≤ 0.75), and either busy in detail (grain ≥ 4.3, flicker ≥ 2 dB or ≥ 2.5 onsets/s) or a smooth mass whose colour keeps changing (drift ≥ 2 dB, pitch stability ≤ 0.4, harmonicity ≤ 0.6) |
+| NOISE | steady, broadband, unpitched: silence ≤ 5 %, noisiness ≥ 0.42, harmonicity ≤ 0.3, pitch stability ≤ 0.1, flicker ≤ 1.3 dB, grain < 4.3 |
+| SPARSE | events with lulls between: 40–90 % of it 15 dB or more under the loud moments, 0.12–2.5 onsets/s |
+| PITCHED | clear notes: ≥ 50 % pitched, harmonicity ≥ 0.65, pitch stability ≥ 0.55, noisiness ≤ 0.45 |
+
+*Flicker* is how far the level jumps about its own one-second average. *Drift* is how far the balance of
+the 8 bands wanders from block to block (one sound throughout stays near 1 dB). *Grain* is the crest
+of the signal's first difference (steady noise ≈ 3.7; rain on a roof, fire and frying score higher).
+Steady rain and a waterfall are NOISE; rain drumming on a roof and crackling fire are TEXTURE. The
+numbers live in `Limits` in harvest_dsp.cpp. They were calibrated on about 40 labelled field
+recordings and pieces (tanpura, organ, power-station hum, waterfalls, rain, fire, frogs, cicadas,
+markets, traffic, orchestra) with `harvest_probe`.
+
+Among the passing regions, those that fit more squarely are likelier, and one close to a sample already
+in this harvest is pushed back so a harvest does not repeat itself. There are no knobs for either.
 
 MUSIC's TYPE is **PASSAGES** (above) or **ONE-SHOTS**: single sounds, an attack and its decay. Each type
 keeps its own MIN and MAX, in steps from 0.25 s to 60 s; passages default to 3–30 s, one-shots to
@@ -93,7 +125,7 @@ Every sample is rendered the same way:
 | Page | Keys |
 |---|---|
 | HARVEST | Arrows choose a sample. ENTER keeps it (again: gives it back), or harvests when there is nothing yet. PLAY auditions. X replaces the chosen sample; hold X for a whole new harvest. Y opens SETTINGS. Bottom-middle opens the LIBRARY. |
-| SETTINGS (Y) | Up / down for a row, left / right for its value. PASSAGES: MODE, TYPE, CHARACTER, MIN, MAX, PULSE, SURPRISE, VARIETY, COUNT. ONE-SHOTS: MODE, TYPE, KIND, MIN, MAX, SURPRISE, VARIETY, COUNT. VOICES: MODE, TOPIC, LENGTH, SURPRISE, COUNT. ENTER on COUNT harvests. |
+| SETTINGS (Y) | Up / down for a row, left / right for its value. PASSAGES: MODE, TYPE, CHARACTER, MIN, MAX, COUNT. ONE-SHOTS: MODE, TYPE, KIND, MIN, MAX, COUNT. VOICES: MODE, TOPIC, LENGTH, COUNT. ENTER on COUNT harvests. |
 | SOURCES (Shift + bottom-middle, from any page) | Arrows choose; ENTER switches a source on or off: YOUTUBE, ARCHIVE, COMMONS (MUSIC), PODCASTS and RADIO (VOICES). YOUTUBE is marked NOT ON CARD without yt-dlp. With nothing left for the mode, a harvest says NO SOURCE. |
 | LIBRARY | F1 / F2 switch between the MUSIC and VOICES shelves. Arrows choose. PLAY auditions. X deletes (YES / NO, NO first). |
 
@@ -146,4 +178,7 @@ Without yt-dlp on the card, HARVESTER still harvests from the other sources.
 
 - `harvest_tests`: analysis, gates, phrase cuts, render, WAV, URL / JSON / RSS, and the controls.
 - `harvest_cli <music|shots|voices> <count> <card> <helper-root> [yt-dlp|-] [topic|kind|character]`: a live
-  end-to-end harvest without the screen (Mac, or the Brick over adb).
+  end-to-end harvest without the screen (Mac, or the Brick over adb). With `HARVEST_DEBUG=1` it prints
+  every source tried, how many regions passed the CHARACTER's test, and the measures.
+- `harvest_probe <seconds> <wav>…`: how HARVESTER hears a recording, window by window. `PROBE_REGIONS=<n>`
+  also runs the harvester's own 96-region draw for CHARACTER n (1 DRONE … 5 PITCHED); `PROBE_SUMMARY=1` prints only the medians.

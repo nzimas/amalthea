@@ -7,6 +7,8 @@
 #include <numeric>
 namespace amalthea::harvest {
 namespace {
+constexpr double PulseLimit = 0.35;   // rhythmicity above which a region has a beat and is refused
+constexpr double LoosePulseLimit = 0.6;   // PITCHED and TEXTURE: melodies and electroacoustic gestures move in time without a beat
 constexpr double Pi = 3.14159265358979323846;
 template <class T> T clamp01(T v) { return v < T(0) ? T(0) : v > T(1) ? T(1) : v; }
 double lerp(double a, double b, double t) { return a + (b - a) * t; }
@@ -185,7 +187,7 @@ Frames analyseFrames(const std::vector<float> &mono) {
   Frames f;
   if (mono.size() < size_t(FrameSize)) return f;
   const int n = int((mono.size() - size_t(FrameSize)) / size_t(HopSize)) + 1;
-  for (auto *v : {&f.rms, &f.centroid, &f.bandwidth, &f.flatness, &f.flux, &f.harmonicity, &f.pitchHz, &f.salience}) v->assign(size_t(n), 0.0f);
+  for (auto *v : {&f.rms, &f.centroid, &f.bandwidth, &f.flatness, &f.flux, &f.harmonicity, &f.pitchHz, &f.salience, &f.grain}) v->assign(size_t(n), 0.0f);
   f.bands.assign(size_t(n), {});
   thread_local Fft fft(FrameSize);   // scratch buffers inside: one per worker thread
   static const std::vector<float> hann = [] {
@@ -207,6 +209,12 @@ Frames analyseFrames(const std::vector<float> &mono) {
     for (int k = 0; k < FrameSize; ++k) { sq += double(x[k]) * x[k]; frame[size_t(k)] = x[k] * hann[size_t(k)]; }
     const double rms = std::sqrt(sq / FrameSize);
     f.rms[size_t(i)] = float(rms);
+    {
+      double dsq = 0, top = 0;
+      for (int k = 1; k < FrameSize; ++k) { const double d = double(x[k]) - x[k - 1]; dsq += d * d; top = std::max(top, std::fabs(d)); }
+      const double drms = std::sqrt(dsq / (FrameSize - 1));
+      f.grain[size_t(i)] = drms > 1e-7 ? float(top / drms) : 0.0f;
+    }
     fft.real(frame.data(), spec.data());
     double sum = 0, weighted = 0, logSum = 0, pSum = 0, flux = 0;
     for (int k = 0; k < bins; ++k) {
@@ -424,6 +432,17 @@ Descriptors aggregate(const Frames &f, int from, int to, const std::vector<doubl
     }
   }
   d.silence = double(silent) / n;
+  {
+    // Lulls: a field recording never falls silent between its drips, but the floor sits well under them.
+    const double top = percentile(level, 0.95);
+    int under = 0; for (double db : level) under += db < top - 15;
+    d.lull = double(under) / n;
+  }
+  {
+    double g = 0; int k = 0;
+    for (int i = from; i < to; ++i) if (level[size_t(i - from)] >= floorDB) { g += f.grain[size_t(i)]; ++k; }
+    d.grain = k ? g / k : 0;
+  }
   if (wsum > 0) { d.centroid = cen / wsum; d.bandwidth = bw / wsum; d.flatness = flat / wsum; d.harmonicity = harm / wsum; }
   if (soundingDB.size() > 2) d.dynamicRange = percentile(soundingDB, 0.95) - percentile(soundingDB, 0.1);
   d.noisiness = clamp01(0.5 * clamp01(d.flatness * 2.5) + 0.5 * (1 - d.harmonicity));
@@ -436,43 +455,167 @@ Descriptors aggregate(const Frames &f, int from, int to, const std::vector<doubl
   d.transientDensity = duration > 0 ? double(inside.size()) / duration : 0;
   d.onsetRegularity = regularity(inside);
   d.rhythmicity = rhythmicity(f.flux.data() + from, n, f.hop, inside, duration);
+  // Pitch hold: how much of the pitched sound sits on one pitch class. A drone holds its note; a
+  // melody, however slow, moves on. Octaves count as the same note (pitch trackers jump octaves).
+  {
+    std::array<int, 24> hist{};
+    int voiced = 0;
+    for (int i = from; i < to; ++i) {
+      if (f.salience[size_t(i)] < 0.5f || f.pitchHz[size_t(i)] <= 0) continue;
+      double pc = std::fmod(12 * std::log2(f.pitchHz[size_t(i)] / 440.0) + 1200, 12.0);
+      ++hist[size_t(int(pc * 2) % 24)];
+      ++voiced;
+    }
+    int best = 0;
+    for (int b = 0; b < 24; ++b) best = std::max(best, hist[size_t(b)] + hist[size_t((b + 1) % 24)]);
+    d.pitchHold = voiced >= 8 ? double(best) / voiced : 0;
+    const int sounding = n - silent;
+    d.voiced = sounding > 0 ? double(voiced) / sounding : 0;
+  }
+  // Flicker: the sounding frames' level against its own moving average over about a second.
+  {
+    const int half = std::max(2, int(0.5 / f.hop));
+    double sum = 0; int count = 0;
+    for (int i = from; i < to; ++i) {
+      const double db = level[size_t(i - from)];
+      if (db < floorDB) continue;
+      double avg = 0; int k = 0;
+      for (int j = std::max(from, i - half); j < std::min(to, i + half + 1); ++j)
+        if (level[size_t(j - from)] >= floorDB) { avg += level[size_t(j - from)]; ++k; }
+      avg /= k;
+      sum += (db - avg) * (db - avg); ++count;
+    }
+    d.flicker = count ? std::sqrt(sum / count) : 0;
+  }
+  // Drift: the spectrum's balance (8 bands, in dB) block by block; the spread of each band across
+  // the blocks, averaged. One sound throughout stays near 1 dB; music that moves on goes past 4.
+  {
+    const double blockSeconds = std::clamp(duration / 4, 0.5, 1.0);
+    const int per = std::max(2, int(std::lround(blockSeconds / f.hop)));
+    std::vector<std::array<double, Bands>> blocks;
+    for (int b0 = from; b0 + per <= to; b0 += per) {
+      std::array<double, Bands> mean{};
+      int sounding = 0;
+      for (int i = b0; i < b0 + per; ++i) {
+        if (level[size_t(i - from)] < floorDB) continue;
+        for (int b = 0; b < Bands; ++b) mean[size_t(b)] += f.bands[size_t(i)][size_t(b)];
+        ++sounding;
+      }
+      if (sounding * 2 < per) continue;
+      for (auto &m : mean) m = 10 * std::log10(m / sounding + 1e-3);
+      blocks.push_back(mean);
+    }
+    if (blocks.size() >= 2) {
+      double spread = 0;
+      for (int b = 0; b < Bands; ++b) {
+        double mu = 0; for (auto &k : blocks) mu += k[size_t(b)];
+        mu /= double(blocks.size());
+        double var = 0; for (auto &k : blocks) var += (k[size_t(b)] - mu) * (k[size_t(b)] - mu);
+        spread += std::sqrt(var / double(blocks.size()));
+      }
+      d.drift = spread / Bands;
+    }
+  }
   return d;
 }
 
 // ---- MUSIC
 const char *characterName(Character c) {
-  static const char *names[] = {"BALANCED", "DRONE", "TEXTURE", "NOISE", "SPARSE", "CHAOTIC", "PITCHED", "EXTREME", "ANYTHING"};
+  static const char *names[] = {"ANY", "DRONE", "TEXTURE", "NOISE", "SPARSE", "PITCHED"};
   return c < Character::Count ? names[size_t(c)] : "?";
 }
 
+// Each character's test (docs/HARVESTER.md lists the same numbers). Calibrated on real recordings
+// of each kind with tools/harvest_probe.
 namespace {
-double characterScore(Character c, const Descriptors &d) {
-  const auto v = d.vector();
-  const double level = v[0], timbral = d.timbralChange, density = clamp01(d.transientDensity / 8), dyn = v[5];
+struct Limits {
+  // DRONE: a held note (tanpura, organ, hum): no attacks to speak of, one pitch class most of the time.
+  double droneSilence = 0.03, droneOnsets = 0.8, droneVoiced = 0.7, droneHold = 0.5, droneHarmonic = 0.55, droneFlicker = 2.0, droneDrift = 2.5;
+  // TEXTURE: continuous, no tune, the same surface throughout, busy in detail.
+  double textureSilence = 0.15, textureDrift = 4.5, texturePitch = 0.55, textureHarmonic = 0.75;
+  double textureGrain = 4.3, textureFlicker = 2.0, textureOnsets = 2.5;
+  // ... or smooth but moving: a sound mass whose colour keeps changing, with no line in it.
+  double textureMovingDrift = 2.0, textureMovingPitch = 0.4, textureMovingHarmonic = 0.6;
+  // NOISE: continuous, unpitched, broadband and steady (a busy one is TEXTURE).
+  double noiseNoisiness = 0.42, noiseHarmonic = 0.3, noisePitch = 0.1, noiseSilence = 0.05, noiseFlicker = 1.3, noiseGrain = 4.3;
+  // SPARSE: events with lulls (silence, or a floor 15 dB down) between them.
+  double sparseLullLo = 0.4, sparseLullHi = 0.9, sparseOnsetsLo = 0.12, sparseOnsetsHi = 2.5, sparseSilenceHi = 0.8;
+  // PITCHED
+  double pitchedVoiced = 0.5, pitchedHarmonic = 0.65, pitchedStability = 0.55, pitchedNoisiness = 0.45;
+};
+constexpr Limits L{};
+} // namespace
+
+bool characterFits(Character c, const Descriptors &d) {
   switch (c) {
-  case Character::Balanced:
-    return 0.3 * peak(timbral, 0.35, 0.5) + 0.25 * peak(d.noisiness, 0.4, 0.5) + 0.2 * peak(dyn, 0.35, 0.5) +
-           0.15 * (1 - d.silence) + 0.1 * level;
+  case Character::Any: return true;
   case Character::Drone:
-    return 0.3 * (1 - timbral) + 0.25 * (1 - density) + 0.2 * (1 - d.silence) + 0.15 * peak(dyn, 0.1, 0.35) +
-           0.1 * std::max(d.pitchStability, d.harmonicity);
+    return d.silence <= L.droneSilence && d.transientDensity <= L.droneOnsets && d.voiced >= L.droneVoiced && d.pitchHold >= L.droneHold &&
+           d.harmonicity >= L.droneHarmonic && d.flicker <= L.droneFlicker && d.drift <= L.droneDrift;
   case Character::Texture:
-    return 0.35 * timbral + 0.25 * peak(d.flatness * 2.5, 0.5, 0.5) + 0.2 * (1 - d.pitchStability) + 0.2 * (1 - d.rhythmicity);
+    return d.silence <= L.textureSilence && d.drift <= L.textureDrift && d.pitchStability <= L.texturePitch &&
+           d.harmonicity <= L.textureHarmonic &&
+           (d.grain >= L.textureGrain || d.flicker >= L.textureFlicker || d.transientDensity >= L.textureOnsets ||
+            (d.drift >= L.textureMovingDrift && d.pitchStability <= L.textureMovingPitch && d.harmonicity <= L.textureMovingHarmonic));
   case Character::Noise:
-    return 0.55 * d.noisiness + 0.3 * clamp01(d.flatness * 2.5) + 0.15 * (1 - d.silence);
+    return d.silence <= L.noiseSilence && d.noisiness >= L.noiseNoisiness && d.harmonicity <= L.noiseHarmonic &&
+           d.pitchStability <= L.noisePitch && d.flicker <= L.noiseFlicker && d.grain < L.noiseGrain;
   case Character::Sparse:
-    return 0.35 * peak(d.silence, 0.25, 0.25) + 0.3 * dyn + 0.2 * peak(density, 0.15, 0.2) + 0.15 * (1 - d.rhythmicity);
-  case Character::Chaotic:
-    return 0.35 * timbral + 0.25 * density + 0.2 * dyn + 0.2 * (1 - d.onsetRegularity);
+    return d.lull >= L.sparseLullLo && d.lull <= L.sparseLullHi && d.silence <= L.sparseSilenceHi &&
+           d.transientDensity >= L.sparseOnsetsLo && d.transientDensity <= L.sparseOnsetsHi;
   case Character::Pitched:
-    return 0.45 * d.harmonicity + 0.3 * d.pitchStability + 0.25 * (1 - d.noisiness);
-  case Character::Extreme: {
-    double s = 0; for (double x : v) s += std::fabs(x - 0.5) * 2;
-    return s / double(v.size());
+    return d.voiced >= L.pitchedVoiced && d.harmonicity >= L.pitchedHarmonic && d.pitchStability >= L.pitchedStability &&
+           d.noisiness <= L.pitchedNoisiness;
+  default: return false;
   }
+}
+
+std::string characterMisses(Character c, const Descriptors &d) {
+  std::string m;
+  auto miss = [&](bool fail, const char *what) { if (fail) m += std::string(m.empty() ? "" : " ") + what; };
+  switch (c) {
+  case Character::Drone:
+    miss(d.silence > L.droneSilence, "silence"); miss(d.transientDensity > L.droneOnsets, "onsets"); miss(d.voiced < L.droneVoiced, "voiced");
+    miss(d.pitchHold < L.droneHold, "hold"); miss(d.harmonicity < L.droneHarmonic, "harm"); miss(d.flicker > L.droneFlicker, "flicker");
+    miss(d.drift > L.droneDrift, "drift"); break;
+  case Character::Texture:
+    miss(d.silence > L.textureSilence, "silence"); miss(d.drift > L.textureDrift, "drift"); miss(d.pitchStability > L.texturePitch, "pitch");
+    miss(d.harmonicity > L.textureHarmonic, "harm");
+    miss(!(d.grain >= L.textureGrain || d.flicker >= L.textureFlicker || d.transientDensity >= L.textureOnsets ||
+           (d.drift >= L.textureMovingDrift && d.pitchStability <= L.textureMovingPitch && d.harmonicity <= L.textureMovingHarmonic)), "calm"); break;
+  case Character::Noise:
+    miss(d.silence > L.noiseSilence, "silence"); miss(d.noisiness < L.noiseNoisiness, "noisy"); miss(d.harmonicity > L.noiseHarmonic, "harm");
+    miss(d.pitchStability > L.noisePitch, "pitch"); miss(d.flicker > L.noiseFlicker, "flicker"); miss(d.grain >= L.noiseGrain, "grain"); break;
+  case Character::Sparse:
+    miss(d.lull < L.sparseLullLo || d.lull > L.sparseLullHi, "lull"); miss(d.silence > L.sparseSilenceHi, "silence");
+    miss(d.transientDensity < L.sparseOnsetsLo || d.transientDensity > L.sparseOnsetsHi, "onsets"); break;
+  case Character::Pitched:
+    miss(d.voiced < L.pitchedVoiced, "voiced"); miss(d.harmonicity < L.pitchedHarmonic, "harm"); miss(d.pitchStability < L.pitchedStability, "pitch");
+    miss(d.noisiness > L.pitchedNoisiness, "noisy"); break;
+  default: break;
+  }
+  return m;
+}
+
+double characterScore(Character c, const Descriptors &d) {
+  // How far inside its test a region sits: the more squarely, the likelier it is drawn.
+  switch (c) {
+  case Character::Drone:
+    return 0.4 * ramp(d.pitchHold, L.droneHold, 1.0) + 0.3 * ramp(d.flicker, L.droneFlicker, 0.3) + 0.3 * ramp(d.drift, L.droneDrift, 0.5);
+  case Character::Texture:
+    return 0.4 * ramp(d.drift, L.textureDrift, 0.5) +
+           0.6 * std::max({ramp(d.grain, 3.5, 9.0), ramp(d.flicker, 1.2, 4.0), ramp(d.transientDensity, 1.5, 6.0)});
+  case Character::Noise:
+    return 0.5 * ramp(d.noisiness, L.noiseNoisiness, 0.85) + 0.5 * ramp(d.flicker, L.noiseFlicker, 0.3);
+  case Character::Sparse:
+    return 0.6 * peak(d.lull, 0.65, 0.3) + 0.4 * peak(d.transientDensity, 0.6, 1.5);
+  case Character::Pitched:
+    return 0.5 * ramp(d.harmonicity, L.pitchedHarmonic, 0.95) + 0.5 * ramp(d.pitchStability, L.pitchedStability, 0.95);
   default: return 1;
   }
 }
+
+namespace {
 // Within [lo, hi]: the desktop's weighted buckets (2-5 s: 0.15, 5-15: 0.55, 15-30: 0.25, 30-60: 0.05),
 // each cut to the range, so the spread keeps its shape inside any MIN and MAX.
 double drawLength(double lo, double hi, Rng &rng) {
@@ -494,6 +637,7 @@ std::vector<Region> musicRegions(const Frames &f, const std::vector<double> &ons
                                  const MusicSettings &s, Rng &rng, int maximum) {
   std::vector<Region> out;
   if (f.count() < 8 || duration < 2) return out;
+  int beats = 0, talk = 0;
   for (int i = 0; i < maximum; ++i) {
     Region r;
     const double len = std::min(drawLength(s.minSeconds, s.maxSeconds, rng), duration);
@@ -506,22 +650,35 @@ std::vector<Region> musicRegions(const Frames &f, const std::vector<double> &ons
     const int a = f.index(r.start), b = f.index(r.end);
     if (b - a < 8) continue;
     r.d = aggregate(f, a, b, onsets, r.end - r.start);
-    const bool pulsed = r.d.rhythmicity > s.pulse;
-    const bool quiet = r.d.silence > 0.40 || r.d.rmsDB < -52;
+    // The common gates: no beat, not mostly silent (SPARSE wants silence, within its own limit),
+    // not too quiet, not trivial, not speech. Then the character's own test.
+    // Melodies and electroacoustic gestures move in time without a beat: PITCHED and TEXTURE refuse
+    // only a clear one (songs read 0.67 and up).
+    const bool loose = s.character == Character::Pitched || s.character == Character::Texture;
+    const bool pulsed = r.d.rhythmicity > (loose ? LoosePulseLimit : PulseLimit);
+    const bool quiet = (s.character == Character::Sparse ? r.d.silence > 0.8 : r.d.silence > 0.40) || r.d.rmsDB < -52;
     const bool trivial = r.d.dynamicRange < 1.0 && r.d.timbralChange < 0.02 && r.d.flatness < 0.01;
     const bool speech = speechLikelihood(f, a, b) > 0.68;
-    r.qualified = !pulsed && !quiet && !trivial && !speech;
+    r.qualified = !pulsed && !quiet && !trivial && !speech && characterFits(s.character, r.d);
     // Sound that sits at a usable level weighs a little more than sound at the bottom.
     r.score = clamp01(characterScore(s.character, r.d)) * lerp(0.6, 1.0, ramp(r.d.rmsDB, -48, -24));
+    beats += pulsed; talk += speech;
     out.push_back(r);
   }
+  // A recording that mostly has a beat, or is a good deal talk, is not used at all: its few quiet
+  // or wordless moments are not what was asked for.
+  // And a recording that is that CHARACTER only for a moment (one held chord at a rock concert) is
+  // not that character: at least one region in sixteen must pass.
+  int passed = 0; for (auto &r : out) passed += r.qualified;
+  if (!out.empty() && (beats * 2 > int(out.size()) || talk * 4 > int(out.size()) || passed * 16 < int(out.size())))
+    for (auto &r : out) r.qualified = false;
   return out;
 }
 
-int drawRegion(const std::vector<Region> &regions, const MusicSettings &s,
-               const std::vector<std::array<double, 10>> &chosen, Rng &rng) {
+int drawRegion(const std::vector<Region> &regions, const std::vector<std::array<double, 10>> &chosen, Rng &rng) {
+  // Among the regions that passed, the better fits are likelier (score squared), and a region
+  // close to one already in this harvest is pushed back, so a harvest does not repeat itself.
   std::vector<double> w(regions.size(), 0);
-  const double exponent = 6.0 * (1.0 - clamp01(s.surprise));
   for (size_t i = 0; i < regions.size(); ++i) {
     if (!regions[i].qualified) continue;
     const auto v = regions[i].d.vector();
@@ -530,11 +687,10 @@ int drawRegion(const std::vector<Region> &regions, const MusicSettings &s,
       double dist = 0;
       for (size_t k = 0; k < v.size(); ++k) dist += (v[k] - c[k]) * (v[k] - c[k]);
       dist = std::sqrt(dist / double(v.size()));
-      if (dist < 0.35) penalty = std::max(penalty, clamp01(s.variety) * (1.0 - dist / 0.35));
+      if (dist < 0.35) penalty = std::max(penalty, 1.0 - dist / 0.35);
     }
-    const double base = s.character == Character::Anything ? 1.0 : std::max(1e-4, regions[i].score);
-    w[i] = std::pow(base * (1.0 - 0.95 * penalty), exponent);
-    if (exponent == 0) w[i] = 1.0 - 0.95 * penalty;
+    const double base = 0.2 + 0.8 * clamp01(regions[i].score);
+    w[i] = base * base * (1.0 - 0.95 * penalty);
   }
   return rng.weighted(w);
 }

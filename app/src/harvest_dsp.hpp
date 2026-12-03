@@ -35,7 +35,8 @@ constexpr int AnalysisRate = 22050, FrameSize = 2048, HopSize = 512;
 constexpr int Bands = 8;   // log-spaced energy bands: 50, 150, 300, 600, 1000, 1800, 3400, 6000, 10000 Hz
 struct Frames {
   double hop = double(HopSize) / AnalysisRate;
-  std::vector<float> rms, centroid, bandwidth, flatness, flux, harmonicity, pitchHz, salience;
+  std::vector<float> rms, centroid, bandwidth, flatness, flux, harmonicity, pitchHz, salience,
+                     grain;   // crest (peak / RMS) of the frame's first difference: ~3.5 for steady noise, more for crackle
   std::vector<std::array<float, Bands>> bands;
   int count() const { return int(rms.size()); }
   int index(double seconds) const;
@@ -50,23 +51,38 @@ double pitchStability(const Frames &, int from, int to);
 struct Descriptors {
   double duration = 0, rmsDB = -120, centroid = 0, bandwidth = 0, flatness = 0, harmonicity = 0,
          silence = 0, dynamicRange = 0, noisiness = 0, pitchStability = 0, timbralChange = 0,
-         transientDensity = 0, onsetRegularity = 0, rhythmicity = 0;
+         transientDensity = 0, onsetRegularity = 0, rhythmicity = 0,
+         drift = 0,     // dB: how far the spectrum's balance wanders from second to second (0: one sound throughout)
+         flicker = 0,   // dB: how much the level jumps about around its own one-second average (0: a held tone)
+         grain = 0,     // the sounding frames' mean crest of the first difference: crackle, drops, grit
+         voiced = 0,    // share of sounding frames with a clear pitch
+         lull = 0,      // share of frames 15 dB or more under the loud moments (silence or a quieter floor)
+         pitchHold = 0; // share of pitched frames on one pitch class (+-1/2 semitone, any octave): 1 for a drone note
   std::array<double, 10> vector() const;   // each 0 .. 1, for diversity distances
 };
 Descriptors aggregate(const Frames &, int from, int to, const std::vector<double> &onsets, double duration);
 
 // ---- MUSIC
-enum class Character : uint8_t { Balanced, Drone, Texture, Noise, Sparse, Chaotic, Pitched, Extreme, Anything, Count };
+// CHARACTER is a test the sound must pass, not a preference: a region that fails its character's
+// test is never cut, and a source with no region that passes is dropped for the next one.
+//   ANY      any sound that passes the common gates (no beat, not silent, not speech)
+//   DRONE    one held sound: continuous, almost no attacks, steady level, steady spectrum
+//   TEXTURE  a dense surface of many small events (rain, fire, swarms, granular clouds):
+//            continuous, busy in detail, no tune and no beat, the same kind of sound throughout
+//   NOISE    broadband, unpitched sound (static, wind, hiss, harsh noise)
+//   SPARSE   sounds separated by silence: a third to three quarters of it is quiet
+//   PITCHED  clear notes: harmonic, with a pitch that holds
+enum class Character : uint8_t { Any, Drone, Texture, Noise, Sparse, Pitched, Count };
 const char *characterName(Character);
+bool characterFits(Character, const Descriptors &);      // the test
+std::string characterMisses(Character, const Descriptors &);   // the parts of the test it fails, for logs
+double characterScore(Character, const Descriptors &);   // 0 .. 1: how squarely it fits (weighs the draw)
 // A sample's length, in seconds, chosen from these steps (MIN and MAX on the SETTINGS page).
 constexpr double MusicLengthSteps[] = {0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60};
 constexpr int MusicLengthStepCount = int(sizeof MusicLengthSteps / sizeof MusicLengthSteps[0]);
 struct MusicSettings {
-  Character character = Character::Balanced;
+  Character character = Character::Any;
   double minSeconds = 3, maxSeconds = 30;   // the desktop's defaults
-  double surprise = 0.5;      // the desktop's Randomness: 0 the best region nearly always, 1 any qualified one
-  double variety = 0.75;      // the desktop's Diversity
-  double pulse = 0.35;        // rhythmicity above which a region is refused (higher lets more pulse through)
 };
 struct Region {
   double start = 0, end = 0, score = 0;
@@ -76,7 +92,7 @@ struct Region {
 std::vector<Region> musicRegions(const Frames &, const std::vector<double> &onsets, double duration,
                                  const MusicSettings &, Rng &, int maximum = 96);
 // Index of the region drawn, or -1. `chosen`: descriptor vectors already in this harvest.
-int drawRegion(const std::vector<Region> &, const MusicSettings &, const std::vector<std::array<double, 10>> &chosen, Rng &);
+int drawRegion(const std::vector<Region> &, const std::vector<std::array<double, 10>> &chosen, Rng &);
 
 // ONE-SHOTS: isolated attacks and their decay. Each region starts just before a clean attack (the
 // level before it well below the hit), located to the sample, and ends where the sound has died
