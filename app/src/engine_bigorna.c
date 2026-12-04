@@ -589,67 +589,121 @@ static void hy_cook(hy_ck_t *c, const sound_t *f, const sound_t *w)
     c->sw.gs = 13775;                            /* (each of the six as at MIX 127) */
 }
 #define HY_VOICES 8
-void granola_synth_render(int recipe, uint32_t seed, const int16_t *values, const granola_synth_note *notes, int count, float *out, int frames)
-{
+/* The hybrid played live (granola_synth.h: granola_hybrid_*), and the offline render built on it, so the two
+ * are the same instrument. Notes wait in a queue, in order of their start (frames on the instrument's own
+ * clock); a render plays CTL frames at a time, starting the notes that fall in each block. */
+typedef struct { int32_t start, length; int16_t note; uint8_t velocity; } hy_note_t;
+struct granola_hybrid {
     sound_t f, w;
-    int32_t blend, gf, gw, i, n, at;
     hy_ck_t ck;
-    int modulated = 0;
-    uint32_t k, stamp = 0;
-    hy_voice_t *v = (hy_voice_t *)calloc(HY_VOICES, sizeof(hy_voice_t));
-    if (!v) { memset(out, 0, sizeof(float) * (size_t)frames); return; }
-    hy_draw(recipe, seed, &f, &w, &blend);
-    hy_apply(values, &f, &w, &blend);
-    for (k = 0; k < NLFO; k++) modulated |= lfo_on(&f.lfo[k]) | lfo_on(&w.lfo[k]);
-    hy_cook(&ck, &f, &w);
+    int32_t gf, gw;
+    int modulated;
+    uint32_t stamp, seed;
+    int32_t clock;
+    hy_voice_t v[HY_VOICES];
+    hy_note_t *queue; int queued, capacity;
+};
+granola_hybrid *granola_hybrid_new(int recipe, uint32_t seed, const int16_t *values, int capacity)
+{
+    granola_hybrid *h = (granola_hybrid *)calloc(1, sizeof *h);
+    int32_t blend;
+    uint32_t k;
+    if (!h) return 0;
+    h->capacity = capacity > 0 ? capacity : 1;
+    h->queue = (hy_note_t *)calloc((size_t)h->capacity, sizeof(hy_note_t));
+    if (!h->queue) { free(h); return 0; }
+    h->seed = seed;
+    hy_draw(recipe, seed, &h->f, &h->w, &blend);
+    hy_apply(values, &h->f, &h->w, &blend);
+    for (k = 0; k < NLFO; k++) h->modulated |= lfo_on(&h->f.lfo[k]) | lfo_on(&h->w.lfo[k]);
+    hy_cook(&h->ck, &h->f, &h->w);
     /* BLEND: equal power (the swarm of six, unrelated phases, sits near the FM core's level as it is) */
     {
         double t = (double)blend / 127.0 * 1.5707963267948966;
-        gf = (int32_t)(cos(t) * 32767.0);
-        gw = (int32_t)(sin(t) * 32767.0);
+        h->gf = (int32_t)(cos(t) * 32767.0);
+        h->gw = (int32_t)(sin(t) * 32767.0);
     }
-    n = 0;
-    for (at = 0; at < frames; at += CTL) {
-        int32_t mix[CTL];
-        const int32_t end = at + CTL;
-        memset(mix, 0, sizeof mix);
-        for (; n < count && notes[n].start < end; n++) {   /* (the notes starting in this block) */
-            hy_voice_t *x = &v[0];
-            for (k = 0; k < HY_VOICES; k++)               /* (a free voice, else the oldest) */
-                if (!v[k].on) { x = &v[k]; break; } else if (v[k].age < x->age) x = &v[k];
-            memset(x, 0, sizeof *x);
-            x->on = x->gate = 1; x->age = ++stamp;
-            x->note16 = clampi(notes[n].note, 12, 120) << 16; x->vel = clampi(notes[n].velocity, 1, 127);
-            x->off_at = notes[n].start + maxi(notes[n].length, CTL);
-            x->random = seed ^ (stamp * 0x9e3779b9u) ^ 0x2545f491u;
-            x->moving = ck;
-            vc_on(&x->chain, &ck.chain, 1);
-            ft_on(&x->ft, &ck.ft, 1);
-            sw_on(&x->sw, 1, seed ^ stamp);
-        }
-        for (k = 0; k < HY_VOICES; k++) {
-            hy_voice_t *x = &v[k];
-            int32_t a[CTL], b[CTL];
-            const hy_ck_t *c = &ck;
-            if (!x->on) continue;
-            if (x->gate && x->off_at < end) { x->gate = 0; vc_off(&x->chain, &x->moving.chain); ft_off(&x->ft); }
-            if (modulated) {
-                if ((x->blocks++ % LFO_EVERY) == 0) {
-                    int32_t mf[NLFO] = {0}, mw[NLFO] = {0};
-                    sound_t sf = f, sw = w;
-                    port_lfo_step(&sf, &x->lf, mf, &x->random, x->blocks == 1); lfo_apply(&sf, mf);
-                    port_lfo_step(&sw, &x->lw, mw, &x->random, x->blocks == 1); lfo_apply(&sw, mw);
-                    hy_cook(&x->moving, &sf, &sw);
-                }
-                c = &x->moving;
+    return h;
+}
+void granola_hybrid_free(granola_hybrid *h) { if (h) { free(h->queue); free(h); } }
+int32_t granola_hybrid_clock(const granola_hybrid *h) { return h->clock; }
+/* a note at `start` (the instrument's clock), `length` frames; refused (0) when the queue is full */
+int granola_hybrid_note(granola_hybrid *h, int32_t start, int32_t length, int note, int velocity)
+{
+    int i;
+    if (h->queued >= h->capacity) return 0;
+    for (i = h->queued; i > 0 && h->queue[i - 1].start > start; i--) h->queue[i] = h->queue[i - 1];
+    h->queue[i].start = start; h->queue[i].length = length; h->queue[i].note = (int16_t)note; h->queue[i].velocity = (uint8_t)velocity;
+    h->queued++;
+    return 1;
+}
+/* every voice let go (as its note's end would) */
+void granola_hybrid_release(granola_hybrid *h)
+{
+    uint32_t k;
+    h->queued = 0;
+    for (k = 0; k < HY_VOICES; k++) if (h->v[k].on && h->v[k].gate) h->v[k].off_at = h->clock;
+}
+int granola_hybrid_active(const granola_hybrid *h) { int n = 0; uint32_t k; for (k = 0; k < HY_VOICES; k++) n += h->v[k].on; return n; }
+/* CTL frames (mono, written) */
+void granola_hybrid_block(granola_hybrid *h, float *out)
+{
+    int32_t mix[CTL], i;
+    const int32_t end = h->clock + CTL;
+    uint32_t k;
+    int used = 0;
+    memset(mix, 0, sizeof mix);
+    while (used < h->queued && h->queue[used].start < end) {   /* (the notes starting in this block) */
+        const hy_note_t *q = &h->queue[used++];
+        hy_voice_t *x = &h->v[0];
+        for (k = 0; k < HY_VOICES; k++)               /* (a free voice, else the oldest) */
+            if (!h->v[k].on) { x = &h->v[k]; break; } else if (h->v[k].age < x->age) x = &h->v[k];
+        memset(x, 0, sizeof *x);
+        x->on = x->gate = 1; x->age = ++h->stamp;
+        x->note16 = clampi(q->note, 12, 120) << 16; x->vel = clampi(q->velocity, 1, 127);
+        x->off_at = q->start + maxi(q->length, CTL);
+        x->random = h->seed ^ (h->stamp * 0x9e3779b9u) ^ 0x2545f491u;
+        x->moving = h->ck;
+        vc_on(&x->chain, &h->ck.chain, 1);
+        ft_on(&x->ft, &h->ck.ft, 1);
+        sw_on(&x->sw, 1, h->seed ^ h->stamp);
+    }
+    if (used) { memmove(h->queue, h->queue + used, sizeof(hy_note_t) * (size_t)(h->queued - used)); h->queued -= used; }
+    for (k = 0; k < HY_VOICES; k++) {
+        hy_voice_t *x = &h->v[k];
+        int32_t a[CTL], b[CTL];
+        const hy_ck_t *c = &h->ck;
+        if (!x->on) continue;
+        if (x->gate && x->off_at < end) { x->gate = 0; vc_off(&x->chain, &x->moving.chain); ft_off(&x->ft); }
+        if (h->modulated) {
+            if ((x->blocks++ % LFO_EVERY) == 0) {
+                int32_t mf[NLFO] = {0}, mw[NLFO] = {0};
+                sound_t sf = h->f, sw = h->w;
+                port_lfo_step(&sf, &x->lf, mf, &x->random, x->blocks == 1); lfo_apply(&sf, mf);
+                port_lfo_step(&sw, &x->lw, mw, &x->random, x->blocks == 1); lfo_apply(&sw, mw);
+                hy_cook(&x->moving, &sf, &sw);
             }
-            ft_render(&x->ft, &c->ft, note_inc(x->note16), x->note16, a);
-            if (gw) sw_render(&x->sw, &c->sw, x->note16, b); else memset(b, 0, sizeof b);
-            for (i = 0; i < CTL; i++) a[i] = mulq15(a[i], gf) + mulq15(b[i], gw);
-            if (!vc_block(&x->chain, &c->chain, a, x->note16, x->vel)) x->on = 0;
-            for (i = 0; i < CTL; i++) mix[i] += a[i];
+            c = &x->moving;
         }
-        for (i = 0; i < CTL && at + i < frames; i++) out[at + i] = (float)mix[i] * (1.f / 32768.f);
+        ft_render(&x->ft, &c->ft, note_inc(x->note16), x->note16, a);
+        if (h->gw) sw_render(&x->sw, &c->sw, x->note16, b); else memset(b, 0, sizeof b);
+        for (i = 0; i < CTL; i++) a[i] = mulq15(a[i], h->gf) + mulq15(b[i], h->gw);
+        if (!vc_block(&x->chain, &c->chain, a, x->note16, x->vel)) x->on = 0;
+        for (i = 0; i < CTL; i++) mix[i] += a[i];
     }
-    free(v);
+    for (i = 0; i < CTL; i++) out[i] = (float)mix[i] * (1.f / 32768.f);
+    h->clock = end;
+}
+void granola_synth_render(int recipe, uint32_t seed, const int16_t *values, const granola_synth_note *notes, int count, float *out, int frames)
+{
+    granola_hybrid *h = granola_hybrid_new(recipe, seed, values, count + 1);
+    int n = 0, at, i;
+    if (!h) { memset(out, 0, sizeof(float) * (size_t)frames); return; }
+    for (at = 0; at < frames; at += CTL) {
+        float b[CTL];
+        for (; n < count && notes[n].start < at + CTL; n++) granola_hybrid_note(h, notes[n].start, notes[n].length, notes[n].note, notes[n].velocity);
+        granola_hybrid_block(h, b);
+        for (i = 0; i < CTL && at + i < frames; i++) out[at + i] = b[i];
+    }
+    granola_hybrid_free(h);
 }

@@ -5,20 +5,26 @@
 #include "effects.hpp"
 #include "fx_audio.hpp"
 #include "granola.hpp"
+#include "granola_ballsy.hpp"
 #include "granola_dsp.hpp"
 #include "granola_mangler.hpp"
 #include "granola_synth.h"
 #include "lifeblood.hpp"
 #include "outbox.hpp"
+#include "studio.hpp"
+#include "studio_recorder.hpp"
 #include "ui.hpp"
 #include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <thread>
 #include <vector>
 using namespace amalthea;
 static void check(bool b, const char *m) { if (!b) { fprintf(stderr, "FAIL: %s\n", m); exit(1); } }
@@ -662,6 +668,27 @@ int main(int argc, char **argv) {
     { GranolaAudio a;a.activate(true);GranolaState st;setup(st);st.track[0].lfo[0] = {GLfoSquare, 2, 0};st.track[0].mod[GdSize][0] = 100;st.track[0].at(MgLength) = .4f;   // SIZE's row: LENGTH
       a.submit(st, samples);run(a, .1);GranolaState v;a.report(v);
       check(std::fabs(v.live[0][MgLength] - st.track[0].at(MgLength)) > .2f && v.live[0][GSize] == st.track[0].value[GSize], "a route moves LENGTH on a MANGLER track, not SIZE"); }
+    // The picker: the folders (the groups as tabs), ENTER into one, its samples, BACK out again.
+    { Editor e;e.openGranola();auto &g = *e.granola;
+      g.shelves = {{"BALANCED", "MUSIC", {{"/m/a", "M0001 BALANCED"}}}, {"DRONE", "MUSIC", {{"/m/b", "M0002 DRONE"}, {"/m/c", "M0003 DRONE"}}},
+                   {"POLITICS", "VOICES", {{"/v/d", "V0001 POLITICS"}}}, {"WEATHER", "VOICES", {{"/v/e", "V0002 WEATHER"}}}};
+      const auto groups = granolaShelfGroups(g.shelves);
+      check(groups.size() == 2 && groups[0].first == "MUSIC" && groups[1] == std::pair<std::string, int>{"VOICES", 2}, "the groups: MUSIC from 0, VOICES from 2");
+      e.action(Action::TrackSettings);g.setting = GsSample;e.action(Action::Enter);
+      check(e.page == Page::GranolaPicker && g.pickFolder, "SAMPLE: the picker opens on the folders (no sample yet)");
+      g.shelf = 0;e.action(Action::Down);check(g.shelf == 1, "DOWN: the next folder");
+      e.action(Action::Down);check(g.shelf == 1, "within the group");
+      e.action(Action::Right);check(g.shelf == 2 && g.pickFolder, "RIGHT: the next group, its first folder");
+      e.action(Action::Down);e.action(Action::Left);check(g.shelf == 0, "LEFT: back to MUSIC");
+      e.action(Action::Down);e.action(Action::Enter);
+      check(!g.pickFolder && g.shelf == 1 && g.entry == 0 && g.auditionPath == "/m/b", "ENTER opens the folder on its first sample, heard");
+      e.action(Action::Down);check(g.entry == 1 && g.auditionPath == "/m/c", "DOWN: the next sample");
+      e.action(Action::Right);check(g.shelf == 2 && g.entry == 0 && g.auditionPath == "/v/d", "RIGHT among samples: the next folder");
+      e.action(Action::Cancel);check(e.page == Page::GranolaPicker && g.pickFolder && g.auditionPath.empty(), "BACK: the folders, silent");
+      e.action(Action::Cancel);check(e.page == Page::GranolaSettings, "BACK again: TRACK SETTINGS");
+      g.track[0].path = "/m/c";e.action(Action::Enter);
+      check(e.page == Page::GranolaPicker && !g.pickFolder && g.shelf == 1 && g.entry == 1, "with a sample: straight into its folder, on it");
+      e.action(Action::Enter);check(g.loadPath == "/m/c" && e.page == Page::GranolaTrack, "ENTER keeps it"); }
     // The controls: MODE (a SAMPLE track only), the cells, SHIFT, X held.
     { Editor e;e.openGranola();auto &g = *e.granola;auto &t = g.track[0];
       e.action(Action::TrackSettings);e.action(Action::Down);e.action(Action::Down);check(g.setting == GsMode, "MODE follows SAMPLE");
@@ -695,8 +722,162 @@ int main(int argc, char **argv) {
       e.action(Action::NextTrack);g.setting = GsMode;e.action(Action::Down);check(g.setting == GsSource, "a GRAINS track has no MIN LOOP: round the tab to SOURCE");
       e.action(Action::PrevTrack);e.action(Action::TrackSettings);
       e.action(Action::TrackSettings);g.setting = GsSource;e.action(Action::Right);check(t.synth && !t.mangling(), "a SYNTH track is never mangled");
-      e.action(Action::Down);e.action(Action::Down);check(g.setting == GsSample, "and passes MODE over (ENGINE and the recipe instead)");
-      e.action(Action::Down);check(g.setting == GsSource, "the last of its tab");e.action(Action::Up);check(g.setting == GsSample, "both ways"); }
+      e.action(Action::Down);e.action(Action::Down);check(g.setting == GsSample, "ENGINE and the recipe");
+      e.action(Action::Down);check(g.setting == GsMode, "and MODE: GRAINS or BALLSY");
+      e.action(Action::Down);check(g.setting == GsSource, "the last of its tab");e.action(Action::Up);check(g.setting == GsMode, "both ways"); }
+  }
+  // ---- BALLSY: the box, the note FX, the SYNTH played live
+  {
+    BallsyControls k;k.scaleSize = 7;{ const int8_t major[7] = {0, 2, 4, 5, 7, 9, 11};for (int i = 0; i < 7; ++i) k.scale[size_t(i)] = major[i]; }
+    k.lowest = 48;k.playing = true;k.chaos = .3f;k.balls = 4;k.sides = 5;k.range = 2;
+    // The same design and controls: the same notes, frame for frame.
+    { Ballsy a, b;a.reset(77);b.reset(77);std::vector<float> o(512);
+      for (int i = 0; i < 2000; ++i) { a.render(o.data(), 256, k, nullptr);b.render(o.data(), 256, k, nullptr); }
+      const auto &va = a.view(), &vb = b.view();bool same = va.noteAt == vb.noteAt;
+      for (size_t i = 0; i < va.notes.size(); ++i) same &= va.notes[i].at == vb.notes[i].at && va.notes[i].degree == vb.notes[i].degree;
+      for (int i = 0; i < 4; ++i) same &= va.x[size_t(i)] == vb.x[size_t(i)];
+      check(same, "BALLSY: a design plays the same twice");
+      int hits = 0;for (const auto &n : va.notes) if (n.at > 0) { ++hits;check(n.degree >= 0 && n.degree < va.segments && n.kind == GranolaState::Ballsy::Hit, "without FX every note is a wall's"); }
+      check(hits >= 30, "the balls keep playing");
+      for (int i = 0; i < 4; ++i) check(std::hypot(va.x[size_t(i)], va.y[size_t(i)]) < 1.01f, "and stay in the box");
+      Ballsy c;c.reset(78);for (int i = 0; i < 2000; ++i) c.render(o.data(), 256, k, nullptr);
+      check(c.view().notes[0].at != va.notes[0].at || c.view().x[0] != va.x[0], "another design, another run"); }
+    // The walls: a whole number of the key's notes on each side; all of RANGE round a circle.
+    { Ballsy a;std::vector<float> o(512);auto q = k;q.playing = false;
+      q.sides = 4;a.render(o.data(), 256, q, nullptr);check(a.view().segments == 16, "a square over two octaves of a major key: four notes a side");
+      q.sides = 9;a.render(o.data(), 256, q, nullptr);check(a.view().segments == 14, "the circle: fourteen");
+      q.sides = 3;q.range = 1;a.render(o.data(), 256, q, nullptr);check(a.view().segments == 6, "a triangle over one: two a side"); }
+    // The note FX, from one hit.
+    { auto q = k;q.sides = 9;
+      Ballsy a;a.reset(5);a.hit(q, 1000, 3, .8f, 0, 1);int count = 0;const auto &e0 = a.pending(count);
+      check(count == 1 && e0[0].degree == 3 && e0[0].at == 1000 && e0[0].kind == GranolaState::Ballsy::Hit, "no FX: the wall's note alone");
+      q.echo = .5f;q.echoStep = 5;q.tempo = 120;
+      Ballsy b;b.reset(5);b.hit(q, 0, 3, .8f, 0, 1);const auto &e1 = b.pending(count);
+      check(count == 4, "ECHO half way: three repeats");
+      for (int i = 1; i < count; ++i) {
+        check(e1[size_t(i)].kind == GranolaState::Ballsy::Echo && e1[size_t(i)].at == int64_t(i * .5 * GranolaRate), "each a beat later at 120 BPM");
+        check(e1[size_t(i)].velocity < e1[size_t(i - 1)].velocity, "and softer");
+      }
+      bool walked = false;for (int i = 1; i < count; ++i) walked |= e1[size_t(i)].degree != 3;
+      bool still = true;for (int s = 1; s < 64 && still; ++s) { Ballsy z;z.reset(uint32_t(s));z.hit(q, 0, 3, .8f, 0, 1);const auto &ez = z.pending(count);for (int i = 1; i < count; ++i) still &= ez[size_t(i)].degree == 3; }
+      (void)walked;check(!still, "ECHO walks along the key (some designs)");
+      q.echo = 0;q.harmony = 1;
+      Ballsy h;h.reset(9);h.hit(q, 0, 4, .8f, 0, 1);const auto &e2 = h.pending(count);
+      check(count == 3, "HARMONY full: a chord of three");
+      for (int i = 1; i < count; ++i) { check(e2[size_t(i)].kind == GranolaState::Ballsy::Harmony && e2[size_t(i)].degree != 4, "the chord's notes, of the key");
+        check(e2[size_t(i)].at >= int64_t(.018 * GranolaRate) && e2[size_t(i)].at <= int64_t(2 * .056 * GranolaRate), "strummed, not struck together"); }
+      q.harmony = 0;q.scatter = 1;int moved = 0;
+      for (int s = 1; s <= 40; ++s) { Ballsy z;z.reset(uint32_t(s));z.hit(q, 0, 0, .8f, 0, 1);const auto &ez = z.pending(count);
+        check(count == 1 && ez[0].kind == GranolaState::Ballsy::Scattered, "SCATTER full: every note thrown");
+        check(ez[0].degree >= -7 && ez[0].degree < 14 + 7, "and folded back by octaves");moved += ez[0].degree != 0; }
+      check(moved == 40, "always somewhere else");
+      q.scatter = 0;int soft = 0, hard = 0;
+      for (int s = 1; s <= 20; ++s) { Ballsy z;z.reset(uint32_t(s));z.hit(q, 0, 0, .1f, 0, 1);z.hit(q, 0, 1, 1, 0, 1);const auto &ez = z.pending(count);
+        for (int i = 0; i < count; ++i) (ez[size_t(i)].degree == 0 ? soft : hard) += ez[size_t(i)].velocity; }
+      check(hard > soft * 2, "a hard hit is louder than a glancing one"); }
+    // Each engine played live by the balls: notes reach it and it sounds, bounded; stopping lets it ring out.
+    for (int engine = 0; engine < GranolaSynthEngines; ++engine) {
+      GranolaSynth syn;granolaSetSynthEngine(syn, engine);granolaDrawSynthSound(syn, 1, 40 + uint32_t(engine));
+      std::vector<GranolaNote> steps;int ticks = 0;float level = 0;
+      auto line = granolaRenderSynth(syn, 0, 0, steps, ticks, &level);
+      check(line && level > 0 && std::isfinite(level), "the line's level for the live instrument");
+      auto inst = GranolaInstrument::make(syn, 0, level);
+      Ballsy a;a.reset(3);auto q = k;q.echo = .4f;q.harmony = .4f;q.balls = 3;
+      std::vector<float> o(512);double sum = 0;float peak = 0;
+      for (int i = 0; i < 44100 * 3 / 256; ++i) { std::fill(o.begin(), o.end(), 0.f);a.render(o.data(), 256, q, inst.get());for (float x : o) { sum += double(x) * x;peak = std::max(peak, std::fabs(x)); check(std::isfinite(x), "no NaN"); } }
+      const double r = std::sqrt(sum / (44100.0 * 3 * 2));
+      printf("BALLSY %s: %d notes, rms %.3f peak %.3f\n", granolaSynthEngineName(engine), a.notesPlayed(), r, peak);
+      check(a.notesPlayed() > 10, "the balls play the engine");
+      check(r > .01 && peak < 2.9f, "it sounds, under its ceiling");
+      q.playing = false;int quietAt = -1;float tail = 0;
+      for (int i = 0; i < 44100 * 30 / 256; ++i) { std::fill(o.begin(), o.end(), 0.f);a.render(o.data(), 256, q, inst.get());if (i > 44100 * 5 / 256) for (float x : o) tail = std::max(tail, std::fabs(x));if (quietAt < 0 && !inst->active()) quietAt = i * 256 / 441; }
+      printf("  quiet after %d cs\n", quietAt);(void)tail;
+      check(inst->active() == 0, "stopped, it rings out and falls quiet");
+    }
+    // Through GRANOLA's engine: a SYNTH track switched to BALLSY plays live, and reports its box.
+    { GranolaAudio au;au.activate(true);GranolaState st;st.playAll(false);
+      auto &t = st.track[0];t.synth = true;t.ballsy = true;t.ballsySeed = 12;granolaDrawSynthSound(t.syn, 2, 12);t.reverb = 0;t.playing = true;
+      std::vector<GranolaNote> steps;int ticks = 0;float level = 0;
+      std::array<std::shared_ptr<const GranolaSample>, GranolaTracks> samples{};samples[0] = granolaRenderSynth(t.syn, st.root, st.scale, steps, ticks, &level);
+      std::array<std::shared_ptr<GranolaInstrument>, GranolaTracks> inst{};inst[0] = GranolaInstrument::make(t.syn, st.root, level);
+      au.submit(st, samples, inst);
+      auto out = run(au, 3);
+      au.report(st);
+      int notes = 0;for (const auto &n : st.ballsy[0].notes) notes += n.at > 0;
+      printf("BALLSY level %.3f, GRAINS level ", rms(out, 22050));
+      check(rms(out, 22050) > .01 && notes > 5 && st.ballsy[0].running, "a BALLSY track plays its SYNTH and shows its box");
+      t.ballsy = false;au.submit(st, samples, inst);auto grains = run(au, 2);printf("%.3f\n", rms(grains, 44100));check(rms(grains, 44100) > .01, "back to GRAINS: the cloud again"); }
+  }
+  // ---- LILLIPUT: the no-input mixer, eight channels in one track
+  {
+    { lil_patch_t a, b;lil_draw(&a, 4711, -1);lil_draw(&b, 4711, -1);check(!std::memcmp(&a, &b, sizeof a), "LILLIPUT: a draw is the same for a seed");
+      lil_draw_channel(&a, 5, 9);lil_draw_channel(&b, 5, 9);check(!std::memcmp(&a, &b, sizeof a), "and a channel's");
+      check(a.ch[5].src != LIL_SRC_CH1 + 5, "a channel never feeds itself through its own CH input"); }
+    // every recipe sounds through a track, near the level its trim sets, and never past the ceiling
+    std::vector<uint8_t> mem(lil_size());auto *L = reinterpret_cast<lil_t *>(mem.data());
+    double lo = 1, hi = 0;
+    for (int f = 0; f < lil_families(); ++f) {
+      lil_patch_t p;check(lil_draw(&p, 1000 + uint32_t(f), f) == f && p.family == f, "a recipe draws its own family");
+      lil_init(L, 3);std::vector<float> o(512);double sum = 0;int n = 0;float peak = 0;bool finite = true;
+      for (int i = 0; i < 44100 * 5 / 256; ++i) {
+        lil_render(L, &p, nullptr, 1, o.data(), 256);
+        if (i > 44100 * 4 / 256) for (float x : o) { finite &= std::isfinite(x); sum += double(x) * x; ++n; peak = std::max(peak, std::fabs(x)); }
+      }
+      const double r = std::sqrt(sum / n);lo = std::min(lo, r);hi = std::max(hi, r);
+      int alive = 0;for (int c = 0; c < LIL_NCH; ++c) alive += lil_alive(L, c);
+      check(finite && r > .03 && peak < 1.f && alive > 0, lil_family_name(f));
+    }
+    printf("LILLIPUT recipes: rms %.3f .. %.3f\n", lo, hi);
+    // odd block sizes: the same sound as whole blocks
+    { lil_patch_t p;lil_draw(&p, 77, 3);std::vector<uint8_t> m2(lil_size());auto *L2 = reinterpret_cast<lil_t *>(m2.data());
+      lil_init(L, 1);lil_init(L2, 1);std::vector<float> a(44100 * 2), b(44100 * 2);
+      for (int at = 0; at < 44100; at += 256) lil_render(L, &p, nullptr, 1, a.data() + at * 2, std::min(256, 44100 - at));
+      for (int at = 0, k = 0; at < 44100; ++k) { const int n = std::min(1 + (k * 37) % 300, 44100 - at); lil_render(L2, &p, nullptr, 1, b.data() + at * 2, n); at += n; }
+      double d = 0;for (size_t i = 0; i < a.size(); ++i) d = std::max(d, double(std::fabs(a[i] - b[i])));
+      check(d < 1e-6, "any block size plays the same"); }
+    // Through GRANOLA: a LILLIPUT track sounds, reports its channels, and stops
+    { GranolaAudio au;au.activate(true);GranolaState st;st.playAll(false);
+      auto &t = st.track[0];t.lilliput = true;granolaLilDraw(t, 21, 0);t.reverb = 0;t.playing = true;
+      au.submit(st, {}, {});
+      auto out = run(au, 5);au.report(st);
+      int alive = 0;float meters = 0;for (int c = 0; c < LIL_NCH; ++c) { alive += st.lil[0].alive[size_t(c)]; meters += st.lil[0].meter[size_t(c)]; }
+      const double level = rms(out, 44100 * 4);
+      // beside it, a SYNTH track's cloud at its defaults (its loudness, for comparison)
+      GranolaAudio su;su.activate(true);GranolaState ss;ss.playAll(false);auto &y = ss.track[0];y.synth = true;granolaDrawSynthSound(y.syn, 2, 12);granolaDrawSynthLine(y.syn, 13);y.reverb = 0;y.playing = true;
+      std::vector<GranolaNote> steps;int ticks = 0;std::array<std::shared_ptr<const GranolaSample>, GranolaTracks> samples{};samples[0] = granolaRenderSynth(y.syn, ss.root, ss.scale, steps, ticks);
+      su.submit(ss, samples);const double synth = rms(run(su, 5), 44100 * 4);
+      printf("LILLIPUT track rms %.3f, a SYNTH track's %.3f\n", level, synth);
+      check(level > .02 && alive > 0 && meters > 0 && st.lil[0].out > 0, "a LILLIPUT track sounds and shows its channels");
+      check(level < synth * 2.5 && level > synth / 4, "about as loud as a SYNTH track");
+      t.playing = false;au.submit(st, {}, {});auto after = run(au, 1);check(rms(after, 22050) < 1e-4, "STOP silences it");
+      // the MOD MATRIX's first nine move every channel
+      t.playing = true;t.lfo[0] = {GLfoSquare, 1, 0};t.mod[GdPosition + LIL_MAC_GAIN][0] = 100;au.submit(st, {}, {});run(au, .6);au.report(st);
+      check(st.lil[0].now[0].gain != t.lil.ch[0].gain || st.lil[0].now[1].gain != t.lil.ch[1].gain, "an LFO on GAIN moves the channels' GAIN");
+      check(std::string(granolaDestName(GdPosition, PlayLilliput)) == "GAIN" && std::string(granolaDestName(GdTone, PlayLilliput)) == "FOLD", "the matrix names LILLIPUT's"); }
+    // The controls
+    { Editor e;e.openGranola();auto &g = *e.granola;auto &t = g.track[0];
+      e.action(Action::TrackSettings);g.setting = GsSource;e.action(Action::Right);e.action(Action::Right);
+      check(t.lilliput && !t.synth && t.lilSeed && t.play() == PlayLilliput && t.name == lil_family_name(t.lil.family), "SOURCE: SAMPLE, SYNTH, LILLIPUT (drawn)");
+      std::array<int, GranolaSettings> rows{};const int n = granolaSettingRows(t, rows);
+      check(n == 11 && std::find(rows.begin(), rows.begin() + n, int(GsMode)) == rows.begin() + n && std::find(rows.begin(), rows.begin() + n, int(GsTune)) == rows.begin() + n, "its settings: no MODE, no TUNE");
+      e.action(Action::Down);check(g.setting == GsSample, "then its RECIPE");
+      const int fam = t.lil.family;const uint32_t trim = t.lilTrim;e.action(Action::Right);
+      check(t.lil.family == (fam + 1) % lil_families() && t.lilTrim != trim, "RIGHT: a patch of the next recipe, played into anew");
+      e.action(Action::TrackSettings);check(e.page == Page::GranolaTrack, "B: back to the track");
+      e.action(Action::ShiftDown);e.action(Action::Down);e.action(Action::Down);e.action(Action::Right);e.action(Action::ShiftUp);
+      check(g.lilChannel[0] == 6, "SHIFT + DOWN, DOWN, RIGHT: channel 7");
+      e.action(Action::ShiftDown);for (int i = 0; i < 5; ++i) e.action(Action::Down);e.action(Action::Left);e.action(Action::ShiftUp);
+      check(g.lilChannel[0] == 3, "the rack ends hold; LEFT: the left rack's row");
+      g.lilCell = LcLevel;const auto before = t.lil.ch[3];e.action(Action::Right);
+      check(t.lil.ch[3].level > before.level && g.shown == GranolaLilShown && e.notice == "LEVEL 4", "RIGHT raises its LEVEL, its popup shows it");
+      e.action(Action::Down);check(g.lilCell == LcPan, "PAN after LEVEL");
+      e.action(Action::Down);check(g.lilCell == LcInput, "and round to INPUT");
+      for (int i = 0; i < LIL_SRC_N; ++i) { e.action(Action::Right);check(t.lil.ch[3].src != LIL_SRC_CH1 + 3, "INPUT never offers the channel itself"); }
+      const auto others = t.lil.ch[2];const auto mine = t.lil.ch[3];e.action(Action::RandomizeColumn);
+      check(std::memcmp(&t.lil.ch[3], &mine, sizeof mine) && !std::memcmp(&t.lil.ch[2], &others, sizeof others), "X held: the channel alone drawn anew");
+      const uint32_t was = t.lilSeed;e.action(Action::ShiftDown);e.action(Action::RandomizeColumn);e.action(Action::ShiftUp);
+      check(t.lilSeed != was, "SHIFT + X held: a whole patch");
+      e.action(Action::TrackSettings);g.setting = GsSource;e.action(Action::Right);check(!t.lilliput && !t.synth && t.lilSeed, "on to SAMPLE: LILLIPUT kept for later"); }
   }
   // ---- sessions: everything, with LIFEBLOOD beside it
   {
@@ -713,7 +894,9 @@ int main(int argc, char **argv) {
     { uint32_t ls = 31;granolaRandomizeLfos(g.track[3], ls);g.track[3].lfoOff = true; }
     { g.snapshots[4].whole = true;auto &z = g.snapshots[4].track[5];z.synth = true;z.syn.engine = GeRussolo;granolaDrawSynthSound(z.syn, 30, 81);granolaDrawSynthLine(z.syn, 82);z.name = granolaSynthRecipeName(z.syn); }
     g.track[3].mute = true;g.track[5].solo = true;g.track[1].minLoop = 11;g.track[2].octave = -2;g.track[4].fadeIn = 5;g.track[2].fadeOut = 19;
+    g.track[4].ballsy = true;g.track[4].ballsySeed = 777;g.track[4].at(ByEcho) = .35f;g.track[4].at(ByWalls) = 1;g.snapshots[4].track[4].at(ByScatter) = .6f;
     g.track[1].mangler = true;g.track[1].mangleSeed = 4242;g.track[1].at(MgSplice) = .4f;g.track[1].at(MgEcho) = .3f;g.snapshots[4].track[1].at(MgGlitch) = .6f;
+    g.track[0].lilliput = true;granolaLilDraw(g.track[0], 555, 7);g.track[0].lil.ch[2].level = 333;g.snapshots[4].whole = true;g.snapshots[4].track[3].lilliput = true;granolaLilDraw(g.snapshots[4].track[3], 556, 9);
     LifebloodSession net;uint32_t seed = 9;
     net.network = growLifeblood({CharacterAny, 4, PathAny, GranolaTracks, 0x3f}, seed, DeviceSettings{});net.mix = 66;net.tempo = 97;
     std::string error;
@@ -746,6 +929,11 @@ int main(int argc, char **argv) {
     check(back.snapshots[4].track[5].synth && back.snapshots[4].track[5].syn == g.snapshots[4].track[5].syn && back.snapshots[4].track[5].syn.engine == GeRussolo, "a RUSSOLO synth in a snapshot");
     check(back.track[1].mangler && back.track[1].mangleSeed == 4242 && std::fabs(back.track[1].at(MgSplice) - .4f) < 1e-5f && std::fabs(back.track[1].at(MgEcho) - .3f) < 1e-5f, "MANGLER: the mode, the design, the mangle");
     check(std::fabs(back.snapshots[4].track[1].at(MgGlitch) - .6f) < 1e-5f && !back.track[2].mangler, "a snapshot holds the mangle");
+    check(back.track[0].lilliput && !std::memcmp(&back.track[0].lil, &g.track[0].lil, sizeof g.track[0].lil) && back.track[0].lilSeed == 555 && back.track[0].name == lil_family_name(7), "LILLIPUT: its patch whole");
+    check(back.snapshots[4].track[3].lilliput && !std::memcmp(&back.snapshots[4].track[3].lil, &g.snapshots[4].track[3].lil, sizeof(lil_patch_t)), "a snapshot holds LILLIPUT's");
+    check(back.track[0].lilTrim != g.track[0].lilTrim || back.track[0].lilTrim > 0, "a loaded LILLIPUT is played into anew");
+    check(back.track[4].ballsy && back.track[4].bouncing() && back.track[4].ballsySeed == 777 && std::fabs(back.track[4].at(ByEcho) - .35f) < 1e-5f && back.track[4].at(ByWalls) == 1, "BALLSY: the mode, the design, the box");
+    check(std::fabs(back.snapshots[4].track[4].at(ByScatter) - .6f) < 1e-5f && !back.track[5].ballsy, "a snapshot holds BALLSY's");
     check(back.track[2].octave == -2 && back.track[0].octave == 0, "OCTAVE");
     check(back.track[4].fadeIn == 5 && back.track[4].fadeOut == 0 && back.track[2].fadeOut == 19 && back.track[0].fadeIn == 0, "FADE IN and FADE OUT");
     check(back.track[1].minLoop == 11 && back.track[2].minLoop == GranolaMinLoopDefault, "MANGLER's MIN LOOP, per track");
@@ -922,6 +1110,88 @@ int main(int argc, char **argv) {
     check(rms(out, 22050) > .01, "the file's cloud sounds");
   }
   // ---- the screens
+  // ---- the RECORDER: armed, a take starts when a track plays and ends after the tail
+  {
+    namespace fs = std::filesystem;
+    auto folder = fs::temp_directory_path() / "granola-recorder-test";
+    fs::remove_all(folder);fs::create_directories(folder);
+    auto sine = granolaFromFrames(tone(4, {220}, .7), 44100, "SINE");
+    std::array<std::shared_ptr<const GranolaSample>, GranolaTracks> samples{};samples[0] = sine;
+    StudioRecorder r;std::string err;
+    GranolaAudio a;a.activate(true);a.setRecorder(&r);
+    GranolaState st;st.playAll(false);st.track[0].reverb = 0;a.submit(st, samples);
+    check(r.arm(folder.string(), StudioSource::Granola, true, 2, err), "the recorder arms for GRANOLA");
+    run(a, .5);
+    check(r.state() == RecordArmed, "armed with every track stopped: nothing is recorded");
+    st.track[0].playing = true;a.submit(st, samples);run(a, 1);
+    check(r.state() == RecordRunning, "a track playing starts the take");
+    st.playAll(false);a.submit(st, samples);run(a, .1);
+    check(r.state() == RecordTail, "every track stopped: the tail records");
+    run(a, 4);
+    check(r.state() == RecordArmed, "the tail ends; the recorder stays armed");
+    StudioTakeResult t;bool done = false;
+    for (int i = 0; i < 500 && !done; ++i) { done = r.poll(t); if (!done) std::this_thread::sleep_for(std::chrono::milliseconds(10)); }
+    check(done && !t.failed && t.name == "TAKE-001" && t.stems == 1, "TAKE-001 with one stem");
+    check(t.frames > 44100 && t.frames < uint64_t(44100 * 4), "the take runs from the start to the end of the tail");
+    check(fs::exists(fs::path(t.folder) / "mix.wav") && fs::exists(fs::path(t.folder) / "stem-01-track-01.wav") && !fs::exists(fs::path(t.folder) / "stem-02-track-02.wav"), "a mix, and a stem only for the track with a sound");
+    auto takes = scanStudioTakes(folder.string());
+    check(takes.size() == 1 && takes[0].source == "GRANOLA", "take.txt names GRANOLA");
+    r.disarm();a.setRecorder(nullptr);fs::remove_all(folder);
+    // SHIFT + A in GRANOLA asks to arm, as in the TRACKER; A alone still opens the LFOs.
+    Editor e;e.openGranola();
+    check(e.recordSource() == int(StudioSource::Granola), "GRANOLA records as GRANOLA");
+    int before = e.recordRequests;Page was = e.page;
+    e.shift = true;e.action(Action::ColumnSettings);e.shift = false;
+    check(e.recordRequests == before + 1 && e.page == was, "SHIFT + A: arm or disarm");
+  }
+  { // PERFORMANCE: B held, anything changed, B held again: back as it was
+    Editor e;e.openGranola();auto &g = *e.granola;
+    auto &t = g.track[1];g.selected = 1;t.path = "/card/a.wav";t.name = "A";t.value[GSize] = .3f;t.playing = true;
+    { uint32_t ls = 5;granolaRandomizeLfos(t, ls); }
+    g.track[2].synth = true;granolaDrawSynthSound(g.track[2].syn, 3, 9);g.root = 2;g.scale = 1;g.fx.reverbLevel = 40;
+    g.stored[0] = true;granolaStoreSnapshot(g, 0, e.granolaLifeblood.get());g.activeSnapshot = 0;
+    const auto before = g.track;const auto fx = g.fx;const uint64_t serial2 = g.track[2].synthSerial;
+    e.page = Page::GranolaTrack;e.action(Action::LockParams);
+    check(g.perf && e.notice == "PERFORMANCE ON", "B held: PERF on");
+    t.value[GSize] = .9f;e.action(Action::LockFxLfos);check(t.lfoOff, "the LFOs switched off in PERF");
+    e.action(Action::RandomizeColumn);t.mute = true;t.octave = 2;g.track[2].ballsy = true;g.track[2].at(ByEcho) = .8f;
+    g.root = 5;g.fx.reverbLevel = 90;g.track[3].playing = true;
+    e.page = Page::GranolaSnapshots;g.snapshotSlot = 4;e.action(Action::SavePattern);check(g.stored[4], "a snapshot stored in PERF");
+    const auto heads = g.heads;
+    e.page = Page::GranolaSettings;e.action(Action::LockParams);
+    check(!g.perf && e.notice == "PERFORMANCE OFF", "B held again (in TRACK SETTINGS too): PERF off");
+    check(std::fabs(t.value[GSize] - .3f) < 1e-6f && !t.lfoOff && t.lfo[0].shape == before[1].lfo[0].shape && t.mod == before[1].mod, "the cloud and the LFOs as they were");
+    check(!t.mute && t.octave == 0 && !g.track[2].ballsy && g.track[2].at(ByEcho) == before[2].at(ByEcho), "the MIXER, OCTAVE and MODE as they were");
+    check(g.root == 2 && g.fx.reverbLevel == fx.reverbLevel && g.activeSnapshot == 0, "the key, the effects, the snapshot in use");
+    check(g.track[2].synthSerial != serial2, "the SYNTH renders again in its own key");
+    check(t.playing && g.track[3].playing && g.heads == heads, "the transport untouched, no playhead jumps");
+    check(g.stored[4], "the snapshot stored in PERF stays");
+    // Saved during PERF: the session as it was before PERF.
+    e.page = Page::GranolaTrack;e.action(Action::LockParams);t.value[GSize] = .7f;g.root = 9;
+    { auto copy = g;LifebloodSession net = *e.granolaLifeblood;granolaPerfUndone(copy, &net);
+      check(!copy.perf && std::fabs(copy.track[1].value[GSize] - .3f) < 1e-6f && copy.root == 2, "saving in PERF saves the state before it");
+      check(g.perf && std::fabs(t.value[GSize] - .7f) < 1e-6f, "and PERF goes on"); }
+    e.page = Page::GranolaSnapshots;e.action(Action::LockParams);check(g.perf, "B held on the SNAPSHOTS page does nothing");
+    e.page = Page::GranolaTrack;
+    auto kept = e.granola;e.leaveAppliance();
+    check(!kept->perf && std::fabs(kept->track[1].value[GSize] - .3f) < 1e-6f && kept->root == 2, "leaving GRANOLA ends PERF, undone");
+  }
+  { // Every pixel GRANOLA draws is opaque: the screen shows one without its alpha as black (build 118's BALLSY did)
+    Editor e;e.openGranola();auto &g = *e.granola;auto &t = g.track[0];
+    t.synth = true;t.ballsy = true;t.ballsySeed = 3;t.playing = true;g.selected = 0;e.page = Page::GranolaTrack;
+    BallsyControls k;k.scaleSize = 7;k.balls = 6;k.sides = 9;k.echo = .5f;k.harmony = .5f;k.playing = true;
+    Ballsy b;b.reset(3);std::vector<float> o(512);AudioStats st;
+    for (int i = 0; i < 44100 * 3 / 256; ++i) { b.render(o.data(), 256, k, nullptr);if (i % 6 == 0) { g.ballsy[0] = b.view();Canvas c(1024, 768);drawUI(c, e, st); } }
+    for (int p : {int(BySpeed), int(ByBalls), int(ByWalls)}) {
+      g.param = p == ByWalls ? ByBalls : p;e.shift = p == ByWalls;
+      Canvas c(1024, 768);drawUI(c, e, st);int clear = 0;for (uint32_t px : c.pixels) clear += (px >> 24) != 0xff;
+      check(clear == 0, "BALLSY's page and cells: every pixel opaque");
+    }
+    e.shift = false;
+    t.ballsy = false;t.synth = false;t.lilliput = true;granolaLilDraw(t, 8, -1);
+    for (int c = 0; c < LIL_NCH; ++c) { g.lil[0].meter[size_t(c)] = .1f * float(c);g.lil[0].alive[size_t(c)] = c % 3 != 0;g.lil[0].now[size_t(c)] = t.lil.ch[c]; }
+    for (int ch : {0, 5}) { g.lilChannel[0] = uint8_t(ch);Canvas c(1024, 768);drawUI(c, e, st);int clear = 0;for (uint32_t px : c.pixels) clear += (px >> 24) != 0xff;check(clear == 0, "LILLIPUT's racks and cells: every pixel opaque"); }
+  }
   if (const char *dir = getenv("GRANOLA_SCREENSHOTS")) {
     Editor e;e.openGranola();auto &g = *e.granola;
     auto s = granolaFromFrames(tone(3, {220, 330, 440}, .6), 44100, "M0007 TEXTURE");
@@ -934,6 +1204,7 @@ int main(int argc, char **argv) {
     AudioStats st;
     auto shot = [&](const std::string &name) { Canvas c(1024, 768); drawUI(c, e, st); writePPM(c, std::string(dir) + "/granola-" + name + ".ppm"); };
     shot("track");
+    e.recordState = 2;e.recordSeconds = 83;shot("recording");e.recordState = 0;
     e.notice = "SIZE";e.noticeDetail = "120 MS";e.noticeDetailSerial = ++e.noticeSerial;shot("popup");e.notice.clear();
     g.param = GShape;e.action(Action::Right);shot("popup-shape");e.notice.clear();
     g.param = GLevel;e.shift = true;shot("track-pan");g.param = GSpray;shot("track-width");e.shift = false;
@@ -948,8 +1219,11 @@ int main(int argc, char **argv) {
       g.setting = GsCutoff;k.filter = GfLowPass;shot("settings-tone");k.filter = GfOff;
       g.setting = GsDelay;k.delay = .3f;shot("settings-mix");k.delay = 0;
       g.setting = GsFadeIn;k.fadeIn = 9;k.fadeOut = 14;shot("settings-fade");k.fadeIn = k.fadeOut = 0;g.setting = setting; }
-    g.shelves = {{"MUSIC", {{"a", "M0001 BALANCED"}, {"b", "M0002 CHAOTIC"}, {"c", "M0007 TEXTURE"}}}, {"VOICES", {{"d", "V0001 POLITICS"}}}};
-    g.auditionPath = "b";g.entry = 1;e.page = Page::GranolaPicker;shot("picker");
+    g.shelves = {{"BALANCED", "MUSIC", {{"a", "M0001 BALANCED"}, {"a2", "M0004 BALANCED"}}}, {"CHAOTIC", "MUSIC", {{"b", "M0002 CHAOTIC"}}},
+                 {"DRONE", "MUSIC", {{"e", "M0003 DRONE"}, {"f", "M0005 DRONE"}, {"h", "M0006 DRONE"}}}, {"TEXTURE", "MUSIC", {{"c", "M0007 TEXTURE"}}},
+                 {"POLITICS", "VOICES", {{"d", "V0001 POLITICS"}}}};
+    g.pickFolder = true;g.shelf = 2;e.page = Page::GranolaPicker;shot("picker-folders");
+    g.pickFolder = false;g.auditionPath = "f";g.entry = 1;shot("picker");g.pickFolder = true;
     g.stored[0] = g.stored[3] = g.stored[9] = true;g.activeSnapshot = 3;g.snapshotSlot = 9;e.page = Page::GranolaSnapshots;shot("snapshots");
     g.sessionState[0] = g.sessionState[1] = 1;g.activeSession = 1;e.page = Page::GranolaSessions;shot("sessions");
     { // the MIXER: levels, a mute, a solo, meters, the edit on the selected strip
@@ -996,6 +1270,39 @@ int main(int argc, char **argv) {
       g.param = MgDirection;e.action(Action::Right);shot("mangler-popup");e.notice.clear();
       e.page = Page::GranolaSettings;g.setting = GsMode;shot("settings-mangler");
       e.page = Page::GranolaLfo;g.lfoTab = 1;g.lfoRow = GdSize;shot("mangler-matrix");m.mangler = false;
+    }
+    { // BALLSY: the box turning, its walls lit by the notes, the balls and their trails; the notes flowing out
+      auto &y = g.track[3];y.synth = true;y.ballsy = true;y.ballsySeed = 21;granolaDrawSynthSound(y.syn, 0, 5);
+      y.at(ByBalls) = 4 / 7.f;y.at(BySpin) = .7f;y.at(ByEcho) = .5f;y.at(ByHarmony) = .35f;y.at(ByScatter) = .2f;y.at(ByWalls) = 2 / 6.f;y.playing = true;
+      BallsyControls k;k.scaleSize = 0;{ const uint16_t m = scaleMask(g.scale);for (int i = 0; i < 12; ++i) if (m >> i & 1) k.scale[size_t(k.scaleSize++)] = int8_t(i); }
+      k.balls = granolaBallsyBalls(y.at(ByBalls));k.sides = granolaBallsySides(y.at(ByWalls));k.spin = y.at(BySpin);k.echo = y.at(ByEcho);k.harmony = y.at(ByHarmony);
+      k.scatter = y.at(ByScatter);k.speed = y.at(BySpeed);k.chaos = y.at(ByChaos);k.length = y.at(ByLength);k.playing = true;
+      Ballsy b;b.reset(21);std::vector<float> o(512);
+      y.name = granolaSynthRecipeName(y.syn);g.selected = 3;e.page = Page::GranolaTrack;
+      auto play = [&](int blocks) {   // the screen redrawn every 33 ms as it runs (the trails are what it saw)
+        for (int i = 0; i < blocks; ++i) { b.render(o.data(), 256, k, nullptr);if (blocks - i < 60 && i % 6 == 0) { g.ballsy[3] = b.view();Canvas c(1024, 768);drawUI(c, e, st); } }
+        g.ballsy[3] = b.view(); };
+      play(44100 * 7 / 256);liveFrom(g.live[3], y);e.page = Page::GranolaTrack;g.param = BySpeed;shot("ballsy");
+      g.perf = true;g.lifeblood = true;shot("perf");g.perf = false;g.lifeblood = false;
+      g.param = ByBalls;shot("ballsy-balls");e.shift = true;shot("ballsy-walls");e.shift = false;
+      y.at(ByWalls) = 1;k.sides = 9;k.balls = 6;y.at(ByBalls) = 5 / 7.f;
+      g.param = BySpin;play(44100 * 3 / 256);shot("ballsy-circle");
+      e.page = Page::GranolaSettings;g.setting = GsMode;shot("settings-ballsy");
+      e.page = Page::GranolaLfo;g.lfoTab = 1;g.lfoRow = GdSize;shot("ballsy-matrix");
+      y.ballsy = false;y.synth = false;y.playing = false;g.selected = 0;
+    }
+    { // LILLIPUT: the racks, the buses, the selected channel's cells; its RECIPE
+      auto &l = g.track[4];l.lilliput = true;granolaLilDraw(l, 3, 6);l.playing = true;
+      std::vector<uint8_t> mem(lil_size());auto *L = reinterpret_cast<lil_t *>(mem.data());lil_init(L, 1);std::vector<float> o(512);
+      for (int i = 0; i < 44100 * 3 / 256; ++i) lil_render(L, &l.lil, nullptr, 1, o.data(), 256);
+      for (int c = 0; c < LIL_NCH; ++c) { g.lil[4].meter[size_t(c)] = lil_meter(L, c);g.lil[4].alive[size_t(c)] = uint8_t(lil_alive(L, c));g.lil[4].now[size_t(c)] = *lil_now(L, c); }
+      g.lil[4].out = lil_out_meter(L);g.selected = 4;g.lilChannel[4] = 1;g.lilCell = LcLimit;e.page = Page::GranolaTrack;shot("lilliput");
+      g.lilChannel[4] = 6;g.lilCell = LcInput;shot("lilliput-input");
+      g.lilCell = LcLevel;e.action(Action::Right);shot("lilliput-popup");e.notice.clear();
+      granolaLilDraw(l, 41, 24);for (int c = 0; c < LIL_NCH; ++c) { g.lil[4].alive[size_t(c)] = l.lil.ch[c].level > 0;g.lil[4].now[size_t(c)] = l.lil.ch[c]; }shot("lilliput-free");
+      e.page = Page::GranolaSettings;g.setting = GsSample;shot("settings-lilliput");
+      e.page = Page::GranolaLfo;g.lfoTab = 1;g.lfoRow = GdSize;shot("lilliput-matrix");
+      l.lilliput = false;l.playing = false;g.selected = 0;
     }
     e.page = Page::Appliances;e.applianceItem = 5;shot("home");
   }

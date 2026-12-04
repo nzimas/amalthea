@@ -858,6 +858,7 @@ void Editor::applyToSelection(){
   }
 }
 void Editor::leaveAppliance(){
+  if(granola&&granola->perf)granolaPerfEnd(*granola,granolaLifeblood.get());   // (PERF never outlives GRANOLA)
   auto preferences=device;int output=volume,rows=visibleRows;
   auto resets=project.trackReset;auto serial=revision;
   auto noise=entropy;auto studioState=studio;auto harvestState=harvest;auto granolaState=granola;auto granolaNetwork=granolaLifeblood;
@@ -1145,7 +1146,7 @@ void Editor::dispatch(Action a) {
     auto current=recipeFamily(track,slot);auto at=std::find(list.begin(),list.end(),current);
     recipeItem=current.empty()||at==list.end()?0:1+int(at-list.begin());recipeMenu=true;return;
   }
-  // Shift + A: arm / disarm the STUDIO recorder, from any page of TRACKER, FX RACK or LIFEBLOOD.
+  // Shift + A: arm / disarm the STUDIO recorder, from any page of TRACKER, FX RACK, LIFEBLOOD or GRANOLA.
   if(a==Action::ColumnSettings&&shift){
     if(recordSource()>=0){++recordRequests;return;}
   }

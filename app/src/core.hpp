@@ -525,7 +525,7 @@ struct Editor {
   // TAKES audition (from the player): playing, position and length in seconds.
   bool studioPlaying=false;double studioPosition=0,studioLength=0;
   // The appliance a Shift + A records: 0 TRACKER, 1 FX RACK, 2 LIFEBLOOD, 3 USB DIRECT (in STUDIO); -1 none (home).
-  int recordSource()const{return page==Page::Appliances||inHarvest()||granolaMode?-1:inStudio()?3:inFx()?1:inLifeblood()?2:0;}
+  int recordSource()const{return page==Page::Appliances||inHarvest()?-1:granolaMode?4:inStudio()?3:inFx()?1:inLifeblood()?2:0;}   // (StudioSource)
   bool inAppliance()const{return inFx()||inLifeblood()||inStudio()||inHarvest()||granolaMode;}
   // HARVESTER appliance (harvest_editor.cpp): the state survives leaving it, like STUDIO's; the
   // main loop owns the engine, the card and the player (docs/HARVESTER.md).

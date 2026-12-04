@@ -12,6 +12,10 @@
 //                or a new line). B again returns.
 //                MODE (a SAMPLE track): GRAINS or MANGLER, the sample played, cut and broken
 //                (its ten cells replace the cloud's; X held draws a new mangle).
+//   LILLIPUT     (SOURCE's third choice) the no-input mixer: eight channels in the track. SHIFT + UP / DOWN choose
+//                a channel in its rack, SHIFT + LEFT / RIGHT the other rack; UP / DOWN a cell, LEFT / RIGHT change it.
+//                X held: the channel drawn anew; SHIFT + X held: a whole new patch, any recipe. RECIPE (TRACK
+//                SETTINGS): LEFT / RIGHT a patch of the next recipe, ENTER another of the same.
 //   Y            LIFEBLOOD with the six tracks as its inputs; BACK (L2) returns to the track.
 //   FUNC + bottom-middle  the MIXER: LEVEL, MUTE and SOLO per track, as the TRACKER's.
 //   Bottom-middle  SNAPSHOTS (tap loads, hold stores); SHIFT + bottom-middle SESSIONS (tap loads,
@@ -55,6 +59,20 @@ void Editor::granolaAction(Action a) {
     return seed ? seed : 1u;
   };
   auto resynth = [&] { t.name = granolaSynthRecipeName(t.syn); ++t.synthSerial; changed(); };
+  // ---- PERFORMANCE: B held (on the track, its settings or the LFOs). On: everything may be changed, for
+  // now. Off: the machine returns to how it was when PERF began; the tracks keep playing (or not).
+  if (a == Action::LockParams) {
+    if (page != Page::GranolaTrack && page != Page::GranolaSettings && page != Page::GranolaLfo) return;
+    if (!g.perf) { granolaPerfStart(g, granolaLifeblood.get()); plain("PERFORMANCE ON", 1000); }
+    else {
+      granolaPerfEnd(g, granolaLifeblood.get());
+      if (granolaLifeblood) { granolaLifeblood->network.generation = ++lbGeneration; if (!granolaLifeblood->network.live(lbVertex)) lbVertex = LifebloodOut; }
+      g.lfoEdit = false; g.mixerEdit = false;
+      plain("PERFORMANCE OFF", 1000);
+    }
+    revision++;
+    return;
+  }
   auto toTrack = [&] {
     if (page == Page::GranolaPicker && !g.auditionPath.empty()) { g.auditionPath.clear(); ++g.audition; }
     page = Page::GranolaTrack;
@@ -187,10 +205,27 @@ void Editor::granolaAction(Action a) {
       else g.auditionPath.clear();
       ++g.audition;
     };
-    if (a == Action::Cancel || a == Action::TrackSettings) { if (!g.auditionPath.empty()) { g.auditionPath.clear(); ++g.audition; } page = Page::GranolaSettings; return; }
+    auto silence = [&] { if (!g.auditionPath.empty()) { g.auditionPath.clear(); ++g.audition; } };
     const int shelves = int(g.shelves.size());
+    // BACK from a folder's samples: its group's folders; from the folders (or B anywhere): TRACK SETTINGS.
+    if (a == Action::Cancel && !g.pickFolder && shelves) { silence(); g.pickFolder = true; revision++; return; }
+    if (a == Action::Cancel || a == Action::TrackSettings) { silence(); page = Page::GranolaSettings; return; }
     if (!shelves) return;
-    if (a == Action::Left || a == Action::Right) {
+    g.shelf = std::clamp(g.shelf, 0, shelves - 1);
+    if (g.pickFolder) {
+      // The folders: LEFT / RIGHT the group (MUSIC, VOICES ...), UP / DOWN its folders, ENTER opens one.
+      const auto groups = granolaShelfGroups(g.shelves);
+      int gi = 0;while (gi + 1 < int(groups.size()) && groups[size_t(gi + 1)].second <= g.shelf) ++gi;
+      const int first = groups[size_t(gi)].second, end = gi + 1 < int(groups.size()) ? groups[size_t(gi + 1)].second : shelves;
+      if (a == Action::Left || a == Action::Right) {
+        const int n = int(groups.size());gi = (gi + (a == Action::Right ? 1 : n - 1)) % n;
+        g.shelf = groups[size_t(gi)].second; revision++; return;
+      }
+      if (a == Action::Up || a == Action::Down) { g.shelf = std::clamp(g.shelf + (a == Action::Down ? 1 : -1) * (shift ? 5 : 1), first, end - 1); revision++; return; }
+      if (a == Action::Enter && !g.shelves[size_t(g.shelf)].entries.empty()) { g.pickFolder = false; g.entry = 0; audition(); return; }
+      return;
+    }
+    if (a == Action::Left || a == Action::Right) {   // the folder before or after
       g.shelf = (g.shelf + (a == Action::Right ? 1 : shelves - 1)) % shelves; g.entry = 0; audition(); return;
     }
     const int n = int(g.shelves[size_t(g.shelf)].entries.size());
@@ -265,6 +300,13 @@ void Editor::granolaAction(Action a) {
     plain("NEW SYNTH", 900);
     return;
   }
+  // ---- SHIFT + X held on a LILLIPUT track: a whole new patch, from any recipe
+  if (a == Action::RandomizeColumn && shift && t.lilliput && (page == Page::GranolaTrack || page == Page::GranolaSettings)) {
+    granolaLilDraw(t, fresh(0x2545f491u), -1);
+    changed();
+    say("LILLIPUT", t.name);
+    return;
+  }
   // ---- TRACK SETTINGS (B)
   if (a == Action::TrackSettings) {
     if (page == Page::GranolaSettings) toTrack(); else { page = Page::GranolaSettings; }
@@ -280,11 +322,20 @@ void Editor::granolaAction(Action a) {
       return;
     }
     if (std::find(rows.begin(), rows.begin() + count, g.setting) == rows.begin() + count) return;   // a row this track does not show
+    if (g.setting == GsMode && t.synth) {   // a SYNTH track: GRAINS or BALLSY (a box never drawn is drawn now)
+      if (a != Action::Left && a != Action::Right && a != Action::Enter) return;
+      t.ballsy = !t.ballsy;
+      if (t.ballsy && !t.ballsySeed) { uint32_t seed = fresh(0x165667b1u); granolaRandomizeBallsy(t, seed); }
+      g.param = granolaCellParam(granolaCellOf(g.param), t.play());
+      changed();
+      say("MODE", t.ballsy ? "BALLSY" : "GRAINS");
+      return;
+    }
     if (g.setting == GsMode) {   // GRAINS or MANGLER (a mangle never drawn is drawn now)
-      if (t.synth || (a != Action::Left && a != Action::Right && a != Action::Enter)) return;
+      if (a != Action::Left && a != Action::Right && a != Action::Enter) return;
       t.mangler = !t.mangler;
       if (t.mangler && !t.mangleSeed) { uint32_t seed = fresh(0x27d4eb2fu); granolaRandomizeMangler(t, seed); g.heads[size_t(g.selected)]++; }
-      g.param = granolaCellParam(granolaCellOf(g.param), t.mangling());
+      g.param = granolaCellParam(granolaCellOf(g.param), t.play());
       changed();
       say("MODE", t.mangler ? "MANGLER" : "GRAINS");
       return;
@@ -296,10 +347,17 @@ void Editor::granolaAction(Action a) {
       say(granolaSynthEngineName(t.syn.engine), granolaSynthRecipeName(t.syn));
       return;
     }
-    if (g.setting == GsSource) {   // SAMPLE or SYNTH (a SYNTH never drawn is drawn now)
+    if (g.setting == GsSource) {   // SAMPLE, SYNTH or LILLIPUT (a SYNTH or a LILLIPUT never drawn is drawn now)
       if (a != Action::Left && a != Action::Right && a != Action::Enter) return;
-      t.synth = !t.synth;
-      if (t.synth) {
+      const int to = ((t.lilliput ? 2 : t.synth ? 1 : 0) + (a == Action::Left ? 2 : 1)) % 3;
+      t.synth = to == 1;
+      t.lilliput = to == 2;
+      if (t.lilliput) {
+        if (!t.lilSeed) { granolaLilDraw(t, fresh(0x2545f491u), -1); t.width = .5f; }
+        else t.name = lil_family_name(t.lil.family);
+        t.steps.clear(); t.stepTicks = 0;
+        changed();
+      } else if (t.synth) {
         if (!t.syn.seed) { granolaDrawSynthSound(t.syn, -1, fresh(2654435761u)); granolaDrawSynthLine(t.syn, fresh(40503u)); }
         resynth();
       } else {
@@ -308,7 +366,16 @@ void Editor::granolaAction(Action a) {
         t.steps.clear(); t.stepTicks = 0;
         changed();
       }
-      say("SOURCE", t.synth ? "SYNTH" : "SAMPLE");
+      say("SOURCE", t.lilliput ? "LILLIPUT" : t.synth ? "SYNTH" : "SAMPLE");
+      return;
+    }
+    if (g.setting == GsSample && t.lilliput) {   // RECIPE: LEFT / RIGHT a patch of the next one, ENTER another of the same
+      const int n = lil_families(), fam = std::clamp(int(t.lil.family), 0, n - 1);
+      if (a == Action::Left || a == Action::Right) granolaLilDraw(t, fresh(0x2545f491u), (fam + (a == Action::Right ? 1 : n - 1)) % n);
+      else if (a == Action::Enter) granolaLilDraw(t, fresh(0x2545f491u), fam);
+      else return;
+      changed();
+      say("RECIPE", t.name);
       return;
     }
     if (g.setting == GsSample && t.synth) {   // the recipe: LEFT / RIGHT another, ENTER the same one drawn again
@@ -322,10 +389,11 @@ void Editor::granolaAction(Action a) {
     if (g.setting == GsSample) {
       if (a == Action::Enter || a == Action::Right) {
         page = Page::GranolaPicker; ++g.browse;
-        // Start on the shelf and entry of the track's own sample when it has one.
+        // Start in the folder of the track's own sample, on it, when it has one; else on the folders.
+        g.pickFolder = true;
         for (int s = 0; s < int(g.shelves.size()); ++s)
           for (int e = 0; e < int(g.shelves[size_t(s)].entries.size()); ++e)
-            if (g.shelves[size_t(s)].entries[size_t(e)].path == t.path) { g.shelf = s; g.entry = e; }
+            if (g.shelves[size_t(s)].entries[size_t(e)].path == t.path) { g.shelf = s; g.entry = e; g.pickFolder = false; }
         g.auditionPath.clear(); ++g.audition;
       }
       return;
@@ -354,20 +422,44 @@ void Editor::granolaAction(Action a) {
     changed();
     return;
   }
+  // ---- the TRACK page of a LILLIPUT track: the racks (SHIFT + the cross), the selected channel's cells
+  if (t.lilliput) {
+    auto &ch = g.lilChannel[size_t(g.selected)];
+    const int rack = ch / 4, row = ch % 4;
+    auto chosen = [&] { say("CHANNEL " + std::to_string(ch + 1), lil_src_name(t.lil.ch[ch].src) + std::string(" IN")); revision++; };
+    if (a == Action::RandomizeColumn) {   // X held: the selected channel drawn anew
+      granolaLilDrawChannel(t, ch, fresh(0x68e31da4u));
+      changed();
+      say("CHANNEL " + std::to_string(ch + 1), "NEW");
+      return;
+    }
+    if (shift && (a == Action::Up || a == Action::Down)) { ch = uint8_t(rack * 4 + std::clamp(row + (a == Action::Down ? 1 : -1), 0, 3)); chosen(); return; }
+    if (shift && (a == Action::Left || a == Action::Right)) { ch = uint8_t((a == Action::Right ? 4 : 0) + row); chosen(); return; }
+    if (a == Action::Up || a == Action::Down) { g.lilCell = (g.lilCell + (a == Action::Down ? 1 : GranolaLilCells - 1)) % GranolaLilCells; revision++; return; }
+    if (a == Action::Left || a == Action::Right) {
+      auto &p = t.lil.ch[ch];
+      granolaLilCellStep(p, g.lilCell, a == Action::Right ? 1 : -1, ch);
+      changed();
+      say(std::string(granolaLilCellName(g.lilCell)) + " " + std::to_string(ch + 1), granolaLilCellValue(p, g.lilCell));
+      g.shown = GranolaLilShown; g.shownSerial = noticeSerial;
+    }
+    return;
+  }
   // ---- the TRACK page
-  const bool mangling = t.mangling();
+  const bool mangling = t.mangling(), bouncing = t.bouncing();
+  const int play = t.play();
   if (a == Action::RandomizeColumn) {   // X held
     uint32_t seed = project.seed ^ uint32_t(g.revision * 0x9e3779b9u) ^ uint32_t(g.selected * 7919);
     if (entropy) seed ^= randomNext(entropy);
     if (!seed) seed = 1;
-    if (mangling) granolaRandomizeMangler(t, seed); else granolaRandomize(t, seed);
-    g.heads[size_t(g.selected)]++;   // the playhead (MANGLER: the loop) jumps to the new POSITION
-    changed(); plain(mangling ? "NEW MANGLE" : "NEW CLOUD", 900);
+    if (bouncing) granolaRandomizeBallsy(t, seed); else if (mangling) granolaRandomizeMangler(t, seed); else granolaRandomize(t, seed);
+    g.heads[size_t(g.selected)]++;   // the playhead (MANGLER: the loop) jumps to the new POSITION; the balls are thrown again
+    changed(); plain(bouncing ? "NEW BALLS" : mangling ? "NEW MANGLE" : "NEW CLOUD", 900);
     return;
   }
   // The cell keeps its place across tracks of either mode; its parameter is this mode's.
   const int cell = granolaCellOf(g.param);
-  g.param = granolaCellParam(cell, mangling);
+  g.param = granolaCellParam(cell, play);
   // SHIFT + UP / DOWN: the track an octave up or down (whatever it plays), shown large for a moment.
   if (shift && (a == Action::Up || a == Action::Down)) {
     const int to = std::clamp(t.octave + (a == Action::Up ? 1 : -1), -GranolaOctaves, GranolaOctaves);
@@ -377,11 +469,11 @@ void Editor::granolaAction(Action a) {
     g.shown = GranolaOctaveCell; g.shownSerial = noticeSerial;
     return;
   }
-  if (a == Action::Up) { g.param = granolaCellParam((cell + GranolaCells - 1) % GranolaCells, mangling); revision++; return; }
-  if (a == Action::Down) { g.param = granolaCellParam((cell + 1) % GranolaCells, mangling); revision++; return; }
+  if (a == Action::Up) { g.param = granolaCellParam((cell + GranolaCells - 1) % GranolaCells, play); revision++; return; }
+  if (a == Action::Down) { g.param = granolaCellParam((cell + 1) % GranolaCells, play); revision++; return; }
   if (a == Action::Left || a == Action::Right) {
     const int dir = a == Action::Right ? 1 : -1;
-    const int edited = granolaShifted(g.param, shift, mangling);
+    const int edited = granolaShifted(g.param, shift, play);
     auto show = [&](int p, const std::string &name, const std::string &value) { say(name, value); g.shown = p; g.shownSerial = noticeSerial; };
     if (edited == GranolaWidthCell) {   // SHIFT on SPRAY: the cloud's stereo WIDTH
       t.width = std::clamp(std::round((t.width + dir * .02f) * 50) / 50, 0.f, 1.f);
@@ -403,6 +495,21 @@ void Editor::granolaAction(Action a) {
       v = .5f + float(s) * granolaPitchStep;
       changed();
       show(GPitch, "PITCH", granolaParamValue(GPitch, v));
+      return;
+    }
+    if (granolaIsBallsy(edited)) {
+      auto &v = t.at(edited);
+      auto steps = [&](float count, int many) { v = std::clamp(std::round(v * count) + float(dir * (coarse ? many : 1)), 0.f, count) / count; };
+      if (edited == ByBalls) steps(BallsyMaxBalls - 1, 3);
+      else if (edited == ByWalls) steps(BallsyWallShapes - 1, 2);
+      else if (edited == ByEchoTime) steps(BallsyEchoTimes - 1, 3);
+      else if (edited == ByRange) steps(BallsyRanges - 1, 1);
+      else {
+        v = std::clamp(std::round((v + float(dir) * (coarse ? .1f : .01f)) * 1000) / 1000, 0.f, 1.f);
+        if (edited == BySpin && std::fabs(v - .5f) < .004f) v = .5f;
+      }
+      changed();
+      show(edited, granolaParamName(edited), granolaParamValue(edited, v));
       return;
     }
     if (granolaIsMangler(edited)) {

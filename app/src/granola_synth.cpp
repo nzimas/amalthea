@@ -107,7 +107,8 @@ void granolaSetSynthEngine(GranolaSynth &s, int engine) {
 }
 
 // ---- the render: the line at its recipe's tempo, in the key, played by the hybrid
-std::shared_ptr<GranolaSample> granolaRenderSynth(const GranolaSynth &s, int root, int scale, std::vector<GranolaNote> &steps, int &ticks) {
+int granolaSynthOctave(const GranolaSynth &s) { return octaveOf(s); }
+std::shared_ptr<GranolaSample> granolaRenderSynth(const GranolaSynth &s, int root, int scale, std::vector<GranolaNote> &steps, int &ticks, float *level) {
   steps = granolaLine(s.line, s.lineSeed, scaleMask(scale), ticks, granolaSynthStyle(s));
   const double perTick = GranolaRate * 60.0 / (granolaSynthTempo(s) * double(GranolaTicksPerBeat));
   const int frames = std::max(1, int(std::lround(ticks * perTick))), tail = GranolaRate * 4;
@@ -129,6 +130,7 @@ std::shared_ptr<GranolaSample> granolaRenderSynth(const GranolaSynth &s, int roo
   float peak = 0;
   for (float v : stereo) peak = std::max(peak, std::fabs(v));
   const float gain = peak > 1e-6f ? .89f / peak : 1.f;
+  if (level) *level = gain;
   for (float &v : stereo) v *= gain;
   auto sample = granolaFromFrames(stereo, GranolaRate, granolaSynthRecipeName(s));
   sample->path.clear();

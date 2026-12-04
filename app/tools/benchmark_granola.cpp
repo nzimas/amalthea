@@ -2,12 +2,14 @@
 // LFOs on all, then six MANGLER tracks at their heaviest, rendered in 256-frame blocks. Prints the mean and worst block against the 5.8 ms
 // deadline. Run on the Brick: benchmark_granola [seconds]
 #include "granola.hpp"
+#include "granola_ballsy.hpp"
 #include "granola_dsp.hpp"
 #include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <algorithm>
+#include <string>
 #include <vector>
 #ifdef __linux__
 #include <pthread.h>
@@ -64,5 +66,37 @@ int main(int argc, char **argv) {
   }
   m.submit(st, samples);
   measure(m, "mangler");
+  // BALLSY's worst case on every track: eight fast balls, every hit a chord with its echoes, each track's SYNTH
+  // played live (each engine across all six tracks, then the six together).
+  for (int engine = -1; engine < GranolaSynthEngines; ++engine) {
+    GranolaAudio b;b.activate(true);
+    std::array<std::shared_ptr<GranolaInstrument>, GranolaTracks> inst{};
+    for (int k = 0; k < GranolaTracks; ++k) {
+      auto &t = st.track[size_t(k)];t.mangler = false;t.synth = true;t.ballsy = true;t.ballsySeed = uint32_t(k + 1);
+      granolaSetSynthEngine(t.syn, engine < 0 ? k % GranolaSynthEngines : engine);granolaDrawSynthSound(t.syn, k, uint32_t(k + 7));
+      t.at(ByBalls) = 1;t.at(BySpeed) = .85f;t.at(ByEcho) = 1;t.at(ByHarmony) = 1;t.at(ByScatter) = .3f;t.at(ByChaos) = .5f;t.at(ByLength) = .7f;
+      std::vector<GranolaNote> steps;int ticks = 0;float level = 1;
+      samples[size_t(k)] = granolaRenderSynth(t.syn, st.root, st.scale, steps, ticks, &level);
+      inst[size_t(k)] = GranolaInstrument::make(t.syn, st.root, level);
+    }
+    b.submit(st, samples, inst);
+    measure(b, engine < 0 ? "ballsy (six engines)" : (std::string("ballsy ") + granolaSynthEngineName(engine)).c_str());
+  }
+  // LILLIPUT on every track: drawn patches with LFOs on the macros, then the heaviest one can be: all eight channels
+  // sounding, every slot a six-band RESONATOR, the output's a DIFFUSER.
+  for (int heavy = 0; heavy < 2; ++heavy) {
+    GranolaAudio l;l.activate(true);
+    for (int k = 0; k < GranolaTracks; ++k) {
+      auto &t = st.track[size_t(k)];t.synth = false;t.ballsy = false;t.lilliput = true;
+      granolaLilDraw(t, uint32_t(100 + k), heavy ? 24 : k * 4);granolaRandomizeLfos(t, seed);
+      if (heavy) {
+        for (int c = 0; c < LIL_NCH; ++c) { auto &q = t.lil.ch[c];if (!q.level) q.level = 500;q.send1 = 600;q.noise = 500; }
+        for (int s2 = 0; s2 < LIL_NSLOT; ++s2) { auto &sl = t.lil.slot[s2];sl.fx = 7;sl.p1 = int16_t(s2 * 3);sl.p2 = 0;sl.in = s2 == LIL_SLOT_OUT ? LIL_FI_INS : LIL_FI_INS;sl.pres = 800;sl.bypass = 0; }
+        t.lil.slot[LIL_SLOT_OUT].fx = 13;
+      }
+    }
+    l.submit(st, {}, {});
+    measure(l, heavy ? "lilliput (heaviest)" : "lilliput");
+  }
   return 0;
 }

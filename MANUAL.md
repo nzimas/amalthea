@@ -653,15 +653,19 @@ bar; SHAPE's also draws the grain's envelope as it morphs.
   - **The die** (top right, Up from the first row, then Enter; or hold X) rolls both tabs at once.
   A bar an LFO moves has a bright marker riding on it.
 - **B:** TRACK SETTINGS, in four tabs. **Shift + F1 / F2** move between them; F1 / F2 alone still choose the track.
-  - **SOURCE:** SOURCE (SAMPLE or SYNTH, below), ENGINE (SYNTH tracks), SAMPLE (or SYNTH), MODE (GRAINS or MANGLER, below; SAMPLE tracks only), MIN LOOP (MANGLER).
+  - **SOURCE:** SOURCE (SAMPLE, SYNTH or LILLIPUT, below), ENGINE (SYNTH tracks), SAMPLE (or SYNTH, or RECIPE), MODE (GRAINS or MANGLER on a SAMPLE track, GRAINS or BALLSY on a SYNTH track, below), MIN LOOP (MANGLER).
   - **TONE:** TUNE (semitones), FINE (cents), RING (the strings' decay), FILTER (OFF, LOW PASS, HIGH PASS, BAND PASS, NOTCH) with its CUTOFF and RESONANCE.
   - **MIX:** PAN, WIDTH, and the DELAY and REVERB sends.
   - **FADE:** FADE IN and FADE OUT (below).
 
-  Enter on SAMPLE opens the picker: left / right change folder, up / down move through the samples, each heard
-  as soon as the cursor rests on it; Enter keeps it. Any folder of WAV files under `AMALTHEA/SAMPLES` on the card
-  is a folder here, HARVESTER's characters and topics included. A sample keeps its first 40 s.
+  Enter on SAMPLE opens the picker, in two levels. First the folders: the top folders under `AMALTHEA/SAMPLES`
+  (MUSIC, VOICES, any of your own) are tabs, left / right, and under each its folders (the HARVESTER's characters
+  and topics) with how many samples each holds; Enter opens one. Then its samples: up / down move through them,
+  each heard as soon as the cursor rests on it; left / right go to the next folder; Enter keeps the sample, Back
+  returns to the folders. A track with a sample opens the picker on it. A sample keeps its first 40 s.
 - **Y:** LIFEBLOOD over the six tracks, as a plug-in (below).
+- **Hold B:** PERFORMANCE (below).
+- **Shift + A:** the STUDIO recorder (below).
 
 ### SYNTH
 
@@ -731,6 +735,81 @@ cells show what plays. Each track has its own.
 There is no tape in it: every change of pitch is sudden, never a slide. BODY, TONE and RING belong to the cloud and
 do nothing here; the filter, the sends, TUNE and FINE apply. On the LFO page, the first nine destinations become
 MANGLER's (POSITION to ECHO TIME). Snapshots and sessions keep the mangle.
+
+### BALLSY
+
+Set a SYNTH track's MODE to BALLSY and the melody is no longer drawn and granulated: balls fly in a box whose walls
+are the session's key, and every hit plays the track's synth live, with its engine and recipe. The box is a
+triangle to an octagon, or a circle, and can turn. The balls fall, bounce, knock into each other and wander; a hit
+is as loud as it was hard. The track page draws the turning box, each wall lit as its note sounds, the balls with
+their trails, and the notes flowing out to the right.
+
+| Parameter | What it does |
+| --- | --- |
+| BALLS (WALLS with Shift) | 1 to 8 balls; the box's shape |
+| SPEED | How fast the balls fly |
+| GRAVITY (BOUNCE with Shift) | A pull down that bends their paths; how much speed a bounce keeps |
+| SPIN | The box turning, either way |
+| CHAOS | Each ball's pace and heading wander; at 0 the box plays loops |
+| LENGTH | Each note's length, 40 ms to 4 s |
+| ECHO (ECHO TIME with Shift) | Repeats, each softer and a step further along the key |
+| HARMONY | The chance a hit is a strummed chord of the key |
+| SCATTER (RANGE with Shift) | The chance a note is thrown a step or an octave off its wall; how many octaves the walls span |
+| LEVEL (PAN with Shift) | As for the cloud |
+
+<img src="assets/screens/granola-ballsy.png" width="1024" height="768" alt="BALLSY: balls in a turning box whose walls are lit by note" loading="lazy">
+
+Hold X for a new box and throw the balls again. Every note stays in the key. On the LFO page the first nine
+destinations become BALLSY's. Stop lets the notes ring out and fade.
+
+### LILLIPUT
+
+Set a track's SOURCE to LILLIPUT and it becomes a no-input mixer with eight channels: Lilliput, the FM-1 firmware
+after Igor Vasiliev's NoInputMixer. Nothing goes in. Each channel's output is wired back into an input (its own,
+another channel's, or a bus), and the loops sing, scream, beat and click through tubes, op-amps, filters and
+brickwall limiters, with an effect rack of 23 effects.
+
+The track page is the mixer: channels 1 to 4 on the left, 5 to 8 on the right, each a module with its number,
+meter and input. Between the racks is a patch bay of the buses (MIX L, MIX R, SEND 1, SEND 2, RTN 1, RTN 2), and each
+channel's input is a lead: into a jack, looped back into itself, or to another channel. Leads glow as their
+channel sounds.
+
+<img src="assets/screens/granola-lilliput.png" width="1024" height="768" alt="LILLIPUT: two racks of channel modules with a patch bay of the buses between them" loading="lazy">
+
+**Shift + the cross** chooses a channel (up / down within its rack, left / right the other rack). Up / down choose
+one of its ten cells, left / right change it:
+
+| Parameter | What it does |
+| --- | --- |
+| INPUT | What the channel hears: PRE or POST (itself), MIX L, MIX R, SEND 1, SEND 2, RET 1, RET 2, NONE, or another channel |
+| GAIN | The preamp, 0 to +48 dB: how hard the loop is driven |
+| LIMIT | The limiter's look-ahead: the loop's delay, and so its pitch |
+| FREQ | The middle filter's frequency |
+| MID | The middle filter's boost or cut, or its width |
+| PROTECT | The overload protection: low, it trips and cuts the loop into bursts |
+| SEND 1, SEND 2 | Into the send buses and the effects |
+| LEVEL | The fader; past where its loop starts to sing, it changes the whole web |
+| PAN | Where it sits in the mix, and so what the MIX-fed channels hear |
+
+**Hold X** draws the selected channel anew; **Shift + hold X** draws a whole patch from any of 25 recipes (DRONE,
+WHISTLE, SIREN, GEIGER, SWARM, BEATING, CHOIR, ENGINE, INSECTS, SONAR and more). TRACK SETTINGS' RECIPE row steps
+through them: left / right the next or previous recipe, Enter another of the same. A new patch is played into for
+its first seconds, so silent loops wake and every patch comes out about as loud. On the LFO page the first nine
+destinations move every channel at once. Snapshots and sessions keep the patch.
+
+### PERFORMANCE (hold B)
+
+Hold B on the track page, in TRACK SETTINGS or on the LFO page and PERF appears beside LB. Now change anything:
+values, LFOs, hold X, MODE, the mixer, octaves, the key, the effects, LIFEBLOOD, even recall a snapshot. Hold B
+again and everything returns to how it was when PERF began, while what plays keeps playing, with no jumps. A
+snapshot stored during PERF keeps what you hear; a session saved during PERF saves the state before it. Leaving
+GRANOLA ends PERF.
+
+### Recording (Shift + A)
+
+As in the Tracker: Shift + A arms the STUDIO recorder. A take starts when a track starts playing and keeps its tail
+after the last one stops. Takes go into the loaded STUDIO session or RECORDINGS, as the mix you hear and, with
+MIX + STEMS, a stem per track.
 
 ### Key
 

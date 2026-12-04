@@ -12,7 +12,7 @@ Calibrating the profiler's family targets against reference tracks is still to d
 
 - **Route A: recording happens where the music is.** The recorder runs underneath every
   appliance, inside the shared audio thread. The user arms it from Tracker,
-  FX RACK or LIFEBLOOD with **Shift + short A** and never has to leave the appliance.
+  FX RACK, LIFEBLOOD or GRANOLA with **Shift + short A** and never has to leave the appliance.
   STUDIO is where takes are mixed, profiled, mastered and exported.
 - **Raw takes.** Takes are always recorded live and stored unprocessed. Compression, EQ
   and limiting belong to the mastering stage only, never to the recording.
@@ -28,7 +28,7 @@ Calibrating the profiler's family targets against reference tracks is still to d
 
 ## Recording (Route A)
 
-1. In Tracker, FX RACK or LIFEBLOOD, Shift + short A arms the recorder. A red frame
+1. In Tracker, FX RACK, LIFEBLOOD or GRANOLA, Shift + short A arms the recorder. A red frame
    surrounds the screen (dim while armed, solid while a take runs), with a pill at the
    bottom centre: ARMED, REC and the take's time, or TAIL. Shift + A again disarms it, and
    a take in progress ends at once (the file is kept).
@@ -49,6 +49,8 @@ The transport each appliance records by:
 - **LIFEBLOOD:** Play is its bypass, so it has no transport of its own. It follows the FM1's
   MIDI transport while the FM1 sends clock; without clock, arming starts the take at once
   and Shift + A ends it.
+- **GRANOLA:** each track has its own Play, so the take starts when the first track starts
+  (or at once if one already plays) and its tail begins when the last one stops.
 
 **USB DIRECT** records an external USB audio device with no appliance in front of it.
 In STUDIO, Shift + A arms it. The FX engine then runs as a plain pass-through (no effects,
@@ -66,6 +68,7 @@ DRIVE is on.
 | Tracker | Master output, as heard | Each track holding notes, after its own track effects and before master FX (silent while muted) |
 | FX RACK | Rack output | 6 channels, after the inserts |
 | LIFEBLOOD | Network output | IN (dry) and OUT, each stereo |
+| GRANOLA | Its output, as heard (with LIFEBLOOD over the tracks when it is on) | Each track with a sample or a synth sound, after its fades, filter and pan and before LIFEBLOOD and the master DELAY, REVERB and COMP |
 | USB DIRECT | Sum of the device channels | Each channel the device advertises (Bigorna: 6; JIANT: 8) |
 
 ### Real-time cost
@@ -114,7 +117,7 @@ AMALTHEA/STUDIO/<session>/<take>/profile.txt         (human-readable measurement
 
 | Control | Action |
 | --- | --- |
-| Shift + short A (Tracker, FX RACK, LIFEBLOOD; STUDIO with USB DIRECT) | Arm / disarm recording |
+| Shift + short A (Tracker, FX RACK, LIFEBLOOD, GRANOLA; STUDIO with USB DIRECT) | Arm / disarm recording |
 | Bottom-middle, short press | STUDIO sessions and their settings, in the Tracker/LIFEBLOOD bank style |
 | Bottom-middle in the bank | Tap loads the selected slot; a 0.8 s hold saves into it |
 | Enter in the bank | Session settings: RECORD (MIX ONLY / MIX + STEMS), LOAD, SAVE |
@@ -126,7 +129,8 @@ Open points:
 
 - **LIFEBLOOD.** Shift + A used to open LIFEBLOOD's session settings. It now arms the
   recorder; the settings open with Enter in the LIFEBLOOD session bank, as before.
-  In Tracker, Shift + A used to do the same as A, so taking it cost nothing.
+  In Tracker, Shift + A used to do the same as A, so taking it cost nothing. The same holds
+  in GRANOLA (build 117): Shift + A opened the LFO page, as A alone still does.
 
 ### Sessions and the card (phase 1)
 
@@ -137,7 +141,7 @@ Open points:
   refused, so nothing is overwritten or orphaned. Saving the loaded session over itself
   rewrites its settings.
 - The STUDIO session in use survives leaving and re-entering appliances, so Tracker,
-  FX RACK and LIFEBLOOD record into it. A restart begins with RECORDINGS; nothing is
+  FX RACK, LIFEBLOOD and GRANOLA record into it. A restart begins with RECORDINGS; nothing is
   recalled.
 - The card is mounted (vfat, then exFAT; `noatime,nodev,nosuid`) the first time STUDIO
   opens or a recorder is armed. Every take is fsync'd when it ends, and WAV sizes are

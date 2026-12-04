@@ -8,6 +8,7 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include "lilliput.h"
 namespace amalthea {
 
 constexpr int GranolaTracks = 6;
@@ -21,9 +22,32 @@ enum GranolaParam : int { GPosition, GScan, GSize, GDensity, GSpray, GShape, GHa
 // MANGLER (a SAMPLE track's other play mode, docs/GRANOLA.md): the sample cut, looped, turned and
 // broken instead of granulated. Its parameters are numbered after the cloud's (one numbering for both,
 // so a cell, a popup and an LFO destination can name either); PITCH and LEVEL are shared.
-enum ManglerParam : int { MgPosition = GranolaParams, MgTravel, MgLength, MgSplice, MgGlitch, MgDirection, MgCrush, MgEcho, MgEchoTime, MgVoices, GranolaAllParams };
-constexpr int ManglerParams = GranolaAllParams - GranolaParams;
-constexpr bool granolaIsMangler(int p) { return p >= MgPosition && p < GranolaAllParams; }
+enum ManglerParam : int { MgPosition = GranolaParams, MgTravel, MgLength, MgSplice, MgGlitch, MgDirection, MgCrush, MgEcho, MgEchoTime, MgVoices, ManglerEnd };
+constexpr int ManglerParams = int(ManglerEnd) - int(GranolaParams);
+constexpr bool granolaIsMangler(int p) { return p >= MgPosition && p < ManglerEnd; }
+// BALLSY (a SYNTH track's other play mode, docs/GRANOLA.md): a physics sequencer. Balls fly in a box whose
+// walls are the key's notes; each hit plays the track's SYNTH live, through ECHO, HARMONY and SCATTER. The
+// first nine are what an LFO may move (the MOD MATRIX's first nine on a BALLSY track); the rest are stepped.
+enum BallsyParam : int { BySpeed = ManglerEnd, ByGravity, BySpin, ByChaos, ByLength, ByEcho, ByHarmony, ByScatter, ByBounce,
+                         ByBalls, ByWalls, ByEchoTime, ByRange, GranolaAllParams };
+constexpr int BallsyParams = int(GranolaAllParams) - int(ManglerEnd);
+constexpr bool granolaIsBallsy(int p) { return p >= BySpeed && p < GranolaAllParams; }
+// A track's play mode: the cloud, MANGLER (a SAMPLE track's), BALLSY (a SYNTH track's) or LILLIPUT (its own SOURCE). (A bool `mangler`
+// passed where a mode is asked for reads as GRAINS or MANGLER.)
+enum GranolaPlay : int { PlayGrains, PlayMangler, PlayBallsy, PlayLilliput };
+constexpr int BallsyMaxBalls = 8, BallsyWallShapes = 7, BallsyRanges = 4;   // WALLS: 3 .. 8 sides, then a circle
+constexpr int granolaBallsyBalls(float v) { return 1 + int(v * (BallsyMaxBalls - 1) + .5f); }
+constexpr int granolaBallsySides(float v) { return 3 + int(v * (BallsyWallShapes - 1) + .5f); }   // 9: the circle
+constexpr int granolaBallsyRange(float v) { return 1 + int(v * (BallsyRanges - 1) + .5f); }        // octaves
+constexpr int BallsyEchoTimes = 10;   // ECHO TIME: 1/16 .. 1 bar at the recipe's tempo
+int granolaBallsyEchoStep(float v);
+const char *granolaBallsyEchoName(int step);
+double granolaBallsyEchoBeats(int step);
+float granolaBallsySpeed(float v);     // boxes a second (the box: its circumradius 1)
+float granolaBallsyGravity(float v);   // boxes a second, squared
+float granolaBallsySpin(float v);      // turns a second, either way (0 at the centre)
+float granolaBallsyBounce(float v);    // what a hit keeps of the ball's speed across the wall: 0.4 .. 1
+float granolaBallsyLength(float v);    // a hit's note, seconds
 enum ManglerDirection : int { MdForward, MdReverse, MdPingPong, MdScatter, ManglerDirections };
 constexpr int granolaMangleDirection(float v) { return v < .167f ? MdForward : v < .5f ? MdReverse : v < .833f ? MdPingPong : MdScatter; }
 constexpr int granolaMangleVoices(float v) { return v < .25f ? 1 : v < .75f ? 2 : 3; }
@@ -34,20 +58,25 @@ float granolaMangleEchoSeconds(float v);     // 20 ms .. 2 s, in steps
 constexpr int GranolaCells = 10, GranolaPanCell = -1, GranolaWidthCell = -3;
 // OCTAVE (SHIFT + UP / DOWN on the track page, any mode): the whole track an octave up or down, at once.
 constexpr int GranolaOctaveCell = -4, GranolaOctaves = 3;   // (the popup's) and the reach, -3 .. +3
-constexpr int granolaCellParam(int cell, bool mangler = false) {
+constexpr int granolaCellParam(int cell, int play = PlayGrains) {
   constexpr int order[GranolaCells] = {GPosition, GScan, GSize, GDensity, GSpray, GShape, GHarmony, GBody, GPitch, GLevel};
   constexpr int mangle[GranolaCells] = {MgPosition, MgTravel, MgLength, MgSplice, MgGlitch, MgDirection, MgCrush, MgEcho, GPitch, GLevel};
-  return cell >= 0 && cell < GranolaCells ? (mangler ? mangle[cell] : order[cell]) : (mangler ? int(MgPosition) : int(GPosition));
+  // BALLSY: the box above (BALLS, SPEED, GRAVITY, SPIN, CHAOS), the notes below (LENGTH, ECHO, HARMONY, SCATTER, LEVEL)
+  constexpr int balls[GranolaCells] = {ByBalls, BySpeed, ByGravity, BySpin, ByChaos, ByLength, ByEcho, ByHarmony, ByScatter, GLevel};
+  if (cell < 0 || cell >= GranolaCells) cell = 0;
+  return play == PlayBallsy ? balls[cell] : play == PlayMangler ? mangle[cell] : order[cell];
 }
-// The cell a parameter sits in (in either mode's order: a track of the other mode keeps the place).
+// The cell a parameter sits in (in any mode's order: a track of another mode keeps the place).
 constexpr int granolaCellOf(int param) {
-  for (int k = 0; k < GranolaCells; ++k) if (granolaCellParam(k) == param || granolaCellParam(k, true) == param) return k;
+  for (int k = 0; k < GranolaCells; ++k)
+    if (granolaCellParam(k) == param || granolaCellParam(k, PlayMangler) == param || granolaCellParam(k, PlayBallsy) == param) return k;
   return 0;
 }
 // What a cell edits and shows with SHIFT held (`param` is the cell's own parameter).
-constexpr int granolaShifted(int param, bool shift, bool mangler = false) {
+constexpr int granolaShifted(int param, bool shift, int play = PlayGrains) {
   return !shift ? param : param == GBody ? int(GTone) : param == GLevel ? GranolaPanCell : param == GSpray ? GranolaWidthCell
-       : param == MgEcho ? int(MgEchoTime) : (mangler && param == GPitch) ? int(MgVoices) : param;
+       : param == MgEcho ? int(MgEchoTime) : (play == PlayMangler && param == GPitch) ? int(MgVoices)
+       : param == ByBalls ? int(ByWalls) : param == ByGravity ? int(ByBounce) : param == ByEcho ? int(ByEchoTime) : param == ByScatter ? int(ByRange) : param;
 }
 int granolaPitchSemitones(float value);   // PITCH: -24 .. 24 semitones, 0 at the centre
 constexpr float granolaPitchStep = 1.f / 48;
@@ -55,7 +84,7 @@ const char *granolaParamName(int);
 std::string granolaParamValue(int param, float value);   // as the popup shows it ("120 MS", "x0.5 >")
 float granolaParamDefault(int);
 // What an LFO may move: every parameter but LEVEL and PITCH (and MANGLER's VOICES).
-constexpr bool granolaLfoTarget(int p) { return (p >= 0 && p < GLevel) || (p >= MgPosition && p <= MgEchoTime); }
+constexpr bool granolaLfoTarget(int p) { return (p >= 0 && p < GLevel) || (p >= MgPosition && p <= MgEchoTime) || (p >= BySpeed && p <= ByBounce); }
 
 // TRACK SETTINGS (B): the rows, top to bottom. SOURCE: SAMPLE or SYNTH; the next row opens the picker
 // or the SYNTH page.
@@ -105,13 +134,29 @@ struct GranolaLfo {
 // are MANGLER's first nine (POSITION .. ECHO TIME) instead.
 enum GranolaDest : int { GdPosition, GdScan, GdSize, GdDensity, GdSpray, GdShape, GdHarmony, GdBody, GdTone,
                          GdPan, GdWidth, GdCutoff, GdResonance, GdDelay, GdReverb, GranolaDests };
-const char *granolaDestName(int, bool mangler = false);
-constexpr int granolaDestOfParam(int p) { return p >= GPosition && p <= GTone ? p : p >= MgPosition && p <= MgEchoTime ? p - MgPosition : -1; }
-constexpr int granolaParamOfDest(int d, bool mangler) { return d >= 0 && d <= GdTone ? (mangler ? MgPosition + d : d) : -1; }
+const char *granolaDestName(int, int play = PlayGrains);
+constexpr int granolaDestOfParam(int p) { return p >= GPosition && p <= GTone ? p : p >= MgPosition && p <= MgEchoTime ? p - MgPosition : p >= BySpeed && p <= ByBounce ? p - BySpeed : -1; }
+constexpr int granolaParamOfDest(int d, int play) { return d >= 0 && d <= GdTone && play != PlayLilliput ? (play == PlayBallsy ? BySpeed + d : play == PlayMangler ? MgPosition + d : d) : -1; }
 // Each cell: how far an LFO moves a destination, -100 .. 100 (% of half its travel, each way).
 using GranolaMatrix = std::array<std::array<int8_t, GranolaLfos>, GranolaDests>;
 std::string granolaRateText(float hz);
 constexpr float GranolaRateMin = 0.03f, GranolaRateMax = 4.5f;
+
+// ---- the LILLIPUT source (granola_lilliput.cpp; the engine: lilliput.h): Lilliput's no-input mixer, eight
+// channels in one track. Its track page: a rack of four channels each side (SHIFT + the cross chooses one), the
+// selected channel's ten cells beneath. X held draws the channel anew, SHIFT + X held the whole patch. On a
+// LILLIPUT track the MOD MATRIX's first nine destinations move every channel at once (Lilliput's MACRO ALL).
+enum GranolaLilCell : int { LcInput, LcGain, LcLimit, LcFreq, LcMid, LcProtect, LcSend1, LcSend2, LcLevel, LcPan, GranolaLilCells };
+constexpr int GranolaLilShown = -5;   // the value popup's: the selected channel's cell (g.lilCell)
+const char *granolaLilCellName(int cell);
+std::string granolaLilCellValue(const lil_ch_t &, int cell);
+float granolaLilCellBar(const lil_ch_t &, int cell);       // 0 .. 1 (PAN: .5 the centre)
+bool granolaLilCellCentred(const lil_ch_t &, int cell);   // its bar grows from the middle (PAN; MID on a peak)
+// One click of LEFT / RIGHT on a cell of channel c (INPUT never feeds a channel itself).
+void granolaLilCellStep(lil_ch_t &, int cell, int dir, int channel);
+// The MOD MATRIX destination that moves a cell on every channel (-1: none).
+int granolaLilDestOfCell(int cell);
+constexpr int GranolaLilDests = LIL_MACROS;   // GdPosition .. GdTone: LIL_MAC_GAIN .. LIL_MAC_FOLD
 
 // ---- the SYNTH source (granola_line.cpp, granola_synth.cpp; the engine: granola_synth.h)
 // Its line: VASCULAR's melody controller. Ticks: 24 a beat, four beats a bar, one to four bars.
@@ -172,6 +217,8 @@ struct GranolaSound {
   std::array<float, GranolaParams> value{};
   std::array<float, ManglerParams> mangle{};   // MANGLER's values (at() reaches both kinds)
   uint32_t mangleSeed = 0;   // MANGLER's design: the splice order, the voices' intervals, the ECHO's heads (0: never drawn)
+  std::array<float, BallsyParams> balls{};   // BALLSY's values (at() reaches them too)
+  uint32_t ballsySeed = 0;   // BALLSY's design: how ECHO walks the key, which way HARMONY strums, the balls' throws (0: never drawn)
   int tune = 0;          // semitones, -24 .. 24 (tuning a sample to the others, by ear)
   int fine = 0;          // cents, -50 .. 50
   float pan = 0;         // -1 .. 1
@@ -186,22 +233,29 @@ struct GranolaSound {
   bool lfoOff = false;   // A held: the LFOs and the MATRIX switched off, kept as they are (the die replaces them)
   bool hasLfos() const;              // an LFO that runs and a route from it, switched on or not
   bool modulates(int dest) const;   // an LFO that runs reaches it (never while switched off)
-  float &at(int p) { return granolaIsMangler(p) ? mangle[size_t(p - MgPosition)] : value[size_t(p)]; }
-  float at(int p) const { return granolaIsMangler(p) ? mangle[size_t(p - MgPosition)] : value[size_t(p)]; }
+  float &at(int p) { return granolaIsBallsy(p) ? balls[size_t(p - BySpeed)] : granolaIsMangler(p) ? mangle[size_t(p - MgPosition)] : value[size_t(p)]; }
+  float at(int p) const { return granolaIsBallsy(p) ? balls[size_t(p - BySpeed)] : granolaIsMangler(p) ? mangle[size_t(p - MgPosition)] : value[size_t(p)]; }
   GranolaSound();
 };
 struct GranolaTrackState : GranolaSound {
   std::string path, name; // the sample (empty: none); name: the recipe's in SYNTH
   bool synth = false;     // SOURCE: the SYNTH (its line rendered by the hybrid, then granulated)
   bool mangler = false;   // MODE: the sample through MANGLER instead of the cloud (a SAMPLE track only)
-  bool mangling() const { return mangler && !synth; }
+  bool mangling() const { return mangler && !synth && !lilliput; }
+  bool ballsy = false;    // MODE on a SYNTH track: BALLSY, the SYNTH played live by the balls instead of granulated
+  bool bouncing() const { return ballsy && synth; }
+  bool lilliput = false;  // SOURCE: LILLIPUT, the no-input mixer (never with `synth`)
+  lil_patch_t lil{};      // its patch (all zero until first drawn)
+  uint32_t lilSeed = 0;   // the last draw's (0: never drawn)
+  uint32_t lilTrim = 0;   // changed when the patch is new (drawn, loaded, recalled): the audio plays into it
+  int play() const { return lilliput ? PlayLilliput : bouncing() ? PlayBallsy : mangling() ? PlayMangler : PlayGrains; }
   int octave = 0;   // OCTAVE, -3 .. 3
   int minLoop = GranolaMinLoopDefault;   // MANGLER's MIN LOOP (a step of granolaMinLoopSeconds)
   int fadeIn = 0, fadeOut = 0;   // FADE IN and FADE OUT (steps of granolaFadeSeconds)
   GranolaSynth syn;
   uint64_t synthSerial = 0;   // the SYNTH changed: render it again
   std::vector<GranolaNote> steps;int stepTicks = 0;   // the rendered line, for the screen
-  bool filled() const { return synth || !path.empty(); }
+  bool filled() const { return synth || lilliput || !path.empty(); }
   bool playing = false;   // PLAY starts and stops this track; SHIFT + PLAY every track
   bool mute = false, solo = false;   // the MIXER's
   double seconds = 0;
@@ -266,7 +320,11 @@ struct GranolaSnapshot {
 
 // A sample the picker offers: its shelf (a folder under the card's AMALTHEA/SAMPLES) and its file.
 struct GranolaEntry { std::string path, name; };
-struct GranolaShelf { std::string name; std::vector<GranolaEntry> entries; };
+// A folder of samples. group: the top folder under SAMPLES it sits in (MUSIC, VOICES, or one of the
+// owner's own; the folder's own loose files are a shelf named for it, in its own group).
+struct GranolaShelf { std::string name, group; std::vector<GranolaEntry> entries; };
+// The picker's groups, in shelf order, and the first shelf of each.
+std::vector<std::pair<std::string, int>> granolaShelfGroups(const std::vector<GranolaShelf> &);
 
 struct GranolaState {
   std::array<GranolaTrackState, GranolaTracks> track{};
@@ -295,6 +353,10 @@ struct GranolaState {
   std::array<GranolaSnapshot, GranolaSnapshots> snapshots{};
   std::array<bool, GranolaSnapshots> stored{};
   int snapshotSlot = 0, activeSnapshot = -1;
+  // PERFORMANCE (B held): the machine as it was when PERF began. Anything may change meanwhile; B held
+  // again returns to it (the transport and the SNAPSHOTS bank excepted). Never saved: a session saved
+  // during PERF is saved as it was before.
+  bool perf = false;GranolaSnapshot perfBase;int perfSnapshot = -1;
   // SESSIONS: the main loop reads and writes the files (1 load, 2 save the selected slot).
   int sessionSlot = 0, activeSession = -1, sessionRequest = 0;
   std::array<uint8_t, GranolaSessionSlots> sessionState{};   // 0 empty, 1 saved, 2 damaged
@@ -302,6 +364,7 @@ struct GranolaState {
   // highlighted sample (the audition) whenever the cursor rests on one.
   std::vector<GranolaShelf> shelves;
   int shelf = 0, entry = 0;
+  bool pickFolder = true;     // the picker shows the folders (a group's), not a folder's samples
   std::string problem;        // why there is nothing to pick ("NO SD CARD")
   bool lifeblood = false;     // Y was pressed: the tracks play through the LIFEBLOOD network
   GranolaOutboxRoutes outbox = granolaOutboxDefault();   // OUTBOX 8 routing (saved with the session)
@@ -315,6 +378,24 @@ struct GranolaState {
   // MANGLER's picture: the loop (start and length, 0 .. 1 of the sample), its pieces, the voices' places.
   struct Mangle { float start = 0, length = 1; int pieces = 1, voices = 1; std::array<float, 3> head{}; };
   std::array<Mangle, GranolaTracks> mangle{};
+  // BALLSY's picture: the box (its turn, sides, the segments its walls are cut into), the balls, and the
+  // notes played lately (each: when, on the audio's clock in seconds, where on the walls (0 .. 1 round them,
+  // -1 off them), its degree above the lowest wall note, velocity, length, and what made it).
+  struct Ballsy {
+    float angle = 0, now = 0;int sides = 4, segments = 14, balls = 0;bool running = false;
+    std::array<float, 8> x{}, y{};   // in the box's units: centre 0, circumradius 1, y down
+    enum Kind : uint8_t { Hit, Echo, Harmony, Scattered };
+    struct Note { float at = -100, where = -1, length = 0, hx = 0, hy = 0;int degree = 0;uint8_t velocity = 0, kind = Hit; };
+    std::array<Note, 48> notes{};int noteAt = 0;   // a ring: noteAt is the next to be written
+    struct Spark { float at = -100, x = 0, y = 0; };
+    std::array<Spark, 8> sparks{};int sparkAt = 0;   // balls meeting
+  };
+  std::array<Ballsy, GranolaTracks> ballsy{};
+  // LILLIPUT: the channel the cells show (per track; 0 .. 3 the left rack, 4 .. 7 the right) and the cell; what
+  // the audio reports: each channel's level, whether it is in the patch, its parameters as moved now, the output.
+  std::array<uint8_t, GranolaTracks> lilChannel{};int lilCell = LcGain;
+  struct Lil { std::array<float, LIL_NCH> meter{};std::array<uint8_t, LIL_NCH> alive{};std::array<lil_ch_t, LIL_NCH> now{};float out = 0; };
+  std::array<Lil, GranolaTracks> lil{};
   std::array<std::array<float, GranolaLfos>, GranolaTracks> lfoNow{};   // each LFO's value now, -1 .. 1
   struct Grain { float at = 0, age = 0; };   // position 0 .. 1, age 0 (new) .. 1 (gone)
   std::array<std::array<Grain, 24>, GranolaTracks> grains{};
@@ -335,12 +416,21 @@ struct GranolaState {
 // the samples that differ and the SYNTH renders the change needs.
 void granolaStoreSnapshot(GranolaState &, int slot, const LifebloodSession *network);
 void granolaRecallSnapshot(GranolaState &, int slot, LifebloodSession *network);
+void granolaPerfStart(GranolaState &, const LifebloodSession *network);   // PERF on: the machine kept
+void granolaPerfEnd(GranolaState &, LifebloodSession *network);           // PERF off: back as it was kept
+void granolaPerfDrop(GranolaState &);                                     // PERF off, nothing restored (a session loaded)
+// A copy of the state to save: during PERF, the machine as it was before it (and `network` likewise).
+void granolaPerfUndone(GranolaState &copy, LifebloodSession *network);
 
 // A parameter's value as the track plays it: MANGLER's LENGTH and SPLICE with MIN LOOP applied.
 std::string granolaParamValue(const GranolaState &, int track, int param, float value);
 // The draws behind X and A. Deterministic for a given seed.
 void granolaRandomize(GranolaSound &, uint32_t &seed);
 void granolaRandomizeMangler(GranolaSound &, uint32_t &seed);   // X on a MANGLER track
+void granolaRandomizeBallsy(GranolaSound &, uint32_t &seed);    // X on a BALLSY track
+// LILLIPUT's draws: a whole patch from recipe `fam` (-1: any; its SPACE becomes the REVERB send), one channel.
+void granolaLilDraw(GranolaTrackState &, uint32_t seed, int fam);
+void granolaLilDrawChannel(GranolaTrackState &, int channel, uint32_t seed);
 void granolaRandomizeLfos(GranolaSound &, uint32_t &seed);   // the die: the four LFOs and the matrix
 void granolaClearLfos(GranolaSound &);
 // The LFO's value at `phase` (0 .. 1 cycles since it started): -1 .. 1. `held` is the sample and

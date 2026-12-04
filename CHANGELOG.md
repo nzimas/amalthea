@@ -1,3 +1,66 @@
+## Builds 121–123 — GRANOLA: LILLIPUT, a no-input mixer as a track
+
+- SOURCE now has a third choice, LILLIPUT: a no-input mixer with eight channels inside one track. It
+  is Lilliput, the no-input mixer firmware for the M-VAVE FM-1 (after Igor Vasiliev's NoInputMixer),
+  brought over in its own fixed-point DSP. The channels feed back into themselves, each other and the
+  buses through tubes, op-amps, filters and brickwall limiters, with 23 effects on a rack of slots.
+- The track page draws the mixer: two racks of four channel modules, a patch bay of the buses
+  between them, and each channel's input as a patch lead into a jack, a loop back into itself, or to
+  another channel. Leads glow as their channel sounds.
+- SHIFT + the cross chooses a channel. Each channel shows ten cells: INPUT, GAIN, LIMIT (the loop's
+  pitch), FREQ, MID, PROTECT, SEND 1, SEND 2, LEVEL and PAN.
+- X held draws the selected channel anew; SHIFT + X held draws a whole patch from any of 25 recipes
+  (DRONE, SIREN, GEIGER, SWARM, CHOIR, SONAR and more). TRACK SETTINGS' RECIPE row steps through
+  them. A new patch is trimmed as it starts, so silent loops wake and every patch comes out as loud.
+- The MOD MATRIX's first nine destinations move every channel at once. Snapshots and sessions keep
+  the patch.
+
+## Build 120 — GRANOLA: PERFORMANCE
+
+- B held turns PERFORMANCE on (on the track page, in TRACK SETTINGS or on the LFO page). PERF shows
+  beside LB on the waveform. Change anything: values, LFOs on and off, X held, MODE, the MIXER, the key,
+  the effects, LIFEBLOOD, snapshots. B held again returns everything to how it was when PERF began;
+  what plays keeps playing, with no playhead jumps.
+- A snapshot stored during PERF keeps what you hear. A session saved during PERF saves the state from
+  before it. Leaving GRANOLA ends PERF.
+
+## Build 119 — GRANOLA: BALLSY visible on the device
+
+- BALLSY's box, balls, trails, ripples and sparks, and the BALLS and WALLS cells, drew black on the
+  Brick's screen (their pixels lacked the opaque flag the screen needs). They now show as designed, with
+  brighter walls and bigger balls. A test checks every pixel of BALLSY's page is opaque.
+
+## Build 118 — GRANOLA: BALLSY, a physics sequencer for SYNTH tracks
+
+- A SYNTH track's MODE (TRACK SETTINGS) is now GRAINS or BALLSY. In BALLSY, balls fly in a box whose
+  walls are the session's key and each hit plays the track's SYNTH live, note by note, with its
+  recipe's sound: all six engines.
+- The box is a triangle to an octagon or a circle and can turn (SPIN). GRAVITY and BOUNCE make the
+  balls fall and bounce to rest; CHAOS makes them wander. Hits are as loud as they were hard.
+- Three note FX change the line without ratchets: ECHO (each repeat a step further along the key, at
+  ECHO TIME), HARMONY (a strummed chord of the key) and SCATTER (a note thrown a step or an octave away).
+- The track page draws the turning box with its walls lit as their notes sound, the balls with trails,
+  ripples at the hits, and the notes flowing out to the right, coloured by what made them.
+- X held draws a new box; LFOs reach BALLSY's parameters; snapshots and sessions keep it all.
+
+## Build 117 — GRANOLA records into STUDIO
+
+- SHIFT + A in GRANOLA arms the STUDIO recorder, as in the TRACKER: the red frame and pill show ARMED,
+  REC or TAIL. A take starts when a track starts playing and keeps its tail after the last one stops.
+  Takes go into the loaded STUDIO session or RECORDINGS, as a MIX of what you hear and, with
+  MIX + STEMS, one stem per track with a sound. A still opens the LFO page.
+
+## Build 116 — GRANOLA: the picker browses the HARVESTER's folders
+
+- GRANOLA's sample picker now has two levels. First the folders: MUSIC, VOICES (and any top folder of
+  your own) as tabs, and under each its characters or topics, with how many samples each holds. ENTER
+  opens a folder; its samples play as the cursor rests on them, LEFT / RIGHT go to the neighbouring
+  folder, BACK returns to the folders. Before, every folder was a tab and only four fitted.
+- A track with a sample opens the picker in that sample's folder, on it.
+- GRANOLA sorts samples the HARVESTER kept before build 113 into their characters' folders itself when
+  the picker opens, so it no longer depends on the HARVESTER having been opened first. A track whose
+  sample was moved follows it.
+
 ## Build 115 — GRANOLA: OBRADOR, the DELAY's TONE both ways, LFOs switched off and on
 
 - OBRADOR joins the SYNTH engines (after RUSSOLO): its 20 families are recipes, each voice fresh at

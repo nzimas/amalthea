@@ -10,9 +10,9 @@
 #include <thread>
 #include <vector>
 namespace amalthea {
-enum class StudioSource : uint8_t { Tracker, FxRack, Lifeblood, UsbDirect };
+enum class StudioSource : uint8_t { Tracker, FxRack, Lifeblood, UsbDirect, Granola };
 const char *studioSourceName(StudioSource);
-constexpr int StudioStemSlots = 12;          // Tracker tracks; FX RACK uses 6, LIFEBLOOD 2
+constexpr int StudioStemSlots = 12;          // Tracker tracks; FX RACK and GRANOLA use 6, LIFEBLOOD 2
 constexpr int StudioRate = 44100;
 constexpr float StudioSilence = 3.1623e-5f; // -90 dBFS: the tail has ended below this
 // The stem file name of one slot of a source (without "stem-NN-" and ".wav").

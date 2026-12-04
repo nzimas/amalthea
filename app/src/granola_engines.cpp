@@ -110,16 +110,29 @@ extern "C" const char *granola_engine_family_name(int engine, int recipe) {
 extern "C" int granola_engine_family_style(int engine, int recipe) { return family(engine, recipe).style; }
 extern "C" int granola_engine_family_octave(int engine, int recipe) { return family(engine, recipe).octave; }
 
-extern "C" void granola_engine_render(int engine, int recipe, uint32_t seed, const granola_synth_note *notes, int count, float *stereo, int frames) {
-  if (frames <= 0) return;
-  std::fill(stereo, stereo + size_t(frames) * 2, 0.f);
+// Played live (BALLSY) and offline: the notes queued on the instrument's clock, played ENG_BLK frames at a time.
+struct granola_engine {
+  const eng_t *e = nullptr;
+  std::unique_ptr<Aligned> cooked;
+  bool native = false;
+  struct Voice { std::unique_ptr<Aligned> data; bool active = false, held = false; int32_t end = 0; int age = 0; };
+  std::vector<Voice> voices;
+  amalthea::NativeVoicePtr nativeVoice;
+  int age = 0;
+  int32_t clock = 0;
+  struct Note { int32_t start, length; int note, velocity; };
+  std::vector<Note> queue;size_t capacity = 64;
+};
+extern "C" granola_engine *granola_engine_new(int engine, int recipe, uint32_t seed, int capacity) {
   if (!seed) seed = 1;
+  auto *g = new granola_engine;
   const Family &f = family(engine, recipe);
   const eng_t *e = engine == GranolaEngineFiber ? &ENG_FIBER : engine == GranolaEngineAnima ? &ENG_ANIMA : engine == GranolaEngineObrador ? &ENG_OBRADOR : &ENG_RUSSOLO;
   static std::once_flag initialized[4];
   std::call_once(initialized[std::clamp(engine - GranolaEngineFiber, 0, 3)], [e] { if (e->init) e->init(); });
-  Aligned cooked(ENG_CK_MAX);
-  if (engine == GranolaEngineFiber) granola_fiber_cook(cooked.p, f.index, seed);
+  g->e = e;
+  g->cooked = std::make_unique<Aligned>(ENG_CK_MAX);
+  if (engine == GranolaEngineFiber) granola_fiber_cook(g->cooked->p, f.index, seed);
   else {
     // The family by name: the first seed from the drawn one that draws it (as the TRACKER would).
     const int which = engine == GranolaEngineAnima ? 6 : engine == GranolaEngineObrador ? 12 : 7;
@@ -128,50 +141,80 @@ extern "C" void granola_engine_render(int engine, int recipe, uint32_t seed, con
     for (int tries = 0; tries < 1 << 20 && drawn(s) != f.index; ++tries) s = s * 1664525u + 1013904223u;
     int32_t parameters[ENG_NPAR];
     amalthea_patch(which, s, parameters);
-    e->cook(cooked.p, parameters);
+    e->cook(g->cooked->p, parameters);
   }
-  const bool native = engine == GranolaEngineAnima || engine == GranolaEngineRussolo;
+  g->native = engine == GranolaEngineAnima || engine == GranolaEngineRussolo;
   constexpr int Voices = 8;
-  struct Voice { std::unique_ptr<Aligned> data; bool active = false, held = false; int32_t end = 0; int age = 0; };
-  std::vector<Voice> voices(native ? 1 : Voices);
-  for (auto &v : voices) v.data = std::make_unique<Aligned>(ENG_V_MAX);
-  amalthea::NativeVoicePtr nativeVoice;
-  if (native) { nativeVoice = amalthea::makeNativeVoice(); amalthea::bindNativeVoice(voices[0].data->p, nativeVoice.get()); }
-  int next = 0, age = 0;
+  g->voices.resize(g->native ? 1 : Voices);
+  for (auto &v : g->voices) v.data = std::make_unique<Aligned>(ENG_V_MAX);
+  if (g->native) { g->nativeVoice = amalthea::makeNativeVoice(); amalthea::bindNativeVoice(g->voices[0].data->p, g->nativeVoice.get()); }
+  g->capacity = size_t(std::max(1, capacity));
+  g->queue.reserve(g->capacity);
+  return g;
+}
+extern "C" void granola_engine_free(granola_engine *g) { delete g; }
+extern "C" int32_t granola_engine_clock(const granola_engine *g) { return g->clock; }
+extern "C" int granola_engine_note(granola_engine *g, int32_t start, int32_t length, int note, int velocity) {
+  if (g->queue.size() >= g->capacity) return 0;
+  auto at = g->queue.end();
+  while (at != g->queue.begin() && (at - 1)->start > start) --at;
+  g->queue.insert(at, {start, length, note, velocity});
+  return 1;
+}
+extern "C" void granola_engine_release(granola_engine *g) { g->queue.clear(); for (auto &v : g->voices) if (v.held) v.end = std::min(v.end, g->clock); }
+extern "C" int granola_engine_active(const granola_engine *g) { int n = 0; for (auto &v : g->voices) n += v.active; return n; }
+// ENG_BLK frames, stereo interleaved, written
+extern "C" void granola_engine_block(granola_engine *g, float *stereo) {
+  const eng_t *e = g->e;
+  const int32_t at = g->clock;
+  std::fill(stereo, stereo + ENG_BLK * 2, 0.f);
+  // Notes land on 32-frame boundaries (0.7 ms), as in the TRACKER.
+  size_t used = 0;
+  while (used < g->queue.size() && g->queue[used].start < at + ENG_BLK) {
+    const auto &n = g->queue[used++];
+    const int32_t end = n.start + std::max<int32_t>(1, n.length);
+    auto *v = &g->voices[0];
+    if (g->native) {
+      if (v->active) amalthea::retriggerNativeVoice(v->data->p, n.note, n.velocity);
+      else { e->reset(v->data->p); e->on(v->data->p, g->cooked->p, n.note * 65536, n.velocity); }
+      v->end = std::max(v->held ? v->end : 0, end);
+    } else {
+      auto free = std::find_if(g->voices.begin(), g->voices.end(), [](const granola_engine::Voice &x) { return !x.active; });
+      v = free != g->voices.end() ? &*free : &*std::min_element(g->voices.begin(), g->voices.end(), [](const granola_engine::Voice &a, const granola_engine::Voice &b) { return a.age < b.age; });
+      e->reset(v->data->p);
+      e->on(v->data->p, g->cooked->p, n.note * 65536, n.velocity);
+      v->end = end;
+    }
+    v->active = v->held = true;
+    v->age = ++g->age;
+  }
+  g->queue.erase(g->queue.begin(), g->queue.begin() + long(used));
   int32_t l[ENG_BLK], r[ENG_BLK];
+  for (auto &v : g->voices) {
+    if (!v.active) continue;
+    if (v.held && at >= v.end) { e->off(v.data->p, g->cooked->p, 0); v.held = false; }
+    std::fill(l, l + ENG_BLK, 0);
+    std::fill(r, r + ENG_BLK, 0);
+    if (!e->render(v.data->p, g->cooked->p, l, r)) v.active = false;
+    if (!e->stereo) std::copy(l, l + ENG_BLK, r);
+    for (int i = 0; i < ENG_BLK; ++i) {
+      const float a = l[i] / 32768.f, b = r[i] / 32768.f;
+      stereo[i * 2] += std::isfinite(a) ? std::clamp(a, -4.f, 4.f) : 0.f;
+      stereo[i * 2 + 1] += std::isfinite(b) ? std::clamp(b, -4.f, 4.f) : 0.f;
+    }
+  }
+  g->clock = at + ENG_BLK;
+}
+extern "C" void granola_engine_render(int engine, int recipe, uint32_t seed, const granola_synth_note *notes, int count, float *stereo, int frames) {
+  if (frames <= 0) return;
+  std::fill(stereo, stereo + size_t(frames) * 2, 0.f);
+  std::unique_ptr<granola_engine, void (*)(granola_engine *)> g(granola_engine_new(engine, recipe, seed, count + 1), granola_engine_free);
+  int next = 0;
+  float b[ENG_BLK * 2];
   for (int at = 0; at < frames; at += ENG_BLK) {
-    // Notes land on 32-frame boundaries (0.7 ms), as in the TRACKER.
-    while (next < count && notes[next].start < at + ENG_BLK) {
-      const auto &n = notes[next++];
-      const int32_t end = n.start + std::max<int32_t>(1, n.length);
-      Voice *v = &voices[0];
-      if (native) {
-        if (v->active) amalthea::retriggerNativeVoice(v->data->p, n.note, n.velocity);
-        else { e->reset(v->data->p); e->on(v->data->p, cooked.p, n.note * 65536, n.velocity); }
-        v->end = std::max(v->held ? v->end : 0, end);
-      } else {
-        auto free = std::find_if(voices.begin(), voices.end(), [](const Voice &x) { return !x.active; });
-        v = free != voices.end() ? &*free : &*std::min_element(voices.begin(), voices.end(), [](const Voice &a, const Voice &b) { return a.age < b.age; });
-        e->reset(v->data->p);
-        e->on(v->data->p, cooked.p, n.note * 65536, n.velocity);
-        v->end = end;
-      }
-      v->active = v->held = true;
-      v->age = ++age;
-    }
+    while (next < count && notes[next].start < at + ENG_BLK) { granola_engine_note(g.get(), notes[next].start, notes[next].length, notes[next].note, notes[next].velocity); ++next; }
+    granola_engine_block(g.get(), b);
     const int n = std::min(ENG_BLK, frames - at);
-    for (auto &v : voices) {
-      if (!v.active) continue;
-      if (v.held && at >= v.end) { e->off(v.data->p, cooked.p, 0); v.held = false; }
-      std::fill(l, l + ENG_BLK, 0);
-      std::fill(r, r + ENG_BLK, 0);
-      if (!e->render(v.data->p, cooked.p, l, r)) v.active = false;
-      if (!e->stereo) std::copy(l, l + ENG_BLK, r);
-      for (int i = 0; i < n; ++i) {
-        const float a = l[i] / 32768.f, b = r[i] / 32768.f;
-        stereo[size_t(at + i) * 2] += std::isfinite(a) ? std::clamp(a, -4.f, 4.f) : 0.f;
-        stereo[size_t(at + i) * 2 + 1] += std::isfinite(b) ? std::clamp(b, -4.f, 4.f) : 0.f;
-      }
-    }
+    std::copy(b, b + n * 2, stereo + size_t(at) * 2);
   }
 }

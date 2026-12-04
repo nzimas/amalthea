@@ -34,6 +34,17 @@ void granola_synth_value_text(int p, int value, char *out, int size);
 typedef struct { int32_t start, length; int16_t note; uint8_t velocity; } granola_synth_note;
 // Renders the notes into `out` (mono, `frames` long, written, not added), up to eight voices at once.
 void granola_synth_render(int recipe, uint32_t seed, const int16_t *values, const granola_synth_note *notes, int count, float *out, int frames);
+// The hybrid played live (BALLSY, docs/GRANOLA.md). Made off the audio thread (it allocates and cooks); then
+// notes are queued at frames of its own clock (granola_hybrid_clock: where the next block starts) and each
+// block renders CTL (32) frames, mono, written. `capacity`: how many notes may wait at once.
+typedef struct granola_hybrid granola_hybrid;
+granola_hybrid *granola_hybrid_new(int recipe, uint32_t seed, const int16_t *values, int capacity);
+void granola_hybrid_free(granola_hybrid *);
+int32_t granola_hybrid_clock(const granola_hybrid *);
+int granola_hybrid_note(granola_hybrid *, int32_t start, int32_t length, int note, int velocity);
+void granola_hybrid_release(granola_hybrid *);
+int granola_hybrid_active(const granola_hybrid *);
+void granola_hybrid_block(granola_hybrid *, float *out);
 // The other engine: Amalthea's RINGS (src/mi_rings.cpp, Mutable Instruments Rings), its families the
 // recipes. One Rings plays the line, as a tracker track plays it: each note strums it (its own polyphony
 // decides how many strings ring on), the bowed families bowed for as long as the note lasts. Renders into
@@ -42,6 +53,15 @@ void granola_synth_render(int recipe, uint32_t seed, const int16_t *values, cons
 int granola_rings_families(void);
 const char *granola_rings_family_name(int family);
 void granola_rings_render(int family, uint32_t seed, int root, const granola_synth_note *notes, int count, float *stereo, int frames);
+// RINGS played live: as the hybrid's, a chunk of at most 32 frames at a time, stereo interleaved, written.
+typedef struct granola_rings granola_rings;
+granola_rings *granola_rings_new(int family, uint32_t seed, int root, int capacity);
+void granola_rings_free(granola_rings *);
+int32_t granola_rings_clock(const granola_rings *);
+int granola_rings_note(granola_rings *, int32_t start, int32_t length, int note, int velocity);
+void granola_rings_release(granola_rings *);
+int granola_rings_active(const granola_rings *);
+void granola_rings_chunk(granola_rings *, float *stereo, int n);
 // The TRACKER's FIBER, ANIMA, RUSSOLO and OBRADOR (src/granola_engines.cpp), their families the recipes: each
 // family's kind of line and register, and the line rendered as a tracker track plays it, into `stereo`
 // (interleaved, `frames` long, written).
@@ -51,6 +71,15 @@ const char *granola_engine_family_name(int engine, int recipe);
 int granola_engine_family_style(int engine, int recipe);
 int granola_engine_family_octave(int engine, int recipe);
 void granola_engine_render(int engine, int recipe, uint32_t seed, const granola_synth_note *notes, int count, float *stereo, int frames);
+// The four played live: ENG_BLK (32) frames a block, stereo interleaved, written.
+typedef struct granola_engine granola_engine;
+granola_engine *granola_engine_new(int engine, int recipe, uint32_t seed, int capacity);
+void granola_engine_free(granola_engine *);
+int32_t granola_engine_clock(const granola_engine *);
+int granola_engine_note(granola_engine *, int32_t start, int32_t length, int note, int velocity);
+void granola_engine_release(granola_engine *);
+int granola_engine_active(const granola_engine *);
+void granola_engine_block(granola_engine *, float *stereo);
 #ifdef __cplusplus
 }
 #endif

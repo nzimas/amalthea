@@ -15,6 +15,7 @@
 #include <string>
 #include <vector>
 namespace amalthea {
+class StudioRecorder;
 
 constexpr int GranolaRate = 44100;
 constexpr double GranolaMaxSeconds = 40;   // longer files keep their first 40 seconds
@@ -36,7 +37,10 @@ std::shared_ptr<GranolaSample> granolaFromFrames(const std::vector<float> &stere
 
 // A SYNTH track's source: its line (filled in `steps`, `ticks` long) at its recipe's tempo in the key, played by the
 // hybrid and made a sample (mono, looping: what rings past the end comes round to the start).
-std::shared_ptr<GranolaSample> granolaRenderSynth(const GranolaSynth &, int root, int scale, std::vector<GranolaNote> &steps, int &ticks);
+// `level` (when given): the gain that brought it to its level (BALLSY's live instrument plays at it).
+std::shared_ptr<GranolaSample> granolaRenderSynth(const GranolaSynth &, int root, int scale, std::vector<GranolaNote> &steps, int &ticks, float *level = nullptr);
+int granolaSynthOctave(const GranolaSynth &);   // the recipe's register, octaves from C3
+class GranolaInstrument;
 
 class GranolaAudio : public FxTrackSource {
 public:
@@ -45,7 +49,9 @@ public:
   void activate(bool);
   bool active() const { return enabled.load(std::memory_order_acquire); }
   // UI thread: what to play. The samples are kept alive here until the audio has let go of them.
-  void submit(const GranolaState &, const std::array<std::shared_ptr<const GranolaSample>, GranolaTracks> &);
+  // BALLSY's tracks: their SYNTH played live (`instruments`; the audio plays them, nothing else touches them).
+  void submit(const GranolaState &, const std::array<std::shared_ptr<const GranolaSample>, GranolaTracks> &,
+              const std::array<std::shared_ptr<GranolaInstrument>, GranolaTracks> &instruments = {});
   // The picker's audition (nullptr stops it).
   void audition(std::shared_ptr<const GranolaSample>);
   bool auditioning() const { return auditionOn.load(std::memory_order_relaxed); }
@@ -57,6 +63,10 @@ public:
   // LIFEBLOOD on (the FxAudio rendering the network over tracks()) or off (nullptr). render() then
   // runs the network itself, and the master DELAY and REVERB follow it.
   void setLifeblood(FxAudio *);
+  // The STUDIO recorder (UI sets it once): the mix as heard, after the master effects, and a stem for
+  // each track (its lane: level, pan, filter and fades, before LIFEBLOOD and the master effects). A
+  // take runs while any track plays (docs/GRANOLA.md).
+  void setRecorder(StudioRecorder *);
   // Audio thread (LIFEBLOOD): each track's stereo lane, level and pan applied.
   void tracks(float (*lanes)[512], int frames) override;
   struct Impl;

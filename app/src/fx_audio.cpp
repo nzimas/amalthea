@@ -548,7 +548,8 @@ struct FxAudio::Impl {
     limiter.process(l,r);out[i*2]=l;out[i*2+1]=r;
   }
   if(probe)probe->output(out,frames);
-  if(auto*rec=recorder.load(std::memory_order_acquire)){
+  // (Inside GRANOLA the network is part of GRANOLA's mix: GRANOLA records that, after its effects.)
+  if(auto*rec=source.load(std::memory_order_acquire)?nullptr:recorder.load(std::memory_order_acquire)){
    const float*stems[StudioStemSlots]{};
    if(networkMode){stems[0]=netIn;stems[1]=out;}
    else if(rec->armed())for(int c=0;c<count&&c<6;c++)stems[c]=rackOut[c];

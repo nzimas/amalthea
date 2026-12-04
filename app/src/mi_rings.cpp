@@ -25,6 +25,7 @@
 #include "stmlib/utils/random.h"
 #include <cstdint>
 #include <memory>
+#include <vector>
 #include <new>
 namespace {
 using namespace amalthea;
@@ -297,10 +298,19 @@ size_t ringsStateBytes() { return sizeof(RingsState); }
 // ------------------------------------------------------------------ GRANOLA's SYNTH (granola_synth.h)
 extern "C" int granola_rings_families(void) { return FamilyCount; }
 extern "C" const char *granola_rings_family_name(int f) { return families[std::clamp(f, 0, FamilyCount - 1)].name; }
-extern "C" void granola_rings_render(int family, uint32_t seed, int root, const granola_synth_note *notes, int count, float *stereo, int frames) {
-  if (frames <= 0) return;
-  std::fill(stereo, stereo + size_t(frames) * 2, 0.f);
+// Played live (BALLSY) and offline (the line rendered into the grains' buffer): one Rings, the notes queued
+// on its own clock, played in chunks of 32 frames. Each note strums it; the gate closes when the note sounding
+// last ends.
+struct granola_rings {
   RingsCooked c;
+  std::unique_ptr<RingsState, void (*)(RingsState *)> held{nullptr, [](RingsState *p) { ::operator delete(p, std::align_val_t(64)); }};
+  struct Note { int32_t start, length; int note; };
+  std::vector<Note> queue;size_t capacity = 64;
+  int32_t clock = 0, gateEnd = -1;
+};
+extern "C" granola_rings *granola_rings_new(int family, uint32_t seed, int root, int capacity) {
+  auto *g = new granola_rings;
+  RingsCooked &c = g->c;
   c.seed = seed ? seed : 1;
   c.family = std::clamp(family, 0, FamilyCount - 1);
   Rng r(c.seed ^ 0x41494e47ull);
@@ -309,27 +319,55 @@ extern "C" void granola_rings_render(int family, uint32_t seed, int root, const 
   const float low = 12 + families[c.family].tonic.lo;
   c.tonic = low + float((((root - int(low)) % 12) + 12) % 12);
   measure(c);
-  std::unique_ptr<RingsState, void (*)(RingsState *)> held(static_cast<RingsState *>(::operator new(sizeof(RingsState), std::align_val_t(64))),
-                                                          [](RingsState *p) { ::operator delete(p, std::align_val_t(64)); });
-  RingsState &s = *held;
-  setup(s, c);
+  g->held.reset(static_cast<RingsState *>(::operator new(sizeof(RingsState), std::align_val_t(64))));
+  setup(*g->held, c);
+  g->capacity = size_t(std::max(1, capacity));
+  g->queue.reserve(g->capacity);
+  return g;
+}
+extern "C" void granola_rings_free(granola_rings *g) { delete g; }
+extern "C" int32_t granola_rings_clock(const granola_rings *g) { return g->clock; }
+extern "C" int granola_rings_note(granola_rings *g, int32_t start, int32_t length, int note, int) {
+  if (g->queue.size() >= g->capacity) return 0;
+  auto at = g->queue.end();
+  while (at != g->queue.begin() && (at - 1)->start > start) --at;
+  g->queue.insert(at, {start, length, note});
+  return 1;
+}
+extern "C" void granola_rings_release(granola_rings *g) { g->queue.clear(); if (g->gateEnd > g->clock) g->gateEnd = g->clock; }
+extern "C" int granola_rings_active(const granola_rings *g) { return g->held->gate || g->held->quiet < 256 ? 1 : 0; }
+// n (<= 32) frames, stereo interleaved, written
+extern "C" void granola_rings_chunk(granola_rings *g, float *stereo, int n) {
+  RingsState &s = *g->held;
   RandomScope rs(s.random);
+  size_t used = 0;
+  while (used < g->queue.size() && g->queue[used].start < g->clock + n) {
+    strike(s, g->queue[used].note);
+    g->gateEnd = g->queue[used].start + std::max<int32_t>(1, g->queue[used].length);
+    ++used;
+  }
+  g->queue.erase(g->queue.begin(), g->queue.begin() + long(used));
+  if (s.gate && g->gateEnd >= 0 && g->clock >= g->gateEnd) s.gate = false;
+  float l[32], rr[32];
+  s.resampler.process(l, rr, n, [&](float *bl, float *br) { block(s, g->c, bl, br); });
+  float peak = 0;
+  for (int i = 0; i < n; ++i) {
+    const float a = std::isfinite(l[i]) ? std::clamp(l[i], -4.f, 4.f) : 0.f, b = std::isfinite(rr[i]) ? std::clamp(rr[i], -4.f, 4.f) : 0.f;
+    stereo[i * 2] = a; stereo[i * 2 + 1] = b;
+    peak = std::max(peak, std::max(std::fabs(a), std::fabs(b)));
+  }
+  if (!s.gate && peak < 1e-4f) s.quiet = std::min(s.quiet + 1, 1 << 20); else s.quiet = 0;
+  g->clock += n;
+}
+extern "C" void granola_rings_render(int family, uint32_t seed, int root, const granola_synth_note *notes, int count, float *stereo, int frames) {
+  if (frames <= 0) return;
+  std::unique_ptr<granola_rings, void (*)(granola_rings *)> g(granola_rings_new(family, seed, root, count + 1), granola_rings_free);
   // Notes land on 32-frame boundaries (0.7 ms); the gate closes when the note sounding last ends.
   constexpr int Chunk = 32;
-  int next = 0, gateEnd = -1;
-  float l[Chunk], rr[Chunk];
+  int next = 0;
   for (int at = 0; at < frames; at += Chunk) {
     const int n = std::min(Chunk, frames - at);
-    while (next < count && notes[next].start < at + n) {
-      strike(s, notes[next].note);
-      gateEnd = notes[next].start + std::max<int32_t>(1, notes[next].length);
-      ++next;
-    }
-    if (s.gate && gateEnd >= 0 && at >= gateEnd) s.gate = false;
-    s.resampler.process(l, rr, n, [&](float *bl, float *br) { block(s, c, bl, br); });
-    for (int i = 0; i < n; ++i) {
-      stereo[size_t(at + i) * 2] = std::isfinite(l[i]) ? std::clamp(l[i], -4.f, 4.f) : 0.f;
-      stereo[size_t(at + i) * 2 + 1] = std::isfinite(rr[i]) ? std::clamp(rr[i], -4.f, 4.f) : 0.f;
-    }
+    while (next < count && notes[next].start < at + n) { granola_rings_note(g.get(), notes[next].start, notes[next].length, notes[next].note, notes[next].velocity); ++next; }
+    granola_rings_chunk(g.get(), stereo + size_t(at) * 2, n);
   }
 }

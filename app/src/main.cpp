@@ -14,6 +14,7 @@
 #include "harvester.hpp"
 #include "granola.hpp"
 #include "granola_dsp.hpp"
+#include "granola_ballsy.hpp"
 #include "outbox.hpp"
 #include "harvest_net.hpp"
 #include <SDL.h>
@@ -450,7 +451,7 @@ int main(int argc, char **argv) {
   // STUDIO: declared before the audio, so they outlive the audio thread.
   StudioRecorder recorder;StudioPlayer player;GranolaAudio granola;
   Audio audio(budget);FxAudio effects(audio.stats);AudioRouter router{audio,effects,player,granola};
-  audio.setRecorder(&recorder);effects.setRecorder(&recorder);
+  audio.setRecorder(&recorder);effects.setRecorder(&recorder);granola.setRecorder(&recorder);
   // Bluetooth MIDI: the radio's thread and the audio meet in the port.
   MidiPort midiPort;audio.setMidi(&midiPort);
   const auto bluetoothPath=(std::filesystem::path(projectPath).parent_path()/"bluetooth.amalthea").string();
@@ -588,7 +589,10 @@ int main(int argc, char **argv) {
   PerfButton perfButton;   // PERFORMANCE: B / A / Y tap or hold (lock)
   // GRANOLA's track page: A taps (new LFOs) or, held, clears them (PerfButton's lock).
   auto perfPage=[&]{return editor.page==Page::Performance||(editor.inGranola()&&editor.page==Page::GranolaTrack&&!editor.shift);};
-  auto perfKey=[&](Action a){return (editor.page==Page::Performance&&(a==Action::TrackSettings||a==Action::ColumnSettings||a==Action::Master))||(perfPage()&&editor.page!=Page::Performance&&a==Action::ColumnSettings);};
+  // GRANOLA: B held anywhere B means something (the track, its settings, the LFOs) turns PERF on and off.
+  auto granolaPerfPage=[&]{return editor.inGranola()&&!editor.shift&&(editor.page==Page::GranolaTrack||editor.page==Page::GranolaSettings||editor.page==Page::GranolaLfo);};
+  auto perfKey=[&](Action a){return (editor.page==Page::Performance&&(a==Action::TrackSettings||a==Action::ColumnSettings||a==Action::Master))||(perfPage()&&editor.page!=Page::Performance&&a==Action::ColumnSettings)||(granolaPerfPage()&&a==Action::TrackSettings);};
+  auto perfOrGranola=[&]{return perfPage()||granolaPerfPage();};
   PowerButton powerButton;
   auto shutdownAt=start;
   bool shutdownLaunched=false;
@@ -861,13 +865,14 @@ int main(int argc, char **argv) {
   // ---- GRANOLA: the samples (loaded off the UI thread), the picker's shelves and audition, the
   // audio's state and LIFEBLOOD over the six tracks (docs/GRANOLA.md).
   std::array<std::shared_ptr<const GranolaSample>,GranolaTracks> granolaSamples{};
+  std::array<std::shared_ptr<GranolaInstrument>,GranolaTracks> granolaInstruments{};   // the SYNTH tracks' engines, played live by BALLSY
   std::shared_ptr<const GranolaSample> granolaPicked;   // the audition's sample (Enter keeps it)
   struct GranolaJob { std::thread thread; std::atomic<bool> done{false}; std::shared_ptr<GranolaSample> sample; std::string path,error; bool keep=false; int track=0; uint64_t reload=0; ~GranolaJob(){if(thread.joinable())thread.join();} };
   std::unique_ptr<GranolaJob> granolaJob;
   // SYNTH tracks: their line rendered by the hybrid on a thread, one track at a time, a moment after the last edit.
-  struct GranolaSynthJob { std::thread thread; std::atomic<bool> done{false}; std::shared_ptr<GranolaSample> sample; std::vector<GranolaNote> steps; int ticks=0,track=0; uint64_t serial=0; ~GranolaSynthJob(){if(thread.joinable())thread.join();} };
+  struct GranolaSynthJob { std::thread thread; std::atomic<bool> done{false}; std::shared_ptr<GranolaSample> sample; std::shared_ptr<GranolaInstrument> instrument; std::vector<GranolaNote> steps; int ticks=0,track=0; uint64_t serial=0; ~GranolaSynthJob(){if(thread.joinable())thread.join();} };
   std::unique_ptr<GranolaSynthJob> granolaSynthJob;
-  std::array<uint64_t,GranolaTracks> granolaSynthWanted{},granolaSynthDone{};std::array<bool,GranolaTracks> granolaWasSynth{};
+  std::array<uint64_t,GranolaTracks> granolaSynthWanted{},granolaSynthDone{};std::array<bool,GranolaTracks> granolaWasSynth{},granolaWasLil{};
   std::array<std::chrono::steady_clock::time_point,GranolaTracks> granolaSynthAt{};
   // Loads waiting their turn, one at a time: a session brings up to six; a newer audition
   // replaces one still waiting.
@@ -882,13 +887,16 @@ int main(int argc, char **argv) {
     std::string card=studioCardRoot(studioLocalCard,status);
     if(card.empty()){g.problem="NO SD CARD";return;}
     namespace fs=std::filesystem;std::error_code ec;
+    // The HARVESTER's older samples into their characters' folders first (as its LIBRARY does), so the
+    // folders here are the HARVESTER's whether or not it was opened since.
+    harvestSortArchive(card);
     fs::path root=fs::path(card)/"AMALTHEA"/"SAMPLES";
     auto wav=[](const fs::path&p){auto e=p.extension().string();for(auto&ch:e)ch=char(std::toupper((unsigned char)ch));return e==".WAV";};
     auto upper=[](std::string n){for(auto&ch:n)ch=char(std::toupper((unsigned char)ch));return n;};
     // A shelf for each folder that holds samples: the folder's own loose files under its name, then a
     // shelf for each folder within (the HARVESTER's characters and topics), named for it.
     auto shelfOf=[&](const fs::path&dir,const std::string&name){
-      std::map<std::string,GranolaShelf> inner;GranolaShelf own;own.name=name;
+      std::map<std::string,GranolaShelf> inner;GranolaShelf own;own.name=name;own.group=name;
       for(fs::recursive_directory_iterator it(dir,fs::directory_options::skip_permission_denied,ec),end;it!=end&&!ec;it.increment(ec)){
         const auto file=it->path().filename().string();
         if(it->is_directory(ec)&&file[0]=='.'){it.disable_recursion_pending();continue;}
@@ -897,7 +905,7 @@ int main(int argc, char **argv) {
         const auto parent=it->path().parent_path();
         if(parent==dir){own.entries.push_back(entry);continue;}
         auto rel=parent.lexically_relative(dir).generic_string();
-        auto&shelf=inner[rel];if(shelf.name.empty())shelf.name=upper(rel);
+        auto&shelf=inner[rel];if(shelf.name.empty()){shelf.name=upper(rel);shelf.group=name;}
         shelf.entries.push_back(entry);
       }
       auto byName=[](const GranolaEntry&a,const GranolaEntry&b){return a.name<b.name;};
@@ -905,7 +913,7 @@ int main(int argc, char **argv) {
       if(!own.entries.empty())g.shelves.push_back(std::move(own));
       for(auto&[rel,shelf]:inner){std::sort(shelf.entries.begin(),shelf.entries.end(),byName);g.shelves.push_back(std::move(shelf));}
     };
-    std::vector<fs::path> dirs;GranolaShelf loose;loose.name="SAMPLES";
+    std::vector<fs::path> dirs;GranolaShelf loose;loose.name=loose.group="SAMPLES";
     for(fs::directory_iterator it(root,ec),end;it!=end&&!ec;it.increment(ec)){
       if(it->is_directory(ec))dirs.push_back(it->path());
       else if(it->is_regular_file(ec)&&wav(it->path()))loose.entries.push_back({it->path().string(),upper(it->path().stem().string())});
@@ -915,6 +923,19 @@ int main(int argc, char **argv) {
     std::sort(loose.entries.begin(),loose.entries.end(),[](const GranolaEntry&a,const GranolaEntry&b){return a.name<b.name;});
     if(!loose.entries.empty())g.shelves.push_back(std::move(loose));
     if(g.shelves.empty())g.problem="NO SAMPLES";
+    // A track's sample the sort just moved: its new place (by file name). The picker opens in the
+    // selected track's folder, on its sample, when it has one.
+    for(auto&t:g.track){
+      if(t.path.empty()||fs::exists(t.path,ec))continue;
+      const auto file=fs::path(t.path).filename();
+      for(auto&s:g.shelves)for(auto&en:s.entries)if(fs::path(en.path).filename()==file){t.path=en.path;goto moved;}
+      moved:;
+    }
+    if(editor.page==Page::GranolaPicker){
+      const auto&own=g.track[size_t(g.selected)].path;
+      for(int s=0;s<int(g.shelves.size());++s)for(int k=0;k<int(g.shelves[size_t(s)].entries.size());++k)
+        if(!own.empty()&&g.shelves[size_t(s)].entries[size_t(k)].path==own){g.shelf=s;g.entry=k;g.pickFolder=false;}
+    }
     g.shelf=std::clamp(g.shelf,0,std::max(0,int(g.shelves.size())-1));
     g.entry=g.shelves.empty()?0:std::clamp(g.entry,0,std::max(0,int(g.shelves[size_t(g.shelf)].entries.size())-1));
   };
@@ -938,7 +959,10 @@ int main(int argc, char **argv) {
   auto granolaSave=[&](int slot,std::string&why)->bool{
     auto&g=*editor.granola;
     static const LifebloodSession none{};
-    bool ok=saveGranola(g,editor.granolaLifeblood?*editor.granolaLifeblood:none,granolaBankRoot,slot,why);
+    // During PERF the session is saved as it was before PERF began (PERF is never kept).
+    bool ok;
+    if(g.perf){auto copy=g;LifebloodSession net=editor.granolaLifeblood?*editor.granolaLifeblood:none;granolaPerfUndone(copy,&net);ok=saveGranola(copy,net,granolaBankRoot,slot,why);}
+    else ok=saveGranola(g,editor.granolaLifeblood?*editor.granolaLifeblood:none,granolaBankRoot,slot,why);
     if(ok)g.activeSession=slot;
     g.sessionState=scanGranola(granolaBankRoot);
     return ok;
@@ -960,6 +984,7 @@ int main(int argc, char **argv) {
     auto&g=*editor.granola;std::string why;
     LifebloodSession network;
     if(!loadGranola(g,network,granolaBankRoot,slot,why)){tell(why);return;}
+    granolaPerfDrop(g);   // (a session loaded is the new state: PERF ends with nothing to restore)
     {std::map<std::string,std::string> index;bool indexed=false;
      for(auto&tr:g.track)granolaFind(tr.path,index,indexed);
      for(int k=0;k<GranolaSnapshots;k++)if(g.stored[size_t(k)])for(auto&tr:g.snapshots[size_t(k)].track)granolaFind(tr.path,index,indexed);}
@@ -972,7 +997,8 @@ int main(int argc, char **argv) {
       granolaSamples[size_t(t)].reset();g.heads[size_t(t)]++;
       auto&tr=g.track[size_t(t)];granolaWasSynth[size_t(t)]=tr.synth;granolaSynthWanted[size_t(t)]=granolaSynthDone[size_t(t)]=~0ull;
       tr.steps.clear();tr.stepTicks=0;
-      if(!tr.synth&&!tr.path.empty())granolaWant(tr.path,true,t);
+      granolaWasLil[size_t(t)]=tr.lilliput;
+      if(!tr.synth&&!tr.lilliput&&!tr.path.empty())granolaWant(tr.path,true,t);
     }
     g.activeSession=slot;++g.revision;granolaNetworkDue=true;
     tell("GRANOLA SESSION "+std::to_string(slot+1)+" LOADED");
@@ -984,7 +1010,7 @@ int main(int argc, char **argv) {
       if(granolaActive){
         granolaActive=false;granola.audition(nullptr);granolaPicked.reset();granolaQueue.clear();
         granola.setLifeblood(nullptr);effects.setSource(nullptr);effects.activate(false);granola.activate(false);
-        GranolaState stopped;if(editor.granola){stopped=*editor.granola;stopped.playAll(false);}granola.submit(stopped,granolaSamples);
+        GranolaState stopped;if(editor.granola){stopped=*editor.granola;stopped.playAll(false);}granola.submit(stopped,granolaSamples,granolaInstruments);
       }
       return;
     }
@@ -1046,7 +1072,7 @@ int main(int argc, char **argv) {
     // A snapshot set a track's sample: load it (none: the track falls silent).
     for(int k=0;k<GranolaTracks;k++){
       const size_t i=size_t(k);if(g.reload[i]==granolaSeenReload[i])continue;
-      granolaSeenReload[i]=g.reload[i];auto&tr=g.track[i];if(tr.synth)continue;
+      granolaSeenReload[i]=g.reload[i];auto&tr=g.track[i];if(tr.synth||tr.lilliput)continue;
       if(tr.path.empty()){granolaSamples[i].reset();tr.peaks.clear();tr.seconds=0;++g.revision;uiDirty=true;}
       else if(!granolaSamples[i]||granolaSamples[i]->path!=tr.path)granolaWant(tr.path,true,k);
     }
@@ -1054,16 +1080,16 @@ int main(int argc, char **argv) {
     // SOURCE: SAMPLE <-> SYNTH, and the SYNTH tracks' renders.
     for(int k=0;k<GranolaTracks;k++){
       auto&tr=g.track[size_t(k)];const size_t i=size_t(k);
-      if(tr.synth!=granolaWasSynth[i]){
-        granolaWasSynth[i]=tr.synth;granolaSamples[i].reset();tr.peaks.clear();tr.seconds=0;++g.revision;
-        if(tr.synth)granolaSynthDone[i]=~0ull;else if(!tr.path.empty())granolaWant(tr.path,true,k);
+      if(tr.synth!=granolaWasSynth[i]||tr.lilliput!=granolaWasLil[i]){   // (SOURCE: SAMPLE, SYNTH or LILLIPUT, which needs neither)
+        granolaWasSynth[i]=tr.synth;granolaWasLil[i]=tr.lilliput;granolaSamples[i].reset();granolaInstruments[i].reset();tr.peaks.clear();tr.seconds=0;++g.revision;
+        if(tr.synth)granolaSynthDone[i]=~0ull;else if(!tr.lilliput&&!tr.path.empty())granolaWant(tr.path,true,k);
       }
       if(tr.synth&&tr.synthSerial!=granolaSynthWanted[i]){granolaSynthWanted[i]=tr.synthSerial;granolaSynthAt[i]=now+std::chrono::milliseconds(160);}
     }
     if(granolaSynthJob&&granolaSynthJob->done){
       granolaSynthJob->thread.join();auto job=std::move(granolaSynthJob);auto&tr=g.track[size_t(job->track)];
       if(tr.synth&&job->sample){
-        granolaSamples[size_t(job->track)]=job->sample;tr.seconds=job->sample->seconds();tr.peaks=job->sample->peaks;
+        granolaSamples[size_t(job->track)]=job->sample;granolaInstruments[size_t(job->track)]=job->instrument;tr.seconds=job->sample->seconds();tr.peaks=job->sample->peaks;
         tr.steps=std::move(job->steps);tr.stepTicks=job->ticks;granolaSynthDone[size_t(job->track)]=job->serial;++g.revision;
       }
     }
@@ -1072,13 +1098,13 @@ int main(int argc, char **argv) {
         auto&tr=g.track[size_t(k)];const size_t i=size_t(k);
         if(!tr.synth||granolaSynthDone[i]==granolaSynthWanted[i]||now<granolaSynthAt[i])continue;
         granolaSynthJob=std::make_unique<GranolaSynthJob>();auto*job=granolaSynthJob.get();job->track=k;job->serial=granolaSynthWanted[i];
-        job->thread=std::thread([job,syn=tr.syn,root=g.root,scale=g.scale]{job->sample=granolaRenderSynth(syn,root,scale,job->steps,job->ticks);job->done=true;});
+        job->thread=std::thread([job,syn=tr.syn,root=g.root,scale=g.scale]{float level=1;job->sample=granolaRenderSynth(syn,root,scale,job->steps,job->ticks,&level);if(job->sample)job->instrument=GranolaInstrument::make(syn,root,level);job->done=true;});
         break;
       }
     g.rendering=granolaSynthJob!=nullptr;
     g.loading=(granolaJob&&granolaJob->keep)||std::any_of(granolaQueue.begin(),granolaQueue.end(),[](const GranolaWant&w){return w.keep;});
     if(editor.page!=Page::GranolaPicker&&granola.auditioning()&&g.auditionPath.empty())granola.audition(nullptr);
-    if(g.revision!=granolaSeenRevision||g.heads!=granolaSeenHeads){granolaSeenRevision=g.revision;granolaSeenHeads=g.heads;granola.submit(g,granolaSamples);}
+    if(g.revision!=granolaSeenRevision||g.heads!=granolaSeenHeads){granolaSeenRevision=g.revision;granolaSeenHeads=g.heads;granola.submit(g,granolaSamples,granolaInstruments);}
     granola.report(g);
   };
   auto harvestWork=[&]{
@@ -1162,7 +1188,7 @@ int main(int argc, char **argv) {
       if(s.drive&&!in){s.drive=false;studioRefresh();tell("CARD BACK ON THE BRICK",1800);}
       else if(!s.drive&&in){s.drive=true;studioRefresh();}
     }
-    // Shift + A (TRACKER, FX RACK, LIFEBLOOD): arm into the loaded STUDIO session, or disarm.
+    // Shift + A (TRACKER, FX RACK, LIFEBLOOD, GRANOLA): arm into the loaded STUDIO session, or disarm.
     while(editor.recordRequests>0){
       editor.recordRequests--;
       if(recorder.armed()){recorder.disarm();tell("RECORDER OFF");continue;}
@@ -1443,7 +1469,7 @@ int main(int argc, char **argv) {
     if(auto gesture=powerButton.tick(millis());gesture!=Action::Reserved)apply(gesture);
     if(auto gesture=sessionButton.tick(millis());gesture!=Action::Reserved)apply(gesture);
     if(auto gesture=randomizerButton.tick(millis());gesture!=Action::Reserved)apply(gesture);
-    if(perfButton.down&&!perfPage())perfButton.down=false;
+    if(perfButton.down&&!perfOrGranola())perfButton.down=false;
     if(auto gesture=perfButton.tick(millis());gesture!=Action::Reserved)apply(gesture);
     if(!editor.notice.empty() && now>=noticeUntil && !savePending) {editor.notice.clear();uiDirty=true;}
     if (editor.effectBanner && now >= effectUntil) { editor.effectBanner=false;uiDirty=true; }
@@ -1481,7 +1507,7 @@ int main(int argc, char **argv) {
       }
       if(ev.type==EV_KEY && (ev.value==0||ev.value==1) && physical.count(ev.code) && (perfKey(physical[ev.code])||(ev.value==0&&perfButton.down&&perfButton.code==ev.code))) {
         if(ev.value==1)perfButton.press(millis(),physical[ev.code],ev.code);
-        else {auto gesture=perfButton.release(millis(),ev.code);if(gesture!=Action::Reserved&&perfPage())apply(gesture);}
+        else {auto gesture=perfButton.release(millis(),ev.code);if(gesture!=Action::Reserved&&perfOrGranola())apply(gesture);}
         continue;
       }
       if(ev.type==EV_KEY && physical.count(ev.code) && physical[ev.code]==Action::Session) {
@@ -1538,13 +1564,13 @@ int main(int argc, char **argv) {
         auto gesture=powerButton.release(millis());if(gesture!=Action::Reserved)apply(gesture);
       }
       if(ev.type==SDL_KEYUP && (ev.key.keysym.sym==SDLK_a||ev.key.keysym.sym==SDLK_b||ev.key.keysym.sym==SDLK_y)){
-        auto gesture=perfButton.release(millis(),int(ev.key.keysym.sym));if(gesture!=Action::Reserved&&perfPage())apply(gesture);}
+        auto gesture=perfButton.release(millis(),int(ev.key.keysym.sym));if(gesture!=Action::Reserved&&perfOrGranola())apply(gesture);}
       if(ev.type==SDL_KEYUP && ev.key.keysym.sym==SDLK_x){auto gesture=randomizerButton.release(millis());if(gesture!=Action::Reserved)apply(gesture);}
       if(ev.type==SDL_KEYUP && ev.key.keysym.sym==SDLK_p) {auto gesture=sessionButton.release(millis());if(gesture!=Action::Reserved)apply(gesture);}
       if(ev.type==SDL_WINDOWEVENT && ev.window.event==SDL_WINDOWEVENT_FOCUS_LOST){perfButton.down=false;sessionButton.down=false;powerButton.down=false;randomizerButton.down=false;}
       if (ev.type == SDL_MOUSEBUTTONUP) {
         auto randomGesture=randomizerButton.release(millis());if(randomGesture!=Action::Reserved)apply(randomGesture);
-        auto perfGesture=perfButton.release(millis(),-2);if(perfGesture!=Action::Reserved&&perfPage())apply(perfGesture);
+        auto perfGesture=perfButton.release(millis(),-2);if(perfGesture!=Action::Reserved&&perfOrGranola())apply(perfGesture);
         auto gesture=sessionButton.release(millis());if(gesture!=Action::Reserved)apply(gesture);
         apply(Action::ShiftUp);
         apply(Action::Shift2Up);
