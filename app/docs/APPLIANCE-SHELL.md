@@ -12,8 +12,14 @@ messages cannot reopen it; the reverse modifier order cannot trigger it. OK open
 No/Yes save choice. Only explicit Yes schedules the normal atomic session-bank
 save. The current active slot is used, falling back to the selected slot when there
 is no active session. A failed save keeps the workspace open. No discards it and
-returns home. Tracker re-entry starts blank and stopped, with global device
-preferences preserved. Home/other tracker shortcuts cannot bypass exit prompts.
+returns home. Re-entry starts blank and stopped, with global device
+preferences preserved: the TRACKER, GRANOLA and DRUMATIC keep nothing of the last visit (build 136; before it,
+GRANOLA and DRUMATIC came back as they were left).
+
+A blank slate without leaving: every SESSIONS page (TRACKER, GRANOLA, DRUMATIC) has a + above its slots. UP from
+the top row of slots reaches it; DOWN, LEFT or RIGHT goes back. ENTER on + clears the appliance to the state it has
+after a restart: nothing playing, no active session, LIFEBLOOD blank. The session files are not touched. While the
+cursor is on +, the save and load gestures do nothing. Home/other tracker shortcuts cannot bypass exit prompts.
 
 Event X taps modify only the selected tab's parameter in the pending event. The
 pending random seed commits with Enter and is discarded with Cancel. Shift+hold X

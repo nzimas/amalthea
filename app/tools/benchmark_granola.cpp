@@ -82,6 +82,26 @@ int main(int argc, char **argv) {
     b.submit(st, samples, inst);
     measure(b, engine < 0 ? "ballsy (six engines)" : (std::string("ballsy ") + granolaSynthEngineName(engine)).c_str());
   }
+  // FUGITIVE's worst case on every track: four heads at their fastest over a long subject, every ornament often,
+  // each track's SYNTH played live (each engine across all six tracks, then the six together).
+  for (int engine = -1; engine < GranolaSynthEngines; ++engine) {
+    GranolaAudio f;f.activate(true);
+    std::array<std::shared_ptr<GranolaInstrument>, GranolaTracks> inst{};
+    for (int k = 0; k < GranolaTracks; ++k) {
+      auto &t = st.track[size_t(k)];t.ballsy = false;t.fugitive = true;uint32_t fs = uint32_t(k + 21);granolaRandomizeFugitive(t, fs);
+      granolaSetSynthEngine(t.syn, engine < 0 ? k % GranolaSynthEngines : engine);granolaDrawSynthSound(t.syn, k, uint32_t(k + 7));
+      t.fugSubject[FgHeads - FgHead] = 1;t.fugSubject[FgRate - FgHead] = granolaFugitiveValue(3, FugitiveRates);t.fugSubject[FgChord - FgHead] = granolaFugitiveValue(2, FugitiveChords);
+      t.fugSubject[FgPattern - FgHead] = granolaFugitiveValue(2, FugitivePatterns);t.fugSubject[FgSpan - FgHead] = 1;t.fugSubject[FgGate - FgHead] = 1;
+      for (auto &h : t.fugHead) { h[FgSpeed - FgDirection] = granolaFugitiveValue(5 + (&h - &t.fugHead[0]) % 3, FugitiveSpeeds);
+        h[FgRatchet - FgDirection] = h[FgOrnament - FgDirection] = h[FgEcho - FgDirection] = h[FgLoop - FgDirection] = .8f; }
+      std::vector<GranolaNote> steps;int ticks = 0;float level = 1;
+      samples[size_t(k)] = granolaRenderSynth(t.syn, st.root, st.scale, steps, ticks, &level);
+      inst[size_t(k)] = GranolaInstrument::make(t.syn, st.root, level);
+    }
+    f.submit(st, samples, inst);
+    measure(f, engine < 0 ? "fugitive (six engines)" : (std::string("fugitive ") + granolaSynthEngineName(engine)).c_str());
+  }
+  for (auto &t : st.track) t.fugitive = false;
   // LILLIPUT on every track: drawn patches with LFOs on the macros, then the heaviest one can be: all eight channels
   // sounding, every slot a six-band RESONATOR, the output's a DIFFUSER.
   for (int heavy = 0; heavy < 2; ++heavy) {
@@ -97,6 +117,53 @@ int main(int argc, char **argv) {
     }
     l.submit(st, {}, {});
     measure(l, heavy ? "lilliput (heaviest)" : "lilliput");
+  }
+  // WEASEL on every track: drawn patches (each recipe in turn) reading the sample, LFOs on the macros; then the
+  // heaviest: four heads reading at speed, the folder at its hardest, every resonator and the smear and the orbit.
+  for (int heavy = 0; heavy < 2; ++heavy) {
+    GranolaAudio w;w.activate(true);
+    for (int k = 0; k < GranolaTracks; ++k) {
+      auto &t = st.track[size_t(k)];t.synth = false;t.ballsy = false;t.lilliput = false;t.weasel = true;
+      granolaWslDraw(t, uint32_t(300 + k), (k * 7) % wsl_families());granolaRandomizeLfos(t, seed);
+      if (heavy) {
+        auto &v = t.wsl.v;v[WP_HEADS] = WSL_HEADS - 1;v[WP_RLEVEL] = 600;v[WP_SPEED] = 900;v[WP_FOLDER] = WF_BUCHLA;v[WP_TIMBRE] = 900;
+        v[WP_FM] = 700;v[WP_RESON] = 600;v[WP_SMEAR] = 800;v[WP_DEPTH] = 800;v[WP_G1MODE] = WG_BOTH;v[WP_G2MODE] = WG_BOTH;v[WP_BALANCE] = 500;
+        v[WP_TAPE] = k % 2 ? WT_SELF : WT_SAMPLE;v[WP_RECORD] = 500;
+      }
+    }
+    w.submit(st, samples, {});
+    measure(w, heavy ? "weasel (heaviest)" : "weasel");
+  }
+  for (auto &t : st.track) t.weasel = false;
+  // HOLOS on every track: drawn synthesizers (a recipe each), LFOs on the macros; then the six costliest of sixty
+  // draws (each rack timed alone first), one on every track.
+  struct Cost { double us; uint32_t seed; int recipe; };
+  std::vector<Cost> costs;
+  for (int r = 0; r < holosRecipes(); ++r)
+    for (int k = 0; k < 2; ++k) {
+      HolosPatch p;const uint32_t sd = uint32_t(500 + r * 11 + k);holosDraw(p, sd, r);
+      auto rack = HolosRack::make(p, 0, 0, 1);HolosCtx c;c.running = true;c.trim = 1;
+      std::vector<float> o(512);double total = 0;
+      for (int b = 0; b < 44100 / 256; ++b) {
+        auto t0 = std::chrono::steady_clock::now();rack->render(p, c, o.data(), 256);
+        if (b > 20) total += std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t0).count();
+      }
+      costs.push_back({total / (44100 / 256 - 21), sd, r});
+    }
+  std::sort(costs.begin(), costs.end(), [](const Cost &a, const Cost &b) { return a.us > b.us; });
+  std::printf("holos racks alone: costliest %.0f us (%s), %.0f, %.0f; cheapest %.0f us per block\n", costs[0].us, holosRecipeName(costs[0].recipe), costs[1].us, costs[2].us, costs.back().us);
+  for (int heavy = 0; heavy < 2; ++heavy) {
+    GranolaAudio h;h.activate(true);
+    std::array<std::shared_ptr<HolosRack>, GranolaTracks> racks{};
+    for (int k = 0; k < GranolaTracks; ++k) {
+      auto &t = st.track[size_t(k)];t.synth = false;t.ballsy = false;t.lilliput = false;t.weasel = false;t.holos = true;
+      if (heavy) granolaHolDraw(t, costs[size_t(k)].seed, costs[size_t(k)].recipe);
+      else granolaHolDraw(t, uint32_t(700 + k), (k * 5) % holosRecipes());
+      granolaRandomizeLfos(t, seed);
+      racks[size_t(k)] = HolosRack::make(t.hol, st.root, st.scale, uint64_t(k + 1));
+    }
+    h.submit(st, {}, {}, racks);
+    measure(h, heavy ? "holos (six costliest)" : "holos");
   }
   return 0;
 }

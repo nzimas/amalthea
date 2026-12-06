@@ -1,5 +1,6 @@
 #include "core.hpp"
 #include "granola.hpp"
+#include "drumatic.hpp"
 #include "studio.hpp"
 #include "melody.hpp"
 #include "fx_rack.hpp"
@@ -861,17 +862,17 @@ void Editor::leaveAppliance(){
   if(granola&&granola->perf)granolaPerfEnd(*granola,granolaLifeblood.get());   // (PERF never outlives GRANOLA)
   auto preferences=device;int output=volume,rows=visibleRows;
   auto resets=project.trackReset;auto serial=revision;
-  auto noise=entropy;auto studioState=studio;auto harvestState=harvest;auto granolaState=granola;auto granolaNetwork=granolaLifeblood;
+  auto noise=entropy;auto studioState=studio;auto harvestState=harvest;
+  // GRANOLA and DRUMATIC are not kept: entered again, each starts from a blank slate, as after a restart.
   auto radio=bluetooth;auto radioView=bluetoothView;auto radioCommand=bluetoothCommand;int clockBpm=externalBpm;
   // What belongs to the device, not the appliance, survives: Wi-Fi (its settings, status and the join
   // counter the main loop watches: a reset would forget the network and save it switched off), the
   // update offer (its accept counter), the battery, and the serials the main loop compares.
   auto net=wifi;auto netView=wifiView;auto joins=wifiJoins;auto offer=update;int charge=battery;bool plugged=charging;
-  auto auditions=auditionSerial;auto performances=performanceSerial;
+  auto auditions=auditionSerial;
   *this=Editor{};project=blankProject();device=preferences;volume=output;visibleRows=rows;studio=studioState;harvest=harvestState;
-  granola=granolaState;granolaLifeblood=granolaNetwork;if(granola)granola->playAll(false);
   bluetooth=radio;bluetoothView=radioView;bluetoothCommand=radioCommand;externalBpm=clockBpm;
-  wifi=net;wifiView=netView;wifiJoins=joins;update=offer;battery=charge;charging=plugged;auditionSerial=auditions;performanceSerial=performances;
+  wifi=net;wifiView=netView;wifiJoins=joins;update=offer;battery=charge;charging=plugged;auditionSerial=auditions;
   entropy=noise;if(entropy){project.seed^=randomNext(entropy);if(!project.seed)project.seed=1;randomizeBlankPatches();}
   for(int t=0;t<Tracks;t++)project.trackReset[t]=resets[t]+1;
   revision=serial+1;page=Page::Appliances;
@@ -988,15 +989,15 @@ bool Editor::focusedSetting(std::string &name,std::string &value) const {
   return false;
 }
 void Editor::action(Action a) {
-  // PERFORMANCE: F1 (or Back, HOME, DASH) leaves; whatever it did is dropped.
-  if(page==Page::Performance&&(a==Action::Back||a==Action::PrevTrack)){page=Page::Pattern;leavePerformance();return;}
   if(a==Action::Back&&recipeMenu){recipeMenu=false;return;}
   if(a==Action::Back&&granolaMode){granolaAction(a);return;}
+  if(a==Action::Back&&drumaticMode){drumaticAction(a);return;}
+  // The TRACKER's LIFEBLOOD: its inner pages return to the field, the field to the pattern.
+  if(a==Action::Back&&trackerNetwork&&inLifeblood()){page=page==Page::LifebloodField?Page::Pattern:Page::LifebloodField;mixer=false;history.clear();return;}
   if(a==Action::Back){back();return;}
   Location before{page,mixer};bool wasFx=inFx(),wasLifeblood=inLifeblood(),wasStudio=inStudio(),wasHarvest=inHarvest();int trackBefore=track,columnBefore=column;
   std::string settingName,settingValue;bool setting=focusedSetting(settingName,settingValue);
   dispatch(a);
-  if(before.page==Page::Performance&&page!=Page::Performance)leavePerformance();
   if(page!=Page::Session)sessionEdit=false;
   // Stopping while a pattern waits for its bar: it loads at once.
   if(!playing&&queuedPattern>=0)loadPattern(queuedPattern);
@@ -1011,7 +1012,6 @@ void Editor::action(Action a) {
   }
   Location after{page,mixer};
   if(after==before)return;
-  if(before.page==Page::Performance||after.page==Page::Performance)return;   // (never in the history)
   if(before.page==Page::Appliances||after.page==Page::Appliances||wasFx!=inFx()||wasLifeblood!=inLifeblood()||wasStudio!=inStudio()||wasHarvest!=inHarvest()||splash){history.clear();return;}
   history.push_back(before);if(history.size()>32)history.erase(history.begin());
 }
@@ -1047,17 +1047,22 @@ void Editor::dispatch(Action a) {
 
       // Bank (a short press): the general settings.
       if(a==Action::Patterns){page=Page::Device;deviceItem=0;homeSettings=true;splash=false;return;}
-      // Six appliances: TRACKER, FX RACK, LIFEBLOOD above; RECORDER, HARVESTER, GRANOLA below.
-      // Left / right within a row; up / down to the card above or below.
-      if(a==Action::Left||a==Action::Right){
-        const int first=applianceItem<3?0:3;
-        applianceItem=first+(applianceItem-first+(a==Action::Right?1:2))%3;
+      // The appliances, six to a page (two rows of three): TRACKER, FX RACK, LIFEBLOOD, RECORDER, HARVESTER, GRANOLA;
+      // below them DRUMATIC. Left / right within a row; up / down to the row above or below (past the last row of a
+      // page, the next page's first).
+      {
+        const int rows=(HomeAppliances+2)/3,row=applianceItem/3,inRow=[&](int r){return std::min(3,HomeAppliances-r*3);}(row);
+        if(a==Action::Left||a==Action::Right)applianceItem=row*3+(applianceItem%3+(a==Action::Right?1:inRow-1))%inRow;
+        if(a==Action::Up||a==Action::Down){
+          const int to=(row+(a==Action::Down?1:rows-1))%rows,count=std::min(3,HomeAppliances-to*3);
+          applianceItem=to*3+std::min(applianceItem%3,count-1);
+        }
       }
-      if(a==Action::Up||a==Action::Down)applianceItem=(applianceItem+3)%6;
       // USB DRIVE: FX RACK and LIFEBLOOD turn the bottom port into a USB host; the card stays the computer's.
       if(a==Action::Enter&&(applianceItem==1||applianceItem==2)&&studio&&studio->drive){notice="USB DRIVE IS ON";noticeMs=1600;++noticeSerial;return;}
       if(a==Action::Enter){
-        if(applianceItem==5)openGranola();
+        if(applianceItem==6)openDrumatic();
+        else if(applianceItem==5)openGranola();
         else if(applianceItem==4)openHarvest();
         else if(applianceItem==3)openStudio();
         else if(applianceItem==2)openLifeblood();
@@ -1082,6 +1087,8 @@ void Editor::dispatch(Action a) {
     return;
   }
   if((a==Action::Home||a==Action::Dashboard)&&granolaMode){granolaAction(Action::Home);return;}
+  if((a==Action::Home||a==Action::Dashboard)&&drumaticMode){drumaticAction(Action::Home);return;}
+  if((a==Action::Home||a==Action::Dashboard)&&trackerNetwork&&inLifeblood()){page=page==Page::LifebloodField?Page::Pattern:Page::LifebloodField;mixer=false;return;}
   if((a==Action::Home||a==Action::Dashboard)&&inLifeblood()){lifebloodAction(Action::Home);return;}
   if((a==Action::Home||a==Action::Dashboard)&&inStudio()){studioAction(Action::Home);return;}
   if((a==Action::Home||a==Action::Dashboard)&&inHarvest()){harvestAction(Action::Home);return;}
@@ -1153,10 +1160,12 @@ void Editor::dispatch(Action a) {
   if(inFx()){fxAction(a);return;}
   // GRANOLA's own pages; on its LIFEBLOOD page LIFEBLOOD's controls take over (BACK returns).
   if(granolaMode&&(!inLifeblood()||a==Action::Mixer)){granolaAction(a);return;}
+  if(drumaticMode&&(!inLifeblood()||a==Action::Mixer)){drumaticAction(a);return;}
+  // The TRACKER's LIFEBLOOD: FUNC + bottom-middle opens the tracker's MIXER (BACK from it, the pattern).
+  if(trackerNetwork&&inLifeblood()&&a==Action::Mixer){page=Page::Mixer;mixer=true;editing=trackBanner=effectBanner=false;mixerPage=mixerTrack/6;history.clear();return;}
   if(inLifeblood()){lifebloodAction(a);return;}
   if(inStudio()){studioAction(a);return;}
   if(inHarvest()){harvestAction(a);return;}
-  if(page==Page::Performance){performanceAction(a);return;}
 
   if(shift && page==Page::Pattern && !mixer && (a==Action::Up || a==Action::Down)) {
     const int delta=a==Action::Up?12:-12;
@@ -1198,8 +1207,8 @@ void Editor::dispatch(Action a) {
     a=Action::Cancel;
   }
   if(a==Action::Play){playing=!playing;return;}
-  // Y: PERFORMANCE mode from the tracker; SHIFT + Y: the master effects.
-  if(a==Action::Master&&!shift&&page!=Page::Master&&!inFx()&&!inLifeblood()){enterPerformance();return;}
+  // Y: LIFEBLOOD over the twelve tracks; SHIFT + Y: the master effects.
+  if(a==Action::Master&&!shift&&page!=Page::Master&&!inFx()&&!inLifeblood()){openTrackerLifeblood();return;}
   if(a==Action::Mixer){page=page==Page::Mixer?Page::Pattern:Page::Mixer;mixer=page==Page::Mixer;editing=trackBanner=effectBanner=false;mixerPage=mixerTrack/6;return;}
   if (a == Action::Session || a == Action::Master || a==Action::Patterns) {
     Page target = a == Action::Session ? Page::Sessions : a==Action::Patterns?Page::Patterns:Page::Master;
@@ -1338,6 +1347,14 @@ void Editor::dispatch(Action a) {
     }return;
   }
   if(page==Page::Sessions) {
+    // + above the slots: ENTER clears the TRACKER to a blank slate, as leaving it and coming back does
+    if(sessionNew){
+      if(a==Action::Down||a==Action::Left||a==Action::Right)sessionNew=false;
+      else if(a==Action::Cancel){sessionNew=false;page=Page::Pattern;}
+      else if(a==Action::Enter){leaveAppliance();page=Page::Pattern;splash=false;notice="NEW SESSION";noticeDetail.clear();noticeMs=1000;++noticeSerial;}
+      return;
+    }
+    if(a==Action::Up&&sessionSlot<8){sessionNew=true;return;}
     if(a==Action::Cancel){page=Page::Pattern;return;}
     if(a==Action::Left)sessionSlot=(sessionSlot/8)*8+(sessionSlot+7)%8;
     if(a==Action::Right)sessionSlot=(sessionSlot/8)*8+(sessionSlot+1)%8;

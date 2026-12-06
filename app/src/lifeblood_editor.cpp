@@ -24,12 +24,23 @@ void Editor::openLifeblood(){
  if(!lifeblood->network.generation)lifeblood->network.generation=++lbGeneration;
  page=Page::LifebloodField;lbVertex=LifebloodIn;
 }
+void Editor::openTrackerLifeblood(){
+ if(!trackerLifeblood){
+  trackerLifeblood=std::make_shared<LifebloodSession>();
+  auto&s=*trackerLifeblood;uint32_t seed=s.seed;lifebloodSetInputs(s.network,Tracks,0xffff,seed);s.seed=seed;
+ }
+ lifeblood=trackerLifeblood;
+ if(!lifeblood->network.generation)lifeblood->network.generation=++lbGeneration;
+ lbInputs=Tracks;
+ if(!trackerNetwork){trackerNetwork=true;revision++;}
+ page=Page::LifebloodField;mixer=editing=trackBanner=effectBanner=false;lbVertex=LifebloodTrackBase;history.clear();
+}
 bool Editor::lifebloodTick(float seconds){
  lbClock+=seconds;if(!lifeblood)return false;auto&s=*lifeblood;
  auto&n=s.network;bool changed=false;
- // FM1 inputs: follow the firmware's channel layout and the tracks heard (lbInputs < 0: no FM1 yet).
+ // Inputs: follow the firmware's channel layout (or the host's tracks) and the tracks heard (lbInputs < 0: no FM1 yet).
  if(lbInputs>=0){
-  uint8_t heard=lbInputs?lbHeard:0x3f;
+  uint16_t heard=lbInputs?lbHeard:uint16_t(0xffff);
   if(n.inputs!=lbInputs){lifebloodSetInputs(n,lbInputs,heard,s.seed);changed=true;}
   if(n.heard!=heard){n.heard=heard;changed|=lifebloodConnectHeard(n,s.seed);}
  }
@@ -48,16 +59,16 @@ void Editor::lifebloodAction(Action a){
  auto reseedEntropy=[&]{if(entropy){randomNext(entropy);s.seed^=entropy*0x9e3779b9u;}if(!s.seed)s.seed=1;};
  auto grow=[&]{
   reseedEntropy();bool wasActive=s.angiogenesis.active;
-  n=growLifeblood({s.character,s.maxNodes,s.path,uint8_t(std::max(0,lbInputs)),lbInputs>0?lbHeard:uint8_t(0x3f)},s.seed,device);n.generation=++lbGeneration;s.activeSnapshot=-1;if(granolaMode)lifebloodAssignLanes(n,s.seed,lbLaneMask);
+  n=growLifeblood({s.character,s.maxNodes,s.path,uint8_t(std::max(0,lbInputs)),lbInputs>0?lbHeard:uint16_t(0xffff)},s.seed,device);n.generation=++lbGeneration;s.activeSnapshot=-1;if(granolaMode)lifebloodAssignLanes(n,s.seed,lbLaneMask);
   if(wasActive)s.angiogenesis.start(n);
   lbVertex=LifebloodOut;for(int v=0;v<LifebloodVertices;v++)if(lifebloodInput(v)&&n.live(v)){lbVertex=v;break;}revision++;
   announce(std::string(lifebloodCharacterName(n.character))+" / "+std::to_string(n.count())+" NODES");
  };
  if(a==Action::Home){page=Page::LifebloodField;return;}
  if(a==Action::Patterns){page=Page::LifebloodSnapshots;return;}
- // In GRANOLA, LIFEBLOOD is a plug-in: no sessions of its own (it is saved with GRANOLA's);
- // SHIFT + bottom-middle opens its settings.
- if(a==Action::Session){if(granolaMode){page=Page::LifebloodSettings;lbSettingsField=lbSettingsTab=0;}else page=Page::LifebloodSessions;return;}
+ // In GRANOLA and the TRACKER, LIFEBLOOD is a plug-in: no sessions of its own (it is saved with the
+ // host's); SHIFT + bottom-middle opens its settings.
+ if(a==Action::Session){if(lbPlugin()){page=Page::LifebloodSettings;lbSettingsField=lbSettingsTab=0;}else page=Page::LifebloodSessions;return;}
  if(a==Action::Mixer)return;
  if(a==Action::Play){lbBypass=!lbBypass;revision++;announce(lbBypass?"BYPASS: DRY INPUT":"NETWORK ON",1000);return;}
  if(page==Page::LifebloodSnapshots||page==Page::LifebloodSessions){
@@ -81,7 +92,7 @@ void Editor::lifebloodAction(Action a){
    for(int k=0;k<LifebloodMaxNodes;k++)if(s.angiogenesis.wither[k]>0){copy.node[k].active=false;dropped=true;for(int v=0;v<LifebloodVertices;v++)copy.link[v][2+k]=copy.link[2+k][v]=0;}
    if(dropped){uint32_t seed=s.seed;lifebloodRepair(copy,seed);}
    s.snapshots[slot]=copy;s.stored[slot]=true;s.activeSnapshot=slot;revision++;
-   if(granolaMode)announce("SNAPSHOT "+std::to_string(slot+1)+" STORED",1400);
+   if(lbPlugin())announce("SNAPSHOT "+std::to_string(slot+1)+" STORED",1400);
    else if(lbActiveSession>=0){lbSessionRequest=3;announce("SNAPSHOT "+std::to_string(slot+1)+" STORED",1400);}
    else announce("SNAPSHOT "+std::to_string(slot+1)+" STORED / SAVE A SESSION TO KEEP IT",2200);
   }
@@ -109,7 +120,7 @@ void Editor::lifebloodAction(Action a){
    noticeMs=1000;noticeDetailSerial=++noticeSerial;revision++;return;
   }
   // The FM1's clock sets the tempo while it runs: the session's own value waits underneath.
-  if(lbSettingsField==0&&lbClockBpm>0){notice="TEMPO";noticeDetail="FM1 CLOCK "+std::to_string(lbClockBpm)+" BPM";noticeMs=1200;noticeDetailSerial=++noticeSerial;return;}
+  if(lbSettingsField==0&&lbClockBpm>0){notice="TEMPO";noticeDetail=(trackerNetwork?"TRACKER ":"FM1 CLOCK ")+std::to_string(lbClockBpm)+" BPM";noticeMs=1200;noticeDetailSerial=++noticeSerial;return;}
   if(lbSettingsField==0)s.tempo=uint16_t(std::clamp(int(s.tempo)+d*(shift?10:1),30,300));
   // PATH chooses the recipes; CHARACTER offers ANY and the PATH's own.
   if(lbSettingsField==1){s.path=uint8_t((s.path+d+LifebloodPaths)%LifebloodPaths);if(!lifebloodOnPath(s.character,s.path))s.character=CharacterAny;}
@@ -172,7 +183,7 @@ void Editor::lifebloodAction(Action a){
  }
  if(a==Action::Enter){
   if(lifebloodNodeVertex(lbVertex)&&n.live(lbVertex)){page=Page::LifebloodNode;lbParameter=lbPage=0;}
-  else if(lbVertex>=LifebloodTrackBase){int t=lbVertex-LifebloodTrackBase;announce("FM1 TRACK "+std::to_string(t+1)+(n.source(lbVertex)&&(n.heard>>t&1)?" / HEARD":" / SILENT"),1200);}
+  else if(lbVertex>=LifebloodTrackBase){int t=lbVertex-LifebloodTrackBase;announce((lbPlugin()?"TRACK ":"FM1 TRACK ")+std::to_string(t+1)+(n.source(lbVertex)&&(n.heard>>t&1)?" / HEARD":" / SILENT"),1200);}
   else announce(lbVertex==LifebloodIn?"IN: FM1 USB AUDIO":granolaMode&&lbLanes?"OUT: SIX LANES TO OUTBOX 8":"OUT: HEADPHONES AND USB",1200);
   return;
  }

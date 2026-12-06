@@ -347,10 +347,11 @@ struct MasterSettings {
   uint8_t value(int module,int parameter) const { if(macroIndex(module)>=0)return macros[macroIndex(module)].value[parameter];if(module==7&&parameter>=5)return sidechain[parameter-5];return module>=7&&parameter==(module==9?8:4) ? busMix[module-7] : module==9&&parameter>=4 ? reverbSpace[parameter-4] : parameter ? extra[module][parameter-1] : amount[module]; }
 };
 enum class Page { Pattern, Session, Master, Track, Randomizer, Sessions, Column, Macro, Patterns, PatternSettings, Mixer, Dashboard, GlobalInserts, Device, Appliances, FxAppliance, FxSequencer, FxParameters, FxPreferences, FxSessions, FxSessionSettings, FxRandomizer,
-  LifebloodField, LifebloodNode, LifebloodSnapshots, LifebloodSessions, LifebloodSettings, Performance,
+  LifebloodField, LifebloodNode, LifebloodSnapshots, LifebloodSessions, LifebloodSettings,
   StudioTakes, StudioSessions, StudioSessionSettings, StudioSettings, StudioProfile, StudioMaster, StudioMix, StudioExport, Bluetooth, Wifi, WifiPassword,
   HarvestGrid, HarvestSettings, HarvestLibrary, HarvestSources,
-  GranolaTrack, GranolaSettings, GranolaPicker, GranolaSnapshots, GranolaSessions, GranolaSessionSettings, GranolaLfo, GranolaMixer };
+  GranolaTrack, GranolaSettings, GranolaPicker, GranolaSnapshots, GranolaSessions, GranolaSessionSettings, GranolaLfo, GranolaMixer,
+  DrumaticRow, DrumaticSettings, DrumaticSnapshots, DrumaticSessions, DrumaticSessionSettings, DrumaticLfo, DrumaticMixer };
 struct Project {
   uint32_t seed = 0x414d414c;
   uint16_t bpm = 120, length = PatternRows;
@@ -410,10 +411,12 @@ enum class Action {
   TempoUp,
   TempoDown,
   Back,
-  // PERFORMANCE: B, A and Y held (X held is RandomizeColumn): lock / unlock that draw.
+  // GRANOLA: B held (PERF on / off) and A held (the LFOs cleared); LockEngineLfos is unused.
   LockParams,
   LockFxLfos,
-  LockEngineLfos
+  LockEngineLfos,
+  // DRUMATIC's PERFORMANCE: X, A, B, Y pressed and let go while PERF is on (drumatic_perf.hpp)
+  PerfXDown, PerfXUp, PerfADown, PerfAUp, PerfBDown, PerfBUp, PerfYDown, PerfYUp
 };
 // SWITCH QUANTIZE: while playing, a pattern change waits for the end of the current loop
 // of the longest (or the shortest) sounding track; every track then restarts together.
@@ -435,11 +438,12 @@ struct PatternSlot { std::shared_ptr<const Project> state; PatternOverrides over
 struct UndoState { Project project; MusicalSettings sessionDefaults; PatternOverrides overrides; DensitySettings density; };
 bool trackAudible(const Project &,int);
 struct FxRack;
-struct Performance;
 struct LifebloodSession;
 struct StudioState;
 struct HarvestState;
 struct GranolaState;
+struct DrumaticState;
+constexpr int HomeAppliances=7;   // the home screen's appliances, six to a page
 struct Editor {
   Project project{};
   DeviceSettings device{};
@@ -480,10 +484,15 @@ struct Editor {
   int dashboardItem=0,globalInsertItem=0;
   int applianceItem=0;
   std::shared_ptr<FxRack> fxRack;
-  // PERFORMANCE mode (tracker, Y; F1 leaves): temporary, never written into the project
-  // (performance.hpp). The serial changes with every press, for the audio and the screen.
-  std::shared_ptr<Performance> performance;uint64_t performanceSerial=0;
-  void enterPerformance();void leavePerformance();void performanceAction(Action);
+  // TRACKER's LIFEBLOOD (Y): a plug-in over the twelve tracks, as GRANOLA's is over its six. Once Y
+  // has been pressed the tracks play through the network until the tracker is left (PLAY on its
+  // pages bypasses it); it is saved beside the tracker session (slot-NN.lifeblood), its snapshots
+  // with it. BACK (or HOME) returns from its pages to the field, from the field to the pattern.
+  std::shared_ptr<LifebloodSession> trackerLifeblood;
+  bool trackerNetwork=false;
+  void openTrackerLifeblood();
+  // LIFEBLOOD hosted by another appliance (GRANOLA, the TRACKER): no sessions or USB of its own.
+  bool lbPlugin()const{return granolaMode||drumaticMode||trackerNetwork;}
   int fxVisibleChannels=6;
   int fxChannel=0,fxRow=0,fxStep=0,fxParameter=0,fxPage=0,fxPreference=0;
   bool fxLevelEdit=false,fxDefaultEdit=false;int fxRandomizerField=0;
@@ -498,9 +507,9 @@ struct Editor {
   int lbSessionRequest=0;
   std::array<uint8_t,64> lbSessionState{};
   bool lbBypass=false;           // Play: the input passes dry (runtime only)
-  int lbInputs=-1;               // FM1 inputs: -1 none yet, 0 stereo, 1..6 tracks (from the USB layout)
-  uint8_t lbHeard=0;             // tracks heard recently (bit per track; from the audio)
-  int lbClockBpm=0;              // the FM1's MIDI clock tempo while it is locked, else 0 (from the audio)
+  int lbInputs=-1;               // inputs: -1 none yet, 0 stereo, 1..12 tracks (the USB layout, GRANOLA, the TRACKER)
+  uint16_t lbHeard=0;             // tracks heard recently (bit per track; from the audio)
+  int lbClockBpm=0;              // the FM1's MIDI clock tempo while it is locked (the TRACKER's tempo in it), else 0
   uint32_t lbGeneration=0;       // runtime topology counter
   float lbClock=0;               // animation time, seconds
   // OUTBOX 8 in GRANOLA: the network's OUT split into six lanes, lane k going where track k is
@@ -525,8 +534,9 @@ struct Editor {
   // TAKES audition (from the player): playing, position and length in seconds.
   bool studioPlaying=false;double studioPosition=0,studioLength=0;
   // The appliance a Shift + A records: 0 TRACKER, 1 FX RACK, 2 LIFEBLOOD, 3 USB DIRECT (in STUDIO); -1 none (home).
-  int recordSource()const{return page==Page::Appliances||inHarvest()?-1:granolaMode?4:inStudio()?3:inFx()?1:inLifeblood()?2:0;}   // (StudioSource)
-  bool inAppliance()const{return inFx()||inLifeblood()||inStudio()||inHarvest()||granolaMode;}
+  // (The TRACKER's LIFEBLOOD pages are the tracker's.)
+  int recordSource()const{return page==Page::Appliances||inHarvest()?-1:drumaticMode?5:granolaMode?4:inStudio()?3:inFx()?1:inLifeblood()&&!trackerNetwork?2:0;}   // (StudioSource)
+  bool inAppliance()const{return inFx()||(inLifeblood()&&!trackerNetwork)||inStudio()||inHarvest()||granolaMode||drumaticMode;}
   // HARVESTER appliance (harvest_editor.cpp): the state survives leaving it, like STUDIO's; the
   // main loop owns the engine, the card and the player (docs/HARVESTER.md).
   std::shared_ptr<HarvestState> harvest;
@@ -541,6 +551,14 @@ struct Editor {
   bool inGranola()const{return granolaMode;}
   void granolaAction(Action);
   void openGranola();
+  // DRUMATIC appliance (drumatic_editor.cpp): eight drum ROWS, each a HOLOS rack. Its pages, and LIFEBLOOD's while
+  // Y has it over the rows (drumaticMode stays set). The state survives leaving it.
+  std::shared_ptr<DrumaticState> drumatic;
+  std::shared_ptr<LifebloodSession> drumaticLifeblood;
+  bool drumaticMode=false;
+  bool inDrumatic()const{return drumaticMode;}
+  void drumaticAction(Action);
+  void openDrumatic();
   void lifebloodAction(Action);
   // Advance animation and angiogenesis; true when the network changed.
   bool lifebloodTick(float seconds);
@@ -627,6 +645,7 @@ struct Editor {
   bool sessionEdit=false;   // SESSION settings: LEFT / RIGHT change the selected value
   int sessionDieFrom=1;     // the row LEFT returns to from the die
   int sessionSlot=0, activeSession=-1, insertField=0, insertModule=0;
+  bool sessionNew=false;   // SESSIONS: the cursor is on + (ENTER: a blank slate, as after a restart)
   std::array<uint8_t,64> sessionState{}; // 0 empty,1 saved,2 damaged
   int columnField=0,macroModule=0,macroField=0;
   int randomizerField=1; // 0 MODE, 1 DENSITY (opens on DENSITY)
@@ -757,8 +776,8 @@ struct SessionButton {
   void press(uint64_t now) { if(!down) {down=true;fired=false;pressedAt=now;} }
   void press(uint64_t now,const Editor &e) {
     if(down)return;
-    bool pattern=e.page==Page::Patterns||e.page==Page::PatternSettings||e.page==Page::LifebloodSnapshots||e.page==Page::GranolaSnapshots;
-    bool session=e.page==Page::Sessions||e.page==Page::Session||e.page==Page::FxSessions||e.page==Page::FxSessionSettings||e.page==Page::LifebloodSessions||e.page==Page::StudioSessions||e.page==Page::GranolaSessions;
+    bool pattern=e.page==Page::Patterns||e.page==Page::PatternSettings||e.page==Page::LifebloodSnapshots||e.page==Page::GranolaSnapshots||e.page==Page::DrumaticSnapshots;
+    bool session=e.page==Page::Sessions||e.page==Page::Session||e.page==Page::FxSessions||e.page==Page::FxSessionSettings||e.page==Page::LifebloodSessions||e.page==Page::StudioSessions||e.page==Page::GranolaSessions||e.page==Page::DrumaticSessions;
     tap=e.shift2?Action::Mixer:e.shift?Action::Session:pattern?Action::LoadPattern:session?Action::LoadSession:Action::Patterns;
     hold=e.shift2||e.shift?Action::Reserved:pattern?Action::SavePattern:session?Action::SaveSession:Action::Reserved;
     press(now);
@@ -781,7 +800,7 @@ struct RandomizerButton {
     return a==Action::RandomizeColumn?a:!fired?Action::RandomizerOptions:Action::Reserved;
   }
 };
-// PERFORMANCE: B, A and Y tap on release (a toggle) or, held 800 ms, lock (fires while held).
+// GRANOLA's A and B: a tap on release or, held 800 ms, the held action (fires while held).
 struct PerfButton {
   bool down=false, fired=false;int code=-1;
   Action tap=Action::Reserved;uint64_t pressedAt=0;

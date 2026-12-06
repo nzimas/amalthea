@@ -270,3 +270,37 @@ in its own fixed point and 32-sample blocks, and their settings follow the FM1 a
   (another firmware, or USB STEREO, whose mix already holds the effects).
 - Cost on the Brick: `tools/benchmark_master` (see the build 41 notes).
 
+
+## In the TRACKER (build 126)
+
+Y in the TRACKER opens LIFEBLOOD as a plug-in over the tracker's twelve tracks, as it is over
+GRANOLA's six. It took the place of the old PERFORMANCE mode, which is gone. SHIFT + Y still opens
+the master effects.
+
+- **Inputs.** The twelve tracks are the inputs, drawn smaller down the left edge and numbered 1–12.
+  Each enters as the tracker plays it: after its own FX, level, pan and macros, and silent while
+  muted. The heard rule is the same as for the FM1, so only tracks that sound are routed. The
+  default for X and A is still to spread the heard tracks over the vessels, with some passing
+  straight to OUT.
+- **Output.** The network's mix goes through the tracker's master: the DELAY and REVERB returns
+  (each track's sends, as without LIFEBLOOD), the master effects, the sidechain and the ceiling.
+  Then the STUDIO recorder takes it. A take records the mix as heard, and each track's stem as it
+  went into the network.
+- **Tempo.** Tempo-synced effects follow the tracker's tempo, or an incoming MIDI clock's while
+  the tracker follows one. The TEMPO setting shows it.
+- **On, once Y is pressed.** The tracks play through the network until the tracker is left, on
+  every tracker page. PLAY on LIFEBLOOD's pages bypasses it (the dry tracks). The tracker's PLAY
+  works everywhere else.
+- **Pages.** BACK (or HOME) returns from LIFEBLOOD's inner pages to the field, and from the field
+  to the pattern. Y opens it again. FUNC + bottom-middle opens the tracker's MIXER. The
+  bottom-middle button opens LIFEBLOOD's snapshots. SHIFT + bottom-middle opens its settings: a
+  plug-in has no sessions of its own.
+- **Saved with the session.** Saving a tracker session writes the network, its settings and its 32
+  snapshots beside it, as `slot-NN.lifeblood` in AMLB format. Loading a session brings its network
+  back; loading one saved without LIFEBLOOD turns it off. Leaving the tracker drops it, so a new
+  tracker starts without it.
+- **Format.** Networks have 21 vertices now: IN, OUT, seven nodes and twelve inputs. Files store
+  their own vertex count, so older files load unchanged. The FM1's USB stays at six tracks at most,
+  and GRANOLA's OUTBOX 8 lanes stay at six.
+- **CPU.** `benchmark_lifeblood tracker` measures the tracker's twelve tracks alone, then through
+  forty grown twelve-input networks, crossfades included.

@@ -1,3 +1,220 @@
+## Build 136 — DRUMATIC PERFORMANCE: Y GATE, B FREEZE; a blank session from +, and blank on return
+
+- DRUMATIC's PERFORMANCE has all four buttons:
+  - Y held: GATE. The rows are muted and opened in rhythm in shared slices of a step, half a beat or a beat,
+    never across a beat. Each slice keeps one row open and mutes another, and the gating repeats every bar.
+    Tails ring on through a mute. After DigiRust's GATE.
+  - B held: FREEZE. The last beat, half beat or step loops in time while the sequencers run on underneath;
+    let go and the rows come back on the beat.
+  - Shut rows show slats, a freeze ices the row plates, and the foot names every pad held.
+- A new, blank session: the SESSIONS page of the TRACKER, GRANOLA and DRUMATIC has a + above the slots (UP
+  from the top row). ENTER on it clears the appliance to how it is after a restart. No file is touched.
+- Leaving GRANOLA or DRUMATIC and coming back now starts from a blank slate, as the TRACKER always did.
+
+## Build 135 — DRUMATIC GLEETCH: an Ephemere on every row, on a Euclidean sequencer
+
+- DRUMATIC has a third ENGINE, GLEETCH (SESSION SETTINGS, first tab). Every row is one part of Inear Display's
+  Ephemere, Bref's successor: two sines in FM with feedback, a resonant LP / HP / BP / NOTCH filter, an amp envelope
+  and a pitch envelope (with LOOP), DRIVE and LEVEL.
+- Ephemere's RANDOM ranges: FUNC + LEFT / RIGHT sets a range under each of sixteen knobs, moving the knob anew on
+  every hit. TRIG PROB, RANDOM VELOCITY, VELOCITY TRACK and MONO / POLY come along.
+- Ephemere has no sequencer, so GLEETCH has a Euclidean one: STEPS, PULSES, ROTATE, ACCENTS and CLOCK, with a GLITCH
+  layer (ratchet ROLLS at a RATE, GHOST notes, pitch JUMPs, MUTATE). Every draw belongs to its place in the loop, so
+  the loop repeats unless MUTATE lets it change.
+- The ROW page shows seven sections (OSC, FILTER, AMP ENV, PITCH ENV, OUT, RHYTHM, GLITCH). X held, SHIFT + X,
+  FUNC + X and SHIFT + B held work as in BDSM.
+- 48 recipes, six per role, including Bref's kick. No factory sound is copied; the recipes draw inside the ranges
+  each kind of factory sound tends to use.
+
+## Build 134 — DRUMATIC PERFORMANCE: X SHUFFLE, A WOBBLE; X on the LFO page draws one tab
+
+- FUNC + B turns DRUMATIC's PERFORMANCE on and off. While it is on, the letter buttons are played and
+  nothing they do is kept:
+  - X held: SHUFFLE. The rows trade their steps in pieces of the bar, with breaks (STUTTER, REPEAT, HALF,
+    DOUBLE) and twists (pitch, filter, throws, accents, gaps). Let go, and every row plays its own steps again.
+  - A held: WOBBLE. Three to eight rows take LFOs of their own on anything, on the tempo, fading in and out.
+  - X and A combine. B and Y are free for later.
+  - The plates show whose steps a row plays, its twist and its wobble; the foot names what is happening.
+- On the LFO page (GRANOLA and DRUMATIC), X held draws only the tab shown: the LFOS, or the MATRIX. The die
+  still draws both.
+- DRUMATIC's recording (SHIFT + A, stems per row) is now covered by the tests.
+
+## Build 133 — DRUMATIC: SHIFT + B held draws one module anew; BDSM has twice the recipes
+
+- SHIFT + B held (800 ms) on DRUMATIC's ROW page draws the selected module's values anew and leaves the
+  rest of the row alone. The popup names the module and says RANDOM. A tap of SHIFT + B still opens
+  ROW SETTINGS.
+  - HOLOS: the selected rack module gets new values and keeps its kind. A SEQ keeps its tempo, and a LINK
+    keeps the row it listens to.
+  - BDSM: the selected section gets new values, within ranges that always sound. The FILTER never shuts and
+    the VOLUME never clicks or falls quiet. The SEQUENCER always gives another rhythm. The PATCH draws none,
+    one or two cables, the MOD ASSIGN and the ALT lengths.
+- BDSM has 25 new recipes, 51 in all and at least six per role:
+  - eight take a Preset Book page somewhere new (KICK & STATIC, CORRODED SNARE, RADIO GHOST, STATIC STORM,
+    TELEGRAPH, COLLAPSE, BILE DUCT, CONVEYOR);
+  - the rest are our own. They reach the parts of the instrument the book leaves alone: the phaser, flanger
+    and chorus, every MOD ASSIGN destination, the ALT lengths, and the self-patches (TRIG > PITCH,
+    TRIG > CUTOFF, CLOCK > PITCH, CLOCK > CUTOFF, CLOCK > INPUT, the dead cable).
+  - The new recipes come after the old ones, so saved sessions keep their recipes.
+
+## Build 132 — DRUMATIC plays two drum machines: HOLOS, and BDSM after the Metal Fetishist
+
+- DRUMATIC now has an ENGINE, chosen per session (SESSION SETTINGS, the new first tab): HOLOS, the drum
+  machine it has been so far, or BDSM. Each row keeps a patch of both, so switching loses nothing.
+  Snapshots and sessions hold the engine and both patches.
+- BDSM makes every row a percussion synthesizer after the Body Synths Metal Fetishist, following its
+  reference manual (firmware 2.0) and Preset Book #1:
+  - the voice: a saw or square oscillator (30–1500 Hz) with a pitch envelope, a noise crossfade, a driven
+    LP/HP resonant filter that can self-oscillate, with its envelope, RUST/CORROSION distortion and
+    downsampling, and an asymmetric-clipping VOLUME with its envelope. Every envelope is decay-only:
+    a 1 ms rise, a fall of up to 3 s;
+  - the menu effects: 2ND OSC, PHASER, FLANGER, CHORUS, with MIX;
+  - MOD ASSIGN and the alternative step lengths;
+  - the sequencer of found rhythms: TEMPO (a division of the session's sixteenths, /8 to X8, so X8 drones),
+    RANDOM SKIPS, RANDOM STEP MOD to PITCH, NOISE or CUTOFF, and the STEPS looper that locks them into
+    a loop of 2–32 steps or lets them run free;
+  - two patch cables per row for the self-patches (CLOCK > TRIG, STEPMOD > CUTOFF, CLOCK > INPUT, a
+    dead cable and more).
+- The ROW page shows a BDSM row as its panel. ENTER is the TRIGGER button. The three X gestures work
+  as in HOLOS: a new rhythm (never the same one), a new voice, a variation of the tone.
+- 26 recipes in the eight roles. Twelve follow the Preset Book's pages; the rest follow the manual's
+  suggestions or fill a role.
+- A BDSM voice costs about a tenth of a HOLOS rack: the eight-row kit takes about 0.4 % of a Mac core.
+
+## Build 131 — snapshots hold PLAY; STOP lets the tails ring out
+
+- Snapshots now hold PLAY. In DRUMATIC and GRANOLA a snapshot stores which rows or tracks are playing,
+  with everything else, and recalling it starts and stops them as they were. Rows still playing keep
+  their place on the clock. Snapshots saved before build 131 leave PLAY alone; loading a session
+  still starts nothing.
+- STOP no longer cuts the sound. Stopping a row or track (or all of them) ends the notes, and every
+  tail rings out naturally:
+  - HOLOS racks (every DRUMATIC row, GRANOLA HOLOS tracks): the VCA's release, echoes, springs and
+    rooms play on until silent. A tail that never dies goes after 20 s.
+  - GRANOLA WEASEL: its space (the resonator) rings out.
+  - GRANOLA LILLIPUT: its send effects ring out.
+  - The master DELAY and REVERB always rang on, and still do.
+
+## Build 130 — DRUMATIC keeps time: every row on the clock; new rhythms that really are new
+
+- DRUMATIC's rows now keep time together. Everything that moves in time follows the session tempo and
+  the bar:
+  - the row LFOs (A), whose RATE is now a division from 4 BARS to 1/16 (with dotted and triplet values);
+  - the rack's LFO and UNCERTAIN modulators;
+  - FUNCTION's CYCLE mode, which starts on the beat;
+  - BOUNCE, which steps on the sixteenths.
+  A row started late is in step with the others.
+- A drawn PATTERN's length meets the bar (8, 16, 32 and the like; 3, 6, 12 or 24 on a triplet
+  division). Polymeters now come one draw in eight.
+- X held always gives another rhythm. Every draw places steps of its own, and now and then takes a
+  style from outside the recipe. A draw that would play the same steps is drawn again.
+- Each row's REVERB send starts at 0. Add it to taste; a new draw keeps it.
+
+## Build 129 — DRUMATIC, an industrial drum machine; GRANOLA: HOLOS variations sharp, LFOs turn its knobs
+
+- GRANOLA, HOLOS: every FUNC + X held variation is now a sharp one, and the popup says VARIATION on
+  every source (no more SUBTLE or SHARP).
+- GRANOLA, HOLOS: the LFOs now visibly turn the knobs they reach. A MOD MATRIX route swings its
+  macro's knob over the macro's whole window (a third of the knob's travel at least), where before
+  it barely moved.
+- DRUMATIC, a new appliance: an industrial drum machine of eight ROWS, each a whole HOLOS rack
+  with a drum voice, drawn from 29 recipes in eight roles (KICK, SNARE, HATS, METAL, NOISE, PERC,
+  TEXTURE, PULSE). Rows can follow and modulate each other. X held draws a new rhythm, SHIFT + X
+  held a new patch, FUNC + X held a sharp tonal variation. A opens the LFOs, B the ROW SETTINGS,
+  Y LIFEBLOOD over the eight rows. Snapshots and sessions work as in GRANOLA (docs/DRUMATIC.md).
+- DRUMATIC ROW SETTINGS have a RHYTHM tab with the TRACKER's timing: CLOCK (1/8 .. 4X), the 19
+  DIRECTIONs, LENGTH, SHIFT and SWING. SESSION SETTINGS start with the master TEMPO.
+- Home: still six icons a page. New appliances go on pages below; press DOWN past the last row to
+  reach them. DRUMATIC opens page two.
+
+## Build 128 — GRANOLA: FUNC + X held, a variation inside the recipe
+
+- A third randomising gesture on every GRANOLA track. Hold FUNC (the rear right button) and hold X
+  for a new patch of the same recipe: a variation. It sits alongside X held (a module, a channel,
+  the cloud) and SHIFT + X held (a whole new patch, from any recipe).
+- Each variation goes a different distance: mostly subtle, sometimes a turn, now and then sharp.
+  The popup names the recipe and says SUBTLE, VARIATION or SHARP.
+- HOLOS, WEASEL and LILLIPUT vary their patch. A SYNTH track varies its sound and line, in GRAINS,
+  BALLSY or FUGITIVE alike; the box or the fugue stays. A SAMPLE track varies its cloud, or its
+  mangle on a MANGLER track.
+
+## Build 127 — GRANOLA: HOLOS, a new synthesizer on every draw
+
+- A fifth SOURCE, HOLOS, after VASCULAR's holos node. Each draw puts together a whole synthesizer
+  from the pieces of every other engine: a SEQ (DRONE, a VASCULAR LINE, TURING, EUCLID, CHANCE), a
+  VOICE (WEASEL's complex oscillator, a 4-OP pair, HIVE's swarm, a string, a struck modal body,
+  RUSSOLO's noise, LILLIPUT's no-input loop, or one of the SYNTH's six engines played live), an
+  optional PARTNER crossing it, a VCA, up to three processors (filters, gates, folders, combs, tape,
+  diffusion, and the native effects), OUT, and up to four modulators patched to any knob.
+- Four layouts: CHAIN, CROSSED, FEEDBACK (a loop through two stages) and SPLIT.
+- Thirty recipes (OBSIDIAN, GNASH, CATHEDRAL, RUST ... FILAMENT) weigh what is drawn and how dark or
+  harsh it leans. Every draw is checked to be playable.
+- Drawn as a two-row Eurorack-style rack: panels of their own widths and colours, knobs that move
+  as they are modulated, leads showing the wiring and each modulator's target, nine MACRO faders and
+  a SCOPE. SHIFT + the arrows move along the rack and between rows; UP / DOWN and LEFT / RIGHT turn
+  the chosen module's knobs; X held redraws a module; ENTER swaps it for another of its kind;
+  SHIFT + X held draws a whole new synthesizer.
+- The MOD MATRIX's first nine destinations move the MACROS. Sessions and snapshots keep the rack whole.
+
+## Build 126 — TRACKER: LIFEBLOOD over the twelve tracks
+
+- Y in the TRACKER now opens LIFEBLOOD as a plug-in over the tracker's twelve tracks, working as it
+  does in GRANOLA. It replaces PERFORMANCE mode, which has been removed. SHIFT + Y still opens the
+  master effects.
+- Once Y is pressed, the tracks play through the network until the tracker is left. X grows
+  networks from the tracks that sound; A rewires; B starts angiogenesis. PLAY on its pages
+  bypasses it. BACK returns to the field, then to the pattern.
+- The network's mix goes through the tracker's master: the DELAY and REVERB returns, the master
+  effects, the sidechain and the ceiling. The STUDIO recorder records it as heard, with each
+  track's stem. Tempo-synced effects follow the tracker's tempo.
+- The network, its settings and its snapshots are saved beside the tracker session
+  (slot-NN.lifeblood), and come back when the session is loaded.
+- LIFEBLOOD now takes up to twelve inputs, drawn smaller when there are twelve. The FM1 stays at
+  six tracks over USB, and GRANOLA's OUTBOX 8 at six lanes. Older LIFEBLOOD files load unchanged.
+
+## Build 125 — GRANOLA: FUGITIVE, VASCULAR's fugue machine on a track
+
+- A SYNTH track's MODE has a third choice, FUGITIVE (after GRAINS and BALLSY). It is VASCULAR's fugue
+  machine brought to one track: up to four playheads walk the same subject and play the track's SYNTH
+  live.
+- The subject is an arpeggio of a chord of the key (triad, seventh, ninth, sixth, sus 2, sus 4,
+  quartal, power) on any degree, over one to three octaves, broken in a pattern (up, down, up-down,
+  down-up, converge, diverge, pedal, leap). It steps at 1/4 to 1/16 T at the recipe's tempo.
+- Each head walks it its own way: forward, reverse, pendulum or random. It plays at a quarter to four
+  times the subject's pace and answers it in the key (a transposition by degrees, and an octave). Each
+  has its own ratchets, micro-loops, grace notes and dotted echoes. Every eight bars the heads meet at
+  the top and play the same eight bars again.
+- The track page shows the subject as a row of notes, each lit in the colour of the head playing it.
+  The heads slide over it as they walk. The cells beneath are the chosen head's (HEAD picks it), and
+  SHIFT reaches the subject's own settings.
+- X held draws a new fugue, VASCULAR's way: a subject, then two to four heads. The first leads the
+  subject; the others answer it at the fifth or the fourth, reversed, slower or faster. The MOD
+  MATRIX moves every head at once. Every note stays in the session's key. Snapshots and sessions keep
+  it all.
+
+## Build 124 — GRANOLA: WEASEL, a West Coast voice as a track
+
+- SOURCE now has a fourth choice, WEASEL: a modular voice in the spirit of a Buchla Music Easel, bent
+  towards acousmatic work. Eight modules are always connected: PRINCIPAL (a complex oscillator with
+  FM, ring modulation and a wavefolder), MODULATOR, two low-pass GATES (vactrol models), REELS (tape
+  splices read at any speed and direction), two ENVELOPES, RANDOM (a source of uncertainty with a
+  memory), a 5-step SEQUENCER and SPACE (tuned combs, smear and an orbit). A pin matrix sets what
+  moves what. The DSP is written from scratch, with no library.
+- The REELS read the track's sample (TAPE in TRACK SETTINGS opens the picker), or the voice's own
+  8-second tape, recorded as it plays.
+- The track page draws the panel. Each module is a tile with a live picture: the folded wave, the
+  vactrols lighting, the heads moving on the tape, the envelopes, the random memory, the steps and
+  the orbit. Jacks light where a module is patched; the chosen module's leads are drawn between them.
+- SHIFT + the cross chooses a module, and its cells sit beneath. ENTER opens the PATCH: one source at
+  a time, its twelve destinations as large tiles with their amounts.
+- X held draws the chosen module anew (in the PATCH, the pins). SHIFT + X held draws a whole patch
+  from any of 37 recipes (BONGO EASEL, TAPE GHOST, SPLICE MACHINE, VACTROL RAIN, GRANITE, DOPPLER,
+  FEEDBACK TAPE, CONCRETE and more). Each recipe draws from archetypes and patching gestures, so no
+  two patches are alike, and every draw is checked so that it plays.
+- A new patch speaks at once and its level is found as it starts; a slow ceiling keeps patches that
+  grow (a tape accruing, a bloom) from getting louder. The MOD MATRIX's first nine destinations are
+  its macros. Snapshots and sessions keep the patch.
+
 ## Builds 121–123 — GRANOLA: LILLIPUT, a no-input mixer as a track
 
 - SOURCE now has a third choice, LILLIPUT: a no-input mixer with eight channels inside one track. It

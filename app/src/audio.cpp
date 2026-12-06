@@ -5,6 +5,7 @@
 #include "walk.h"
 #include "effects.hpp"
 #include "track_macros.hpp"
+#include "fx_audio.hpp"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -158,7 +159,7 @@ struct Audio::Impl {
     float phase=0,held=0;uint32_t seed=0x6d2b79f5u;int blocks=0;
   };
   std::array<std::array<FxLfoRun,2>,Tracks> fxLfo{};
-  static constexpr int FxLfoBlocks=20;   // settings re-applied every 20 blocks (about 15 ms; PERFORMANCE mode: 20 ms)
+  static constexpr int FxLfoBlocks=20;   // settings re-applied every 20 blocks (about 15 ms)
   void startFxLfo(int t,int slot,const Effect &f){
     auto &run=fxLfo[t][slot];run.on=false;
     if(f.lfo.shape==LfoOff||f.type==FxType::None||f.type==FxType::Random)return;
@@ -347,78 +348,43 @@ struct Audio::Impl {
   MasterEffects master{true};
   std::array<TrackMacros,Tracks> macros{};
   std::array<std::array<InsertEffect, 2>, Tracks> inserts{};
-  // PERFORMANCE chains: one chain of PerfStages processors for each target slot. The
-  // producer owns the ported processors (created on demand, never freed while the audio
-  // runs) and hands their pointers over with each frame through a triple buffer.
-  struct PerfMail { PerfFrame frame; std::array<PortedPointers,PerfTargets*PerfStages> ported{}; };
-  std::array<std::array<InsertEffect,PerfStages>,PerfTargets> perfInserts{};
-  std::array<std::array<std::unique_ptr<PortedProcessor>,PortedTypes>,PerfTargets*PerfStages> perfPorted{};
-  std::array<PerfMail,3> perfMail{};
-  std::atomic<uint8_t> perfMiddle{1};uint8_t perfBack=0,perfFront=2;
-  PerfFrame perf{};
-  std::array<int,PerfTargets> perfOwner{{-1,-1,-1}};   // the track each chain processes (and rings out on)
-  bool perfFresh=false;
-  // PERFORMANCE Y: each target instrument as it plays now, cooked on the producer thread.
-  // Live (VAP, PERC, CHIP): sounding voices take it at once; every engine: new notes.
-  struct PerfVoiceMail { std::array<PerfFrame::Instrument,PerfTargets> info{}; std::array<Patch,PerfTargets> patch{}; };
-  std::array<PerfVoiceMail,3> perfVoiceMail{};
-  std::atomic<uint8_t> perfVoiceMiddle{1};uint8_t perfVoiceBack=0,perfVoiceFront=2;bool perfVoiceValid=false;
-  std::array<PerfFrame::Instrument,PerfTargets> perfVoiceLast{};std::array<Patch,PerfTargets> perfVoiceCooked{};   // (producer's)
-  void takePerformanceVoices(){
-    if(!(perfVoiceMiddle.load(std::memory_order_acquire)&4))return;
-    const auto before=perfVoiceValid?perfVoiceMail[perfVoiceFront].info:std::array<PerfFrame::Instrument,PerfTargets>{};
-    perfVoiceFront=perfVoiceMiddle.exchange(perfVoiceFront,std::memory_order_acq_rel)&3;perfVoiceValid=true;
-    const auto&m=perfVoiceMail[perfVoiceFront];
-    // A live instrument no longer moved: its sounding notes go back to the instrument itself.
-    for(const auto&old:before){if(old.track<0||!old.live)continue;bool still=false;
-      for(const auto&in:m.info)still|=in.track==old.track&&in.slot==old.slot&&in.engine==old.engine;
-      if(!still)for(auto&v:voices)if(v.active&&!v.audition&&v.track==old.track&&v.instrumentSlot==old.slot&&v.engine==old.engine)v.patch=patches[old.track*Instruments+old.slot];}
-    for(int k=0;k<PerfTargets;k++){const auto&in=m.info[k];if(in.track<0||!in.live)continue;
-      for(auto&v:voices)if(v.active&&!v.audition&&v.track==in.track&&v.instrumentSlot==in.slot&&v.engine==in.engine)v.patch=m.patch[k];}
-  }
-  const Patch *perfPatch(int t,int slot,int engine,bool &live,uint32_t &variation)const{
-    if(!perfVoiceValid)return nullptr;
-    const auto&m=perfVoiceMail[perfVoiceFront];
-    for(int k=0;k<PerfTargets;k++){const auto&in=m.info[k];
-      if(in.track==t&&in.slot==slot&&in.engine==engine){live=in.live;variation=in.variation;return &m.patch[k];}}
-    return nullptr;
-  }
-  void takePerformance(){
-    if(!(perfMiddle.load(std::memory_order_acquire)&4))return;
-    perfFront=perfMiddle.exchange(perfFront,std::memory_order_acq_rel)&3;
-    const auto&mail=perfMail[perfFront];
-    bool newChain=mail.frame.generation!=perf.generation;
-    perf=mail.frame;perfFresh=true;
-    for(int k=0;k<PerfTargets;k++)for(int i=0;i<PerfStages;i++){
-      auto&ins=perfInserts[k][i];ins.attachPorted(mail.ported[k*PerfStages+i]);
-      if(newChain&&ins.setting().type!=FxType::None)ins.configure({},project.bpm);   // the old chain rings out
-    }
-  }
-  // Each block: a target's chain plays on its stretch of rows, and is bypassed (its
-  // tails ringing out) outside it, when bypassed, or when the mode is left.
-  void applyPerformance(){
-    takePerformance();takePerformanceVoices();
-    for(int k=0;k<PerfTargets;k++){
-      int tr=perf.on?perf.target[k].track:-1;bool in=false;
-      if(tr>=0&&tr<Tracks&&playing){
-        int length=columnLength(project.tracks[tr],0),row=transport[tr][0].row;
-        in=row>=0&&((row-perf.target[k].start)%length+length)%length<perf.target[k].length;
+  // LIFEBLOOD (Y): the FX audio running the network over the tracks (null: off). A block's tracks
+  // are handed to it as they are (tracks()); the sends to the master DELAY and REVERB and the
+  // sidechain key wait, each frame, for the network's output, which the master then processes.
+  std::atomic<FxAudio*> lifeblood{nullptr};
+  bool networkBlock=false;                       // this block's mix is the network's
+  float sends[ENG_BLK][6]{};                     // each frame's delay, reverb and key (left, right)
+  float netSend[256][6]{};                       // .. the frames handed to the network this chunk
+  std::array<std::array<float,512>,Tracks> netStem{};   // .. and each track's lane (the stems)
+  int netFrames=0;
+  void networkTracks(float (*lanes)[512],int n,AudioStats &stats){
+    networkBlock=true;n=std::min(n,256);
+    for(int i=0;i<n;i++){
+      if(cursor==ENG_BLK)makeBlock(stats);
+      for(int tr=0;tr<Tracks;tr++){
+        const bool on=audible[tr]||auditionActive[tr];
+        float l=on?trackAudio[tr][cursor*2]:0.f,r=on?trackAudio[tr][cursor*2+1]:0.f;
+        lanes[tr][i*2]=netStem[tr][i*2]=l;lanes[tr][i*2+1]=netStem[tr][i*2+1]=r;
       }
-      if(tr>=0&&tr!=perfOwner[k]){if(perfOwner[k]>=0)for(auto&ins:perfInserts[k])ins.clear();perfOwner[k]=tr;}
-      for(int i=0;i<PerfStages;i++){
-        auto&ins=perfInserts[k][i];
-        Effect want=in&&i<perf.stages?perf.effect[i]:Effect{};
-        if(want.type!=FxType::None&&!device.insertEnabled(want.type))want={};
-        auto now=ins.setting();
-        if(want.type!=FxType::None&&(perfFresh||want.type!=now.type))ins.setSettings(perf.settings[i]);
-        if(want.type!=now.type||want.value!=now.value)ins.configure(want,project.bpm);
-      }
+      std::copy(sends[cursor],sends[cursor]+6,netSend[i]);
+      cursor++;
     }
-    perfFresh=false;
+    netFrames=n;
   }
-  void processPerformance(int tr){
-    for(int k=0;k<PerfTargets;k++)if(perfOwner[k]==tr)for(auto&ins:perfInserts[k])
-      if(ins.setting().type!=FxType::None||ins.tailCount()>0)ins.processBlock(trackAudio[tr].data(),ENG_BLK);
+  // After the network: the master (its DELAY and REVERB returns, compressor, sidechain), the ceiling and
+  // the recorder (the mix as heard; the stems as the tracks went in).
+  void afterNetwork(float *out,int n){
+    for(int i=0;i<n;i++){
+      float l=out[i*2],r=out[i*2+1];if(!std::isfinite(l))l=0;if(!std::isfinite(r))r=0;
+      const auto &k=netSend[i];master.process(l,r,k[0],k[1],k[2],k[3],k[4],k[5]);
+      out[i*2]=std::clamp(l,-.95f,.95f);out[i*2+1]=std::clamp(r,-.95f,.95f);
+    }
+    if(auto *rec=recorder.load(std::memory_order_acquire)){
+      static const float silent[512]={};
+      const float *stems[StudioStemSlots]{};
+      for(int tr=0;tr<Tracks;tr++)if(material[tr])stems[tr]=audible[tr]||auditionActive[tr]?netStem[tr].data():silent;
+      rec->block(out,n,stems,playing);
+    }
   }
   std::array<std::array<float, ENG_BLK * 2>, Tracks> trackAudio{};
   std::array<bool,Tracks> auditionActive{},auditionMixActive{};
@@ -502,7 +468,6 @@ struct Audio::Impl {
       if(!device.insertEnabled(type))continue;
       if(type!=FxType::Delay&&type!=FxType::Reverb&&type!=FxType::Pan&&type!=FxType::Volume)insert.processBlock(trackAudio[tr].data(),ENG_BLK);
     }
-    processPerformance(tr);   // PERFORMANCE: after the track's own FX
     // The same disjoint-track worker covers the new macros. Complete each
     // track's inserts, gain/pan and macro chain before the shared master sum.
     constexpr float glide=1.f/220;   // a gain moves at most 1 in 5 ms, in a straight line, and lands exactly on its target
@@ -632,10 +597,6 @@ struct Audio::Impl {
       const bool kit=identity.engine==1;
       const Patch *varied=variantPatch(t,instrument,variation);
       if(!varied)variation=0;   // (not prepared: the row plays the instrument as it is)
-      // PERFORMANCE Y: the instrument as its LFOs have it now (a recipe engine's variation
-      // is a sound of its own, so it never retriggers a voice of another one).
-      bool perfLive=false;uint32_t perfVariation=0;
-      if(!preview)if(const Patch *moved=perfPatch(t,instrument,identity.engine,perfLive,perfVariation)){varied=moved;if(!perfLive)variation=perfVariation?perfVariation^0x7e4f0000u:0x7e4f0000u;}
       if((nativeEngine(identity.engine)||kit)&&!preview)it=std::find_if(voices.begin(),voices.end(),[&](const Voice&v){return v.active&&!v.audition&&!v.fadeOut&&v.track==t&&v.instrumentSlot==instrument&&v.engine==identity.engine&&v.patchSeed==identity.seed&&v.variation==variation&&v.part==part;});
       bool retrigger=it!=voices.end();
       // A different variation of a retriggered instrument is a fresh voice: the one playing
@@ -941,7 +902,6 @@ struct Audio::Impl {
     }
   }
   void renderBlock(AudioStats &stats) {
-    applyPerformance();
     midiBlock(stats);
     if(playing){
       // Advance every due value lane of every track before sampling them for a simultaneous
@@ -1006,13 +966,15 @@ struct Audio::Impl {
         if(tr==key){kl=l;kr=r;}
         peak[tr] = std::max(peak[tr], std::max(std::abs(l), std::abs(r)));
       }
-      master.process(block[frame*2],block[frame*2+1],dl,dr,rl,rr,kl,kr);
+      // LIFEBLOOD: the master waits for the network's output (afterNetwork).
+      auto &k=sends[frame];k[0]=dl;k[1]=dr;k[2]=rl;k[3]=rr;k[4]=kl;k[5]=kr;
+      if(!networkBlock)master.process(block[frame*2],block[frame*2+1],dl,dr,rl,rr,kl,kr);
     }
     for (int frame=0;frame<ENG_BLK;frame++) {
       block[2*frame] = std::clamp(block[2*frame], -.95f, .95f);
       block[2*frame+1] = std::clamp(block[2*frame+1], -.95f, .95f);
     }
-    if(auto *rec=recorder.load(std::memory_order_acquire)){
+    if(auto *rec=networkBlock?nullptr:recorder.load(std::memory_order_acquire)){
       static_assert(Tracks==StudioStemSlots,"one stem per track");
       static const float silent[ENG_BLK*2]={};
       const float *stems[StudioStemSlots]{};
@@ -1032,39 +994,6 @@ struct Audio::Impl {
 Audio::Audio(size_t n)
     : impl(std::make_unique<Impl>(std::max<size_t>(n, 12))) {for(auto &r:stats.trackRow)r.store(-1); }
 Audio::~Audio() = default;
-void Audio::perform(const PerfFrame &f) {
-  auto &a=*impl;
-  auto &mail=a.perfMail[a.perfBack];mail.frame=f;
-  // Each chain stage's processors are made here, on the producer thread, before the
-  // audio can reach them; they live as long as the audio does.
-  for(int k=0;k<PerfTargets;k++)for(int i=0;i<PerfStages;i++){
-    auto &own=a.perfPorted[k*PerfStages+i];
-    if(f.on&&i<f.stages){int kind=portedIndex(f.effect[i].type);if(kind>=0&&!own[kind])own[kind]=std::make_unique<PortedProcessor>(f.effect[i].type);}
-    for(int kind=0;kind<PortedTypes;kind++)mail.ported[k*PerfStages+i][kind]=own[kind].get();
-  }
-  a.perfBack=a.perfMiddle.exchange(uint8_t(a.perfBack|4),std::memory_order_acq_rel)&3;
-  // Y: recook an instrument only when it changed (a recipe engine: when its variation does).
-  static_assert(PerfParameters>=ENG_NPAR,"room for every engine parameter");
-  bool changed=false;
-  for(int k=0;k<PerfTargets;k++){
-    const auto &want=f.instrument[k];auto &last=a.perfVoiceLast[k];
-    bool same=want.track==last.track&&want.slot==last.slot&&want.engine==last.engine&&want.seed==last.seed&&want.live==last.live&&
-      (want.live?want.params==last.params:want.variation==last.variation);
-    if(same)continue;
-    changed=true;last=want;
-    if(want.track>=0&&want.engine<SynthEngines){
-      int32_t parameters[ENG_NPAR]{};
-      if(want.live)std::copy_n(want.params.begin(),ENG_NPAR,parameters);
-      else amalthea_patch_variant(want.engine,want.seed,want.variation,parameters);
-      engines[want.engine]->cook(a.perfVoiceCooked[k].data,parameters);a.perfVoiceCooked[k].used=engines[want.engine]->ck_size;
-    }
-  }
-  if(changed){
-    auto &m=a.perfVoiceMail[a.perfVoiceBack];m.info=a.perfVoiceLast;
-    for(int k=0;k<PerfTargets;k++)if(m.info[k].track>=0)m.patch[k]=a.perfVoiceCooked[k];
-    a.perfVoiceBack=a.perfVoiceMiddle.exchange(uint8_t(a.perfVoiceBack|4),std::memory_order_acq_rel)&3;
-  }
-}
 bool Audio::submit(const Project &p, bool play,int auditionTrack,const Step *auditionStep,const DeviceSettings *device,bool endAudition,PatternSync sync) {
   auto &a = *impl;
   auto h = a.head.load(std::memory_order_relaxed);
@@ -1198,18 +1127,35 @@ void Audio::render(float *stereo, int frames) {
   asm volatile("msr fpcr, %0" :: "r"(realtimeFpcr));
 #endif
   auto &a = *impl;
-  for (int i = 0; i < frames; i++) {
-    if (a.cursor == ENG_BLK)
-      a.makeBlock(stats);
-    stereo[2 * i] = a.block[2 * a.cursor];
-    stereo[2 * i + 1] = a.block[2 * a.cursor + 1];
-    a.cursor++;
+  if(auto *net=a.lifeblood.load(std::memory_order_acquire)){
+    // LIFEBLOOD: the network pulls the tracks (tracks()) as it renders, then the master follows it.
+    for(int at=0;at<frames;at+=256){
+      const int n=std::min(256,frames-at);float *out=stereo+at*2;
+      a.netFrames=0;net->render(out,n);
+      if(a.netFrames!=n){   // (the network took no tracks: they play dry)
+        float lanes[Tracks][512];a.networkTracks(lanes,n,stats);
+        for(int i=0;i<n*2;i++){float v=0;for(int tr=0;tr<Tracks;tr++)v+=lanes[tr][i];out[i]=v;}
+      }
+      a.afterNetwork(out,n);
+    }
+  }else{
+    a.networkBlock=false;
+    for (int i = 0; i < frames; i++) {
+      if (a.cursor == ENG_BLK)
+        a.makeBlock(stats);
+      stereo[2 * i] = a.block[2 * a.cursor];
+      stereo[2 * i + 1] = a.block[2 * a.cursor + 1];
+      a.cursor++;
+    }
   }
 #if defined(__aarch64__)
   asm volatile("msr fpcr, %0" :: "r"(previousFpcr));
 #endif
 }
 void Audio::setRecorder(StudioRecorder *r) { impl->recorder.store(r, std::memory_order_release); }
+void Audio::setLifeblood(FxAudio *net) { impl->lifeblood.store(net, std::memory_order_release); }
+bool Audio::lifebloodOn() const { return impl->lifeblood.load(std::memory_order_acquire) != nullptr; }
+void Audio::tracks(float (*lanes)[512], int frames) { impl->networkTracks(lanes, frames, stats); }
 void Audio::setMidi(MidiPort *port) { impl->midiPort.store(port, std::memory_order_release); }
 void writeWav(const std::string &path, const float *data, size_t n) {
   std::ofstream f(path, std::ios::binary);

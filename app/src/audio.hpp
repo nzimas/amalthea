@@ -1,11 +1,12 @@
 #pragma once
 #include "core.hpp"
 #include "midi_port.hpp"
-#include "performance.hpp"
+#include "fx_source.hpp"
 #include <atomic>
 #include <memory>
 namespace amalthea {
 class StudioRecorder;
+class FxAudio;
 // Orders pattern swaps: a deferred message holds the next pattern until the quantized bar;
 // messages older than the pattern the audio swapped in are dropped until the editor takes it.
 struct PatternSync { uint32_t generation=0; bool deferred=false, keepPending=false; uint8_t quantize=QuantizeLongest; };
@@ -17,10 +18,10 @@ struct AudioStats {
  std::array<std::atomic<int>,6> usbPan{{-1,-1,-1,-1,-1,-1}};
  std::array<std::atomic<int>,12> fxStep{};
  std::array<std::atomic<float>,6> fxMeters{};
- // LIFEBLOOD: decaying peak of each vertex's output (0 IN, 1 OUT, 2..8 nodes, 9..14 FM1 tracks),
- // and the FM1 tracks heard in the last 30 seconds (bit per track).
- std::array<std::atomic<float>,15> lifebloodLevels{};
- std::atomic<uint8_t> lifebloodHeard{0};
+ // LIFEBLOOD: decaying peak of each vertex's output (0 IN, 1 OUT, 2..8 nodes, 9..20 input tracks),
+ // and the input tracks heard in the last 30 seconds (bit per track).
+ std::array<std::atomic<float>,21> lifebloodLevels{};
+ std::atomic<uint16_t> lifebloodHeard{0};
  std::atomic<float> lifebloodReduction{0};   // the mastering compressor's gain reduction, dB
  std::atomic<bool> lifebloodMirror{false};   // BIGORNA's effects run after the network (its state received)
  std::atomic<uint64_t> usbOverruns{0},usbUnderruns{0},usbCaptureXruns{0},usbFrames{0},usbCaptureMaxGapUs{0},fxRenderMaxUs{0};
@@ -38,14 +39,20 @@ struct AudioStats {
   std::array<std::atomic<int>, Tracks> lastNote{}, lastInstrument{}, trackRow{};
   std::array<std::atomic<uint64_t>, Tracks> trackCycle{}, advances{};
 };
-class Audio {
+class Audio : public FxTrackSource {
 public:
   explicit Audio(size_t voiceBudget = 128);
-  ~Audio();
+  ~Audio() override;
   bool submit(const Project &, bool playing, int auditionTrack=-1, const Step *auditionStep=nullptr,const DeviceSettings *device=nullptr,bool endAudition=false,PatternSync sync={});
   void render(float *stereo, int frames);
-  // PERFORMANCE: the chain to play now (producer thread; latest wins, never blocks).
-  void perform(const PerfFrame &);
+  // LIFEBLOOD (Y in the TRACKER): the FxAudio running the network over the twelve tracks (nullptr: off).
+  // render() then runs the network itself (it pulls the tracks through tracks()), and the master
+  // effects, the ceiling, the recorder and the meters follow it. The UI thread sets it.
+  void setLifeblood(FxAudio *);
+  bool lifebloodOn() const;
+  // Audio thread (LIFEBLOOD): each track's stereo lane, its FX, level and pan applied (silent while muted).
+  void tracks(float (*lanes)[512], int frames) override;
+  int inputs() const override { return Tracks; }
   // STUDIO: every rendered block goes to the recorder (mix, and each track holding notes).
   void setRecorder(StudioRecorder *);
   // Bluetooth MIDI: incoming notes play the port's live track; each track's notes go out on

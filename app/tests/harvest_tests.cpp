@@ -4,6 +4,8 @@
 #include "harvest_net.hpp"
 #include "core.hpp"
 #include "harvester.hpp"
+#include "ui.hpp"
+#include "audio.hpp"
 #include <algorithm>
 #include <chrono>
 #include <functional>
@@ -43,6 +45,23 @@ static Analysed analyse(const Pcm &p) {
 }
 
 int main() {
+  // The website's picture of the HARVEST page: eight passages, three of them kept, one playing.
+  if (const char *dir = getenv("HARVEST_SCREENSHOTS")) {
+    amalthea::Editor e; e.openHarvest(); auto &h = *e.harvest;
+    h.settings.music.character = Character::Texture; h.youtube = true;
+    const double lengths[8] = {12.5, 7.0, 21.0, 4.5, 16.0, 9.5, 30.0, 6.0};
+    for (int i = 0; i < 8; ++i) {
+      amalthea::HarvestTile t; t.state = amalthea::HarvestTile::Ready;
+      t.sample.seconds = lengths[i]; t.sample.kept = i == 1 || i == 4 || i == 6;
+      for (int k = 0; k < 48; ++k)
+        t.sample.peaks[size_t(k)] = uint8_t(60 + 190 * std::fabs(std::sin(k * (0.11 + 0.05 * i) + i)) * (0.5 + 0.5 * std::fabs(std::cos(k * 0.07 * (i + 1)))));
+      h.tiles.push_back(t);
+    }
+    h.selected = 2; h.playingTile = 2; h.playPosition = 8; h.playLength = 21;
+    amalthea::Canvas c(1024, 768); amalthea::drawUI(c, e, amalthea::AudioStats{});
+    amalthea::writePPM(c, std::string(dir) + "/harvester.ppm");
+    return 0;
+  }
   // Resampling keeps a tone's level and pitch (48k -> 22.05k), and stops aliasing above Nyquist.
   {
     auto tone = make(48000, 1.0, [](double t) { return 0.5 * std::sin(2 * Pi * 1000 * t); });

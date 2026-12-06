@@ -2,11 +2,9 @@
 #include "audio.hpp"
 #include "fx_rack.hpp"
 #include "lifeblood.hpp"
+#include "fx_source.hpp"
 namespace amalthea {
 class StudioRecorder;
-// A local source of six stereo track lanes for LIFEBLOOD (GRANOLA's tracks), in place of the FM1's
-// USB audio. Called on the audio thread for at most 512 frames.
-struct FxTrackSource { virtual ~FxTrackSource() = default; virtual void tracks(float (*lanes)[512], int frames) = 0; };
 class FxAudio {
  struct Impl;std::unique_ptr<Impl> impl;
 public:

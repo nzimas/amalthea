@@ -1,6 +1,6 @@
 # Amalthea manual
 
-Build 86. Everything the TRIMUI Brick does under Amalthea. To install, see [the installation guide](README.md#installing).
+Build 136. Everything the TRIMUI Brick does under Amalthea. To install, see [the installation guide](README.md#installing).
 
 ## The Brick under Amalthea
 
@@ -18,9 +18,9 @@ Amalthea names the Brick's buttons by what they do. The same names are used thro
 | R1 | FUNC | Hold for the second alternative function |
 | L2 | Back | Previous page in your navigation history |
 | R2 | Home | The main page of the current appliance |
-| F1 / F2 (below the screen) | F1 / F2 | Previous / next track, page or tab (lit dim blue in the Tracker; F1 bright yellow in PERFORMANCE mode) |
+| F1 / F2 (below the screen) | F1 / F2 | Previous / next track, row, page or tab (lit dim blue in the Tracker) |
 | X | X | Draw at random: tap for options, hold 0.8 s to draw |
-| Y, A, B | Y, A, B | Page shortcuts and PERFORMANCE mode (below) |
+| Y, A, B | Y, A, B | Page shortcuts; in DRUMATIC's PERFORMANCE they are played (below) |
 | Power | Power | Held 0.8 s and released: the power-off prompt |
 | Volume keys | Volume | Headphone/speaker volume, with an on-screen bar |
 
@@ -28,9 +28,10 @@ Amalthea names the Brick's buttons by what they do. The same names are used thro
 
 ### Starting, leaving and switching off
 
-Power on: after the boot logo, the home screen, **AMALTHEA STUDIO**, shows the four appliances as cards, two per
-row: **TRACKER** and **FX RACK**, **LIFEBLOOD** and **RECORDER**. Left / right move within a row, up / down between
-the rows; **Enter** opens the selected one. The battery charge is shown top right (red at 15 % or less, a bolt while
+Power on: after the boot logo, the home screen, **AMALTHEA STUDIO**, shows the appliances, six to a page in two
+rows of three: **TRACKER**, **FX RACK** and **LIFEBLOOD**, then **RECORDER**, **HARVESTER** and **GRANOLA**. Below
+them, on the second page, is **DRUMATIC**: press down from the bottom row to reach it. Left / right move within a
+row, up / down between the rows (down from the last row returns to the first); **Enter** opens the selected one. The battery charge is shown top right (red at 15 % or less, a bolt while
 charging). A short press of **Bank** opens the general settings (BRIGHTNESS, BLUETOOTH, WI-FI, and the installed
 build with its release date); Back, Home or Cancel return to the home screen.
 
@@ -40,7 +41,13 @@ stay as they are), **NO** asks again at the next start. A build that needs a new
 installer instead.
 
 Every appliance **starts blank and stopped**. Nothing is recalled automatically and nothing is saved behind your
-back: you load and save sessions yourself, from the bank pages.
+back: you load and save sessions yourself, from the bank pages. Leaving the TRACKER, GRANOLA or DRUMATIC and
+entering it again also starts blank: nothing of the last visit is kept.
+
+For a blank slate without leaving, the SESSIONS page of the TRACKER, GRANOLA and DRUMATIC has a **+** above the
+slots. Up from the top row of slots reaches it; down, left or right goes back to the slots. **Enter** on + clears
+the appliance to how it is after a restart: nothing playing, no session loaded, LIFEBLOOD blank. No session is
+touched. While the cursor is on +, the save and load gestures do nothing.
 
 To **leave an appliance**, hold **FUNC** first, then also hold **Shift**. (The reverse order does nothing.) A
 prompt asks CANCEL / OK; OK asks SAVE BEFORE EXIT?, NO / YES. YES saves to the loaded session slot (or the
@@ -96,7 +103,7 @@ rows) and six columns of equal width:
 | Track settings | B |
 | Column settings | A |
 | Arm / disarm the recorder | Shift + A (see [RECORDER](#recorder)) |
-| PERFORMANCE mode | Y (F1 leaves it) |
+| LIFEBLOOD over the twelve tracks | Y (see below) |
 | Master effects | Shift + Y |
 | Dashboard | Shift + Back |
 | Patterns / sessions / mixer | Bank / Shift + Bank / FUNC + Bank |
@@ -186,27 +193,22 @@ the lowest an octave down).
 **Two MOD columns on one row:** their OFFSETs add up, as do their TRANSPOSEs, and both RANDOMs draw. A track plays
 one CHORD, one SHUFFLE and one ARP at a time; when both columns start one, MOD2's wins.
 
-### PERFORMANCE mode (Y)
+### LIFEBLOOD (Y)
 
-Y enters PERFORMANCE mode; F1, lit yellow, leaves it. Nothing done in the mode is written to the pattern: leaving
-drops all of it and the pattern plays as stored. Four tiles show what each button has done, placed as the buttons
-are; the header shows the last press. Every button is a toggle: on, off (bypass), then on with a new draw.
-In the mode B, A and Y act when released, as X does, so that a hold can be told apart from a tap.
+Y opens [LIFEBLOOD](#lifeblood) as a plug-in over the twelve tracks: each track is an input, numbered down the left
+edge, and enters as the Tracker plays it (after its own FX, level and pan; silent while muted). Only tracks heard
+are routed. The controls are LIFEBLOOD's own: X grows a network from the tracks that sound, A rewires, B starts
+angiogenesis, and Play on its pages bypasses it.
 
-| Button | Does |
-| --- | --- |
-| X | A chain of up to four effects (a COMBO: GRIND, ACID, CAVERN, HAUNT, LURCH, CORRODE) on one to three tracks that hold notes, after their own FX |
-| B | New parameters for the chain's effects |
-| A | Six LFOs (sine or sample and hold, each with its own rate and depth) on the chain's parameters |
-| Y | Six LFOs on the instruments of one to three tracks: live on VAP, PERC and CHIP's timbre; on the other engines, a walk through up to eight variations, note by note |
+Once Y is pressed, the tracks play through the network on every Tracker page until you leave the Tracker. Back (or
+Home) returns from LIFEBLOOD's inner pages to the field, and from the field to the pattern; Y opens it again. On its
+pages Bank opens LIFEBLOOD's snapshots, Shift + Bank its settings and FUNC + Bank the Tracker's mixer. It has no
+sessions of its own.
 
-Everything stays within the Brick's audio budget.
-
-**Locking a draw.** Hold X, B, A or Y for a moment to lock what it drew: a padlock appears on its tile. A tap
-still turns it off and on, but while it is locked, on brings back the same draw instead of a new one, so a chain
-you like can be dropped in and out all set. Hold again to unlock; the next tap draws anew. B's parameters and A's
-LFOs belong to the chain: a new chain (X unlocked) releases their locks. Locks are kept when F1 leaves the mode
-(every button comes back off) and are never saved: a restart starts blank.
+The network's mix goes through the Tracker's master: the DELAY and REVERB returns, the master effects and the
+limiter. Tempo-synced effects follow the Tracker's tempo. The recorder takes the mix as heard, with each track's
+stem as it went into the network. Saving a Tracker session saves the network, its settings and its snapshots with
+it; loading the session brings them back.
 
 ### Drawing at random
 
@@ -318,12 +320,13 @@ sessions.
 | Load it | Tap Bank |
 | Save into it | Hold Bank 0.8 s |
 | Its settings: tempo, scale, root note, switch quantize | Enter (A returns) |
+| A new, blank session (SESSIONS only) | Up from the top row to the **+** above the slots, then Enter |
 
-`+` marks a saved slot, `!` a damaged one; the loaded slot is filled blue. A pattern holds everything about the
+Down from the bottom row still wraps to the top row. `+` in a slot marks a saved slot, `!` a damaged one; the loaded slot is filled blue. A pattern holds everything about the
 twelve tracks; tempo, scale and root default to the session's. While playing, a pattern load waits (amber NEXT)
 until the end of the current loop of the longest or shortest track (SWITCH QUANTIZE). In the settings, START puts
 a value in edit mode, and the die beside SCALE / ROOT NOTE rolls a new pair from 38 scales. A session holds its
-32 patterns, its working state and defaults. Saving is atomic and checked; nothing is ever written except when you
+32 patterns, its working state and defaults, and LIFEBLOOD's network when it is on. Saving is atomic and checked; nothing is ever written except when you
 save.
 
 ### Dashboard (Shift + Back)
@@ -471,7 +474,7 @@ mastering; mastering works afterwards, on the file, and never changes the take. 
 
 ### Recording (Shift + A)
 
-Recording happens where the music is: **Shift + A** in TRACKER, FX RACK or LIFEBLOOD arms the recorder without
+Recording happens where the music is: **Shift + A** in TRACKER, FX RACK, LIFEBLOOD, GRANOLA or DRUMATIC arms the recorder without
 leaving the appliance.
 
 - A red frame surrounds the screen (dim while armed, solid while a take runs), with a pill at the bottom: ARMED,
@@ -484,7 +487,8 @@ leaving the appliance.
 - **Shift + A** again disarms it; a take in progress ends at once and is kept. Leaving the appliance disarms it.
 - FX RACK records by its own transport, or by the FM-1's MIDI transport while it sends clock. LIFEBLOOD (where Play
   is the bypass) follows the FM-1's transport while it sends clock; without clock, arming starts the take at once
-  and Shift + A ends it.
+  and Shift + A ends it. GRANOLA and DRUMATIC start a take when a track or row starts playing, and keep the tail
+  after the last one stops.
 - Takes go into the loaded RECORDER session or, with none loaded, into **RECORDINGS**.
 
 | Source | Mix | Stems (with + STEMS) |
@@ -492,6 +496,8 @@ leaving the appliance.
 | TRACKER | The output, as heard | Each track holding notes, after its own effects and before the master effects |
 | FX RACK | The rack output | Each channel, after its inserts |
 | LIFEBLOOD | The network output | IN (dry) and OUT, each stereo |
+| GRANOLA | The output, as heard | Each track with a sound, before LIFEBLOOD and the master effects |
+| DRUMATIC | The output, as heard | Each of the eight rows |
 | USB DIRECT | The device's channels summed | Each channel the device advertises |
 
 **USB DIRECT.** In RECORDER, **Shift + A** records an external USB audio device as it is, with no appliance in
@@ -616,6 +622,11 @@ Six granular tracks, each a cloud of grains drawn from a sample on the card, wit
 session's key. The waveform is the picture: its playhead, the grains as they start, and the lit stretch where
 they may start.
 
+A track's SOURCE can also be a synthesizer: **SYNTH** (a melody played through one of six engines, then
+granulated, played by bouncing balls in BALLSY, or by up to four playheads in FUGITIVE), **LILLIPUT** (a no-input mixer),
+**WEASEL** (a West Coast voice) or **HOLOS** (a whole synthesizer drawn anew as a rack of modules). Each has its
+section below.
+
 ### The track page
 
 UP / DOWN choose one of ten cells, LEFT / RIGHT change it (Shift: ten times further). Three cells hold a second
@@ -640,8 +651,12 @@ bar; SHAPE's also draws the grain's envelope as it morphs.
 | LEVEL | The track's level |
 | PAN (Shift on LEVEL) | The track's place left to right |
 
-- **Hold X:** a new cloud for the track (LEVEL, TUNE and FINE are kept); on a MANGLER track, a new mangle. **Shift + hold X** on a SYNTH track: a
-  new sound, from any recipe, and a new line.
+- **Hold X:** a new cloud for the track (LEVEL, TUNE and FINE are kept); on a MANGLER track, a new mangle; on a
+  BALLSY track, a new box; on a FUGITIVE track, a new fugue; on a LILLIPUT track, the selected channel; on a WEASEL
+  or HOLOS track, the chosen module.
+- **Shift + hold X:** a whole new patch from any recipe: on a SYNTH track a new sound and a new line (the cloud
+  kept); on LILLIPUT and WEASEL a new patch; on HOLOS a new synthesizer.
+- **FUNC + hold X:** a variation inside the recipe, on any track (see [Variations](#variations-func--hold-x)).
 - **A:** the LFO page; A again returns. **Hold A:** the track's LFOs off; hold A again and they come back exactly
   as they were, routes and all. While off, the LFO page shows OFF and draws them still; only the die replaces them.
   Two tabs, F1 / F2 between them:
@@ -650,10 +665,11 @@ bar; SHAPE's also draws the grain's envelope as it morphs.
   - **MATRIX:** destinations down, the four LFOs across. Move to a cell, Enter, then Left / Right set how far that
     LFO moves that destination (-100 to +100; Shift: by 25); Enter again stops. The destinations are the cloud's
     parameters, PAN, WIDTH, CUTOFF, RESONANCE and the DELAY and REVERB sends (never LEVEL or PITCH).
-  - **The die** (top right, Up from the first row, then Enter; or hold X) rolls both tabs at once.
+  - **Hold X** draws only the tab shown: new LFOs on LFOS, a new MATRIX on MATRIX.
+  - **The die** (top right, Up from the first row, then Enter) rolls both tabs at once.
   A bar an LFO moves has a bright marker riding on it.
 - **B:** TRACK SETTINGS, in four tabs. **Shift + F1 / F2** move between them; F1 / F2 alone still choose the track.
-  - **SOURCE:** SOURCE (SAMPLE, SYNTH or LILLIPUT, below), ENGINE (SYNTH tracks), SAMPLE (or SYNTH, or RECIPE), MODE (GRAINS or MANGLER on a SAMPLE track, GRAINS or BALLSY on a SYNTH track, below), MIN LOOP (MANGLER).
+  - **SOURCE:** SOURCE (SAMPLE, SYNTH, LILLIPUT, WEASEL or HOLOS, below), ENGINE (SYNTH tracks), SAMPLE (or SYNTH, or RECIPE), TAPE (WEASEL), MODE (GRAINS or MANGLER on a SAMPLE track, GRAINS, BALLSY or FUGITIVE on a SYNTH track, below), MIN LOOP (MANGLER).
   - **TONE:** TUNE (semitones), FINE (cents), RING (the strings' decay), FILTER (OFF, LOW PASS, HIGH PASS, BAND PASS, NOTCH) with its CUTOFF and RESONANCE.
   - **MIX:** PAN, WIDTH, and the DELAY and REVERB sends.
   - **FADE:** FADE IN and FADE OUT (below).
@@ -762,6 +778,37 @@ their trails, and the notes flowing out to the right.
 Hold X for a new box and throw the balls again. Every note stays in the key. On the LFO page the first nine
 destinations become BALLSY's. Stop lets the notes ring out and fade.
 
+### FUGITIVE
+
+Set a SYNTH track's MODE to FUGITIVE and it becomes a fugue machine: up to four playheads, the heads, walk the
+same subject and play the track's synth live, with its engine and recipe. The subject is an arpeggio of a chord
+of the key on one of its degrees, spread over one to three octaves and broken in a pattern. Each head walks it its
+own way, at its own pace, and answers it in the key. Every eight bars the heads meet at the top and play the same
+eight bars again. Every note stays in the session's key.
+
+The track page draws the subject as a row of notes, high notes high, each lit in the colour of the head playing
+it; the heads slide over it as they walk. The cells are the chosen head's (HEAD picks it); Shift reaches the
+subject's own settings.
+
+| Parameter | What it does |
+| --- | --- |
+| HEAD (HEADS with Shift) | Which head the cells show; how many heads play, 1 to 4 |
+| DIRECTION (CHORD with Shift) | The head's way through the subject: FORWARD, REVERSE, PENDULUM, RANDOM; the subject's chord (TRIAD, SEVENTH, NINTH, SIXTH, SUS 2, SUS 4, QUARTAL, POWER) |
+| SPEED (BROKEN with Shift) | The head's pace, x1/4 to x4; the subject's pattern (UP, DOWN, UP-DOWN, DOWN-UP, CONVERGE, DIVERGE, PEDAL, LEAP) |
+| TRANSPOSE (RATE with Shift) | The head's answer in the key; the subject's step, 1/4 to 1/16 T |
+| OCTAVE (ROOT with Shift) | The head's octave; the degree the chord is built on |
+| RATCHET (SPAN with Shift) | The chance a step is struck two to four times; the subject's span, 1 to 3 octaves |
+| LOOP (REGISTER with Shift) | The chance the last two or three notes play again; LOW, MIDDLE, HIGH or TOP |
+| ORNAMENT (GATE with Shift) | The chance of a grace note; how long each note sounds, 10 to 100 % of a step |
+| ECHO | The chance of one or two dotted repeats, softer each time |
+| LEVEL (PAN with Shift) | As for the cloud |
+
+Hold X for a new fugue: a subject, then two to four heads, the first leading the subject, the others answering it
+at the fifth or the fourth, reversed, slower or faster. Switching a track to FUGITIVE the first time draws one.
+BODY, TONE and RING belong to the cloud and do nothing here. On the LFO page the first nine destinations move every
+head at once. Play starts the heads at the top of the subject; Stop lets the notes go and ring out. Snapshots and
+sessions keep the fugue.
+
 ### LILLIPUT
 
 Set a track's SOURCE to LILLIPUT and it becomes a no-input mixer with eight channels: Lilliput, the FM-1 firmware
@@ -796,6 +843,90 @@ WHISTLE, SIREN, GEIGER, SWARM, BEATING, CHOIR, ENGINE, INSECTS, SONAR and more).
 through them: left / right the next or previous recipe, Enter another of the same. A new patch is played into for
 its first seconds, so silent loops wake and every patch comes out about as loud. On the LFO page the first nine
 destinations move every channel at once. Snapshots and sessions keep the patch.
+
+### WEASEL
+
+Set a track's SOURCE to WEASEL and it becomes a modular voice in the spirit of a Buchla Music Easel, bent towards
+acousmatic work: tape, splices, chance and space rather than keyboard notes. Eight modules are always connected,
+and a pin matrix says what moves what:
+
+| Module | What it is |
+| --- | --- |
+| PRINCIPAL | A complex oscillator, with FM and ring modulation from the MODULATOR and a wavefolder |
+| MODULATOR | A second oscillator: an LFO, locked to a ratio of the PRINCIPAL, or free; with noise |
+| GATES | Two low-pass gates, each a vactrol model: quick to open, slow to close |
+| REELS | Tape: up to four heads read splices at any speed, either way, from the track's sample or the voice's own 8-second tape, recorded as it plays |
+| ENVELOPES | Two function generators, fired by the pulse, every second or fourth pulse, or by chance |
+| RANDOM | A source of uncertainty, stepped and smooth, with a memory it sometimes repeats |
+| SEQUENCER | The pulse and five steps, free or in the session's key |
+| SPACE | Three tuned combs, a smear and an orbit: the sound circling |
+
+The track page is the panel: each module a tile with a live picture (the folded wave, the vactrols lighting, the
+heads moving on the tape, the envelopes, the random memory, the steps, the orbit). Jacks light where a module is
+patched, and the chosen module's leads are drawn between them.
+
+| To | Do this |
+| --- | --- |
+| Choose a module | Shift + the cross (up / down the other row of tiles) |
+| Choose one of its cells | Up / down |
+| Change it | Left / right |
+| Open the PATCH | Enter (Enter or Back closes it) |
+| Draw the chosen module anew (in the PATCH: the pins) | Hold X |
+| A whole new patch, from any of 37 recipes | Shift + hold X |
+
+The **PATCH** shows one source at a time, its twelve destinations as large tiles with their amounts: Shift + left /
+right the previous or next source, up / down a destination, left / right its amount (-100 to +100). TAPE in TRACK
+SETTINGS opens the picker for the sample the REELS read; RECIPE steps through the recipes (Enter: another of the
+same). A recipe draws from archetypes and patching gestures, so no two patches are alike, and every draw is
+checked so that it plays. A new patch speaks at once and finds its level as it starts. On the LFO page the first
+nine destinations are its macros. Stop lets the voice go and its space rings out. Snapshots and sessions keep the
+patch.
+
+### HOLOS
+
+Set a track's SOURCE to HOLOS and every draw puts together a whole synthesizer from the pieces of Amalthea's other
+engines, drawn as a two-row Eurorack-style rack:
+
+- **SEQ:** what plays it: DRONE, LINE (a melody, as the SYNTH's), TURING, EUCLID or CHANCE, all in the session's key.
+- **VOICE:** what sounds: WEASEL's complex oscillator, a 4-OP pair, HIVE's swarm, a string, a struck modal body,
+  RUSSOLO's noise, LILLIPUT's no-input loop, or one of the SYNTH's six engines played live.
+- An optional **PARTNER** crossing the voice, a **VCA**, up to three processors (filters, gates, folders, combs,
+  tape, diffusion and the native effects) and **OUT**.
+- Up to four **modulators** patched to any knob, nine **MACRO** faders and a **SCOPE**.
+- Four layouts: CHAIN, CROSSED, FEEDBACK (a loop through two stages) and SPLIT.
+
+The track page shows one row of the rack at a time: panels of their own widths and colours, knobs that turn as they
+are modulated, and leads showing the wiring and each modulator's target. The chosen module's knobs are the cells
+below it.
+
+| To | Do this |
+| --- | --- |
+| Move along the rack | Shift + left / right |
+| The other row | Shift + up / down |
+| Choose a knob | Up / down |
+| Turn it | Left / right (Shift: five times as far) |
+| Another module of its kind in its place | Enter |
+| The chosen module's values drawn anew | Hold X |
+| A whole new synthesizer, from any of 30 recipes | Shift + hold X |
+
+Thirty recipes (OBSIDIAN, GNASH, CATHEDRAL, RUST ... FILAMENT) weigh what is drawn and how dark or harsh it leans;
+TRACK SETTINGS' RECIPE row steps through them (Enter: another of the same). Every draw is checked to be playable.
+On the LFO page the first nine destinations move the MACROS, and the knobs are seen turning. Play starts the SEQ
+from its start; Stop ends the notes and lets the tails ring out (a tail that never dies goes after 20 s).
+Snapshots and sessions keep the rack whole.
+
+### Variations (FUNC + hold X)
+
+Hold FUNC and hold X for a variation: a new patch inside the track's recipe. It sits beside hold X (a module, a
+channel, the cloud) and Shift + hold X (a whole new patch, from any recipe). Each variation goes a different
+distance: on HOLOS always a sharp one; elsewhere mostly a nudge, sometimes a turn, now and then nearly a new draw.
+The popup names the recipe and says VARIATION. It also works in TRACK SETTINGS.
+
+- HOLOS, WEASEL and LILLIPUT vary their patch.
+- A SYNTH track varies its sound and line; in BALLSY and FUGITIVE the box or the fugue stays.
+- A SAMPLE track varies its cloud or, on a MANGLER track, its mangle.
+
+A variation keeps the recipe, the track's settings, its LFOs and its matrix.
 
 ### PERFORMANCE (hold B)
 
@@ -833,15 +964,16 @@ As in the Tracker and LIFEBLOOD:
 
 - **Bank:** SNAPSHOTS. The cross chooses one of 32; a tap loads it, a hold stores it. A snapshot holds the whole
   machine as it was when stored: every track (its sound and level, its sample or SYNTH with its engine, recipe and
-  melody, MODE, MIN LOOP, octave, mute and solo), the key, the delay, reverb and compressor, the Outbox routing,
-  whether LIFEBLOOD is on, and LIFEBLOOD's network with its settings. Only play and stop are left out: recalling a
-  snapshot never starts or stops a track. It loads any sample that differs (the old one plays until the new one is
+  melody, its LILLIPUT, WEASEL or HOLOS patch, MODE, MIN LOOP, octave, whether it plays, mute and solo), the key, the delay, reverb and compressor, the Outbox routing,
+  whether LIFEBLOOD is on, and LIFEBLOOD's network with its settings. Recalling a snapshot starts and stops the
+  tracks as they were (snapshots stored before build 131 leave play alone); loading a session starts nothing. It loads any sample that differs (the old one plays until the new one is
   in) and renders a SYNTH again when its sound, melody or key changed. Snapshots in sessions saved before build 111
   held only the sounds and still recall those alone: store them again to make them whole.
 - **Shift + Bank:** SESSIONS. A tap loads, a hold saves. Enter opens the SESSION SETTINGS: KEY (ROOT,
   SCALE), DELAY (TIME, FEEDBACK, TONE, LEVEL), REVERB (DECAY, PREDELAY, WIDTH, LOW, HIGH, LEVEL) and
   COMP (THRESHOLD, RATIO, ATTACK, RELEASE: the TRACKER's compressor, on the mix before the DELAY and REVERB), and
-  OUTBOX while an Elektron Outbox 8 is connected (below); F1 / F2 move between them.
+  OUTBOX while an Elektron Outbox 8 is connected (below); F1 / F2 move between them. Up from the top row reaches
+  the **+**: Enter on it gives a new, blank session (see [Starting, leaving and switching off](#starting-leaving-and-switching-off)).
 
   The DELAY's **TONE** colours the echoes against the source. FLAT sits in the middle of its bar; to the left the
   echoes turn DARK (a low-pass, down to 200 Hz), to the right BRIGHT (a low cut, up to 3 kHz). It works inside the
@@ -849,13 +981,16 @@ As in the Tracker and LIFEBLOOD:
   echoes keep darkening as they fade.
 
 A session keeps the samples, every track (with its mute and solo), the snapshots, the effects and LIFEBLOOD. Leaving GRANOLA offers to
-save it.
+save it; coming back starts blank.
+
+**Stopping** a track ends its notes and lets every tail ring out: a HOLOS rack's release, echoes and rooms, a
+WEASEL's space, LILLIPUT's send effects, and the master DELAY and REVERB.
 
 ### Octave (Shift + up / down)
 
 On the track page, **Shift + up / down** moves the track an octave up or down, three at most either way, as in the
 Tracker. It works whatever the track plays (a sample, MANGLER, or SYNTH, where the whole melody moves) and is heard
-at once. A large overlay shows the arrow and the octave for a moment; the track's tab keeps a small +1 or −2 while
+at once; not on a LILLIPUT, WEASEL or HOLOS track. A large overlay shows the arrow and the octave for a moment; the track's tab keeps a small +1 or −2 while
 it is moved. Sessions and snapshots keep it.
 
 ### Mixer (FUNC + Bank)
@@ -911,6 +1046,166 @@ OFF to keep LIFEBLOOD away from it. Bypassed, each track plays its own output ag
 <img src="assets/screens/granola-lifeblood-lanes.png" width="1024" height="768" alt="LIFEBLOOD inside GRANOLA with OUT split into six lanes" loading="lazy">
 
 Standalone LIFEBLOOD and FX RACK don't offer the Outbox: they use the USB-C port for the FM-1.
+
+## DRUMATIC
+
+An industrial drum machine of eight rows, shown left to right. Each row is a whole drum voice with its own
+sequencer, and the rows can follow and modulate each other. DRUMATIC is on the second home page: press down from
+the bottom row of the first page.
+
+A session plays one of three drum machines, its **ENGINE** (SESSION SETTINGS, first tab): HOLOS, BDSM or GLEETCH.
+Each row keeps a patch of each engine, so switching back and forth loses nothing. The rows, their mix, the LFOs,
+the transport, snapshots, sessions and LIFEBLOOD work the same way in all three. Each engine's recipes cover eight
+roles: KICK, SNARE, HATS, METAL, NOISE, PERC, TEXTURE and PULSE; the first kit draws one row of each role, in that
+order.
+
+### HOLOS
+
+The default. Every row is a whole HOLOS rack, as on a GRANOLA HOLOS track: a SEQ that plays the rhythm (a PATTERN,
+or FOLLOW, which answers another row's hits), a drum VOICE (KICK, SNARE, HATS, CLAP, or a HOLOS voice played as a
+drum), processors and modulators. A LINK modulator reads another row's signal; the row plates show a cable between
+rows that listen to each other. 29 recipes (PISTON, GABBER, FORGE, SWARF, ANVIL, WHITEOUT, TURBINE, ACID BATH ...).
+
+On the ROW page, Shift + the cross chooses a module of the rack, up / down a knob, left / right turn it, and
+Enter swaps the module for another of its kind.
+
+### BDSM
+
+Every row is a percussion synthesizer after the Body Synths Metal Fetishist: a saw or square oscillator with a
+pitch envelope, a noise crossfade, a driven LP / HP filter that can sing on its own, RUST / CORROSION distortion,
+and an asymmetric-clipping VOLUME. Every envelope is decay-only. A menu effect (2ND OSC, PHASER, FLANGER, CHORUS)
+and MOD ASSIGN complete the voice.
+
+There are no steps to write: rhythms are found. TEMPO divides the session's clock (/8 to X8; at X8 a long DECAY
+drones), RANDOM SKIPS skips steps, RANDOM STEP MOD sends a random value each step to PITCH, NOISE or CUTOFF, and
+STEPS locks them into a loop of 2 to 32 steps or lets them run free. Two patch cables per row take the instrument's
+self-patches (CLOCK > TRIG, CLOCK > INPUT, a dead cable and more). 51 recipes (IRON LUNG, RUSTED HEART, WALL OF
+HISS, ACID BILE ...), many after the pages of its Preset Book.
+
+The ROW page shows the row's panel in six sections: OSCILLATOR, FILTER, VOLUME and EFFECT above, SEQUENCER and
+PATCH below. Shift + left / right choose a section, Shift + up / down the other row of sections, up / down a
+control, left / right turn it. **Enter** is the TRIGGER button: it strikes the row, playing or not.
+
+### GLEETCH
+
+Every row is one part of Inear Display's Ephemere, an FM percussion synthesizer: two sines in FM with feedback, a
+resonant LP / HP / BP / NOTCH filter, an amp envelope and a pitch envelope (with LOOP), DRIVE and LEVEL. Sixteen
+knobs have a RANDOM range under them, moving the knob anew on every hit. TRIG (the share of hits that play), RAND
+(random velocity), VELO (velocity tracking) and MONO / POLY come along.
+
+Its sequencer is Euclidean: STEPS, PULSES, ROTATE, ACCENTS and CLOCK, with a GLITCH layer (ratchet ROLLS at a RATE,
+GHOST notes, pitch JUMPs, MUTATE). Every draw belongs to its place in the loop, so the loop repeats as it is unless
+MUTATE lets it change. 48 recipes, six per role, including Bref's kick.
+
+The ROW page shows the row's panel in seven sections: OSC, FILTER, AMP ENV and PITCH ENV above, OUT, RHYTHM and
+GLITCH below. The cross works as in BDSM; **FUNC + left / right** sets the knob's RANDOM range; **Enter** strikes
+the row.
+
+### Controls
+
+| To | Do this |
+| --- | --- |
+| Previous / next row | F1 / F2 |
+| Start / stop this row | Play |
+| Start / stop all rows | Shift + Play |
+| A new rhythm for the row (never the same one) | Hold X |
+| A new patch: a whole row from any recipe of the engine | Shift + hold X |
+| A variation in the row's tone, the rhythm kept (the popup says VARIATION) | FUNC + hold X |
+| The selected module or section drawn anew, the rest of the row kept (the popup says RANDOM) | Shift + hold B (ROW page) |
+| ROW SETTINGS | B |
+| The LFO page | A |
+| LIFEBLOOD over the eight rows | Y |
+| PERFORMANCE on / off | FUNC + B |
+| Arm / disarm the recorder | Shift + A |
+| Snapshots / sessions / mixer | Bank / Shift + Bank / FUNC + Bank |
+
+Shift + hold B keeps what makes the module itself: a HOLOS module keeps its kind (a SEQ its tempo, a LINK the row it
+listens to); a BDSM or GLEETCH section draws within ranges that always sound, and the SEQUENCER or RHYTHM always
+gives another rhythm.
+
+### Row settings (B)
+
+Three tabs; Shift + F1 / F2 move between them, F1 / F2 alone still choose the row. Up / down choose a row of the
+tab, left / right change it.
+
+- **SOUND:** RECIPE (Enter draws the same recipe again), TUNE, FILTER, CUTOFF, RESONANCE.
+- **RHYTHM:** the Tracker's timing. CLOCK (1/8 to 4X of the session tempo), DIRECTION (the Tracker's 19 walks;
+  FORWARD to begin with), LENGTH (3 to 32 steps), SHIFT (rotates the pattern) and SWING (SESSION, or the row's
+  own). LENGTH and SHIFT apply to a PATTERN; a FOLLOW row shows FOLLOWS and the row it answers. In BDSM, CLOCK,
+  LENGTH and SHIFT become TEMPO, STEPS and SKIPS; in GLEETCH, LENGTH and SHIFT become STEPS and ROTATE.
+- **MIX:** LEVEL, PAN, WIDTH, and the DELAY and REVERB sends. Each row's REVERB send starts at 0; a new draw keeps
+  what you set.
+
+### Session settings
+
+Enter in the session bank (Shift + Bank) opens them on TEMPO; F1 / F2 move between the tabs:
+
+- **ENGINE:** HOLOS, BDSM or GLEETCH. Switching draws a kit for rows that never had one.
+- **TEMPO:** TEMPO (60–220 BPM), SWING, ROOT and SCALE.
+- **DELAY**, **REVERB** and **COMP**, as in GRANOLA.
+
+### Keeping time
+
+All eight rows run on one clock. Lengths and the row CLOCK make polymeters and polyrhythms, but nothing runs free:
+the sequencers step on the transport, the row LFOs and the racks' modulators cycle on divisions of the tempo,
+locked to the bar, and a row started late is in step with the others. A drawn pattern's length meets the bar (8,
+16, 32 and the like; 3, 6, 12 or 24 on a triplet division); one draw in eight is any length.
+
+Hold X never repeats a rhythm: every draw places steps of its own, now and then takes a style from outside the
+recipe, and is drawn again if it would play the same steps.
+
+### Stopping
+
+Play (or Shift + Play) stops the sequencer, never the sound: the voice's release and every tail ring out (the
+rack's echoes, springs and rooms, and the master DELAY and REVERB). A row falls quiet once silent; a tail that
+never dies is let go after 20 s.
+
+### The LFO page (A)
+
+As in GRANOLA: each row has its own four LFOs and its own matrix, on two tabs (F1 / F2). An LFO's RATE is a
+division of the tempo, from 4 BARS to 1/16, with dotted and triplet values. **Hold X** draws only the tab shown
+(new LFOs, or a new MATRIX); **the die** draws both. In the matrix, the first nine destinations are the engine's macros.
+
+### PERFORMANCE (FUNC + B)
+
+FUNC + B turns PERFORMANCE on and off; a PERF badge top right lights a disc for each button held. While it is on,
+X, A, Y and B are played: each acts while held and stops the moment it is let go. Nothing they do is kept, and
+leaving DRUMATIC ends PERFORMANCE. All four can be held together or in turn; each press draws anew. Shift + A still
+arms the recorder.
+
+| Hold | Does |
+| --- | --- |
+| X: SHUFFLE | The rows trade their steps in pieces of half a beat, a beat or half a bar: each row plays another row's steps on its own sound (a kick keeps the bar's first piece). Now and then a piece breaks (STUTTER, REPEAT, HALF or DOUBLE time) or a row twists (a jump in pitch, a filter, a throw into the DELAY or REVERB, an accent, a gap at the end of the bar). |
+| A: WOBBLE | Three to eight rows take one to three LFOs of their own on tempo divisions (pan, width, cutoff, resonance, pitch, level, the sends, the engine's macros), fading in, and out when A is let go. |
+| Y: GATE | The rows playing are muted and opened in rhythm, in slices of a step, half a beat or a beat, shared by every row and never across a beat. In every slice at least one row plays and one is muted; the kick plays the bar's first slice. What already rings rings on through a mute. The gating repeats every bar. |
+| B: FREEZE | The last beat, half beat or step is caught and played over and over, in time, in place of the rows. The sequencers run on underneath, so letting go lands back on the beat. |
+
+The row plates show what is happening: the number of the row whose steps a row plays, a hazard frame for a twist,
+a wave for a wobble, slats across a shut row, ice round the plates during a freeze. The foot names what is held.
+
+### Snapshots and sessions
+
+- **Bank:** SNAPSHOTS, 32. A tap recalls, a hold stores. A snapshot holds the whole machine: the ENGINE, every row
+  (its patches of all three engines, its loop) with whether it plays, its mute and solo, the clock, the key, the
+  effects and LIFEBLOOD's network. Recalling one starts and stops the rows as they were; rows still playing keep
+  their place on the clock.
+- **Shift + Bank:** SESSIONS, 64. A tap loads, a hold saves; Enter opens the session settings. Loading a session
+  never starts or stops a row. The **+** above the slots (up from the top row), then Enter, gives a new, blank
+  session.
+- **FUNC + Bank:** the mixer: LEVEL, MUTE and SOLO for each row.
+
+Leaving DRUMATIC offers to save the session; coming back starts blank.
+
+### Recording (Shift + A)
+
+As in GRANOLA: Shift + A arms the recorder, a take starts when a row starts playing and keeps its tail after the
+last one stops. With + STEMS each row gets its own stem.
+
+### LIFEBLOOD inside DRUMATIC
+
+Y opens LIFEBLOOD with the eight rows as its inputs, as in GRANOLA. Its controls are LIFEBLOOD's own; Bank opens its
+snapshots and Shift + Bank its settings. It is saved with the DRUMATIC session. Back returns to the field and then
+to the rows, and the network keeps playing until you leave DRUMATIC.
 
 ## Bluetooth MIDI
 

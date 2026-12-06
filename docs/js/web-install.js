@@ -440,7 +440,7 @@ async function backupSessions() {
   const d = new Date(), p = (n) => String(n).padStart(2, "0");
   const name = `sessions-${serial}-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
   const dest = await top.getDirectoryHandle(name, { create: true });
-  const items = ["session-slots", "fx-session-slots", "lifeblood-session-slots", "studio-session-slots", "session.amalthea", "device-settings.amalthea", "bluetooth.amalthea"];
+  const items = ["session-slots", "fx-session-slots", "lifeblood-session-slots", "studio-session-slots", "granola-session-slots", "drumatic-session-slots", "session.amalthea", "device-settings.amalthea", "bluetooth.amalthea"];
   await withSync(async (sync) => {
     for (const [k, f] of items.entries()) {
       progress(`Saving your sessions to this computer`, k, items.length);

@@ -239,20 +239,23 @@ void drawSystemUI(Canvas &c, const Editor &e) {
   text(162, 54, "AMALTHEA STUDIO", 52, ivory);
   drawBattery(c, X(848), X(60), X(26), e.battery, e.charging, dim);
   box(40, 157, 944, 2, 0x25323a);
-  // Six appliances: TRACKER, FX RACK, LIFEBLOOD above; RECORDER, HARVESTER and GRANOLA below.
-  // Each card is its mark and its name.
-  static const char *names[] = {"TRACKER", "FX RACK", "LIFEBLOOD", "RECORDER", "HARVESTER", "GRANOLA"};
-  const uint32_t accents[] = {cyan, violet, ember, StudioAccent, HarvestAccent, GranolaAccent};
+  // The appliances, six to a page (two rows of three): TRACKER, FX RACK, LIFEBLOOD, RECORDER, HARVESTER, GRANOLA; the
+  // next page below holds DRUMATIC. Each card is its mark and its name; a column of dots at the right edge, one per page.
+  static const char *names[] = {"TRACKER", "FX RACK", "LIFEBLOOD", "RECORDER", "HARVESTER", "GRANOLA", "DRUMATIC"};
+  const uint32_t accents[] = {cyan, violet, ember, StudioAccent, HarvestAccent, GranolaAccent, DrumaticAccent};
+  static_assert(sizeof names / sizeof *names == HomeAppliances, "a name for every appliance");
   constexpr int cardW = 301, cardH = 270, gap = 20, top = 196, mark = 150;
-  for (int tile = 0; tile < 6; tile++) {
-    const int row = tile < 3 ? 0 : 1, column = row ? tile - 3 : tile;
+  const int page = std::clamp(e.applianceItem, 0, HomeAppliances - 1) / 6, pages = (HomeAppliances + 5) / 6;
+  for (int tile = page * 6; tile < std::min(HomeAppliances, page * 6 + 6); tile++) {
+    const int at = tile - page * 6, row = at < 3 ? 0 : 1, column = row ? at - 3 : at;
     const int left = 40 + column * (cardW + gap), y = top + row * (cardH + gap);
     auto accent = accents[tile];
     bool active = e.applianceItem == tile;
     box(left, y, cardW, cardH, active ? accent : 0x25323a);
     box(left + 4, y + 4, cardW - 8, cardH - 8, active ? 0x101a20 : 0x080d11);
     int mx = left + (cardW - mark) / 2, my = y + 18;
-    if (tile == 5) drawGranolaMark(c, X(mx), X(my), X(mark), accent);
+    if (tile == 6) drawDrumaticMark(c, X(mx), X(my), X(mark), accent);
+    else if (tile == 5) drawGranolaMark(c, X(mx), X(my), X(mark), accent);
     else if (tile == 4) drawHarvesterMark(c, X(mx), X(my), X(mark), accent);
     else if (tile == 3) drawStudioMark(c, X(mx), X(my), X(mark), accent);
     else if (tile == 2) drawLifebloodMark(c, X(mx), X(my), X(mark), accent);
@@ -261,5 +264,8 @@ void drawSystemUI(Canvas &c, const Editor &e) {
     const int size = std::min(42, (cardW - 36) * 32 / (24 * int(name.size())));
     text(left + (cardW - int(name.size()) * size * 24 / 32) / 2, y + cardH - 30 - size * 44 / 32, name, size, active ? ivory : dim);
   }
+  // the pages: a dot each, the one shown filled; a small arrow down while another page lies below
+  for (int p = 0; p < pages; ++p) box(1000, top + 220 + p * 36, 14, 14, p == page ? ivory : 0x25323a);
+  if (page + 1 < pages) for (int r = 0; r < 10; ++r) box(1007 - (10 - r), top + 230 + pages * 36 + r, 2 * (10 - r), 1, dim);
 }
 } // namespace amalthea

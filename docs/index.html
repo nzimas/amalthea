@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Oxanium:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/site.css?v=a701102e40">
+<link rel="stylesheet" href="css/site.css?v=139e0da8f2">
 </head>
 <body>
 <div class="layout">
@@ -72,6 +72,7 @@
     <img src="assets/screens/home-recorder.png" width="289" height="258" alt="">
     <img src="assets/screens/home-harvester.png" width="289" height="258" alt="">
     <img src="assets/screens/home-granola.png" width="289" height="258" alt="">
+    <img src="assets/screens/home-drumatic.png" width="289" height="258" alt="">
   </div>
 </div>
 
@@ -88,7 +89,7 @@
   <article class="machine tracker">
     <img src="assets/screens/tracker.png" width="1024" height="768" alt="The Tracker's pattern page" loading="lazy">
     <h3>Tracker</h3>
-    <p>Twelve tracks, fifteen engines and six independently clocked columns per pattern, with 19 playback directions and a condition on every step. Hold X and any column is drawn for you, at random or euclidean, in 38 scales. PERFORMANCE mode plays effects and LFOs over the pattern without touching it.</p>
+    <p>Twelve tracks, fifteen engines and six independently clocked columns per pattern, with 19 playback directions and a condition on every step. Hold X and any column is drawn for you, at random or euclidean, in 38 scales. Y sends all twelve tracks through a LIFEBLOOD network of effects.</p>
   </article>
   <article class="machine fx">
     <img src="assets/screens/fx-rack.png" width="1024" height="768" alt="The FX rack: six strips, two slots each" loading="lazy">
@@ -113,7 +114,12 @@
   <article class="machine granola">
     <img src="assets/screens/granola.png" width="1024" height="768" alt="GRANOLA: a sample's waveform with its playhead and grains, and ten parameters as bars" loading="lazy">
     <h3>Granola</h3>
-    <p>Six granular tracks drawn from samples on the card, through a grain engine written for the Brick: no buzz, no aliasing, every grain in its own place in the stereo field. Any track can also be a synth, a sample mangler, a physics sequencer or a no-input mixer, with LIFEBLOOD over all six.</p>
+    <p>Six granular tracks drawn from samples on the card, through a grain engine written for the Brick: no buzz, no aliasing, every grain in its own place in the stereo field. Any track can also be a synth, a whole modular rack, a West Coast voice, a fugue, a sample mangler, a physics sequencer or a no-input mixer, with LIFEBLOOD over all six.</p>
+  </article>
+  <article class="machine drumatic">
+    <img src="assets/screens/drumatic.png" width="1024" height="768" alt="DRUMATIC: eight drum rows as plates above one row's rack of modules and patch cables" loading="lazy">
+    <h3>Drumatic</h3>
+    <p>An industrial drum machine of eight rows on one clock, each a percussion synthesizer drawn from a recipe: a modular rack, a metallic analogue-style voice or a glitch machine on a euclidean sequencer. Hold the four buttons to play it: rows trade their steps, wobble, gate and freeze, and let go, nothing is kept.</p>
   </article>
 </div>
 
@@ -138,7 +144,7 @@
   <figure class="new">
     <figcaption>Amalthea Linux</figcaption>
     <ol>
-      <li class="app">Amalthea Studio: Tracker · FX RACK · LIFEBLOOD · RECORDER · HARVESTER · GRANOLA<small>framebuffer and ALSA, no UI framework</small></li>
+      <li class="app">Amalthea Studio: Tracker · FX RACK · LIFEBLOOD · RECORDER · HARVESTER · GRANOLA · DRUMATIC<small>framebuffer and ALSA, no UI framework</small></li>
       <li>Supervisor: blank, stopped start; restart on failure</li>
       <li>BusyBox init, built from source; read-only root (13 MB)</li>
       <li class="kept">The same board helpers</li>
@@ -158,7 +164,7 @@
   <dt>Inserts</dt><dd>More than seventy, shared by every instrument: drives and destruction, filters, delays,
     reverbs, granular, resonators, cuts and repeats, spectral effects, vocoders. Values in real units.</dd>
   <dt>Master</dt><dd>ABRASION, CORROSION, MODULATION, compressor, delay and reverb, with sends from every track.</dd>
-  <dt>Banks</dt><dd>Every instrument has its own bank of 64 sessions (the Tracker with 32 patterns per session,
+  <dt>Banks</dt><dd>Every instrument has its own bank of 64 sessions, with a + for a new, blank one (the Tracker with 32 patterns per session,
     LIFEBLOOD with 32 snapshots). Saved only when you save.</dd>
   <dt>FM-1 host</dt><dd>The Brick powers and hosts an M-VAVE FM-1 over USB-C: Bigorna, Tonitor and Lilliput's six
     tracks, Norilsk's three, and the FM-1's MIDI clock.</dd>
@@ -176,7 +182,7 @@
 
     </main>
     <footer>
-      <p>Amalthea build 123. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
+      <p>Amalthea build 136. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
         <a href="https://github.com/nzimas/amalthea/blob/main/LICENSE">GNU GPL v3</a>. Not affiliated with TRIMUI.</p>
       <form class="donate donate-foot" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_top">
         <input type="hidden" name="cmd" value="_xclick">
@@ -189,6 +195,6 @@
     </footer>
   </div>
 </div>
-<script src="js/menu.js?v=a701102e40"></script>
+<script src="js/menu.js?v=139e0da8f2"></script>
 </body>
 </html>

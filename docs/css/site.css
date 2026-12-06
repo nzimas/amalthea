@@ -115,7 +115,7 @@ p.note { color: var(--dim); font-size: 15px; }
 .machines { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin: 20px 0 0; }
 .machine { --accent: var(--hot); background-color: var(--plate2); border: 1px solid var(--line); border-top: 3px solid var(--accent);
            border-radius: 6px; padding: 0 0 18px; overflow: hidden; }
-.machine.tracker { --accent: var(--mint); } .machine.fx { --accent: var(--violet); } .machine.lifeblood { --accent: var(--blood); } .machine.recorder { --accent: var(--amber); } .machine.granola { --accent: #e8b04a; } .machine.harvester { --accent: #9bd35a; }
+.machine.tracker { --accent: var(--mint); } .machine.fx { --accent: var(--violet); } .machine.lifeblood { --accent: var(--blood); } .machine.recorder { --accent: var(--amber); } .machine.granola { --accent: #e8b04a; } .machine.harvester { --accent: #9bd35a; } .machine.drumatic { --accent: #f06a1e; }
 .machine img { display: block; width: 100%; height: auto; border-bottom: 1px solid var(--line); }
 main .machine h3 { margin: 16px 18px 4px; font-size: 20px; color: var(--accent); letter-spacing: 0.18em; }
 .machine p { margin: 6px 18px 0; color: var(--dim); font-size: 16px; line-height: 1.5; }
@@ -147,7 +147,7 @@ main .shot h2 { margin: 0 0 8px; padding: 0; border: 0; font-size: 22px; }
 main .shot h2::after { display: none; }
 .shot p { margin: 0 0 8px; color: var(--dim); }
 .shot .app-tag { font-family: var(--head); font-size: 13px; letter-spacing: 0.2em; text-transform: uppercase; }
-.app-tag.tracker { color: var(--mint); } .app-tag.fx { color: var(--violet); } .app-tag.lifeblood { color: var(--blood); } .app-tag.recorder { color: var(--amber); } .app-tag.system { color: var(--hot); } .app-tag.granola { color: #e8b04a; }
+.app-tag.tracker { color: var(--mint); } .app-tag.fx { color: var(--violet); } .app-tag.lifeblood { color: var(--blood); } .app-tag.recorder { color: var(--amber); } .app-tag.system { color: var(--hot); } .app-tag.granola { color: #e8b04a; } .app-tag.drumatic { color: #f06a1e; }
 
 .steps { counter-reset: s; list-style: none; padding: 0; margin: 16px 0 0; }
 .steps > li { counter-increment: s; position: relative; padding: 4px 0 14px 54px; }

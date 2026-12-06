@@ -48,7 +48,8 @@ The launch command and project are under `/mnt/UDISK/tracker-linux`.
 | Shift+B (bottom face button) | Clear the entire current track |
 | A | Selected column settings; Back on other pages |
 | Shift+A (also in FX RACK and LIFEBLOOD) | Arm / disarm the STUDIO recorder: Play records a take into the loaded STUDIO session (docs/STUDIO.md) |
-| Y | Master effects / return to pattern |
+| Y | LIFEBLOOD over the twelve tracks: once pressed, the tracks play through its network until the tracker is left; BACK returns to the pattern (docs/LIFEBLOOD.md, "In the TRACKER") |
+| Shift+Y | Master effects / return to pattern |
 | F1 / F2, below the screen | Previous / next track, with a full-screen track banner |
 | FUNC+F1 / F2 on the spreadsheet | Select rows up / down from the cursor in the current column; Enter then edits all of them (only the changed fields are written), ERASE clears all of them; moving the cursor or Cancel clears the selection |
 | Shift+F1 / F2 on the spreadsheet | Rotate the column under the cursor one step backward / forward (wraps within that column's length; other columns stay) |
@@ -375,7 +376,7 @@ clickable virtual buttons. It is a functional control diagram, not a finished ho
 | Mac key | Action |
 | --- | --- |
 | Arrows / Return | Cross / Start |
-| X / A / Y / Space | Randomizer / column settings or Back / master effects / play |
+| X / A / Y / Space | Randomizer / column settings or Back / LIFEBLOOD (Shift: master effects) / play |
 | P / B | Session grid / track settings |
 | Left / right Shift | Shift / Shift2 |
 | Q / E | Previous / next track |

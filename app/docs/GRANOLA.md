@@ -49,17 +49,18 @@ tracks with PITCH (and TUNE and FINE in TRACK SETTINGS). X never changes them.
 | F1 / F2 | Previous / next track |
 | PLAY | Start / stop this track (a triangle on its tab while it plays) |
 | SHIFT + PLAY | Every track: stops them all if any plays, else starts them all |
-| X held | A new cloud for this track (LEVEL, TUNE and FINE kept); on a MANGLER track, a new mangle; on a BALLSY track, a new box (and the balls thrown again); on a LILLIPUT track, the selected channel drawn anew |
-| SHIFT + X held | (SYNTH) A new sound, from any recipe, and a new line; the cloud kept. (LILLIPUT) A whole new patch, from any recipe |
-| A | The LFO page (A again returns): LFOS and MATRIX tabs (F1 / F2), the die top right |
+| X held | A new cloud for this track (LEVEL, TUNE and FINE kept); on a MANGLER track, a new mangle; on a BALLSY track, a new box (and the balls thrown again); on a FUGITIVE track, a new fugue (the heads start the subject again); on a LILLIPUT track, the selected channel drawn anew; on a WEASEL track, the chosen module (in its PATCH, the pins); on a HOLOS track, the chosen module's values |
+| SHIFT + X held | (SYNTH) A new sound, from any recipe, and a new line; the cloud kept. (LILLIPUT, WEASEL) A whole new patch, from any recipe. (HOLOS) A whole new synthesizer |
+| FUNC + X held | (FUNC: the rear right button.) A variation inside the recipe, on any track, whatever its MODE: HOLOS, WEASEL and LILLIPUT a new patch of the same recipe; the SYNTH (in GRAINS, BALLSY or FUGITIVE) its sound and line (the box or the fugue kept); a SAMPLE track its cloud or, MANGLER, its mangle. Each time it goes a different way and a different distance (on HOLOS always a sharp one); the popup names the recipe and says VARIATION. Also in TRACK SETTINGS. See Variations below |
+| A | The LFO page (A again returns): LFOS and MATRIX tabs (F1 / F2), the die top right. On the page, X held draws only the tab shown (NEW LFOS, or NEW MATRIX, routed from the LFOs there); the die draws both |
 | A held | The LFOs and their routes off, kept as they are; held again, on as they were (only the die replaces them). The LFO page shows OFF and draws them still |
-| B | TRACK SETTINGS, in four tabs (SHIFT + F1 / F2 between them; F1 / F2 alone still choose the track). SOURCE: SOURCE (SAMPLE / SYNTH / LILLIPUT), ENGINE (a SYNTH track), SAMPLE (the picker) or SYNTH (the recipe), MODE (GRAINS / MANGLER on a SAMPLE track, GRAINS / BALLSY on a SYNTH track), MIN LOOP (MANGLER). TONE: TUNE, FINE, RING (not MANGLER), FILTER (OFF, LOW PASS, HIGH PASS, BAND PASS, NOTCH), CUTOFF (20 Hz to 20 kHz), RESONANCE. MIX: PAN, WIDTH, DELAY and REVERB sends. FADE: FADE IN and FADE OUT |
+| B | TRACK SETTINGS, in four tabs (SHIFT + F1 / F2 between them; F1 / F2 alone still choose the track). SOURCE: SOURCE (SAMPLE / SYNTH / LILLIPUT / WEASEL / HOLOS), ENGINE (a SYNTH track), SAMPLE (the picker) or SYNTH (the recipe), MODE (GRAINS / MANGLER on a SAMPLE track, GRAINS / BALLSY / FUGITIVE on a SYNTH track), MIN LOOP (MANGLER). TONE: TUNE, FINE, RING (not MANGLER), FILTER (OFF, LOW PASS, HIGH PASS, BAND PASS, NOTCH), CUTOFF (20 Hz to 20 kHz), RESONANCE. MIX: PAN, WIDTH, DELAY and REVERB sends. FADE: FADE IN and FADE OUT |
 | B held | PERFORMANCE on / off (on the track page, in TRACK SETTINGS or on the LFO page; see below) |
 | Y | LIFEBLOOD over the six tracks |
 | Bottom-middle | SNAPSHOTS: the cross picks a slot, a tap loads, a hold stores |
-| SHIFT + bottom-middle | SESSIONS: a tap loads, a hold saves; ENTER opens the SESSION SETTINGS |
-| SHIFT + the cross | (LILLIPUT) Choose a channel: UP / DOWN within its rack, LEFT / RIGHT the other rack, the same row (see LILLIPUT) |
-| SHIFT + UP / DOWN | OCTAVE (not on a LILLIPUT track): the track an octave up or down (−3 .. +3), whatever it plays (SAMPLE, MANGLER, SYNTH: the whole line), at once. A large overlay shows the arrow and the octave; the track's tab keeps a small badge (+1, −2) while it is moved. Sessions and snapshots keep it. |
+| SHIFT + bottom-middle | SESSIONS: a tap loads, a hold saves; ENTER opens the SESSION SETTINGS. The + above the slots (UP from the top row), ENTER: a new, blank session, as after a restart. Leaving GRANOLA and coming back also starts blank |
+| SHIFT + the cross | (LILLIPUT) Choose a channel: UP / DOWN within its rack, LEFT / RIGHT the other rack, the same row (see LILLIPUT). (WEASEL) Choose a module (see WEASEL). (HOLOS) Move along the rack, LEFT / RIGHT along a row, UP / DOWN the other row (see HOLOS) |
+| SHIFT + UP / DOWN | OCTAVE (not on a LILLIPUT, WEASEL or HOLOS track): the track an octave up or down (−3 .. +3), whatever it plays (SAMPLE, MANGLER, SYNTH: the whole line), at once. A large overlay shows the arrow and the octave; the track's tab keeps a small badge (+1, −2) while it is moved. Sessions and snapshots keep it. |
 | FUNC + bottom-middle | MIXER (the TRACKER's): a strip per track, LEVEL, MUTE and SOLO. LEFT / RIGHT choose the track, UP / DOWN the row; ENTER edits (UP / DOWN move LEVEL, SHIFT ten times further; any direction turns MUTE or SOLO); CANCEL ends the edit, then leaves; the gesture again returns |
 | SHIFT + A | The STUDIO recorder, armed / disarmed, as in the TRACKER (see below) |
 | FUNC then SHIFT | Leave, with the save prompt |
@@ -284,6 +285,67 @@ coloured by what made them: amber a hit, brown an echo, copper a chord's note, w
 Snapshots and sessions hold MODE, the box's values and its design (build 118 adds them to the lines
 older builds read; an older session loads with BALLSY off at its defaults).
 
+## FUGITIVE
+
+A SYNTH track's third play mode (build 125; TRACK SETTINGS, MODE: GRAINS, BALLSY or FUGITIVE). It is
+FUGITIVE, the fugue machine of the owner's VASCULAR (`Core/Sources/VascularCore/Melody/Fugue.swift` in
+vascular-ios), brought down to one track. In VASCULAR each voice of the fugue plays a different node; here
+up to four playheads walk the same subject on one track and play its SYNTH live, as BALLSY does. Code:
+`src/granola_fugitive.{hpp,cpp}`; the subject and the values are in `granola.cpp`.
+
+- **The subject** is an arpeggio: a chord of the key (TRIAD, SEVENTH, NINTH, SIXTH, SUS 2, SUS 4, QUARTAL,
+  POWER) built on one of its degrees (ROOT, I to VII), spread over SPAN octaves with the top note added,
+  then broken in a pattern (BROKEN: UP, DOWN, UP-DOWN, DOWN-UP, CONVERGE, DIVERGE, PEDAL, LEAP). It steps at
+  RATE (1/4, 1/8, 1/8 T, 1/16, 1/16 T) at the recipe's tempo; each note sounds for GATE of its step.
+- **The heads** (HEADS: one to four) each walk it their own way: DIRECTION (FORWARD, REVERSE, PENDULUM,
+  RANDOM), SPEED (x1/4 to x4 of the subject's pace), TRANSPOSE (an answer in the key, a 7th down to an
+  octave up, counted in degrees so it never leaves the key), OCTAVE (two down to two up).
+- **Each head's ornaments** are chances, VASCULAR's: RATCHET (a step struck two to four times), LOOP (the
+  last two or three notes again), ORNAMENT (a grace note from the degree above or below; steps of a 1/16
+  or longer), ECHO (one or two dotted repeats, softer each time). The first note of the subject is accented.
+- **The cycle**: every eight bars the heads meet at the top of the subject and play the same eight bars
+  again (each head has its own random stream, seeded the same each time round). A head left out by HEADS
+  walks on in silence, so letting it in joins it in step.
+
+Every note is a degree of the session's key, the ornaments' too; the subject sits an octave under the
+recipe's register (REGISTER moves it, as VASCULAR's does: the chord's span and the heads' octaves stack up),
+and OCTAVE and TUNE move the whole track. Each head added is a little quieter, and a slow ceiling brings a
+crowd of ratchets and echoes back to a track's level.
+
+| Cell | What it does |
+| --- | --- |
+| HEAD | Which head the cells show: 1 to 4. Drawn as the four heads in their colours, the chosen one ringed, the resting ones hollow. |
+| HEADS (SHIFT on HEAD) | How many play, 1 to 4 |
+| DIRECTION | The head's way through the subject. Drawn as an arrow. |
+| CHORD (SHIFT on DIRECTION) | The subject's chord |
+| SPEED | The head's pace, x1/4 to x4 |
+| BROKEN (SHIFT on SPEED) | The subject's pattern |
+| TRANSPOSE | The head's answer in the key (its bar grows from UNISON in the middle) |
+| RATE (SHIFT on TRANSPOSE) | The subject's step |
+| OCTAVE | The head's octave |
+| ROOT (SHIFT on OCTAVE) | The degree the chord is built on, shown with its note in the key (V E) |
+| RATCHET, LOOP, ORNAMENT, ECHO | The head's ornaments, OFF to 100 % |
+| SPAN (SHIFT on RATCHET) | 1 to 3 octaves |
+| REGISTER (SHIFT on LOOP) | LOW, MIDDLE, HIGH, TOP |
+| GATE (SHIFT on ORNAMENT) | 10 to 100 % of a step |
+| LEVEL (SHIFT: PAN) | As in GRAINS |
+
+A head's own cells carry a strip in its colour along their top. X held draws a new fugue, VASCULAR's way:
+a subject (mostly a triad or a seventh over two octaves, up or up and down, in eighths or sixteenths), two to
+four heads, the first leading the subject as written with few ornaments, the others answering it (reversed
+or swinging back, half or twice as fast, at the fifth or the fourth) with more; HEAD, LEVEL and REGISTER
+stay. Switching a track to FUGITIVE the first time draws one. BODY, TONE and RING are the cloud's: a FUGITIVE
+track has none. On the LFO page the first nine destinations move every head at once: GATE, RATCHET, LOOP,
+ORNAMENT, ECHO, SPEED, TRANSPOSE, OCTAVE, DIRECTION (the stepped ones a step at a time). PLAY starts the
+heads at the top of the subject; STOP lets every note go and the instrument rings out, as BALLSY's.
+
+The track page draws the subject as a row of notes in playing order, high notes high (the key's roots
+lighter), each lit in the colour of the head that plays it; each head is a line through the subject with
+its tab above and a disc on its note, sliding from note to note as it walks (the chosen head's ringed).
+
+Snapshots and sessions hold MODE, the subject, every head and the seed (build 125 adds them to the lines
+older builds read; an older session loads with FUGITIVE off at its defaults).
+
 ## LILLIPUT
 
 SOURCE's third choice (build 121): the owner's Lilliput, the no-input mixer firmware for the M-VAVE FM-1
@@ -326,6 +388,7 @@ the slots and the output stay hidden.
 | LEFT / RIGHT | Change it |
 | X held | The selected channel drawn anew: input, voice, filters, sends, slot, motion, fader and pan |
 | SHIFT + X held | A whole new patch, from any recipe |
+| FUNC + X held | A variation of the patch, in its recipe (see Variations) |
 
 The selected channel's ten cells, its colour along their tops (a bright tick on a bar where the sound
 has the value now, moved by the channel's motion, the LFOs or the trim):
@@ -372,10 +435,218 @@ not apply (SHIFT + UP / DOWN choose channels).
 half the travel each way; PAN, WIDTH, CUTOFF, RESONANCE and the sends are the track's, as on any track. A
 cell an LFO moves carries the small wave by its name.
 
-PLAY starts the mixer; STOP fades it out over FADE OUT and then it waits, its loops held as they were,
-until PLAY again. Snapshots and sessions hold SOURCE, the patch whole and its seed (a LILLIPUT patch is
+PLAY starts the mixer; STOP takes it out of the mix and the sends (over FADE OUT, or 25 ms), its send effects
+ring out, and then it waits, its loops held as they were, until PLAY again. Snapshots and sessions hold SOURCE, the patch whole and its seed (a LILLIPUT patch is
 kept while the track plays a SAMPLE or a SYNTH, for a return to it); a patch recalled or loaded is
 played into anew. Older builds pass the new lines over.
+
+## WEASEL
+
+SOURCE's fourth choice (build 124): a West Coast voice in the spirit of a Buchla Music Easel, bent towards
+acousmatic work: tape, splices, chance and space rather than keyboard notes. Eight modules, always connected
+the same way (normalled), and a pin matrix, in the manner of an EMS Synthi, that says what moves what. Code:
+`src/weasel.{h,c}` (the engine), `src/granola_weasel.cpp` (the cells, their steps, the draws).
+
+The DSP is written for it: floating point, a sample at a time, nothing from any library, not even
+`<math.h>` (its own sine, exponential and square-root tables). The pins are read a sample late, as in VCV
+Rack, so any source may move any destination, feedback included. Each WEASEL track has its own instance
+(about 750 KB: its own 8-second tape and the space's lines), made with the audio, never on its thread. On
+the Mac six WEASEL tracks cost a little less than six LILLIPUT tracks.
+
+**The modules.**
+
+| Module | What it is |
+| --- | --- |
+| PRINCIPAL | The complex oscillator: WAVE morphs sine, triangle, saw, square (band-limited); phase-modulated (FM) and ring-modulated (RING) by the MODULATOR; TIMBRE drives it into the FOLDER (SOFT, HARD, or BUCHLA's five uneven cells), SYMMETRY offsets it. The folder is antialiased by its antiderivative. PITCH (±24 semitones), FINE, GLIDE, LEVEL |
+| MODULATOR | A second oscillator: LOW (an LFO), HIGH (locked to a RATIO of the PRINCIPAL: 1:4 .. 5:1, √2, e, π, with DETUNE) or FREE (5 Hz to 2 kHz). Its WAVE and LEVEL; NOISE (its colour, white to red) and BREATH (the noise into GATE 1) |
+| GATES | Two low-pass gates. Each is a vactrol model (quick to open, slow and slower to close, as the cell's light fades) driving a 2-pole filter (LOW PASS), a VCA, or BOTH; OPEN, RESPONSE, COLOUR (its resonance). GATE 1 hears the PRINCIPAL and the breath; GATE 2 one of five inputs (MODULATOR, NOISE, REELS, PRINCIPAL, RING); BALANCE mixes them |
+| REELS | Tape. TAPE: SAMPLE (the track's sample, chosen with TAPE in TRACK SETTINGS) or SELF (the voice's own 8-second loop, written as it plays, overdubbed by RECORD; RECORD 0 freezes it). Up to four HEADS, each a pair of overlapping splices read at any SPEED either way (±4x, still at the centre), from POSITION, each SPLICE long, SCATTER-ed; SPREAD tunes the heads apart. LEVEL brings the reels into the mix |
+| ENVELOPES | Two function generators: ATTACK, DECAY, CURVE; ONCE or CYCLE; FIRE by the PULSE, every second or fourth pulse, by CHANCE, or NONE |
+| RANDOM | The source of uncertainty: on the PULSE or its own RATE, a STEPPED value (SPREAD, BIAS, LEVELS: any, or 2 .. 8 steps) and a SMOOTH one (SLEW). Its MEMORY (2 .. 16 values) is REPEAT-ed by chance (déjà vu). CHANCE is the odds that fires a CHANCE envelope; four misses in a row, and the next is a hit |
+| SEQUENCER | The pulser (RATE, JITTER) and five STEPS (STEPS: how many play), over a RANGE (2 semitones to 3 octaves), FREE or IN KEY (the session's key) |
+| SPACE | Three tuned combs (RESONATE, TUNE, RING, CHORD: UNISON, FIFTH, OCTAVES, BELL), SMEAR (a four-stage diffusion), ORBIT and DEPTH (the sound circling: pan, distance and Doppler), LEVEL |
+
+**The pins.** Ten sources (MODULATOR, ENV 1, ENV 2, SMOOTH, STEPPED, SEQUENCE, PULSE, NOISE, FOLLOW: the
+reels' envelope, and PRINCIPAL) and twelve destinations (PITCH, FM, TIMBRE, SYMMETRY, MOD RATE, GATE 1,
+GATE 2, SPEED, POSITION, SPLICE, SMEAR, PULSE RATE), each pin -100 .. 100. SEQUENCE, STEPPED, SMOOTH, PULSE
+and FOLLOW on PITCH glide with GLIDE; the rest move it at once.
+
+**The track page.** The picture is the panel: the eight modules as tiles, four across and two down, each a
+live picture of what it does (the PRINCIPAL's folded wave as the patch has it; the MODULATOR's wave and
+where it is; the two vactrols lit as they open; the tape with its heads moving on it, each a splice long;
+the two envelopes filled to where they are; RANDOM's memory as bars, the newest bright; the five steps, the
+one playing bright; the orbit with the sound on it). A tile's frame brightens as its module works. Each
+module's inputs are jacks on its top edge, lit in the colour of the strongest source patched in; its outputs
+are jacks on its bottom edge, lit while they are patched. The leads are drawn for the chosen module only
+(its ins and its outs), hanging between the jacks, with a dark edge so they read over the pictures. Below
+the tiles: PLAY, the recipe's name, LB and PERF.
+
+| Control | WEASEL track page |
+| --- | --- |
+| SHIFT + UP / DOWN | The top / bottom row of modules |
+| SHIFT + LEFT / RIGHT | The module to the left / right (the ends hold) |
+| UP / DOWN | Choose a cell of the chosen module |
+| LEFT / RIGHT | Change it: a continuous value 2 % a click, a choice one at a time (to its ends) |
+| X held | The chosen module drawn anew, in the recipe's manner |
+| SHIFT + X held | A whole new patch, from any recipe |
+| FUNC + X held | A variation of the patch, in its recipe (see Variations) |
+| ENTER | The PATCH (ENTER again or BACK closes it) |
+
+The chosen module's cells (up to ten), its colour along their tops: the name, a bar (from the middle for
+PITCH, FINE, DETUNE, SYMMETRY, BALANCE, SPEED, the CURVEs, BIAS and TUNE) and the value, or a choice written
+large. A cell an LFO moves carries the small wave by its name.
+
+**The PATCH.** One source at a time, as large tiles: the source's name across the top in its module's
+colour (ten squares show which of the ten), its twelve destinations beneath, each with its amount (a bar
+from the middle, the number, OFF). The panel above draws that source's leads, the chosen one thicker.
+
+| Control | PATCH |
+| --- | --- |
+| SHIFT + LEFT / RIGHT | The previous / next source |
+| UP / DOWN | Choose a destination |
+| LEFT / RIGHT | Its amount, 5 a click (-100 .. 100) |
+| X held | The pins drawn anew, in the recipe's manner |
+| ENTER, BACK | Close it |
+
+ENTER opens it on a source of the chosen module where it has one (ENVELOPES: ENV 1).
+
+**The recipes** (37: BONGO EASEL, FOLD DRONE, VACTROL RAIN, TAPE GHOST, SPLICE MACHINE, LOCOMOTIVE, BELL
+GARDEN, SINE CHOIR, SHORTWAVE, GRANITE, INSECTS, WIND ORGAN, PULSE BASS, RITUAL, FROZEN REEL, REVERSE BLOOM,
+DOPPLER, GLASS, MOTOR, BROKEN RADIO, DEEP FIELD, MARBLE RUN, GEYSER, CLOCKWORK, SEA, METAL SHEET, VOICE DUST,
+PENDULUM, THUNDER, CICADA, DRIP, MACHINE HALL, LULLABY, FEEDBACK TAPE, SONAR, CONCRETE, FREE). A recipe is
+never a fixed patch, as LILLIPUT's are not: for each module it names the archetypes it may draw from (the
+PRINCIPAL: PURE, FOLDED, BELL, BUZZ, RING, SUB, HIGH, QUIET; the GATES: PLUCK, BONGO, SWELL, OPEN, STUTTER,
+TAPE, NOISE; the REELS: OFF, LOOP, CRAWL, CUTS, REVERSE, CLOUD, CHOIR, ACCRUE, ECHO; and so on for each),
+each archetype a set of ranges; then its gestures, pins it patches with a probability and an amount (ENV 1
+into GATE 1, the SEQUENCE into PITCH, FOLLOW into SMEAR ...), then a few chaos pins. A last pass makes every
+draw playable: a gate that is heard but never opens gets an envelope into it, an envelope that is patched
+always fires, a chance envelope fires at least about once a second and a half, a pulse-fired one at least
+every three seconds or so, a SELF tape that is heard records. A module drawn alone (X held) or the pins
+(X held in the PATCH) are drawn in the recipe's manner and pass the same check. TRACK SETTINGS' RECIPE row:
+LEFT / RIGHT a patch of the next / previous recipe, ENTER another of the same. Turning a track to WEASEL the
+first time draws one (from any recipe). A recipe's SPACE becomes the track's REVERB send.
+
+**The level.** A patch just drawn, loaded or recalled is played into: its first pulse fires at once, its
+first chance is taken, and its output is heard for 1.2 seconds (again, up to four times, while it is
+silent); its level is set near -20 dB RMS (x0.1 .. x6), its peaks never past -3 dB. After that a ceiling
+brings it down slowly (never up) when it grows more than 6 dB past that: a tape that accrues, a bloom. A
+soft clip guards the end. Through GRANOLA a WEASEL track comes out about as loud as a LILLIPUT or SYNTH track.
+
+**Track settings.** SOURCE, RECIPE, TAPE (the picker: the sample the REELS read when their TAPE is SAMPLE;
+WEASEL keeps its recipe's name); TONE: TUNE (the whole voice),
+FILTER, CUTOFF, RESONANCE (no FINE or RING); MIX: PAN, WIDTH (the sides x0 to x2), DELAY and REVERB sends;
+FADE IN and FADE OUT. The track's LEVEL is in the MIXER. The PRINCIPAL plays from MIDI note 48 plus the session's
+root and TUNE; the SEQUENCER and the combs follow the session's key.
+
+**The LFOs.** On a WEASEL track the MOD MATRIX's first nine destinations are its macros: TIMBRE, FM,
+SYMMETRY, MOD RATE, GATE 1, GATE 2, SPEED, POSITION, SMEAR, a route of 100 moving half the travel each way
+(as a pin of 50). The rest are the track's, as on any track.
+
+PLAY starts the voice; STOP lets the voice and the reels go (over 30 ms, or FADE OUT), its space rings out,
+and then it waits, as it was, until PLAY again (its tiles at rest). Snapshots and sessions hold SOURCE, the patch whole and its seed (a WEASEL patch is kept
+while the track plays another SOURCE, for a return to it) and the TAPE's path; a patch recalled or loaded
+is played into anew. Older builds pass the new lines over.
+
+## HOLOS
+
+SOURCE's fifth choice (build 127): a whole synthesizer put together on the spot from the pieces of every other
+engine in Amalthea, after the holos node of VASCULAR (`vascular-ios/Core/Sources/VascularCore/Holos.swift`).
+Each draw builds a new instrument: what plays it, what sounds, what crosses it, how it is shaped, which
+processors it goes through and how they are wired, and what moves what. The recipes decide the character:
+dark, gnarly, glassy, mechanical, drifting. Code: `src/holos.{hpp,cpp}` (the modules, their knobs, the recipes
+and the draws), `src/holos_dsp.cpp` (the sound), `src/granola_holos.cpp` (the track's glue).
+
+**The rack.** Two rows of Eurorack-style modules in a case, each module a panel of its own width (HP) and
+colour, with screws, a lamp that lights as it works, knobs that turn as they are moved, and jacks.
+
+| Row | Place | What may sit there |
+| --- | --- | --- |
+| Sound | SEQ | DRONE (a held note that changes degree, wanders, retriggers), LINE (a VASCULAR melody, as the SYNTH's line), TURING (a Turing-machine register: LENGTH, MUTATE, RANGE, DENSITY), EUCLID (STEPS, HITS, ROTATE, WALK, ACCENT), CHANCE (DENSITY, RANGE, REPEAT). All in the session's key, with RATE (30 to 200 BPM), OCTAVE, GATE and GLIDE |
+| Sound | VOICE | COMPLEX (WEASEL's complex oscillator: WAVE, TIMBRE, RATIO, FOLD and its FOLDER), OPERATOR (a 4-OP pair: RATIO, INDEX, FEEDBACK, DECAY, INHARM, STACK), SWARM (HIVE's swarm: WAVE, SPREAD, ANIMATE, VOICES, NOISE), STRING (a FIBER-like string: DAMP, BRIGHT, BOW, POSITION, STRETCH), MODAL (a struck body: MATERIAL STRING / BAR / PLATE / BELL, STRUCTURE, BRIGHT, DAMP, POSITION, HARDNESS), RUMORE (RUSSOLO's intonarumori: COLOUR, RESON, CRACKLE, GEAR, HOWL, GRIT), NO-INPUT (LILLIPUT's feedback loop: GAIN, FREQ, Q, LIMIT, CROSS, DRIFT), or ENGINE: one of the SYNTH's own engines (HYBRID, RINGS, FIBER, ANIMA, RUSSOLO, OBRADOR) with one of its recipes, played live |
+| Sound | PARTNER | (CROSSED only) a second, continuous voice crossing the first by RING, AMP, PHASE or FILTER, with DETUNE and CROSS |
+| Sound | VCA | ATTACK, DECAY, SUSTAIN, RELEASE (up to 4 and 8 seconds), VELOCITY, DRIVE, COLOUR |
+| Sound | A B C | One to three processors. Colour: LPG, FILTER (four modes, ENV, KEY), LADDER, FOLDER, COMB (tuned to a degree of the key), BODY, DECIMATE. Motion: TAPE (a tempo-synced tape echo with WOW), ENSEMBLE, or one of the native effects (the master-effect bank's, by name, with its own knobs and MIX). Space: DIFFUSE. Each has a MIX |
+| Sound | OUT | LEVEL (±6 dB), WIDTH, LOOP (FEEDBACK), BALANCE (SPLIT), TILT, DRIVE |
+| Control | MOD 1-4 | Up to four modulators: LFO (six SHAPEs, SKEW), FUNCTION (RISE, FALL, CURVE; on the GATE, every 2nd or 4th, CYCLE or by CHANCE), UNCERTAIN (a stepped random with SLEW, a LOOP of 2 to 16 and a CHANCE of change), LORENZ (the attractor, an AXIS), FOLLOWER (the voice's envelope), BOUNCE (a ball falling: GRAVITY, DAMP, kicked on the GATE, the bar or every four bars). Each has a DEPTH and a TARGET: any knob of the rack that may move |
+| Control | MACROS | Nine faders: each moves one knob over a window of its travel, as VASCULAR's holos sliders do |
+| Control | SCOPE | The output, drawn as it plays |
+
+**The layouts.** CHAIN (A, B, C one after another), CROSSED (as CHAIN, with the PARTNER crossing the voice),
+FEEDBACK (B fed back into A through OUT's LOOP, a red lead round the loop; DC-blocked and soft-clipped) and SPLIT
+(the VCA into A and B side by side, BALANCE between them, then C). The leads on the sound row show the wiring:
+pitch and gate from the SEQ, the voice into the VCA, the stages in their order. A modulator's lead runs from
+its jack to the knob it moves (ringed in its colour); one that moves a knob of the other row ends at the rail
+with an arrow. A knob a macro reaches carries an accent dot; a knob moved from where it is set shows its set
+place as an accent tick.
+
+**The track page.** One row of the rack at a time, scrolled to keep the chosen module in view (its frame in
+the accent colour); two lamps on the top rail say which row. Below: PLAY, the recipe's name, and the chosen
+module's knobs as cells (up to ten): the name, a bar (from the middle for centred ones) and the value, or a
+choice written large. On MACROS the cells are the nine macros (the knob and the module each moves), on SCOPE
+what the rack is (its voice, its stages and its layout).
+
+| Control | HOLOS track page |
+| --- | --- |
+| SHIFT + LEFT / RIGHT | The module to the left / right along the row (the ends hold) |
+| SHIFT + UP / DOWN | The other row: the module nearest the same place |
+| UP / DOWN | Choose a knob of the chosen module |
+| LEFT / RIGHT | Turn it (SHIFT: five times as far); a choice steps one at a time. On a modulator's TARGET: its lead to the next / previous knob |
+| X held | The chosen module's values drawn anew, in the recipe's manner (on MACROS: the macros) |
+| ENTER | Another module of its kind in its place (another voice, another processor of its role, another modulator) |
+| SHIFT + X held | A whole new synthesizer, from any recipe |
+| FUNC + X held | A variation of it, in its recipe (see Variations) |
+
+**The recipes** (30: OBSIDIAN, GNASH, CATHEDRAL, RUST, INSECT, TIDAL, FURNACE, GLASS, MYCELIUM, SIGNAL,
+PENDULUM, ORBITER, SCRAPYARD, LANTERN, MOLTEN, CIRCUIT, HOLLOW, VESPER, SPLINTER, TALON, AURORA, SEDIMENT,
+MECHANISM, WRAITH, STATIC, ORACLE, TOTEM, SPECTRE, MAGMA, FILAMENT). A recipe is never a fixed patch: it
+weighs the layouts, names the voices (and partners and engines) it may take, the SEQs and the line's style,
+the pools its colour and motion stages are drawn from, how harsh a native effect may be and how likely, how
+likely a space is, its tempo and register, how many modulators and of which kinds, its reverb, and how dark it
+leans. A last pass makes every draw playable: the gate opens, the voice is heard, a feedback loop is held
+below runaway, and the native effects are bounded in cost (at most one destructive one). TRACK SETTINGS'
+RECIPE row: LEFT / RIGHT a synthesizer of the next / previous recipe, ENTER another of the same. Turning a
+track to HOLOS the first time draws one (from any recipe). A recipe's space becomes the track's REVERB send.
+
+**Structure and values.** Changing what the rack is made of (a swap, a new draw, a layout, an ENGINE's
+recipe, a SEQ's line) builds a new rack off the audio thread; it takes over with a short crossfade. Turning
+a knob changes the running rack at once.
+
+**The level.** A rack just built, loaded or recalled finds its level quickly (2.5 seconds), then slowly:
+up gently, down at once, so a burst after a rest is not raised into the ceiling. A soft ceiling guards the end.
+Through GRANOLA a HOLOS track comes out about as loud as a WEASEL or SYNTH track.
+
+**Track settings.** SOURCE, RECIPE; TONE: TUNE, FILTER, CUTOFF, RESONANCE; MIX: PAN, WIDTH, DELAY and
+REVERB sends; FADE IN and FADE OUT. The voice plays in the session's key and root, with TUNE and OCTAVE.
+
+**The LFOs.** On a HOLOS track the MOD MATRIX's first nine destinations are its MACROS (named in the matrix
+by the knob and module each moves). A route of 100 swings its knob over the macro's whole window each way (a
+third of the knob's travel at least), and the knob is drawn turning with it, its fader in MACROS too. The rest are the track's, as on any track.
+
+PLAY starts the SEQ from its start; STOP ends the notes and every tail rings out as it would (the VCA's
+release, the echoes, springs and rooms); once silent the rack falls quiet, emptied, until PLAY again. A tail
+that never dies is let go after 20 s. Snapshots and sessions hold SOURCE, the rack whole and its seed (a HOLOS is kept
+while the track plays another SOURCE, for a return to it); a rack recalled or loaded is built and played
+into anew. Older builds pass the new lines over.
+
+## Variations
+
+FUNC (the rear right button) + X held varies what the track plays inside its recipe (build 128). It sits
+beside X held (a module, a channel, the cloud) and SHIFT + X held (a whole new patch, any recipe). Each
+variation draws the same recipe anew, then moves the patch part of the way towards that draw, a different
+distance each time: on HOLOS always far (three quarters of the way and more: a sharp turn, often a new shape);
+elsewhere mostly a nudge, sometimes a turn, now and then nearly a new draw. The popup names the recipe and says
+VARIATION.
+
+| Source | What a variation moves |
+| --- | --- |
+| HOLOS | Always sharp. Every knob most of the way, a choice and a modulator's TARGET taken over by chance, macros re-routed; often a module swapped for another of its kind, or the whole shape (layout and stages) new |
+| WEASEL | Every value part of the way, a choice by chance; two pins meet part of the way, a pin in one and not the other comes or goes by chance. Then made playable, as every draw is |
+| LILLIPUT | Some channels drawn anew in the recipe's manner (one for a nudge, nearly all when sharp); the others' pan and tone nudged, their loops (where they sing) kept. Now and then, the sharper the likelier, a whole new patch of the recipe |
+| SYNTH | The HYBRID's values part of the way (the rest of its sound kept unless sharp); the other engines' sound taken over by chance. The line's design part of the way, its engines, bars and register by chance. In BALLSY and FUGITIVE the box and the fugue stay; it is the instrument that varies |
+| SAMPLE | The cloud part of the way to a new one (LEVEL, TUNE and FINE kept); on a MANGLER track, the mangle |
+
+A variation keeps the recipe, the track's settings, its LFOs and its MOD MATRIX. Sessions and snapshots hold
+the varied patch as any other.
 
 ## PERFORMANCE
 
@@ -406,10 +677,10 @@ as before. Sessions and snapshots keep both.
 A SNAPSHOT holds the whole machine as it was when it was stored (build 111). Every track: its sound
 (the parameters, the LFOs and the matrix, TUNE, FINE, PAN, WIDTH, RING, the filter, the sends, LEVEL),
 its SOURCE and sample or SYNTH (ENGINE, recipe, sound and line), MODE and the mangle, MIN LOOP,
-OCTAVE, MUTE and SOLO. Then the key, the master DELAY, REVERB and COMPRESSOR, the OUTBOX routing,
+OCTAVE, PLAY, MUTE and SOLO. Then the key, the master DELAY, REVERB and COMPRESSOR, the OUTBOX routing,
 whether LIFEBLOOD is on, and LIFEBLOOD's network with its settings (TEMPO, PATH, CHARACTER, NODES,
-GROWTH, MIX, COMP and EQ). Only the transport is left out: recalling one never starts or stops a
-track. It moves the playheads to their stored POSITION, loads the samples that differ (the old one
+GROWTH, MIX, COMP and EQ). Recalling one starts and stops the tracks as they were (from build 131; a
+snapshot saved earlier leaves PLAY alone). It moves the playheads to their stored POSITION, loads the samples that differ (the old one
 plays until the new one is in), renders again a SYNTH whose sound, line or key changed, and sends
 LIFEBLOOD its network. 32 per session.
 

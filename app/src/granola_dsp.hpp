@@ -51,7 +51,8 @@ public:
   // UI thread: what to play. The samples are kept alive here until the audio has let go of them.
   // BALLSY's tracks: their SYNTH played live (`instruments`; the audio plays them, nothing else touches them).
   void submit(const GranolaState &, const std::array<std::shared_ptr<const GranolaSample>, GranolaTracks> &,
-              const std::array<std::shared_ptr<GranolaInstrument>, GranolaTracks> &instruments = {});
+              const std::array<std::shared_ptr<GranolaInstrument>, GranolaTracks> &instruments = {},
+              const std::array<std::shared_ptr<HolosRack>, GranolaTracks> &racks = {});
   // The picker's audition (nullptr stops it).
   void audition(std::shared_ptr<const GranolaSample>);
   bool auditioning() const { return auditionOn.load(std::memory_order_relaxed); }

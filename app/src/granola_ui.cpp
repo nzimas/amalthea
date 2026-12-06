@@ -6,6 +6,7 @@
 #include "outbox.hpp"
 #include "ui.hpp"
 #include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <cmath>
 namespace amalthea {
@@ -173,6 +174,73 @@ void drawBallsy(Canvas &c, const GranolaState &g, int sel, int wx, int wy, int w
     if (age < .12f) c.rect(int(x * S), int((y - h / 2 - 3) * S), std::max(1, int(5 * S)), std::max(1, int((h + 6) * S)), bright);
   }
 }
+
+// FUGITIVE: the subject as a row of notes (high notes high, the key's roots lighter), each lit in the colour of the
+// head that plays it; the heads themselves, a line and a disc each, sliding from note to note as they walk.
+void drawFugitive(Canvas &c, const GranolaState &g, int sel, int wx, int wy, int ww, int wh) {
+  constexpr uint32_t bright = 0xf6f1e7, panel = 0x16130e, line = 0x2c271e;
+  const float S = c.w / 1024.f;
+  auto X = [&](float n) { return int(n * S); };
+  auto box = [&](float x, float y, float w, float h, uint32_t col) { c.rect(X(x), X(y), std::max(1, X(w)), std::max(1, X(h)), col); };
+  const auto &t = g.track[size_t(sel)];
+  const auto &f = g.fugitive[size_t(sel)];
+  c.textFit(X(wx + 16), X(wy + 10), X(560), t.name, X(28), 0x8c8577);
+  const int count = std::clamp(f.count, 0, FugitiveSubjectMax);
+  // (before the audio has reported: the subject as the controls ask for it)
+  std::array<int8_t, FugitiveSubjectMax> deg = f.degree;int n = count;
+  int scaleSize = 0;{ const uint16_t m = scaleMask(g.scale); for (int i = 0; i < 12; ++i) scaleSize += m >> i & 1; }
+  scaleSize = std::max(1, scaleSize);
+  if (n <= 0) {
+    auto st = [&](int p) { return granolaFugitiveStep(t.at(p), granolaFugitiveSteps(p)); };
+    n = granolaFugitiveSubject(st(FgChord), st(FgPattern), st(FgRoot), st(FgSpan) + 1, scaleSize, deg.data());
+  }
+  n = std::max(1, n);
+  int lo = deg[0], hi = deg[0];
+  for (int i = 0; i < n; ++i) { lo = std::min(lo, int(deg[size_t(i)])); hi = std::max(hi, int(deg[size_t(i)])); }
+  const float rx0 = float(wx + 84), rx1 = float(wx + ww - 28), top = float(wy + 100), bottom = float(wy + wh - 58);
+  const float colW = (rx1 - rx0) / float(n), rows = float(hi - lo + 1);
+  const float bh = std::clamp((bottom - top) / rows - 3, 8.f, 30.f);
+  auto yOf = [&](int d) { return bottom - (float(d - lo) + .5f) / rows * (bottom - top); };
+  auto xOf = [&](float k) { return rx0 + (k + .5f) * colW; };
+  // Each note's light: the head that struck it last, fading.
+  std::array<float, FugitiveSubjectMax> glow{};std::array<uint32_t, FugitiveSubjectMax> glowCol{};
+  for (const auto &nt : f.notes) {
+    const float age = f.now - nt.at;
+    if (nt.at < -50 || age < 0 || age > nt.length + .5f || nt.k < 0 || nt.k >= n) continue;
+    const float v = (.4f + .6f * nt.velocity / 127.f) * (age < nt.length ? 1.f - .3f * age / std::max(.01f, nt.length) : .7f * std::exp(-(age - nt.length) * 7));
+    if (v > glow[size_t(nt.k)]) { glow[size_t(nt.k)] = v; glowCol[size_t(nt.k)] = granolaFugitiveColour(nt.head); }
+  }
+  // The subject's line: the notes joined in playing order, then the notes.
+  for (int i = 0; i + 1 < n; ++i) thick(c, xOf(float(i)) * S, yOf(deg[size_t(i)]) * S, xOf(float(i + 1)) * S, yOf(deg[size_t(i + 1)]) * S, 3 * S, line);
+  for (int i = 0; i < n; ++i) {
+    const int d = deg[size_t(i)];
+    const bool root = ((d % scaleSize) + scaleSize) % scaleSize == 0;
+    const uint32_t rest = root ? 0x9a8a6a : 0x5a5244;
+    const float lit = glow[size_t(i)];
+    const uint32_t col = lit > 0 ? mix(rest, glowCol[size_t(i)], std::min(1.f, lit * 1.5f)) : rest;
+    const float w = std::max(6.f, colW - std::min(10.f, colW * .25f)), grow = lit > 0 ? 6 * lit : 0;
+    box(xOf(float(i)) - w / 2, yOf(d) - bh / 2 - grow / 2, w, bh + grow, col);
+  }
+  // The heads: each slides to its note (a quick glide), a line through the subject and a disc on the note.
+  const int heads = std::clamp(t.fugitive ? granolaFugitiveStep(t.at(FgHeads), FugitiveHeads) + 1 : f.heads, 1, FugitiveHeads);
+  const int chosen = t.fugSelected();
+  for (int pass = 0; pass < 2; ++pass)
+    for (int h = 0; h < heads; ++h) {
+      const auto &hd = f.head[size_t(h)];
+      const int at = hd.at >= 0 && hd.at < n ? hd.at : 0, from = hd.from >= 0 && hd.from < n ? hd.from : at;
+      const float q = std::clamp((f.now - hd.moved) / .07f, 0.f, 1.f);
+      const float k = float(from) + (float(at) - float(from)) * (q * q * (3 - 2 * q));
+      const float spread = std::min(14.f, colW / 4), x = xOf(k) + (float(h) - float(heads - 1) / 2) * spread;
+      const float y = yOf(deg[size_t(from)]) + (yOf(deg[size_t(at)]) - yOf(deg[size_t(from)])) * (q * q * (3 - 2 * q));
+      const uint32_t col = granolaFugitiveColour(h), quiet = mix(col, panel, f.running ? .6f : .78f);
+      if (pass == 0) { box(x - 2, top - 34, 4, bottom - top + 46, quiet); continue; }   // the lines under every disc
+      const bool picked = h == chosen;
+      disc(c, X(x), X(y), X(picked ? 22 : 16), panel);   // (a rim: the disc stands out from a note lit in its own colour)
+      if (picked) disc(c, X(x), X(y), X(19), bright);
+      disc(c, X(x), X(y), X(picked ? 15 : 12), f.running ? col : mix(col, panel, .35f));
+      box(x - 11, top - 48, 22, 16, col);   // its tab above the subject
+    }
+}
 } // namespace
 
 // LILLIPUT: two racks of four channel modules (1 .. 4 left, 5 .. 8 right), each always framed in its colour. Between
@@ -304,6 +372,389 @@ void drawLilliput(Canvas &c, const GranolaState &g, int sel, int wx, int wy, int
     }
   }
 }
+// WEASEL: its eight modules as tiles, four across and two down, each a picture of what it does now, framed in its
+// colour (brighter as it works). A module's inputs are jacks on its top edge (lit in the colour of what is patched in),
+// its outputs on its bottom edge; the leads are drawn for the chosen module only (in the PATCH, the chosen source's).
+void drawWeasel(Canvas &c, const GranolaState &g, int sel, int wx, int wy, int ww, int wh) {
+  (void)wh;
+  const float S = c.w / 1024.f;
+  auto X = [&](float n) { return int(n * S); };
+  auto box = [&](float x, float y, float w, float h, uint32_t col) { c.rect(X(x), X(y), std::max(1, X(w)), std::max(1, X(h)), col); };
+  auto frame = [&](float x, float y, float w, float h, float t, uint32_t col) { box(x, y, w, t, col); box(x, y + h - t, w, t, col); box(x, y, t, h, col); box(x + w - t, y, t, h, col); };
+  auto text = [&](float x, float y, float w, const std::string &t, int size, uint32_t col) { c.textFit(X(x), X(y), X(w), t, X(float(size)), col); };
+  constexpr uint32_t bright = 0xf6f1e7, dim = 0x8c8577, line = 0x2c271e, strip = 0x1f1b14, off = 0x4a4438, ground = 0x14110c;
+  const auto &t = g.track[size_t(sel)];
+  const auto &p = t.wsl;
+  const auto &v = g.wsl[size_t(sel)];
+  const int chosen = std::clamp(int(g.wslModule[size_t(sel)]), 0, WSL_MODULES - 1);
+  constexpr int tw = 232, th = 132, gap = 10, top = 10;
+  auto tileX = [&](int m) { return wx + 10 + (m % 4) * (tw + (ww - 20 - 4 * tw) / 3); };
+  auto tileY = [&](int m) { return wy + top + (m / 4) * (th + gap); };
+  // the jacks: a module's destinations along its top edge, its sources along its bottom edge (the right part of each)
+  auto jackOf = [&](int m, int i, int n) { return float(tileX(m) + tw - 22 - (n - 1 - i) * 30); };
+  auto dstJack = [&](int d, float &x, float &y) {
+    const int m = wsl_dst_module(d);int i = 0, n = 0;
+    for (int k = 0; k < WSL_NDST; ++k) if (wsl_dst_module(k) == m) { if (k == d) i = n; ++n; }
+    x = jackOf(m, i, n); y = float(tileY(m));
+  };
+  auto srcJack = [&](int s, float &x, float &y) {
+    const int m = wsl_src_module(s);int i = 0, n = 0;
+    for (int k = 0; k < WSL_NSRC; ++k) if (wsl_src_module(k) == m) { if (k == s) i = n; ++n; }
+    x = jackOf(m, i, n); y = float(tileY(m) + th);
+  };
+  auto cable = [&](float x0, float y0, float x1, float y1, float w, uint32_t col) {
+    // out of a bottom edge downwards, into a top edge from above: a lead hanging between them
+    const float drop = 46 + std::abs(x1 - x0) * .08f;
+    const float c0x = x0, c0y = y0 + drop, c1x = x1, c1y = y1 - std::min(drop, 28.f);   // (never above the panel)
+    for (int pass = 0; pass < 2; ++pass) {
+      float px = x0, py = y0;
+      for (int i = 1; i <= 40; ++i) {
+        const float q = i / 40.f, r = 1 - q;
+        const float x = r * r * r * x0 + 3 * r * r * q * c0x + 3 * r * q * q * c1x + q * q * q * x1;
+        const float y = r * r * r * y0 + 3 * r * r * q * c0y + 3 * r * q * q * c1y + q * q * q * y1;
+        thick(c, px * S, py * S, x * S, y * S, pass ? w : w + 4 * S, pass ? col : ground);   // (a dark edge: it reads over the pictures)
+        px = x; py = y;
+      }
+    }
+  };
+  // ---- the tiles
+  for (int m = 0; m < WSL_MODULES; ++m) {
+    const int x = tileX(m), y = tileY(m);
+    const bool here = m == chosen && !g.wslPatch;
+    const float act = std::clamp(v.module[m], 0.f, 1.f);
+    const uint32_t col = granolaWslColour(m), lit = mix(mix(col, ground, .55f), col, .3f + .7f * act);
+    box(x, y, tw, th, here ? 0x2a2214 : strip);
+    frame(x, y, tw, th, here ? 6 : 3, here ? GranolaAccent : lit);
+    text(x + 12, y + 10, tw - 24, wsl_module_name(m), 24, here ? bright : col);
+    const float px = x + 14, py = y + 42, pw = tw - 28, ph = th - 54, mid = py + ph / 2;
+    switch (m) {
+    case WSL_PRINCIPAL:   // its wave, folded as the patch has it, two cycles
+      box(px, mid, pw, 1, line);
+      for (int i = 0; i < int(pw); i += 2) {
+        const float y0 = wsl_principal_shape(&p, i / pw * 2.f - float(int(i / pw * 2.f)));
+        box(px + i, mid - y0 * ph * .45f - 2, 3, 4, lit);
+      }
+      break;
+    case WSL_MODULATOR: {   // its wave, and where it is now
+      box(px, mid, pw, 1, line);
+      const int wave = std::clamp(int(p.v[WP_MWAVE]), 0, WW_N - 1);
+      for (int i = 0; i < int(pw - 20); i += 2) {
+        const float q = i / (pw - 20) * 2.f, f = q - std::floor(q);
+        const float y0 = wave == WW_SINE ? std::sin(f * 6.2831853f) : wave == WW_TRI ? 1 - 4 * std::fabs(f - .5f) : wave == WW_SAW ? 2 * f - 1 : (f < .5f ? 1.f : -1.f);
+        box(px + i, mid - y0 * ph * .42f - 2, 3, 4, lit);
+      }
+      disc(c, X(px + pw - 8), X(mid - std::clamp(v.src[WS_MOD], -1.f, 1.f) * ph * .42f), X(7), bright);
+      break;
+    }
+    case WSL_GATES:   // the two vactrols, lit as they open; BALANCE between them
+      for (int k = 0; k < 2; ++k) {
+        const int cx = X(px + pw * (k ? .78f : .22f)), cy = X(mid - 6);
+        ring(c, cx, cy, X(28), X(22), off);
+        disc(c, cx, cy, X(21), mix(ground, col, std::clamp(v.gate[k], 0.f, 1.f)));
+      }
+      box(px + pw * .4f, mid - 8, pw * .2f, 6, line);
+      box(px + pw * .4f + pw * .2f * p.v[WP_BALANCE] / 1000.f - 3, mid - 16, 6, 22, dim);
+      break;
+    case WSL_REELS: {   // two reels, the tape between, the heads on it (each a splice long)
+      ring(c, X(px + 16), X(mid), X(16), X(6), lit);
+      ring(c, X(px + pw - 16), X(mid), X(16), X(6), lit);
+      const float bx = px + 38, bw = pw - 76;
+      box(bx, mid - 6, bw, 12, line);
+      for (int h = 0; h < WSL_HEADS; ++h) {
+        if (v.head[h] < 0) continue;
+        const float hx = bx + std::clamp(v.head[h], 0.f, 1.f) * bw;
+        box(hx, mid - 6, std::max(3.f, v.splice * bw), 12, mix(col, ground, .3f));
+        box(hx - 2, mid - 18, 4, 36, bright);
+      }
+      break;
+    }
+    case WSL_ENVELOPES:   // the two shapes (attack, decay), each filled to where it is now
+      for (int k = 0; k < 2; ++k) {
+        const int b = k ? WP_E2ATT : WP_E1ATT;
+        const float a = .08f + .92f * p.v[b] / 1000.f, dcy = .08f + .92f * p.v[b + 1] / 1000.f, ex = px + k * (pw / 2 + 6), ew = pw / 2 - 6;
+        const float ax = ew * a / (a + dcy), level = std::clamp(v.env[k], 0.f, 1.f);
+        box(ex, py + ph - 2, ew, 2, line);
+        for (int i = 0; i < int(ew); i += 2) {
+          const float e = i < ax ? i / ax : 1 - (i - ax) / (ew - ax);
+          const float hgt = e * (ph - 4);
+          box(ex + i, py + ph - 2 - hgt, 2, std::max(1.f, std::min(hgt, level * (ph - 4))), mix(col, ground, .1f));
+          box(ex + i, py + ph - 3 - hgt, 2, 3, lit);
+        }
+      }
+      break;
+    case WSL_RANDOM: {   // its memory: a bar a value, where it is now bright
+      const int n = std::clamp(v.mem_len, 1, 16);
+      const float bw = pw / n;
+      box(px, mid, pw, 1, line);
+      for (int i = 0; i < n; ++i) {
+        const float q = std::clamp(v.memory[i], -1.f, 1.f) * ph * .45f;
+        box(px + i * bw + 1, q > 0 ? mid - q : mid, std::max(2.f, bw - 3), std::max(2.f, std::fabs(q)), i == (v.mem_at + n - 1) % n ? bright : lit);
+      }
+      break;
+    }
+    case WSL_SEQUENCER: {   // the five steps (those beyond STEPS dark), the one playing bright
+      const int len = std::clamp(int(p.v[WP_SLENGTH]) + 1, 1, WSL_STEPS);
+      const float bw = pw / WSL_STEPS;
+      for (int i = 0; i < WSL_STEPS; ++i) {
+        const float q = (.12f + .88f * p.v[WP_S1 + i] / 1000.f) * (ph - 4);
+        box(px + i * bw + 3, py + ph - q, bw - 8, q, i >= len ? line : i == v.step ? bright : lit);
+      }
+      break;
+    }
+    default: {   // SPACE: the orbit (its depth the ellipse's width), the sound on it, the output's level
+      const float dep = p.v[WP_DEPTH] / 1000.f, rx = 18 + (pw / 2 - 30) * dep, ry = ph * .36f;
+      for (int i = 0; i < 48; ++i) { const float a = i / 48.f * 6.2831853f; box(px + pw / 2 + std::cos(a) * rx - 1, mid + std::sin(a) * ry - 1, 3, 3, lit); }
+      const float a = v.orbit * 6.2831853f;
+      disc(c, X(px + pw / 2 + std::sin(a) * rx), X(mid + std::cos(a) * ry * .6f), X(8), bright);
+      box(px, py + ph - 4, std::max(3.f, std::min(1.f, v.out) * pw), 4, col);
+      break;
+    }
+    }
+  }
+  // ---- the jacks: lit where patched (an input in the colour of the strongest source; an output in its own)
+  for (int d = 0; d < WSL_NDST; ++d) {
+    float x, y;dstJack(d, x, y);
+    int best = -1, amt = 0;
+    for (int s = 0; s < WSL_NSRC; ++s) if (std::abs(int(p.pin[s][d])) > amt) { amt = std::abs(int(p.pin[s][d])); best = s; }
+    ring(c, X(x), X(y), X(9), X(4), best < 0 ? off : granolaWslColour(wsl_src_module(best)));
+    disc(c, X(x), X(y), X(4), best < 0 ? ground : granolaWslColour(wsl_src_module(best)));
+  }
+  for (int s = 0; s < WSL_NSRC; ++s) {
+    float x, y;srcJack(s, x, y);
+    bool used = false;for (int d = 0; d < WSL_NDST; ++d) used |= p.pin[s][d] != 0;
+    ring(c, X(x), X(y), X(9), X(4), used ? granolaWslColour(wsl_src_module(s)) : off);
+    disc(c, X(x), X(y), X(4), used ? bright : ground);
+  }
+  // ---- the leads: the chosen module's (in and out), or in the PATCH the chosen source's (the chosen pin thicker)
+  for (int s = 0; s < WSL_NSRC; ++s)
+    for (int d = 0; d < WSL_NDST; ++d) {
+      if (!p.pin[s][d]) continue;
+      if (g.wslPatch ? s != g.wslSrc : wsl_src_module(s) != chosen && wsl_dst_module(d) != chosen) continue;
+      float x0, y0, x1, y1;srcJack(s, x0, y0);dstJack(d, x1, y1);
+      const bool main = g.wslPatch && d == g.wslDst;
+      const uint32_t col = mix(mix(granolaWslColour(wsl_src_module(s)), ground, .3f), granolaWslColour(wsl_src_module(s)), std::abs(int(p.pin[s][d])) / 100.f);
+      cable(x0, y0, x1, y1, (main ? 8.f : 5.f) * S, col);
+      disc(c, X(x0), X(y0), X(7), col);
+      disc(c, X(x1), X(y1), X(7), col);
+    }
+}
+// HOLOS: the rack, one row of it at a time (SHIFT + UP / DOWN the other), as a Eurorack case: two rails with their
+// screw holes, the modules screwed across them at their widths, each faceplate its knobs (turning as the sound moves
+// them), its jacks and a lamp; the patch leads between the jacks in the layout's wiring, and the modulators' leads to
+// the knobs they move (a lead to the other row leaves at the edge). The chosen module is framed, its chosen knob ringed.
+namespace {
+uint32_t holLead(int i) { static const uint32_t c[] = {0xe2463b, 0xf2c14e, 0x3b8ee2, 0x5ac25a, 0xf28a3b, 0xb36ae2, 0xe6e6e6, 0x3fd9d0}; return c[(i % 8 + 8) % 8]; }
+bool holLight(uint32_t col) { return ((col >> 16 & 255) * 3 + (col >> 8 & 255) * 5 + (col & 255) * 2) / 10 > 120; }
+}
+// A HOLOS rack (GRANOLA's HOLOS track, a DRUMATIC row): one of its two rows, the chosen panel framed in `accent`, the
+// chosen knob of each unit (`cells`) ringed.
+void drawHolosRack(Canvas &c, const HolosPatch &h, const HolosView &v, int row, int chosen, const std::array<uint8_t, HolosUnits> &cells, uint32_t accent,
+                   int wx, int wy, int ww, int wh) {
+  const float S = c.w / 1024.f;
+  auto X = [&](float n) { return int(n * S); };
+  auto box = [&](float x, float y, float w, float h, uint32_t col) { c.rect(X(x), X(y), std::max(1, X(w)), std::max(1, X(h)), col); };
+  auto frame = [&](float x, float y, float w, float h, float t, uint32_t col) { box(x, y, w, t, col); box(x, y + h - t, w, t, col); box(x, y, t, h, col); box(x + w - t, y, t, h, col); };
+  auto text = [&](float x, float y, float w, const std::string &t, int size, uint32_t col) { c.textFit(X(x), X(y), X(w), t, X(float(size)), col); };
+  auto centre = [&](float x, float y, float w, const std::string &s, int size, uint32_t col) {
+    size = std::min(size, int((w - 6) * 32 / (24 * std::max<size_t>(1, s.size()))));
+    text(x + (w - float(s.size()) * size * 24 / 32) / 2, y, w, s, size, col);
+  };
+  const bool live = v.serial != 0;
+  row &= 1;
+  int list[16];const int count = granolaHolosRowUnits(h, row, list);
+  if (std::find(list, list + count, chosen) == list + count) chosen = list[0];
+  // ---- the case: dark, two rails with a hole every 5 HP
+  constexpr float Hp = 12.6f;
+  const float top = float(wy), bottom = float(wy + wh), railH = 20;
+  box(wx, top, ww, wh, 0x0b0b0d);
+  for (int r = 0; r < 2; ++r) {
+    const float ry = r ? bottom - railH : top;
+    box(wx, ry, ww, railH, 0x8e9196); box(wx, ry, ww, 2, 0xc9ccd0); box(wx, ry + railH - 3, ww, 3, 0x4d5054);
+    for (float x = wx + 6; x < wx + ww - 10; x += Hp * 5) box(x, ry + 7, 8, 6, 0x2a2c30);
+  }
+  // ---- where each panel sits; scrolled so the chosen one is in view
+  float px[16], pw[16], total = 0;
+  for (int i = 0; i < count; ++i) {
+    const int u = list[i];
+    const int hp = u == HolosPanelMacros ? 22 : u == HolosPanelScope ? 16 : holosModuleHp(h.unit[size_t(u)]);
+    px[i] = total; pw[i] = hp * Hp; total += pw[i] + 2;
+  }
+  float scroll = 0;
+  for (int i = 0; i < count; ++i) if (list[i] == chosen) scroll = std::clamp(px[i] + pw[i] / 2 - ww / 2.f, 0.f, std::max(0.f, total - ww + 8));
+  for (int i = 0; i < count; ++i) px[i] = wx + 4 + px[i] - scroll;
+  auto panelOf = [&](int u) { for (int i = 0; i < count; ++i) if (list[i] == u) return i; return -1; };
+  // the knobs' places on a panel: two columns on a wide one, one on a narrow one
+  struct Knob { float x, y, r;int param; };
+  auto knobsOf = [&](int i, Knob *out) {
+    const int u = list[i];
+    if (u >= HolosUnits) return 0;
+    int shown[16];const int n = holosShown(h.unit[size_t(u)], shown);
+    const int cols = pw[i] >= 8 * Hp - 1 ? 2 : 1, rows = (n + cols - 1) / cols;
+    const float y0 = top + 64, y1 = bottom - 70, cw = pw[i] / cols, rh = rows ? (y1 - y0) / rows : 0;
+    const float r = std::min(std::min(cw * .34f, rh * .40f), 24.f);
+    for (int k = 0; k < n; ++k) out[k] = {px[i] + cw * (k % cols + .5f), y0 + rh * (k / cols + .5f), r, shown[k]};
+    return n;
+  };
+  auto jackX = [&](int i, int k, int n) { return px[i] + pw[i] * (k + .5f) / n; };
+  const float jackY = bottom - 38;
+  // a lead: a sagging curve, a dark edge so it reads over the panels, a plug at each end
+  auto lead = [&](float x0, float y0, float x1, float y1, uint32_t col, float sag) {
+    const float drop = std::min(sag * .6f + std::abs(x1 - x0) * .06f, (bottom + 2 - std::max(y0, y1)) / .75f);   // (kept above the strip beneath)
+    for (int pass = 0; pass < 2; ++pass) {
+      float lx = x0, ly = y0;
+      for (int k = 1; k <= 36; ++k) {
+        const float q = k / 36.f, r = 1 - q;
+        const float x = r * r * r * x0 + 3 * r * r * q * x0 + 3 * r * q * q * x1 + q * q * q * x1;
+        const float y = r * r * r * y0 + 3 * r * r * q * (y0 + drop) + 3 * r * q * q * (y1 + drop) + q * q * q * y1;
+        thick(c, lx * S, ly * S, x * S, y * S, pass ? 5 * S : 9 * S, pass ? col : 0x050505);
+        lx = x; ly = y;
+      }
+    }
+    disc(c, X(x0), X(y0), X(7), col); disc(c, X(x0), X(y0), X(3), 0x101010);
+    disc(c, X(x1), X(y1), X(7), col); disc(c, X(x1), X(y1), X(3), 0x101010);
+  };
+  auto jack = [&](float x, float y, bool lit) {
+    ring(c, X(x), X(y), X(10), X(7), 0xb8bbc0);
+    disc(c, X(x), X(y), X(7), 0x1a1a1a);
+    disc(c, X(x), X(y), X(3), lit ? 0x4a4a4a : 0x000000);
+  };
+  // ---- the panels
+  Knob knobs[16][16];int nk[16]{};
+  for (int i = 0; i < count; ++i) {
+    const int u = list[i];
+    if (px[i] + pw[i] < wx || px[i] > wx + ww) continue;
+    const bool here = u == chosen;
+    const HolosModule *m = u < HolosUnits ? &h.unit[size_t(u)] : nullptr;
+    const uint32_t plate = m ? holosColour(m->kind) : u == HolosPanelScope ? 0x1c1f22 : 0xa9adb2;
+    const bool light = holLight(plate);
+    const uint32_t ink = light ? 0x17181a : 0xe9e6df, faint = light ? 0x5a5c60 : 0x7a7870;
+    const float x = px[i], w = pw[i];
+    box(x, top + 1, w, wh - 2, plate);
+    box(x, top + 1, 2, wh - 2, light ? 0xffffff : mix(plate, 0xffffff, .12f)); box(x + w - 2, top + 1, 2, wh - 2, mix(plate, 0x000000, .45f));
+    // the screws on the rails
+    for (int s = 0; s < 2; ++s) { const float sx = s ? x + w - 13 : x + 13, sy = s ? bottom - 10 : top + 10; disc(c, X(sx), X(sy), X(5), 0xbfc2c6); box(sx - 4, sy - 1, 8, 2, 0x55585c); }
+    // the name, and a lamp that lights as the module works
+    const std::string name = m ? (m->kind == HkEngine ? std::string(granolaSynthEngineName(m->sub)) : std::string(holosKindName(m->kind, m->sub))) : holosUnitName(u);
+    centre(x + 4, top + 22, w - 8, name, 22, ink);
+    const float act = u < HolosUnits && live ? std::clamp(v.act[size_t(u)], 0.f, 1.f) : 0.f;
+    disc(c, X(x + w - 12), X(top + 54), X(5), mix(0x3a0f0f, u >= HuMod1 && u < HolosUnits ? holLead(u - HuMod1 + 1) : 0xff4a3a, act));
+    if (m && m->kind == HkEngine) {   // the engine's recipe, small, under its name
+      GranolaSynth s;s.engine = m->sub; s.recipe = m->sub2;
+      centre(x + 4, top + 46, w - 22, granolaSynthRecipeName(s), 16, faint);
+    }
+    if (u == HuSeq && v.drumLength > 0) {   // a drum SEQ: its steps, accents taller, the one playing bright
+      const int n = std::min(v.drumLength, 32);
+      const float sw = std::min(10.f, (w - 16) / n);
+      for (int k = 0; k < n; ++k) {
+        const int s = v.drum[size_t(k)];
+        const float hh = s == 2 ? 12.f : 7.f;
+        box(x + 8 + k * sw, top + 58 - hh, std::max(1.f, sw - 2), hh, k == v.drumStep ? accent : s ? 0x9a9690 : 0x2a2826);
+      }
+    } else if (u == HuSeq && v.patternLength > 0) {   // the steps: a lamp each, the one playing bright
+      const int n = std::min(v.patternLength, 16);
+      const float sw = std::min(10.f, (w - 16) / n);
+      for (int k = 0; k < n; ++k) box(x + 8 + k * sw, top + 50, sw - 2, 6, k == v.step ? 0xff5040 : v.pattern[size_t(k)] < 0 ? 0x2a1210 : 0x7a2a20);
+    }
+    // ---- the picture panels: MACROS (nine faders, their caps where the LFOs push them), SCOPE (the output)
+    if (u == HolosPanelMacros) {
+      const float fw = (w - 16) / HolosMacros;
+      for (int k = 0; k < HolosMacros; ++k) {
+        const bool used = h.macro[size_t(k)].unit >= 0;
+        const float fx = x + 8 + k * fw + fw / 2, fy0 = top + 70, fy1 = bottom - 76;
+        box(fx - 2, fy0, 4, fy1 - fy0, used ? 0x2a2c30 : 0x6a6d72);
+        const float at = std::clamp(.5f - (live ? v.macro[size_t(k)] : 0.f) * .5f, 0.f, 1.f);
+        box(fx - fw * .38f, fy0 + at * (fy1 - fy0) - 7, fw * .76f, 14, used ? (std::fabs(v.macro[size_t(k)]) > .01f ? accent : 0x26282c) : 0x8a8d92);
+        centre(fx - fw / 2, bottom - 64, fw, std::to_string(k + 1), 18, used ? 0x17181a : 0x6a6d72);
+      }
+    } else if (u == HolosPanelScope) {
+      const float sx = x + 10, sy = top + 68, sw = w - 20, sh = wh - 150;
+      box(sx, sy, sw, sh, 0x0c2a1c); frame(sx, sy, sw, sh, 2, 0x050505);
+      box(sx + 4, sy + sh / 2, sw - 8, 1, 0x1c4a32);
+      float lx = sx + 4, ly = sy + sh / 2;
+      for (int k = 0; k < HolosScope; ++k) {
+        const float xx = sx + 4 + (sw - 8) * k / float(HolosScope - 1), yy = sy + sh / 2 - (live ? v.scope[size_t(k)] : 0.f) * sh * .45f;
+        thick(c, lx * S, ly * S, xx * S, yy * S, 3 * S, 0x6af0a8);
+        lx = xx; ly = yy;
+      }
+    }
+    // ---- the knobs: a ring of travel, the cap, the pointer where the sound has it now (a tick where it is set)
+    nk[i] = knobsOf(i, knobs[i]);
+    for (int k = 0; k < nk[i]; ++k) {
+      const auto &kb = knobs[i][k];
+      const int p = kb.param;
+      const float set = holosBar(*m, p), now = live && u < HolosUnits && p < HolosValues && !(holosIsMod(m->kind) && p == HolosTargetParam) ? std::clamp(v.knob[size_t(u)][size_t(p)], 0.f, 1.f) : set;
+      const bool on = here && cells[size_t(u)] == k;
+      const float r = kb.r;
+      const int steps = holosParamSteps(*m, p);
+      for (int d = 0; d <= 20; ++d) {   // the scale around it
+        const float a = (-135.f + 270.f * d / 20.f) * 3.14159265f / 180.f;
+        if (steps && steps <= 10 && d % std::max(1, 20 / std::max(1, steps - 1)) != 0) continue;
+        box(kb.x + std::sin(a) * (r + 5) - 1, kb.y - std::cos(a) * (r + 5) - 1, 2, 2, faint);
+      }
+      if (on) ring(c, X(kb.x), X(kb.y), X(r + 9), X(r + 5), accent);
+      disc(c, X(kb.x), X(kb.y), X(r), 0x101012);
+      disc(c, X(kb.x), X(kb.y), X(r * .82f), steps ? 0x3a3c40 : (light ? 0x2a2b2e : 0xd8d6d0));
+      const float a = (-135.f + 270.f * now) * 3.14159265f / 180.f, a0 = (-135.f + 270.f * set) * 3.14159265f / 180.f;
+      const uint32_t pointer = steps ? 0xf6f1e7 : (light ? 0xf6f1e7 : 0x101012);
+      thick(c, kb.x * S, kb.y * S, (kb.x + std::sin(a) * r * .8f) * S, (kb.y - std::cos(a) * r * .8f) * S, 3 * S, pointer);
+      if (std::fabs(now - set) > .02f) box(kb.x + std::sin(a0) * (r + 5) - 2, kb.y - std::cos(a0) * (r + 5) - 2, 4, 4, accent);
+      if (granolaHolosDestOfParam(h, u, p) >= 0) disc(c, X(kb.x + r * .9f), X(kb.y - r * .9f), X(3), accent);   // a macro reaches it
+    }
+    // ---- the jacks: what each module takes in and gives out
+    int jn = 2;
+    if (u == HuSeq) jn = 2; else if (u == HuVca) jn = 3; else if (u >= HuMod1 && u < HolosUnits) jn = 1; else if (u >= HolosUnits) jn = 0;
+    for (int k = 0; k < jn; ++k) jack(jackX(i, k, jn), jackY, act > .05f);
+    if (here) frame(x - 1, top, w + 2, wh, 5, accent);
+  }
+  // ---- the leads of the sound's row: the layout's wiring
+  if (row == 0) {
+    auto j = [&](int u, int k, int n, float &xo) { const int i = panelOf(u); if (i < 0) return false; xo = jackX(i, k, n); return true; };
+    float a, b;
+    int col = 0;
+    auto patch = [&](int u0, int k0, int n0, int u1, int k1, int n1, float sag) { if (j(u0, k0, n0, a) && j(u1, k1, n1, b)) lead(a, jackY, b, jackY, holLead(col), sag); ++col; };
+    patch(HuSeq, 0, 2, HuVoice, 0, 2, 34);   // pitch
+    patch(HuSeq, 1, 2, HuVca, 0, 3, 52);     // gate
+    if (h.unit[HuPartner].kind != HkNone) patch(HuPartner, 1, 2, HuVoice, 0, 2, 24); else ++col;
+    patch(HuVoice, 1, 2, HuVca, 1, 3, 40);
+    int stages[3], ns = 0;for (int s = HuStageA; s <= HuStageC; ++s) if (h.unit[size_t(s)].kind != HkNone) stages[ns++] = s;
+    const int last = ns ? stages[ns - 1] : HuVca;
+    if (h.layout == HlSplit && ns >= 2) {
+      patch(HuVca, 2, 3, stages[0], 0, 2, 30); patch(HuVca, 2, 3, stages[1], 0, 2, 60);
+      if (ns == 3) { patch(stages[0], 1, 2, stages[2], 0, 2, 44); patch(stages[1], 1, 2, stages[2], 0, 2, 24); patch(stages[2], 1, 2, HuOut, 0, 2, 30); }
+      else { patch(stages[0], 1, 2, HuOut, 0, 2, 64); patch(stages[1], 1, 2, HuOut, 1, 2, 30); }
+    } else {
+      int from = HuVca, fk = 2, fn = 3;
+      for (int s = 0; s < ns; ++s) { patch(from, fk, fn, stages[s], 0, 2, 26 + 8 * s); from = stages[s]; fk = 1; fn = 2; }
+      patch(last, last == HuVca ? 2 : 1, last == HuVca ? 3 : 2, HuOut, 0, 2, 30);
+      if (h.layout == HlFeedback && ns >= 2 && j(stages[1], 1, 2, a) && j(stages[0], 0, 2, b)) lead(a, jackY, b, jackY - 2, 0xe2463b, 96);   // round the loop, a long red lead
+    }
+  }
+  // ---- the modulators' leads: to the knob they move (ringed in the lead's colour); to the other row, off the edge
+  for (int mi = 0; mi < HolosMods; ++mi) {
+    const int mu = HuMod1 + mi;
+    const auto &m = h.unit[size_t(mu)];
+    if (m.kind == HkNone) continue;
+    const int target = m.v[HolosTargetParam], tu = target / 16, tp = target % 16;
+    if (tu < 0 || tu >= HolosUnits) continue;
+    const uint32_t col = holLead(mi + 1);
+    const int si = panelOf(mu), ti = panelOf(tu);
+    float kx = 0, ky = 0;bool knob = false;
+    if (ti >= 0) for (int k = 0; k < nk[ti]; ++k) if (knobs[ti][k].param == tp) { kx = knobs[ti][k].x; ky = knobs[ti][k].y; knob = true; ring(c, X(kx), X(ky), X(knobs[ti][k].r + 4), X(knobs[ti][k].r + 1), col); }
+    if (si >= 0 && knob) lead(jackX(si, 0, 1), jackY, kx, ky + 14, col, 30);
+    else if (si >= 0) {   // to the other row: a short lead to the rail, an arrow up
+      const float x0 = jackX(si, 0, 1), x1 = x0 + 26;
+      lead(x0, jackY, x1, bottom - 10, col, 4);
+      for (int k = 0; k < 7; ++k) box(x1 - 1 - k, bottom - 52 + k * 2, 2 + 2 * k, 2, col);
+      box(x1 - 2, bottom - 38, 4, 12, col);
+    }
+    else if (knob) lead(kx - 40 + mi * 26, bottom - 4, kx, ky + 14, col, 18);
+  }
+  // the two rows, as two lamps on the top rail's right end
+  for (int r = 0; r < 2; ++r) box(wx + ww - 58 + r * 26, top + 5, 18, 10, r == row ? accent : 0x3a3c40);
+}
+void drawHolos(Canvas &c, const GranolaState &g, int sel, int wx, int wy, int ww, int wh) {
+  drawHolosRack(c, g.track[size_t(sel)].hol, g.hol[size_t(sel)], g.holRow[size_t(sel)], g.holPanel[size_t(sel)], g.holCell[size_t(sel)], GranolaAccent, wx, wy, ww, wh);
+}
 void drawGranolaUI(Canvas &c, const Editor &e) {
   c.rect(0, 0, c.w, c.h, 0);
   if (!e.granola) return;
@@ -344,12 +795,19 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
     const int count = snapshots ? GranolaSnapshots : GranolaSessionSlots, rows = count / 8, slot = snapshots ? g.snapshotSlot : g.sessionSlot;
     const int active = snapshots ? g.activeSnapshot : g.activeSession;
     text(24, 24, 700, snapshots ? "SNAPSHOTS" : "SESSIONS", 52, accent);
-    if (active >= 0) text(760, 30, 240, std::to_string(active + 1), 44, bright);
+    if (active >= 0) text(snapshots ? 760 : 620, 30, 240, std::to_string(active + 1), 44, bright);
+    if (!snapshots) {   // + : a blank slate
+      const int px = 882, py = 18, pw = 118, ph = 80;const bool pon = g.sessionNew;
+      box(px, py, pw, ph, pon ? 0x4a3a1c : panel);
+      box(px + pw / 2 - 5, py + 16, 10, ph - 32, pon ? bright : accent);
+      box(px + pw / 2 - 24, py + ph / 2 - 5, 48, 10, pon ? bright : accent);
+      if (pon) frame(px, py, pw, ph, 5, accent);
+    }
     const int top = 112, cellW = 118, cellH = snapshots ? 150 : 76, gap = 4;
     for (int k = 0; k < count; ++k) {
       const int x = 24 + (k % 8) * (cellW + gap), y = top + (k / 8) * (cellH + gap);
       const bool full = snapshots ? g.stored[size_t(k)] : g.sessionState[size_t(k)] == 1, damaged = !snapshots && g.sessionState[size_t(k)] == 2;
-      const bool on = k == slot;
+      const bool on = k == slot && (snapshots || !g.sessionNew);
       box(x, y, cellW, cellH, full ? 0x4a3a1c : damaged ? 0x4a1c1c : panel);
       if (k == active) box(x, y + cellH - 8, cellW, 8, bright);
       if (on) frame(x, y, cellW, cellH, 5, accent);
@@ -582,7 +1040,7 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
         const int y = top + r * rh;
         const bool row = g.lfoRow == r, moving = t.modulates(r);
         box(24, y, nameW, rh - 4, row ? 0x2a2214 : panel);
-        text(36, y + 6, nameW - 24, granolaDestName(r, t.play()), 26, row ? accent : moving ? bright : dim);
+        text(36, y + 6, nameW - 24, t.holos && r <= GdTone ? std::to_string(r + 1) + " " + holosMacroName(t.hol, r) : std::string(granolaDestName(r, t.play())), 26, row ? accent : moving ? bright : dim);
         for (int c = 0; c < GranolaLfos; ++c) {
           const int x = cx + c * (cw + 4), a = t.mod[size_t(r)][size_t(c)];
           const bool on = row && g.lfoColumn == c, editing = on && g.lfoEdit, off = t.lfo[size_t(c)].shape == GLfoOff || t.lfoOff;
@@ -617,13 +1075,19 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
       const bool filterOff = (r == GsCutoff || r == GsResonance) && t.filter == GfOff;
       box(24, y, 976, 90, on ? 0x2a2214 : panel);
       if (on) frame(24, y, 976, 90, 5, accent);
-      text(52, y + 22, 300, r == GsSample && t.lilliput ? "RECIPE" : r == GsSample && t.synth ? "SYNTH" : granolaSettingName(r), 40, on ? accent : filterOff ? line : dim);
+      text(52, y + 22, 300, r == GsSample && (t.lilliput || t.weasel || t.holos) ? "RECIPE" : r == GsSample && t.synth ? "SYNTH" : granolaSettingName(r), 40, on ? accent : filterOff ? line : dim);
       std::string value;
       switch (r) {
-      case GsSource: value = t.lilliput ? "LILLIPUT" : t.synth ? "SYNTH" : "SAMPLE"; break;
-      case GsMode: value = t.bouncing() ? "BALLSY" : t.mangling() ? "MANGLER" : "GRAINS"; break;
+      case GsSource: value = t.holos ? "HOLOS" : t.weasel ? "WEASEL" : t.lilliput ? "LILLIPUT" : t.synth ? "SYNTH" : "SAMPLE"; break;
+      case GsTape: {   // the sample WEASEL's REELS read (its name from the file's)
+        auto n = t.path.substr(t.path.find_last_of('/') + 1);n = n.substr(0, n.find_last_of('.'));
+        for (auto &ch : n) ch = char(std::toupper((unsigned char)ch));
+        value = t.path.empty() ? "NONE" : n;
+        break;
+      }
+      case GsMode: value = t.fleeing() ? "FUGITIVE" : t.bouncing() ? "BALLSY" : t.mangling() ? "MANGLER" : "GRAINS"; break;
       case GsEngine: value = granolaSynthEngineName(t.syn.engine); break;
-      case GsSample: value = t.lilliput ? t.name : t.synth ? granolaSynthRecipeName(t.syn) : t.name.empty() ? "EMPTY" : t.name; break;
+      case GsSample: value = t.lilliput || t.weasel || t.holos ? t.name : t.synth ? granolaSynthRecipeName(t.syn) : t.name.empty() ? "EMPTY" : t.name; break;
       case GsTune: value = (t.tune > 0 ? "+" : "") + std::to_string(t.tune); break;
       case GsFine: value = (t.fine > 0 ? "+" : "") + std::to_string(t.fine); break;
       case GsPan: value = std::fabs(t.pan) < .01f ? "CENTRE" : (t.pan < 0 ? "L " : "R ") + percent(std::fabs(t.pan)); break;
@@ -638,7 +1102,7 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
       case GsFadeIn: value = granolaFadeText(t.fadeIn); break;
       case GsFadeOut: value = granolaFadeText(t.fadeOut); break;
       }
-      if (r == GsSource || r == GsEngine || r == GsSample || r == GsMode || r == GsTune || r == GsFine || r == GsFilter) text(360, y + 18, 620, value, 48, on ? bright : filterOff ? line : dim);
+      if (r == GsSource || r == GsEngine || r == GsSample || r == GsTape || r == GsMode || r == GsTune || r == GsFine || r == GsFilter) text(360, y + 18, 620, value, 48, on ? bright : filterOff ? line : dim);
       else {   // a bar, and its number
         const float v = r == GsPan ? (t.pan + 1) / 2 : r == GsWidth ? t.width : r == GsRing ? t.ring : r == GsCutoff ? t.cutoff : r == GsResonance ? t.resonance : r == GsDelay ? t.delay : r == GsMinLoop ? float(t.minLoop) / (GranolaMinLoopSteps - 1)
                       : r == GsFadeIn ? float(t.fadeIn) / (GranolaFadeSteps - 1) : r == GsFadeOut ? float(t.fadeOut) / (GranolaFadeSteps - 1) : t.reverb;
@@ -671,7 +1135,16 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
     box(wx, wy, ww, wh, panel);
     const auto &live = g.live[size_t(sel)];
     const float head = g.head[size_t(sel)];
-    if (t.bouncing()) drawBallsy(c, g, sel, wx, wy, ww, wh);
+    if (t.fleeing()) drawFugitive(c, g, sel, wx, wy, ww, wh);
+    else if (t.bouncing()) drawBallsy(c, g, sel, wx, wy, ww, wh);
+    else if (t.holos) {
+      drawHolos(c, g, sel, wx, wy, ww, wh - 58);
+      centre(wx + 80, wy + wh - 50, ww - 360, t.name, 30, dim);   // (the recipe's name, between PLAY and LB)
+    }
+    else if (t.weasel) {
+      drawWeasel(c, g, sel, wx, wy, ww, wh);
+      centre(wx + 80, wy + wh - 50, ww - 360, t.name, 30, dim);   // (the recipe's name, between PLAY and LB)
+    }
     else if (t.lilliput) drawLilliput(c, g, sel, wx, wy, ww, wh);
     else if (t.peaks.empty()) {
       box(wx + 40, wy + wh / 2 - 2, ww - 80, 4, line);
@@ -757,11 +1230,11 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
       // The sample's name, and the session's key, small and quiet.
       text(wx + 16, wy + 10, 600, t.name, 28, dim);
     }
-    if (t.bouncing() && g.rendering && t.peaks.empty()) centre(wx + 400, wy + wh / 2 - 30, ww - 400, "RENDERING", 48, accent);
+    if ((t.bouncing() || t.fleeing()) && g.rendering && t.peaks.empty()) centre(wx + 400, wy + wh / 2 - 30, ww - 400, "RENDERING", 48, accent);
     // Playing: a triangle; stopped: a square (bottom-left of the waveform).
     if (t.playing) for (int r = 0; r < 36; ++r) box(wx + 18, wy + wh - 54 + r, 2 + (r < 18 ? r : 36 - r) * 1.3f, 1, accent);
     else box(wx + 18, wy + wh - 52, 30, 30, dim);
-    if (!t.lilliput) {   // (LILLIPUT plays in no key)
+    if (!t.lilliput && !t.weasel && !t.holos) {   // (LILLIPUT plays in no key; WEASEL's tiles and HOLOS's rack fill the top)
       const std::string key = std::string(granolaRootName(g.root)) + " " + scaleName(g.scale);
       text(wx + ww - 16 - int(key.size()) * 28 * 24 / 32, wy + 10, 420, key, 28, g.keySet ? dim : line);
     }
@@ -797,8 +1270,117 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
         text(x + 12, y + 96, w - 24, value, 28, here ? bright : dim);
       }
     }
+    // ---- WEASEL: the chosen module's cells (its colour along their tops), a wave by the name where an LFO moves it;
+    // in the PATCH, the chosen source (large, in its module's colour) and its twelve destinations, each its amount
+    if (!popup && t.weasel && !g.wslPatch) {
+      const int m = std::clamp(int(g.wslModule[size_t(sel)]), 0, WSL_MODULES - 1);
+      int list[16];const int count = wsl_module_params(m, list);
+      const int at = std::clamp(int(g.wslCell[size_t(m)]), 0, std::max(0, count - 1));
+      for (int i = 0; i < count && i < 10; ++i) {
+        const int pr = list[i];
+        const int x = 24 + (i % 5) * 198, y = 462 + (i / 5) * 148, w = 188, h = 138;
+        const bool here = at == i;
+        box(x, y, w, h, here ? 0x2a2214 : panel);
+        box(x, y, w, 6, granolaWslColour(m));
+        if (here) { box(x, y + h - 5, w, 5, accent); box(x, y, 5, h, accent); box(x + w - 5, y, 5, h, accent); }
+        text(x + 12, y + 12, w - 24, wsl_param_name(pr), 28, here ? accent : dim);
+        const std::string value = granolaWslValue(t.wsl, pr);
+        if (t.modulates(granolaWslDestOfParam(pr))) for (int k = 0; k < 28; ++k) box(x + w - 46 + k, y + 28 + 7 * std::sin(k * .45f), 2, 3, bright);
+        if (wsl_param_steps(pr) && !wsl_param_centred(pr)) { text(x + 12, y + 60, w - 24, value, 40, here ? bright : 0xc8b48a); continue; }
+        const int bx = x + 12, by = y + 64, bw = w - 24, bh = 22;
+        const float vv = granolaWslBar(t.wsl, pr);
+        box(bx, by, bw, bh, line);
+        if (wsl_param_centred(pr)) { box(bx + bw / 2 + std::min(0.f, (vv - .5f) * bw), by, std::max(4.f, std::fabs(vv - .5f) * bw), bh, here ? accent : 0x9a8a6a); box(bx + bw / 2 - 1, by - 6, 3, bh + 12, dim); }
+        else box(bx, by, std::max(4.f, vv * bw), bh, here ? accent : 0x9a8a6a);
+        text(x + 12, y + 96, w - 24, value, 28, here ? bright : dim);
+      }
+    }
+    if (!popup && t.weasel && g.wslPatch) {
+      const int src = std::clamp(g.wslSrc, 0, WSL_NSRC - 1), dsel = std::clamp(g.wslDst, 0, WSL_NDST - 1);
+      const uint32_t col = granolaWslColour(wsl_src_module(src));
+      box(24, 462, 976, 58, panel);
+      box(24, 462, 10, 58, col);
+      text(48, 468, 560, wsl_src_name(src), 44, col);
+      for (int k = 0; k < WSL_NSRC; ++k) box(640 + k * 34, 480, 24, 24, k == src ? col : line);   // which of the ten
+      for (int d = 0; d < WSL_NDST; ++d) {
+        const int x = 24 + (d % 6) * 164, y = 530 + (d / 6) * 112, w = 156, h = 104;
+        const bool here = d == dsel;
+        const int amt = t.wsl.pin[src][d];
+        box(x, y, w, h, here ? 0x2a2214 : panel);
+        box(x, y, w, 5, granolaWslColour(wsl_dst_module(d)));
+        if (here) { box(x, y + h - 5, w, 5, accent); box(x, y, 5, h, accent); box(x + w - 5, y, 5, h, accent); }
+        text(x + 10, y + 12, w - 20, wsl_dst_name(d), 24, here ? accent : amt ? bright : dim);
+        const int bx = x + 10, by = y + 48, bw = w - 20, bh = 18;
+        box(bx, by, bw, bh, line);
+        if (amt) box(bx + bw / 2 + std::min(0, amt * bw / 200), by, std::max(4, std::abs(amt) * bw / 200), bh, here ? accent : col);
+        box(bx + bw / 2 - 1, by - 5, 3, bh + 10, dim);
+        text(x + 10, y + 74, w - 20, amt ? (amt > 0 ? "+" : "") + std::to_string(amt) : "OFF", 24, here ? bright : amt ? 0xc8b48a : 0x4a4438);
+      }
+    }
     // ---- the parameters: two rows of five bars
-    if (!popup && !t.lilliput)
+    // ---- HOLOS: the chosen module's knobs as cells (its plate's colour along their tops; a bright tick where the sound
+    // has the knob now; a wave by the name where a macro the LFOs move reaches it). MACROS: the nine, each the knob it
+    // moves. SCOPE: the patch in a line, its pieces in signal order.
+    if (!popup && t.holos) {
+      const auto &h = t.hol;const auto &hv = g.hol[size_t(sel)];
+      const int panelSel = g.holPanel[size_t(sel)];
+      auto plateCol = [&](int kind) { const uint32_t c0 = holosColour(kind); return holLight(c0) ? c0 : mix(c0, 0xd8d6d0, .45f); };
+      if (panelSel == HolosPanelScope) {
+        std::string line = std::string(h.unit[HuVoice].kind == HkEngine ? granolaSynthEngineName(h.unit[HuVoice].sub) : holosKindName(h.unit[HuVoice].kind));
+        if (h.unit[HuPartner].kind != HkNone) line += " X " + std::string(holosKindName(h.unit[HuPartner].kind));
+        std::string fx;
+        for (int u = HuStageA; u <= HuStageC; ++u) if (h.unit[size_t(u)].kind != HkNone) {
+          const bool join = (h.layout == HlFeedback || h.layout == HlSplit) && u == HuStageB;
+          fx += (fx.empty() ? "" : join ? (h.layout == HlFeedback ? " <> " : " | ") : " > ") + std::string(holosKindName(h.unit[size_t(u)].kind, h.unit[size_t(u)].sub));
+        }
+        static const char *layouts[] = {"CHAIN", "CROSSED", "FEEDBACK", "SPLIT"};
+        box(24, 462, 976, 286, panel);
+        text(48, 480, 920, line, 48, bright);
+        text(48, 560, 920, fx.empty() ? "-" : fx, 40, 0xc8b48a);
+        text(48, 650, 920, layouts[std::clamp(int(h.layout), 0, 3)], 40, dim);
+      } else if (panelSel == HolosPanelMacros) {
+        for (int i = 0; i < HolosMacros; ++i) {
+          const int x = 24 + (i % 5) * 198, y = 462 + (i / 5) * 148, w = 188, hh = 138;
+          const auto &r = h.macro[size_t(i)];
+          const bool moving = t.modulates(GdPosition + i);
+          box(x, y, w, hh, panel);
+          box(x, y, w, 6, r.unit >= 0 ? GranolaAccent : line);
+          text(x + 12, y + 12, 40, std::to_string(i + 1), 40, moving ? accent : dim);
+          if (r.unit < 0) continue;
+          const auto &m = h.unit[size_t(r.unit)];
+          text(x + 12, y + 60, w - 24, holosParamName(m, r.param), 28, moving ? bright : 0xc8b48a);
+          text(x + 12, y + 96, w - 24, m.kind == HkEngine ? granolaSynthEngineName(m.sub) : holosKindName(m.kind, m.sub), 24, dim);
+          const float lo = r.lo / float(HolosPMax), hi = r.hi / float(HolosPMax);
+          box(x + 60, y + 30, w - 76, 8, line); box(x + 60 + std::min(lo, hi) * (w - 76), y + 26, std::max(4.f, std::fabs(hi - lo) * (w - 76)), 16, moving ? accent : 0x9a8a6a);
+          if (moving) box(x + 60 + (lo + (hi - lo) * (.5f + hv.macro[size_t(i)] * .5f)) * (w - 76) - 3, y + 20, 6, 28, bright);
+        }
+      } else if (panelSel < HolosUnits) {
+        const auto &m = h.unit[size_t(panelSel)];
+        int shown[16];const int count = holosShown(m, shown);
+        const int at = std::clamp(int(g.holCell[size_t(sel)][size_t(panelSel)]), 0, std::max(0, count - 1));
+        for (int i = 0; i < count && i < 10; ++i) {
+          const int pr = shown[i];
+          const int x = 24 + (i % 5) * 198, y = 462 + (i / 5) * 148, w = 188, hh = 138;
+          const bool here = at == i;
+          box(x, y, w, hh, here ? 0x2a2214 : panel);
+          box(x, y, w, 6, holosIsMod(m.kind) && pr == HolosTargetParam ? holLead(panelSel - HuMod1 + 1) : plateCol(m.kind));
+          if (here) { box(x, y + hh - 5, w, 5, accent); box(x, y, 5, hh, accent); box(x + w - 5, y, 5, hh, accent); }
+          text(x + 12, y + 12, w - 24, holosParamName(m, pr), 28, here ? accent : dim);
+          if (t.modulates(granolaHolosDestOfParam(h, panelSel, pr))) for (int k = 0; k < 28; ++k) box(x + w - 46 + k, y + 28 + 7 * std::sin(k * .45f), 2, 3, bright);
+          const std::string value = granolaHolosValue(h, panelSel, pr);
+          const int steps = holosParamSteps(m, pr);
+          if ((steps && !holosParamCentred(m, pr)) || (holosIsMod(m.kind) && pr == HolosTargetParam)) { text(x + 12, y + 56, w - 24, value, holosIsMod(m.kind) && pr == HolosTargetParam ? 28 : 40, here ? bright : 0xc8b48a); continue; }
+          const int bx = x + 12, by = y + 64, bw = w - 24, bh = 22;
+          const float vv = holosBar(m, pr), vn = hv.serial && pr < HolosValues ? hv.knob[size_t(panelSel)][size_t(pr)] : vv;
+          box(bx, by, bw, bh, line);
+          if (holosParamCentred(m, pr)) { box(bx + bw / 2 + std::min(0.f, (vv - .5f) * bw), by, std::max(4.f, std::fabs(vv - .5f) * bw), bh, here ? accent : 0x9a8a6a); box(bx + bw / 2 - 1, by - 6, 3, bh + 12, dim); }
+          else box(bx, by, std::max(4.f, vv * bw), bh, here ? accent : 0x9a8a6a);
+          if (std::fabs(vn - vv) > .01f) box(bx + vn * bw - 3, by - 8, 6, bh + 16, bright);
+          text(x + 12, y + 96, w - 24, value, 28, here ? bright : dim);
+        }
+      }
+    }
+    if (!popup && !t.lilliput && !t.weasel && !t.holos)
       for (int cell = 0; cell < GranolaCells; ++cell) {
         const int own = granolaCellParam(cell, t.play());
         const int x = 24 + (cell % 5) * 198, y = 462 + (cell / 5) * 148, w = 188, h = 138;
@@ -827,6 +1409,19 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
           continue;
         }
         text(x + 12, y + 10, w - 24, granolaParamName(p), 28, on ? accent : dim);
+        if (granolaIsFugitiveHead(p)) box(x, y, w, 6, granolaFugitiveColour(t.fugSelected()));   // whose: the selected head's colour
+        if (p == FgHead || p == FgHeads) {   // the heads themselves: the selected one ringed, the resting ones hollow
+          const int heads = granolaFugitiveStep(t.at(FgHeads), FugitiveHeads) + 1, chosen = t.fugSelected();
+          for (int k = 0; k < FugitiveHeads; ++k) {
+            const int cx = x + 30 + k * 42, cy = y + 74;
+            const uint32_t col = granolaFugitiveColour(k);
+            if (p == FgHead && k == chosen) disc(c, X(cx), X(cy), X(17), 0xf6f1e7);
+            if (k < heads) disc(c, X(cx), X(cy), X(13), col);
+            else ring(c, X(cx), X(cy), X(13), X(9), p == FgHead && k == chosen ? col : line);
+          }
+          text(x + 12, y + 96, w - 24, p == FgHead && chosen >= heads ? "RESTING" : granolaParamValue(g, sel, p, t.at(p)), 28, on ? 0xf6f1e7 : dim);
+          continue;
+        }
         if (p == ByBalls || p == ByWalls) {   // the balls themselves, the box's shape
           const uint32_t col = on ? accent : 0x9a8a6a;
           if (p == ByBalls) {
@@ -845,15 +1440,15 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
           if (t.modulates(granolaDestOfParam(p))) for (int i = 0; i < 28; ++i) box(x + w - 46 + i, y + 26 + 7 * std::sin(i * .45f), 2, 3, bright);
           continue;
         }
-        if (p == MgDirection || p == MgVoices) {   // pictures, not bars: the way it reads, the voices sounding
+        if (p == MgDirection || p == MgVoices || p == FgDirection) {   // pictures, not bars: the way it reads, the voices sounding
           const uint32_t col = on ? accent : 0x9a8a6a;
           const int bx = x + 12, by = y + 52, bw = w - 24, bh = 40, mid = by + bh / 2;
           auto arrow = [&](int x0, int x1, bool head) {   // a shaft from x0 to x1, its head at x1
             box(std::min(x0, x1), mid - 3, std::abs(x1 - x0), 6, col);
             if (head) for (int r = 0; r < 16; ++r) { const int hx = x1 > x0 ? x1 - 16 : x1 + 15 - r; box(hx, mid - 16 + r, r + 1, 1, col); box(hx, mid + 16 - r, r + 1, 1, col); }
           };
-          if (p == MgDirection) {
-            switch (granolaMangleDirection(t.at(p))) {
+          if (p == MgDirection || p == FgDirection) {
+            switch (p == FgDirection ? granolaFugitiveStep(t.at(p), FugitiveDirections) : granolaMangleDirection(t.at(p))) {
             case MdForward: arrow(bx, bx + bw, true); break;
             case MdReverse: arrow(bx + bw, bx, true); break;
             case MdPingPong: arrow(bx + bw / 2, bx + bw, true); arrow(bx + bw / 2, bx, true); break;
@@ -865,7 +1460,7 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
           continue;
         }
         const float base = t.at(p), now = p == GPosition || p == MgPosition ? (p == MgPosition ? (t.playing ? g.mangle[size_t(sel)].start : base) : live[GPosition]) : live[size_t(p)];
-        const bool centred = p == GTone || p == GScan || p == GPitch || p == MgTravel || p == BySpin;
+        const bool centred = p == GTone || p == GScan || p == GPitch || p == MgTravel || p == BySpin || p == FgTranspose || p == FgOctave;
         const int bx = x + 12, by = y + 64, bw = w - 24, bh = 22;
         box(bx, by, bw, bh, line);
         const float shown = p == GPosition || p == MgPosition ? now : base;
@@ -921,7 +1516,45 @@ popups:
       else if (g.lilCell == LcInput) { for (int k = 0; k < LIL_SRC_N; ++k) box(bx + k * bw / LIL_SRC_N + 2, by, bw / LIL_SRC_N - 4, bh, k == q.src ? accent : k == LIL_SRC_CH1 + ch ? 0x14110c : line); }
       else box(bx, by, std::max(6.f, v * bw), bh, accent);
     }
-    else if (bar && g.shown != GranolaLilShown) {
+    else if (bar && g.shown == GranolaWslShown && t.weasel) {   // a WEASEL cell (its bar in the module's colour), or a pin
+      const int bx = 60, by = y + 210, bw = 904, bh = 34;
+      if (g.wslPatch) {
+        const int src = std::clamp(g.wslSrc, 0, WSL_NSRC - 1), amt = t.wsl.pin[src][std::clamp(g.wslDst, 0, WSL_NDST - 1)];
+        text(60, y + 24, 900, e.notice, 40, granolaWslColour(wsl_src_module(src)));
+        text(60, y + 74, 900, e.noticeDetail, 96, bright);
+        box(bx, by, bw, bh, line);
+        if (amt) box(bx + bw / 2 + std::min(0, amt * bw / 200), by, std::max(6, std::abs(amt) * bw / 200), bh, accent);
+        box(bx + bw / 2 - 2, by - 8, 4, bh + 16, dim);
+      } else {
+        const int m = std::clamp(int(g.wslModule[size_t(sel)]), 0, WSL_MODULES - 1);
+        int list[16];const int count = wsl_module_params(m, list);
+        const int pr = list[std::clamp(int(g.wslCell[size_t(m)]), 0, std::max(0, count - 1))];
+        const float vv = granolaWslBar(t.wsl, pr);
+        text(60, y + 24, 900, e.notice, 40, granolaWslColour(m));
+        text(60, y + 74, 900, e.noticeDetail, 96, bright);
+        box(bx, by, bw, bh, line);
+        if (const int steps = wsl_param_steps(pr); steps && steps <= 12) { for (int k = 0; k < steps; ++k) box(bx + k * bw / steps + 2, by, bw / steps - 4, bh, k == t.wsl.v[pr] ? accent : 0x3a3428); }
+        else if (wsl_param_centred(pr)) { box(bx + bw / 2 + std::min(0.f, (vv - .5f) * bw), by, std::max(6.f, std::fabs(vv - .5f) * bw), bh, accent); box(bx + bw / 2 - 2, by - 8, 4, bh + 16, dim); }
+        else box(bx, by, std::max(6.f, vv * bw), bh, accent);
+      }
+    }
+    else if (bar && g.shown == GranolaHolosShown && t.holos) {   // a HOLOS knob: its bar, or its choices
+      const int bx = 60, by = y + 210, bw = 904, bh = 34;
+      const int pu = std::clamp(int(g.holPanel[size_t(sel)]), 0, HolosUnits - 1);
+      const auto &m = t.hol.unit[size_t(pu)];
+      int shown[16];const int count = holosShown(m, shown);
+      const int pr = shown[std::clamp(int(g.holCell[size_t(sel)][size_t(pu)]), 0, std::max(0, count - 1))];
+      const float vv = holosBar(m, pr);
+      text(60, y + 24, 900, e.notice, 40, holLight(holosColour(m.kind)) ? holosColour(m.kind) : mix(holosColour(m.kind), 0xd8d6d0, .5f));
+      text(60, y + 74, 900, e.noticeDetail, holosIsMod(m.kind) && pr == HolosTargetParam ? 64 : 96, bright);
+      if (!(holosIsMod(m.kind) && pr == HolosTargetParam)) {
+        box(bx, by, bw, bh, line);
+        if (const int steps = holosParamSteps(m, pr); steps && steps <= 16) { for (int k = 0; k < steps; ++k) box(bx + k * bw / steps + 2, by, bw / steps - 4, bh, k == m.v[size_t(pr)] ? accent : 0x3a3428); }
+        else if (holosParamCentred(m, pr)) { box(bx + bw / 2 + std::min(0.f, (vv - .5f) * bw), by, std::max(6.f, std::fabs(vv - .5f) * bw), bh, accent); box(bx + bw / 2 - 2, by - 8, 4, bh + 16, dim); }
+        else box(bx, by, std::max(6.f, vv * bw), bh, accent);
+      }
+    }
+    else if (bar && g.shown != GranolaLilShown && g.shown != GranolaWslShown && g.shown != GranolaHolosShown) {
       const int p = g.shown;
       const float v = p == GranolaPanCell ? (t.pan + 1) / 2 : p == GranolaWidthCell ? t.width : t.at(p);
       const bool centred = p == GranolaPanCell || p == GTone || p == GScan || p == GPitch || p == MgTravel || p == BySpin;

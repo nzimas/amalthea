@@ -2,6 +2,7 @@
 #include "fx_audio.hpp"
 #include "ui.hpp"
 #include "effects.hpp"
+#include "audio.hpp"
 #include "ported_inserts.hpp"
 #include <cmath>
 #include <cstdio>
@@ -308,6 +309,59 @@ int main(int argc,char**argv){
     LifebloodMasterDsp d;d.set(m);d.reset();std::vector<float>x(8192*2);for(auto&v:x)v=((randomNext(seed)>>8)*(1.f/8388608.f)-1)*1.5f;d.process(x.data(),8192);
     bool finite=true;float peak=0;for(auto v:x){finite&=std::isfinite(v);peak=std::max(peak,std::abs(v));}check(finite&&peak<16,"every profile pair stays finite on hot noise");}}
  }
+ // TRACKER (Y): LIFEBLOOD as a plug-in over the twelve tracks, replacing PERFORMANCE.
+ {
+  // Twelve inputs: networks stay valid and route only (after A, all) the heard tracks.
+  for(uint32_t i=1;i<80;i++){uint32_t seed=i*911u;uint16_t heard=uint16_t(((i*2654435761u)>>20)&0xfff);if(!heard)heard=uint16_t(1u<<(i%12));
+   auto n=growLifeblood({uint8_t(i%LifebloodCharacters),6,PathAny,12,heard},seed,device);
+   check(lifebloodValid(n)&&n.inputs==12,"twelve-input networks are valid");
+   for(int t=0;t<12;t++)if(!(heard>>t&1))for(auto g:n.link[LifebloodTrackBase+t])check(!g,"a silent track of twelve is never routed");
+   rewireLifeblood(n,seed);check(lifebloodValid(n),"rewired twelve-input networks are valid");
+   for(int t=0;t<12;t++){bool any=false;for(auto g:n.link[LifebloodTrackBase+t])any|=g>0;check(any==bool(heard>>t&1),"A routes only and all heard tracks of twelve");}}
+  // A twelve-input session survives a save (the tracker keeps it beside its session).
+  {auto dir=std::filesystem::temp_directory_path()/("amalthea-tracker-lb-"+std::to_string(getpid()));std::string error;
+   LifebloodSession s;uint32_t seed=77;s.network=growLifeblood({CharacterSpace,6,PathAbstract,12,0x0f0f},seed,device);s.snapshots[3]=s.network;s.stored[3]=true;
+   auto path=lifebloodPath(dir.string(),0);check(saveLifeblood(s,path,error),"a twelve-input session saves");
+   LifebloodSession back;check(loadLifeblood(back,path,error),"a twelve-input session loads");
+   check(back.network.inputs==12&&back.network.link==s.network.link&&back.stored[3]&&back.snapshots[3].link==s.network.link,"its network and snapshots come back whole");
+   std::filesystem::remove_all(dir);}
+  // The controls: Y opens it from the pattern; its pages are the tracker's; BACK and HOME return.
+  {Editor e;e.project=blankProject();e.page=Page::Pattern;
+   e.action(Action::Master);
+   check(e.page==Page::LifebloodField&&e.trackerNetwork&&e.lifeblood&&e.lifeblood==e.trackerLifeblood,"Y opens the tracker's LIFEBLOOD");
+   check(e.lifeblood->network.inputs==Tracks&&e.lbInputs==Tracks&&e.lbVertex==LifebloodTrackBase,"over the twelve tracks");
+   check(!e.inAppliance()&&e.recordSource()==0&&e.lbPlugin(),"its pages are the tracker's (SHIFT + A records the tracker)");
+   e.action(Action::RandomizerOptions);check(e.lifeblood->network.count()>0&&e.lifeblood->network.inputs==Tracks,"X grows a network over the tracks");
+   e.action(Action::Play);check(e.lbBypass&&!e.playing,"PLAY bypasses the network");e.action(Action::Play);check(!e.lbBypass,"PLAY again: the network");
+   e.action(Action::Session);check(e.page==Page::LifebloodSettings,"no sessions of its own: SHIFT + bottom-middle opens its settings");
+   e.action(Action::Back);check(e.page==Page::LifebloodField,"BACK: the field");
+   e.action(Action::Patterns);check(e.page==Page::LifebloodSnapshots,"its snapshots");
+   e.action(Action::SavePattern);check(e.lifeblood->stored[0]&&e.lbSessionRequest==0,"a snapshot is kept for the tracker session");
+   e.action(Action::Back);e.action(Action::Back);check(e.page==Page::Pattern&&e.trackerNetwork&&!e.mixer,"BACK from the field: the pattern, the network still on");
+   e.action(Action::Master);check(e.page==Page::LifebloodField&&e.lifeblood->stored[0],"Y returns to the same network");
+   e.action(Action::Home);check(e.page==Page::Pattern,"HOME leaves it as BACK does");
+   e.action(Action::Master);e.action(Action::Mixer);check(e.page==Page::Mixer&&e.mixer,"FUNC + bottom-middle: the tracker's MIXER");
+   {Editor m;m.project=blankProject();m.page=Page::Pattern;m.shift=true;m.action(Action::Master);check(m.page==Page::Master&&!m.trackerNetwork,"SHIFT + Y: still the master effects");}
+   e.leaveAppliance();check(!e.trackerNetwork&&!e.trackerLifeblood&&!e.lifeblood,"leaving the tracker drops it");}
+  // The audio: the tracker's tracks through the network, the master after it.
+  {Project p=blankProject();for(int tr:{0,3,7,11})p.tracks[tr].steps[0].note=60+tr;
+   auto play=[&](bool network,bool bypass,uint16_t*heard){
+    Audio tracker;AudioStats fxStats;FxAudio fx(fxStats);fx.setSource(&tracker);
+    if(network){uint32_t seed=5;auto n=growLifeblood({CharacterDrift,5,PathAbstract,12,0xffff},seed,device);n.generation=1;
+     check(fx.submit(n,120,60,bypass,device),"the tracker's network is accepted");fx.activate(true);tracker.setLifeblood(&fx);check(tracker.lifebloodOn(),"the tracker runs it");}
+    tracker.submit(p,true);float out[512];double energy=0;bool finite=true;float peak=0;
+    for(int b=0;b<500;b++){tracker.render(out,256);for(float v:out){finite&=std::isfinite(v);energy+=double(v)*v;peak=std::max(peak,std::abs(v));}}
+    check(finite&&peak<=.951f,"the tracker's output stays finite and under its ceiling");
+    if(heard)*heard=fxStats.lifebloodHeard.load();return energy;};
+   uint16_t heard=0;double dry=play(false,false,nullptr),wet=play(true,false,&heard),bypassed=play(true,true,nullptr);
+   check(dry>1&&wet>1,"the tracker sounds with and without LIFEBLOOD");
+   check(heard==uint16_t(1|8|128|2048),"the tracks playing are heard, and only those");
+   check(bypassed>dry*.6&&bypassed<dry*1.6,"bypassed, the tracks pass about as loud as without it");}
+  // The field with twelve inputs renders opaque.
+  {AudioStats stats;Editor e;e.project=blankProject();e.page=Page::Pattern;e.action(Action::Master);e.action(Action::RandomizerOptions);e.notice.clear();e.lbClock=1.3f;
+   for(int width:{640,1024}){Canvas canvas(width,width*3/4);drawUI(canvas,e,stats);for(auto pixel:canvas.pixels)check(pixel>>24==255,"the tracker's LIFEBLOOD is opaque");
+    if(argc>1&&width==1024)writePPM(canvas,std::string(argv[1])+"-tracker.ppm");}}
+ }
  // Every screen renders opaque at both sizes.
  {AudioStats stats;Editor e;e.applianceItem=2;e.page=Page::Appliances;
   for(int width:{640,1024})for(int view=0;view<8;view++){
@@ -320,5 +374,5 @@ int main(int argc,char**argv){
    Canvas canvas(width,width*3/4);drawUI(canvas,v,stats);for(auto pixel:canvas.pixels)check(pixel>>24==255,"LIFEBLOOD screens are opaque");
    if(argc>1&&width==1024)writePPM(canvas,std::string(argv[1])+"-"+std::to_string(view)+".ppm");
   }}
- puts("PASS: recipes, angiogenesis, snapshots and sessions, gestures, network audio and screens");
+ puts("PASS: recipes, angiogenesis, snapshots and sessions, gestures, network audio, the tracker's twelve tracks and screens");
 }

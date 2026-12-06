@@ -92,6 +92,33 @@ void granolaDrawSynthLine(GranolaSynth &s, uint32_t seed) {
 }
 int granolaSynthTempo(const GranolaSynth &s) { return granolaStyleTempo(granolaSynthStyle(s), s.lineSeed); }
 
+void granolaVarySynth(GranolaSynth &s, uint32_t seed, float amount) {
+  const float a = std::clamp(amount, 0.f, 1.f);
+  uint32_t r = seed ? seed : 1;
+  auto next = [&] { r ^= r << 13; r ^= r >> 17; r ^= r << 5; return r; };
+  auto chance = [&](float p) { return float(next() >> 8) / 16777216.f < p; };
+  GranolaSynth n = s;
+  granolaDrawSynthSound(n, s.recipe, next() | 1);   // the same recipe drawn anew: where the variation leans
+  granolaDrawSynthLine(n, next() | 1);
+  const auto was = s;
+  // the sound: the HYBRID's values part of the way (its hidden draw, from the seed, taken over only when sharp);
+  // the other engines draw everything from the seed: taken over by chance
+  if (s.engine == GeHybrid) {
+    if (chance(a * a)) s.seed = n.seed;
+    for (int p = 0; p < GranolaSynthValues; ++p) s.value[size_t(p)] = int16_t(std::lround(s.value[size_t(p)] + (n.value[size_t(p)] - s.value[size_t(p)]) * a));
+  } else if (chance(a)) s.seed = n.seed;
+  // the line: its design part of the way, its engines, bars and register by chance, its own draw by chance
+  auto &l = s.line;const auto &w = n.line;
+  auto mix = [&](uint8_t &v, uint8_t to) { v = uint8_t(std::clamp(int(std::lround(v + (to - v) * a)), 0, 100)); };
+  mix(l.density, w.density); mix(l.complexity, w.complexity); mix(l.range, w.range); mix(l.leap, w.leap);
+  mix(l.form, w.form); mix(l.swing, w.swing); mix(l.accent, w.accent); mix(l.legato, w.legato);
+  if (chance(a * .7f)) l.pitch = w.pitch;
+  if (chance(a * .7f)) l.rhythm = w.rhythm;
+  if (chance(a * .5f)) l.bars = w.bars;
+  if (chance(a * .3f)) l.octave = w.octave;
+  if (chance(a)) s.lineSeed = n.lineSeed;
+  if (s == was) s.lineSeed = n.lineSeed;   // (never nothing at all)
+}
 void granolaStepSynthRecipe(GranolaSynth &s, int dir) {
   const int n = recipesOf(s.engine), was = granolaSynthStyle(s);
   granolaDrawSynthSound(s, (s.recipe + dir % n + n) % n, s.seed);

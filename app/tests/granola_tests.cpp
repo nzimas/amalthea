@@ -6,6 +6,7 @@
 #include "fx_audio.hpp"
 #include "granola.hpp"
 #include "granola_ballsy.hpp"
+#include "granola_fugitive.hpp"
 #include "granola_dsp.hpp"
 #include "granola_mangler.hpp"
 #include "granola_synth.h"
@@ -56,6 +57,14 @@ static double band(const std::vector<float> &stereo, size_t from, size_t to, dou
   double k = 2 * std::cos(2 * Pi * hz / 44100), s1 = 0, s2 = 0;
   for (size_t i = from; i < to && i < stereo.size() / 2; ++i) { double s = stereo[i * 2] + k * s1 - s2; s2 = s1; s1 = s; }
   return std::sqrt(std::max(0.0, s1 * s1 + s2 * s2 - k * s1 * s2));
+}
+static bool holEq(const HolosPatch &a, const HolosPatch &b) {
+  if (a.layout != b.layout || a.recipe != b.recipe || a.space != b.space) return false;
+  for (int u = 0; u < HolosUnits; ++u) { const auto &x = a.unit[size_t(u)], &y = b.unit[size_t(u)];
+    if (x.kind != y.kind || x.sub != y.sub || x.sub2 != y.sub2 || x.seed != y.seed || x.v != y.v) return false; }
+  for (int m = 0; m < HolosMacros; ++m) { const auto &x = a.macro[size_t(m)], &y = b.macro[size_t(m)];
+    if (x.unit != y.unit || x.param != y.param || x.lo != y.lo || x.hi != y.hi) return false; }
+  return true;
 }
 static double rms(const std::vector<float> &v, size_t from = 0) { double s = 0; for (size_t i = from * 2; i < v.size(); ++i) s += double(v[i]) * v[i]; return std::sqrt(s / double(std::max<size_t>(1, v.size() - from * 2))); }
 
@@ -261,6 +270,19 @@ int main(int argc, char **argv) {
     { int before = g.track[1].mod[GdCutoff][1];e.action(Action::Enter);check(g.lfoEdit, "ENTER edits the cell");
       e.action(Action::Right);check(g.track[1].mod[GdCutoff][1] == std::min(100, before + 5), "RIGHT raises the amount by 5");
       e.action(Action::Enter);check(!g.lfoEdit, "ENTER again stops editing"); }
+    { // X held on the LFO page: its own tab alone (the LFOs, or the matrix); the die both
+      auto &t1 = g.track[1];auto same = [](const std::array<GranolaLfo, GranolaLfos> &a, const std::array<GranolaLfo, GranolaLfos> &b) {
+        for (int k = 0; k < GranolaLfos; ++k) if (a[size_t(k)].shape != b[size_t(k)].shape || a[size_t(k)].rate != b[size_t(k)].rate || a[size_t(k)].phase != b[size_t(k)].phase) return false; return true; };
+      const auto keepL = t1.lfo;const auto keepM = t1.mod;const int keepRow = g.lfoRow, keepTab = g.lfoTab;
+      g.lfoEdit = false;g.lfoRow = 0;
+      auto lfos = t1.lfo;auto mod = t1.mod;g.lfoTab = 1;e.action(Action::RandomizeColumn);
+      check(same(t1.lfo, lfos) && t1.mod != mod && e.notice == "NEW MATRIX", "X held on the MATRIX: the matrix alone");
+      lfos = t1.lfo;mod = t1.mod;g.lfoTab = 0;e.action(Action::RandomizeColumn);
+      check(!same(t1.lfo, lfos) && t1.mod == mod && e.notice == "NEW LFOS", "X held on LFOS: the LFOs alone");
+      bool alive = true;for (int d = 0; d < GranolaDests; ++d) for (int k = 0; k < GranolaLfos; ++k) if (t1.mod[size_t(d)][size_t(k)]) alive &= t1.lfo[size_t(k)].shape != GLfoOff;
+      check(alive, "every routed LFO keeps running");
+      lfos = t1.lfo;mod = t1.mod;g.lfoRow = -1;e.action(Action::Enter);check(!same(t1.lfo, lfos) && t1.mod != mod, "the die: both");
+      t1.lfo = keepL; t1.mod = keepM; g.lfoRow = keepRow; g.lfoTab = keepTab; }
     e.action(Action::ColumnSettings);check(e.page == Page::GranolaTrack, "A returns to the track");
     { // A held: the LFOs off, kept; held again, on as they were; only the die replaces them
       const auto lfos = g.track[1].lfo;const auto mod = g.track[1].mod;
@@ -368,13 +390,13 @@ int main(int argc, char **argv) {
     e.action(Action::Patterns);check(e.page == Page::LifebloodSnapshots, "bottom-middle: LIFEBLOOD's snapshots");
     e.action(Action::Back);
     e.action(Action::Back);check(e.page == Page::GranolaTrack, "BACK returns to the track");
-    // Leaving: the exit prompt, YES leaves without a save step; the state is kept, stopped.
+    // Leaving: the exit prompt, YES leaves without a save step; nothing is kept (entered again, it is blank).
     e.action(Action::Shift2Down);e.action(Action::ShiftDown);e.action(Action::ShiftUp);e.action(Action::Shift2Up);
     check(e.exitStage == Editor::ExitStage::Confirm, "FUNC then SHIFT asks to leave");
     e.action(Action::Right);e.action(Action::Enter);
     check(e.exitStage == Editor::ExitStage::Save, "YES asks whether to save");
     e.action(Action::Enter);   // NO
-    check(e.page == Page::Appliances && !e.inGranola() && e.granola && !e.granola->anyPlaying(), "NO leaves, the state kept, stopped");
+    check(e.page == Page::Appliances && !e.inGranola() && !e.granola, "NO leaves, nothing kept");
   }
   // ---- the SYNTH: VASCULAR's line, in the key; the hybrid; the render the grains read
   {
@@ -723,7 +745,15 @@ int main(int argc, char **argv) {
       e.action(Action::PrevTrack);e.action(Action::TrackSettings);
       e.action(Action::TrackSettings);g.setting = GsSource;e.action(Action::Right);check(t.synth && !t.mangling(), "a SYNTH track is never mangled");
       e.action(Action::Down);e.action(Action::Down);check(g.setting == GsSample, "ENGINE and the recipe");
-      e.action(Action::Down);check(g.setting == GsMode, "and MODE: GRAINS or BALLSY");
+      e.action(Action::Down);check(g.setting == GsMode, "and MODE: GRAINS, BALLSY or FUGITIVE");
+      { const bool was = t.ballsy;t.ballsy = false;t.fugitive = false;t.fugitiveSeed = 0;
+        e.action(Action::Right);check(t.bouncing() && t.play() == PlayBallsy && e.noticeDetail == "BALLSY", "MODE: BALLSY");
+        e.action(Action::Right);check(t.fleeing() && !t.ballsy && t.play() == PlayFugitive && e.noticeDetail == "FUGITIVE" && t.fugitiveSeed, "then FUGITIVE (drawn)");
+        e.action(Action::Right);check(!t.fugitive && !t.ballsy && t.play() == PlayGrains, "then GRAINS again");
+        e.action(Action::Left);check(t.fleeing(), "LEFT: the other way round");
+        e.action(Action::Left);check(t.bouncing() && !t.fugitive, "to BALLSY");
+        e.action(Action::Left);check(t.play() == PlayGrains, "and back");
+        t.ballsy = was; }
       e.action(Action::Down);check(g.setting == GsSource, "the last of its tab");e.action(Action::Up);check(g.setting == GsMode, "both ways"); }
   }
   // ---- BALLSY: the box, the note FX, the SYNTH played live
@@ -808,6 +838,93 @@ int main(int argc, char **argv) {
       check(rms(out, 22050) > .01 && notes > 5 && st.ballsy[0].running, "a BALLSY track plays its SYNTH and shows its box");
       t.ballsy = false;au.submit(st, samples, inst);auto grains = run(au, 2);printf("%.3f\n", rms(grains, 44100));check(rms(grains, 44100) > .01, "back to GRAINS: the cloud again"); }
   }
+  // ---- FUGITIVE: the subject, the heads, the SYNTH played live
+  {
+    int8_t d[FugitiveSubjectMax];
+    { const int n = granolaFugitiveSubject(0, 0, 0, 2, 7, d);const int8_t want[] = {0, 2, 4, 7, 9, 11, 14};
+      check(n == 7 && std::equal(want, want + 7, d), "FUGITIVE: a triad up over two octaves, and the top"); }
+    { const int n = granolaFugitiveSubject(0, 2, 0, 2, 7, d);check(n == 12 && d[6] == 14 && d[7] == 11 && d[11] == 2, "UP-DOWN: up, then down without its ends"); }
+    { const int n = granolaFugitiveSubject(0, 4, 0, 2, 7, d);const int8_t want[] = {0, 14, 2, 11, 4, 9, 7};check(n == 7 && std::equal(want, want + 7, d), "CONVERGE: low, high, inwards"); }
+    { const int n = granolaFugitiveSubject(0, 6, 4, 1, 7, d);bool pedal = n == 6;for (int i = 0; i < n; i += 2) pedal &= d[i] == 4;check(pedal, "PEDAL: the bottom between every other, from the root V"); }
+    { const int n = granolaFugitiveSubject(2, 2, 0, 3, 7, d);check(n <= FugitiveSubjectMax && n == 30, "the longest subject fits"); }
+    { const int n = granolaFugitiveSubject(7, 0, 0, 1, 5, d);check(n == 3 && d[0] == 0 && d[1] == 4 && d[2] == 5, "a POWER chord in a pentatonic key: its degrees, of the key"); }
+    check(granolaCellParam(0, PlayFugitive) == FgHead && granolaCellParam(1, PlayFugitive) == FgDirection && granolaCellParam(9, PlayFugitive) == GLevel, "FUGITIVE's cells: HEAD, the head's, LEVEL");
+    check(granolaShifted(FgDirection, true, PlayFugitive) == FgChord && granolaShifted(FgOrnament, true, PlayFugitive) == FgGate && granolaShifted(FgEcho, true, PlayFugitive) == FgEcho
+          && granolaCellOf(FgEcho) == 8 && granolaShifted(GLevel, true, PlayFugitive) == GranolaPanCell, "SHIFT: the subject (ECHO has none, LEVEL its PAN)");
+    check(granolaParamOfDest(GdPosition, PlayFugitive) == FgGate && granolaParamOfDest(GdTone, PlayFugitive) == FgDirection && granolaDestOfParam(FgTranspose) == GdHarmony
+          && std::string(granolaDestName(GdScan, PlayFugitive)) == "RATCHET" && granolaLfoTarget(FgLoop) && !granolaLfoTarget(FgChord), "the matrix moves every head's");
+    { GranolaSound s;bool same = true;for (auto &h : s.fugHead) same &= h == s.fugHead[0];
+      check(same && s.fugSelected() == 0 && granolaFugitiveStep(s.at(FgSpeed), FugitiveSpeeds) == FugitiveUnison, "every head starts plain, in unison");
+      s.at(FgHead) = granolaFugitiveValue(2, FugitiveHeads);s.at(FgSpeed) = 1;
+      check(s.fugSelected() == 2 && s.fugHead[2][FgSpeed - FgDirection] == 1 && s.fugHead[0][FgSpeed - FgDirection] == .5f, "HEAD: the cells reach the selected head's");
+      check(granolaParamValue(FgTranspose, granolaFugitiveValue(11, FugitiveTransposes)) == "+5TH" && granolaParamValue(FgTranspose, granolaFugitiveValue(4, FugitiveTransposes)) == "-4TH"
+            && granolaParamValue(FgSpeed, 1) == "x4" && granolaParamValue(FgRate, granolaFugitiveValue(4, FugitiveRates)) == "1/16 T", "its values as music reads them"); }
+    { GranolaSound a, b;uint32_t sa = 99, sb = 99;granolaRandomizeFugitive(a, sa);granolaRandomizeFugitive(b, sb);
+      check(a.fugHead == b.fugHead && a.fugSubject == b.fugSubject && a.fugitiveSeed == b.fugitiveSeed && a.fugitiveSeed, "a draw is the same for a seed");
+      bool leader = true, heads = true;
+      for (uint32_t k = 1; k < 200; ++k) { GranolaSound z;uint32_t sz = k;granolaRandomizeFugitive(z, sz);const auto c = granolaFugitiveControls(z.fugHead, z.fugSubject);
+        leader &= c.head[0].speed == FugitiveUnison && c.head[0].transpose == 0 && c.head[0].octave == 0 && c.head[0].loop == 0;
+        heads &= c.heads >= 2 && c.heads <= 4 && c.gate >= .34f && c.gate <= .91f; }
+      check(leader, "the first head leads: the subject at its own pace");
+      check(heads && granolaFugitiveSpeed(FugitiveUnison) == 1, "two to four heads, the gate in VASCULAR's range"); }
+    FugitiveControls k;k.scaleSize = 7;{ const int8_t major[7] = {0, 2, 4, 5, 7, 9, 11};for (int i = 0; i < 7; ++i) k.scale[size_t(i)] = major[i]; }
+    k.lowest = 48;k.tempo = 120;k.playing = true;
+    { GranolaSound z;uint32_t sz = 1234;granolaRandomizeFugitive(z, sz);
+      auto q = granolaFugitiveControls(z.fugHead, z.fugSubject);q.scale = k.scale;q.scaleSize = 7;q.lowest = 48;q.tempo = 120;q.playing = true;q.seed = z.fugitiveSeed;q.heads = 4;
+      for (auto &h : q.head) { h.ratchet = .6f; h.echo = .6f; h.ornament = .6f; h.loop = .6f; }
+      Fugitive a, b;std::vector<float> o(512);
+      for (int i = 0; i < 44100 * 5 / 256; ++i) { a.render(o.data(), 256, q, nullptr);b.render(o.data(), 256, q, nullptr); }
+      check(a.notesHeard() == b.notesHeard(), "FUGITIVE: the same fugue twice");
+      uint32_t all = 0;bool inKey = true;
+      for (int n = 0; n < 128; ++n) if (a.notesHeard()[size_t(n)]) { all += a.notesHeard()[size_t(n)];const int pc = ((n - 48) % 12 + 12) % 12;inKey &= pc == 0 || pc == 2 || pc == 4 || pc == 5 || pc == 7 || pc == 9 || pc == 11; }
+      printf("FUGITIVE: %u notes in 5 s from four heads (rate %d, speeds %d %d %d %d)\n", all, q.rate, q.head[0].speed, q.head[1].speed, q.head[2].speed, q.head[3].speed);
+      check(all > 40 && inKey, "every note in the key, the ornaments' too");
+      const auto &v = a.view();bool heads = v.heads == 4 && v.count > 0;
+      for (int h = 0; h < 4; ++h) heads &= v.head[size_t(h)].at >= 0 && v.head[size_t(h)].at < v.count;
+      for (const auto &n : v.notes) heads &= n.at < -50 || (n.k >= 0 && n.k < v.count && n.head >= 0 && n.head < 4);
+      check(heads && v.running, "the picture: four heads on the subject, the notes each played"); }
+    { // one head: the others rest (and walk, silent); stopped, nothing more is played
+      Fugitive a;auto q = k;q.heads = 1;std::vector<float> o(512);
+      for (int i = 0; i < 44100 * 2 / 256; ++i) a.render(o.data(), 256, q, nullptr);
+      bool one = a.view().head[1].at < 0;for (const auto &n : a.view().notes) one &= n.at < -50 || n.head == 0;
+      check(one, "one head plays alone");
+      q.playing = false;a.render(o.data(), 256, q, nullptr);const auto heard = a.notesHeard();
+      for (int i = 0; i < 400; ++i) a.render(o.data(), 256, q, nullptr);
+      check(a.notesQueued() == 0 && a.notesHeard() == heard && !a.view().running, "stopped: silent"); }
+    { // the cycle: eight bars, then the heads meet at the top and play them again
+      Fugitive a;auto q = k;q.heads = 3;q.head[1].speed = 6;q.head[1].direction = 1;q.head[2].speed = 2;q.head[2].transpose = 4;q.head[2].ratchet = .5f;q.head[1].echo = .5f;q.seed = 7;
+      std::vector<float> o(512);const int cycle = int(std::lround(Fugitive::Total * 44100.0 * 60 / (120 * 24)));
+      int done = 0;auto to = [&](int frames) { while (done + 256 <= frames) { a.render(o.data(), 256, q, nullptr);done += 256; } };
+      to(cycle);const auto first = a.notesHeard();to(2 * cycle);auto both = a.notesHeard();
+      bool again = true;for (int n = 0; n < 128; ++n) again &= std::abs(int(both[size_t(n)]) - 2 * int(first[size_t(n)])) <= 2;
+      check(again, "every eight bars the same fugue again"); }
+    { // with the SYNTH: four heads busy with ornaments sound, under the ceiling, and ring out when stopped
+      GranolaSynth syn;granolaDrawSynthSound(syn, 3, 61);std::vector<GranolaNote> steps;int ticks = 0;float level = 0;
+      auto line = granolaRenderSynth(syn, 0, 0, steps, ticks, &level);auto inst = GranolaInstrument::make(syn, 0, level);
+      Fugitive a;auto q = k;q.heads = 4;q.rate = 3;for (int h = 0; h < 4; ++h) { q.head[size_t(h)].speed = 4 + h;q.head[size_t(h)].transpose = h * 2;q.head[size_t(h)].ratchet = .5f;q.head[size_t(h)].echo = .5f; }
+      std::vector<float> o(512);double sum = 0;float peak = 0;bool finite = true;
+      for (int i = 0; i < 44100 * 3 / 256; ++i) { std::fill(o.begin(), o.end(), 0.f);a.render(o.data(), 256, q, inst.get());for (float x : o) { sum += double(x) * x;peak = std::max(peak, std::fabs(x));finite &= std::isfinite(x); } }
+      const double r = std::sqrt(sum / (44100.0 * 3 * 2));
+      printf("FUGITIVE %s: %d notes, rms %.3f peak %.3f\n", granolaSynthEngineName(syn.engine), a.notesPlayed(), r, peak);
+      check(finite && a.notesPlayed() > 30 && r > .01 && peak < 2.9f, "the heads play the engine, under its ceiling");
+      q.playing = false;for (int i = 0; i < 44100 * 30 / 256; ++i) { std::fill(o.begin(), o.end(), 0.f);a.render(o.data(), 256, q, inst.get()); }
+      check(inst->active() == 0, "stopped, it rings out and falls quiet"); }
+    // Through GRANOLA's engine: a SYNTH track switched to FUGITIVE plays live, and reports its heads.
+    { GranolaAudio au;au.activate(true);GranolaState st;st.playAll(false);
+      auto &t = st.track[0];t.synth = true;t.fugitive = true;uint32_t fs = 12;granolaRandomizeFugitive(t, fs);granolaDrawSynthSound(t.syn, 2, 12);t.reverb = 0;t.playing = true;
+      std::vector<GranolaNote> steps;int ticks = 0;float level = 0;
+      std::array<std::shared_ptr<const GranolaSample>, GranolaTracks> samples{};samples[0] = granolaRenderSynth(t.syn, st.root, st.scale, steps, ticks, &level);
+      std::array<std::shared_ptr<GranolaInstrument>, GranolaTracks> inst{};inst[0] = GranolaInstrument::make(t.syn, st.root, level);
+      t.mod[GdTone][0] = 60;t.lfo[0] = {GLfoSine, 1.f, 0};   // an LFO walking every head's DIRECTION
+      au.submit(st, samples, inst);
+      auto out = run(au, 3);
+      au.report(st);
+      int notes = 0;for (const auto &n : st.fugitive[0].notes) notes += n.at > 0;
+      printf("FUGITIVE track rms %.3f\n", rms(out, 22050));
+      check(rms(out, 22050) > .01 && notes > 5 && st.fugitive[0].running && st.fugitive[0].count > 1, "a FUGITIVE track plays its SYNTH and shows its heads");
+      check(std::fabs(st.live[0][FgDirection] - t.at(FgDirection)) > 1e-4f || std::fabs(st.live[0][FgGate] - t.at(FgGate)) < 1e-6f, "the matrix moves its heads (the picture: the selected one's)");
+      t.fugitive = false;au.submit(st, samples, inst);auto grains = run(au, 2);check(rms(grains, 44100) > .01, "back to GRAINS: the cloud again"); }
+  }
   // ---- LILLIPUT: the no-input mixer, eight channels in one track
   {
     { lil_patch_t a, b;lil_draw(&a, 4711, -1);lil_draw(&b, 4711, -1);check(!std::memcmp(&a, &b, sizeof a), "LILLIPUT: a draw is the same for a seed");
@@ -849,7 +966,9 @@ int main(int argc, char **argv) {
       printf("LILLIPUT track rms %.3f, a SYNTH track's %.3f\n", level, synth);
       check(level > .02 && alive > 0 && meters > 0 && st.lil[0].out > 0, "a LILLIPUT track sounds and shows its channels");
       check(level < synth * 2.5 && level > synth / 4, "about as loud as a SYNTH track");
-      t.playing = false;au.submit(st, {}, {});auto after = run(au, 1);check(rms(after, 22050) < 1e-4, "STOP silences it");
+      { t.playing = false;au.submit(st, {}, {});run(au, 25);auto late = run(au, 1);
+        check(rms(late) < 1e-5, "STOP: its send effects ring out, then it is silent");
+        t.playing = true;au.submit(st, {}, {});check(rms(run(au, 2), 44100) > .01, "and PLAY wakes it as it was"); }
       // the MOD MATRIX's first nine move every channel
       t.playing = true;t.lfo[0] = {GLfoSquare, 1, 0};t.mod[GdPosition + LIL_MAC_GAIN][0] = 100;au.submit(st, {}, {});run(au, .6);au.report(st);
       check(st.lil[0].now[0].gain != t.lil.ch[0].gain || st.lil[0].now[1].gain != t.lil.ch[1].gain, "an LFO on GAIN moves the channels' GAIN");
@@ -877,7 +996,307 @@ int main(int argc, char **argv) {
       check(std::memcmp(&t.lil.ch[3], &mine, sizeof mine) && !std::memcmp(&t.lil.ch[2], &others, sizeof others), "X held: the channel alone drawn anew");
       const uint32_t was = t.lilSeed;e.action(Action::ShiftDown);e.action(Action::RandomizeColumn);e.action(Action::ShiftUp);
       check(t.lilSeed != was, "SHIFT + X held: a whole patch");
-      e.action(Action::TrackSettings);g.setting = GsSource;e.action(Action::Right);check(!t.lilliput && !t.synth && t.lilSeed, "on to SAMPLE: LILLIPUT kept for later"); }
+      e.action(Action::TrackSettings);g.setting = GsSource;for (int i = 0; i < 3; ++i) e.action(Action::Right);check(!t.lilliput && !t.synth && !t.weasel && !t.holos && t.lilSeed, "on (past WEASEL and HOLOS) to SAMPLE: LILLIPUT kept for later"); }
+  }
+  // ---- WEASEL: the West Coast voice, eight modules and a pin matrix in one track
+  {
+    { wsl_patch_t a, b;wsl_draw(&a, 4711, -1);wsl_draw(&b, 4711, -1);check(!std::memcmp(&a, &b, sizeof a), "WEASEL: a draw is the same for a seed");
+      wsl_draw_module(&a, WSL_GATES, 9);wsl_draw_module(&b, WSL_GATES, 9);check(!std::memcmp(&a, &b, sizeof a), "and a module's");
+      wsl_draw_pins(&a, 5);wsl_draw_pins(&b, 5);check(!std::memcmp(&a, &b, sizeof a), "and the pins'");
+      wsl_patch_t c = a;c.v[WP_PITCH] = 999;c.v[WP_TAPE] = -4;c.pin[2][3] = 120;wsl_check(&c);
+      check(c.v[WP_PITCH] == wsl_param_max(WP_PITCH) && c.v[WP_TAPE] == 0 && c.pin[2][3] == 100, "a damaged patch is brought into range"); }
+    std::vector<uint8_t> mem(wsl_size());auto *W = reinterpret_cast<wsl_t *>(mem.data());
+    std::vector<int16_t> tape(size_t(44100 * 6 * 2));
+    for (size_t i = 0; i < tape.size() / 2; ++i) tape[i * 2] = tape[i * 2 + 1] = int16_t(8000 * std::sin(double(i) * .05) * std::sin(double(i) * .0003));
+    check(wsl_families() >= 30, "WEASEL: thirty recipes and more");
+    double lo = 9, hi = 0;
+    for (int f = 0; f < wsl_families(); ++f)
+      for (int withTape = 0; withTape < 2; ++withTape) {   // (each with a sample on its TAPE and without)
+        wsl_patch_t p;check(wsl_draw(&p, 1000 + uint32_t(f), f) == f && p.family == f, "a recipe draws its own family");
+        wsl_init(W, 3);wsl_ctx_t c{};c.root = 2;c.scale = 0xad5;c.trim = 1;
+        if (withTape) { c.tape = tape.data();c.tape_frames = 44100 * 6; }
+        std::vector<float> o(512);double sum = 0;long n = 0;float peak = 0;bool finite = true;
+        for (int i = 0; i < 44100 * 5 / 256; ++i) {
+          wsl_render(W, &p, &c, o.data(), 256);
+          if (i > 44100 * 2 / 256) for (float x : o) { finite &= std::isfinite(x);sum += double(x) * x;++n;peak = std::max(peak, std::fabs(x)); }
+        }
+        const double r = std::sqrt(sum / double(n));lo = std::min(lo, r);hi = std::max(hi, r);
+        check(finite && (r > .01 || peak > .05) && peak <= 1.f, wsl_family_name(f));
+      }
+    printf("WEASEL recipes: rms %.3f .. %.3f\n", lo, hi);
+    { // STOP: the voice and the reels let go at once; the space (the resonator) rings on
+      auto tail = [&](int reson) {
+        wsl_patch_t p;wsl_draw(&p, 31, 2);p.v[WP_RESON] = reson;p.v[WP_RDECAY] = WSL_PMAX;p.v[WP_SMEAR] = 0;p.v[WP_G1OPEN] = WSL_PMAX;p.v[WP_LEVEL] = WSL_PMAX;
+        wsl_init(W, 4);wsl_ctx_t c{};c.scale = 0xad5;c.trim = 1;std::vector<float> o(512);
+        for (int i = 0; i < 44100 * 2 / 256; ++i) wsl_render(W, &p, &c, o.data(), 256);
+        c.stopped = 1;double s = 0;long n = 0;
+        for (int i = 0; i < 44100 / 256; ++i) { wsl_render(W, &p, &c, o.data(), 256); if (i > 44100 / 5 / 256) for (float x : o) { s += double(x) * x; ++n; } }
+        return std::sqrt(s / double(n));
+      };
+      const double dry = tail(0), wet = tail(WSL_PMAX);
+      printf("WEASEL stopped: %.5f dry, %.5f with its resonator\n", dry, wet);
+      check(dry < 1e-4 && wet > 20 * std::max(dry, 1e-5), "WEASEL stopped: the voice lets go, its space rings on"); }
+    { wsl_patch_t p;wsl_draw(&p, 77, 3);std::vector<uint8_t> m2(wsl_size());auto *W2 = reinterpret_cast<wsl_t *>(m2.data());
+      wsl_init(W, 1);wsl_init(W2, 1);wsl_ctx_t c{};c.scale = 0xad5;c.trim = 1;std::vector<float> a(44100 * 2), b(44100 * 2);
+      for (int at = 0; at < 44100; at += 256) wsl_render(W, &p, &c, a.data() + at * 2, std::min(256, 44100 - at));
+      for (int at = 0, k = 0; at < 44100; ++k) { const int n = std::min(1 + (k * 37) % 255, 44100 - at);wsl_render(W2, &p, &c, b.data() + at * 2, n);at += n; }
+      double d = 0;for (size_t i = 0; i < a.size(); ++i) d = std::max(d, double(std::fabs(a[i] - b[i])));
+      check(d < 1e-6, "WEASEL: any block size plays the same"); }
+    // Through GRANOLA: a WEASEL track sounds, reports its modules, and stops; its REELS read the track's sample
+    { GranolaAudio au;au.activate(true);GranolaState st;st.playAll(false);
+      auto &t = st.track[0];t.weasel = true;granolaWslDraw(t, 21, 0);t.reverb = 0;t.playing = true;
+      au.submit(st, {}, {});
+      auto out = run(au, 5);au.report(st);
+      float act = 0;for (float x : st.wsl[0].module) act += x;
+      const double level = rms(out, 44100 * 4);
+      printf("WEASEL track rms %.3f\n", level);
+      check(level > .01 && act > 0 && st.wsl[0].out > 0, "a WEASEL track sounds and shows its modules");
+      t.playing = false;au.submit(st, {}, {});run(au, 25);auto after = run(au, 1);check(rms(after) < 1e-5, "STOP: its space rings out, then it is silent");
+      au.report(st);float rest = 0;for (float x : st.wsl[0].module) rest += x;check(rest == 0, "stopped, its modules shown at rest");
+      check(std::string(granolaDestName(GdPosition, PlayWeasel)) == "TIMBRE" && std::string(granolaDestName(GdTone, PlayWeasel)) == "SMEAR", "the matrix names WEASEL's macros");
+      check(granolaParamOfDest(GdPosition, PlayWeasel) == -1 && granolaWslDestOfParam(WP_G1OPEN) == GdPosition + 4, "a macro is no cloud parameter; OPEN 1 is the fifth"); }
+    { // the TAPE: a SAMPLE reel reads the track's sample (silent without it), a SELF reel its own recording
+      auto reel = [&](bool withSample) {
+        GranolaAudio au;au.activate(true);GranolaState st;st.playAll(false);
+        auto &t = st.track[0];t.weasel = true;granolaWslDraw(t, 5, 14);t.reverb = 0;t.playing = true;
+        auto &v = t.wsl.v;v[WP_LEVEL] = 0;v[WP_NLEVEL] = 0;v[WP_BALANCE] = 0;v[WP_G1OPEN] = 0;v[WP_TAPE] = WT_SAMPLE;v[WP_RLEVEL] = 900;v[WP_RESON] = 0;v[WP_SMEAR] = 0;
+        std::memset(t.wsl.pin, 0, sizeof t.wsl.pin);
+        std::array<std::shared_ptr<const GranolaSample>, GranolaTracks> samples{};
+        if (withSample) samples[0] = granolaFromFrames(tone(3, {220, 330}, .6), 44100, "T");
+        au.submit(st, samples, {});return rms(run(au, 3), 44100);
+      };
+      const double with = reel(true), without = reel(false);
+      printf("WEASEL's reels: %.3f with a sample, %.4f without\n", with, without);
+      check(with > .02 && without < .002, "a SAMPLE reel reads the track's sample"); }
+    // The controls
+    { Editor e;e.openGranola();auto &g = *e.granola;auto &t = g.track[0];
+      e.action(Action::TrackSettings);g.setting = GsSource;for (int i = 0; i < 3; ++i) e.action(Action::Right);
+      check(t.weasel && !t.lilliput && !t.synth && t.wslSeed && t.play() == PlayWeasel && t.name == wsl_family_name(t.wsl.family), "SOURCE: SAMPLE, SYNTH, LILLIPUT, WEASEL (drawn)");
+      check(std::fabs(t.reverb - t.wsl.space / 1000.f) < 1e-5f, "the recipe's SPACE is its REVERB send");
+      std::array<int, GranolaSettings> rows{};const int n = granolaSettingRows(t, rows);
+      auto has = [&](int r) { return std::find(rows.begin(), rows.begin() + n, r) != rows.begin() + n; };
+      check(has(GsTape) && has(GsTune) && !has(GsMode) && !has(GsRing) && !has(GsMinLoop), "its settings: TAPE and TUNE, no MODE, RING or MIN LOOP");
+      e.action(Action::Down);check(g.setting == GsSample, "then its RECIPE");
+      const int fam = t.wsl.family;const uint32_t trim = t.wslTrim;e.action(Action::Right);
+      check(t.wsl.family == (fam + 1) % wsl_families() && t.wslTrim != trim, "RIGHT: a patch of the next recipe, played into anew");
+      e.action(Action::Left);check(t.wsl.family == fam, "LEFT: back");
+      e.action(Action::Down);check(g.setting == GsTape, "then TAPE");
+      e.action(Action::Enter);check(e.page == Page::GranolaPicker, "TAPE opens the picker");
+      e.action(Action::Cancel);check(e.page == Page::GranolaSettings, "BACK returns");
+      e.action(Action::TrackSettings);check(e.page == Page::GranolaTrack, "B: back to the track");
+      e.action(Action::ShiftDown);e.action(Action::Down);e.action(Action::Right);e.action(Action::Right);e.action(Action::ShiftUp);
+      check(g.wslModule[0] == WSL_SEQUENCER, "SHIFT + DOWN, RIGHT, RIGHT: the SEQUENCER");
+      e.action(Action::ShiftDown);for (int i = 0; i < 5; ++i) e.action(Action::Right);e.action(Action::Up);e.action(Action::ShiftUp);
+      check(g.wslModule[0] == WSL_REELS, "the ends hold; UP: the top row");
+      g.wslCell[WSL_REELS] = 1;t.wsl.v[WP_SPEED] = 500;e.action(Action::Right);
+      check(t.wsl.v[WP_SPEED] > 500 && g.shown == GranolaWslShown && e.notice == "SPEED", "RIGHT moves SPEED, its popup shows it");
+      e.action(Action::Up);e.action(Action::Up);check(g.wslCell[WSL_REELS] == 8, "UP past TAPE: round to LEVEL");
+      t.wsl.v[WP_HEADS] = 0;g.wslCell[WSL_REELS] = 5;e.action(Action::Left);check(t.wsl.v[WP_HEADS] == 0, "a choice holds at its end");
+      e.action(Action::Right);check(t.wsl.v[WP_HEADS] == 1 && e.noticeDetail == "2 HEADS", "and steps one at a time");
+      { const auto before = t.wsl;const uint32_t tr = t.wslTrim;e.action(Action::RandomizeColumn);
+        bool reels = false;for (int k = WP_TAPE; k <= WP_RLEVEL; ++k) reels |= t.wsl.v[k] != before.v[k];
+        check(reels && t.wsl.v[WP_PITCH] == before.v[WP_PITCH] && t.wsl.v[WP_FOLDER] == before.v[WP_FOLDER] && t.wsl.v[WP_S3] == before.v[WP_S3] && t.wslTrim != tr, "X held: the module alone drawn anew"); }
+      e.action(Action::Enter);check(g.wslPatch && g.wslSrc == WS_FOLLOW, "ENTER: the PATCH, on the module's source (FOLLOW)");
+      g.wslDst = WD_PITCH;t.wsl.pin[WS_FOLLOW][WD_PITCH] = 0;e.action(Action::Right);
+      check(t.wsl.pin[WS_FOLLOW][WD_PITCH] == 5 && g.shown == GranolaWslShown && e.noticeDetail == "+5", "RIGHT: the pin's amount");
+      e.action(Action::Left);check(t.wsl.pin[WS_FOLLOW][WD_PITCH] == 0 && e.noticeDetail == "OFF", "LEFT: out again");
+      e.action(Action::ShiftDown);e.action(Action::Right);e.action(Action::ShiftUp);check(g.wslSrc == WS_PRINCIPAL, "SHIFT + RIGHT: the next source");
+      e.action(Action::Up);check(g.wslDst == WD_RATE, "UP: round the destinations");
+      { std::array<std::array<int8_t, WSL_NDST>, WSL_NSRC> before{};std::memcpy(&before, t.wsl.pin, sizeof t.wsl.pin);const auto v0 = t.wsl.v[WP_PITCH];
+        e.action(Action::RandomizeColumn);check(std::memcmp(&before, t.wsl.pin, sizeof t.wsl.pin) && t.wsl.v[WP_PITCH] == v0, "X held in the PATCH: the pins drawn anew"); }
+      e.action(Action::Back);check(!g.wslPatch && e.page == Page::GranolaTrack, "BACK closes the PATCH");
+      e.action(Action::Enter);e.action(Action::Enter);check(!g.wslPatch, "and ENTER");
+      const uint32_t was = t.wslSeed;e.action(Action::ShiftDown);e.action(Action::RandomizeColumn);e.action(Action::ShiftUp);
+      check(t.wslSeed != was, "SHIFT + X held: a whole patch");
+      e.action(Action::TrackSettings);g.setting = GsSource;e.action(Action::Right);e.action(Action::Right);check(!t.weasel && !t.synth && !t.lilliput && !t.holos && t.wslSeed, "on (past HOLOS) to SAMPLE: WEASEL kept for later");
+      e.action(Action::Left);e.action(Action::Left);check(t.weasel && t.name == wsl_family_name(t.wsl.family), "and back to it, as it was"); }
+  }
+  // ---- HOLOS: a whole synthesizer drawn from every engine's pieces, as a two-row rack
+  {
+    { HolosPatch a, b;holosDraw(a, 4711, -1);holosDraw(b, 4711, -1);check(holEq(a, b), "HOLOS: a draw is the same for a seed");
+      holosDrawValues(a, HuStageA, 9);holosDrawValues(b, HuStageA, 9);check(holEq(a, b), "and a module's values");
+      holosSwap(a, HuVoice, 3);holosSwap(b, HuVoice, 3);check(holEq(a, b), "and a swap");
+      HolosPatch c = a;c.unit[HuVca].v[0] = 4000;c.unit[HuSeq].v[1] = -9;holosCheck(c);
+      check(c.unit[HuVca].v[0] <= HolosPMax && c.unit[HuSeq].v[1] >= 0, "a damaged patch is brought into range"); }
+    check(holosRecipes() >= 30, "HOLOS: thirty recipes and more");
+    double lo = 9, hi = 0;double cpuMax = 0;int worst = 0;size_t bytesMax = 0;
+    std::array<int, HolosLayouts> layouts{};std::array<int, HolosKinds> kinds{};
+    for (int r = 0; r < holosRecipes(); ++r)
+      for (int k = 0; k < 3; ++k) {
+        HolosPatch p;holosDraw(p, 1000 + uint32_t(r * 7 + k), r);
+        check(p.recipe == r, "a recipe draws its own");
+        ++layouts[size_t(p.layout)];for (const auto &m : p.unit) ++kinds[size_t(m.kind)];
+        auto rack = HolosRack::make(p, 2, 0, 1);bytesMax = std::max(bytesMax, rack->bytes());
+        HolosCtx c;c.root = 2;c.running = true;c.trim = 1;
+        std::vector<float> o(512);double sum = 0;long n = 0;float peak = 0;bool finite = true;
+        const auto t0 = std::chrono::steady_clock::now();
+        for (int i = 0; i < 44100 * 5 / 256; ++i) {
+          rack->render(p, c, o.data(), 256);
+          if (i > 44100 * 2 / 256) for (float x : o) { finite &= std::isfinite(x);sum += double(x) * x;++n;peak = std::max(peak, std::fabs(x)); }
+        }
+        const double cpu = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count() / 5;
+        if (cpu > cpuMax) { cpuMax = cpu;worst = r; }
+        const double rr = std::sqrt(sum / double(n));lo = std::min(lo, rr);hi = std::max(hi, rr);
+        check(finite && (rr > .01 || peak > .05) && peak <= 1.f, (std::string(holosRecipeName(r)) + " " + std::to_string(k)).c_str());
+      }
+    printf("HOLOS recipes: rms %.3f .. %.3f; worst cpu %.2f%% (%s); %zu kB at most\n", lo, hi, cpuMax * 100, holosRecipeName(worst), bytesMax / 1024);
+    for (int l = 0; l < HolosLayouts; ++l) check(layouts[size_t(l)] > 0, "every layout is drawn");
+    { int voices = 0, stages = 0, mods = 0;
+      for (int k = HkComplex; k <= HkEngine; ++k) voices += kinds[size_t(k)] > 0;
+      for (int k = HkLpg; k <= HkNative; ++k) stages += kinds[size_t(k)] > 0;
+      for (int k = HkLfo; k <= HkBounce; ++k) mods += kinds[size_t(k)] > 0;
+      check(voices == 8 && stages == 11 && mods == 6, "every voice, processor and modulator is drawn"); }
+    { HolosPatch p;holosDraw(p, 77, 3);auto ra = HolosRack::make(p, 0, 0, 1), rb = HolosRack::make(p, 0, 0, 2);
+      HolosCtx c;c.running = true;c.trim = 1;std::vector<float> a(44100 * 2), b(44100 * 2);
+      for (int at = 0; at < 44100 - 32; at += 256) ra->render(p, c, a.data() + at * 2, std::min(256, (44100 - at) / 32 * 32));
+      for (int at = 0, k = 0; at < 44100 - 32; ++k) { const int n = std::min(32 * (1 + (k * 5) % 8), (44100 - at) / 32 * 32);rb->render(p, c, b.data() + at * 2, n);at += n; }
+      double d = 0;for (size_t i = 0; i < 44000 * 2; ++i) d = std::max(d, double(std::fabs(a[i] - b[i])));
+      check(d < 1e-5, "HOLOS: any block size plays the same"); }
+    { HolosPatch p;holosDraw(p, 5, 0);HolosPatch q = p;q.unit[HuVca].v[0] = int16_t(q.unit[HuVca].v[0] ^ 1);
+      check(holosSameStructure(p, q), "a value is no structure");
+      q.layout = int16_t((q.layout + 1) % HolosLayouts);check(!holosSameStructure(p, q), "a layout is"); }
+    { // an LFO through the MOD MATRIX turns its macro's knob for all to see (an offset of .3: a route of 60 at its peak)
+      HolosPatch p;holosDraw(p, 31, 13);int m = 0;while (m < HolosMacros && p.macro[size_t(m)].unit < 0) ++m;
+      check(m < HolosMacros, "(a macro routed)");
+      const auto rt = p.macro[size_t(m)];
+      auto knobAt = [&](float off) { auto rack = HolosRack::make(p, 0, 0, 1);HolosCtx c;c.running = true;c.macro[size_t(m)] = off;std::vector<float> o(512);rack->render(p, c, o.data(), 256);return rack->view().knob[size_t(rt.unit)][size_t(rt.param)]; };
+      const float lo = knobAt(-.3f), mid = knobAt(0), hi = knobAt(.3f);
+      check(std::fabs(hi - lo) > .2f || (mid < .05f || mid > .95f), "a macro's knob turns a fifth of its travel and more"); }
+    // Through GRANOLA: a HOLOS track sounds, shows its modules, and stops
+    { GranolaAudio au;au.activate(true);GranolaState st;st.playAll(false);
+      auto &t = st.track[0];t.holos = true;granolaHolDraw(t, 21, 0);t.reverb = 0;t.playing = true;
+      std::array<std::shared_ptr<HolosRack>, GranolaTracks> racks{};racks[0] = HolosRack::make(t.hol, st.root, st.scale, 1);
+      au.submit(st, {}, {}, racks);
+      auto out = run(au, 5);au.report(st);
+      float act = 0;for (float x : st.hol[0].act) act += x;
+      const double level = rms(out, 44100 * 4);
+      printf("HOLOS track rms %.3f\n", level);
+      check(level > .01 && act > 0 && st.hol[0].serial == 1, "a HOLOS track sounds and shows its modules");
+      t.playing = false;au.submit(st, {}, {}, racks);run(au, 25);auto after = run(au, 1);check(rms(after) < 1e-5, "STOP: its tails ring out, then it is silent");
+      check(std::string(granolaDestName(GdPosition, PlayHolos)) == "MACRO 1" && granolaParamOfDest(GdPosition, PlayHolos) == -1, "the matrix names HOLOS's macros"); }
+    // The controls
+    { Editor e;e.openGranola();auto &g = *e.granola;auto &t = g.track[0];
+      e.action(Action::TrackSettings);g.setting = GsSource;for (int i = 0; i < 4; ++i) e.action(Action::Right);
+      check(t.holos && !t.weasel && !t.lilliput && !t.synth && t.holSeed && t.play() == PlayHolos && t.name == holosRecipeName(t.hol.recipe), "SOURCE: SAMPLE, SYNTH, LILLIPUT, WEASEL, HOLOS (drawn)");
+      check(std::fabs(t.reverb - t.hol.space / 1000.f) < 1e-5f, "the recipe's space is its REVERB send");
+      e.action(Action::Down);check(g.setting == GsSample, "then its RECIPE");
+      const int rec = t.hol.recipe;const uint64_t build = t.holBuild;e.action(Action::Right);
+      check(t.hol.recipe == (rec + 1) % holosRecipes() && t.holBuild != build, "RIGHT: a synthesizer of the next recipe, built anew");
+      e.action(Action::Left);check(t.hol.recipe == rec, "LEFT: back");
+      e.action(Action::TrackSettings);check(e.page == Page::GranolaTrack, "B: back to the track");
+      int list[16];const int top = granolaHolosRowUnits(t.hol, 0, list);
+      check(g.holRow[0] == 0 && g.holPanel[0] == HuSeq, "the rack opens on the SEQ");
+      e.action(Action::ShiftDown);e.action(Action::Right);e.action(Action::ShiftUp);check(g.holPanel[0] == list[1], "SHIFT + RIGHT: the next module");
+      e.action(Action::ShiftDown);for (int i = 0; i < 12; ++i) e.action(Action::Right);e.action(Action::ShiftUp);check(g.holPanel[0] == list[top - 1] && g.holPanel[0] == HuOut, "the row's end holds: OUT");
+      e.action(Action::ShiftDown);e.action(Action::Down);e.action(Action::ShiftUp);
+      check(g.holRow[0] == 1 && g.holPanel[0] == HolosPanelScope, "SHIFT + DOWN: the control row, the SCOPE beneath OUT");
+      e.action(Action::ShiftDown);e.action(Action::Left);e.action(Action::ShiftUp);check(g.holPanel[0] == HolosPanelMacros, "the MACROS beside it");
+      { const auto before = t.hol.macro;e.action(Action::RandomizeColumn);check(std::memcmp(&before, &t.hol.macro, sizeof before) != 0, "X held on MACROS: drawn anew"); }
+      e.action(Action::ShiftDown);for (int i = 0; i < 12; ++i) e.action(Action::Left);e.action(Action::ShiftUp);
+      check(g.holPanel[0] == HuMod1, "the first modulator");
+      { auto &m = t.hol.unit[HuMod1];int kn[16];const int n = holosShown(m, kn);
+        check(n >= 2 && kn[n - 1] == HolosTargetParam, "a modulator's last knob is its TARGET");
+        g.holCell[0][HuMod1] = uint8_t(n - 1);const int was = m.v[HolosTargetParam];e.action(Action::Right);
+        check(m.v[HolosTargetParam] != was && g.shown == GranolaHolosShown && e.noticeDetail == holosTargetText(t.hol, m.v[HolosTargetParam]), "RIGHT on TARGET: the lead to another knob"); }
+      e.action(Action::ShiftDown);e.action(Action::Up);e.action(Action::ShiftUp);check(g.holRow[0] == 0 && g.holPanel[0] == HuSeq, "SHIFT + UP: back to the sound row");
+      e.action(Action::ShiftDown);e.action(Action::Right);e.action(Action::ShiftUp);
+      { const int u = g.holPanel[0];auto &m = t.hol.unit[size_t(u)];int kn[16];holosShown(m, kn);
+        g.holCell[0][size_t(u)] = 0;e.action(Action::Down);check(g.holCell[0][size_t(u)] == 1, "DOWN: the next knob");
+        e.action(Action::Up);const int p = kn[0];
+        m.v[size_t(p)] = 500;const int steps = holosParamSteps(m, p);if (steps) m.v[size_t(p)] = 0;
+        const int v0 = m.v[size_t(p)];e.action(Action::Right);
+        check(m.v[size_t(p)] > v0 && e.notice == holosParamName(m, p) && g.shown == GranolaHolosShown, "RIGHT turns the knob, its popup shows it");
+        const auto other = t.hol.unit[HuOut];const auto kind = m.kind;const auto before = m.v;e.action(Action::RandomizeColumn);
+        check(m.kind == kind && before != m.v && other.v == t.hol.unit[HuOut].v && other.kind == t.hol.unit[HuOut].kind, "X held: the module's values alone drawn anew");
+        const uint64_t b0 = t.holBuild;e.action(Action::Enter);check(t.holBuild != b0 && holosKindRole(t.hol.unit[size_t(u)].kind) == holosKindRole(kind), "ENTER: another module of its kind"); }
+      const uint32_t was = t.holSeed;e.action(Action::ShiftDown);e.action(Action::RandomizeColumn);e.action(Action::ShiftUp);
+      check(t.holSeed != was, "SHIFT + X held: a whole new synthesizer");
+      e.action(Action::TrackSettings);g.setting = GsSource;e.action(Action::Right);check(!t.holos && !t.weasel && t.holSeed, "on to SAMPLE: HOLOS kept for later");
+      e.action(Action::Left);check(t.holos && t.name == holosRecipeName(t.hol.recipe), "and back to it, as it was"); }
+  }
+  // ---- FUNC + X held: a variation inside the recipe, on every kind of track
+  {
+    { float lo = 1, hi = 0;int subtle = 0, sharp = 0;
+      for (uint32_t k = 1; k <= 2000; ++k) { const float a = granolaVariationAmount(k * 2654435761u);lo = std::min(lo, a);hi = std::max(hi, a);subtle += a < .33f;sharp += a >= .66f; }
+      check(lo >= .1f && hi <= 1.f && subtle > 600 && sharp > 150 && subtle > sharp, "a variation is mostly subtle, sometimes sharp");
+}
+    // HOLOS: in its recipe, the same for a seed, nothing at nought, and every variation plays
+    { HolosPatch a;holosDraw(a, 99, 7);HolosPatch b = a, c = a;holosVary(b, 5, .5f);holosVary(c, 5, .5f);
+      check(holEq(b, c) && b.recipe == 7 && !holEq(a, b), "HOLOS: a variation keeps the recipe, the same for a seed");
+      HolosPatch z = a;holosVary(z, 6, 0);check(holEq(z, a), "nought: the same patch");
+      int shapes = 0;for (uint32_t k = 0; k < 40; ++k) { HolosPatch v = a;holosVary(v, 100 + k, 1);shapes += !holosSameStructure(a, v); }
+      check(shapes > 5, "sharp ones change its shape now and then");
+      double lo = 9;
+      for (int r = 0; r < holosRecipes(); ++r)
+        for (float amt : {.2f, .9f}) {
+          HolosPatch p;holosDraw(p, 300 + uint32_t(r), r);holosVary(p, 77 + uint32_t(r), amt);check(p.recipe == r, "HOLOS: varied in its recipe");
+          auto rack = HolosRack::make(p, 0, 0, 1);HolosCtx cx;cx.running = true;cx.trim = 1;std::vector<float> o(512);double sum = 0;long n = 0;float peak = 0;bool fin = true;
+          for (int i = 0; i < 44100 * 4 / 256; ++i) { rack->render(p, cx, o.data(), 256); if (i > 44100 * 2 / 256) for (float x : o) { fin &= std::isfinite(x);sum += double(x) * x;++n;peak = std::max(peak, std::fabs(x)); } }
+          const double rr = std::sqrt(sum / double(n));lo = std::min(lo, rr);
+          check(fin && (rr > .01 || peak > .05) && peak <= 1.f, (std::string("HOLOS varied: ") + holosRecipeName(r)).c_str());
+        }
+      printf("HOLOS variations: rms at least %.3f\n", lo); }
+    // WEASEL: likewise
+    { wsl_patch_t a;wsl_draw(&a, 4711, 9);wsl_patch_t b = a, c = a;wsl_vary(&b, 5, 500);wsl_vary(&c, 5, 500);
+      check(!std::memcmp(&b, &c, sizeof b) && b.family == 9 && std::memcmp(&a, &b, sizeof a), "WEASEL: a variation keeps the recipe, the same for a seed");
+      std::vector<uint8_t> mem(wsl_size());auto *W = reinterpret_cast<wsl_t *>(mem.data());
+      std::vector<int16_t> tape(size_t(44100 * 6 * 2));
+      for (size_t i = 0; i < tape.size() / 2; ++i) tape[i * 2] = tape[i * 2 + 1] = int16_t(8000 * std::sin(double(i) * .05) * std::sin(double(i) * .0003));
+      for (int f = 0; f < wsl_families(); ++f)
+        for (int amt : {200, 900}) {
+          wsl_patch_t p;wsl_draw(&p, 500 + uint32_t(f), f);wsl_vary(&p, 31 + uint32_t(f), amt);check(p.family == f, "WEASEL: varied in its recipe");
+          wsl_init(W, 3);wsl_ctx_t cx{};cx.root = 2;cx.scale = 0xad5;cx.trim = 1;cx.tape = tape.data();cx.tape_frames = int(tape.size() / 2);
+          std::vector<float> o(512);double sum = 0;long n = 0;float peak = 0;bool fin = true;
+          for (int i = 0; i < 44100 * 7 / 256; ++i) { wsl_render(W, &p, &cx, o.data(), 256); if (i > 44100 / 256) for (float x : o) { fin &= std::isfinite(x);sum += double(x) * x;++n;peak = std::max(peak, std::fabs(x)); } }
+          check(fin && (std::sqrt(sum / double(n)) > .01 || peak > .05) && peak <= 1.f, (std::string("WEASEL varied: ") + wsl_family_name(f)).c_str());
+        } }
+    // LILLIPUT: likewise
+    { lil_patch_t a;lil_draw(&a, 4711, 4);lil_patch_t b = a, c = a;lil_vary(&b, 5, 500);lil_vary(&c, 5, 500);
+      check(!std::memcmp(&b, &c, sizeof b) && b.family == 4 && std::memcmp(&a, &b, sizeof a), "LILLIPUT: a variation keeps the recipe, the same for a seed");
+      std::vector<uint8_t> mem(lil_size());auto *L = reinterpret_cast<lil_t *>(mem.data());
+      for (int f = 0; f < lil_families(); ++f)
+        for (int amt : {200, 900}) {
+          lil_patch_t p;lil_draw(&p, 600 + uint32_t(f), f);lil_vary(&p, 41 + uint32_t(f), amt);check(p.family == f, "LILLIPUT: varied in its recipe");
+          lil_init(L, 3);std::vector<float> o(512);double sum = 0;int n = 0;float peak = 0;bool fin = true;
+          for (int i = 0; i < 44100 * 5 / 256; ++i) { lil_render(L, &p, nullptr, 1, o.data(), 256); if (i > 44100 * 4 / 256) for (float x : o) { fin &= std::isfinite(x);sum += double(x) * x;++n;peak = std::max(peak, std::fabs(x)); } }
+          check(fin && std::sqrt(sum / n) > .03 && peak < 1.f, (std::string("LILLIPUT varied: ") + lil_family_name(f)).c_str());
+        } }
+    // SYNTH: the recipe kept, the line and sound moved; a cloud and a mangle moved part of the way
+    { GranolaSynth s;s.engine = GeHybrid;granolaDrawSynthSound(s, 5, 11);granolaDrawSynthLine(s, 12);
+      GranolaSynth v = s, w = s;granolaVarySynth(v, 9, .4f);granolaVarySynth(w, 9, .4f);
+      check(v == w && v.recipe == 5 && v.engine == GeHybrid && v != s, "SYNTH: a variation keeps the recipe, the same for a seed");
+      for (int e = 0; e < GranolaSynthEngines; ++e) {
+        GranolaSynth x;x.engine = e;granolaDrawSynthSound(x, 1, 21);granolaDrawSynthLine(x, 22);GranolaSynth y = x;granolaVarySynth(y, 3, .15f);
+        check(y.recipe == x.recipe && y.engine == e && y != x, "every engine varies, even subtly");
+      }
+      GranolaSound c;uint32_t sd = 5;granolaRandomize(c, sd);const auto before = c.value;uint32_t s2 = 8;granolaVaryCloud(c, s2, .3f);
+      float moved = 0;for (size_t k = 0; k < before.size(); ++k) moved = std::max(moved, std::fabs(c.value[k] - before[k]));
+      check(moved > 0 && moved < .5f && c.value[GLevel] == before[GLevel], "a cloud moved a part of the way, its LEVEL kept");
+      GranolaSound m;uint32_t s3 = 6;granolaRandomizeMangler(m, s3);const auto mb = m.mangle;uint32_t s4 = 7;granolaVaryMangler(m, s4, .3f);
+      check(m.mangle != mb, "and a mangle"); }
+    // The gesture: FUNC held, X held
+    { Editor e;e.openGranola();auto &g = *e.granola;auto &t = g.track[0];
+      auto func = [&] { e.action(Action::Shift2Down);e.action(Action::RandomizeColumn);e.action(Action::Shift2Up); };
+      e.action(Action::TrackSettings);g.setting = GsSource;for (int i = 0; i < 4; ++i) e.action(Action::Right);e.action(Action::TrackSettings);
+      check(t.holos, "(a HOLOS track)");
+      { const HolosPatch was = t.hol;const uint32_t seed = t.holSeed, trim = t.holTrim;func();
+        check(t.hol.recipe == was.recipe && !holEq(was, t.hol) && t.holSeed == seed && t.holTrim != trim && e.notice == holosRecipeName(was.recipe)
+              && e.noticeDetail == "VARIATION", "FUNC + X held on HOLOS: a variation of its recipe, said so"); }
+      { const auto was = t.hol;g.holRow[0] = 0;g.holPanel[0] = HuVoice;e.action(Action::RandomizeColumn);
+        check(t.hol.unit[HuOut].v == was.unit[HuOut].v, "X held alone: still the module alone"); }
+      e.action(Action::TrackSettings);g.setting = GsSource;e.action(Action::Left);e.action(Action::TrackSettings);check(t.weasel, "(WEASEL)");
+      { const auto was = t.wsl;func();check(t.wsl.family == was.family && std::memcmp(&was, &t.wsl, sizeof was) && e.notice == wsl_family_name(was.family), "FUNC + X held on WEASEL"); }
+      e.action(Action::TrackSettings);g.setting = GsSource;e.action(Action::Left);e.action(Action::TrackSettings);check(t.lilliput, "(LILLIPUT)");
+      { const auto was = t.lil;func();check(t.lil.family == was.family && std::memcmp(&was, &t.lil, sizeof was), "FUNC + X held on LILLIPUT"); }
+      e.action(Action::TrackSettings);g.setting = GsSource;e.action(Action::Left);check(t.synth, "(SYNTH)");
+      { const auto was = t.syn;const auto serial = t.synthSerial;func();check(t.syn.recipe == was.recipe && t.syn != was && t.synthSerial != serial, "FUNC + X held in TRACK SETTINGS: the SYNTH varied, rendered anew"); }
+      e.action(Action::TrackSettings);
+      t.ballsy = true;uint32_t bs = 4;granolaRandomizeBallsy(t, bs);
+      { const auto was = t.syn;const auto balls = t.balls;func();check(t.syn.recipe == was.recipe && t.syn != was && t.balls == balls, "on a BALLSY track: its SYNTH varied, the box as it was"); }
+      t.ballsy = false;
+      e.action(Action::TrackSettings);g.setting = GsSource;e.action(Action::Left);e.action(Action::TrackSettings);check(!t.synth && !t.lilliput, "(SAMPLE)");
+      { const auto was = t.value;func();check(t.value != was && e.notice == "CLOUD", "on a SAMPLE track: the cloud"); }
+      { e.page = Page::GranolaLfo;const auto v = t.value;func();check(t.value == v, "on the LFO page: not the patch");e.page = Page::GranolaTrack; } }
   }
   // ---- sessions: everything, with LIFEBLOOD beside it
   {
@@ -894,6 +1313,8 @@ int main(int argc, char **argv) {
     { uint32_t ls = 31;granolaRandomizeLfos(g.track[3], ls);g.track[3].lfoOff = true; }
     { g.snapshots[4].whole = true;auto &z = g.snapshots[4].track[5];z.synth = true;z.syn.engine = GeRussolo;granolaDrawSynthSound(z.syn, 30, 81);granolaDrawSynthLine(z.syn, 82);z.name = granolaSynthRecipeName(z.syn); }
     g.track[3].mute = true;g.track[5].solo = true;g.track[1].minLoop = 11;g.track[2].octave = -2;g.track[4].fadeIn = 5;g.track[2].fadeOut = 19;
+    { auto &f = g.track[5];f.fugitive = true;uint32_t fs = 888;granolaRandomizeFugitive(f, fs);f.fugHead[3][FgOrnament - FgDirection] = .42f;f.fugSubject[FgHead - FgHead] = 1;
+      auto &z = g.snapshots[4].track[5];z.fugitive = true;z.fugHead[1][FgEcho - FgDirection] = .61f; }
     g.track[4].ballsy = true;g.track[4].ballsySeed = 777;g.track[4].at(ByEcho) = .35f;g.track[4].at(ByWalls) = 1;g.snapshots[4].track[4].at(ByScatter) = .6f;
     g.track[1].mangler = true;g.track[1].mangleSeed = 4242;g.track[1].at(MgSplice) = .4f;g.track[1].at(MgEcho) = .3f;g.snapshots[4].track[1].at(MgGlitch) = .6f;
     g.track[0].lilliput = true;granolaLilDraw(g.track[0], 555, 7);g.track[0].lil.ch[2].level = 333;g.snapshots[4].whole = true;g.snapshots[4].track[3].lilliput = true;granolaLilDraw(g.snapshots[4].track[3], 556, 9);
@@ -932,8 +1353,40 @@ int main(int argc, char **argv) {
     check(back.track[0].lilliput && !std::memcmp(&back.track[0].lil, &g.track[0].lil, sizeof g.track[0].lil) && back.track[0].lilSeed == 555 && back.track[0].name == lil_family_name(7), "LILLIPUT: its patch whole");
     check(back.snapshots[4].track[3].lilliput && !std::memcmp(&back.snapshots[4].track[3].lil, &g.snapshots[4].track[3].lil, sizeof(lil_patch_t)), "a snapshot holds LILLIPUT's");
     check(back.track[0].lilTrim != g.track[0].lilTrim || back.track[0].lilTrim > 0, "a loaded LILLIPUT is played into anew");
+    { // WEASEL: on, kept while its track plays a sample, and in a snapshot
+      GranolaState w;w.track[3].weasel = true;granolaWslDraw(w.track[3], 991, 5);w.track[3].wsl.pin[WS_SMOOTH][WD_SMEAR] = -45;w.track[3].wsl.v[WP_PITCH] = 30;
+      w.track[3].path = "/card/AMALTHEA/SAMPLES/MUSIC/TAPE.wav";
+      granolaWslDraw(w.track[1], 992, 9);w.track[1].weasel = false;w.track[1].path = "/card/b.wav";w.track[1].name = "B";
+      w.stored[2] = true;w.snapshots[2].whole = true;w.snapshots[2].track[5].weasel = true;granolaWslDraw(w.snapshots[2].track[5], 993, 12);
+      check(saveGranola(w, net, dir.string(), 6, error), "a WEASEL session saves");
+      GranolaState wb;LifebloodSession wn;wb.track[3].wslTrim = 40;
+      check(loadGranola(wb, wn, dir.string(), 6, error), "and loads");
+      check(wb.track[3].weasel && !std::memcmp(&wb.track[3].wsl, &w.track[3].wsl, sizeof(wsl_patch_t)) && wb.track[3].wslSeed == 991 && wb.track[3].name == wsl_family_name(5) && wb.track[3].path == w.track[3].path,
+            "WEASEL: its patch whole, its TAPE's path, the recipe's name");
+      check(!wb.track[1].weasel && wb.track[1].wslSeed == 992 && !std::memcmp(&wb.track[1].wsl, &w.track[1].wsl, sizeof(wsl_patch_t)) && wb.track[1].name == "B", "kept while the track plays its sample");
+      check(wb.snapshots[2].track[5].weasel && !std::memcmp(&wb.snapshots[2].track[5].wsl, &w.snapshots[2].track[5].wsl, sizeof(wsl_patch_t)) && wb.snapshots[2].track[5].name == wsl_family_name(12), "a snapshot holds WEASEL's");
+      check(wb.track[3].wslTrim == 41, "a loaded WEASEL is played into anew");
+      std::filesystem::remove(granolaSessionPath(dir.string(), 6)); }
+    { // HOLOS: on, kept while its track plays a sample, and in a snapshot
+      GranolaState w;w.track[2].holos = true;granolaHolDraw(w.track[2], 881, 4);w.track[2].hol.unit[HuVca].v[1] = 333;
+      granolaHolDraw(w.track[1], 882, 7);w.track[1].holos = false;w.track[1].path = "/card/b.wav";w.track[1].name = "B";
+      w.stored[3] = true;w.snapshots[3].whole = true;w.snapshots[3].track[4].holos = true;granolaHolDraw(w.snapshots[3].track[4], 883, 11);
+      check(saveGranola(w, net, dir.string(), 6, error), "a HOLOS session saves");
+      GranolaState wb;LifebloodSession wn;wb.track[2].holTrim = 40;const uint64_t built = wb.track[2].holBuild;
+      check(loadGranola(wb, wn, dir.string(), 6, error), "and loads");
+      check(wb.track[2].holos && holEq(wb.track[2].hol, w.track[2].hol) && wb.track[2].holSeed == 881 && wb.track[2].name == holosRecipeName(4),
+            "HOLOS: its rack whole, the recipe's name");
+      check(!wb.track[1].holos && wb.track[1].holSeed == 882 && holEq(wb.track[1].hol, w.track[1].hol) && wb.track[1].name == "B", "kept while the track plays its sample");
+      check(wb.snapshots[3].track[4].holos && holEq(wb.snapshots[3].track[4].hol, w.snapshots[3].track[4].hol), "a snapshot holds HOLOS's");
+      check(wb.track[2].holTrim != 40 && wb.track[2].holBuild != built, "a loaded HOLOS is built and played into anew");
+      std::filesystem::remove(granolaSessionPath(dir.string(), 6)); }
     check(back.track[4].ballsy && back.track[4].bouncing() && back.track[4].ballsySeed == 777 && std::fabs(back.track[4].at(ByEcho) - .35f) < 1e-5f && back.track[4].at(ByWalls) == 1, "BALLSY: the mode, the design, the box");
     check(std::fabs(back.snapshots[4].track[4].at(ByScatter) - .6f) < 1e-5f && !back.track[5].ballsy, "a snapshot holds BALLSY's");
+    { const auto &f = back.track[5], &o = g.track[5];bool same = f.fugitiveSeed == o.fugitiveSeed;
+      for (int h = 0; h < FugitiveHeads; ++h) for (int p = 0; p < FugitiveHeadParams; ++p) same &= std::fabs(f.fugHead[size_t(h)][size_t(p)] - o.fugHead[size_t(h)][size_t(p)]) < 1e-5f;
+      for (int p = 0; p < FugitiveSubjectParams; ++p) same &= std::fabs(f.fugSubject[size_t(p)] - o.fugSubject[size_t(p)]) < 1e-5f;
+      check(f.fleeing() && same && f.fugSelected() == 3 && std::fabs(f.at(FgOrnament) - .42f) < 1e-5f, "FUGITIVE: the mode, the subject, every head");
+      check(back.snapshots[4].track[5].fugitive && std::fabs(back.snapshots[4].track[5].fugHead[1][FgEcho - FgDirection] - .61f) < 1e-5f && !back.track[4].fugitive, "a snapshot holds FUGITIVE's"); }
     check(back.track[2].octave == -2 && back.track[0].octave == 0, "OCTAVE");
     check(back.track[4].fadeIn == 5 && back.track[4].fadeOut == 0 && back.track[2].fadeOut == 19 && back.track[0].fadeIn == 0, "FADE IN and FADE OUT");
     check(back.track[1].minLoop == 11 && back.track[2].minLoop == GranolaMinLoopDefault, "MANGLER's MIN LOOP, per track");
@@ -985,10 +1438,10 @@ int main(int argc, char **argv) {
     g.track[2].mangler = true;g.track[2].minLoop = 12;g.track[2].octave = 2;g.track[3].mute = true;g.track[4].solo = true;g.track[5].fadeOut = 9;
     granolaStoreSnapshot(g, 7, &net);
     const auto shot = g;const auto netShot = net;
-    check(g.stored[7] && g.snapshots[7].whole && g.snapshots[7].network && !g.snapshots[7].track[0].playing, "a snapshot is stored whole");
+    check(g.stored[7] && g.snapshots[7].whole && g.snapshots[7].network && g.snapshots[7].track[0].playing && !g.snapshots[7].track[1].playing, "a snapshot is stored whole, PLAY too");
     // everything moves
     g.root = 9;g.scale = 2;g.lifeblood = false;g.fx.reverbDecay = 80;g.outbox[2] = 1;
-    g.track[0].path = "/b.wav";g.track[0].value[GLevel] = .9f;g.track[0].playing = false;
+    g.track[0].path = "/b.wav";g.track[0].value[GLevel] = .9f;g.track[0].playing = false;g.track[1].playing = true;
     g.track[1].synth = false;g.track[1].path = "/c.wav";
     g.track[2].mangler = false;g.track[2].minLoop = 3;g.track[2].octave = -1;g.track[3].mute = false;g.track[4].solo = false;
     uint32_t other = 5;net.network = growLifeblood({CharacterAny, 6, PathAny, GranolaTracks, 0x3f}, other, DeviceSettings{});net.mix = 20;net.tempo = 140;net.master.compOn = 0;
@@ -996,7 +1449,7 @@ int main(int argc, char **argv) {
     granolaRecallSnapshot(g, 7, &net);
     check(g.root == 4 && g.scale == 3 && g.keySet && g.lifeblood && g.fx.reverbDecay == 12 && g.outbox[2] == 7, "recalled: the key, LIFEBLOOD on, the effects, the OUTBOX routing");
     check(g.track[0].path == "/a.wav" && g.reload[0] != reload0 && std::fabs(g.track[0].value[GLevel] - .3f) < 1e-6f, "a track's sample (loaded again) and LEVEL");
-    check(!g.track[0].playing && g.heads[3] != heads && g.activeSnapshot == 7, "the transport left alone, the playheads to POSITION");
+    check(g.track[0].playing && !g.track[1].playing && g.heads[3] != heads && g.activeSnapshot == 7, "PLAY as it was stored, the playheads to POSITION");
     check(g.track[1].synth && g.track[1].syn == shot.track[1].syn, "a SYNTH track");
     check(g.track[2].mangler && g.track[2].minLoop == 12 && g.track[2].octave == 2 && g.track[3].mute && g.track[4].solo, "MODE, MIN LOOP, OCTAVE, MUTE and SOLO");
     check(net.mix == 70 && net.tempo == 101 && net.master.compOn == 1 && net.network.count() == netShot.network.count() && net.network.link == netShot.network.link, "LIFEBLOOD's network and settings");
@@ -1016,6 +1469,11 @@ int main(int argc, char **argv) {
     check(b.track[1].synth && b.track[1].syn == shot.track[1].syn && b.track[1].name == granolaSynthRecipeName(shot.track[1].syn), "its SYNTH");
     check(b.track[2].mangler && b.track[2].minLoop == 12 && b.track[2].octave == 2 && b.track[3].mute && b.track[4].solo && !b.track[0].mangler, "its MODE, MIN LOOP, OCTAVE, MUTE and SOLO");
     check(b.track[5].fadeOut == 9 && back.snapshots[7].track[0].fadeOut == 0, "its fades");
+    check(b.play && b.track[0].playing && !b.track[1].playing && !back.track[0].playing, "its PLAY (and loading starts nothing)");
+    { auto t = back;t.track[0].playing = false;t.track[2].playing = true;granolaRecallSnapshot(t, 7, &netBack);
+      check(t.track[0].playing && !t.track[2].playing, "a loaded snapshot recalls PLAY"); }
+    { auto t = back;t.snapshots[7].play = false;t.track[2].playing = true;granolaRecallSnapshot(t, 7, &netBack);
+      check(t.track[2].playing && !t.track[0].playing, "a snapshot saved before build 131 leaves PLAY alone"); }
     check(b.network && b.network->mix == 70 && b.network->tempo == 101 && b.network->master.compOn == 1 && b.network->network.link == netShot.network.link && b.network->network.count() == netShot.network.count(), "its LIFEBLOOD");
     { // a session saved before build 111: its snapshots hold the sounds, and recall those alone
       std::ifstream in(granolaSessionPath(dir.string(), 2));std::string all((std::istreambuf_iterator<char>(in)), {}), out, line;
@@ -1175,6 +1633,11 @@ int main(int argc, char **argv) {
     e.page = Page::GranolaTrack;
     auto kept = e.granola;e.leaveAppliance();
     check(!kept->perf && std::fabs(kept->track[1].value[GSize] - .3f) < 1e-6f && kept->root == 2, "leaving GRANOLA ends PERF, undone");
+    check(!e.granola && !e.granolaLifeblood, "leaving GRANOLA drops it");
+    e.openGranola();check(e.granola && e.granola->root == GranolaState{}.root && e.granola->activeSession < 0 && !e.granola->perf, "entered again: a blank slate");
+    { auto &h = *e.granola;h.root = 7;h.activeSession = 2;const uint64_t was = h.born;
+      e.page = Page::GranolaSessions;h.sessionSlot = 0;e.action(Action::Up);check(h.sessionNew, "UP from the top row: onto +");
+      e.action(Action::Enter);check(e.granola->born != was && e.granola->root == GranolaState{}.root && e.granola->activeSession < 0 && e.page == Page::GranolaTrack, "ENTER on +: a blank slate"); }
   }
   { // Every pixel GRANOLA draws is opaque: the screen shows one without its alpha as black (build 118's BALLSY did)
     Editor e;e.openGranola();auto &g = *e.granola;auto &t = g.track[0];
@@ -1188,9 +1651,28 @@ int main(int argc, char **argv) {
       check(clear == 0, "BALLSY's page and cells: every pixel opaque");
     }
     e.shift = false;
+    { t.ballsy = false;t.fugitive = true;uint32_t fs = 5;granolaRandomizeFugitive(t, fs);
+      auto q = granolaFugitiveControls(t.fugHead, t.fugSubject);q.scaleSize = 7;q.playing = true;q.heads = 4;
+      Fugitive f;for (int i = 0; i < 44100 * 2 / 256; ++i) { f.render(o.data(), 256, q, nullptr);if (i % 6 == 0) { g.fugitive[0] = f.view();Canvas c(1024, 768);drawUI(c, e, st); } }
+      for (int p : {int(FgHead), int(FgDirection), int(FgTranspose), int(FgChord)}) {
+        g.param = p == FgChord ? FgDirection : p;e.shift = p == FgChord;
+        Canvas c(1024, 768);drawUI(c, e, st);int clear = 0;for (uint32_t px : c.pixels) clear += (px >> 24) != 0xff;
+        check(clear == 0, "FUGITIVE's page and cells: every pixel opaque");
+      }
+      e.shift = false;t.fugitive = false; }
     t.ballsy = false;t.synth = false;t.lilliput = true;granolaLilDraw(t, 8, -1);
     for (int c = 0; c < LIL_NCH; ++c) { g.lil[0].meter[size_t(c)] = .1f * float(c);g.lil[0].alive[size_t(c)] = c % 3 != 0;g.lil[0].now[size_t(c)] = t.lil.ch[c]; }
     for (int ch : {0, 5}) { g.lilChannel[0] = uint8_t(ch);Canvas c(1024, 768);drawUI(c, e, st);int clear = 0;for (uint32_t px : c.pixels) clear += (px >> 24) != 0xff;check(clear == 0, "LILLIPUT's racks and cells: every pixel opaque"); }
+    t.lilliput = false;t.weasel = true;granolaWslDraw(t, 8, -1);
+    for (int m = 0; m < WSL_MODULES; ++m) g.wsl[0].module[m] = .12f * float(m);
+    g.wsl[0].head[0] = .3f;g.wsl[0].head[1] = .7f;g.wsl[0].splice = .1f;g.wsl[0].mem_len = 8;g.wsl[0].memory[2] = -.5f;g.wsl[0].env[0] = .6f;g.wsl[0].gate[1] = .8f;g.wsl[0].out = .5f;
+    for (int m = 0; m < WSL_MODULES; ++m)
+      for (int patch = 0; patch < 2; ++patch) {
+        g.wslModule[0] = uint8_t(m);g.wslPatch = patch;g.wslSrc = m % WSL_NSRC;g.wslDst = (m * 5) % WSL_NDST;
+        Canvas c(1024, 768);drawUI(c, e, st);int clear = 0;for (uint32_t px : c.pixels) clear += (px >> 24) != 0xff;
+        check(clear == 0, "WEASEL's modules, cells and PATCH: every pixel opaque");
+      }
+    g.wslPatch = false;
   }
   if (const char *dir = getenv("GRANOLA_SCREENSHOTS")) {
     Editor e;e.openGranola();auto &g = *e.granola;
@@ -1291,6 +1773,22 @@ int main(int argc, char **argv) {
       e.page = Page::GranolaLfo;g.lfoTab = 1;g.lfoRow = GdSize;shot("ballsy-matrix");
       y.ballsy = false;y.synth = false;y.playing = false;g.selected = 0;
     }
+    { // FUGITIVE: the subject as a row of notes, lit by the heads that play them; the heads sliding over it
+      auto &y = g.track[3];y.synth = true;y.fugitive = true;uint32_t fs = 4242;granolaRandomizeFugitive(y, fs);granolaDrawSynthSound(y.syn, 0, 5);y.playing = true;
+      y.fugSubject[FgHeads - FgHead] = 1;y.fugSubject[FgPattern - FgHead] = granolaFugitiveValue(2, FugitivePatterns);y.fugSubject[FgChord - FgHead] = granolaFugitiveValue(1, FugitiveChords);
+      auto q = granolaFugitiveControls(y.fugHead, y.fugSubject);q.scaleSize = 0;{ const uint16_t m = scaleMask(g.scale);for (int i = 0; i < 12; ++i) if (m >> i & 1) q.scale[size_t(q.scaleSize++)] = int8_t(i); }
+      q.playing = true;q.tempo = 110;q.seed = y.fugitiveSeed;
+      Fugitive f;std::vector<float> o(512);
+      y.name = granolaSynthRecipeName(y.syn);g.selected = 3;e.page = Page::GranolaTrack;
+      for (int i = 0; i < 44100 * 6 / 256; ++i) f.render(o.data(), 256, q, nullptr);
+      g.fugitive[3] = f.view();liveFrom(g.live[3], y);g.param = FgDirection;shot("fugitive");
+      g.param = FgHead;y.fugSubject[0] = granolaFugitiveValue(2, FugitiveHeads);shot("fugitive-head");y.fugSubject[0] = granolaFugitiveValue(1, FugitiveHeads);
+      e.shift = true;shot("fugitive-heads");g.param = FgSpeed;shot("fugitive-broken");g.param = FgTranspose;e.shift = false;shot("fugitive-transpose");
+      g.param = FgSpeed;e.action(Action::Right);shot("fugitive-popup");e.notice.clear();
+      e.page = Page::GranolaSettings;g.setting = GsMode;shot("settings-fugitive");
+      e.page = Page::GranolaLfo;g.lfoTab = 1;g.lfoRow = GdSize;shot("fugitive-matrix");
+      y.fugitive = false;y.synth = false;y.playing = false;g.selected = 0;
+    }
     { // LILLIPUT: the racks, the buses, the selected channel's cells; its RECIPE
       auto &l = g.track[4];l.lilliput = true;granolaLilDraw(l, 3, 6);l.playing = true;
       std::vector<uint8_t> mem(lil_size());auto *L = reinterpret_cast<lil_t *>(mem.data());lil_init(L, 1);std::vector<float> o(512);
@@ -1303,6 +1801,40 @@ int main(int argc, char **argv) {
       e.page = Page::GranolaSettings;g.setting = GsSample;shot("settings-lilliput");
       e.page = Page::GranolaLfo;g.lfoTab = 1;g.lfoRow = GdSize;shot("lilliput-matrix");
       l.lilliput = false;l.playing = false;g.selected = 0;
+    }
+    { // WEASEL: the modules, the chosen module's cells, the PATCH; its RECIPE and TAPE
+      auto &w = g.track[5];w.weasel = true;granolaWslDraw(w, 11, 1);w.playing = true;w.path = "y";
+      std::vector<uint8_t> mem(wsl_size());auto *W = reinterpret_cast<wsl_t *>(mem.data());wsl_init(W, 1);std::vector<float> o(512);
+      wsl_ctx_t c{};c.scale = 0xad5;c.trim = 1;
+      for (int i = 0; i < 44100 * 3 / 256; ++i) wsl_render(W, &w.wsl, &c, o.data(), 256);
+      g.wsl[5] = *wsl_view(W);g.selected = 5;e.page = Page::GranolaTrack;g.wslModule[5] = WSL_PRINCIPAL;g.wslCell[WSL_PRINCIPAL] = 3;shot("weasel");
+      g.wslModule[5] = WSL_ENVELOPES;shot("weasel-envelopes");
+      g.wslModule[5] = WSL_GATES;g.wslCell[WSL_GATES] = 1;e.action(Action::Right);shot("weasel-popup");e.notice.clear();
+      g.wslPatch = true;g.wslSrc = WS_ENV1;g.wslDst = WD_GATE1;shot("weasel-patch");
+      g.wslPatch = false;granolaWslDraw(w, 12, 3);wsl_init(W, 2);for (int i = 0; i < 44100 * 3 / 256; ++i) wsl_render(W, &w.wsl, &c, o.data(), 256);
+      g.wsl[5] = *wsl_view(W);g.wslModule[5] = WSL_REELS;shot("weasel-reels");
+      e.page = Page::GranolaSettings;g.setting = GsSample;shot("settings-weasel");
+      e.page = Page::GranolaLfo;g.lfoTab = 1;g.lfoRow = GdSize;shot("weasel-matrix");
+      w.weasel = false;w.playing = false;g.selected = 0;
+    }
+    { // HOLOS: the rack's two rows, a knob's popup, the MACROS, the SCOPE; its RECIPE and its matrix
+      auto &h = g.track[4];h.holos = true;granolaHolDraw(h, 31, 13);h.playing = true;
+      auto rack = HolosRack::make(h.hol, g.root, g.scale, 1);HolosCtx c;c.running = true;c.trim = 1;c.root = g.root;std::vector<float> o(512);
+      for (int i = 0; i < 44100 * 3 / 256; ++i) rack->render(h.hol, c, o.data(), 256);
+      g.hol[4] = rack->view();g.selected = 4;e.page = Page::GranolaTrack;g.holRow[4] = 0;g.holPanel[4] = HuVoice;g.holCell[4][HuVoice] = 2;shot("holos");
+      g.holPanel[4] = HuOut;shot("holos-out");
+      g.holPanel[4] = HuVoice;e.action(Action::Right);shot("holos-popup");e.notice.clear();
+      g.holRow[4] = 1;g.holPanel[4] = HuMod1;shot("holos-row2");
+      g.holPanel[4] = HolosPanelMacros;shot("holos-macros");
+      g.holPanel[4] = HolosPanelScope;shot("holos-scope");
+      for (int k : {2, 5, 22}) {   // other recipes: other layouts
+        granolaHolDraw(h, 40 + uint32_t(k), k);rack = HolosRack::make(h.hol, g.root, g.scale, 2);
+        for (int i = 0; i < 44100 * 2 / 256; ++i) rack->render(h.hol, c, o.data(), 256);
+        g.hol[4] = rack->view();g.holRow[4] = 0;g.holPanel[4] = HuStageA;shot("holos-" + std::string(holosRecipeName(k)));
+      }
+      e.page = Page::GranolaSettings;g.setting = GsSample;shot("settings-holos");
+      e.page = Page::GranolaLfo;g.lfoTab = 1;g.lfoRow = GdSize;shot("holos-matrix");
+      h.holos = false;h.playing = false;g.selected = 0;
     }
     e.page = Page::Appliances;e.applianceItem = 5;shot("home");
   }

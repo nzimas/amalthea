@@ -1,0 +1,34 @@
+#pragma once
+// DRUMATIC's audio (docs/DRUMATIC.md): eight HOLOS racks on one transport. The rows that listen to no other row are
+// rendered first, then the ones that do (a FOLLOW or a LINK hears this block's hits of a row rendered before it, the
+// last block's of the rest). Each row: its rack, WIDTH, the filter, LEVEL and PAN, the sends; the mix through the
+// COMPRESSOR, the master DELAY and REVERB, and the limiter, or the rows handed to LIFEBLOOD as its eight inputs.
+#include "drumatic.hpp"
+#include "fx_audio.hpp"
+#include <atomic>
+#include <memory>
+namespace amalthea {
+class StudioRecorder;
+
+class DrumaticAudio : public FxTrackSource {
+public:
+  DrumaticAudio();
+  ~DrumaticAudio() override;
+  void activate(bool);
+  bool active() const { return enabled.load(std::memory_order_acquire); }
+  // UI thread: what to play, with each row's rack (made off the audio thread). Racks are kept alive here until the
+  // audio has let go of them.
+  void submit(const DrumaticState &, const std::array<std::shared_ptr<HolosRack>, DrumaticRows> &racks);
+  void report(DrumaticState &);
+  // Audio thread: the whole mix, limited.
+  void render(float *out, int frames);
+  void setLifeblood(FxAudio *);
+  void setRecorder(StudioRecorder *);
+  void tracks(float (*lanes)[512], int frames) override;
+  int inputs() const override { return DrumaticRows; }
+  struct Impl;
+private:
+  std::unique_ptr<Impl> impl;
+  std::atomic<bool> enabled{false};
+};
+} // namespace amalthea

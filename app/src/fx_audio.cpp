@@ -24,6 +24,7 @@
 #include <alsa/asoundlib.h>
 #endif
 namespace amalthea {
+static_assert(LifebloodVertices<=21,"AudioStats::lifebloodLevels holds every vertex");
 namespace {
 constexpr int Ring=8192,Queue=4,PrimeFrames=1536,TargetFrames=1792;
 [[maybe_unused]] constexpr long CaptureGuardFrames=96; // two full-speed packets
@@ -87,7 +88,7 @@ struct FxAudio::Impl {
  LifebloodMasterDsp mastering;   // LIFEBLOOD: EQ into compressor, after everything else
  LevelMatch netLevel;   // LIFEBLOOD: the network's output keeps the input's loudness
  float trackIn[LifebloodTracks][512]{};                 // this block's FM1 track lanes, stereo
- std::array<float,LifebloodTracks> panNow{{.5f,.5f,.5f,.5f,.5f,.5f}};
+ std::array<float,LifebloodFm1Tracks> panNow{{.5f,.5f,.5f,.5f,.5f,.5f}};
  // LIFEBLOOD's mirrored output stage (BIGORNA build 122): the FM1's stems carry no DELAY, REVERB
  // or CHORUS, so its own effects, compressor and ceiling (bigorna_master, its fx.c) run after the
  // network from the state it broadcasts (MidiFxMirror). Each message is stamped with the input
@@ -104,7 +105,7 @@ struct FxAudio::Impl {
  float sendNew[3*512]{},sendOld[3*512]{};               // the network's sends at OUT, each graph
  float trackMono[LifebloodTracks][512]{};               // each track's stem, mono, at unity
  // OUTBOX 8 (GRANOLA): the caller's six output lanes (null: not asked), and each graph's wet lanes.
- float (*laneSink)[512]=nullptr;bool laneFilled=false;float laneWet[2][LifebloodTracks][512]{};
+ float (*laneSink)[512]=nullptr;bool laneFilled=false;float laneWet[2][LifebloodLanes][512]{};
  // Take the messages the read has reached (at a 32-frame chunk's start). Returns true when the
  // effects' parameters changed.
  bool mirrorDrain(uint64_t pos){
@@ -118,7 +119,7 @@ struct FxAudio::Impl {
   }
   return fx;
  }   // each track's stereo position now (0 left .. 1 right)
- std::array<int64_t,LifebloodTracks> silentFor{{int64_t(1)<<40,int64_t(1)<<40,int64_t(1)<<40,int64_t(1)<<40,int64_t(1)<<40,int64_t(1)<<40}};
+ std::array<int64_t,LifebloodTracks> silentFor=[]{std::array<int64_t,LifebloodTracks> a{};a.fill(int64_t(1)<<40);return a;}();
  // Render one graph over n <= 64 frames from in (interleaved stereo) into out.
  // in: the stereo IN for this chunk; tracks: each FM1 track's stereo lane, offset `at`.
  // send (mirrored output stage, else null): the chorus, delay, reverb sends at OUT, send[k*512+at+f].
@@ -132,7 +133,7 @@ struct FxAudio::Impl {
   if(send)for(int t=0;t<LifebloodTracks;t++)for(int k=0;k<3;k++)vw[LifebloodTrackBase+t][k]=netW[at/64][t][k];
   for(int i=0;i<g.count;i++){
    int v=g.order[i];float*dst=buf[v];std::fill(dst,dst+n*2,0.f);
-   const bool split=lanes&&v==LifebloodOut;if(split)for(int k=0;k<LifebloodTracks;k++)std::fill(lanes[k]+at*2,lanes[k]+(at+n)*2,0.f);
+   const bool split=lanes&&v==LifebloodOut;if(split)for(int k=0;k<LifebloodLanes;k++)std::fill(lanes[k]+at*2,lanes[k]+(at+n)*2,0.f);
    float sum0=0,sum1=0,gsum=0,gw[3]{};
    // OUT: separate FM1 tracks passing straight through are independent parts of the
    // mix: they keep their level and stay out of the normalisation below.
@@ -155,7 +156,7 @@ struct FxAudio::Impl {
    // the output limiter catches the rest.
    float n0=v==LifebloodOut?1/std::sqrt(std::max(1.f,sum0)):1/std::max(1.f,sum0),n1=v==LifebloodOut?1/std::sqrt(std::max(1.f,sum1)):1/std::max(1.f,sum1);
    for(int f=0;f<n;f++){float k=n0+(n1-n0)*(f+1)/n;dst[f*2]*=k;dst[f*2+1]*=k;}
-   if(split)for(int l=0;l<LifebloodTracks;l++){float*lane=lanes[l]+at*2;for(int f=0;f<n;f++){float k=n0+(n1-n0)*(f+1)/n;lane[f*2]*=k;lane[f*2+1]*=k;}}
+   if(split)for(int l=0;l<LifebloodLanes;l++){float*lane=lanes[l]+at*2;for(int f=0;f<n;f++){float k=n0+(n1-n0)*(f+1)/n;lane[f*2]*=k;lane[f*2+1]*=k;}}
    if(v==LifebloodOut){if(send)for(int k=0;k<3;k++)for(int f=0;f<n;f++)send[k*512+at+f]=trackPart[k][f]+nodePart[k][f]*(n0+(n1-n0)*(f+1)/n);continue;}
    int k=v-2;auto*dsp=g.dsp[k];if(!dsp){std::fill(dst,dst+n*2,0.f);continue;}
    auto&node=g.net.node[k];
@@ -186,7 +187,8 @@ struct FxAudio::Impl {
   graph.dsp=m.netDsp;graph.sort();
  }
  void renderNetwork(float (*lanes)[512],int count,float*out,int frames,int bpm){
-  // A local source (GRANOLA) sends six stereo tracks, placed already: no FM1 pans, no mirrored stage.
+  // A local source (GRANOLA's six tracks, the TRACKER's twelve) sends stereo tracks, placed already:
+  // no FM1 pans, no mirrored stage.
   const bool local=source.load(std::memory_order_acquire)!=nullptr;
   bool stereo=!local&&stats.usbState.load()==4;
   float in[512],peakIn=0;bool tracksIn=local||(!stereo&&count>1);
@@ -197,7 +199,7 @@ struct FxAudio::Impl {
   // their sum is the stereo IN.
   std::fill(&trackIn[0][0],&trackIn[0][0]+LifebloodTracks*512,0.f);
   std::array<float,LifebloodTracks> pl0{},pr0{},pl1{},pr1{};
-  if(tracksIn&&!local)for(int c=0;c<count&&c<LifebloodTracks;c++){
+  if(tracksIn&&!local)for(int c=0;c<count&&c<LifebloodFm1Tracks;c++){
    int v=stats.usbPan[c].load(std::memory_order_relaxed);float target=v<0?.5f:midiPanPosition(v);
    float from=panNow[c];panNow[c]=target>from?std::min(target,from+frames/2205.f):std::max(target,from-frames/2205.f);
    pl0[c]=std::cos(from*1.5707963f);pr0[c]=std::sin(from*1.5707963f);pl1[c]=std::cos(panNow[c]*1.5707963f);pr1[c]=std::sin(panNow[c]*1.5707963f);
@@ -206,7 +208,7 @@ struct FxAudio::Impl {
    float l=0,r=0,k=float(i+1)/frames;
    if(!tracksIn){l=lanes[0][i*2];r=lanes[0][i*2+1];}
    else if(local)for(int c=0;c<count&&c<LifebloodTracks;c++){float tl=lanes[c][i*2],tr=lanes[c][i*2+1];trackIn[c][i*2]=tl;trackIn[c][i*2+1]=tr;l+=tl;r+=tr;}
-   else for(int c=0;c<count&&c<LifebloodTracks;c++){
+   else for(int c=0;c<count&&c<LifebloodFm1Tracks;c++){
     float x=lanes[c][i*2],tl=x*(pl0[c]+(pl1[c]-pl0[c])*k),tr=x*(pr0[c]+(pr1[c]-pr0[c])*k);
     trackIn[c][i*2]=tl;trackIn[c][i*2+1]=tr;l+=tl;r+=tr;
    }
@@ -218,7 +220,7 @@ struct FxAudio::Impl {
   if(!tracksIn||local)mirrorOn=false;
   for(int c=0;c<chunks;c++){
    int i0=c*BigornaMasterBlock,i1=std::min(frames,i0+BigornaMasterBlock);mirrorDrain(readAt[i0]);
-   for(int t=0;t<LifebloodTracks;t++)for(int k=0;k<3;k++){float a=sendNow[t*3+k],b=sendTarget[t*3+k];
+   for(int t=0;t<LifebloodFm1Tracks;t++)for(int k=0;k<3;k++){float a=sendNow[t*3+k],b=sendTarget[t*3+k];
     for(int i=i0;i<i1;i++)sendGain[t][k][i]=a+(b-a)*float(i-i0+1)/float(i1-i0);sendNow[t*3+k]=b;}
    for(int k=0;k<3;k++){duckNow[k]+=(duckTarget[k]-duckNow[k])/3;if(std::abs(duckTarget[k]-duckNow[k])<4)duckNow[k]=duckTarget[k];}
    duckChunk[c]=duckNow;
@@ -229,14 +231,14 @@ struct FxAudio::Impl {
   if(mirror){
    for(int c=0;c<count&&c<LifebloodTracks;c++)for(int i=0;i<frames;i++)trackMono[c][i]=lanes[c][i*2];
    for(int c=count;c<LifebloodTracks;c++)std::fill(trackMono[c],trackMono[c]+frames,0.f);
-   for(int j=0;j*64<frames;j++){int mid=std::min(frames-1,j*64+32);for(int t=0;t<LifebloodTracks;t++)for(int k=0;k<3;k++)netW[j][t][k]=sendGain[t][k][mid];}
+   for(int j=0;j*64<frames;j++){int mid=std::min(frames-1,j*64+32);for(int t=0;t<LifebloodFm1Tracks;t++)for(int k=0;k<3;k++)netW[j][t][k]=sendGain[t][k][mid];}
   }
   // Which tracks are sounding: any sample above -70 dBFS within the last 30 seconds.
-  uint8_t heard=0;
+  uint16_t heard=0;
   for(int c=0;c<LifebloodTracks;c++){
    float p=0;if(tracksIn&&c<count)for(int i=0;i<frames;i++)p=std::max(p,std::max(std::abs(lanes[c][i*2]),local?std::abs(lanes[c][i*2+1]):0.f));
    if(p>.0003f)silentFor[c]=0;else silentFor[c]=std::min<int64_t>(silentFor[c]+frames,int64_t(1)<<40);
-   if(tracksIn&&c<count&&silentFor[c]<44100LL*30)heard|=uint8_t(1u<<c);
+   if(tracksIn&&c<count&&silentFor[c]<44100LL*30)heard|=uint16_t(1u<<c);
   }
   stats.lifebloodHeard.store(heard,std::memory_order_relaxed);
   int clouds=0,spaces=0;for(auto*g:{&graph,&fadingGraph}){if(g==&fadingGraph&&!crossfading)continue;for(auto&k:g->net.node)if(k.active){clouds+=k.effect.type==FxType::Clouds;spaces+=k.effect.type==FxType::Space;}}
@@ -260,7 +262,7 @@ struct FxAudio::Impl {
   float wet[512],wetSend[3][512];
   for(int i=0;i<frames;i++){
    float gNew=1,gOld=0;if(parallel){crossfade=std::min(1.f,crossfade+FadeStep);gNew=std::sin(crossfade*1.5707963f);gOld=std::cos(crossfade*1.5707963f);}
-   if(split)for(int k=0;k<LifebloodTracks;k++)for(int c=0;c<2;c++){float&x=laneWet[0][k][i*2+c];x=x*gNew+(parallel?laneWet[1][k][i*2+c]*gOld:0);}
+   if(split)for(int k=0;k<LifebloodLanes;k++)for(int c=0;c<2;c++){float&x=laneWet[0][k][i*2+c];x=x*gNew+(parallel?laneWet[1][k][i*2+c]*gOld:0);}
    for(int c=0;c<2;c++)wet[i*2+c]=wetNew[i*2+c]*gNew+(parallel?wetOld[i*2+c]*gOld:0);
    if(mirror)for(int k=0;k<3;k++)wetSend[k][i]=sendNew[k*512+i]*gNew+(parallel?sendOld[k*512+i]*gOld:0);
   }
@@ -272,9 +274,9 @@ struct FxAudio::Impl {
    // The lanes blend as OUT does: each track's own lane dry, the network's lanes wet (with the
    // network's loudness match), so the six always sum to the mix above.
    if(split){float level=level0+(level1-level0)*float(i+1)/frames;
-    for(int k=0;k<LifebloodTracks;k++)for(int c=0;c<2;c++){float dry=trackIn[k][i*2+c];laneSink[k][i*2+c]=dry+netWet*(laneWet[0][k][i*2+c]*level-dry);}}
+    for(int k=0;k<LifebloodLanes;k++)for(int c=0;c<2;c++){float dry=trackIn[k][i*2+c];laneSink[k][i*2+c]=dry+netWet*(laneWet[0][k][i*2+c]*level-dry);}}
    // The sends blend as the audio does: bypassed, exactly the FM1's (each stem by its sends).
-   if(mirror)for(int k=0;k<3;k++){float dry=0;for(int t=0;t<count&&t<LifebloodTracks;t++)dry+=sendGain[t][k][i]*trackMono[t][i];
+   if(mirror)for(int k=0;k<3;k++){float dry=0;for(int t=0;t<count&&t<LifebloodFm1Tracks;t++)dry+=sendGain[t][k][i]*trackMono[t][i];
     float w=wetSend[k][i]*(level0+(level1-level0)*float(i+1)/frames);sendBus[k][i]=dry+netWet*(w-dry);}
   }
   // The output stage: BIGORNA's returns, compressor and ceiling on the mix, in its fixed point.
@@ -363,7 +365,7 @@ struct FxAudio::Impl {
   written.store(w,std::memory_order_release);
  }
  void byte(uint8_t b,double when){clock.byte(b,when);if(clock.reset){clockEpoch++;clock.reset=false;}clockTicks=clock.ticks;stats.usbBpm=float(clock.tempo);stats.usbClock=clock.locked&&clock.tempo>0;stats.usbRunning=clock.running;
-  if(trackPan.byte(b))for(int t=0;t<LifebloodTracks;t++)stats.usbPan[t].store(trackPan.pan[t],std::memory_order_relaxed);
+  if(trackPan.byte(b))for(int t=0;t<LifebloodFm1Tracks;t++)stats.usbPan[t].store(trackPan.pan[t],std::memory_order_relaxed);
   if(fxMirror.byte(b)){auto w=mirrorW.load(std::memory_order_relaxed);if(w-mirrorR.load(std::memory_order_acquire)<mirrorQ.size()){mirrorQ[w%mirrorQ.size()]={written.load(std::memory_order_relaxed),fxMirror.msg};mirrorW.store(w+1,std::memory_order_release);}}}
  void host(){
 #ifdef AMALTHEA_USB_HOST
@@ -504,10 +506,10 @@ struct FxAudio::Impl {
   double fill=double(available)-read;stats.usbFill=std::max(0,int(fill));
   if(primed)drift+=(std::clamp((fill-TargetFrames)*.000002,-.002,.002)-drift)*.005;
   double ratio=double(inputRate.load())/44100*(1+drift);
-  float lanes[6][512]{};std::fill(out,out+frames*2,0);
+  float lanes[LifebloodTracks][512]{};std::fill(out,out+frames*2,0);
   int rate=inputRate.load();sinc.build(rate>44100?44100.0/rate*.96:1.0);
   auto*local=source.load(std::memory_order_acquire);
-  if(local){local->tracks(lanes,frames);count=6;read=double(available);primed=false;for(int i=0;i<frames;i++)readAt[i]=uint64_t(read);}
+  if(local){local->tracks(lanes,frames);count=std::clamp(local->inputs(),1,LifebloodTracks);read=double(available);primed=false;for(int i=0;i<frames;i++)readAt[i]=uint64_t(read);}
   else for(int i=0;i<frames;i++){
    readAt[i]=uint64_t(read);
    if(primed&&uint64_t(read)+SincHalf<available){auto index=uint64_t(read);float h[SincTaps];sinc.taps(read-double(index),h);

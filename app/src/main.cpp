@@ -5,7 +5,6 @@
 #include "core.hpp"
 #include "sessions.hpp"
 #include "ui.hpp"
-#include "performance.hpp"
 #include "studio.hpp"
 #include "studio_recorder.hpp"
 #include "bluetooth.hpp"
@@ -15,6 +14,8 @@
 #include "granola.hpp"
 #include "granola_dsp.hpp"
 #include "granola_ballsy.hpp"
+#include "drumatic.hpp"
+#include "drumatic_dsp.hpp"
 #include "outbox.hpp"
 #include "harvest_net.hpp"
 #include <SDL.h>
@@ -50,7 +51,8 @@ extern char **environ;
 using namespace amalthea;
 static volatile sig_atomic_t running = 1;
 static void stop(int) { running = 0; }
-struct AudioRouter {Audio&tracker;FxAudio&fx;StudioPlayer&player;GranolaAudio&granola;void render(float*out,int n){if(player.active())player.render(out,n);else if(granola.active())granola.render(out,n);else if(fx.active())fx.render(out,n);else tracker.render(out,n);}};
+// (The TRACKER with LIFEBLOOD on runs the network itself: it comes before the FX appliance.)
+struct AudioRouter {Audio&tracker;FxAudio&fx;StudioPlayer&player;GranolaAudio&granola;DrumaticAudio&drumatic;void render(float*out,int n){if(player.active())player.render(out,n);else if(granola.active())granola.render(out,n);else if(drumatic.active())drumatic.render(out,n);else if(tracker.lifebloodOn())tracker.render(out,n);else if(fx.active())fx.render(out,n);else tracker.render(out,n);}};
 static void callback(void *p, Uint8 *stream, int len) {static_cast<AudioRouter*>(p)->render(reinterpret_cast<float*>(stream),len/8);}
 struct Button {
   int x, y, w, h;
@@ -149,9 +151,8 @@ static std::optional<Action> key(SDL_Keycode k) {
 #ifdef AMALTHEA_BRICK
 struct Brick {
   // The F1 / F2 keys' LEDs (the TrimUI LED animation driver). TRACKER: both dimly lit in a
-  // cool tone (they move between tracks); PERFORMANCE: F1 alone, bright yellow (it leaves the
-  // mode); elsewhere (the other appliances, the appliance menu): off.
-  enum class Keys { Off, Tracker, Performance };
+  // cool tone (they move between tracks); elsewhere (the other appliances, the appliance menu): off.
+  enum class Keys { Off, Tracker };
   static void writeLed(const char*name,const char*value){FILE*f=fopen((std::string("/sys/class/led_anim/")+name).c_str(),"w");if(f){fputs(value,f);fclose(f);}}
   static void led(const char*key,const char*rgb){
     std::string k(key);
@@ -162,8 +163,7 @@ struct Brick {
   void lightKeys(Keys k){
     if(keysSet&&k==keys)return;
     keys=k;keysSet=true;
-    if(k==Keys::Performance){led("f1","FFFF00 ");led("f2",nullptr);}
-    else if(k==Keys::Tracker){led("f1","1E4A6E ");led("f2","1E4A6E ");}
+    if(k==Keys::Tracker){led("f1","1E4A6E ");led("f2","1E4A6E ");}
     else {led("f1",nullptr);led("f2",nullptr);}
   }
   int fb = -1, input = -1, disp = -1, previousBrightness = -1;
@@ -197,6 +197,7 @@ struct Brick {
   OutboxOut outbox;
   StudioPlayer *player=nullptr;   // STUDIO TAKES audition: plays instead of the appliances
   GranolaAudio *granola=nullptr;  // GRANOLA: plays instead of the tracker while it is open
+  DrumaticAudio *drumatic=nullptr;   // DRUMATIC, likewise
   std::thread thread;
   static constexpr const char *governorPath="/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor";
   std::string previousGovernor;
@@ -310,7 +311,7 @@ struct Brick {
         bool fxMode=effects.active();
         auto renderStart=std::chrono::steady_clock::now();
         const bool outboxOn=outbox.present();bool routed=false;
-        if(player&&player->active())player->render(data,256);else if(granola&&granola->active()){granola->render(data,256,outboxOn?out8:nullptr);routed=outboxOn;}else if(effects.active())effects.render(data,256);else audio.render(data,256);
+        if(player&&player->active())player->render(data,256);else if(granola&&granola->active()){granola->render(data,256,outboxOn?out8:nullptr);routed=outboxOn;}else if(drumatic&&drumatic->active())drumatic->render(data,256);else if(audio.lifebloodOn())audio.render(data,256);else if(effects.active())effects.render(data,256);else audio.render(data,256);
         if(outboxOn){
           if(!routed){std::fill(out8,out8+256*OutboxOutputs,0.f);for(int i=0;i<256;i++){out8[i*OutboxOutputs]=data[i*2];out8[i*OutboxOutputs+1]=data[i*2+1];}}
           outbox.push(out8,256);
@@ -449,9 +450,9 @@ int main(int argc, char **argv) {
     for (auto &t : editor.project.tracks)
       t.mute = false;
   // STUDIO: declared before the audio, so they outlive the audio thread.
-  StudioRecorder recorder;StudioPlayer player;GranolaAudio granola;
-  Audio audio(budget);FxAudio effects(audio.stats);AudioRouter router{audio,effects,player,granola};
-  audio.setRecorder(&recorder);effects.setRecorder(&recorder);granola.setRecorder(&recorder);
+  StudioRecorder recorder;StudioPlayer player;GranolaAudio granola;DrumaticAudio drumatic;
+  Audio audio(budget);FxAudio effects(audio.stats);AudioRouter router{audio,effects,player,granola,drumatic};
+  audio.setRecorder(&recorder);effects.setRecorder(&recorder);granola.setRecorder(&recorder);drumatic.setRecorder(&recorder);
   // Bluetooth MIDI: the radio's thread and the audio meet in the port.
   MidiPort midiPort;audio.setMidi(&midiPort);
   const auto bluetoothPath=(std::filesystem::path(projectPath).parent_path()/"bluetooth.amalthea").string();
@@ -507,7 +508,7 @@ int main(int argc, char **argv) {
   SDL_Texture *texture = nullptr;
   SDL_AudioDeviceID device = 0;
 #ifdef AMALTHEA_BRICK
-  Brick brick;brick.player=&player;brick.granola=&granola;
+  Brick brick;brick.player=&player;brick.granola=&granola;brick.drumatic=&drumatic;
   if (!brick.init(audio,effects, editor.device.brightness)) {
     fprintf(stderr, "Brick initialization failed\n");
     return 1;
@@ -573,6 +574,27 @@ int main(int argc, char **argv) {
   bool uiDirty = true, syncNeeded = false, savePending = false;
   auto start=std::chrono::steady_clock::now(), lastDraw=start, saveAt=start, noticeUntil=start;
   SessionBank sessionBank(projectPath);
+  // The TRACKER's LIFEBLOOD (Y) is saved beside its session (slot-NN.lifeblood, LIFEBLOOD's format, its
+  // snapshots with it); a session saved without it has none, and loading one without it turns it off.
+  auto trackerNetworkPath=[&](int slot){return std::filesystem::path(sessionBank.path(slot)).replace_extension(".lifeblood").string();};
+  auto trackerSave=[&](int slot,std::string&why){
+    if(!sessionBank.save(slot,editor,why))return false;
+    auto net=trackerNetworkPath(slot);
+    if(editor.trackerNetwork&&editor.trackerLifeblood)return saveLifeblood(*editor.trackerLifeblood,net,why);
+    std::error_code ec;std::filesystem::remove(net,ec);return true;
+  };
+  auto trackerLoadNetwork=[&](int slot){
+    LifebloodSession s;std::string why;std::error_code ec;auto net=trackerNetworkPath(slot);
+    if(std::filesystem::exists(net,ec)&&loadLifeblood(s,net,why)){
+      if(s.network.inputs!=Tracks){uint32_t seed=s.seed;lifebloodSetInputs(s.network,Tracks,0xffff,seed);s.seed=seed;}
+      editor.trackerLifeblood=std::make_shared<LifebloodSession>(std::move(s));editor.trackerNetwork=true;
+      editor.lifeblood=editor.trackerLifeblood;editor.lifeblood->network.generation=++editor.lbGeneration;editor.lbBypass=false;editor.lbInputs=Tracks;
+    }else{
+      if(editor.inLifeblood())editor.page=Page::Pattern;
+      if(editor.lifeblood&&editor.lifeblood==editor.trackerLifeblood)editor.lifeblood.reset();
+      editor.trackerLifeblood.reset();editor.trackerNetwork=false;editor.lbBypass=false;
+    }
+  };
   const auto fxBankRoot=(std::filesystem::path(projectPath).parent_path()/"fx-session-slots").string();
   const auto lifebloodBankRoot=(std::filesystem::path(projectPath).parent_path()/"lifeblood-session-slots").string();
   // STUDIO: session files beside the other banks; takes on the SD card (a local folder off the Brick).
@@ -583,16 +605,19 @@ int main(int argc, char **argv) {
   editor.sessionState=sessionBank.scan();
   int saveSlot=0;
   bool savingPattern=false,exitAfterSave=false,savingFx=false,savingLifeblood=false;
+  bool drumaticExitSave=false;  // DRUMATIC: likewise (drumaticWork)
   bool granolaExitSave=false;   // GRANOLA: leave after saving (its file work is in granolaWork)
   SessionButton sessionButton;
   RandomizerButton randomizerButton;
-  PerfButton perfButton;   // PERFORMANCE: B / A / Y tap or hold (lock)
+  PerfButton perfButton;   // GRANOLA: A / B tap or hold
   // GRANOLA's track page: A taps (new LFOs) or, held, clears them (PerfButton's lock).
-  auto perfPage=[&]{return editor.page==Page::Performance||(editor.inGranola()&&editor.page==Page::GranolaTrack&&!editor.shift);};
+  auto perfPage=[&]{return editor.inGranola()&&editor.page==Page::GranolaTrack&&!editor.shift;};
   // GRANOLA: B held anywhere B means something (the track, its settings, the LFOs) turns PERF on and off.
   auto granolaPerfPage=[&]{return editor.inGranola()&&!editor.shift&&(editor.page==Page::GranolaTrack||editor.page==Page::GranolaSettings||editor.page==Page::GranolaLfo);};
-  auto perfKey=[&](Action a){return (editor.page==Page::Performance&&(a==Action::TrackSettings||a==Action::ColumnSettings||a==Action::Master))||(perfPage()&&editor.page!=Page::Performance&&a==Action::ColumnSettings)||(granolaPerfPage()&&a==Action::TrackSettings);};
-  auto perfOrGranola=[&]{return perfPage()||granolaPerfPage();};
+  // DRUMATIC's row page: SHIFT + B held draws the selected module anew (B alone stays a plain press).
+  auto drumaticRowPage=[&]{return editor.inDrumatic()&&!editor.inLifeblood()&&editor.page==Page::DrumaticRow;};
+  auto perfKey=[&](Action a){return (perfPage()&&a==Action::ColumnSettings)||(granolaPerfPage()&&a==Action::TrackSettings)||(drumaticRowPage()&&editor.shift&&a==Action::TrackSettings);};
+  auto perfOrGranola=[&]{return perfPage()||granolaPerfPage()||(drumaticRowPage()&&perfButton.tap==Action::TrackSettings);};
   PowerButton powerButton;
   auto shutdownAt=start;
   bool shutdownLaunched=false;
@@ -632,7 +657,8 @@ int main(int argc, char **argv) {
       if(savePending){if(a==Action::ShiftUp||a==Action::Shift2Up)editor.action(a);return;}
       editor.action(a);
       if(editor.exitSaveRequested&&editor.inGranola()){editor.exitSaveRequested=false;granolaExitSave=true;}
-      if(editor.exitSaveRequested){editor.exitSaveRequested=false;exitAfterSave=savePending=true;savingFx=editor.inFx();savingLifeblood=editor.inLifeblood();savingStudio=editor.inStudio();
+      if(editor.exitSaveRequested&&editor.inDrumatic()){editor.exitSaveRequested=false;drumaticExitSave=true;}
+      if(editor.exitSaveRequested){editor.exitSaveRequested=false;exitAfterSave=savePending=true;savingFx=editor.inFx();savingLifeblood=editor.inLifeblood()&&!editor.trackerNetwork;savingStudio=editor.inStudio();
         saveSlot=savingStudio?(editor.studio&&editor.studio->activeSession>=0?editor.studio->activeSession:editor.studio?editor.studio->sessionSlot:0):savingLifeblood?(editor.lbActiveSession>=0?editor.lbActiveSession:editor.lbSessionSlot):savingFx?(editor.fxActiveSession>=0?editor.fxActiveSession:editor.fxSessionSlot):(editor.activeSession>=0?editor.activeSession:editor.sessionSlot);
         saveAt=std::chrono::steady_clock::now()+std::chrono::milliseconds(180);}
       syncNeeded=true;return;
@@ -650,6 +676,16 @@ int main(int argc, char **argv) {
       if(a==Action::Load)a=snapshots?Action::LoadPattern:Action::LoadSession;
       auto before=editor.noticeSerial;
       if(snapshots||editor.page==Page::GranolaSessions)editor.action(a);
+      if(editor.noticeSerial!=before){noticeUntil=std::chrono::steady_clock::now()+std::chrono::milliseconds(editor.noticeMs);editor.noticeMs=1200;}
+      syncNeeded=true;return;
+    }
+    // DRUMATIC's banks, as GRANOLA's (drumaticWork does the session files).
+    if(editor.inDrumatic()&&!editor.inLifeblood()&&(a==Action::Save||a==Action::Load||a==Action::SaveSession||a==Action::LoadSession||a==Action::SavePattern||a==Action::LoadPattern)){
+      bool snapshots=editor.page==Page::DrumaticSnapshots;
+      if(a==Action::Save)a=snapshots?Action::SavePattern:Action::SaveSession;
+      if(a==Action::Load)a=snapshots?Action::LoadPattern:Action::LoadSession;
+      auto before=editor.noticeSerial;
+      if(snapshots||editor.page==Page::DrumaticSessions)editor.action(a);
       if(editor.noticeSerial!=before){noticeUntil=std::chrono::steady_clock::now()+std::chrono::milliseconds(editor.noticeMs);editor.noticeMs=1200;}
       syncNeeded=true;return;
     }
@@ -674,6 +710,7 @@ int main(int argc, char **argv) {
       if(a==Action::LoadPattern||!ok)return;
       savingPattern=true;a=Action::SaveSession;
     }
+    if(editor.page==Page::Sessions&&editor.sessionNew&&(a==Action::SaveSession||a==Action::LoadSession))return;   // (the cursor is on +)
     if (!lifebloodBank&&a == Action::SaveSession) {
       if(savePending)return;
       savingFx=editor.inFx();savingLifeblood=false;
@@ -693,6 +730,7 @@ int main(int argc, char **argv) {
         noticeUntil=std::chrono::steady_clock::now()+std::chrono::milliseconds(1400);syncNeeded=true;return;
       }
       if (sessionBank.load(editor.sessionSlot,editor,err)) {
+        trackerLoadNetwork(editor.sessionSlot);
         editor.activeSession=editor.sessionSlot;
         editor.status = "SESSION "+std::to_string(editor.sessionSlot+1)+" LOADED";
       } else
@@ -708,8 +746,9 @@ int main(int argc, char **argv) {
     auto oldNotice=editor.noticeSerial;
     editor.action(a);
     if(editor.exitSaveRequested&&editor.inGranola()){editor.exitSaveRequested=false;granolaExitSave=true;}
+      if(editor.exitSaveRequested&&editor.inDrumatic()){editor.exitSaveRequested=false;drumaticExitSave=true;}
     if(editor.exitSaveRequested){
-      editor.exitSaveRequested=false;exitAfterSave=true;savePending=true;savingFx=editor.inFx();savingLifeblood=editor.inLifeblood();savingStudio=editor.inStudio();
+      editor.exitSaveRequested=false;exitAfterSave=true;savePending=true;savingFx=editor.inFx();savingLifeblood=editor.inLifeblood()&&!editor.trackerNetwork;savingStudio=editor.inStudio();
       saveSlot=savingStudio?(editor.studio&&editor.studio->activeSession>=0?editor.studio->activeSession:editor.studio?editor.studio->sessionSlot:0):savingLifeblood?(editor.lbActiveSession>=0?editor.lbActiveSession:editor.lbSessionSlot):savingFx?(editor.fxActiveSession>=0?editor.fxActiveSession:editor.fxSessionSlot):(editor.activeSession>=0?editor.activeSession:editor.sessionSlot);
       saveAt=std::chrono::steady_clock::now()+std::chrono::milliseconds(180);
     }
@@ -753,6 +792,18 @@ int main(int argc, char **argv) {
     }
     syncNeeded = true;
     if(editor.noticeSerial!=oldNotice){noticeUntil=std::chrono::steady_clock::now()+std::chrono::milliseconds(editor.noticeMs);editor.noticeMs=1200;}
+  };
+  // DRUMATIC's PERFORMANCE: while it is on, X, A, B, Y are pads, sent pressed and let go (SHIFT + A still arms the
+  // recorder, FUNC + B still turns PERF off). A pad's release always reaches it, PERF on or not.
+  auto drumaticPerfOn=[&]{return editor.inDrumatic()&&!editor.inLifeblood()&&editor.drumatic&&editor.drumatic->perf;};
+  std::array<int,DrumaticPads> padHeld{-1,-1,-1,-1};   // the key holding each pad
+  auto padKey=[&](Action a,int code,bool down)->bool{
+    const int pad=a==Action::RandomizeColumn?DpX:a==Action::ColumnSettings?DpA:a==Action::TrackSettings?DpB:a==Action::Master?DpY:-1;
+    if(pad<0)return false;
+    if(!down){if(padHeld[size_t(pad)]!=code)return false;padHeld[size_t(pad)]=-1;apply(Action(int(Action::PerfXUp)+pad*2));return true;}
+    if(!drumaticPerfOn()||(pad==DpB&&editor.shift2)||(pad==DpA&&editor.shift))return false;
+    if(padHeld[size_t(pad)]<0){padHeld[size_t(pad)]=code;apply(Action(int(Action::PerfXDown)+pad*2));}
+    return true;
   };
   uint64_t auditionSeen=editor.auditionSerial;
   // ---- STUDIO: the card, the session files, the recorder and the player (docs/STUDIO.md).
@@ -866,6 +917,11 @@ int main(int argc, char **argv) {
   // audio's state and LIFEBLOOD over the six tracks (docs/GRANOLA.md).
   std::array<std::shared_ptr<const GranolaSample>,GranolaTracks> granolaSamples{};
   std::array<std::shared_ptr<GranolaInstrument>,GranolaTracks> granolaInstruments{};   // the SYNTH tracks' engines, played live by BALLSY
+  // HOLOS tracks: their racks, made on a thread (one at a time) whenever a track's structure or the key changes.
+  std::array<std::shared_ptr<HolosRack>,GranolaTracks> granolaRacks{};
+  struct GranolaRackJob { std::thread thread; std::atomic<bool> done{false}; std::shared_ptr<HolosRack> rack; HolosPatch patch; int track=0,root=0,scale=0; uint64_t build=0,serial=0; ~GranolaRackJob(){if(thread.joinable())thread.join();} };
+  std::unique_ptr<GranolaRackJob> granolaRackJob;
+  std::array<uint64_t,GranolaTracks> granolaRackBuilt{};uint64_t granolaRackSerial=0;
   std::shared_ptr<const GranolaSample> granolaPicked;   // the audition's sample (Enter keeps it)
   struct GranolaJob { std::thread thread; std::atomic<bool> done{false}; std::shared_ptr<GranolaSample> sample; std::string path,error; bool keep=false; int track=0; uint64_t reload=0; ~GranolaJob(){if(thread.joinable())thread.join();} };
   std::unique_ptr<GranolaJob> granolaJob;
@@ -879,6 +935,7 @@ int main(int argc, char **argv) {
   struct GranolaWant { std::string path; bool keep; int track; };
   std::deque<GranolaWant> granolaQueue;
   uint64_t granolaSeenRevision=~0ull,granolaSeenBrowse=0,granolaSeenAudition=0,granolaSeenLoad=0;
+  bool trackerNetworkDue=false,trackerNetworkActive=false;   // the TRACKER's LIFEBLOOD (Y)
   bool granolaActive=false,granolaNetworkDue=false;std::array<uint64_t,GranolaTracks> granolaSeenHeads{},granolaSeenReload{};
   auto granolaAuditionAt=std::chrono::steady_clock::now();bool granolaAuditionDue=false;
   const auto granolaBankRoot=(std::filesystem::path(projectPath).parent_path()/"granola-session-slots").string();
@@ -945,8 +1002,8 @@ int main(int argc, char **argv) {
   };
   auto granolaKeep=[&](std::shared_ptr<const GranolaSample> s,int track){
     auto&g=*editor.granola;auto&t=g.track[size_t(track)];
-    if(t.synth){t.path=s->path;return;}   // (switched to SYNTH while it loaded: kept for SAMPLE)
-    granolaSamples[size_t(track)]=s;t.path=s->path;t.name=s->name;t.seconds=s->seconds();t.peaks=s->peaks;
+    if(t.synth||t.holos){t.path=s->path;return;}   // (switched to SYNTH or HOLOS while it loaded: kept for SAMPLE)
+    granolaSamples[size_t(track)]=s;t.path=s->path;if(!t.weasel)t.name=s->name;t.seconds=s->seconds();t.peaks=s->peaks;   // (WEASEL keeps its recipe's name: the sample is its TAPE)
     g.heads[size_t(track)]++;
     ++g.revision;uiDirty=true;
   };
@@ -1003,6 +1060,14 @@ int main(int argc, char **argv) {
     g.activeSession=slot;++g.revision;granolaNetworkDue=true;
     tell("GRANOLA SESSION "+std::to_string(slot+1)+" LOADED");
   };
+  // A GRANOLA no longer there (left, or + on SESSIONS): its samples, engines and racks go, and the jobs
+  // still running are waited for and dropped, so the next one starts as after a restart.
+  uint64_t granolaBorn=0;
+  auto granolaForget=[&]{
+    granolaJob.reset();granolaSynthJob.reset();granolaRackJob.reset();granolaQueue.clear();granolaPicked.reset();
+    granolaSamples={};granolaInstruments={};granolaRacks={};granolaRackBuilt={};
+    granolaSynthWanted={};granolaSynthDone={};granolaWasSynth={};granolaWasLil={};granolaAuditionDue=false;
+  };
   auto granolaWork=[&]{
     // GRANOLA offers the OUTBOX 8: the bottom port turns host once no computer is attached.
     outboxDevice.want(editor.inGranola()&&editor.granola);
@@ -1010,7 +1075,8 @@ int main(int argc, char **argv) {
       if(granolaActive){
         granolaActive=false;granola.audition(nullptr);granolaPicked.reset();granolaQueue.clear();
         granola.setLifeblood(nullptr);effects.setSource(nullptr);effects.activate(false);granola.activate(false);
-        GranolaState stopped;if(editor.granola){stopped=*editor.granola;stopped.playAll(false);}granola.submit(stopped,granolaSamples,granolaInstruments);
+        GranolaState stopped;if(editor.granola){stopped=*editor.granola;stopped.playAll(false);}granola.submit(stopped,granolaSamples,granolaInstruments,granolaRacks);
+        if(!editor.granola)granolaForget();   // (left: nothing of it is kept, so it comes back blank)
       }
       return;
     }
@@ -1020,7 +1086,8 @@ int main(int argc, char **argv) {
       if(granolaSave(slot,why)){tell("GRANOLA SESSION "+std::to_string(slot+1)+" SAVED");editor.leaveAppliance();uiDirty=syncNeeded=true;return;}
       editor.exitStage=Editor::ExitStage::None;tell(why);
     }
-    if(!granolaActive){granolaActive=true;granolaSeenRevision=~0ull;granolaSeenBrowse=g.browse;++g.browse;granolaSeenHeads.fill(~0ull);granolaSeenReload=g.reload;granola.activate(true);g.sessionState=scanGranola(granolaBankRoot);}
+    if(g.born!=granolaBorn){granolaBorn=g.born;granolaForget();granola.audition(nullptr);granolaActive=false;}   // (a new GRANOLA)
+    if(!granolaActive){granolaActive=true;granolaSeenRevision=~0ull;granolaSeenBrowse=g.browse;++g.browse;granolaSeenLoad=g.load;granolaSeenAudition=g.audition;granolaSeenHeads.fill(~0ull);granolaSeenReload=g.reload;granola.activate(true);g.sessionState=scanGranola(granolaBankRoot);}
     // OUTBOX 8: the tab, the status and LIFEBLOOD's lanes follow the connection and the routing.
     {
       const bool present=outboxDevice.present();
@@ -1101,11 +1168,95 @@ int main(int argc, char **argv) {
         job->thread=std::thread([job,syn=tr.syn,root=g.root,scale=g.scale]{float level=1;job->sample=granolaRenderSynth(syn,root,scale,job->steps,job->ticks,&level);if(job->sample)job->instrument=GranolaInstrument::make(syn,root,level);job->done=true;});
         break;
       }
+    // HOLOS: a rack for each HOLOS track whose structure (or the key) is not the rack's
+    if(granolaRackJob&&granolaRackJob->done){
+      granolaRackJob->thread.join();auto job=std::move(granolaRackJob);const size_t i=size_t(job->track);
+      if(g.track[i].holos&&job->rack){granolaRacks[i]=job->rack;granolaRackBuilt[i]=job->build;++g.revision;}
+    }
+    for(int k=0;k<GranolaTracks;k++)if(!g.track[size_t(k)].holos&&granolaRacks[size_t(k)]){granolaRacks[size_t(k)].reset();++g.revision;}
+    if(!granolaRackJob)
+      for(int k=0;k<GranolaTracks;k++){
+        auto&tr=g.track[size_t(k)];const size_t i=size_t(k);
+        if(!tr.holos||!tr.holSeed)continue;
+        const auto&rk=granolaRacks[i];
+        if(rk&&granolaRackBuilt[i]==tr.holBuild&&rk->root()==((g.root%12)+12)%12&&rk->scale()==g.scale)continue;
+        granolaRackJob=std::make_unique<GranolaRackJob>();auto*job=granolaRackJob.get();
+        job->track=k;job->patch=tr.hol;job->root=g.root;job->scale=g.scale;job->build=tr.holBuild;job->serial=++granolaRackSerial;
+        job->thread=std::thread([job]{job->rack=HolosRack::make(job->patch,job->root,job->scale,job->serial);job->done=true;});
+        break;
+      }
     g.rendering=granolaSynthJob!=nullptr;
     g.loading=(granolaJob&&granolaJob->keep)||std::any_of(granolaQueue.begin(),granolaQueue.end(),[](const GranolaWant&w){return w.keep;});
     if(editor.page!=Page::GranolaPicker&&granola.auditioning()&&g.auditionPath.empty())granola.audition(nullptr);
-    if(g.revision!=granolaSeenRevision||g.heads!=granolaSeenHeads){granolaSeenRevision=g.revision;granolaSeenHeads=g.heads;granola.submit(g,granolaSamples,granolaInstruments);}
+    if(g.revision!=granolaSeenRevision||g.heads!=granolaSeenHeads){granolaSeenRevision=g.revision;granolaSeenHeads=g.heads;granola.submit(g,granolaSamples,granolaInstruments,granolaRacks);}
     granola.report(g);
+  };
+  // DRUMATIC: a rack for each row (built off the audio thread), the session files, LIFEBLOOD over the rows.
+  struct DrumaticRackJob { std::thread thread; std::atomic<bool> done{false}; std::shared_ptr<HolosRack> rack; HolosPatch patch; int row=0,root=0,scale=0; uint64_t build=0,serial=0; ~DrumaticRackJob(){if(thread.joinable())thread.join();} };
+  std::unique_ptr<DrumaticRackJob> drumaticRackJob;uint64_t drumaticRackSerial=0;
+  std::array<std::shared_ptr<HolosRack>,DrumaticRows> drumaticRacks{};std::array<uint64_t,DrumaticRows> drumaticRackBuilt{};
+  bool drumaticActive=false;uint64_t drumaticSeenRevision=~0ull,drumaticBorn=0;
+  const auto drumaticBankRoot=(std::filesystem::path(projectPath).parent_path()/"drumatic-session-slots").string();
+  auto drumaticSave=[&](int slot,std::string&why)->bool{
+    auto&d=*editor.drumatic;static const LifebloodSession none{};
+    bool ok=saveDrumatic(d,editor.drumaticLifeblood?*editor.drumaticLifeblood:none,drumaticBankRoot,slot,why);
+    if(ok)d.activeSession=slot;
+    d.sessionState=scanDrumatic(drumaticBankRoot);
+    return ok;
+  };
+  auto drumaticLoad=[&](int slot){
+    auto&d=*editor.drumatic;std::string why;LifebloodSession network;
+    if(!loadDrumatic(d,network,drumaticBankRoot,slot,why)){tell(why);return;}
+    if(network.network.inputs!=DrumaticRows){uint32_t seed=network.seed;lifebloodSetInputs(network.network,DrumaticRows,0xff,seed);network.seed=seed;}
+    network.network.generation=++editor.lbGeneration;
+    if(!editor.drumaticLifeblood)editor.drumaticLifeblood=std::make_shared<LifebloodSession>();
+    *editor.drumaticLifeblood=network;editor.lbBypass=false;
+    d.activeSession=slot;++d.revision;granolaNetworkDue=true;
+    tell("DRUMATIC SESSION "+std::to_string(slot+1)+" LOADED");
+  };
+  auto drumaticWork=[&]{
+    if(!editor.inDrumatic()||!editor.drumatic){
+      if(drumaticActive){
+        drumaticActive=false;drumatic.setLifeblood(nullptr);effects.setSource(nullptr);effects.activate(false);
+        DrumaticState stopped;if(editor.drumatic){stopped=*editor.drumatic;stopped.playAll(false);}
+        drumatic.submit(stopped,drumaticRacks);drumatic.activate(false);
+        if(!editor.drumatic){drumaticRackJob.reset();drumaticRacks={};drumaticRackBuilt={};}   // (left: it comes back blank)
+      }
+      return;
+    }
+    auto&d=*editor.drumatic;
+    if(drumaticExitSave){
+      drumaticExitSave=false;std::string why;int slot=d.activeSession>=0?d.activeSession:d.sessionSlot;
+      if(drumaticSave(slot,why)){tell("DRUMATIC SESSION "+std::to_string(slot+1)+" SAVED");editor.leaveAppliance();uiDirty=syncNeeded=true;return;}
+      editor.exitStage=Editor::ExitStage::None;tell(why);
+    }
+    if(d.born!=drumaticBorn){drumaticBorn=d.born;drumaticRackJob.reset();drumaticRacks={};drumaticRackBuilt={};drumaticActive=false;}   // (a new DRUMATIC: left, or + on SESSIONS)
+    if(!drumaticActive){drumaticActive=true;drumaticSeenRevision=~0ull;drumatic.activate(true);d.sessionState=scanDrumatic(drumaticBankRoot);}
+    // LIFEBLOOD (Y): a plug-in over the eight rows until DRUMATIC is left.
+    if(d.lifeblood){effects.setSource(&drumatic);if(!effects.active())granolaNetworkDue=true;drumatic.setLifeblood(effects.active()?&effects:nullptr);}
+    else{drumatic.setLifeblood(nullptr);if(effects.active())effects.activate(false);effects.setSource(nullptr);}
+    if(d.sessionRequest){
+      int request=d.sessionRequest;d.sessionRequest=0;std::string why;
+      if(request==1)drumaticLoad(d.sessionSlot);
+      else if(drumaticSave(d.sessionSlot,why))tell("DRUMATIC SESSION "+std::to_string(d.sessionSlot+1)+" SAVED");else tell(why);
+    }
+    if(drumaticRackJob&&drumaticRackJob->done){
+      drumaticRackJob->thread.join();auto job=std::move(drumaticRackJob);const size_t i=size_t(job->row);
+      if(job->rack){drumaticRacks[i]=job->rack;drumaticRackBuilt[i]=job->build;++d.revision;}
+    }
+    if(!drumaticRackJob)
+      for(int k=0;k<DrumaticRows;k++){
+        auto&row=d.row[size_t(k)];const size_t i=size_t(k);
+        if(!row.seed)continue;
+        const auto&rk=drumaticRacks[i];
+        if(rk&&drumaticRackBuilt[i]==row.build&&rk->root()==((d.root%12)+12)%12&&rk->scale()==d.scale)continue;
+        drumaticRackJob=std::make_unique<DrumaticRackJob>();auto*job=drumaticRackJob.get();
+        job->row=k;job->patch=row.hol;job->root=d.root;job->scale=d.scale;job->build=row.build;job->serial=++drumaticRackSerial;
+        job->thread=std::thread([job]{job->rack=HolosRack::make(job->patch,job->root,job->scale,job->serial);job->done=true;});
+        break;
+      }
+    if(d.revision!=drumaticSeenRevision){drumaticSeenRevision=d.revision;drumatic.submit(d,drumaticRacks);}
+    drumatic.report(d);
   };
   auto harvestWork=[&]{
     if(!editor.harvest)return;
@@ -1447,25 +1598,9 @@ int main(int argc, char **argv) {
       if(count!=editor.fxVisibleChannels){editor.fxVisibleChannels=count;editor.fxChannel%=count;uiDirty=true;}
     }
     if(editor.splash&&now-start>=std::chrono::milliseconds(1400)){editor.splash=false;uiDirty=true;}
-    // PERFORMANCE: the chain (with its LFOs) to the audio every 20 ms while the mode is on,
-    // and once more as it is left (the chains ring out). F1 is lit while it leaves the mode.
-    {
-      const bool on=editor.page==Page::Performance&&editor.performance;
-      static bool wasOn=false;static auto perfAt=now;static uint64_t perfSerial=0;
-      if(on||wasOn){
-        bool due=now>=perfAt||editor.performanceSerial!=perfSerial||on!=wasOn;
-        if(due&&editor.performance){
-          double dt=std::chrono::duration<double>(now-perfAt).count();if(!(dt>0&&dt<.25))dt=.02;
-          auto frame=perfFrame(*editor.performance,on?dt:0);if(!on)frame.on=false;
-          audio.perform(frame);perfAt=now+std::chrono::milliseconds(20);perfSerial=editor.performanceSerial;
-        }
-      }
 #ifdef AMALTHEA_BRICK
-      brick.lightKeys(on?Brick::Keys::Performance:
-        !editor.splash&&editor.page!=Page::Appliances&&!editor.inAppliance()?Brick::Keys::Tracker:Brick::Keys::Off);
+    brick.lightKeys(!editor.splash&&editor.page!=Page::Appliances&&!editor.inAppliance()?Brick::Keys::Tracker:Brick::Keys::Off);
 #endif
-      wasOn=on;
-    }
     if(auto gesture=powerButton.tick(millis());gesture!=Action::Reserved)apply(gesture);
     if(auto gesture=sessionButton.tick(millis());gesture!=Action::Reserved)apply(gesture);
     if(auto gesture=randomizerButton.tick(millis());gesture!=Action::Reserved)apply(gesture);
@@ -1500,6 +1635,7 @@ int main(int argc, char **argv) {
       volumePoll=now+std::chrono::milliseconds(80);
     }
     while (read(brick.input, &ev, sizeof ev) == sizeof ev) {
+      if(ev.type==EV_KEY&&(ev.value==0||ev.value==1)&&physical.count(ev.code)&&padKey(physical[ev.code],ev.code,ev.value==1))continue;
       if(ev.type==EV_KEY && physical.count(ev.code) && physical[ev.code]==Action::RandomizeColumn) {
         if(ev.value==1)randomizerButton.press(millis());
         if(ev.value==0){auto gesture=randomizerButton.release(millis());if(gesture!=Action::Reserved)apply(gesture);}
@@ -1556,6 +1692,10 @@ int main(int argc, char **argv) {
     while (SDL_PollEvent(&ev)) {
       if (ev.type == SDL_QUIT)
         running = 0;
+      if((ev.type==SDL_KEYDOWN||ev.type==SDL_KEYUP)&&!ev.key.repeat){
+        auto pa=key(ev.key.keysym.sym);
+        if(pa&&padKey(*pa,int(ev.key.keysym.sym),ev.type==SDL_KEYDOWN))continue;
+      }
       if (ev.type == SDL_KEYUP && (ev.key.keysym.sym == SDLK_LSHIFT ||
                                    ev.key.keysym.sym == SDLK_RSHIFT))
         apply(ev.key.keysym.sym == SDLK_LSHIFT ? Action::ShiftUp
@@ -1567,7 +1707,7 @@ int main(int argc, char **argv) {
         auto gesture=perfButton.release(millis(),int(ev.key.keysym.sym));if(gesture!=Action::Reserved&&perfOrGranola())apply(gesture);}
       if(ev.type==SDL_KEYUP && ev.key.keysym.sym==SDLK_x){auto gesture=randomizerButton.release(millis());if(gesture!=Action::Reserved)apply(gesture);}
       if(ev.type==SDL_KEYUP && ev.key.keysym.sym==SDLK_p) {auto gesture=sessionButton.release(millis());if(gesture!=Action::Reserved)apply(gesture);}
-      if(ev.type==SDL_WINDOWEVENT && ev.window.event==SDL_WINDOWEVENT_FOCUS_LOST){perfButton.down=false;sessionButton.down=false;powerButton.down=false;randomizerButton.down=false;}
+      if(ev.type==SDL_WINDOWEVENT && ev.window.event==SDL_WINDOWEVENT_FOCUS_LOST){for(int pd=0;pd<DrumaticPads;++pd)if(padHeld[size_t(pd)]>=0){padHeld[size_t(pd)]=-1;apply(Action(int(Action::PerfXUp)+pd*2));}perfButton.down=false;sessionButton.down=false;powerButton.down=false;randomizerButton.down=false;}
       if (ev.type == SDL_MOUSEBUTTONUP) {
         auto randomGesture=randomizerButton.release(millis());if(randomGesture!=Action::Reserved)apply(randomGesture);
         auto perfGesture=perfButton.release(millis(),-2);if(perfGesture!=Action::Reserved&&perfOrGranola())apply(perfGesture);
@@ -1617,6 +1757,7 @@ int main(int argc, char **argv) {
     studioWork();
     harvestWork();
     granolaWork();
+    drumaticWork();
     // ---- Wi-Fi
     {
       const auto &s=editor.wifi;
@@ -1722,21 +1863,29 @@ int main(int argc, char **argv) {
       midiPort.clockOut=b.clockOut&&!editor.externalBpm;   // (never echo a clock the tracker follows)
       midiPort.notesOut=b.notesOut;
     }
-    if(editor.inLifeblood()||(editor.inGranola()&&editor.granola&&editor.granola->lifeblood)){
+    // The TRACKER's LIFEBLOOD (Y): the FX audio runs the network over the tracker's twelve tracks
+    // (the tracker's own audio is its source and plays the result) while the tracker is shown.
+    const bool trackerNet=editor.trackerNetwork&&editor.trackerLifeblood&&!editor.inAppliance()&&editor.page!=Page::Appliances;
+    if(trackerNet){effects.setSource(&audio);if(!effects.active())trackerNetworkDue=true;audio.setLifeblood(effects.active()?&effects:nullptr);trackerNetworkActive=true;}
+    else if(trackerNetworkActive){trackerNetworkActive=false;audio.setLifeblood(nullptr);effects.setSource(nullptr);effects.activate(false);syncNeeded=true;}
+    const bool networkShown=editor.inLifeblood()||trackerNet||(editor.inGranola()&&editor.granola&&editor.granola->lifeblood)||(editor.inDrumatic()&&editor.drumatic&&editor.drumatic->lifeblood);
+    if(networkShown){
       // FM1 inputs: a stereo firmware is one IN; separate tracks (6, or 3) are track inputs.
-      // In GRANOLA the inputs are its six tracks.
+      // In GRANOLA the inputs are its six tracks, in the TRACKER its twelve (at the tracker's tempo).
       int usb=audio.stats.usbState.load(),channels=audio.stats.usbChannels.load();
-      editor.lbInputs=editor.inGranola()?GranolaTracks:usb==4||(usb==1&&channels==1)?0:usb==1?std::min(channels,LifebloodTracks):-1;
+      editor.lbInputs=trackerNet?Tracks:editor.inGranola()?GranolaTracks:editor.inDrumatic()?DrumaticRows:usb==4||(usb==1&&channels==1)?0:usb==1?std::min(channels,LifebloodFm1Tracks):-1;
       editor.lbHeard=audio.stats.lifebloodHeard.load();
-      editor.lbClockBpm=editor.inGranola()?0:audio.stats.usbClock.load()?int(audio.stats.usbBpm.load()+.5f):0;
+      editor.lbClockBpm=trackerNet?(editor.externalBpm>0?editor.externalBpm:int(editor.project.bpm)):editor.inGranola()||editor.inDrumatic()?0:audio.stats.usbClock.load()?int(audio.stats.usbBpm.load()+.5f):0;
       // Animation and angiogenesis run on the UI thread; the audio only sees networks.
       static auto lastTick=now;float dt=std::chrono::duration<float>(now-lastTick).count();lastTick=now;
-      if(editor.lifebloodTick(std::min(dt,.1f)))syncNeeded=true;
+      // (In the TRACKER only the network changed: the pattern need not go to the audio again.)
+      if(editor.lifebloodTick(std::min(dt,.1f))){if(trackerNet)trackerNetworkDue=true;else syncNeeded=true;}
     }
-    if((syncNeeded||granolaNetworkDue)&&(editor.inLifeblood()||(editor.inGranola()&&editor.granola&&editor.granola->lifeblood))&&editor.lifeblood){
+    if((syncNeeded||granolaNetworkDue||trackerNetworkDue)&&networkShown&&editor.lifeblood){
       granolaNetworkDue=false;
-      auto&s=*editor.lifeblood;
-      if(effects.submit(s.network,s.tempo,s.mix,editor.lbBypass,editor.device,s.master)){effects.activate(true);syncNeeded=false;}
+      auto&s=*editor.lifeblood;const int tempo=trackerNet&&editor.lbClockBpm>0?editor.lbClockBpm:s.tempo;
+      // (In the TRACKER the pattern still has to reach the tracker's audio below.)
+      if(effects.submit(s.network,tempo,s.mix,editor.lbBypass,editor.device,s.master)){effects.activate(true);trackerNetworkDue=false;if(!trackerNet)syncNeeded=false;}
     }
     if(syncNeeded&&editor.inFx()&&editor.fxRack){
       if(effects.submit(*editor.fxRack,editor.device)){effects.activate(true);syncNeeded=false;}
@@ -1753,7 +1902,7 @@ int main(int argc, char **argv) {
         PatternSync{editor.queuedGeneration,true,false,editor.sessionDefaults.quantize});
     }
     if(syncNeeded&&!editor.inAppliance()&&(editor.queuedPattern<0||editor.queueSubmitted)){
-      effects.activate(false);
+      if(!trackerNet)effects.activate(false);
       auto preview=editor.previewProject();auto event=editor.previewStep();
       if(audio.submit(preview,editor.playing,editor.auditionSerial!=auditionSeen?editor.track:-1,
           editor.auditionSerial!=auditionSeen?&event:nullptr,&editor.device,!editor.editing,
@@ -1762,7 +1911,7 @@ int main(int argc, char **argv) {
       }
     }
     if(savePending && now>=saveAt) {
-      bool saved=savingStudio?studioSave(saveSlot,err):savingLifeblood?saveLifeblood(*editor.lifeblood,lifebloodPath(lifebloodBankRoot,saveSlot),err):savingFx?saveFxRack(*editor.fxRack,fxSessionPath(fxBankRoot,saveSlot),err):sessionBank.save(saveSlot,editor,err);
+      bool saved=savingStudio?studioSave(saveSlot,err):savingLifeblood?saveLifeblood(*editor.lifeblood,lifebloodPath(lifebloodBankRoot,saveSlot),err):savingFx?saveFxRack(*editor.fxRack,fxSessionPath(fxBankRoot,saveSlot),err):trackerSave(saveSlot,err);
       if(saved) {
         editor.dirty=false;if(savingStudio){}else if(savingLifeblood){editor.lbActiveSession=saveSlot;editor.lbSessionState=scanLifeblood(lifebloodBankRoot);}else if(savingFx){editor.fxActiveSession=saveSlot;editor.fxSessionState=scanFxSessions(fxBankRoot);}else {editor.activeSession=saveSlot;editor.sessionState=sessionBank.scan();}
         editor.status=savingStudio?"RECORDER SESSION "+std::to_string(saveSlot+1)+" SAVED":savingLifeblood?(editor.lifeblood->activeSnapshot>=0&&editor.page==Page::LifebloodSnapshots?"SNAPSHOT "+std::to_string(editor.lifeblood->activeSnapshot+1)+" STORED IN SESSION "+std::to_string(saveSlot+1):"LIFEBLOOD SESSION "+std::to_string(saveSlot+1)+" SAVED"):savingPattern?"PATTERN "+std::to_string(editor.patternSlot+1)+" SAVED":"SESSION "+std::to_string(saveSlot+1)+" SAVED";
@@ -1778,7 +1927,7 @@ int main(int argc, char **argv) {
       noticeUntil=now+std::chrono::milliseconds(1400);uiDirty=true;
     }
     if (uiDirty ||
-        ((editor.inAppliance()||editor.page==Page::Mixer||editor.page==Page::Performance || (editor.playing && editor.page==Page::Pattern)) && now - lastDraw >= std::chrono::milliseconds(33))) {
+        ((editor.inAppliance()||editor.inLifeblood()||editor.page==Page::Mixer || (editor.playing && editor.page==Page::Pattern)) && now - lastDraw >= std::chrono::milliseconds(33))) {
       uiDirty = false;
       drawUI(canvas, editor, audio.stats, help);
 #ifdef AMALTHEA_BRICK
@@ -1836,7 +1985,7 @@ int main(int argc, char **argv) {
   stopProfiler();
   if(job.thread.joinable()){job.cancel=true;job.thread.join();}
   if(savePending) {
-    bool saved=savingStudio?studioSave(saveSlot,err):savingLifeblood?saveLifeblood(*editor.lifeblood,lifebloodPath(lifebloodBankRoot,saveSlot),err):savingFx?saveFxRack(*editor.fxRack,fxSessionPath(fxBankRoot,saveSlot),err):sessionBank.save(saveSlot,editor,err);
+    bool saved=savingStudio?studioSave(saveSlot,err):savingLifeblood?saveLifeblood(*editor.lifeblood,lifebloodPath(lifebloodBankRoot,saveSlot),err):savingFx?saveFxRack(*editor.fxRack,fxSessionPath(fxBankRoot,saveSlot),err):trackerSave(saveSlot,err);
     if(!saved)fprintf(stderr,"%s\n",err.c_str());
   }
 #ifndef AMALTHEA_BRICK

@@ -34,6 +34,11 @@ void drawHarvestUI(Canvas &,const Editor &);
 constexpr uint32_t GranolaAccent=0xe8b04a;
 void drawGranolaMark(Canvas &,int x,int y,int size,uint32_t accent);
 void drawGranolaUI(Canvas &,const Editor &);
+struct HolosPatch;struct HolosView;
+void drawHolosRack(Canvas &,const HolosPatch &,const HolosView &,int row,int chosen,const std::array<uint8_t,12> &cells,uint32_t accent,int wx,int wy,int ww,int wh);
+constexpr uint32_t DrumaticAccent=0xff6a1a;
+void drawDrumaticUI(Canvas &,const Editor &);
+void drawDrumaticMark(Canvas &,int x,int y,int size,uint32_t accent);
 // The recorder's state (ARMED / REC / TAIL) over every appliance page.
 void drawRecordBadge(Canvas &,const Editor &);
 uint32_t trackColor(int track);

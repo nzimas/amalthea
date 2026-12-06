@@ -1,7 +1,8 @@
 #pragma once
 // LIFEBLOOD: the FM1's audio through a generated network of the shared inserts.
 // Vertex 0 is IN (a stereo FM1), vertex 1 is OUT, vertex 2+k is effect node slot k and
-// vertex 9+t is FM1 track t+1 (a firmware sending separate tracks: 6, or 3 for Norilsk).
+// vertex 9+t is input track t+1 (an FM1 firmware sending separate tracks: 6, or 3 for Norilsk;
+// GRANOLA's six tracks; the TRACKER's twelve).
 // Signal flows only from a lower rank to a higher one (IN has rank 0, OUT the
 // highest), so every network is acyclic: no edge can ever form a feedback loop.
 // Node slots keep their index for life, so the audio keeps each node's processor
@@ -12,7 +13,7 @@
 #include <bitset>
 #include <string>
 namespace amalthea {
-constexpr int LifebloodMaxNodes=7,LifebloodTracks=6,LifebloodTrackBase=2+LifebloodMaxNodes,LifebloodVertices=LifebloodTrackBase+LifebloodTracks;
+constexpr int LifebloodMaxNodes=7,LifebloodTracks=12,LifebloodLanes=6,LifebloodFm1Tracks=6,LifebloodTrackBase=2+LifebloodMaxNodes,LifebloodVertices=LifebloodTrackBase+LifebloodTracks;
 constexpr int LifebloodSnapshots=32,LifebloodSessionSlots=64;
 constexpr int LifebloodIn=0,LifebloodOut=1,LifebloodFloor=2;
 constexpr bool lifebloodNodeVertex(int v){return v>=2&&v<LifebloodTrackBase;}
@@ -46,13 +47,13 @@ struct LifebloodNode {
 };
 struct LifebloodNetwork {
  uint8_t character=CharacterAny;   // the recipe that grew it
- uint8_t inputs=0;                 // 0: one stereo IN; 1..6: that many FM1 track inputs
+ uint8_t inputs=0;                 // 0: one stereo IN; 1..12: that many track inputs
  // Runtime (not saved): the tracks heard recently. Vessels only ever start from these.
- uint8_t heard=0x3f;
+ uint16_t heard=0xffff;
  std::array<LifebloodNode,LifebloodMaxNodes> node{};
  // link[from][to]: edge gain 0..100 (0 = no edge). Only from lower to higher rank.
  std::array<std::array<uint8_t,LifebloodVertices>,LifebloodVertices> link{};
- // OUTBOX 8 (GRANOLA): which of the six output lanes each vessel into OUT drains into (1..6;
+ // OUTBOX 8 (GRANOLA): which of the six (LifebloodLanes) output lanes each vessel into OUT drains into (1..6;
  // 0 not drawn yet). The lanes sum to OUT; GRANOLA sends lane k where track k is mapped. A track
  // passing straight keeps its own lane; every other vertex's lane is drawn (lifebloodAssignLanes).
  std::array<uint8_t,LifebloodVertices> lane{};
@@ -65,14 +66,14 @@ struct LifebloodNetwork {
  // An input a vessel may start from: the stereo IN, or a track that is heard (all of
  // them while none is).
  bool source(int v)const{if(v==LifebloodIn)return inputs==0;if(v<LifebloodTrackBase||v-LifebloodTrackBase>=inputs)return false;
-  uint8_t all=uint8_t((1u<<inputs)-1);return (heard&all)?bool(heard>>(v-LifebloodTrackBase)&1):true;}
+  uint16_t all=uint16_t((1u<<inputs)-1);return (heard&all)?bool(heard>>(v-LifebloodTrackBase)&1):true;}
  int rank(int v)const{return lifebloodInput(v)?0:v==LifebloodOut?255:node[v-2].rank;}
  float x(int v)const{return lifebloodInput(v)?.06f:v==LifebloodOut?.94f:node[v-2].x;}
  float y(int v)const{if(v>=LifebloodTrackBase)return .1f+.8f*(v-LifebloodTrackBase+.5f)/std::max<int>(1,inputs);return v<2?.5f:node[v-2].y;}
 };
 // The blank network: IN straight to OUT, the input passing dry.
 LifebloodNetwork blankLifeblood();
-struct LifebloodRecipe { uint8_t character=CharacterAny,maxNodes=6,path=PathAny,inputs=0,heard=0x3f; };
+struct LifebloodRecipe { uint8_t character=CharacterAny,maxNodes=6,path=PathAny,inputs=0;uint16_t heard=0xffff; };
 // X: a new network grown from the recipe. Deterministic for a given seed.
 LifebloodNetwork growLifeblood(const LifebloodRecipe&,uint32_t&seed,const DeviceSettings&);
 // A: new vessels between the same nodes (types and parameters kept), after Vascular's
@@ -82,7 +83,7 @@ void rewireLifeblood(LifebloodNetwork&,uint32_t&seed,unsigned dormant=0);
 // Move the network onto `inputs` (0 stereo IN, else that many tracks): vessels from
 // the old inputs are spread over the heard tracks at random (some tracks pass straight
 // to OUT), so only sounding channels are routed.
-void lifebloodSetInputs(LifebloodNetwork&,int inputs,uint8_t heard,uint32_t&seed);
+void lifebloodSetInputs(LifebloodNetwork&,int inputs,uint16_t heard,uint32_t&seed);
 // A heard track with no vessel at all passes straight to OUT. True when one was added.
 bool lifebloodConnectHeard(LifebloodNetwork&,uint32_t&seed);
 // OUTBOX 8 lanes: every vertex draining into OUT without a lane (or with one outside `allowed`,

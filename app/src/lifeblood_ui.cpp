@@ -62,11 +62,13 @@ void drawLifebloodUI(Canvas&c,const Editor&e,const AudioStats&audio){
  auto text=[&](int x,int y,int width,const std::string&s,int size,uint32_t color=Ivory){c.textFit(X(x),X(y),X(width),s,X(size),color);};
  auto centred=[&](float cx,int y,const std::string&s,int size,uint32_t color){int w=int(s.size())*X(size)*24/32;c.text(X(cx)-w/2,X(y),s,X(size),color);};
  static const LifebloodSession blank{};const auto&s=e.lifeblood?*e.lifeblood:blank;const auto&n=s.network;
- drawLifebloodMark(c,X(24),X(14),X(76),Accent);text(120,25,600,e.inGranola()?"GRANOLA / LIFEBLOOD":"AMALTHEA STUDIO / LIFEBLOOD",38);
+ drawLifebloodMark(c,X(24),X(14),X(76),Accent);text(120,25,600,e.inGranola()?"GRANOLA / LIFEBLOOD":e.inDrumatic()?"DRUMATIC / LIFEBLOOD":e.trackerNetwork?"TRACKER / LIFEBLOOD":"AMALTHEA STUDIO / LIFEBLOOD",38);
  drawBattery(c,X(868),X(32),X(24),e.battery,e.charging,Dim);
  int state=audio.usbState.load(),channels=audio.usbChannels.load();
  std::string input=state==0?(audio.usbPort==1?"USB: COMPUTER LINK":audio.usbPort==2?"USB: STARTING HOST":audio.usbPort==3?"USB HOST: WAITING":audio.usbPort==4?"USB: PORT ERROR":"USB: WAITING"):state==1?std::string(fm1Name(audio.usbFirmware))+" / "+std::to_string(channels)+" TRACKS"+(audio.lifebloodMirror?" + FX":""):state==4?std::string(fm1Name(audio.usbFirmware))+" / STEREO":state==2?"USB: FORMAT UNSUPPORTED":state==5?"USB: NO AUDIO INPUT":"USB: OPEN FAILED";
- if(e.inGranola())input="SIX GRANOLA TRACKS";   // a plug-in: no USB at all
+ if(e.inGranola())input="SIX GRANOLA TRACKS";
+ if(e.inDrumatic())input="EIGHT DRUMATIC ROWS";   // a plug-in: no USB at all
+ else if(e.trackerNetwork)input="TWELVE TRACKS";
  text(24,114,470,input,30,Dim);
  std::string status;uint32_t statusColor=Dim;
  if(e.lbBypass){status="BYPASS";statusColor=Amber;}
@@ -109,7 +111,7 @@ void drawLifebloodUI(Canvas&c,const Editor&e,const AudioStats&audio){
   if(tab==0){
    const char*names[]={"TEMPO","PATH","CHARACTER","NODES","GROWTH","MIX"};
    int rate=int(std::lround(6+114*s.growth/100.f));
-   std::string values[]={(!e.inGranola()&&audio.usbClock&&audio.usbBpm>0?"EXT "+std::to_string(int(audio.usbBpm.load()+.5f))+" BPM":std::to_string(s.tempo)+" BPM"),lifebloodPathName(s.path),lifebloodCharacterName(s.character),"UP TO "+std::to_string(s.maxNodes),
+   std::string values[]={(e.trackerNetwork?"TRACKER "+std::to_string(e.lbClockBpm>0?e.lbClockBpm:int(s.tempo))+" BPM":!e.inGranola()&&!e.inDrumatic()&&audio.usbClock&&audio.usbBpm>0?"EXT "+std::to_string(int(audio.usbBpm.load()+.5f))+" BPM":std::to_string(s.tempo)+" BPM"),lifebloodPathName(s.path),lifebloodCharacterName(s.character),"UP TO "+std::to_string(s.maxNodes),
     std::to_string(s.growth)+"% / "+std::to_string(rate)+" PER MIN",std::to_string(s.mix)+"% WET"};
    for(int f=0;f<LifebloodSettingsFields;f++)row(312+f*68,68,e.lbSettingsField==f,names[f],values[f]);
    return;
@@ -164,10 +166,11 @@ void drawLifebloodUI(Canvas&c,const Editor&e,const AudioStats&audio){
  float t=e.lbClock,dt=shown.clock<0?1.f:std::clamp(t-shown.clock,0.f,.5f);shown.clock=t;
  if(shown.generation!=n.generation){shown.generation=n.generation;for(int a=0;a<LifebloodVertices;a++)for(int b=0;b<LifebloodVertices;b++)shown.edge[a][b]=n.link[a][b]*.01f;}
  auto colorOf=[&](int v){return lifebloodInput(v)?InColor:v==LifebloodOut?OutColor:familyColor(n.node[v-2].effect.type);};
- auto radiusOf=[&](int v){return float(X(v>=LifebloodTrackBase?24:v<2?36:28));};
+ // Twelve inputs (the TRACKER) are smaller, so they fit down the left edge.
+ auto radiusOf=[&](int v){return float(X(v>=LifebloodTrackBase?(n.inputs>LifebloodLanes?15:24):v<2?36:28));};
  // OUTBOX 8 (GRANOLA): OUT is six ports down the right edge, one per lane, each named for where it goes.
  const bool lanes=e.granolaMode&&e.lbLanes;
- auto laneY=[&](int k){return top+(.1f+.8f*(k+.5f)/LifebloodTracks)*height;};
+ auto laneY=[&](int k){return top+(.1f+.8f*(k+.5f)/LifebloodLanes)*height;};
  // Vessels.
  for(int a=0;a<LifebloodVertices;a++)for(int b=0;b<LifebloodVertices;b++){
   float target=n.live(a)&&n.live(b)?n.link[a][b]*.01f:0.f,&g=shown.edge[a][b];
@@ -188,7 +191,7 @@ void drawLifebloodUI(Canvas&c,const Editor&e,const AudioStats&audio){
   if(!n.live(v))continue;
   if(lanes&&v==LifebloodOut){
    float level=std::min(1.f,audio.lifebloodLevels[v].load()*1.6f);
-   for(int k=0;k<LifebloodTracks;k++){bool used=false;for(int u=0;u<LifebloodVertices;u++)used|=n.link[u][LifebloodOut]&&n.laneOf(u)==k;
+   for(int k=0;k<LifebloodLanes;k++){bool used=false;for(int u=0;u<LifebloodVertices;u++)used|=n.link[u][LifebloodOut]&&n.laneOf(u)==k;
     bool off=e.lbLaneNames[size_t(k)]=="OFF";float x=X(px(v)),y=X(laneY(k)),r=float(X(24)),alpha=off?.3f:used?1.f:.5f;
     halo(c,x,y,r*2,OutColor,(.1f+(used?.3f*level:0))*alpha);disc(c,x,y,r,mixColor(0x0b0e14,OutColor,.2f),alpha);ring(c,x,y,r,3*scale,OutColor,alpha);
     if(v==e.lbVertex)ring(c,x,y,r+9*scale,3*scale,0xffffff,1);}
@@ -206,10 +209,10 @@ void drawLifebloodUI(Canvas&c,const Editor&e,const AudioStats&audio){
  }
  for(int v=0;v<LifebloodVertices;v++){
   if(!n.live(v))continue;bool selected=v==e.lbVertex;
-  if(lanes&&v==LifebloodOut){for(int k=0;k<LifebloodTracks;k++){const auto&name=e.lbLaneNames[size_t(k)];int size=name.size()>2?18:24;
+  if(lanes&&v==LifebloodOut){for(int k=0;k<LifebloodLanes;k++){const auto&name=e.lbLaneNames[size_t(k)];int size=name.size()>2?18:24;
     centred(px(v),int(laneY(k))-size*44/64,name,size,name=="OFF"?Dim:OutColor);}continue;}
   std::string label=v>=LifebloodTrackBase?std::to_string(v-LifebloodTrackBase+1):v==LifebloodIn?"IN":v==LifebloodOut?"OUT":lifebloodLabel(n.node[v-2].effect.type);
-  float r=radiusOf(v)/scale;int size=selected?30:22;
+  float r=radiusOf(v)/scale;int size=v>=LifebloodTrackBase&&n.inputs>LifebloodLanes?(selected?24:18):selected?30:22;
   if(!lifebloodNodeVertex(v))centred(px(v),int(py(v))-size*44/64,label,size,colorOf(v));
   else centred(px(v),int(py(v)+r+12),label,size,selected?0xffffff:Dim);
  }

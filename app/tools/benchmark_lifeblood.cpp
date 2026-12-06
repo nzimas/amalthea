@@ -1,7 +1,9 @@
 // LIFEBLOOD CPU: each insert alone, then many grown networks including their
 // crossfades, against the 5805 us deadline of a 256-frame block. With "master": only the
-// mastering stage (EQ and compressor, every band in use).
+// mastering stage (EQ and compressor, every band in use). With "tracker": the TRACKER's twelve
+// tracks playing alone, then through grown twelve-input networks (Y), crossfades included.
 #include "fx_audio.hpp"
+#include "audio.hpp"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -22,6 +24,28 @@ int main(int argc,char**argv){
   for(int i=0;i<4000;i++){for(auto&v:x)v=((randomNext(seed)>>8)*(1.f/8388608.f)-1)*.7f;auto a=std::chrono::steady_clock::now();d.process(x.data(),256);
    t.push_back(std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now()-a).count());}
   std::sort(t.begin(),t.end());printf("mastering (10 bands + compressor, AUTO release, SC filter): median %lld us, p99 %lld us per 256 frames; deadline 5805 us\n",t[t.size()/2]/1000,t[t.size()*99/100]/1000);
+  return 0;
+ }
+ if(argc>1&&!strcmp(argv[1],"tracker")){
+  // Synthetic and in memory: never reads or writes a session.
+  DeviceSettings device;uint32_t generation=1;
+  // "tracker light": the light engines only (VAP, PERC, CHIP), so the network's own cost shows.
+  const bool light=argc>2&&!strcmp(argv[2],"light");
+  Project p=blankProject();for(int i=0;i<Instruments;i++){p.patches[i].engine=light?i%3:i%SynthEngines;p.patches[i].seed=uint32_t(i*977+3);}
+  for(int t=0;t<Tracks;t++)for(int r=0;r<16;r+=1+t%3){auto&st=p.tracks[t].steps[r];st.note=40+(t*5+r*3)%36;st.instrument=t%Instruments;}
+  auto measure=[&](Audio&a,int blocks,std::vector<long long>&t){float out[512];for(int b=0;b<blocks;b++){auto s0=std::chrono::steady_clock::now();a.render(out,256);
+   t.push_back(std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now()-s0).count());for(float v:out)if(!std::isfinite(v)){puts("NOT FINITE");exit(1);}}};
+  {Audio a;a.submit(p,true);std::vector<long long> t;measure(a,200,t);t.clear();measure(a,1700,t);std::sort(t.begin(),t.end());
+   printf("tracker alone, 12 tracks: median %lld us mean %lld us p99 %lld us max %lld us; deadline 5805 us\n",t[t.size()/2],[&]{long long s=0;for(auto v:t)s+=v;return s/(long long)t.size();}(),t[t.size()*99/100],t.back());fflush(stdout);}
+  Audio a;AudioStats st;FxAudio fx(st);fx.setSource(&a);a.submit(p,true);
+  std::vector<long long> all,steady;long long worst=0;int worstCost=0;
+  for(int i=0;i<40;i++){uint32_t seed=i*2654435761u+29;auto n=growLifeblood({uint8_t(1+i%(LifebloodCharacters-1)),7,PathAny,Tracks,0xffff},seed,device);n.generation=++generation;
+   std::vector<long long> t;while(!fx.submit(n,120,60,false,device))measure(a,1,t);fx.activate(true);a.setLifeblood(&fx);
+   measure(a,260,t);long long m=*std::max_element(t.begin(),t.end());
+   if(argc>3){int at=int(std::max_element(t.begin(),t.end())-t.begin()),over=0;for(auto v:t)over+=v>5805;printf("  network %d: %zu blocks, worst %lld us at block %d, %d over the deadline\n",i,t.size(),m,at,over);}int c=0;for(auto&k:n.node)if(k.active)c+=lifebloodCost(k.effect.type);
+   if(m>worst){worst=m;worstCost=c;}all.insert(all.end(),t.begin(),t.end());steady.insert(steady.end(),t.begin()+100,t.end());}
+  std::sort(all.begin(),all.end());std::sort(steady.begin(),steady.end());long long sum=0;for(auto v:steady)sum+=v;
+  printf("tracker + 40 twelve-input networks: steady median %lld us mean %lld us p99 %lld us; with crossfades p99 %lld us, max %lld us (cost %d); deadline 5805 us\n",steady[steady.size()/2],sum/(long long)steady.size(),steady[steady.size()*99/100],all[all.size()*99/100],worst,worstCost);
   return 0;
  }
  DeviceSettings device;uint32_t generation=1;

@@ -27,7 +27,7 @@ int main(){
  std::filesystem::remove(bank.path(0));require(saveProject(original,legacy,error),"synthetic legacy fixture");require(bank.load(0,loaded,error),"legacy single-session file offered in slot1");
  auto bytes=std::filesystem::file_size(legacy);require(bank.save(0,loaded,error)&&std::filesystem::file_size(legacy)==bytes,"slot1 save leaves legacy file intact");
  Editor e;e.project=blankProject();e.action(Action::Session);require(e.page==Page::Sessions&&!e.playing,"session button opens grid without load");
- e.action(Action::Left);require(e.sessionSlot==7,"horizontal wrap within grid row");e.action(Action::Up);require(e.sessionSlot==63,"vertical wrap");
+ e.action(Action::Left);require(e.sessionSlot==7,"horizontal wrap within grid row");e.action(Action::Up);require(e.sessionNew&&e.sessionSlot==7,"UP from the top row reaches +");e.action(Action::Down);require(!e.sessionNew&&e.sessionSlot==7,"DOWN leaves +");e.sessionSlot=63;e.action(Action::Down);require(e.sessionSlot==7,"vertical wrap downward");e.sessionSlot=63;
  e.action(Action::Enter);require(e.page==Page::Session&&e.sessionSlot==63,"enter opens selected slot settings");
  e.action(Action::Right);require(e.project.bpm==120,"the cross alone never changes a value");
  e.action(Action::Enter);e.action(Action::Right);e.action(Action::Down);require(e.project.bpm==121&&e.sessionField==1&&!e.sessionEdit,"moving leaves edit mode");

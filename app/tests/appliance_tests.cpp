@@ -63,6 +63,9 @@ int main(int argc,char**argv){
  openExit(e);e.action(Action::Right);e.action(Action::Enter);check(e.exitStage==Editor::ExitStage::Save&&!e.exitChoice&&!e.playing,"OK opens No-first save prompt and stops");
  e.action(Action::Enter);check(e.page==Page::Appliances&&!e.playing&&e.project.tracks[0].steps[0].note==-1,"No exits to blank shell");
  e.action(Action::Play);check(!e.playing,"shell cannot start hidden tracker");e.action(Action::Right);e.action(Action::Enter);check(e.page==Page::FxAppliance,"FX placeholder selected by Enter");e.leaveAppliance();e.action(Action::Enter);check(e.page==Page::Pattern&&!e.playing,"Tracker enters blank/stopped");
+ { Editor n;n.page=Page::Pattern;n.project.tracks[0].steps[0].note=60;n.activeSession=4;n.page=Page::Sessions;n.sessionSlot=2;n.action(Action::Up);
+   check(n.sessionNew,"TRACKER SESSIONS: UP from the top row is +");n.action(Action::Enter);
+   check(n.page==Page::Pattern&&n.project.tracks[0].steps[0].note==-1&&n.activeSession<0&&!n.sessionNew&&!n.playing,"ENTER on +: a blank tracker"); }
  e.project.tracks[0].steps[0].note=67;openExit(e);e.action(Action::Right);e.action(Action::Enter);e.action(Action::Right);e.action(Action::Enter);
  check(e.exitSaveRequested&&e.exitStage==Editor::ExitStage::Saving&&e.project.tracks[0].steps[0].note==67,"Yes requests save before destroying session");
  // Synthetic bank only: exercise save/recall without touching the device's live bank.

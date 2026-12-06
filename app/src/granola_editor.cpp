@@ -6,6 +6,8 @@
 //   A            the LFO page: LFOS (four LFOs: SHAPE, RATE, PHASE) and MATRIX (destinations x LFOs),
 //                F1 / F2 between them; the die (top right) rolls both. A again returns; held, switches them off and on (kept).
 //   SHIFT + X held  (SYNTH) a new sound and a new line: any recipe, new seeds.
+//   FUNC + X held   a variation inside the recipe, on any track: HOLOS, WEASEL, LILLIPUT, the SYNTH (any MODE),
+//                a SAMPLE track's cloud or mangle (HOLOS: always a sharp one). The popup says VARIATION.
 //   B            TRACK SETTINGS: SOURCE (SAMPLE / SYNTH), then SAMPLE (the picker) or SYNTH (its page:
 //                SOUND, the recipe and the hybrid's parameters, and LINE, VASCULAR's melody; F1 / F2
 //                between them; ENTER on RECIPE or on a LINE cell draws a new seed; X held: a new sound
@@ -16,6 +18,14 @@
 //                a channel in its rack, SHIFT + LEFT / RIGHT the other rack; UP / DOWN a cell, LEFT / RIGHT change it.
 //                X held: the channel drawn anew; SHIFT + X held: a whole new patch, any recipe. RECIPE (TRACK
 //                SETTINGS): LEFT / RIGHT a patch of the next recipe, ENTER another of the same.
+//   WEASEL       (SOURCE's fourth choice) a West Coast voice: eight modules. SHIFT + the cross chooses a module; UP / DOWN
+//                a cell, LEFT / RIGHT change it. ENTER: the PATCH (SHIFT + LEFT / RIGHT the source, UP / DOWN the
+//                destination, LEFT / RIGHT the amount); ENTER or BACK closes it. X held: the module (in the PATCH, the
+//                pins) drawn anew; SHIFT + X held: a whole new patch. RECIPE as LILLIPUT's; TAPE: the sample its REELS read.
+//   HOLOS        (SOURCE's fifth choice) a whole synthesizer drawn from every engine's pieces, as a two-row rack. SHIFT +
+//                LEFT / RIGHT chooses a module along the row, SHIFT + UP / DOWN the other row; UP / DOWN a knob, LEFT /
+//                RIGHT turn it. X held: the module's values anew; ENTER: another module of its kind in its place; SHIFT
+//                + X held: a whole new synthesizer. RECIPE as LILLIPUT's. A modulator's TARGET re-patches its lead.
 //   Y            LIFEBLOOD with the six tracks as its inputs; BACK (L2) returns to the track.
 //   FUNC + bottom-middle  the MIXER: LEVEL, MUTE and SOLO per track, as the TRACKER's.
 //   Bottom-middle  SNAPSHOTS (tap loads, hold stores); SHIFT + bottom-middle SESSIONS (tap loads,
@@ -29,7 +39,8 @@
 namespace amalthea {
 
 void Editor::openGranola() {
-  if (!granola) granola = std::make_shared<GranolaState>();
+  static uint64_t births = 0;
+  if (!granola) { granola = std::make_shared<GranolaState>(); granola->born = ++births; }
   if (!granolaLifeblood) {
     granolaLifeblood = std::make_shared<LifebloodSession>();
     auto &n = granolaLifeblood->network;
@@ -82,6 +93,7 @@ void Editor::granolaAction(Action a) {
   if (a == Action::Shift2Down || a == Action::Shift2Up) { shift2 = a == Action::Shift2Down; return; }
   // ---- leaving LIFEBLOOD (and the other pages) for the track
   if (a == Action::Back || a == Action::Home) {
+    if (page == Page::GranolaTrack && t.weasel && g.wslPatch) { g.wslPatch = false; revision++; return; }   // (WEASEL's PATCH closes first)
     // LIFEBLOOD's inner pages return to its field first, the field to the track.
     if (inLifeblood()) { page = page == Page::LifebloodField ? Page::GranolaTrack : Page::LifebloodField; return; }
     toTrack(); return;
@@ -133,6 +145,18 @@ void Editor::granolaAction(Action a) {
     const bool snapshots = page == Page::GranolaSnapshots;
     int &slot = snapshots ? g.snapshotSlot : g.sessionSlot;
     const int count = snapshots ? GranolaSnapshots : GranolaSessionSlots;
+    // SESSIONS: + above the slots; ENTER there clears GRANOLA to a blank slate, as after a restart
+    if (!snapshots && g.sessionNew) {
+      if (a == Action::Down || a == Action::Left || a == Action::Right) { g.sessionNew = false; revision++; }
+      else if (a == Action::Cancel || a == Action::TrackSettings) { g.sessionNew = false; toTrack(); }
+      else if (a == Action::Enter) {
+        granola.reset(); granolaLifeblood.reset(); openGranola();
+        if (!granolaLifeblood->network.live(lbVertex)) lbVertex = LifebloodOut;
+        revision++; plain("NEW SESSION", 1000);
+      }
+      return;
+    }
+    if (!snapshots && a == Action::Up && slot < 8) { g.sessionNew = true; revision++; return; }
     if (a == Action::Left) slot = (slot + count - 1) % count;
     if (a == Action::Right) slot = (slot + 1) % count;
     if (a == Action::Up) slot = (slot + count - 8) % count;
@@ -264,7 +288,14 @@ void Editor::granolaAction(Action a) {
     const int rows = matrix ? GranolaDests : GranolaLfos * 3;
     if (a == Action::Cancel || a == Action::TrackSettings) { if (g.lfoEdit && a == Action::Cancel) { g.lfoEdit = false; revision++; return; } toTrack(); return; }
     if (a == Action::PrevTrack || a == Action::NextTrack) { g.lfoTab = 1 - g.lfoTab; g.lfoRow = std::min(g.lfoRow, (g.lfoTab ? GranolaDests : GranolaLfos * 3) - 1); g.lfoEdit = false; revision++; return; }
-    if (a == Action::RandomizeColumn) { rollLfos(); return; }   // X held: the die
+    if (a == Action::RandomizeColumn) {   // X held: this tab alone (the die, row -1, still draws both)
+      uint32_t seed = project.seed ^ uint32_t(g.revision * 0x27d4eb2fu) ^ uint32_t(g.selected * 7919 + g.lfoTab * 31);
+      if (entropy) seed ^= randomNext(entropy);
+      if (!seed) seed = 1;
+      if (matrix) granolaRandomizeMatrix(t, seed); else granolaRandomizeLfoShapes(t, seed);
+      changed(); plain(matrix ? "NEW MATRIX" : "NEW LFOS", 900);
+      return;
+    }
     if (a == Action::Up || a == Action::Down) {   // row -1 is the die
       g.lfoEdit = false;
       g.lfoRow = (g.lfoRow + 1 + (a == Action::Down ? 1 : rows)) % (rows + 1) - 1;
@@ -292,6 +323,13 @@ void Editor::granolaAction(Action a) {
     }
     changed(); return;
   }
+  // ---- FUNC (the rear button) + X held, on any track: a variation of what it plays, inside its recipe
+  if (a == Action::RandomizeColumn && shift2 && !shift && (page == Page::GranolaTrack || page == Page::GranolaSettings)) {
+    granolaVary(t, fresh(0x7feb352du));
+    changed();
+    say(t.holos || t.weasel || t.lilliput || t.synth ? t.name : t.mangling() ? "MANGLE" : "CLOUD", "VARIATION");
+    return;
+  }
   // ---- SHIFT + X held, anywhere on a SYNTH track: a new sound (any recipe) and a new line
   if (a == Action::RandomizeColumn && shift && t.synth && (page == Page::GranolaTrack || page == Page::GranolaSettings)) {
     granolaDrawSynthSound(t.syn, -1, fresh(2654435761u));
@@ -305,6 +343,20 @@ void Editor::granolaAction(Action a) {
     granolaLilDraw(t, fresh(0x2545f491u), -1);
     changed();
     say("LILLIPUT", t.name);
+    return;
+  }
+  // ---- SHIFT + X held on a WEASEL track: a whole new patch, from any recipe
+  if (a == Action::RandomizeColumn && shift && t.weasel && (page == Page::GranolaTrack || page == Page::GranolaSettings)) {
+    granolaWslDraw(t, fresh(0x3c6ef372u), -1);
+    changed();
+    say("WEASEL", t.name);
+    return;
+  }
+  // ---- SHIFT + X held on a HOLOS track: a whole new synthesizer, from any recipe
+  if (a == Action::RandomizeColumn && shift && t.holos && (page == Page::GranolaTrack || page == Page::GranolaSettings)) {
+    granolaHolDraw(t, fresh(0x6b43a9b5u), -1);
+    changed();
+    say("HOLOS", t.name);
     return;
   }
   // ---- TRACK SETTINGS (B)
@@ -322,13 +374,15 @@ void Editor::granolaAction(Action a) {
       return;
     }
     if (std::find(rows.begin(), rows.begin() + count, g.setting) == rows.begin() + count) return;   // a row this track does not show
-    if (g.setting == GsMode && t.synth) {   // a SYNTH track: GRAINS or BALLSY (a box never drawn is drawn now)
+    if (g.setting == GsMode && t.synth) {   // a SYNTH track: GRAINS, BALLSY or FUGITIVE (a box or a fugue never drawn is drawn now)
       if (a != Action::Left && a != Action::Right && a != Action::Enter) return;
-      t.ballsy = !t.ballsy;
+      const int now = t.fugitive ? 2 : t.ballsy ? 1 : 0, to = (now + (a == Action::Left ? 2 : 1)) % 3;
+      t.ballsy = to == 1; t.fugitive = to == 2;
       if (t.ballsy && !t.ballsySeed) { uint32_t seed = fresh(0x165667b1u); granolaRandomizeBallsy(t, seed); }
+      if (t.fugitive && !t.fugitiveSeed) { uint32_t seed = fresh(0x1b873593u); granolaRandomizeFugitive(t, seed); }
       g.param = granolaCellParam(granolaCellOf(g.param), t.play());
       changed();
-      say("MODE", t.ballsy ? "BALLSY" : "GRAINS");
+      say("MODE", t.fugitive ? "FUGITIVE" : t.ballsy ? "BALLSY" : "GRAINS");
       return;
     }
     if (g.setting == GsMode) {   // GRAINS or MANGLER (a mangle never drawn is drawn now)
@@ -347,12 +401,24 @@ void Editor::granolaAction(Action a) {
       say(granolaSynthEngineName(t.syn.engine), granolaSynthRecipeName(t.syn));
       return;
     }
-    if (g.setting == GsSource) {   // SAMPLE, SYNTH or LILLIPUT (a SYNTH or a LILLIPUT never drawn is drawn now)
+    if (g.setting == GsSource) {   // SAMPLE, SYNTH, LILLIPUT or WEASEL (a SYNTH, a LILLIPUT or a WEASEL never drawn is drawn now)
       if (a != Action::Left && a != Action::Right && a != Action::Enter) return;
-      const int to = ((t.lilliput ? 2 : t.synth ? 1 : 0) + (a == Action::Left ? 2 : 1)) % 3;
+      const int to = ((t.holos ? 4 : t.weasel ? 3 : t.lilliput ? 2 : t.synth ? 1 : 0) + (a == Action::Left ? 4 : 1)) % 5;
       t.synth = to == 1;
       t.lilliput = to == 2;
-      if (t.lilliput) {
+      t.weasel = to == 3;
+      t.holos = to == 4;
+      if (t.holos) {
+        if (!t.holSeed) granolaHolDraw(t, fresh(0x6b43a9b5u), -1);
+        else t.name = holosRecipeName(t.hol.recipe);
+        t.steps.clear(); t.stepTicks = 0;
+        changed();
+      } else if (t.weasel) {
+        if (!t.wslSeed) granolaWslDraw(t, fresh(0x3c6ef372u), -1);
+        else t.name = wsl_family_name(t.wsl.family);
+        t.steps.clear(); t.stepTicks = 0;
+        changed();
+      } else if (t.lilliput) {
         if (!t.lilSeed) { granolaLilDraw(t, fresh(0x2545f491u), -1); t.width = .5f; }
         else t.name = lil_family_name(t.lil.family);
         t.steps.clear(); t.stepTicks = 0;
@@ -366,7 +432,25 @@ void Editor::granolaAction(Action a) {
         t.steps.clear(); t.stepTicks = 0;
         changed();
       }
-      say("SOURCE", t.lilliput ? "LILLIPUT" : t.synth ? "SYNTH" : "SAMPLE");
+      say("SOURCE", t.holos ? "HOLOS" : t.weasel ? "WEASEL" : t.lilliput ? "LILLIPUT" : t.synth ? "SYNTH" : "SAMPLE");
+      return;
+    }
+    if (g.setting == GsSample && t.holos) {   // RECIPE: LEFT / RIGHT a synthesizer of the next one, ENTER another of the same
+      const int n = holosRecipes(), r = std::clamp(int(t.hol.recipe), 0, n - 1);
+      if (a == Action::Left || a == Action::Right) granolaHolDraw(t, fresh(0x6b43a9b5u), (r + (a == Action::Right ? 1 : n - 1)) % n);
+      else if (a == Action::Enter) granolaHolDraw(t, fresh(0x6b43a9b5u), r);
+      else return;
+      changed();
+      say("RECIPE", t.name);
+      return;
+    }
+    if (g.setting == GsSample && t.weasel) {   // RECIPE: LEFT / RIGHT a patch of the next one, ENTER another of the same
+      const int n = wsl_families(), fam = std::clamp(int(t.wsl.family), 0, n - 1);
+      if (a == Action::Left || a == Action::Right) granolaWslDraw(t, fresh(0x3c6ef372u), (fam + (a == Action::Right ? 1 : n - 1)) % n);
+      else if (a == Action::Enter) granolaWslDraw(t, fresh(0x3c6ef372u), fam);
+      else return;
+      changed();
+      say("RECIPE", t.name);
       return;
     }
     if (g.setting == GsSample && t.lilliput) {   // RECIPE: LEFT / RIGHT a patch of the next one, ENTER another of the same
@@ -386,7 +470,7 @@ void Editor::granolaAction(Action a) {
       say("SYNTH", granolaSynthRecipeName(t.syn));
       return;
     }
-    if (g.setting == GsSample) {
+    if (g.setting == GsSample || g.setting == GsTape) {   // the picker (WEASEL's TAPE: the sample its REELS read)
       if (a == Action::Enter || a == Action::Right) {
         page = Page::GranolaPicker; ++g.browse;
         // Start in the folder of the track's own sample, on it, when it has one; else on the folders.
@@ -422,6 +506,115 @@ void Editor::granolaAction(Action a) {
     changed();
     return;
   }
+  // ---- the TRACK page of a HOLOS track: the rack's rows and modules (SHIFT + the cross), the chosen module's knobs
+  if (t.holos) {
+    auto &row = g.holRow[size_t(g.selected)];auto &panel = g.holPanel[size_t(g.selected)];
+    int list[16];int count = granolaHolosRowUnits(t.hol, row & 1, list);
+    int at = int(std::find(list, list + count, int(panel)) - list);
+    if (at >= count) { at = 0; panel = uint8_t(list[0]); }
+    const int d = a == Action::Right ? 1 : a == Action::Left ? -1 : 0;
+    if (shift && (a == Action::Up || a == Action::Down)) {   // the other row: the module nearest the same place along it
+      const float along = count > 1 ? at / float(count - 1) : 0.f;
+      row = uint8_t(1 - (row & 1));
+      count = granolaHolosRowUnits(t.hol, row, list);
+      panel = uint8_t(list[std::clamp(int(std::lround(along * (count - 1))), 0, count - 1)]);
+      plain(panel < HolosUnits ? holosKindName(t.hol.unit[panel].kind, t.hol.unit[panel].sub) : holosUnitName(panel), 600);
+      revision++;
+      return;
+    }
+    if (shift && d) {
+      panel = uint8_t(list[std::clamp(at + d, 0, count - 1)]);
+      plain(panel < HolosUnits ? holosKindName(t.hol.unit[panel].kind, t.hol.unit[panel].sub) : holosUnitName(panel), 600);
+      revision++;
+      return;
+    }
+    if (panel >= HolosUnits) {   // MACROS and SCOPE: X held draws the macros anew; nothing to turn
+      if (a == Action::RandomizeColumn && panel == HolosPanelMacros) { holosDrawMacros(t.hol, fresh(0x2f3a9c1du)); changed(); say("MACROS", "NEW"); }
+      return;
+    }
+    const int unit = panel;
+    auto &mod = t.hol.unit[size_t(unit)];
+    if (a == Action::Enter) {   // another module of its kind in its place
+      granolaHolSwap(t, unit, fresh(0x1d872b41u));
+      changed();
+      say(holosUnitName(unit), holosKindName(t.hol.unit[size_t(unit)].kind, t.hol.unit[size_t(unit)].sub));
+      return;
+    }
+    if (a == Action::RandomizeColumn) {   // X held: its values anew
+      granolaHolDrawValues(t, unit, fresh(0x0b4e2f17u));
+      changed();
+      say(holosKindName(mod.kind, mod.sub), "NEW");
+      return;
+    }
+    int knobs[16];const int kn = std::max(1, holosShown(mod, knobs));
+    auto &cell = g.holCell[size_t(g.selected)][size_t(unit)];
+    if (cell >= kn) cell = 0;
+    if (a == Action::Up || a == Action::Down) { cell = uint8_t((cell + (a == Action::Down ? 1 : kn - 1)) % kn); revision++; return; }
+    if (d) {
+      const int p = knobs[cell];
+      if (holosIsMod(mod.kind) && p == HolosTargetParam) {   // TARGET: the lead to the next knob of the rack
+        int tl[160];const int tn = holosTargets(t.hol, unit, tl, 160);
+        if (tn) { int i = int(std::find(tl, tl + tn, int(mod.v[HolosTargetParam])) - tl); i = i >= tn ? 0 : (i + d + tn) % tn; mod.v[HolosTargetParam] = int16_t(tl[i]); }
+      } else {
+        const int steps = holosParamSteps(mod, p);
+        const HolosPatch was = t.hol;
+        for (int r = 0; r < (shift && !steps ? 5 : 1); ++r) holosStep(mod, p, d);
+        if (!holosSameStructure(was, t.hol)) ++t.holBuild;
+      }
+      changed();
+      say(holosParamName(mod, p), granolaHolosValue(t.hol, unit, p));
+      g.shown = GranolaHolosShown; g.shownSerial = noticeSerial;
+    }
+    return;
+  }
+  // ---- the TRACK page of a WEASEL track: the modules (SHIFT + the cross), the chosen module's cells; ENTER the PATCH
+  if (t.weasel) {
+    auto &mod = g.wslModule[size_t(g.selected)];
+    if (mod >= WSL_MODULES) mod = 0;
+    int list[16];const int count = std::max(1, wsl_module_params(mod, list));
+    auto &cell = g.wslCell[mod];
+    if (cell >= count) cell = 0;
+    const int d = a == Action::Right ? 1 : a == Action::Left ? -1 : 0;
+    if (a == Action::Enter) {   // the PATCH: opened on a source of the chosen module, where it has one
+      g.wslPatch = !g.wslPatch;
+      if (g.wslPatch && wsl_src_module(g.wslSrc) != mod)
+        for (int s = 0; s < WSL_NSRC; ++s) if (wsl_src_module(s) == mod) { g.wslSrc = s; break; }
+      revision++;
+      return;
+    }
+    if (g.wslPatch) {
+      g.wslSrc = std::clamp(g.wslSrc, 0, WSL_NSRC - 1); g.wslDst = std::clamp(g.wslDst, 0, WSL_NDST - 1);
+      if (a == Action::RandomizeColumn) { granolaWslDrawPins(t, fresh(0x7f4a7c15u)); changed(); say("PATCH", "NEW"); return; }
+      if (shift && d) { g.wslSrc = (g.wslSrc + d + WSL_NSRC) % WSL_NSRC; say("FROM", wsl_src_name(g.wslSrc)); revision++; return; }
+      if (a == Action::Up || a == Action::Down) { g.wslDst = (g.wslDst + (a == Action::Down ? 1 : WSL_NDST - 1)) % WSL_NDST; revision++; return; }
+      if (d) {
+        auto &pin = t.wsl.pin[g.wslSrc][g.wslDst];
+        pin = int8_t(std::clamp(int(pin) + d * 5, -100, 100));
+        changed();
+        say(std::string(wsl_src_name(g.wslSrc)) + " > " + wsl_dst_name(g.wslDst), pin ? (pin > 0 ? "+" : "") + std::to_string(int(pin)) : "OFF");
+        g.shown = GranolaWslShown; g.shownSerial = noticeSerial;
+      }
+      return;
+    }
+    if (a == Action::RandomizeColumn) {   // X held: the chosen module drawn anew
+      granolaWslDrawModule(t, mod, fresh(0x68e31da4u));
+      changed();
+      say(wsl_module_name(mod), "NEW");
+      return;
+    }
+    // SHIFT + the cross: the modules, four across and two down (the ends hold)
+    if (shift && (a == Action::Up || a == Action::Down)) { mod = uint8_t((mod % 4) + (a == Action::Down ? 4 : 0)); plain(wsl_module_name(mod), 600); revision++; return; }
+    if (shift && d) { mod = uint8_t((mod / 4) * 4 + std::clamp(mod % 4 + d, 0, 3)); plain(wsl_module_name(mod), 600); revision++; return; }
+    if (a == Action::Up || a == Action::Down) { cell = uint8_t((cell + (a == Action::Down ? 1 : count - 1)) % count); revision++; return; }
+    if (d) {
+      const int p = list[cell];
+      granolaWslStep(t.wsl, p, d);
+      changed();
+      say(wsl_param_name(p), granolaWslValue(t.wsl, p));
+      g.shown = GranolaWslShown; g.shownSerial = noticeSerial;
+    }
+    return;
+  }
   // ---- the TRACK page of a LILLIPUT track: the racks (SHIFT + the cross), the selected channel's cells
   if (t.lilliput) {
     auto &ch = g.lilChannel[size_t(g.selected)];
@@ -446,15 +639,15 @@ void Editor::granolaAction(Action a) {
     return;
   }
   // ---- the TRACK page
-  const bool mangling = t.mangling(), bouncing = t.bouncing();
+  const bool mangling = t.mangling(), bouncing = t.bouncing(), fleeing = t.fleeing();
   const int play = t.play();
   if (a == Action::RandomizeColumn) {   // X held
     uint32_t seed = project.seed ^ uint32_t(g.revision * 0x9e3779b9u) ^ uint32_t(g.selected * 7919);
     if (entropy) seed ^= randomNext(entropy);
     if (!seed) seed = 1;
-    if (bouncing) granolaRandomizeBallsy(t, seed); else if (mangling) granolaRandomizeMangler(t, seed); else granolaRandomize(t, seed);
-    g.heads[size_t(g.selected)]++;   // the playhead (MANGLER: the loop) jumps to the new POSITION; the balls are thrown again
-    changed(); plain(bouncing ? "NEW BALLS" : mangling ? "NEW MANGLE" : "NEW CLOUD", 900);
+    if (fleeing) granolaRandomizeFugitive(t, seed); else if (bouncing) granolaRandomizeBallsy(t, seed); else if (mangling) granolaRandomizeMangler(t, seed); else granolaRandomize(t, seed);
+    g.heads[size_t(g.selected)]++;   // the playhead (MANGLER: the loop) jumps to the new POSITION; the balls are thrown again; the heads start the subject
+    changed(); plain(fleeing ? "NEW FUGUE" : bouncing ? "NEW BALLS" : mangling ? "NEW MANGLE" : "NEW CLOUD", 900);
     return;
   }
   // The cell keeps its place across tracks of either mode; its parameter is this mode's.
@@ -495,6 +688,24 @@ void Editor::granolaAction(Action a) {
       v = .5f + float(s) * granolaPitchStep;
       changed();
       show(GPitch, "PITCH", granolaParamValue(GPitch, v));
+      return;
+    }
+    if (granolaIsFugitive(edited)) {
+      auto &v = t.at(edited);
+      const int count = granolaFugitiveSteps(edited);
+      if (count) {   // a step a click (SHIFT: a few; HEAD and HEADS stop at their ends)
+        const int many = count > 6 ? 3 : 1;
+        v = granolaFugitiveValue(std::clamp(granolaFugitiveStep(v, count) + dir * (coarse ? many : 1), 0, count - 1), count);
+      } else v = std::clamp(std::round((v + float(dir) * (coarse ? .1f : .01f)) * 1000) / 1000, 0.f, 1.f);
+      changed();
+      if (edited == FgHead) {   // the cells now show that head's
+        const int h = t.fugSelected(), heads = granolaFugitiveStep(t.at(FgHeads), FugitiveHeads) + 1;
+        show(edited, "HEAD " + std::to_string(h + 1), h < heads ? granolaParamValue(FgDirection, t.at(FgDirection)) : "RESTING");
+        return;
+      }
+      // (a head's own: named with its number while more than one plays)
+      const bool own = granolaIsFugitiveHead(edited) && granolaFugitiveStep(t.at(FgHeads), FugitiveHeads) > 0;
+      show(edited, std::string(granolaParamName(edited)) + (own ? " " + std::to_string(t.fugSelected() + 1) : ""), granolaParamValue(g, g.selected, edited, v));
       return;
     }
     if (granolaIsBallsy(edited)) {

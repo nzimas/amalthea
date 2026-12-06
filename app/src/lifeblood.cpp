@@ -299,7 +299,7 @@ void rewireLifeblood(LifebloodNetwork&n,uint32_t&seed,unsigned dormant){
  lifebloodRepairMasked(n,seed,dormant);
  if(inputs)lifebloodSetInputs(n,inputs,n.heard,seed);
 }
-void lifebloodSetInputs(LifebloodNetwork&n,int inputs,uint8_t heard,uint32_t&seed){
+void lifebloodSetInputs(LifebloodNetwork&n,int inputs,uint16_t heard,uint32_t&seed){
  inputs=std::clamp(inputs,0,LifebloodTracks);if(!seed)seed=1;
  // Gather every input's vessels onto the stereo IN.
  for(int t=0;t<LifebloodTracks;t++){auto&row=n.link[LifebloodTrackBase+t];for(int w=0;w<LifebloodVertices;w++){n.link[LifebloodIn][w]=std::max(n.link[LifebloodIn][w],row[w]);row[w]=0;}}
@@ -453,7 +453,7 @@ bool Angiogenesis::step(LifebloodNetwork&n,float dt,int growth,int maxNodes,cons
 }
 
 bool lifebloodAssignLanes(LifebloodNetwork&n,uint32_t&seed,uint8_t allowed){
- allowed&=0x3f;if(!allowed)allowed=0x3f;int choices[LifebloodTracks],count=0;for(int k=0;k<LifebloodTracks;k++)if(allowed>>k&1)choices[count++]=k;
+ allowed&=0x3f;if(!allowed)allowed=0x3f;int choices[LifebloodLanes],count=0;for(int k=0;k<LifebloodLanes;k++)if(allowed>>k&1)choices[count++]=k;
  bool changed=false;
  for(int v=0;v<LifebloodTrackBase;v++){
   if(v==LifebloodOut||!n.link[v][LifebloodOut]||!n.live(v))continue;
@@ -556,7 +556,7 @@ bool loadLifeblood(LifebloodSession&out,const std::string&path,std::string&error
  for(int i=0;i<LifebloodSnapshots&&r.ok;i++){s.stored[i]=r.get(1);if(s.stored[i])r.ok=readNetwork(r,s.snapshots[i],version);}
  if(version>=4){
   auto lanes=[&](LifebloodNetwork&n){int count=int(r.get(1));r.ok&=count>=1&&count<=64;
-   for(int v=0;v<count&&r.ok;v++){auto l=r.get(1);r.ok&=l<=LifebloodTracks;if(v<LifebloodVertices)n.lane[size_t(v)]=uint8_t(l);}};
+   for(int v=0;v<count&&r.ok;v++){auto l=r.get(1);r.ok&=l<=LifebloodLanes;if(v<LifebloodVertices)n.lane[size_t(v)]=uint8_t(l);}};
   lanes(s.network);for(int i=0;i<LifebloodSnapshots&&r.ok;i++)if(s.stored[i])lanes(s.snapshots[i]);
  }
  if(!r.ok||r.at!=b.size()){error="INVALID LIFEBLOOD CONTENT";return false;}
@@ -572,7 +572,7 @@ LifebloodState lifebloodState(const LifebloodSession&s){
 }
 void lifebloodApply(LifebloodSession&s,const LifebloodState&r){
  const auto generation=s.network.generation;
- s.network=r.network;s.network.generation=generation;s.network.heard=0x3f;
+ s.network=r.network;s.network.generation=generation;s.network.heard=0xffff;
  s.tempo=r.tempo;s.character=r.character;s.maxNodes=r.maxNodes;s.growth=r.growth;s.mix=r.mix;s.path=r.path;s.seed=r.seed?r.seed:1;s.master=r.master;
  if(s.angiogenesis.active)s.angiogenesis.start(s.network);
 }
@@ -601,7 +601,7 @@ bool lifebloodStateFromText(const std::string&text,LifebloodState&out){
  for(auto&x:m.band)x=int8_t(g());
  r.ok&=masterValid(m);
  if(r.ok)r.ok=readNetwork(r,s.network,4);
- if(r.ok){int count=int(r.get(1));r.ok&=count>=1&&count<=64;for(int v=0;v<count&&r.ok;v++){auto l=r.get(1);r.ok&=l<=LifebloodTracks;if(v<LifebloodVertices)s.network.lane[size_t(v)]=uint8_t(l);}}
+ if(r.ok){int count=int(r.get(1));r.ok&=count>=1&&count<=64;for(int v=0;v<count&&r.ok;v++){auto l=r.get(1);r.ok&=l<=LifebloodLanes;if(v<LifebloodVertices)s.network.lane[size_t(v)]=uint8_t(l);}}
  if(!r.ok||r.at!=b.size())return false;
  if(!s.seed)s.seed=1;
  out=std::move(s);return true;

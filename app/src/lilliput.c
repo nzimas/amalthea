@@ -379,6 +379,7 @@ struct lil {
     uint8_t ofresh;
     /* the buses, as they were a sample ago, and each channel's outputs */
     int32_t b_mixl, b_mixr, b_s1, b_s2, b_r1, b_r2, src_zero;
+    int32_t run, run_to;   /* Q15: what of the mix and the sends is heard (stopped: 0, the loops sing on inside) */
     int32_t ch_pre[NCH], ch_post[NCH], slot_y[NSLOT];
     int32_t raw_l[CTL], raw_r[CTL], raw_r1[CTL], raw_r2[CTL];
     float blk[2 * CTL];
@@ -1324,6 +1325,15 @@ static void mx_samples(struct lil *L)
             if (q > k->pk)
                 k->pk = q;
         }
+        L->run += (L->run_to - L->run) / 1024;   /* (about 25 ms) */
+        if (L->run != L->run_to && absi(L->run_to - L->run) < 1024)
+            L->run += L->run_to > L->run ? 1 : -1;
+        L->b_mixl = mxl;
+        L->b_mixr = mxr;
+        L->b_s1 = s1;
+        L->b_s2 = s2;
+        s1 = mulq15(s1, L->run);
+        s2 = mulq15(s2, L->run);
         for (s = 0; s < NSLOT; s++) {
             slot_rt_t *k = &L->slr[s];
             int32_t y;
@@ -1339,14 +1349,10 @@ static void mx_samples(struct lil *L)
             else if (k->out == FO_RET2)
                 r2 += y;
         }
-        L->b_mixl = mxl;
-        L->b_mixr = mxr;
-        L->b_s1 = s1;
-        L->b_s2 = s2;
         L->b_r1 = r1;
         L->b_r2 = r2;
-        L->raw_l[i] = mxl;
-        L->raw_r[i] = mxr;
+        L->raw_l[i] = mulq15(mxl, L->run);
+        L->raw_r[i] = mulq15(mxr, L->run);
         L->raw_r1[i] = r1;
         L->raw_r2[i] = r2;
     }
@@ -1731,6 +1737,7 @@ void lil_init(lil_t *L, uint32_t seed)
         rnd_seed(&L->slr[c].r, 0xF00Du + c * 131u + seed);
     }
     L->ofresh = 1;
+    L->run = L->run_to = Q15;
     L->mod_rs = 0x9E3779B9u ^ seed;
     L->blk_pos = CTL;
 }
@@ -1766,6 +1773,7 @@ void lil_render(lil_t *L, const lil_patch_t *p, const int16_t *macro, uint32_t t
 float lil_meter(const lil_t *L, int c) { return c >= 0 && c < NCH ? (float)L->ch_meter[c] / (float)LIM_T : 0.f; }
 int lil_alive(const lil_t *L, int c) { return c >= 0 && c < NCH && !L->chr[c].dead; }
 const lil_ch_t *lil_now(const lil_t *L, int c) { return &L->eff_ch[c >= 0 && c < NCH ? c : 0]; }
+void lil_stopped(lil_t *L, int stopped) { L->run_to = stopped ? 0 : Q15; }
 float lil_out_meter(const lil_t *L) { return (float)L->out_meter / (float)Q15; }
 
 /* ============================================================ the patches (patch.c) === *
@@ -2490,6 +2498,44 @@ void lil_draw_channel(lil_patch_t *q, int ci, uint32_t seed)
     else
         mod_random(&p->mod, seed ^ 0x5A5Au);
     p->mute = mute;
+}
+
+void lil_vary(lil_patch_t *q, uint32_t seed, int amount)
+{
+    rnd_t r;
+    lil_patch_t n;
+    uint32_t c, k, order[NCH], redraw;
+    const int32_t a = clampi(amount, 0, 1000);
+    rnd_seed(&r, seed ^ 0x51ed27u);
+    lil_draw(&n, rnd_next(&r) | 1u, q->family);   /* the same recipe drawn anew */
+    if (rnd_below(&r, 1000000) < a * a) {          /* sharp: a whole new patch of the recipe, now and then */
+        *q = n;
+        return;
+    }
+    /* some channels drawn anew in the recipe's manner (the more, the sharper), the others' tone nudged towards
+       the new draw (their loops, and so where they sing, kept) */
+    for (c = 0; c < NCH; c++)
+        order[c] = c;
+    for (c = NCH - 1u; c > 0u; c--) {
+        uint32_t j = (uint32_t)rnd_below(&r, (int32_t)c + 1), t = order[c];
+        order[c] = order[j];
+        order[j] = t;
+    }
+    redraw = 1u + (uint32_t)((a * (int32_t)(NCH - 1u) + 500) / 1000);
+    for (k = 0; k < NCH; k++) {
+        const uint32_t ch = order[k];
+        lil_ch_t *p = &q->ch[ch];
+        const lil_ch_t *w = &n.ch[ch];
+        if (k < redraw) { lil_draw_channel(q, (int)ch, rnd_next(&r) | 1u); continue; }
+        p->pan = (int16_t)(p->pan + (w->pan - p->pan) * a / 1000);
+        if (p->ftype == w->ftype) {
+            p->high = (int16_t)(p->high + (w->high - p->high) * a / 2000);
+            p->low = (int16_t)(p->low + (w->low - p->low) * a / 2000);
+        }
+        if (p->mtype == w->mtype) p->mfreq = (int16_t)(p->mfreq + (w->mfreq - p->mfreq) * a / 2000);
+    }
+    q->space = (int16_t)(q->space + (n.space - q->space) * a / 1000);
+    lil_check(q);
 }
 
 void lil_check(lil_patch_t *q)

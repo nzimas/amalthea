@@ -92,6 +92,9 @@ const char *lil_family_name(int fam);
 int lil_draw(lil_patch_t *p, uint32_t seed, int fam);
 /* channel c drawn anew: input, voice, filters, sends, slot, motion, fader and pan (its mute kept) */
 void lil_draw_channel(lil_patch_t *p, int c, uint32_t seed);
+/* a variation in its recipe, amount 0 .. 1000: some channels drawn anew (the more, the sharper), the others
+   nudged; sometimes, the sharper the likelier, a whole new patch of the recipe */
+void lil_vary(lil_patch_t *p, uint32_t seed, int amount);
 /* every channel at rest: a quiet voice, its level down, nothing connected */
 void lil_plain(lil_patch_t *p);
 /* a patch read from a session: every value in its range */
@@ -125,6 +128,9 @@ float lil_meter(const lil_t *L, int c);
 int lil_alive(const lil_t *L, int c);
 const lil_ch_t *lil_now(const lil_t *L, int c);
 float lil_out_meter(const lil_t *L);
+/* The track stopped: the mix and the sends fall silent over 25 ms and the send effects ring out; the loops sing on
+ * inside, so it wakes as it was. */
+void lil_stopped(lil_t *L, int stopped);
 
 #ifdef __cplusplus
 }

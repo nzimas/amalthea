@@ -1,5 +1,4 @@
 #include "ui.hpp"
-#include "performance.hpp"
 #include "param_units.hpp"
 #include "walk.h"
 #include "font.hpp"
@@ -120,11 +119,12 @@ static void drawUpdate(Canvas &c,const Editor &e){
 static void drawScreen(Canvas &c, const Editor &e, const AudioStats &audio, bool help) {
   if((e.splash||e.page==Page::Appliances)&&!e.powerPrompt&&!e.poweringOff){drawSystemUI(c,e);if(!e.splash&&e.update.state!=Editor::UpdateOffer::None)drawUpdate(c,e);return;}
   if(e.page==Page::Device&&e.updateDialog()&&!e.poweringOff){drawUpdate(c,e);return;}
-  if(e.inAppliance()&&e.exitStage==Editor::ExitStage::None&&!e.powerPrompt){if(e.inLifeblood())drawLifebloodUI(c,e,audio);else if(e.inStudio())drawStudioUI(c,e);else if(e.inHarvest())drawHarvestUI(c,e);else if(e.inGranola())drawGranolaUI(c,e);else drawFxUI(c,e,audio);
+  // (The TRACKER's LIFEBLOOD pages are drawn as LIFEBLOOD's.)
+  if((e.inAppliance()||e.inLifeblood())&&e.exitStage==Editor::ExitStage::None&&!e.powerPrompt){if(e.inLifeblood())drawLifebloodUI(c,e,audio);else if(e.inStudio())drawStudioUI(c,e);else if(e.inHarvest())drawHarvestUI(c,e);else if(e.inGranola())drawGranolaUI(c,e);else if(e.inDrumatic())drawDrumaticUI(c,e);else drawFxUI(c,e,audio);
     // Volume keys: the same overlay as the Tracker's, in the appliance's colour.
     if(e.volumeBanner&&e.notice.empty()){
       float k=c.w/1024.f;auto R=[&](int x,int y,int w,int h,uint32_t col){c.rect(int(x*k),int(y*k),int(w*k),int(h*k),col);};
-      uint32_t accent=e.inLifeblood()?0x3fd9d0:e.inStudio()?StudioAccent:e.inHarvest()?HarvestAccent:e.inGranola()?GranolaAccent:0xc4a0ff;
+      uint32_t accent=e.inLifeblood()?0x3fd9d0:e.inStudio()?StudioAccent:e.inHarvest()?HarvestAccent:e.inGranola()?GranolaAccent:e.inDrumatic()?DrumaticAccent:0xc4a0ff;
       R(130,260,764,218,0x101822);R(130,260,764,4,accent);
       c.text(int(170*k),int(280*k),"VOLUME",std::max(15,int(40*k)),accent);
       c.text(int(640*k),int(280*k),std::to_string(e.volume)+"%",std::max(15,int(48*k)),0xf3f5fa);
@@ -132,7 +132,7 @@ static void drawScreen(Canvas &c, const Editor &e, const AudioStats &audio, bool
       return;
     }
     // GRANOLA draws its own popups (over the parameters, never over the waveform).
-    if(e.inGranola()&&!e.inLifeblood())return;
+    if((e.inGranola()||e.inDrumatic())&&!e.inLifeblood())return;
     // LIFEBLOOD keeps the field visible: plain notices sit in the bar beneath it.
     if(!e.notice.empty()&&e.inLifeblood()&&!(e.noticeDetailSerial==e.noticeSerial&&!e.noticeDetail.empty())){
       int y=c.h*702/768,h=c.h*62/768,size=std::max(18,c.w*34/1024);c.rect(0,y,c.w,h,0x07080b);c.rect(c.w*24/1024,y,c.w*976/1024,std::max(2,c.w/512),0xe8603c);
@@ -182,7 +182,7 @@ static void drawScreen(Canvas &c, const Editor &e, const AudioStats &audio, bool
     rect(64,242,896,322,0x101a20);rect(64,242,896,3,brand);
     bool save=e.exitStage==Editor::ExitStage::Save;
     bool saving=e.exitStage==Editor::ExitStage::Saving;
-    fit(108,281,808,saving?"SAVING SESSION":save?"SAVE BEFORE EXIT?":(e.inGranola()?"EXIT GRANOLA?":e.inHarvest()?"EXIT HARVESTER?":e.inStudio()?"EXIT RECORDER?":e.inLifeblood()?"EXIT LIFEBLOOD?":e.inFx()?"EXIT FX RACK?":"EXIT TRACKER?"),54,FG);
+    fit(108,281,808,saving?"SAVING SESSION":save?"SAVE BEFORE EXIT?":(e.inGranola()?"EXIT GRANOLA?":e.inDrumatic()?"EXIT DRUMATIC?":e.inHarvest()?"EXIT HARVESTER?":e.inStudio()?"EXIT RECORDER?":e.inLifeblood()?"EXIT LIFEBLOOD?":e.inFx()?"EXIT FX RACK?":"EXIT TRACKER?"),54,FG);
     if(!saving)for(int choice=0;choice<2;choice++){
       bool selected=e.exitChoice==bool(choice);int x=108+choice*420;
       rect(x,409,388,108,selected?brand:0x26333b);
@@ -232,10 +232,9 @@ static void drawScreen(Canvas &c, const Editor &e, const AudioStats &audio, bool
            e.project.bpm);
   txt(410, 18, b, 28);
   drawBattery(c, X(300), X(22), X(20), e.battery, e.charging, DIM);
-  const std::string trackBadge=globalPage?(e.page==Page::Dashboard?"MENU":e.page==Page::GlobalInserts?"FX":e.page==Page::Bluetooth?"BT":e.page==Page::Wifi||e.page==Page::WifiPassword?"NET":"SYS"):bankPage?(e.page==Page::Sessions||e.page==Page::Session?"S":"P")+((e.page==Page::Sessions||e.page==Page::Session?e.activeSession:e.activePattern)<0?"--":std::to_string((e.page==Page::Sessions||e.page==Page::Session?e.activeSession:e.activePattern)+1)):e.page==Page::Mixer?std::to_string(e.mixerPage+1)+"/2":e.page==Page::Performance?"LIVE":"T"+std::to_string(e.track+1);
+  const std::string trackBadge=globalPage?(e.page==Page::Dashboard?"MENU":e.page==Page::GlobalInserts?"FX":e.page==Page::Bluetooth?"BT":e.page==Page::Wifi||e.page==Page::WifiPassword?"NET":"SYS"):bankPage?(e.page==Page::Sessions||e.page==Page::Session?"S":"P")+((e.page==Page::Sessions||e.page==Page::Session?e.activeSession:e.activePattern)<0?"--":std::to_string((e.page==Page::Sessions||e.page==Page::Session?e.activeSession:e.activePattern)+1)):e.page==Page::Mixer?std::to_string(e.mixerPage+1)+"/2":"T"+std::to_string(e.track+1);
   rect(788,6,204,104,accent);rect(780,14,220,88,accent);
-  if(e.page==Page::Performance)fit(796,22,188,trackBadge,60,BG);
-  else txt(780+(220-int(trackBadge.size())*54)/2,8,trackBadge,72,BG);
+  txt(780+(220-int(trackBadge.size())*54)/2,8,trackBadge,72,BG);
   const auto &s =
       e.editing ? e.pending : e.project.tracks[e.track].steps[e.row];
   int instrument=effectiveInstrument(e.project.tracks[e.track],s);
@@ -245,85 +244,11 @@ static void drawScreen(Canvas &c, const Editor &e, const AudioStats &audio, bool
   if(e.queuedPattern>=0&&!bankPage){size_t n=strlen(b);snprintf(b+n,sizeof b-n," > NEXT %02d",e.queuedPattern+1);}
   if(globalPage)snprintf(b,sizeof b,"%s",e.page==Page::Dashboard?"DASHBOARD":e.page==Page::GlobalInserts?"GLOBAL INSERTS":e.page==Page::Bluetooth?"BLUETOOTH":e.page==Page::Wifi||e.page==Page::WifiPassword?"WI-FI":"DEVICE SETTINGS");
   if(bankPage)snprintf(b,sizeof b,"%s",e.page==Page::Sessions||e.page==Page::Session?"SESSION BANK":"PATTERN BANK");
-  // PERFORMANCE: what the last press did, else how to leave (no popup over the tiles).
-  if(e.page==Page::Performance)snprintf(b,sizeof b,"%s",e.notice.empty()?"PERFORMANCE  -  F1 LEAVES, THE PATTERN UNTOUCHED":e.notice.c_str());
   if(e.erasing&&e.page==Page::Pattern)fit(24,66,e.shift||e.shift2?610:730,"ERASE MODE - ENTER CLEARS / SHIFT+ENTER EXITS",26,0xff3b30);
   else if(e.hasSelection()&&e.page==Page::Pattern&&!e.editing)fit(24,66,e.shift||e.shift2?610:730,std::to_string(e.selectionLast()-e.selectionFirst()+1)+" ROWS SELECTED - ENTER EDITS ALL",26,0xffff00);
   else fit(24,66,e.shift||e.shift2?610:730,b,26,0xffff00);
   if(e.shift||e.shift2)fit(650,66,116,e.shift?"SHIFT":"FUNC",24,0xffff00);
   rect(24, 111, 976, 2, LINE);
-  if(e.page==Page::Performance){
-    // Four tiles, one per button. On: a border in the track colour and a yellow title;
-    // off: a quiet grey frame. Each shows what its button drew.
-    static const Performance idle{};
-    const Performance&p=e.performance?*e.performance:idle;
-    constexpr uint32_t Yellow=0xffff00,Off=0x2c2c2c,Quiet=0x8a8f8c;
-    // Locked (a long press): a yellow padlock beside ON / OFF; the draw comes back next time.
-    auto tile=[&](int x,int y,const char*key,const char*name,bool on,bool locked){
-      if(on){rect(x,y,484,304,accent);rect(x+5,y+5,474,294,BG);}
-      else{rect(x,y,484,304,Off);rect(x+2,y+2,480,300,0x0c0c0c);}
-      // the button: a ring with its letter; the title; ON / OFF in the corner
-      int cx=x+24,cy=y+20;rect(cx,cy,52,52,on?Yellow:0x3a3a3a);rect(cx+4,cy+4,44,44,on?BG:0x0c0c0c);
-      fit(cx+13,cy+8,28,key,36,on?Yellow:Quiet);
-      fit(x+92,y+28,locked?236:286,name,32,on?Yellow:Quiet);
-      if(locked){int px=x+340,py=y+22;uint32_t hole=on?BG:0x0c0c0c;
-        rect(px+6,py,28,28,Yellow);rect(px+12,py+6,16,22,hole);   // the shackle
-        rect(px,py+20,40,28,Yellow);rect(px+17,py+28,6,12,hole);} // the body and its keyhole
-      if(on){rect(x+392,y+26,70,40,accent);fit(x+402,y+32,50,"ON",28,BG);}
-      else fit(x+398,y+32,60,"OFF",26,0x4a4a4a);
-    };
-    // The tiles sit as the buttons do, counterclockwise from the top left: X, Y, B, A.
-    const int L=24,R=516,T=126,B=440;
-    // X (top left): the chain and where it plays
-    tile(L,T,"X","CHAIN",p.chainOn,p.chainLocked);
-    if(p.stages){
-      fit(L+28,T+96,428,perfComboName(p.combo),44,p.chainOn?FG:Quiet);
-      for(int i=0;i<p.stages;i++)fit(L+28+(i%2)*218,T+156+(i/2)*44,206,std::to_string(i+1)+" "+fxName(p.effect[size_t(i)].type),28,p.chainOn?FG:Quiet);
-      int x=L+28;
-      for(int k=0;k<p.targets;k++){int t=p.target[size_t(k)].track;if(t<0)continue;
-        rect(x,T+250,84,34,p.chainOn?trackColor(t):0x333333);
-        char name[8];snprintf(name,sizeof name,"T%d",t+1);txt(x+12,T+252,name,28,BG);x+=96;}
-    } else fit(L+28,T+120,428,"PRESS X: A CHAIN ON SOME TRACKS",26,Quiet);
-    // B (bottom right): the chain's parameters
-    tile(R,B,"B","PARAMETERS",p.paramsOn,p.paramsLocked);
-    if(p.stages){
-      fit(R+28,B+96,428,p.paramsOn?"NEW SET":"THE CHAIN'S OWN",44,p.paramsOn?FG:Quiet);
-      for(int i=0;i<p.stages;i++){int mix=p.effect[size_t(i)].value;
-        fit(R+28,B+156+i*34,200,fxName(p.effect[size_t(i)].type),24,Quiet);
-        rect(R+236,B+164+i*34,210,10,0x222222);rect(R+236,B+164+i*34,210*mix/100,10,p.paramsOn?accent:0x555555);}
-    } else fit(R+28,B+120,428,"NEEDS A CHAIN (X)",26,Quiet);
-    // A (top right): six LFOs on the chain, each a moving marker on its parameter's line
-    tile(R,T,"A","CHAIN LFOS",p.fxLfoOn,p.fxLfoLocked);
-    {int row=0;
-     for(const auto&l:p.lfo){if(l.stage<0||l.stage>=p.stages)continue;
-      int y=T+88+row*34;auto type=p.effect[size_t(l.stage)].type;
-      (void)type;std::string name=std::to_string(l.stage+1)+"  "+insertParameterName(p.effect[size_t(l.stage)].type,l.field,l.page,p.base[size_t(l.stage)]);
-      fit(R+28,y,236,name,22,p.fxLfoOn?FG:Quiet);
-      rect(R+276,y+8,180,4,0x2a2a2a);
-      int at=R+276+int((perfLfoValue(l)*.5f+.5f)*168);
-      rect(at,y+2,12,16,p.fxLfoOn?(l.hold?Yellow:accent):0x4a4a4a);
-      if(++row==6)break;}
-     if(!row)fit(R+28,T+120,428,p.stages?"PRESS A: SIX LFOS ON THE CHAIN":"NEEDS A CHAIN (X)",26,Quiet);}
-    // Y (bottom left): the instruments
-    tile(L,B,"Y","INSTRUMENT LFOS",p.engineLfoOn,p.engineLfoLocked);
-    {int row=0;
-     for(const auto&l:p.engineLfo){if(l.target<0)continue;
-      int y=B+88+row*34;
-      fit(L+28,y,236,perfEngineLfoName(p,l),22,p.engineLfoOn?FG:Quiet);
-      rect(L+276,y+8,180,4,0x2a2a2a);
-      if(l.morph){   // a recipe engine: the bank of variations, the one playing lit
-        int span=std::clamp(int(std::lround(2+l.depth*(PerfVariations-2))),2,PerfVariations);
-        int index=std::clamp(int(std::lround((perfLfoValue(l)*.5f+.5f)*float(span-1))),0,span-1);
-        for(int i=0;i<span;i++)rect(L+276+i*180/span,y+2,180/span-6,16,i==index&&p.engineLfoOn?(l.hold?Yellow:accent):0x333333);
-      } else {
-        int at=L+276+int((perfLfoValue(l)*.5f+.5f)*168);
-        rect(at,y+2,12,16,p.engineLfoOn?(l.hold?Yellow:accent):0x4a4a4a);
-      }
-      if(++row==6)break;}
-     if(!row)fit(L+28,B+120,428,"PRESS Y: SIX LFOS ON INSTRUMENTS",26,Quiet);}
-    if(e.notice.empty())volumeOverlay();
-    return;
-  }
   if (e.page != Page::Pattern) {
     if(e.page==Page::Dashboard){
       txt(32,132,"DASHBOARD",42,FG);
@@ -485,10 +410,16 @@ static void drawScreen(Canvas &c, const Editor &e, const AudioStats &audio, bool
       auto saved=[&](int slot){return sessions?e.sessionState[slot]:uint8_t(bool(e.patterns[slot].state));};
       std::string live=active<0?"NEW":std::to_string(active+1);
       std::string next=!sessions&&e.queuedPattern>=0?" > NEXT "+std::to_string(e.queuedPattern+1):"";
-      fit(420,142,564,"LOADED "+live+next+" / "+std::to_string(selectedSlot+1)+(saved(selectedSlot)==1?" SAVED":saved(selectedSlot)==2?" DAMAGED":" EMPTY"),24,DIM);
+      if(sessions){   // + : a blank slate
+        const bool on=e.sessionNew;
+        if(on)rect(873,121,120,70,0xf0f4ff);
+        rect(876,124,114,64,on?0x315aca:0x0d1017);
+        rect(876+57-4,124+12,8,40,on?0xffffff:0x9fc0ff);rect(876+57-20,124+28,40,8,on?0xffffff:0x9fc0ff);
+      }
+      fit(420,142,sessions?440:564,"LOADED "+live+next+" / "+std::to_string(selectedSlot+1)+(saved(selectedSlot)==1?" SAVED":saved(selectedSlot)==2?" DAMAGED":" EMPTY"),24,DIM);
       for(int slot=0;slot<count;slot++){
         int x=24+slot%8*122,y=198+slot/8*(sessions?68:134),height=sessions?60:122;
-        bool selected=slot==selectedSlot,loaded=slot==active;
+        bool selected=slot==selectedSlot&&!(sessions&&e.sessionNew),loaded=slot==active;
         // Slots holding data stand apart from empty ones: a lighter body, a bright top band and a
         // white number; empty slots stay dark with a dimmed number. The loaded slot keeps its vivid
         // blue and underline; a damaged file is amber.
