@@ -4,6 +4,8 @@
 #include <cstdlib>
 #include <filesystem>
 #include <set>
+#include "drumatic.hpp"
+#include "granola.hpp"
 #include <string>
 #include <vector>
 using namespace amalthea;
@@ -115,6 +117,16 @@ int main() {
     require(std::string(instrumentName(FmDrumEngine))=="FM DRUM"&&!nativeEngine(FmDrumEngine),"FM DRUM is a selectable, non-native engine");
     Editor fresh;fresh.entropy=12345;fresh.project=blankProject();fresh.randomizeBlankPatches();
     for(int t=0;t<Tracks;t++)require(trackPatch(fresh.project,t,fresh.project.tracks[t].instrument).seed!=0,"blank session instruments drawn");
+    {std::set<int> tempos,keys,dt,gk;bool inRange=true;
+     for(uint32_t n=1;n<=40;n++){
+       Editor x;x.entropy=n*7919;x.project=blankProject();x.randomizeBlankPatches();
+       inRange&=x.sessionDefaults.bpm>=10&&x.sessionDefaults.bpm<=300&&x.project.bpm==x.sessionDefaults.bpm&&x.sessionDefaults.root<12&&x.sessionDefaults.scale<Scales;
+       tempos.insert(x.sessionDefaults.bpm);keys.insert(x.sessionDefaults.root*64+x.sessionDefaults.scale);
+       x.openDrumatic();inRange&=x.drumatic->tempo>=10&&x.drumatic->tempo<=300&&x.drumatic->root<12&&x.drumatic->scale<Scales;dt.insert(x.drumatic->tempo);
+       x.openGranola();inRange&=x.granola->root<12&&x.granola->scale<Scales&&x.granola->keySet;gk.insert(x.granola->root*64+x.granola->scale);
+     }
+     require(inRange,"a blank session's tempo is 10 .. 300 BPM, its root and scale real ones");
+     require(tempos.size()>=30&&keys.size()>=25&&dt.size()>=30&&gk.size()>=25,"each blank session (TRACKER, DRUMATIC, GRANOLA) draws its own tempo and key");}
     Editor a,b;a.entropy=1;b.entropy=2;a.project=b.project=blankProject();a.action(Action::RandomizeColumn);b.action(Action::RandomizeColumn);
     bool differs=false;for(int r=0;r<16;r++)differs|=a.project.tracks[0].steps[r].note!=b.project.tracks[0].steps[r].note;
     require(differs,"boot entropy changes the draw sequence");

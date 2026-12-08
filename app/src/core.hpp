@@ -68,12 +68,15 @@ constexpr int ModulationSettingsBytes=Tracks*2*(11+11);   // AMAL22: FLANGER and
 enum NoteParameter { NotePan,NoteVolume,NoteDelay,NoteReverb,NoteAbrasion,NoteCorrosion,NoteModulation };
 const std::array<FxType,GlobalInsertCount>& globalInsertTypes();
 struct Project;
+// Battery: the screen goes dark, then the Brick powers off, after so many minutes without a button.
+constexpr int ScreenOffMin=5,ScreenOffMax=60,PowerOffMin=30,PowerOffMax=60,IdleStep=5;
 struct DeviceSettings {
   uint8_t brightness=100;
+  uint8_t screenMinutes=ScreenOffMin, powerMinutes=PowerOffMin;   // power off never comes before the screen goes dark
   // One bit per FxType (the native effects take the numbers past 63).
   std::bitset<128> disabledInserts{};
   bool insertEnabled(FxType type)const{return !disabledInserts[int(type)];}
-  bool operator==(const DeviceSettings&o)const{return brightness==o.brightness&&disabledInserts==o.disabledInserts;}
+  bool operator==(const DeviceSettings&o)const{return brightness==o.brightness&&screenMinutes==o.screenMinutes&&powerMinutes==o.powerMinutes&&disabledInserts==o.disabledInserts;}
   bool operator!=(const DeviceSettings&o)const{return !(*this==o);}
 };
 // A folder for a file about to be written. On the Brick /data/amalthea is a symlink to
@@ -87,7 +90,8 @@ struct BluetoothSettings {
   bool enabled=false, clockOut=true, notesOut=true, followClock=true;
   std::string remembered;      // the controller the Brick reconnects to (AA:BB:CC:DD:EE:FF)
   uint8_t rememberedType=1;
-  bool operator==(const BluetoothSettings&o)const{return enabled==o.enabled&&clockOut==o.clockOut&&notesOut==o.notesOut&&followClock==o.followClock&&remembered==o.remembered&&rememberedType==o.rememberedType;}
+  std::string speaker;         // the speaker or headphones the stereo output plays to (BR/EDR), whenever it is there
+  bool operator==(const BluetoothSettings&o)const{return enabled==o.enabled&&clockOut==o.clockOut&&notesOut==o.notesOut&&followClock==o.followClock&&remembered==o.remembered&&rememberedType==o.rememberedType&&speaker==o.speaker;}
   bool operator!=(const BluetoothSettings&o)const{return !(*this==o);}
 };
 bool saveBluetoothSettings(const BluetoothSettings &,const std::string &,std::string &);
@@ -96,8 +100,9 @@ bool loadBluetoothSettings(BluetoothSettings &,const std::string &,std::string &
 struct BluetoothView {
   enum Power { Off, Starting, On, Failed } power=Off;
   std::string failure;
-  struct Device { std::string name,address; uint8_t type=1; bool connected=false,connecting=false,host=false; };
-  std::vector<Device> devices;   // controllers found (or connected), then computers and phones connected to the Brick
+  struct Device { std::string name,address; uint8_t type=1; bool connected=false,connecting=false,host=false,audio=false,streaming=false; };
+  std::vector<Device> devices;   // controllers and speakers found (or connected), then computers and phones connected to the Brick
+  std::string audioFailure;      // why the speaker did not take the sound
 };
 constexpr int BluetoothToggles=4;   // BLUETOOTH, CLOCK OUT, NOTES OUT, FOLLOW CLOCK; then the devices
 // Wi-Fi, device-wide (wifi.amalthea beside the device settings, readable by root only; never in a
@@ -351,7 +356,8 @@ enum class Page { Pattern, Session, Master, Track, Randomizer, Sessions, Column,
   StudioTakes, StudioSessions, StudioSessionSettings, StudioSettings, StudioProfile, StudioMaster, StudioMix, StudioExport, Bluetooth, Wifi, WifiPassword,
   HarvestGrid, HarvestSettings, HarvestLibrary, HarvestSources,
   GranolaTrack, GranolaSettings, GranolaPicker, GranolaSnapshots, GranolaSessions, GranolaSessionSettings, GranolaLfo, GranolaMixer,
-  DrumaticRow, DrumaticSettings, DrumaticSnapshots, DrumaticSessions, DrumaticSessionSettings, DrumaticLfo, DrumaticMixer };
+  DrumaticRow, DrumaticSettings, DrumaticSnapshots, DrumaticSessions, DrumaticSessionSettings, DrumaticLfo, DrumaticMixer,
+  ArsonistBand, ArsonistTrack, ArsonistSettings, ArsonistSong, ArsonistSnapshots, ArsonistSessions, ArsonistSessionSettings, ArsonistMixer, ArsonistCredits };
 struct Project {
   uint32_t seed = 0x414d414c;
   uint16_t bpm = 120, length = PatternRows;
@@ -443,13 +449,14 @@ struct StudioState;
 struct HarvestState;
 struct GranolaState;
 struct DrumaticState;
-constexpr int HomeAppliances=7;   // the home screen's appliances, six to a page
+struct ArsonistState;
+constexpr int HomeAppliances=8;   // the home screen's appliances, six to a page
 struct Editor {
   Project project{};
   DeviceSettings device{};
   BluetoothSettings bluetooth{};
   BluetoothView bluetoothView{};
-  int deviceItem=0;      // DEVICE SETTINGS: 0 BRIGHTNESS, 1 BLUETOOTH, 2 WI-FI, 3 FIND UPDATE
+  int deviceItem=0;      // DEVICE SETTINGS: 0 BRIGHTNESS, 1 SCREEN OFF, 2 POWER OFF, 3 BLUETOOTH, 4 WI-FI, 5 FIND UPDATE
   bool homeSettings=false;
   // RECIPE (Shift + Right on the INST column): the family X draws the track instrument's sounds from.
   // Empty: ANY. Kept for the engine it was chosen on; an instrument now on another engine draws from any.
@@ -535,8 +542,8 @@ struct Editor {
   bool studioPlaying=false;double studioPosition=0,studioLength=0;
   // The appliance a Shift + A records: 0 TRACKER, 1 FX RACK, 2 LIFEBLOOD, 3 USB DIRECT (in STUDIO); -1 none (home).
   // (The TRACKER's LIFEBLOOD pages are the tracker's.)
-  int recordSource()const{return page==Page::Appliances||inHarvest()?-1:drumaticMode?5:granolaMode?4:inStudio()?3:inFx()?1:inLifeblood()&&!trackerNetwork?2:0;}   // (StudioSource)
-  bool inAppliance()const{return inFx()||(inLifeblood()&&!trackerNetwork)||inStudio()||inHarvest()||granolaMode||drumaticMode;}
+  int recordSource()const{return page==Page::Appliances||inHarvest()?-1:arsonistMode?6:drumaticMode?5:granolaMode?4:inStudio()?3:inFx()?1:inLifeblood()&&!trackerNetwork?2:0;}   // (StudioSource)
+  bool inAppliance()const{return inFx()||(inLifeblood()&&!trackerNetwork)||inStudio()||inHarvest()||granolaMode||drumaticMode||arsonistMode;}
   // HARVESTER appliance (harvest_editor.cpp): the state survives leaving it, like STUDIO's; the
   // main loop owns the engine, the card and the player (docs/HARVESTER.md).
   std::shared_ptr<HarvestState> harvest;
@@ -559,6 +566,13 @@ struct Editor {
   bool inDrumatic()const{return drumaticMode;}
   void drumaticAction(Action);
   void openDrumatic();
+  // ARSONIST appliance (arsonist_editor.cpp): a black metal band of six TRACKS playing a song of RIFFS. Not kept:
+  // entered again, it starts blank.
+  std::shared_ptr<ArsonistState> arsonist;
+  bool arsonistMode=false;
+  bool inArsonist()const{return arsonistMode;}
+  void arsonistAction(Action);
+  void openArsonist();
   void lifebloodAction(Action);
   // Advance animation and angiogenesis; true when the network changed.
   bool lifebloodTick(float seconds);
@@ -776,8 +790,8 @@ struct SessionButton {
   void press(uint64_t now) { if(!down) {down=true;fired=false;pressedAt=now;} }
   void press(uint64_t now,const Editor &e) {
     if(down)return;
-    bool pattern=e.page==Page::Patterns||e.page==Page::PatternSettings||e.page==Page::LifebloodSnapshots||e.page==Page::GranolaSnapshots||e.page==Page::DrumaticSnapshots;
-    bool session=e.page==Page::Sessions||e.page==Page::Session||e.page==Page::FxSessions||e.page==Page::FxSessionSettings||e.page==Page::LifebloodSessions||e.page==Page::StudioSessions||e.page==Page::GranolaSessions||e.page==Page::DrumaticSessions;
+    bool pattern=e.page==Page::Patterns||e.page==Page::PatternSettings||e.page==Page::LifebloodSnapshots||e.page==Page::GranolaSnapshots||e.page==Page::DrumaticSnapshots||e.page==Page::ArsonistSnapshots;
+    bool session=e.page==Page::Sessions||e.page==Page::Session||e.page==Page::FxSessions||e.page==Page::FxSessionSettings||e.page==Page::LifebloodSessions||e.page==Page::StudioSessions||e.page==Page::GranolaSessions||e.page==Page::DrumaticSessions||e.page==Page::ArsonistSessions;
     tap=e.shift2?Action::Mixer:e.shift?Action::Session:pattern?Action::LoadPattern:session?Action::LoadSession:Action::Patterns;
     hold=e.shift2||e.shift?Action::Reserved:pattern?Action::SavePattern:session?Action::SaveSession:Action::Reserved;
     press(now);
@@ -818,6 +832,14 @@ struct PerfButton {
 };
 // A long press opens the prompt. Its release never confirms it.
 // Confirmation requires a separate short press/release.
+// Idle time since the last button (any press, release or D-pad move). A press that wakes the dark
+// screen only wakes it: it does nothing else.
+struct IdleWatch {
+  uint64_t last=0; bool dark=false;
+  bool touch(uint64_t now){last=now;if(!dark)return false;dark=false;return true;}   // true: it woke the screen
+  bool screenDue(uint64_t now,const DeviceSettings&d)const{return !dark&&now-last>=uint64_t(d.screenMinutes)*60000u;}
+  bool powerDue(uint64_t now,const DeviceSettings&d)const{return now-last>=uint64_t(d.powerMinutes)*60000u;}
+};
 struct PowerButton {
   bool down=false, fired=false;
   uint64_t pressedAt=0;
@@ -879,6 +901,10 @@ const char *masterParameterName(int module,int parameter);
 // A master parameter's value as shown: a percentage, or ON/OFF, TRACK n.
 std::string masterValueText(int module,int parameter,int value);
 constexpr int Scales = 38;   // (new scales are appended: sessions store the number)
+// The tempo's range (TRACKER, DRUMATIC), and a blank session's: anywhere in it (with a random root and scale; GRANOLA,
+// which has no tempo of its own, a random key).
+constexpr int TempoMin = 10, TempoMax = 300, BlankTempoMin = 10, BlankTempoMax = 300;
+int blankTempo(uint32_t &seed);
 const char *scaleName(int);
 int scaleNote(int note, const Project &);
 uint16_t scaleMask(int scale);

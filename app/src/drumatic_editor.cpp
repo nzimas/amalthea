@@ -1,6 +1,10 @@
 // DRUMATIC's controls (docs/DRUMATIC.md).
-//   ENGINE       a session plays HOLOS (each row a rack), BDSM (each row a Metal Fetishist) or GLEETCH (each row an
-//                Ephemere part): SESSION SETTINGS' first tab.
+//   ENGINE       each row plays its own drum machine: HOLOS (a rack), BDSM (a Metal Fetishist), GLEETCH (an Ephemere
+//                part) or NEURAL (a whole Axon 3: seven neurons, seven voices): ROW SETTINGS, SOUND, first.
+//   ROW page     NEURAL: the network beside the selected neuron's panel: SHIFT + LEFT / RIGHT a section, SHIFT + UP /
+//                DOWN the neuron; on NETWORK, UP / DOWN the neuron a connection goes to, RIGHT connects it (it listens
+//                to the selected one), LEFT cuts it, ENTER toggles; elsewhere UP / DOWN a control, LEFT / RIGHT turn it,
+//                ENTER strikes the neuron's voice.
 //   ROW page     BDSM and GLEETCH: the selected row's panel: SHIFT + arrows a section, UP / DOWN a control, LEFT / RIGHT
 //                turn it; ENTER is the TRIGGER button. GLEETCH: FUNC + LEFT / RIGHT sets the knob's RANDOM range.
 //   ROW page     HOLOS: the selected row's rack: SHIFT + LEFT / RIGHT a module along the rack's row, SHIFT + UP / DOWN the other
@@ -11,7 +15,7 @@
 //   FUNC + X held   a sharp variation in the row's tone (its rhythm kept). The popup says VARIATION.
 //   A            the LFO page (LFOS, MATRIX: F1 / F2), as GRANOLA's; X held there rolls the die. A held: LFOs off / on.
 //   B            ROW SETTINGS: SOUND (RECIPE, TUNE, FILTER, CUTOFF, RESONANCE), RHYTHM (CLOCK, DIRECTION, LENGTH, SHIFT,
-//                SWING: the TRACKER's track timing) and MIX (LEVEL, PAN, WIDTH, DELAY, REVERB); SHIFT + F1 / F2 the tab.
+//                SWING: the TRACKER's track timing; a HOLOS row's FEEL: DENSITY, COMPLEXITY, RATCHETS, ENTER on or off) and MIX (LEVEL, PAN, WIDTH, DELAY, REVERB); SHIFT + F1 / F2 the tab.
 //   Y            LIFEBLOOD over the eight rows; BACK returns to the row.
 //   FUNC + bottom-middle  the MIXER (LEVEL, MUTE, SOLO).
 //   Bottom-middle  SNAPSHOTS (tap recalls, hold stores); SHIFT + bottom-middle SESSIONS (tap loads, hold saves;
@@ -25,7 +29,14 @@ namespace amalthea {
 
 void Editor::openDrumatic() {
   static uint64_t births = 0;
-  if (!drumatic) { drumatic = std::make_shared<DrumaticState>(); drumatic->born = ++births; }
+  if (!drumatic) {   // a blank session: one row, a random tempo, root and scale
+    drumatic = std::make_shared<DrumaticState>(); drumatic->born = ++births; drumatic->rows = 1;
+    uint32_t s = project.seed ^ 0x7f4a7c15u;
+    if (entropy) s ^= randomNext(entropy);
+    if (!s) s = 1;
+    drumatic->tempo = std::clamp(blankTempo(s), DrumaticTempoMin, DrumaticTempoMax);
+    drumatic->root = int(randomNext(s) % 12u); drumatic->scale = int(randomNext(s) % uint32_t(Scales));
+  }
   if (!drumatic->kit) {
     uint32_t seed = project.seed ^ 0xd2a7a71cu;
     if (entropy) seed ^= randomNext(entropy);
@@ -83,15 +94,27 @@ void Editor::drumaticAction(Action a) {
   // SHIFT + B held: the selected module's values drawn anew (HOLOS: the rack unit, its kind kept; BDSM: the section)
   if (a == Action::LockParams) {
     if (page != Page::DrumaticRow) return;
-    if (g.engine == DeBdsm) {
+    if (r.engine == DeNeural) {   // the section drawn anew: the network, the neuron, or a part of its voice
+      const int section = std::clamp(int(g.neSection[size_t(g.selected)]), 0, NeuralSections - 1);
+      neuralDrawSection(r.ne, g.neNeuron[size_t(g.selected)], section, fresh(0x2545f491u)); drumaticApplyFeel(r);   // (the row's FEEL kept)
+      changed(); say(neuralSectionName(section), "RANDOM");
+      return;
+    }
+    if (r.engine == DeByteme) {   // the section drawn anew: a new code, the sound, the bits, the STATES or the steps
+      const int section = std::clamp(int(g.btSection[size_t(g.selected)]), 0, ByteSections - 1);
+      byteDrawSection(r.bt, section, fresh(0x2545f491u)); drumaticApplyFeel(r);   // (the row's FEEL kept)
+      changed(); say(byteSectionName(section), section == BsecCode ? byteCodeText(r.bt.code) : std::string("RANDOM"));
+      return;
+    }
+    if (r.engine == DeBdsm) {
       const int section = std::clamp(int(g.bdSection[size_t(g.selected)]), 0, BdsmSections - 1);
-      bdsmDrawSection(r.bd, section, fresh(0x2545f491u));
+      bdsmDrawSection(r.bd, section, fresh(0x2545f491u)); drumaticApplyFeel(r);   // (the row's FEEL kept)
       changed(); say(bdsmSectionName(section), "RANDOM");
       return;
     }
-    if (g.engine == DeGleetch) {   // Ephemere's die on the section
+    if (r.engine == DeGleetch) {   // Ephemere's die on the section
       const int section = std::clamp(int(g.glSection[size_t(g.selected)]), 0, GleetchSections - 1);
-      gleetchDrawSection(r.gl, section, fresh(0x2545f491u));
+      gleetchDrawSection(r.gl, section, fresh(0x2545f491u)); drumaticApplyFeel(r);   // (the row's FEEL kept)
       changed(); say(gleetchSectionName(section), "RANDOM");
       return;
     }
@@ -100,6 +123,7 @@ void Editor::drumaticAction(Action a) {
     const HolosPatch was = r.hol;
     holosDrawValues(r.hol, unit, fresh(0x2545f491u));
     holosFixRows(r.hol, g.selected);
+    if (unit == HuSeq) drumaticApplyFeel(r);
     drumaticHolChanged(r, was);
     changed(); say(holosKindName(r.hol.unit[size_t(unit)].kind, r.hol.unit[size_t(unit)].sub), "RANDOM");
     return;
@@ -137,12 +161,24 @@ void Editor::drumaticAction(Action a) {
   }
   if ((a == Action::PrevTrack || a == Action::NextTrack) && page != Page::DrumaticSessionSettings && page != Page::DrumaticLfo
       && page != Page::DrumaticSnapshots && page != Page::DrumaticSessions) {
-    g.selected = (g.selected + (a == Action::NextTrack ? 1 : DrumaticRows - 1)) % DrumaticRows;
+    // the rows shown, then the + (while there are fewer than eight)
+    const int stops = g.rows + (g.rows < DrumaticRows ? 1 : 0), at = g.plus ? g.rows : g.selected;
+    const int next = (at + (a == Action::NextTrack ? 1 : stops - 1)) % stops;
     g.mixerEdit = false;
-    say("ROW " + std::to_string(g.selected + 1), drumaticRowName(g.row[size_t(g.selected)], g.engine));
+    g.plus = next >= g.rows;
+    if (g.plus) { notice.clear(); revision++; return; }
+    g.selected = next;
+    say("ROW " + std::to_string(g.selected + 1), drumaticRowName(g.row[size_t(g.selected)]));
     revision++;
     return;
   }
+  // the + : ENTER adds the next row (the kit's), selected
+  if (g.plus && a == Action::Enter) {
+    if (drumaticAddRow(g)) { changed(); say("ROW " + std::to_string(g.selected + 1), drumaticRowName(g.row[size_t(g.selected)])); }
+    g.plus = false;
+    return;
+  }
+  if (g.plus && a != Action::ShiftDown && a != Action::ShiftUp && a != Action::Shift2Down && a != Action::Shift2Up) { g.plus = false; revision++; }
   // ---- SNAPSHOTS and SESSIONS
   if (a == Action::Patterns) { if (page == Page::DrumaticSnapshots) toRow(); else { toRow(); page = Page::DrumaticSnapshots; } return; }
   if (a == Action::Session) { if (page == Page::DrumaticSessions) toRow(); else { toRow(); page = Page::DrumaticSessions; } return; }
@@ -170,12 +206,14 @@ void Editor::drumaticAction(Action a) {
     if (a == Action::Enter) { page = Page::DrumaticSessionSettings; g.settingsTab = DtTempo; g.settingsField = 0; return; }
     if (snapshots && a == Action::SavePattern) {
       drumaticStoreSnapshot(g, slot, drumaticLifeblood.get());
+      g.snapshots[size_t(slot)].bypass = lbBypass;
       g.activeSnapshot = slot;
       plain("SNAPSHOT " + std::to_string(slot + 1) + " STORED", 1200);
     }
     if (snapshots && a == Action::LoadPattern) {
       if (!g.stored[size_t(slot)]) { plain("EMPTY SNAPSHOT"); return; }
       drumaticRecallSnapshot(g, slot, drumaticLifeblood.get());
+      lbBypass = g.snapshots[size_t(slot)].bypass;
       if (drumaticLifeblood) {
         drumaticLifeblood->network.generation = ++lbGeneration;
         if (!drumaticLifeblood->network.live(lbVertex)) lbVertex = LifebloodOut;
@@ -202,7 +240,7 @@ void Editor::drumaticAction(Action a) {
             changed();
           }
         } else { bool &b = g.mixerField == 1 ? r.mute : r.solo; b = !b; changed(); }
-      } else if (a == Action::Left || a == Action::Right) g.selected = (g.selected + (a == Action::Right ? 1 : DrumaticRows - 1)) % DrumaticRows;
+      } else if (a == Action::Left || a == Action::Right) g.selected = (g.selected + (a == Action::Right ? 1 : g.rows - 1)) % g.rows;
       else if (a == Action::Up || a == Action::Down) g.mixerField = (g.mixerField + (a == Action::Down ? 1 : 2)) % 3;
       revision++;
       return;
@@ -217,8 +255,7 @@ void Editor::drumaticAction(Action a) {
     if (a == Action::Down) { g.settingsField = (g.settingsField + 1) % fields; return; }
     const int d = a == Action::Right ? 1 : a == Action::Left ? -1 : 0;
     if (!d) return;
-    if (g.settingsTab == DtEngine) drumaticSetEngine(g, (g.engine + d + DrumaticEngines) % DrumaticEngines, fresh(0x6d2b79f5u));
-    else drumaticSettingsStep(g, g.settingsTab, g.settingsField, d, shift);
+    drumaticSettingsStep(g, g.settingsTab, g.settingsField, d, shift);
     say(drumaticSettingsFieldName(g.settingsTab, g.settingsField), drumaticSettingsValue(g, g.settingsTab, g.settingsField));
     changed();
     return;
@@ -269,33 +306,133 @@ void Editor::drumaticAction(Action a) {
   }
   // ---- the three X gestures, on the ROW page or its settings
   if (a == Action::RandomizeColumn && (page == Page::DrumaticRow || page == Page::DrumaticSettings)) {
-    if (shift2 && !shift) { drumaticVary(g, g.selected, fresh(0x7feb352du)); changed(); say(drumaticRowName(r, g.engine), "VARIATION"); return; }
-    if (shift) { drumaticDrawRow(g, g.selected, fresh(0x6b43a9b5u), -1); changed(); say(rowName, drumaticRowName(r, g.engine)); return; }
+    if (shift2 && !shift) { drumaticVary(g, g.selected, fresh(0x7feb352du)); changed(); say(drumaticRowName(r), "VARIATION"); return; }
+    if (shift) { drumaticDrawRow(g, g.selected, fresh(0x6b43a9b5u), -1); changed(); say(rowName, drumaticRowName(r)); return; }
     drumaticDrawRhythm(g, g.selected, fresh(0x0b4e2f17u)); changed(); say(rowName, "NEW RHYTHM"); return;
   }
   // ---- ROW SETTINGS (B)
   if (a == Action::TrackSettings) { if (page == Page::DrumaticSettings) toRow(); else page = Page::DrumaticSettings; return; }
   if (page == Page::DrumaticSettings) {
     if (a == Action::Cancel) { toRow(); return; }
-    const int tab = drumaticRowTab(g.setting), first = drumaticRowTabFirst(tab), count = drumaticRowTabCount(tab);
+    const int tab = drumaticRowTab(g.setting), first = drumaticRowTabFirst(tab), count = drumaticRowTabCount(tab, r.engine);
     if (a == Action::Up || a == Action::Down) { g.setting = first + (g.setting - first + (a == Action::Down ? 1 : count - 1)) % count; revision++; return; }
     int d = a == Action::Right ? 1 : a == Action::Left ? -1 : 0;
     if (a == Action::Enter && g.setting == DsRecipe) d = 0;
     if (a == Action::Enter && g.setting == DsRecipe) {   // ENTER on RECIPE: another row of the same recipe
-      const int recipe = g.engine == DeBdsm ? (r.bd.seed ? int(r.bd.recipe) : -1) : g.engine == DeGleetch ? (r.gl.seed ? int(r.gl.recipe) : -1)
-                       : r.hol.family == 1 ? int(r.hol.recipe) : -1;
+      const int recipe = r.engine == DeBdsm ? (r.bd.seed ? int(r.bd.recipe) : -1) : r.engine == DeGleetch ? (r.gl.seed ? int(r.gl.recipe) : -1)
+                       : r.engine == DeNeural ? (r.ne.seed ? int(r.ne.recipe) : -1) : r.engine == DeByteme ? (r.bt.seed ? int(r.bt.recipe) : -1) : r.hol.family == 1 ? int(r.hol.recipe) : -1;
       drumaticDrawRow(g, g.selected, fresh(0x2545f491u), recipe);
-      changed(); say("RECIPE", drumaticRowName(r, g.engine)); return;
+      changed(); say("RECIPE", drumaticRowName(r)); return;
+    }
+    if (a == Action::Enter && g.setting == DsRatchets) {   // ENTER on RATCHETS: on or off
+      r.feel.ratchets = !r.feel.ratchets; drumaticApplyFeel(r);
+      changed(); say("RATCHETS", drumaticSettingValue(r, g.setting, r.engine)); return;
     }
     if (!d) return;
-    drumaticSettingStep(r, g.setting, d, shift, g.selected, fresh(0x3c6ef372u), g.engine);
+    if (g.setting == DsEngine) {   // the row plays another drum machine (drawn now if it never played it)
+      drumaticSetRowEngine(g, g.selected, (r.engine + d + DrumaticEngines) % DrumaticEngines, fresh(0x6d2b79f5u));
+      changed(); say("ENGINE", drumaticEngineName(r.engine));
+      return;
+    }
+    drumaticSettingStep(r, g.setting, d, shift, g.selected, fresh(0x3c6ef372u), r.engine);
     changed();
-    say(drumaticSettingName(g.setting, g.engine), drumaticSettingValue(r, g.setting, g.engine));
+    say(drumaticSettingName(g.setting, r.engine), drumaticSettingValue(r, g.setting, r.engine));
     return;
   }
   // ---- the ROW page: BDSM's panel
   if (page != Page::DrumaticRow) return;
-  if (g.engine == DeBdsm) {
+  // ---- the ROW page: NEURAL's: the network on the left, the neuron's sections on the right
+  if (r.engine == DeNeural) {
+    auto &section = g.neSection[size_t(g.selected)];auto &neuron = g.neNeuron[size_t(g.selected)];auto &target = g.neTarget[size_t(g.selected)];
+    if (section >= NeuralSections) section = 0;
+    if (neuron >= NeuralNeurons) neuron = 0;
+    if (target >= NeuralNeurons || target == neuron) target = uint8_t((neuron + 1) % NeuralNeurons);
+    const int d = a == Action::Right ? 1 : a == Action::Left ? -1 : 0;
+    if (shift && d) { section = uint8_t((section + d + NeuralSections) % NeuralSections); plain(neuralSectionName(section), 600); revision++; return; }
+    if (shift && (a == Action::Up || a == Action::Down)) {   // the neuron (and its voice)
+      neuron = uint8_t((neuron + (a == Action::Down ? 1 : NeuralNeurons - 1)) % NeuralNeurons);
+      if (target == neuron) target = uint8_t((neuron + 1) % NeuralNeurons);
+      say("NEURON " + std::to_string(neuron + 1), neuralRoleName(r.ne.role[neuron]));
+      return;
+    }
+    if (section == NsecNetwork) {   // the wiring: the target, and whether it listens to the selected neuron
+      if (a == Action::Up || a == Action::Down) {
+        do target = uint8_t((target + (a == Action::Down ? 1 : NeuralNeurons - 1)) % NeuralNeurons); while (target == neuron);
+        revision++; return;
+      }
+      const bool on = r.ne.to[neuron] >> target & 1;
+      if (a == Action::Enter || (d > 0 && !on) || (d < 0 && on)) {
+        if (!neuralToggle(r.ne, neuron, target)) { plain("NO LOOPS", 800); return; }
+        changed();
+        say(std::to_string(neuron + 1) + " > " + std::to_string(target + 1), (r.ne.to[neuron] >> target & 1) ? "CONNECTED" : "CUT");
+      }
+      return;
+    }
+    int list[12];const int count = neuralSectionControls(section, list);
+    auto &cell = g.neCell[size_t(g.selected)][size_t(section)];
+    if (cell >= count) cell = 0;
+    if (a == Action::Enter) { ++r.bdTrigger; changed(); return; }   // the neuron's voice, struck
+    if (a == Action::Up || a == Action::Down) { cell = uint8_t((cell + (a == Action::Down ? 1 : count - 1)) % count); revision++; return; }
+    if (!d) return;
+    const int k = list[cell];
+    if (k >= NeuralNeuronControl) {
+      neuralNeuronStep(r.ne, neuron, k - NeuralNeuronControl, d, false);
+      changed(); say(neuralNeuronName(k - NeuralNeuronControl), neuralNeuronText(r.ne, neuron, k - NeuralNeuronControl));
+    } else {
+      neuralVoiceStep(r.ne, neuron, k, d, false);
+      changed(); say(neuralVoiceName(k), neuralVoiceText(r.ne, neuron, k));
+    }
+    return;
+  }
+  // ---- the ROW page: BYTEME's: CODE (the twelve pads), SOUND, BITS, STATES, STEPS
+  if (r.engine == DeByteme) {
+    const size_t row = size_t(g.selected);
+    auto &section = g.btSection[row];auto &pad = g.btPad[row];auto &state = g.btState[row];auto &step = g.btStep[row];
+    if (section >= ByteSections) section = 0;
+    if (pad >= BytePads) pad = 0;
+    if (state >= ByteStates) state = 0;
+    const int len = byteLength(r.bt);
+    if (step >= len) step = 0;
+    int list[12];const int count = byteSectionControls(section, list);
+    auto &cell = g.btCell[row][size_t(section)];
+    if (cell >= count) cell = 0;
+    const int d = a == Action::Right ? 1 : a == Action::Left ? -1 : 0;
+    if (a == Action::Enter) { ++r.bdTrigger; changed(); return; }   // the selected pad, struck
+    if (shift && d) { section = uint8_t((section + d + ByteSections) % ByteSections); plain(byteSectionName(section), 600); revision++; return; }
+    if (shift && (a == Action::Up || a == Action::Down)) {   // the pad, from any section
+      pad = uint8_t((pad + (a == Action::Down ? 1 : BytePads - 1)) % BytePads);
+      changed(); say("PAD " + std::to_string(pad + 1), byteAlgName(g.btThumbs[row].alg[pad] < 0 ? r.bt.v[YpAlg] : g.btThumbs[row].alg[pad])); return;
+    }
+    if (a == Action::Up || a == Action::Down) { cell = uint8_t((cell + (a == Action::Down ? 1 : count - 1)) % count); revision++; return; }
+    if (!d) return;
+    const int k = list[cell];
+    auto &st = r.bt.step[step];
+    switch (k) {
+    case BcCode:
+      if (d > 0) byteNextCode(r.bt, fresh(0x1b873593u));
+      else if (!bytePrevCode(r.bt)) { plain("FIRST CODE", 700); return; }
+      changed(); say("CODE", byteCodeText(r.bt.code)); return;
+    case BcPad: pad = uint8_t((pad + d + BytePads) % BytePads); changed(); say("PAD", std::to_string(pad + 1)); return;
+    case BcLock: byteToggleLock(r.bt, pad); changed(); say("PAD " + std::to_string(pad + 1), (r.bt.locked >> pad & 1) ? "LOCKED" : "FREE"); return;
+    case BcState: state = uint8_t((state + d + ByteStates) % ByteStates); revision++; say("STATE", std::to_string(state + 1)); return;
+    case BcStep: step = uint8_t((step + d + len) % len); revision++; say("STEP", std::to_string(step + 1)); return;
+    case BcStepState:   // the step's own STATE (held on it whatever SOURCE says)
+      st.state = int8_t((st.state + d + ByteStates) % ByteStates);
+      if (r.bt.v[YpSource] != BsSteps) st.lock = true;
+      changed(); say("STEP " + std::to_string(step + 1), "STATE " + std::to_string(st.state + 1)); return;
+    case BcStepLock: st.lock = d > 0; changed(); say("STEP " + std::to_string(step + 1), st.lock ? "LOCKED" : "FREE"); return;
+    case BcStepGlide: st.glide = d > 0; changed(); say("STEP " + std::to_string(step + 1), st.glide ? "GLIDE" : "SNAP"); return;
+    default: break;
+    }
+    if (k >= BcStateParam) {
+      byteStateStep(r.bt, state, k - BcStateParam, d, shift);
+      changed(); say(byteStateName(k - BcStateParam), byteStateText(r.bt, state, k - BcStateParam)); return;
+    }
+    byteStep(r.bt, k, d, shift);
+    changed(); say(byteParamName(k), byteParamText(r.bt, k));
+    return;
+  }
+  if (r.engine == DeBdsm) {
     auto &section = g.bdSection[size_t(g.selected)];
     if (section >= BdsmSections) section = 0;
     int list[8];const int count = bdsmSectionControls(section, list);
@@ -319,7 +456,7 @@ void Editor::drumaticAction(Action a) {
     return;
   }
   // ---- the ROW page: GLEETCH's panel: OSC, FILTER, AMP ENV, PITCH ENV above; OUT, RHYTHM, GLITCH below
-  if (g.engine == DeGleetch) {
+  if (r.engine == DeGleetch) {
     auto &section = g.glSection[size_t(g.selected)];
     if (section >= GleetchSections) section = 0;
     int list[8];const int count = gleetchSectionControls(r.gl, section, list);
@@ -375,6 +512,7 @@ void Editor::drumaticAction(Action a) {
     const HolosPatch was = r.hol;
     holosSwap(r.hol, unit, fresh(0x1d872b41u));
     holosFixRows(r.hol, g.selected);
+    if (unit == HuSeq) drumaticApplyFeel(r);
     drumaticHolChanged(r, was);
     changed();
     say(holosUnitName(unit), holosKindName(r.hol.unit[size_t(unit)].kind, r.hol.unit[size_t(unit)].sub));

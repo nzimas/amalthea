@@ -1,6 +1,6 @@
 # Amalthea manual
 
-Build 136. Everything the TRIMUI Brick does under Amalthea. To install, see [the installation guide](README.md#installing).
+Build 156. Everything the TRIMUI Brick does under Amalthea. To install, see [the installation guide](README.md#installing).
 
 ## The Brick under Amalthea
 
@@ -30,10 +30,17 @@ Amalthea names the Brick's buttons by what they do. The same names are used thro
 
 Power on: after the boot logo, the home screen, **AMALTHEA STUDIO**, shows the appliances, six to a page in two
 rows of three: **TRACKER**, **FX RACK** and **LIFEBLOOD**, then **RECORDER**, **HARVESTER** and **GRANOLA**. Below
-them, on the second page, is **DRUMATIC**: press down from the bottom row to reach it. Left / right move within a
+them, on the second page, are **DRUMATIC** and **ARSONIST**: press down from the bottom row to reach them. Left / right move within a
 row, up / down between the rows (down from the last row returns to the first); **Enter** opens the selected one. The battery charge is shown top right (red at 15 % or less, a bolt while
-charging). A short press of **Bank** opens the general settings (BRIGHTNESS, BLUETOOTH, WI-FI, and the installed
-build with its release date); Back, Home or Cancel return to the home screen.
+charging). A short press of **Bank** opens the general settings (BRIGHTNESS, SCREEN OFF, POWER OFF, BLUETOOTH,
+WI-FI, FIND UPDATE, and the installed build with its release date); Back, Home or Cancel return to the home screen.
+
+**SCREEN OFF and POWER OFF** save the battery. Both count the minutes since the last button pressed. SCREEN OFF (5
+to 60 minutes; 5 to begin with) turns the screen dark; the next press wakes it and does nothing else. POWER OFF (30
+to 60 minutes) shuts the Brick down. Left / right change them five minutes at a time. SCREEN OFF can never be
+longer than POWER OFF: raising it raises POWER OFF with it.
+
+<img src="assets/screens/device-settings-power.png" width="1024" height="768" alt="DEVICE SETTINGS: BRIGHTNESS, SCREEN OFF, POWER OFF, BLUETOOTH, WI-FI and FIND UPDATE" loading="lazy">
 
 With Wi-Fi joined, the home screen looks for a newer build once a start. If there is one, a dialog shows the
 build you have and the new one, with its release date: **YES** downloads it and restarts Amalthea (your sessions
@@ -41,10 +48,12 @@ stay as they are), **NO** asks again at the next start. A build that needs a new
 installer instead.
 
 Every appliance **starts blank and stopped**. Nothing is recalled automatically and nothing is saved behind your
-back: you load and save sessions yourself, from the bank pages. Leaving the TRACKER, GRANOLA or DRUMATIC and
-entering it again also starts blank: nothing of the last visit is kept.
+back: you load and save sessions yourself, from the bank pages. Leaving the TRACKER, GRANOLA, DRUMATIC or ARSONIST and
+entering it again also starts blank: nothing of the last visit is kept. A blank TRACKER or DRUMATIC session starts
+at a random tempo between 10 and 300 BPM, in a random root and scale; a blank GRANOLA session gets a random root and
+scale (it has no tempo of its own); a blank ARSONIST session is one INTRO in a random style and key.
 
-For a blank slate without leaving, the SESSIONS page of the TRACKER, GRANOLA and DRUMATIC has a **+** above the
+For a blank slate without leaving, the SESSIONS page of the TRACKER, GRANOLA, DRUMATIC and ARSONIST has a **+** above the
 slots. Up from the top row of slots reaches it; down, left or right goes back to the slots. **Enter** on + clears
 the appliance to how it is after a restart: nothing playing, no session loaded, LIFEBLOOD blank. No session is
 touched. While the cursor is on +, the save and load gestures do nothing.
@@ -60,7 +69,9 @@ progress finishes before the Brick shuts down.
 ### Volume and output
 
 The volume keys set the output level; a bar shows it for 1.5 s in every appliance. Output goes to the
-headphone jack and the speaker as on the stock system.
+headphone jack and the speaker as on the stock system, or to a Bluetooth speaker or headphones (see
+[Bluetooth speakers and headphones](#bluetooth-speakers-and-headphones)): while one plays, the Brick's own speaker
+and jack go quiet, and the volume keys set the Bluetooth level.
 
 **USB audio out.** While the USB-C port is not hosting a USB device (that is, outside FX RACK, LIFEBLOOD's capture
 and the RECORDER's USB DIRECT),
@@ -332,8 +343,10 @@ save.
 ### Dashboard (Shift + Back)
 
 Five tiles: TRACK, MIXER, MASTER FX, INSERT FX and DEVICE. INSERT FX lists the processors: switching one off
-bypasses it on every track (without deleting it) and keeps it out of the draws. DEVICE has three rows (Up / Down):
-BRIGHTNESS (Left / Right), BLUETOOTH (Enter opens [Bluetooth MIDI](#bluetooth-midi)), WI-FI (Enter opens
+bypasses it on every track (without deleting it) and keeps it out of the draws. DEVICE has six rows (Up / Down):
+BRIGHTNESS (Left / Right), SCREEN OFF and POWER OFF (Left / Right; see
+[Starting, leaving and switching off](#starting-leaving-and-switching-off)), BLUETOOTH (Enter opens
+[Bluetooth MIDI](#bluetooth-midi) and its speakers), WI-FI (Enter opens
 [Wi-Fi](#wi-fi)) and FIND UPDATE (Enter looks for a newer build now: the row says LOOKING, then UP TO DATE,
 or a newer build is offered with YES / NO; it needs Wi-Fi); its title line shows the installed build and its release date. All of these are device
 preferences, kept apart from sessions.
@@ -944,7 +957,7 @@ MIX + STEMS, a stem per track.
 
 ### Key
 
-Every session has one ROOT and SCALE, set in SESSION SETTINGS. The SYNTH tracks are quantized to it. Samples are
+Every session has one ROOT and SCALE, set in SESSION SETTINGS; a blank session starts in a random one. The SYNTH tracks are quantized to it. Samples are
 not analysed when they load: tune each one by ear with PITCH (and TUNE and FINE) to fit what the SYNTH tracks play. The strings and HARMONY only ever use the key's root, fifth, octaves and third, so they stay in key
 whatever the sample.
 
@@ -1049,15 +1062,26 @@ Standalone LIFEBLOOD and FX RACK don't offer the Outbox: they use the USB-C port
 
 ## DRUMATIC
 
-An industrial drum machine of eight rows, shown left to right. Each row is a whole drum voice with its own
-sequencer, and the rows can follow and modulate each other. DRUMATIC is on the second home page: press down from
-the bottom row of the first page.
+An industrial drum machine of up to eight rows, shown left to right along the top line. Each row is a whole drum
+voice with its own sequencer, and the rows can follow and modulate each other. DRUMATIC is the first icon on the
+second home page: press down from the bottom row of the first page.
 
-A session plays one of three drum machines, its **ENGINE** (SESSION SETTINGS, first tab): HOLOS, BDSM or GLEETCH.
-Each row keeps a patch of each engine, so switching back and forth loses nothing. The rows, their mix, the LFOs,
-the transport, snapshots, sessions and LIFEBLOOD work the same way in all three. Each engine's recipes cover eight
-roles: KICK, SNARE, HATS, METAL, NOISE, PERC, TEXTURE and PULSE; the first kit draws one row of each role, in that
-order.
+A blank session shows one row. The **+** at the far end of the top line adds the next row of the kit (F2 past the
+last row reaches it; Enter adds the row and selects it), up to eight, after which the + is gone. A row on its own
+plays a pattern of its own rather than following a row that isn't there. Sessions saved before build 139 show all
+eight rows.
+
+<img src="assets/screens/drumatic-rows-one.png" width="1024" height="768" alt="A blank DRUMATIC session: one row and the + to add the next" loading="lazy">
+
+Each row plays its own drum machine, its **ENGINE** (ROW SETTINGS, SOUND, first row; left / right change it):
+HOLOS, BDSM, GLEETCH, NEURAL or BYTEME. Any mix is allowed, four NEURAL rows beside two HOLOS and two GLEETCH rows
+for instance. Each row keeps a patch of each engine, so switching back and forth loses nothing; switching to an
+engine the row never played draws it a patch. Sessions saved before build 137, when one ENGINE served the whole
+session, keep that engine on every row. The rows, their mix, the LFOs, the transport, snapshots, sessions and
+LIFEBLOOD work the same way in all five. The recipes cover eight roles: KICK, SNARE, HATS, METAL, NOISE, PERC,
+TEXTURE and PULSE; the first kit draws one row of each role, in that order.
+
+<img src="assets/screens/drumatic-row-engine.png" width="1024" height="768" alt="ROW SETTINGS, SOUND: ENGINE set to BYTEME, then RECIPE, TUNE, FILTER, CUTOFF and RESONANCE" loading="lazy">
 
 ### HOLOS
 
@@ -1101,58 +1125,151 @@ The ROW page shows the row's panel in seven sections: OSC, FILTER, AMP ENV and P
 GLITCH below. The cross works as in BDSM; **FUNC + left / right** sets the knob's RANDOM range; **Enter** strikes
 the row.
 
+### NEURAL
+
+Every row is a whole network after Audio Damage's Axon 3: seven neurons, each with a voice of its own, so one row
+plays a whole pattern.
+
+- **The network.** Neuron 1 hears the clock, one pulse per step of the row's CLOCK. Each neuron counts the pulses it
+  hears; when the count goes past its THRESHOLD (0 to 16) it fires: it strikes its voice, sends a pulse to every
+  neuron listening to it, and starts counting again. OFFSET is where the count starts after a reset. The network
+  has no loops: a connection that would make one is refused (NO LOOPS).
+- **Per neuron:** LIKELIHOOD (whether its voice sounds; the pulse goes on regardless), VELOCITY and VEL RAND, and a
+  RATCHET with its own chance, SIZE and REPEATS. Every chance belongs to its place in the bar, so a pattern repeats
+  until the network or a threshold changes.
+- **Per voice:** a sine or rounded triangle carrier with FM under its own envelope, a BEND envelope on the pitch,
+  TIMBRE (fold and crush), a KLIK, a metallic 606 / 808-style noise mixed with white noise, and an LP / BP / HP
+  filter. Voices can modulate each other through their FM and AM inputs and outputs. Each has LEVEL, PAN, a DELAY
+  send, MUTE and SOLO.
+
+14 recipes, each a kit of seven voices on a network of its own style (BASIC NET, HOUSE SYNAPSE, POLYRHYTHM MILL,
+CASCADE ... ACID NEURON).
+
+The ROW page draws the network on the left (neuron 1 in the middle, 2 to 7 round it, the connections, each
+neuron's count against its threshold, a flash as it fires) and the selected neuron's sections on the right: NET,
+TRIG, OSC, ENV, KLIK, VCF and MIX. The row plate shows the network firing in miniature.
+
+| To | Do this |
+| --- | --- |
+| Choose a section | Shift + left / right |
+| Choose a neuron (and its voice) | Shift + up / down |
+| On NET: choose the target neuron | Up / down |
+| On NET: the target listens to the selected neuron, or stops | Right / left, or Enter |
+| Elsewhere: choose a control, turn it | Up / down, left / right |
+| Elsewhere: strike the neuron's voice | Enter |
+
+Hold X draws a new network and thresholds, the voices kept; neuron 1 always takes another rate, so the whole
+network counts afresh. FUNC + hold X moves the voices and keeps the network. Shift + hold B draws the section shown
+for the selected neuron (on NET, a new network).
+
+<img src="assets/screens/drumatic-neural.png" width="1024" height="768" alt="A NEURAL row: seven neurons and their connections on the left, the NET section on the right" loading="lazy">
+
+### BYTEME
+
+Every row is NightRadio's Relic Waves, rebuilt from the app itself. It is pure synthesis, no samples: a **CODE**
+(eight hex digits) makes twelve sounds, one on each pad, by FRACTAL, SPECTRUM or FM synthesis (the ALGORITHM; RANDOM
+picks for each pad), through Relic's own stages. The pads play as Relic's sampler plays them, into a RELIC FX bus
+(Relic's reverb and echo) that every BYTEME row shares. A new code's sounds are made in the background: the row
+keeps playing its last sounds until they are ready, then fades into them.
+
+**BITSTREAM**, BYTEME's sequencer, chops breaks:
+
+- **The break.** A GROOVE gives the kicks and snares (BREAK, JUNGLE, 2-STEP, HALFTIME, FOOTWORK, DEMBOW, BROKEN,
+  DRILL, ELECTRO, SKIP, LIMP, SEVENS, CLAVE, SHUFFLE, STOMP, SCATTER), with hats, ghost notes and pickups. DENSITY
+  sets how much of it plays; even at 100 % the gaps between hits vary.
+- **The edits.** The loop is cut into slices. CUT moves them and plays some backwards; SPLIT replays them at ×2,
+  ×1.5, ×3 or ×½, for 32nds and triplet feels.
+- **The phrase.** Each pass re-edits some slices (EVOLVE), the phrase ends in a fill, and LOOP (1 to 32 passes)
+  starts it over. Rolls come only with RATCHETS on.
+- **STATES.** Each hit recalls one of eight STATES of the sound: PAD, PITCH, LEVEL, ENVELOPE, GATE, PAN, REVERB and
+  ECHO. The SOURCE says which: ROLE (the default: kicks take the low STATES, snares the middle, hats the high),
+  STEPS, BITS, CHAIN or GRAY. WANDER moves the STATE now and then; a step can LOCK its own STATE, and with GLIDE it
+  glides into it instead of snapping.
+
+The ROW page has five sections: **CODE** (the code and the twelve pads as waveforms, each lit as it plays), **SOUND**
+(ALGORITHM, VOLUME, TRANSPOSE, STEREO), **BITS** (GENERATOR, GROOVE, SPLIT, CUT, EVOLVE, LOOP), **STATES** (the eight
+as coloured glyphs) and **STEPS** (SOURCE, WANDER, and the loop as the pass plays it, each step in the colour of its
+STATE). Shift + left / right choose a section, Shift + up / down the pad, up / down a control, left / right turn
+it. On CODE, right is Relic's NEXT and left goes back through the codes played; a LOCKed pad keeps the sound it has
+when the code changes. **Enter** strikes the selected pad.
+
+16 recipes, two per role (BIT KICK, FM THUMP, FRACTAL SNAP ... CHAIN BASS). Hold X draws a new rhythm, the sounds
+and STATES kept; FUNC + hold X moves the STATES and the sound and keeps the rhythm; Shift + hold B draws the section
+shown (on CODE, a new code).
+
+<img src="assets/screens/drumatic-byteme.png" width="1024" height="768" alt="A BYTEME row: the CODE with twelve pads as waveforms, SOUND, BITS, STATES and STEPS" loading="lazy">
+
 ### Controls
 
 | To | Do this |
 | --- | --- |
 | Previous / next row | F1 / F2 |
+| One row more (up to eight) | F2 past the last row, to the **+**, then Enter |
 | Start / stop this row | Play |
 | Start / stop all rows | Shift + Play |
-| A new rhythm for the row (never the same one) | Hold X |
+| A new rhythm for the row (at least half its hits move) | Hold X |
 | A new patch: a whole row from any recipe of the engine | Shift + hold X |
 | A variation in the row's tone, the rhythm kept (the popup says VARIATION) | FUNC + hold X |
 | The selected module or section drawn anew, the rest of the row kept (the popup says RANDOM) | Shift + hold B (ROW page) |
 | ROW SETTINGS | B |
 | The LFO page | A |
-| LIFEBLOOD over the eight rows | Y |
+| LIFEBLOOD over the rows | Y |
 | PERFORMANCE on / off | FUNC + B |
 | Arm / disarm the recorder | Shift + A |
 | Snapshots / sessions / mixer | Bank / Shift + Bank / FUNC + Bank |
 
 Shift + hold B keeps what makes the module itself: a HOLOS module keeps its kind (a SEQ its tempo, a LINK the row it
-listens to); a BDSM or GLEETCH section draws within ranges that always sound, and the SEQUENCER or RHYTHM always
-gives another rhythm.
+listens to); a BDSM, GLEETCH, NEURAL or BYTEME section draws within ranges that always sound, and a rhythm section
+always gives another rhythm.
 
 ### Row settings (B)
 
 Three tabs; Shift + F1 / F2 move between them, F1 / F2 alone still choose the row. Up / down choose a row of the
 tab, left / right change it.
 
-- **SOUND:** RECIPE (Enter draws the same recipe again), TUNE, FILTER, CUTOFF, RESONANCE.
+- **SOUND:** ENGINE, RECIPE (Enter draws the same recipe again), TUNE, FILTER, CUTOFF, RESONANCE.
 - **RHYTHM:** the Tracker's timing. CLOCK (1/8 to 4X of the session tempo), DIRECTION (the Tracker's 19 walks;
   FORWARD to begin with), LENGTH (3 to 32 steps), SHIFT (rotates the pattern) and SWING (SESSION, or the row's
   own). LENGTH and SHIFT apply to a PATTERN; a FOLLOW row shows FOLLOWS and the row it answers. In BDSM, CLOCK,
-  LENGTH and SHIFT become TEMPO, STEPS and SKIPS; in GLEETCH, LENGTH and SHIFT become STEPS and ROTATE.
+  LENGTH and SHIFT become TEMPO, STEPS and SKIPS; in GLEETCH and BYTEME, LENGTH and SHIFT become STEPS and ROTATE.
+  A NEURAL row has CLOCK, RESET (NEVER, or every 1, 2, 4 or 8 bars), THRESHOLDS (every threshold but neuron 1's
+  one up or one down: sparser or denser), SHIFT (the pattern moved along) and SWING. Then the FEEL, below.
 - **MIX:** LEVEL, PAN, WIDTH, and the DELAY and REVERB sends. Each row's REVERB send starts at 0; a new draw keeps
   what you set.
+
+**The FEEL.** The RHYTHM tab ends with three rows, in every engine. Every new rhythm (hold X, a new row, a
+variation, Shift + hold B on a rhythm section) is drawn within them, and changing them moves the rhythm playing.
+
+- **DENSITY:** the share of the steps that play, 30 % to begin with (5 of 16). In BDSM it sets the SKIPS, in
+  GLEETCH the PULSES, in NEURAL the thresholds and likelihoods.
+- **COMPLEXITY** (20 % to begin with): how often a bar plays up: it stops and starts again, skips ahead, loops its
+  last steps, rushes or drags, drops a step, or the fourth bar gets a fill. At 0 % the rhythm plays strictly; more
+  COMPLEXITY never makes it much busier.
+- **RATCHETS:** OFF to begin with. Enter switches them on, and left / right set their share. OFF means no hit ever
+  repeats, fills included, whatever the engine's own knobs say. BDSM gains repeats of its own when they are on.
+
+Sessions saved before build 140 keep playing as they did.
+
+<img src="assets/screens/drumatic-feel.png" width="1024" height="768" alt="ROW SETTINGS, RHYTHM: CLOCK, DIRECTION, LENGTH, SHIFT, SWING, then DENSITY, COMPLEXITY and RATCHETS" loading="lazy">
 
 ### Session settings
 
 Enter in the session bank (Shift + Bank) opens them on TEMPO; F1 / F2 move between the tabs:
 
-- **ENGINE:** HOLOS, BDSM or GLEETCH. Switching draws a kit for rows that never had one.
-- **TEMPO:** TEMPO (60–220 BPM), SWING, ROOT and SCALE.
+- **TEMPO:** TEMPO (10–300 BPM), SWING, ROOT and SCALE. A blank session draws its tempo anywhere in that range, and
+  a random ROOT and SCALE.
 - **DELAY**, **REVERB** and **COMP**, as in GRANOLA.
 
 ### Keeping time
 
-All eight rows run on one clock. Lengths and the row CLOCK make polymeters and polyrhythms, but nothing runs free:
+All the rows run on one clock. Lengths and the row CLOCK make polymeters and polyrhythms, but nothing runs free:
 the sequencers step on the transport, the row LFOs and the racks' modulators cycle on divisions of the tempo,
 locked to the bar, and a row started late is in step with the others. A drawn pattern's length meets the bar (8,
 16, 32 and the like; 3, 6, 12 or 24 on a triplet division); one draw in eight is any length.
 
-Hold X never repeats a rhythm: every draw places steps of its own, now and then takes a style from outside the
-recipe, and is drawn again if it would play the same steps.
+Hold X never repeats a rhythm: in every engine at least half of the row's hits move each time (the row is drawn
+again until they do). Every draw places steps of its own and now and then takes a style from outside the recipe; a
+loop that hits nearly every step can become much sparser.
 
 ### Stopping
 
@@ -1185,10 +1302,11 @@ a wave for a wobble, slats across a shut row, ice round the plates during a free
 
 ### Snapshots and sessions
 
-- **Bank:** SNAPSHOTS, 32. A tap recalls, a hold stores. A snapshot holds the whole machine: the ENGINE, every row
-  (its patches of all three engines, its loop) with whether it plays, its mute and solo, the clock, the key, the
-  effects and LIFEBLOOD's network. Recalling one starts and stops the rows as they were; rows still playing keep
-  their place on the clock.
+- **Bank:** SNAPSHOTS, 32. A tap recalls, a hold stores. A snapshot holds the whole machine: every row (its ENGINE,
+  its patches of all five engines, its loop, its LFOs and matrix) with whether it plays, its mute and solo, the rows
+  shown, the clock, the key, the effects, and LIFEBLOOD's network and whether it is bypassed. What a HOLOS rack's
+  SEQ has made up while playing is given back on recall. Recalling one starts and stops the rows as they were; rows
+  still playing keep their place on the clock.
 - **Shift + Bank:** SESSIONS, 64. A tap loads, a hold saves; Enter opens the session settings. Loading a session
   never starts or stops a row. The **+** above the slots (up from the top row), then Enter, gives a new, blank
   session.
@@ -1203,9 +1321,294 @@ last one stops. With + STEMS each row gets its own stem.
 
 ### LIFEBLOOD inside DRUMATIC
 
-Y opens LIFEBLOOD with the eight rows as its inputs, as in GRANOLA. Its controls are LIFEBLOOD's own; Bank opens its
+Y opens LIFEBLOOD with the rows as its inputs, as in GRANOLA. Its controls are LIFEBLOOD's own; Bank opens its
 snapshots and Shift + Bank its settings. It is saved with the DRUMATIC session. Back returns to the field and then
 to the rows, and the network keeps playing until you leave DRUMATIC.
+
+## ARSONIST
+
+A generative band of eight members playing metal, industrial, krautrock, post-metal and post-punk. Each member is a
+track with an instrument (an ENGINE): guitars and bass played on a six-string neck through pedals, an amp and a
+cabinet; a sampled drum kit; an FM drum machine; an orchestra; synthesizers. A STYLE steers everything that is
+drawn: the band, its sounds, the tuning, the riffs, the drums and the song. ARSONIST is on the second home page,
+beside DRUMATIC.
+
+The guitars, bass, sampled drums and orchestra play from sample packs that you put on the card yourself: **the
+release does not include them** (see [The sample packs](#the-sample-packs)). Without them those members are silent;
+the synthesizers and the FM drum machine still play.
+
+A session starts blank: one INTRO in a random style, its band and a random key. Leaving ARSONIST and coming back,
+or restarting, gives a new blank session.
+
+<img src="assets/screens/arsonist-band.png" width="1024" height="768" alt="ARSONIST's BAND page: the style GREY, the tempo, the song strip, and eight member plates" loading="lazy">
+
+### The band
+
+Eight members, each a track. Each style draws its own band from its own lineups: an industrial band is two
+mechanical rhythm guitars, bass, the drum kit and/or the FM drum machine and one or two VAP synths; a krautrock band
+has an organ and VAP arpeggios. Members a band doesn't need are **OFF** (a dimmed plate). Any engine can still be
+put on any track:
+
+| ENGINE | What it is |
+| --- | --- |
+| RHYTHM | A rhythm guitar, one or two guitarists (left and right) |
+| LEAD | A lead guitar |
+| BASS | A bass guitar |
+| DRUMS | A sampled kit (CROCELL, NAKED or MULDJORD), each hit with its close and room mics, never the same hit twice in a row |
+| OBRADOR, HIVE | Amalthea's synthesizers, with pads, drones, stabs and textures |
+| ORCHESTRA | Choir, strings, tremolo strings, organ and brass |
+| VAP | The Tracker's virtual-analog voice: acid, Reese and other basses, arpeggios, leads, pads, and industrial noises (STATIC, CLANK, ZAP, BABBLE) |
+| FM DRUMS | The Tracker's FM drum machine, one voice per sound, with patterns of its own |
+| OFF | No member |
+
+The guitars and bass are played on a six-string neck in the session's TUNING: palm mutes, tremolo picking, strums,
+bends, slides and vibrato. Each guitar, bass and synth plays through its own board of six pedals (boosts,
+distortions, fuzzes, chorus, flanger and more); guitars and bass then through an amp and a cabinet. All of it is on
+screen and can be drawn anew.
+
+Each member is levelled automatically to its place in the band, so a new rig never upsets the balance; LEVEL then
+moves it from there. After STOP nothing hums on: the synthesizers fade out within three seconds, while guitars,
+drums and the DELAY and REVERB keep their natural tails.
+
+### Pages
+
+| Page | Open it with | What it shows |
+| --- | --- | --- |
+| BAND | Home, Back, or Y from TRACK | The style, the tempo, the play state, the song strip (the part playing lit), and eight plates: each member's engine, the part it plays now, a level meter |
+| TRACK | Y, or Enter on the BAND | The chosen member up close: the fretboard lit where the strings ring, or the kit, or the synth's panel; its board of pedals, amp and cabinet; the knobs of the unit chosen |
+| TRACK SETTINGS | B | The member's settings (below) |
+| SONG | A | The song, part by part (AUTOMATIC mode; in MANUAL mode A opens the ARRANGER, below) |
+| SNAPSHOTS | Bank | Twelve snapshots |
+| SESSIONS | Shift + Bank | 64 sessions; Enter opens the SESSION SETTINGS |
+| MIXER | FUNC + Bank | LEVEL, MUTE and SOLO per member |
+
+On the BAND page the cross (or F1 / F2) chooses a member. F1 / F2 choose the member on the TRACK, TRACK SETTINGS and
+MIXER pages too. A part in a metre other than 4/4 shows it in the BAND header and on the SONG.
+
+### Controls
+
+| To | Do this |
+| --- | --- |
+| Start / stop: on the SONG page the song from the part chosen; anywhere else the part chosen on the SONG, looping | Play |
+| A new part for the member, in the part's type, always clearly different | Hold X |
+| A new sound for the member: its rig, kit or synth patch | Shift + hold X |
+| A variation of the member's part: the riff stays recognisable | FUNC + hold X |
+| A new part of any kind for the member, in the part playing; the others untouched | Shift + hold B (BAND) |
+| The member out of the part playing, or back in (its plate shows WAITING) | Shift + Enter (BAND) |
+| Arm / disarm the STUDIO recorder | Shift + A |
+
+The X gestures work on the BAND, TRACK and TRACK SETTINGS pages. **Shift + hold B** on the BAND lets the drums draw
+any feel at its own pace: a blast at twice the part's tempo over a slow intro, for instance. The part's name shows
+it (BLAST 2X) and the popup the drums' BPM; FUNC + hold X variations keep that feel and pace.
+
+**The song plays only on the SONG page.** Every other page loops one part: the one chosen on the SONG (or the one a
+snapshot brought back). Leave the SONG page while it plays and the part chosen there loops from the next bar.
+
+### TRACK (Y)
+
+| To | Do this |
+| --- | --- |
+| Choose a unit (a pedal, the amp, the cabinet, the kit, the synth's VOICE) | Shift + left / right |
+| Choose a knob | Up / down |
+| Turn it | Left / right (Shift: further) |
+| A pedal on or off | Enter |
+| The unit drawn anew, its kind and its knobs | Shift + hold B |
+
+<img src="assets/screens/arsonist-track-rhythm.png" width="1024" height="768" alt="A rhythm guitar's TRACK page: the fretboard, a flanger pedal, the amp and the cabinet, and the pedal's knobs" loading="lazy">
+
+<img src="assets/screens/arsonist-track-drums.png" width="1024" height="768" alt="The DRUMS member's TRACK page: the kit, with MULDJORD chosen" loading="lazy">
+
+### TRACK SETTINGS (B)
+
+Up / down choose a row, left / right change it (Shift: further). Rows a member's engine has no use for are not shown.
+
+- **ENGINE:** any of the engines above, or OFF. A new engine draws its sound and its parts in every part of the song.
+- **PLAY MODE** (OBRADOR and HIVE): LINEAR, or **GRANULAR**, below.
+- **CLOCK:** the member's part at /4, /3, /2, 2/3, x1, 3/2, x2, x3 or x4 of the part's tempo. At /2 the member's part
+  spans two passes of the riff, at x2 it plays twice in one. It starts again with each new part of the song. Fills
+  and crashes follow only drums at x1. Snapshots keep it.
+- **TIGHT:** the player, from loose to machine-tight. **DYNAMICS:** how much the strength of the playing moves.
+- **PALM MUTE** (guitars and bass): how far palm mutes damp the strings.
+- **DOUBLED** (guitars): ONE GUITAR, or TWO GUITARS, left and right.
+- **LEVEL**, **PAN**, **WIDTH**.
+- **DELAY SEND** and **REVERB SEND:** to the master DELAY and REVERB. A new song starts with every send at 0, so the
+  effects are only what you dial in.
+
+<img src="assets/screens/arsonist-settings-clock.png" width="1024" height="768" alt="TRACK SETTINGS for an OBRADOR member: ENGINE, PLAY MODE, CLOCK x1, LEVEL, PAN, WIDTH and the sends" loading="lazy">
+
+**GRANULAR.** An OBRADOR or HIVE member can play through GRANOLA's grains: what the synth plays goes into its last
+six seconds, and what you hear is a cloud of grains read from them. The TRACK page then has a GRAINS panel after the
+VOICE: POSITION (how far back, NOW to 4 S AGO), SIZE, DENSITY, SPRAY, SHAPE, HARMONY, PITCH and DRY (the synth heard
+as well). Shift + hold B on GRAINS draws a new cloud as the genre likes it: a frozen blizzard in black metal, a slow
+fog in doom, machinery in industrial, a shimmer in krautrock. New songs use it now and then.
+
+### SONG (A)
+
+The song, built part by part: a part on each row. Up / down choose a part; Shift + left / right choose the column,
+left / right change it.
+
+- **#:** the part's place. Left moves it up the song, right down.
+- **TYPE:** the part's feel (BLAST, HAMMER, SKANK, DOOM, MOTORIK, MATH, POLY, DRIVE ... see
+  [Genres and styles](#genres-and-styles)). Changing it (or Shift + up / down anywhere on the row) draws the part
+  anew in that type, at a tempo suited to it. A duplicate is named after its part: INTRO B, INTRO C ...
+- **TIMES:** how often it plays, 1 to 16. Below 1 the part is removed (never the last one).
+- **THEN:** how it hands over to the next part: STRAIGHT, FILL, BREAK, GUITAR ALONE or CRASH.
+- **TEMPO:** the part's own tempo (FUNC: by ten).
+
+Marks under each type show which members play in it. **Enter** on a part shows its lineup: the eight members, each
+IN or OUT. The cross chooses a member, Enter puts it in or out (a member brought in with nothing to play is given a
+part), Shift + left / right change its engine (the same in every part), and the X gestures act on it. B or Cancel
+closes the lineup. A member keeps its instrument and sound for the whole song; a part chooses who plays.
+
+<img src="assets/screens/arsonist-song.png" width="1024" height="768" alt="The SONG page: the top bar, the song strip, and eight parts with their type, metre, times, transition and tempo" loading="lazy">
+
+**The top bar**, left to right: CLEAR ALL, COPY, PASTE, **-** and **+**. Up from the first part reaches the +;
+left / right move along the bar, down returns to the parts. F2 also goes to the +, F1 to the -.
+
+- **CLEAR ALL** asks CLEAR or KEEP, then leaves the song as one fresh INTRO, as in a blank session. The band, its
+  sounds and the KEY are kept.
+- **COPY** puts the part chosen on the clipboard as it is now (every member's part, its TIMES and THEN), then
+  returns to the parts so you can choose where it goes.
+- **PASTE** asks OVERWRITE or KEEP, then replaces the part chosen with the copy. It is dim until something is
+  copied. The clipboard is not saved with the session.
+- **-** asks DELETE or KEEP for the part chosen (never the last one).
+- **+** asks NEW or DUPLICATE: a new part after the one chosen, or a copy of it that is then changed on its own.
+  Its lineup opens.
+
+| On the SONG page | Do this |
+| --- | --- |
+| The part chosen drawn anew in its type (a new tempo proposed) | Hold X |
+| The part's members' parts drawn anew over its chords | FUNC + hold X |
+| A whole new song in the style: parts, arrangement and sounds | Shift + hold X |
+
+<img src="assets/screens/arsonist-song-lineup.png" width="1024" height="768" alt="A part's lineup over the SONG page: eight members, each IN or OUT" loading="lazy">
+
+### Snapshots (Bank)
+
+Twelve snapshots. A hold stores one: the part looping (the one chosen on the SONG) and the whole sound as it is:
+the members, their rigs and settings, the mix, the style, the tuning and the key. A tap (or Enter) recalls it: it
+plays, coming in at the next bar if something is already playing, and its part loops. Recalling a snapshot leaves
+the song's arrangement as it is, so you can keep versions of a part and switch between them freely.
+
+### AUTOMATIC and MANUAL (the ARRANGER)
+
+SESSION SETTINGS > SONG > **MODE** chooses how the song is made. It is saved with the session.
+
+- **AUTOMATIC:** the song is drawn and arranged part by part on the SONG page, as above.
+- **MANUAL:** the song is an arrangement of snapshots. Build the band's sound and a part, store a snapshot, change
+  them and store another, then arrange the snapshots on the **ARRANGER**.
+
+In MANUAL mode, A on the BAND opens the ARRANGER; A again opens PARTS (the SONG page above: the machine's own parts,
+looping like every page but the arranger); A again returns to the BAND.
+
+On the ARRANGER each row is a snapshot, with its TIMES (1 to 16) and THEN. Its TEMPO is the snapshot's part's tempo,
+shown but not changed here. Shift + left / right choose the column: # moves the row up or down the song, SNAPSHOT
+steps through the snapshots stored. **Enter** loads the row's snapshot into the machine, its sound and its part, to
+work on. The top bar works on rows: + adds a row after the one chosen, holding the first stored snapshot not yet in
+the song; - asks, then deletes the row; COPY and PASTE copy a row (PASTE asks OVERWRITE first); CLEAR ALL asks, then
+empties the song.
+
+**Play** on the ARRANGER plays the song of snapshots from the row chosen. Each row plays its snapshot's whole
+machine (the members, their rigs, the style, the tuning, the key, the DELAY and REVERB) and its own part at its own
+tempo. The sound changes exactly where the row starts. The song of snapshots is saved with the session; the
+snapshots themselves never carry it.
+
+<img src="assets/screens/arsonist-arranger.png" width="1024" height="768" alt="The ARRANGER: three rows, each a snapshot with its times, transition and tempo" loading="lazy">
+
+### Session settings
+
+Shift + Bank, then Enter. F1 / F2 choose the tab, up / down a row, left / right change it.
+
+- **STYLE:** GENRE, then the STYLE within it (below); the last choice of each is ANY. Changing either keeps the song
+  (its parts, their order and tempi), voices the band for the new style and draws every part again in its type; the
+  parts' lineups go back to the style's own.
+- **KEY:** ROOT and SCALE (any of the 38). Every part is drawn in the key. Changing it moves the parts into the new
+  key and keeps the riffs. **Hold X** on this tab draws a random key that suits the genre.
+- **SONG:** MODE (AUTOMATIC or MANUAL, above); TUNING (E, E FLAT, D, C or B standard; the riffs stay where they sit on
+  the neck, so the KEY moves with the strings); TEMPO (every part's tempo moved together); SONG END (AGAIN plays the
+  song again, STOP stops at its end); MASTER (the master level).
+- **DELAY** (TIME, FEEDBACK, TONE, LEVEL) and **REVERB** (DECAY, PREDELAY, WIDTH, LOW, HIGH, LEVEL), as in GRANOLA,
+  fed by each member's sends.
+- **CREDITS:** Enter shows the samples' and the amps' credits and licences (below).
+
+<img src="assets/screens/arsonist-session-style.png" width="1024" height="768" alt="SESSION SETTINGS, STYLE: GENRE POST-PUNK, STYLE GREY" loading="lazy">
+
+<img src="assets/screens/arsonist-session-song.png" width="1024" height="768" alt="SESSION SETTINGS, SONG: MODE, TUNING, TEMPO, SONG END and MASTER" loading="lazy">
+
+### Genres and styles
+
+| GENRE | STYLES | What it plays |
+| --- | --- | --- |
+| BLACK METAL | HUNGER, FROST, NIGHTSIDE, ASHEN, MARCH, VOID, MIST | Tremolo-picked chords and melodies, blasts, skank beats and double bass; atmospheric and psychedelic variants |
+| DOOM | FUNERAL, PYRE | Slow, crushing parts; FUNERAL holds one or two chords for bars, PYRE is psychedelic doom with organ and fuzz |
+| SLUDGE | MIRE | Swung riffs, bluesy bends, fuzzed guitars and bass |
+| INDUSTRIAL | FOUNDRY, PISTON, RUST | Mechanical chugs and staccato chords locked to the kick, the FM drum machine, VAP basses and noises |
+| KRAUT / SPACE | MOTOR, ORBIT | Long hypnotic MOTORIK and DRIFT parts, guitar ostinatos, root bass, organ and VAP arpeggios |
+| POST-METAL | TIDE, MONOLITH, PRISM, FRACTURE | Long builds from clean arpeggios to walls; odd metres (7/8, 5/4, 11/8, 13/8), polymetres and polyrhythms |
+| POST-PUNK | GREY, CRYPT, STATIC, SPLINTER | Cold wave and dark wave: the bass carries the tune, thin clean chorused guitars, driving hats, floor toms or a drum machine |
+
+The part TYPES are the feels a part is drawn in. Every type can sit in any song; the style chooses which ones a new
+part draws: BLAST, HAMMER, SKANK, PUNK, DOUBLE BASS, HALF TIME, DOOM, WALTZ, GALLOP, INTRO, SLUDGE, DIRGE, SPIRAL,
+MOTORIK, SWELL, STOMP, MACHINE, DRIFT, MATH, POLY, CREST, TRIBAL, BUILD, DRIVE, TOMS and COLD. MATH is always in an
+odd metre; POLY cycles a riff of five, seven or nine sixteenths over 4/4, with the kick following it across the
+barline.
+
+Intros vary: the drums have twelve intro grooves (tribal toms, the ride's bell, a heartbeat, a snare march, cymbal
+swells, tom rolls ...), and the guitars open with arpeggios, strums, tremolo, drones, an ostinato or a slow melody,
+weighted by genre.
+
+**ANY.** GENRE: ANY means every style of every genre; STYLE: ANY means every style of the genre. Each member is
+then drawn in a style of its own (its sound, its rig and its parts; the BAND plates and the TRACK page show it), and
+each part is drawn in the style of one of the members. The KEY holds them together. Shift + hold X on a member
+gives it a new style.
+
+### Recording (Shift + A)
+
+As in GRANOLA: Shift + A arms the STUDIO recorder. With + STEMS each of the eight members gets its own stem.
+
+### The sample packs
+
+The guitars, the bass, the three drum kits and the orchestra play from nine sample packs, `.arsn` files, about
+1.9 GB together: `guitar`, `bass`, `crocell`, `naked`, `muldjord`, `choir`, `strings`, `brass` and `organ`. **They
+are not part of the release.** You build them on a computer and copy them to the card, into `AMALTHEA/ARSONIST/`
+(with a card reader, or with the RECORDER's USB DRIVE).
+
+[app/tools/arsonist/make_pack.py](app/tools/arsonist/make_pack.py) builds them from the freely licensed libraries
+below, downloaded and unpacked into one folder (it needs Python with numpy, and ffmpeg):
+
+```
+make_pack.py <libraries folder> <output folder> [pack ...]
+```
+
+| Pack | Library | Licence |
+| --- | --- | --- |
+| crocell | DrumGizmo CrocellKit | CC-BY 4.0 |
+| naked | Wilkinson Audio Naked Drums | CC-BY 4.0 |
+| muldjord | DrumGizmo MuldjordKit 3 | CC-BY 4.0 |
+| guitar | FreePats FSBS Electric Guitar Direct | CC0 |
+| bass | Karoryfer Black And Blue Basses | CC0 |
+| strings, brass, organ | VSCO 2 Community Edition | CC0 |
+| choir | MuseScore General | MIT |
+
+The sources and their licences are listed in [ARSONIST.md](app/docs/ARSONIST.md#sources-that-may-ship-licences-checked-on-the-source-pages).
+Without the packs, the BAND page names what is missing (NO SAMPLES) and the guitars, bass, sampled drums and
+orchestra are silent; VAP, OBRADOR, HIVE and FM DRUMS still play. A missing kit falls back to one that is there.
+
+### Credits and licences
+
+The CREDITS page (SESSION SETTINGS > CREDITS, Enter) carries the attributions:
+
+- CrocellKit: Crocell, JBOsound, Lars Muldjord, CC-BY 4.0.
+- MuldjordKit 3: Lars Muldjord, CC-BY 4.0.
+- Drum samples provided by DrumGizmo.org (the kits mixed to close and room and trimmed).
+- Naked Drums by Wilkinson Audio, CC-BY 4.0.
+- Guitar: FreePats FSBS Direct, CC0.
+- Bass: Karoryfer Black And Blue, CC0.
+- Strings, brass, organ: VSCO 2 CE, CC0.
+- Choir: MuseScore General, MIT.
+- Amps and pedals: Guitarix, GPL.
+
+<img src="assets/screens/arsonist-credits.png" width="1024" height="768" alt="ARSONIST's CREDITS page" loading="lazy">
 
 ## Bluetooth MIDI
 
@@ -1235,6 +1638,25 @@ flips one; Left is OFF, Right is ON) and, below them, the devices:
   releases it. All Notes Off and All Sound Off release every held note. Incoming notes are never sent back out.
 - **Pairing.** None to do in most cases. A controller that asks for encryption pairs by itself (no code); one that
   asks for a passkey cannot be used, since the Brick has no keypad.
+
+## Bluetooth speakers and headphones
+
+The Brick plays its stereo output to one Bluetooth speaker or pair of headphones (A2DP, SBC at up to 328 kbit/s).
+Only the mix travels; nothing comes back.
+
+- **Choosing one.** The BLUETOOTH page (above) lists the speakers and headphones it finds nearby, a cone beside the
+  name, along with the MIDI devices. Put the speaker in pairing mode; Enter on it pairs, plays to it and remembers
+  it. Its line then says PLAYING. Enter again lets it go and forgets it.
+- **Coming back.** The remembered speaker is reconnected whenever Bluetooth is on and the speaker can be reached.
+  The Brick keeps one address, so a speaker paired once knows it again.
+- **The Brick's own speaker** and the headphone jack go quiet while a Bluetooth speaker plays, as when a cable is in
+  the jack, and come back when it stops.
+- **Volume.** The volume keys set the Bluetooth level too. USB audio out stays at line level.
+- **Why it stopped.** When a speaker refuses or cannot be reached, the reason shows at the top of the page.
+- **Latency.** Bluetooth audio runs about 150 to 250 ms behind the jack, as Bluetooth audio does everywhere: fine for
+  listening, not for playing in time with the jack.
+
+<img src="assets/screens/bluetooth-speaker.png" width="1024" height="768" alt="The BLUETOOTH page: the switches, a linked MIDI controller and a speaker marked PLAYING" loading="lazy">
 
 ## Wi-Fi
 

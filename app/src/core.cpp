@@ -641,9 +641,13 @@ uint32_t Editor::freshSeed() {
   return s?s:0x2545f491u;
 }
 void Editor::randomizeBlankPatches() {
-  // A blank session opens with every track's instrument already drawn.
+  // A blank session opens with every track's instrument already drawn, at a tempo, root and scale of its own.
   for(int t=0;t<Tracks;t++)editTrackPatch(project,t,project.tracks[t].instrument).seed=freshSeed();
+  uint32_t s=freshSeed();
+  sessionDefaults.bpm=uint16_t(blankTempo(s));sessionDefaults.root=uint8_t(randomNext(s)%12u);sessionDefaults.scale=uint8_t(randomNext(s)%uint32_t(Scales));
+  applyMusicalSettings();
 }
+int blankTempo(uint32_t &s){return BlankTempoMin+int(randomNext(s)%uint32_t(BlankTempoMax-BlankTempoMin+1));}
 void Editor::varyInstrumentRows(){
   auto &t=project.tracks[track];
   const int length=columnLength(t,1);
@@ -992,6 +996,7 @@ void Editor::action(Action a) {
   if(a==Action::Back&&recipeMenu){recipeMenu=false;return;}
   if(a==Action::Back&&granolaMode){granolaAction(a);return;}
   if(a==Action::Back&&drumaticMode){drumaticAction(a);return;}
+  if(a==Action::Back&&arsonistMode){arsonistAction(a);return;}
   // The TRACKER's LIFEBLOOD: its inner pages return to the field, the field to the pattern.
   if(a==Action::Back&&trackerNetwork&&inLifeblood()){page=page==Page::LifebloodField?Page::Pattern:Page::LifebloodField;mixer=false;history.clear();return;}
   if(a==Action::Back){back();return;}
@@ -1048,7 +1053,7 @@ void Editor::dispatch(Action a) {
       // Bank (a short press): the general settings.
       if(a==Action::Patterns){page=Page::Device;deviceItem=0;homeSettings=true;splash=false;return;}
       // The appliances, six to a page (two rows of three): TRACKER, FX RACK, LIFEBLOOD, RECORDER, HARVESTER, GRANOLA;
-      // below them DRUMATIC. Left / right within a row; up / down to the row above or below (past the last row of a
+      // below them DRUMATIC and ARSONIST. Left / right within a row; up / down to the row above or below (past the last row of a
       // page, the next page's first).
       {
         const int rows=(HomeAppliances+2)/3,row=applianceItem/3,inRow=[&](int r){return std::min(3,HomeAppliances-r*3);}(row);
@@ -1061,7 +1066,8 @@ void Editor::dispatch(Action a) {
       // USB DRIVE: FX RACK and LIFEBLOOD turn the bottom port into a USB host; the card stays the computer's.
       if(a==Action::Enter&&(applianceItem==1||applianceItem==2)&&studio&&studio->drive){notice="USB DRIVE IS ON";noticeMs=1600;++noticeSerial;return;}
       if(a==Action::Enter){
-        if(applianceItem==6)openDrumatic();
+        if(applianceItem==7)openArsonist();
+        else if(applianceItem==6)openDrumatic();
         else if(applianceItem==5)openGranola();
         else if(applianceItem==4)openHarvest();
         else if(applianceItem==3)openStudio();
@@ -1088,6 +1094,7 @@ void Editor::dispatch(Action a) {
   }
   if((a==Action::Home||a==Action::Dashboard)&&granolaMode){granolaAction(Action::Home);return;}
   if((a==Action::Home||a==Action::Dashboard)&&drumaticMode){drumaticAction(Action::Home);return;}
+  if((a==Action::Home||a==Action::Dashboard)&&arsonistMode){arsonistAction(Action::Home);return;}
   if((a==Action::Home||a==Action::Dashboard)&&trackerNetwork&&inLifeblood()){page=page==Page::LifebloodField?Page::Pattern:Page::LifebloodField;mixer=false;return;}
   if((a==Action::Home||a==Action::Dashboard)&&inLifeblood()){lifebloodAction(Action::Home);return;}
   if((a==Action::Home||a==Action::Dashboard)&&inStudio()){studioAction(Action::Home);return;}
@@ -1161,6 +1168,7 @@ void Editor::dispatch(Action a) {
   // GRANOLA's own pages; on its LIFEBLOOD page LIFEBLOOD's controls take over (BACK returns).
   if(granolaMode&&(!inLifeblood()||a==Action::Mixer)){granolaAction(a);return;}
   if(drumaticMode&&(!inLifeblood()||a==Action::Mixer)){drumaticAction(a);return;}
+  if(arsonistMode){arsonistAction(a);return;}
   // The TRACKER's LIFEBLOOD: FUNC + bottom-middle opens the tracker's MIXER (BACK from it, the pattern).
   if(trackerNetwork&&inLifeblood()&&a==Action::Mixer){page=Page::Mixer;mixer=true;editing=trackBanner=effectBanner=false;mixerPage=mixerTrack/6;history.clear();return;}
   if(inLifeblood()){lifebloodAction(a);return;}
@@ -1239,14 +1247,20 @@ void Editor::dispatch(Action a) {
   }
   if(page==Page::Device){
     if(a==Action::Cancel){if(homeSettings){page=Page::Appliances;homeSettings=false;}else page=Page::Dashboard;return;}
-    if(a==Action::Up||a==Action::Down){deviceItem=(deviceItem+(a==Action::Down?1:3))%4;return;}   // BRIGHTNESS, BLUETOOTH, WI-FI, FIND UPDATE
-    if(deviceItem==3){if(a==Action::Enter&&update.find!=UpdateOffer::Looking){update.find=UpdateOffer::Looking;++update.finds;}return;}
-    if(deviceItem==1){if(a==Action::Enter||a==Action::Right){page=Page::Bluetooth;bluetoothItem=0;}return;}
-    if(deviceItem==2){if(a==Action::Enter||a==Action::Right){page=Page::Wifi;wifiItem=0;}return;}
+    if(a==Action::Up||a==Action::Down){deviceItem=(deviceItem+(a==Action::Down?1:5))%6;return;}   // BRIGHTNESS, SCREEN OFF, POWER OFF, BLUETOOTH, WI-FI, FIND UPDATE
+    if(deviceItem==5){if(a==Action::Enter&&update.find!=UpdateOffer::Looking){update.find=UpdateOffer::Looking;++update.finds;}return;}
+    if(deviceItem==3){if(a==Action::Enter||a==Action::Right){page=Page::Bluetooth;bluetoothItem=0;}return;}
+    if(deviceItem==4){if(a==Action::Enter||a==Action::Right){page=Page::Wifi;wifiItem=0;}return;}
+    if(deviceItem==1||deviceItem==2){   // minutes in fives; the screen goes dark first, so POWER OFF follows SCREEN OFF up
+      if(a!=Action::Left&&a!=Action::Right)return;int d=(a==Action::Right?1:-1)*IdleStep*(shift?2:1);
+      if(deviceItem==1)device.screenMinutes=uint8_t(std::clamp(int(device.screenMinutes)+d,ScreenOffMin,ScreenOffMax));
+      else device.powerMinutes=uint8_t(std::clamp(int(device.powerMinutes)+d,std::max(PowerOffMin,int(device.screenMinutes)),PowerOffMax));
+      device.powerMinutes=uint8_t(std::max(device.powerMinutes,device.screenMinutes));return;
+    }
     if(a==Action::Left||a==Action::Right){int d=a==Action::Right?1:-1;device.brightness=std::clamp(int(device.brightness)+d*(shift?10:5),0,100);}return;
   }
   if(page==Page::Wifi){
-    if(a==Action::Cancel){page=Page::Device;deviceItem=2;return;}
+    if(a==Action::Cancel){page=Page::Device;deviceItem=4;return;}
     const int count=1+(wifi.enabled?int(wifiView.networks.size()):0);
     if(a==Action::Up||a==Action::Down){wifiItem=(wifiItem+(a==Action::Down?1:count-1))%count;return;}
     wifiItem=std::min(wifiItem,count-1);
@@ -1291,7 +1305,7 @@ void Editor::dispatch(Action a) {
     }
   }
   if(page==Page::Bluetooth){
-    if(a==Action::Cancel){page=Page::Device;deviceItem=1;return;}
+    if(a==Action::Cancel){page=Page::Device;deviceItem=3;return;}
     const int count=BluetoothToggles+(bluetooth.enabled?int(bluetoothView.devices.size()):0);
     if(a==Action::Up||a==Action::Down){bluetoothItem=(bluetoothItem+(a==Action::Down?1:count-1))%count;return;}
     bluetoothItem=std::min(bluetoothItem,count-1);
@@ -1306,7 +1320,11 @@ void Editor::dispatch(Action a) {
       const auto &d=bluetoothView.devices[size_t(bluetoothItem-BluetoothToggles)];
       bluetoothCommand.serial++;bluetoothCommand.address=d.address;bluetoothCommand.type=d.type;
       bluetoothCommand.connect=!(d.connected||d.connecting);
-      if(bluetoothCommand.connect&&!d.host){bluetooth.remembered=d.address;bluetooth.rememberedType=d.type;}
+      if(d.audio){   // a speaker: the stereo output goes there (and comes back to it whenever it is on); again: not any more
+        bluetoothCommand.type=0;
+        if(bluetoothCommand.connect)bluetooth.speaker=d.address;else if(bluetooth.speaker==d.address)bluetooth.speaker.clear();
+      }
+      else if(bluetoothCommand.connect&&!d.host){bluetooth.remembered=d.address;bluetooth.rememberedType=d.type;}
       else if(bluetooth.remembered==d.address)bluetooth.remembered.clear();
     }
     return;
@@ -1510,7 +1528,7 @@ void Editor::dispatch(Action a) {
       }
       if (a == Action::Left || a == Action::Right) {
         checkpoint();
-        if (sessionField == 0) sessionDefaults.bpm = std::clamp(int(sessionDefaults.bpm) + d, 30, 300);
+        if (sessionField == 0) sessionDefaults.bpm = std::clamp(int(sessionDefaults.bpm) + d, TempoMin, TempoMax);
         if (sessionField == 1) sessionDefaults.scale = (sessionDefaults.scale + d + Scales) % Scales;
         if (sessionField == 2) sessionDefaults.root = (sessionDefaults.root + d + 12) % 12;
         if (sessionField == 3) sessionDefaults.quantize = uint8_t((sessionDefaults.quantize + d + PatternQuantizeModes) % PatternQuantizeModes);
@@ -1767,11 +1785,11 @@ void Editor::dispatch(Action a) {
     break;
   case Action::TempoUp:
     checkpoint();
-    project.bpm = std::min(300, int(project.bpm) + 1);
+    project.bpm = std::min(TempoMax, int(project.bpm) + 1);
     break;
   case Action::TempoDown:
     checkpoint();
-    project.bpm = std::max(30, int(project.bpm) - 1);
+    project.bpm = std::max(TempoMin, int(project.bpm) - 1);
     break;
   default:
     break;
@@ -2029,7 +2047,7 @@ bool decodeProject(Project &out,const std::vector<uint8_t>&b,std::string &err){
   p.bpm = get(2);
   auto storedLength = get(2);
   p.length = PatternRows;
-  bool ok = p.seed && p.bpm >= 30 && p.bpm <= 300 && storedLength >= 1 &&
+  bool ok = p.seed && p.bpm >= TempoMin && p.bpm <= TempoMax && storedLength >= 1 &&
             storedLength <= MaxRows;
   for (auto &t : p.tracks) {
     t.level = get(1);

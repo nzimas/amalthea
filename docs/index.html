@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Oxanium:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/site.css?v=139e0da8f2">
+<link rel="stylesheet" href="css/site.css?v=50c15429cc">
 </head>
 <body>
 <div class="layout">
@@ -73,6 +73,7 @@
     <img src="assets/screens/home-harvester.png" width="289" height="258" alt="">
     <img src="assets/screens/home-granola.png" width="289" height="258" alt="">
     <img src="assets/screens/home-drumatic.png" width="289" height="258" alt="">
+    <img src="assets/screens/home-arsonist.png" width="289" height="258" alt="">
   </div>
 </div>
 
@@ -119,7 +120,12 @@
   <article class="machine drumatic">
     <img src="assets/screens/drumatic.png" width="1024" height="768" alt="DRUMATIC: eight drum rows as plates above one row's rack of modules and patch cables" loading="lazy">
     <h3>Drumatic</h3>
-    <p>An industrial drum machine of eight rows on one clock, each a percussion synthesizer drawn from a recipe: a modular rack, a metallic analogue-style voice or a glitch machine on a euclidean sequencer. Hold the four buttons to play it: rows trade their steps, wobble, gate and freeze, and let go, nothing is kept.</p>
+    <p>An industrial drum machine of up to eight rows on one clock, each its own percussion synthesizer drawn from a recipe: a modular rack, a metallic analogue-style voice, a glitch machine on a euclidean sequencer, a network of seven neurons, or a rebuilt Relic Waves that chops breaks. Every rhythm is drawn within the row's density and complexity. Hold the four buttons to play it: rows trade their steps, wobble, gate and freeze, and let go, nothing is kept.</p>
+  </article>
+  <article class="machine arsonist">
+    <img src="assets/screens/arsonist-band.png" width="1024" height="768" alt="ARSONIST: the style and tempo above eight band members as plates" loading="lazy">
+    <h3>Arsonist</h3>
+    <p>A generative band of eight members: guitars and bass on a six-string neck through pedals, amps and cabinets, sampled drum kits, an FM drum machine, an orchestra and synthesizers. Black metal, doom, sludge, industrial, krautrock, post-metal and post-punk, the song drawn part by part, or arranged from your own snapshots. Its sample packs are built separately and copied to the card.</p>
   </article>
 </div>
 
@@ -144,7 +150,7 @@
   <figure class="new">
     <figcaption>Amalthea Linux</figcaption>
     <ol>
-      <li class="app">Amalthea Studio: Tracker · FX RACK · LIFEBLOOD · RECORDER · HARVESTER · GRANOLA · DRUMATIC<small>framebuffer and ALSA, no UI framework</small></li>
+      <li class="app">Amalthea Studio: Tracker · FX RACK · LIFEBLOOD · RECORDER · HARVESTER · GRANOLA · DRUMATIC · ARSONIST<small>framebuffer and ALSA, no UI framework</small></li>
       <li>Supervisor: blank, stopped start; restart on failure</li>
       <li>BusyBox init, built from source; read-only root (13 MB)</li>
       <li class="kept">The same board helpers</li>
@@ -172,6 +178,8 @@
     and the Brick connects to BLE-MIDI controllers (and reconnects to the last one). Notes in play the selected
     track; each track's notes go out on its own channel, with clock, Start and Stop, or the Tracker follows an
     incoming clock.</dd>
+  <dt>Bluetooth audio</dt><dd>The stereo mix to a Bluetooth speaker or headphones, remembered and reconnected; the
+    volume keys set its level.</dd>
   <dt>Wi-Fi and updates</dt><dd>The Brick joins your wireless network and, from the home screen, offers each new
     build: YES, and it updates itself and restarts, sessions untouched.</dd>
   <dt>USB audio out</dt><dd>Plugged into a computer or phone, the Brick is a class-compliant stereo audio input.</dd>
@@ -182,7 +190,7 @@
 
     </main>
     <footer>
-      <p>Amalthea build 136. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
+      <p>Amalthea build 156. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
         <a href="https://github.com/nzimas/amalthea/blob/main/LICENSE">GNU GPL v3</a>. Not affiliated with TRIMUI.</p>
       <form class="donate donate-foot" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_top">
         <input type="hidden" name="cmd" value="_xclick">
@@ -195,6 +203,6 @@
     </footer>
   </div>
 </div>
-<script src="js/menu.js?v=139e0da8f2"></script>
+<script src="js/menu.js?v=50c15429cc"></script>
 </body>
 </html>

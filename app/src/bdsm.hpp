@@ -17,6 +17,7 @@
 // allocation, its coefficients worked out every 16 frames.
 #include "holos.hpp"
 #include "walk.h"
+#include "rhythm_feel.hpp"
 #include <array>
 #include <cstdint>
 #include <string>
@@ -95,7 +96,10 @@ const char *bdsmRecipeName(int recipe);
 int bdsmRecipeRole(int recipe);                 // HolosDrumRole: KICK .. PULSE
 int bdsmRecipeOfRole(int role, uint32_t seed);
 void bdsmDraw(BdsmPatch &, uint32_t seed, int recipe);    // a whole voice (-1: any recipe)
-void bdsmDrawRhythm(BdsmPatch &, uint32_t seed);          // the generators anew: another rhythm, always
+void bdsmDrawRhythm(BdsmPatch &, uint32_t seed, const HolosFeel * = nullptr);   // the generators anew: another rhythm, always
+// DRUMATIC's FEEL: DENSITY sets SKIPS so its share of the loop's steps trigger (and no CLOCK -> TRIGGER cable);
+// COMPLEXITY and RATCHETS are the player's (BdsmCtx).
+void bdsmApplyFeel(BdsmPatch &, const HolosFeel &);
 void bdsmVary(BdsmPatch &, uint32_t seed, float amount);  // the tone moved, the rhythm kept
 // One section of the panel drawn anew (SHIFT + B held), the rest kept, within ranges that always sound; the SEQUENCER
 // always another rhythm.
@@ -116,6 +120,8 @@ struct BdsmCtx {
   std::array<float, BdsmMacros> macro{};   // the LFOs through the MOD MATRIX, -1 .. 1
   bool rewind = false;              // PERFORMANCE: the transport jumped back (a STUTTER, a REPEAT): its steps play again
   bool hush = false;                // GATE: the clock steps on, but no hit sounds
+  float complexity = 0;             // DRUMATIC's FEEL: how often a bar plays up (rhythm_feel.hpp)
+  float ratchet = 0;                // ... and how often a hit repeats (0: never; the Metal Fetishist has no ratchets)
 };
 struct BdsmView {
   std::array<int8_t, BdsmLoopMax> steps{};   // 0 skipped, 1 a hit, 2 a hit with the modulation high
@@ -140,6 +146,9 @@ struct BdsmVoice {
   float modRaw = 0;                 // the step modulation, held through skipped steps
   int clockPulse = 0, trigPulse = 0;
   long long lastStep = -(1LL << 62);double lastStepLen = 0;
+  struct Pending { double at;float sk, md;bool repeat, led; };
+  Pending pending[16];int pendingN = 0;   // a ratchet's repeats, a rush's later half
+  FeelTurns turns;                        // COMPLEXITY's turn this bar
   uint32_t seenTrigger = 0;bool triggerSeen = false;
   uint32_t noise = 0x1234567u;
   float apZ[8]{};                   // the phaser

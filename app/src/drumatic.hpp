@@ -8,6 +8,8 @@
 #include "drumatic_perf.hpp"
 #include "bdsm.hpp"
 #include "gleetch.hpp"
+#include "neural.hpp"
+#include "byteme.hpp"
 #include <array>
 #include <cstdint>
 #include <memory>
@@ -15,10 +17,11 @@
 namespace amalthea {
 
 constexpr int DrumaticRows = 8;
-// The drum machines a session can be (SESSION SETTINGS, ENGINE): HOLOS (every row a HOLOS rack) and BDSM (every row a
-// Metal Fetishist, bdsm.hpp) and GLEETCH (every row an Ephemere part, gleetch.hpp). Each row keeps a patch of each; the session
-// plays one. (Saved by number: append only.)
-enum DrumaticEngine : int { DeHolos, DeBdsm, DeGleetch, DrumaticEngines };
+// The drum machines a row can be (ROW SETTINGS, SOUND, ENGINE): HOLOS (a HOLOS rack), BDSM (a Metal Fetishist, bdsm.hpp),
+// GLEETCH (an Ephemere part, gleetch.hpp), NEURAL (a whole Axon 3: seven neurons, seven voices, neural.hpp) and BYTEME
+// (a Relic Waves of twelve generated sounds on the BITSTREAM sequencer, byteme.hpp). Each row
+// plays its own; it keeps a patch of each, so switching back and forth loses nothing. (Saved by number: append only.)
+enum DrumaticEngine : int { DeHolos, DeBdsm, DeGleetch, DeNeural, DeByteme, DrumaticEngines };
 const char *drumaticEngineName(int engine);
 // A row: its rack and its mix. GranolaSound gives it GRANOLA's mix and LFO parts: LEVEL (value[GLevel]), TUNE, PAN,
 // WIDTH, the filter, the sends, four LFOs and the MOD MATRIX (its first nine destinations: the rack's MACROS).
@@ -36,35 +39,51 @@ struct DrumaticRow : GranolaSound {
   // RHYTHM (the TRACKER's track timing): CLOCK (1/8 .. 4X of the tempo, 3 = 1X), DIRECTION (the TRACKER's walks over
   // the steps), SWING (-1: the session's, else 0 .. 100).
   int clock = 3, direction = 0, swing = -1;
+  // ... and the FEEL of the row's rhythm, in every engine (holos.hpp): DENSITY, COMPLEXITY, RATCHETS (off by default) and how many.
+  // Every new rhythm (X held, a new row, a variation) is drawn within it; changed, it moves the rhythm playing.
+  HolosFeel feel{};
   // BDSM: the row's voice (its TEMPO is its clock), and its TRIGGER button (ENTER), a serial the audio strikes on.
   BdsmPatch bd{};
   uint32_t bdTrigger = 0;   // (the TRIGGER button of BDSM and GLEETCH alike)
   // GLEETCH: the row's voice (its CLOCK, STEPS and ROTATE are the RHYTHM tab's CLOCK, LENGTH and SHIFT).
   GleetchPatch gl{};
+  // NEURAL: the row's network and its seven voices (its RESET, THRESHOLDS and SHIFT are the RHYTHM tab's DIRECTION,
+  // LENGTH and SHIFT); the TRIGGER button strikes the selected neuron's voice.
+  NeuralPatch ne{};
+  // BYTEME: the row's code, its twelve sounds' settings, BITSTREAM and its eight STATES (its STEPS and ROTATE are the
+  // RHYTHM tab's LENGTH and SHIFT); the TRIGGER button strikes the selected pad.
+  BytePatch bt{};
+  int engine = DeHolos;     // the drum machine this row plays
+  // A snapshot's HOLOS SEQ memory (a TURING's register, a walk, the last degree): taken from the audio when it is
+  // stored, put back into the rack when it is recalled (seqRestore changes; seqHeld: there is one).
+  HolosSeqMemory seqMemory{};
+  bool seqHeld = false;
+  uint32_t seqRestore = 0;
   DrumaticRow();
 };
 // ROW SETTINGS (B): three tabs (SHIFT + F1 / F2): SOUND, RHYTHM (CLOCK, DIRECTION, LENGTH and SHIFT of the SEQ's
 // steps, SWING) and MIX.
 // (BDSM: CLOCK is the voice's TEMPO, LENGTH its STEPS and SHIFT its RANDOM SKIPS; GLEETCH: CLOCK, STEPS and ROTATE;
 // the names and values follow the engine.)
-enum DrumaticSetting : int { DsRecipe, DsTune, DsFilter, DsCutoff, DsResonance, DsClock, DsDirection, DsLength, DsShift, DsSwing,
-                             DsLevel, DsPan, DsWidth, DsDelay, DsReverb, DrumaticSettings };
+// RHYTHM goes on: DENSITY, COMPLEXITY, RATCHETS (the FEEL, every engine).
+enum DrumaticSetting : int { DsEngine, DsRecipe, DsTune, DsFilter, DsCutoff, DsResonance, DsClock, DsDirection, DsLength, DsShift, DsSwing,
+                             DsDensity, DsComplexity, DsRatchets, DsLevel, DsPan, DsWidth, DsDelay, DsReverb, DrumaticSettings };
 constexpr int DrumaticRowTabs = 3, DrumaticClocks = 6, DrumaticDirections = 19;
 float drumaticClockRatio(int clock);   // 1/8 .. 4
 const char *drumaticRowTabName(int tab);
 int drumaticRowTab(int setting);
 int drumaticRowTabFirst(int tab);
-int drumaticRowTabCount(int tab);
+int drumaticRowTabCount(int tab, int engine = DeHolos);
 const char *drumaticSettingName(int, int engine = DeHolos);
 std::string drumaticSettingValue(const DrumaticRow &, int setting, int engine = DeHolos);
 float drumaticSettingBar(const DrumaticRow &, int setting, int engine = DeHolos);   // 0 .. 1, -1: no bar
 bool drumaticSettingCentred(int setting);
 // One click (RECIPE: the next recipe's row drawn; the caller rebuilds). `row`: which row it is.
 void drumaticSettingStep(DrumaticRow &, int setting, int d, bool coarse, int row, uint32_t seed, int engine = DeHolos);
-// SESSION SETTINGS (ENTER on SESSIONS): ENGINE (HOLOS, BDSM or GLEETCH), TEMPO (TEMPO, SWING, ROOT, SCALE), DELAY, REVERB, COMP
-// (GRANOLA's effects).
-enum DrumaticSettingsTab : int { DtEngine, DtTempo, DtDelay, DtReverb, DtComp, DrumaticSettingsTabs };
-constexpr int DrumaticTempoMin = 60, DrumaticTempoMax = 220;
+// SESSION SETTINGS (ENTER on SESSIONS): TEMPO (TEMPO, SWING, ROOT, SCALE), DELAY, REVERB, COMP (GRANOLA's effects). (Each
+// row's ENGINE is its own: ROW SETTINGS.)
+enum DrumaticSettingsTab : int { DtTempo, DtDelay, DtReverb, DtComp, DrumaticSettingsTabs };
+constexpr int DrumaticTempoMin = 10, DrumaticTempoMax = 300;
 int drumaticSettingsFields(int tab);
 const char *drumaticSettingsTabName(int tab);
 const char *drumaticSettingsFieldName(int tab, int field);
@@ -73,8 +92,9 @@ float drumaticSettingsBar(const struct DrumaticState &, int tab, int field);
 bool drumaticSettingsCentred(int tab, int field);
 void drumaticSettingsStep(struct DrumaticState &, int tab, int field, int d, bool coarse);
 const char *drumaticDestName(int dest);   // the MOD MATRIX's rows: MACRO 1 .. 9, PAN, WIDTH, CUTOFF, RESONANCE, the sends
-std::string drumaticMacroName(const DrumaticRow &, int macro, int engine);   // a macro's knob: the rack's, or BDSM's
-std::string drumaticRowName(const DrumaticRow &, int engine);                // its recipe's, in the engine played
+std::string drumaticMacroName(const DrumaticRow &, int macro);   // a macro's knob, in the row's engine
+std::string drumaticRowName(const DrumaticRow &);                // its recipe's, in the engine it plays
+int drumaticRowRole(const DrumaticRow &);                        // the role it plays (HolosDrumRole): a kick, mostly
 
 constexpr int DrumaticSnapshots = 32, DrumaticSessionSlots = 64;
 struct LifebloodState;struct LifebloodSession;
@@ -82,8 +102,9 @@ struct LifebloodState;struct LifebloodSession;
 // network). Recalling it starts and stops the rows as they were; the rows still playing keep their place on the clock.
 struct DrumaticSnapshot {
   std::array<DrumaticRow, DrumaticRows> row{};
+  int rows = DrumaticRows;   // the rows shown (before build 139: all eight)
+  bool bypass = false;       // LIFEBLOOD's BYPASS
   bool play = true;   // the rows' PLAY was taken (false: a snapshot saved before build 131, which leaves PLAY alone)
-  int engine = DeHolos;
   int tempo = 132, swing = 0, root = 0, scale = 2;
   GranolaFx fx;
   bool lifeblood = false;
@@ -92,13 +113,18 @@ struct DrumaticSnapshot {
 
 struct DrumaticState {
   std::array<DrumaticRow, DrumaticRows> row{};
-  int engine = DeHolos;   // the drum machine the session plays
   int tempo = 132;        // BPM
   int swing = 0;          // 0 .. 100 (the off sixteenths later)
   int root = 0, scale = 2;
   GranolaFx fx;
   bool kit = false;       // the first kit was drawn (the editor draws it on first open)
-  void playAll(bool on) { for (auto &r : row) r.playing = on; }
+  // The rows shown: a blank session shows one (the editor's openDrumatic); the + at the end of the top line adds the
+  // next, up to eight. The rows past them are drawn (the kit's) but never play. (A session saved before build 139:
+  // all eight.)
+  int rows = DrumaticRows;
+  bool plus = false;      // F1 / F2 reached the + (ENTER adds a row)
+  bool shown(int k) const { return k >= 0 && k < rows; }
+  void playAll(bool on) { for (int k = 0; k < DrumaticRows; ++k) row[size_t(k)].playing = on && k < rows; }
   bool anyPlaying() const { for (auto &r : row) if (r.playing) return true; return false; }
   bool anySolo() const { for (auto &r : row) if (r.solo) return true; return false; }
   bool audible(int k) const { const auto &r = row[size_t(k)]; return !r.mute && (r.solo || !anySolo()); }
@@ -112,7 +138,14 @@ struct DrumaticState {
   // GLEETCH's panel: the section chosen (per row), the control in each section.
   std::array<uint8_t, DrumaticRows> glSection{};
   std::array<std::array<uint8_t, GleetchSections>, DrumaticRows> glCell{};
-  int setting = DsRecipe;                     // ROW SETTINGS' row
+  // NEURAL's panel: the section, the neuron chosen, the NETWORK's target (the neuron a connection goes to), the control
+  // in each section (per row).
+  std::array<uint8_t, DrumaticRows> neSection{}, neNeuron{}, neTarget{};
+  std::array<std::array<uint8_t, NeuralSections>, DrumaticRows> neCell{};
+  // BYTEME's panel: the section, the pad, the STATE and the step chosen, the control in each section (per row).
+  std::array<uint8_t, DrumaticRows> btSection{}, btPad{}, btState{}, btStep{};
+  std::array<std::array<uint8_t, ByteSections>, DrumaticRows> btCell{};
+  int setting = DsEngine;                     // ROW SETTINGS' row
   int lfoTab = 0, lfoRow = 0, lfoColumn = 0;bool lfoEdit = false;   // the LFO page (A), as GRANOLA's
   int mixerField = 0;bool mixerEdit = false;  // the MIXER (FUNC + bottom-middle)
   int settingsTab = 0, settingsField = 0;     // SESSION SETTINGS
@@ -139,14 +172,18 @@ struct DrumaticState {
   std::array<float, DrumaticRows> hit{};   // each row's last hit, fading (0 .. 1)
   std::array<BdsmView, DrumaticRows> bdView{};
   std::array<GleetchView, DrumaticRows> glView{};
+  std::array<NeuralView, DrumaticRows> neView{};
+  std::array<ByteView, DrumaticRows> btView{};
+  std::array<ByteThumbs, DrumaticRows> btThumbs{};   // each BYTEME row's twelve sounds, pictured (serial: the kit)
   double beat = 0;                         // the transport, in beats (0 while stopped)
   uint64_t revision = 0;
 };
-// The first kit: a row of each role, in order (KICK .. PULSE), every one from `seed`, in the engine played.
+// The first kit: a row of each role, in order (KICK .. PULSE), every one from `seed`, in the engine each row plays.
 void drumaticDrawKit(DrumaticState &, uint32_t seed);
-// ENGINE: the session plays the other drum machine. The rows it has never drawn are drawn as a kit (from `seed`).
-void drumaticSetEngine(DrumaticState &, int engine, uint32_t seed);
-// The gestures, in the engine played: a whole row (any recipe, -1, or one), its rhythm, its tone varied. Each marks
+// ENGINE: a row plays another drum machine. Never drawn in it, it is drawn now (its role's recipe, from `seed`).
+void drumaticSetRowEngine(DrumaticState &, int row, int engine, uint32_t seed);
+void drumaticSetEngine(DrumaticState &, int engine, uint32_t seed);   // every row
+// The gestures, in the row's engine: a whole row (any recipe, -1, or one), its rhythm, its tone varied. Each marks
 // what the audio must do.
 void drumaticDrawRow(DrumaticState &, int row, uint32_t seed, int recipe = -1);
 void drumaticDrawRhythm(DrumaticState &, int row, uint32_t seed);
@@ -157,6 +194,11 @@ void drumaticHolChanged(DrumaticRow &, const HolosPatch &was);   // after an edi
 uint32_t drumaticListensTo(const DrumaticRow &);
 void drumaticStoreSnapshot(DrumaticState &, int slot, const LifebloodSession *network);
 void drumaticRecallSnapshot(DrumaticState &, int slot, LifebloodSession *network);
+// The + : one row more (the next of the kit, its FOLLOW and LINK pointed at the rows shown). False at eight.
+bool drumaticAddRow(DrumaticState &);
+void drumaticApplyFeel(DrumaticRow &);   // the row's FEEL into every engine's patch it holds (holosApplyFeel, bdsmApplyFeel ..)
+// A HOLOS row's FOLLOW and LINK listen only to the rows shown (alone, it plays a PATTERN of its own).
+void drumaticFitRows(DrumaticState &, int row, uint32_t seed);
 // Sessions (<bank>/slot-NN.drumatic, text; LIFEBLOOD's network beside it as slot-NN.lifeblood).
 std::string drumaticSessionPath(const std::string &root, int slot);
 std::string drumaticNetworkPath(const std::string &root, int slot);

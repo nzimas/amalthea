@@ -13,6 +13,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -41,6 +42,38 @@ static std::array<std::shared_ptr<HolosRack>, DrumaticRows> racksOf(const Drumat
   return r;
 }
 
+// BYTEME's kits are made off the audio thread: report, send again when one is ready, until every BYTEME row has its sounds
+static void kitsReady(DrumaticAudio &a, DrumaticState &g, const std::array<std::shared_ptr<HolosRack>, DrumaticRows> &racks) {
+  for (int i = 0; i < 400; ++i) {
+    const uint64_t r0 = g.revision;a.report(g);
+    if (g.revision != r0) { a.submit(g, racks); continue; }
+    bool all = true;for (int k = 0; k < DrumaticRows; ++k) if (g.row[size_t(k)].engine == DeByteme && g.row[size_t(k)].bt.seed && g.btThumbs[size_t(k)].serial == 0) all = false;
+    if (all) return;
+    std::this_thread::sleep_for(std::chrono::milliseconds(5));
+  }
+}
+static bool near(float a, float b, float tol) { return std::fabs(a - b) <= tol; }
+// every field of a row a snapshot or a session must hold (tol: a session's text keeps 7 digits)
+static std::string rowDiff(const DrumaticRow &a, const DrumaticRow &b, float tol) {
+  if (a.engine != b.engine) return "ENGINE";
+  if (!holEq(a.hol, b.hol)) return "the HOLOS rack";
+  if (a.bd.v != b.bd.v || a.bd.recipe != b.bd.recipe || a.bd.seed != b.bd.seed || a.bd.gen != b.bd.gen) return "the BDSM voice";
+  if (a.gl.v != b.gl.v || a.gl.range != b.gl.range || a.gl.recipe != b.gl.recipe || a.gl.seed != b.gl.seed) return "the GLEETCH part";
+  if (a.ne.v != b.ne.v || a.ne.n != b.ne.n || a.ne.to != b.ne.to || a.ne.role != b.ne.role || a.ne.reset != b.ne.reset || a.ne.shift != b.ne.shift || a.ne.recipe != b.ne.recipe || a.ne.seed != b.ne.seed) return "the NEURAL network";
+  if (a.bt.code != b.bt.code || a.bt.locked != b.bt.locked || a.bt.lockCode != b.bt.lockCode || a.bt.v != b.bt.v || a.bt.st != b.bt.st || a.bt.chain != b.bt.chain || a.bt.recipe != b.bt.recipe || a.bt.seed != b.bt.seed) return "the BYTEME row";
+  for (int i = 0; i < ByteLoopMax; ++i) { const auto &x = a.bt.step[size_t(i)], &y = b.bt.step[size_t(i)]; if (x.state != y.state || x.lock != y.lock || x.glide != y.glide) return "BYTEME's steps"; }
+  if (!near(a.value[GLevel], b.value[GLevel], tol) || a.tune != b.tune || !near(a.pan, b.pan, tol) || !near(a.width, b.width, tol)) return "LEVEL, TUNE, PAN, WIDTH";
+  if (a.filter != b.filter || !near(a.cutoff, b.cutoff, tol) || !near(a.resonance, b.resonance, tol)) return "the filter";
+  if (!near(a.delay, b.delay, tol) || !near(a.reverb, b.reverb, tol)) return "the sends";
+  if (a.mute != b.mute || a.solo != b.solo || a.playing != b.playing) return "PLAY, MUTE, SOLO";
+  if (a.lfoOff != b.lfoOff || a.mod != b.mod || a.lfoDiv != b.lfoDiv) return "the LFOs and the MATRIX";
+  for (int l = 0; l < GranolaLfos; ++l) if (a.lfo[size_t(l)].shape != b.lfo[size_t(l)].shape || !near(a.lfo[size_t(l)].rate, b.lfo[size_t(l)].rate, tol * 50) || !near(a.lfo[size_t(l)].phase, b.lfo[size_t(l)].phase, tol)) return "an LFO";
+  if (a.clock != b.clock || a.direction != b.direction || a.swing != b.swing) return "RHYTHM";
+  if (!(a.feel == b.feel)) return "the FEEL";
+  if (a.seed != b.seed || a.name != b.name) return "the seed or the name";
+  if (a.seqHeld != b.seqHeld || !(a.seqMemory == b.seqMemory)) return "the SEQ's memory";
+  return "";
+}
 int main() {
   // ---- every recipe: the same for a seed, audible, bounded, hitting, cheap
   check(holosDrumRecipes() >= 24, "two dozen drum recipes and more");
@@ -130,6 +163,109 @@ int main() {
       for (int h = 0; h < s.hits; ++h) { ++hits; const double q = std::fmod(s.at[size_t(h)], sixteenth / 4); if (q > 40 && q < sixteenth / 4 - 40) ++off; }
     }
     check(hits >= 3 && off == 0, "the hits fall on the grid (" + std::to_string(off) + " of " + std::to_string(hits) + " off)");
+  }
+  // ---- the FEEL (build 140): DENSITY is the share of the steps that play; RATCHETS off: no hit ever repeats;
+  // COMPLEXITY 0: strictly the pattern, more: it plays up (skips, stops, loops, rushes, drags), never busier
+  {
+    int draws = 0, exact = 0;double share = 0;
+    for (uint32_t sd = 1; sd <= 300; ++sd) {
+      HolosPatch p;holosDrawDrum(p, sd, -1, -1);HolosFeel f;f.density = int16_t(150 + sd % 6 * 100);holosApplyFeel(p, f);
+      if (p.unit[HuSeq].kind != HkPattern) continue;
+      int len = 0;const int n = __builtin_popcount(holosPatternHits(p.unit[HuSeq], &len));const int want = std::max(1, int(std::lround(f.density / 1000.f * len)));
+      ++draws; exact += n == want; share += double(n) / len - f.density / 1000.0;
+      check(std::abs(n - want) <= std::max(2, len / 8), "DENSITY: near the share asked for (" + std::to_string(n) + " of " + std::to_string(len) + ", " + std::to_string(want) + " wanted)");
+    }
+    printf("DENSITY: %d of %d draws exact, off by %.3f on average\n", exact, draws, share / draws);
+    check(exact * 10 >= draws * 8, "DENSITY: the number of hits asked for, nearly always exactly");
+    // X held keeps the row's FEEL
+    { DrumaticState g;drumaticDrawKit(g, 77);auto &r = g.row[0];r.feel.density = 200;int sum = 0, all = 0;
+      for (int t = 0; t < 30; ++t) { drumaticDrawRhythm(g, 0, 900 + uint32_t(t));const auto &q = r.hol.unit[HuSeq];
+        if (q.kind == HkPattern) { int len = 0;sum += __builtin_popcount(holosPatternHits(q, &len));all += len;
+          check(q.v[5] == 0 && q.v[6] == r.feel.complexity, "X held: RATCHETS off and the row's COMPLEXITY"); } }
+      check(all > 0 && std::fabs(double(sum) / all - .2) < .04, "X held: new rhythms at the row's DENSITY (" + std::to_string(sum) + " of " + std::to_string(all) + ")");
+      // the RHYTHM tab moves the rhythm playing
+      if (r.hol.unit[HuSeq].kind == HkPattern) { int len = 0;const int before = __builtin_popcount(holosPatternHits(r.hol.unit[HuSeq], &len));
+        for (int i = 0; i < 4; ++i) drumaticSettingStep(r, DsDensity, 1, false, 0, 1);
+        check(r.feel.density == 400 && __builtin_popcount(holosPatternHits(r.hol.unit[HuSeq], &len)) > before, "RIGHT on DENSITY: more hits now");
+        drumaticSettingStep(r, DsRatchets, 1, false, 0, 1);check(r.feel.ratchets && r.hol.unit[HuSeq].v[5] == r.feel.ratchet, "RIGHT on RATCHETS (OFF): on, at their share");
+        drumaticSettingStep(r, DsRatchets, 1, false, 0, 1);check(r.feel.ratchet == 300 && r.hol.unit[HuSeq].v[5] == 300, "and RIGHT again: more of them");
+        check(drumaticSettingValue(r, DsRatchets) == "30%" && drumaticRowTabCount(1, DeHolos) == 8 && drumaticRowTabCount(1, DeBdsm) == 8 && drumaticRowTabCount(1, DeNeural) == 8, "shown: 30 %; eight RHYTHM rows in every engine"); } }
+    // played: every hit on its step, once (COMPLEXITY 0, RATCHETS off); then with ratchets; then COMPLEXITY full
+    auto play = [&](const HolosFeel &f, int &hits, int &pattern, double &closest, int &offStep) {
+      HolosPatch p;holosDrawDrum(p, 11, holosDrumRecipeOfRole(DrumKick, 11), -1);
+      for (int u = HuMod1; u <= HuMod4; ++u) p.unit[size_t(u)] = HolosModule{};
+      auto &q = p.unit[HuSeq];q = HolosModule{};q.kind = HkPattern;q.seed = 12345;q.v[0] = 3;q.v[1] = 13;q.v[2] = 0;q.v[4] = 450;q.v[9] = 300;
+      holosApplyFeel(p, f);
+      pattern = __builtin_popcount(holosPatternHits(q));
+      auto rack = HolosRack::make(p, 0, 2, 1);
+      HolosCtx c;c.running = true;c.trim = 1;c.bpm = 120;c.swing = 0;
+      std::vector<float> o(512);hits = 0;offStep = 0;closest = 1e9;double last = -1e9;
+      const double step = 60.0 / 120 / 4 * 44100;
+      for (int i = 0; i < 44100 * 16 / 256; ++i) {   // 16 s: 8 turns of 16 steps
+        c.frame = double(i) * 256;rack->render(p, c, o.data(), 256);
+        const auto &sg = rack->signal();
+        for (int h = 0; h < sg.hits; ++h) { const double a = sg.at[size_t(h)];++hits;closest = std::min(closest, a - last);last = a;
+          const double qq = a / step;if (std::fabs(qq - std::round(qq)) * step > 1.5) ++offStep; }
+      }
+    };
+    int hits = 0, pattern = 0, off = 0;double closest = 0;
+    HolosFeel strict;strict.complexity = 0;strict.density = 300;
+    play(strict, hits, pattern, closest, off);
+    check(off == 0 && std::abs(hits - pattern * 8) <= pattern, "COMPLEXITY 0, RATCHETS off: the pattern and nothing else (" + std::to_string(hits) + " hits, " + std::to_string(pattern) + " a turn)");
+    HolosFeel ratch = strict;ratch.ratchets = true;ratch.ratchet = 1000;
+    int hitsR = 0;play(ratch, hitsR, pattern, closest, off);
+    check(hitsR > hits + 4 && closest < 60.0 / 120 / 4 * 44100 * .4, "RATCHETS on: hits repeat (" + std::to_string(hitsR) + " hits)");
+    HolosFeel wild = strict;wild.complexity = 1000;
+    int hitsW = 0;play(wild, hitsW, pattern, closest, off);
+    check(closest > 60.0 / 120 / 4 * 44100 * .45 && hitsW <= hits * 13 / 10 + 2, "COMPLEXITY full, RATCHETS off: it plays up, never a ratchet, not much busier (" + std::to_string(hitsW) + " hits, closest " + std::to_string(int(closest)) + ")");
+    printf("FEEL: strict %d hits, ratchets %d, complexity %d\n", hits, hitsR, hitsW);
+  }
+  // ---- the FEEL in BDSM, GLEETCH and NEURAL: X held draws at the row's DENSITY; RATCHETS off silences every repeat
+  // (the engine's own included); COMPLEXITY moves the hits about, never much busier
+  for (int e : {DeBdsm, DeGleetch, DeNeural}) {
+    const std::string name = drumaticEngineName(e);
+    DrumaticState g;drumaticDrawKit(g, 4040);drumaticSetEngine(g, e, 41);
+    double share = 0;int n = 0;
+    for (int k = 0; k < DrumaticRows; ++k) {
+      auto &r = g.row[size_t(k)];r.feel.density = int16_t(k % 2 ? 200 : 450);
+      for (int t = 0; t < 6; ++t) {
+        drumaticDrawRhythm(g, k, 700 + uint32_t(k * 31 + t));
+        double got = 0;
+        if (e == DeBdsm) { int len = 0;const uint32_t h = bdsmHits(r.bd, &len);got = len ? __builtin_popcount(h) / double(len) : 0;
+          check(r.bd.v[BpCable1] != BcClockTrigger && r.bd.v[BpCable2] != BcClockTrigger, "BDSM: no CLOCK -> TRIGGER under a DENSITY"); }
+        else if (e == DeGleetch) { got = r.gl.v[GpPulses] / double(gleetchLength(r.gl));check(r.gl.v[GpRatchet] == 0, "GLEETCH: RATCHETS off, RATCHET 0"); }
+        else { got = neuralPlayedShare(r.ne);for (auto &q : r.ne.n) check(q[NnRatchets] == 0, "NEURAL: RATCHETS off, no repeats"); }
+        share += std::fabs(got - r.feel.density / 1000.0);++n;
+      }
+    }
+    printf("FEEL %s: DENSITY off by %.3f on average\n", name.c_str(), share / n);
+    check(share / n < (e == DeNeural ? .07 : .05), name + ": X held draws at the row's DENSITY");
+    // played: hits over 16 s
+    auto play = [&](const DrumaticRow &r, float complexity, int ratchetMode, std::vector<double> *times) {   // 0 off, 1 on (engine's own / BDSM's)
+      int hits = 0;std::vector<float> o(1024), send(1024);
+      BdsmVoice bv;GleetchVoice gv;NeuralVoices nv;
+      for (int i = 0; i < 44100 * 16 / 256; ++i) {
+        const double f = double(i) * 256;const HolosRowSignal *sg = nullptr;
+        if (e == DeBdsm) { BdsmCtx c;c.running = true;c.bpm = 120;c.frame = f;c.complexity = complexity;c.ratchet = ratchetMode ? 1.f : 0.f;bv.render(r.bd, c, o.data(), 256);sg = &bv.sig; }
+        else if (e == DeGleetch) { GleetchCtx c;c.running = true;c.bpm = 120;c.frame = f;c.complexity = complexity;c.noRatchets = !ratchetMode;gv.render(r.gl, c, o.data(), 256);sg = &gv.sig; }
+        else { NeuralCtx c;c.running = true;c.bpm = 120;c.frame = f;c.complexity = complexity;c.noRatchets = !ratchetMode;nv.render(r.ne, c, o.data(), send.data(), 256);sg = &nv.sig;
+          for (float x : nv.view.ratchet) if (x > .79f) ++hits; }   // (NEURAL's repeats: its ratchet lamps, not hits)
+        hits += sg->hits;
+        if (times) for (int h = 0; h < sg->hits; ++h) times->push_back(sg->at[size_t(h)]);
+      }
+      return hits;
+    };
+    auto r = g.row[1];   // DENSITY 20 %
+    if (e == DeGleetch) { r.gl.v[GpRatchet] = 1000;r.gl.v[GpGhost] = 0;r.gl.v[GpMutate] = 0; }
+    if (e == DeNeural) for (auto &q : r.ne.n) { q[NnRatchets] = 2;q[NnRatchetChance] = 100; }
+    std::vector<double> plain, wild;
+    const int off = play(r, 0, 0, &plain), on = play(r, 0, 1, nullptr), turned = play(r, 1, 0, &wild);
+    int base = off;
+    if (e != DeBdsm) { auto q = r;if (e == DeGleetch) q.gl.v[GpRatchet] = 0;else for (auto &x : q.ne.n) x[NnRatchets] = 0;base = play(q, 0, 1, nullptr); }
+    printf("FEEL %s: %d hits, %d with ratchets, %d at full COMPLEXITY\n", name.c_str(), off, on, turned);
+    check(off == base, name + ": RATCHETS off plays as if there were none, whatever the knobs say");
+    check(on > off + 4, name + ": RATCHETS on: hits repeat");
+    check(off > 8 && turned <= off * 13 / 10 + 2 && turned >= off / 2 && plain != wild, name + ": COMPLEXITY moves the hits, not much busier");
   }
   // ---- CLOCK and DIRECTION: 2X plays twice the steps; REVERSE walks them backwards (the same hits, another order)
   {
@@ -232,6 +368,21 @@ int main() {
   {
     Editor e;e.openDrumatic();auto &g = *e.drumatic;
     check(e.drumaticMode && e.page == Page::DrumaticRow && g.kit, "DRUMATIC opens on its first kit");
+    // a blank session shows one row; F2 reaches the + at the end of the top line, ENTER adds the next row
+    check(g.rows == 1 && g.selected == 0 && !g.plus, "a blank session: one row");
+    check(g.row[0].hol.unit[HuSeq].kind != HkFollow, "alone, the row plays a PATTERN of its own");
+    e.action(Action::NextTrack);check(g.plus && g.selected == 0, "F2: the +");
+    e.action(Action::NextTrack);check(!g.plus && g.selected == 0, "F2 again: round to row 1");
+    e.action(Action::PrevTrack);check(g.plus, "F1 from row 1: the +");
+    g.playAll(true);check(g.row[0].playing && !g.row[1].playing, "SHIFT + PLAY plays only the rows shown");
+    g.playAll(false);
+    e.action(Action::Enter);check(g.rows == 2 && g.selected == 1 && !g.plus && e.notice == "ROW 2", "ENTER on +: row 2, selected");
+    { auto st = g;st.row[0].playing = st.row[5].playing = true;DrumaticAudio a;a.submit(st, racksOf(st));a.activate(true);run(a, 1.5);a.report(st);
+      check(st.meter[0] > 0 && st.meter[5] == 0 && st.hit[5] == 0, "a row past the + never plays"); }
+    while (g.rows < DrumaticRows) { e.action(Action::NextTrack);check(g.plus, "F2 from the last row: the +");e.action(Action::Enter); }
+    check(g.rows == DrumaticRows && g.selected == DrumaticRows - 1, "up to eight rows");
+    e.action(Action::NextTrack);check(!g.plus && g.selected == 0, "eight rows: no + (F2 goes round)");
+    for (int k = 0; k < DrumaticRows; ++k) { const auto &q = g.row[size_t(k)].hol.unit[HuSeq];check(q.kind != HkFollow || (q.v[0] != k && q.v[0] < g.rows), "a FOLLOW answers a row shown"); }
     for (int k = 0; k < DrumaticRows; ++k) check(holosDrumRecipeRole(g.row[size_t(k)].hol.recipe) == k % DrumRoles && !g.row[size_t(k)].name.empty(), "the kit: a row of each role, in order");
     for (int k = 0; k < DrumaticRows; ++k) check(!(drumaticListensTo(g.row[size_t(k)]) >> k & 1), "no row listens to itself");
     for (const auto &row : g.row) check(row.reverb == 0, "every row's REVERB send starts at 0");
@@ -251,7 +402,7 @@ int main() {
     check(r.reverb == .3f, "a new draw keeps the REVERB send");
     e.action(Action::Play);check(r.playing, "PLAY: the row");
     e.shift = true;e.action(Action::Play);e.shift = false;check(!g.anyPlaying(), "SHIFT + PLAY: every row (any playing: all stop)");
-    e.action(Action::NextTrack);check(g.selected == 1, "F2: the next row");
+    g.selected = 0;e.action(Action::NextTrack);check(g.selected == 1, "F2: the next row");
     e.action(Action::TrackSettings);check(e.page == Page::DrumaticSettings, "B: ROW SETTINGS");
     { const int rec = g.row[1].hol.recipe;g.setting = DsRecipe;e.action(Action::Right);check(g.row[1].hol.recipe == (rec + 1) % holosDrumRecipes(), "RECIPE: the next recipe's row"); }
     g.setting = DsTune;e.action(Action::Right);check(g.row[1].tune == 1, "TUNE");
@@ -311,6 +462,63 @@ int main() {
     { auto t = back;drumaticRecallSnapshot(t, 3, nullptr);same &= playedThen(t);
       t = back;t.snapshots[3].play = false;t.row[1].playing = true;drumaticRecallSnapshot(t, 3, nullptr);same &= t.row[1].playing && !t.row[0].playing; }
     check(same, "the session holds the machine and its snapshots");
+    std::filesystem::remove_all(dir);
+  }
+  // ================= a SNAPSHOT holds every parameter of every engine of every row, and so does its session
+  {
+    DrumaticState g;drumaticDrawKit(g, 4242);
+    uint32_t z = 99;auto u = [&] { z = z * 1664525u + 1013904223u; return float(z >> 8) / 16777216.f; };
+    for (int k = 0; k < DrumaticRows; ++k) {
+      drumaticSetRowEngine(g, k, k % DrumaticEngines, 70 + uint32_t(k));
+      for (int e2 = 0; e2 < DrumaticEngines; ++e2) if (e2 != k % DrumaticEngines) { auto t = g;drumaticSetRowEngine(t, k, e2, 80 + uint32_t(k));   // a patch of every engine in every row
+        g.row[size_t(k)].hol = t.row[size_t(k)].hol;g.row[size_t(k)].bd = t.row[size_t(k)].bd;g.row[size_t(k)].gl = t.row[size_t(k)].gl;g.row[size_t(k)].ne = t.row[size_t(k)].ne;g.row[size_t(k)].bt = t.row[size_t(k)].bt; }
+      auto &r = g.row[size_t(k)];
+      r.value[GLevel] = u();r.tune = int(u() * 48) - 24;r.pan = u() * 2 - 1;r.width = u();r.filter = int(u() * GranolaFilterModes);r.cutoff = u();r.resonance = u();
+      r.delay = u();r.reverb = u();r.mute = u() < .5f;r.solo = u() < .3f;r.playing = u() < .6f;r.lfoOff = u() < .5f;
+      for (auto &l : r.lfo) { l.shape = uint8_t(u() * GranolaLfoShapes);l.rate = .05f + u() * 4;l.phase = u(); }
+      for (auto &row : r.mod) for (auto &a : row) a = int8_t(int(u() * 200) - 100);
+      for (auto &d : r.lfoDiv) d = uint8_t(u() * HolosSyncDivisions);
+      r.clock = int(u() * DrumaticClocks);r.direction = int(u() * DrumaticDirections);r.swing = int(u() * 101) - 1;
+      r.feel.density = int16_t(u() * 1000);r.feel.complexity = int16_t(u() * 1000);r.feel.ratchets = u() < .5f;r.feel.ratchet = int16_t(u() * 1000);
+      r.bd.v[3] = int16_t(r.bd.v[3] + 1);r.gl.range[2] = int16_t(-300);r.ne.n[2][NnThreshold] = 5;r.ne.v[4][NvLevel] = 33;
+      r.bt.st[3][SpPitch] = -7;r.bt.step[5] = ByteStep{6, true, true};r.bt.locked = 0x41;r.bt.lockCode[6] = 0xdeadbeefu;r.bt.chain[2][7] = 200;
+      g.view[size_t(k)].serial = uint64_t(k + 1);for (int q = 0; q < 16; ++q) g.view[size_t(k)].memory.reg[size_t(q)] = int8_t(int(u() * 14) - 1);
+      g.view[size_t(k)].memory.walk = int16_t(k - 2);g.view[size_t(k)].memory.degree = int16_t(3 * k);
+    }
+    g.tempo = 97;g.swing = 41;g.root = 5;g.scale = 3;g.fx.delayTime = 17;g.fx.reverbHigh = 83;g.fx.compRatio = 61;g.lifeblood = true;g.rows = 6;
+    drumaticStoreSnapshot(g, 7, nullptr);g.snapshots[7].bypass = true;
+    const DrumaticState then = g;
+    // everything moves
+    for (int k = 0; k < DrumaticRows; ++k) { drumaticSetRowEngine(g, k, (k + 1) % DrumaticEngines, 5);drumaticDrawRow(g, k, 500 + uint32_t(k), -1);
+      auto &r = g.row[size_t(k)];r.feel = HolosFeel{};r.feel.density = 999;r.value[GLevel] = .1f;r.pan = .9f;r.mute = !r.mute;r.playing = !r.playing;r.clock = 1;r.lfoDiv.fill(0);r.mod[0][0] = 77; }
+    g.tempo = 150;g.swing = 0;g.root = 0;g.scale = 0;g.fx = GranolaFx{};g.lifeblood = false;g.rows = 2;
+    drumaticRecallSnapshot(g, 7, nullptr);
+    auto fxSame = [](const GranolaFx &a, const GranolaFx &b) { return std::memcmp(&a, &b, sizeof a) == 0; };
+    check(g.tempo == 97 && g.swing == 41 && g.root == 5 && g.scale == 3 && fxSame(g.fx, then.fx) && g.lifeblood && g.rows == 6, "a snapshot: the clock, the key, the effects, LIFEBLOOD, the rows shown");
+    for (int k = 0; k < DrumaticRows; ++k) {
+      auto want = then.row[size_t(k)];want.seqHeld = true;want.seqMemory = then.view[size_t(k)].memory;want.playing = want.playing && k < 6;
+      const auto d = rowDiff(g.row[size_t(k)], want, 0);
+      check(d.empty(), "a snapshot holds every parameter: row " + std::to_string(k + 1) + ", " + d);
+    }
+    check(g.row[0].seqRestore != then.row[0].seqRestore, "recalled: the SEQ's memory goes back into the racks");
+    // the session file: the same snapshot, every parameter
+    const auto dir = std::filesystem::temp_directory_path() / "drumatic-snap-tests";
+    std::filesystem::remove_all(dir);std::string err;LifebloodSession net;
+    check(saveDrumatic(g, net, dir.string(), 0, err), "saved: " + err);
+    DrumaticState back;LifebloodSession net2;
+    check(loadDrumatic(back, net2, dir.string(), 0, err), "loaded: " + err);
+    check(back.rows == 6, "the session: the rows shown");
+    const auto &n0 = g.snapshots[7], &n1 = back.snapshots[7];
+    check(back.stored[7] && n1.rows == 6 && n1.bypass && n1.tempo == 97 && n1.swing == 41 && n1.root == 5 && n1.scale == 3 && fxSame(n1.fx, n0.fx) && n1.lifeblood, "the session's snapshot: clock, key, effects, LIFEBLOOD, BYPASS, rows");
+    for (int k = 0; k < DrumaticRows; ++k) {
+      const auto d = rowDiff(n1.row[size_t(k)], n0.row[size_t(k)], 1e-5f);
+      check(d.empty(), "the session's snapshot holds every parameter: row " + std::to_string(k + 1) + ", " + d);
+    }
+    { DrumaticAudio a;auto st = g;st.row[0].engine = DeHolos;for (auto &r : st.row) r.playing = false;st.row[0].playing = true;
+      auto racks = racksOf(st);a.submit(st, racks);a.activate(true);run(a, .2);
+      ++st.row[0].seqRestore;st.row[0].seqHeld = true;for (auto &v : st.row[0].seqMemory.reg) v = 4;st.row[0].seqMemory.walk = 6;
+      a.submit(st, racks);run(a, .05);a.report(st);
+      check(st.view[0].memory.reg[0] == 4 && st.view[0].memory.walk == 6, "the rack takes the SEQ's memory back"); }
     std::filesystem::remove_all(dir);
   }
   // ================= BDSM: every row a Metal Fetishist
@@ -447,9 +655,9 @@ int main() {
     // the controls, the session and the snapshots
     {
       Editor e;e.openDrumatic();auto &g = *e.drumatic;
-      e.action(Action::Patterns);e.action(Action::Enter);check(e.page == Page::DrumaticSessionSettings, "SESSION SETTINGS");
-      g.settingsTab = DtEngine;e.action(Action::Right);check(g.engine == DeBdsm && g.row[0].bd.seed, "ENGINE: BDSM, a kit drawn");
-      e.action(Action::Cancel);check(e.page == Page::DrumaticRow, "back to the row");
+      e.action(Action::TrackSettings);check(e.page == Page::DrumaticSettings, "ROW SETTINGS");
+      g.setting = DsEngine;e.action(Action::Right);check(g.row[0].engine == DeBdsm && g.row[0].bd.seed && g.row[1].engine == DeHolos, "ENGINE: row 1 plays BDSM, a voice drawn; row 2 still HOLOS");
+      e.action(Action::TrackSettings);check(e.page == Page::DrumaticRow, "back to the row");
       auto &r = g.row[0];
       g.bdSection[0] = 0;g.bdCell[0][0] = 1;r.bd.v[BpPitch] = 500;e.action(Action::Right);check(r.bd.v[BpPitch] > 500 && e.notice == "PITCH", "RIGHT turns PITCH");
       e.shift = true;e.action(Action::Right);e.shift = false;check(g.bdSection[0] == 1, "SHIFT + RIGHT: the next section");
@@ -461,21 +669,21 @@ int main() {
         g.bdSection[0] = 4; }
       const BdsmPatch was = r.bd;
       e.action(Action::RandomizeColumn);check(r.bd.seed != was.seed && e.noticeDetail == "NEW RHYTHM", "X held: a new rhythm");
-      e.shift = true;e.action(Action::RandomizeColumn);e.shift = false;check(e.noticeDetail == drumaticRowName(r, DeBdsm), "SHIFT + X: a whole voice");
-      e.action(Action::TrackSettings);g.setting = DsClock;check(drumaticSettingName(DsClock, g.engine) == std::string("TEMPO"), "RHYTHM: CLOCK is the TEMPO");
+      e.shift = true;e.action(Action::RandomizeColumn);e.shift = false;check(e.noticeDetail == drumaticRowName(r), "SHIFT + X: a whole voice");
+      e.action(Action::TrackSettings);g.setting = DsClock;check(drumaticSettingName(DsClock, r.engine) == std::string("TEMPO"), "RHYTHM: CLOCK is the TEMPO");
       { const int t0 = r.bd.v[BpTempo];e.action(e.page == Page::DrumaticSettings ? Action::Right : Action::Right);check(r.bd.v[BpTempo] == std::min(t0 + 1, BdsmTempos - 1), "TEMPO from ROW SETTINGS"); }
       e.action(Action::TrackSettings);
       g.snapshotSlot = 2;drumaticStoreSnapshot(g, 2, nullptr);
       const BdsmPatch kept = r.bd;
       drumaticSetEngine(g, DeHolos, 3);drumaticDrawRow(g, 0, 5, -1);
-      drumaticRecallSnapshot(g, 2, nullptr);check(g.engine == DeBdsm && r.bd.v == kept.v && r.bd.seed == kept.seed, "a snapshot holds the engine and the voices");
+      drumaticRecallSnapshot(g, 2, nullptr);check(r.engine == DeBdsm && r.bd.v == kept.v && r.bd.seed == kept.seed, "a snapshot holds the engine and the voices");
       const auto dir = std::filesystem::temp_directory_path() / "drumatic-bdsm-tests";
       std::filesystem::remove_all(dir);std::string err;
       r.bd.gen[3] = 7;
       check(saveDrumatic(g, *e.drumaticLifeblood, dir.string(), 1, err), "a BDSM session saves: " + err);
       DrumaticState back;LifebloodSession net;
       check(loadDrumatic(back, net, dir.string(), 1, err), "and loads: " + err);
-      bool same = back.engine == DeBdsm && back.snapshots[2].engine == DeBdsm;
+      bool same = back.row[0].engine == DeBdsm && back.snapshots[2].row[0].engine == DeBdsm && back.row[1].engine == g.row[1].engine;
       for (int k = 0; k < DrumaticRows; ++k) { const auto &x = back.row[size_t(k)].bd, &y = g.row[size_t(k)].bd; same &= x.v == y.v && x.seed == y.seed && x.gen == y.gen && x.recipe == y.recipe; }
       check(same, "the session holds the engine, every voice and its loop");
       std::filesystem::remove_all(dir);
@@ -628,9 +836,9 @@ int main() {
     // the controls, the session and the snapshots
     {
       Editor e;e.openDrumatic();auto &g = *e.drumatic;
-      e.action(Action::Patterns);e.action(Action::Enter);check(e.page == Page::DrumaticSessionSettings, "SESSION SETTINGS");
-      g.settingsTab = DtEngine;e.action(Action::Right);e.action(Action::Right);check(g.engine == DeGleetch && g.row[0].gl.seed, "ENGINE: GLEETCH, a kit drawn");
-      e.action(Action::Cancel);check(e.page == Page::DrumaticRow, "back to the row");
+      e.action(Action::TrackSettings);check(e.page == Page::DrumaticSettings, "ROW SETTINGS");
+      g.setting = DsEngine;e.action(Action::Right);e.action(Action::Right);check(g.row[0].engine == DeGleetch && g.row[0].gl.seed, "ENGINE: GLEETCH, a part drawn");
+      e.action(Action::TrackSettings);check(e.page == Page::DrumaticRow, "back to the row");
       auto &r = g.row[0];
       g.glSection[0] = GsecFilter;g.glCell[0][GsecFilter] = 0;r.gl.v[GpCutoff] = 500;e.action(Action::Right);check(r.gl.v[GpCutoff] > 500 && e.notice == "CUTOFF", "RIGHT turns CUTOFF");
       { const int was = r.gl.range[GpCutoff];e.shift2 = true;e.action(Action::Right);e.shift2 = false;
@@ -645,33 +853,283 @@ int main() {
         check(kept && r.gl.v != w.v && e.notice == "PITCH ENV" && e.noticeDetail == "RANDOM", "SHIFT + B held: the PITCH ENV drawn anew, the rest kept"); }
       const GleetchPatch was = r.gl;
       e.action(Action::RandomizeColumn);check(r.gl.seed != was.seed && e.noticeDetail == "NEW RHYTHM", "X held: a new rhythm");
-      e.shift = true;e.action(Action::RandomizeColumn);e.shift = false;check(e.noticeDetail == drumaticRowName(r, DeGleetch), "SHIFT + X: a whole part");
-      e.action(Action::TrackSettings);g.setting = DsLength;check(drumaticSettingName(DsLength, g.engine) == std::string("STEPS"), "RHYTHM: LENGTH is the STEPS");
+      e.shift = true;e.action(Action::RandomizeColumn);e.shift = false;check(e.noticeDetail == drumaticRowName(r), "SHIFT + X: a whole part");
+      e.action(Action::TrackSettings);g.setting = DsLength;check(drumaticSettingName(DsLength, r.engine) == std::string("STEPS"), "RHYTHM: LENGTH is the STEPS");
       e.action(Action::TrackSettings);
       g.snapshotSlot = 2;drumaticStoreSnapshot(g, 2, nullptr);
       const GleetchPatch kept = r.gl;
       drumaticSetEngine(g, DeHolos, 3);drumaticDrawRow(g, 0, 5, -1);
-      drumaticRecallSnapshot(g, 2, nullptr);check(g.engine == DeGleetch && r.gl.v == kept.v && r.gl.range == kept.range && r.gl.seed == kept.seed, "a snapshot holds the engine and the parts");
+      drumaticRecallSnapshot(g, 2, nullptr);check(r.engine == DeGleetch && r.gl.v == kept.v && r.gl.range == kept.range && r.gl.seed == kept.seed, "a snapshot holds the engine and the parts");
       const auto dir = std::filesystem::temp_directory_path() / "drumatic-gleetch-tests";
       std::filesystem::remove_all(dir);std::string err;
       r.gl.range[GpPitchRelease] = -350;
       check(saveDrumatic(g, *e.drumaticLifeblood, dir.string(), 1, err), "a GLEETCH session saves: " + err);
       DrumaticState back;LifebloodSession net;
       check(loadDrumatic(back, net, dir.string(), 1, err), "and loads: " + err);
-      bool same = back.engine == DeGleetch && back.snapshots[2].engine == DeGleetch;
+      bool same = back.row[0].engine == DeGleetch && back.snapshots[2].row[0].engine == DeGleetch;
       for (int k = 0; k < DrumaticRows; ++k) { const auto &x = back.row[size_t(k)].gl, &y = g.row[size_t(k)].gl; same &= x.v == y.v && x.range == y.range && x.seed == y.seed && x.recipe == y.recipe; }
       check(same, "the session holds the engine, every part, its ranges and its loop");
       std::filesystem::remove_all(dir);
     }
   }
+  // ================= NEURAL: a whole Axon 3 in a row: seven neurons, seven voices
+  {
+    check(neuralRecipes() >= 12, "a dozen NEURAL recipes");
+    { std::set<std::string> names;for (int r = 0; r < neuralRecipes(); ++r) names.insert(neuralRecipeName(r));check(int(names.size()) == neuralRecipes(), "every NEURAL recipe its own name"); }
+    // the manual's SIMPLE BEAT: 1 (the hat) fires on every pulse; 2 (the kick) hears 1, THRESHOLD 3, OFFSET 3: the
+    // beats; 3 (the snare) hears the kick, THRESHOLD 1, OFFSET 0: the backbeat
+    {
+      NeuralPatch p;
+      p.n[0][NnThreshold] = 0;p.n[1][NnThreshold] = 3;p.n[1][NnOffset] = 3;p.n[2][NnThreshold] = 1;p.n[2][NnOffset] = 0;
+      for (int i = 3; i < NeuralNeurons; ++i) p.n[size_t(i)][NnThreshold] = 4;
+      check(neuralToggle(p, 0, 1) && neuralToggle(p, 1, 2), "wired: 1 > 2 > 3");
+      uint8_t f[16];neuralPattern(p, f, 16);
+      bool ok = true;
+      for (int k = 0; k < 16; ++k) ok &= (f[k] & 1) && bool(f[k] >> 1 & 1) == (k % 4 == 0) && bool(f[k] >> 2 & 1) == (k % 8 == 4) && !(f[k] >> 3);
+      check(ok, "SIMPLE BEAT: hats on every sixteenth, the kick on the beats, the snare on 2 and 4");
+      check(!neuralToggle(p, 2, 0) && !(p.to[2] & 1), "no loops: 3 cannot send back to 1");
+      check(!neuralCanConnect(p, 1, 1), "nor to itself");
+      check(neuralToggle(p, 0, 1) && !(p.to[0] >> 1 & 1), "a second toggle cuts it");
+      // one pulse heard twice counts twice: 3 hears 1 and 2
+      NeuralPatch q;q.n[0][NnThreshold] = 0;q.n[1][NnThreshold] = 0;q.n[2][NnThreshold] = 1;
+      neuralToggle(q, 0, 1);neuralToggle(q, 0, 2);neuralToggle(q, 1, 2);
+      neuralPattern(q, f, 4);check((f[0] >> 2 & 1) && (f[1] >> 2 & 1), "two pulses at once: both counted");
+    }
+    // the draws: the same for a seed, every neuron reachable, no loops, and X held never the same rhythm
+    for (int r = 0; r < neuralRecipes(); ++r) {
+      NeuralPatch a, b;neuralDraw(a, 300 + uint32_t(r), r);neuralDraw(b, 300 + uint32_t(r), r);
+      check(a.v == b.v && a.n == b.n && a.to == b.to && a.recipe == r, std::string("a NEURAL draw is the same for a seed: ") + neuralRecipeName(r));
+      check(neuralReached(a) == 0x7f, std::string("every neuron hears the clock: ") + neuralRecipeName(r));
+      NeuralSeq sq;sq.reset(a);for (int k = 0; k < 64; ++k) sq.pulse(a);   // (a loop would never finish its order)
+      uint8_t f0[64], f1[64];neuralPattern(a, f0, 64);
+      NeuralPatch c = a;neuralDrawRhythm(c, 9 + uint32_t(r));neuralPattern(c, f1, 64);
+      check(std::memcmp(f0, f1, 64) || c.seed != a.seed, std::string("X held: a new rhythm: ") + neuralRecipeName(r));
+      { NeuralPatch d = a;bool always = true;
+        for (int k = 0; k < 40; ++k) { const int t = d.n[0][NnThreshold];neuralDrawRhythm(d, 77 + uint32_t(k * 13 + r));always &= d.n[0][NnThreshold] != t; }
+        check(always, std::string("X held: neuron 1 always takes another rate: ") + neuralRecipeName(r)); }
+      check(c.v == a.v, "and the voices kept");
+      int any = 0;for (int k = 0; k < 64; ++k) any |= f0[k];
+      check(any & 1, "the clock's neuron fires");
+    }
+    { NeuralPatch a;neuralDraw(a, 55, 0);const auto was = a.v;neuralVary(a, 3, .8f);check(a.v != was, "a variation moves the voices");
+      const auto net = a.to;neuralDrawSection(a, 2, NsecFilter, 8);check(a.to == net, "SHIFT + B on FILTER: the network kept");
+      neuralDrawSection(a, 0, NsecNetwork, 9);check(neuralReached(a) == 0x7f, "SHIFT + B on NETWORK: a new one, every neuron heard"); }
+    // a kit of NEURAL rows plays: audible, bounded, finite, cheap
+    {
+      DrumaticState g;drumaticDrawKit(g, 2026);
+      drumaticSetEngine(g, DeNeural, 91);
+      for (int k = 0; k < DrumaticRows; ++k) check(g.row[size_t(k)].engine == DeNeural && g.row[size_t(k)].ne.seed, "ENGINE NEURAL: every row a network");
+      g.playAll(true);
+      DrumaticAudio a;auto racks = racksOf(g);a.submit(g, racks);
+      const auto t0 = std::chrono::steady_clock::now();
+      auto out = run(a, 6);
+      const double cpu = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count() / 6;
+      double sum = 0;float peak = 0;bool finite = true;
+      for (size_t i = 44100 * 2; i < out.size(); ++i) { finite &= std::isfinite(out[i]);sum += double(out[i]) * out[i];peak = std::max(peak, std::fabs(out[i])); }
+      const double rms = std::sqrt(sum / double(out.size() - 44100 * 2));
+      printf("NEURAL kit (8 rows, 56 voices): rms %.3f, peak %.3f, cpu %.2f%%\n", rms, peak, cpu * 100);
+      check(finite && peak <= .98f && rms > .02, "eight NEURAL rows play, limited");
+      DrumaticState s;a.report(s);
+      float fired = 0;for (int i = 0; i < NeuralNeurons; ++i) fired = std::max(fired, s.neView[0].fire[size_t(i)]);
+      check(s.neView[0].pulse > 0 && s.beat > 10, "the plates read NEURAL's network");
+      // every recipe alone: audible and bounded
+      for (int r = 0; r < neuralRecipes(); ++r) {
+        DrumaticState one;drumaticDrawKit(one, 7);
+        for (int k = 0; k < DrumaticRows; ++k) one.row[size_t(k)].playing = false;
+        drumaticSetRowEngine(one, 0, DeNeural, 11);neuralDraw(one.row[0].ne, 400 + uint32_t(r), r);one.row[0].playing = true;
+        DrumaticAudio b;b.submit(one, racks);auto o = run(b, 4);
+        float pk = 0;bool fin = true;for (float x : o) { fin &= std::isfinite(x);pk = std::max(pk, std::fabs(x)); }
+        check(fin && pk > .02f && pk <= .98f, std::string("NEURAL recipe plays: ") + neuralRecipeName(r) + " peak " + std::to_string(pk));
+      }
+      // mixed: a row of each engine side by side
+      drumaticSetRowEngine(g, 1, DeHolos, 1);drumaticSetRowEngine(g, 2, DeBdsm, 2);drumaticSetRowEngine(g, 3, DeGleetch, 3);
+      a.submit(g, racks);auto mixed = run(a, 2);
+      float p2 = 0;bool f2 = true;for (float x : mixed) { f2 &= std::isfinite(x);p2 = std::max(p2, std::fabs(x)); }
+      check(f2 && p2 > .01f && p2 <= .98f, "four engines in one session, a row each");
+    }
+    // the controls, the session and the snapshots
+    {
+      Editor e;e.openDrumatic();auto &g = *e.drumatic;
+      e.action(Action::TrackSettings);g.setting = DsEngine;
+      for (int k = 0; k < 3; ++k) e.action(Action::Right);
+      check(g.row[0].engine == DeNeural && g.row[0].ne.seed && e.noticeDetail == "NEURAL", "ENGINE: NEURAL, a network drawn");
+      check(drumaticSettingName(DsDirection, DeNeural) == std::string("RESET") && drumaticSettingName(DsLength, DeNeural) == std::string("THRESHOLDS"), "RHYTHM: RESET and THRESHOLDS");
+      e.action(Action::TrackSettings);check(e.page == Page::DrumaticRow, "back to the row");
+      auto &r = g.row[0];
+      g.neSection[0] = NsecNetwork;g.neNeuron[0] = 0;g.neTarget[0] = 1;
+      e.shift = true;e.action(Action::Down);e.shift = false;check(g.neNeuron[0] == 1, "SHIFT + DOWN: the next neuron");
+      g.neNeuron[0] = 0;g.neTarget[0] = 1;
+      for (int k = 0; k < NeuralNeurons; ++k) r.ne.to[size_t(k)] = 0;
+      r.ne.to[0] = 1 << 1;
+      e.action(Action::Down);check(g.neTarget[0] == 2, "DOWN on NETWORK: the target");
+      e.action(Action::Right);check(r.ne.to[0] >> 2 & 1, "RIGHT: 3 listens to 1");
+      e.action(Action::Left);check(!(r.ne.to[0] >> 2 & 1), "LEFT: cut");
+      e.action(Action::Enter);check(r.ne.to[0] >> 2 & 1, "ENTER toggles");
+      g.neNeuron[0] = 2;g.neTarget[0] = 0;e.action(Action::Right);check(!(r.ne.to[2] & 1) && e.notice == "NO LOOPS", "a loop refused");
+      e.shift = true;e.action(Action::Right);e.shift = false;check(g.neSection[0] == NsecNeuron, "SHIFT + RIGHT: the next section");
+      g.neNeuron[0] = 1;g.neCell[0][NsecNeuron] = 0;
+      { const int t = r.ne.n[1][NnThreshold];e.action(Action::Right);check(r.ne.n[1][NnThreshold] == std::min(t + 1, NeuralMaxThreshold) && e.notice == neuralNeuronName(NnThreshold), "RIGHT turns THRESHOLD"); }
+      g.neSection[0] = NsecOsc;g.neCell[0][NsecOsc] = 0;
+      { const int t = r.ne.v[1][NvTune];e.action(Action::Right);check(r.ne.v[1][NvTune] != t && e.notice == neuralVoiceName(NvTune), "RIGHT turns the voice's TUNE"); }
+      const uint32_t t = r.bdTrigger;e.action(Action::Enter);check(r.bdTrigger == t + 1, "ENTER: the neuron's voice struck");
+      { const NeuralPatch w = r.ne;g.neSection[0] = NsecFilter;e.action(Action::LockParams);
+        check(r.ne.to == w.to && r.ne.v[0] == w.v[0] && r.ne.v[1] != w.v[1] && e.notice == "FILTER" && e.noticeDetail == "RANDOM", "SHIFT + B held: neuron 2's FILTER drawn anew, the rest kept"); }
+      const NeuralPatch was = r.ne;
+      e.action(Action::RandomizeColumn);check((r.ne.to != was.to || r.ne.seed != was.seed) && e.noticeDetail == "NEW RHYTHM", "X held: a new rhythm");
+      e.shift = true;e.action(Action::RandomizeColumn);e.shift = false;check(e.noticeDetail == drumaticRowName(r), "SHIFT + X: a whole network");
+      g.snapshotSlot = 2;drumaticStoreSnapshot(g, 2, nullptr);
+      const NeuralPatch kept = r.ne;
+      drumaticSetEngine(g, DeHolos, 3);drumaticDrawRow(g, 0, 5, -1);
+      drumaticRecallSnapshot(g, 2, nullptr);check(r.engine == DeNeural && r.ne.v == kept.v && r.ne.to == kept.to && r.ne.n == kept.n, "a snapshot holds the engine and the network");
+      const auto dir = std::filesystem::temp_directory_path() / "drumatic-neural-tests";
+      std::filesystem::remove_all(dir);std::string err;
+      r.ne.shift = 5;r.ne.reset = 3;
+      drumaticSetRowEngine(g, 4, DeGleetch, 4);
+      check(saveDrumatic(g, *e.drumaticLifeblood, dir.string(), 1, err), "a NEURAL session saves: " + err);
+      DrumaticState back;LifebloodSession net;
+      check(loadDrumatic(back, net, dir.string(), 1, err), "and loads: " + err);
+      bool same = back.snapshots[2].row[0].engine == DeNeural && back.snapshots[2].row[0].ne.to == kept.to;
+      for (int k = 0; k < DrumaticRows; ++k) { const auto &x = back.row[size_t(k)], &y = g.row[size_t(k)];
+        same &= x.engine == y.engine && x.ne.v == y.ne.v && x.ne.n == y.ne.n && x.ne.to == y.ne.to && x.ne.role == y.ne.role && x.ne.seed == y.ne.seed && x.ne.recipe == y.ne.recipe && x.ne.reset == y.ne.reset && x.ne.shift == y.ne.shift; }
+      check(same, "the session holds each row's engine, every neuron and voice");
+      std::filesystem::remove_all(dir);
+    }
+  }
+  // ================= BYTEME: a Relic Waves in a row, on BITSTREAM; one RELIC FX bus for every BYTEME row
+  {
+    check(byteRecipes() >= 16, "sixteen BYTEME recipes");
+    { std::set<std::string> names;for (int r = 0; r < byteRecipes(); ++r) names.insert(byteRecipeName(r));check(int(names.size()) == byteRecipes(), "every BYTEME recipe its own name"); }
+    {
+      DrumaticState g;drumaticDrawKit(g, 2026);
+      drumaticSetEngine(g, DeByteme, 91);
+      for (int k = 0; k < DrumaticRows; ++k) check(g.row[size_t(k)].engine == DeByteme && g.row[size_t(k)].bt.seed, "ENGINE BYTEME: every row a Relic");
+      g.playAll(true);
+      DrumaticAudio a;auto racks = racksOf(g);a.submit(g, racks);kitsReady(a, g, racks);
+      bool thumbs = true;for (int k = 0; k < DrumaticRows; ++k) { int sum = 0; for (auto &pk : g.btThumbs[size_t(k)].peak) for (auto v : pk) sum += v; thumbs &= sum > 0; }
+      check(thumbs, "every BYTEME row's twelve sounds, made and pictured");
+      const auto t0 = std::chrono::steady_clock::now();
+      auto out = run(a, 6);
+      const double cpu = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count() / 6;
+      double sum = 0;float peak = 0;bool finite = true;
+      for (size_t i = 44100 * 2; i < out.size(); ++i) { finite &= std::isfinite(out[i]);sum += double(out[i]) * out[i];peak = std::max(peak, std::fabs(out[i])); }
+      const double rms = std::sqrt(sum / double(out.size() - 44100 * 2));
+      printf("BYTEME kit (8 rows, 96 sounds): rms %.3f, peak %.3f, cpu %.2f%%\n", rms, peak, cpu * 100);
+      check(finite && peak <= .98f && rms > .02, "eight BYTEME rows play, limited");
+      DrumaticState s = g;a.report(s);
+      int steps = 0;for (int i = 0; i < ByteLoopMax; ++i) steps += s.btView[0].steps[size_t(i)] >= 0;
+      check(steps > 0 && s.view[0].drumLength == byteLength(g.row[0].bt), "the plates read BITSTREAM's pass");
+      // every recipe alone: audible and bounded, its return through the RELIC bus
+      for (int r = 0; r < byteRecipes(); ++r) {
+        DrumaticState one;drumaticDrawKit(one, 7);
+        for (int k = 0; k < DrumaticRows; ++k) one.row[size_t(k)].playing = false;
+        drumaticSetRowEngine(one, 0, DeByteme, 11);byteDraw(one.row[0].bt, 400 + uint32_t(r), r);one.row[0].playing = true;one.row[0].feel.density = 400;
+        DrumaticAudio b;b.submit(one, racks);kitsReady(b, one, racks);auto o = run(b, 4);
+        float pk = 0;bool fin = true;for (float x : o) { fin &= std::isfinite(x);pk = std::max(pk, std::fabs(x)); }
+        check(fin && pk > .02f && pk <= .98f, std::string("BYTEME recipe plays: ") + byteRecipeName(r) + " peak " + std::to_string(pk));
+      }
+      // the RELIC FX bus: a row that sends to it hears its return in its own lane, and the tail rings after STOP
+      {
+        DrumaticState one;drumaticDrawKit(one, 9);
+        for (int k = 0; k < DrumaticRows; ++k) one.row[size_t(k)].playing = false;
+        drumaticSetRowEngine(one, 2, DeByteme, 12);auto &r = one.row[2];
+        for (auto &st : r.bt.st) { st[SpReverb] = 100; st[SpEcho] = 80; st[SpGate] = 20; }
+        r.playing = true;r.feel.density = 500;
+        DrumaticAudio b;b.submit(one, racks);kitsReady(b, one, racks);run(b, 3);
+        r.playing = false;++one.revision;b.submit(one, racks);
+        auto tail = run(b, .8);
+        float late = 0;for (size_t i = size_t(.3 * 44100) * 2; i < tail.size(); ++i) late = std::max(late, std::fabs(tail[i]));
+        check(late > .003f, "STOP: the RELIC bus's tail rings on (" + std::to_string(late) + ")");
+      }
+      // mixed: a row of each engine side by side
+      drumaticSetRowEngine(g, 1, DeHolos, 1);drumaticSetRowEngine(g, 2, DeBdsm, 2);drumaticSetRowEngine(g, 3, DeGleetch, 3);drumaticSetRowEngine(g, 4, DeNeural, 4);
+      a.submit(g, racks);auto mixed = run(a, 2);
+      float p2 = 0;bool f2 = true;for (float x : mixed) { f2 &= std::isfinite(x);p2 = std::max(p2, std::fabs(x)); }
+      check(f2 && p2 > .01f && p2 <= .98f, "five engines in one session, a row each");
+    }
+    // the controls, the session and the snapshots
+    {
+      Editor e;e.openDrumatic();auto &g = *e.drumatic;
+      e.action(Action::TrackSettings);g.setting = DsEngine;
+      for (int k = 0; k < 4; ++k) e.action(Action::Right);
+      check(g.row[0].engine == DeByteme && g.row[0].bt.seed && e.noticeDetail == "BYTEME", "ENGINE: BYTEME, a Relic drawn");
+      check(drumaticSettingName(DsLength, DeByteme) == std::string("STEPS") && drumaticSettingName(DsShift, DeByteme) == std::string("ROTATE"), "RHYTHM: STEPS and ROTATE");
+      { auto &r = g.row[0];const int len = byteLength(r.bt);g.setting = DsShift;r.bt.v[YpRotate] = int16_t(len - 1);e.action(Action::Right);check(r.bt.v[YpRotate] == 0, "ROTATE wraps round the loop"); }
+      e.action(Action::TrackSettings);check(e.page == Page::DrumaticRow, "back to the row");
+      auto &r = g.row[0];
+      g.btSection[0] = BsecCode;g.btCell[0][BsecCode] = 0;
+      const uint32_t c0 = r.bt.code;
+      e.action(Action::Right);check(r.bt.code != c0 && e.notice == "CODE" && e.noticeDetail == byteCodeText(r.bt.code), "RIGHT on CODE: the next code");
+      const uint32_t c1 = r.bt.code;e.action(Action::Right);
+      e.action(Action::Left);check(r.bt.code == c1, "LEFT: back through the codes played");
+      e.action(Action::Left);check(r.bt.code == c0, "and back again");
+      e.action(Action::Down);e.action(Action::Right);e.action(Action::Right);check(g.btPad[0] == 2, "PAD: the cursor");
+      e.action(Action::Down);e.action(Action::Right);check(r.bt.locked == 1u << 2 && r.bt.lockCode[2] == r.bt.code, "LOCK: the pad keeps its code");
+      e.action(Action::Up);e.action(Action::Up);e.action(Action::Right);check(bytePadCode(r.bt, 2) == c0 && bytePadCode(r.bt, 3) == r.bt.code && r.bt.code != c0, "a new code: the locked pad stays");
+      e.shift = true;e.action(Action::Down);e.shift = false;check(g.btPad[0] == 3, "SHIFT + DOWN: the next pad");
+      const uint32_t t = r.bdTrigger;e.action(Action::Enter);check(r.bdTrigger == t + 1, "ENTER: the pad struck");
+      e.shift = true;e.action(Action::Right);e.shift = false;check(g.btSection[0] == BsecSound, "SHIFT + RIGHT: SOUND");
+      g.btCell[0][BsecSound] = 1;{ const int v = r.bt.v[YpVolume];e.action(Action::Left);check(r.bt.v[YpVolume] == v - 1 && e.notice == byteParamName(YpVolume), "LEFT turns VOLUME"); }
+      g.btSection[0] = BsecStates;g.btCell[0][BsecStates] = 0;e.action(Action::Right);check(g.btState[0] == 1, "STATES: the STATE chosen");
+      g.btCell[0][BsecStates] = 1 + SpPitch;{ const int v = r.bt.st[1][SpPitch];e.action(Action::Right);check(r.bt.st[1][SpPitch] == std::min(v + 1, 24) && e.notice == "PITCH", "RIGHT turns STATE 2's PITCH"); }
+      g.btSection[0] = BsecSteps;r.bt.v[YpSource] = BsBits;g.btCell[0][BsecSteps] = 2;e.action(Action::Right);check(g.btStep[0] == 1, "STEPS: the step chosen");
+      g.btCell[0][BsecSteps] = 3;{ const int v = r.bt.step[1].state;e.action(Action::Right);check(r.bt.step[1].state == (v + 1) % ByteStates && r.bt.step[1].lock, "STEP STATE: set, and held on the step"); }
+      g.btCell[0][BsecSteps] = 5;e.action(Action::Right);check(r.bt.step[1].glide, "GLIDE on");
+      { const BytePatch w = r.bt;g.btSection[0] = BsecStates;e.action(Action::LockParams);
+        check(r.bt.st != w.st && r.bt.code == w.code && r.bt.v == w.v && e.notice == "STATES" && e.noticeDetail == "RANDOM", "SHIFT + B held: the STATES drawn anew, the rest kept"); }
+      { const uint32_t h0 = byteHits(r.bt, r.feel.density / 1000.f);e.action(Action::RandomizeColumn);check(byteHits(r.bt, r.feel.density / 1000.f) != h0 && e.noticeDetail == "NEW RHYTHM", "X held: a new rhythm"); }
+      e.shift = true;e.action(Action::RandomizeColumn);e.shift = false;check(e.noticeDetail == drumaticRowName(r), "SHIFT + X: a whole Relic");
+      g.snapshotSlot = 2;drumaticStoreSnapshot(g, 2, nullptr);
+      const BytePatch kept = r.bt;
+      drumaticSetEngine(g, DeHolos, 3);drumaticDrawRow(g, 0, 5, -1);
+      drumaticRecallSnapshot(g, 2, nullptr);check(r.engine == DeByteme && r.bt.code == kept.code && r.bt.st == kept.st && r.bt.v == kept.v, "a snapshot holds the engine and the Relic");
+      const auto dir = std::filesystem::temp_directory_path() / "drumatic-byteme-tests";
+      std::filesystem::remove_all(dir);std::string err;
+      check(saveDrumatic(g, *e.drumaticLifeblood, dir.string(), 1, err), "a BYTEME session saves: " + err);
+      DrumaticState back;LifebloodSession net;
+      check(loadDrumatic(back, net, dir.string(), 1, err), "and loads: " + err);
+      bool same = back.snapshots[2].row[0].engine == DeByteme && back.snapshots[2].row[0].bt.code == kept.code;
+      for (int k = 0; k < DrumaticRows; ++k) { const auto &x = back.row[size_t(k)], &y = g.row[size_t(k)];
+        same &= x.engine == y.engine && x.bt.code == y.bt.code && x.bt.st == y.bt.st && x.bt.v == y.bt.v && x.bt.locked == y.bt.locked && x.bt.seed == y.bt.seed && x.bt.chain == y.bt.chain;
+        for (int i = 0; i < ByteLoopMax; ++i) same &= x.bt.step[size_t(i)].state == y.bt.step[size_t(i)].state && x.bt.step[size_t(i)].glide == y.bt.step[size_t(i)].glide && x.bt.step[size_t(i)].lock == y.bt.step[size_t(i)].lock; }
+      check(same, "the session holds each row's engine, its code, STATES and steps");
+      std::filesystem::remove_all(dir);
+    }
+  }
+  // ================= X held: NEW RHYTHM is always a new rhythm, in every engine (at least half the hits moved; the
+  // owner heard one press in five come out nearly the same before build 137)
+  {
+    typedef std::vector<uint8_t> V;   // 64 steps (x 7 voices on a NEURAL row); 2: a FOLLOW
+    auto unroll = [](uint32_t m, int len) { V v(64); if (len > 0) for (int i = 0; i < 64; ++i) v[size_t(i)] = m >> (i % len) & 1; return v; };
+    auto hits = [&](const DrumaticRow &r) -> V {
+      if (r.engine == DeBdsm) { int l = 0; const uint32_t m = bdsmHits(r.bd, &l); return unroll(m, l); }
+      if (r.engine == DeGleetch) { const auto h = gleetchHits(r.gl); return unroll(h.hits, h.length); }
+      if (r.engine == DeByteme) return unroll(byteHits(r.bt, r.feel.density / 1000.f), byteLength(r.bt));
+      if (r.engine == DeNeural) { uint8_t f[64]; neuralPattern(r.ne, f, 64); V v(64 * 7); for (int i = 0; i < 64; ++i) for (int n = 0; n < 7; ++n) v[size_t(n * 64 + i)] = f[i] >> n & 1; return v; }
+      const auto &q = r.hol.unit[HuSeq]; if (q.kind != HkPattern) return V(64, 2); int l = 0; const uint32_t m = holosPatternHits(q, &l); return unroll(m, l);
+    };
+    for (int e = 0; e < DrumaticEngines; ++e) {
+      DrumaticState g;drumaticDrawKit(g, 2026);drumaticSetEngine(g, e, 99);
+      int n = 0, weak = 0;double sum = 0;
+      for (int k = 0; k < DrumaticRows; ++k) for (int t = 0; t < 40; ++t) {
+        const V a = hits(g.row[size_t(k)]);drumaticDrawRhythm(g, k, 5000 + uint32_t(k * 977 + t * 31337));const V b = hits(g.row[size_t(k)]);
+        if (a[0] == 2 || b[0] == 2) continue;   // (a FOLLOW answers another row: judged by HOLOS itself)
+        int x = 0, o = 0;for (size_t i = 0; i < a.size(); ++i) { x += a[i] != b[i]; o += a[i] || b[i]; }
+        const float d = o ? float(x) / float(o) : 0;
+        ++n; sum += d; weak += d < .35f;
+      }
+      printf("NEW RHYTHM %s: %.0f%% of the hits moved on average, %d of %d presses weak\n", drumaticEngineName(e), 100 * sum / std::max(1, n), weak, n);
+      check(sum / std::max(1, n) >= .6 && weak * 100 <= n * (e == DeHolos ? 4 : 0), std::string("X held: a really new rhythm in ") + drumaticEngineName(e));
+    }
+  }
   // ---- the home screen: six to a page, DOWN past the last row to the next page
   {
     Editor e;e.page = Page::Appliances;e.applianceItem = 4;
-    e.action(Action::Down);check(e.applianceItem == 6, "DOWN from the second row: DRUMATIC, below");
-    e.action(Action::Right);check(e.applianceItem == 6, "alone on its row");
+    e.action(Action::Down);check(e.applianceItem == 7, "DOWN from the second row: ARSONIST, below");
+    e.action(Action::Left);check(e.applianceItem == 6, "LEFT: DRUMATIC beside it");
     e.action(Action::Down);check(e.applianceItem == 0, "DOWN again: back to the top");
     e.action(Action::Up);check(e.applianceItem == 6, "UP from the top: the last page");
     e.action(Action::Up);check(e.applianceItem == 3, "UP: the row above");
+    e.applianceItem = 5;e.action(Action::Down);check(e.applianceItem == 7, "DOWN from the right column: the last tile");
     e.applianceItem = 6;e.action(Action::Enter);check(e.drumaticMode && e.page == Page::DrumaticRow, "ENTER opens DRUMATIC");
   }
   if (const char *dir = getenv("DRUMATIC_SCREENSHOTS")) {
@@ -684,9 +1142,12 @@ int main() {
     DrumaticAudio a;auto racks = racksOf(g);a.submit(g, racks);run(a, 2.3);a.report(g);
     auto shot = [&](const std::string &name) { Canvas c(1024, 768); drawUI(c, e, st); writePPM(c, std::string(dir) + "/drumatic-" + name + ".ppm"); };
     shot("row");
+    { const int keep = g.rows, sel0 = g.selected;g.rows = 1;g.selected = 0;shot("rows-one");g.plus = true;shot("rows-plus");g.rows = 5;g.plus = false;g.selected = 4;shot("rows-five");g.rows = keep;g.selected = sel0; }
     g.selected = 2;g.holRow[2] = 1;g.holPanel[2] = HuMod1;shot("row-mods");g.holRow[2] = 0;g.holPanel[2] = HuVoice;
     e.action(Action::Right);shot("popup");e.notice.clear();
-    e.page = Page::DrumaticSettings;g.setting = DsRecipe;shot("settings");g.setting = DsClock;g.row[2].clock = 4;g.row[2].direction = 2;shot("settings-rhythm");g.row[2].clock = 3;g.row[2].direction = 0;g.setting = DsLevel;shot("settings-mix");
+    e.page = Page::DrumaticSettings;g.setting = DsRecipe;shot("settings");g.setting = DsClock;g.row[2].clock = 4;g.row[2].direction = 2;shot("settings-rhythm");g.row[2].clock = 3;g.row[2].direction = 0;
+    g.row[2].engine = DeHolos;g.setting = DsDensity;shot("settings-feel");g.row[2].feel.ratchets = true;g.setting = DsRatchets;shot("settings-ratchets");g.row[2].feel.ratchets = false;
+    g.setting = DsLevel;shot("settings-mix");
     { uint32_t seed = 7;granolaRandomizeLfos(g.row[2], seed);g.lfoNow[2] = {.5f, -.4f, .8f, 0}; }
     e.page = Page::DrumaticLfo;g.lfoTab = 0;g.lfoRow = 1;shot("lfos");g.lfoTab = 1;g.lfoRow = 0;shot("matrix");
     e.page = Page::DrumaticMixer;shot("mixer");
@@ -704,7 +1165,7 @@ int main() {
     g.selected = 6;g.bdSection[6] = 4;run(a, .4);a.report(g);shot("bdsm-row-seq");
     e.action(Action::Right);shot("bdsm-popup");e.notice.clear();
     e.page = Page::DrumaticSettings;g.setting = DsClock;shot("bdsm-settings-rhythm");
-    e.page = Page::DrumaticSessionSettings;g.settingsTab = DtEngine;shot("bdsm-engine");
+    e.page = Page::DrumaticSettings;g.selected = 0;g.setting = DsEngine;shot("bdsm-engine");
     // GLEETCH
     drumaticSetEngine(g, DeGleetch, 2026);g.playAll(true);g.row[3].playing = false;a.submit(g, racks);run(a, 2.3);a.report(g);
     e.page = Page::DrumaticRow;g.selected = 0;g.glSection[0] = GsecFilter;g.glCell[0][GsecFilter] = 0;shot("gleetch-row");
@@ -712,7 +1173,25 @@ int main() {
     g.selected = 7;g.row[7].gl.v[GpTuned] = 1;g.glSection[7] = GsecOsc;g.glCell[7][GsecOsc] = 0;run(a, .3);a.report(g);shot("gleetch-row-tuned");
     g.selected = 0;e.action(Action::Right);shot("gleetch-popup");e.notice.clear();
     e.shift2 = true;e.action(Action::Right);e.shift2 = false;shot("gleetch-popup-range");e.notice.clear();
-    e.page = Page::DrumaticSessionSettings;g.settingsTab = DtEngine;shot("gleetch-engine");
+    e.page = Page::DrumaticSettings;g.selected = 0;g.setting = DsEngine;shot("gleetch-engine");
+    // NEURAL: rows 1 and 2 a whole Axon each, the rest mixed
+    drumaticSetRowEngine(g, 0, DeNeural, 2026);drumaticSetRowEngine(g, 1, DeNeural, 77);drumaticSetRowEngine(g, 2, DeBdsm, 5);
+    g.playAll(true);g.row[3].playing = false;a.submit(g, racks);run(a, 2.3);a.report(g);
+    e.page = Page::DrumaticRow;g.selected = 0;g.neSection[0] = NsecNetwork;g.neNeuron[0] = 0;g.neTarget[0] = 3;shot("neural-row");
+    g.neSection[0] = NsecOsc;g.neNeuron[0] = 1;g.neCell[0][NsecOsc] = 3;run(a, .2);a.report(g);shot("neural-row-osc");
+    g.neSection[0] = NsecNeuron;g.neCell[0][NsecNeuron] = 0;run(a, .3);a.report(g);shot("neural-row-neuron");
+    g.selected = 1;g.neSection[1] = NsecFilter;g.neNeuron[1] = 2;run(a, .2);a.report(g);shot("neural-row-filter");
+    g.selected = 0;g.neSection[0] = NsecOsc;e.action(Action::Right);shot("neural-popup");e.notice.clear();
+    e.page = Page::DrumaticSettings;g.setting = DsEngine;shot("neural-engine");g.setting = DsDirection;shot("neural-settings-rhythm");
+    // BYTEME
+    drumaticSetEngine(g, DeByteme, 2026);g.playAll(true);g.row[3].playing = false;a.submit(g, racks);kitsReady(a, g, racks);run(a, 2.3);a.report(g);
+    e.page = Page::DrumaticRow;g.selected = 0;g.btSection[0] = BsecCode;g.btCell[0][BsecCode] = 1;g.btPad[0] = 4;g.row[0].bt.locked = 1u << 9;shot("byteme-row");
+    g.btSection[0] = BsecStates;g.btCell[0][BsecStates] = 1 + SpPitch;g.btState[0] = 2;run(a, .3);a.report(g);shot("byteme-row-states");
+    g.selected = 6;g.row[6].bt.v[YpSteps] = 32;g.row[6].bt.step[3].glide = true;g.row[6].bt.step[7].lock = true;g.btSection[6] = BsecSteps;g.btCell[6][BsecSteps] = 3;g.btStep[6] = 7;
+    a.submit(g, racks);run(a, .5);a.report(g);shot("byteme-row-steps");
+    g.selected = 0;g.btSection[0] = BsecSound;g.btCell[0][BsecSound] = 1;e.action(Action::Right);shot("byteme-popup");e.notice.clear();
+    g.btSection[0] = BsecBits;shot("byteme-row-bits");
+    e.page = Page::DrumaticSettings;g.setting = DsEngine;shot("byteme-engine");g.setting = DsLength;shot("byteme-settings-rhythm");
   }
   // ================= RECORDING: SHIFT + A arms the STUDIO recorder; a take holds the mix and a stem per row
   {

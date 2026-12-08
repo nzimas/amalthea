@@ -120,11 +120,11 @@ static void drawScreen(Canvas &c, const Editor &e, const AudioStats &audio, bool
   if((e.splash||e.page==Page::Appliances)&&!e.powerPrompt&&!e.poweringOff){drawSystemUI(c,e);if(!e.splash&&e.update.state!=Editor::UpdateOffer::None)drawUpdate(c,e);return;}
   if(e.page==Page::Device&&e.updateDialog()&&!e.poweringOff){drawUpdate(c,e);return;}
   // (The TRACKER's LIFEBLOOD pages are drawn as LIFEBLOOD's.)
-  if((e.inAppliance()||e.inLifeblood())&&e.exitStage==Editor::ExitStage::None&&!e.powerPrompt){if(e.inLifeblood())drawLifebloodUI(c,e,audio);else if(e.inStudio())drawStudioUI(c,e);else if(e.inHarvest())drawHarvestUI(c,e);else if(e.inGranola())drawGranolaUI(c,e);else if(e.inDrumatic())drawDrumaticUI(c,e);else drawFxUI(c,e,audio);
+  if((e.inAppliance()||e.inLifeblood())&&e.exitStage==Editor::ExitStage::None&&!e.powerPrompt){if(e.inLifeblood())drawLifebloodUI(c,e,audio);else if(e.inStudio())drawStudioUI(c,e);else if(e.inHarvest())drawHarvestUI(c,e);else if(e.inGranola())drawGranolaUI(c,e);else if(e.inDrumatic())drawDrumaticUI(c,e);else if(e.inArsonist())drawArsonistUI(c,e);else drawFxUI(c,e,audio);
     // Volume keys: the same overlay as the Tracker's, in the appliance's colour.
     if(e.volumeBanner&&e.notice.empty()){
       float k=c.w/1024.f;auto R=[&](int x,int y,int w,int h,uint32_t col){c.rect(int(x*k),int(y*k),int(w*k),int(h*k),col);};
-      uint32_t accent=e.inLifeblood()?0x3fd9d0:e.inStudio()?StudioAccent:e.inHarvest()?HarvestAccent:e.inGranola()?GranolaAccent:e.inDrumatic()?DrumaticAccent:0xc4a0ff;
+      uint32_t accent=e.inLifeblood()?0x3fd9d0:e.inStudio()?StudioAccent:e.inHarvest()?HarvestAccent:e.inGranola()?GranolaAccent:e.inDrumatic()?DrumaticAccent:e.inArsonist()?ArsonistAccent:0xc4a0ff;
       R(130,260,764,218,0x101822);R(130,260,764,4,accent);
       c.text(int(170*k),int(280*k),"VOLUME",std::max(15,int(40*k)),accent);
       c.text(int(640*k),int(280*k),std::to_string(e.volume)+"%",std::max(15,int(48*k)),0xf3f5fa);
@@ -132,7 +132,7 @@ static void drawScreen(Canvas &c, const Editor &e, const AudioStats &audio, bool
       return;
     }
     // GRANOLA draws its own popups (over the parameters, never over the waveform).
-    if((e.inGranola()||e.inDrumatic())&&!e.inLifeblood())return;
+    if((e.inGranola()||e.inDrumatic()||e.inArsonist())&&!e.inLifeblood())return;
     // LIFEBLOOD keeps the field visible: plain notices sit in the bar beneath it.
     if(!e.notice.empty()&&e.inLifeblood()&&!(e.noticeDetailSerial==e.noticeSerial&&!e.noticeDetail.empty())){
       int y=c.h*702/768,h=c.h*62/768,size=std::max(18,c.w*34/1024);c.rect(0,y,c.w,h,0x07080b);c.rect(c.w*24/1024,y,c.w*976/1024,std::max(2,c.w/512),0xe8603c);
@@ -182,7 +182,7 @@ static void drawScreen(Canvas &c, const Editor &e, const AudioStats &audio, bool
     rect(64,242,896,322,0x101a20);rect(64,242,896,3,brand);
     bool save=e.exitStage==Editor::ExitStage::Save;
     bool saving=e.exitStage==Editor::ExitStage::Saving;
-    fit(108,281,808,saving?"SAVING SESSION":save?"SAVE BEFORE EXIT?":(e.inGranola()?"EXIT GRANOLA?":e.inDrumatic()?"EXIT DRUMATIC?":e.inHarvest()?"EXIT HARVESTER?":e.inStudio()?"EXIT RECORDER?":e.inLifeblood()?"EXIT LIFEBLOOD?":e.inFx()?"EXIT FX RACK?":"EXIT TRACKER?"),54,FG);
+    fit(108,281,808,saving?"SAVING SESSION":save?"SAVE BEFORE EXIT?":(e.inGranola()?"EXIT GRANOLA?":e.inDrumatic()?"EXIT DRUMATIC?":e.inArsonist()?"EXIT ARSONIST?":e.inHarvest()?"EXIT HARVESTER?":e.inStudio()?"EXIT RECORDER?":e.inLifeblood()?"EXIT LIFEBLOOD?":e.inFx()?"EXIT FX RACK?":"EXIT TRACKER?"),54,FG);
     if(!saving)for(int choice=0;choice<2;choice++){
       bool selected=e.exitChoice==bool(choice);int x=108+choice*420;
       rect(x,409,388,108,selected?brand:0x26333b);
@@ -293,19 +293,25 @@ static void drawScreen(Canvas &c, const Editor &e, const AudioStats &audio, bool
       txt(32,132,"DEVICE SETTINGS",42,FG);
       fit(560,140,416,amaltheaBuildText(),30,DIM);   // BUILD n, its release date
       bool bright=e.deviceItem==0;auto ink=bright?BG:FG;
-      if(bright)rect(24,184,976,176,accent);
-      txt(48,196,"BRIGHTNESS",40,ink);txt(748,190,std::to_string(e.device.brightness)+"%",60,ink);
-      rect(48,284,928,48,bright?0x7d8ba3:LINE);rect(48,284,928*e.device.brightness/100,48,bright?BG:accent);
-      // BLUETOOTH, WI-FI and FIND UPDATE: a row each, the state in big type
-      for(int row=0;row<3;row++){
-        bool selected=e.deviceItem==row+1;int y=372+row*130;ink=selected?BG:FG;
-        if(selected)rect(24,y,976,120,accent);
-        txt(48,y+34,row==2?"FIND UPDATE":row?"WI-FI":"BLUETOOTH",40,ink);
+      if(bright)rect(24,180,976,118,accent);
+      txt(48,190,"BRIGHTNESS",40,ink);txt(780,182,std::to_string(e.device.brightness)+"%",56,ink);
+      rect(48,246,928,36,bright?0x7d8ba3:LINE);rect(48,246,928*e.device.brightness/100,36,bright?BG:accent);
+      // SCREEN OFF and POWER OFF (minutes, with a bar), then BLUETOOTH, WI-FI and FIND UPDATE: a row each, the state in big type
+      for(int row=0;row<5;row++){
+        bool selected=e.deviceItem==row+1;int y=306+row*92;ink=selected?BG:FG;
+        if(selected)rect(24,y,976,86,accent);
+        static const char *names[]={"SCREEN OFF","POWER OFF","BLUETOOTH","WI-FI","FIND UPDATE"};
+        txt(48,y+24,names[row],40,ink);
+        if(row<2){
+          int minutes=row?e.device.powerMinutes:e.device.screenMinutes;
+          rect(380,y+34,300,18,selected?0x7d8ba3:LINE);rect(380,y+34,300*minutes/60,18,selected?BG:accent);
+          txt(720,y+14,std::to_string(minutes)+" MIN",52,ink);continue;
+        }
         std::string state;
-        if(row==2){using F=Editor::UpdateOffer;const auto f=e.update.find;
+        if(row==4){using F=Editor::UpdateOffer;const auto f=e.update.find;
           state=f==F::Looking?"LOOKING":f==F::UpToDate?"UP TO DATE":f==F::NoWifi?"NO WI-FI":f==F::NotFound?"NOT REACHED":"";}
-        else state=row?wifiName(wifiSummary(e)):bluetoothSummary(e);
-        fit(560,y+22,416,state,row==1&&e.wifiView.link==WifiView::Connected?48:60,e.update.find==Editor::UpdateOffer::NoWifi&&row==2&&!selected?0xff8060:ink);
+        else state=row==3?wifiName(wifiSummary(e)):bluetoothSummary(e);
+        fit(560,y+14,416,state,row==3&&e.wifiView.link==WifiView::Connected?44:52,e.update.find==Editor::UpdateOffer::NoWifi&&row==4&&!selected?0xff8060:ink);
       }
     }else if(e.page==Page::Wifi){
       const auto &v=e.wifiView;
@@ -367,9 +373,9 @@ static void drawScreen(Canvas &c, const Editor &e, const AudioStats &audio, bool
         int w=int(std::strlen(wide[i]))*26;txt(x+(244-w)/2,y+18,wide[i],40,selected?BG:i==WifiKeyOk?MINT:FG);
       }
     }else if(e.page==Page::Bluetooth){
-      txt(32,132,"BLUETOOTH MIDI",42,FG);
+      txt(32,132,"BLUETOOTH",42,FG);
       const auto &v=e.bluetoothView;
-      std::string power=!e.bluetooth.enabled?"":v.power==BluetoothView::Failed?v.failure:v.power==BluetoothView::Starting?"STARTING":v.power==BluetoothView::On?"":"";
+      std::string power=!e.bluetooth.enabled?"":v.power==BluetoothView::Failed?v.failure:v.power==BluetoothView::Starting?"STARTING":v.power==BluetoothView::On?v.audioFailure:"";
       fit(560,142,440,power,28,v.power==BluetoothView::Failed?0xff8060:DIM);
       const char *names[BluetoothToggles]={"BLUETOOTH","CLOCK OUT","NOTES OUT","FOLLOW CLOCK"};
       const bool flags[BluetoothToggles]={e.bluetooth.enabled,e.bluetooth.clockOut,e.bluetooth.notesOut,e.bluetooth.followClock};
@@ -383,9 +389,15 @@ static void drawScreen(Canvas &c, const Editor &e, const AudioStats &audio, bool
           txt(860,y+10,flags[item]?"ON":"OFF",42,selected?BG:flags[item]?MINT:DIM);
         }else{
           const auto &d=v.devices[size_t(item-BluetoothToggles)];
-          rect(48,y+22,26,26,selected?BG:d.connected||d.host?MINT:d.connecting?0xffd060:LINE);   // linked, linking, or found
+          const uint32_t lamp=selected?BG:d.connected||d.host?MINT:d.connecting?0xffd060:LINE;   // linked, linking, or found
+          if(d.audio){   // a speaker: its cone (and, playing, the waves leaving it)
+            rect(46,y+26,10,18,lamp);
+            for(int q=0;q<14;q++)rect(56+q,y+26-q*10/14,1,18+q*20/14,lamp);
+            if(d.streaming)for(int w=0;w<2;w++){rect(76+w*8,y+24-w*4,3,22+w*8,lamp);}
+          }else rect(48,y+22,26,26,lamp);
           fit(96,y+14,700,d.name.empty()?d.address:d.name,36,ink);
-          if(d.connected||d.host)txt(820,y+14,"LINKED",36,selected?BG:MINT);
+          if(d.streaming)txt(790,y+14,"PLAYING",36,selected?BG:MINT);
+          else if(d.connected||d.host)txt(820,y+14,"LINKED",36,selected?BG:MINT);
           else if(d.connecting)txt(880,y+14,"...",36,ink);
         }
       }

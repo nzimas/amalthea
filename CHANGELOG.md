@@ -1,3 +1,306 @@
+## Build 156 — ARSONIST: MANUAL mode (songs of snapshots) and CLOCK
+
+- **MODE** in SESSION SETTINGS (SONG tab). AUTOMATIC is as before.
+- **MANUAL**: the SONG page becomes the **ARRANGER**, a song of snapshots, each row with its TIMES and THEN.
+  - Each row plays its snapshot's whole machine: its sounds, and its own part at its own tempo.
+  - The sound changes exactly where the row starts.
+  - +, -, COPY, PASTE and CLEAR ALL work on rows. ENTER loads a row's snapshot into the machine.
+  - A again opens PARTS, the machine's own parts.
+- **CLOCK** in TRACK SETTINGS: a member at /4, /3, /2, 2/3, x1, 3/2, x2, x3 or x4 of the part's tempo.
+- The deploy script waits for the new process, not the old one shutting down.
+
+## Build 155 — ARSONIST: post-punk without arpeggios; SONG CLEAR ALL, COPY and PASTE
+
+- **Post-punk reworked from research.** The owner heard too many arpeggios, which sounded closer to krautrock or
+  electronic rock.
+  - Guitar and synth arpeggios are gone, and so is TWIRL. MOTORIK is no longer a post-punk type.
+  - The bass carries the tune:
+    - HIGH LINE, rewritten as Peter Hook's motif up high over the open root;
+    - ROOTS (driving eighths);
+    - OCTAVES;
+    - **DUB**, new: a sparse loop.
+  - Guitars:
+    - **LINE**, new: a sparse single-note line;
+    - **RINGING**, new: chords struck and left to ring;
+    - CHIME, now a short ringing figure with rests;
+    - SCRATCH, now with whole bars left out.
+  - Synths: a pad now and then, the new **ONE FINGER** melody, and in cold wave one bass sequence.
+  - Harmony is slower: one, two or four chords, each held a bar or more.
+  - Drums: fills are rarer, and DRIVE sometimes plays disco hats.
+- **SONG page bar: CLEAR ALL, COPY, PASTE** beside - and +.
+  - COPY puts the part chosen on the clipboard.
+  - PASTE asks OVERWRITE or KEEP, then replaces the part chosen.
+  - CLEAR ALL asks CLEAR or KEEP, then leaves one fresh INTRO.
+
+## Build 154 — ARSONIST: post-metal, post-punk, odd metres, and ANY genre or style
+
+- **POST-METAL**: four styles, all built on math rock's rhythm.
+  - **TIDE**: oceanic builds.
+  - **MONOLITH**: crushing, tom-driven.
+  - **PRISM**: odd metres such as 7/8, 5/4, 11/8 and 13/8.
+  - **FRACTURE**: polymetres and polyrhythms. Riffs of five, seven or nine cycle over 4/4, the kick follows them
+    across the barline, and a bell often plays every three or five sixteenths over the backbeat.
+- **POST-PUNK** (cold wave and dark wave, early to mid 80s): four styles.
+  - **GREY**: driving hats, the bass up high carrying the tune.
+  - **CRYPT**: gothic floor toms, flanged arpeggios.
+  - **STATIC**: the drum machine and a synth sequence.
+  - **SPLINTER**: angular scratched chords.
+- **New part TYPES**: MATH, POLY, CREST, TRIBAL and BUILD (post-metal), DRIVE, TOMS and COLD (post-punk).
+- **Parts can be in odd metres.** The SONG list and the BAND header show the metre whenever it isn't 4/4.
+- **New parts**:
+  - guitars: MATH, WALL, CHIME and SCRATCH;
+  - bass: HIGH LINE and OCTAVES;
+  - synths: SEQUENCE.
+- **New CHORUS and FLANGER pedals** on the boards. Post-punk guitars are nearly clean and chorused.
+- **ANY** is the last choice of both GENRE and STYLE.
+  - Each member plays a style of its own (shown on its tile), and each part is drawn in one of the members' styles.
+  - The KEY holds them together.
+  - SHIFT + X on a member gives it a new style.
+- Fixed: SHIFT + B held on a second rhythm guitar could hand it the first guitar's part, so nothing seemed to
+  change.
+
+## Build 153 — ARSONIST: the song only plays on the SONG page, parts reorder, and GRANULAR synths
+
+- **The song plays only on the SONG page.** Every other page loops one part: the one chosen on the SONG. There's
+  no LOOP / WHOLE SONG to switch any more (SHIFT + PLAY is just PLAY). Leave the SONG page while it plays and the
+  part you had chosen there loops from the next bar.
+- **Snapshots are no longer tied to the song.** A snapshot keeps the part that was looping and the whole sound.
+  Recalling it brings back that part and the sound, and leaves the song's arrangement as it is. So you can keep
+  versions of a part and switch between them freely.
+- **Reorder the song's parts.** On the SONG page, SHIFT + LEFT from TYPE selects the part's number (#). Then LEFT
+  moves the part up the song and RIGHT moves it down.
+- **GRANULAR play mode for OBRADOR and HIVE.** TRACK SETTINGS has a new PLAY MODE row under ENGINE: LINEAR (as
+  before) or GRANULAR, GRANOLA's cloud of grains read from the last seconds the synth played.
+  - The TRACK page then shows a GRAINS panel after the VOICE: POSITION, SIZE, DENSITY, SPRAY, SHAPE, HARMONY, PITCH
+    and DRY. SHIFT + B held on it draws a new cloud.
+  - New songs use it now and then in every genre, each with its own kind of cloud: a frozen blizzard for black
+    metal, a slow fog for doom, a smear for sludge, machinery for industrial, a shimmer for kraut and space rock.
+
+## Build 152 — ARSONIST: any part on SHIFT + B held, and far more varied intros
+
+- **Tracks page: SHIFT + B held draws a new part of any kind for the selected member** in the part playing, and leaves the
+  other members alone.
+  - Drums can get any feel: a blast, half time, a groove, a march.
+  - That feel plays at its own pace, half, double or four times the part's tempo, so a blast can run over a slow
+    intro while everything else keeps going. The part's name shows it (BLAST 2X), and the screen shows the drums'
+    BPM. FUNC + X variations keep the feel and the pace.
+- **X held always makes a clear change.** It still keeps the part's type, but the new part never sounds like the
+  old one. When a feel such as DRIFT leaves little to redraw, the drums change their kick pattern, the cymbal they
+  ride (and how often) and their ghost notes. Drums drawn in their own feel with SHIFT + B held keep that feel and
+  pace.
+- **A member's board (Y): SHIFT + B held (a pedal, the amp... drawn anew) now works on the device.** Before this build, the held button
+  never reached ARSONIST.
+- **Intros are no longer the same loop.**
+  - The drums have twelve intro grooves: tribal toms, the ride's bell, a heartbeat, a snare march, cymbal swells,
+    hats, half time, tom rolls, cross-stick rims, a snare build, thunder, a kick pulse. Each one gets louder toward
+    the end and often fills into the next part.
+  - About two intros in five bring the drums in, and sometimes the bass.
+  - The guitars open with arpeggios, strums, tremolo, drones, a pedal, an ostinato, a slow melody or a dissonant
+    shimmer, weighted by genre. A second guitar often plays its own part on top.
+- **Arpeggios and strums vary in every part**: eight picking patterns and eight rhythms for arpeggios (dotted
+  eighths, 3-3-2, gallops), and seven strum rhythms (charleston, 3-3-2, pushes) with muted scratches.
+
+## Build 150 — ARSONIST: master DELAY and REVERB with sends per member, and silence after STOP
+
+- **Master DELAY and REVERB, as in GRANOLA and DRUMATIC.** SESSION SETTINGS has DELAY (TIME, FEEDBACK, TONE,
+  LEVEL) and REVERB (DECAY, PREDELAY, WIDTH, LOW, HIGH, LEVEL) tabs. MASTER moved to the SONG tab.
+- **DELAY SEND and REVERB SEND per member** in TRACK SETTINGS. New songs start with every send at 0, so the effects
+  are only what you dial in.
+- **No more whistle or static after STOP.**
+  - The DS-1 pedal could keep oscillating after the music stopped, and the amp turned that into static. Every pedal
+    and amp now goes quiet and resets once its signal stops.
+  - A gliding VAP synth could hold a note for ever after STOP. It now lets go of every note.
+  - OBRADOR drones and swells could hum on for up to 20 seconds. The synths now fade out within three seconds of
+    STOP. Guitars, drums and your delay and reverb keep their natural tails.
+
+## Build 149 — ARSONIST: a dry band, and industrial noises instead of arpeggios
+
+- **No master reverb or delay.** The songs leaned on them far too much. They're gone from SESSION SETTINGS (MIX now
+  holds MASTER only) and from TRACK SETTINGS, and new songs are dry. The drum kits keep their own room mics.
+- **Industrial electronics, after Nine Inch Nails, Skinny Puppy, Front Line Assembly and Haujobb:** quirky noises
+  instead of arpeggios.
+  - Four new VAP noise sounds: STATIC, CLANK, ZAP and BABBLE.
+  - A new NOISE part: a looping motif of odd off-beat hits, 32nd pairs and stutters.
+  - The FM DRUMS ornaments with its odd sounds (clang, screech, comb hit, crunch) off the beat.
+  - Electronic basses, stabs, and a lush pad only now and then. Arpeggios are rare (about 3% of synth parts).
+  - Bands vary more: a noise member, a pad member, or HIVE textures.
+
+## Build 148 — ARSONIST: an eight-piece band, genres, the KEY, industrial and krautrock
+
+- **Eight members.** Each style draws its own band: industrial bands are two mechanical rhythm guitars, bass, the
+  drum kit and/or the FM drum machine and one or two VAP synths, with no orchestra and almost never a lead guitar.
+  Members a band doesn't need are **OFF** (a dimmed plate); any engine can still be put on any track.
+- **FM DRUMS** is now its own member, apart from the drum kit, with its own patterns.
+- **SESSION SETTINGS in tabs** (F1 / F2): STYLE (pick the GENRE, then the STYLE inside it), KEY, SONG, MIX, CREDITS.
+- **The KEY: ROOT and SCALE** (all 38 scales). Every part is drawn in it; changing it moves the parts into the new key
+  and keeps the riffs. **X held on the KEY tab** draws a random key that suits the genre; a new session starts with
+  one.
+- **Industrial** (FOUNDRY, PISTON, RUST): guitars play chugs and a new STACCATO (power chords locked to the kick,
+  machine-steady), the bass follows them, and the mix is dry: almost no reverb.
+- **Krautrock / space rock** (MOTOR, ORBIT): long hypnotic MOTORIK parts, guitar OSTINATOS, root bass, organ and VAP
+  arpeggios, echoes, and a new DRIFT type for floating space-rock grooves. **PYRE** adds psychedelic doom.
+- **Levels per genre:** each genre balances the members its own way (louder synths and FM in industrial, more bass
+  and organ in kraut).
+- Changing GENRE or STYLE keeps the song and redraws each part for the new band. Old sessions still load.
+
+## Build 147 — ARSONIST: the −, new genres, VAP and the FM drum machine
+
+- **The −** sits left of the + on the SONG (F1). ENTER asks DELETE or KEEP; DELETE removes the part chosen (never the
+  last one).
+- **Seven new part types:** SLUDGE, DIRGE (funeral doom), SPIRAL (psychedelic black metal), MOTORIK, SWELL
+  (atmospheric black metal), STOMP and MACHINE (industrial). Each has its own tempo range, drums, guitar riffs and
+  synth parts; SHIFT + UP / DOWN walks them all.
+- **Five new styles:** MIRE (sludge), VOID (psychedelic black metal), MIST (atmospheric), FUNERAL (funeral doom) and
+  FOUNDRY (industrial). Same pedals, amps and cabinets, voiced for each: fuzz and fat cabinets, long reverbs, tight
+  metal heads.
+- **Two new tunings:** C and B standard.
+- **VAP, the eighth engine:** the TRACKER's virtual-analog voice with 14 recipes for the band: acid, beef and Reese
+  basses, twirling arpeggios, leads and pads.
+- **The FM DRUM machine** plays with the acoustic kit in STOMP and MACHINE parts: one voice per sound, like a
+  drum machine, so it costs no more CPU than the black metal parts.
+
+## Build 145 — ARSONIST: the song built part by part, and SNAPSHOTS
+
+- **The SONG is the main view**, built on the fly. A new session starts with one INTRO, the drums and bass waiting.
+- **Each row is a part:** TYPE, TIMES, THEN and a new TEMPO column. SHIFT + UP / DOWN changes the type (BLAST,
+  INTRO, DOOM ...): the part is drawn anew in that feel, at a tempo suited to it, which you can then change.
+- **The +** (top right; F2) asks NEW or DUPLICATE. A duplicate is named INTRO B, INTRO C ... and extended on its own.
+- **The lineup:** after a new part, or with ENTER on any part, the six tracks show IN or OUT. A track keeps its
+  instrument for the whole song (any engine on any track); a part chooses which tracks play.
+- **SNAPSHOTS replace RIFFS:** twelve, each the whole machine, kept with the part chosen on the SONG. Recalled while
+  playing, a snapshot comes in at the next bar and its part loops until the next one. SHIFT + PLAY returns to the
+  whole song. Snapshots are saved with the session.
+- SHIFT + X held on the SONG still draws a whole song.
+- **SHIFT + ENTER on the BAND page** takes the chosen member out of the part playing, or brings it back in. Its
+  plate then reads WAITING.
+
+## Build 144 — ARSONIST, a Norwegian black metal band
+
+- **ARSONIST**, the eighth appliance (home, page 2, beside DRUMATIC). Six tracks, each one a band member. Any ENGINE
+  on any track: RHYTHM, LEAD, BASS, DRUMS, OBRADOR, HIVE, ORCHESTRA.
+- **The songs.** A STYLE (HUNGER, FROST, NIGHTSIDE, ASHEN, MARCH) steers every draw. A song has 3 to 7 riffs, each a
+  harmonic skeleton that every member plays in its own way: tremolo chords and melodies, pedal points, gallops,
+  dissonant shapes, open-string arpeggios; blasts, hammer blasts, skank beats, double bass, half time, doom, waltz;
+  pads, arps, drones, stabs. The arrangement repeats riffs and joins them with FILL, BREAK, ALONE or CRASH; now and
+  then an intro comes first.
+- **The guitars** are played on a six-string neck in E, Eb or D standard, from a CC0 DI guitar. Palm mutes, tremolo
+  picking, strums, bends, slides, vibrato and two guitarists left and right are faked from it. Each member plays
+  through its own pedalboard (six pedals), a Guitarix amp and a cabinet, all on screen and all randomisable.
+- **The drums:** three real kits (CrocellKit, Naked Drums, MuldjordKit 3), each hit with its close and room mics,
+  chosen by how hard it is struck, never the same hit twice in a row.
+- **The ORCHESTRA:** choir, strings, tremolo strings, organ and brass.
+- **The gestures,** as in DRUMATIC: X held a new part, SHIFT + X a new sound, FUNC + X a variation; the SONG page
+  draws arrangements and whole songs; RIFFS loop and copy; SESSIONS, SESSION SETTINGS, MIXER, CREDITS; the STUDIO
+  recorder takes six stems.
+- **The mix** keeps its balance whatever is drawn: each member is levelled to its place in the band.
+- **The samples** (about 1.9 GB) go on the card in AMALTHEA/ARSONIST; ARSONIST mounts the card itself. See
+  docs/ARSONIST.md.
+- **On the Brick** the six members render side by side on three cores (about a third of one core on average), and a
+  sample not yet read from the card never stalls the audio: that voice waits silently while it is read.
+
+## Build 143 — BYTEME's BITSTREAM chops breaks; ENGINE shown as one name
+
+- **BITSTREAM, rebuilt.** Build 142's sequencer filled the sixteenths one by one, so it sounded linear and predictable,
+  and at 100 % every step played. Now it chops breaks, the IDM way:
+  - **The break:** a GROOVE gives the kicks and snares (BREAK, JUNGLE, 2-STEP, HALFTIME, FOOTWORK, DEMBOW, BROKEN, DRILL,
+    ELECTRO, SKIP, LIMP, SEVENS, CLAVE, SHUFFLE, STOMP, SCATTER), with hats on a lattice of the draw's (eighths,
+    off-beats, dotted eighths, 3-3-2), ghosts and pickups.
+  - **The edits:** the loop is cut into slices. CUT moves and reverses them; SPLIT replays them at ×2, ×1.5, ×3 or ×½
+    for 32nds and triplet feels.
+  - **The phrase:** each pass re-edits some slices (EVOLVE), and the phrase ends in a fill.
+  - **DENSITY** goes from a skeleton to a full break, and the gaps between hits always vary.
+  - **STATES** follow the hits' roles by default (SOURCE ROLE): kicks low, snares in the middle, hats high.
+  - **Rolls** only with RATCHETS on.
+  - **New controls:** BITS now has GROOVE, SPLIT and CUT in place of FORM, A and B.
+- **ENGINE** (ROW SETTINGS) now shows just the engine's name, like the other choices. LEFT and RIGHT change it.
+
+## Build 142 — BYTEME, DRUMATIC's fifth engine (Relic Waves rebuilt); SCREEN OFF and POWER OFF
+
+- **BYTEME.** A DRUMATIC row can now be NightRadio's Relic Waves, decoded from the app's own bytecode and rebuilt.
+  - **The sounds.** A CODE makes twelve sounds, pure synthesis: fractal, spectrum or FM, through Relic's own stages.
+    They match the app bit for bit; the tests hold 48 of its sounds.
+  - **The playback.** The sounds play as Relic's SunVox sampler plays them, into Relic's reverb and XEcho. One RELIC
+    FX bus serves every BYTEME row.
+  - **BITSTREAM** is BYTEME's own sequencer:
+    - a shift register, a cellular automaton or a bytebeat formula scores the steps, and DENSITY plays the best of them;
+    - each step recalls one of eight STATES (pad, pitch, level, envelope, gate, pan, reverb, echo), snapping or
+      gliding into it;
+    - the loop drifts pass by pass (EVOLVE) and starts over every LOOP passes.
+  - **On the panel:** NEXT and PREV CODE, pad LOCK, and SHIFT + B on a section.
+  - Snapshots and sessions hold everything. See docs/DRUMATIC.md#byteme.
+- **SCREEN OFF and POWER OFF** (DEVICE settings), to save the battery. Both count from the last button pressed.
+  - **SCREEN OFF**, 5 to 60 minutes, 5 by default, turns the screen dark. The next press wakes it and does nothing else.
+  - **POWER OFF**, 30 to 60 minutes, shuts the Brick down.
+  - SCREEN OFF can never be longer than POWER OFF: raising it raises POWER OFF with it.
+
+## Build 141 — DENSITY, COMPLEXITY and RATCHETS in every DRUMATIC engine; blank sessions draw their tempo and key
+
+- **The FEEL in BDSM, GLEETCH and NEURAL.** DENSITY, COMPLEXITY and RATCHETS now appear on every row's RHYTHM tab, and
+  X held draws within them in every engine:
+  - **DENSITY** sets BDSM's SKIPS, GLEETCH's PULSES, and NEURAL's thresholds and likelihoods, so the row plays its
+    share of the steps.
+  - **COMPLEXITY** plays up the same way in all four engines: stops and starts, skips, small loops, rushes, drags,
+    dropped steps and fills.
+  - **RATCHETS OFF** silences every repeat, the engines' own included. BDSM gains ratchets of its own when they are on.
+  - Sessions saved before build 140 keep playing as they did.
+- **Blank sessions.** A blank TRACKER or DRUMATIC session starts at a random tempo between 10 and 300 BPM, with a
+  random root and scale. A blank GRANOLA session gets a random root and scale; it has no tempo of its own, since each
+  SYNTH sound brings its own. The tempo range is now 10–300 BPM in the TRACKER and in DRUMATIC.
+
+## Build 140 — DRUMATIC FEEL (DENSITY, COMPLEXITY, RATCHETS); Bluetooth takes over the speaker and the volume
+
+- **DENSITY, COMPLEXITY, RATCHETS.** A HOLOS row's RHYTHM tab has three new rows, and every new rhythm (X held, a new
+  row, a variation) is drawn within them:
+  - **DENSITY** is the share of steps that play, 30 % by default (5 of 16). It used to come from the recipe, and
+    most were busy.
+  - **COMPLEXITY** (20 %) is how often a bar plays up: stop and start, skip ahead, a little loop, a rush or a drag,
+    a dropped step, a fill. At 0 % the pattern plays strictly, and more COMPLEXITY never makes it much busier.
+  - **RATCHETS** are OFF by default. ENTER switches them on, and LEFT and RIGHT set their share. OFF means no repeats
+    at all, fills included.
+  - Changing any of them moves the rhythm playing.
+- **Bluetooth.** While a Bluetooth speaker plays, the Brick's own speaker and jack go quiet, as with a cable in the
+  jack. The volume keys now set the Bluetooth level too.
+
+## Build 139 — Bluetooth speakers; DRUMATIC rows added with +; snapshots hold everything; NEURAL's neuron 1 moves
+
+- **Bluetooth audio out.** The stereo output now plays to a Bluetooth speaker or headphones (A2DP, SBC at up to
+  328 kbit/s). Speakers appear on the BLUETOOTH page beside the MIDI devices; ENTER pairs, plays and remembers one, and
+  it is reconnected whenever it is on. The radio keeps one address now, so a speaker paired once knows the Brick
+  again. Expect the usual Bluetooth delay of about 150 to 250 ms.
+- **DRUMATIC rows.** A blank session shows one row. The + at the far end of the top line (F2 past the last row,
+  ENTER) adds the next row of the kit, up to eight. A row on its own plays a pattern of its own rather than following
+  a row that isn't there. Sessions saved earlier show all eight rows.
+- **Snapshots** now also hold the rows shown, LIFEBLOOD's BYPASS, and what a HOLOS rack's SEQ has made up while
+  playing (given back on recall). A new test fills every parameter of every engine in every row, stores, changes
+  everything, recalls, saves and loads, and fails if anything is lost.
+- **NEURAL.** X held always gives neuron 1, which hears the clock and drives the rest, another rate, so the whole
+  network counts afresh instead of the first node pulsing as before.
+
+## Build 138 — DRUMATIC: X held always draws a really new rhythm
+
+- X held (NEW RHYTHM) used to accept a rhythm that differed by a single hit, so about one press in five came out
+  nearly the same in every ENGINE. Now at least half the hits move every time, in HOLOS, BDSM, GLEETCH and NEURAL;
+  the engine draws again until they do, and falls back to the most different try.
+- Loops that hit nearly every step can now get much sparser, so a dense hat line can become a new figure.
+- NEURAL's groove recipes no longer always keep the kick on the beat and the snare on 2 and 4: the kick can be
+  dotted, half time or pushed, and the backbeat late, early or doubled.
+
+## Build 137 — DRUMATIC NEURAL: an Axon 3 in a row; the ENGINE chosen per row
+
+- The ENGINE is now a row's own choice (ROW SETTINGS, SOUND, first field), no longer the session's. Eight rows can
+  play any mix of HOLOS, BDSM, GLEETCH and NEURAL. Sessions saved before keep their engine on every row.
+- NEURAL, the fourth ENGINE, follows Audio Damage's Axon 3. A NEURAL row is seven neurons in a network, each counting
+  the pulses it hears and firing past its THRESHOLD, each with its own voice, so one row plays a whole pattern.
+  - Per neuron: THRESHOLD, OFFSET, LIKELIHOOD, VELOCITY and VEL RAND, RATCHET chance, size and repeats. RESET every
+    1, 2, 4 or 8 bars, or NEVER. No loops in the network.
+  - Per voice: a sine or triangle carrier with FM, BEND, the OSC and MOD envelopes with SHAPE, TIMBRE fold and crush,
+    KLIK, a 606 / 808 metallic noise with white, an LP / BP / HP filter with its modulation, and FM and AM busses so
+    the voices modulate each other.
+  - The ROW page draws the network: the neurons, their connections, their counts and their firing. Wire it from the
+    pad, turn every control, strike each voice.
+  - 14 recipes. X held draws a new network (never the same rhythm), FUNC + X a variation, SHIFT + B held a section.
+- The row plates show a NEURAL row's network firing in miniature.
+
 ## Build 136 — DRUMATIC PERFORMANCE: Y GATE, B FREEZE; a blank session from +, and blank on return
 
 - DRUMATIC's PERFORMANCE has all four buttons:

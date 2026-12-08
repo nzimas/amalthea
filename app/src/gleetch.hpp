@@ -19,6 +19,7 @@
 // fixed-size struct with no allocation.
 #include "holos.hpp"
 #include "walk.h"
+#include "rhythm_feel.hpp"
 #include <array>
 #include <cstdint>
 #include <string>
@@ -112,7 +113,10 @@ const char *gleetchRecipeName(int recipe);
 int gleetchRecipeRole(int recipe);              // HolosDrumRole: KICK .. PULSE
 int gleetchRecipeOfRole(int role, uint32_t seed);
 void gleetchDraw(GleetchPatch &, uint32_t seed, int recipe);   // a whole part (-1: any recipe)
-void gleetchDrawRhythm(GleetchPatch &, uint32_t seed);         // another rhythm, always
+void gleetchDrawRhythm(GleetchPatch &, uint32_t seed, const HolosFeel * = nullptr);   // another rhythm, always
+// DRUMATIC's FEEL: DENSITY sets PULSES (its share of the STEPS); RATCHETS sets RATCHET (off: 0); GHOST kept under half
+// the COMPLEXITY. COMPLEXITY's turns are the player's (GleetchCtx).
+void gleetchApplyFeel(GleetchPatch &, const HolosFeel &);
 void gleetchVary(GleetchPatch &, uint32_t seed, float amount); // the tone moved, the rhythm kept
 // One section drawn anew (SHIFT + B held), the rest kept: Ephemere's die on its five (each knob anywhere along its own
 // law; the ranges kept); RHYTHM: always another rhythm; GLITCH: new glitches.
@@ -144,6 +148,8 @@ struct GleetchCtx {
   uint32_t trigger = 0;             // the TRIGGER button's serial: changed, the voice is struck
   int transpose = 0;                // TUNE, semitones
   std::array<float, GleetchMacros> macro{};   // the LFOs through the MOD MATRIX, -1 .. 1
+  float complexity = 0;             // DRUMATIC's FEEL: how often a bar plays up (rhythm_feel.hpp)
+  bool noRatchets = false;          // ... and RATCHETS off: never a roll, whatever moves the RATCHET knob
   bool rewind = false;              // PERFORMANCE: the transport jumped back (a STUTTER, a REPEAT): its steps play again
   bool hush = false;                // GATE: the clock steps on, but no hit sounds
 };
@@ -171,6 +177,7 @@ struct GleetchVoice {
   Hit hit[GleetchVoices];uint32_t hitsStarted = 0;
   struct Pending { double at;float velocity;int8_t jump;uint32_t key; };
   Pending pending[16];int pendingN = 0;     // a roll's hits still to come
+  FeelTurns turns;                          // COMPLEXITY's turn this bar
   float level = -1;                          // LEVEL, gliding (-1: not yet)
   float ms = 0, trim = 1, trimNow = 1;
   long long lastStep = -(1LL << 62);double lastStepLen = 0;

@@ -2,6 +2,7 @@
 // knobs as moved (macros, modulators), the SEQ's events, then the voice, its partner and the VCA a sample at a time,
 // the processors in the layout, the OUT. Native effects and the SYNTH's engines run on the sub-block.
 #include "holos.hpp"
+#include "rhythm_feel.hpp"
 #include "granola.hpp"
 #include "granola_ballsy.hpp"
 #include "granola_synth.h"
@@ -169,6 +170,7 @@ struct HolosRack::Impl {
   double clock = 0;int stepAt = 0, tickAt = -1, lineAt = 0;int lastDegree = 0, noteNow = -1;
   std::array<int8_t, 16> reg{};   // TURING's register / EUCLID's pattern
   int walk = 0;Rng seqRng;int bar = 0, barCount = 0;
+  bool restored = false;   // a snapshot's memory was just given back (a start keeps its walk)
   float droneLeft = 0;
   bool wasRunning = false;
   // OUT
@@ -192,6 +194,7 @@ struct HolosRack::Impl {
   struct Pending { double at;float velocity;int note, length; };
   std::array<Pending, 24> pending{};int pendingN = 0;
   std::array<float, HolosPatternMax> weight{}, accentW{};uint32_t weightSeed = 0;int weightStyle = -1, weightLen = 0;
+  FeelTurns turns;   // COMPLEXITY's turn this bar
   long long lastStep = LLONG_MIN;double lastHeard = -1, lastStepLen = 0;int followCount = 0;
   // the last step's number, kept on the clock when the step's length changes (a SHUFFLE's source, HALF or DOUBLE)
   void restep(double stepLen) {
@@ -248,16 +251,22 @@ struct HolosRack::Impl {
         // FORWARD follows the transport (a row started late joins in place); the others walk from where it started
         const int i = direction == 0 ? int(((st + rot) % len + len) % len) : (std::clamp(amalthea_walk_next(&stepWalk, direction, len), 0, len - 1) + rot) % len;
         walkAt = i;
-        bool hit = weight[size_t(i)] >= 1.f - density;
-        if (chaos > 0 && seqRng.uni() < chaos * .3f) hit = seqRng.uni() < .5f ? !hit : hit;
-        const long long bar = (st >= 0 ? st : st - len + 1) / len;
-        const bool fill = chaos > .05f && ((bar % 4) + 4) % 4 == 3 && i >= len - 2 && seqRng.uni() < chaos;
-        if (!hit && !fill) continue;
-        const float vel = accentW[size_t(i)] >= 1.f - accent ? 1.f : .5f + .25f * seqRng.uni();
-        const int length = int(stepLen * (.05 + .93 * gate));
-        emit(int(t - p0), note, vel, length);
-        const int rat = fill ? 2 + int(seqRng.uni() * 2.f) : seqRng.uni() < ratchet * ratchet * 1.2f ? 2 + int(seqRng.uni() * (ratchet > .6f ? 3.f : 2.f)) : 1;
-        for (int k = 1; k < rat && pendingN < 24; ++k) pending[size_t(pendingN++)] = {t + k * stepLen / rat, vel * std::pow(.8f, float(k)), note, std::max(32, int(stepLen / rat * (.05 + .9 * gate)))};
+        // COMPLEXITY (CHAOS): now and then a bar plays up (rhythm_feel.hpp); RATCHET 0: never a repeat
+        long long play[2];double later[2];
+        const int plays = turns.map(st, len, chaos, play, later);
+        for (int c = 0; c < plays; ++c) {
+          const int j = direction == 0 ? int(((play[c] + rot) % len + len) % len) : int(((i + (play[c] - st)) % len + len) % len);
+          const double tj = t + later[c] * stepLen;
+          bool hit = turns.flip(weight[size_t(j)] >= 1.f - density, chaos);
+          const bool fill = !c && turns.fill(st, len, j, chaos);
+          if (!hit && !fill) continue;
+          const float vel = accentW[size_t(j)] >= 1.f - accent ? 1.f : .5f + .25f * seqRng.uni();
+          const int length = int(stepLen * (turns.rushing(st) ? .5 : 1.) * (.05 + .93 * gate));
+          if (tj < p1) emit(int(tj - p0), note, vel, length);
+          else if (pendingN < 24) pending[size_t(pendingN++)] = {tj, vel, note, std::max(32, length)};
+          const int rat = turns.repeats(ratchet, fill);
+          for (int k = 1; k < rat && pendingN < 24; ++k) pending[size_t(pendingN++)] = {tj + k * stepLen / rat, vel * std::pow(.8f, float(k)), note, std::max(32, int(stepLen / rat * (.05 + .9 * gate)))};
+        }
       }
       view.drumLength = len;
       for (int q = 0; q < len; ++q) view.drum[size_t(q)] = int8_t(weight[size_t(q)] >= 1.f - density ? (accentW[size_t(q)] >= 1.f - accent ? 2 : 1) : 0);
@@ -366,7 +375,8 @@ struct HolosRack::Impl {
       const int i = ((step + rotate) % count + count) % count;
       return (i * pulses) % count < pulses;
     };
-    if (start) { clock = 0; stepAt = -1; tickAt = -1; lineAt = 0; bar = 0; droneLeft = 0; walk = 0; }
+    if (start) { clock = 0; stepAt = -1; tickAt = -1; lineAt = 0; bar = 0; droneLeft = 0; if (!restored) walk = 0; }
+    restored = false;
     switch (s.kind) {
     case HkDrone: {
       if (start) { lastDegree = stepped(HuSeq, 4); emit(0, degreeNote(lastDegree, oct), .85f, 1 << 30); }
@@ -1065,6 +1075,8 @@ void HolosRack::render(const HolosPatch &live, const HolosCtx &c, float *out, in
   m.ctxNow = &c; m.syncBpm = c.frame >= 0 && c.bpm > 0 ? c.bpm : 0.f;
   m.sig.hits = 0; m.sig.level *= .9f; m.sig.env *= .9f;
   const bool start = c.running && !m.wasRunning;
+  if (c.restore) { m.reg = c.restore->reg; m.walk = c.restore->walk; m.lastDegree = c.restore->degree; m.restored = true; }
+  m.view.memory.reg = m.reg; m.view.memory.walk = int16_t(m.walk); m.view.memory.degree = int16_t(m.lastDegree);
   if (start) { m.pendingN = 0; m.lastStep = LLONG_MIN; m.lastHeard = c.frame >= 0 ? c.frame - 1 : -1; m.followCount = 0; m.recentHits.fill(-1e18); }
   else if (c.rewind && c.running) { m.pendingN = 0; m.lastStep = LLONG_MIN; m.lastHeard = c.frame - 1; m.recentHits.fill(-1e18); }
   if (!c.running) {

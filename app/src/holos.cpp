@@ -1,5 +1,6 @@
 // HOLOS (holos.hpp): the modules, the recipes and the draws. The sound is in holos_dsp.cpp.
 #include "holos.hpp"
+#include "rhythm_distance.hpp"
 #include "granola.hpp"
 #include "granola_synth.h"
 #include "core.hpp"
@@ -942,7 +943,38 @@ void holosDrawDrum(HolosPatch &h, uint32_t seed, int recipe, int row) {
   holosFixRows(h, row);
 }
 
-void holosDrawRhythm(HolosPatch &h, uint32_t seed, int row) {
+int holosDensityFor(const HolosModule &seq, float share) {
+  if (seq.kind != HkPattern) return seq.v[3];
+  const int len = std::clamp(3 + int(seq.v[1]), 3, HolosPatternMax);
+  float w[HolosPatternMax], a[HolosPatternMax];
+  holosDrumWeights(seq.seed, std::clamp(int(seq.v[2]), 0, HolosPatternStyles - 1), len, w, a);
+  const int want = std::clamp(int(std::lround(std::clamp(share, 0.f, 1.f) * float(len))), 1, len);
+  // every DENSITY's count of steps (as the player counts them); the one nearest `want` (fewer on a tie), at the middle
+  // of the values that give it (a modulator nudging it changes nothing)
+  int best = -1, bestFar = 1 << 20, lo = 0, hi = 0;
+  for (int d = 0; d <= HolosPMax; ++d) {
+    int n = 0;const float density = float(d) / 1000.f;
+    for (int i = 0; i < len; ++i) n += w[i] >= 1.f - density;
+    const int far = std::abs(n - want) * 2 + (n > want);
+    if (far < bestFar) { bestFar = far; best = n; lo = hi = d; }
+    else if (far == bestFar && n == best && d == hi + 1) hi = d;
+  }
+  return (lo + hi) / 2;
+}
+void holosApplyFeel(HolosPatch &h, const HolosFeel &f) {
+  if (h.family != 1) return;
+  auto &seq = h.unit[HuSeq];
+  if (seq.kind == HkPattern) {
+    seq.v[3] = int16_t(holosDensityFor(seq, f.density / 1000.f));
+    seq.v[5] = int16_t(f.ratchets ? std::clamp<int>(f.ratchet, 0, HolosPMax) : 0);
+    seq.v[6] = int16_t(std::clamp<int>(f.complexity, 0, HolosPMax));
+  } else if (seq.kind == HkFollow) seq.v[3] = int16_t(std::clamp(f.density * 2, 150, HolosPMax));   // (30 %: answers 60 % of the hits)
+  if (!f.ratchets) {   // no ratchets at all: nothing moves the RATCHET knob up again
+    for (auto &rt : h.macro) if (rt.unit == HuSeq && rt.param == 5) rt.unit = -1;
+    for (int u = HuMod1; u <= HuMod4; ++u) { auto &m = h.unit[size_t(u)]; if (m.kind != HkNone && m.v[HolosTargetParam] == HuSeq * 16 + 5) m.v[HolosTargetParam] = int16_t(HuSeq * 16 + 9); }
+  }
+}
+void holosDrawRhythm(HolosPatch &h, uint32_t seed, int row, const HolosFeel *feel) {
   if (h.family != 1) { holosDrawValues(h, HuSeq, seed); return; }
   Rng r(seed ^ 0x47b1u);
   const auto &d = drumOf(h);
@@ -951,25 +983,33 @@ void holosDrawRhythm(HolosPatch &h, uint32_t seed, int row) {
   const int was = seq.kind;
   // Drawn again until it is another rhythm: other steps (three at least, or a third of them), another length or
   // division, or a FOLLOW answering otherwise.
-  auto differs = [&](const HolosModule &a, const HolosModule &b) {
-    if (a.kind != b.kind) return true;
-    if (a.kind == HkFollow) return a.v[0] != b.v[0] || a.v[1] != b.v[1] || a.v[2] != b.v[2];
+  auto distance = [&](const HolosModule &a, const HolosModule &b) {
+    if (a.kind != b.kind) return 1.f;
+    if (a.kind == HkFollow)   // another row answered, or ECHO / INVERT: all new; another DELAY or EVERY: the hits moved
+      return a.v[0] != b.v[0] || a.v[5] != b.v[5] ? 1.f : a.v[1] != b.v[1] || a.v[4] != b.v[4] ? .6f : a.v[2] != b.v[2] ? .3f : 0.f;
     int la = 0, lb = 0;const uint32_t ha = holosPatternHits(a, &la), hb = holosPatternHits(b, &lb);
-    if (la != lb || a.v[0] != b.v[0]) return true;
-    const int moved = __builtin_popcount((ha ^ hb) & (la >= 32 ? ~0u : (1u << la) - 1u));
-    return moved >= std::max(3, __builtin_popcount(ha) / 3) || (a.v[7] != b.v[7] && moved >= 1);
+    return std::min(1.f, rhythmDistance(ha, la, hb, lb) + (a.v[0] != b.v[0] ? .1f : 0.f));   // (another division helps a little: the hits must move)
   };
-  for (int tries = 0; tries < 24; ++tries) {
+  HolosModule best{};float bestD = -1;
+  for (int tries = 0; tries < 48; ++tries) {
     seq = HolosModule{};
     seq.kind = int16_t(row >= 0 && r.below(100) < d.follow ? HkFollow : HkPattern); seq.seed = r.next() | 1;
     drawValuesOf(seq, r, d.distance / 100.f, asRecipe(d));
     drumSeqValues(seq, r, d, row);
+    // a pattern that hits nearly every step sounds the same however its steps fall: past the first tries, thinner
+    if (feel) { HolosPatch t = h;holosApplyFeel(t, *feel);seq.v = t.unit[HuSeq].v; }   // (its DENSITY, COMPLEXITY and RATCHETS: the row's)
+    else if (tries >= 16 && seq.kind == HkPattern) seq.v[3] = int16_t(std::lround(seq.v[3] * (.4f + .45f * r.unit())));
     if (row >= 0 && seq.kind == HkFollow) { auto &m = seq;if (m.v[0] == row) m.v[0] = int16_t(row == 0 ? 1 : 0); }
-    if (before.kind == HkNone || differs(seq, before)) break;
+    if (before.kind == HkNone) break;
+    const float dd = distance(seq, before);   // at least half the hits moved, or the most different of the tries
+    if (dd >= RhythmNew) { bestD = -1; break; }
+    if (dd > bestD) { bestD = dd; best = seq; }
   }
+  if (bestD >= 0) seq = best;
   if (seq.kind != was) refillMacros(h, HuSeq, r);
   settle(h, r);
   holosFixRows(h, row);
+  if (feel) holosApplyFeel(h, *feel);
 }
 
 void holosFixRows(HolosPatch &h, int row) {

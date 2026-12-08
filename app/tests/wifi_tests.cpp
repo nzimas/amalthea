@@ -52,8 +52,8 @@ int main(int argc,char**argv){
    std::filesystem::remove_all(dir);}
   // DEVICE SETTINGS > WI-FI: on, a network, the keyboard, OK joins; Enter on it forgets it.
   {Editor e;e.page=Page::Device;
-   e.action(Action::Down);e.action(Action::Down);check(e.deviceItem==2,"down twice reaches WI-FI");
-   e.action(Action::Down);check(e.deviceItem==3,"then FIND UPDATE");e.action(Action::Down);check(e.deviceItem==0,"and wraps");e.action(Action::Up);check(e.deviceItem==3,"up wraps back");e.action(Action::Up);
+   for(int i=0;i<4;i++)e.action(Action::Down);check(e.deviceItem==4,"down four times reaches WI-FI");
+   e.action(Action::Down);check(e.deviceItem==5,"then FIND UPDATE");e.action(Action::Down);check(e.deviceItem==0,"and wraps");e.action(Action::Up);check(e.deviceItem==5,"up wraps back");e.action(Action::Up);
    e.action(Action::Enter);check(e.page==Page::Wifi&&e.wifiItem==0,"Enter opens WI-FI");
    e.action(Action::Enter);check(e.wifi.enabled,"Enter turns it on");
    e.wifiView.power=WifiView::On;e.wifiView.networks={{"Home",-50,true,true},{"Cafe",-60,false,true},{"Work",-55,true,false}};
@@ -76,12 +76,12 @@ int main(int argc,char**argv){
    check(e.page==Page::Wifi&&e.wifi.ssid=="Home"&&e.wifi.passphrase=="correct horse"&&e.wifiJoins==joins+1,"OK joins: the network and its password kept");
    e.wifiView.link=WifiView::Connected;e.wifiView.address="192.168.1.23";e.wifiView.signal=-52;e.notice.clear();
    if(argc>1){Canvas c(1024,768);AudioStats st;e.wifiItem=1;drawUI(c,e,st);writePPM(c,std::string(argv[1])+"/wifi.ppm");
-     Editor d=e;d.page=Page::Device;d.deviceItem=2;Canvas c2(1024,768);drawUI(c2,d,st);writePPM(c2,std::string(argv[1])+"/wifi-device.ppm");}
+     Editor d=e;d.page=Page::Device;d.deviceItem=4;Canvas c2(1024,768);drawUI(c2,d,st);writePPM(c2,std::string(argv[1])+"/wifi-device.ppm");}
    e.wifiItem=0;press(Action::Down,3);press(Action::Enter);check(e.notice.find("NOT SUPPORTED")!=std::string::npos&&e.wifi.ssid=="Home","an enterprise network is refused");
    press(Action::Up);press(Action::Enter);check(e.wifi.ssid=="Cafe"&&e.wifi.passphrase.empty()&&e.page==Page::Wifi,"an open network joins at once");
    press(Action::Enter);check(e.wifi.ssid.empty()&&e.wifiJoins==joins+3,"Enter on the network in use forgets it");
    press(Action::Up,2);press(Action::Enter);check(!e.wifi.enabled,"Enter on WI-FI turns it off");
-   e.action(Action::Cancel);check(e.page==Page::Device&&e.deviceItem==2,"back to DEVICE SETTINGS");
+   e.action(Action::Cancel);check(e.page==Page::Device&&e.deviceItem==4,"back to DEVICE SETTINGS");
    e.page=Page::WifiPassword;e.action(Action::Cancel);check(e.page==Page::Wifi&&e.wifiKeyboard.typed.empty(),"Cancel on the keyboard drops what was typed");}
   // Host builds have no radio: turning it on says so.
   // No radio here (or no files, in the Brick build's container): turning it on fails, saying so.

@@ -12,6 +12,7 @@
 // frames and drawn straight between (its pow at the nodes only), the pitch envelope by a fast power, the filter's
 // tangent by a Pade fraction (once a block when its cutoff stands still).
 #include "gleetch.hpp"
+#include "rhythm_feel.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -119,15 +120,28 @@ void GleetchVoice::render(const GleetchPatch &p0, const GleetchCtx &c, float *ou
       const double t = double(st) * stepLen + ((st & 1) ? swing : 0.0);
       if (t < p0f || t >= p1 || st <= lastStep) continue;
       lastStep = st;
-      const long long pass = st >= 0 ? st / len : (st - len + 1) / len;
-      const int slot = direction == 0 ? int(((st % len) + len) % len) : std::clamp(amalthea_walk_next(&walk, direction, len), 0, len - 1);
-      view.step = slot;
-      const GleetchStep s = gleetchStepAt(p, slot, pass);
-      if (s.kind == GkRest) continue;
-      const int roll = std::max(1, int(s.roll));
-      for (int j = 0; j < roll; ++j) {
-        const float ramp = roll == 1 ? 1.f : s.rampUp ? .45f + .55f * float(j + 1) / float(roll) : 1.f - .55f * float(j) / float(roll);
-        add(t + double(j) * stepLen / roll, p0f, s.velocity * ramp, s.jump, mix32(s.key + uint32_t(j) * 0x9e3779b9u));
+      const int at = direction == 0 ? int(((st % len) + len) % len) : std::clamp(amalthea_walk_next(&walk, direction, len), 0, len - 1);
+      view.step = at;
+      // COMPLEXITY: now and then a bar plays up (rhythm_feel.hpp); RATCHETS off: never a roll
+      long long play[2];double later[2];
+      const int plays = turns.map(st, len, c.complexity, play, later);
+      for (int k = 0; k < plays; ++k) {
+        const long long ps = play[k];
+        const int slot = direction == 0 ? int(((ps % len) + len) % len) : int(((at + (ps - st)) % len + len) % len);
+        const long long pass = ps >= 0 ? ps / len : (ps - len + 1) / len;
+        GleetchStep s = gleetchStepAt(p, slot, pass);
+        const double tk = t + later[k] * stepLen;
+        if (c.complexity > 0) {
+          const bool was = s.kind != GkRest, now = turns.flip(was, c.complexity);
+          const bool fill = !k && turns.fill(st, len, slot, c.complexity);
+          if (!now && !fill) continue;
+          if (!was) { s.kind = GkGhost; s.velocity = fill ? .8f : .5f; s.roll = int8_t(fill && p.v[GpRatchet] > 0 ? 2 + int(turns.uni() * 2.f) : 1); s.key = mix32(uint32_t(ps) * 0x9e3779b9u ^ p.seed) | 1; }
+        } else if (s.kind == GkRest) continue;
+        const int roll = c.noRatchets ? 1 : std::max(1, int(s.roll));
+        for (int j = 0; j < roll; ++j) {
+          const float ramp = roll == 1 ? 1.f : s.rampUp ? .45f + .55f * float(j + 1) / float(roll) : 1.f - .55f * float(j) / float(roll);
+          add(tk + double(j) * stepLen / roll, p0f, s.velocity * ramp, s.jump, mix32(s.key + uint32_t(j) * 0x9e3779b9u));
+        }
       }
     }
   } else { lastStep = -(1LL << 62); pendingN = 0; walkDirection = -1; }

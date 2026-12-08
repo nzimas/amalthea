@@ -40,7 +40,13 @@ namespace amalthea {
 
 void Editor::openGranola() {
   static uint64_t births = 0;
-  if (!granola) { granola = std::make_shared<GranolaState>(); granola->born = ++births; }
+  if (!granola) {   // a blank session: a random root and scale
+    granola = std::make_shared<GranolaState>(); granola->born = ++births;
+    uint32_t s = project.seed ^ 0x3c6ef372u;
+    if (entropy) s ^= randomNext(entropy);
+    if (!s) s = 1;
+    granola->root = int(randomNext(s) % 12u); granola->scale = int(randomNext(s) % uint32_t(Scales)); granola->keySet = true;
+  }
   if (!granolaLifeblood) {
     granolaLifeblood = std::make_shared<LifebloodSession>();
     auto &n = granolaLifeblood->network;

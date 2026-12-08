@@ -16,6 +16,8 @@
 #include "granola_ballsy.hpp"
 #include "drumatic.hpp"
 #include "drumatic_dsp.hpp"
+#include "arsonist.hpp"
+#include "arsonist_dsp.hpp"
 #include "outbox.hpp"
 #include "harvest_net.hpp"
 #include <SDL.h>
@@ -52,7 +54,7 @@ using namespace amalthea;
 static volatile sig_atomic_t running = 1;
 static void stop(int) { running = 0; }
 // (The TRACKER with LIFEBLOOD on runs the network itself: it comes before the FX appliance.)
-struct AudioRouter {Audio&tracker;FxAudio&fx;StudioPlayer&player;GranolaAudio&granola;DrumaticAudio&drumatic;void render(float*out,int n){if(player.active())player.render(out,n);else if(granola.active())granola.render(out,n);else if(drumatic.active())drumatic.render(out,n);else if(tracker.lifebloodOn())tracker.render(out,n);else if(fx.active())fx.render(out,n);else tracker.render(out,n);}};
+struct AudioRouter {Audio&tracker;FxAudio&fx;StudioPlayer&player;GranolaAudio&granola;DrumaticAudio&drumatic;ArsonistAudio&arsonist;void render(float*out,int n){if(player.active())player.render(out,n);else if(granola.active())granola.render(out,n);else if(drumatic.active())drumatic.render(out,n);else if(arsonist.active()){for(int at=0;at<n;at+=256)arsonist.render(out+at*2,std::min(256,n-at));}else if(tracker.lifebloodOn())tracker.render(out,n);else if(fx.active())fx.render(out,n);else tracker.render(out,n);}};
 static void callback(void *p, Uint8 *stream, int len) {static_cast<AudioRouter*>(p)->render(reinterpret_cast<float*>(stream),len/8);}
 struct Button {
   int x, y, w, h;
@@ -198,6 +200,7 @@ struct Brick {
   StudioPlayer *player=nullptr;   // STUDIO TAKES audition: plays instead of the appliances
   GranolaAudio *granola=nullptr;  // GRANOLA: plays instead of the tracker while it is open
   DrumaticAudio *drumatic=nullptr;   // DRUMATIC, likewise
+  ArsonistAudio *arsonist=nullptr;   // ARSONIST, likewise
   std::thread thread;
   static constexpr const char *governorPath="/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor";
   std::string previousGovernor;
@@ -232,6 +235,13 @@ struct Brick {
       close(fb);
     if (input >= 0)
       close(input);
+  }
+  // SCREEN OFF (device settings): the backlight and the panel go dark; waking restores the brightness.
+  bool dark=false;
+  void setDark(bool off,int brightness){
+    if(off==dark)return;dark=off;unsigned long args[4]{};
+    if(off){if(disp>=0)ioctl(disp,0x105,args);if(fb>=0)ioctl(fb,FBIOBLANK,FB_BLANK_POWERDOWN);}   // DISP_LCD_BACKLIGHT_DISABLE
+    else{if(fb>=0)ioctl(fb,FBIOBLANK,FB_BLANK_UNBLANK);if(disp>=0)ioctl(disp,0x104,args);setBrightnessPercent(brightness);}
   }
   bool setBrightnessPercent(int percent){
     if(disp<0)return false;unsigned long args[4]{};args[1]=4+172*std::clamp(percent,0,100)/100;return ioctl(disp,0x102,args)>=0;
@@ -302,6 +312,7 @@ struct Brick {
     thread = std::thread([&audio, &effects, this]() {
       float data[256 * 2], out8[256 * OutboxOutputs];
       int16_t pcmData[256 * 2];
+      float speakerGain = 1.f;
       sched_param param{};
       param.sched_priority = 12;
       int rt = pthread_setschedparam(pthread_self(), SCHED_FIFO, &param);
@@ -311,7 +322,7 @@ struct Brick {
         bool fxMode=effects.active();
         auto renderStart=std::chrono::steady_clock::now();
         const bool outboxOn=outbox.present();bool routed=false;
-        if(player&&player->active())player->render(data,256);else if(granola&&granola->active()){granola->render(data,256,outboxOn?out8:nullptr);routed=outboxOn;}else if(drumatic&&drumatic->active())drumatic->render(data,256);else if(audio.lifebloodOn())audio.render(data,256);else if(effects.active())effects.render(data,256);else audio.render(data,256);
+        if(player&&player->active())player->render(data,256);else if(granola&&granola->active()){granola->render(data,256,outboxOn?out8:nullptr);routed=outboxOn;}else if(drumatic&&drumatic->active())drumatic->render(data,256);else if(arsonist&&arsonist->active())arsonist->render(data,256);else if(audio.lifebloodOn())audio.render(data,256);else if(effects.active())effects.render(data,256);else audio.render(data,256);
         if(outboxOn){
           if(!routed){std::fill(out8,out8+256*OutboxOutputs,0.f);for(int i=0;i<256;i++){out8[i*OutboxOutputs]=data[i*2];out8[i*OutboxOutputs+1]=data[i*2+1];}}
           outbox.push(out8,256);
@@ -321,12 +332,17 @@ struct Brick {
         if(fxMode)audio.stats.fxRenderMaxUs.store(std::max(audio.stats.fxRenderMaxUs.load(),uint64_t(renderUs)));
         // Stereo mix to USB (pre codec volume, like a line output). Never blocks.
         usbOut.push(data,256);
+        bluetoothAudio().push(data,256);   // and to a Bluetooth speaker, while one plays
         // The Brick's codec plays its first channel on the jack's right side: the frames go
         // to it with left and right exchanged, so the jack matches the mix (and USB out).
+        // While a Bluetooth speaker plays, the Brick's own speaker (and jack) is quiet, faded over a block.
+        const float spkTo = bluetoothAudio().taking() ? 0.f : 1.f, spkStep = (spkTo - speakerGain) / 256.f;
         for (int i = 0; i < 256; i++) {
-          pcmData[2 * i] = int16_t(data[2 * i + 1] * 32767);
-          pcmData[2 * i + 1] = int16_t(data[2 * i] * 32767);
+          speakerGain += spkStep;
+          pcmData[2 * i] = int16_t(data[2 * i + 1] * speakerGain * 32767);
+          pcmData[2 * i + 1] = int16_t(data[2 * i] * speakerGain * 32767);
         }
+        speakerGain = spkTo;
         int pos = 0;
         while (pos < 256 && audioRun) {
           auto n = snd_pcm_writei(pcm, pcmData + pos * 2, 256 - pos);
@@ -450,15 +466,17 @@ int main(int argc, char **argv) {
     for (auto &t : editor.project.tracks)
       t.mute = false;
   // STUDIO: declared before the audio, so they outlive the audio thread.
-  StudioRecorder recorder;StudioPlayer player;GranolaAudio granola;DrumaticAudio drumatic;
-  Audio audio(budget);FxAudio effects(audio.stats);AudioRouter router{audio,effects,player,granola,drumatic};
-  audio.setRecorder(&recorder);effects.setRecorder(&recorder);granola.setRecorder(&recorder);drumatic.setRecorder(&recorder);
+  StudioRecorder recorder;StudioPlayer player;GranolaAudio granola;DrumaticAudio drumatic;ArsonistAudio arsonist;
+  Audio audio(budget);FxAudio effects(audio.stats);AudioRouter router{audio,effects,player,granola,drumatic,arsonist};
+  audio.setRecorder(&recorder);effects.setRecorder(&recorder);granola.setRecorder(&recorder);drumatic.setRecorder(&recorder);arsonist.setRecorder(&recorder);
   // Bluetooth MIDI: the radio's thread and the audio meet in the port.
   MidiPort midiPort;audio.setMidi(&midiPort);
   const auto bluetoothPath=(std::filesystem::path(projectPath).parent_path()/"bluetooth.amalthea").string();
   if(std::filesystem::exists(bluetoothPath)&&!loadBluetoothSettings(editor.bluetooth,bluetoothPath,err))std::fprintf(stderr,"%s\n",err.c_str());
   Bluetooth bluetooth(midiPort,"/mnt/UDISK/amalthea-linux/app/bluetooth");
+  bluetooth.keys((std::filesystem::path(projectPath).parent_path()/"bluetooth-keys.amalthea").string());   // the speakers' pairings
   BluetoothSettings bluetoothApplied=editor.bluetooth,bluetoothSaved=editor.bluetooth;
+  if(!editor.bluetooth.speaker.empty())bluetooth.rememberSpeaker(editor.bluetooth.speaker);
   bluetooth.enable(editor.bluetooth.enabled);
   if(!editor.bluetooth.remembered.empty())bluetooth.remember(editor.bluetooth.remembered,editor.bluetooth.rememberedType);
   uint64_t bluetoothShown=~0ull,bluetoothDone=editor.bluetoothCommand.serial;uint32_t midiStarts=0,midiStops=0;
@@ -508,7 +526,7 @@ int main(int argc, char **argv) {
   SDL_Texture *texture = nullptr;
   SDL_AudioDeviceID device = 0;
 #ifdef AMALTHEA_BRICK
-  Brick brick;brick.player=&player;brick.granola=&granola;brick.drumatic=&drumatic;
+  Brick brick;brick.player=&player;brick.granola=&granola;brick.drumatic=&drumatic;brick.arsonist=&arsonist;
   if (!brick.init(audio,effects, editor.device.brightness)) {
     fprintf(stderr, "Brick initialization failed\n");
     return 1;
@@ -605,6 +623,7 @@ int main(int argc, char **argv) {
   editor.sessionState=sessionBank.scan();
   int saveSlot=0;
   bool savingPattern=false,exitAfterSave=false,savingFx=false,savingLifeblood=false;
+  bool arsonistExitSave=false;  // ARSONIST: likewise (arsonistWork)
   bool drumaticExitSave=false;  // DRUMATIC: likewise (drumaticWork)
   bool granolaExitSave=false;   // GRANOLA: leave after saving (its file work is in granolaWork)
   SessionButton sessionButton;
@@ -616,9 +635,15 @@ int main(int argc, char **argv) {
   auto granolaPerfPage=[&]{return editor.inGranola()&&!editor.shift&&(editor.page==Page::GranolaTrack||editor.page==Page::GranolaSettings||editor.page==Page::GranolaLfo);};
   // DRUMATIC's row page: SHIFT + B held draws the selected module anew (B alone stays a plain press).
   auto drumaticRowPage=[&]{return editor.inDrumatic()&&!editor.inLifeblood()&&editor.page==Page::DrumaticRow;};
-  auto perfKey=[&](Action a){return (perfPage()&&a==Action::ColumnSettings)||(granolaPerfPage()&&a==Action::TrackSettings)||(drumaticRowPage()&&editor.shift&&a==Action::TrackSettings);};
-  auto perfOrGranola=[&]{return perfPage()||granolaPerfPage()||(drumaticRowPage()&&perfButton.tap==Action::TrackSettings);};
+  // ARSONIST: SHIFT + B held on the BAND page (the tracks) draws the member a new part of any kind; on the TRACK page,
+  // the unit drawn anew. (SHIFT + A stays the STUDIO recorder.)
+  auto arsonistShiftB=[&]{return editor.inArsonist()&&(editor.page==Page::ArsonistTrack||editor.page==Page::ArsonistBand);};
+  auto perfKey=[&](Action a){return (perfPage()&&a==Action::ColumnSettings)||(granolaPerfPage()&&a==Action::TrackSettings)||(drumaticRowPage()&&editor.shift&&a==Action::TrackSettings)
+                                    ||(arsonistShiftB()&&editor.shift&&a==Action::TrackSettings);};
+  auto perfOrGranola=[&]{return perfPage()||granolaPerfPage()||(drumaticRowPage()&&perfButton.tap==Action::TrackSettings)
+                                ||(arsonistShiftB()&&perfButton.tap==Action::TrackSettings);};
   PowerButton powerButton;
+  IdleWatch idle;   // SCREEN OFF / POWER OFF: minutes since the last button
   auto shutdownAt=start;
   bool shutdownLaunched=false;
 #ifdef AMALTHEA_BRICK
@@ -631,6 +656,7 @@ int main(int argc, char **argv) {
   auto bannerUntil = start, effectUntil = start, volumeUntil = start;
 #ifdef AMALTHEA_BRICK
   editor.volume = std::max(0,brick.volumePercent());
+  bluetoothAudio().volume(brick.mixerValue("digital volume"));
   auto volumePoll = start;
 #endif
   auto apply = [&](Action a) {
@@ -658,6 +684,7 @@ int main(int argc, char **argv) {
       editor.action(a);
       if(editor.exitSaveRequested&&editor.inGranola()){editor.exitSaveRequested=false;granolaExitSave=true;}
       if(editor.exitSaveRequested&&editor.inDrumatic()){editor.exitSaveRequested=false;drumaticExitSave=true;}
+      if(editor.exitSaveRequested&&editor.inArsonist()){editor.exitSaveRequested=false;arsonistExitSave=true;}
       if(editor.exitSaveRequested){editor.exitSaveRequested=false;exitAfterSave=savePending=true;savingFx=editor.inFx();savingLifeblood=editor.inLifeblood()&&!editor.trackerNetwork;savingStudio=editor.inStudio();
         saveSlot=savingStudio?(editor.studio&&editor.studio->activeSession>=0?editor.studio->activeSession:editor.studio?editor.studio->sessionSlot:0):savingLifeblood?(editor.lbActiveSession>=0?editor.lbActiveSession:editor.lbSessionSlot):savingFx?(editor.fxActiveSession>=0?editor.fxActiveSession:editor.fxSessionSlot):(editor.activeSession>=0?editor.activeSession:editor.sessionSlot);
         saveAt=std::chrono::steady_clock::now()+std::chrono::milliseconds(180);}
@@ -686,6 +713,16 @@ int main(int argc, char **argv) {
       if(a==Action::Load)a=snapshots?Action::LoadPattern:Action::LoadSession;
       auto before=editor.noticeSerial;
       if(snapshots||editor.page==Page::DrumaticSessions)editor.action(a);
+      if(editor.noticeSerial!=before){noticeUntil=std::chrono::steady_clock::now()+std::chrono::milliseconds(editor.noticeMs);editor.noticeMs=1200;}
+      syncNeeded=true;return;
+    }
+    // ARSONIST's banks: SNAPSHOTS (the editor) and SESSIONS (arsonistWork does the files).
+    if(editor.inArsonist()&&(a==Action::Save||a==Action::Load||a==Action::SaveSession||a==Action::LoadSession||a==Action::SavePattern||a==Action::LoadPattern)){
+      bool snaps=editor.page==Page::ArsonistSnapshots;
+      if(a==Action::Save)a=snaps?Action::SavePattern:Action::SaveSession;
+      if(a==Action::Load)a=snaps?Action::LoadPattern:Action::LoadSession;
+      auto before=editor.noticeSerial;
+      if(snaps||editor.page==Page::ArsonistSessions)editor.action(a);
       if(editor.noticeSerial!=before){noticeUntil=std::chrono::steady_clock::now()+std::chrono::milliseconds(editor.noticeMs);editor.noticeMs=1200;}
       syncNeeded=true;return;
     }
@@ -747,6 +784,7 @@ int main(int argc, char **argv) {
     editor.action(a);
     if(editor.exitSaveRequested&&editor.inGranola()){editor.exitSaveRequested=false;granolaExitSave=true;}
       if(editor.exitSaveRequested&&editor.inDrumatic()){editor.exitSaveRequested=false;drumaticExitSave=true;}
+      if(editor.exitSaveRequested&&editor.inArsonist()){editor.exitSaveRequested=false;arsonistExitSave=true;}
     if(editor.exitSaveRequested){
       editor.exitSaveRequested=false;exitAfterSave=true;savePending=true;savingFx=editor.inFx();savingLifeblood=editor.inLifeblood()&&!editor.trackerNetwork;savingStudio=editor.inStudio();
       saveSlot=savingStudio?(editor.studio&&editor.studio->activeSession>=0?editor.studio->activeSession:editor.studio?editor.studio->sessionSlot:0):savingLifeblood?(editor.lbActiveSession>=0?editor.lbActiveSession:editor.lbSessionSlot):savingFx?(editor.fxActiveSession>=0?editor.fxActiveSession:editor.fxSessionSlot):(editor.activeSession>=0?editor.activeSession:editor.sessionSlot);
@@ -1258,6 +1296,64 @@ int main(int argc, char **argv) {
     if(d.revision!=drumaticSeenRevision){drumaticSeenRevision=d.revision;drumatic.submit(d,drumaticRacks);}
     drumatic.report(d);
   };
+  // ARSONIST: the packs (mapped once, on a thread, kept while the app runs), the session files, the audio's copy.
+  struct ArsonistPackJob { std::thread thread; std::atomic<bool> done{false}; std::shared_ptr<ArsonistPacks> packs; ~ArsonistPackJob(){if(thread.joinable())thread.join();} };
+  std::unique_ptr<ArsonistPackJob> arsonistPackJob;std::shared_ptr<ArsonistPacks> arsonistPacks;
+  bool arsonistActive=false;uint64_t arsonistSeenRevision=~0ull,arsonistBorn=0;uint32_t arsonistSeenEnd=0;ArsonistFeed arsonistFeedState;
+  const auto arsonistBankRoot=(std::filesystem::path(projectPath).parent_path()/"arsonist-session-slots").string();
+  auto arsonistSave=[&](int slot,std::string&why)->bool{
+    auto&s=*editor.arsonist;
+    bool ok=saveArsonist(s,arsonistBankRoot,slot,why);
+    if(ok)s.activeSession=slot;
+    s.sessionState=scanArsonist(arsonistBankRoot);
+    return ok;
+  };
+  auto arsonistLoad=[&](int slot){
+    auto&s=*editor.arsonist;std::string why;ArsonistState loaded;
+    if(!loadArsonist(loaded,arsonistBankRoot,slot,why)){tell(why);return;}
+    // The session's music and sounds; the editor's cursors, the card's state and the transport stay this state's.
+    loaded.sessionSlot=s.sessionSlot;loaded.sessionState=s.sessionState;loaded.born=s.born;loaded.packsMissing=s.packsMissing;loaded.missing=s.missing;
+    loaded.playing=false;loaded.revision=s.revision+1;loaded.cue=s.cue+1;loaded.cueSection=0;loaded.activeSession=slot;
+    s=loaded;
+    tell("ARSONIST SESSION "+std::to_string(slot+1)+" LOADED");
+  };
+  auto arsonistWork=[&]{
+    if(!editor.inArsonist()||!editor.arsonist){
+      if(arsonistActive){
+        arsonistActive=false;
+        ArsonistState stopped;if(editor.arsonist){stopped=*editor.arsonist;stopped.playing=false;}
+        arsonist.submit(stopped);arsonist.activate(false);
+      }
+      return;
+    }
+    auto&s=*editor.arsonist;
+    if(arsonistExitSave){
+      arsonistExitSave=false;std::string why;int slot=s.activeSession>=0?s.activeSession:s.sessionSlot;
+      if(arsonistSave(slot,why)){tell("ARSONIST SESSION "+std::to_string(slot+1)+" SAVED");editor.leaveAppliance();uiDirty=syncNeeded=true;return;}
+      editor.exitStage=Editor::ExitStage::None;tell(why);
+    }
+    if(!arsonistPacks&&!arsonistPackJob){
+      arsonistPackJob=std::make_unique<ArsonistPackJob>();auto*job=arsonistPackJob.get();
+      job->thread=std::thread([job]{job->packs=arsonistLoadPacks(arsonistPackDir());job->done=true;});
+    }
+    if(arsonistPackJob&&arsonistPackJob->done){
+      arsonistPackJob->thread.join();arsonistPacks=arsonistPackJob->packs;arsonistPackJob.reset();
+      arsonist.setPacks(arsonistPacks);
+    }
+    if(arsonistPacks){s.packsMissing=!arsonistPacks->any();s.missing=arsonistPacks->missing;}
+    if(s.born!=arsonistBorn){arsonistBorn=s.born;arsonistActive=false;}   // (a new ARSONIST: left, or + on SESSIONS)
+    if(!arsonistActive){arsonistActive=true;arsonistSeenRevision=~0ull;arsonistFeedState=ArsonistFeed{};arsonist.activate(true);s.sessionState=scanArsonist(arsonistBankRoot);if(arsonistPacks)arsonist.setPacks(arsonistPacks);}
+    if(s.sessionRequest){
+      int request=s.sessionRequest;s.sessionRequest=0;std::string why;
+      if(request==1)arsonistLoad(s.sessionSlot);
+      else if(arsonistSave(s.sessionSlot,why))tell("ARSONIST SESSION "+std::to_string(s.sessionSlot+1)+" SAVED");else tell(why);
+    }
+    arsonistFeed(arsonist,s,arsonistFeedState);   // (MANUAL's song of snapshots: each row's sound sent ahead, build 155)
+    const int was=s.nowSection;const double wasStep=s.nowStep;
+    arsonist.report(s);
+    if(s.ended!=arsonistSeenEnd){arsonistSeenEnd=s.ended;if(s.playing){s.playing=false;++s.revision;}uiDirty=true;}
+    if(s.playing&&(s.nowSection!=was||int(s.nowStep)!=int(wasStep)))uiDirty=true;   // (the song strip and the fretboard move)
+  };
   auto harvestWork=[&]{
     if(!editor.harvest)return;
     auto&h=*editor.harvest;
@@ -1599,12 +1695,21 @@ int main(int argc, char **argv) {
     }
     if(editor.splash&&now-start>=std::chrono::milliseconds(1400)){editor.splash=false;uiDirty=true;}
 #ifdef AMALTHEA_BRICK
-    brick.lightKeys(!editor.splash&&editor.page!=Page::Appliances&&!editor.inAppliance()?Brick::Keys::Tracker:Brick::Keys::Off);
+    brick.lightKeys(!idle.dark&&!editor.splash&&editor.page!=Page::Appliances&&!editor.inAppliance()?Brick::Keys::Tracker:Brick::Keys::Off);
 #endif
     if(auto gesture=powerButton.tick(millis());gesture!=Action::Reserved)apply(gesture);
     if(auto gesture=sessionButton.tick(millis());gesture!=Action::Reserved)apply(gesture);
     if(auto gesture=randomizerButton.tick(millis());gesture!=Action::Reserved)apply(gesture);
     if(perfButton.down&&!perfOrGranola())perfButton.down=false;
+    // Unattended: the screen goes dark, then the Brick powers off (as the POWER OFF prompt does).
+    if(idle.screenDue(millis(),editor.device)){
+      idle.dark=true;
+#ifdef AMALTHEA_BRICK
+      brick.setDark(true,editor.device.brightness);
+#endif
+      uiDirty=true;
+    }
+    if(idle.powerDue(millis(),editor.device)&&!editor.poweringOff){editor.poweringOff=true;editor.powerPrompt=false;shutdownAt=now;}
     if(auto gesture=perfButton.tick(millis());gesture!=Action::Reserved)apply(gesture);
     if(!editor.notice.empty() && now>=noticeUntil && !savePending) {editor.notice.clear();uiDirty=true;}
     if (editor.effectBanner && now >= effectUntil) { editor.effectBanner=false;uiDirty=true; }
@@ -1617,17 +1722,21 @@ int main(int argc, char **argv) {
       break;
 #ifdef AMALTHEA_BRICK
     input_event ev{};
+    // Any button counts as use. A press that wakes the dark screen does nothing else.
+    auto wake=[&]{brick.setDark(false,editor.device.brightness);uiDirty=true;};
     while(read(brick.powerInput,&ev,sizeof ev)==sizeof ev) {
       if(ev.type==EV_KEY && ev.code==KEY_POWER) {
+        if(idle.touch(millis())){wake();continue;}
         if(ev.value==1)powerButton.press(millis());
         if(ev.value==0){auto gesture=powerButton.release(millis());if(gesture!=Action::Reserved)apply(gesture);}
       }
     }
     bool volumeKey=false;
     while(read(brick.volumeInput,&ev,sizeof ev)==sizeof ev)
-      if(ev.type==EV_KEY && ev.value && (ev.code==KEY_VOLUMEUP || ev.code==KEY_VOLUMEDOWN))volumeKey=true;
+      if(ev.type==EV_KEY && ev.value && (ev.code==KEY_VOLUMEUP || ev.code==KEY_VOLUMEDOWN)){volumeKey=true;if(idle.touch(millis()))wake();}
     if(volumeKey || now>=volumePoll) {
       int actual=brick.volumePercent();
+      bluetoothAudio().volume(brick.mixerValue("digital volume"));   // the same volume over Bluetooth
       if(volumeKey || (actual>=0 && actual!=editor.volume)) {
         if(actual>=0)editor.volume=actual;
         editor.volumeBanner=true;volumeUntil=now+std::chrono::milliseconds(1500);uiDirty=true;
@@ -1635,6 +1744,10 @@ int main(int argc, char **argv) {
       volumePoll=now+std::chrono::milliseconds(80);
     }
     while (read(brick.input, &ev, sizeof ev) == sizeof ev) {
+      if(ev.type==EV_KEY||(ev.type==EV_ABS&&(ev.code==ABS_HAT0X||ev.code==ABS_HAT0Y||ev.code==ABS_Z||ev.code==ABS_RZ))){
+        const bool press=ev.type==EV_KEY?ev.value==1:(ev.code==ABS_Z||ev.code==ABS_RZ)?ev.value>127:ev.value!=0;
+        if(idle.touch(millis())){wake();if(press)continue;}
+      }
       if(ev.type==EV_KEY&&(ev.value==0||ev.value==1)&&physical.count(ev.code)&&padKey(physical[ev.code],ev.code,ev.value==1))continue;
       if(ev.type==EV_KEY && physical.count(ev.code) && physical[ev.code]==Action::RandomizeColumn) {
         if(ev.value==1)randomizerButton.press(millis());
@@ -1692,6 +1805,8 @@ int main(int argc, char **argv) {
     while (SDL_PollEvent(&ev)) {
       if (ev.type == SDL_QUIT)
         running = 0;
+      if(ev.type==SDL_KEYDOWN||ev.type==SDL_KEYUP||ev.type==SDL_MOUSEBUTTONDOWN||ev.type==SDL_MOUSEBUTTONUP)
+        if(idle.touch(millis())){uiDirty=true;if(ev.type==SDL_KEYDOWN||ev.type==SDL_MOUSEBUTTONDOWN)continue;}
       if((ev.type==SDL_KEYDOWN||ev.type==SDL_KEYUP)&&!ev.key.repeat){
         auto pa=key(ev.key.keysym.sym);
         if(pa&&padKey(*pa,int(ev.key.keysym.sym),ev.type==SDL_KEYDOWN))continue;
@@ -1758,6 +1873,7 @@ int main(int argc, char **argv) {
     harvestWork();
     granolaWork();
     drumaticWork();
+    arsonistWork();
     // ---- Wi-Fi
     {
       const auto &s=editor.wifi;
@@ -1828,6 +1944,7 @@ int main(int argc, char **argv) {
       auto &b=editor.bluetooth;
       if(b.enabled!=bluetoothApplied.enabled)bluetooth.enable(b.enabled);
       if(b.remembered!=bluetoothApplied.remembered&&!b.remembered.empty())bluetooth.remember(b.remembered,b.rememberedType);
+      if(b.speaker!=bluetoothApplied.speaker)bluetooth.rememberSpeaker(b.speaker);
       bluetoothApplied=b;
       if(b!=bluetoothSaved){if(!saveBluetoothSettings(b,bluetoothPath,err)){editor.say(err);noticeUntil=now+std::chrono::seconds(2);}bluetoothSaved=b;}
       if(editor.bluetoothCommand.serial!=bluetoothDone){
@@ -1840,8 +1957,8 @@ int main(int argc, char **argv) {
         auto st=bluetooth.status();
         if(st.serial!=bluetoothShown){
           bluetoothShown=st.serial;auto &v=editor.bluetoothView;
-          v.power=BluetoothView::Power(int(st.power));v.failure=st.failure;v.devices.clear();
-          for(auto &d:st.found)v.devices.push_back({d.name,d.address,d.addressType,d.connected,d.connecting,false});
+          v.power=BluetoothView::Power(int(st.power));v.failure=st.failure;v.audioFailure=st.audioFailure;v.devices.clear();
+          for(auto &d:st.found)v.devices.push_back({d.name,d.address,d.addressType,d.connected,d.connecting,false,d.audio,d.streaming});
           for(auto &l:st.links)if(!l.central)v.devices.push_back({l.name,l.address,1,true,false,true});
           if(editor.page==Page::Bluetooth||editor.page==Page::Device)uiDirty=true;
         }
@@ -1926,10 +2043,17 @@ int main(int argc, char **argv) {
       }
       noticeUntil=now+std::chrono::milliseconds(1400);uiDirty=true;
     }
-    if (uiDirty ||
-        ((editor.inAppliance()||editor.inLifeblood()||editor.page==Page::Mixer || (editor.playing && editor.page==Page::Pattern)) && now - lastDraw >= std::chrono::milliseconds(33))) {
+#ifdef AMALTHEA_BRICK
+    if(idle.dark)uiDirty=false;   // the panel is off: no frames are drawn until a button wakes it
+    const bool canDraw=!idle.dark;
+#else
+    const bool canDraw=true;
+#endif
+    if (canDraw && (uiDirty ||
+        ((editor.inAppliance()||editor.inLifeblood()||editor.page==Page::Mixer || (editor.playing && editor.page==Page::Pattern)) && now - lastDraw >= std::chrono::milliseconds(33)))) {
       uiDirty = false;
-      drawUI(canvas, editor, audio.stats, help);
+      if(idle.dark)canvas.rect(0,0,canvas.w,canvas.h,0);   // (the Brick's panel is off: nothing to draw)
+      else drawUI(canvas, editor, audio.stats, help);
 #ifdef AMALTHEA_BRICK
       brick.present(canvas);
 #else

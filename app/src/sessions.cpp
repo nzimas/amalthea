@@ -72,12 +72,12 @@ bool SessionBank::load(int slot,Editor &out,std::string &error)const{
    // Explicit little-endian reader, with bounds checked before every field.
    auto read=[&](int n){uint32_t v=0;for(int j=0;j<n;j++){if(i>=b.size()){ok=false;return v;}v|=uint32_t(b[i++])<<(8*j);}return v;};
    auto sum=read(4);if(sum!=checksum(std::vector<uint8_t>(b.begin()+12,b.end()))){error="SESSION CHECKSUM FAILED";return false;}
-   auto opt=[&](){PatternOverrides o;o.bpm=read(2);o.root=read(1);o.scale=read(1);ok&=(!o.bpm||(o.bpm>=30&&o.bpm<=300))&&(o.root==255||o.root<12)&&(o.scale==255||o.scale<Scales);return o;};
+   auto opt=[&](){PatternOverrides o;o.bpm=read(2);o.root=read(1);o.scale=read(1);ok&=(!o.bpm||(o.bpm>=TempoMin&&o.bpm<=TempoMax))&&(o.root==255||o.root<12)&&(o.scale==255||o.scale<Scales);return o;};
    auto project=[&](Project&p){auto n=read(4);if(!ok||n>200000||n>b.size()-i){ok=false;return;}std::vector<uint8_t>bytes(b.begin()+i,b.begin()+i+n);i+=n;ok&=decodeProject(p,bytes,error);};
    // AMSB4: six columns (MOD 2 last); older banks hold five and MOD 2 starts on MOD 1's density.
    auto density=[&](DensitySettings&d){for(auto &row:d){for(int old=0;old<(b[4]==1?6:b[4]>=4?Columns:5);old++){auto v=read(1);ok&=densityPercent(v)<=100;if(b[4]>=2)row[old]=v;else if(old!=4)row[old==5?4:old]=v;}if(b[4]<4)row[5]=row[4];}};
    e.sessionDefaults.bpm=read(2);e.sessionDefaults.root=read(1);e.sessionDefaults.scale=read(1);if(b[4]>=3)e.sessionDefaults.quantize=read(1);e.activePattern=int(read(1))-1;e.patternOverrides=opt();project(e.project);density(e.density);
-   ok&=e.sessionDefaults.bpm>=30&&e.sessionDefaults.bpm<=300&&e.sessionDefaults.root<12&&e.sessionDefaults.scale<Scales&&e.sessionDefaults.quantize<PatternQuantizeModes&&e.activePattern>=-1&&e.activePattern<32;
+   ok&=e.sessionDefaults.bpm>=TempoMin&&e.sessionDefaults.bpm<=TempoMax&&e.sessionDefaults.root<12&&e.sessionDefaults.scale<Scales&&e.sessionDefaults.quantize<PatternQuantizeModes&&e.activePattern>=-1&&e.activePattern<32;
    for(auto &slot:e.patterns){auto present=read(1);ok&=present<=1;slot.overrides=opt();if(present&&ok){auto p=std::make_shared<Project>();project(*p);density(slot.density);slot.state=p;}}
    if(!ok||i!=b.size()){error="INVALID SESSION CONTENT";return false;}
    e.applyMusicalSettings();

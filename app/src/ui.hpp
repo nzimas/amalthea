@@ -39,6 +39,9 @@ void drawHolosRack(Canvas &,const HolosPatch &,const HolosView &,int row,int cho
 constexpr uint32_t DrumaticAccent=0xff6a1a;
 void drawDrumaticUI(Canvas &,const Editor &);
 void drawDrumaticMark(Canvas &,int x,int y,int size,uint32_t accent);
+constexpr uint32_t ArsonistAccent=0xc81e1e;   // blood red
+void drawArsonistUI(Canvas &,const Editor &);
+void drawArsonistMark(Canvas &,int x,int y,int size,uint32_t accent);
 // The recorder's state (ARMED / REC / TAIL) over every appliance page.
 void drawRecordBadge(Canvas &,const Editor &);
 uint32_t trackColor(int track);

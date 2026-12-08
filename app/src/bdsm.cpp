@@ -1,6 +1,7 @@
 // BDSM's controls, recipes and draws (bdsm.hpp). The ranges are the reference manual's: PITCH 30 .. 1500 Hz, the
 // envelopes' falls up to 3 s, the pitch envelope up to +600 Hz, the STEPS knob's seven positions, the four menus.
 #include "bdsm.hpp"
+#include "rhythm_distance.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -224,13 +225,30 @@ void bdsmDraw(BdsmPatch &p, uint32_t seed, int recipe) {
   out.seed = next(s) | 1;
   p = out;
 }
-void bdsmDrawRhythm(BdsmPatch &p, uint32_t seed) {
+void bdsmApplyFeel(BdsmPatch &p, const HolosFeel &f) {
+  const float share = std::clamp(f.density / 1000.f, 0.f, 1.f);
+  const int n = bdsmLoopLength(p);
+  if (!n) p.v[BpSkips] = int16_t(std::lround((1 - share) * BdsmKnob));   // OFF: the chance a step is skipped
+  else {   // a loop: SKIPS between the steps' own values, so the share asked for triggers (at least one)
+    float sk[BdsmLoopMax];
+    for (int i = 0; i < n; ++i) { float m; bdsmStepValues(p, i, sk[i], m); }
+    std::sort(sk, sk + n, std::greater<float>());
+    const int want = std::clamp(int(std::lround(share * n)), 1, n);
+    const float above = sk[want - 1], below = want < n ? sk[want] : 0.f;
+    p.v[BpSkips] = int16_t(std::clamp(int(std::floor((above + below) * .5f * BdsmKnob)), 0, BdsmKnob));
+    if (p.v[BpSkips] / float(BdsmKnob) > above) p.v[BpSkips] = int16_t(std::floor(above * BdsmKnob));   // (the rounding: the steps above it still play)
+  }
+  for (int c : {BpCable1, BpCable2}) if (p.v[size_t(c)] == BcClockTrigger) p.v[size_t(c)] = BcNone;   // (CLOCK -> TRIGGER plays every step)
+}
+void bdsmDrawRhythm(BdsmPatch &p, uint32_t seed, const HolosFeel *feel) {
   uint32_t s = mix32(seed ? seed : 1) | 1;
   int was = 0;const uint32_t before = bdsmHits(p, &was);
   const float skipsWas = knob(p, BpSkips);
   // the lengths that meet the bar mostly; one draw in eight any position
   static const int likely[] = {3, 3, 3, 5, 5, 5, 5, 2, 2, 6};
-  for (int tries = 0; tries < 32; ++tries) {
+  // drawn until at least half the hits move (the most different of the tries otherwise): never a near copy
+  BdsmPatch best = p;float bestD = -1;
+  for (int tries = 0; tries < 48; ++tries) {
     BdsmPatch q = p;
     q.seed = next(s) | 1;
     q.gen.fill(0);
@@ -238,14 +256,17 @@ void bdsmDrawRhythm(BdsmPatch &p, uint32_t seed) {
     if (!pos || uni(s) < .35f) pos = uni(s) < .125f ? 1 + int(next(s) % 6u) : likely[next(s) % 10u];
     q.v[BpSteps] = int16_t(pos);
     // the skips keep the row's character, moved; never none (a loop of every step is the same for every seed)
-    const float skips = std::clamp(skipsWas + (uni(s) * 2 - 1) * .2f, .12f, .8f);
+    const float reach = uni(s) < .3f ? .35f : .2f;
+    const float skips = std::clamp(skipsWas + (uni(s) * 2 - 1) * reach, .12f, .8f);
     q.v[BpSkips] = int16_t(std::lround(skips * BdsmKnob));
+    if (feel) bdsmApplyFeel(q, *feel);   // (the row's DENSITY: its share of the loop's steps)
     int len = 0;const uint32_t hits = bdsmHits(q, &len);
-    if (!hits || (len == was && hits == before)) continue;
-    p = q;
-    return;
+    if (!hits) continue;
+    const float d = rhythmDistance(before, was, hits, len);
+    if (d >= RhythmNew) { p = q; return; }
+    if (d > bestD) { bestD = d; best = q; }
   }
-  p.seed = next(s) | 1; p.gen.fill(0);
+  if (bestD >= 0) p = best; else { p.seed = next(s) | 1; p.gen.fill(0); if (feel) bdsmApplyFeel(p, *feel); }
 }
 void bdsmVary(BdsmPatch &p, uint32_t seed, float amount) {
   uint32_t s = mix32(seed ? seed : 1) | 1;

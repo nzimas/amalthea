@@ -582,7 +582,7 @@ struct Audio::Impl {
     for(int i=0;i<offCount;){offs[i].due-=ENG_BLK;if(offs[i].due<=0){midiOut(uint8_t(0x80|offs[i].channel),offs[i].note,0,3);offs[i]=offs[--offCount];}else i++;}
     if(playing&&port->clockOut.load(std::memory_order_relaxed)){
       clockLeft-=ENG_BLK;
-      for(int guard=0;clockLeft<=0&&guard<8;guard++){midiOut(0xf8,0,0,1);clockLeft+=44100.*60/(std::max<int>(project.bpm,20)*24);}
+      for(int guard=0;clockLeft<=0&&guard<8;guard++){midiOut(0xf8,0,0,1);clockLeft+=44100.*60/(std::max<int>(project.bpm,10)*24);}
     }
   }
   void startVoice(int t,int note,int instrument,int64_t gate,bool preview,AudioStats &stats,uint32_t variation=0,int velocity=127,float gain=1,int part=0){

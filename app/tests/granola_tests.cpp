@@ -368,8 +368,9 @@ int main(int argc, char **argv) {
     e.action(Action::Session);check(e.page == Page::GranolaSessions, "SHIFT + bottom-middle: the sessions");
     e.action(Action::SaveSession);check(g.sessionRequest == 2, "a hold asks for a save");g.sessionRequest = 0;
     e.action(Action::Enter);check(e.page == Page::GranolaSessionSettings && g.settingsTab == GtKey, "ENTER: the session's settings, KEY first");
-    e.action(Action::Right);check(g.root == 1 && g.keySet, "ROOT steps");
-    e.action(Action::Down);e.action(Action::Right);check(g.scale == 3, "SCALE steps");
+    const int root0 = g.root, scale0 = g.scale;   // (a blank session's key is drawn)
+    e.action(Action::Right);check(g.root == (root0 + 1) % 12 && g.keySet, "ROOT steps");
+    e.action(Action::Down);e.action(Action::Right);check(g.scale == std::min(scale0 + 1, Scales - 1) || g.scale == (scale0 + 1) % Scales, "SCALE steps");
     e.action(Action::NextTrack);check(g.settingsTab == GtDelay, "F2: DELAY");
     int time = g.fx.delayTime;e.action(Action::Right);check(g.fx.delayTime == time + 1, "TIME steps");
     e.action(Action::NextTrack);check(g.settingsTab == GtReverb, "F2: REVERB");

@@ -58,9 +58,14 @@ struct Patch {
     std::array<uint8_t, GranolaLfos> lfoDiv{};       // the LFOs' divisions of the tempo
     BdsmPatch bd{};uint32_t bdTrigger = 0;          // BDSM: the voice, its TRIGGER's serial (GLEETCH's too)
     GleetchPatch gl{};                              // GLEETCH: the voice
+    NeuralPatch ne{};int neTrigger = 0;             // NEURAL: the network and its voices; the neuron TRIGGER strikes
+    BytePatch bt{};const ByteKit *btKit = nullptr;int btPad = 0;   // BYTEME: the row, its twelve sounds (kept alive by the UI side), the pad TRIGGER strikes
+    int engine = DeHolos;                           // the drum machine the row plays
+    int role = DrumKick;
+    HolosSeqMemory seqMemory{};bool seqHeld = false;uint32_t seqRestore = 0;   // a snapshot's SEQ memory, given back
+    HolosFeel feel{};                               // COMPLEXITY and RATCHETS for BDSM, GLEETCH and NEURAL's players
   };
   std::array<Row, DrumaticRows> row{};
-  int engine = DeHolos;
   bool shuffle = false, wobble = false;uint32_t shuffleSeed = 1, wobbleSeed = 1;   // PERFORMANCE: X, A held
   bool gate = false, freeze = false;uint32_t gateSeed = 1, freezeSeed = 1;          // Y, B held
   int root = 0, scale = 2;float bpm = 132, swing = 0;
@@ -72,6 +77,8 @@ struct Report {
   std::array<float, DrumaticRows> meter{}, hit{};
   std::array<BdsmView, DrumaticRows> bd{};
   std::array<GleetchView, DrumaticRows> gl{};
+  std::array<NeuralView, DrumaticRows> ne{};
+  std::array<ByteView, DrumaticRows> bt{};
   double beat = 0;
   std::array<int8_t, DrumaticRows> source{};uint32_t twisted = 0, wobbling = 0;int warp = 0;   // PERFORMANCE
   uint32_t gated = 0;int frozen = 0;   // the rows the GATE mutes now; FREEZE's loop (sixteenths, 0: none)
@@ -91,6 +98,11 @@ struct DrumaticAudio::Impl {
   struct Retired { std::shared_ptr<HolosRack> rack; std::chrono::steady_clock::time_point at; uint64_t serial; };
   std::array<std::shared_ptr<HolosRack>, DrumaticRows> racks{};
   std::deque<Retired> retired;
+  // BYTEME's kits: made by the worker, kept here while the audio may play them (retired as the racks are)
+  ByteKitWorker kits;
+  std::array<std::shared_ptr<const ByteKit>, DrumaticRows> btKits{}, thumbKits{};
+  struct RetiredKit { std::shared_ptr<const ByteKit> kit; std::chrono::steady_clock::time_point at; uint64_t serial; };
+  std::deque<RetiredKit> retiredKits;
   std::atomic<uint64_t> adopted{0};
   // Audio side.
   Patch patch;
@@ -99,6 +111,7 @@ struct DrumaticAudio::Impl {
   std::array<HolosRowSignal, DrumaticRows> sig{}, sigNext{};
   struct RowDsp {
     HolosRack *rack = nullptr, *oldRack = nullptr;int oldFade = 0;
+    uint32_t seqApplied = 0;bool seqPending = false;   // the snapshot SEQ memory given to the rack (its serial), or waiting for it
     std::array<double, GranolaLfos> lfoPhase{};std::array<float, GranolaLfos> held{}, drift{}, driftTarget{}, lfoNow{};
     std::array<GranolaLfo, GranolaLfos> lfoSeen{};
     Multimode filter;float level = 0, panNow = 0, meter = 0, hit = 0;uint32_t rng = 1;
@@ -106,6 +119,11 @@ struct DrumaticAudio::Impl {
     float lane[512]{};
     BdsmVoice bdv;                                   // BDSM's voice
     GleetchVoice glv;                                // GLEETCH's
+    NeuralVoices nev;                                // NEURAL's seven
+    float neSend[1024]{};bool neSending = false;     // NEURAL's DELAY sends (each voice's SEND), this block
+    ByteVoice btv;                                   // BYTEME's
+    float btRev[1024]{}, btEcho[1024]{};bool btSending = false;   // its RELIC FX sends, this block (after LEVEL and PAN)
+    float btShare = 0;                               // its share of the RELIC FX return (smoothed)
     int engineNow = -1, fadeFrom = 0, engineFade = 0;   // a change of engine: the old one fades out over 512 frames
   };
   std::array<RowDsp, DrumaticRows> r{};
@@ -169,6 +187,8 @@ struct DrumaticAudio::Impl {
       }
   }
   EffectBuses buses;GranolaFx fxSeen;bool fxConfigured = false;
+  // The RELIC FX bus: one for every BYTEME row (never one per row); its return goes back to the rows that sent.
+  ByteFx relic;float relicRev[512]{}, relicEcho[512]{}, relicOut[512]{};float relicReverb = 50, relicEchoAmt = 0;
   float delayBus[512]{}, reverbBus[512]{};
   float limitGain = 1, compEnvelope = 0;
   std::atomic<FxAudio *> network{nullptr};
@@ -287,7 +307,7 @@ struct DrumaticAudio::Impl {
     tr.delayNow = std::clamp(p.delay + off[GdDelay] + tw.delay + wob[WdDelay], 0.f, 1.f); tr.reverbNow = std::clamp(p.reverb + off[GdReverb] + tw.reverb + wob[WdReverb], 0.f, 1.f);
     auto macroNow = [&](int m) { return std::clamp(off[size_t(GdPosition + m)] + tw.macro[size_t(m)] + wob[size_t(WdMacro + m)], -1.f, 1.f); };
     // ---- the engine: a HOLOS rack or a BDSM voice (a change of engine fades the old one out)
-    if (tr.engineNow != patch.engine) { if (tr.engineNow >= 0) { tr.fadeFrom = tr.engineNow; tr.engineFade = 512; } tr.engineNow = patch.engine; }
+    if (tr.engineNow != p.engine) { if (tr.engineNow >= 0) { tr.fadeFrom = tr.engineNow; tr.engineFade = 512; } tr.engineNow = p.engine; }
     auto holos = [&](float *buf) -> bool {
       // the rack (a new one takes over at once, the old one faded out)
       if (p.rack != tr.rack) { if (tr.rack && p.rack) { tr.oldRack = tr.rack; tr.oldFade = 512; } else tr.oldRack = nullptr; tr.rack = p.rack; }
@@ -301,6 +321,9 @@ struct DrumaticAudio::Impl {
       ctx.rewind = seqRewind; ctx.hush = perf.gateOn && (perf.muted >> k & 1);
       if (tw.source >= 0 && tw.source != k && patch.row[size_t(tw.source)].hol.unit[HuSeq].kind == HkPattern) ctx.seqFrom = &patch.row[size_t(tw.source)].hol.unit[HuSeq];
       ctx.rows = sig.data(); ctx.self = k;
+      // a snapshot recalled: its SEQ memory goes back into the rack, once the rack of its structure is here
+      if (p.seqRestore != tr.seqApplied) { tr.seqApplied = p.seqRestore; tr.seqPending = p.seqHeld; }
+      if (tr.seqPending && holosSameStructure(tr.rack->built(), p.hol)) { ctx.restore = &p.seqMemory; tr.seqPending = false; }
       tr.rack->render(p.hol, ctx, buf, n);
       if (tr.oldRack && tr.oldFade > 0) {
         float old[512];
@@ -318,6 +341,7 @@ struct DrumaticAudio::Impl {
       ctx.frame = seqFrame; ctx.bpm = patch.bpm * perf.bpmFactor; ctx.swing = p.swing >= 0 ? p.swing : patch.swing; ctx.direction = p.direction;
       ctx.running = p.playing; ctx.trigger = p.bdTrigger; ctx.transpose = p.tune + perfTranspose; ctx.rewind = seqRewind;
       ctx.hush = perf.gateOn && (perf.muted >> k & 1);
+      ctx.complexity = p.feel.complexity / 1000.f; ctx.ratchet = p.feel.ratchets ? p.feel.ratchet / 1000.f : 0.f;
       for (int m = 0; m < BdsmMacros; ++m) ctx.macro[size_t(m)] = macroNow(m);
       float mono[512];
       if (tw.source >= 0 && tw.source != k) {   // SHUFFLE: the source's generators, on this row's voice
@@ -334,6 +358,7 @@ struct DrumaticAudio::Impl {
       ctx.frame = seqFrame; ctx.bpm = patch.bpm * perf.bpmFactor; ctx.swing = p.swing >= 0 ? p.swing : patch.swing; ctx.direction = p.direction;
       ctx.running = p.playing; ctx.trigger = p.bdTrigger; ctx.transpose = p.tune + perfTranspose; ctx.rewind = seqRewind;
       ctx.hush = perf.gateOn && (perf.muted >> k & 1);
+      ctx.complexity = p.feel.complexity / 1000.f; ctx.noRatchets = !p.feel.ratchets;
       for (int m = 0; m < GleetchMacros; ++m) ctx.macro[size_t(m)] = macroNow(m);
       float mono[512];
       if (tw.source >= 0 && tw.source != k) {   // SHUFFLE: the source's loop and glitches, on this row's voice
@@ -345,13 +370,54 @@ struct DrumaticAudio::Impl {
       for (int f = 0; f < n; ++f) buf[f * 2] = buf[f * 2 + 1] = mono[f];
       return true;
     };
-    auto engine = [&](int e, float *buf) { return e == DeBdsm ? bdsm(buf) : e == DeGleetch ? gleetch(buf) : holos(buf); };
+    auto neural = [&](float *buf, bool sends) {
+      if (!p.ne.seed) return false;
+      NeuralCtx ctx;
+      ctx.frame = seqFrame; ctx.bpm = patch.bpm * perf.bpmFactor; ctx.clock = p.clock; ctx.swing = p.swing >= 0 ? p.swing : patch.swing;
+      ctx.running = p.playing; ctx.trigger = p.bdTrigger; ctx.triggerNeuron = p.neTrigger; ctx.transpose = p.tune + perfTranspose;
+      ctx.root = patch.root; ctx.scale = patch.scale; ctx.rewind = seqRewind;
+      ctx.hush = perf.gateOn && (perf.muted >> k & 1);
+      ctx.complexity = p.feel.complexity / 1000.f; ctx.noRatchets = !p.feel.ratchets;
+      for (int m = 0; m < NeuralMacros; ++m) ctx.macro[size_t(m)] = macroNow(m);
+      float scratch[1024];float *send = sends ? tr.neSend : scratch;
+      if (tw.source >= 0 && tw.source != k && patch.row[size_t(tw.source)].engine == DeNeural && patch.row[size_t(tw.source)].ne.seed) {
+        // SHUFFLE: the source's network and counts, on this row's voices
+        NeuralPatch b = p.ne;const auto &from = patch.row[size_t(tw.source)].ne;
+        b.to = from.to; b.n = from.n; b.reset = from.reset; b.shift = from.shift;
+        tr.nev.render(b, ctx, buf, send, n);
+      } else tr.nev.render(p.ne, ctx, buf, send, n);
+      if (sends) tr.neSending = true;
+      return true;
+    };
+    auto byteme = [&](float *buf, bool sends) {
+      if (!p.bt.seed) return false;
+      ByteCtx ctx;
+      ctx.frame = seqFrame; ctx.bpm = patch.bpm * perf.bpmFactor; ctx.clock = p.clock; ctx.swing = p.swing >= 0 ? p.swing : patch.swing;
+      ctx.direction = p.direction; ctx.running = p.playing; ctx.trigger = p.bdTrigger; ctx.triggerPad = p.btPad;
+      ctx.transpose = p.tune + perfTranspose; ctx.rewind = seqRewind; ctx.hush = perf.gateOn && (perf.muted >> k & 1);
+      ctx.density = p.feel.density / 1000.f; ctx.complexity = p.feel.complexity / 1000.f;
+      ctx.noRatchets = !p.feel.ratchets; ctx.ratchet = p.feel.ratchets ? p.feel.ratchet / 1000.f : 0.f;
+      for (int m = 0; m < ByteMacros; ++m) ctx.macro[size_t(m)] = macroNow(m);
+      ctx.kit = p.btKit;
+      float scratchR[1024], scratchE[1024];float *rv = sends ? tr.btRev : scratchR, *ev = sends ? tr.btEcho : scratchE;
+      const auto &src = tw.source >= 0 && tw.source != k ? patch.row[size_t(tw.source)] : p;
+      if (&src != &p && src.engine == DeByteme && src.bt.seed) {   // SHUFFLE: the source's BITSTREAM, on this row's sounds and STATES
+        BytePatch b = p.bt;
+        b.seed = src.bt.seed; b.step = src.bt.step; b.chain = src.bt.chain;
+        for (int q = YpGen; q < ByteParams; ++q) if (q != YpSource) b.v[size_t(q)] = src.bt.v[size_t(q)];
+        tr.btv.render(b, ctx, buf, rv, ev, n);
+      } else tr.btv.render(p.bt, ctx, buf, rv, ev, n);
+      if (sends) tr.btSending = true;
+      return true;
+    };
+    auto engine = [&](int e, float *buf, bool live) { return e == DeBdsm ? bdsm(buf) : e == DeGleetch ? gleetch(buf) : e == DeNeural ? neural(buf, live) : e == DeByteme ? byteme(buf, live) : holos(buf); };
     float buf[512];
-    bool sounding = engine(patch.engine, buf);
+    tr.neSending = false; tr.btSending = false;
+    bool sounding = engine(p.engine, buf, true);
     if (!sounding) std::fill(buf, buf + n * 2, 0.f);
     if (tr.engineFade > 0) {
       float old[512];
-      if (engine(tr.fadeFrom, old)) {
+      if (engine(tr.fadeFrom, old, false)) {
         for (int f = 0; f < n; ++f) {
           const float g = std::max(0.f, float(tr.engineFade - f) / 512.f);
           buf[f * 2] = buf[f * 2] * (1 - g) + old[f * 2] * g; buf[f * 2 + 1] = buf[f * 2 + 1] * (1 - g) + old[f * 2 + 1] * g;
@@ -367,7 +433,7 @@ struct DrumaticAudio::Impl {
         out[f * 2] = mid + sd; out[f * 2 + 1] = mid - sd;
       }
     }
-    const HolosRowSignal *now = patch.engine == DeBdsm ? &tr.bdv.sig : patch.engine == DeGleetch ? &tr.glv.sig : tr.rack ? &tr.rack->signal() : nullptr;
+    const HolosRowSignal *now = p.engine == DeBdsm ? &tr.bdv.sig : p.engine == DeGleetch ? &tr.glv.sig : p.engine == DeNeural ? &tr.nev.sig : p.engine == DeByteme ? &tr.btv.sig : tr.rack ? &tr.rack->signal() : nullptr;
     if (now) {
       const auto &s = *now;
       sigNext[size_t(k)] = s;
@@ -389,6 +455,21 @@ struct DrumaticAudio::Impl {
       if (!std::isfinite(out[f * 2]) || !std::isfinite(out[f * 2 + 1])) { out[f * 2] = out[f * 2 + 1] = 0; tr.filter.clear(); }
       peak = std::max(peak, std::max(std::fabs(out[f * 2]), std::fabs(out[f * 2 + 1])));
     }
+    // NEURAL's voices' own DELAY sends, after the row's LEVEL and PAN, as Axon's (post fader)
+    if (tr.neSending) {
+      for (int f = 0; f < n; ++f) {
+        const float q = float(f + 1) / float(n), lv1 = l0 + (level - l0) * q, pn = p0 + (p1 - p0) * q;
+        const float a = (pn + 1) * float(Pi) / 4, bl = std::min(1.f, std::cos(a) * 1.4142f), br = std::min(1.f, std::sin(a) * 1.4142f);
+        tr.neSend[f * 2] *= lv1 * bl; tr.neSend[f * 2 + 1] *= lv1 * br;
+      }
+    }
+    if (tr.btSending) {   // BYTEME's RELIC FX sends, the same (post fader)
+      for (int f = 0; f < n; ++f) {
+        const float q = float(f + 1) / float(n), lv1 = l0 + (level - l0) * q, pn = p0 + (p1 - p0) * q;
+        const float a = (pn + 1) * float(Pi) / 4, bl = std::min(1.f, std::cos(a) * 1.4142f), br = std::min(1.f, std::sin(a) * 1.4142f);
+        tr.btRev[f * 2] *= lv1 * bl; tr.btRev[f * 2 + 1] *= lv1 * br; tr.btEcho[f * 2] *= lv1 * bl; tr.btEcho[f * 2 + 1] *= lv1 * br;
+      }
+    }
     tr.level = level; tr.panNow = p1;
     tr.meter = std::max(peak, tr.meter * .9f);
   }
@@ -397,18 +478,27 @@ struct DrumaticAudio::Impl {
     if (!reportMutex.try_lock()) return;
     for (int k = 0; k < DrumaticRows; ++k) {
       auto &tr = r[size_t(k)];
-      if (patch.engine == DeBdsm) {   // the plates read a BDSM loop as a pattern
+      const int engine = patch.row[size_t(k)].engine;
+      if (engine == DeNeural) {   // the plates draw the network themselves (its fires and counts)
+        HolosView v{};v.env = 0;for (float x : tr.nev.view.env) v.env = std::max(v.env, x);v.serial = 1;
+        report.view[size_t(k)] = v;
+      } else if (engine == DeBdsm) {   // the plates read a BDSM loop as a pattern
         HolosView v{};const auto &b = tr.bdv.view;
         v.drumLength = std::min(b.length, HolosPatternMax); v.drumStep = b.step; v.env = b.volume; v.serial = 1;
         for (int i = 0; i < v.drumLength; ++i) v.drum[size_t(i)] = b.steps[size_t(i)];
         report.view[size_t(k)] = v;
-      } else if (patch.engine == DeGleetch) {   // and a GLEETCH loop: accents tall, rolls and ghosts in between
+      } else if (engine == DeGleetch) {   // and a GLEETCH loop: accents tall, rolls and ghosts in between
         HolosView v{};const auto &b = tr.glv.view;
         v.drumLength = std::min(b.length, HolosPatternMax); v.drumStep = b.step; v.env = b.amp; v.serial = 1;
         for (int i = 0; i < v.drumLength; ++i) { const int st = b.steps[size_t(i)]; v.drum[size_t(i)] = int8_t(st == GkAccent || st == GkRoll ? 2 : st ? 1 : 0); }
         report.view[size_t(k)] = v;
+      } else if (engine == DeByteme) {   // and BITSTREAM's pass: accents tall
+        HolosView v{};const auto &b = tr.btv.view;
+        v.drumLength = std::min(b.length, HolosPatternMax); v.drumStep = b.step; v.env = tr.btv.sig.env; v.serial = 1;
+        for (int i = 0; i < v.drumLength; ++i) { const int st = b.steps[size_t(i)]; v.drum[size_t(i)] = int8_t(st < 0 ? 0 : st >= 8 ? 2 : 1); }
+        report.view[size_t(k)] = v;
       } else report.view[size_t(k)] = tr.rack ? tr.rack->view() : HolosView{};
-      report.bd[size_t(k)] = tr.bdv.view; report.gl[size_t(k)] = tr.glv.view;
+      report.bd[size_t(k)] = tr.bdv.view; report.gl[size_t(k)] = tr.glv.view; report.ne[size_t(k)] = tr.nev.view; report.bt[size_t(k)] = tr.btv.view;
       report.meter[size_t(k)] = tr.meter; report.hit[size_t(k)] = tr.hit; report.lfo[size_t(k)] = tr.lfoNow;
     }
     report.beat = running ? frame / (60.0 / std::max(1.f, patch.bpm) * Rate) : 0;
@@ -442,7 +532,7 @@ struct DrumaticAudio::Impl {
           const auto &p = patch.row[size_t(k)];
           if (!p.playing) continue;
           playing |= 1u << k;
-          if (patch.engine == DeBdsm ? bdsmRecipeRole(p.bd.recipe) == DrumKick : patch.engine == DeGleetch ? gleetchRecipeRole(p.gl.recipe) == DrumKick : p.hol.unit[HuVoice].kind == HkKick) kicks |= 1u << k;
+          if (p.role == DrumKick) kicks |= 1u << k;
         }
         drumaticDrawGate(q.gateSeed, playing, kicks, q.gate);
       }
@@ -471,9 +561,8 @@ struct DrumaticAudio::Impl {
         const auto &p = patch.row[size_t(k)];
         if (!p.playing) continue;
         rows.playing |= 1u << k;
-        if (patch.engine == DeBdsm) { rows.sources |= 1u << k; if (bdsmRecipeRole(p.bd.recipe) == DrumKick) rows.kicks |= 1u << k; }
-        else if (patch.engine == DeGleetch) { rows.sources |= 1u << k; if (gleetchRecipeRole(p.gl.recipe) == DrumKick) rows.kicks |= 1u << k; }
-        else { if (p.hol.unit[HuSeq].kind == HkPattern) rows.sources |= 1u << k; if (p.hol.unit[HuVoice].kind == HkKick) rows.kicks |= 1u << k; }
+        if (p.engine != DeHolos || p.hol.unit[HuSeq].kind == HkPattern) rows.sources |= 1u << k;
+        if (p.role == DrumKick) rows.kicks |= 1u << k;
       }
       drumaticShufflePiece(q.seed, piece, q.steps, rows, q.now);
       q.warped = q.now.warp == DwStutter || q.now.warp == DwRepeat;
@@ -520,8 +609,49 @@ struct DrumaticAudio::Impl {
         }
         tr.sendD = d1; tr.sendR = r1;
       }
+      for (int k = 0; k < DrumaticRows; ++k) {   // NEURAL's voices' own sends (silent while the row is out of the mix)
+        auto &tr = r[size_t(k)];
+        if (!tr.neSending || !patch.row[size_t(k)].audible) continue;
+        for (int f = 0; f < n * 2; ++f) delayBus[at * 2 + f] += tr.neSend[f];
+      }
+      relicRows(dst, at, n);
     }
     publish();
+  }
+  // The RELIC FX bus: every BYTEME row's sends summed, Relic's reverb branch and XEcho once, the return shared back
+  // among the rows by how much each sent (so LIFEBLOOD and the stems hear it in the row's lane). Its REVERB and ECHO
+  // (the space's feedback and damping, XEcho's feedback) follow the loudest STATE playing: the STATES sequence the room.
+  void relicRows(float (*dst)[512], int at, int n) {
+    float total = 0, reverb = 0, echo = 0;bool any = false;
+    float energy[DrumaticRows]{};
+    for (int k = 0; k < DrumaticRows; ++k) {
+      auto &tr = r[size_t(k)];
+      if (!tr.btSending || !patch.row[size_t(k)].audible) continue;
+      if (!any) { std::fill(relicRev, relicRev + n * 2, 0.f); std::fill(relicEcho, relicEcho + n * 2, 0.f); any = true; }
+      float e = 0;
+      for (int f = 0; f < n * 2; ++f) { relicRev[f] += tr.btRev[f]; relicEcho[f] += tr.btEcho[f]; e += tr.btRev[f] * tr.btRev[f] + tr.btEcho[f] * tr.btEcho[f]; }
+      energy[k] = e; total += e;
+      if (patch.row[size_t(k)].playing) { reverb = std::max(reverb, tr.btv.cur[SpReverb]); echo = std::max(echo, tr.btv.cur[SpEcho]); }
+    }
+    if (!any) { if (relic.quiet()) return; std::fill(relicRev, relicRev + n * 2, 0.f); std::fill(relicEcho, relicEcho + n * 2, 0.f); }
+    else { relicReverb += (reverb - relicReverb) * .05f; relicEchoAmt += (echo - relicEchoAmt) * .05f; }
+    std::fill(relicOut, relicOut + n * 2, 0.f);
+    relic.render(relicRev, relicEcho, relicOut, n, relicReverb, relicEchoAmt);
+    float shares = 0;
+    for (int k = 0; k < DrumaticRows; ++k) {   // each row's share: what it sent, smoothed (the tail stays with who made it)
+      auto &tr = r[size_t(k)];
+      const float target = total > 1e-12f ? energy[k] / total : tr.btShare;
+      tr.btShare += (target - tr.btShare) * (total > 1e-12f ? .02f : 0.f);
+      if (patch.row[size_t(k)].engine != DeByteme && !tr.btSending) tr.btShare *= .98f;
+      shares += tr.btShare;
+    }
+    if (shares <= 1e-6f) return;
+    for (int k = 0; k < DrumaticRows; ++k) {
+      const float g = r[size_t(k)].btShare / shares;
+      if (g <= 1e-4f) continue;
+      float *o = dst[k] + at * 2;
+      for (int f = 0; f < n * 2; ++f) o[f] += relicOut[f] * g;
+    }
   }
   void keepStems(const float (*src)[512], int frames) {
     auto *rec = recorder.load(std::memory_order_acquire);
@@ -549,27 +679,43 @@ void DrumaticAudio::submit(const DrumaticState &st, const std::array<std::shared
     d.tune = s.tune; d.level = s.value[GLevel]; d.pan = s.pan; d.width = s.width; d.delay = s.delay; d.reverb = s.reverb;
     d.filter = s.filter; d.cutoff = s.cutoff; d.resonance = s.resonance;
     d.lfo = s.lfo; d.mod = s.mod; d.lfoOff = s.lfoOff; d.lfoDiv = s.lfoDiv;
-    d.playing = s.playing && (st.engine != DeHolos || racks[size_t(k)]); d.audible = st.audible(k);
-    d.listens = st.engine == DeHolos ? drumaticListensTo(s) : 0;
-    d.bd = s.bd; d.bdTrigger = s.bdTrigger; d.gl = s.gl;
+    d.engine = s.engine; d.role = drumaticRowRole(s);
+    d.playing = s.playing && st.shown(k) && (s.engine != DeHolos || racks[size_t(k)]); d.audible = st.audible(k);
+    d.seqMemory = s.seqMemory; d.seqHeld = s.seqHeld; d.seqRestore = s.seqRestore; d.feel = s.feel;
+    d.listens = drumaticListensTo(s);
+    d.bd = s.bd; d.bdTrigger = s.bdTrigger; d.gl = s.gl; d.ne = s.ne; d.neTrigger = st.neNeuron[size_t(k)];
+    d.bt = s.bt; d.btPad = st.btPad[size_t(k)];
+    if (s.engine == DeByteme && s.bt.seed) {   // its twelve sounds: the kit made for its code (the last one meanwhile)
+      auto kit = m.kits.kit(k, s.bt);
+      if (kit != m.btKits[size_t(k)]) { if (m.btKits[size_t(k)]) m.retiredKits.push_back({m.btKits[size_t(k)], now, serial}); m.btKits[size_t(k)] = kit; }
+    }
+    d.btKit = m.btKits[size_t(k)].get();
     d.clock = drumaticClockRatio(s.clock); d.direction = s.direction; d.swing = s.swing < 0 ? -1.f : s.swing / 100.f;
     if (m.racks[size_t(k)] != racks[size_t(k)]) { if (m.racks[size_t(k)]) m.retired.push_back({m.racks[size_t(k)], now, serial}); m.racks[size_t(k)] = racks[size_t(k)]; }
   }
-  p.engine = st.engine;
   p.shuffle = st.perf && st.pad[DpX]; p.wobble = st.perf && st.pad[DpA]; p.shuffleSeed = st.shuffleSeed; p.wobbleSeed = st.wobbleSeed;
   p.gate = st.perf && st.pad[DpY]; p.freeze = st.perf && st.pad[DpB]; p.gateSeed = st.gateSeed; p.freezeSeed = st.freezeSeed;
   p.root = st.root; p.scale = st.scale; p.bpm = float(st.tempo); p.swing = st.swing / 100.f; p.fx = st.fx;
   { std::lock_guard<std::mutex> lock(m.pendingMutex); m.pending = p; m.fresh = true; }
   const auto adopted = m.adopted.load(std::memory_order_acquire);
   while (!m.retired.empty() && m.retired.front().serial <= adopted && now - m.retired.front().at > std::chrono::seconds(1)) m.retired.pop_front();
+  while (!m.retiredKits.empty() && m.retiredKits.front().serial <= adopted && now - m.retiredKits.front().at > std::chrono::seconds(1)) m.retiredKits.pop_front();
 }
 
 void DrumaticAudio::report(DrumaticState &st) {
   auto &m = *impl;
   std::lock_guard<std::mutex> lock(m.reportMutex);
-  st.view = m.report.view; st.lfoNow = m.report.lfo; st.meter = m.report.meter; st.hit = m.report.hit; st.beat = m.report.beat; st.bdView = m.report.bd; st.glView = m.report.gl;
+  st.view = m.report.view; st.lfoNow = m.report.lfo; st.meter = m.report.meter; st.hit = m.report.hit; st.beat = m.report.beat; st.bdView = m.report.bd; st.glView = m.report.gl; st.neView = m.report.ne; st.btView = m.report.bt;
   st.perfSource = m.report.source; st.perfTwisted = m.report.twisted; st.perfWobbling = m.report.wobbling; st.perfWarp = m.report.warp;
   st.perfGated = m.report.gated; st.perfFrozen = m.report.frozen;
+  for (int k = 0; k < DrumaticRows; ++k) {
+    const auto &row = st.row[size_t(k)];
+    if (row.engine == DeByteme && row.bt.seed && m.kits.kit(k, row.bt) != m.btKits[size_t(k)]) ++st.revision;   // a kit is ready: send it
+    if (m.btKits[size_t(k)] != m.thumbKits[size_t(k)]) {
+      m.thumbKits[size_t(k)] = m.btKits[size_t(k)];
+      if (m.thumbKits[size_t(k)]) byteThumbs(*m.thumbKits[size_t(k)], st.btThumbs[size_t(k)]); else st.btThumbs[size_t(k)] = ByteThumbs{};
+    }
+  }
 }
 
 void DrumaticAudio::render(float *out, int frames) {
@@ -613,7 +759,7 @@ void DrumaticAudio::render(float *out, int frames) {
       bool running = false;
       for (const auto &row : m.patch.row) running |= row.playing;
       const float *stems[StudioStemSlots]{};
-      if (rec->armed()) for (int k = 0; k < DrumaticRows; ++k) if (m.patch.row[size_t(k)].rack || m.patch.engine != DeHolos) stems[k] = m.stem[k];
+      if (rec->armed()) for (int k = 0; k < DrumaticRows; ++k) if (m.patch.row[size_t(k)].rack || m.patch.row[size_t(k)].engine != DeHolos) stems[k] = m.stem[k];
       rec->block(o, n, stems, running);
     }
   }

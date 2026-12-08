@@ -7,6 +7,7 @@
 // gathered over the whole set, no sound of it copied. One recipe keeps Bref's own kick generator (Ephemere's engine
 // is Bref's grown up, and plays it).
 #include "gleetch.hpp"
+#include "rhythm_distance.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -499,11 +500,20 @@ void gleetchDraw(GleetchPatch &p, uint32_t seed, int recipe) {
   o.seed = next(s) | 1;
   p = o;
 }
-void gleetchDrawRhythm(GleetchPatch &p, uint32_t seed) {
+void gleetchApplyFeel(GleetchPatch &p, const HolosFeel &f) {
+  const int len = gleetchLength(p);
+  p.v[GpPulses] = int16_t(std::clamp(int(std::lround(f.density / 1000.f * len)), 1, len));
+  p.v[GpAccents] = int16_t(std::min(p.v[GpAccents], p.v[GpPulses]));
+  p.v[GpRatchet] = int16_t(f.ratchets ? std::clamp<int>(f.ratchet, 0, GleetchKnob) : 0);
+  p.v[GpGhost] = int16_t(std::min<int>(p.v[GpGhost], f.complexity / 2));   // (ghosts are notes too: never past half the COMPLEXITY)
+}
+void gleetchDrawRhythm(GleetchPatch &p, uint32_t seed, const HolosFeel *feel) {
   uint32_t s = mix32(seed ? seed : 1) | 1;
   const GleetchHits before = gleetchHits(p);
   // the lengths that meet the bar mostly (8, 16, 12 on a triplet clock); now and then any
-  for (int tries = 0; tries < 48; ++tries) {
+  // drawn until at least half the hits move (the most different of the tries otherwise): never a near copy
+  GleetchPatch best = p;float bestD = -1;
+  for (int tries = 0; tries < 64; ++tries) {
     GleetchPatch q = p;
     q.seed = next(s) | 1;
     const bool triplet = q.v[GpClock] == 3 || q.v[GpClock] == 5;
@@ -515,16 +525,24 @@ void gleetchDrawRhythm(GleetchPatch &p, uint32_t seed) {
     q.v[GpSteps] = int16_t(stepsIndex(len));
     // the density keeps the row's character, moved: one to three pulses either way, never none
     const float was = std::min(int(p.v[GpPulses]), gleetchLength(p)) / float(gleetchLength(p));
-    const int pulses = std::clamp(int(std::lround(was * len)) + int(next(s) % 5u) - 2, 1, len - (len > 3 ? 1 : 0));
+    // (a loop of every step, or of nearly none, only sounds new with many more or fewer: past the first tries, up to half)
+    const int spread = tries >= 24 ? std::max(2, len / 2) : uni(s) < .3f ? 4 : 2;
+    const int pulses = std::clamp(int(std::lround(was * len)) + int(next(s) % uint32_t(2 * spread + 1)) - spread, 1, len - (len > 3 ? 1 : 0));
     q.v[GpPulses] = int16_t(pulses);
+    if (feel) {   // the row's DENSITY: its share of the steps (one pulse either way, past the first tries, for a new figure)
+      HolosFeel g = *feel;gleetchApplyFeel(q, g);
+      if (tries >= 16) q.v[GpPulses] = int16_t(std::clamp(int(q.v[GpPulses]) + int(next(s) % 3u) - 1, 1, len));
+    }
     q.v[GpRotate] = int16_t(uni(s) < .5f ? 0 : next(s) % uint32_t(len));
-    q.v[GpAccents] = int16_t(std::clamp(int(p.v[GpAccents]) + int(next(s) % 3u) - 1, 0, pulses));
+    q.v[GpAccents] = int16_t(std::clamp(int(p.v[GpAccents]) + int(next(s) % 3u) - 1, 0, int(q.v[GpPulses])));
     const GleetchHits now = gleetchHits(q);
     if (!now.hits || now == before) continue;
-    p = q;
-    return;
+    RhythmCount c;rhythmCount(c, before.hits, before.length, now.hits, now.length);
+    const float d = rhythmDistance(c);
+    if (d >= RhythmNew) { p = q; return; }
+    if (d > bestD) { bestD = d; best = q; }
   }
-  p.seed = next(s) | 1;
+  if (bestD >= 0) p = best; else p.seed = next(s) | 1;
 }
 void gleetchVary(GleetchPatch &p, uint32_t seed, float amount) {
   uint32_t s = mix32(seed ? seed : 1) | 1;

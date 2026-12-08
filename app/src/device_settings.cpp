@@ -19,17 +19,20 @@ namespace {
 uint32_t checksum(const uint8_t*b,int count){uint32_t c=~0u;for(int n=0;n<count;n++){c^=b[n];for(int j=0;j<8;j++)c=(c>>1)^(0xedb88320u&-(c&1));}return ~c;}
 std::bitset<128> mask(){std::bitset<128> m;for(auto type:globalInsertTypes())m.set(int(type));return m;}
 }
-// AMDV3: brightness, then the disabled-insert bits (16 bytes); AMDV1/AMDV2 stored 4/8 bytes.
+// AMDV4: brightness, the disabled-insert bits (16 bytes), SCREEN OFF and POWER OFF minutes.
+// AMDV1/AMDV2/AMDV3 stored 4/8/16 insert bytes and no minutes (they load with the defaults).
 bool ensureFolder(const std::string&dir){
  if(dir.empty())return true;std::error_code ec;
  if(std::filesystem::is_directory(dir,ec))return true;
  std::filesystem::create_directories(dir,ec);
  return std::filesystem::is_directory(dir,ec);
 }
+static bool idleValid(const DeviceSettings&s){return s.screenMinutes>=ScreenOffMin&&s.screenMinutes<=ScreenOffMax&&s.powerMinutes>=PowerOffMin&&s.powerMinutes<=PowerOffMax&&s.powerMinutes>=s.screenMinutes;}
 bool saveDeviceSettings(const DeviceSettings&s,const std::string&path,std::string&error){
- if(s.brightness>100||(s.disabledInserts&~mask()).any()){error="INVALID DEVICE SETTINGS";return false;}
- std::array<uint8_t,26>b{{'A','M','D','V',3,s.brightness}};for(int n=0;n<128;n++)if(s.disabledInserts[n])b[6+n/8]|=uint8_t(1<<(n%8));
- auto crc=checksum(b.data(),22);for(int n=0;n<4;n++)b[22+n]=(crc>>(8*n))&255;
+ if(s.brightness>100||(s.disabledInserts&~mask()).any()||!idleValid(s)){error="INVALID DEVICE SETTINGS";return false;}
+ std::array<uint8_t,28>b{{'A','M','D','V',4,s.brightness}};for(int n=0;n<128;n++)if(s.disabledInserts[n])b[6+n/8]|=uint8_t(1<<(n%8));
+ b[22]=s.screenMinutes;b[23]=s.powerMinutes;
+ auto crc=checksum(b.data(),24);for(int n=0;n<4;n++)b[24+n]=(crc>>(8*n))&255;
  auto dir=std::filesystem::path(path).parent_path();if(!ensureFolder(dir.string())){error="CANNOT CREATE DEVICE SETTINGS";return false;}
  auto tmp=path+".tmp";FILE*f=fopen(tmp.c_str(),"wb");if(!f){error="CANNOT OPEN DEVICE SETTINGS";return false;}
  bool ok=fwrite(b.data(),1,b.size(),f)==b.size()&&fflush(f)==0&&fsync(fileno(f))==0;if(fclose(f))ok=false;if(ok)ok=rename(tmp.c_str(),path.c_str())==0;
@@ -38,12 +41,13 @@ bool saveDeviceSettings(const DeviceSettings&s,const std::string&path,std::strin
 }
 bool loadDeviceSettings(DeviceSettings&out,const std::string&path,std::string&error){
  FILE*f=fopen(path.c_str(),"rb");if(!f){error="CANNOT OPEN DEVICE SETTINGS";return false;}
- std::array<uint8_t,26>b{};size_t length=fread(b.data(),1,b.size(),f);bool ok=fgetc(f)==EOF;fclose(f);
- int bytes=b[4]==1?4:b[4]==2?8:16, payload=6+bytes;
+ std::array<uint8_t,28>b{};size_t length=fread(b.data(),1,b.size(),f);bool ok=fgetc(f)==EOF;fclose(f);
+ int bytes=b[4]==1?4:b[4]==2?8:16, payload=6+bytes+(b[4]>=4?2:0);
  uint32_t stored=0;for(int n=0;n<4;n++)stored|=uint32_t(b[payload+n])<<(8*n);
  DeviceSettings s;s.brightness=b[5];for(int n=0;n<bytes*8;n++)if(b[6+n/8]>>(n%8)&1)s.disabledInserts.set(n);
+ if(b[4]>=4){s.screenMinutes=b[22];s.powerMinutes=b[23];}
  std::bitset<128> retired;for(auto t:{FxType::Diode,FxType::Rat,FxType::Lowpass,FxType::Highpass})retired.set(int(t));
- if(!ok||length!=size_t(payload+4)||b[0]!='A'||b[1]!='M'||b[2]!='D'||b[3]!='V'||b[4]<1||b[4]>3||stored!=checksum(b.data(),payload)||s.brightness>100||(s.disabledInserts&~(mask()|retired)).any()){error="INVALID DEVICE SETTINGS";return false;}
+ if(!ok||length!=size_t(payload+4)||b[0]!='A'||b[1]!='M'||b[2]!='D'||b[3]!='V'||b[4]<1||b[4]>4||stored!=checksum(b.data(),payload)||s.brightness>100||!idleValid(s)||(s.disabledInserts&~(mask()|retired)).any()){error="INVALID DEVICE SETTINGS";return false;}
  s.disabledInserts&=mask();
  out=s;return true;
 }
@@ -51,9 +55,11 @@ bool loadDeviceSettings(DeviceSettings&out,const std::string&path,std::string&er
 // AMBT1, then one key=value per line. Unknown keys are ignored, so later builds can add some.
 bool saveBluetoothSettings(const BluetoothSettings&s,const std::string&path,std::string&error){
  if(!s.remembered.empty()&&(s.remembered.size()!=17||s.remembered.find_first_of(" \n=")!=std::string::npos)){error="INVALID BLUETOOTH SETTINGS";return false;}
+ if(!s.speaker.empty()&&(s.speaker.size()!=17||s.speaker.find_first_of(" \n=")!=std::string::npos)){error="INVALID BLUETOOTH SETTINGS";return false;}
  std::ostringstream o;
  o<<"AMBT1\nenabled="<<s.enabled<<"\nclock="<<s.clockOut<<"\nnotes="<<s.notesOut<<"\nfollow="<<s.followClock<<"\n";
  if(!s.remembered.empty())o<<"remember="<<s.remembered<<" "<<int(s.rememberedType)<<"\n";
+ if(!s.speaker.empty())o<<"speaker="<<s.speaker<<"\n";
  auto text=o.str();
  auto dir=std::filesystem::path(path).parent_path();if(!ensureFolder(dir.string())){error="CANNOT CREATE BLUETOOTH SETTINGS";return false;}
  auto tmp=path+".tmp";FILE*f=fopen(tmp.c_str(),"wb");if(!f){error="CANNOT OPEN BLUETOOTH SETTINGS";return false;}
@@ -72,6 +78,7 @@ bool loadBluetoothSettings(BluetoothSettings&out,const std::string&path,std::str
   else if(key=="clock")s.clockOut=value=="1";
   else if(key=="notes")s.notesOut=value=="1";
   else if(key=="follow")s.followClock=value=="1";
+  else if(key=="speaker"){if(value.size()==17)s.speaker=value;}
   else if(key=="remember"){
    auto space=value.find(' ');auto address=value.substr(0,space);
    int type=space==std::string::npos?1:std::atoi(value.c_str()+space+1);

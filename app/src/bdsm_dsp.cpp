@@ -40,28 +40,62 @@ void BdsmVoice::render(const BdsmPatch &p, const BdsmCtx &c, float *out, int n) 
   const float skips = kv[BpSkips];
   const int len = bdsmLoopLength(p), direction = std::clamp(c.direction, 0, 18);
 
-  // ---- the clock: this render's steps (frame offset, step number)
-  struct Ev { int at; long long step; };
-  Ev ev[16];int evN = 0;
+  // ---- the clock: this render's steps (frame offset, the generators' values, whether it triggers). COMPLEXITY's turns
+  // (rhythm_feel.hpp) and the RATCHETS (DRUMATIC's FEEL) come in here; a ratchet's repeats and a rush's later half wait
+  // in `pending`.
+  struct Ev { int at;float sk, md;bool repeat, led; };
+  Ev ev[32];int evN = 0;
   const bool clocked = c.running && c.frame >= 0;
+  if (direction != walkDirection || !clocked) { amalthea_walk_start(&walk, p.seed ^ 0x51ed27u); walkDirection = direction; }
+  auto values = [&](long long step, int slot, float &sk, float &md) {
+    if (len) bdsmStepValues(p, slot, sk, md);
+    else {   // OFF: the generators run free
+      const uint32_t h = mix32(p.seed ^ uint32_t(step) * 0x9e3779b1u ^ uint32_t(step >> 32) * 0x7feb352du ^ 0xa5a5a5a5u);
+      sk = float(h >> 8) * (1.f / 16777216.f); md = float(mix32(h ^ 0x27d4eb2fu) >> 8) * (1.f / 16777216.f);
+    }
+  };
   if (clocked) {
     const double p0 = c.frame, p1 = p0 + n;
     const double stepLen = 60.0 / std::max(1.f, c.bpm) / 4.0 * Sr / bdsmTempoRatio(p.v[BpTempo]);
     const float ratio = bdsmTempoRatio(p.v[BpTempo]);
     const double swing = (ratio == 1 || ratio == .5f) ? clampf(c.swing, 0, .9f) * .5 * stepLen : 0;
-    if (c.rewind) lastStep = -(1LL << 62);
+    if (c.rewind) { lastStep = -(1LL << 62); pendingN = 0; }
     // (the step's length changed: a SHUFFLE's source, HALF, DOUBLE: the last step's number kept on the clock)
     if (lastStep > -(1LL << 61) && lastStepLen > 0 && stepLen != lastStepLen) lastStep = (long long)std::floor(double(lastStep) * lastStepLen / stepLen + 1e-6);
     lastStepLen = stepLen;
-    if (lastStep > -(1LL << 61) && double(lastStep) * stepLen > p1 + stepLen) lastStep = -(1LL << 62);   // (the transport went back)
-    for (long long st = (long long)std::floor((p0 - swing) / stepLen) - 1; double(st) * stepLen < p1 && evN < 16; ++st) {
+    if (lastStep > -(1LL << 61) && double(lastStep) * stepLen > p1 + stepLen) { lastStep = -(1LL << 62); pendingN = 0; }   // (the transport went back)
+    auto add = [&](double t, float sk, float md, bool repeat, bool led) {
+      if (t < p1) { if (evN < 32) ev[evN++] = {std::clamp(int(t - p0), 0, n - 1), sk, md, repeat, led}; }
+      else if (pendingN < 16) pending[pendingN++] = {t, sk, md, repeat, led};
+    };
+    for (int i = 0; i < pendingN;) {
+      if (pending[i].at < p1) { const auto q = pending[i]; pending[i] = pending[--pendingN]; if (q.at >= p0 - 1 && evN < 32) ev[evN++] = {std::clamp(int(q.at - p0), 0, n - 1), q.sk, q.md, q.repeat, q.led}; }
+      else ++i;
+    }
+    for (long long st = (long long)std::floor((p0 - swing) / stepLen) - 1; double(st) * stepLen < p1; ++st) {
       const double t = double(st) * stepLen + ((st & 1) ? swing : 0.0);
       if (t < p0 || t >= p1 || st <= lastStep) continue;
       lastStep = st;
-      ev[evN++] = {std::clamp(int(t - p0), 0, n - 1), st};
+      const int at = len ? (direction == 0 ? int(((st % len) + len) % len) : std::clamp(amalthea_walk_next(&walk, direction, len), 0, len - 1)) : 0;
+      if (len) view.step = at;
+      long long play[2];double later[2];
+      const int plays = turns.map(st, len, c.complexity, play, later);
+      if (!plays) { add(t, 0, modRaw, false, true); continue; }   // (a quiet step: the clock still ticks)
+      for (int k = 0; k < plays; ++k) {
+        const int slot = len ? (direction == 0 ? int(((play[k] % len) + len) % len) : int(((at + (play[k] - st)) % len + len) % len)) : 0;
+        float sk, md;values(play[k], slot, sk, md);
+        const double tk = t + later[k] * stepLen;
+        bool hit = sk >= skips;
+        bool fill = false;
+        if (c.complexity > 0) { hit = turns.flip(hit, c.complexity); fill = !k && turns.fill(st, len ? len : 16, len ? slot : int(((st % 16) + 16) % 16), c.complexity); }
+        // a step that does not trigger: sk below SKIPS (the CLOCK -> TRIGGER cable still triggers it)
+        add(tk, hit || fill ? 1.f : 0.f, md, false, true);
+        if (!(hit || fill || clockTrigger)) continue;
+        const int rat = turns.repeats(c.ratchet, fill);
+        for (int j = 1; j < rat; ++j) add(tk + double(j) * stepLen / rat, 1.f, md, true, false);
+      }
     }
-  } else lastStep = -(1LL << 62);
-  if (direction != walkDirection || !clocked) { amalthea_walk_start(&walk, p.seed ^ 0x51ed27u); walkDirection = direction; }
+  } else { lastStep = -(1LL << 62); pendingN = 0; }
   bool manual = false;
   if (!triggerSeen) { triggerSeen = true; seenTrigger = c.trigger; }
   else if (c.trigger != seenTrigger) { seenTrigger = c.trigger; manual = true; }
@@ -127,24 +161,15 @@ void BdsmVoice::render(const BdsmPatch &p, const BdsmCtx &c, float *out, int n) 
     }
     // ---- frame by frame
     for (int f = f0; f < f1; ++f) {
-      while (e < evN && ev[e].at == f) {   // a step of the clock
-        const long long st = ev[e++].step;
-        float sk, md;
-        if (len) {
-          const int slot = direction == 0 ? int(((st % len) + len) % len) : std::clamp(amalthea_walk_next(&walk, direction, len), 0, len - 1);
-          bdsmStepValues(p, slot, sk, md);
-          view.step = slot;
-        } else {   // OFF: the generators run free
-          const uint32_t h = mix32(p.seed ^ uint32_t(st) * 0x9e3779b1u ^ uint32_t(st >> 32) * 0x7feb352du ^ 0xa5a5a5a5u);
-          sk = float(h >> 8) * (1.f / 16777216.f); md = float(mix32(h ^ 0x27d4eb2fu) >> 8) * (1.f / 16777216.f);
-        }
-        const bool skipped = sk < skips;
-        if (!skipped) modRaw = md;   // a skip holds the last modulation
-        clockPulse = PulseLen; view.clockLed = 1;
-        if (!len) { history[size_t(historyAt)] = int8_t(skipped ? 0 : md * kv[BpModAmount] > .5f ? 2 : 1); historyMod[size_t(historyAt)] = md; historyAt = (historyAt + 1) % 16; }
-        if ((!skipped || clockTrigger) && !c.hush) {
+      while (e < evN && ev[e].at == f) {   // a step of the clock (or a ratchet's repeat)
+        const auto &E = ev[e++];
+        const bool skipped = E.sk < .5f;   // (decided on the clock: SKIPS, COMPLEXITY)
+        if (!skipped && !E.repeat) modRaw = E.md;   // a skip holds the last modulation
+        if (E.led) { clockPulse = PulseLen; view.clockLed = 1; }
+        if (!len && E.led) { history[size_t(historyAt)] = int8_t(skipped ? 0 : E.md * kv[BpModAmount] > .5f ? 2 : 1); historyMod[size_t(historyAt)] = E.md; historyAt = (historyAt + 1) % 16; }
+        if ((!skipped || (clockTrigger && E.led)) && !c.hush) {
           rising = true; trigPulse = PulseLen; view.trigLed = 1;
-          if (sig.hits < 16) { sig.at[size_t(sig.hits)] = c.frame + f; sig.velocity[size_t(sig.hits)] = 1; ++sig.hits; }
+          if (sig.hits < 16) { sig.at[size_t(sig.hits)] = c.frame + f; sig.velocity[size_t(sig.hits)] = E.repeat ? .8f : 1; ++sig.hits; }
         }
       }
       if (manual && f == 0) { rising = true; trigPulse = PulseLen; view.trigLed = 1; manual = false; }

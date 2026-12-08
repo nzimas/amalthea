@@ -11,7 +11,21 @@ static void check(bool b,const char *m){if(!b){fprintf(stderr,"FAIL: %s\n",m);ex
 int main(){
   Editor e;e.page=Page::Device;
   e.action(Action::Left);check(e.device.brightness==95,"brightness still answers left and right");
-  e.action(Action::Down);check(e.deviceItem==1,"down reaches BLUETOOTH");
+  e.action(Action::Down);check(e.deviceItem==1,"down reaches SCREEN OFF");
+  check(e.device.screenMinutes==5&&e.device.powerMinutes==30,"screen off after 5 minutes, power off after 30, by default");
+  e.action(Action::Left);check(e.device.screenMinutes==5,"5 minutes is the shortest SCREEN OFF");
+  for(int i=0;i<20;i++)e.action(Action::Right);check(e.device.screenMinutes==60,"60 the longest");
+  check(e.device.powerMinutes==60,"POWER OFF follows SCREEN OFF up: never before the screen goes dark");
+  e.action(Action::Down);check(e.deviceItem==2,"down reaches POWER OFF");
+  e.action(Action::Left);check(e.device.powerMinutes==60,"POWER OFF cannot go below SCREEN OFF");
+  e.action(Action::Up);for(int i=0;i<9;i++)e.action(Action::Left);check(e.device.screenMinutes==15&&e.device.powerMinutes==60,"lowering SCREEN OFF leaves POWER OFF");
+  e.action(Action::Down);for(int i=0;i<9;i++)e.action(Action::Left);check(e.device.powerMinutes==30,"30 minutes is the shortest POWER OFF");
+  {IdleWatch w;DeviceSettings d;d.screenMinutes=5;d.powerMinutes=30;w.touch(1000);
+   check(!w.screenDue(1000+5*60000-1,d)&&w.screenDue(1000+5*60000,d),"the screen goes dark 5 minutes after the last button");
+   w.dark=true;check(!w.screenDue(1000+6*60000,d)&&!w.powerDue(1000+29*60000,d)&&w.powerDue(1000+30*60000,d),"and the Brick powers off at 30");
+   check(w.touch(2000)&&!w.dark,"a button wakes the dark screen (and only wakes it)");check(!w.touch(2100),"the next one acts");
+   check(!w.powerDue(2000+29*60000,d),"every button starts the count again");}
+  e.action(Action::Down);check(e.deviceItem==3,"down reaches BLUETOOTH");
   e.action(Action::Left);check(e.device.brightness==95,"and leaves the brightness alone");
   e.action(Action::Enter);check(e.page==Page::Bluetooth&&e.bluetoothItem==0,"enter opens the BLUETOOTH page");
   check(!e.bluetooth.enabled,"Bluetooth starts off");
@@ -29,18 +43,24 @@ int main(){
   check(e.bluetoothCommand.serial==2&&!e.bluetoothCommand.connect&&e.bluetooth.remembered.empty(),"enter on a linked controller disconnects and forgets it");
   e.action(Action::Down);e.action(Action::Enter);
   check(e.bluetoothCommand.serial==3&&!e.bluetoothCommand.connect&&e.bluetoothCommand.address=="4A:00:00:00:00:01","a computer linked to the Brick can be dropped");
+  // a speaker: ENTER plays the stereo output there (type 0) and remembers it as THE speaker; again: not any more
+  e.bluetoothView.devices.push_back({"BOOMBOX","00:1A:7D:DA:71:13",0,false,false,false,true,false});
+  e.action(Action::Down);e.action(Action::Enter);
+  check(e.bluetoothCommand.serial==4&&e.bluetoothCommand.connect&&e.bluetoothCommand.type==0&&e.bluetooth.speaker=="00:1A:7D:DA:71:13"&&e.bluetooth.remembered.empty(),"enter on a speaker plays to it and remembers it");
+  e.bluetoothView.devices[2].connected=e.bluetoothView.devices[2].streaming=true;e.action(Action::Enter);
+  check(e.bluetoothCommand.serial==5&&!e.bluetoothCommand.connect&&e.bluetoothCommand.type==0&&e.bluetooth.speaker.empty(),"enter on the playing speaker lets it go");
   e.action(Action::Down);check(e.bluetoothItem==0,"the list wraps");
   e.bluetooth.enabled=false;e.action(Action::Up);check(e.bluetoothItem==BluetoothToggles-1,"switched off, only the switches are listed");
-  e.action(Action::Cancel);check(e.page==Page::Device&&e.deviceItem==1,"back returns to DEVICE SETTINGS");
+  e.action(Action::Cancel);check(e.page==Page::Device&&e.deviceItem==3,"back returns to DEVICE SETTINGS");
   // Leaving an appliance keeps the radio's settings and the commands already counted.
   e.bluetooth.enabled=true;e.externalBpm=128;auto kept=e.bluetooth;e.leaveAppliance();
-  check(e.bluetooth==kept&&e.bluetoothCommand.serial==3&&e.externalBpm==128,"settings survive leaving an appliance");
+  check(e.bluetooth==kept&&e.bluetoothCommand.serial==5&&e.externalBpm==128,"settings survive leaving an appliance");
   // An incoming clock's tempo leads the tracker without touching the session.
   Editor t;t.project.bpm=100;t.externalBpm=126;check(t.previewProject().bpm==126&&t.project.bpm==100,"the played tempo follows the clock; the session keeps its own");
   // The settings file.
   auto dir=std::filesystem::temp_directory_path()/"amalthea-bluetooth-test";std::filesystem::remove_all(dir);
   auto path=(dir/"bluetooth.amalthea").string();std::string error;
-  BluetoothSettings s;s.enabled=true;s.clockOut=false;s.followClock=false;s.remembered="C0:11:22:33:44:55";s.rememberedType=2;
+  BluetoothSettings s;s.enabled=true;s.clockOut=false;s.followClock=false;s.remembered="C0:11:22:33:44:55";s.rememberedType=2;s.speaker="00:1A:7D:DA:71:13";
   check(saveBluetoothSettings(s,path,error),"settings save");
   BluetoothSettings back;check(loadBluetoothSettings(back,path,error)&&back==s,"and read back");
   {std::ofstream f(path,std::ios::app);f<<"future=7\nremember=bad\n";}
@@ -54,8 +74,8 @@ int main(){
   for(int width:{640,1024})for(int view=0;view<5;view++){
     Editor v;v.bluetooth.enabled=view!=0;v.bluetoothView.power=view==1?BluetoothView::Starting:view==4?BluetoothView::Failed:BluetoothView::On;
     v.bluetoothView.failure="BLUETOOTH DID NOT START";
-    if(view>=2)v.bluetoothView.devices={{"BLE KEYS","C0:11:22:33:44:55",2,true,false,false},{"BLE PADS","D1:22:33:44:55:66",2,false,true,false},{"STUDIO MAC","4A:00:00:00:00:01",1,true,false,true},{"BLE KNOBS","E2:33:44:55:66:77",2,false,false,false}};
-    v.page=view==3?Page::Device:Page::Bluetooth;v.deviceItem=1;v.bluetoothItem=view==2?6:0;v.externalBpm=view==2?124:0;
+    if(view>=2)v.bluetoothView.devices={{"BLE KEYS","C0:11:22:33:44:55",2,true,false,false},{"BOOMBOX","00:1A:7D:DA:71:13",0,true,false,false,true,true},{"BLE PADS","D1:22:33:44:55:66",2,false,true,false},{"STUDIO MAC","4A:00:00:00:00:01",1,true,false,true},{"HEADPHONES","00:1B:66:00:00:01",0,false,false,false,true,false}};
+    v.page=view==3?Page::Device:Page::Bluetooth;v.deviceItem=3;v.bluetoothItem=view==2?6:0;v.externalBpm=view==2?124:0;
     Canvas c(width,width*3/4);drawUI(c,v,stats);
     for(auto pixel:c.pixels)check((pixel>>24)==255,"the BLUETOOTH screens render opaque");
     if(shots&&width==1024)writePPM(c,std::string(shots)+"/bluetooth-"+std::to_string(view)+".ppm");
@@ -65,7 +85,7 @@ int main(){
     Editor h;h.page=Page::Appliances;h.splash=false;
     h.action(Action::Patterns);check(h.page==Page::Device&&h.homeSettings&&h.deviceItem==0,"Bank on the home screen opens the settings");
     h.action(Action::Back);check(h.page==Page::Appliances&&!h.homeSettings,"Back returns home");
-    h.action(Action::Patterns);h.action(Action::Down);h.action(Action::Enter);check(h.page==Page::Bluetooth,"BLUETOOTH from there");
+    h.action(Action::Patterns);for(int i=0;i<3;i++)h.action(Action::Down);h.action(Action::Enter);check(h.page==Page::Bluetooth,"BLUETOOTH from there");
     h.action(Action::Back);check(h.page==Page::Device,"Back steps to DEVICE SETTINGS");
     h.action(Action::Back);check(h.page==Page::Appliances,"and then home");
     h.action(Action::Patterns);h.action(Action::Home);check(h.page==Page::Appliances&&!h.homeSettings,"Home returns home");
@@ -78,12 +98,12 @@ int main(){
   // FIND UPDATE: the fourth row; ENTER asks for a check (once at a time), a found build opens the dialog here.
   {
     Editor f;f.page=Page::Appliances;f.splash=false;f.action(Action::Patterns);
-    for(int i=0;i<3;i++)f.action(Action::Down);
-    check(f.deviceItem==3,"down three times reaches FIND UPDATE");
+    for(int i=0;i<5;i++)f.action(Action::Down);
+    check(f.deviceItem==5,"down five times reaches FIND UPDATE");
     f.action(Action::Enter);check(f.update.find==Editor::UpdateOffer::Looking&&f.update.finds==1,"ENTER looks for an update");
     f.action(Action::Enter);check(f.update.finds==1,"not twice at once");
     f.action(Action::Down);check(f.deviceItem==0,"and down wraps to BRIGHTNESS");
-    f.update.find=Editor::UpdateOffer::UpToDate;f.deviceItem=3;Canvas c(1024,768);drawUI(c,f,stats);
+    f.update.find=Editor::UpdateOffer::UpToDate;f.deviceItem=5;Canvas c(1024,768);drawUI(c,f,stats);
     if(shots)writePPM(c,std::string(shots)+"/find-update.ppm");
     f.update.state=Editor::UpdateOffer::Offered;f.update.available=AMALTHEA_BUILD+1;f.update.yes=true;
     check(f.updateDialog(),"a found build is offered on DEVICE SETTINGS");

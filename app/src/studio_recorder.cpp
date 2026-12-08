@@ -23,13 +23,13 @@ uint32_t get32(const uint8_t *p) { return p[0] | uint32_t(p[1]) << 8 | uint32_t(
 } // namespace
 
 const char *studioSourceName(StudioSource s) {
-  switch (s) { case StudioSource::Tracker: return "TRACKER"; case StudioSource::FxRack: return "FX RACK"; case StudioSource::Lifeblood: return "LIFEBLOOD"; case StudioSource::UsbDirect: return "USB DIRECT"; case StudioSource::Granola: return "GRANOLA"; case StudioSource::Drumatic: return "DRUMATIC"; }
+  switch (s) { case StudioSource::Tracker: return "TRACKER"; case StudioSource::FxRack: return "FX RACK"; case StudioSource::Lifeblood: return "LIFEBLOOD"; case StudioSource::UsbDirect: return "USB DIRECT"; case StudioSource::Granola: return "GRANOLA"; case StudioSource::Drumatic: return "DRUMATIC"; case StudioSource::Arsonist: return "ARSONIST"; }
   return "?";
 }
 std::string studioStemName(StudioSource s, int slot) {
   char b[16];
   if (s == StudioSource::Lifeblood) return slot == 0 ? "in" : "out";
-  std::snprintf(b, sizeof b, s == StudioSource::Drumatic ? "row-%02d" : s == StudioSource::Tracker || s == StudioSource::Granola ? "track-%02d" : "channel-%d", slot + 1);
+  std::snprintf(b, sizeof b, s == StudioSource::Drumatic ? "row-%02d" : s == StudioSource::Tracker || s == StudioSource::Granola || s == StudioSource::Arsonist ? "track-%02d" : "channel-%d", slot + 1);
   return b;
 }
 

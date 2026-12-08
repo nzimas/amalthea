@@ -109,7 +109,19 @@ int holosDrumRecipeRole(int recipe);
 int holosDrumRecipeOfRole(int role, uint32_t seed);              // one of the recipes of a role
 // A whole row drawn from a drum recipe. `row`: which of DRUMATIC's rows it is (a FOLLOW or a LINK listens to another).
 void holosDrawDrum(HolosPatch &, uint32_t seed, int recipe, int row = -1);
-void holosDrawRhythm(HolosPatch &, uint32_t seed, int row = -1);  // the SEQ alone anew: a new rhythmic structure
+// DRUMATIC's FEEL of a row's rhythm (ROW SETTINGS, RHYTHM): DENSITY, the share of a PATTERN's steps that play (a
+// FOLLOW: how often it answers); COMPLEXITY, how often the rhythm plays up (a flipped step, a fill, a skip ahead, a
+// stop and start, a little loop, a rush or a drag: a PATTERN's CHAOS); RATCHETS, whether hits repeat at all, and how
+// often (a PATTERN's RATCHET). Every new rhythm is drawn within it; changed, it moves the rhythm playing.
+struct HolosFeel {
+  int16_t density = 300, complexity = 200, ratchet = 250;   // 0 .. 1000
+  bool ratchets = false;
+  bool operator==(const HolosFeel &o) const { return density == o.density && complexity == o.complexity && ratchet == o.ratchet && ratchets == o.ratchets; }
+};
+void holosApplyFeel(HolosPatch &, const HolosFeel &);
+// The DENSITY a PATTERN needs for `share` of its steps (at least one), as near as its weights allow.
+int holosDensityFor(const HolosModule &seq, float share);
+void holosDrawRhythm(HolosPatch &, uint32_t seed, int row = -1, const HolosFeel *feel = nullptr);  // the SEQ alone anew: a new rhythmic structure
 void holosFixRows(HolosPatch &, int row);                         // no FOLLOW or LINK listening to its own row
 const char *holosNameOf(const HolosPatch &);                      // its recipe's name, whichever family
 // A drum voice's TUNE (0 .. 1) in Hz; a pattern's DIVISION in sixteenths (1/4 = 4).
@@ -147,6 +159,13 @@ struct HolosRowSignal {
   float env = 0;     // the voice's contour, 0 .. 1
 };
 constexpr int HolosRowsMax = 8;
+// The SEQ's memory, what it has made up while playing: a TURING's register, EUCLID's walk, CHANCE's last degree.
+// (DRUMATIC's snapshots keep it.)
+struct HolosSeqMemory {
+  std::array<int8_t, 16> reg{};
+  int16_t walk = 0, degree = 0;
+  bool operator==(const HolosSeqMemory &o) const { return reg == o.reg && walk == o.walk && degree == o.degree; }
+};
 struct HolosCtx {
   int root = 0, scale = 0;          // the session key (scale: core's scale index)
   // DRUMATIC: the shared clock (frame >= 0: the SEQ follows `bpm` and the transport's frame, so every row steps
@@ -164,6 +183,7 @@ struct HolosCtx {
   const HolosModule *seqFrom = nullptr;
   bool rewind = false;
   bool hush = false;                // GATE: the SEQ steps on, but its hits do not sound (what rings rings on)
+  const HolosSeqMemory *restore = nullptr;   // given once: the SEQ takes this memory back (a snapshot recalled)
 };
 struct HolosView {
   std::array<float, HolosUnits> act{};                                 // each module's activity, 0 .. 1
@@ -176,6 +196,7 @@ struct HolosView {
   float gate = 0, env = 0, out = 0;
   int note = -1;
   uint64_t serial = 0;              // the rack's (0: none)
+  HolosSeqMemory memory{};          // the SEQ's memory now
 };
 // One rack: the structure of a patch made into running modules. Made off the audio thread (it allocates); render
 // and view on it only.

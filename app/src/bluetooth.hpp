@@ -6,6 +6,9 @@
 // namespace that shows it the firmware); the kernel's Bluetooth stack does the rest through its
 // management socket and L2CAP ATT sockets. No bluetoothd and no D-Bus.
 #include "midi_port.hpp"
+#include <algorithm>
+#include <array>
+#include <atomic>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -14,20 +17,48 @@ namespace amalthea {
 
 struct BleDevice {
   std::string name, address;   // address as AA:BB:CC:DD:EE:FF
-  uint8_t addressType = 1;     // 1 public, 2 random
+  uint8_t addressType = 1;     // 1 public, 2 random (LE); 0 BR/EDR: a speaker or headphones
   int rssi = -127;
   bool connected = false, connecting = false;
+  bool audio = false;          // a speaker or headphones (A2DP sink): the stereo output goes there
+  bool streaming = false;      // (audio) the sound is going to it now
 };
 struct BleLink { std::string name, address; bool central = false, ready = false; };
 
 struct BluetoothStatus {
   enum class Power { Off, Starting, On, Failed } power = Power::Off;
   std::string failure;
+  std::string audioFailure;       // why the speaker did not take the sound (the last time)
   bool scanning = false;
   std::vector<BleDevice> found;   // BLE-MIDI devices seen recently (and the ones connected)
   std::vector<BleLink> links;     // connections, both roles
   uint64_t serial = 0;            // changes whenever anything above does
 };
+
+// The stereo output on its way to a Bluetooth speaker: the audio thread pushes every block (nothing while no speaker
+// plays); the radio's thread takes it. Lock-free, one writer and one reader.
+class BluetoothAudio {
+public:
+  static constexpr int Rate = 44100, Size = 32768;   // frames (0.74 s)
+  void push(const float *stereo, int frames);        // audio thread
+  int available() const { return int(w.load(std::memory_order_acquire) - r.load(std::memory_order_relaxed)); }
+  int pop(float *stereo, int frames);                // radio thread
+  void skip(int frames) { r.fetch_add(uint32_t(std::min(frames, available())), std::memory_order_release); }
+  void take(bool on);                                // radio thread: start (from now) or stop taking the output
+  bool taking() const { return on.load(std::memory_order_acquire); }
+  // The Brick's volume (the codec's digital volume, raw 0 loudest, 1.16 dB a step; 38 and beyond shown as 0 %, silent
+  // here): what goes to the speaker is scaled by it, smoothly, so the volume keys work over Bluetooth too.
+  void volume(long raw) { gain.store(gainOf(raw), std::memory_order_relaxed); }
+  static float gainOf(long raw);
+  std::atomic<uint32_t> overruns{0};
+private:
+  std::array<float, Size * 2> buffer{};
+  std::atomic<uint32_t> w{0}, r{0};
+  std::atomic<bool> on{false};
+  std::atomic<float> gain{1.f};
+  float applied = 1.f;   // audio thread: the gain reached, ramped to `gain` over a block
+};
+BluetoothAudio &bluetoothAudio();   // the one the audio thread feeds
 
 class Bluetooth {
 public:
@@ -39,6 +70,10 @@ public:
   void connect(const std::string &address, uint8_t type);       // and remember it
   void disconnect(const std::string &address);                  // and forget it
   void remember(const std::string &address, uint8_t type);      // reconnect whenever it is seen
+  // Type 0 to connect / disconnect: a speaker (its address remembered as the speaker, reconnected whenever the radio
+  // is on). Its pairing keys are kept in `keys` (a file).
+  void rememberSpeaker(const std::string &address);
+  void keys(const std::string &path);
   BluetoothStatus status() const;
 private:
   struct Impl;

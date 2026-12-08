@@ -66,11 +66,11 @@ void drawDrumaticUI(Canvas &c, const Editor &e) {
   auto rows = [&](float y, bool cables) {
     constexpr float w = 118, gap = 4;
     auto left = [&](int k) { return 24 + k * (w + gap); };
-    for (int k = 0; k < DrumaticRows; ++k) {
+    for (int k = 0; k < g.rows; ++k) {
       const auto &rw = g.row[size_t(k)];
       const auto &v = g.view[size_t(k)];
       const float x = left(k);
-      const bool on = k == sel, heard = g.audible(k);
+      const bool on = k == sel && !g.plus, heard = g.audible(k);
       box(x, y, w, 118, on ? accent : panel);
       box(x, y, w, 4, on ? hazard : line);
       // screws
@@ -81,8 +81,23 @@ void drawDrumaticUI(Canvas &c, const Editor &e) {
       disc(c, X(x + w - 18), X(y + 34), X(8), on ? (hit > .05f ? 0xffffff : 0x5a2a10) : (hit > .05f ? accent : 0x3a2014));
       if (hit > .05f) disc(c, X(x + w - 18), X(y + 34), X(8 * hit), on ? ink : 0xffd0a0);
       if (rw.playing) for (int q = 0; q < 20; ++q) box(x + 10, y + 26 + q, 1 + (q < 10 ? q : 20 - q) * 1.1f, 1, on ? ink : accent);
-      // the steps: what its SEQ plays (the one playing lit)
-      const int n = std::min(v.drumLength, 32);
+      // the steps: what its SEQ plays (the one playing lit); a NEURAL row: its seven neurons, firing
+      const int n = rw.engine == DeNeural ? 0 : std::min(v.drumLength, 32);
+      if (rw.engine == DeNeural) {
+        const auto &nv = g.neView[size_t(k)];
+        const float mx = x + w / 2, my = y + 82, mr = 22;
+        auto at = [&](int i, float &px, float &py) { if (!i) { px = mx; py = my; return; } const float a = (-90 + (i - 1) * 60) * 3.14159265f / 180; px = mx + std::cos(a) * mr; py = my + std::sin(a) * mr; };
+        for (int i = 0; i < NeuralNeurons; ++i) for (int j = 0; j < NeuralNeurons; ++j) if (rw.ne.to[size_t(i)] >> j & 1) {
+          float ax, ay, bx, by; at(i, ax, ay); at(j, bx, by);
+          thick(c, ax * S, ay * S, bx * S, by * S, 2 * S, on ? 0x6a2a08 : 0x4a5058);
+        }
+        for (int i = 0; i < NeuralNeurons; ++i) {
+          float px, py; at(i, px, py);
+          const float f = std::clamp(nv.fire[size_t(i)], 0.f, 1.f);
+          disc(c, X(px), X(py), X(6), f > .05f ? (on ? 0xffffff : accent) : on ? 0x6a2a08 : 0x3a4048);
+          if (f > .05f) disc(c, X(px), X(py), X(6 * f), on ? ink : 0xffd0a0);
+        }
+      }
       if (n > 0) {
         const float sw = (w - 12) / float(std::min(n, 16));
         for (int s = 0; s < n; ++s) {
@@ -114,12 +129,22 @@ void drawDrumaticUI(Canvas &c, const Editor &e) {
         }
       }
     }
+    // the + at the far end of the top line: one row more (while there are fewer than eight)
+    if (g.rows < DrumaticRows) {
+      const float x = left(DrumaticRows - 1);
+      const bool on = g.plus;
+      box(x, y, w, 118, on ? accent : 0x1b1e22);
+      frame(x, y, w, 118, 3, on ? hazard : line);
+      const float cx = x + w / 2, cy = y + 59;
+      box(cx - 30, cy - 6, 60, 12, on ? ink : bright);
+      box(cx - 6, cy - 30, 12, 60, on ? ink : bright);
+    }
     if (!cables) return;
     // the cables: from the row a row listens to, over the plates, plugged into its top
     int lane = 0;
-    for (int k = 0; k < DrumaticRows; ++k) {
+    for (int k = 0; k < g.rows; ++k) {
       const uint32_t mask = drumaticListensTo(g.row[size_t(k)]);
-      for (int j = 0; j < DrumaticRows; ++j) {
+      for (int j = 0; j < g.rows; ++j) {
         if (!(mask >> j & 1) || j == k) continue;
         const float x0 = left(j) + w * .5f + 10, x1 = left(k) + w * .5f - 10, top = y - 4;
         const float lift = 12 + 6 * (lane++ % 3) + std::fabs(x1 - x0) * .02f;
@@ -288,6 +313,262 @@ void drawDrumaticUI(Canvas &c, const Editor &e) {
     }
   };
 
+  // ---- BYTEME's panel (the ROW page of a row that plays BYTEME). Above: CODE (the twelve pads, each a picture of its
+  // sound; lit as it plays; a locked pad keeps a yellow corner), SOUND and BITS. Below: the eight STATES as glyphs (the
+  // column's height its LEVEL, the dot its PITCH, the tail its ENVELOPE and GATE), each in its own colour, and STEPS,
+  // the loop as the pass plays it: each step in the colour of the STATE it recalls, accents tall.
+  auto bytemePanel = [&] {
+    const auto &bt = r.bt;const auto &bv = g.btView[size_t(sel)];const auto &th = g.btThumbs[size_t(sel)];
+    const int section = std::clamp(int(g.btSection[size_t(sel)]), 0, ByteSections - 1);
+    const int pad = std::clamp(int(g.btPad[size_t(sel)]), 0, BytePads - 1), state = std::clamp(int(g.btState[size_t(sel)]), 0, ByteStates - 1);
+    const int len = byteLength(bt), step = std::clamp(int(g.btStep[size_t(sel)]), 0, len - 1);
+    int chosenList[12];const int chosenN = byteSectionControls(section, chosenList);
+    const int chosen = chosenList[std::clamp(int(g.btCell[size_t(sel)][size_t(section)]), 0, chosenN - 1)];
+    static const uint32_t stateCol[ByteStates] = {0xe0602a, 0xf2c230, 0x5fa8d3, 0x6cc070, 0xd05fa0, 0xe8ecef, 0xe04030, 0x9a7fe0};
+    struct Sec { float x, y, w, h; };
+    const Sec sec[ByteSections] = {{24, 182, 476, 264}, {504, 182, 244, 264}, {752, 182, 248, 264}, {24, 452, 476, 252}, {504, 452, 496, 252}};
+    auto head = [&](int q) {
+      const auto &z = sec[q];
+      box(z.x, z.y, z.w, z.h, panel);
+      box(z.x, z.y, z.w, 4, q == section ? accent : line);
+      if (q == section) frame(z.x, z.y, z.w, z.h, 4, accent);
+      text(z.x + 12, z.y + 10, z.w - 24, byteSectionName(q), 28, q == section ? accent : dim);
+    };
+    auto cellBg = [&](int k, float x, float y, float w, float h) { if (k == chosen) box(x + 2, y + 2, w - 4, h - 4, 0x221a14); };
+    auto label = [&](int k, float x, float y, float w, const char *name) { centre(x, y, w, name, 24, k == chosen ? hazard : dim); };
+    // CODE: the code big; the pads, two rows of six
+    {
+      const auto &z = sec[BsecCode];head(BsecCode);
+      const bool onCode = chosen == BcCode;
+      if (onCode) box(z.x + 150, z.y + 6, z.w - 160, 40, 0x221a14);
+      text(z.x + 160, z.y + 6, z.w - 170, byteCodeText(bt.code), 40, onCode ? hazard : bright);
+      const float tw = (z.w - 24) / 6, tht = (z.h - 64) / 2;
+      for (int i = 0; i < BytePads; ++i) {
+        const float x = z.x + 12 + (i % 6) * tw, y = z.y + 54 + (i / 6) * tht;
+        const float led = std::clamp(bv.padLed[size_t(i)], 0.f, 1.f);
+        const bool picked = i == pad;
+        box(x + 3, y + 3, tw - 6, tht - 6, led > .15f ? 0x3a2414 : 0x15171a);
+        const auto &pk = th.peak[size_t(i)];
+        const float mid = y + tht / 2, half = tht / 2 - 12, bw = (tw - 18) / ByteThumb;
+        const uint32_t wave = th.alg[size_t(i)] < 0 ? line : led > .15f ? 0xffd27a : picked ? bright : th.alg[size_t(i)] == BaFractal ? accent : th.alg[size_t(i)] == BaSpectrum ? 0x5fa8d3 : 0xc0c6cc;
+        for (int b = 0; b < ByteThumb; ++b) { const float hgt = std::max(2.f, pk[size_t(b)] / 255.f * half); box(x + 9 + b * bw, mid - hgt, std::max(1.f, bw - 1), hgt * 2, wave); }
+        if (bt.locked >> i & 1) box(x + 3, y + 3, 16, 16, hazard);
+        if (picked) frame(x + 1, y + 1, tw - 2, tht - 2, 4, chosen == BcPad || chosen == BcLock ? hazard : accent);
+      }
+      if (chosen == BcLock) { const float x = z.x + 12 + (pad % 6) * tw, y = z.y + 54 + (pad / 6) * tht; box(x + 3, y + 3, 16, 16, (bt.locked >> pad & 1) ? hazard : accent); }
+      disc(c, X(z.x + 130), X(z.y + 24), X(10), bv.trigLed > .1f ? 0xff4020 : 0x3a1a14);   // the TRIGGER lamp
+    }
+    // SOUND: ALGORITHM as a chip, VOLUME, TRANSPOSE, STEREO as knobs
+    {
+      const auto &z = sec[BsecSound];head(BsecSound);
+      const int ks[4] = {YpAlg, YpVolume, YpTranspose, YpStereo};
+      const float cw = z.w / 2, ch = (z.h - 40) / 2;
+      for (int i = 0; i < 4; ++i) {
+        const int k = ks[i];const float x = z.x + (i % 2) * cw, y = z.y + 40 + (i / 2) * ch;
+        cellBg(k, x, y, cw, ch);
+        if (k == YpAlg) chip(x + 8, y + ch / 2 - 36, cw - 16, 46, byteParamText(bt, k), k == chosen, false);
+        else knob(x + cw / 2, y + ch / 2 - 14, std::min(cw, ch) * .22f, byteParamBar(bt, k), k == chosen, k == YpVolume ? bv.out : 0.f);
+        label(k, x, y + ch - 30, cw, byteParamLabel(k));
+      }
+    }
+    // BITS: the GENERATOR and its FORM as words, A, B, EVOLVE as knobs, LOOP as its passes
+    {
+      const auto &z = sec[BsecBits];head(BsecBits);
+      const int ks[6] = {YpGen, YpForm, YpA, YpB, YpEvolve, YpLoop};
+      const float cw = z.w / 2, ch = (z.h - 40) / 3;
+      for (int i = 0; i < 6; ++i) {
+        const int k = ks[i];const float x = z.x + (i % 2) * cw, y = z.y + 40 + (i / 2) * ch;
+        cellBg(k, x, y, cw, ch);
+        const bool on = k == chosen;
+        if (k == YpGen || k == YpForm || k == YpLoop) {
+          std::string v = byteParamText(bt, k);
+          if (k == YpLoop) v = std::to_string(byteLoopPasses(bt)) + "X";
+          centre(x, y + 6, cw, v, 32, on ? hazard : bright);
+        } else {
+          const float bw = cw - 28;
+          box(x + 14, y + 18, bw, 10, line); box(x + 14, y + 14, std::max(6.f, byteParamBar(bt, k) * bw), 18, on ? hazard : accent);
+        }
+        label(k, x, y + ch - 30, cw, byteParamLabel(k));
+      }
+    }
+    // STATES: eight glyphs; under them the chosen STATE's eight values as bars
+    {
+      const auto &z = sec[BsecStates];head(BsecStates);
+      const float gw = (z.w - 24) / ByteStates, gy = z.y + 44, gh = 112;
+      for (int i = 0; i < ByteStates; ++i) {
+        const float x = z.x + 12 + i * gw;
+        const auto &q = bt.st[size_t(i)];
+        const uint32_t col = stateCol[i];
+        const bool picked = i == state, playing = bv.state == i && r.playing;
+        box(x + 3, gy, gw - 6, gh, playing ? 0x2b2219 : 0x15171a);
+        const float lvl = q[SpLevel] / 100.f, hgt = std::max(4.f, lvl * (gh - 20));
+        box(x + 10, gy + gh - 6 - hgt, 10, hgt, col);                              // LEVEL
+        const float tail = std::clamp(byteStateBar(bt, i, SpEnvelope) * .6f + byteStateBar(bt, i, SpGate) * .4f, 0.f, 1.f);
+        box(x + 20, gy + gh - 12, std::max(3.f, tail * (gw - 30)), 6, col);         // ENVELOPE and GATE: the tail
+        const float py = gy + gh - 10 - byteStateBar(bt, i, SpPitch) * (gh - 20);
+        disc(c, X(x + gw - 16), X(py), X(6), col);                                  // PITCH
+        centre(x, gy + 4, gw, std::to_string(i + 1), 26, picked ? hazard : dim);
+        if (picked) frame(x + 1, gy - 2, gw - 2, gh + 4, 4, chosen == BcState ? hazard : accent);
+      }
+      static const char *shortName[ByteStateParams] = {"PAD", "PIT", "LVL", "ENV", "GAT", "PAN", "REV", "ECH"};
+      const float bw = (z.w - 24) / ByteStateParams, by = gy + gh + 14;
+      for (int sp = 0; sp < ByteStateParams; ++sp) {
+        const int k = BcStateParam + sp;const bool on = k == chosen;
+        const float x = z.x + 12 + sp * bw, h = 50, v = byteStateBar(bt, state, sp);
+        if (on) box(x + 2, by - 4, bw - 4, h + 38, 0x221a14);
+        box(x + bw / 2 - 5, by, 10, h, line);
+        if (sp == SpPitch || sp == SpPan) { const float m = by + h / 2, d = (v - .5f) * h; box(x + bw / 2 - 9, std::min(m, m - d), 18, std::max(4.f, std::fabs(d)), on ? hazard : stateCol[state]); }
+        else box(x + bw / 2 - 9, by + h - std::max(4.f, v * h), 18, std::max(4.f, v * h), on ? hazard : stateCol[state]);
+        centre(x, by + h + 6, bw, shortName[sp], 22, on ? hazard : dim);
+      }
+    }
+    // STEPS: the SOURCE and WANDER; the loop, one cell a step (two rows past sixteen)
+    {
+      const auto &z = sec[BsecSteps];head(BsecSteps);
+      const bool onSrc = chosen == YpSource, onW = chosen == YpWander;
+      if (onSrc) box(z.x + 132, z.y + 6, 150, 40, 0x221a14);
+      text(z.x + 142, z.y + 8, 136, byteParamText(bt, YpSource), 32, onSrc ? hazard : bright);
+      text(z.x + 290, z.y + 12, 80, byteParamLabel(YpWander), 22, onW ? hazard : dim);
+      box(z.x + 380, z.y + 20, 100, 8, line); box(z.x + 380, z.y + 16, std::max(6.f, byteParamBar(bt, YpWander) * 100), 16, onW ? hazard : accent);
+      const int perRow = len > 16 ? 16 : len, rowsN = len > 16 ? 2 : 1;
+      const float cw = (z.w - 24) / std::max(perRow, 8), rh = rowsN == 2 ? 70 : 140, top = z.y + 56;
+      const bool stepCtl = chosen == BcStep || chosen == BcStepState || chosen == BcStepLock || chosen == BcStepGlide;
+      for (int i = 0; i < len; ++i) {
+        const float x = z.x + 12 + (i % perRow) * cw, y = top + (i / perRow) * (rh + 8);
+        const int v = i < ByteLoopMax ? bv.steps[size_t(i)] : -1;
+        const bool now = i == bv.step && r.playing;
+        box(x + 2, y, cw - 4, rh, now ? 0x3a3f45 : 0x15171a);
+        if (v >= 0) {
+          const int stn = v & 7;const bool acc = v >= 8;
+          const float hgt = acc ? rh - 22 : (rh - 22) * .55f;
+          box(x + 5, y + rh - 14 - hgt, cw - 10, hgt, now ? 0xffffff : stateCol[stn]);
+        }
+        const auto &st = bt.step[size_t(i)];
+        if (st.lock) box(x + 5, y + rh - 10, cw - 10, 6, hazard);                  // locked to its own STATE
+        if (st.glide) thick(c, (x + 6) * S, (y + 14) * S, (x + cw - 6) * S, (y + 4) * S, 4 * S, bright);   // a glide into it
+        if (i == step && stepCtl) frame(x, y - 2, cw, rh + 4, 4, hazard);
+      }
+      if (stepCtl) {   // the chosen step's own STATE, LOCK and GLIDE
+        const auto &st = bt.step[size_t(step)];
+        const float y = z.y + z.h - 40;
+        text(z.x + 14, y - 2, 130, "STEP " + std::to_string(step + 1), 26, chosen == BcStep ? hazard : bright);
+        const int sn = std::clamp(int(st.state), 0, ByteStates - 1);
+        box(z.x + 150, y - 4, 44, 32, stateCol[sn]);
+        if (chosen == BcStepState) frame(z.x + 146, y - 8, 52, 40, 3, hazard);
+        centre(z.x + 150, y - 1, 44, std::to_string(sn + 1), 26, ink);
+        text(z.x + 226, y - 2, 110, st.lock ? "LOCK" : "FREE", 26, chosen == BcStepLock ? hazard : st.lock ? bright : dim);
+        text(z.x + 350, y - 2, 130, st.glide ? "GLIDE" : "SNAP", 26, chosen == BcStepGlide ? hazard : st.glide ? bright : dim);
+      }
+    }
+  };
+
+  // ---- NEURAL's panel (the ROW page of a row that plays NEURAL): Axon's network on the left: neuron 1 (it hears the
+  // clock) in the middle, 2 to 7 round it; the connections drawn with a lamp at the listener's end; round each neuron
+  // its THRESHOLD as marks, its count lit; a firing flashes it. The selected neuron ringed; on NETWORK the target too.
+  // On the right the selected neuron's sections: tabs, then its knobs.
+  auto neuralPanel = [&] {
+    const auto &ne = r.ne;const auto &nv = g.neView[size_t(sel)];
+    const int section = std::clamp(int(g.neSection[size_t(sel)]), 0, NeuralSections - 1);
+    const int neuron = std::clamp(int(g.neNeuron[size_t(sel)]), 0, NeuralNeurons - 1);
+    int target = std::clamp(int(g.neTarget[size_t(sel)]), 0, NeuralNeurons - 1);
+    if (target == neuron) target = (neuron + 1) % NeuralNeurons;
+    const bool wiring = section == NsecNetwork;
+    // the network
+    box(24, 182, 480, 522, panel);
+    box(24, 182, 480, 4, wiring ? accent : line);
+    if (wiring) frame(24, 182, 480, 522, 4, accent);
+    const float cx = 264, cy = 452, R = 178, nr = 38;
+    auto at = [&](int i, float &px, float &py) { if (!i) { px = cx; py = cy; return; } const float a = (-90 + (i - 1) * 60) * 3.14159265f / 180; px = cx + std::cos(a) * R; py = cy + std::sin(a) * R; };
+    const uint8_t reached = neuralReached(ne);
+    // the clock, into neuron 1: a lamp that blinks on each pulse
+    const bool tick = r.playing && nv.pulse >= 0 && (nv.pulse & 1) == 0;
+    disc(c, X(52), X(212), X(10), tick ? hazard : 0x3a3f45);
+    thick(c, 52 * S, 212 * S, (cx - nr * .7f) * S, (cy - nr * .7f) * S, 2 * S, tick ? 0x8a6a20 : line);
+    for (int i = 0; i < NeuralNeurons; ++i) for (int j = 0; j < NeuralNeurons; ++j) {
+      const bool wired = ne.to[size_t(i)] >> j & 1, candidate = wiring && i == neuron && j == target;
+      if (!wired && !candidate) continue;
+      float ax, ay, bx, by; at(i, ax, ay); at(j, bx, by);
+      const float dx = bx - ax, dy = by - ay, d = std::max(1.f, std::sqrt(dx * dx + dy * dy)), ux = dx / d, uy = dy / d;
+      const float sx = ax + ux * nr, sy = ay + uy * nr, ex = bx - ux * (nr + 8), ey = by - uy * (nr + 8);
+      const bool mine = i == neuron || j == neuron;
+      const float glow = std::clamp(nv.fire[size_t(i)], 0.f, 1.f);
+      const uint32_t col = candidate && !wired ? 0xe8ecef : glow > .3f ? 0xffd0a0 : mine ? hazard : 0x8a6a4a;
+      if (candidate && !wired) { for (int q = 0; q < 12; q += 2) thick(c, (sx + (ex - sx) * q / 12) * S, (sy + (ey - sy) * q / 12) * S, (sx + (ex - sx) * (q + 1) / 12) * S, (sy + (ey - sy) * (q + 1) / 12) * S, 4 * S, col); }
+      else thick(c, sx * S, sy * S, ex * S, ey * S, (mine ? 5 : 3) * S, col);
+      disc(c, X(ex), X(ey), X(7), col);   // the listener's end
+    }
+    for (int i = 0; i < NeuralNeurons; ++i) {
+      float px, py; at(i, px, py);
+      const auto &q = ne.n[size_t(i)];
+      const int thr = std::clamp(int(q[NnThreshold]), 0, NeuralMaxThreshold), count = std::min(int(nv.count[size_t(i)]), thr);
+      const float f = std::clamp(nv.fire[size_t(i)], 0.f, 1.f), rt = std::clamp(nv.ratchet[size_t(i)], 0.f, 1.f);
+      const bool me = i == neuron, tgt = wiring && i == target, live = reached >> i & 1;
+      const bool muted = ne.v[size_t(i)][NvMute] != 0;
+      if (me) disc(c, X(px), X(py), X(nr + 12), hazard);
+      else if (tgt) disc(c, X(px), X(py), X(nr + 10), bright);
+      disc(c, X(px), X(py), X(nr + 4), f > .05f ? accent : line);
+      disc(c, X(px), X(py), X(nr), f > .05f ? 0x4a2410 : 0x15171a);
+      if (f > .05f) disc(c, X(px), X(py), X(nr * f), accent);
+      if (rt > .05f) disc(c, X(px), X(py), X(nr * .35f * rt), 0xffffff);
+      // the threshold: a mark round it for each pulse it waits for, those counted lit
+      const int marks = thr + 1;
+      for (int t = 0; t < marks; ++t) {
+        const float a = (-90 + t * 360.f / marks) * 3.14159265f / 180, rr = nr + (me ? 22 : 18);
+        disc(c, X(px + std::cos(a) * rr), X(py + std::sin(a) * rr), X(4), t < count ? hazard : t == marks - 1 ? 0x9aa2aa : 0x3a3f45);
+      }
+      centre(px - nr, py - 24, nr * 2, std::to_string(i + 1), 44, !live ? line : f > .5f ? ink : muted ? dim : bright);
+      if (muted) box(px - nr + 8, py + 22, nr * 2 - 16, 4, 0x8a3020);
+    }
+    // the neuron's sections
+    const float tw = 488.f / NeuralSections;
+    for (int q = 0; q < NeuralSections; ++q) {
+      const bool on = q == section;
+      box(512 + q * tw, 182, tw - 4, 52, on ? accent : panel);
+      centre(512 + q * tw, 194, tw - 4, neuralSectionShort(q), 28, on ? ink : dim);
+    }
+    box(512, 242, 488, 462, panel);
+    text(528, 252, 120, std::to_string(neuron + 1), 52, hazard);
+    text(584, 260, 400, neuralRoleName(ne.role[size_t(neuron)]), 36, bright);
+    const float envv = std::clamp(nv.env[size_t(neuron)], 0.f, 1.f);
+    box(528, 314, 456, 6, line);
+    if (envv > .01f) box(528, 314, 456 * envv, 6, accent);
+    if (wiring) {   // whom it listens to and who listens to it; the target big, connected or not
+      const bool on = ne.to[size_t(neuron)] >> target & 1;
+      centre(512, 352, 488, std::to_string(neuron + 1) + " > " + std::to_string(target + 1), 96, on ? hazard : bright);
+      chip(612, 480, 288, 70, on ? "CONNECTED" : "CUT", on, on);
+      std::string from;
+      for (int i = 0; i < NeuralNeurons; ++i) if (ne.to[size_t(i)] >> neuron & 1) from += (from.empty() ? "" : " ") + std::to_string(i + 1);
+      if (!neuron) from = "CLOCK";
+      text(528, 590, 120, "HEARS", 28, dim);
+      text(650, 584, 340, from.empty() ? "-" : from, 40, from.empty() ? line : bright);
+      std::string to;
+      for (int j = 0; j < NeuralNeurons; ++j) if (ne.to[size_t(neuron)] >> j & 1) to += (to.empty() ? "" : " ") + std::to_string(j + 1);
+      text(528, 646, 120, "SENDS", 28, dim);
+      text(650, 640, 340, to.empty() ? "-" : to, 40, to.empty() ? line : bright);
+      return;
+    }
+    int list[12];const int count = neuralSectionControls(section, list);
+    const int cell = std::clamp(int(g.neCell[size_t(sel)][size_t(section)]), 0, std::max(0, count - 1));
+    const int cols = 3, rowsN = (count + cols - 1) / cols;
+    const float cw = 488.f / cols, ch = std::min(128.f, 376.f / rowsN);
+    for (int i = 0; i < count; ++i) {
+      const int k = list[i];const bool on = i == cell, nk = k >= NeuralNeuronControl;
+      const float x = 512 + (i % cols) * cw, y = 326 + (i / cols) * ch;
+      if (on) box(x + 2, y + 2, cw - 4, ch - 4, 0x221a14);
+      const int pk = nk ? k - NeuralNeuronControl : k;
+      const int steps = nk ? neuralNeuronSteps(pk) : neuralVoiceSteps(pk);
+      const std::string v = nk ? neuralNeuronText(ne, neuron, pk) : neuralVoiceText(ne, neuron, pk);
+      if (steps && steps <= 4) chip(x + 10, y + ch / 2 - 36, cw - 20, 46, v, on, false);
+      else if (steps) centre(x, y + ch / 2 - 40, cw, v, 40, on ? hazard : bright);   // a count: the number, big
+      else {
+        float glow = 0;
+        if (pk == NvOscDecay && !nk) glow = envv;
+        knob(x + cw / 2, y + ch / 2 - 14, std::min(cw, ch) * .22f, nk ? neuralNeuronBar(ne, neuron, pk) : neuralVoiceBar(ne, neuron, pk), on, glow);
+      }
+      centre(x, y + ch - 30, cw, nk ? neuralNeuronLabel(pk) : neuralVoiceLabel(pk), 24, on ? hazard : dim);
+    }
+  };
+
   // ================= SNAPSHOTS and SESSIONS
   if (e.page == Page::DrumaticSnapshots || e.page == Page::DrumaticSessions) {
     const bool snapshots = e.page == Page::DrumaticSnapshots;
@@ -320,7 +601,7 @@ void drawDrumaticUI(Canvas &c, const Editor &e) {
     stripes(24, 22, 40, 64);
     text(80, 24, 660, "MIXER", 52, accent);
     const bool anySolo = g.anySolo();
-    for (int k = 0; k < DrumaticRows; ++k) {
+    for (int k = 0; k < g.rows; ++k) {
       const auto &rw = g.row[size_t(k)];
       const int x = 24 + k * 122, w = 118;
       const bool on = k == sel, heard = g.audible(k);
@@ -357,16 +638,6 @@ void drawDrumaticUI(Canvas &c, const Editor &e) {
       const bool on = k == g.settingsTab;
       box(24 + k * tabW, 14, tabW - 6, 78, on ? accent : panel);
       centre(24 + k * tabW, 24, tabW - 6, drumaticSettingsTabName(k), 44, on ? ink : dim);
-    }
-    if (g.settingsTab == DtEngine) {   // ENGINE: the three drum machines, the one played lit
-      for (int k = 0; k < DrumaticEngines; ++k) {
-        const bool on = g.engine == k;
-        const int x = 24 + k * 330, y = 150, w = 316, h = 420;
-        box(x, y, w, h, on ? accent : panel);
-        frame(x, y, w, h, 6, on ? hazard : line);
-        centre(x, y + 170, w, drumaticEngineName(k), 72, on ? ink : dim);
-      }
-      goto popups;
     }
     const int fields = drumaticSettingsFields(g.settingsTab), rowH = g.settingsTab == DtTempo ? 150 : 104;
     for (int f = 0; f < fields; ++f) {
@@ -462,7 +733,7 @@ void drawDrumaticUI(Canvas &c, const Editor &e) {
         const int y = top + d * rh;
         const bool here = g.lfoRow == d, moving = r.modulates(d);
         box(24, y, nameW, rh - 4, here ? chosen : panel);
-        text(36, y + 6, nameW - 24, d <= GdTone ? std::to_string(d + 1) + " " + drumaticMacroName(r, d, g.engine) : std::string(drumaticDestName(d)), 26, here ? accent : moving ? bright : dim);
+        text(36, y + 6, nameW - 24, d <= GdTone ? std::to_string(d + 1) + " " + drumaticMacroName(r, d) : std::string(drumaticDestName(d)), 26, here ? accent : moving ? bright : dim);
         for (int k = 0; k < GranolaLfos; ++k) {
           const int x = cx + k * (cw + 4), a = r.mod[size_t(d)][size_t(k)];
           const bool on = here && g.lfoColumn == k, editing = on && g.lfoEdit, off = r.lfo[size_t(k)].shape == GLfoOff || r.lfoOff;
@@ -487,32 +758,47 @@ void drawDrumaticUI(Canvas &c, const Editor &e) {
       box(24 + k * tabW, 142, tabW - 6, 60, here ? accent : panel);
       centre(24 + k * tabW, 150, tabW - 6, drumaticRowTabName(k), 38, here ? ink : dim);
     }
-    const int first = drumaticRowTabFirst(tab), count = drumaticRowTabCount(tab);
+    const int first = drumaticRowTabFirst(tab), count = drumaticRowTabCount(tab, r.engine);
+    const bool tight = count > 6;   // (a HOLOS row's RHYTHM: eight)
+    const int rowH = tight ? 67 : count > 5 ? 88 : 104, h = rowH - 8, o = (h - 96) / 2, nameSize = tight ? 36 : 40;   // (six on SOUND: ENGINE first)
     for (int i = 0; i < count; ++i) {
-      const int s = first + i, y = 216 + i * 104;
+      const int s = first + i, y = 216 + i * rowH;
       const bool on = g.setting == s, quiet = (s == DsCutoff || s == DsResonance) && r.filter == GfOff;
-      box(24, y, 976, 96, on ? chosen : panel);
-      if (on) frame(24, y, 976, 96, 5, accent);
-      text(52, y + 26, 300, drumaticSettingName(s, g.engine), 40, on ? accent : quiet ? line : dim);
-      const std::string value = drumaticSettingValue(r, s, g.engine);
-      const float bar = drumaticSettingBar(r, s, g.engine);
-      if (bar < 0 || s == DsTune) text(360, y + 20, 620, value, 52, on ? bright : quiet ? line : dim);
+      box(24, y, 976, h, on ? chosen : panel);
+      if (on) frame(24, y, 976, h, 5, accent);
+      text(52, y + 26 + o, 300, drumaticSettingName(s, r.engine), nameSize, on ? accent : quiet ? line : dim);
+      const std::string value = drumaticSettingValue(r, s, r.engine);
+      const float bar = drumaticSettingBar(r, s, r.engine);
+      if (s == DsRatchets) {   // OFF | ON, and their share when on
+        for (int k = 0; k < 2; ++k) {
+          const bool lit = (k == 1) == r.feel.ratchets;
+          box(360 + k * 110, y + 8, 100, h - 16, lit ? (on ? accent : 0x6a3a1a) : ink);
+          centre(360 + k * 110, y + h / 2 - 14, 100, k ? "ON" : "OFF", 30, lit ? (on ? ink : bright) : line);
+        }
+        if (r.feel.ratchets) {
+          const uint32_t fill = on ? accent : dim;
+          box(600, y + 42 + o, 200, 14, line); box(600, y + 38 + o, std::max(6.f, 200 * bar), 22, fill);
+          text(830, y + 26 + o, 160, value, nameSize, on ? bright : dim);
+        }
+      } else if (bar < 0 || s == DsTune) text(360, y + 20 + o, 620, value, tight ? 44 : 52, on ? bright : quiet ? line : dim);
       else {
         const uint32_t fill = on ? accent : quiet ? line : dim;
-        box(360, y + 42, 440, 14, line);
-        if (drumaticSettingCentred(s)) box(360 + 220 + std::min(0.f, (bar - .5f) * 440), y + 38, std::max(6.f, std::fabs(bar - .5f) * 440), 22, fill);
-        else box(360, y + 38, std::max(6.f, 440 * bar), 22, fill);
-        text(830, y + 26, 160, value, 40, on ? bright : quiet ? line : dim);
+        box(360, y + 42 + o, 440, 14, line);
+        if (drumaticSettingCentred(s)) box(360 + 220 + std::min(0.f, (bar - .5f) * 440), y + 38 + o, std::max(6.f, std::fabs(bar - .5f) * 440), 22, fill);
+        else box(360, y + 38 + o, std::max(6.f, 440 * bar), 22, fill);
+        text(830, y + 26 + o, 160, value, nameSize, on ? bright : quiet ? line : dim);
       }
     }
     goto popups;
   }
   // ================= the ROW page: the rows above, the selected row's rack beneath
   {
-    rows(52, g.engine == DeHolos);
+    rows(52, true);
     const int wx = 24, wy = 182, ww = 976, wh = 520;
-    if (g.engine == DeBdsm) bdsmPanel();
-    else if (g.engine == DeGleetch) gleetchPanel();
+    if (r.engine == DeBdsm) bdsmPanel();
+    else if (r.engine == DeGleetch) gleetchPanel();
+    else if (r.engine == DeNeural) neuralPanel();
+    else if (r.engine == DeByteme) bytemePanel();
     else drawHolosRack(c, r.hol, g.view[size_t(sel)], g.holRow[size_t(sel)], g.holPanel[size_t(sel)], g.holCell[size_t(sel)], accent, wx, wy, ww, wh);
     // the foot: hazard ends, the recipe's name, the bar's four beats
     stripes(24, 712, 60, 44); stripes(940, 712, 60, 44);
@@ -524,7 +810,7 @@ void drawDrumaticUI(Canvas &c, const Editor &e) {
       if (g.pad[DpY]) add("GATE");
       if (g.pad[DpB]) add("FREEZE");
       centre(100, parts > 2 ? 722 : parts > 1 ? 718 : 714, 440, what, parts > 2 ? 22 : parts > 1 ? 30 : 38, hazard);
-    } else centre(100, 714, 440, drumaticRowName(r, g.engine), 38, bright);
+    } else centre(100, 714, 440, drumaticRowName(r), 38, bright);
     if (g.perf && g.perfFrozen) frame(20, 48, 984, 126, 4, 0x9fe8ff);   // FREEZE: the rows iced over
     if (g.perf) {   // PERF, and the four pads lit while held
       box(800, 6, 200, 40, hazard); text(810, 9, 90, "PERF", 32, ink);
@@ -547,10 +833,10 @@ popups:
     const auto &m = r.hol.unit[size_t(pu)];
     int shown[16];const int count = holosShown(m, shown);
     const int pr = count ? shown[std::clamp(int(g.holCell[size_t(sel)][size_t(pu)]), 0, count - 1)] : 0;
-    const bool knob = detail && g.engine == DeHolos && e.page == Page::DrumaticRow && g.holPanel[size_t(sel)] < HolosUnits && count && e.notice == holosParamName(m, pr);
+    const bool knob = detail && r.engine == DeHolos && e.page == Page::DrumaticRow && g.holPanel[size_t(sel)] < HolosUnits && count && e.notice == holosParamName(m, pr);
     // a control of BDSM's panel just turned: its bar (or its choices) under the value
     int bdk = -1;
-    if (detail && g.engine == DeBdsm && e.page == Page::DrumaticRow) {
+    if (detail && r.engine == DeBdsm && e.page == Page::DrumaticRow) {
       const int sc = std::clamp(int(g.bdSection[size_t(sel)]), 0, BdsmSections - 1);
       int l[8];const int ln = bdsmSectionControls(sc, l);
       const int k = l[std::clamp(int(g.bdCell[size_t(sel)][size_t(sc)]), 0, ln - 1)];
@@ -558,14 +844,58 @@ popups:
     }
     // a control of GLEETCH's panel just turned (or its RANDOM range): its bar, its choices, or the range from the middle
     int glk = -1;bool glRange = false;
-    if (detail && g.engine == DeGleetch && e.page == Page::DrumaticRow) {
+    if (detail && r.engine == DeGleetch && e.page == Page::DrumaticRow) {
       const int sc = std::clamp(int(g.glSection[size_t(sel)]), 0, GleetchSections - 1);
       int l[8];const int ln = gleetchSectionControls(r.gl, sc, l);
       const int k = l[std::clamp(int(g.glCell[size_t(sel)][size_t(sc)]), 0, ln - 1)];
       if (e.notice == gleetchParamName(k)) glk = k;
       else if (e.notice == std::string(gleetchParamName(k)) + " RANGE") { glk = k; glRange = true; }
     }
-    if (glk >= 0) {
+    // a control of NEURAL's panel just turned: its bar, or its choices
+    int nek = -1;bool neN = false;
+    if (detail && r.engine == DeNeural && e.page == Page::DrumaticRow) {
+      const int sc = std::clamp(int(g.neSection[size_t(sel)]), 0, NeuralSections - 1);
+      int l[12];const int ln = neuralSectionControls(sc, l);
+      if (ln) {
+        const int k = l[std::clamp(int(g.neCell[size_t(sel)][size_t(sc)]), 0, ln - 1)];
+        neN = k >= NeuralNeuronControl;
+        const int pk = neN ? k - NeuralNeuronControl : k;
+        if (e.notice == (neN ? neuralNeuronName(pk) : neuralVoiceName(pk))) nek = pk;
+      }
+    }
+    // a control of BYTEME's panel just turned: its bar (centred for PITCH, TRANSPOSE, PAN)
+    int btk = -1;
+    if (detail && r.engine == DeByteme && e.page == Page::DrumaticRow) {
+      const int sc = std::clamp(int(g.btSection[size_t(sel)]), 0, ByteSections - 1);
+      int l[12];const int ln = byteSectionControls(sc, l);
+      const int k = l[std::clamp(int(g.btCell[size_t(sel)][size_t(sc)]), 0, ln - 1)];
+      if ((k < ByteParams || k >= BcStateParam) && e.notice == byteControlName(k)) btk = k;
+    }
+    if (btk >= 0) {
+      const bool stp = btk >= BcStateParam;const int sp = btk - BcStateParam, stn = std::clamp(int(g.btState[size_t(sel)]), 0, ByteStates - 1);
+      text(60, y + 34, 900, (stp ? "STATE " + std::to_string(stn + 1) + "  " : std::string()) + e.notice, 40, dim);
+      text(60, y + 84, 900, e.noticeDetail, 96, bright);
+      const int bx = 60, by = y + 214, bw = 904, bh = 30;
+      const float bar = stp ? byteStateBar(r.bt, stn, sp) : byteParamBar(r.bt, btk);
+      const bool centred = stp ? (sp == SpPitch || sp == SpPan) : btk == YpTranspose;
+      const int steps = stp ? (sp == SpPad ? BytePads : 0) : (byteParamMax(btk) - byteParamMin(btk) + 1 <= 12 ? byteParamMax(btk) - byteParamMin(btk) + 1 : 0);
+      box(bx, by, bw, bh, line);
+      if (steps) { const int at = int(std::lround(bar * (steps - 1))); for (int k = 0; k < steps; ++k) box(bx + k * bw / steps + 2, by, bw / steps - 4, bh, k == at ? accent : 0x3a3f45); }
+      else if (centred) { box(bx + bw / 2 + std::min(0.f, (bar - .5f) * bw), by, std::max(6.f, std::fabs(bar - .5f) * bw), bh, accent); box(bx + bw / 2 - 2, by - 8, 4, bh + 16, dim); }
+      else box(bx, by, std::max(6.f, bar * bw), bh, accent);
+    }
+    else if (nek >= 0) {
+      const int nn = std::clamp(int(g.neNeuron[size_t(sel)]), 0, NeuralNeurons - 1);
+      text(60, y + 34, 900, std::to_string(nn + 1) + "  " + e.notice, 40, dim);
+      text(60, y + 84, 900, e.noticeDetail, 96, bright);
+      const int bx = 60, by = y + 214, bw = 904, bh = 30, steps = neN ? neuralNeuronSteps(nek) : neuralVoiceSteps(nek);
+      const float bar = neN ? neuralNeuronBar(r.ne, nn, nek) : neuralVoiceBar(r.ne, nn, nek);
+      box(bx, by, bw, bh, line);
+      if (steps && steps <= 6) { const int at = int(std::lround(bar * (steps - 1))); for (int k = 0; k < steps; ++k) box(bx + k * bw / steps + 2, by, bw / steps - 4, bh, k == at ? accent : 0x3a3f45); }
+      else if (!neN && neuralVoiceCentred(nek)) { box(bx + bw / 2 + std::min(0.f, (bar - .5f) * bw), by, std::max(6.f, std::fabs(bar - .5f) * bw), bh, accent); box(bx + bw / 2 - 2, by - 8, 4, bh + 16, dim); }
+      else box(bx, by, std::max(6.f, bar * bw), bh, accent);
+    }
+    else if (glk >= 0) {
       text(60, y + 34, 900, e.notice, 40, dim);
       text(60, y + 84, 900, e.noticeDetail, 96, bright);
       const int bx = 60, by = y + 214, bw = 904, bh = 30, steps = gleetchParamSteps(glk);

@@ -20,6 +20,12 @@ int main(){
  e.action(Action::Cancel);check(e.page==Page::Dashboard,"global inserts Back returns dashboard");e.page=Page::Device;e.action(Action::Left);check(e.device.brightness==95,"brightness is editable as percentage");e.action(Action::Right);check(e.device.brightness==100,"brightness maximum100");
  auto dir=std::filesystem::temp_directory_path()/("amalthea-device-test-"+std::to_string(getpid()));std::filesystem::create_directories(dir);auto file=(dir/"prefs").string();std::string error;
  check(saveDeviceSettings(e.device,file,error),"write synthetic device preferences");DeviceSettings loaded;check(loadDeviceSettings(loaded,file,error)&&loaded==e.device,"brightness and all insert switches roundtrip");
+ {DeviceSettings m=e.device;m.screenMinutes=20;m.powerMinutes=45;DeviceSettings back;check(saveDeviceSettings(m,file+"m",error)&&loadDeviceSettings(back,file+"m",error)&&back==m,"SCREEN OFF and POWER OFF minutes roundtrip");
+  m.powerMinutes=15;check(!saveDeviceSettings(m,file+"m",error),"power off before the screen goes dark is refused");
+  // An AMDV3 file (before the minutes) loads with the defaults.
+  std::array<uint8_t,26>v3{{'A','M','D','V',3,40}};uint32_t c=~0u;for(int n=0;n<22;n++){c^=v3[n];for(int j=0;j<8;j++)c=(c>>1)^(0xedb88320u&-(c&1));}c=~c;for(int n=0;n<4;n++)v3[22+n]=(c>>(8*n))&255;
+  {std::ofstream o(file+"3",std::ios::binary);o.write((const char*)v3.data(),26);}
+  check(loadDeviceSettings(back,file+"3",error)&&back.brightness==40&&back.screenMinutes==5&&back.powerMinutes==30,"an AMDV3 file loads with 5 and 30 minutes");}
  { // On the Brick /data/amalthea is a symlink to the real folder: the settings must still save there.
   auto real=std::filesystem::temp_directory_path()/"amalthea-real",link=std::filesystem::temp_directory_path()/"amalthea-link";
   std::filesystem::remove_all(real);std::filesystem::remove(link);std::filesystem::create_directories(real);std::filesystem::create_directory_symlink(real,link);

@@ -25,7 +25,7 @@ copy "$APP" "$HERE/app" .clang-format .dockerignore CMakeLists.txt Dockerfile LI
   src tests third_party assets tools \
   docs/APPLIANCE-SHELL.md docs/ENGINE-PORTS.md docs/EFFECTS-AND-REFERENCES.md docs/FX-APPLIANCE.md \
   docs/INSERT-PORTS.md docs/LIFEBLOOD.md docs/MACRO-EFFECTS.md docs/NATIVE-EFFECTS.md \
-  docs/TAL-REVERB-AND-TAILS.md docs/USB-AUDIO.md docs/BLUETOOTH-MIDI.md docs/STUDIO.md docs/WIFI.md docs/UPDATES.md docs/HARVESTER.md docs/GRANOLA.md docs/OUTBOX8.md \
+  docs/TAL-REVERB-AND-TAILS.md docs/USB-AUDIO.md docs/BLUETOOTH-MIDI.md docs/STUDIO.md docs/WIFI.md docs/UPDATES.md docs/HARVESTER.md docs/GRANOLA.md docs/OUTBOX8.md docs/DRUMATIC.md docs/ARSONIST.md \
   docs/reference/STUDIO-DSP.md docs/reference/STUDIO-PROFILER.md
 # development-only device tools (they address the developer's own unit)
 rm -f "$HERE/app/tools/deploy_brick.py" "$HERE/app/tools/backup_sessions.py" "$HERE/app/tools/set_wifi.py"
