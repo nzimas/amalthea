@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Oxanium:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/site.css?v=50c15429cc">
+<link rel="stylesheet" href="css/site.css?v=eaac5293b0">
 </head>
 <body>
 <div class="layout">
@@ -69,12 +69,38 @@
     <li>
       <span class="in-num">2</span>
       <div>
+        <h2>Choose the appliances</h2>
+        <div class="in-apps" id="in-apps">
+          <label class="in-app"><input type="checkbox" value="tracker" checked><span>TRACKER</span></label>
+          <label class="in-app"><input type="checkbox" value="fx-rack" checked><span>FX RACK</span></label>
+          <label class="in-app"><input type="checkbox" value="lifeblood" checked><span>LIFEBLOOD</span></label>
+          <label class="in-app"><input type="checkbox" value="recorder" checked><span>RECORDER</span></label>
+          <label class="in-app"><input type="checkbox" value="harvester" checked><span>HARVESTER</span></label>
+          <label class="in-app"><input type="checkbox" value="granola" checked><span>GRANOLA</span></label>
+          <label class="in-app"><input type="checkbox" value="drumatic" checked><span>DRUMATIC</span></label>
+          <label class="in-app"><input type="checkbox" value="arsonist" checked><span>ARSONIST</span></label>
+        </div>
+        <div id="in-sounds" class="in-sounds">
+          <p class="in-hint">ARSONIST plays real guitars, basses, drum kits and an orchestra: its sounds go on the SD card.
+            Needed once; an update keeps them.</p>
+          <p><a class="btn small" id="in-sounds-download" href="https://github.com/nzimas/amalthea/releases">Download ARSONIST's sounds</a>
+            <span class="in-hint" id="in-sounds-size">about 1.9 GB</span></p>
+          <label class="in-drop" id="in-sounds-drop">
+            <input type="file" id="in-sounds-zip" accept=".zip,application/zip">
+            <span id="in-sounds-text">Drop ARSONIST's sounds here (not needed if the Brick has them)</span>
+          </label>
+        </div>
+      </div>
+    </li>
+    <li>
+      <span class="in-num">3</span>
+      <div>
         <h2>Connect the Brick</h2>
         <p class="in-hint">Switched on, charged to 50 %, USB-C data cable.</p>
       </div>
     </li>
     <li>
-      <span class="in-num">3</span>
+      <span class="in-num">4</span>
       <div>
         <button type="button" class="btn primary in-go" id="in-install" disabled>Install</button>
         <p class="in-hint">At your own risk.</p>
@@ -104,12 +130,12 @@
   <p><button type="button" class="btn small" id="in-restore" disabled>Restore the stock system</button></p>
 </details>
 
-<script type="module" src="js/web-install.js?v=95a8e312f2"></script>
+<script type="module" src="js/web-install.js?v=4e43fbde8d"></script>
 <script src="js/donate-nudge.js?v=f3c65b9639" defer data-for="#in-install" data-name="Amalthea"></script>
 
     </main>
     <footer>
-      <p>Amalthea build 156. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
+      <p>Amalthea build 158. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
         <a href="https://github.com/nzimas/amalthea/blob/main/LICENSE">GNU GPL v3</a>. Not affiliated with TRIMUI.</p>
       <form class="donate donate-foot" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_top">
         <input type="hidden" name="cmd" value="_xclick">
@@ -122,6 +148,6 @@
     </footer>
   </div>
 </div>
-<script src="js/menu.js?v=50c15429cc"></script>
+<script src="js/menu.js?v=eaac5293b0"></script>
 </body>
 </html>

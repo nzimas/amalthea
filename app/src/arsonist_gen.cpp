@@ -2072,14 +2072,33 @@ ArsonistState arsPerformance(const ArsonistState &g, int section, int held) {
   p.revision = g.revision;p.style = g.style;p.any = g.any;p.tuning = g.tuning;p.keyRoot = g.keyRoot;p.keyScale = g.keyScale;
   p.track = g.track;p.fx = g.fx;p.seed = g.seed;
   const int n = g.planSections();
+  const int at = std::clamp(section, 0, std::max(0, n - 1));
+  // (build 157) 32 snapshots, 16 riff slots: a snapshot's part goes in the slot of its own number when it can, else
+  // the first free one. The rows about to play are placed first (this row, the held one, the one before); a song of
+  // more than 16 different snapshots puts its far rows on this row's part, until the feed sends them as they come.
+  std::array<int, ArsonistSnapshots> slotOf;slotOf.fill(-1);
+  std::array<bool, ArsonistRiffs> used{};
+  auto place = [&](int k) {
+    if (k < 0 || k >= n) return;
+    const int i = g.plan[size_t(k)].riff;
+    if (i < 0 || i >= ArsonistSnapshots || !g.snap[size_t(i)] || slotOf[size_t(i)] >= 0) return;
+    int slot = i < ArsonistRiffs && !used[size_t(i)] ? i : -1;
+    for (int r = 0; r < ArsonistRiffs && slot < 0; ++r) if (!used[size_t(r)]) slot = r;
+    if (slot < 0) return;
+    const ArsonistState &sn = *g.snap[size_t(i)];
+    used[size_t(slot)] = true;slotOf[size_t(i)] = slot;
+    p.riff[size_t(slot)] = sn.riff[size_t(std::clamp(arsSnapshotRiff(sn), 0, ArsonistRiffs - 1))];
+  };
+  place(at);place(held);place(at - 1);
+  for (int k = 0; k < n; ++k) place(k);
   for (int k = 0; k < n; ++k) {
     const int i = g.plan[size_t(k)].riff;
     if (i < 0 || i >= ArsonistSnapshots || !g.snap[size_t(i)]) continue;
-    const ArsonistState &sn = *g.snap[size_t(i)];
-    if (!p.riff[size_t(i)].drawn) p.riff[size_t(i)] = sn.riff[size_t(std::clamp(arsSnapshotRiff(sn), 0, ArsonistRiffs - 1))];
     p.song[size_t(k)] = g.plan[size_t(k)];
+    int slot = slotOf[size_t(i)];
+    if (slot < 0) { const int j = g.plan[size_t(at)].riff; slot = j >= 0 && j < ArsonistSnapshots ? slotOf[size_t(j)] : -1; }
+    p.song[size_t(k)].riff = int8_t(std::max(0, slot));
   }
-  const int at = std::clamp(section, 0, std::max(0, n - 1));
   const int i = n ? g.plan[size_t(at)].riff : -1;
   if (i >= 0 && i < ArsonistSnapshots && g.snap[size_t(i)]) {
     const ArsonistState &sn = *g.snap[size_t(i)];

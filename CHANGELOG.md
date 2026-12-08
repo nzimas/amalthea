@@ -1,3 +1,26 @@
+## Build 158 — choose the appliances at install
+
+- The browser installer asks which appliances to install. The home screen shows only those, in their usual order.
+  - The choice is saved on the Brick as `appliances.amalthea`, beside the sessions. With no file, every appliance shows.
+- Choosing ARSONIST installs its sounds too: the 1.9 GB guitar, bass, drum kit and orchestra packs go to the
+  SD card (`AMALTHEA/ARSONIST`).
+  - They are checked on the card before they replace anything.
+  - An update does not copy them again.
+- The home screen hides its page dots when everything fits on one page.
+- **Two Bluetooth speakers at once**: ENTER on a second speaker on the BLUETOOTH page plays to it too.
+  - Each speaker gets the whole stereo output at full quality: SBC at the bitpool it negotiates, up to 53, as with one.
+  - Both are remembered and reconnected. A third waits (TWO SPEAKERS PLAY ALREADY).
+  - Dropped packets are logged per speaker every 30 s, so a two-speaker test shows whether the radio keeps up.
+
+## Build 157 — ARSONIST: 32 snapshots; GRANOLA: F1 leaves LIFEBLOOD
+
+- **ARSONIST SNAPSHOTS**: 32 slots a session instead of 12, eight a row, as in GRANOLA.
+  - UP and DOWN move a row of eight.
+  - Sessions saved before keep their snapshots in the same slots.
+  - MANUAL songs can use all 32. A song of more than 16 different snapshots still plays each row's own snapshot.
+- **GRANOLA's LIFEBLOOD**: F1 returns to the track, as BACK does. Its light is amber there and F2's a dim white.
+  F2 still steps to the next vertex.
+
 ## Build 156 — ARSONIST: MANUAL mode (songs of snapshots) and CLOCK
 
 - **MODE** in SESSION SETTINGS (SONG tab). AUTOMATIC is as before.

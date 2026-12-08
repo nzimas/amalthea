@@ -1,6 +1,8 @@
 // The BLUETOOTH page (DEVICE SETTINGS > BLUETOOTH): its switches, connecting and forgetting a
 // controller, the settings file, and the screens.
 #include "core.hpp"
+#include "bluetooth.hpp"
+#include <algorithm>
 #include "ui.hpp"
 #include <cstdio>
 #include <cstdlib>
@@ -46,21 +48,47 @@ int main(){
   // a speaker: ENTER plays the stereo output there (type 0) and remembers it as THE speaker; again: not any more
   e.bluetoothView.devices.push_back({"BOOMBOX","00:1A:7D:DA:71:13",0,false,false,false,true,false});
   e.action(Action::Down);e.action(Action::Enter);
-  check(e.bluetoothCommand.serial==4&&e.bluetoothCommand.connect&&e.bluetoothCommand.type==0&&e.bluetooth.speaker=="00:1A:7D:DA:71:13"&&e.bluetooth.remembered.empty(),"enter on a speaker plays to it and remembers it");
+  check(e.bluetoothCommand.serial==4&&e.bluetoothCommand.connect&&e.bluetoothCommand.type==0&&e.bluetooth.speakers==std::vector<std::string>{"00:1A:7D:DA:71:13"}&&e.bluetooth.remembered.empty(),"enter on a speaker plays to it and remembers it");
+  // (build 158) a second speaker plays too; a third waits
+  e.bluetoothView.devices.push_back({"JAMBOX","00:1A:7D:DA:71:14",0,false,false,false,true,false});
+  e.bluetoothView.devices.push_back({"PILL","00:1A:7D:DA:71:15",0,false,false,false,true,false});
+  e.action(Action::Down);e.action(Action::Enter);
+  check(e.bluetoothCommand.serial==5&&e.bluetoothCommand.connect&&e.bluetooth.speakers.size()==2&&e.bluetooth.speakers[1]=="00:1A:7D:DA:71:14","enter on a second speaker: both play");
+  e.action(Action::Down);e.action(Action::Enter);
+  check(e.bluetoothCommand.serial==5&&e.bluetooth.speakers.size()==2&&e.notice=="TWO SPEAKERS PLAY ALREADY","a third speaker waits: two at most");
+  e.action(Action::Up);e.action(Action::Up);
   e.bluetoothView.devices[2].connected=e.bluetoothView.devices[2].streaming=true;e.action(Action::Enter);
-  check(e.bluetoothCommand.serial==5&&!e.bluetoothCommand.connect&&e.bluetoothCommand.type==0&&e.bluetooth.speaker.empty(),"enter on the playing speaker lets it go");
+  check(e.bluetoothCommand.serial==6&&!e.bluetoothCommand.connect&&e.bluetoothCommand.type==0&&e.bluetooth.speakers==std::vector<std::string>{"00:1A:7D:DA:71:14"},"enter on a playing speaker lets it go; the other plays on");
+  e.bluetoothView.devices.resize(3);
   e.action(Action::Down);check(e.bluetoothItem==0,"the list wraps");
   e.bluetooth.enabled=false;e.action(Action::Up);check(e.bluetoothItem==BluetoothToggles-1,"switched off, only the switches are listed");
   e.action(Action::Cancel);check(e.page==Page::Device&&e.deviceItem==3,"back returns to DEVICE SETTINGS");
   // Leaving an appliance keeps the radio's settings and the commands already counted.
   e.bluetooth.enabled=true;e.externalBpm=128;auto kept=e.bluetooth;e.leaveAppliance();
-  check(e.bluetooth==kept&&e.bluetoothCommand.serial==5&&e.externalBpm==128,"settings survive leaving an appliance");
+  check(e.bluetooth==kept&&e.bluetoothCommand.serial==6&&e.externalBpm==128,"settings survive leaving an appliance");
   // An incoming clock's tempo leads the tracker without touching the session.
   Editor t;t.project.bpm=100;t.externalBpm=126;check(t.previewProject().bpm==126&&t.project.bpm==100,"the played tempo follows the clock; the session keeps its own");
+  // (build 158) The output for two speakers: each its own reader, both the same sound, in step; the room left is the
+  // slower one's; one let go, the other plays on.
+  {
+    BluetoothAudio a;float block[512];
+    for(int i=0;i<256;i++){block[2*i]=float(i)/256;block[2*i+1]=-float(i)/256;}
+    a.push(block,256);check(a.available(0)==0&&!a.taking(),"no speaker playing: nothing kept");
+    a.take(true,0);a.push(block,256);check(a.available(0)==256,"speaker 1 takes the output");
+    a.take(true,1);check(a.available(1)==256,"speaker 2 starts where speaker 1 is: the two in step");
+    a.push(block,256);
+    float one[1024],two[1024];
+    check(a.pop(one,512,0)==512&&a.pop(two,512,1)==512&&std::equal(one,one+1024,two),"both get the same sound");
+    for(int k=0;k<BluetoothAudio::Size/256+2;k++){a.push(block,256);float x[512];a.pop(x,256,0);}
+    check(a.overruns.load()>0,"the slower speaker decides the room left (it overruns, the faster does not run ahead of it)");
+    a.take(false,1);const auto before=a.overruns.load();
+    for(int k=0;k<8;k++){a.push(block,256);float x[512];a.pop(x,256,0);}
+    check(a.overruns.load()==before&&a.taking()&&a.taking(0)&&!a.taking(1),"speaker 2 let go: speaker 1 plays on");
+  }
   // The settings file.
   auto dir=std::filesystem::temp_directory_path()/"amalthea-bluetooth-test";std::filesystem::remove_all(dir);
   auto path=(dir/"bluetooth.amalthea").string();std::string error;
-  BluetoothSettings s;s.enabled=true;s.clockOut=false;s.followClock=false;s.remembered="C0:11:22:33:44:55";s.rememberedType=2;s.speaker="00:1A:7D:DA:71:13";
+  BluetoothSettings s;s.enabled=true;s.clockOut=false;s.followClock=false;s.remembered="C0:11:22:33:44:55";s.rememberedType=2;s.speakers={"00:1A:7D:DA:71:13","00:1A:7D:DA:71:14"};
   check(saveBluetoothSettings(s,path,error),"settings save");
   BluetoothSettings back;check(loadBluetoothSettings(back,path,error)&&back==s,"and read back");
   {std::ofstream f(path,std::ios::app);f<<"future=7\nremember=bad\n";}

@@ -992,9 +992,28 @@ bool Editor::focusedSetting(std::string &name,std::string &value) const {
   }
   return false;
 }
+uint32_t parseAppliances(const std::string &text){
+  static const char*const ids[]={"tracker","fx-rack","lifeblood","recorder","harvester","granola","drumatic","arsonist"};
+  static_assert(sizeof ids/sizeof*ids==HomeAppliances,"an id for every appliance");
+  uint32_t mask=0;std::istringstream in(text);std::string line;
+  while(std::getline(in,line)){
+    while(!line.empty()&&std::isspace((unsigned char)line.back()))line.pop_back();
+    size_t b=0;while(b<line.size()&&std::isspace((unsigned char)line[b]))b++;line=line.substr(b);
+    for(auto&c:line)c=char(std::tolower((unsigned char)c));
+    for(int k=0;k<HomeAppliances;k++)if(line==ids[k])mask|=1u<<k;
+  }
+  return mask?mask:(1u<<HomeAppliances)-1;
+}
+std::vector<int> Editor::homeList()const{
+  std::vector<int> list;for(int k=0;k<HomeAppliances;k++)if(appliancesShown>>k&1)list.push_back(k);
+  if(list.empty())for(int k=0;k<HomeAppliances;k++)list.push_back(k);
+  return list;
+}
 void Editor::action(Action a) {
   if(a==Action::Back&&recipeMenu){recipeMenu=false;return;}
   if(a==Action::Back&&granolaMode){granolaAction(a);return;}
+  // (build 157) GRANOLA's LIFEBLOOD field: F1 (lit amber) returns to the track, as BACK does; F2 (dim) still steps on.
+  if(a==Action::PrevTrack&&granolaMode&&page==Page::LifebloodField&&!shift&&!shift2){granolaAction(Action::Back);return;}
   if(a==Action::Back&&drumaticMode){drumaticAction(a);return;}
   if(a==Action::Back&&arsonistMode){arsonistAction(a);return;}
   // The TRACKER's LIFEBLOOD: its inner pages return to the field, the field to the pattern.
@@ -1055,13 +1074,17 @@ void Editor::dispatch(Action a) {
       // The appliances, six to a page (two rows of three): TRACKER, FX RACK, LIFEBLOOD, RECORDER, HARVESTER, GRANOLA;
       // below them DRUMATIC and ARSONIST. Left / right within a row; up / down to the row above or below (past the last row of a
       // page, the next page's first).
+      // (build 158) Only the appliances installed are shown: the grid is theirs, in order.
       {
-        const int rows=(HomeAppliances+2)/3,row=applianceItem/3,inRow=[&](int r){return std::min(3,HomeAppliances-r*3);}(row);
-        if(a==Action::Left||a==Action::Right)applianceItem=row*3+(applianceItem%3+(a==Action::Right?1:inRow-1))%inRow;
+        const auto list=homeList();const int n=int(list.size());
+        int at=int(std::find(list.begin(),list.end(),applianceItem)-list.begin());if(at>=n)at=0;
+        const int rows=(n+2)/3,row=at/3,inRow=std::min(3,n-row*3);
+        if(a==Action::Left||a==Action::Right)at=row*3+(at%3+(a==Action::Right?1:inRow-1))%inRow;
         if(a==Action::Up||a==Action::Down){
-          const int to=(row+(a==Action::Down?1:rows-1))%rows,count=std::min(3,HomeAppliances-to*3);
-          applianceItem=to*3+std::min(applianceItem%3,count-1);
+          const int to=(row+(a==Action::Down?1:rows-1))%rows,count=std::min(3,n-to*3);
+          at=to*3+std::min(at%3,count-1);
         }
+        applianceItem=list[size_t(at)];
       }
       // USB DRIVE: FX RACK and LIFEBLOOD turn the bottom port into a USB host; the card stays the computer's.
       if(a==Action::Enter&&(applianceItem==1||applianceItem==2)&&studio&&studio->drive){notice="USB DRIVE IS ON";noticeMs=1600;++noticeSerial;return;}
@@ -1322,7 +1345,14 @@ void Editor::dispatch(Action a) {
       bluetoothCommand.connect=!(d.connected||d.connecting);
       if(d.audio){   // a speaker: the stereo output goes there (and comes back to it whenever it is on); again: not any more
         bluetoothCommand.type=0;
-        if(bluetoothCommand.connect)bluetooth.speaker=d.address;else if(bluetooth.speaker==d.address)bluetooth.speaker.clear();
+        // (build 158) two speakers at once: a third waits until one is let go
+        auto &sp=bluetooth.speakers;
+        if(bluetoothCommand.connect){
+          if(std::find(sp.begin(),sp.end(),d.address)==sp.end()){
+            if(sp.size()>=2){bluetoothCommand.serial--;notice="TWO SPEAKERS PLAY ALREADY";noticeMs=1600;++noticeSerial;return;}
+            sp.push_back(d.address);
+          }
+        }else sp.erase(std::remove(sp.begin(),sp.end(),d.address),sp.end());
       }
       else if(bluetoothCommand.connect&&!d.host){bluetooth.remembered=d.address;bluetooth.rememberedType=d.type;}
       else if(bluetooth.remembered==d.address)bluetooth.remembered.clear();

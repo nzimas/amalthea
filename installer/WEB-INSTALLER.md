@@ -11,6 +11,15 @@ installs, updates and removes Amalthea from Chrome or Edge over WebUSB. It is th
   through the `shell:` service (the stock adbd refuses `exec:`).
 - Backups are written with the File System Access API into a folder the user picks: `backup-<serial>/` (hashed
   while it streams, then checked against the Brick's `SHA256SUMS`) and `sessions-<serial>-<date>/`.
+- The appliances (build 158): the page asks which to install and writes their ids, one a line, to
+  `/mnt/UDISK/tracker-linux/appliances.amalthea` (the app's `/data/amalthea`); the home screen shows only those.
+- ARSONIST's sounds: when ARSONIST is ticked, `amalthea-device.sh card` mounts the SD card (if it is not) and reports
+  the `PACKS.stamp` there (the first 16 hex digits of the SHA-256 of the sounds' `SHA256SUMS`). If the Brick lacks the
+  sounds and none were dropped, the page stops before changing anything. The sounds archive (`arsonist-sounds-N.zip`,
+  a release of its own, tag `arsonist-sounds-N`) is a stored zip: the page reads its central directory and streams
+  each pack straight from the file (`File.slice`) to `AMALTHEA/ARSONIST/NAME.next`, so 1.9 GB never sits in memory;
+  `packs-commit` checks every `.next` against `SHA256SUMS` on the Brick, then puts them in place. When the card is
+  short of room, the old packs go first.
 - After a reboot the page waits for the Brick to come back in `navigator.usb.getDevices()`; if it does not, it asks
   for one click to choose it again.
 - The page shows phases, one bar and one status line; the full log is behind *Show log* (with *Copy log* for an

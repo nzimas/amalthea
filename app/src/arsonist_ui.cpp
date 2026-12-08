@@ -504,24 +504,25 @@ void drawArsonistUI(Canvas &c, const Editor &e) {
     goto popups;
   }
 
-  // ================= SNAPSHOTS: twelve, the whole machine each
+  // ================= SNAPSHOTS: thirty-two (build 157), the whole machine each
   if (e.page == Page::ArsonistSnapshots) {
     text(24, 16, 600, "SNAPSHOTS", 56, blood);
-    constexpr float cw = 156, ch = 280, gap = 8;
+    if (g.activeSnap >= 0 && g.snap[size_t(g.activeSnap)]) text(620, 26, 240, std::to_string(g.activeSnap + 1), 44, bone);
+    constexpr float cw = 118, ch = 156, gap = 4;
     for (int k = 0; k < ArsonistSnapshots; ++k) {
       const auto &sn = g.snap[size_t(k)];
-      const float x = 24 + (k % 6) * (cw + gap), y = 110 + (k / 6) * (ch + gap);
+      const float x = 24 + (k % 8) * (cw + gap), y = 108 + (k / 8) * (ch + gap);
       const bool on = k == g.snapSlot, live = k == g.activeSnap && sn;
       box(x, y, cw, ch, sn ? (live ? 0x4a1414 : coal) : 0x0c0a0a);
-      if (on) frame(x, y, cw, ch, 6, blood);
-      centre(x, y + 26, cw, std::to_string(k + 1), 64, on ? bone : sn ? 0xd8cfc4 : 0x3a3030);
+      if (on) frame(x, y, cw, ch, 5, blood);
+      centre(x, y + 8, cw, std::to_string(k + 1), 44, on ? bone : sn ? 0xd8cfc4 : 0x3a3030);
       if (!sn) continue;
       const int row = std::clamp(sn->songRow, 0, std::max(0, sn->sections() - 1));
       const ArsRiff &pr = sn->riff[size_t(std::max(0, int(sn->song[size_t(row)].riff)))];
-      centre(x + 4, y + 120, cw - 8, arsPartLabel(*sn, row), 28, ash);
-      centre(x + 4, y + 168, cw - 8, std::to_string(pr.tempo), 40, live ? blood : bone);
-      for (int t = 0; t < ArsonistTracks; ++t) box(x + 12 + t * (cw - 24) / 8, y + ch - 46, (cw - 24) / 8 - 3, 14, sn->track[size_t(t)].engine == AeOff ? 0x0c0a0a : pr.lineup >> t & 1 ? (live ? blood : 0x6a3a3a) : line);
-      if (live && g.loopRiff) box(x, y + ch - 10, cw, 10, ember);
+      centre(x + 2, y + 62, cw - 4, arsPartLabel(*sn, row), 22, ash);
+      centre(x + 2, y + 90, cw - 4, std::to_string(pr.tempo), 30, live ? blood : bone);
+      for (int t = 0; t < ArsonistTracks; ++t) box(x + 8 + t * (cw - 16) / 8, y + ch - 28, (cw - 16) / 8 - 2, 10, sn->track[size_t(t)].engine == AeOff ? 0x0c0a0a : pr.lineup >> t & 1 ? (live ? blood : 0x6a3a3a) : line);
+      if (live && g.loopRiff) box(x, y + ch - 8, cw, 8, ember);
     }
     goto popups;
   }

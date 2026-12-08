@@ -180,13 +180,14 @@ void Editor::arsonistAction(Action a) {
     return;
   }
 
-  // ---- SNAPSHOTS: the whole machine, twelve times
+  // ---- SNAPSHOTS: the whole machine, thirty-two times (eight a row)
   if (page == Page::ArsonistSnapshots) {
     int &slot = g.snapSlot;
     slot = std::clamp(slot, 0, ArsonistSnapshots - 1);
     if (a == Action::Left) slot = (slot + ArsonistSnapshots - 1) % ArsonistSnapshots;
     if (a == Action::Right) slot = (slot + 1) % ArsonistSnapshots;
-    if (a == Action::Up || a == Action::Down) slot = (slot + 6) % ArsonistSnapshots;
+    if (a == Action::Up) slot = (slot + ArsonistSnapshots - 8) % ArsonistSnapshots;
+    if (a == Action::Down) slot = (slot + 8) % ArsonistSnapshots;
     if (a == Action::Cancel) { toBand(); return; }
     if (a == Action::SavePattern) {   // hold: kept, with the part chosen on the SONG
       auto c = std::make_shared<ArsonistState>(g);

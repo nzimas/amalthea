@@ -438,6 +438,7 @@ int main() {
       { const auto keep = g.snap;g.snap[0] = std::make_shared<ArsonistState>(g);{ auto s3 = std::make_shared<ArsonistState>(g);s3->riff[size_t(arsSnapshotRiff(*s3))].tempo = 95;g.snap[3] = s3; }
         g.mode = 1;g.arranger = true;g.plan[0] = ArsSection{0, 4, AxFill};g.plan[1] = ArsSection{3, 2, AxBreak};g.plan[2] = ArsSection{0, 8, AxNone};g.planRow = 1;
         shot(Page::ArsonistSong, "arranger");g.arranger = false;shot(Page::ArsonistSong, "parts");
+        for (int k : {5, 9, 17, 26, 31}) g.snap[size_t(k)] = g.snap[3];g.activeSnap = 3;g.snapSlot = 17;shot(Page::ArsonistSnapshots, "snapshots-32");g.activeSnap = -1;
         g.mode = 0;g.plan = {};g.snap = keep;g.arranger = true; }
       g.setting = AsClock;shot(Page::ArsonistSettings, "settings-clock");
       shot(Page::ArsonistSettings, "settings");for (int tb = 0; tb < ArsSettingsTabs; ++tb) { g.settingsTab = tb; g.settingsField = 0; shot(Page::ArsonistSessionSettings, std::string("session-") + arsSettingsTabName(tb)); }shot(Page::ArsonistCredits, "credits");
@@ -493,6 +494,25 @@ int main() {
     const ArsonistState perf = arsPerformance(g, 1, 1);
     check(perf.sections() == 2 && perf.song[1].riff == 1 && perf.riff[1].tempo == B->riff[size_t(rr)].tempo && perf.track[size_t(t)].mute_ && perf.trackSection == 1,
           "the performance: the plan as the song, each snapshot's part, the row's sound, waiting for its row");
+    // (build 157) 32 snapshots, 16 riff slots: a plan of 20 different snapshots plays the rows about to play exactly
+    {
+      ArsonistState w = g;
+      std::array<int, 20> tempo{};
+      for (int k = 0; k < 20; ++k) {
+        auto c = std::make_shared<ArsonistState>(g);c->songRow = 0;c->riff[size_t(rr)].tempo = 60 + k;tempo[size_t(k)] = 60 + k;
+        w.snap[size_t(31 - k)] = c;w.plan[size_t(k)] = ArsSection{int8_t(31 - k), 1, AxNone};
+      }
+      check(ArsonistSnapshots == 32 && w.planSections() == 20, "32 snapshots; a plan of 20 rows, each its own snapshot");
+      bool exact = true, safe = true;
+      for (int at = 0; at < 20; ++at) {
+        const ArsonistState q = arsPerformance(w, at, at + 1 < 20 ? at + 1 : -1);
+        safe &= q.sections() == 20;
+        for (int k = 0; k < 20; ++k) safe &= q.song[size_t(k)].riff >= 0 && q.song[size_t(k)].riff < ArsonistRiffs && q.riff[size_t(q.song[size_t(k)].riff)].drawn;
+        for (int k : {at, at + 1}) if (k < 20) exact &= q.riff[size_t(q.song[size_t(k)].riff)].tempo == tempo[size_t(k)];
+      }
+      check(safe, "every row points at a drawn part in the 16 slots");
+      check(exact, "the row playing and the next one play their own snapshots");
+    }
     // played: row 1 (A, once) then row 2 (B, its member muted): the member plays A's part once, exactly
     ArsonistAudio au;au.setPacks(arsonistLoadPacks("/nonexistent-arsonist-packs"));ArsonistFeed f;
     std::vector<float> block(512);

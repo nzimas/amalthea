@@ -391,6 +391,9 @@ int main(int argc, char **argv) {
     e.action(Action::Patterns);check(e.page == Page::LifebloodSnapshots, "bottom-middle: LIFEBLOOD's snapshots");
     e.action(Action::Back);
     e.action(Action::Back);check(e.page == Page::GranolaTrack, "BACK returns to the track");
+    e.action(Action::Master);check(e.page == Page::LifebloodField, "Y: the field again");
+    e.action(Action::NextTrack);check(e.page == Page::LifebloodField, "F2 on the field: still the field (the next vertex)");
+    e.action(Action::PrevTrack);check(e.page == Page::GranolaTrack, "F1 on the field returns to the track (build 157)");
     // Leaving: the exit prompt, YES leaves without a save step; nothing is kept (entered again, it is blank).
     e.action(Action::Shift2Down);e.action(Action::ShiftDown);e.action(Action::ShiftUp);e.action(Action::Shift2Up);
     check(e.exitStage == Editor::ExitStage::Confirm, "FUNC then SHIFT asks to leave");

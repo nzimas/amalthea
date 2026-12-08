@@ -294,6 +294,15 @@ main .in-steps h2::after { display: none; }
 .in-drop { display: block; margin-top: 14px; padding: 22px; border: 2px dashed var(--slate); border-radius: 12px; text-align: center;
   cursor: pointer; color: var(--dim); transition: border-color .15s, background .15s; }
 .in-drop input { display: none; }
+.in-apps { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.in-app { display: block; cursor: pointer; }
+.in-app input { position: absolute; opacity: 0; }
+.in-app span { display: block; padding: 14px 10px; border: 2px solid var(--slate); border-radius: 10px; text-align: center;
+  font-weight: 700; letter-spacing: .06em; color: var(--dim); }
+.in-app input:checked + span { border-color: var(--amber); color: var(--cream); background: rgba(255, 255, 255, .04); }
+.in-app input:focus-visible + span { outline: 2px solid var(--cream); }
+.in-sounds { margin-top: 18px; }
+.in-sounds[hidden] { display: none; }
 .in-drop.over, .in-drop:hover { border-color: var(--cream); background: rgba(255, 255, 255, .03); }
 .in-drop.busy { border-color: var(--amber); color: var(--amber); }
 .in-drop.good { border-style: solid; border-color: var(--ok); color: var(--ok); font-weight: 700; font-size: 18px; }

@@ -58,8 +58,8 @@ the live notes.
 
 ## Audio out (A2DP)
 
-From build 139 the Brick sends its stereo output (the mix that also goes to USB, at the Brick's volume) to one
-Bluetooth speaker or pair of headphones. Only the stereo mix travels; nothing comes back.
+From build 139 the Brick sends its stereo output (the mix that also goes to USB, at the Brick's volume) to a
+Bluetooth speaker or pair of headphones, or to two at once (build 158). Only the stereo mix travels; nothing comes back.
 
 - **Choosing it.** The BLUETOOTH page lists speakers and headphones found nearby (a cone beside the name) along with the
   MIDI devices. Put the speaker in pairing mode; ENTER on it pairs (Just Works, or the PIN 0000 for an older one),
@@ -72,6 +72,17 @@ Bluetooth speaker or pair of headphones. Only the stereo mix travels; nothing co
   jack, and comes back when it stops (build 140).
 - **Volume.** The Brick's volume keys set the Bluetooth level too: the codec's volume (1.16 dB a step) scales what
   is sent, smoothly, and 0 % is silent (build 140). USB out stays at line level.
+- **Two speakers (build 158).** ENTER on a second speaker plays to it as well: both play the whole stereo output,
+  each at full quality (the bitpool it asks for, 53 at most, as with one). ENTER on a third shows TWO SPEAKERS PLAY
+  ALREADY; let one go first. Both are remembered (`speaker=` twice in `bluetooth.amalthea`) and come back one at a
+  time. While one plays and there is room for another, the page still looks for speakers (inquiry), which can break
+  the playing speaker's sound up for a moment while the page is shown. The two run in step from the same output, but
+  each speaker buffers on its own, so one can sound a few tens of milliseconds behind the other.
+- **Why two.** The radio (XR829, Bluetooth 4.1) reaches the processor over a 1.5 Mbaud UART. One SBC stream at bitpool
+  53 takes about 28 % of it, so two take about 56 %, which leaves room for MIDI and retransmissions. Three would
+  need a lower bitpool and four would not fit (see the study in the project notes).
+- **Measuring.** Every 30 s, a speaker that lost packets logs `Bluetooth: speaker N (...): D of T packets dropped so
+  far (P playing)` in `/run/amalthea.log`; letting it go logs the total.
 - **Why it stopped.** When a speaker refuses or cannot be reached, the reason shows at the top of the page.
 - **Latency.** Bluetooth audio runs about 150 to 250 ms behind the jack, as A2DP does everywhere: fine for listening,
   not for playing in time with the jack.
@@ -86,14 +97,15 @@ How it runs:
   record the Brick has, an A2DP source (speakers that look for it before connecting find it). Tested against a speaker
   played in `tests/a2dp_tests.cpp`.
 - `src/bluetooth.*`: BR/EDR is switched on beside LE, with secure simple pairing. Inquiry (speakers have Class of
-  Device audio / video) runs only while the page is shown and no speaker is playing. Link keys are loaded through the
+  Device audio / video) runs only while the page is shown and fewer than two speakers are there. Link keys are loaded through the
   management socket and kept on `New Link Key`. L2CAP channels: AVDTP signalling and media on PSM 25, SDP on PSM 1.
-  The audio thread pushes every block into a lock-free ring (`BluetoothAudio`, only while a speaker plays); the radio
-  thread encodes whole packets as they fill, never more than a quarter second behind. A packet the radio cannot take
+  The audio thread pushes every block into a lock-free ring (`BluetoothAudio`, only while a speaker plays) with a reader
+  for each speaker (the slower decides the room left; a second starts where the first is); the radio thread encodes
+  each speaker's whole packets as they fill, never more than a quarter second behind. A packet the radio cannot take
   at once is dropped, not queued, so the delay never grows.
 - **The address.** The stock loader reads the public address from `/etc/bluetooth/xr_bt.conf` (six hex numbers) and
   otherwise draws a random one at every start. The app writes the Brick's own address, from its serial number, to
   `.../bluetooth/etc/bluetooth/xr_bt.conf` and mounts that folder over `/etc` in the loader's namespace. LE uses the same
   public address now that BR/EDR is on, so MIDI hosts paired before build 139 see a new address once.
-- `tools/ble_probe --speaker AA:BB:CC:DD:EE:FF` plays a test tone (A 440 on the left, E 660 on the right, a second
+- `tools/ble_probe --speaker AA:BB:CC:DD:EE:FF[,11:22:33:44:55:66]` plays a test tone (A 440 on the left, E 660 on the right, a second
   each) to a speaker without the appliance; `--scan` lists speakers too.

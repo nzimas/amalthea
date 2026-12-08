@@ -55,11 +55,11 @@ bool loadDeviceSettings(DeviceSettings&out,const std::string&path,std::string&er
 // AMBT1, then one key=value per line. Unknown keys are ignored, so later builds can add some.
 bool saveBluetoothSettings(const BluetoothSettings&s,const std::string&path,std::string&error){
  if(!s.remembered.empty()&&(s.remembered.size()!=17||s.remembered.find_first_of(" \n=")!=std::string::npos)){error="INVALID BLUETOOTH SETTINGS";return false;}
- if(!s.speaker.empty()&&(s.speaker.size()!=17||s.speaker.find_first_of(" \n=")!=std::string::npos)){error="INVALID BLUETOOTH SETTINGS";return false;}
+ for(auto&sp:s.speakers)if(sp.size()!=17||sp.find_first_of(" \n=")!=std::string::npos){error="INVALID BLUETOOTH SETTINGS";return false;}
  std::ostringstream o;
  o<<"AMBT1\nenabled="<<s.enabled<<"\nclock="<<s.clockOut<<"\nnotes="<<s.notesOut<<"\nfollow="<<s.followClock<<"\n";
  if(!s.remembered.empty())o<<"remember="<<s.remembered<<" "<<int(s.rememberedType)<<"\n";
- if(!s.speaker.empty())o<<"speaker="<<s.speaker<<"\n";
+ for(auto&sp:s.speakers)o<<"speaker="<<sp<<"\n";   // (one line each: a file of one speaker reads as before)
  auto text=o.str();
  auto dir=std::filesystem::path(path).parent_path();if(!ensureFolder(dir.string())){error="CANNOT CREATE BLUETOOTH SETTINGS";return false;}
  auto tmp=path+".tmp";FILE*f=fopen(tmp.c_str(),"wb");if(!f){error="CANNOT OPEN BLUETOOTH SETTINGS";return false;}
@@ -78,7 +78,7 @@ bool loadBluetoothSettings(BluetoothSettings&out,const std::string&path,std::str
   else if(key=="clock")s.clockOut=value=="1";
   else if(key=="notes")s.notesOut=value=="1";
   else if(key=="follow")s.followClock=value=="1";
-  else if(key=="speaker"){if(value.size()==17)s.speaker=value;}
+  else if(key=="speaker"){if(value.size()==17&&s.speakers.size()<2&&std::find(s.speakers.begin(),s.speakers.end(),value)==s.speakers.end())s.speakers.push_back(value);}
   else if(key=="remember"){
    auto space=value.find(' ');auto address=value.substr(0,space);
    int type=space==std::string::npos?1:std::atoi(value.c_str()+space+1);

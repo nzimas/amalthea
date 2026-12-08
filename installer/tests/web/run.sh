@@ -22,23 +22,30 @@ cleanup() {
   rm -rf "$WORK"
 }
 trap cleanup EXIT
-ZIP=$(ls "$ROOT"/build/amalthea-*-installer.zip | tail -n 1)
+ZIP=$(ls "$ROOT"/build/amalthea-*-installer.zip | sort -V | tail -n 1)
 (cd "$WORK" && unzip -q "$ZIP")
 I=$(ls -d "$WORK"/amalthea-*-installer)
 sh "$HERE/../sim_setup.sh" "$I" >/dev/null
+# ARSONIST's sounds: a small stored archive of the real one's shape (SHA256SUMS, packs, CREDITS.txt)
+mkdir -p "$WORK/s/arsonist-sounds"
+head -c 3000000 /dev/urandom > "$WORK/s/arsonist-sounds/guitar.arsn"; head -c 1000000 /dev/urandom > "$WORK/s/arsonist-sounds/bass.arsn"
+echo "credits" > "$WORK/s/arsonist-sounds/CREDITS.txt"
+(cd "$WORK/s/arsonist-sounds" && shasum -a 256 guitar.arsn bass.arsn CREDITS.txt > SHA256SUMS)
+(cd "$WORK/s" && zip -q -0 -r "$WORK/sounds.zip" arsonist-sounds)
 AUTHFLAG=--auth; [ "${AUTH:-1}" = 0 ] && AUTHFLAG=
-python3 "$HERE/fake_adbd.py" --port "$PORT" --zip "$ZIP" --result "$WORK/result.json" --boot-seconds 5 $AUTHFLAG \
+python3 "$HERE/fake_adbd.py" --port "$PORT" --zip "$ZIP" --sounds "$WORK/sounds.zip" --result "$WORK/result.json" --boot-seconds 5 $AUTHFLAG \
   2> "$WORK/adbd.log" &
 ADBD=$!
 sleep 1
 state() { docker exec "$SIM_CONTAINER" cat /sim/state; }
 expect() { [ "$(state)" = "$1" ] || { echo "FAIL: $2 (state $(state))"; tail -n 20 "$WORK/adbd.log"; exit 1; }; echo "ok: $2"; }
 
-# page FLOW: run the page's install or restore flow to the end; prints "ok" or "fail: <error>"
+# page FLOW [EXTRA]: run the page's install or restore flow to the end; prints "ok" or "fail: <error>"
+# (EXTRA: more query, e.g. &apps=granola,arsonist&sounds=/sounds.zip; by default every appliance but ARSONIST)
 page() {
   rm -f "$WORK/result.json"
   "$CHROME" --headless=new --user-data-dir="$WORK/profile" --no-first-run --no-default-browser-check \
-    "http://127.0.0.1:$PORT/install.html?sim=ws://127.0.0.1:$PORT/adb&zip=/payload.zip&opfs&yes&auto=$1" \
+    "http://127.0.0.1:$PORT/install.html?sim=ws://127.0.0.1:$PORT/adb&zip=/payload.zip&opfs&yes&auto=$1${2:-&apps=tracker,fx-rack,lifeblood,recorder,harvester,granola,drumatic}" \
     >/dev/null 2>&1 &
   CPID=$!
   n=0
@@ -55,6 +62,17 @@ open(sys.argv[2],"w").write("\n".join(d["log"])+"\n")' "$WORK/result.json" "$WOR
 grep -q "Saved to .*backup-SIMSERIAL01" "$WORK/log.txt" && echo "ok: stock backup on the computer (OPFS)"
 [ "$(page install)" = ok ] && { grep -q "restarting the instruments only" "$WORK/log.txt" && echo "ok: update restarts only the instruments"; } || { echo "FAIL: update"; exit 1; }
 { grep -q "sessions in " "$WORK/log.txt" && echo "ok: sessions copied before the update"; } || { echo "FAIL: sessions before the update"; exit 1; }
+# the appliances chosen, and ARSONIST's sounds on the card (checked there), kept by the next update
+r=$(page install "&apps=granola,arsonist"); case "$r" in fail:*"ARSONIST's sounds yet"*) ;; *) echo "FAIL: ARSONIST without its sounds: $r"; exit 1 ;; esac
+echo "ok: ARSONIST without its sounds refused before anything changed"
+[ "$(page install "&apps=granola,arsonist&sounds=/sounds.zip")" = ok ] || { cat "$WORK/log.txt"; exit 1; }
+[ "$(docker exec "$SIM_CONTAINER" cat /mnt/UDISK/tracker-linux/appliances.amalthea | tr '\n' ' ')" = "granola arsonist " ] \
+  && echo "ok: appliances.amalthea names the appliances chosen" || { echo "FAIL: appliances.amalthea"; exit 1; }
+docker exec "$SIM_CONTAINER" sh -c 'cd /sim/card/AMALTHEA/ARSONIST && sha256sum -c SHA256SUMS >/dev/null && test -s PACKS.stamp && ! ls *.next 2>/dev/null' \
+  && echo "ok: ARSONIST's sounds on the card, checked, in place" || { echo "FAIL: sounds on the card"; cat "$WORK/log.txt"; exit 1; }
+[ "$(page install "&apps=granola,arsonist&sounds=/sounds.zip")" = ok ] && grep -q "already on the card" "$WORK/log.txt" \
+  && echo "ok: an update does not copy the sounds again" || { echo "FAIL: sounds copied twice"; exit 1; }
+[ "$(page install "&apps=arsonist")" = ok ] && echo "ok: the sounds on the card: no archive needed" || { echo "FAIL: ARSONIST with its sounds on the card"; exit 1; }
 docker exec "$SIM_CONTAINER" rm -rf /mnt/UDISK/amalthea-stock-backup
 [ "$(page restore)" = ok ] || { cat "$WORK/log.txt"; exit 1; }; expect stock "restore from the computer's backup"
 grep -q "Copying the stock backup to the Brick" "$WORK/log.txt" && echo "ok: backup pushed back from the computer"

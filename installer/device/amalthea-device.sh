@@ -14,10 +14,12 @@
 #   retry-install    RAM recovery only: select the install mode again (after an interrupted install)
 #   restore-prepare  Amalthea only: check the stock backup, select RAM recovery for the next boot
 #   restore-write    RAM recovery only: write the stock root and boot partitions back
+#   card             the SD card: mounted if it is not (CARD=, FREE_KB=, PACKS= the ARSONIST sounds' stamp)
+#   packs-commit     check the ARSONIST sounds copied to the card (*.next) against their sums, then put them in place
 #
 # Partitions (fixed on the TG3040): p4 boot (15 MiB), p5 rootfs (500 MiB), p10 UDISK (data).
 # Nothing else is ever written: not the bootloader, the partition table, the stock overlay (p6),
-# the SD card or any saved session.
+# the SD card (except AMALTHEA/ARSONIST, the sounds ARSONIST was chosen with) or any saved session.
 
 # (The ${X:-...} overrides exist only for the installer's own tests on image files.)
 UDISK=${UDISK:-/mnt/UDISK}
@@ -31,13 +33,14 @@ SYSBLOCK=${SYSBLOCK:-/sys/class/block}
 BATT=${BATT:-/sys/class/power_supply/axp2202-battery}
 CPUINFO=${CPUINFO:-/proc/cpuinfo}
 MOUNTS=${MOUNTS:-/proc/mounts}
+SDCARD_DEV=${SDCARD_DEV:-/dev/mmcblk1p1}
 BOOT_BYTES=15728640
 ROOT_BYTES=524288000
 
 # Every tool comes from the shipped BusyBox, whatever the running system provides.
 mkdir_bin() {
   "$BB" mkdir -p "$ST/bin" || exit 1
-  for a in cat chmod cp cut dd df echo grep gunzip head ls mkdir mv readlink rm sed sha256sum stat sync tail test tr uname; do
+  for a in awk cat chmod cp cut dd df echo grep gunzip head ls mkdir mount mv readlink rm sed sha256sum stat sync tail test tr uname; do
     "$BB" ln -sf "$BB" "$ST/bin/$a"
   done
 }
@@ -238,6 +241,46 @@ cmd_restore_write() {
   ok
 }
 
+# The SD card: where it is mounted, mounting it (as the instruments do) if it is not.
+card_root() {
+  m=$(awk -v d="$SDCARD_DEV" '$1 == d { print $2; exit }' $MOUNTS)
+  if test -n "$m"; then echo "$m"; return; fi
+  test -b "$SDCARD_DEV" || return
+  mkdir -p /mnt/SDCARD
+  mount -t vfat -o noatime,utf8,shortname=mixed "$SDCARD_DEV" /mnt/SDCARD 2>/dev/null ||
+    /bin/mount -t exfat -o noatime "$SDCARD_DEV" /mnt/SDCARD 2>/dev/null || return
+  echo /mnt/SDCARD
+}
+
+cmd_card() {
+  c=$(card_root)
+  test -n "$c" || { echo "CARD="; ok; }
+  mkdir -p "$c/AMALTHEA/ARSONIST" || fail "The SD card cannot be written"
+  echo "CARD=$c"
+  echo "FREE_KB=$(df -k "$c" | tail -n 1 | awk '{ print $4 }')"
+  echo "PACKS=$(cat "$c/AMALTHEA/ARSONIST/PACKS.stamp" 2>/dev/null)"
+  ok
+}
+
+# The ARSONIST sounds arrive as NAME.next with SHA256SUMS.next and PACKS.stamp.next: every one is checked, then
+# all are put in place; on any mismatch the .next files are removed and the sounds already there stay.
+cmd_packs_commit() {
+  c=$(card_root); test -n "$c" || fail "The SD card is gone"
+  d=$c/AMALTHEA/ARSONIST
+  test -f "$d/SHA256SUMS.next" && test -f "$d/PACKS.stamp.next" || fail "The ARSONIST sounds were not copied"
+  while read -r sum name; do
+    test -n "$sum" || continue
+    say "Checking $name"
+    test "$(hash_of "$d/$name.next")" = "$sum" || { rm -f "$d"/*.next; fail "The ARSONIST sounds did not copy correctly ($name); try again"; }
+  done < "$d/SHA256SUMS.next"
+  while read -r sum name; do
+    test -n "$sum" || continue
+    mv "$d/$name.next" "$d/$name" || fail "Could not put $name in place"
+  done < "$d/SHA256SUMS.next"
+  mv "$d/SHA256SUMS.next" "$d/SHA256SUMS"; mv "$d/PACKS.stamp.next" "$d/PACKS.stamp"; sync
+  ok
+}
+
 case "$1" in
   probe) cmd_probe ;;
   backup) cmd_backup ;;
@@ -246,5 +289,7 @@ case "$1" in
   retry-install) cmd_retry_install ;;
   restore-prepare) cmd_restore_prepare ;;
   restore-write) cmd_restore_write ;;
+  card) cmd_card ;;
+  packs-commit) cmd_packs_commit ;;
   *) fail "unknown command: $1" ;;
 esac

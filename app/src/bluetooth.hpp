@@ -35,17 +35,20 @@ struct BluetoothStatus {
   uint64_t serial = 0;            // changes whenever anything above does
 };
 
-// The stereo output on its way to a Bluetooth speaker: the audio thread pushes every block (nothing while no speaker
-// plays); the radio's thread takes it. Lock-free, one writer and one reader.
+// The stereo output on its way to the Bluetooth speakers (build 158: up to BluetoothSpeakers at once): the audio thread
+// pushes every block (nothing while no speaker plays); the radio's thread takes it, a reader for each speaker playing,
+// each at its own pace. Lock-free, one writer and a reader a speaker.
+constexpr int BluetoothSpeakers = 2;
 class BluetoothAudio {
 public:
   static constexpr int Rate = 44100, Size = 32768;   // frames (0.74 s)
   void push(const float *stereo, int frames);        // audio thread
-  int available() const { return int(w.load(std::memory_order_acquire) - r.load(std::memory_order_relaxed)); }
-  int pop(float *stereo, int frames);                // radio thread
-  void skip(int frames) { r.fetch_add(uint32_t(std::min(frames, available())), std::memory_order_release); }
-  void take(bool on);                                // radio thread: start (from now) or stop taking the output
-  bool taking() const { return on.load(std::memory_order_acquire); }
+  int available(int reader = 0) const { return int(w.load(std::memory_order_acquire) - r[size_t(reader)].load(std::memory_order_relaxed)); }
+  int pop(float *stereo, int frames, int reader = 0);   // radio thread
+  void skip(int frames, int reader = 0) { r[size_t(reader)].fetch_add(uint32_t(std::min(frames, available(reader))), std::memory_order_release); }
+  void take(bool on, int reader = 0);                // radio thread: start (from now) or stop taking the output
+  bool taking() const { for (auto &x : on) if (x.load(std::memory_order_acquire)) return true; return false; }
+  bool taking(int reader) const { return on[size_t(reader)].load(std::memory_order_acquire); }
   // The Brick's volume (the codec's digital volume, raw 0 loudest, 1.16 dB a step; 38 and beyond shown as 0 %, silent
   // here): what goes to the speaker is scaled by it, smoothly, so the volume keys work over Bluetooth too.
   void volume(long raw) { gain.store(gainOf(raw), std::memory_order_relaxed); }
@@ -53,8 +56,9 @@ public:
   std::atomic<uint32_t> overruns{0};
 private:
   std::array<float, Size * 2> buffer{};
-  std::atomic<uint32_t> w{0}, r{0};
-  std::atomic<bool> on{false};
+  std::atomic<uint32_t> w{0};
+  std::array<std::atomic<uint32_t>, BluetoothSpeakers> r{};
+  std::array<std::atomic<bool>, BluetoothSpeakers> on{};
   std::atomic<float> gain{1.f};
   float applied = 1.f;   // audio thread: the gain reached, ramped to `gain` over a block
 };
@@ -70,9 +74,9 @@ public:
   void connect(const std::string &address, uint8_t type);       // and remember it
   void disconnect(const std::string &address);                  // and forget it
   void remember(const std::string &address, uint8_t type);      // reconnect whenever it is seen
-  // Type 0 to connect / disconnect: a speaker (its address remembered as the speaker, reconnected whenever the radio
-  // is on). Its pairing keys are kept in `keys` (a file).
-  void rememberSpeaker(const std::string &address);
+  // Type 0 to connect / disconnect: a speaker (its address remembered among the speakers, up to BluetoothSpeakers,
+  // reconnected whenever the radio is on; each plays the stereo output). Their pairing keys are kept in `keys` (a file).
+  void rememberSpeakers(const std::vector<std::string> &addresses);
   void keys(const std::string &path);
   BluetoothStatus status() const;
 private:

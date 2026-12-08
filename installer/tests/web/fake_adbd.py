@@ -291,6 +291,8 @@ async def http(reader, writer):
         return
     if path == "/payload.zip" and ARGS.zip:
         f = Path(ARGS.zip)
+    elif path == "/sounds.zip" and ARGS.sounds:
+        f = Path(ARGS.sounds)
     else:
         f = (ARGS.docs / path.lstrip("/")).resolve()
         if f.is_dir():
@@ -378,6 +380,7 @@ if __name__ == "__main__":
     ap.add_argument("--tcp", type=int, default=0)
     ap.add_argument("--docs", type=Path, default=HERE.parents[2] / "docs")
     ap.add_argument("--zip", default="")
+    ap.add_argument("--sounds", help="ARSONIST's sounds archive served at /sounds.zip")
     ap.add_argument("--result", default="", help="write the page's /result report here")
     ap.add_argument("--auth", action="store_true", help="ask for ADB authentication (refuse the first signature)")
     ap.add_argument("--boot-seconds", type=float, default=12)

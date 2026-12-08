@@ -26,7 +26,7 @@
 //                LEFT / RIGHT chooses a module along the row, SHIFT + UP / DOWN the other row; UP / DOWN a knob, LEFT /
 //                RIGHT turn it. X held: the module's values anew; ENTER: another module of its kind in its place; SHIFT
 //                + X held: a whole new synthesizer. RECIPE as LILLIPUT's. A modulator's TARGET re-patches its lead.
-//   Y            LIFEBLOOD with the six tracks as its inputs; BACK (L2) returns to the track.
+//   Y            LIFEBLOOD with the six tracks as its inputs; BACK (L2) or F1 (lit amber) returns to the track.
 //   FUNC + bottom-middle  the MIXER: LEVEL, MUTE and SOLO per track, as the TRACKER's.
 //   Bottom-middle  SNAPSHOTS (tap loads, hold stores); SHIFT + bottom-middle SESSIONS (tap loads,
 //                hold saves, ENTER: SESSION SETTINGS: KEY, DELAY, REVERB).

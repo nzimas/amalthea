@@ -11,6 +11,7 @@
  *   ?sim=ws://127.0.0.1:8765/adb  ADB over a WebSocket to installer/tests/web/fake_adbd.py instead of WebUSB
  *   &zip=URL   fetch the release archive from URL       &opfs   write backups to the origin-private file system
  *   &yes       answer every question "yes"              &auto=install|restore   start at once, report to /result
+ *   &apps=a,b  the appliances chosen                    &sounds=URL   fetch ARSONIST's sounds from URL
  */
 import {
   Adb, AdbDaemonTransport, AdbDaemonWebUsbDeviceManager, AdbDaemonWebUsbDevice, AdbWebCredentialStore,
@@ -155,6 +156,67 @@ async function choosePackage(file) {
   ready();
 }
 
+/* ---------- the appliances chosen, and ARSONIST's sounds ---------- */
+const SOUNDS_TAG = "arsonist-sounds-1";
+const APPS = ["tracker", "fx-rack", "lifeblood", "recorder", "harvester", "granola", "drumatic", "arsonist"];
+let sounds = null;     // { file, entries: Map(name -> { start, size }), sums, stamp, total }
+function chosen() { return [...document.querySelectorAll("#in-apps input")].filter((i) => i.checked).map((i) => i.value); }
+function wantsArsonist() { return chosen().includes("arsonist"); }
+function showChoice() {
+  $("in-sounds").hidden = !wantsArsonist();
+  try { localStorage.setItem("amalthea-apps", JSON.stringify(chosen())); } catch { /* private mode */ }
+  ready();
+}
+
+/* A stored (uncompressed) zip, read from its central directory: each file is a slice of the archive, so
+   1.9 GB never has to be held in memory. */
+async function storedZip(file) {
+  const bytes = async (a, b) => new DataView(await file.slice(a, b).arrayBuffer());
+  const tailAt = Math.max(0, file.size - 65557), tail = await bytes(tailAt, file.size);
+  let e = -1;
+  for (let i = tail.byteLength - 22; i >= 0; i--) if (tail.getUint32(i, true) === 0x06054b50) { e = i; break; }
+  if (e < 0) throw new Stop("That is not ARSONIST's sounds.");
+  const count = tail.getUint16(e + 10, true), cdSize = tail.getUint32(e + 12, true), cdAt = tail.getUint32(e + 16, true);
+  const cd = await bytes(cdAt, cdAt + cdSize), entries = new Map();
+  for (let i = 0, k = 0; k < count; k++) {
+    if (cd.getUint32(i, true) !== 0x02014b50) throw new Stop("That is not ARSONIST's sounds.");
+    const method = cd.getUint16(i + 10, true), size = cd.getUint32(i + 20, true), n = cd.getUint16(i + 28, true);
+    const extra = cd.getUint16(i + 30, true), note = cd.getUint16(i + 32, true), at = cd.getUint32(i + 42, true);
+    const name = td.decode(new Uint8Array(cd.buffer, cd.byteOffset + i + 46, n));
+    i += 46 + n + extra + note;
+    if (name.endsWith("/")) continue;
+    if (method !== 0) throw new Stop("That is not ARSONIST's sounds.");
+    const local = await bytes(at, at + 30);
+    entries.set(name.split("/").pop(), { start: at + 30 + local.getUint16(26, true) + local.getUint16(28, true), size });
+  }
+  return entries;
+}
+
+async function chooseSounds(file) {
+  const drop = $("in-sounds-drop"), text = $("in-sounds-text");
+  drop.className = "in-drop busy"; text.textContent = "Checking…";
+  try {
+    const entries = await storedZip(file), sumsAt = entries.get("SHA256SUMS");
+    if (!sumsAt) throw new Stop("That is not ARSONIST's sounds.");
+    const sums = await file.slice(sumsAt.start, sumsAt.start + sumsAt.size).text();
+    let total = 0, packs = 0;
+    for (const line of sums.split("\n")) {
+      const [sum, name] = line.trim().split(/\s+/);
+      if (!sum) continue;
+      if (!entries.has(name) || !/^[A-Za-z0-9._-]+$/.test(name)) throw new Stop("That is not ARSONIST's sounds.");
+      total += entries.get(name).size; packs += name.endsWith(".arsn") ? 1 : 0;
+    }
+    if (!packs) throw new Stop("That is not ARSONIST's sounds.");
+    sounds = { file, entries, sums, total, stamp: (await hashBytes(new TextEncoder().encode(sums))).slice(0, 16) };
+    drop.className = "in-drop good"; text.textContent = `ARSONIST's sounds ✓ (${mb(total)})`;
+    log(`sounds ${file.name}: ${packs} packs, ${mb(total)}, stamp ${sounds.stamp}`);
+  } catch (e) {
+    sounds = null; drop.className = "in-drop bad"; text.textContent = e.message;
+    log(`sounds ${file.name}: ${e.message}`);
+  }
+  ready();
+}
+
 let latest = null;
 async function latestRelease() {
   // The API answers cross-origin; GitHub's release storage does not, so the file is downloaded, then chosen.
@@ -166,6 +228,12 @@ async function latestRelease() {
     $("in-download").textContent = `Download build ${latest}`;
     $("in-download-size").textContent = mb(a.size);
   } catch { /* offline or rate-limited: the link to the latest release still works */ }
+  try {
+    const j = await (await fetch(`https://api.github.com/repos/${REPO}/releases/tags/${SOUNDS_TAG}`)).json();
+    const a = j.assets.find((x) => /\.zip$/.test(x.name));
+    $("in-sounds-download").href = a.browser_download_url;
+    $("in-sounds-size").textContent = mb(a.size);
+  } catch { /* the releases page still lists it */ }
 }
 
 /* ---------- the connection ---------- */
@@ -440,7 +508,7 @@ async function backupSessions() {
   const d = new Date(), p = (n) => String(n).padStart(2, "0");
   const name = `sessions-${serial}-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
   const dest = await top.getDirectoryHandle(name, { create: true });
-  const items = ["session-slots", "fx-session-slots", "lifeblood-session-slots", "studio-session-slots", "granola-session-slots", "drumatic-session-slots", "arsonist-session-slots", "session.amalthea", "device-settings.amalthea", "bluetooth.amalthea"];
+  const items = ["session-slots", "fx-session-slots", "lifeblood-session-slots", "studio-session-slots", "granola-session-slots", "drumatic-session-slots", "arsonist-session-slots", "session.amalthea", "device-settings.amalthea", "bluetooth.amalthea", "appliances.amalthea"];
   await withSync(async (sync) => {
     for (const [k, f] of items.entries()) {
       progress(`Saving your sessions to this computer`, k, items.length);
@@ -449,6 +517,62 @@ async function backupSessions() {
   });
   progress(null);
   log(`  sessions in ${top.name}/${name}`);
+}
+
+/* ---------- the appliances and ARSONIST's sounds on the Brick ---------- */
+let CARD = "", copySounds = false;
+async function cardState() {
+  await device("card");
+  const val = (k) => (OUT.split("\n").find((l) => l.startsWith(k + "=")) || "").slice(k.length + 1);
+  return { card: val("CARD"), free: Number(val("FREE_KB") || 0) * 1024, stamp: val("PACKS") };
+}
+
+/* before anything changes: is everything there that the choice needs? */
+async function checkChoice() {
+  copySounds = false;
+  log(`appliances: ${chosen().join(", ")}`);
+  if (!wantsArsonist()) return;
+  const c = await cardState();
+  CARD = c.card;
+  if (!CARD) die("ARSONIST's sounds go on the SD card: put a card in the Brick, or untick ARSONIST. Nothing was changed.");
+  if (sounds && c.stamp === sounds.stamp) { log("  ARSONIST's sounds: already on the card"); return; }
+  if (!sounds) {
+    if (c.stamp) { log(`  ARSONIST's sounds: on the card (${c.stamp})`); return; }
+    die("This Brick does not have ARSONIST's sounds yet: drop them in step 2, or untick ARSONIST. Nothing was changed.");
+  }
+  copySounds = true;
+}
+function soundsPhase() { return copySounds ? ["ARSONIST's sounds"] : []; }
+
+async function writeChoice() {
+  await shell(`mkdir -p ${DEV_SESSIONS}`);
+  await withSync((sync) => push(sync, "appliances.amalthea", new Blob([chosen().join("\n") + "\n"]), `${DEV_SESSIONS}/appliances.amalthea`));
+}
+
+async function sendSounds() {
+  if (!copySounds) return;
+  phase("ARSONIST's sounds");
+  const dir = `${CARD}/AMALTHEA/ARSONIST`, need = sounds.total + 67108864;
+  let c = await cardState();
+  if (c.free < need) {     // the sounds there are replaced anyway: they make room first
+    log("  making room: the old sounds go first");
+    await shell(`rm -f ${dir}/*.arsn ${dir}/*.next ${dir}/PACKS.stamp`);
+    c = await cardState();
+  }
+  if (c.free < need) die(`The SD card needs ${mb(need)} free for ARSONIST's sounds (it has ${mb(c.free)}).`);
+  const names = [...sounds.sums.split("\n")].map((l) => l.trim().split(/\s+/)[1]).filter(Boolean);
+  let base = 0;
+  await withSync(async (sync) => {
+    for (const name of names) {
+      const at = sounds.entries.get(name);
+      await push(sync, name, sounds.file.slice(at.start, at.start + at.size), `${dir}/${name}.next`, 0o644, "Copying ARSONIST's sounds", base, sounds.total);
+      base += at.size;
+    }
+    await push(sync, "SHA256SUMS", new Blob([sounds.sums]), `${dir}/SHA256SUMS.next`);
+    await push(sync, "PACKS.stamp", new Blob([sounds.stamp + "\n"]), `${dir}/PACKS.stamp.next`);
+  });
+  progress(null);
+  await device("packs-commit", "Checking ARSONIST's sounds on the card", 180);
 }
 
 /* ---------- the flows ---------- */
@@ -464,17 +588,19 @@ async function waitForAmalthea() {
 }
 
 async function installFromStock() {
-  plan(["Connect", "Back up", "Save backup", "Install", "Restart"]); phase("Connect");
+  plan(["Connect", ...soundsPhase(), "Back up", "Save backup", "Install", "Restart"]); phase("Connect");
   if (!P.KERNEL.includes(TESTED_KERNEL))
     await confirm(`This Brick has stock firmware ${P.STOCK || "unknown"}; Amalthea was made on 1.0.6. Continue?`);
   needBattery();
   await needFolder("Where should the stock backup go? Keep that folder: it is how you go back to stock.");
+  await sendSounds();
   phase("Back up");
   await device("backup", "Backing up the stock system on the Brick", 150);
   phase("Save backup");
   await pullStockBackup();
   phase("Install");
   await device("stage", "Unpacking Amalthea on the Brick", 60);
+  await writeChoice();
   await device("arm", "Writing the system", 20);
   phase("Restart");
   await reboot("reboot");
@@ -482,12 +608,14 @@ async function installFromStock() {
 }
 
 async function updateAmalthea() {
-  plan(["Connect", "Save sessions", "Install", "Restart"]); phase("Connect");
+  plan(["Connect", "Save sessions", ...soundsPhase(), "Install", "Restart"]); phase("Connect");
   await confirm(`Update this Brick to build ${pkg.build}? Unsaved work on it will be lost.`, "Update");
   phase("Save sessions");
   await backupSessions();
+  await sendSounds();
   phase("Install");
   await device("stage", "Unpacking Amalthea on the Brick", 60);
+  await writeChoice();
   await probe();
   const want = td.decode(pkg.files.get("rootfs.sha256")).split(" ")[0];
   phase("Restart");
@@ -519,6 +647,7 @@ async function install() {
   await pushInstaller();
   await probe();
   if (P.HW !== "TG3040") die("This is not a TRIMUI Brick. Nothing was changed.");
+  if (P.SYSTEM === "stock" || P.SYSTEM === "amalthea") await checkChoice();
   if (P.SYSTEM === "stock") return installFromStock();
   if (P.SYSTEM === "amalthea") return updateAmalthea();
   if (P.SYSTEM === "recovery") return retryFromRecovery();
@@ -579,7 +708,7 @@ async function restore() {
 /* ---------- the page ---------- */
 let busy = false;
 function ready() {
-  $("in-install").disabled = !(!busy && pkg);
+  $("in-install").disabled = !(!busy && pkg && chosen().length);
   $("in-restore").disabled = !(!busy && pkg);
 }
 
@@ -635,6 +764,18 @@ function init() {
   }
   if (SIM) { $("in-sim").hidden = false; $("in-sim").textContent = `Test mode: simulated Brick at ${SIM}.`; }
   $("in-zip").addEventListener("change", (e) => e.target.files[0] && choosePackage(e.target.files[0]));
+  try {
+    const saved = JSON.parse(localStorage.getItem("amalthea-apps") || "null");
+    if (Array.isArray(saved) && saved.length) for (const i of document.querySelectorAll("#in-apps input")) i.checked = saved.includes(i.value);
+  } catch { /* none kept */ }
+  if (SIM !== null && Q.get("apps")) for (const i of document.querySelectorAll("#in-apps input")) i.checked = Q.get("apps").split(",").includes(i.value);
+  for (const i of document.querySelectorAll("#in-apps input")) i.addEventListener("change", showChoice);
+  showChoice();
+  $("in-sounds-zip").addEventListener("change", (e) => e.target.files[0] && chooseSounds(e.target.files[0]));
+  const sdrop = $("in-sounds-drop");
+  sdrop.addEventListener("dragover", (e) => { e.preventDefault(); sdrop.classList.add("over"); });
+  sdrop.addEventListener("dragleave", () => sdrop.classList.remove("over"));
+  sdrop.addEventListener("drop", (e) => { e.preventDefault(); sdrop.classList.remove("over"); const f = e.dataTransfer.files[0]; if (f) chooseSounds(f); });
   const drop = $("in-drop");
   drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("over"); });
   drop.addEventListener("dragleave", () => drop.classList.remove("over"));
@@ -644,8 +785,9 @@ function init() {
   $("in-copy").addEventListener("click", () => navigator.clipboard.writeText(`${navigator.userAgent}\n${transcript.join("\n")}`).then(() => ($("in-copy").textContent = "Copied")));
   latestRelease();
   ready();
-  const zip = SIM !== null && Q.get("zip");
-  if (zip) fetch(zip).then((r) => r.blob()).then((b) => choosePackage(new File([b], zip.split("/").pop()))).then(() => {
+  const zip = SIM !== null && Q.get("zip"), soundsUrl = SIM !== null && Q.get("sounds");
+  const soundsReady = soundsUrl ? fetch(soundsUrl).then((r) => r.blob()).then((b) => chooseSounds(new File([b], soundsUrl.split("/").pop()))) : Promise.resolve();
+  if (zip) soundsReady.then(() => fetch(zip)).then((r) => r.blob()).then((b) => choosePackage(new File([b], zip.split("/").pop()))).then(() => {
     const auto = Q.get("auto");
     if (auto === "install") run(install, "install");
     if (auto === "restore") run(restore, "restore");

@@ -717,7 +717,7 @@ Y opens LIFEBLOOD with the six tracks as its inputs. Here it is a plug-in: no US
 no FM1 clock, the bottom port left as it is), and no sessions of its own, since it is saved with the
 GRANOLA session. Its controls apply on its pages; bottom-middle opens its SNAPSHOTS, SHIFT +
 bottom-middle its SETTINGS (GENERAL, COMP, EQ). BACK (L2) returns to the field and then to the
-track. Once opened, the network keeps processing the tracks until GRANOLA is left. LIFEBLOOD's PLAY
+track. On the field, F1 also returns to the track (build 157); its light is amber there, and F2's is a dim white. Once opened, the network keeps processing the tracks until GRANOLA is left. LIFEBLOOD's PLAY
 bypasses the network.
 
 ## Parameters

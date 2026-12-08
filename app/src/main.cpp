@@ -153,8 +153,9 @@ static std::optional<Action> key(SDL_Keycode k) {
 #ifdef AMALTHEA_BRICK
 struct Brick {
   // The F1 / F2 keys' LEDs (the TrimUI LED animation driver). TRACKER: both dimly lit in a
-  // cool tone (they move between tracks); elsewhere (the other appliances, the appliance menu): off.
-  enum class Keys { Off, Tracker };
+  // cool tone (they move between tracks); GRANOLA's LIFEBLOOD field: F1 amber (it returns to the track), F2 a dim
+  // white (build 157); elsewhere (the other appliances, the appliance menu): off.
+  enum class Keys { Off, Tracker, Back };
   static void writeLed(const char*name,const char*value){FILE*f=fopen((std::string("/sys/class/led_anim/")+name).c_str(),"w");if(f){fputs(value,f);fclose(f);}}
   static void led(const char*key,const char*rgb){
     std::string k(key);
@@ -166,6 +167,7 @@ struct Brick {
     if(keysSet&&k==keys)return;
     keys=k;keysSet=true;
     if(k==Keys::Tracker){led("f1","1E4A6E ");led("f2","1E4A6E ");}
+    else if(k==Keys::Back){led("f1","E06A0A ");led("f2","141414 ");}
     else {led("f1",nullptr);led("f2",nullptr);}
   }
   int fb = -1, input = -1, disp = -1, previousBrightness = -1;
@@ -471,12 +473,16 @@ int main(int argc, char **argv) {
   audio.setRecorder(&recorder);effects.setRecorder(&recorder);granola.setRecorder(&recorder);drumatic.setRecorder(&recorder);arsonist.setRecorder(&recorder);
   // Bluetooth MIDI: the radio's thread and the audio meet in the port.
   MidiPort midiPort;audio.setMidi(&midiPort);
+  {   // (build 158) the appliances the installer put on the home screen
+    std::ifstream in(std::filesystem::path(projectPath).parent_path()/"appliances.amalthea");
+    if(in){std::stringstream text;text<<in.rdbuf();editor.appliancesShown=parseAppliances(text.str());editor.applianceItem=editor.homeList().front();}
+  }
   const auto bluetoothPath=(std::filesystem::path(projectPath).parent_path()/"bluetooth.amalthea").string();
   if(std::filesystem::exists(bluetoothPath)&&!loadBluetoothSettings(editor.bluetooth,bluetoothPath,err))std::fprintf(stderr,"%s\n",err.c_str());
   Bluetooth bluetooth(midiPort,"/mnt/UDISK/amalthea-linux/app/bluetooth");
   bluetooth.keys((std::filesystem::path(projectPath).parent_path()/"bluetooth-keys.amalthea").string());   // the speakers' pairings
   BluetoothSettings bluetoothApplied=editor.bluetooth,bluetoothSaved=editor.bluetooth;
-  if(!editor.bluetooth.speaker.empty())bluetooth.rememberSpeaker(editor.bluetooth.speaker);
+  if(!editor.bluetooth.speakers.empty())bluetooth.rememberSpeakers(editor.bluetooth.speakers);
   bluetooth.enable(editor.bluetooth.enabled);
   if(!editor.bluetooth.remembered.empty())bluetooth.remember(editor.bluetooth.remembered,editor.bluetooth.rememberedType);
   uint64_t bluetoothShown=~0ull,bluetoothDone=editor.bluetoothCommand.serial;uint32_t midiStarts=0,midiStops=0;
@@ -1695,7 +1701,8 @@ int main(int argc, char **argv) {
     }
     if(editor.splash&&now-start>=std::chrono::milliseconds(1400)){editor.splash=false;uiDirty=true;}
 #ifdef AMALTHEA_BRICK
-    brick.lightKeys(!idle.dark&&!editor.splash&&editor.page!=Page::Appliances&&!editor.inAppliance()?Brick::Keys::Tracker:Brick::Keys::Off);
+    brick.lightKeys(idle.dark||editor.splash?Brick::Keys::Off:editor.granolaMode&&editor.page==Page::LifebloodField?Brick::Keys::Back:
+                    editor.page!=Page::Appliances&&!editor.inAppliance()?Brick::Keys::Tracker:Brick::Keys::Off);
 #endif
     if(auto gesture=powerButton.tick(millis());gesture!=Action::Reserved)apply(gesture);
     if(auto gesture=sessionButton.tick(millis());gesture!=Action::Reserved)apply(gesture);
@@ -1944,7 +1951,7 @@ int main(int argc, char **argv) {
       auto &b=editor.bluetooth;
       if(b.enabled!=bluetoothApplied.enabled)bluetooth.enable(b.enabled);
       if(b.remembered!=bluetoothApplied.remembered&&!b.remembered.empty())bluetooth.remember(b.remembered,b.rememberedType);
-      if(b.speaker!=bluetoothApplied.speaker)bluetooth.rememberSpeaker(b.speaker);
+      if(b.speakers!=bluetoothApplied.speakers)bluetooth.rememberSpeakers(b.speakers);
       bluetoothApplied=b;
       if(b!=bluetoothSaved){if(!saveBluetoothSettings(b,bluetoothPath,err)){editor.say(err);noticeUntil=now+std::chrono::seconds(2);}bluetoothSaved=b;}
       if(editor.bluetoothCommand.serial!=bluetoothDone){

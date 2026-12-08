@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Oxanium:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/site.css?v=50c15429cc">
+<link rel="stylesheet" href="css/site.css?v=eaac5293b0">
 </head>
 <body>
 <div class="layout">
@@ -655,7 +655,7 @@
 <h3 id="mixer-func-bank">Mixer (FUNC + Bank)</h3>
 <p>As in the Tracker: six channels, one per track, each with its level fader, a meter, mute and solo. Left / right choose the track, up / down the row; Enter begins and ends an edit: level uses up / down (Shift: ten times further), mute and solo any direction. Cancel ends the edit, then leaves; FUNC + Bank again returns to the track. The fader is the track page's LEVEL (so snapshots keep it), with a mark at 75 %, the track's own level. Several solos may be on; mute wins. A muted track is silent everywhere: its DELAY and REVERB sends, its LIFEBLOOD lane and its Outbox 8 output.</p>
 <h3 id="lifeblood-inside-granola">LIFEBLOOD inside GRANOLA</h3>
-<p>Y opens LIFEBLOOD with the six tracks as its inputs. Its controls are LIFEBLOOD's own; Bank opens its snapshots and Shift + Bank its settings. It has no USB input and no sessions of its own: it is saved with the GRANOLA session. Back returns to the field and then to the track, and the network keeps playing until you leave GRANOLA. The DELAY and REVERB follow the network.</p>
+<p>Y opens LIFEBLOOD with the six tracks as its inputs. Its controls are LIFEBLOOD's own; Bank opens its snapshots and Shift + Bank its settings. It has no USB input and no sessions of its own: it is saved with the GRANOLA session. Back returns to the field and then to the track; on the field, F1 (lit amber there, F2 a dim white) returns to the track too. The network keeps playing until you leave GRANOLA. The DELAY and REVERB follow the network.</p>
 <h3 id="elektron-outbox-8">Elektron Outbox 8</h3>
 <p>GRANOLA can play through an Elektron Outbox 8, putting its tracks on eight separate outputs.</p>
 <ol>
@@ -891,7 +891,7 @@
 </table>
 <img src="assets/screens/arsonist-song-lineup.png" width="1024" height="768" alt="A part's lineup over the SONG page: eight members, each IN or OUT" loading="lazy">
 <h3 id="snapshots-bank">Snapshots (Bank)</h3>
-<p>Twelve snapshots. A hold stores one: the part looping (the one chosen on the SONG) and the whole sound as it is: the members, their rigs and settings, the mix, the style, the tuning and the key. A tap (or Enter) recalls it: it plays, coming in at the next bar if something is already playing, and its part loops. Recalling a snapshot leaves the song's arrangement as it is, so you can keep versions of a part and switch between them freely.</p>
+<p>Thirty-two snapshots, eight to a row. A hold stores one: the part looping (the one chosen on the SONG) and the whole sound as it is: the members, their rigs and settings, the mix, the style, the tuning and the key. A tap (or Enter) recalls it: it plays, coming in at the next bar if something is already playing, and its part loops. Recalling a snapshot leaves the song's arrangement as it is, so you can keep versions of a part and switch between them freely.</p>
 <h3 id="automatic-and-manual-the-arranger">AUTOMATIC and MANUAL (the ARRANGER)</h3>
 <p>SESSION SETTINGS &gt; SONG &gt; <b>MODE</b> chooses how the song is made. It is saved with the session.</p>
 <ul>
@@ -930,8 +930,9 @@
 <h3 id="recording-shift-a">Recording (Shift + A)</h3>
 <p>As in GRANOLA: Shift + A arms the STUDIO recorder. With + STEMS each of the eight members gets its own stem.</p>
 <h3 id="the-sample-packs">The sample packs</h3>
-<p>The guitars, the bass, the three drum kits and the orchestra play from nine sample packs, <code>.arsn</code> files, about 1.9 GB together: <code>guitar</code>, <code>bass</code>, <code>crocell</code>, <code>naked</code>, <code>muldjord</code>, <code>choir</code>, <code>strings</code>, <code>brass</code> and <code>organ</code>. <b>They are not part of the release.</b> You build them on a computer and copy them to the card, into <code>AMALTHEA/ARSONIST/</code> (with a card reader, or with the RECORDER's USB DRIVE).</p>
-<p><a href="https://github.com/nzimas/amalthea/blob/main/app/tools/arsonist/make_pack.py">app/tools/arsonist/make_pack.py</a> builds them from the freely licensed libraries below, downloaded and unpacked into one folder (it needs Python with numpy, and ffmpeg):</p>
+<p>The guitars, the bass, the three drum kits and the orchestra play from nine sample packs, <code>.arsn</code> files, about 1.9 GB together: <code>guitar</code>, <code>bass</code>, <code>crocell</code>, <code>naked</code>, <code>muldjord</code>, <code>choir</code>, <code>strings</code>, <code>brass</code> and <code>organ</code>. They live on the SD card, in <code>AMALTHEA/ARSONIST/</code>.</p>
+<p><b>The installer puts them there.</b> Tick ARSONIST on the <a href="https://nzimas.github.io/amalthea/install.html">install page</a>, download <i>ARSONIST's sounds</i> (one 1.9 GB file) and drop it on the page with the build. The packs are checked on the card before they replace anything, and later updates keep them, so you only need the file once. A card is needed in the Brick.</p>
+<p>To build them yourself instead, <a href="https://github.com/nzimas/amalthea/blob/main/app/tools/arsonist/make_pack.py">app/tools/arsonist/make_pack.py</a> makes them from the freely licensed libraries below, downloaded and unpacked into one folder (it needs Python with numpy, and ffmpeg); copy the result to <code>AMALTHEA/ARSONIST/</code> with a card reader or the RECORDER's USB DRIVE:</p>
 <pre><code>make_pack.py &lt;libraries folder&gt; &lt;output folder&gt; [pack ...]</code></pre>
 <table>
 <tr><th>Pack</th><th>Library</th><th>Licence</th></tr>
@@ -975,10 +976,11 @@
 <li><b>Pairing.</b> None to do in most cases. A controller that asks for encryption pairs by itself (no code); one that asks for a passkey cannot be used, since the Brick has no keypad.</li>
 </ul>
 <h2 id="bluetooth-speakers-and-headphones">Bluetooth speakers and headphones</h2>
-<p>The Brick plays its stereo output to one Bluetooth speaker or pair of headphones (A2DP, SBC at up to 328 kbit/s). Only the mix travels; nothing comes back.</p>
+<p>The Brick plays its stereo output to a Bluetooth speaker or pair of headphones, or to two at once (A2DP, SBC at up to 328 kbit/s each). Only the mix travels; nothing comes back.</p>
 <ul>
 <li><b>Choosing one.</b> The BLUETOOTH page (above) lists the speakers and headphones it finds nearby, a cone beside the name, along with the MIDI devices. Put the speaker in pairing mode; Enter on it pairs, plays to it and remembers it. Its line then says PLAYING. Enter again lets it go and forgets it.</li>
-<li><b>Coming back.</b> The remembered speaker is reconnected whenever Bluetooth is on and the speaker can be reached. The Brick keeps one address, so a speaker paired once knows it again.</li>
+<li><b>Two speakers.</b> Enter on a second speaker plays to it as well: both get the whole stereo output at the same quality as one. A third waits (TWO SPEAKERS PLAY ALREADY) until you let one go. The two can sound a few tens of milliseconds apart, as each speaker buffers on its own. While the BLUETOOTH page is open with one speaker playing, the Brick looks for others, which can break the sound up for a moment.</li>
+<li><b>Coming back.</b> The remembered speakers are reconnected whenever Bluetooth is on and they can be reached. The Brick keeps one address, so a speaker paired once knows it again.</li>
 <li><b>The Brick's own speaker</b> and the headphone jack go quiet while a Bluetooth speaker plays, as when a cable is in the jack, and come back when it stops.</li>
 <li><b>Volume.</b> The volume keys set the Bluetooth level too. USB audio out stays at line level.</li>
 <li><b>Why it stopped.</b> When a speaker refuses or cannot be reached, the reason shows at the top of the page.</li>
@@ -1003,6 +1005,7 @@
 <ul>
 <li><b>Update over Wi-Fi:</b> with Wi-Fi joined, the home screen offers each new build (YES / NO). Only builds signed by the Amalthea release key are accepted; one that needs a new system asks for the installer.</li>
 <li><b>Update from a computer:</b> the <a href="https://nzimas.github.io/amalthea/install.html">install page</a> with Amalthea on the home screen. It copies your sessions to the computer first.</li>
+<li><b>Choosing the appliances:</b> the install page asks which appliances to install; the home screen shows only those. Install again with other ticks to change the choice (the Brick keeps it in <code>appliances.amalthea</code>). Ticking ARSONIST installs its sounds on the SD card (see <a href="#the-sample-packs">The sample packs</a>).</li>
 <li><b>Sessions on the computer:</b> they live on the Brick in <code>/mnt/UDISK/tracker-linux</code> (<code>session-slots/</code>, <code>fx-session-slots/</code>, <code>lifeblood-session-slots/</code>, and <code>studio-session-slots/</code> for RECORDER). The installer copies all four (and the device and Bluetooth settings) on every update; you can also <code>adb pull /mnt/UDISK/tracker-linux</code> at any time.</li>
 <li><b>Takes:</b> RECORDER's takes, masters and exports are on the SD card, under <code>AMALTHEA/RECORDER/</code>, never in the internal memory. Copy them with USB DRIVE (RECORDER, Shift + Bank) or by reading the card in a computer.</li>
 <li><b>Recovery:</b> if an installation is interrupted, the Brick's boot manager never boots a half-written system: it stays in a RAM recovery shell reachable over USB (ADB). Press Install on the install page again to finish it.</li>
@@ -1010,7 +1013,7 @@
 </ul></div>
     </main>
     <footer>
-      <p>Amalthea build 156. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
+      <p>Amalthea build 158. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
         <a href="https://github.com/nzimas/amalthea/blob/main/LICENSE">GNU GPL v3</a>. Not affiliated with TRIMUI.</p>
       <form class="donate donate-foot" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_top">
         <input type="hidden" name="cmd" value="_xclick">
@@ -1023,6 +1026,6 @@
     </footer>
   </div>
 </div>
-<script src="js/menu.js?v=50c15429cc"></script>
+<script src="js/menu.js?v=eaac5293b0"></script>
 </body>
 </html>

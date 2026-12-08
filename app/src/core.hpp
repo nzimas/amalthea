@@ -90,8 +90,10 @@ struct BluetoothSettings {
   bool enabled=false, clockOut=true, notesOut=true, followClock=true;
   std::string remembered;      // the controller the Brick reconnects to (AA:BB:CC:DD:EE:FF)
   uint8_t rememberedType=1;
-  std::string speaker;         // the speaker or headphones the stereo output plays to (BR/EDR), whenever it is there
-  bool operator==(const BluetoothSettings&o)const{return enabled==o.enabled&&clockOut==o.clockOut&&notesOut==o.notesOut&&followClock==o.followClock&&remembered==o.remembered&&rememberedType==o.rememberedType&&speaker==o.speaker;}
+  // the speakers or headphones the stereo output plays to (BR/EDR), whenever they are there: up to two (build 158), each
+  // playing the whole stereo output
+  std::vector<std::string> speakers;
+  bool operator==(const BluetoothSettings&o)const{return enabled==o.enabled&&clockOut==o.clockOut&&notesOut==o.notesOut&&followClock==o.followClock&&remembered==o.remembered&&rememberedType==o.rememberedType&&speakers==o.speakers;}
   bool operator!=(const BluetoothSettings&o)const{return !(*this==o);}
 };
 bool saveBluetoothSettings(const BluetoothSettings &,const std::string &,std::string &);
@@ -451,6 +453,9 @@ struct GranolaState;
 struct DrumaticState;
 struct ArsonistState;
 constexpr int HomeAppliances=8;   // the home screen's appliances, six to a page
+// appliances.amalthea (build 158, written by the installer): the ids installed, one a line (tracker, fx-rack,
+// lifeblood, recorder, harvester, granola, drumatic, arsonist); the mask of HomeAppliances' bits, all when none is named.
+uint32_t parseAppliances(const std::string &text);
 struct Editor {
   Project project{};
   DeviceSettings device{};
@@ -490,6 +495,10 @@ struct Editor {
   int externalBpm=0;     // an incoming MIDI clock's tempo while the tracker follows it, else 0
   int dashboardItem=0,globalInsertItem=0;
   int applianceItem=0;
+  // The appliances the installer put on the home screen (build 158; bit k: appliance k, HomeAppliances' order). Read
+  // from appliances.amalthea beside the session (one name a line); none named, or no file: all of them.
+  uint32_t appliancesShown=(1u<<HomeAppliances)-1;
+  std::vector<int> homeList()const;
   std::shared_ptr<FxRack> fxRack;
   // TRACKER's LIFEBLOOD (Y): a plug-in over the twelve tracks, as GRANOLA's is over its six. Once Y
   // has been pressed the tracks play through the network until the tracker is left (PLAY on its

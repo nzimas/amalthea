@@ -245,12 +245,16 @@ void drawSystemUI(Canvas &c, const Editor &e) {
   const uint32_t accents[] = {cyan, violet, ember, StudioAccent, HarvestAccent, GranolaAccent, DrumaticAccent, ArsonistAccent};
   static_assert(sizeof names / sizeof *names == HomeAppliances, "a name for every appliance");
   constexpr int cardW = 301, cardH = 270, gap = 20, top = 196, mark = 150;
-  const int page = std::clamp(e.applianceItem, 0, HomeAppliances - 1) / 6, pages = (HomeAppliances + 5) / 6;
-  for (int tile = page * 6; tile < std::min(HomeAppliances, page * 6 + 6); tile++) {
-    const int at = tile - page * 6, row = at < 3 ? 0 : 1, column = row ? at - 3 : at;
+  // (build 158) only the appliances installed, in order
+  const auto list = e.homeList();
+  const int n = int(list.size()), item = std::max(0, int(std::find(list.begin(), list.end(), e.applianceItem) - list.begin()) % std::max(1, n));
+  const int page = item / 6, pages = (n + 5) / 6;
+  for (int place = page * 6; place < std::min(n, page * 6 + 6); place++) {
+    const int tile = list[size_t(place)];
+    const int at = place - page * 6, row = at < 3 ? 0 : 1, column = row ? at - 3 : at;
     const int left = 40 + column * (cardW + gap), y = top + row * (cardH + gap);
     auto accent = accents[tile];
-    bool active = e.applianceItem == tile;
+    bool active = list[size_t(item)] == tile;
     box(left, y, cardW, cardH, active ? accent : 0x25323a);
     box(left + 4, y + 4, cardW - 8, cardH - 8, active ? 0x101a20 : 0x080d11);
     int mx = left + (cardW - mark) / 2, my = y + 18;
@@ -266,7 +270,7 @@ void drawSystemUI(Canvas &c, const Editor &e) {
     text(left + (cardW - int(name.size()) * size * 24 / 32) / 2, y + cardH - 30 - size * 44 / 32, name, size, active ? ivory : dim);
   }
   // the pages: a dot each, the one shown filled; a small arrow down while another page lies below
-  for (int p = 0; p < pages; ++p) box(1000, top + 220 + p * 36, 14, 14, p == page ? ivory : 0x25323a);
+  for (int p = 0; p < pages && pages > 1; ++p) box(1000, top + 220 + p * 36, 14, 14, p == page ? ivory : 0x25323a);
   if (page + 1 < pages) for (int r = 0; r < 10; ++r) box(1007 - (10 - r), top + 230 + pages * 36 + r, 2 * (10 - r), 1, dim);
 }
 } // namespace amalthea

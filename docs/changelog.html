@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Oxanium:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/site.css?v=50c15429cc">
+<link rel="stylesheet" href="css/site.css?v=eaac5293b0">
 </head>
 <body>
 <div class="layout">
@@ -47,6 +47,35 @@
   <div class="content">
     <main>
 <h1>Changelog</h1>
+<h2 id="build-158-choose-the-appliances-at-install">Build 158 — choose the appliances at install</h2>
+<ul>
+<li>The browser installer asks which appliances to install. The home screen shows only those, in their usual order.
+<ul>
+<li>The choice is saved on the Brick as <code>appliances.amalthea</code>, beside the sessions. With no file, every appliance shows.</li>
+</ul></li>
+<li>Choosing ARSONIST installs its sounds too: the 1.9 GB guitar, bass, drum kit and orchestra packs go to the SD card (<code>AMALTHEA/ARSONIST</code>).
+<ul>
+<li>They are checked on the card before they replace anything.</li>
+<li>An update does not copy them again.</li>
+</ul></li>
+<li>The home screen hides its page dots when everything fits on one page.</li>
+<li><b>Two Bluetooth speakers at once</b>: ENTER on a second speaker on the BLUETOOTH page plays to it too.
+<ul>
+<li>Each speaker gets the whole stereo output at full quality: SBC at the bitpool it negotiates, up to 53, as with one.</li>
+<li>Both are remembered and reconnected. A third waits (TWO SPEAKERS PLAY ALREADY).</li>
+<li>Dropped packets are logged per speaker every 30 s, so a two-speaker test shows whether the radio keeps up.</li>
+</ul></li>
+</ul>
+<h2 id="build-157-arsonist-32-snapshots-granola-f1-leaves-lifeblood">Build 157 — ARSONIST: 32 snapshots; GRANOLA: F1 leaves LIFEBLOOD</h2>
+<ul>
+<li><b>ARSONIST SNAPSHOTS</b>: 32 slots a session instead of 12, eight a row, as in GRANOLA.
+<ul>
+<li>UP and DOWN move a row of eight.</li>
+<li>Sessions saved before keep their snapshots in the same slots.</li>
+<li>MANUAL songs can use all 32. A song of more than 16 different snapshots still plays each row's own snapshot.</li>
+</ul></li>
+<li><b>GRANOLA's LIFEBLOOD</b>: F1 returns to the track, as BACK does. Its light is amber there and F2's a dim white. F2 still steps to the next vertex.</li>
+</ul>
 <h2 id="build-156-arsonist-manual-mode-songs-of-snapshots-and-clock">Build 156 — ARSONIST: MANUAL mode (songs of snapshots) and CLOCK</h2>
 <ul>
 <li><b>MODE</b> in SESSION SETTINGS (SONG tab). AUTOMATIC is as before.</li>
@@ -1191,7 +1220,7 @@
 </ul>
     </main>
     <footer>
-      <p>Amalthea build 156. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
+      <p>Amalthea build 158. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
         <a href="https://github.com/nzimas/amalthea/blob/main/LICENSE">GNU GPL v3</a>. Not affiliated with TRIMUI.</p>
       <form class="donate donate-foot" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_top">
         <input type="hidden" name="cmd" value="_xclick">
@@ -1204,6 +1233,6 @@
     </footer>
   </div>
 </div>
-<script src="js/menu.js?v=50c15429cc"></script>
+<script src="js/menu.js?v=eaac5293b0"></script>
 </body>
 </html>

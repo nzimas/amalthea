@@ -8,6 +8,7 @@
 #include <chrono>
 #include <cstdio>
 #include <cstring>
+#include <map>
 #include <deque>
 #include <mutex>
 #include <thread>
@@ -37,8 +38,11 @@ namespace amalthea {
 // ---- the stereo output for a speaker (bluetooth.hpp)
 BluetoothAudio &bluetoothAudio() { static BluetoothAudio a; return a; }
 void BluetoothAudio::push(const float *stereo, int frames) {
-  if (!on.load(std::memory_order_acquire)) return;
-  const uint32_t at = w.load(std::memory_order_relaxed), free = uint32_t(Size) - (at - r.load(std::memory_order_acquire));
+  const uint32_t at = w.load(std::memory_order_relaxed);
+  uint32_t used = 0;bool any = false;   // (the reader furthest behind decides the room left)
+  for (int k = 0; k < BluetoothSpeakers; ++k) if (on[size_t(k)].load(std::memory_order_acquire)) { any = true; used = std::max(used, at - r[size_t(k)].load(std::memory_order_acquire)); }
+  if (!any) return;
+  const uint32_t free = uint32_t(Size) - std::min(used, uint32_t(Size));
   if (uint32_t(frames) > free) { overruns.fetch_add(1, std::memory_order_relaxed); return; }
   const float to = gain.load(std::memory_order_relaxed), step = (to - applied) / float(std::max(frames, 1));
   for (int i = 0; i < frames; ++i) {
@@ -48,11 +52,12 @@ void BluetoothAudio::push(const float *stereo, int frames) {
   applied = to;
   w.store(at + uint32_t(frames), std::memory_order_release);
 }
-int BluetoothAudio::pop(float *stereo, int frames) {
-  const uint32_t at = r.load(std::memory_order_relaxed);
-  frames = std::min(frames, available());
+int BluetoothAudio::pop(float *stereo, int frames, int reader) {
+  auto &rr = r[size_t(reader)];
+  const uint32_t at = rr.load(std::memory_order_relaxed);
+  frames = std::min(frames, available(reader));
   for (int i = 0; i < frames; ++i) { const size_t k = size_t((at + uint32_t(i)) & (Size - 1)) * 2; stereo[i * 2] = buffer[k]; stereo[i * 2 + 1] = buffer[k + 1]; }
-  r.store(at + uint32_t(frames), std::memory_order_release);
+  rr.store(at + uint32_t(frames), std::memory_order_release);
   return frames;
 }
 float BluetoothAudio::gainOf(long raw) {
@@ -60,10 +65,15 @@ float BluetoothAudio::gainOf(long raw) {
   if (raw >= 38) return 0.f;
   return float(std::pow(10.0, -1.16 * double(raw) / 20.0));
 }
-void BluetoothAudio::take(bool want) {
-  if (want == on.load(std::memory_order_acquire)) return;
-  if (want) r.store(w.load(std::memory_order_acquire), std::memory_order_release);   // from now on
-  on.store(want, std::memory_order_release);
+void BluetoothAudio::take(bool want, int reader) {
+  auto &o = on[size_t(reader)];
+  if (want == o.load(std::memory_order_acquire)) return;
+  if (want) {   // from now on; with another speaker playing, from where it is (the two in step)
+    uint32_t from = w.load(std::memory_order_acquire);
+    for (int k = 0; k < BluetoothSpeakers; ++k) if (k != reader && on[size_t(k)].load(std::memory_order_acquire)) from = r[size_t(k)].load(std::memory_order_acquire);
+    r[size_t(reader)].store(from, std::memory_order_release);
+  }
+  o.store(want, std::memory_order_release);
 }
 namespace {
 double now(){return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();}
@@ -142,7 +152,7 @@ struct Bluetooth::Impl {
   bool wantOn=false,wantScan=false;uint64_t enableSerial=0;
   std::vector<std::pair<std::string,uint8_t>> connects;std::vector<std::string> disconnects;
   std::string remembered;uint8_t rememberedType=1;
-  std::string speakerWanted,keysPath;   // the speaker the Brick plays to (reconnected whenever it can be); its pairing keys
+  std::vector<std::string> speakersWanted;std::string keysPath;   // the speakers the Brick plays to (reconnected whenever they can be); their pairing keys
   BluetoothStatus shown;
   std::atomic<bool> alive{true};
   std::thread thread;
@@ -163,14 +173,19 @@ struct Bluetooth::Impl {
   std::deque<double> ticks;const Conn *clockFrom=nullptr;double lastTick=0;
   uint64_t serial=0;std::string signature;
   uint8_t discoveryType=DiscoverLe,lastLooked=0;int lastLookStatus=-2;std::vector<std::string> heard;
-  // ---- A2DP: the speaker (one), its signalling and media channels; the listeners (a speaker connecting back to the
-  // Brick, and SDP: what the Brick serves); the SDP connections
+  // ---- A2DP: the speakers (up to BluetoothSpeakers, build 158), each its signalling and media channels and its reader
+  // of the output; the listeners (a speaker connecting back to the Brick, and SDP: what the Brick serves); the SDP
+  // connections
   struct Speaker {
-    std::string address,name;uint8_t peer[6]{};
+    std::string address,name;uint8_t peer[6]{};int reader=0;
     int sig=-1,media=-1;bool sigConnecting=false,mediaConnecting=false;double deadline=0;
-    a2dp::Source src;std::unique_ptr<SbcEncoder> enc;a2dp::Rtp rtp;int mtu=672,fpp=5;std::vector<uint8_t> frames,packet;uint32_t dropped=0;
+    a2dp::Source src;std::unique_ptr<SbcEncoder> enc;a2dp::Rtp rtp;int mtu=672,fpp=5;std::vector<uint8_t> frames,packet;
+    uint32_t dropped=0,sent=0,droppedShown=0;double shownAt=0;
   };
-  std::unique_ptr<Speaker> spk;double speakerRetryAt=0;std::string audioFailure;
+  std::vector<std::unique_ptr<Speaker>> spks;std::map<std::string,double> speakerRetryAt;std::string audioFailure;
+  Speaker *speakerAt(const std::string &a){for(auto &x:spks)if(x->address==a)return x.get();return nullptr;}
+  bool held(const Speaker *sp)const{for(auto &x:spks)if(x.get()==sp)return true;return false;}
+  bool anyStreaming()const{for(auto &x:spks)if(x->src.streaming())return true;return false;}
   int avdtpListener=-1,sdpListener=-1;std::vector<int> sdpConns;
 
   void poke(){if(wake[1]>=0){char c=1;if(write(wake[1],&c,1)<0){}}}
@@ -237,7 +252,7 @@ struct Bluetooth::Impl {
         return;
       case mgmt::EvNewLinkKey:if(len>=26)keepKey(p+1);return;   // a speaker paired: its key kept for next time
       case mgmt::EvAuthFailed:
-        if(len>=8&&spk&&addressText(p)==spk->address){audioFailure="PAIRING REFUSED";std::fprintf(stderr,"Bluetooth: %s refused pairing (%u)\n",spk->address.c_str(),p[7]);}
+        if(len>=8&&speakerAt(addressText(p))){audioFailure="PAIRING REFUSED";std::fprintf(stderr,"Bluetooth: %s refused pairing (%u)\n",addressText(p).c_str(),p[7]);}
         return;
       default:return;
     }
@@ -375,99 +390,119 @@ struct Bluetooth::Impl {
     if(bind(fd,reinterpret_cast<sockaddr*>(&local),sizeof local)||(::connect(fd,reinterpret_cast<sockaddr*>(&remote),sizeof remote)&&errno!=EINPROGRESS)){close(fd);return -1;}
     return fd;
   }
-  // ---- the speaker
-  void newSpeaker(const std::string &address){
-    spk=std::make_unique<Speaker>();spk->address=address;parseAddress(address,spk->peer);
-    for(auto &s:seen)if(s.device.address==address)spk->name=s.device.name;
-    Speaker *sp=spk.get();
-    spk->src.send=[sp](const std::vector<uint8_t> &p){if(sp->sig>=0&&::send(sp->sig,p.data(),p.size(),MSG_DONTWAIT)<0){}};
-    spk->deadline=now()+25;
+  // ---- the speakers
+  Speaker *newSpeaker(const std::string &address){
+    int reader=-1;
+    for(int k=0;k<BluetoothSpeakers&&reader<0;k++)if(std::none_of(spks.begin(),spks.end(),[&](const std::unique_ptr<Speaker> &x){return x->reader==k;}))reader=k;
+    if(reader<0)return nullptr;
+    spks.push_back(std::make_unique<Speaker>());Speaker *sp=spks.back().get();
+    sp->address=address;sp->reader=reader;parseAddress(address,sp->peer);
+    for(auto &x:seen)if(x.device.address==address)sp->name=x.device.name;
+    sp->src.send=[sp](const std::vector<uint8_t> &p){if(sp->sig>=0&&::send(sp->sig,p.data(),p.size(),MSG_DONTWAIT)<0){}};
+    sp->deadline=now()+25;
+    return sp;
   }
   void connectSpeaker(const std::string &address){
-    if(power!=BluetoothStatus::Power::On)return;
-    if(spk&&spk->address==address)return;
-    dropSpeaker(0);
+    if(power!=BluetoothStatus::Power::On||speakerAt(address)||int(spks.size())>=BluetoothSpeakers)return;
     if(discovering){command(mgmt::StopDiscovery,{discoveryType},nullptr,1);discovering=false;discoveryAt=now()+3;}
-    newSpeaker(address);audioFailure.clear();
-    spk->sig=l2connect(spk->peer,a2dp::PsmAvdtp,true);
-    if(spk->sig<0){audioFailure="SPEAKER NOT REACHED";spk.reset();speakerRetryAt=now()+10;return;}
-    spk->sigConnecting=true;
+    Speaker *sp=newSpeaker(address);if(!sp)return;
+    audioFailure.clear();
+    sp->sig=l2connect(sp->peer,a2dp::PsmAvdtp,true);
+    if(sp->sig<0){audioFailure="SPEAKER NOT REACHED";dropSpeaker(sp,10);return;}
+    sp->sigConnecting=true;
     std::fprintf(stderr,"Bluetooth: connecting to the speaker %s\n",address.c_str());
   }
-  void dropSpeaker(double retryIn){
-    bluetoothAudio().take(false);
-    if(spk){
-      if(spk->dropped)std::fprintf(stderr,"Bluetooth: %u packets dropped on the way to %s\n",spk->dropped,spk->address.c_str());
-      if(spk->media>=0)close(spk->media);if(spk->sig>=0)close(spk->sig);
-      spk.reset();
-    }
-    speakerRetryAt=now()+retryIn;
+  void dropSpeaker(Speaker *sp,double retryIn){
+    if(!held(sp))return;
+    bluetoothAudio().take(false,sp->reader);
+    if(sp->dropped)std::fprintf(stderr,"Bluetooth: %u of %u packets dropped on the way to %s\n",sp->dropped,sp->sent+sp->dropped,sp->address.c_str());
+    if(sp->media>=0)close(sp->media);
+    if(sp->sig>=0)close(sp->sig);
+    speakerRetryAt[sp->address]=now()+retryIn;
+    spks.erase(std::remove_if(spks.begin(),spks.end(),[&](const std::unique_ptr<Speaker> &x){return x.get()==sp;}),spks.end());
   }
-  void speakerReadable(){
+  void dropSpeakers(){while(!spks.empty())dropSpeaker(spks.front().get(),0);}
+  void speakerReadable(Speaker *sp){
     uint8_t b[1024];
     for(;;){
-      if(!spk||spk->sig<0)return;
-      ssize_t n=recv(spk->sig,b,sizeof b,MSG_DONTWAIT);
+      if(!held(sp)||sp->sig<0)return;
+      ssize_t n=recv(sp->sig,b,sizeof b,MSG_DONTWAIT);
       if(n<0&&(errno==EAGAIN||errno==EWOULDBLOCK))break;
-      if(n<=0){std::fprintf(stderr,"Bluetooth: the speaker %s let go\n",spk->address.c_str());dropSpeaker(10);return;}
-      spk->src.receive(b,size_t(n));
+      if(n<=0){std::fprintf(stderr,"Bluetooth: the speaker %s let go\n",sp->address.c_str());dropSpeaker(sp,10);return;}
+      sp->src.receive(b,size_t(n));
     }
-    tendSpeaker();
+    tendSpeaker(sp);
   }
-  void mediaUp(){
+  void mediaUp(Speaker *sp){
     L2capOpts o{};socklen_t len=sizeof o;
-    if(getsockopt(spk->media,SolL2cap,L2capOptions,&o,&len)==0&&o.omtu>=64)spk->mtu=o.omtu;
-    int buf=spk->mtu*6;setsockopt(spk->media,SOL_SOCKET,SO_SNDBUF,&buf,sizeof buf);   // little queued: late packets are dropped, not delayed
-    spk->src.transportReady();
-    std::fprintf(stderr,"Bluetooth: the speaker's media channel is open (MTU %d)\n",spk->mtu);
-    tendSpeaker();
+    if(getsockopt(sp->media,SolL2cap,L2capOptions,&o,&len)==0&&o.omtu>=64)sp->mtu=o.omtu;
+    int buf=sp->mtu*6;setsockopt(sp->media,SOL_SOCKET,SO_SNDBUF,&buf,sizeof buf);   // little queued: late packets are dropped, not delayed
+    sp->src.transportReady();
+    std::fprintf(stderr,"Bluetooth: the speaker %s: media channel open (MTU %d)\n",sp->address.c_str(),sp->mtu);
+    tendSpeaker(sp);
   }
-  void tendSpeaker(){
-    if(!spk)return;
-    auto &s=spk->src;
-    if(s.state==a2dp::Source::State::Failed){audioFailure=s.failure;std::fprintf(stderr,"Bluetooth: the speaker %s: %s\n",spk->address.c_str(),s.failure.c_str());dropSpeaker(30);return;}
-    if(s.wantsTransport()&&spk->media<0&&!spk->mediaConnecting){
-      spk->media=l2connect(spk->peer,a2dp::PsmAvdtp,false);
-      if(spk->media<0){audioFailure="SPEAKER MEDIA REFUSED";dropSpeaker(15);return;}
-      spk->mediaConnecting=true;
+  void tendSpeaker(Speaker *sp){
+    if(!held(sp))return;
+    auto &s=sp->src;
+    if(s.state==a2dp::Source::State::Failed){audioFailure=s.failure;std::fprintf(stderr,"Bluetooth: the speaker %s: %s\n",sp->address.c_str(),s.failure.c_str());dropSpeaker(sp,30);return;}
+    if(s.wantsTransport()&&sp->media<0&&!sp->mediaConnecting){
+      sp->media=l2connect(sp->peer,a2dp::PsmAvdtp,false);
+      if(sp->media<0){audioFailure="SPEAKER MEDIA REFUSED";dropSpeaker(sp,15);return;}
+      sp->mediaConnecting=true;
     }
-    if(s.streaming()&&!spk->enc){
+    if(s.streaming()&&!sp->enc){
       SbcSettings c;c.bitpool=s.sbc.bitpool();c.joint=s.sbc.mode==0x01;c.loudness=s.sbc.alloc==0x01;
-      spk->enc=std::make_unique<SbcEncoder>(c);
-      spk->fpp=a2dp::framesPerPacket(spk->mtu,spk->enc->frameBytes());
-      spk->frames.resize(size_t(spk->fpp*spk->enc->frameBytes()));spk->packet.resize(13+spk->frames.size());
-      std::fprintf(stderr,"Bluetooth: playing to %s: SBC %s, bitpool %d, %d frames a packet\n",spk->address.c_str(),c.joint?"joint stereo":"stereo",c.bitpool,spk->fpp);
+      sp->enc=std::make_unique<SbcEncoder>(c);
+      sp->fpp=a2dp::framesPerPacket(sp->mtu,sp->enc->frameBytes());
+      sp->frames.resize(size_t(sp->fpp*sp->enc->frameBytes()));sp->packet.resize(13+sp->frames.size());
+      std::fprintf(stderr,"Bluetooth: playing to %s (speaker %d of %d): SBC %s, bitpool %d, %d frames a packet\n",sp->address.c_str(),sp->reader+1,int(spks.size()),
+                   c.joint?"joint stereo":"stereo",c.bitpool,sp->fpp);
     }
-    bluetoothAudio().take(s.streaming());
-    if(!s.streaming()&&spk->enc)spk->enc->reset();
+    bluetoothAudio().take(s.streaming(),sp->reader);
+    if(!s.streaming()&&sp->enc)sp->enc->reset();
     if(s.streaming())audioFailure.clear();
   }
-  // The output on its way: whole packets as they fill (never more than a quarter second behind)
+  // The output on its way to every speaker playing: whole packets as they fill (never more than a quarter second
+  // behind). Packets the radio cannot take at once are dropped, not delayed; every 30 s a speaker that lost some says so.
   void pump(){
-    if(!spk||!spk->enc||!spk->src.streaming()||spk->media<0)return;
     auto &a=bluetoothAudio();
-    if(a.available()>BluetoothAudio::Rate/4)a.skip(a.available()-BluetoothAudio::Rate/20);
-    const int need=spk->fpp*SbcSamples,fb=spk->enc->frameBytes();
-    float pcm[15*SbcSamples*2];
-    while(a.available()>=need){
-      a.pop(pcm,need);
-      for(int f=0;f<spk->fpp;f++)spk->enc->encode(pcm+f*SbcSamples*2,spk->frames.data()+f*fb);
-      const size_t n=spk->rtp.pack(spk->packet.data(),spk->frames.data(),spk->fpp,fb,SbcSamples);
-      if(::send(spk->media,spk->packet.data(),n,MSG_DONTWAIT)<0){
-        if(errno==EAGAIN||errno==EWOULDBLOCK||errno==ENOBUFS)spk->dropped++;
-        else{std::fprintf(stderr,"Bluetooth: the speaker's media channel closed (%d)\n",errno);dropSpeaker(10);return;}
+    std::vector<Speaker*> now_;for(auto &x:spks)now_.push_back(x.get());
+    for(Speaker *sp:now_){
+      if(!held(sp)||!sp->enc||!sp->src.streaming()||sp->media<0)continue;
+      const int rd=sp->reader;
+      if(a.available(rd)>BluetoothAudio::Rate/4)a.skip(a.available(rd)-BluetoothAudio::Rate/20,rd);
+      const int need=sp->fpp*SbcSamples,fb=sp->enc->frameBytes();
+      float pcm[15*SbcSamples*2];
+      bool gone=false;
+      while(!gone&&a.available(rd)>=need){
+        a.pop(pcm,need,rd);
+        for(int f=0;f<sp->fpp;f++)sp->enc->encode(pcm+f*SbcSamples*2,sp->frames.data()+f*fb);
+        const size_t n=sp->rtp.pack(sp->packet.data(),sp->frames.data(),sp->fpp,fb,SbcSamples);
+        if(::send(sp->media,sp->packet.data(),n,MSG_DONTWAIT)<0){
+          if(errno==EAGAIN||errno==EWOULDBLOCK||errno==ENOBUFS)sp->dropped++;
+          else{std::fprintf(stderr,"Bluetooth: the speaker %s: media channel closed (%d)\n",sp->address.c_str(),errno);dropSpeaker(sp,10);gone=true;}
+        }else sp->sent++;
+      }
+      if(gone)continue;
+      const double t=now();
+      if(t>=sp->shownAt){
+        if(sp->dropped!=sp->droppedShown)std::fprintf(stderr,"Bluetooth: speaker %d (%s): %u of %u packets dropped so far (%d playing)\n",sp->reader+1,sp->address.c_str(),
+                                                      sp->dropped,sp->sent+sp->dropped,int(spks.size()));
+        sp->droppedShown=sp->dropped;sp->shownAt=t+30;
       }
     }
   }
   void acceptSpeaker(){
     SockaddrL2 peer{};socklen_t len=sizeof peer;
     int fd=::accept4(avdtpListener,reinterpret_cast<sockaddr*>(&peer),&len,SOCK_CLOEXEC|SOCK_NONBLOCK);if(fd<0)return;
-    const auto address=addressText(peer.address);std::string wanted;{std::lock_guard<std::mutex> l(mutex);wanted=speakerWanted;}
-    if(spk&&spk->address==address&&spk->sig>=0&&!spk->sigConnecting&&spk->media<0){   // its media channel
-      spk->media=fd;spk->mediaConnecting=false;mediaUp();return;
+    const auto address=addressText(peer.address);std::vector<std::string> wanted;{std::lock_guard<std::mutex> l(mutex);wanted=speakersWanted;}
+    if(Speaker *sp=speakerAt(address)){
+      if(sp->sig>=0&&!sp->sigConnecting&&sp->media<0){sp->media=fd;sp->mediaConnecting=false;mediaUp(sp);return;}   // its media channel
+      dropSpeaker(sp,0);   // (it starts again, from its side)
     }
-    if(address!=wanted||(spk&&spk->address!=address)){close(fd);return;}   // only the chosen speaker
-    dropSpeaker(0);newSpeaker(address);spk->sig=fd;   // it connected to the Brick: it asks, the Brick answers
+    if(std::find(wanted.begin(),wanted.end(),address)==wanted.end()){close(fd);return;}   // only the speakers chosen
+    Speaker *sp=newSpeaker(address);if(!sp){close(fd);return;}
+    sp->sig=fd;   // it connected to the Brick: it asks, the Brick answers
     std::fprintf(stderr,"Bluetooth: the speaker %s connected to the Brick\n",address.c_str());
   }
   void sdpReadable(int fd){
@@ -479,7 +514,7 @@ struct Bluetooth::Impl {
   }
   bool wantOnNow(){std::lock_guard<std::mutex> l(mutex);return wantOn;}
   void shutdown(){
-    dropSpeaker(0);
+    dropSpeakers();
     for(int fd:sdpConns)close(fd);
     sdpConns.clear();
     if(avdtpListener>=0){close(avdtpListener);avdtpListener=-1;}
@@ -574,18 +609,18 @@ struct Bluetooth::Impl {
     BluetoothStatus s;s.power=power;s.failure=failure;s.scanning=discovering;s.audioFailure=audioFailure;
     std::string sig=std::to_string(int(power))+failure+(discovering?"s":"")+audioFailure;
     auto speakerOf=[&](BleDevice &d){
-      if(!spk||spk->address!=d.address)return;
-      d.audio=true;d.streaming=spk->src.streaming();d.connected=spk->sig>=0&&!spk->sigConnecting&&spk->src.state>=a2dp::Source::State::Open;d.connecting=!d.connected;
-      if(d.name.empty())d.name=spk->name;
+      const Speaker *sp=speakerAt(d.address);if(!sp)return;
+      d.audio=true;d.streaming=sp->src.streaming();d.connected=sp->sig>=0&&!sp->sigConnecting&&sp->src.state>=a2dp::Source::State::Open;d.connecting=!d.connected;
+      if(d.name.empty())d.name=sp->name;
     };
     for(auto &x:seen){
       auto d=x.device;
-      if(d.audio||(spk&&spk->address==d.address)){d.connected=d.connecting=false;speakerOf(d);}
+      if(d.audio||speakerAt(d.address)){d.connected=d.connecting=false;speakerOf(d);}
       else{auto c=find(d.address);d.connected=c&&c->central&&!c->connecting;d.connecting=c&&c->central&&c->connecting;}
       s.found.push_back(d);sig+=d.address+d.name+(d.connected?"c":d.connecting?"o":"")+(d.streaming?"p":"");
     }
-    if(spk&&std::none_of(s.found.begin(),s.found.end(),[&](const BleDevice &d){return d.address==spk->address;})){
-      BleDevice d;d.address=spk->address;d.addressType=0;speakerOf(d);s.found.push_back(d);sig+=d.address+d.name+(d.connected?"c":"o")+(d.streaming?"p":"");
+    for(auto &sp:spks)if(std::none_of(s.found.begin(),s.found.end(),[&](const BleDevice &d){return d.address==sp->address;})){
+      BleDevice d;d.address=sp->address;d.addressType=0;speakerOf(d);s.found.push_back(d);sig+=d.address+d.name+(d.connected?"c":"o")+(d.streaming?"p":"");
     }
     for(auto &c:conns){
       if(c->connecting)continue;
@@ -604,8 +639,8 @@ struct Bluetooth::Impl {
     if(pipe2(wake,O_CLOEXEC|O_NONBLOCK)){wake[0]=wake[1]=-1;}
     std::vector<ble::Packer> packers;
     while(alive){
-      bool on,scanWanted;uint64_t enabled;std::vector<std::pair<std::string,uint8_t>> toConnect;std::vector<std::string> toDrop;std::string again,speaker;
-      {std::lock_guard<std::mutex> l(mutex);on=wantOn;scanWanted=wantScan;enabled=enableSerial;toConnect.swap(connects);toDrop.swap(disconnects);again=remembered;speaker=speakerWanted;}
+      bool on,scanWanted;uint64_t enabled;std::vector<std::pair<std::string,uint8_t>> toConnect;std::vector<std::string> toDrop;std::string again;std::vector<std::string> speakers;
+      {std::lock_guard<std::mutex> l(mutex);on=wantOn;scanWanted=wantScan;enabled=enableSerial;toConnect.swap(connects);toDrop.swap(disconnects);again=remembered;speakers=speakersWanted;}
       // A start that failed is tried again while Bluetooth is meant to be on (backing off to every
       // 30 s), and at once when it is switched off and on.
       if(!on&&power!=BluetoothStatus::Power::Off){if(power!=BluetoothStatus::Power::Failed)shutdown();power=BluetoothStatus::Power::Off;startFailures=0;}
@@ -617,20 +652,31 @@ struct Bluetooth::Impl {
       const double t=now();
       if(power==BluetoothStatus::Power::On){
         if(loader>0){int st;if(waitpid(loader,&st,WNOHANG)==loader){loader=-1;fail("BLUETOOTH STOPPED");continue;}}
-        for(auto &a:toDrop){if(auto c=find(a))drop(c);if(spk&&spk->address==a)dropSpeaker(0);}
+        for(auto &a:toDrop){if(auto c=find(a))drop(c);if(auto sp=speakerAt(a))dropSpeaker(sp,0);}
         for(auto &[a,type]:toConnect){if(type==0)connectSpeaker(a);else connectTo(a,type);}
-        // the chosen speaker: tried again now and then while it is not there (it may be off)
-        if(spk&&spk->address!=speaker)dropSpeaker(0);
-        if(!speaker.empty()&&!spk&&t>=speakerRetryAt){connectSpeaker(speaker);if(!spk)speakerRetryAt=t+15;}
-        if(spk&&!spk->src.streaming()&&spk->src.state<a2dp::Source::State::Open&&t>spk->deadline){
-          audioFailure=spk->sigConnecting?"SPEAKER NOT REACHED":"THE SPEAKER DID NOT ANSWER";std::fprintf(stderr,"Bluetooth: the speaker %s: %s\n",spk->address.c_str(),audioFailure.c_str());dropSpeaker(15);
+        // the chosen speakers: each tried again now and then while it is not there (it may be off); one at a time
+        // (paging one while another is being reached would only slow both)
+        for(size_t k=0;k<spks.size();)if(std::find(speakers.begin(),speakers.end(),spks[k]->address)==speakers.end())dropSpeaker(spks[k].get(),0);else k++;
+        const bool reaching=std::any_of(spks.begin(),spks.end(),[](const std::unique_ptr<Speaker> &x){return x->sigConnecting||x->mediaConnecting||x->src.state<a2dp::Source::State::Open;});
+        for(auto &a:speakers){
+          if(reaching||speakerAt(a)||int(spks.size())>=BluetoothSpeakers)break;
+          double &at=speakerRetryAt[a];if(t<at)continue;
+          connectSpeaker(a);if(!speakerAt(a))at=t+15;
+          break;
+        }
+        for(size_t k=0;k<spks.size();){
+          Speaker *sp=spks[k].get();
+          if(!sp->src.streaming()&&sp->src.state<a2dp::Source::State::Open&&t>sp->deadline){
+            audioFailure=sp->sigConnecting?"SPEAKER NOT REACHED":"THE SPEAKER DID NOT ANSWER";std::fprintf(stderr,"Bluetooth: the speaker %s: %s\n",sp->address.c_str(),audioFailure.c_str());dropSpeaker(sp,15);
+          }else k++;
         }
         bool rememberedHere=!again.empty()&&find(again);
         bool wanted=scanWanted||(!again.empty()&&!rememberedHere);
-        const bool paging=spk&&(spk->sigConnecting||spk->mediaConnecting||(spk->src.state>a2dp::Source::State::Idle&&spk->src.state<a2dp::Source::State::Open));
+        const bool paging=std::any_of(spks.begin(),spks.end(),[](const std::unique_ptr<Speaker> &x){return x->sigConnecting||x->mediaConnecting||(x->src.state>a2dp::Source::State::Idle&&x->src.state<a2dp::Source::State::Open);});
         if(wanted&&!discovering&&t>=discoveryAt&&!paging&&std::none_of(conns.begin(),conns.end(),[](const std::unique_ptr<Conn> &c){return c->connecting;})){
-          // the page shown: speakers too (BR/EDR inquiry), unless one plays (an inquiry would break its sound up)
-          discoveryType=scanWanted&&!(spk&&spk->src.streaming())?DiscoverAll:DiscoverLe;
+          // the page shown: speakers too (BR/EDR inquiry), unless every speaker there can be plays already (an inquiry
+          // breaks the sound up: with one playing and room for another, the page looks anyway, while it is shown)
+          discoveryType=scanWanted&&int(spks.size())<BluetoothSpeakers?DiscoverAll:DiscoverLe;
           const int started=command(mgmt::StartDiscovery,{discoveryType},nullptr,1);
           if(started==0)discovering=true;else discoveryAt=t+2;
           if(discoveryType!=lastLooked||started!=lastLookStatus){std::fprintf(stderr,"Bluetooth: looking for %s: %d\n",discoveryType==DiscoverAll?"speakers and MIDI":"MIDI",started);lastLooked=discoveryType;lastLookStatus=started;}
@@ -647,12 +693,16 @@ struct Bluetooth::Impl {
       std::vector<Conn*> polled;
       for(auto &c:conns){fds.push_back({c->fd,short(c->connecting?POLLOUT:POLLIN),0});polled.push_back(c.get());}
       const size_t extra=fds.size();
-      const int spkSig=spk?spk->sig:-1,spkMedia=spk?spk->media:-1;const bool sigConnecting=spk&&spk->sigConnecting,mediaConnecting=spk&&spk->mediaConnecting;
-      fds.push_back({spkSig,short(sigConnecting?POLLOUT:POLLIN),0});
-      fds.push_back({spkMedia,short(mediaConnecting?POLLOUT:0),0});
+      struct Polled { Speaker *sp; int sig, media; bool sigConnecting, mediaConnecting; };
+      std::vector<Polled> speakerFds;
+      for(auto &x:spks){
+        speakerFds.push_back({x.get(),x->sig,x->media,x->sigConnecting,x->mediaConnecting});
+        fds.push_back({x->sig,short(x->sigConnecting?POLLOUT:POLLIN),0});
+        fds.push_back({x->media,short(x->mediaConnecting?POLLOUT:0),0});
+      }
       fds.push_back({avdtpListener,POLLIN,0});fds.push_back({sdpListener,POLLIN,0});
       const std::vector<int> sdpNow=sdpConns;for(int fd:sdpNow)fds.push_back({fd,POLLIN,0});
-      bool live=port.connected.load(),playing=spk&&spk->src.streaming();
+      bool live=port.connected.load(),playing=anyStreaming();
       if(poll(fds.data(),fds.size(),live?2:playing?5:50)>0){
         size_t i=0;
         if(fds[i].revents){char drain[64];while(read(wake[0],drain,sizeof drain)>0){}}
@@ -670,22 +720,25 @@ struct Bluetooth::Impl {
           readable(*c);
         }
         size_t e=extra;
-        if(spkSig>=0&&fds[e].revents&&spk&&spk->sig==spkSig){
-          if(sigConnecting){
-            int err=0;socklen_t len=sizeof err;getsockopt(spkSig,SOL_SOCKET,SO_ERROR,&err,&len);
-            if(err||(fds[e].revents&(POLLERR|POLLHUP))){if(audioFailure.empty())audioFailure="SPEAKER NOT REACHED";std::fprintf(stderr,"Bluetooth: the speaker %s: not reached (%d)\n",spk->address.c_str(),err);dropSpeaker(15);}
-            else{spk->sigConnecting=false;spk->deadline=now()+15;spk->src.start();std::fprintf(stderr,"Bluetooth: the speaker %s answered\n",spk->address.c_str());}
-          }else speakerReadable();
+        for(auto &q:speakerFds){
+          Speaker *sp=q.sp;
+          if(q.sig>=0&&fds[e].revents&&held(sp)&&sp->sig==q.sig){
+            if(q.sigConnecting){
+              int err=0;socklen_t len=sizeof err;getsockopt(q.sig,SOL_SOCKET,SO_ERROR,&err,&len);
+              if(err||(fds[e].revents&(POLLERR|POLLHUP))){if(audioFailure.empty())audioFailure="SPEAKER NOT REACHED";std::fprintf(stderr,"Bluetooth: the speaker %s: not reached (%d)\n",sp->address.c_str(),err);dropSpeaker(sp,15);}
+              else{sp->sigConnecting=false;sp->deadline=now()+15;sp->src.start();std::fprintf(stderr,"Bluetooth: the speaker %s answered\n",sp->address.c_str());}
+            }else speakerReadable(sp);
+          }
+          e++;
+          if(q.media>=0&&fds[e].revents&&held(sp)&&sp->media==q.media){
+            if(q.mediaConnecting){
+              int err=0;socklen_t len=sizeof err;getsockopt(q.media,SOL_SOCKET,SO_ERROR,&err,&len);
+              if(err||(fds[e].revents&(POLLERR|POLLHUP))){audioFailure="SPEAKER MEDIA REFUSED";dropSpeaker(sp,15);}
+              else{sp->mediaConnecting=false;mediaUp(sp);}
+            }else if(fds[e].revents&(POLLERR|POLLHUP)){std::fprintf(stderr,"Bluetooth: the speaker %s: media channel closed\n",sp->address.c_str());dropSpeaker(sp,10);}
+          }
+          e++;
         }
-        e++;
-        if(spkMedia>=0&&fds[e].revents&&spk&&spk->media==spkMedia){
-          if(mediaConnecting){
-            int err=0;socklen_t len=sizeof err;getsockopt(spkMedia,SOL_SOCKET,SO_ERROR,&err,&len);
-            if(err||(fds[e].revents&(POLLERR|POLLHUP))){audioFailure="SPEAKER MEDIA REFUSED";dropSpeaker(15);}
-            else{spk->mediaConnecting=false;mediaUp();}
-          }else if(fds[e].revents&(POLLERR|POLLHUP)){std::fprintf(stderr,"Bluetooth: the speaker's media channel closed\n");dropSpeaker(10);}
-        }
-        e++;
         if(avdtpListener>=0&&(fds[e].revents&POLLIN))acceptSpeaker();
         e++;
         if(sdpListener>=0&&(fds[e].revents&POLLIN)){
@@ -736,14 +789,18 @@ void Bluetooth::enable(bool on){
 void Bluetooth::scan(bool on){{std::lock_guard<std::mutex> l(impl->mutex);impl->wantScan=on;}impl->poke();}
 void Bluetooth::connect(const std::string &address,uint8_t type){
   {std::lock_guard<std::mutex> l(impl->mutex);impl->connects.push_back({address,type});
-   if(type==0)impl->speakerWanted=address;else{impl->remembered=address;impl->rememberedType=type;}}
+   if(type==0){auto &w=impl->speakersWanted;if(std::find(w.begin(),w.end(),address)==w.end()&&int(w.size())<BluetoothSpeakers)w.push_back(address);}
+   else{impl->remembered=address;impl->rememberedType=type;}}
   impl->poke();
 }
 void Bluetooth::disconnect(const std::string &address){
-  {std::lock_guard<std::mutex> l(impl->mutex);impl->disconnects.push_back(address);if(impl->remembered==address)impl->remembered.clear();if(impl->speakerWanted==address)impl->speakerWanted.clear();}
+  {std::lock_guard<std::mutex> l(impl->mutex);impl->disconnects.push_back(address);if(impl->remembered==address)impl->remembered.clear();auto &w=impl->speakersWanted;w.erase(std::remove(w.begin(),w.end(),address),w.end());}
   impl->poke();
 }
-void Bluetooth::rememberSpeaker(const std::string &address){{std::lock_guard<std::mutex> l(impl->mutex);impl->speakerWanted=address;}impl->poke();}
+void Bluetooth::rememberSpeakers(const std::vector<std::string> &addresses){
+  {std::lock_guard<std::mutex> l(impl->mutex);impl->speakersWanted=addresses;if(int(addresses.size())>BluetoothSpeakers)impl->speakersWanted.resize(BluetoothSpeakers);}
+  impl->poke();
+}
 void Bluetooth::keys(const std::string &path){std::lock_guard<std::mutex> l(impl->mutex);impl->keysPath=path;}
 void Bluetooth::remember(const std::string &address,uint8_t type){
   {std::lock_guard<std::mutex> l(impl->mutex);impl->remembered=address;impl->rememberedType=type;}

@@ -92,7 +92,7 @@ struct ArsPart {
 };
 bool operator==(const ArsPart &, const ArsPart &);
 
-constexpr int ArsonistTracks = 8, ArsonistRiffs = 16, ArsonistArrangement = 32, ArsonistSnapshots = 12;
+constexpr int ArsonistTracks = 8, ArsonistRiffs = 16, ArsonistArrangement = 32, ArsonistSnapshots = 32;
 // A chord of the riff's skeleton: its root (MIDI, the guitar's register), its quality and where it starts.
 enum ArsChordQuality : uint8_t { AcPower, AcMinor, AcMajor, AcAdd9, AcSus2, AcFlat6, AcFlat9, AcDim, AcOctave, AcTritone, ArsChordQualities };
 struct ArsChord { float start = 0, length = 16; uint8_t root = 40, quality = AcMinor; };

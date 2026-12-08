@@ -1019,8 +1019,8 @@ and its Outbox 8 output.
 
 Y opens LIFEBLOOD with the six tracks as its inputs. Its controls are LIFEBLOOD's own; Bank opens its snapshots
 and Shift + Bank its settings. It has no USB input and no sessions of its own: it is saved with the GRANOLA
-session. Back returns to the field and then to the track, and the network keeps playing until you leave
-GRANOLA. The DELAY and REVERB follow the network.
+session. Back returns to the field and then to the track; on the field, F1 (lit amber there, F2 a dim white)
+returns to the track too. The network keeps playing until you leave GRANOLA. The DELAY and REVERB follow the network.
 
 ### Elektron Outbox 8
 
@@ -1485,7 +1485,7 @@ left / right move along the bar, down returns to the parts. F2 also goes to the 
 
 ### Snapshots (Bank)
 
-Twelve snapshots. A hold stores one: the part looping (the one chosen on the SONG) and the whole sound as it is:
+Thirty-two snapshots, eight to a row. A hold stores one: the part looping (the one chosen on the SONG) and the whole sound as it is:
 the members, their rigs and settings, the mix, the style, the tuning and the key. A tap (or Enter) recalls it: it
 plays, coming in at the next bar if something is already playing, and its part loops. Recalling a snapshot leaves
 the song's arrangement as it is, so you can keep versions of a part and switch between them freely.
@@ -1569,12 +1569,17 @@ As in GRANOLA: Shift + A arms the STUDIO recorder. With + STEMS each of the eigh
 ### The sample packs
 
 The guitars, the bass, the three drum kits and the orchestra play from nine sample packs, `.arsn` files, about
-1.9 GB together: `guitar`, `bass`, `crocell`, `naked`, `muldjord`, `choir`, `strings`, `brass` and `organ`. **They
-are not part of the release.** You build them on a computer and copy them to the card, into `AMALTHEA/ARSONIST/`
-(with a card reader, or with the RECORDER's USB DRIVE).
+1.9 GB together: `guitar`, `bass`, `crocell`, `naked`, `muldjord`, `choir`, `strings`, `brass` and `organ`. They
+live on the SD card, in `AMALTHEA/ARSONIST/`.
 
-[app/tools/arsonist/make_pack.py](app/tools/arsonist/make_pack.py) builds them from the freely licensed libraries
-below, downloaded and unpacked into one folder (it needs Python with numpy, and ffmpeg):
+**The installer puts them there.** Tick ARSONIST on the [install page](https://nzimas.github.io/amalthea/install.html),
+download *ARSONIST's sounds* (one 1.9 GB file) and drop it on the page with the build. The packs are checked on the
+card before they replace anything, and later updates keep them, so you only need the file once. A card is needed
+in the Brick.
+
+To build them yourself instead, [app/tools/arsonist/make_pack.py](app/tools/arsonist/make_pack.py) makes them from
+the freely licensed libraries below, downloaded and unpacked into one folder (it needs Python with numpy, and
+ffmpeg); copy the result to `AMALTHEA/ARSONIST/` with a card reader or the RECORDER's USB DRIVE:
 
 ```
 make_pack.py <libraries folder> <output folder> [pack ...]
@@ -1641,13 +1646,17 @@ flips one; Left is OFF, Right is ON) and, below them, the devices:
 
 ## Bluetooth speakers and headphones
 
-The Brick plays its stereo output to one Bluetooth speaker or pair of headphones (A2DP, SBC at up to 328 kbit/s).
-Only the mix travels; nothing comes back.
+The Brick plays its stereo output to a Bluetooth speaker or pair of headphones, or to two at once (A2DP, SBC at up
+to 328 kbit/s each). Only the mix travels; nothing comes back.
 
 - **Choosing one.** The BLUETOOTH page (above) lists the speakers and headphones it finds nearby, a cone beside the
   name, along with the MIDI devices. Put the speaker in pairing mode; Enter on it pairs, plays to it and remembers
   it. Its line then says PLAYING. Enter again lets it go and forgets it.
-- **Coming back.** The remembered speaker is reconnected whenever Bluetooth is on and the speaker can be reached.
+- **Two speakers.** Enter on a second speaker plays to it as well: both get the whole stereo output at the same
+  quality as one. A third waits (TWO SPEAKERS PLAY ALREADY) until you let one go. The two can sound a few tens of
+  milliseconds apart, as each speaker buffers on its own. While the BLUETOOTH page is open with one speaker playing,
+  the Brick looks for others, which can break the sound up for a moment.
+- **Coming back.** The remembered speakers are reconnected whenever Bluetooth is on and they can be reached.
   The Brick keeps one address, so a speaker paired once knows it again.
 - **The Brick's own speaker** and the headphone jack go quiet while a Bluetooth speaker plays, as when a cable is in
   the jack, and come back when it stops.
@@ -1695,6 +1704,9 @@ and adaptations: [native effects](app/docs/NATIVE-EFFECTS.md), [ported inserts](
   by the Amalthea release key are accepted; one that needs a new system asks for the installer.
 - **Update from a computer:** the [install page](https://nzimas.github.io/amalthea/install.html) with Amalthea on
   the home screen. It copies your sessions to the computer first.
+- **Choosing the appliances:** the install page asks which appliances to install; the home screen shows only those.
+  Install again with other ticks to change the choice (the Brick keeps it in `appliances.amalthea`). Ticking
+  ARSONIST installs its sounds on the SD card (see [The sample packs](#the-sample-packs)).
 - **Sessions on the computer:** they live on the Brick in `/mnt/UDISK/tracker-linux` (`session-slots/`,
   `fx-session-slots/`, `lifeblood-session-slots/`, and `studio-session-slots/` for RECORDER). The installer
   copies all four (and the device and Bluetooth settings) on every update; you can also
