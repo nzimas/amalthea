@@ -7,6 +7,10 @@
 //   TRACK page   the member's instrument and its board: SHIFT + LEFT / RIGHT a unit (pedals, AMP, CABINET; the KIT, the
 //                VOICE), UP / DOWN a knob, LEFT / RIGHT turn it (SHIFT: further). ENTER: a pedal on or off.
 //                SHIFT + B held: the unit drawn anew.
+//                A: the member's LFOS (A again: the TRACK page); A held: the LFOS switched off and on.
+//   LFOS page    F1 / F2: LFOS (four: SHAPE, RATE a division of the tempo, PHASE) or MATRIX (the member's
+//                destinations, each LFO's depth: ENTER edits a cell). UP / DOWN a row (above the first: the die,
+//                ENTER draws both), LEFT / RIGHT change it (SHIFT: further). X held: the tab shown drawn anew.
 //   B            TRACK SETTINGS: ENGINE, TIGHT, DYNAMICS, PALM MUTE, DOUBLED, LEVEL, PAN, WIDTH, DELAY, REVERB.
 //   A            the SONG, built part by part: UP / DOWN a part, SHIFT + UP / DOWN its TYPE (BLAST, INTRO ...: drawn
 //                anew, its tempo proposed), SHIFT + LEFT / RIGHT the column (TYPE, TIMES, THEN, TEMPO), LEFT / RIGHT
@@ -82,6 +86,7 @@ void Editor::arsonistAction(Action a) {
 
   if (a == Action::ShiftDown || a == Action::ShiftUp) { shift = a == Action::ShiftDown; revision++; return; }
   if (a == Action::Shift2Down || a == Action::Shift2Up) { shift2 = a == Action::Shift2Down; return; }
+  if (a == Action::Back && page == Page::ArsonistLfo) { page = Page::ArsonistTrack; g.lfoEdit = false; revision++; return; }   // (the LFOS: back to the member)
   if (a == Action::Back || a == Action::Home) { toBand(); revision++; return; }
   const bool songPage = page == Page::ArsonistSong && (!g.manual() || g.arranger);   // (the page the song plays on)
   if (a == Action::Play && songPage && g.arranging() && !g.playing) {   // MANUAL: the song of snapshots, from the row chosen
@@ -109,6 +114,56 @@ void Editor::arsonistAction(Action a) {
   if (a == Action::Mixer) { const bool open = page == Page::ArsonistMixer; toBand(); g.mixerEdit = false; if (!open) page = Page::ArsonistMixer; revision++; return; }
   if (a == Action::Patterns) { if (page == Page::ArsonistSnapshots) toBand(); else page = Page::ArsonistSnapshots; revision++; return; }
   if (a == Action::Session) { if (page == Page::ArsonistSessions) toBand(); else page = Page::ArsonistSessions; revision++; return; }
+  // ---- LFOS (build 163): A on the TRACK page opens the member's LFOS, A there closes them; A held switches them
+  // off and on (kept as they are). (SHIFT + A held on the TRACK page stays a part of any type.)
+  const bool lfoPage = page == Page::ArsonistLfo;
+  if (a == Action::LockFxLfos && (lfoPage || (page == Page::ArsonistTrack && !shift))) {
+    if (!t.hasLfos()) { plain("NO LFOS", 900); return; }
+    t.lfoOff = !t.lfoOff; g.lfoEdit = false; changed();
+    plain(t.lfoOff ? "LFOS OFF" : "LFOS ON", 900);
+    return;
+  }
+  if (a == Action::ColumnSettings && (lfoPage || page == Page::ArsonistTrack)) {
+    if (lfoPage) page = Page::ArsonistTrack;
+    else { page = Page::ArsonistLfo; g.lfoEdit = false; }
+    revision++; return;
+  }
+  if (lfoPage) {
+    std::array<int, ArsLfoDests> dests{};
+    const int n = arsLfoDests(t, dests);
+    const bool matrix = g.lfoTab == 1;
+    const int rows = matrix ? n : ArsLfos * 3;
+    g.lfoRow = std::clamp(g.lfoRow, -1, rows - 1);
+    auto roll = [&] { uint32_t seed = fresh(0x85ebca6bu); arsRandomizeLfos(t, seed); g.lfoEdit = false; changed(); };
+    if (a == Action::Cancel) { if (g.lfoEdit) g.lfoEdit = false; else page = Page::ArsonistTrack; revision++; return; }
+    if (a == Action::PrevTrack || a == Action::NextTrack) {   // F1 / F2: LFOS or MATRIX
+      g.lfoTab = 1 - g.lfoTab; g.lfoRow = std::min(g.lfoRow, (g.lfoTab ? n : ArsLfos * 3) - 1); g.lfoEdit = false; revision++; return;
+    }
+    if (a == Action::RandomizeColumn) {   // X held: the tab shown alone (the die, row -1, draws both)
+      uint32_t seed = fresh(matrix ? 0x165667b1u : 0x27d4eb2fu);
+      if (matrix) arsRandomizeLfoRoutes(t, seed); else arsRandomizeLfoShapes(t, seed);
+      g.lfoEdit = false; changed(); plain(matrix ? "NEW MATRIX" : "NEW LFOS", 900);
+      return;
+    }
+    if (a == Action::Up || a == Action::Down) { g.lfoEdit = false; g.lfoRow = (g.lfoRow + 1 + (a == Action::Down ? 1 : rows)) % (rows + 1) - 1; revision++; return; }
+    if (a == Action::Enter) { if (g.lfoRow < 0) { roll(); plain("NEW LFOS", 900); return; } if (matrix) { g.lfoEdit = !g.lfoEdit; revision++; } return; }
+    if (a != Action::Left && a != Action::Right) return;
+    const int d = a == Action::Right ? 1 : -1;
+    if (g.lfoRow < 0) return;
+    if (matrix) {
+      if (!g.lfoEdit) { g.lfoColumn = (g.lfoColumn + d + ArsLfos) % ArsLfos; revision++; return; }
+      auto &cell = t.mod[size_t(dests[size_t(g.lfoRow)])][size_t(std::clamp(g.lfoColumn, 0, ArsLfos - 1))];
+      cell = int8_t(std::clamp(int(cell) + d * (shift ? 25 : 5), -100, 100));
+      changed(); return;
+    }
+    auto &l = t.lfo[size_t(g.lfoRow / 3)];
+    switch (g.lfoRow % 3) {
+      case 0: l.shape = uint8_t((l.shape + d + GranolaLfoShapes) % GranolaLfoShapes); break;
+      case 1: { auto &dv = t.lfoDiv[size_t(g.lfoRow / 3)]; dv = uint8_t(std::clamp(int(dv) + d * (shift ? 3 : 1), 0, HolosSyncDivisions - 1)); break; }
+      case 2: l.phase = std::round((l.phase + d * (shift ? .25f : .05f)) * 20) / 20; l.phase -= std::floor(l.phase); break;
+    }
+    changed(); return;
+  }
   if (a == Action::ColumnSettings) {   // (MANUAL: BAND > ARRANGER > PARTS > BAND)
     const bool wasArranging = page == Page::ArsonistSong && g.arranging();
     if (page == Page::ArsonistSong && !wasArranging) toBand();
@@ -124,6 +179,13 @@ void Editor::arsonistAction(Action a) {
   if (a == Action::Master) { page = page == Page::ArsonistTrack ? Page::ArsonistBand : Page::ArsonistTrack; revision++; return; }
   if (a == Action::TrackSettings && !shift) { if (page == Page::ArsonistSettings) toBand(); else { page = Page::ArsonistSettings; if (!arsSettingShown(t, g.setting)) g.setting = AsEngine; } revision++; return; }
   // F1 / F2: the member, wherever a member is shown
+  // TRACK SETTINGS' tabs: SHIFT + F1 / F2 (F1 / F2 alone still choose the member), as in GRANOLA
+  if (shift && page == Page::ArsonistSettings && (a == Action::PrevTrack || a == Action::NextTrack)) {
+    int tab = arsSettingTab(g.setting), rows[ArsSettings] = {}, count = 0;
+    for (int i = 0; i < ArsTrackTabs && !count; ++i) { tab = (tab + (a == Action::NextTrack ? 1 : ArsTrackTabs - 1)) % ArsTrackTabs; count = arsSettingRows(t, tab, rows); }
+    if (count) g.setting = rows[0];
+    revision++; return;
+  }
   if ((a == Action::PrevTrack || a == Action::NextTrack) && (page == Page::ArsonistBand || page == Page::ArsonistTrack || page == Page::ArsonistSettings || page == Page::ArsonistMixer)) {
     g.selected = (sel + (a == Action::NextTrack ? 1 : ArsonistTracks - 1)) % ArsonistTracks;
     if (page == Page::ArsonistSettings && !arsSettingShown(g.track[size_t(g.selected)], g.setting)) g.setting = AsEngine;
@@ -517,6 +579,13 @@ void Editor::arsonistAction(Action a) {
   if (a == Action::RandomizeColumn) {
     const int riff = riffNow();
     if (shift2 && !shift) { arsVaryPart(g, riff, sel, fresh(0x7feb352du)); changed(); say(member, "VARIATION"); return; }
+    // PARLIAMENT, a drum member in a seat: X held anew from any genre, style and part (a kit for it); SHIFT + X held a
+    // new pattern in its genre, style and part
+    if (hostSeat() >= 0 && arsDrumEngine(t.engine)) {
+      if (shift) arsDrawPart(g, riff, sel, fresh(0x6b43a9b5u)); else arsDrumsAnew(g, riff, sel, fresh(0x0b4e2f17u));
+      changed(); say(arsonistStyleName(arsTrackStyle(g, sel)), arsPartText(g.riff[size_t(std::clamp(riff, 0, ArsonistRiffs - 1))].part[size_t(sel)]));
+      return;
+    }
     if (shift) { const uint32_t sd = fresh(0x6b43a9b5u); arsNewMemberStyle(g, sel, sd); arsDrawSound(g, sel, sd); changed(); say(member, g.any ? arsonistStyleName(arsTrackStyle(g, sel)) : "NEW SOUND"); return; }
     arsDrawPart(g, riff, sel, fresh(0x0b4e2f17u));
     changed(); say(member, arsPartText(g.riff[size_t(riff)].part[size_t(sel)]));
@@ -527,7 +596,9 @@ void Editor::arsonistAction(Action a) {
   if (page == Page::ArsonistSettings) {
     if (a == Action::Cancel || a == Action::Enter) { toBand(); return; }
     if (a == Action::Up || a == Action::Down) {
-      do g.setting = (g.setting + (a == Action::Down ? 1 : ArsSettings - 1)) % ArsSettings; while (!arsSettingShown(t, g.setting));
+      int rows[ArsSettings] = {};const int count = arsSettingRows(t, arsSettingTab(g.setting), rows);   // (within the tab shown)
+      int at = 0;for (int i = 0; i < count; ++i) if (rows[i] == g.setting) at = i;
+      if (count) g.setting = rows[(at + (a == Action::Down ? 1 : count - 1)) % count];
       revision++; return;
     }
     const int d = a == Action::Right ? 1 : a == Action::Left ? -1 : 0;
@@ -547,10 +618,22 @@ void Editor::arsonistAction(Action a) {
     auto &unit = g.unit[size_t(sel)];
     if (unit >= units) unit = 0;
     auto &knob = g.knob[size_t(sel)][size_t(unit)];
-    const int knobs = arsUnitKnobs(t, unit);
+    // PARLIAMENT, a drum member in a seat: GENRE, STYLE and PART before the KIT panel's own knobs
+    const int lead = hostSeat() >= 0 && arsDrumEngine(t.engine) ? ArsSeatDrumKnobs : 0;
+    const int knobs = lead + arsUnitKnobs(t, unit);
     if (knob >= knobs) knob = 0;
     if (a == Action::Cancel) { toBand(); return; }
     if (a == Action::LockParams) { arsUnitDraw(g, sel, unit, fresh(0x2545f491u)); changed(); say(arsUnitName(t, unit), "RANDOM"); return; }
+    // the part's TYPE: SHIFT + UP / DOWN the next one, SHIFT + A held any (whatever the song's part is)
+    if (((a == Action::LockFxLfos && shift) || ((a == Action::Up || a == Action::Down) && shift)) && t.engine != AeOff) {
+      const int riff = riffNow();
+      if (riff < 0 || riff >= ArsonistRiffs || !g.riff[size_t(riff)].drawn) return;
+      if (a == Action::LockFxLfos) arsDrawAnyPart(g, riff, sel, fresh(0x7f4a7c15u));
+      else arsStepPartKind(g, riff, sel, a == Action::Down ? 1 : -1, fresh(0x3b9d27e1u));
+      const ArsRiff &rf = g.riff[size_t(riff)];const ArsPart &p = rf.part[size_t(sel)];
+      changed();say(member, arsPartText(p) + (arsDrumEngine(t.engine) ? "  " + std::to_string(int(std::lround(float(rf.tempo) * p.speed))) + " BPM" : ""));
+      return;
+    }
     const int d = a == Action::Right ? 1 : a == Action::Left ? -1 : 0;
     if (shift && d) { unit = uint8_t((unit + d + units) % units); plain(arsUnitName(t, unit), 600); revision++; return; }
     if (a == Action::Up || a == Action::Down) { knob = uint8_t((knob + (a == Action::Down ? 1 : knobs - 1)) % knobs); revision++; return; }
@@ -559,8 +642,14 @@ void Editor::arsonistAction(Action a) {
       return;
     }
     if (!d) return;
-    arsKnobStep(t, unit, knob, d, shift);
-    changed(); say(arsKnobName(t, unit, knob), arsKnobText(t, unit, knob));
+    if (knob < lead) {
+      const int riff = riffNow();
+      arsSeatDrumKnobStep(g, riff, sel, knob, d, fresh(0x51ed2705u + uint32_t(knob)));
+      changed(); say(arsSeatDrumKnobName(knob), arsSeatDrumKnobText(g, riff, sel, knob));
+      return;
+    }
+    arsKnobStep(t, unit, knob - lead, d, shift);
+    changed(); say(arsKnobName(t, unit, knob - lead), arsKnobText(t, unit, knob - lead));
     return;
   }
 

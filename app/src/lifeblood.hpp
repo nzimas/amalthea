@@ -121,6 +121,7 @@ struct LifebloodSession {
  std::array<LifebloodNetwork,LifebloodSnapshots> snapshots{};
  std::bitset<LifebloodSnapshots> stored{};
  int activeSnapshot=-1;
+ uint32_t snapshotEdits=0;   // a snapshot stored (the undo history shares an unchanged bank)
  // Session settings.
  uint16_t tempo=120;               // tempo-synced effects; external MIDI clock overrides
  uint8_t character=CharacterAny;   // recipe X grows from

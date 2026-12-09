@@ -357,6 +357,8 @@ struct Audio::Impl {
   float netSend[256][6]{};                       // .. the frames handed to the network this chunk
   std::array<std::array<float,512>,Tracks> netStem{};   // .. and each track's lane (the stems)
   int netFrames=0;
+  std::atomic<uint32_t> hostHeld{0};
+  std::array<float,Tracks> hostGain=[]{std::array<float,Tracks> a;a.fill(1.f);return a;}();   // (audio thread only)
   void networkTracks(float (*lanes)[512],int n,AudioStats &stats){
     networkBlock=true;n=std::min(n,256);
     for(int i=0;i<n;i++){
@@ -907,7 +909,10 @@ struct Audio::Impl {
       // Advance every due value lane of every track before sampling them for a simultaneous
       // NOTE tick (a SHUFFLE TRADE reads another track's step as it plays in this block).
       std::array<bool,Tracks> noteDue{};
-      for(int tr=0;tr<Tracks;tr++)for(int c=0;c<Columns;c++){
+      // PARLIAMENT (hold()): a track held waits at its start, so it plays from its first row once released
+      const uint32_t held=hostHeld.load(std::memory_order_relaxed);
+      for(int tr=0;tr<Tracks;tr++)if(held>>tr&1)for(int c=0;c<Columns;c++){resetColumn(tr,c,project.seed);resetStats(tr,c,stats);}
+      for(int tr=0;tr<Tracks;tr++)if(!(held>>tr&1))for(int c=0;c<Columns;c++){
         auto &lane=transport[tr][c];
         if(lane.remaining<=0){advanceColumn(tr,c,stats);if(c==0)noteDue[tr]=true;}
         lane.remaining-=ENG_BLK;
@@ -922,6 +927,7 @@ struct Audio::Impl {
       Step at=auditionMixActive[tr]?auditionSteps[tr]:resolvedStep(tr);
       if(!auditionMixActive[tr])at.locks=noteLocks[tr];   // (the playing note's, not the current row's)
       mix[tr]=resolveTrackMix(track,at);
+      mix[tr].level*=hostGain[tr];   // (PARLIAMENT: the seat's LEVEL)
       leftGain[tr]=mix[tr].level*std::sqrt((1-mix[tr].pan)*.5f);
       rightGain[tr]=mix[tr].level*std::sqrt((1+mix[tr].pan)*.5f);
     }
@@ -1117,7 +1123,15 @@ bool Audio::submit(const Project &p, bool play,int auditionTrack,const Step *aud
   a.head.store(h + 1, std::memory_order_release);
   return true;
 }
+// PARLIAMENT: the sends of the frames tracks() last handed out (the TRACKER's master reads them at full level).
+void Audio::hold(uint32_t mask) { impl->hostHeld.store(mask, std::memory_order_relaxed); }
+void Audio::trim(const float *gain) { for (int t = 0; t < Tracks; ++t) impl->hostGain[size_t(t)] = gain[t]; }
+void Audio::sends(float *delay, float *reverb, int frames) {
+  auto &a = *impl;const int n = std::min(frames, a.netFrames);
+  for (int i = 0; i < n; i++) { delay[i*2] += a.netSend[i][0]; delay[i*2+1] += a.netSend[i][1]; reverb[i*2] += a.netSend[i][2]; reverb[i*2+1] += a.netSend[i][3]; }
+}
 void Audio::render(float *stereo, int frames) {
+  impl->hostHeld.store(0, std::memory_order_relaxed);impl->hostGain.fill(1.f);
 #if defined(__aarch64__)
   // Subnormal filter/reverb tails can stall Cortex-A53 audio. Scope FTZ to this
   // callback and restore the caller's floating-point mode afterwards.

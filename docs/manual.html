@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Oxanium:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/site.css?v=eaac5293b0">
+<link rel="stylesheet" href="css/site.css?v=1f481b5d09">
 </head>
 <body>
 <div class="layout">
@@ -51,6 +51,7 @@
 <a href="#the-brick-under-amalthea">The Brick under Amalthea</a>
 <a href="#buttons" class="sub">Buttons</a>
 <a href="#starting-leaving-and-switching-off" class="sub">Starting, leaving and switching off</a>
+<a href="#undo-and-redo" class="sub">Undo and redo</a>
 <a href="#volume-and-output" class="sub">Volume and output</a>
 <a href="#tracker">TRACKER</a>
 <a href="#the-pattern-page" class="sub">The pattern page</a>
@@ -114,6 +115,7 @@
 <a href="#controls" class="sub">Controls</a>
 <a href="#track-y" class="sub">TRACK (Y)</a>
 <a href="#track-settings-b" class="sub">TRACK SETTINGS (B)</a>
+<a href="#lfos-a-on-the-track-page" class="sub">LFOS (A on the TRACK page)</a>
 <a href="#song-a" class="sub">SONG (A)</a>
 <a href="#snapshots-bank" class="sub">Snapshots (Bank)</a>
 <a href="#automatic-and-manual-the-arranger" class="sub">AUTOMATIC and MANUAL (the ARRANGER)</a>
@@ -122,13 +124,19 @@
 <a href="#recording-shift-a" class="sub">Recording (Shift + A)</a>
 <a href="#the-sample-packs" class="sub">The sample packs</a>
 <a href="#credits-and-licences" class="sub">Credits and licences</a>
+<a href="#parliament">PARLIAMENT</a>
+<a href="#the-chamber" class="sub">The chamber</a>
+<a href="#each-seat-plays-alone" class="sub">Each seat plays alone</a>
+<a href="#a-seat-open" class="sub">A seat open</a>
+<a href="#one-tempo-one-key-one-master" class="sub">One tempo, one key, one master</a>
+<a href="#pages" class="sub">Pages</a>
 <a href="#bluetooth-midi">Bluetooth MIDI</a>
 <a href="#bluetooth-speakers-and-headphones">Bluetooth speakers and headphones</a>
 <a href="#wi-fi">Wi-Fi</a>
 <a href="#effects">Effects</a>
 <a href="#updating-recovery-and-going-back-to-stock">Updating, recovery and going back to stock</a>
 </nav>
-<p>Build 156. Everything the TRIMUI Brick does under Amalthea. To install, see <a href="https://github.com/nzimas/amalthea/blob/main/install.html">the installation guide</a>.</p>
+<p>Build 166. Everything the TRIMUI Brick does under Amalthea. To install, see <a href="https://github.com/nzimas/amalthea/blob/main/install.html">the installation guide</a>.</p>
 <h2 id="the-brick-under-amalthea">The Brick under Amalthea</h2>
 <h3 id="buttons">Buttons</h3>
 <p>Amalthea names the Brick's buttons by what they do. The same names are used throughout this manual.</p>
@@ -145,19 +153,31 @@
 <tr><td>F1 / F2 (below the screen)</td><td>F1 / F2</td><td>Previous / next track, row, page or tab (lit dim blue in the Tracker)</td></tr>
 <tr><td>X</td><td>X</td><td>Draw at random: tap for options, hold 0.8 s to draw</td></tr>
 <tr><td>Y, A, B</td><td>Y, A, B</td><td>Page shortcuts; in DRUMATIC's PERFORMANCE they are played (below)</td></tr>
+<tr><td>Shift, then FUNC, held</td><td>Undo</td><td>F1 undoes, F2 redoes (both lit green); see <a href="#undo-and-redo">Undo and redo</a></td></tr>
 <tr><td>Power</td><td>Power</td><td>Held 0.8 s and released: the power-off prompt</td></tr>
 <tr><td>Volume keys</td><td>Volume</td><td>Headphone/speaker volume, with an on-screen bar</td></tr>
 </table>
 <p>"Hold" means 0.8 s unless stated otherwise. A held button acts once; letting it go does not act again.</p>
 <h3 id="starting-leaving-and-switching-off">Starting, leaving and switching off</h3>
-<p>Power on: after the boot logo, the home screen, <b>AMALTHEA STUDIO</b>, shows the appliances, six to a page in two rows of three: <b>TRACKER</b>, <b>FX RACK</b> and <b>LIFEBLOOD</b>, then <b>RECORDER</b>, <b>HARVESTER</b> and <b>GRANOLA</b>. Below them, on the second page, are <b>DRUMATIC</b> and <b>ARSONIST</b>: press down from the bottom row to reach them. Left / right move within a row, up / down between the rows (down from the last row returns to the first); <b>Enter</b> opens the selected one. The battery charge is shown top right (red at 15 % or less, a bolt while charging). A short press of <b>Bank</b> opens the general settings (BRIGHTNESS, SCREEN OFF, POWER OFF, BLUETOOTH, WI-FI, FIND UPDATE, and the installed build with its release date); Back, Home or Cancel return to the home screen.</p>
+<p>Power on: after the boot logo, the home screen, <b>AMALTHEA STUDIO</b>, shows the appliances, six to a page in two rows of three: <b>TRACKER</b>, <b>FX RACK</b> and <b>LIFEBLOOD</b>, then <b>RECORDER</b>, <b>HARVESTER</b> and <b>GRANOLA</b>. Below them, on the second page, are <b>DRUMATIC</b>, <b>ARSONIST</b> and <b>PARLIAMENT</b>: press down from the bottom row to reach them. Left / right move within a row, up / down between the rows (down from the last row returns to the first); <b>Enter</b> opens the selected one. The battery charge is shown top right (red at 15 % or less, a bolt while charging). A short press of <b>Bank</b> opens the general settings (BRIGHTNESS, SCREEN OFF, POWER OFF, BLUETOOTH, WI-FI, FIND UPDATE, and the installed build with its release date); Back, Home or Cancel return to the home screen.</p>
 <p><b>SCREEN OFF and POWER OFF</b> save the battery. Both count the minutes since the last button pressed. SCREEN OFF (5 to 60 minutes; 5 to begin with) turns the screen dark; the next press wakes it and does nothing else. POWER OFF (30 to 60 minutes) shuts the Brick down. Left / right change them five minutes at a time. SCREEN OFF can never be longer than POWER OFF: raising it raises POWER OFF with it.</p>
 <img src="assets/screens/device-settings-power.png" width="1024" height="768" alt="DEVICE SETTINGS: BRIGHTNESS, SCREEN OFF, POWER OFF, BLUETOOTH, WI-FI and FIND UPDATE" loading="lazy">
 <p>With Wi-Fi joined, the home screen looks for a newer build once a start. If there is one, a dialog shows the build you have and the new one, with its release date: <b>YES</b> downloads it and restarts Amalthea (your sessions stay as they are), <b>NO</b> asks again at the next start. A build that needs a new system says to use the installer instead.</p>
-<p>Every appliance <b>starts blank and stopped</b>. Nothing is recalled automatically and nothing is saved behind your back: you load and save sessions yourself, from the bank pages. Leaving the TRACKER, GRANOLA, DRUMATIC or ARSONIST and entering it again also starts blank: nothing of the last visit is kept. A blank TRACKER or DRUMATIC session starts at a random tempo between 10 and 300 BPM, in a random root and scale; a blank GRANOLA session gets a random root and scale (it has no tempo of its own); a blank ARSONIST session is one INTRO in a random style and key.</p>
-<p>For a blank slate without leaving, the SESSIONS page of the TRACKER, GRANOLA, DRUMATIC and ARSONIST has a <b>+</b> above the slots. Up from the top row of slots reaches it; down, left or right goes back to the slots. <b>Enter</b> on + clears the appliance to how it is after a restart: nothing playing, no session loaded, LIFEBLOOD blank. No session is touched. While the cursor is on +, the save and load gestures do nothing.</p>
+<p>Every appliance <b>starts blank and stopped</b>. Nothing is recalled automatically and nothing is saved behind your back: you load and save sessions yourself, from the bank pages. Leaving the TRACKER, GRANOLA, DRUMATIC, ARSONIST or PARLIAMENT and entering it again also starts blank: nothing of the last visit is kept. A blank TRACKER or DRUMATIC session starts at a random tempo between 10 and 300 BPM, in a random root and scale; a blank GRANOLA session gets a random root and scale (it has no tempo of its own); a blank ARSONIST session is one INTRO in a random style and key.</p>
+<p>For a blank slate without leaving, the SESSIONS page of the TRACKER, GRANOLA, DRUMATIC, ARSONIST and PARLIAMENT has a <b>+</b> above the slots. Up from the top row of slots reaches it; down, left or right goes back to the slots. <b>Enter</b> on + clears the appliance to how it is after a restart: nothing playing, no session loaded, LIFEBLOOD blank. No session is touched. While the cursor is on +, the save and load gestures do nothing.</p>
 <p>To <b>leave an appliance</b>, hold <b>FUNC</b> first, then also hold <b>Shift</b>. (The reverse order does nothing.) A prompt asks CANCEL / OK; OK asks SAVE BEFORE EXIT?, NO / YES. YES saves to the loaded session slot (or the selected one) and returns home; NO discards the workspace and returns home.</p>
 <p>To <b>switch off</b>, hold <b>Power</b> about a second and release it. POWER OFF? starts on NO; left/up selects YES, right/down NO; a short press of Power confirms. The prompt warns when there are unsaved changes. A save already in progress finishes before the Brick shuts down.</p>
+<h3 id="undo-and-redo">Undo and redo</h3>
+<p>Every appliance, on every page, remembers its last <b>twenty</b> changes. Hold <b>Shift</b>, then also hold <b>FUNC</b>: F1 and F2 light green. <b>F1</b> undoes the last change, <b>F2</b> redoes it. Keep both held to step further back or forward.</p>
+<ul>
+<li>Anything that changes the sound or the music is a step: a random draw (hold X, and every other), a value changed, a note, a seat taken or emptied, a snapshot stored or recalled, a LIFEBLOOD network grown. A direction held on one value is a single step.</li>
+<li>A popup names what came back, with UNDO or REDO large beneath it. With nothing left it says NOTHING TO UNDO (or REDO).</li>
+<li><b>Play</b> is never a step, and undo leaves what is playing as it is. The exception is a snapshot recalled: a snapshot is the whole machine, so undoing it brings back everything, what was playing included.</li>
+<li>A sound undone comes back as a snapshot brings it back: samples load again, synths are rendered again, racks rebuilt.</li>
+<li>The history belongs to the appliance you are in. Entering an appliance, loading a session or starting a blank one begins a new history. Saving and loading are not steps.</li>
+<li>The order matters: <b>Shift first, then FUNC</b> is undo. FUNC first, then Shift, is still the way out of the appliance.</li>
+</ul>
+<img src="assets/screens/granola-undo.png" width="1024" height="768" alt="GRANOLA with the UNDO popup: NEW CLOUD above a large UNDO" loading="lazy">
 <h3 id="volume-and-output">Volume and output</h3>
 <p>The volume keys set the output level; a bar shows it for 1.5 s in every appliance. Output goes to the headphone jack and the speaker as on the stock system, or to a Bluetooth speaker or headphones (see <a href="#bluetooth-speakers-and-headphones">Bluetooth speakers and headphones</a>): while one plays, the Brick's own speaker and jack go quiet, and the volume keys set the Bluetooth level.</p>
 <p><b>USB audio out.</b> While the USB-C port is not hosting a USB device (that is, outside FX RACK, LIFEBLOOD's capture and the RECORDER's USB DIRECT), the Brick presents itself to a connected computer or phone as a class-compliant audio input, <i>Amalthea Audio</i> (stereo, 44.1 kHz, 16-bit): record the instrument's mix with any audio software, no driver needed. It carries the mix before the volume keys, like a line output.</p>
@@ -280,6 +300,7 @@
 <p>A blank session starts every track on a drawn patch. <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/ENGINE-PORTS.md">Engine details</a>.</p>
 <h3 id="master-effects-shift-y">Master effects (Shift + Y)</h3>
 <p>F1 / F2 chooses the module; up / down a parameter; left / right changes it (Shift for larger steps). The chain is <b>ABRASION</b> (band-weighted drive, clipping, folding) → <b>CORROSION</b> (bit-depth and sample-rate reduction) → <b>MODULATION</b> (flanger and eight-stage phaser) → <b>COMPRESSOR</b> → <b>DELAY</b> → <b>REVERB</b> → <b>OUTPUT</b> with a stereo-linked limiter. Each track sends into each bus; every module has a mix. Values are shown in real units (Hz, ms, dB, ratio, note divisions). Tails ring out after Stop.</p>
+<p>A new session's DELAY and REVERB start gentle (since build 166): the REVERB's return at 35 with a decay of about three seconds, the DELAY's mix at 45 with feedback at 40. A few percent of send is a touch of space, not a wash. A session saved before keeps its own master settings: turn its REVERB and DELAY mixes down on this page if they drench it.</p>
 <h3 id="mixer-func-bank">Mixer (FUNC + Bank)</h3>
 <p>Two pages of six channels (F1 / F2): level, meters, mute and solo. Enter begins and commits an edit; volume uses up / down, mute and solo either axis. Several solos may be on; mute wins.</p>
 <h3 id="patterns-and-sessions">Patterns and sessions</h3>
@@ -819,7 +840,8 @@
 <tr><th>Page</th><th>Open it with</th><th>What it shows</th></tr>
 <tr><td>BAND</td><td>Home, Back, or Y from TRACK</td><td>The style, the tempo, the play state, the song strip (the part playing lit), and eight plates: each member's engine, the part it plays now, a level meter</td></tr>
 <tr><td>TRACK</td><td>Y, or Enter on the BAND</td><td>The chosen member up close: the fretboard lit where the strings ring, or the kit, or the synth's panel; its board of pedals, amp and cabinet; the knobs of the unit chosen</td></tr>
-<tr><td>TRACK SETTINGS</td><td>B</td><td>The member's settings (below)</td></tr>
+<tr><td>TRACK SETTINGS</td><td>B</td><td>The member's settings, in two tabs (below)</td></tr>
+<tr><td>LFOS</td><td>A on the TRACK page</td><td>The member's four LFOs and their MOD MATRIX (below)</td></tr>
 <tr><td>SONG</td><td>A</td><td>The song, part by part (AUTOMATIC mode; in MANUAL mode A opens the ARRANGER, below)</td></tr>
 <tr><td>SNAPSHOTS</td><td>Bank</td><td>Twelve snapshots</td></tr>
 <tr><td>SESSIONS</td><td>Shift + Bank</td><td>64 sessions; Enter opens the SESSION SETTINGS</td></tr>
@@ -836,8 +858,11 @@
 <tr><td>A new part of any kind for the member, in the part playing; the others untouched</td><td>Shift + hold B (BAND)</td></tr>
 <tr><td>The member out of the part playing, or back in (its plate shows WAITING)</td><td>Shift + Enter (BAND)</td></tr>
 <tr><td>Arm / disarm the STUDIO recorder</td><td>Shift + A</td></tr>
+<tr><td>The member's part as the next or previous type it can play, drawn anew, whatever the song's part is (drums: the next feel)</td><td>Shift + up / down (TRACK)</td></tr>
+<tr><td>The member's part as any type it can play</td><td>Shift + hold A (TRACK)</td></tr>
 </table>
 <p>The X gestures work on the BAND, TRACK and TRACK SETTINGS pages. <b>Shift + hold B</b> on the BAND lets the drums draw any feel at its own pace: a blast at twice the part's tempo over a slow intro, for instance. The part's name shows it (BLAST 2X) and the popup the drums' BPM; FUNC + hold X variations keep that feel and pace.</p>
+<p><b>Stop</b> cuts nothing: guitars and bass ring and die away like strings let go, the orchestra lets go, the synths release and fade, the drums ring. The same when a snapshot's part leaves a member out or a member is taken out.</p>
 <p><b>The song plays only on the SONG page.</b> Every other page loops one part: the one chosen on the SONG (or the one a snapshot brought back). Leave the SONG page while it plays and the part chosen there loops from the next bar.</p>
 <h3 id="track-y">TRACK (Y)</h3>
 <table>
@@ -851,7 +876,7 @@
 <img src="assets/screens/arsonist-track-rhythm.png" width="1024" height="768" alt="A rhythm guitar's TRACK page: the fretboard, a flanger pedal, the amp and the cabinet, and the pedal's knobs" loading="lazy">
 <img src="assets/screens/arsonist-track-drums.png" width="1024" height="768" alt="The DRUMS member's TRACK page: the kit, with MULDJORD chosen" loading="lazy">
 <h3 id="track-settings-b">TRACK SETTINGS (B)</h3>
-<p>Up / down choose a row, left / right change it (Shift: further). Rows a member's engine has no use for are not shown.</p>
+<p>Two tabs, as in GRANOLA: <b>PLAY</b> (ENGINE, PLAY MODE, CLOCK, TIGHT, DYNAMICS, PALM MUTE, DOUBLED) and <b>MIX</b> (LEVEL, PAN, WIDTH, DELAY SEND, REVERB SEND). Shift + F1 / F2 change the tab. Up / down choose a row within it, left / right change it (Shift: further). Rows a member's engine has no use for are not shown.</p>
 <ul>
 <li><b>ENGINE:</b> any of the engines above, or OFF. A new engine draws its sound and its parts in every part of the song.</li>
 <li><b>PLAY MODE</b> (OBRADOR and HIVE): LINEAR, or <b>GRANULAR</b>, below.</li>
@@ -862,8 +887,18 @@
 <li><b>LEVEL</b>, <b>PAN</b>, <b>WIDTH</b>.</li>
 <li><b>DELAY SEND</b> and <b>REVERB SEND:</b> to the master DELAY and REVERB. A new song starts with every send at 0, so the effects are only what you dial in.</li>
 </ul>
-<img src="assets/screens/arsonist-settings-clock.png" width="1024" height="768" alt="TRACK SETTINGS for an OBRADOR member: ENGINE, PLAY MODE, CLOCK x1, LEVEL, PAN, WIDTH and the sends" loading="lazy">
+<img src="assets/screens/arsonist-settings-play.png" width="1024" height="768" alt="TRACK SETTINGS, PLAY tab, for a rhythm guitar: ENGINE, CLOCK, TIGHT, DYNAMICS, PALM MUTE and DOUBLED" loading="lazy">
 <p><b>GRANULAR.</b> An OBRADOR or HIVE member can play through GRANOLA's grains: what the synth plays goes into its last six seconds, and what you hear is a cloud of grains read from them. The TRACK page then has a GRAINS panel after the VOICE: POSITION (how far back, NOW to 4 S AGO), SIZE, DENSITY, SPRAY, SHAPE, HARMONY, PITCH and DRY (the synth heard as well). Shift + hold B on GRAINS draws a new cloud as the genre likes it: a frozen blizzard in black metal, a slow fog in doom, machinery in industrial, a shimmer in krautrock. New songs use it now and then.</p>
+<h3 id="lfos-a-on-the-track-page">LFOS (A on the TRACK page)</h3>
+<p>Each member has four LFOs and a MOD MATRIX, as in GRANOLA and DRUMATIC. Their RATE is a division of the tempo, so they stay locked to the part. <b>A</b> on the TRACK page opens them; A again, Back or Cancel returns. <b>Hold A</b> (on the TRACK page or here) switches the member's LFOs off and on, kept as they are.</p>
+<ul>
+<li>F1 / F2: <b>LFOS</b> (four, each a SHAPE, a RATE and a PHASE) or <b>MATRIX</b> (each destination's depth from each LFO).</li>
+<li>Up / down a row, left / right its value (Shift: further). On the MATRIX, left / right choose the LFO and Enter edits the cell.</li>
+<li>The die above the first row: Enter draws the LFOs and their routes anew. <b>Hold X</b> draws the tab shown anew.</li>
+<li>What they reach, never pitch and never level: every member's PAN and its DELAY and REVERB sends (and WIDTH where it does something); guitars' and bass's amp tone knobs, cabinet and pedals; OBRADOR's, HIVE's and VAP's own sound (filter, timbre, envelopes, drive, noise) and pedals; a GRANULAR cloud's grains. DRUMS, FM DRUMS and ORCHESTRA: the sends and PAN.</li>
+<li>A new sound starts without LFOs. The TRACK page marks a member with LFOs with a small wave top right, and each knob an LFO moves with a wave over its dial. Sessions and snapshots keep them.</li>
+</ul>
+<img src="assets/screens/arsonist-lfo.png" width="1024" height="768" alt="A member's LFOS: four LFOs with their shape, rate and phase" loading="lazy">
 <h3 id="song-a">SONG (A)</h3>
 <p>The song, built part by part: a part on each row. Up / down choose a part; Shift + left / right choose the column, left / right change it.</p>
 <ul>
@@ -959,6 +994,62 @@
 <li>Amps and pedals: Guitarix, GPL.</li>
 </ul>
 <img src="assets/screens/arsonist-credits.png" width="1024" height="768" alt="ARSONIST's CREDITS page" loading="lazy">
+<h2 id="parliament">PARLIAMENT</h2>
+<p>The appliances together. PARLIAMENT has eight <b>seats</b>: each holds one track of the TRACKER, DRUMATIC, GRANOLA or ARSONIST, worked with that appliance's own pages and gestures. PARLIAMENT owns what is around them: the tempo, the key, the master effects, LIFEBLOOD, the snapshots and the sessions. It is on the home screen's second page, after ARSONIST. Like every appliance it starts blank: eight empty seats.</p>
+<img src="assets/screens/parliament-chamber.png" width="1024" height="768" alt="PARLIAMENT's chamber: the tempo, the key and the beat above eight seats, five of them taken" loading="lazy">
+<h3 id="the-chamber">The chamber</h3>
+<p>Eight seats in two rows of four; the cross or F1 / F2 chooses one. A seat shows its appliance's mark and colour, its sound's name and kind, a play lamp and a level meter. The tempo, the key and four beat lamps are at the top.</p>
+<table>
+<tr><th>To</th><th>Do this</th></tr>
+<tr><td>Take an empty seat: choose the appliance (left / right), and a new track is drawn in it</td><td>Enter on an empty seat</td></tr>
+<tr><td>Open the seat's track in its own appliance</td><td>Enter on a seat</td></tr>
+<tr><td>The seat's settings page in its appliance</td><td>B</td></tr>
+<tr><td>The seat's track drawn anew</td><td>Hold X</td></tr>
+<tr><td>A new sequence, the sound kept</td><td>Shift + hold A</td></tr>
+<tr><td>A new sound, the sequence kept</td><td>Shift + hold X</td></tr>
+<tr><td>Empty the seat (asks KEEP / EMPTY)</td><td>Shift + Enter</td></tr>
+<tr><td>Start or stop the seat chosen</td><td>Play</td></tr>
+<tr><td>Start every seat, or stop them all</td><td>Shift + Play</td></tr>
+<tr><td>Arm / disarm the recorder: PARLIAMENT's mix and a stem per seat</td><td>Shift + A</td></tr>
+</table>
+<p>The appliance cards show how many of each one's tracks are seated, out of how many it has (TRACKER 12, DRUMATIC 8, GRANOLA 6, ARSONIST 8).</p>
+<img src="assets/screens/parliament-choose.png" width="1024" height="768" alt="Choosing the appliance for a seat: TRACKER, DRUMATIC, GRANOLA and ARSONIST cards" loading="lazy">
+<p>What a new seat gets:</p>
+<ul>
+<li><b>TRACKER:</b> a track with a new instrument and new notes.</li>
+<li><b>DRUMATIC:</b> a random drum machine (HOLOS, BDSM, GLEETCH, NEURAL or BYTEME) and a whole row from its recipes.</li>
+<li><b>GRANOLA:</b> a source that needs no sample (SYNTH, LILLIPUT, WEASEL or HOLOS) and a whole patch. SOURCE can still be set to SAMPLE on the track's settings.</li>
+<li><b>ARSONIST:</b> a member with a random instrument, its sound and a part, in any genre and style. A drummer (DRUMS, FM DRUMS) has GENRE, STYLE and PART at the start of its KIT panel: change one and its pattern is drawn anew in it.</li>
+</ul>
+<h3 id="each-seat-plays-alone">Each seat plays alone</h3>
+<ul>
+<li>Play starts or stops one seat. The first seat started starts the clock; every appliance runs from it.</li>
+<li>A seat started while others play <b>waits for the next bar</b> (its lamp blinks gold with the beat), then plays from its first step, in time with the others.</li>
+<li>A seat stopped lets its notes ring.</li>
+<li>An ARSONIST seat loops one part. Its song belongs to ARSONIST's own sessions.</li>
+</ul>
+<h3 id="a-seat-open">A seat open</h3>
+<p>The seat's appliance draws its own pages, showing the seat's track alone. Everything works as in that appliance, except:</p>
+<ul>
+<li><b>F1 / F2</b> (on the seat's main or settings page) move to the previous or next seat taken; <b>Back</b> or <b>Home</b> returns to the chamber.</li>
+<li><b>Play</b> is the seat's.</li>
+<li><b>Y</b>, <b>Bank</b>, <b>Shift + Bank</b> and <b>FUNC + Bank</b> are PARLIAMENT's: LIFEBLOOD, SNAPSHOTS, SESSIONS and MIXER.</li>
+<li>GRANOLA's PERF and DRUMATIC's PERFORMANCE are off: LIFEBLOOD performs.</li>
+<li>On an ARSONIST member's TRACK page, A opens its LFOS.</li>
+</ul>
+<img src="assets/screens/parliament-seat-1.png" width="1024" height="768" alt="A seat open: a DRUMATIC NEURAL row" loading="lazy">
+<h3 id="one-tempo-one-key-one-master">One tempo, one key, one master</h3>
+<p>PARLIAMENT's TEMPO (40 to 290), ROOT and SCALE are written into every appliance seated: a new key moves the TRACKER's notes, renders GRANOLA's SYNTH lines again, and moves DRUMATIC and ARSONIST with it. The master DELAY, REVERB and COMPRESSOR are PARLIAMENT's, fed by every seat's sends, and the mix ends in a limiter.</p>
+<h3 id="pages">Pages</h3>
+<ul>
+<li><b>Y: LIFEBLOOD</b> over the eight seats, each an input. Back, Home or F1 on the field returns. <b>Play is BYPASS</b> there, as in every LIFEBLOOD.</li>
+<li><b>FUNC + Bank: MIXER.</b> A fader per seat in its appliance's colour. Left / right (or F1 / F2) choose the seat, up / down move its fader at once (Shift: 10% steps). A seat's level moves its sends with it.</li>
+<li><b>Bank: SNAPSHOTS</b> (32). Hold stores, tap recalls. A snapshot is the whole machine: the seats and which of them play, the tempo, the key, the master, LIFEBLOOD, and each appliance's own sound and patterns. Tapped while seats play, it waits for the next bar (its tile blinks) and comes in on the bar line: the seats it starts join there, the seats it stops play to the bar line and ring.</li>
+<li><b>Shift + Bank: SESSIONS</b> (64). Tap loads, hold saves; the + above the slots gives a blank session. Enter opens SESSION SETTINGS: TEMPO (TEMPO, ROOT, SCALE), DELAY, REVERB and COMP, F1 / F2 changing the tab.</li>
+</ul>
+<img src="assets/screens/parliament-snapshots.png" width="1024" height="768" alt="PARLIAMENT's 32 SNAPSHOTS, three stored" loading="lazy">
+<img src="assets/screens/parliament-mixer.png" width="1024" height="768" alt="PARLIAMENT's MIXER: a fader per seat" loading="lazy">
+<p>A session holds every appliance's own session in its folder, <code>parliament-session-slots/slot-NN/</code>. The installer asks whether to install PARLIAMENT, like every appliance.</p>
 <h2 id="bluetooth-midi">Bluetooth MIDI</h2>
 <p>The Brick does MIDI over Bluetooth LE (BLE-MIDI) both ways, and in both roles at once: a phone, tablet or computer can connect to it, and it can connect to BLE-MIDI controllers.</p>
 <p>Open it from the home screen (a short press of <b>Bank</b>, then BLUETOOTH) or from the Tracker: <b>Dashboard (Shift + Back) &gt; DEVICE &gt; BLUETOOTH</b>. The page has four switches (Enter flips one; Left is OFF, Right is ON) and, below them, the devices:</p>
@@ -1013,7 +1104,7 @@
 </ul></div>
     </main>
     <footer>
-      <p>Amalthea build 158. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
+      <p>Amalthea build 166. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
         <a href="https://github.com/nzimas/amalthea/blob/main/LICENSE">GNU GPL v3</a>. Not affiliated with TRIMUI.</p>
       <form class="donate donate-foot" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_top">
         <input type="hidden" name="cmd" value="_xclick">
@@ -1026,6 +1117,6 @@
     </footer>
   </div>
 </div>
-<script src="js/menu.js?v=eaac5293b0"></script>
+<script src="js/menu.js?v=1f481b5d09"></script>
 </body>
 </html>

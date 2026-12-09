@@ -59,6 +59,17 @@ void arsVaryPart(ArsonistState &, int riff, int track, uint32_t seed);
 // the speed nearest that feel's own tempo (a blast at 2x over a slow intro: the drums' tempo, the rest kept);
 // guitars, bass and synths any of their kinds over the part's chords. The member is brought in to the part.
 void arsDrawAnyPart(ArsonistState &, int riff, int track, uint32_t seed);
+void arsStepPartKind(ArsonistState &, int riff, int track, int d, uint32_t seed);   // TRACK: SHIFT + UP / DOWN, the next type
+// PARLIAMENT, a drum member in a seat (DRUMS, FM DRUMS): the feel its part plays; its part drawn in a style and a
+// feel (the member's style set); X held's draw: any style, any feel, a kit for it. The KIT panel's GENRE, STYLE and
+// PART knobs (LEFT / RIGHT: the next, the part drawn anew in it).
+int arsDrumFeel(const ArsonistState &, int riff, int track);
+void arsDrumsIn(ArsonistState &, int riff, int track, int style, int feel, uint32_t seed);
+void arsDrumsAnew(ArsonistState &, int riff, int track, uint32_t seed);
+constexpr int ArsSeatDrumKnobs = 3;
+const char *arsSeatDrumKnobName(int k);
+std::string arsSeatDrumKnobText(const ArsonistState &, int riff, int track, int k);
+void arsSeatDrumKnobStep(ArsonistState &, int riff, int track, int k, int d, uint32_t seed);
 std::string arsPartText(const ArsPart &);   // its name, and its speed when not the part's (BLAST 2X, DOOM HALF)
 // A track's sound anew in its engine (SHIFT + X): a rig for a guitar or bass, a kit and its mix for drums, a family
 // for OBRADOR and HIVE, a section for ORCHESTRA.

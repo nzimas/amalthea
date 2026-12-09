@@ -304,3 +304,17 @@ the master effects.
   and GRANOLA's OUTBOX 8 lanes stay at six.
 - **CPU.** `benchmark_lifeblood tracker` measures the tracker's twelve tracks alone, then through
   forty grown twelve-input networks, crossfades included.
+
+
+## In PARLIAMENT (build 159)
+
+Y in PARLIAMENT opens LIFEBLOOD as a plug-in over its eight seats (docs/PARLIAMENT.md).
+
+- **Inputs.** Each seat is an input, after its level, MUTE, SOLO and bar gate. An empty seat is silent.
+- **Output.** The network's mix goes through PARLIAMENT's master: the compressor, the DELAY and REVERB returns (every
+  seat's own sends) and the limiter.
+- **Tempo.** PARLIAMENT's.
+- **On, once Y is pressed,** until PARLIAMENT is left.
+- **Pages.** BACK, HOME or F1 on the field return to the chamber; FUNC + bottom-middle opens PARLIAMENT's MIXER; PLAY
+  starts or stops the seat chosen.
+- **Saved** with a PARLIAMENT session (`lifeblood.amalthea` in its folder), and with each snapshot.

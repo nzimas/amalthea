@@ -1363,3 +1363,39 @@ const eng_t ENG_VAP = {
     sizeof(vap_v_t), sizeof(vap_ck_t),
     vap_init, vap_cook, vap_reset, vap_on, vap_off, vap_render,
 };
+
+/* Amalthea, ARSONIST's LFOS (build 163): the cooked base values (copied out once, where the voice is made), and
+ * written back moved (each offset -1 .. 1 of the parameter's travel, 0.5 a full route): CUTOFF (+-8 octaves over
+ * the travel: 4 at a full route), SHAPE 1, SHAPE 2, PW 1, PW 2, MIX, NOISE. Never a pitch (P1, P2), the sustains or
+ * the volume. The voices read the base values each 128 frames, smoothed. */
+int amalthea_vap_bases(void) { return VAP_ND; }
+void amalthea_vap_copy_bases(const void *ck, int32_t *out)
+{
+    memcpy(out, ((const vap_ck_t *)ck)->base, sizeof(int32_t) * VAP_ND);
+}
+static int32_t vap_mod(int32_t b, float o, float span, int32_t lo, int32_t hi)
+{
+    int64_t v;
+    if (o == 0.f)
+        return b;
+    v = (int64_t)b + (int64_t)(o * span);
+    if (b < lo) lo = b;
+    if (b > hi) hi = b;
+    return (int32_t)(v < lo ? lo : v > hi ? hi : v);
+}
+void amalthea_vap_modulate(void *ck, const int32_t *base, const float *off)
+{
+    int32_t *b = ((vap_ck_t *)ck)->base;
+    const float one = 16777216.f;   /* (a unit, Q24) */
+    memcpy(b, base, sizeof(int32_t) * VAP_ND);
+    if (off[0] != 0.f) {
+        float hz = (float)base[VAP_D_CUT] * exp2f(off[0] * 8.f);
+        b[VAP_D_CUT] = (int32_t)(hz < 81920.f ? 81920.f : hz > 81920000.f ? 81920000.f : hz);   /* 20 Hz .. 20 kHz, Q12 */
+    }
+    b[VAP_D_SH1] = vap_mod(base[VAP_D_SH1], off[1], one, 0, 1 << 24);
+    b[VAP_D_SH2] = vap_mod(base[VAP_D_SH2], off[2], one, 0, 1 << 24);
+    b[VAP_D_PW1] = vap_mod(base[VAP_D_PW1], off[3], one, -(1 << 23), 1 << 23);
+    b[VAP_D_PW2] = vap_mod(base[VAP_D_PW2], off[4], one, -(1 << 23), 1 << 23);
+    b[VAP_D_MIX] = vap_mod(base[VAP_D_MIX], off[5], 2 * one, -(1 << 24), 1 << 24);
+    b[VAP_D_NOISE] = vap_mod(base[VAP_D_NOISE], off[6], one, 0, 1 << 24);
+}

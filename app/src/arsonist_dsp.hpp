@@ -8,6 +8,7 @@
 // The tracks are mixed (level, pan, width, the sends), compressed, through the master DELAY and REVERB, limited.
 #include "arsonist.hpp"
 #include "arsonist_pack.hpp"
+#include "fx_source.hpp"
 #include <atomic>
 #include <memory>
 #include <string>
@@ -29,10 +30,10 @@ std::shared_ptr<ArsonistPacks> arsonistLoadPacks(const std::string &dir);
 // included), and each member's own render time.
 struct ArsonistProfile { double total = 0, tracks = 0; std::array<double, ArsonistTracks> track{}; uint64_t starved = 0;
                          std::array<uint64_t, ArsonistTracks> fired{}; };   // fired: the notes each member has been given so far   // starved: voice-chunks silent so far (their samples not yet read)
-class ArsonistAudio {
+class ArsonistAudio : public FxTrackSource {
  public:
   ArsonistAudio();
-  ~ArsonistAudio();
+  ~ArsonistAudio() override;
   void activate(bool);
   bool active() const { return enabled.load(std::memory_order_acquire); }
   void setPacks(std::shared_ptr<ArsonistPacks>);
@@ -43,6 +44,12 @@ class ArsonistAudio {
   void report(ArsonistState &);
   // Audio thread: the whole mix, stereo interleaved, limited.
   void render(float *out, int frames);
+  // PARLIAMENT (build 159): the eight members' lanes, placed, before the master (which is the host's); their sends.
+  void tracks(float (*lanes)[512], int frames) override;
+  void sends(float *delay, float *reverb, int frames) override;
+  void hold(uint32_t mask) override;
+  void trim(const float *gain) override;
+  int inputs() const override { return ArsonistTracks; }
   void setRecorder(StudioRecorder *);
   bool running() const;
   ArsonistProfile profile() const;   // the transport moving (audio thread's view)

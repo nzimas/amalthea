@@ -379,7 +379,7 @@ struct GranolaAudio::Impl {
 
   void adopt() {
     if (pendingMutex.try_lock()) {
-      if (fresh) { patch = pending; fresh = false; adopted.store(submitted, std::memory_order_release); }
+      if (fresh) { patch = pending; fresh = false; adopted.store(submitted, std::memory_order_release); for (int k = 0; k < GranolaTracks; ++k) asked[size_t(k)] = patch.track[size_t(k)].playing; }
       if (!fxConfigured || patch.fx != fxSeen) {
         fxSeen = patch.fx; fxConfigured = true;
         MasterSettings m;
@@ -676,6 +676,7 @@ struct GranolaAudio::Impl {
     tr.filter.process(out, n);
     // ---- LEVEL and PAN (equal-power balance), gliding across the block
     float level = v[GLevel] / .75f; level *= level;
+    level *= hostGain[size_t(k)];   // (PARLIAMENT: the seat's LEVEL)
     if (!p.audible) level = 0;   // MUTE / SOLO: faded over the block, before the sends and the lanes
     level *= tr.fadeGain;
     float l0 = tr.level, p0 = tr.panNow, p1 = panNow;
@@ -734,8 +735,20 @@ struct GranolaAudio::Impl {
     reportMutex.unlock();
   }
 
+  std::array<float, GranolaTracks> hostGain = [] { std::array<float, GranolaTracks> a;a.fill(1.f);return a; }();
+  uint32_t hostHeld = 0, wasHeld = 0;   // PARLIAMENT: the tracks held (hold()), and those held the last block
+  std::array<bool, GranolaTracks> asked{};   // each track's PLAY as submitted (a held one plays only once released)
   void lanes(float (*dst)[512], int frames) {
     adopt();
+    // held: not playing yet; released: it starts from the top, as PLAY starts it (its playheads set again)
+    for (int k = 0; k < GranolaTracks; ++k) {
+      const bool held = hostHeld >> k & 1;
+      patch.track[size_t(k)].playing = asked[size_t(k)] && !held;
+      if (held) t[size_t(k)].heads = ~0ull;
+      // (released: LILLIPUT and WEASEL from silence, their sequences from the top)
+      else if (wasHeld >> k & 1) { t[size_t(k)].lilOn = false;t[size_t(k)].wslOn = false; }
+    }
+    wasHeld = hostHeld;
     for (int at = 0; at < frames; at += 256) {
       int n = std::min(256, frames - at);
       // The six tracks shared out between this thread and the two workers, a track at a time.
@@ -795,7 +808,7 @@ void GranolaAudio::submit(const GranolaState &st, const std::array<std::shared_p
     d.balls = s.balls; d.ballsySeed = s.ballsySeed ? s.ballsySeed : 1; d.ballsy = s.bouncing();
     d.fugHead = s.fugHead; d.fugSubject = s.fugSubject; d.fugitiveSeed = s.fugitiveSeed ? s.fugitiveSeed : 1; d.fugitive = s.fleeing();
     d.instrument = s.synth ? instruments[size_t(k)].get() : nullptr;
-    if (s.synth) { d.tempo = granolaSynthTempo(s.syn); d.lowest = 48 + st.root + 12 * granolaSynthOctave(s.syn); }
+    if (s.synth) { d.tempo = st.hostTempo > 0 ? st.hostTempo : granolaSynthTempo(s.syn); d.lowest = 48 + st.root + 12 * granolaSynthOctave(s.syn); }
     if (m.instruments[size_t(k)] != instruments[size_t(k)]) { if (m.instruments[size_t(k)]) m.retired.push_back({nullptr, now, serial, m.instruments[size_t(k)]}); m.instruments[size_t(k)] = instruments[size_t(k)]; }
     d.heads = st.heads[size_t(k)];
     if (m.held[size_t(k)] != samples[size_t(k)]) { if (m.held[size_t(k)]) m.retired.push_back({m.held[size_t(k)], now, serial}); m.held[size_t(k)] = samples[size_t(k)]; }
@@ -838,12 +851,18 @@ struct FlushDenormals {
 };
 } // namespace
 void GranolaAudio::tracks(float (*lanes)[512], int frames) { FlushDenormals ftz; impl->lanes(lanes, frames); impl->keepStems(lanes, frames); }
+void GranolaAudio::hold(uint32_t mask) { impl->hostHeld = mask; }
+void GranolaAudio::trim(const float *gain) { for (int k = 0; k < GranolaTracks; ++k) impl->hostGain[size_t(k)] = gain[k]; }
+void GranolaAudio::sends(float *delay, float *reverb, int frames) {
+  for (int i = 0; i < std::min(frames, 256) * 2; ++i) { delay[i] += impl->delayBus[i]; reverb[i] += impl->reverbBus[i]; }
+}
 void GranolaAudio::setRecorder(StudioRecorder *r) { impl->recorder.store(r, std::memory_order_release); }
 void GranolaAudio::setLifeblood(FxAudio *network) { impl->network.store(network, std::memory_order_release); }
 
 void GranolaAudio::render(float *out, int frames, float *out8) {
   FlushDenormals ftz;
   auto &m = *impl;
+  m.hostHeld = 0;m.hostGain.fill(1.f);
   float lanes[GranolaTracks][512];
   for (int at = 0; at < frames; at += 256) {
     int n = std::min(256, frames - at);

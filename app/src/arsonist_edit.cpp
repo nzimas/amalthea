@@ -177,14 +177,140 @@ void arsUnitDraw(ArsonistState &s, int track, int unit, uint32_t seed) {
   if (grainsUnit(t, unit)) { arsDrawGrains(s, track, seed); return; }   // the cloud drawn anew, as the genre likes it
   // The engine's own panel: its sound drawn anew (the rig kept, and the play mode).
   RigPatch keep = t.rig;const bool keepMode = t.granular;const auto keepGrain = t.grain;
+  const ArsTrack lfos = t;   // (the LFOS kept too: the voice is drawn, not the member)
   arsDrawSound(s, track, seed);
   if (synth(t)) { t.rig = keep; t.granular = keepMode; t.grain = keepGrain; }
+  t.lfo = lfos.lfo;t.lfoDiv = lfos.lfoDiv;t.mod = lfos.mod;t.lfoOff = lfos.lfoOff;
 }
+
+// ------------------------------------------------------------------------------------------------ LFOS
+// The knobs an LFO moves on each pedal (TS9's DRIVE and TONE, an EQ's four bands ...): its effect, never its LEVEL,
+// VOLUME or OUTPUT (the leveller's), a modulation pedal's RATE (an LFO on an LFO), a gate's THRESHOLD or RELEASE.
+uint8_t arsPedalMovable(int kind) {
+  switch (kind) {
+    case RpBoost: case RpDs1: case RpFuzz: case RpOverdrive: return 0x3;   // DRIVE TONE; DIST TONE; FUZZ SUSTAIN; DRIVE MIX
+    case RpDistPlus: case RpMuff: case RpTreble: case RpScream: case RpTight: return 0x1;   // DIST; TONE; BOOST; SCREAM; CUT
+    case RpEq: return 0xf;
+    case RpChorus: return 0x6;    // DEPTH MIX
+    case RpFlanger: return 0xe;   // DEPTH FEEDBACK MIX
+    default: return 0;            // EMPTY, NOISE GATE
+  }
+}
+bool arsLfoDestValid(const ArsTrack &t, int d) {
+  if (t.engine == AeOff || d < 0 || d >= ArsLfoDests) return false;
+  if (d == AlPan || d == AlDelay || d == AlReverb) return true;
+  if (d == AlWidth) return ((t.engine == AeRhythm || t.engine == AeLead) && t.doubled) || grains(t);   // (where WIDTH acts)
+  if (d == AlRoom) return t.engine == AeDrums;
+  if (d >= AlAmpGain && d <= AlHighCut) {
+    if (!guitar(t)) return false;
+    if (d == AlAmpGain || d == AlAmpDrive || d == AlAmpTreble) return t.rig.amp != RaNone;
+    if (d == AlAmpBass || d == AlAmpMiddle) return t.rig.amp == RaTube;   // (the tone stack's)
+    return true;
+  }
+  if (d >= AlPedal1 && d <= AlPedal6) return (guitar(t) || synth(t)) && arsPedalMovable(t.rig.pedal[size_t(d - AlPedal1)].kind) != 0;
+  if (d >= AlHvFeedback && d <= AlHvDrive) return t.engine == AeHive;
+  if (d >= AlObCutoff && d <= AlObDrive) return t.engine == AeObrador;
+  if (d >= AlVpCutoff && d <= AlVpNoise) return t.engine == AeVap;
+  if (d >= AlGrPosition && d <= AlGrDry) return grains(t);
+  return false;
+}
+int arsLfoDests(const ArsTrack &t, std::array<int, ArsLfoDests> &out) {
+  // (the page's order: the engine's own sound first, then the cloud, the rig, the mix)
+  static const int Order[ArsLfoDests] = {
+      AlHvFeedback, AlHvModA, AlHvModB, AlHvModDecay, AlHvXY, AlHvWave, AlHvAnimate, AlHvNoise, AlHvBlend, AlHvCutoff, AlHvResonance,
+      AlHvFilterEnv, AlHvDecay, AlHvRelease, AlHvDrive,
+      AlObCutoff, AlObResonance, AlObMorph, AlObFilterEnv, AlObPw1, AlObPw2, AlObPwm, AlObNoise, AlObDrive,
+      AlVpCutoff, AlVpShape1, AlVpShape2, AlVpPw1, AlVpPw2, AlVpMix, AlVpNoise,
+      AlGrPosition, AlGrSize, AlGrDensity, AlGrSpray, AlGrShape, AlGrHarmony, AlGrDry,
+      AlPedal1, AlPedal1 + 1, AlPedal1 + 2, AlPedal1 + 3, AlPedal1 + 4, AlPedal6,
+      AlAmpGain, AlAmpDrive, AlAmpBass, AlAmpMiddle, AlAmpTreble, AlAmpPresence, AlCabMix, AlLowCut, AlHighCut,
+      AlRoom, AlPan, AlWidth, AlDelay, AlReverb};
+  int n = 0;
+  for (int d : Order) if (arsLfoDestValid(t, d)) out[size_t(n++)] = d;
+  return n;
+}
+std::string arsLfoDestName(const ArsTrack &t, int d) {
+  static const char *const N[ArsLfoDests] = {
+      "PAN", "WIDTH", "DELAY SEND", "REVERB SEND", "ROOM",
+      "GAIN", "DRIVE", "BASS", "MIDDLE", "TREBLE", "PRESENCE", "CAB MIX", "LOW CUT", "HIGH CUT",
+      "", "", "", "", "", "",
+      "FEEDBACK", "MOD A", "MOD B", "MOD DECAY", "X / Y", "WAVE", "ANIMATE", "NOISE", "BLEND", "CUTOFF", "RESONANCE", "FILTER ENV", "DECAY", "RELEASE", "DRIVE",
+      "CUTOFF", "RESONANCE", "MORPH", "FILTER ENV", "PW 1", "PW 2", "PWM", "NOISE", "DRIVE",
+      "CUTOFF", "SHAPE 1", "SHAPE 2", "PW 1", "PW 2", "MIX", "NOISE",
+      "POSITION", "SIZE", "DENSITY", "SPRAY", "GRAIN SHAPE", "HARMONY", "DRY"};
+  if (d >= AlPedal1 && d <= AlPedal6) {   // a pedal's row: the pedal (its slot when the board has two of a kind)
+    const int k = d - AlPedal1, kind = t.rig.pedal[size_t(k)].kind;
+    int same = 0;for (const auto &p : t.rig.pedal) same += p.kind == kind;
+    return same > 1 ? std::string(rigPedalName(kind)) + " " + std::to_string(k + 1) : std::string(rigPedalName(kind));
+  }
+  return d >= 0 && d < ArsLfoDests ? N[d] : "";
+}
+bool ArsTrack::hasLfos() const {
+  for (int d = 0; d < ArsLfoDests; ++d) for (int k = 0; k < ArsLfos; ++k) if (lfo[size_t(k)].shape != GLfoOff && mod[size_t(d)][size_t(k)] != 0) return true;
+  return false;
+}
+bool ArsTrack::modulates(int d) const {
+  if (d < 0 || d >= ArsLfoDests || lfoOff) return false;
+  for (int k = 0; k < ArsLfos; ++k) if (lfo[size_t(k)].shape != GLfoOff && mod[size_t(d)][size_t(k)] != 0) return true;
+  return false;
+}
+namespace {
+float lfoUnit(uint32_t &seed) { return float(randomNext(seed) >> 8) * (1.f / 16777216.f); }
+// GRANOLA's die, on a member: two to four LFOs running (every routed one kept running), mostly slow, their RATE the
+// nearest division of the tempo (at 120 BPM, as DRUMATIC's); then two to six routes, each onto its own destination
+// of the member's, from a running LFO, 15 .. 70 % (RESONANCE 40, the cloud's POSITION 30), a third of them negative.
+void drawShapes(ArsTrack &t, uint32_t &seed) {
+  int routed = 0;
+  for (int d = 0; d < ArsLfoDests; ++d) for (int k = 0; k < ArsLfos; ++k) if (t.mod[size_t(d)][size_t(k)]) routed |= 1 << k;
+  const int running = 2 + int(randomNext(seed) % 3);
+  for (int k = 0; k < ArsLfos; ++k) {
+    auto &l = t.lfo[size_t(k)];
+    const bool on = k < running || (routed >> k & 1);
+    l.shape = on ? uint8_t(GLfoSine + randomNext(seed) % (GranolaLfoShapes - GLfoSine)) : uint8_t(GLfoOff);
+    l.rate = GranolaRateMin * std::pow(GranolaRateMax / GranolaRateMin, std::pow(lfoUnit(seed), 1.6f));
+    l.phase = std::round(lfoUnit(seed) * 20) / 20;
+    t.lfoDiv[size_t(k)] = uint8_t(holosSyncOfHz(l.rate));
+  }
+}
+void drawRoutes(ArsTrack &t, uint32_t &seed) {
+  t.mod = ArsLfoMatrix{};
+  std::array<int, ArsLfoDests> dests{};
+  const int n = arsLfoDests(t, dests);
+  if (!n) return;
+  int from[ArsLfos], m = 0;
+  for (int k = 0; k < ArsLfos; ++k) if (t.lfo[size_t(k)].shape != GLfoOff) from[m++] = k;
+  if (!m) for (int k = 0; k < ArsLfos; ++k) from[m++] = k;
+  const int routes = std::min(n, 2 + int(randomNext(seed) % 5));
+  for (int r = 0; r < routes; ++r) {
+    int dest = dests[size_t(randomNext(seed) % uint32_t(n))];
+    for (int tries = 0; tries < 20; ++tries) {   // a destination nothing moves yet
+      bool used = false;for (auto a : t.mod[size_t(dest)]) used |= a != 0;
+      if (!used) break;
+      dest = dests[size_t(randomNext(seed) % uint32_t(n))];
+    }
+    const int lfo = from[randomNext(seed) % uint32_t(m)];
+    const float most = dest == AlGrPosition ? 30 : dest == AlHvResonance || dest == AlObResonance ? 40 : 70;
+    int amount = int(std::lround((15 + (most - 15) * lfoUnit(seed)) / 5)) * 5;
+    if (lfoUnit(seed) < .3f) amount = -amount;
+    t.mod[size_t(dest)][size_t(lfo)] = int8_t(amount);
+  }
+}
+} // namespace
+void arsRandomizeLfos(ArsTrack &t, uint32_t &seed) { t.lfoOff = false; t.mod = ArsLfoMatrix{}; drawShapes(t, seed); drawRoutes(t, seed); }
+void arsRandomizeLfoShapes(ArsTrack &t, uint32_t &seed) { t.lfoOff = false; drawShapes(t, seed); }
+void arsRandomizeLfoRoutes(ArsTrack &t, uint32_t &seed) { t.lfoOff = false; drawRoutes(t, seed); }
+void arsClearLfos(ArsTrack &t) { t.lfo = {}; t.lfoDiv = {{2, 2, 2, 2}}; t.mod = ArsLfoMatrix{}; t.lfoOff = false; }
 
 // ------------------------------------------------------------------------------------------------ TRACK SETTINGS
 const char *arsSettingName(int k) {
   static const char *const n[] = {"ENGINE", "PLAY MODE", "CLOCK", "TIGHT", "DYNAMICS", "PALM MUTE", "DOUBLED", "LEVEL", "PAN", "WIDTH", "DELAY SEND", "REVERB SEND"};
   return n[std::clamp(k, 0, ArsSettings - 1)];
+}
+const char *arsTrackTabName(int tab) { static const char *n[] = {"PLAY", "MIX"}; return n[std::clamp(tab, 0, ArsTrackTabs - 1)]; }
+int arsSettingRows(const ArsTrack &t, int tab, int *rows) {
+  int n = 0;
+  for (int k = 0; k < ArsSettings; ++k) if (arsSettingTab(k) == tab && arsSettingShown(t, k)) rows[n++] = k;
+  return n;
 }
 bool arsSettingShown(const ArsTrack &t, int k) {
   if (t.engine == AeOff) return k == AsEngine;

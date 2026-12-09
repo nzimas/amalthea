@@ -1,3 +1,121 @@
+## Build 166 — UNDO / REDO in every appliance; the TRACKER's master reverb and delay tamed
+
+- **UNDO / REDO**, in every appliance and every view (TRACKER, FX RACK, LIFEBLOOD, RECORDER, HARVESTER, GRANOLA,
+  DRUMATIC, ARSONIST, PARLIAMENT, and the LIFEBLOOD inside GRANOLA, DRUMATIC, the TRACKER and PARLIAMENT): hold
+  **SHIFT**, then hold **FUNC**; **F1** undoes, **F2** redoes. While both are held F1 and F2 light green.
+  - The last **twenty** changes, whatever made them: X held and every other draw, a value dialled, a seat taken or
+    emptied, a snapshot stored or recalled, a network grown. A direction held on one value is one step.
+  - The overlay names what was undone, with UNDO (or REDO) large. With nothing left: NOTHING TO UNDO.
+  - **PLAY** pressed is never a step, and undo leaves PLAY as it is. A step that started or stopped tracks itself (a
+    snapshot recalled) is undone whole, PLAY too.
+  - Undo puts sounds back as a snapshot recall does: samples load again, SYNTHS render, racks are rebuilt.
+  - The history belongs to the appliance. Entering one, or loading or starting a session, begins a new one.
+  - SHIFT first, then FUNC. FUNC first, then SHIFT, still opens the exit dialog.
+- **TRACKER master REVERB and DELAY defaults**: a few percent of send was a wash. New defaults: REVERB RETURN 35
+  (was 100) and DECAY 25, about 3 s (was 5.6 s); DELAY MIX 45 (was 100) and FEEDBACK 40 (was 50).
+  - Measured on a TRACKER track: a 3% reverb send now sits 28 dB under the track (was 16 to 23 dB), 10% sits 18 dB
+    under (was 6 to 13 dB). A 3% delay send sits 31 dB under (was 24 to 33 dB).
+  - New and blank sessions only: a saved session keeps the master settings it was saved with.
+
+## Build 165 — Snapshots on the bar, tails ring; PARLIAMENT: PLAY is BYPASS in LIFEBLOOD, faders only
+
+- **PARLIAMENT SNAPSHOTS on the bar**: a snapshot tapped while seats play waits for the next bar (its tile blinks) and
+  comes in on the bar line. Seats it starts join exactly there. Seats it stops play on to the bar line and stop exactly
+  there, their notes left to ring.
+- **ARSONIST: nothing is cut when a member stops** (standalone and in a seat): a snapshot whose part leaves a member
+  out, a member's PLAY off, a seat stopped. Guitars and bass let their strings ring and die away (a second or two), the
+  orchestra lets go, the synths release, the drums ring. Before, a snapshot's change silenced every guitar and bass
+  in 20 ms. Standalone ARSONIST snapshots already came in on the bar.
+- **PARLIAMENT's LIFEBLOOD**: PLAY toggles BYPASS, as in every LIFEBLOOD. It no longer starts or stops a seat there.
+  A button does what the page shown gives it.
+- **PARLIAMENT's MIXER**: no MUTE, no SOLO, no EDIT. LEFT / RIGHT (or F1 / F2) choose the seat, UP / DOWN move its
+  fader at once (SHIFT: 10% steps). Taller faders. Sessions saved with a seat muted or soloed load with every seat
+  heard. The other appliances' mixers are unchanged.
+
+## Build 164 — ARSONIST: STOP lets tails ring; TRACK SETTINGS in tabs
+
+- **ARSONIST STOP** (standalone and in a PARLIAMENT seat): stopping no longer cuts a sound. Guitars and bass die away
+  like strings let go instead of a 20 ms cut, the orchestra lets go over 0.9 s, the synths (OBRADOR, HIVE, VAP)
+  release and ring three seconds before fading over four.
+- **ARSONIST TRACK SETTINGS**: two tabs, as in GRANOLA: **PLAY** (ENGINE, PLAY MODE, CLOCK, TIGHT, DYNAMICS, PALM MUTE,
+  DOUBLED) and **MIX** (LEVEL, PAN, WIDTH, DELAY SEND, REVERB SEND). SHIFT + F1 / F2 change the tab; UP / DOWN stay in
+  it. Bigger rows; nothing runs off the screen. In a PARLIAMENT seat too.
+
+## Build 163 — ARSONIST: LFOs; PARLIAMENT snapshots recall PLAY
+
+- **ARSONIST**: each member has four LFOs and a MOD MATRIX, as in GRANOLA and DRUMATIC. Their RATE is a division of
+  the tempo, as in DRUMATIC.
+  - **A** on a member's page opens its LFOs; A again, BACK or CANCEL returns. **A held** turns them off and on.
+    SHIFT + A held still draws a part of any type.
+  - On the LFO page: F1 / F2 switch LFOS and MATRIX; the die (above the first row) draws them all; **X held** draws
+    the tab shown anew.
+  - What they reach (never pitch, never level):
+    - every member: PAN and the DELAY and REVERB sends (WIDTH where it does something: doubled guitars, clouds);
+    - guitars and bass: the amp's tone knobs, the cabinet's MIX and cuts, the pedals' tone knobs;
+    - drums: ROOM; FM DRUMS and ORCHESTRA: the sends and PAN only (never the samples);
+    - OBRADOR, HIVE and VAP: their own sound (filter, timbre, envelopes' decay and release, drive, noise) and their
+      pedals; a GRANULAR cloud's grains (never their PITCH).
+  - A new sound starts without LFOs. Sessions and snapshots keep them; older sessions load without.
+- **PARLIAMENT**: A on an ARSONIST seat's member page opens its LFOs; BACK returns to the member.
+- **PARLIAMENT SNAPSHOTS**: a snapshot is the machine's state. Recall now plays exactly the seats that played when it
+  was stored and stops the others (it used to leave every seat playing or stopped as it was).
+
+## Build 162 — PARLIAMENT: an ARSONIST drummer's genre, style and part
+
+- **PARLIAMENT, an ARSONIST drum member in a seat** (DRUMS, FM DRUMS): the KIT panel now starts with **GENRE**,
+  **STYLE** and **PART**, then KIT and ROOM. LEFT / RIGHT steps to the next one and draws the pattern anew in it.
+  - **X held** draws the drummer anew from any genre, style and type of part, with a kit for it. It no longer
+    draws only intros (the loop's own part).
+  - **SHIFT + X held** draws a new pattern in the drummer's genre, style and part.
+  - The Seats view's X held on a drum seat also draws from any genre, style and part.
+- **PARLIAMENT**: a seat's random draws also take in the moment of the button press, so a new seat never retraces the
+  same sounds.
+
+## Build 161 — PARLIAMENT seats show their own track alone
+
+- **PARLIAMENT**: a seat no longer shows the rest of its appliance's tracks or any track numbers.
+  - GRANOLA: the six track tabs become one band with the seat's name, PLAY and its meter (also on SETTINGS, the LFO
+    page and the picker, which lose the track number).
+  - DRUMATIC: the row plates become the seat's own row, the width of the screen, without the + or the cables to other
+    rows; the LFO page loses the row number.
+  - ARSONIST: the member number is gone from the TRACK and TRACK SETTINGS pages.
+  - TRACKER: the track badge and the TRACK banner are gone; the header still says SEAT n.
+
+## Build 160 — PARLIAMENT seats start from the top; new sequence, new sound
+
+- **PARLIAMENT**: a seat started while others play still waits for the next bar, then plays **from its first step**,
+  in time with the others (it used to join in the middle of its sequence).
+  - Its track is held in its engine while it waits, then released exactly at the bar line: the TRACKER from its first
+    row, DRUMATIC counting the row's steps from its own start, GRANOLA from its playhead (LILLIPUT and WEASEL from
+    silence), ARSONIST from the riff's first step for that member.
+- **PARLIAMENT, Seats view**: **SHIFT + A held** draws the chosen seat a new sequence and keeps its sound. **SHIFT + X
+  held** draws a new sound and keeps its sequence. X held still draws the whole track anew. LILLIPUT has no sequence.
+- **PARLIAMENT MIXER**: a seat's LEVEL now moves its track's DELAY and REVERB sends too. A LILLIPUT seat, which has no
+  LEVEL on its own page, can now be turned down here.
+- **ARSONIST, TRACK page** (standalone and in a seat): **SHIFT + UP / DOWN** chooses the member's part TYPE (drums:
+  the feel), drawn anew, whatever the song's part is. **SHIFT + A held** draws a part of any type.
+
+## Build 159 — PARLIAMENT: an appliance that hosts the others
+
+- **PARLIAMENT**, the ninth appliance (home screen, second page): eight **seats**, each a track of the TRACKER,
+  DRUMATIC, GRANOLA or ARSONIST, worked with that appliance's own pages and gestures. docs/PARLIAMENT.md.
+  - ENTER on an empty seat offers the four appliances, and a new track is drawn in the one chosen. ARSONIST members
+    are MANUAL with ANY style (the genre is picked quietly per draw); GRANOLA tracks start on a source needing no sample.
+  - ENTER on a seat opens its track. F1 / F2 move between seats, BACK returns to the chamber. B opens the seat's
+    settings; X held draws it anew; SHIFT + ENTER empties it.
+  - **Each seat plays alone**: PLAY starts or stops a seat, and a seat started joins on the next bar. SHIFT + PLAY
+    starts or stops them all. All engines' clocks start together.
+  - TEMPO, ROOT and SCALE are PARLIAMENT's and written into every appliance. The master DELAY, REVERB and COMPRESSOR
+    are fed by every seat's sends.
+  - Y: LIFEBLOOD over the eight seats (GRANOLA's PERF and DRUMATIC's PERFORMANCE are off: LIFEBLOOD performs).
+    FUNC + bottom-middle: MIXER. Bottom-middle: 32 SNAPSHOTS of the whole machine, including each appliance's own
+    snapshot. SHIFT + bottom-middle: 64 SESSIONS (a folder each, holding every appliance's own session) and
+    SESSION SETTINGS.
+  - SHIFT + A records PARLIAMENT, a stem per seat.
+- ARSONIST can be hosted: its members' lanes and sends, without its master.
+- `appliances.amalthea` written by build 158's installer still shows PARLIAMENT (`!parliament` hides it).
+- `tools/backup_sessions.py` now backs up ARSONIST's and PARLIAMENT's session folders (it missed ARSONIST's).
+
 ## Build 158 — choose the appliances at install
 
 - The browser installer asks which appliances to install. The home screen shows only those, in their usual order.

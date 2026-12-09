@@ -40,6 +40,9 @@ constexpr uint32_t DrumaticAccent=0xff6a1a;
 void drawDrumaticUI(Canvas &,const Editor &);
 void drawDrumaticMark(Canvas &,int x,int y,int size,uint32_t accent);
 constexpr uint32_t ArsonistAccent=0xc81e1e;   // blood red
+constexpr uint32_t ParliamentAccent=0xb48cff;   // a chamber violet
+void drawParliamentUI(Canvas &,const Editor &);
+void drawParliamentMark(Canvas &,int x,int y,int size,uint32_t accent);
 void drawArsonistUI(Canvas &,const Editor &);
 void drawArsonistMark(Canvas &,int x,int y,int size,uint32_t accent);
 // The recorder's state (ARMED / REC / TAIL) over every appliance page.

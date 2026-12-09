@@ -1,0 +1,376 @@
+// UNDO / REDO (build 166): SHIFT held, then FUNC held; F1 undoes, F2 redoes. Every appliance, every view.
+//
+// The machine is seen as a few SUBJECTS (the TRACKER's project, GRANOLA, DRUMATIC, ARSONIST, PARLIAMENT, a LIFEBLOOD
+// network, the FX RACK, the RECORDER, the HARVESTER). Each has a stamp that moves when it changes. Before an action
+// the history holds a copy of each subject as it is; after it, a subject whose stamp moved is a step: its copy from
+// before is kept (twenty steps at most). What moves on its own between actions (a sample loaded, a rack built, the
+// network growing) is taken in quietly: it belongs to the step that asked for it.
+//
+// Undo puts a step's copies back the way each appliance recalls a snapshot (samples load, SYNTHS render, racks are
+// built again). PLAY is the performer's: pressing it is never a step, and undo leaves it as it is, except where the
+// step itself started or stopped tracks (a snapshot recalled, the whole machine): that is put back whole, PLAY too. Arrows dialling one value in a
+// held run are one step (its name popped up each time, the repeats close together), so a sweep is one change.
+#include "core.hpp"
+#include "arsonist.hpp"
+#include "drumatic.hpp"
+#include "fx_rack.hpp"
+#include "granola.hpp"
+#include "harvester.hpp"
+#include "lifeblood.hpp"
+#include "parliament.hpp"
+#include "studio.hpp"
+#include "studio_master.hpp"
+#include <chrono>
+#include <cstring>
+#include <type_traits>
+
+namespace amalthea {
+
+enum UndoSubject : int { UsTracker, UsGranola, UsDrumatic, UsArsonist, UsParliament, UsLifeblood, UsFx, UsStudio, UsHarvest, UndoSubjects };
+constexpr size_t UndoLevels = 20;
+constexpr double UndoRunSeconds = .4;   // a direction held (its repeats) on one value is one step
+
+struct UndoCopy { int subject = 0; std::shared_ptr<const void> data; };
+// play: the step started or stopped tracks itself (a snapshot recalled): undoing it puts PLAY back too, as a snapshot does.
+struct UndoStep { std::vector<UndoCopy> copies; std::string what; uint64_t key = 0; double at = 0; Action by = Action::Reserved; bool play = false; };
+struct UndoHistory {
+  bool scoped = false;uint64_t scope = 0;
+  std::array<std::shared_ptr<const void>, UndoSubjects> current{};   // each subject as it was after the last action
+  std::array<uint64_t, UndoSubjects> stamp{};
+  std::array<const void *, UndoSubjects> owner{};                    // the object the copy was taken from
+  std::vector<UndoStep> undo, redo;
+  // within an action
+  uint64_t noticeBefore = 0;bool hadSetting = false;std::string settingName;
+};
+
+namespace {
+double seconds() { return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
+uint64_t fnv(const void *p, size_t n, uint64_t h = 1469598103934665603ull) {
+  auto *b = static_cast<const unsigned char *>(p);
+  for (size_t i = 0; i < n; ++i) { h ^= b[i];h *= 1099511628211ull; }
+  return h;
+}
+template <class T> uint64_t fnvOf(const T &v, uint64_t h = 1469598103934665603ull) { static_assert(std::is_trivially_copyable<T>::value);return fnv(&v, sizeof v, h); }
+uint64_t mix(uint64_t h, uint64_t v) { return fnvOf(v, h); }
+
+// The appliance the history belongs to (-1: none, the home screen), and the parts of the machine it holds.
+struct UndoTarget {
+  int appliance = -1;uint64_t scope = 0;
+  bool tracker = false;
+  GranolaState *granola = nullptr;DrumaticState *drumatic = nullptr;ArsonistState *arsonist = nullptr;ParliamentState *parliament = nullptr;
+  LifebloodSession *lifeblood = nullptr;FxRack *fx = nullptr;StudioState *studio = nullptr;HarvestState *harvest = nullptr;
+  bool has(int s) const {
+    switch (s) {
+      case UsTracker: return tracker;case UsGranola: return granola;case UsDrumatic: return drumatic;case UsArsonist: return arsonist;
+      case UsParliament: return parliament;case UsLifeblood: return lifeblood;case UsFx: return fx;case UsStudio: return studio;
+      default: return harvest;
+    }
+  }
+  const void *object(const Editor &e, int s) const {
+    switch (s) {
+      case UsTracker: return &e.project;case UsGranola: return granola;case UsDrumatic: return drumatic;case UsArsonist: return arsonist;
+      case UsParliament: return parliament;case UsLifeblood: return lifeblood;case UsFx: return fx;case UsStudio: return studio;
+      default: return harvest;
+    }
+  }
+};
+UndoTarget target(Editor &e) {
+  UndoTarget t;
+  if (e.page == Page::Appliances || e.splash || e.exitStage != Editor::ExitStage::None || e.powerPrompt || e.poweringOff || e.updateDialog()) return t;
+  auto id = [&](int appliance, const void *p, uint64_t born) { t.appliance = appliance;t.scope = mix(mix(uint64_t(appliance), uint64_t(reinterpret_cast<uintptr_t>(p))), born); };
+  if (e.parliamentMode && e.parliament) {
+    auto &p = *e.parliament;id(8, &p, p.born);
+    t.parliament = &p;t.tracker = true;t.granola = p.granola.get();t.drumatic = p.drumatic.get();t.arsonist = p.arsonist.get();t.lifeblood = e.parliamentLifeblood.get();
+  } else if (e.arsonistMode && e.arsonist) { id(7, e.arsonist.get(), e.arsonist->born);t.arsonist = e.arsonist.get(); }
+  else if (e.drumaticMode && e.drumatic) { id(6, e.drumatic.get(), e.drumatic->born);t.drumatic = e.drumatic.get();t.lifeblood = e.drumaticLifeblood.get(); }
+  else if (e.granolaMode && e.granola) { id(5, e.granola.get(), e.granola->born);t.granola = e.granola.get();t.lifeblood = e.granolaLifeblood.get(); }
+  else if (e.inHarvest() && e.harvest) { id(4, e.harvest.get(), 0);t.harvest = e.harvest.get(); }
+  else if (e.inStudio() && e.studio) { id(3, e.studio.get(), 0);t.studio = e.studio.get(); }
+  else if (e.inLifeblood() && !e.trackerNetwork && e.lifeblood) { id(2, e.lifeblood.get(), 0);t.lifeblood = e.lifeblood.get(); }
+  else if (e.inFx() && e.fxRack) { id(1, e.fxRack.get(), 0);t.fx = e.fxRack.get(); }
+  else if (!e.inAppliance() && !e.homeSettings) { id(0, nullptr, 0);t.tracker = true;t.lifeblood = e.trackerLifeblood.get(); }
+  return t;
+}
+
+// ---------------------------------------------------------------- the subjects: stamp, take, put
+struct TrackerUndo { Project project;MusicalSettings sessionDefaults;PatternOverrides overrides;DensitySettings density; };
+struct LifebloodUndo {
+  LifebloodState state;
+  std::shared_ptr<const std::array<LifebloodNetwork, LifebloodSnapshots>> bank;
+  std::bitset<LifebloodSnapshots> stored;int activeSnapshot = -1;uint32_t edits = 0;
+};
+struct StudioUndo {
+  bool stems = false;int tailMax = 30;MasterPlan plan;std::vector<StudioState::Stem> stemMix;std::string stemsTake;int exportWhat = 0, exportBits = 24;
+};
+uint64_t studioStamp(const StudioState &s) {
+  uint64_t h = mix(mix(mix(mix(0, s.stems), uint64_t(s.tailMax)), uint64_t(s.exportWhat)), uint64_t(s.exportBits));
+  const auto sig = masterSignature(s.plan);h = fnv(sig.data(), sig.size(), h);
+  h = fnvOf(s.plan.on, h);h = fnvOf(s.plan.amount, h);h = mix(h, uint64_t(s.plan.target));h = fnvOf(s.plan.character, h);h = mix(h, uint64_t(s.plan.source));
+  for (auto &m : s.stemMix) { h = mix(h, m.volOn);h = mix(h, m.panOn);h = fnvOf(m.vol, h);h = fnvOf(m.pan, h); }
+  return h;
+}
+uint64_t lifebloodStamp(const LifebloodSession &s) {
+  const auto text = lifebloodStateText(lifebloodState(s));
+  return mix(mix(mix(fnv(text.data(), text.size()), s.stored.to_ullong()), s.snapshotEdits), uint64_t(int64_t(s.activeSnapshot)));
+}
+uint64_t stampOf(const Editor &e, const UndoTarget &t, int s) {
+  switch (s) {
+    case UsTracker: return e.projectEdits;
+    case UsGranola: return mix(mix(t.granola->revision, t.granola->snapshotEdits), t.granola->load);
+    case UsDrumatic: return mix(t.drumatic->revision, t.drumatic->snapshotEdits);
+    case UsArsonist: return t.arsonist->revision;
+    case UsParliament: return mix(t.parliament->revision, uint64_t(int64_t(t.parliament->cuedSnapshot)));
+    case UsLifeblood: return lifebloodStamp(*t.lifeblood);
+    case UsFx: { FxRack r = *t.fx;r.running = false;r.reset = 0;return fnvOf(r); }
+    case UsStudio: return studioStamp(*t.studio);
+    default: return fnvOf(t.harvest->settings);
+  }
+}
+std::shared_ptr<const void> take(const Editor &e, const UndoTarget &t, int s, const std::shared_ptr<const void> &previous) {
+  switch (s) {
+    case UsTracker: return std::make_shared<TrackerUndo>(TrackerUndo{e.project, e.sessionDefaults, e.patternOverrides, e.density});
+    case UsGranola: return granolaUndoTake(*t.granola, previous);
+    case UsDrumatic: return drumaticUndoTake(*t.drumatic, previous);
+    case UsArsonist: return std::make_shared<ArsonistState>(*t.arsonist);
+    case UsParliament: return std::make_shared<ParliamentState>(*t.parliament);
+    case UsLifeblood: {
+      const auto &l = *t.lifeblood;auto u = std::make_shared<LifebloodUndo>();
+      u->state = lifebloodState(l);
+      const auto *was = static_cast<const LifebloodUndo *>(previous.get());
+      u->bank = was && was->edits == l.snapshotEdits && was->stored == l.stored ? was->bank : std::make_shared<const std::array<LifebloodNetwork, LifebloodSnapshots>>(l.snapshots);
+      u->stored = l.stored;u->activeSnapshot = l.activeSnapshot;u->edits = l.snapshotEdits;
+      return u;
+    }
+    case UsFx: return std::make_shared<FxRack>(*t.fx);
+    case UsStudio: {
+      const auto &st = *t.studio;
+      return std::make_shared<StudioUndo>(StudioUndo{st.stems, st.tailMax, st.plan, st.stemMix, st.stemsTake, st.exportWhat, st.exportBits});
+    }
+    default: return std::make_shared<HarvestSettings>(t.harvest->settings);
+  }
+}
+bool sameStructure(const LifebloodNetwork &a, const LifebloodNetwork &b) {
+  if (a.inputs != b.inputs || a.link != b.link) return false;
+  for (int k = 0; k < LifebloodMaxNodes; ++k) {
+    const auto &x = a.node[size_t(k)], &y = b.node[size_t(k)];
+    if (x.active != y.active || (x.active && x.effect.type != y.effect.type)) return false;
+  }
+  return true;
+}
+// What plays (a bit a track, row, member or seat).
+uint64_t playMask(const Editor &e, const UndoTarget &t) {
+  uint64_t h = 0;
+  if (t.granola) for (int k = 0; k < GranolaTracks; ++k) h = mix(h, t.granola->track[size_t(k)].playing);
+  if (t.drumatic) for (int k = 0; k < DrumaticRows; ++k) h = mix(h, t.drumatic->row[size_t(k)].playing);
+  if (t.arsonist) h = mix(h, t.arsonist->playing);
+  if (t.parliament) for (auto &s : t.parliament->seat) h = mix(h, s.playing && s.kind != PkEmpty);
+  (void)e;return h;
+}
+void put(Editor &e, const UndoTarget &t, int s, const void *data, bool play) {
+  switch (s) {
+    case UsTracker: {
+      const auto &u = *static_cast<const TrackerUndo *>(data);
+      const auto resets = e.project.trackReset;   // (the audio's restart counters are the live ones)
+      e.project = u.project;e.project.trackReset = resets;
+      e.sessionDefaults = u.sessionDefaults;e.patternOverrides = u.overrides;e.density = u.density;
+      e.editing = false;e.row = std::clamp(e.row, 0, std::max(0, columnLength(e.project.tracks[size_t(e.track)], e.column) - 1));
+      e.revision++;e.projectEdits++;e.dirty = true;
+      break;
+    }
+    case UsGranola: granolaUndoPut(*t.granola, data, play);break;
+    case UsDrumatic: drumaticUndoPut(*t.drumatic, data, play);break;
+    case UsArsonist: {
+      const auto &u = *static_cast<const ArsonistState *>(data);auto &a = *t.arsonist;
+      a.style = u.style;a.tuning = u.tuning;a.any = u.any;a.keyRoot = u.keyRoot;a.keyScale = u.keyScale;
+      a.track = u.track;a.riff = u.riff;a.song = u.song;a.loop = u.loop;a.mode = u.mode;a.plan = u.plan;
+      a.master = u.master;a.fx = u.fx;a.seed = u.seed;a.snap = u.snap;a.activeSnap = u.activeSnap;
+      // the cursors where the parts are
+      a.songRow = std::clamp(a.songRow, 0, std::max(0, a.sections() - 1));a.planRow = std::clamp(a.planRow, 0, std::max(0, a.planSections() - 1));
+      a.riffSelected = std::clamp(u.riffSelected, 0, ArsonistRiffs - 1);
+      a.songIconsOff();a.songAsk = a.songPasteAsk = a.songClearAsk = a.songDeleteAsk = 0;a.lineupOpen = false;
+      if (play) { a.playing = u.playing;a.loopRiff = u.loopRiff; }
+      ++a.revision;
+      break;
+    }
+    case UsParliament: {
+      const auto &u = *static_cast<const ParliamentState *>(data);auto &p = *t.parliament;
+      const auto was = p.seat;p.seat = u.seat;
+      for (int k = 0; k < ParliamentSeats; ++k) {   // a seat still there keeps its PLAY; one brought back plays as it did
+        auto &now = p.seat[size_t(k)];const auto &before = was[size_t(k)];
+        if (!play && before.kind == now.kind && before.index == now.index && before.kind != PkEmpty) now.playing = before.playing;
+      }
+      p.tempo = u.tempo;p.root = u.root;p.scale = u.scale;p.fx = u.fx;p.lifeblood = u.lifeblood;
+      p.snapshots = u.snapshots;p.stored = u.stored;p.activeSnapshot = u.activeSnapshot;
+      p.cuedSnapshot = -1;p.choosing = p.emptyAsk = false;
+      ++p.revision;
+      if (p.focus >= 0 && p.seat[size_t(p.focus)].kind == PkEmpty) e.parliamentFocus(-1);
+      break;
+    }
+    case UsLifeblood: {
+      const auto &u = *static_cast<const LifebloodUndo *>(data);auto &l = *t.lifeblood;
+      const bool same = sameStructure(l.network, u.state.network);
+      lifebloodApply(l, u.state);
+      if (!same) l.network.generation = ++e.lbGeneration;   // (another network: the audio crossfades to it)
+      l.snapshots = *u.bank;l.stored = u.stored;l.activeSnapshot = u.activeSnapshot;l.snapshotEdits = u.edits;
+      if (!l.network.live(e.lbVertex)) e.lbVertex = LifebloodOut;
+      e.revision++;
+      break;
+    }
+    case UsFx: {
+      auto &r = *t.fx;const bool running = r.running;const uint64_t reset = r.reset;
+      r = *static_cast<const FxRack *>(data);r.running = running;r.reset = reset;
+      e.revision++;
+      break;
+    }
+    case UsStudio: {
+      const auto &u = *static_cast<const StudioUndo *>(data);auto &st = *t.studio;
+      st.stems = u.stems;st.tailMax = u.tailMax;st.plan = u.plan;st.exportWhat = u.exportWhat;st.exportBits = u.exportBits;
+      if (st.stemsTake == u.stemsTake && st.stemMix.size() == u.stemMix.size()) st.stemMix = u.stemMix;
+      e.revision++;
+      break;
+    }
+    default: t.harvest->settings = *static_cast<const HarvestSettings *>(data);e.revision++;break;
+  }
+}
+
+UndoHistory &undoOf(Editor &e) { if (!e.undoLog) e.undoLog = std::make_shared<UndoHistory>();return *e.undoLog; }
+// Begin (or begin again) where the editor is: a new appliance or session starts a new history; every subject's copy
+// is brought up to date (what changed since the last action is taken in, not a step).
+UndoTarget settle(Editor &e) {
+  auto &h = undoOf(e);const auto t = target(e);
+  if (t.appliance < 0) return t;
+  if (!h.scoped || h.scope != t.scope) { h = UndoHistory{};h.scoped = true;h.scope = t.scope; }
+  for (int s = 0; s < UndoSubjects; ++s) {
+    if (!t.has(s)) { h.current[size_t(s)].reset();h.owner[size_t(s)] = nullptr;continue; }
+    const void *obj = t.object(e, s);const uint64_t st = stampOf(e, t, s);
+    if (h.current[size_t(s)] && h.owner[size_t(s)] == obj && h.stamp[size_t(s)] == st) continue;
+    h.current[size_t(s)] = take(e, t, s, h.owner[size_t(s)] == obj ? h.current[size_t(s)] : nullptr);h.owner[size_t(s)] = obj;h.stamp[size_t(s)] = st;
+  }
+  return t;
+}
+bool transport(Action a) {
+  switch (a) {
+    case Action::Play: case Action::ShiftDown: case Action::ShiftUp: case Action::Shift2Down: case Action::Shift2Up:
+    case Action::PerfXDown: case Action::PerfXUp: case Action::PerfADown: case Action::PerfAUp:
+    case Action::PerfBDown: case Action::PerfBUp: case Action::PerfYDown: case Action::PerfYUp:
+    case Action::Save: case Action::SaveSession: case Action::SavePattern: case Action::PowerPrompt: case Action::PowerConfirm:
+      return true;
+    default: return false;
+  }
+}
+std::string actionName(Action a) {
+  switch (a) {
+    case Action::RandomizeColumn: return "RANDOM";
+    case Action::Clear: return "CLEAR";
+    case Action::Paste: return "PASTE";
+    case Action::Enter: return "EDIT";
+    case Action::TempoUp: case Action::TempoDown: return "TEMPO";
+    default: return "CHANGE";
+  }
+}
+} // namespace
+
+bool Editor::undoKeysLit() const {
+  if (!shift || !shift2) return false;
+  return target(const_cast<Editor &>(*this)).appliance >= 0;
+}
+
+void Editor::forgetUndo() { if (undoLog) *undoLog = UndoHistory{}; }
+
+bool Editor::undoStep(bool redo) {
+  const auto t = settle(*this);
+  if (t.appliance < 0) return false;
+  auto &h = undoOf(*this);
+  auto &from = redo ? h.redo : h.undo;auto &to = redo ? h.undo : h.redo;
+  if (from.empty()) return false;
+  UndoStep step = std::move(from.back());from.pop_back();
+  UndoStep back;back.what = step.what;back.play = step.play;
+  for (auto &c : step.copies) {
+    if (!t.has(c.subject) || !c.data) continue;
+    back.copies.push_back({c.subject, h.current[size_t(c.subject)]});
+    put(*this, t, c.subject, c.data.get(), step.play);
+  }
+  if (parliamentMode) parliamentAfterAction();   // (the seats written into the appliances again)
+  // every subject as it is now: what the putting back moved is not a change of its own
+  for (int s = 0; s < UndoSubjects; ++s) if (t.has(s)) {
+    h.owner[size_t(s)] = t.object(*this, s);h.stamp[size_t(s)] = stampOf(*this, t, s);
+    bool restored = false;for (auto &c : step.copies) if (c.subject == s && c.data) { h.current[size_t(s)] = c.data;restored = true; }
+    if (!restored) h.current[size_t(s)] = take(*this, t, s, h.current[size_t(s)]);
+  }
+  to.push_back(std::move(back));
+  if (to.size() > UndoLevels) to.erase(to.begin());
+  // the overlay: what was undone, then UNDO (or REDO) large
+  notice = step.what.empty() ? std::string("CHANGE") : step.what;noticeDetail = redo ? "REDO" : "UNDO";
+  noticeMs = 1100;noticeDetailSerial = ++noticeSerial;
+  status = redo ? "REDONE" : "UNDONE";revision++;dirty = true;
+  return true;
+}
+
+void Editor::action(Action a) {
+  if (undoDepth > 0) { actionInner(a);return; }
+  ++undoDepth;
+  struct Leave { int &d; ~Leave() { --d; } } leave{undoDepth};
+  // the gesture: SHIFT and FUNC held, F1 undoes and F2 redoes (the keyboard's UNDO / REDO keys as well)
+  const bool gesture = shift && shift2 && (a == Action::PrevTrack || a == Action::NextTrack);
+  if (gesture || a == Action::Undo || a == Action::Redo) {
+    const bool redo = a == Action::NextTrack || a == Action::Redo;
+    if (target(*this).appliance >= 0 && undoStep(redo)) return;
+    if (gesture) {   // (nothing there: said so)
+      if (target(*this).appliance >= 0) { say(redo ? "NOTHING TO REDO" : "NOTHING TO UNDO");noticeMs = 1000;++noticeSerial; }
+      return;
+    }
+    actionInner(a);   // (the TRACKER's own steps, taken outside an action)
+    return;
+  }
+  const auto t = settle(*this);
+  if (t.appliance < 0) { actionInner(a);return; }
+  auto &h = undoOf(*this);
+  h.noticeBefore = noticeSerial;std::string value;h.hadSetting = focusedSetting(h.settingName, value);
+  const Page pageBefore = page;const uint64_t playedBefore = playMask(*this, t);
+  undoForce = false;
+  actionInner(a);
+  const bool force = undoForce;undoForce = false;
+  // the history is the appliance's: leaving it (or a new session) is settled at the next action
+  const auto after = target(*this);
+  if (after.appliance < 0 || after.scope != t.scope) return;
+  std::vector<UndoCopy> copies;
+  for (int s = 0; s < UndoSubjects; ++s) {
+    if (!t.has(s)) continue;
+    const void *obj = t.object(*this, s);
+    if (obj != h.owner[size_t(s)]) continue;   // (made by this action: not a change that can be put back)
+    const uint64_t st = stampOf(*this, t, s);
+    if (st != h.stamp[size_t(s)] || force) copies.push_back({s, h.current[size_t(s)]});
+  }
+  if (copies.empty()) return;
+  // every subject that changed taken again, as it is now
+  auto refresh = [&] {
+    for (auto &c : copies) {
+      const int s = c.subject;h.stamp[size_t(s)] = stampOf(*this, t, s);
+      h.current[size_t(s)] = take(*this, t, s, h.current[size_t(s)]);
+    }
+  };
+  if (transport(a) && !force) { refresh();return; }   // PLAY, SHIFT ...: never a step
+  std::string what;
+  const bool popped = noticeSerial != h.noticeBefore;
+  if (popped && !notice.empty()) what = notice;
+  else if (h.hadSetting) what = h.settingName;
+  else what = actionName(a);
+  // a direction held on one value (its popup shown each time, the repeats close together) is one step
+  const bool arrow = a == Action::Up || a == Action::Down || a == Action::Left || a == Action::Right;
+  const bool dial = arrow && popped && noticeDetailSerial == noticeSerial && !noticeDetail.empty();
+  const uint64_t key = dial ? fnv(what.data(), what.size(), mix(0x9e37u, uint64_t(pageBefore))) : 0;
+  const double now = seconds();
+  if (dial && !h.undo.empty() && h.redo.empty() && h.undo.back().key == key && h.undo.back().by == a && now - h.undo.back().at < UndoRunSeconds) {
+    auto &last = h.undo.back();bool same = last.copies.size() == copies.size();
+    for (size_t i = 0; same && i < copies.size(); ++i) same = last.copies[i].subject == copies[i].subject;
+    if (same) { last.at = now;refresh();return; }
+  }
+  UndoStep step;step.copies = copies;step.what = what;step.key = key;step.at = now;step.by = a;
+  step.play = force || playMask(*this, t) != playedBefore;
+  h.undo.push_back(std::move(step));
+  if (h.undo.size() > UndoLevels) h.undo.erase(h.undo.begin());
+  h.redo.clear();
+  refresh();
+}
+
+} // namespace amalthea

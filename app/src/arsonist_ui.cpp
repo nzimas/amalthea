@@ -192,9 +192,14 @@ void drawArsonistUI(Canvas &c, const Editor &e) {
 
   // ================= a member's TRACK page: the instrument above, the board below, the unit's knobs at the bottom
   if (e.page == Page::ArsonistTrack) {
-    text(24, 16, 120, std::to_string(sel + 1), 56, blood);
-    text(96, 22, 560, g.any ? std::string(arsonistEngineName(tr.engine)) + " " + arsonistStyleName(arsTrackStyle(g, sel)) : std::string(arsonistEngineName(tr.engine)), 48, bone);
+    const bool seat = e.hostSeat() >= 0;   // (a PARLIAMENT seat: its member alone, no number)
+    if (!seat) text(24, 16, 120, std::to_string(sel + 1), 56, blood);
+    text(seat ? 24 : 96, 22, seat ? 632 : 560, g.any ? std::string(arsonistEngineName(tr.engine)) + " " + arsonistStyleName(arsTrackStyle(g, sel)) : std::string(arsonistEngineName(tr.engine)), 48, bone);
     right(560, 26, 440, arsPartText(rf.part[size_t(sel)]), 32, ash);
+    if (tr.hasLfos()) {   // (its LFOS: a wave, struck dim while switched off)
+      const uint32_t col = tr.lfoOff ? line : ember;
+      for (int i = 0; i < 40; i += 2) box(958 + i, 76 - 6 * std::sin(float(i) * 0.157f) - 1.5f, 2, 3, col);
+    }
     const bool strings = tr.engine == AeRhythm || tr.engine == AeLead || tr.engine == AeBass;
     if (strings) {   // the fretboard: the strings ringing lit at their frets
       const int n = tr.engine == AeBass ? 5 : 6, frets = 15;
@@ -265,13 +270,31 @@ void drawArsonistUI(Canvas &c, const Editor &e) {
         const float y0 = by + (on ? 14 : 28);
         box(x, y0, w, 170, on ? chosen : coal);
         centre(x, y0 + 30, w, arsUnitName(tr, u), 40, on ? blood : ash);
-        centre(x, y0 + 96, w, arsKnobText(tr, u, 0), 32, bone);
+        if (e.hostSeat() >= 0 && arsDrumEngine(tr.engine)) {
+          centre(x, y0 + 80, w, arsonistStyleName(arsTrackStyle(g, sel)) + std::string("  ") + arsKnobText(tr, u, 0), 32, bone);
+          centre(x, y0 + 122, w, arsSeatDrumKnobText(g, arsRiffShown(g), sel, 2), 32, ash);
+        } else centre(x, y0 + 96, w, arsKnobText(tr, u, 0), 32, bone);
         if (on) frame(x - 4, y0 - 4, w + 8, 178, 4, blood);
       }
       x += w + 10;
     }
     // the unit's knobs: a dial each, the chosen one big with its name and value
-    const int knobs = arsUnitKnobs(tr, unit), knob = std::clamp(int(g.knob[size_t(sel)][size_t(unit)]), 0, knobs - 1);
+    // (PARLIAMENT, a drum member in a seat: GENRE, STYLE and PART first)
+    const int lead = e.hostSeat() >= 0 && arsDrumEngine(tr.engine) ? ArsSeatDrumKnobs : 0, riffAt = arsRiffShown(g);
+    const int knobs = lead + arsUnitKnobs(tr, unit), knob = std::clamp(int(g.knob[size_t(sel)][size_t(unit)]), 0, knobs - 1);
+    auto knobName = [&](int k) { return k < lead ? std::string(arsSeatDrumKnobName(k)) : arsKnobName(tr, unit, k - lead); };
+    auto knobText = [&](int k) { return k < lead ? arsSeatDrumKnobText(g, riffAt, sel, k) : arsKnobText(tr, unit, k - lead); };
+    // the LFO destination a knob is (-1: none): a pedal's movable knobs, the amp's, the cabinet's, ROOM, the GRAINS
+    auto knobDest = [&](int u, int k) {
+      const bool gr = tr.granular && (tr.engine == AeObrador || tr.engine == AeHive);
+      const int pedal = guitarRig ? (u < RigPedals ? u : -1) : synthRig ? (u >= (gr ? 2 : 1) && u < (gr ? 2 : 1) + RigPedals ? u - (gr ? 2 : 1) : -1) : -1;
+      if (pedal >= 0) return k >= 2 && (arsPedalMovable(tr.rig.pedal[size_t(pedal)].kind) >> (k - 2) & 1) ? AlPedal1 + pedal : -1;
+      if (guitarRig && u == AuAmp) return k >= 3 && k - 3 <= RkPresence ? AlAmpGain + (k - 3) : -1;
+      if (guitarRig && u == AuCab) return k == 1 ? AlCabMix : k == 2 ? AlLowCut : k == 3 ? AlHighCut : -1;
+      if (tr.engine == AeDrums) return k == 1 ? AlRoom : -1;
+      if (gr && u == 1) return k < AgrPitch ? AlGrPosition + k : k == AgrDry ? AlGrDry : -1;
+      return -1;
+    };
     const float ky = 530;
     text(24, ky, 500, arsUnitName(tr, unit), 44, blood);
     const float dw = std::min(90.f, 470.f / float(std::max(1, knobs)));
@@ -279,30 +302,135 @@ void drawArsonistUI(Canvas &c, const Editor &e) {
       const float cx = 530 + k * dw + dw / 2, cy = ky + 30;
       const bool here = k == knob;
       ring(c, X(cx), X(cy), X(dw * 0.4f), X(here ? 5 : 3), here ? blood : line);
-      const float v = arsKnobBar(tr, unit, k);
+      const float v = k < lead ? -1.f : arsKnobBar(tr, unit, k - lead);
       if (v >= 0) { const float a = 3.1416f * (0.75f + 1.5f * v); thick(c, X(cx), X(cy), X(cx + std::cos(a) * dw * 0.34f), X(cy + std::sin(a) * dw * 0.34f), X(4), here ? bone : ash); }
       else disc(c, X(cx), X(cy), X(dw * 0.12f), here ? bone : ash);
+      // (an LFO moves it: a small wave over the dial)
+      const int dest = k < lead ? -1 : knobDest(unit, k - lead);
+      if (dest >= 0 && tr.modulates(dest) && arsLfoDestValid(tr, dest))
+        for (int i = 0; i < 24; i += 2) box(cx - 12 + i, cy - dw * 0.4f - 10 - 5 * std::sin(float(i) * 0.2618f) - 1.5f, 2, 3, ember);
     }
-    text(24, ky + 80, 976, arsKnobName(tr, unit, knob), 40, ash);
-    text(24, ky + 132, 976, arsKnobText(tr, unit, knob), 72, bone);
+    text(24, ky + 80, 976, knobName(knob), 40, ash);
+    text(24, ky + 132, 976, knobText(knob), 72, bone);
+    goto popups;
+  }
+
+  // ================= the LFOS (A): LFOS and MATRIX (F1 / F2), the die top right, OFF beside it (A held)
+  if (e.page == Page::ArsonistLfo) {
+    const bool seat = e.hostSeat() >= 0;   // (a PARLIAMENT seat: its member alone, no number)
+    if (!seat) { box(24, 14, 110, 78, blood); centre(24, 22, 110, std::to_string(sel + 1), 48, ink); }
+    const float tx = seat ? 24 : 146;
+    for (int k = 0; k < 2; ++k) {
+      const bool on = k == g.lfoTab;
+      box(tx + k * 300, 14, 288, 78, on ? chosen : coal);
+      if (on) frame(tx + k * 300, 14, 288, 78, 5, blood);
+      centre(tx + k * 300, 24, 288, k ? "MATRIX" : "LFOS", 44, on ? bone : ash);
+    }
+    if (tr.lfoOff) { box(756, 14, 128, 78, coal); frame(756, 14, 128, 78, 5, ember); centre(756, 24, 128, "OFF", 44, ember); }
+    {   // the die
+      const bool on = g.lfoRow < 0;
+      const float x = 896, y = 14, s = 78;
+      box(x, y, s, s, on ? blood : coal);
+      if (on) frame(x, y, s, s, 4, bone);
+      for (auto pt : {std::pair<int, int>{18, 18}, {60, 18}, {39, 39}, {18, 60}, {60, 60}}) box(x + pt.first - 6, y + pt.second - 6, 12, 12, on ? ink : ash);
+    }
+    const auto &now = g.lfoNow[size_t(sel)];
+    auto wave = [&](int shape, float x, float y, float w, float h, uint32_t col) {
+      static const float steps[] = {.4f, -.7f, .9f, -.2f, .6f, -.9f, .1f, .7f};
+      for (int i = 0; i < int(w); i += 2) {
+        const float ph = float(i) / w;
+        const float v = shape == GLfoHold ? steps[int(ph * 8) % 8] : shape == GLfoDrift ? .8f * std::sin(ph * 6.283f * 1.3f + 1) * std::sin(ph * 6.283f * .45f + .3f) : granolaLfoValue(shape, ph, 0, 0);
+        box(x + float(i), y + h / 2 - v * (h / 2 - 3) - 2, 2, 5, col);
+      }
+    };
+    if (g.lfoTab == 0) {
+      static const char *const fields[] = {"SHAPE", "RATE", "PHASE"};
+      for (int k = 0; k < ArsLfos; ++k) {
+        const auto &l = tr.lfo[size_t(k)];
+        const float y = 104 + k * 164, h = 156;
+        const bool off = l.shape == GLfoOff, mine = g.lfoRow >= 0 && g.lfoRow / 3 == k, paused = tr.lfoOff;
+        box(24, y, 976, h, mine ? chosen : coal);
+        text(44, y + 46, 60, std::to_string(k + 1), 64, off || paused ? line : blood);
+        box(112, y + 14, 260, h - 28, ink);
+        if (!off) {
+          wave(l.shape, 120, y + 22, 244, h - 44, paused ? line : ash);
+          const float vy = y + 22 + (h - 44) / 2.f - now[size_t(k)] * ((h - 44) / 2.f - 3);
+          if (!paused) box(352, vy - 8, 16, 16, ember);
+        } else box(120, y + h / 2 - 2, 244, 4, line);
+        for (int f = 0; f < 3; ++f) {
+          const float fy = y + 8 + f * 48;
+          const bool on = g.lfoRow == k * 3 + f;
+          if (on) { box(392, fy, 600, 44, chosen); frame(392, fy, 600, 44, 4, blood); }
+          text(408, fy + 7, 180, fields[f], 30, on ? blood : off && f ? line : ash);
+          std::string value;float v = -1;
+          if (f == 0) value = granolaLfoShapeName(l.shape);
+          else if (f == 1) { const int dv = tr.lfoDiv[size_t(k)]; value = holosSyncName(dv); v = float(dv) / float(HolosSyncDivisions - 1); }
+          else { value = std::to_string(int(std::lround(l.phase * 360))) + " DEG"; v = l.phase; }
+          if (v >= 0) { box(600, fy + 16, 200, 12, line); box(600, fy + 14, std::max(4.f, 200 * v), 16, on ? blood : off ? line : ash); }
+          text(f == 0 ? 600 : 816, fy + 7, f == 0 ? 380 : 170, value, 30, on ? bone : off ? line : ash);
+        }
+      }
+    } else {
+      std::array<int, ArsLfoDests> dests{};
+      const int n = arsLfoDests(tr, dests);
+      const float nameW = 300, cx = 24 + nameW + 8, cw = 164, top = 150, rh = 40;
+      for (int k = 0; k < ArsLfos; ++k) {   // the columns: each LFO's number and its wave, its value now
+        const auto &l = tr.lfo[size_t(k)];
+        const bool off = l.shape == GLfoOff, paused = tr.lfoOff;
+        const float x = cx + k * (cw + 4);
+        box(x, 104, cw, 40, coal);
+        text(x + 10, 110, 40, std::to_string(k + 1), 30, off || paused ? line : g.lfoColumn == k ? blood : bone);
+        if (!off) { wave(l.shape, x + 44, 108, cw - 54, 32, paused ? line : ash); if (!paused) box(x + cw - 12, 124 - now[size_t(k)] * 13 - 3, 8, 8, ember); }
+      }
+      const int shown = 15, first = std::clamp(g.lfoRow - shown / 2, 0, std::max(0, n - shown));
+      for (int i = first; i < std::min(n, first + shown); ++i) {
+        const int d = dests[size_t(i)];
+        const float y = top + float(i - first) * rh;
+        const bool here = g.lfoRow == i, moving = tr.modulates(d);
+        box(24, y, nameW, rh - 4, here ? chosen : coal);
+        text(36, y + 6, nameW - 24, arsLfoDestName(tr, d), 26, here ? blood : moving ? bone : ash);
+        for (int k = 0; k < ArsLfos; ++k) {
+          const float x = cx + k * (cw + 4);
+          const int a = tr.mod[size_t(d)][size_t(k)];
+          const bool on = here && g.lfoColumn == k, editing = on && g.lfoEdit, off = tr.lfo[size_t(k)].shape == GLfoOff || tr.lfoOff;
+          box(x, y, cw, rh - 4, editing ? blood : coal);
+          if (on && !editing) frame(x, y, cw, rh - 4, 4, blood);
+          const float bw = cw - 70.f, mid = x + 8 + bw / 2;
+          box(x + 8, y + 15, bw, 6, editing ? ink : line);
+          if (a) box(mid + std::min(0.f, float(a) / 100.f * bw / 2), y + 11, std::max(4.f, std::fabs(float(a) / 100.f) * bw / 2), 14, editing ? ink : off ? line : on ? ember : ash);
+          box(mid - 1, y + 7, 2, 22, editing ? ink : ash);
+          if (a) text(x + cw - 58, y + 8, 56, (a > 0 ? "+" : "") + std::to_string(a), 22, editing ? ink : off ? line : bone);
+        }
+      }
+      if (first > 0) for (int r = 0; r < 10; ++r) box(24 + nameW / 2 - r, top - 12 + r, 2 * r + 1, 1, ash);   // (more above)
+      if (first + shown < n) for (int r = 0; r < 10; ++r) box(24 + nameW / 2 - (9 - r), top + shown * rh + r, 2 * (9 - r) + 1, 1, ash);   // (more below)
+    }
     goto popups;
   }
 
   // ================= TRACK SETTINGS
   if (e.page == Page::ArsonistSettings) {
-    text(24, 16, 120, std::to_string(sel + 1), 56, blood);
-    text(96, 22, 900, "TRACK SETTINGS", 48, bone);
-    float y = 100;
-    for (int k = 0; k < ArsSettings; ++k) {
-      if (!arsSettingShown(tr, k)) continue;
+    const bool seat = e.hostSeat() >= 0;
+    if (!seat) text(24, 16, 120, std::to_string(sel + 1), 56, blood);
+    text(seat ? 24 : 96, 22, 900, "TRACK SETTINGS", 48, bone);
+    // the tabs (SHIFT + F1 / F2): PLAY and MIX
+    const int tab = arsSettingTab(g.setting), tabW = 976 / ArsTrackTabs;
+    for (int k = 0; k < ArsTrackTabs; ++k) {
+      const bool here = k == tab;
+      box(24 + k * tabW, 96, tabW - 6, 64, here ? chosen : coal);
+      if (here) box(24 + k * tabW, 96, tabW - 6, 6, blood);
+      centre(24 + k * tabW, 106, tabW - 6, arsTrackTabName(k), 40, here ? bone : ash);
+    }
+    int rows[ArsSettings] = {};const int count = arsSettingRows(tr, tab, rows);
+    for (int i = 0; i < count; ++i) {
+      const int k = rows[i];const float y = 178 + i * 96;
       const bool on = k == g.setting;
-      box(24, y, 976, 60, on ? chosen : coal);
-      if (on) box(24, y, 8, 60, blood);
-      text(48, y + 12, 400, arsSettingName(k), 36, on ? bone : ash);
+      box(24, y, 976, 86, on ? chosen : coal);
+      if (on) box(24, y, 8, 86, blood);
+      text(48, y + 20, 400, arsSettingName(k), 44, on ? bone : ash);
       const float v = arsSettingBar(tr, k);
-      if (v >= 0) bar(440, y + 22, 300, 16, v, on ? blood : 0x5a2a2a);
-      right(740, y + 10, 240, arsSettingText(tr, k), 38, on ? bone : ash);
-      y += 64;
+      if (v >= 0) bar(440, y + 34, 280, 18, v, on ? blood : 0x5a2a2a);
+      right(730, y + 18, 250, arsSettingText(tr, k), 46, on ? bone : ash);
     }
     goto popups;
   }

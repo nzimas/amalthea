@@ -6,6 +6,7 @@
 #include "arsonist_gen.hpp"
 #include "core.hpp"
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -39,6 +40,17 @@ void writeBody(std::ostream &o, const ArsonistState &s) {
       for (float v : r.ampKnob) o << ' ' << v;
       for (const auto &p : r.pedal) { o << ' ' << int(p.kind) << ' ' << int(p.on); for (float v : p.knob) o << ' ' << v; }
       o << '\n';
+      // (build 163) LFOS: switched off, each LFO's RATE (a division), SHAPE and PHASE; a route a line, by its
+      // destination's id (ArsLfoDest: append only), its LFO and depth. A member without any writes none.
+      bool any = t.lfoOff;for (const auto &l : t.lfo) any |= l.shape != GLfoOff;
+      for (const auto &row : t.mod) for (auto a : row) any |= a != 0;
+      if (any) {
+        o << "lfo " << k << ' ' << int(t.lfoOff);
+        for (int i = 0; i < ArsLfos; ++i) o << ' ' << int(t.lfoDiv[size_t(i)]) << ' ' << int(t.lfo[size_t(i)].shape) << ' ' << t.lfo[size_t(i)].phase;
+        o << '\n';
+        for (int d = 0; d < ArsLfoDests; ++d)
+          for (int i = 0; i < ArsLfos; ++i) if (t.mod[size_t(d)][size_t(i)]) o << "route " << k << ' ' << d << ' ' << i << ' ' << int(t.mod[size_t(d)][size_t(i)]) << '\n';
+      }
     }
     for (int k = 0; k < ArsonistRiffs; ++k) {
       const ArsRiff &rf = s.riff[size_t(k)];
@@ -153,6 +165,22 @@ bool parseBody(std::istream &in, ArsonistState &s, const std::string &endWord, s
         p.kind = uint8_t(std::clamp(kind, 0, RigPedalKinds - 1));p.on = on != 0;
         for (float &v : p.knob) { l >> v; v = c01(v); }
       }
+    } else if (word == "lfo") {   // (build 163)
+      int k = -1, off = 0;l >> k >> off;
+      if (k < 0 || k >= ArsonistTracks || !l) continue;
+      ArsTrack &t = s.track[size_t(k)];
+      t.lfoOff = off != 0;
+      for (int i = 0; i < ArsLfos; ++i) {
+        int div = 2, shape = 0;float phase = 0;
+        if (!(l >> div >> shape >> phase)) break;
+        t.lfoDiv[size_t(i)] = uint8_t(std::clamp(div, 0, HolosSyncDivisions - 1));
+        t.lfo[size_t(i)].shape = uint8_t(std::clamp(shape, 0, GranolaLfoShapes - 1));
+        t.lfo[size_t(i)].phase = std::isfinite(phase) ? phase - std::floor(phase) : 0.f;
+      }
+    } else if (word == "route") {   // (a destination a later build added is skipped)
+      int k = -1, d = -1, i = -1, a = 0;l >> k >> d >> i >> a;
+      if (!l || k < 0 || k >= ArsonistTracks || d < 0 || d >= ArsLfoDests || i < 0 || i >= ArsLfos) continue;
+      s.track[size_t(k)].mod[size_t(d)][size_t(i)] = int8_t(std::clamp(a, -100, 100));
     } else if (word == "riff") {
       int k = -1;l >> k;
       if (k < 0 || k >= ArsonistRiffs) { riff = nullptr; continue; }

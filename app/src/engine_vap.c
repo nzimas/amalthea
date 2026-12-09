@@ -2,6 +2,7 @@
 #define RAMTAB
 #include <stdint.h>
 #include <string.h>
+#include <math.h>
 #include "fw_tables.h"
 #include "dsp.h"
 #include "eng.h"

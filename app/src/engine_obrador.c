@@ -109,6 +109,31 @@ _Static_assert(sizeof(ob_design_t) <= ENG_CK_MAX, "Obrador patch storage");
 _Static_assert(sizeof(ob_voice_t) <= ENG_V_MAX, "Obrador voice storage");
 const eng_t ENG_OBRADOR = {.name = "OBRADOR", .desc = "OBERHEIM-STYLE POLY", .v_size = sizeof(ob_voice_t), .ck_size = sizeof(ob_design_t),
                            .cook = cook, .reset = reset, .on = on, .off = off, .render = render};
+/* ARSONIST's LFOS (build 163): the cooked patch `base` written into `ck` with its tone moved (each offset -1 .. 1 of
+ * the parameter's travel, 0.5 at a full route): CUTOFF (+-60 semitones over the travel: 30 at a full route), RESONANCE,
+ * MORPH, FILTER ENV, PW 1, PW 2, PWM, NOISE, DRIVE. Never the pitch: the interval, the detunes, the sync sweep, the
+ * LFO's pitch depth and rate, the key tracking. ob_control reads these each block, so the voices sounding follow. */
+static int32_t ob_mod(int32_t b, float o, float span, int32_t lo, int32_t hi)   /* (the design's own value always reachable) */
+{
+    if (o == 0.f)
+        return b;
+    return clampi(b + (int32_t)(o * span), b < lo ? b : lo, b > hi ? b : hi);
+}
+void amalthea_obrador_modulate(void *ck, const void *base, const float *off)
+{
+    ob_design_t *d = ck;
+    const ob_design_t *b = base;
+    *d = *b;
+    d->cut = ob_mod(b->cut, off[0], 960.f, 16 * 12, 16 * 127);
+    d->reso = ob_mod(b->reso, off[1], (float)Q15, 0, 31130);
+    d->morph = ob_mod(b->morph, off[2], (float)Q15, 0, Q15);
+    d->fenv = ob_mod(b->fenv, off[3], 1536.f, -16 * 96, 16 * 96);
+    d->pw1 = ob_mod(b->pw1, off[4], 29492.f, 1638, 31130);
+    d->pw2 = ob_mod(b->pw2, off[5], 29492.f, 1638, 31130);
+    d->pwm = ob_mod(b->pwm, off[6], 16384.f, 0, 16384);
+    d->noise = ob_mod(b->noise, off[7], 16384.f, 0, Q15);
+    d->drive = ob_mod(b->drive, off[8], 16384.f, 4096, 4096 * 6);
+}
 const char *amalthea_obrador_family(uint32_t seed) { return OB_FAMILY[ob_family_of(seed)].name; }
 int amalthea_obrador_family_count(void) { return OB_NFAMILY; }
 int amalthea_obrador_family_index(uint32_t seed) { return ob_family_of(seed); }

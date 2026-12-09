@@ -249,7 +249,7 @@ void applySnapshot(GranolaState &g, const GranolaSnapshot &n, LifebloodSession *
 void granolaStoreSnapshot(GranolaState &g, int slot, const LifebloodSession *network) {
   if (slot < 0 || slot >= GranolaSnapshots) return;
   takeSnapshot(g.snapshots[size_t(slot)], g, network);
-  g.stored[size_t(slot)] = true;
+  g.stored[size_t(slot)] = true;++g.snapshotEdits;
 }
 
 void granolaPerfStart(GranolaState &g, const LifebloodSession *network) {
@@ -277,6 +277,29 @@ void granolaRecallSnapshot(GranolaState &g, int slot, LifebloodSession *network)
   applySnapshot(g, g.snapshots[size_t(slot)], network, true);
   for (auto &h : g.heads) ++h;
   g.activeSnapshot = slot;
+  ++g.revision;
+}
+
+namespace {
+struct GranolaUndo {
+  GranolaSnapshot whole;
+  std::shared_ptr<const std::array<GranolaSnapshot, GranolaSnapshots>> bank;
+  std::array<bool, GranolaSnapshots> stored{};
+  int activeSnapshot = -1;uint32_t edits = 0;
+};
+} // namespace
+std::shared_ptr<const void> granolaUndoTake(const GranolaState &g, const std::shared_ptr<const void> &previous) {
+  auto u = std::make_shared<GranolaUndo>();
+  takeSnapshot(u->whole, g, nullptr);
+  const auto *was = static_cast<const GranolaUndo *>(previous.get());
+  u->bank = was && was->edits == g.snapshotEdits && was->stored == g.stored ? was->bank : std::make_shared<const std::array<GranolaSnapshot, GranolaSnapshots>>(g.snapshots);
+  u->stored = g.stored;u->activeSnapshot = g.activeSnapshot;u->edits = g.snapshotEdits;
+  return u;
+}
+void granolaUndoPut(GranolaState &g, const void *taken, bool play) {
+  const auto &u = *static_cast<const GranolaUndo *>(taken);
+  applySnapshot(g, u.whole, nullptr, play);
+  g.snapshots = *u.bank;g.stored = u.stored;g.activeSnapshot = u.activeSnapshot;g.snapshotEdits = u.edits;
   ++g.revision;
 }
 

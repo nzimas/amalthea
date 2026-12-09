@@ -203,7 +203,7 @@ int main() {
         for (auto &t : a.track) { t.delay = 0; t.reverb = 0; }
         ArsonistAudio au;au.setPacks(arsonistLoadPacks("/nonexistent"));std::vector<float> blk(512);
         a.playing = true;au.submit(a);for (int k = 0; k < 44100 * 12 / 256; ++k) au.render(blk.data(), 256);
-        a.playing = false;au.submit(a);for (int k = 0; k < 44100 * 4 / 256; ++k) au.render(blk.data(), 256);
+        a.playing = false;au.submit(a);for (int k = 0; k < 44100 * 8 / 256; ++k) au.render(blk.data(), 256);   // (the synths: 3 s ring, 4 s fade)
         float tail = 0;for (int k = 0; k < 44100 * 2 / 256; ++k) { au.render(blk.data(), 256); for (float x : blk) tail = std::max(tail, std::fabs(x)); }
         if (tail >= 1e-5f) std::printf("%s seed %u: %.1f dB after STOP\n", arsonistStyleName(st), sd, 20 * std::log10(tail));
         check(tail < 1e-5f, "a band falls silent after STOP");
@@ -423,7 +423,7 @@ int main() {
     e.action(Action::Mixer);check(e.page == Page::ArsonistMixer, "the MIXER");
     // every page draws
     AudioStats st;
-    for (Page p : {Page::ArsonistBand, Page::ArsonistTrack, Page::ArsonistSettings, Page::ArsonistSong, Page::ArsonistSnapshots, Page::ArsonistSessions, Page::ArsonistSessionSettings, Page::ArsonistMixer, Page::ArsonistCredits}) {
+    for (Page p : {Page::ArsonistBand, Page::ArsonistTrack, Page::ArsonistSettings, Page::ArsonistSong, Page::ArsonistSnapshots, Page::ArsonistSessions, Page::ArsonistSessionSettings, Page::ArsonistMixer, Page::ArsonistCredits, Page::ArsonistLfo}) {
       e.page = p;Canvas c(1024, 768);drawUI(c, e, st);
     }
     for (int sel = 0; sel < ArsonistTracks; ++sel) { g.selected = sel;e.page = Page::ArsonistTrack;Canvas c(1024, 768);drawUI(c, e, st); }
@@ -441,6 +441,20 @@ int main() {
         for (int k : {5, 9, 17, 26, 31}) g.snap[size_t(k)] = g.snap[3];g.activeSnap = 3;g.snapSlot = 17;shot(Page::ArsonistSnapshots, "snapshots-32");g.activeSnap = -1;
         g.mode = 0;g.plan = {};g.snap = keep;g.arranger = true; }
       g.setting = AsClock;shot(Page::ArsonistSettings, "settings-clock");
+      {   // (build 164) TRACK SETTINGS in tabs: a doubled rhythm guitar's PLAY and MIX
+        const ArsTrack keep = g.track[0];const int ks = g.selected;g.selected = 0;arsSetEngine(g, 0, AeRhythm, 3);g.track[0].doubled = true;
+        g.setting = AsTight;shot(Page::ArsonistSettings, "settings-play");g.setting = AsReverb;shot(Page::ArsonistSettings, "settings-mix");
+        g.track[0] = keep;g.selected = ks; }
+      {   // (build 163) the LFOS: a HIVE member played as a cloud, its LFOs drawn; both tabs, OFF, the TRACK page's marks
+        const ArsTrack keep = g.track[4];
+        arsSetEngine(g, 4, AeHive, 77);g.track[4].granular = true;g.track[4].rig.pedal[0] = RigPedal{RpEq, true, {{.4f, .6f, .5f, .7f}}};
+        uint32_t sd = 1234;arsRandomizeLfos(g.track[4], sd);g.track[4].mod[AlGrSize][0] = 60;g.track[4].mod[AlPedal1][1] = -40;
+        g.lfoNow[4] = {{.6f, -.3f, .9f, 0}};g.selected = 4;g.lfoTab = 0;g.lfoRow = 4;shot(Page::ArsonistLfo, "lfo");
+        g.lfoTab = 1;g.lfoRow = 2;g.lfoColumn = 1;shot(Page::ArsonistLfo, "lfo-matrix");g.lfoRow = 20;g.lfoEdit = true;shot(Page::ArsonistLfo, "lfo-matrix-scrolled");
+        g.lfoEdit = false;g.lfoRow = -1;g.track[4].lfoOff = true;shot(Page::ArsonistLfo, "lfo-off");g.track[4].lfoOff = false;
+        g.unit[4] = 1;g.knob[4][1] = 1;shot(Page::ArsonistTrack, "track-lfo-marks");
+        g.track[4] = keep;g.lfoTab = 0;g.lfoRow = 0;
+      }
       shot(Page::ArsonistSettings, "settings");for (int tb = 0; tb < ArsSettingsTabs; ++tb) { g.settingsTab = tb; g.settingsField = 0; shot(Page::ArsonistSessionSettings, std::string("session-") + arsSettingsTabName(tb)); }shot(Page::ArsonistCredits, "credits");
     }
     e.action(Action::Home);
@@ -574,6 +588,51 @@ int main() {
         printf("6 s rendered: rms %.3f, peak %.3f\n", rms, peak);
         check(finite && rms > .01 && peak <= 1.f, "with packs: the band plays, under the limiter");
       }
+    }
+  }
+  // ---- a member leaving (its PLAY off, a snapshot without it) lets its strings ring: never cut (owner, build 165)
+  if (const char *dir = getenv("ARSONIST_PACKS")) {
+    auto packs = arsonistLoadPacks(dir);
+    if (packs->guitar) {
+      double worst = 1;
+      for (uint32_t sd : {11u, 23u, 37u, 51u}) {
+        ArsonistState a;arsBlank(a, sd);a.style = AsMire;arsDrawSong(a, sd, true);a.loop = true;
+        int g = -1;for (int t = 0; t < ArsonistTracks; ++t) if (a.track[size_t(t)].engine == AeRhythm && g < 0) g = t;
+        if (g < 0) continue;
+        for (int t = 0; t < ArsonistTracks; ++t) if (t != g) a.track[size_t(t)].engine = AeOff;
+        for (auto &t : a.track) { t.delay = 0;t.reverb = 0; }
+        ArsonistAudio au;au.setPacks(packs);au.activate(true);std::vector<float> blk(512);
+        a.playing = true;au.submit(a);
+        float before = 0;for (int k = 0; k < 44100 * 4 / 256; ++k) { au.render(blk.data(), 256); if (k > 44100 * 3 / 256) for (float x : blk) before = std::max(before, std::fabs(x)); }
+        a.track[size_t(g)].playing = false;++a.revision;au.submit(a);
+        for (int k = 0; k < 44100 / 4 / 256; ++k) au.render(blk.data(), 256);   // a quarter second on
+        float after = 0;for (int k = 0; k < 44100 / 4 / 256; ++k) { au.render(blk.data(), 256); for (float x : blk) after = std::max(after, std::fabs(x)); }
+        printf("seed %u: the guitar 0.25-0.5 s after it stopped: %.1f dB of its playing\n", sd, 20 * std::log10(std::max(1e-9f, after) / std::max(1e-9f, before)));
+        worst = std::min(worst, double(after / std::max(1e-9f, before)));
+      }
+      check(worst > 0.03, "a member stopped: its strings ring on (no cut)");
+      // a snapshot on the bar whose part leaves the guitar out: the strings ring past the bar line, never silenced
+      double worstCue = 1;
+      for (uint32_t sd : {11u, 23u, 37u, 51u}) {
+        ArsonistState a;arsBlank(a, sd);a.style = AsMire;arsDrawSong(a, sd, true);a.loop = true;a.song[0].repeats = 8;
+        int g = -1;for (int t = 0; t < ArsonistTracks; ++t) if (a.track[size_t(t)].engine == AeRhythm && g < 0) g = t;
+        if (g < 0 || a.sections() < 2) continue;
+        for (int t = 0; t < ArsonistTracks; ++t) if (t != g) a.track[size_t(t)].engine = AeOff;
+        for (auto &t : a.track) { t.delay = 0;t.reverb = 0; }
+        ArsonistAudio au;au.setPacks(packs);au.activate(true);std::vector<float> blk(512);ArsonistState r = a;
+        a.playing = true;au.submit(a);
+        for (int k = 0; k < 44100 * 3 / 256; ++k) au.render(blk.data(), 256);
+        ArsonistState b = a;const int other = b.song[1].riff;b.riff[size_t(other)].lineup &= ~uint32_t(1u << g);
+        b.loopRiff = true;b.riffSelected = other;b.cueSection = 1;++b.cue;b.cueAtBar = true;++b.revision;au.submit(b);
+        float before = 0;int k = 0;
+        for (; k < 44100 * 4 / 256; ++k) { au.render(blk.data(), 256);au.report(r); if (r.nowSection == 1) break; for (float x : blk) before = std::max(before, std::fabs(x)); }
+        check(r.nowSection == 1, "the snapshot's part came in");
+        for (int j = 0; j < 44100 / 4 / 256; ++j) au.render(blk.data(), 256);
+        float after = 0;for (int j = 0; j < 44100 / 4 / 256; ++j) { au.render(blk.data(), 256); for (float x : blk) after = std::max(after, std::fabs(x)); }
+        printf("seed %u: a snapshot without the guitar, 0.25-0.5 s past its bar: %.1f dB\n", sd, 20 * std::log10(std::max(1e-9f, after) / std::max(1e-9f, before)));
+        worstCue = std::min(worstCue, double(after / std::max(1e-9f, before)));
+      }
+      check(worstCue > 0.03, "a snapshot's change: the strings ring past the bar (no cut)");
     }
   }
   // ---- a snapshot recalled while playing waits for the bar playing to end
@@ -860,9 +919,10 @@ int main() {
       double sum = 0;bool finite = true;for (float x : out) { sum += double(x) * x; finite &= std::isfinite(x); }
       check(finite && sum / double(out.size()) > 1e-6, std::string(engine == AeObrador ? "OBRADOR" : "HIVE") + " GRANULAR: heard");
       ArsonistAudio au;au.setPacks(none);a.playing = true;au.submit(a);
-      std::vector<float> blk(512);for (int k = 0; k < 400; ++k) au.render(blk.data(), 256);
+      std::vector<float> blk(512);double before = 0;for (int k = 0; k < 400; ++k) { au.render(blk.data(), 256); if (k >= 390) for (float x : blk) before = std::max(before, double(std::fabs(x))); }
       a.playing = false;++a.revision;au.submit(a);
-      for (int k = 0; k < 1400; ++k) au.render(blk.data(), 256);   // (8 s: the stop's hold and fade)
+      double ring = 0;for (int k = 0; k < 1400; ++k) { au.render(blk.data(), 256); if (k >= 4 && k < 12) for (float x : blk) ring = std::max(ring, double(std::fabs(x))); }   // (8 s: the stop's ring and fade)
+      check(ring >= before * 0.1, std::string(engine == AeObrador ? "OBRADOR" : "HIVE") + ": STOP lets it release, never cut");
       double tail = 0;for (int k = 0; k < 200; ++k) { au.render(blk.data(), 256); for (float x : blk) tail = std::max(tail, double(std::fabs(x))); }
       check(tail < 1e-3, std::string(engine == AeObrador ? "OBRADOR" : "HIVE") + " GRANULAR: silent after STOP");
     }
@@ -988,6 +1048,171 @@ int main() {
     double sum = 0;for (float v : out) sum += double(v) * v;
     check(!a.riff[size_t(a.song[1].riff)].part[7].notes.empty(), "FM DRUMS: a part");
     check(sum / double(out.size()) > 1e-5, "FM DRUMS: heard (no packs needed)");
+  }
+  // ---- (build 163) LFOS: A on the TRACK page, the die over the member's own destinations (never a pitch), the
+  // session, and the sound moved (each synth's own parameters, a pedal, PAN) -- finite, and not as it was
+  {
+    Editor e;e.page = Page::Appliances;e.applianceItem = 7;e.action(Action::Enter);
+    auto &g = *e.arsonist;
+    arsSetEngine(g, 0, AeObrador, 21);g.selected = 0;
+    e.action(Action::Master);check(e.page == Page::ArsonistTrack, "LFOS: the TRACK page");
+    e.action(Action::ColumnSettings);check(e.page == Page::ArsonistLfo, "A on the TRACK page: the LFOS");
+    e.action(Action::ColumnSettings);check(e.page == Page::ArsonistTrack, "A again: the TRACK page");
+    check(!g.track[0].hasLfos(), "a new member: no LFOS");
+    e.action(Action::LockFxLfos);check(e.notice == "NO LFOS" && !g.track[0].lfoOff, "A held without LFOS: NO LFOS");
+    e.action(Action::ColumnSettings);g.lfoRow = 0;
+    e.action(Action::Up);check(g.lfoRow == -1, "UP from the first row: the die");
+    e.action(Action::Enter);check(g.track[0].hasLfos() && !g.track[0].lfoOff, "ENTER on the die: LFOS drawn");
+    e.action(Action::LockFxLfos);check(g.track[0].lfoOff && g.track[0].hasLfos() && e.notice == "LFOS OFF", "A held: LFOS OFF, kept");
+    e.action(Action::LockFxLfos);check(!g.track[0].lfoOff && e.notice == "LFOS ON", "A held again: LFOS ON");
+    e.action(Action::Cancel);check(e.page == Page::ArsonistTrack, "CANCEL on the LFOS: the TRACK page");
+    e.action(Action::LockFxLfos);check(g.track[0].lfoOff, "A held on the TRACK page: LFOS OFF");
+    e.action(Action::LockFxLfos);check(!g.track[0].lfoOff, "and ON");
+    { const int rr = arsRiffShown(g);const ArsPart was = g.riff[size_t(rr)].part[0];const auto lfos = g.track[0].mod;bool moved = false;
+      for (int k = 0; k < 6 && !moved; ++k) { e.action(Action::ShiftDown);e.action(Action::LockFxLfos);e.action(Action::ShiftUp); moved = !(g.riff[size_t(rr)].part[0] == was); }
+      check(moved && g.track[0].mod == lfos && !g.track[0].lfoOff, "SHIFT + A held on the TRACK page: still a part of any type, the LFOS untouched"); }
+    e.action(Action::ColumnSettings);
+    e.action(Action::NextTrack);check(g.lfoTab == 1 && e.page == Page::ArsonistLfo, "F2 on the LFOS: the MATRIX");
+    { std::array<int, ArsLfoDests> d{};const int n = arsLfoDests(g.track[0], d);
+      g.lfoRow = 0;g.lfoColumn = 2;e.action(Action::Enter);check(g.lfoEdit, "ENTER: the cell edited");
+      const int was = g.track[0].mod[size_t(d[0])][2];e.action(Action::Right);
+      check(g.track[0].mod[size_t(d[0])][2] == std::min(100, was + 5), "RIGHT: the depth up");
+      e.action(Action::Cancel);check(!g.lfoEdit && e.page == Page::ArsonistLfo, "CANCEL: the cell let go");
+      for (int k = 0; k < n; ++k) e.action(Action::Down);
+      check(g.lfoRow == -1, "DOWN through every destination, round to the die"); }
+    { const auto lfos = g.track[0].lfo;e.action(Action::RandomizeColumn);
+      bool same = true;for (int k = 0; k < ArsLfos; ++k) same &= lfos[size_t(k)].shape == g.track[0].lfo[size_t(k)].shape;
+      check(same && e.notice == "NEW MATRIX", "X held on the MATRIX: the routes alone"); }
+    e.action(Action::Back);check(e.page == Page::ArsonistTrack, "BACK on the LFOS: the TRACK page");
+    { Canvas c(1024, 768);AudioStats st;e.page = Page::ArsonistLfo;drawUI(c, e, st);g.lfoTab = 0;drawUI(c, e, st);e.page = Page::ArsonistTrack;drawUI(c, e, st); }
+    e.action(Action::Home);
+  }
+  {   // the die: only the member's own destinations, never a pitch; each engine's list
+    const char *pitchy[] = {"TUNE", "FINE", "GLIDE", "PITCH", "RATIO", "SYNC", "KEY", "SPREAD", "INHARM", "ALGO", "TRACK"};
+    std::set<int> seenHive, seenGuitar;
+    for (int engine = 0; engine < ArsonistEngines; ++engine)
+      for (uint32_t sd = 1; sd <= 25; ++sd) {
+        ArsonistState a;arsBlank(a, 40 + sd);arsSetEngine(a, 1, engine, sd * 31);
+        ArsTrack &t = a.track[1];
+        if ((engine == AeObrador || engine == AeHive) && sd % 2) t.granular = true;
+        check(!t.hasLfos(), "a new member starts without LFOS");
+        std::array<int, ArsLfoDests> d{};const int n = arsLfoDests(t, d);
+        for (int i = 0; i < n; ++i) {
+          const std::string name = arsLfoDestName(t, d[size_t(i)]);
+          check(!name.empty(), "every destination named");
+          if (d[size_t(i)] < AlPedal1 || d[size_t(i)] > AlPedal6)
+            for (const char *p : pitchy) check(name.find(p) == std::string::npos && name != "HARM", std::string(arsonistEngineName(engine)) + ": no pitch destination (" + name + ")");
+        }
+        uint32_t seed = sd * 7919;arsRandomizeLfos(t, seed);
+        int routes = 0;
+        for (int dest = 0; dest < ArsLfoDests; ++dest)
+          for (int k = 0; k < ArsLfos; ++k) if (const int amt = t.mod[size_t(dest)][size_t(k)]) {
+            ++routes;
+            check(arsLfoDestValid(t, dest), std::string(arsonistEngineName(engine)) + ": the die routes the member's own destinations only");
+            check(std::abs(amt) >= 15 && std::abs(amt) <= 70 && amt % 5 == 0, "a route 15 .. 70 %, in fives");
+            check(t.lfo[size_t(k)].shape != GLfoOff, "a route from a running LFO");
+            if (engine == AeHive) seenHive.insert(dest);
+            if (engine == AeRhythm) seenGuitar.insert(dest);
+          }
+        if (engine == AeOff) check(n == 0 && routes == 0, "OFF: nothing to move");
+        else check(routes >= 1 && routes <= 6, std::string(arsonistEngineName(engine)) + ": one to six routes");
+        const bool guitar = engine == AeRhythm || engine == AeLead || engine == AeBass;
+        for (int i = 0; i < n; ++i) {
+          const int x = d[size_t(i)];
+          if (guitar) check(x < AlHvFeedback || x > AlGrDry, "a guitar never reaches a synth's parameter");
+          if (engine == AeDrums || engine == AeOrchestra || engine == AeFmDrums) check(x <= AlRoom, "drums, orchestra, FM: the effects alone");
+          if (engine == AeHive) check(x < AlObCutoff || x > AlVpNoise, "HIVE: never OBRADOR's or VAP's");
+          if (!t.granular) check(x < AlGrPosition, "no cloud, no GRAINS");
+        }
+        if (engine == AeHive) { bool cut = false;for (int i = 0; i < n; ++i) cut |= d[size_t(i)] == AlHvCutoff; check(cut, "HIVE: its CUTOFF"); }
+        if (guitar && t.rig.amp != RaNone) { bool gain = false;for (int i = 0; i < n; ++i) gain |= d[size_t(i)] == AlAmpGain; check(gain, "a guitar: the amp's GAIN"); }
+        if (engine == AeDrums) { bool room = false;for (int i = 0; i < n; ++i) room |= d[size_t(i)] == AlRoom; check(room, "DRUMS: ROOM"); }
+        uint32_t s2 = seed;arsRandomizeLfoShapes(t, s2);
+        for (int dest = 0; dest < ArsLfoDests; ++dest) for (int k = 0; k < ArsLfos; ++k) if (t.mod[size_t(dest)][size_t(k)]) check(t.lfo[size_t(k)].shape != GLfoOff, "new LFOS keep every routed one running");
+      }
+    check(seenHive.size() >= 10 && seenGuitar.size() >= 6, "the die reaches many destinations");
+  }
+  {   // the session: the LFOS come back (by destination id), in a snapshot too; an unknown destination skipped
+    const std::string root = (std::filesystem::temp_directory_path() / "arsonist-lfo-tests").string();
+    std::filesystem::remove_all(root);
+    ArsonistState a;arsBlank(a, 515);arsSetEngine(a, 2, AeHive, 3);arsSetEngine(a, 3, AeRhythm, 4);
+    uint32_t sd = 99;arsRandomizeLfos(a.track[2], sd);arsRandomizeLfos(a.track[3], sd);a.track[3].lfoOff = true;
+    a.track[2].lfoDiv[1] = 9;a.track[2].lfo[3] = GranolaLfo{GLfoDrift, .2f, .35f};a.track[2].mod[AlPan][3] = -100;
+    { auto sn = std::make_shared<ArsonistState>(a);sn->track[2].mod[AlHvBlend][0] = 45;a.snap[1] = sn; }
+    for (auto &t : a.track) for (auto &l : t.lfo) l.rate = .2f;   // (RATE is the division: Hz is not kept)
+    for (auto &t : a.snap[1] ? std::const_pointer_cast<ArsonistState>(a.snap[1])->track : a.track) for (auto &l : t.lfo) l.rate = .2f;
+    std::string err;
+    check(saveArsonist(a, root, 0, err), "save LFOS: " + err);
+    ArsonistState b;check(loadArsonist(b, root, 0, err), "load LFOS: " + err);
+    for (int k = 0; k < ArsonistTracks; ++k) check(a.track[size_t(k)] == b.track[size_t(k)], "every member's LFOS come back (" + std::to_string(k + 1) + ")");
+    check(b.track[3].lfoOff && b.track[2].mod[AlPan][3] == -100 && b.track[2].lfoDiv[1] == 9 && b.track[2].lfo[3].shape == GLfoDrift, "OFF, a route, a RATE, a SHAPE");
+    check(b.snap[1] && b.snap[1]->track[2].mod[AlHvBlend][0] == 45 && b.snap[1]->track[2] == a.snap[1]->track[2], "a snapshot's LFOS come back");
+    { std::ofstream(arsonistSessionPath(root, 0), std::ios::app); }
+    { std::ifstream in(arsonistSessionPath(root, 0));std::string line, body;
+      while (std::getline(in, line)) { if (line == "end") body += "route 2 999 0 50\nroute 2 1 7 50\n"; body += line + "\n"; }
+      std::ofstream(arsonistSessionPath(root, 1)) << body; }
+    ArsonistState c;check(loadArsonist(c, root, 1, err) && c.track[2] == a.track[2], "a route to a destination unknown here is skipped: " + err);
+    std::filesystem::remove_all(root);
+  }
+  {   // the sound: each synth's own parameters, a synth's pedal, PAN -- finite, and moved
+    auto none = arsonistLoadPacks("/nonexistent-arsonist-packs");
+    auto render = [&](const ArsonistState &s, std::vector<float> &out, ArsonistState *rep) {
+      ArsonistAudio au;au.setPacks(none);ArsonistState st = s;st.playing = false;au.submit(st);
+      std::vector<float> blk(512);au.render(blk.data(), 256);
+      st.playing = true;au.submit(st);out.clear();
+      for (int k = 0; k < 44100 * 3 / 256; ++k) { au.render(blk.data(), 256); out.insert(out.end(), blk.begin(), blk.end()); }
+      if (rep) au.report(*rep);
+    };
+    struct Case { int engine; std::vector<std::pair<int, int>> routes; const char *what; };
+    const std::vector<Case> cases = {
+        {AeObrador, {{AlObCutoff, 100}, {AlObResonance, 60}, {AlObMorph, -80}}, "OBRADOR's filter"},
+        {AeHive, {{AlHvCutoff, 100}, {AlHvBlend, 80}, {AlHvModA, -100}}, "HIVE's sound"},
+        {AeVap, {{AlVpCutoff, 100}, {AlVpMix, 80}, {AlVpShape1, -100}}, "VAP's sound"},
+        {AeObrador, {{AlPedal1, 100}}, "a synth's pedal (the rig)"},
+        {AeVap, {{AlPan, 100}, {AlDelay, 60}}, "PAN and DELAY SEND"},
+    };
+    for (const auto &cs : cases) {
+      ArsonistState a;arsBlank(a, 2024);a.style = AsVoid;
+      for (int t = 0; t < ArsonistTracks; ++t) a.track[size_t(t)].engine = AeOff;
+      arsSetEngine(a, 0, cs.engine, 17);
+      const int rr = a.song[0].riff;a.riff[size_t(rr)].lineup = 0xff;
+      for (uint32_t k = 0; k < 8 && a.riff[size_t(rr)].part[0].notes.empty(); ++k) arsDrawPart(a, rr, 0, 300 + k);
+      a.track[0].delay = a.track[0].reverb = 0;a.track[0].pan = 0;
+      if (cs.routes[0].first == AlPedal1) { a.track[0].rig.pedal[0] = RigPedal{RpEq, true, {{.5f, .5f, .5f, .5f}}}; for (int k = 1; k < RigPedals; ++k) a.track[0].rig.pedal[size_t(k)].on = false; }
+      a.loopRiff = true;a.riffSelected = rr;
+      std::vector<float> plain, again, moved;
+      render(a, plain, nullptr);render(a, again, nullptr);
+      check(!a.riff[size_t(rr)].part[0].notes.empty(), std::string(cs.what) + ": a part to play");
+      a.track[0].lfo[0] = GranolaLfo{GLfoSine, .2f, 0};a.track[0].lfoDiv[0] = 9;   // (an eighth: it moves within a second)
+      for (auto r : cs.routes) a.track[0].mod[size_t(r.first)][0] = int8_t(r.second);
+      ArsonistState rep = a;
+      render(a, moved, &rep);
+      double energy = 0, diff = 0, same = 0;bool finite = true;
+      for (size_t i = 0; i < plain.size(); ++i) { energy += double(plain[i]) * plain[i]; diff += std::fabs(double(moved[i] - plain[i])); same += std::fabs(double(again[i] - plain[i])); finite &= std::isfinite(moved[i]); }
+      std::printf("LFOS %s: energy %.3g, moved by %.3g (unmoved twice: %.3g)\n", cs.what, energy, diff, same);
+      check(energy > 1e-4, std::string(cs.what) + ": it plays");
+      check(finite, std::string(cs.what) + ": finite");
+      check(same < 1e-6 * (1 + diff), std::string(cs.what) + ": the same state renders the same");
+      check(diff > 1e-3 * plain.size() / 1000, std::string(cs.what) + ": the LFOS move the sound");
+      check(std::fabs(rep.lfoNow[0][0]) > 1e-6f && std::fabs(rep.lfoNow[0][0]) <= 1 && rep.lfoNow[0][1] == 0, "the LFO's value reported (an LFO OFF: 0)");
+      a.track[0].lfoOff = true;std::vector<float> off;render(a, off, nullptr);
+      double offDiff = 0;for (size_t i = 0; i < plain.size(); ++i) offDiff += std::fabs(double(off[i] - plain[i]));
+      check(offDiff <= same + 1e-6, std::string(cs.what) + ": LFOS OFF, the sound as it was");
+    }
+    if (const char *dir = getenv("ARSONIST_PACKS")) {   // a guitar (its amp and cabinet) and the drums' ROOM, with the packs
+      auto packs = arsonistLoadPacks(dir);
+      for (int engine : {AeRhythm, AeDrums}) {
+        ArsonistState a;arsBlank(a, 77);for (int t = 0; t < ArsonistTracks; ++t) a.track[size_t(t)].engine = AeOff;
+        arsSetEngine(a, 0, engine, 5);const int rr = a.song[0].riff;a.riff[size_t(rr)].lineup = 0xff;a.loopRiff = true;a.riffSelected = rr;
+        for (uint32_t k = 0; k < 8 && a.riff[size_t(rr)].part[0].notes.empty(); ++k) arsDrawPart(a, rr, 0, 300 + k);
+        std::vector<float> plain, moved;arsonistRenderOffline(a, packs, 3, plain);
+        a.track[0].lfo[0] = GranolaLfo{GLfoSine, .2f, 0};a.track[0].lfoDiv[0] = 9;
+        if (engine == AeDrums) a.track[0].mod[AlRoom][0] = 100; else { a.track[0].mod[AlAmpGain][0] = 100; a.track[0].mod[AlHighCut][0] = -100; }
+        arsonistRenderOffline(a, packs, 3, moved);
+        double diff = 0;bool finite = true;for (size_t i = 0; i < std::min(plain.size(), moved.size()); ++i) { diff += std::fabs(double(moved[i] - plain[i])); finite &= std::isfinite(moved[i]); }
+        check(finite && diff > 1e-3, std::string(arsonistEngineName(engine)) + ": the LFOS move it, finite");
+      }
+    }
   }
   printf("arsonist tests passed\n");
   return 0;

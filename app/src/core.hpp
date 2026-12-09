@@ -340,14 +340,16 @@ struct InstrumentPatch {
 struct MasterSettings {
   // saturation, overdrive, distortion, crush, redux, flanger, phaser,
   // compressor, delay, reverb, output. Reverb is last in the DSP chain.
-  std::array<uint8_t, MasterModules> amount{{0,0,0,0,0,0,0,70,0,100,100}};
+  // (build 166) REVERB RETURN 35 (was 100) and DECAY 25 (about 3 s, was 5.6 s); DELAY FEEDBACK 40 (was 50) and MIX 45
+  // (was 100): a send of a few percent is a touch of space, not a wash (owner).
+  std::array<uint8_t, MasterModules> amount{{0,0,0,0,0,0,0,70,0,35,100}};
   std::array<std::array<uint8_t,3>,MasterModules> extra{{
     {{40,100,100}}, {{50,100,100}}, {{80,100,100}}, {{0,100,100}},
     {{0,100,100}}, {{35,50,50}}, {{35,30,50}}, {{13,43,44}},
-    {{55,50,100}}, {{35,80,65}}, {{50,100,50}}
+    {{55,40,100}}, {{25,80,65}}, {{50,100,50}}
   }};
   std::array<uint8_t,4> reverbSpace{{10,100,20,75}}; // TAL predelay, width, low frequency, high frequency
-  std::array<uint8_t,4> busMix{{100,100,100,100}}; // compressor, delay, reverb, output
+  std::array<uint8_t,4> busMix{{100,45,100,100}}; // compressor, delay, reverb, output
   std::array<uint8_t,2> sidechain{{0,0}}; // compressor SIDECHAIN (0 off, 1 on), SOURCE track (0 .. 11)
   std::array<MacroSettings,3> macros=defaultMacros();
   uint8_t &value(int module,int parameter) { if(macroIndex(module)>=0)return macros[macroIndex(module)].value[parameter];if(module==7&&parameter>=5)return sidechain[parameter-5];return module>=7&&parameter==(module==9?8:4) ? busMix[module-7] : module==9&&parameter>=4 ? reverbSpace[parameter-4] : parameter ? extra[module][parameter-1] : amount[module]; }
@@ -359,7 +361,8 @@ enum class Page { Pattern, Session, Master, Track, Randomizer, Sessions, Column,
   HarvestGrid, HarvestSettings, HarvestLibrary, HarvestSources,
   GranolaTrack, GranolaSettings, GranolaPicker, GranolaSnapshots, GranolaSessions, GranolaSessionSettings, GranolaLfo, GranolaMixer,
   DrumaticRow, DrumaticSettings, DrumaticSnapshots, DrumaticSessions, DrumaticSessionSettings, DrumaticLfo, DrumaticMixer,
-  ArsonistBand, ArsonistTrack, ArsonistSettings, ArsonistSong, ArsonistSnapshots, ArsonistSessions, ArsonistSessionSettings, ArsonistMixer, ArsonistCredits };
+  ArsonistBand, ArsonistTrack, ArsonistSettings, ArsonistSong, ArsonistSnapshots, ArsonistSessions, ArsonistSessionSettings, ArsonistMixer, ArsonistCredits, ArsonistLfo,
+  ParliamentChamber, ParliamentSnapshots, ParliamentSessions, ParliamentSettings, ParliamentMixer };
 struct Project {
   uint32_t seed = 0x414d414c;
   uint16_t bpm = 120, length = PatternRows;
@@ -452,9 +455,10 @@ struct HarvestState;
 struct GranolaState;
 struct DrumaticState;
 struct ArsonistState;
-constexpr int HomeAppliances=8;   // the home screen's appliances, six to a page
+struct ParliamentState;
+constexpr int HomeAppliances=9;   // the home screen's appliances, six to a page
 // appliances.amalthea (build 158, written by the installer): the ids installed, one a line (tracker, fx-rack,
-// lifeblood, recorder, harvester, granola, drumatic, arsonist); the mask of HomeAppliances' bits, all when none is named.
+// lifeblood, recorder, harvester, granola, drumatic, arsonist, parliament); the mask of HomeAppliances' bits, all when none is named.
 uint32_t parseAppliances(const std::string &text);
 struct Editor {
   Project project{};
@@ -508,7 +512,7 @@ struct Editor {
   bool trackerNetwork=false;
   void openTrackerLifeblood();
   // LIFEBLOOD hosted by another appliance (GRANOLA, the TRACKER): no sessions or USB of its own.
-  bool lbPlugin()const{return granolaMode||drumaticMode||trackerNetwork;}
+  bool lbPlugin()const{return parliamentMode||granolaMode||drumaticMode||trackerNetwork;}
   int fxVisibleChannels=6;
   int fxChannel=0,fxRow=0,fxStep=0,fxParameter=0,fxPage=0,fxPreference=0;
   bool fxLevelEdit=false,fxDefaultEdit=false;int fxRandomizerField=0;
@@ -551,8 +555,8 @@ struct Editor {
   bool studioPlaying=false;double studioPosition=0,studioLength=0;
   // The appliance a Shift + A records: 0 TRACKER, 1 FX RACK, 2 LIFEBLOOD, 3 USB DIRECT (in STUDIO); -1 none (home).
   // (The TRACKER's LIFEBLOOD pages are the tracker's.)
-  int recordSource()const{return page==Page::Appliances||inHarvest()?-1:arsonistMode?6:drumaticMode?5:granolaMode?4:inStudio()?3:inFx()?1:inLifeblood()&&!trackerNetwork?2:0;}   // (StudioSource)
-  bool inAppliance()const{return inFx()||(inLifeblood()&&!trackerNetwork)||inStudio()||inHarvest()||granolaMode||drumaticMode||arsonistMode;}
+  int recordSource()const{return page==Page::Appliances||inHarvest()?-1:parliamentMode?7:arsonistMode?6:drumaticMode?5:granolaMode?4:inStudio()?3:inFx()?1:inLifeblood()&&!trackerNetwork?2:0;}   // (StudioSource)
+  bool inAppliance()const{return inFx()||(inLifeblood()&&!trackerNetwork)||inStudio()||inHarvest()||granolaMode||drumaticMode||arsonistMode||parliamentMode;}
   // HARVESTER appliance (harvest_editor.cpp): the state survives leaving it, like STUDIO's; the
   // main loop owns the engine, the card and the player (docs/HARVESTER.md).
   std::shared_ptr<HarvestState> harvest;
@@ -582,6 +586,24 @@ struct Editor {
   bool inArsonist()const{return arsonistMode;}
   void arsonistAction(Action);
   void openArsonist();
+  // PARLIAMENT appliance (parliament_editor.cpp): eight SEATS, each a track of the TRACKER, DRUMATIC, GRANOLA or
+  // ARSONIST, worked with that appliance's own pages. While a seat is open its appliance's mode is set too (the
+  // TRACKER's is the editor's own pages) and the hosted states below are the appliances'; PARLIAMENT's controls
+  // (parliamentAction) come first and pass on what is the appliance's. Not kept: entered again, it starts blank.
+  std::shared_ptr<ParliamentState> parliament;
+  std::shared_ptr<LifebloodSession> parliamentLifeblood;
+  bool parliamentMode=false;
+  bool inParliament()const{return parliamentMode;}
+  int parliamentFocusKind()const;            // the open seat's appliance (ParliamentKind; 0: PARLIAMENT's own pages)
+  int hostSeat()const{return parliamentMode&&parliamentFocusKind()&&!inLifeblood()?parliamentSeat():-1;}   // the seat open (its appliance's pages show that track alone), or -1
+  int parliamentSeat()const;
+  bool parliamentTracker()const{return parliamentMode&&parliamentFocusKind()==1&&!inLifeblood();}
+  bool parliamentAction(Action);             // true: PARLIAMENT's; false: the open seat's appliance (or LIFEBLOOD) takes it
+  void openParliament();
+  void parliamentFocus(int seat);            // open a seat's pages (-1: the chamber)
+  void parliamentAfterAction();              // after every action in PARLIAMENT (parliament_editor.cpp)
+  int parliamentSeenFocus=-2;
+  bool parliamentActing=false;
   void lifebloodAction(Action);
   // Advance animation and angiogenesis; true when the network changed.
   bool lifebloodTick(float seconds);
@@ -751,6 +773,17 @@ struct Editor {
   uint64_t lfoRolls=0;       // FX LFO: the die's rolls (the screen shakes it)
   void closeEdit();
   void action(Action);
+  // UNDO / REDO (build 166; undo.cpp): SHIFT held, then FUNC held, then F1 undoes and F2 redoes, in every appliance and
+  // every view (their LEDs light while both are held). The last twenty changes, whatever made them; PLAY pressed is never
+  // a step (a snapshot recalled, which starts and stops tracks itself, is undone whole). The history is the appliance's: entering one, or a session loaded or new, starts it again.
+  std::shared_ptr<struct UndoHistory> undoLog;
+  uint64_t projectEdits=0;   // the TRACKER's project changed (checkpoints, a pattern, PARLIAMENT's writes): its undo stamp
+  bool undoForce=false;      // the action is a step even if nothing changed yet (PARLIAMENT's snapshot cued for the bar)
+  int undoDepth=0;
+  bool undoKeysLit()const;   // SHIFT and FUNC held where undo works: F1 / F2 light
+  bool undoStep(bool redo);  // false: nothing to undo / redo (nothing said)
+  void forgetUndo();
+  void actionInner(Action);
   // Back (L2) returns to the previous page. History stays inside the current
   // appliance: entering or leaving one clears it, so Back never exits an appliance.
   struct Location { Page page; bool mixer; bool operator==(const Location&o)const{return page==o.page&&mixer==o.mixer;} };
@@ -799,8 +832,8 @@ struct SessionButton {
   void press(uint64_t now) { if(!down) {down=true;fired=false;pressedAt=now;} }
   void press(uint64_t now,const Editor &e) {
     if(down)return;
-    bool pattern=e.page==Page::Patterns||e.page==Page::PatternSettings||e.page==Page::LifebloodSnapshots||e.page==Page::GranolaSnapshots||e.page==Page::DrumaticSnapshots||e.page==Page::ArsonistSnapshots;
-    bool session=e.page==Page::Sessions||e.page==Page::Session||e.page==Page::FxSessions||e.page==Page::FxSessionSettings||e.page==Page::LifebloodSessions||e.page==Page::StudioSessions||e.page==Page::GranolaSessions||e.page==Page::DrumaticSessions||e.page==Page::ArsonistSessions;
+    bool pattern=e.page==Page::Patterns||e.page==Page::PatternSettings||e.page==Page::LifebloodSnapshots||e.page==Page::GranolaSnapshots||e.page==Page::DrumaticSnapshots||e.page==Page::ArsonistSnapshots||e.page==Page::ParliamentSnapshots;
+    bool session=e.page==Page::Sessions||e.page==Page::Session||e.page==Page::FxSessions||e.page==Page::FxSessionSettings||e.page==Page::LifebloodSessions||e.page==Page::StudioSessions||e.page==Page::GranolaSessions||e.page==Page::DrumaticSessions||e.page==Page::ArsonistSessions||e.page==Page::ParliamentSessions;
     tap=e.shift2?Action::Mixer:e.shift?Action::Session:pattern?Action::LoadPattern:session?Action::LoadSession:Action::Patterns;
     hold=e.shift2||e.shift?Action::Reserved:pattern?Action::SavePattern:session?Action::SaveSession:Action::Reserved;
     press(now);

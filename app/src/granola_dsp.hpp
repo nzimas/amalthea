@@ -70,6 +70,9 @@ public:
   void setRecorder(StudioRecorder *);
   // Audio thread (LIFEBLOOD): each track's stereo lane, level and pan applied.
   void tracks(float (*lanes)[512], int frames) override;
+  void sends(float *delay, float *reverb, int frames) override;
+  void hold(uint32_t mask) override;
+  void trim(const float *gain) override;
   struct Impl;
 private:
   std::unique_ptr<Impl> impl;

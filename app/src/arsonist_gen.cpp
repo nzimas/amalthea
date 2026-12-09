@@ -1871,7 +1871,8 @@ bool operator==(const ArsTrack &a, const ArsTrack &b) {
   return a.engine == b.engine && a.seed == b.seed && a.rig == b.rig && a.doubled == b.doubled && a.tightness == b.tightness && a.dynamics == b.dynamics &&
          a.mute == b.mute && a.kit == b.kit && a.room == b.room && a.recipe == b.recipe && a.synthSeed == b.synthSeed && a.level == b.level &&
          a.pan == b.pan && a.width == b.width && a.delay == b.delay && a.reverb == b.reverb && a.mute_ == b.mute_ && a.solo == b.solo && a.playing == b.playing &&
-         a.granular == b.granular && a.grain == b.grain && a.clock == b.clock;
+         a.granular == b.granular && a.grain == b.grain && a.clock == b.clock && a.lfoDiv == b.lfoDiv && a.mod == b.mod && a.lfoOff == b.lfoOff &&
+         std::equal(a.lfo.begin(), a.lfo.end(), b.lfo.begin(), [](const GranolaLfo &x, const GranolaLfo &y) { return x.shape == y.shape && x.rate == y.rate && x.phase == y.phase; });
 }
 double arsClockFactor(int c) { static const double f[ArsClocks] = {0.25, 1.0 / 3, 0.5, 2.0 / 3, 1, 1.5, 2, 3, 4}; return f[std::clamp(c, 0, ArsClocks - 1)]; }
 const char *arsClockName(int c) { static const char *const n[ArsClocks] = {"/4", "/3", "/2", "2/3", "x1", "3/2", "x2", "x3", "x4"}; return n[std::clamp(c, 0, ArsClocks - 1)]; }
@@ -2305,6 +2306,80 @@ void arsDrawAnyPart(ArsonistState &s, int riff, int track, uint32_t seed) {
   rf.lineup = uint8_t(rf.lineup | (1u << track));
   ++s.revision;
 }
+// The part's TYPE chosen on the TRACK page (SHIFT + UP / DOWN): the next or previous kind the engine plays, drawn
+// anew (drums: the next feel in the SONG's TYPE order, at that feel's speed).
+void arsStepPartKind(ArsonistState &s, int riff, int track, int d, uint32_t seed) {
+  if (riff < 0 || riff >= ArsonistRiffs || track < 0 || track >= ArsonistTracks || !s.riff[size_t(riff)].drawn) return;
+  ArsRiff &rf = s.riff[size_t(riff)];ArsPart &p = rf.part[size_t(track)];
+  const int engine = s.track[size_t(track)].engine;
+  if (engine == AeOff) return;
+  Rng r(mix(seed, 0xb17u + uint32_t(track)));
+  if (arsDrumEngine(engine)) {
+    const int now = feelOfDrumKind(p.kind);
+    const int feel = arsNextFeel(now >= 0 ? now : rf.feel, d < 0 ? -1 : 1);
+    drumsAt(s, rf, track, feel, speedFor(s, rf, feel, mix(seed, 7)), r, p, true);
+  } else {
+    std::vector<int> kinds;
+    switch (engine) {
+      case AeRhythm: kinds.assign(RhythmKind, RhythmKind + 19); break;
+      case AeLead: kinds = {ApLeadMelody, ApLeadHarmony, ApLeadOctave, ApLeadBends, ApArpeggio, ApChime, ApLine, ApRinging}; break;
+      case AeBass: kinds = {ApBassRoots, ApBassFollow, ApBassMelody, ApBassHigh, ApBassOctaves, ApBassDub}; break;
+      case AeOrchestra: kinds = {ApPad, ApArp, ApMelody, ApSynthDrone, ApStabs, ApOneFinger}; break;
+      default: kinds.assign(SynthKind + 1, SynthKind + 12); break;
+    }
+    int at = 0;for (int k = 0; k < int(kinds.size()); ++k) if (kinds[size_t(k)] == p.kind) at = k;
+    const int n = int(kinds.size());
+    drawPartIn(s, rf, track, r, kinds[size_t(((at + (d < 0 ? -1 : 1)) % n + n) % n)], true);
+  }
+  rf.lineup = uint8_t(rf.lineup | (1u << track));
+  ++s.revision;
+}
+// PARLIAMENT, a drum member in a seat: the KIT panel's GENRE, STYLE and PART, and X held's draw from any of them.
+int arsDrumFeel(const ArsonistState &s, int riff, int track) {
+  if (riff < 0 || riff >= ArsonistRiffs || track < 0 || track >= ArsonistTracks) return AfIntro;
+  const ArsRiff &rf = s.riff[size_t(riff)];const int f = feelOfDrumKind(rf.part[size_t(track)].kind);
+  return f >= 0 ? f : std::clamp(rf.feel, 0, ArsFeels - 1);
+}
+void arsDrumsIn(ArsonistState &s, int riff, int track, int style, int feel, uint32_t seed) {
+  if (riff < 0 || riff >= ArsonistRiffs || track < 0 || track >= ArsonistTracks || !s.riff[size_t(riff)].drawn) return;
+  if (!arsDrumEngine(s.track[size_t(track)].engine)) return;
+  ArsRiff &rf = s.riff[size_t(riff)];
+  s.track[size_t(track)].style = std::clamp(style, 0, ArsonistStyles - 1);
+  feel = std::clamp(feel, 0, ArsFeels - 1);
+  Rng r(mix(seed, 0xd2u + uint32_t(track)));
+  drumsAt(s, rf, track, feel, speedFor(s, rf, feel, mix(seed, 7)), r, rf.part[size_t(track)], true);
+  rf.lineup = uint8_t(rf.lineup | (1u << track));
+  ++s.revision;
+}
+void arsDrumsAnew(ArsonistState &s, int riff, int track, uint32_t seed) {
+  if (riff < 0 || riff >= ArsonistRiffs || track < 0 || track >= ArsonistTracks || !arsDrumEngine(s.track[size_t(track)].engine)) return;
+  Rng r(mix(seed, 0xa7u + uint32_t(track)));
+  const int wasStyle = s.track[size_t(track)].style, wasFeel = arsDrumFeel(s, riff, track);
+  int style = r.range(0, ArsonistStyles - 1), feel = r.range(0, ArsFeels - 1);
+  for (int k = 0; k < 8 && style == wasStyle; ++k) style = r.range(0, ArsonistStyles - 1);
+  for (int k = 0; k < 8 && feel == wasFeel; ++k) feel = r.range(0, ArsFeels - 1);
+  s.track[size_t(track)].style = style;
+  { const ArsTrack keep = s.track[size_t(track)];   // (its LFOS kept: the drummer plays on)
+    arsDrawSound(s, track, mix(seed, 3));   // (a kit and room for the style)
+    ArsTrack &t = s.track[size_t(track)];t.lfo = keep.lfo;t.lfoDiv = keep.lfoDiv;t.mod = keep.mod;t.lfoOff = keep.lfoOff; }
+  arsDrumsIn(s, riff, track, style, feel, mix(seed, 5));
+}
+const char *arsSeatDrumKnobName(int k) { static const char *const n[] = {"GENRE", "STYLE", "PART"}; return n[std::clamp(k, 0, ArsSeatDrumKnobs - 1)]; }
+std::string arsSeatDrumKnobText(const ArsonistState &s, int riff, int track, int k) {
+  const int style = arsTrackStyle(s, track);
+  if (k == 0) return arsonistGenreName(arsonistGenreOf(style));
+  if (k == 1) return arsonistStyleName(style);
+  if (riff < 0 || riff >= ArsonistRiffs || track < 0 || track >= ArsonistTracks) return "-";
+  return arsPartText(s.riff[size_t(riff)].part[size_t(track)]);
+}
+void arsSeatDrumKnobStep(ArsonistState &s, int riff, int track, int k, int d, uint32_t seed) {
+  int style = arsTrackStyle(s, track), feel = arsDrumFeel(s, riff, track);
+  d = d < 0 ? -1 : 1;
+  if (k == 0) { const int g = (arsonistGenreOf(style) + d + ArsonistGenres) % ArsonistGenres; style = arsonistGenreStyle(g, 0); }
+  else if (k == 1) { const int g = arsonistGenreOf(style), n = arsonistGenreStyles(g); style = arsonistGenreStyle(g, (arsonistStyleInGenre(style) + d + n) % n); }
+  else feel = arsNextFeel(feel, d);
+  arsDrumsIn(s, riff, track, style, feel, seed);
+}
 std::string arsPartText(const ArsPart &p) {
   std::string n = arsonistPartName(p.kind);
   if (p.speed > 3.9f) n += " 4X"; else if (p.speed > 1.9f) n += " 2X"; else if (p.speed < 0.9f) n += " HALF";
@@ -2404,6 +2479,7 @@ void arsDrawSound(ArsonistState &s, int track, uint32_t seed) {
   const int st = styleOf(s);
   Rng r(mix(seed, 555 + uint32_t(track)));
   t.seed = seed;
+  arsClearLfos(t);   // (a new sound starts without LFOS: they are the player's)
   const int g = genreOf(s);
   switch (t.engine) {
     case AeRhythm: t.rig = rigDraw(RrRhythm, st, mix(seed, 1)); t.doubled = !r.chance(0.1f); t.tightness = 0.55f + 0.4f * r.uni(); t.mute = 0.3f + 0.6f * r.uni(); break;

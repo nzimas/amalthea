@@ -25,6 +25,9 @@ public:
   void setLifeblood(FxAudio *);
   void setRecorder(StudioRecorder *);
   void tracks(float (*lanes)[512], int frames) override;
+  void sends(float *delay, float *reverb, int frames) override;
+  void hold(uint32_t mask) override;
+  void trim(const float *gain) override;
   int inputs() const override { return DrumaticRows; }
   struct Impl;
 private:

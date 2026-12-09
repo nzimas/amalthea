@@ -15,7 +15,8 @@ the controls.
 - **TRACK** (Y): the member up close. Guitars and bass: the fretboard, lit where the strings ring, over the
   pedalboard (six stompboxes), the amp head and the cabinet. DRUMS: the kit. OBRADOR, HIVE, ORCHESTRA: their panel,
   then (synths) six pedals. Below: the unit's knobs as dials, the chosen one's name and value large.
-- **TRACK SETTINGS** (B): ENGINE, PLAY MODE (OBRADOR and HIVE: LINEAR, or GRANULAR: GRANOLA's cloud of grains read
+- **TRACK SETTINGS** (B), in two tabs (SHIFT + F1 / F2, as in GRANOLA; UP / DOWN stay in the tab): **PLAY** and
+  **MIX** (LEVEL, PAN, WIDTH, DELAY SEND, REVERB SEND). PLAY: ENGINE, PLAY MODE (OBRADOR and HIVE: LINEAR, or GRANULAR: GRANOLA's cloud of grains read
   from the last seconds the engine played, with a **GRAINS** panel after its VOICE on the TRACK page: POSITION, SIZE,
   DENSITY, SPRAY, SHAPE, HARMONY, PITCH, DRY), TIGHT, DYNAMICS, MUTE (palm-mute depth), DOUBLE (two rhythm guitarists, L and R),
   LEVEL, PAN, WIDTH, DELAY SEND, REVERB SEND (to the master DELAY and REVERB; seeds leave both at 0).
@@ -51,11 +52,19 @@ the controls.
 | BAND: SHIFT + ENTER | the chosen member in or out of the part playing (or chosen on the SONG): its plate shows WAITING |
 | Y | TRACK, and back to the BAND |
 | B | TRACK SETTINGS |
-| A | SONG |
+| A | SONG (on the TRACK page: the LFOS) |
 | TRACK: SHIFT + LEFT / RIGHT | the unit (a pedal, the amp, the cabinet, the engine's panel) |
 | TRACK: UP / DOWN, LEFT / RIGHT | the knob, and turning it (SHIFT: coarse) |
 | TRACK: ENTER | a pedal on or off |
 | TRACK: SHIFT + B held | the unit drawn anew (its kind and knobs) |
+| TRACK: SHIFT + UP / DOWN | the member's part as the next or previous TYPE it can play (drums: the next feel in the SONG's TYPE order, at its own pace), whatever the song's part is |
+| TRACK: SHIFT + A held | the member's part as any TYPE it can play (as BAND's SHIFT + B held); a SHIFT + A tap still records |
+| TRACK: A | the member's **LFOS** (A again, BACK or CANCEL: the TRACK page) |
+| TRACK / LFOS: A held | the member's LFOS off and on, kept as they are (NO LFOS when it has none) |
+| LFOS: F1 / F2 | LFOS (four: SHAPE, RATE, PHASE) or MATRIX (each destination's depth per LFO) |
+| LFOS: UP / DOWN, LEFT / RIGHT | the row (above the first: the die) and its value (SHIFT: further); MATRIX: LEFT / RIGHT the LFO, ENTER edits the cell |
+| LFOS: ENTER on the die | LFOS and routes drawn anew |
+| LFOS: X held | the tab shown drawn anew (LFOS: the shapes and rates; MATRIX: the routes) |
 | BAND: SHIFT + B held | a new part of any kind for the member, in the part playing; the other members untouched. Drums can draw any feel at its own pace (0.5x, 2x or 4x the part's tempo: BLAST 2X over a slow intro) |
 | SONG: UP / DOWN | the part |
 | SONG: SHIFT + UP / DOWN | the part's TYPE: drawn anew in it, at the tempo proposed for the type |
@@ -75,6 +84,29 @@ the controls.
 
 Leaving ARSONIST and coming back, or restarting, always gives a new blank session (one INTRO in a random style,
 its band and a random key).
+
+## LFOS (build 163)
+
+Each member has four LFOs, as GRANOLA and DRUMATIC have them: a SHAPE (OFF, SINE, TRIANGLE, RAMP UP, RAMP DOWN,
+SQUARE, STEPS, DRIFT), a RATE that is a division of the part's tempo (12 divisions, 1/16 to 4 bars), a PHASE, and a matrix
+of depths (-100 .. +100 %) onto the member's own destinations. They live in the member, so sessions, snapshots and
+PARLIAMENT seats keep them. A new member has none; drawing a new sound (SHIFT + X) clears them; drawing a part or a
+pedal keeps them. Nothing draws LFOs except the die and X held on the LFOS page.
+
+**Never pitch.** No destination changes a note's pitch: no tune, detune, ratio, glide or the cloud's PITCH.
+
+| Member | Destinations |
+|--------|--------------|
+| guitars, bass | the pedals' tone knobs (never their level), the amp (GAIN, DRIVE, BASS, MIDDLE, TREBLE, PRESENCE), the cabinet (MIX, LOW CUT, HIGH CUT), PAN, WIDTH (doubled), DELAY SEND, REVERB SEND |
+| DRUMS, FM DRUMS, ORCHESTRA | ROOM (drums), PAN, DELAY SEND, REVERB SEND: the effects only, never the samples |
+| OBRADOR | CUTOFF, RESONANCE, MORPH, FILTER ENV, PW 1, PW 2, PWM, NOISE, DRIVE, its pedals, the sends |
+| HIVE | FEEDBACK, MOD A, MOD B, MOD DECAY, XY, WAVE, ANIMATE, NOISE, BLEND, CUTOFF, RESONANCE, FILTER ENV, DECAY, RELEASE, DRIVE, its pedals, the sends |
+| VAP | CUTOFF, SHAPE 1, SHAPE 2, PW 1, PW 2, MIX, NOISE, its pedals, the sends |
+| GRANULAR | the cloud: POSITION, SIZE, DENSITY, SPRAY, GRAIN SHAPE, HARMONY, DRY (never PITCH), WIDTH |
+
+The LFOs run from the beat, so they stay locked to the part's tempo. They are read once per audio callback
+(256 frames); the sends and PAN glide between callbacks. The TRACK page marks a member with LFOs with a small wave top
+right (dim while off), and a knob an LFO moves with a small wave over its dial.
 
 ## MODE: AUTOMATIC or MANUAL; CLOCK (build 156)
 
@@ -310,8 +342,9 @@ and the returns rung out for 30 s, the buses rest (no CPU).
 **After STOP** nothing hums on (build 150): a rig unit whose input has been below -100 dB for 30 ms is faded out,
 cleared and rests until a signal comes (the DS-1 model fell into an oscillation of its own after a signal, a
 whistle that the amps turned into static); a mono VAP lets go of every note it holds; and the synths (OBRADOR,
-HIVE, VAP) ring a second after STOP, then fade out over two. Guitars, drums and the DELAY and REVERB keep their
-natural tails.
+HIVE, VAP) release and ring three seconds after STOP, then fade out over four (build 164). STOP never cuts a sound:
+guitars and bass die away as strings let go (about a second), the orchestra lets go as a section (0.9 s), drums
+ring out, and the DELAY and REVERB keep their natural tails.
 
 ## Sources that may ship (licences checked on the source pages)
 

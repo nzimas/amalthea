@@ -91,7 +91,7 @@ void Editor::lifebloodAction(Action a){
    auto copy=n;bool dropped=false;
    for(int k=0;k<LifebloodMaxNodes;k++)if(s.angiogenesis.wither[k]>0){copy.node[k].active=false;dropped=true;for(int v=0;v<LifebloodVertices;v++)copy.link[v][2+k]=copy.link[2+k][v]=0;}
    if(dropped){uint32_t seed=s.seed;lifebloodRepair(copy,seed);}
-   s.snapshots[slot]=copy;s.stored[slot]=true;s.activeSnapshot=slot;revision++;
+   s.snapshots[slot]=copy;s.stored[slot]=true;++s.snapshotEdits;s.activeSnapshot=slot;revision++;
    if(lbPlugin())announce("SNAPSHOT "+std::to_string(slot+1)+" STORED",1400);
    else if(lbActiveSession>=0){lbSessionRequest=3;announce("SNAPSHOT "+std::to_string(slot+1)+" STORED",1400);}
    else announce("SNAPSHOT "+std::to_string(slot+1)+" STORED / SAVE A SESSION TO KEEP IT",2200);

@@ -53,6 +53,9 @@ public:
   // Audio thread (LIFEBLOOD): each track's stereo lane, its FX, level and pan applied (silent while muted).
   void tracks(float (*lanes)[512], int frames) override;
   int inputs() const override { return Tracks; }
+  void sends(float *delay, float *reverb, int frames) override;
+  void hold(uint32_t mask) override;
+  void trim(const float *gain) override;
   // STUDIO: every rendered block goes to the recorder (mix, and each track holding notes).
   void setRecorder(StudioRecorder *);
   // Bluetooth MIDI: incoming notes play the port's live track; each track's notes go out on

@@ -116,6 +116,25 @@ struct ArsRiff {
 enum ArsTransition : uint8_t { AxNone, AxFill, AxBreak, AxAlone, AxCrash, ArsTransitions };
 struct ArsSection { int8_t riff = -1; uint8_t repeats = 4, transition = AxFill; };
 
+// LFOS (build 163; A on the TRACK page): four LFOs a member, GRANOLA's shapes, their RATE a division of the tempo,
+// through a MOD MATRIX onto the member's EFFECTS (the mix's PAN, WIDTH and sends, the rig's amp, cabinet and pedals,
+// a drum kit's ROOM, the cloud of GRANULAR) and a synth's own sound -- never its pitch (no TUNE, DETUNE, GLIDE, FM
+// RATIOS, SYNC, KEY TRACKING, SPREAD or grain PITCH), never a sample, never LEVEL. Each engine shows only the
+// destinations it has. The destinations' ids are saved: append only.
+constexpr int ArsLfos = GranolaLfos;
+enum ArsLfoDest : int {
+  AlPan, AlWidth, AlDelay, AlReverb,                                                          // every engine
+  AlRoom,                                                                                     // DRUMS
+  AlAmpGain, AlAmpDrive, AlAmpBass, AlAmpMiddle, AlAmpTreble, AlAmpPresence, AlCabMix, AlLowCut, AlHighCut,   // guitars, bass
+  AlPedal1, AlPedal6 = AlPedal1 + RigPedals - 1,                                              // a pedal's movable knobs
+  AlHvFeedback, AlHvModA, AlHvModB, AlHvModDecay, AlHvXY, AlHvWave, AlHvAnimate, AlHvNoise, AlHvBlend,      // HIVE
+  AlHvCutoff, AlHvResonance, AlHvFilterEnv, AlHvDecay, AlHvRelease, AlHvDrive,
+  AlObCutoff, AlObResonance, AlObMorph, AlObFilterEnv, AlObPw1, AlObPw2, AlObPwm, AlObNoise, AlObDrive,     // OBRADOR
+  AlVpCutoff, AlVpShape1, AlVpShape2, AlVpPw1, AlVpPw2, AlVpMix, AlVpNoise,                    // VAP
+  AlGrPosition, AlGrSize, AlGrDensity, AlGrSpray, AlGrShape, AlGrHarmony, AlGrDry,            // GRANULAR (OBRADOR, HIVE)
+  ArsLfoDests };
+using ArsLfoMatrix = std::array<std::array<int8_t, ArsLfos>, ArsLfoDests>;   // [destination][LFO]: -100 .. 100
+
 // A track: its engine and the sound it makes in each (switching back and forth loses nothing), its mix, its rig.
 struct ArsTrack {
   int engine = AeRhythm;
@@ -138,6 +157,14 @@ struct ArsTrack {
   int style = -1;               // ANY (build 154): the style the member plays (-1: the session's)
   int clock = 4;                // CLOCK (build 155): its part's pace against the part's tempo, ArsClockOne = as written
   bool mute_ = false, solo = false, playing = true;
+  // LFOS (build 163): GRANOLA's LFOs (their `rate` unused: RATE is lfoDiv, holosSyncName's divisions of the tempo,
+  // locked to the bar), the matrix by destination id, and A held: all of it switched off, kept as it is.
+  std::array<GranolaLfo, ArsLfos> lfo{};
+  std::array<uint8_t, ArsLfos> lfoDiv{{2, 2, 2, 2}};
+  ArsLfoMatrix mod{};
+  bool lfoOff = false;
+  bool hasLfos() const;            // an LFO that runs and a route from it (switched on or not)
+  bool modulates(int dest) const;  // an LFO that runs reaches it (never while switched off)
 };
 // CLOCK: a member's division or multiple of the part's tempo: /4 /3 /2 2/3 x1 3/2 x2 x3 x4. Its part runs on its own
 // clock (a /2 part takes two passes of the riff, an x2 part plays twice in one), restarting with each new part.
@@ -226,6 +253,10 @@ struct ArsonistState {
   std::array<std::shared_ptr<const ArsonistState>, ArsonistSnapshots> snap{};
   int snapSlot = 0, activeSnap = -1;
   int mixerField = 0;bool mixerEdit = false;
+  // The LFO page (A on the TRACK page), as DRUMATIC's: the tab (LFOS, MATRIX), the row (-1: the die; LFOS: an LFO's
+  // SHAPE, RATE, PHASE; MATRIX: the member's destinations, in arsLfoDests' order), the LFO column, a cell edited.
+  int lfoTab = 0, lfoRow = 0, lfoColumn = 0;bool lfoEdit = false;
+  std::array<std::array<float, ArsLfos>, ArsonistTracks> lfoNow{};   // (the audio's report: each LFO's value, -1 .. 1)
   int settingsTab = 0, settingsField = 0;   // SESSION SETTINGS' tab (ArsSettingsTab) and row
   int sessionSlot = 0, activeSession = -1, sessionRequest = 0;   // the main loop does the file work (1 load, 2 save)
   bool sessionNew = false;         // SESSIONS: the cursor is on + (ENTER: a blank slate)
@@ -245,6 +276,17 @@ std::string arsKnobText(const ArsTrack &, int unit, int knob);
 float arsKnobBar(const ArsTrack &, int unit, int knob);          // 0 .. 1 (-1: a choice, no bar)
 void arsKnobStep(ArsTrack &, int unit, int knob, int d, bool coarse);
 void arsUnitDraw(ArsonistState &, int track, int unit, uint32_t seed);   // SHIFT + B held: the unit drawn anew
+// LFOS: the destinations a member's engine (and its rig, its PLAY MODE) has, in the page's order; a destination's
+// name (a pedal's row is named by its pedal); the die (two to four LFOs, two to six routes onto the member's own
+// destinations), each tab alone (X held), cleared.
+int arsLfoDests(const ArsTrack &, std::array<int, ArsLfoDests> &dests);
+bool arsLfoDestValid(const ArsTrack &, int dest);
+std::string arsLfoDestName(const ArsTrack &, int dest);
+uint8_t arsPedalMovable(int kind);   // the pedal's knobs an LFO moves (a bit each): never LEVEL, VOLUME, OUTPUT, RATE, THRESHOLD, RELEASE
+void arsRandomizeLfos(ArsTrack &, uint32_t &seed);
+void arsRandomizeLfoShapes(ArsTrack &, uint32_t &seed);
+void arsRandomizeLfoRoutes(ArsTrack &, uint32_t &seed);
+void arsClearLfos(ArsTrack &);
 // TRACK SETTINGS (B): ENGINE, the performer, the mix.
 // The GRAINS panel: POSITION (how far back, 0 now .. 4 s), SIZE, DENSITY, SPRAY, SHAPE, HARMONY, PITCH (GRANOLA's
 // curves), DRY (the engine heard as well).
@@ -255,6 +297,11 @@ const char *arsSettingName(int);
 std::string arsSettingText(const ArsTrack &, int);
 float arsSettingBar(const ArsTrack &, int);
 bool arsSettingShown(const ArsTrack &, int);   // (MUTE and DOUBLE are the guitars')
+// TRACK SETTINGS in tabs (SHIFT + F1 / F2), as GRANOLA's: PLAY (how it plays) and MIX (where it sits)
+enum ArsTrackTab : int { AttPlay, AttMix, ArsTrackTabs };
+inline int arsSettingTab(int setting) { return setting >= AsLevel ? AttMix : AttPlay; }
+const char *arsTrackTabName(int tab);
+int arsSettingRows(const ArsTrack &, int tab, int *rows);   // the tab's rows shown for this member (at most ArsSettings)
 void arsSettingStep(ArsTrack &, int, int d, bool coarse);
 // SESSION SETTINGS, in tabs: STYLE (GENRE, STYLE), KEY (ROOT, SCALE), SONG (TUNING, TEMPO: every riff's, SONG END),
 // MIX (MASTER, REVERB, DELAY), CREDITS.

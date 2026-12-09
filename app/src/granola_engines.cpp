@@ -18,6 +18,7 @@
 extern "C" {
 #include "eng.h"
 extern const eng_t ENG_FIBER, ENG_ANIMA, ENG_RUSSOLO, ENG_OBRADOR;
+void amalthea_obrador_modulate(void *ck, const void *base, const float *off);
 int amalthea_obrador_family_index(uint32_t);
 const char *amalthea_obrador_family_name(int);
 void amalthea_patch(int, uint32_t, int32_t *);
@@ -114,6 +115,8 @@ extern "C" int granola_engine_family_octave(int engine, int recipe) { return fam
 struct granola_engine {
   const eng_t *e = nullptr;
   std::unique_ptr<Aligned> cooked;
+  std::unique_ptr<Aligned> base;   // OBRADOR: the patch as cooked, for granola_engine_modulate_obrador
+  float off[GranolaObradorDests] = {};
   bool native = false;
   struct Voice { std::unique_ptr<Aligned> data; bool active = false, held = false; int32_t end = 0; int age = 0; };
   std::vector<Voice> voices;
@@ -143,6 +146,7 @@ extern "C" granola_engine *granola_engine_new(int engine, int recipe, uint32_t s
     amalthea_patch(which, s, parameters);
     e->cook(g->cooked->p, parameters);
   }
+  if (engine == GranolaEngineObrador) { g->base = std::make_unique<Aligned>(ENG_CK_MAX); std::memcpy(g->base->p, g->cooked->p, ENG_CK_MAX); }
   g->native = engine == GranolaEngineAnima || engine == GranolaEngineRussolo;
   constexpr int Voices = 8;
   g->voices.resize(g->native ? 1 : Voices);
@@ -153,6 +157,11 @@ extern "C" granola_engine *granola_engine_new(int engine, int recipe, uint32_t s
   return g;
 }
 extern "C" void granola_engine_free(granola_engine *g) { delete g; }
+extern "C" void granola_engine_modulate_obrador(granola_engine *g, const float *off) {
+  if (!g->base || std::equal(off, off + GranolaObradorDests, g->off)) return;
+  std::copy(off, off + GranolaObradorDests, g->off);
+  amalthea_obrador_modulate(g->cooked->p, g->base->p, off);
+}
 extern "C" int32_t granola_engine_clock(const granola_engine *g) { return g->clock; }
 extern "C" int granola_engine_note(granola_engine *g, int32_t start, int32_t length, int note, int velocity) {
   if (g->queue.size() >= g->capacity) return 0;

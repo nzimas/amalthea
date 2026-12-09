@@ -15,6 +15,10 @@ int32_t arsVapClock(const ArsVap *);
 bool arsVapNote(ArsVap *, int32_t start, int32_t length, int note, int velocity);
 void arsVapRelease(ArsVap *);   // every note let go (STOP)
 void arsVapBlock(ArsVap *, float *stereo);
+// LFOS (build 163): its tone moved, each offset -1 .. 1 of the travel (0.5 a full route): CUTOFF (exponential, 4
+// octaves a full route), SHAPE 1, SHAPE 2, PW 1, PW 2, MIX, NOISE -- never its pitch. Never allocates.
+constexpr int ArsVapDests = 7;
+void arsVapModulate(ArsVap *, const float *offset);
 
 // The FM kit: seven sounds (kick, snare, closed and open hat, cymbal, tom, rim), drawn from a seed.
 struct ArsFmKit;

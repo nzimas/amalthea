@@ -3,6 +3,7 @@
 // stripes. Big type, no instructions.
 #include "core.hpp"
 #include "drumatic.hpp"
+#include "parliament.hpp"
 #include "ui.hpp"
 #include <algorithm>
 #include <cmath>
@@ -64,18 +65,21 @@ void drawDrumaticUI(Canvas &c, const Editor &e) {
 
   // ---- the rows: a plate each, its number big, its steps, a lamp that flashes on each hit; the cables above
   auto rows = [&](float y, bool cables) {
-    constexpr float w = 118, gap = 4;
-    auto left = [&](int k) { return 24 + k * (w + gap); };
+    const bool seat = e.hostSeat() >= 0;   // a PARLIAMENT seat: its row alone, the width of the screen, no numbers
+    const float w = seat ? 976 : 118, gap = 4;
+    auto left = [&](int k) { return seat ? 24.f : 24 + k * (w + gap); };
     for (int k = 0; k < g.rows; ++k) {
+      if (seat && k != sel) continue;
       const auto &rw = g.row[size_t(k)];
       const auto &v = g.view[size_t(k)];
       const float x = left(k);
-      const bool on = k == sel && !g.plus, heard = g.audible(k);
+      const bool on = !seat && k == sel && !g.plus, heard = g.audible(k);
       box(x, y, w, 118, on ? accent : panel);
       box(x, y, w, 4, on ? hazard : line);
       // screws
       for (int s = 0; s < 2; ++s) disc(c, X(s ? x + w - 9 : x + 9), X(y + 12), X(3), on ? ink : 0x5a6068);
-      centre(x + 18, y + 6, w - 36, std::to_string(k + 1), 44, on ? ink : heard ? bright : dim);
+      if (seat) centre(x + 48, y + 6, w - 96, parliamentSeatName(e, e.hostSeat()), 40, heard ? bright : dim);
+      else centre(x + 18, y + 6, w - 36, std::to_string(k + 1), 44, on ? ink : heard ? bright : dim);
       // the hit lamp
       const float hit = std::clamp(g.hit[size_t(k)], 0.f, 1.f);
       disc(c, X(x + w - 18), X(y + 34), X(8), on ? (hit > .05f ? 0xffffff : 0x5a2a10) : (hit > .05f ? accent : 0x3a2014));
@@ -130,6 +134,7 @@ void drawDrumaticUI(Canvas &c, const Editor &e) {
       }
     }
     // the + at the far end of the top line: one row more (while there are fewer than eight)
+    if (seat) return;   // (no + and no cables to rows of other seats)
     if (g.rows < DrumaticRows) {
       const float x = left(DrumaticRows - 1);
       const bool on = g.plus;
@@ -666,8 +671,10 @@ void drawDrumaticUI(Canvas &c, const Editor &e) {
   }
   // ================= the LFO page: LFOS and MATRIX (F1 / F2), the die top right
   if (e.page == Page::DrumaticLfo) {
-    box(24, 14, 120, 78, accent);
-    centre(24, 22, 120, std::to_string(sel + 1), 48, ink);
+    if (e.hostSeat() < 0) {   // (a PARLIAMENT seat: no track number)
+      box(24, 14, 120, 78, accent);
+      centre(24, 22, 120, std::to_string(sel + 1), 48, ink);
+    }
     for (int k = 0; k < 2; ++k) {
       const bool on = k == g.lfoTab;
       box(156 + k * 300, 14, 288, 78, on ? chosen : panel);

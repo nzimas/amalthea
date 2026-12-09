@@ -70,6 +70,7 @@ struct Patch {
   bool gate = false, freeze = false;uint32_t gateSeed = 1, freezeSeed = 1;          // Y, B held
   int root = 0, scale = 2;float bpm = 132, swing = 0;
   GranolaFx fx;
+  bool hold = false;   // PARLIAMENT: the clock runs with no row playing
 };
 struct Report {
   std::array<HolosView, DrumaticRows> view{};
@@ -107,6 +108,10 @@ struct DrumaticAudio::Impl {
   // Audio side.
   Patch patch;
   double frame = 0;bool running = false;   // the transport: frames since the first row started
+  // PARLIAMENT (hold()): the rows held (set playing, waiting for their bar); each row's PLAY as submitted; and, hosted,
+  // the frame each row started at: a row counts its steps from its own start, so it begins at its first step.
+  std::array<float, DrumaticRows> hostGain = [] { std::array<float, DrumaticRows> a;a.fill(1.f);return a; }();
+  bool hosted = false;uint32_t hostHeld = 0;std::array<bool, DrumaticRows> asked{}, wasOn{};std::array<double, DrumaticRows> rowStart{};
   double seqFrame = 0;bool seqRewind = false;   // the transport the sequencers hear (a STUTTER's or REPEAT's)
   std::array<HolosRowSignal, DrumaticRows> sig{}, sigNext{};
   struct RowDsp {
@@ -228,7 +233,7 @@ struct DrumaticAudio::Impl {
 
   void adopt() {
     if (!pendingMutex.try_lock()) return;
-    if (fresh) { patch = pending; fresh = false; adopted.store(submitted, std::memory_order_release); }
+    if (fresh) { patch = pending; fresh = false; adopted.store(submitted, std::memory_order_release); for (int k = 0; k < DrumaticRows; ++k) asked[size_t(k)] = patch.row[size_t(k)].playing; }
     if (patch.wobble && patch.wobbleSeed != perf.wobbleSeed) {   // a new press: a new draw (on the rows playing)
       uint32_t playing = 0;for (int k = 0; k < DrumaticRows; ++k) if (patch.row[size_t(k)].playing) playing |= 1u << k;
       perf.wobbleSeed = patch.wobbleSeed; drumaticDrawWobble(patch.wobbleSeed, playing, perf.wobble);
@@ -317,7 +322,7 @@ struct DrumaticAudio::Impl {
       for (int m = 0; m < HolosMacros; ++m) ctx.macro[size_t(m)] = macroNow(m);
       ctx.running = p.playing; ctx.trim = p.trim;
       // CLOCK: its steps at a multiple of the tempo, from the same start (so 2X still lands on every beat)
-      ctx.frame = seqFrame; ctx.bpm = patch.bpm * p.clock * perf.bpmFactor; ctx.swing = p.swing >= 0 ? p.swing : patch.swing; ctx.direction = p.direction;
+      ctx.frame = seqFrame - rowStart[size_t(k)]; ctx.bpm = patch.bpm * p.clock * perf.bpmFactor; ctx.swing = p.swing >= 0 ? p.swing : patch.swing; ctx.direction = p.direction;
       ctx.rewind = seqRewind; ctx.hush = perf.gateOn && (perf.muted >> k & 1);
       if (tw.source >= 0 && tw.source != k && patch.row[size_t(tw.source)].hol.unit[HuSeq].kind == HkPattern) ctx.seqFrom = &patch.row[size_t(tw.source)].hol.unit[HuSeq];
       ctx.rows = sig.data(); ctx.self = k;
@@ -338,7 +343,7 @@ struct DrumaticAudio::Impl {
     };
     auto bdsm = [&](float *buf) {
       BdsmCtx ctx;
-      ctx.frame = seqFrame; ctx.bpm = patch.bpm * perf.bpmFactor; ctx.swing = p.swing >= 0 ? p.swing : patch.swing; ctx.direction = p.direction;
+      ctx.frame = seqFrame - rowStart[size_t(k)]; ctx.bpm = patch.bpm * perf.bpmFactor; ctx.swing = p.swing >= 0 ? p.swing : patch.swing; ctx.direction = p.direction;
       ctx.running = p.playing; ctx.trigger = p.bdTrigger; ctx.transpose = p.tune + perfTranspose; ctx.rewind = seqRewind;
       ctx.hush = perf.gateOn && (perf.muted >> k & 1);
       ctx.complexity = p.feel.complexity / 1000.f; ctx.ratchet = p.feel.ratchets ? p.feel.ratchet / 1000.f : 0.f;
@@ -355,7 +360,7 @@ struct DrumaticAudio::Impl {
     };
     auto gleetch = [&](float *buf) {
       GleetchCtx ctx;
-      ctx.frame = seqFrame; ctx.bpm = patch.bpm * perf.bpmFactor; ctx.swing = p.swing >= 0 ? p.swing : patch.swing; ctx.direction = p.direction;
+      ctx.frame = seqFrame - rowStart[size_t(k)]; ctx.bpm = patch.bpm * perf.bpmFactor; ctx.swing = p.swing >= 0 ? p.swing : patch.swing; ctx.direction = p.direction;
       ctx.running = p.playing; ctx.trigger = p.bdTrigger; ctx.transpose = p.tune + perfTranspose; ctx.rewind = seqRewind;
       ctx.hush = perf.gateOn && (perf.muted >> k & 1);
       ctx.complexity = p.feel.complexity / 1000.f; ctx.noRatchets = !p.feel.ratchets;
@@ -373,7 +378,7 @@ struct DrumaticAudio::Impl {
     auto neural = [&](float *buf, bool sends) {
       if (!p.ne.seed) return false;
       NeuralCtx ctx;
-      ctx.frame = seqFrame; ctx.bpm = patch.bpm * perf.bpmFactor; ctx.clock = p.clock; ctx.swing = p.swing >= 0 ? p.swing : patch.swing;
+      ctx.frame = seqFrame - rowStart[size_t(k)]; ctx.bpm = patch.bpm * perf.bpmFactor; ctx.clock = p.clock; ctx.swing = p.swing >= 0 ? p.swing : patch.swing;
       ctx.running = p.playing; ctx.trigger = p.bdTrigger; ctx.triggerNeuron = p.neTrigger; ctx.transpose = p.tune + perfTranspose;
       ctx.root = patch.root; ctx.scale = patch.scale; ctx.rewind = seqRewind;
       ctx.hush = perf.gateOn && (perf.muted >> k & 1);
@@ -392,7 +397,7 @@ struct DrumaticAudio::Impl {
     auto byteme = [&](float *buf, bool sends) {
       if (!p.bt.seed) return false;
       ByteCtx ctx;
-      ctx.frame = seqFrame; ctx.bpm = patch.bpm * perf.bpmFactor; ctx.clock = p.clock; ctx.swing = p.swing >= 0 ? p.swing : patch.swing;
+      ctx.frame = seqFrame - rowStart[size_t(k)]; ctx.bpm = patch.bpm * perf.bpmFactor; ctx.clock = p.clock; ctx.swing = p.swing >= 0 ? p.swing : patch.swing;
       ctx.direction = p.direction; ctx.running = p.playing; ctx.trigger = p.bdTrigger; ctx.triggerPad = p.btPad;
       ctx.transpose = p.tune + perfTranspose; ctx.rewind = seqRewind; ctx.hush = perf.gateOn && (perf.muted >> k & 1);
       ctx.density = p.feel.density / 1000.f; ctx.complexity = p.feel.complexity / 1000.f;
@@ -444,7 +449,7 @@ struct DrumaticAudio::Impl {
     tr.filter.set(filterNow, granolaCutoffHz(cutoffNow), resonanceNow);
     tr.filter.process(out, n);
     float level = p.level / .75f; level *= level;
-    level *= tw.level * wobLevel;
+    level *= tw.level * wobLevel * hostGain[size_t(k)];
     if (!p.audible) level = 0;
     const float l0 = tr.level, p0 = tr.panNow, p1 = panNow;
     float peak = 0;
@@ -583,9 +588,15 @@ struct DrumaticAudio::Impl {
     adopt();
     for (int at = 0, n = 0; at < frames; at += n) {
       n = std::min(256, frames - at);
-      bool any = false;for (const auto &p : patch.row) any |= p.playing;
+      if (hosted) for (int k = 0; k < DrumaticRows; ++k) patch.row[size_t(k)].playing = asked[size_t(k)] && !(hostHeld >> k & 1);
+      bool any = patch.hold;for (const auto &p : patch.row) any |= p.playing;
       if (any && !running) { running = true; frame = 0; perf.piece = LLONG_MIN; }
       if (!any && running) { running = false; frame = 0; }
+      for (int k = 0; k < DrumaticRows; ++k) {
+        const bool on = patch.row[size_t(k)].playing;
+        if (on && !wasOn[size_t(k)]) rowStart[size_t(k)] = hosted ? frame : 0;
+        wasOn[size_t(k)] = on;
+      }
       perfStep(n);
       // the rows that listen to none first, then the rest (they hear this block's of the first)
       int first[DrumaticRows], firstN = 0, then[DrumaticRows], thenN = 0;
@@ -667,6 +678,12 @@ void DrumaticAudio::setRecorder(StudioRecorder *rec) { impl->recorder.store(rec,
 void DrumaticAudio::setLifeblood(FxAudio *net) { impl->network.store(net, std::memory_order_release); }
 void DrumaticAudio::tracks(float (*lanes)[512], int frames) { FlushDenormals ftz; impl->lanes(lanes, frames); impl->keepStems(lanes, frames); }
 
+void DrumaticAudio::hold(uint32_t mask) { impl->hosted = true;impl->hostHeld = mask; }
+void DrumaticAudio::trim(const float *gain) { for (int k = 0; k < DrumaticRows; ++k) impl->hostGain[size_t(k)] = gain[k]; }
+void DrumaticAudio::sends(float *delay, float *reverb, int frames) {
+  for (int i = 0; i < std::min(frames, 256) * 2; ++i) { delay[i] += impl->delayBus[i]; reverb[i] += impl->reverbBus[i]; }
+}
+
 void DrumaticAudio::submit(const DrumaticState &st, const std::array<std::shared_ptr<HolosRack>, DrumaticRows> &racks) {
   auto &m = *impl;
   const auto now = std::chrono::steady_clock::now();
@@ -695,7 +712,7 @@ void DrumaticAudio::submit(const DrumaticState &st, const std::array<std::shared
   }
   p.shuffle = st.perf && st.pad[DpX]; p.wobble = st.perf && st.pad[DpA]; p.shuffleSeed = st.shuffleSeed; p.wobbleSeed = st.wobbleSeed;
   p.gate = st.perf && st.pad[DpY]; p.freeze = st.perf && st.pad[DpB]; p.gateSeed = st.gateSeed; p.freezeSeed = st.freezeSeed;
-  p.root = st.root; p.scale = st.scale; p.bpm = float(st.tempo); p.swing = st.swing / 100.f; p.fx = st.fx;
+  p.root = st.root; p.scale = st.scale; p.bpm = float(st.tempo); p.swing = st.swing / 100.f; p.fx = st.fx; p.hold = st.hostRun;
   { std::lock_guard<std::mutex> lock(m.pendingMutex); m.pending = p; m.fresh = true; }
   const auto adopted = m.adopted.load(std::memory_order_acquire);
   while (!m.retired.empty() && m.retired.front().serial <= adopted && now - m.retired.front().at > std::chrono::seconds(1)) m.retired.pop_front();
@@ -719,6 +736,7 @@ void DrumaticAudio::report(DrumaticState &st) {
 }
 
 void DrumaticAudio::render(float *out, int frames) {
+  impl->hosted = false;impl->hostHeld = 0;impl->hostGain.fill(1.f);
   FlushDenormals ftz;
   auto &m = *impl;
   float lanes[DrumaticRows][512];

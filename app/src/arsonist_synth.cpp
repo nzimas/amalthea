@@ -14,6 +14,9 @@
 extern "C" {
 #include "eng.h"
 extern const eng_t ENG_VAP, ENG_FMDRUM;
+int amalthea_vap_bases(void);
+void amalthea_vap_copy_bases(const void *ck, int32_t *out);
+void amalthea_vap_modulate(void *ck, const int32_t *base, const float *off);
 const char *amalthea_bigorna_drum_family(uint32_t seed);
 }
 namespace amalthea {
@@ -105,6 +108,10 @@ struct ArsVap {
   int32_t clock = 0;
   struct Event { int32_t at; int note, velocity; bool on; };
   std::vector<Event> queue;   // sorted by time (offs before ons at the same frame)
+  // LFOS (build 163): the cooked base values, and the offsets on them now
+  int32_t base[32] = {};
+  float off[ArsVapDests] = {};
+  bool bases = false;
 };
 
 ArsVap *arsVapNew(int k, uint32_t seed) {
@@ -121,6 +128,7 @@ ArsVap *arsVapNew(int k, uint32_t seed) {
   val[FD] = int32_t(double(val[FD]) * (0.8 + 0.4 * rnd()));
   for (int i = 0; i < ENG_VAP.npar; ++i) val[i] = std::clamp(val[i], ENG_VAP.par[i].lo, ENG_VAP.par[i].hi);
   ENG_VAP.cook(v->ck.p, val);
+  if (amalthea_vap_bases() <= int(sizeof v->base / sizeof *v->base)) { amalthea_vap_copy_bases(v->ck.p, v->base); v->bases = true; }
   v->poly = r.poly;
   v->voices.resize(r.poly ? 4 : 1);
   for (auto &x : v->voices) { x.data = std::make_unique<Mem>(ENG_VAP.v_size); ENG_VAP.reset(x.data->p); }
@@ -128,6 +136,11 @@ ArsVap *arsVapNew(int k, uint32_t seed) {
   return v;
 }
 void arsVapFree(ArsVap *v) { delete v; }
+void arsVapModulate(ArsVap *v, const float *off) {
+  if (!v->bases || std::equal(off, off + ArsVapDests, v->off)) return;
+  std::copy(off, off + ArsVapDests, v->off);
+  amalthea_vap_modulate(v->ck.p, v->base, off);
+}
 int32_t arsVapClock(const ArsVap *v) { return v->clock; }
 bool arsVapNote(ArsVap *v, int32_t start, int32_t length, int note, int velocity) {
   if (v->queue.size() + 2 > v->queue.capacity()) return false;   // (never grows on the audio thread)

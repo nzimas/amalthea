@@ -442,7 +442,7 @@ void take(DrumaticSnapshot &n, const DrumaticState &g, const LifebloodSession *n
 void drumaticStoreSnapshot(DrumaticState &g, int slot, const LifebloodSession *network) {
   if (slot < 0 || slot >= DrumaticSnapshots) return;
   take(g.snapshots[size_t(slot)], g, network);
-  g.stored[size_t(slot)] = true;
+  g.stored[size_t(slot)] = true;++g.snapshotEdits;
 }
 void drumaticRecallSnapshot(DrumaticState &g, int slot, LifebloodSession *network) {
   if (slot < 0 || slot >= DrumaticSnapshots || !g.stored[size_t(slot)]) return;
@@ -462,6 +462,44 @@ void drumaticRecallSnapshot(DrumaticState &g, int slot, LifebloodSession *networ
   g.tempo = n.tempo; g.swing = n.swing; g.root = n.root; g.scale = n.scale; g.fx = n.fx; g.lifeblood = n.lifeblood;
   if (network && n.network) lifebloodApply(*network, *n.network);
   g.activeSnapshot = slot;
+  ++g.revision;
+}
+
+namespace {
+struct DrumaticUndo {
+  std::array<DrumaticRow, DrumaticRows> row{};
+  int rows = 1, tempo = 132, swing = 0, root = 0, scale = 2;
+  GranolaFx fx;
+  bool lifeblood = false, kit = false;
+  std::shared_ptr<const std::array<DrumaticSnapshot, DrumaticSnapshots>> bank;
+  std::array<bool, DrumaticSnapshots> stored{};
+  int activeSnapshot = -1;uint32_t edits = 0;
+};
+} // namespace
+std::shared_ptr<const void> drumaticUndoTake(const DrumaticState &g, const std::shared_ptr<const void> &previous) {
+  auto u = std::make_shared<DrumaticUndo>();
+  u->row = g.row;u->rows = g.rows;u->tempo = g.tempo;u->swing = g.swing;u->root = g.root;u->scale = g.scale;u->fx = g.fx;
+  u->lifeblood = g.lifeblood;u->kit = g.kit;
+  const auto *was = static_cast<const DrumaticUndo *>(previous.get());
+  u->bank = was && was->edits == g.snapshotEdits && was->stored == g.stored ? was->bank : std::make_shared<const std::array<DrumaticSnapshot, DrumaticSnapshots>>(g.snapshots);
+  u->stored = g.stored;u->activeSnapshot = g.activeSnapshot;u->edits = g.snapshotEdits;
+  return u;
+}
+void drumaticUndoPut(DrumaticState &g, const void *taken, bool play) {
+  const auto &u = *static_cast<const DrumaticUndo *>(taken);
+  for (int k = 0; k < DrumaticRows; ++k) {   // (as a snapshot is recalled: PLAY and what the audio counts stay)
+    auto &r = g.row[size_t(k)];const auto &s = u.row[size_t(k)];
+    const bool playing = r.playing;const uint32_t trim = r.trim, trigger = r.bdTrigger, restore = r.seqRestore;const uint64_t build = r.build;
+    const bool same = holosSameStructure(s.hol, r.hol);
+    const auto hist = r.bt.hist;const int histN = r.bt.histN, histAt = r.bt.histAt;
+    r = s;
+    r.bt.hist = hist; r.bt.histN = histN; r.bt.histAt = histAt;
+    r.playing = (play ? s.playing : playing) && k < u.rows; r.trim = trim + 1; r.build = build + (same ? 0 : 1); r.bdTrigger = trigger; r.seqRestore = restore;
+  }
+  g.rows = std::clamp(u.rows, 1, DrumaticRows); g.plus = false;
+  if (g.selected >= g.rows) g.selected = g.rows - 1;
+  g.tempo = u.tempo; g.swing = u.swing; g.root = u.root; g.scale = u.scale; g.fx = u.fx; g.lifeblood = u.lifeblood; g.kit = u.kit;
+  g.snapshots = *u.bank;g.stored = u.stored;g.activeSnapshot = u.activeSnapshot;g.snapshotEdits = u.edits;
   ++g.revision;
 }
 } // namespace amalthea

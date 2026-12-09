@@ -45,6 +45,9 @@ int granola_hybrid_note(granola_hybrid *, int32_t start, int32_t length, int not
 void granola_hybrid_release(granola_hybrid *);
 int granola_hybrid_active(const granola_hybrid *);
 void granola_hybrid_block(granola_hybrid *, float *out);
+// ARSONIST's LFOS: each value it was made with moved by offset[p] (GranolaSynthParams of them, in the value's own
+// units, 0: as made), applied to the voices sounding too. Cheap when nothing changed; never allocates.
+void granola_hybrid_modulate(granola_hybrid *, const int16_t *offset);
 // The other engine: Amalthea's RINGS (src/mi_rings.cpp, Mutable Instruments Rings), its families the
 // recipes. One Rings plays the line, as a tracker track plays it: each note strums it (its own polyphony
 // decides how many strings ring on), the bowed families bowed for as long as the note lasts. Renders into
@@ -78,6 +81,11 @@ void granola_engine_free(granola_engine *);
 int32_t granola_engine_clock(const granola_engine *);
 int granola_engine_note(granola_engine *, int32_t start, int32_t length, int note, int velocity);
 void granola_engine_release(granola_engine *);
+// ARSONIST's LFOS on an OBRADOR (made with GranolaEngineObrador; otherwise nothing happens): its tone moved from the
+// patch as cooked, each offset -1 .. 1 of the travel (0.5 a full route): CUTOFF, RESONANCE, MORPH, FILTER ENV,
+// PW 1, PW 2, PWM, NOISE, DRIVE -- never its pitch. The voices sounding follow; never allocates.
+enum { GranolaObradorDests = 9 };
+void granola_engine_modulate_obrador(granola_engine *, const float *offset);
 int granola_engine_active(const granola_engine *);
 void granola_engine_block(granola_engine *, float *stereo);
 #ifdef __cplusplus

@@ -452,6 +452,7 @@ struct GranolaState {
   std::array<GranolaSnapshot, GranolaSnapshots> snapshots{};
   std::array<bool, GranolaSnapshots> stored{};
   int snapshotSlot = 0, activeSnapshot = -1;
+  uint32_t snapshotEdits = 0;   // a snapshot stored (the undo history shares an unchanged bank)
   // PERFORMANCE (B held): the machine as it was when PERF began. Anything may change meanwhile; B held
   // again returns to it (the transport and the SNAPSHOTS bank excepted). Never saved: a session saved
   // during PERF is saved as it was before.
@@ -468,6 +469,7 @@ struct GranolaState {
   bool pickFolder = true;     // the picker shows the folders (a group's), not a folder's samples
   std::string problem;        // why there is nothing to pick ("NO SD CARD")
   bool lifeblood = false;     // Y was pressed: the tracks play through the LIFEBLOOD network
+  int hostTempo = 0;          // PARLIAMENT (build 159): the session's tempo, which the SYNTH tracks' players follow (0: their recipe's)
   GranolaOutboxRoutes outbox = granolaOutboxDefault();   // OUTBOX 8 routing (saved with the session)
   bool outboxPresent = false;  // an OUTBOX 8 is streaming (the main loop sets it)
   std::string outboxStatus;    // "OS 1.00E" or what its profile does to the outputs
@@ -536,6 +538,10 @@ struct GranolaState {
 // the samples that differ and the SYNTH renders the change needs.
 void granolaStoreSnapshot(GranolaState &, int slot, const LifebloodSession *network);
 void granolaRecallSnapshot(GranolaState &, int slot, LifebloodSession *network);
+// UNDO (undo.cpp): the machine as a snapshot holds it (LIFEBLOOD's network is LIFEBLOOD's own), with the SNAPSHOTS bank
+// (shared with `previous` while no snapshot was stored); put back as a snapshot is recalled, PLAY left as it is.
+std::shared_ptr<const void> granolaUndoTake(const GranolaState &, const std::shared_ptr<const void> &previous);
+void granolaUndoPut(GranolaState &, const void *taken, bool play);   // play: PLAY back too (a snapshot recall undone)
 void granolaPerfStart(GranolaState &, const LifebloodSession *network);   // PERF on: the machine kept
 void granolaPerfEnd(GranolaState &, LifebloodSession *network);           // PERF off: back as it was kept
 void granolaPerfDrop(GranolaState &);                                     // PERF off, nothing restored (a session loaded)

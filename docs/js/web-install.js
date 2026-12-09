@@ -158,13 +158,16 @@ async function choosePackage(file) {
 
 /* ---------- the appliances chosen, and ARSONIST's sounds ---------- */
 const SOUNDS_TAG = "arsonist-sounds-1";
-const APPS = ["tracker", "fx-rack", "lifeblood", "recorder", "harvester", "granola", "drumatic", "arsonist"];
+const APPS = ["tracker", "fx-rack", "lifeblood", "recorder", "harvester", "granola", "drumatic", "arsonist", "parliament"];
+/* What the Brick reads: the appliances chosen, one a line. PARLIAMENT came after build 158, whose files never named it
+   (so a file without it still shows it): left out, it is written as "!parliament". */
+function appliancesText() { const c = chosen();return c.concat(c.includes("parliament") ? [] : ["!parliament"]).join("\n") + "\n"; }
 let sounds = null;     // { file, entries: Map(name -> { start, size }), sums, stamp, total }
 function chosen() { return [...document.querySelectorAll("#in-apps input")].filter((i) => i.checked).map((i) => i.value); }
 function wantsArsonist() { return chosen().includes("arsonist"); }
 function showChoice() {
   $("in-sounds").hidden = !wantsArsonist();
-  try { localStorage.setItem("amalthea-apps", JSON.stringify(chosen())); } catch { /* private mode */ }
+  try { localStorage.setItem("amalthea-apps", JSON.stringify({ apps: chosen(), known: APPS })); } catch { /* private mode */ }
   ready();
 }
 
@@ -508,7 +511,7 @@ async function backupSessions() {
   const d = new Date(), p = (n) => String(n).padStart(2, "0");
   const name = `sessions-${serial}-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
   const dest = await top.getDirectoryHandle(name, { create: true });
-  const items = ["session-slots", "fx-session-slots", "lifeblood-session-slots", "studio-session-slots", "granola-session-slots", "drumatic-session-slots", "arsonist-session-slots", "session.amalthea", "device-settings.amalthea", "bluetooth.amalthea", "appliances.amalthea"];
+  const items = ["session-slots", "fx-session-slots", "lifeblood-session-slots", "studio-session-slots", "granola-session-slots", "drumatic-session-slots", "arsonist-session-slots", "parliament-session-slots", "session.amalthea", "device-settings.amalthea", "bluetooth.amalthea", "appliances.amalthea"];
   await withSync(async (sync) => {
     for (const [k, f] of items.entries()) {
       progress(`Saving your sessions to this computer`, k, items.length);
@@ -546,7 +549,7 @@ function soundsPhase() { return copySounds ? ["ARSONIST's sounds"] : []; }
 
 async function writeChoice() {
   await shell(`mkdir -p ${DEV_SESSIONS}`);
-  await withSync((sync) => push(sync, "appliances.amalthea", new Blob([chosen().join("\n") + "\n"]), `${DEV_SESSIONS}/appliances.amalthea`));
+  await withSync((sync) => push(sync, "appliances.amalthea", new Blob([appliancesText()]), `${DEV_SESSIONS}/appliances.amalthea`));
 }
 
 async function sendSounds() {
@@ -765,8 +768,10 @@ function init() {
   if (SIM) { $("in-sim").hidden = false; $("in-sim").textContent = `Test mode: simulated Brick at ${SIM}.`; }
   $("in-zip").addEventListener("change", (e) => e.target.files[0] && choosePackage(e.target.files[0]));
   try {
+    // (a choice kept before an appliance existed leaves the new one ticked)
     const saved = JSON.parse(localStorage.getItem("amalthea-apps") || "null");
-    if (Array.isArray(saved) && saved.length) for (const i of document.querySelectorAll("#in-apps input")) i.checked = saved.includes(i.value);
+    const apps = Array.isArray(saved) ? saved : saved && saved.apps, known = Array.isArray(saved) ? APPS.slice(0, 8) : saved && saved.known;
+    if (Array.isArray(apps) && apps.length) for (const i of document.querySelectorAll("#in-apps input")) i.checked = apps.includes(i.value) || !(known || []).includes(i.value);
   } catch { /* none kept */ }
   if (SIM !== null && Q.get("apps")) for (const i of document.querySelectorAll("#in-apps input")) i.checked = Q.get("apps").split(",").includes(i.value);
   for (const i of document.querySelectorAll("#in-apps input")) i.addEventListener("change", showChoice);

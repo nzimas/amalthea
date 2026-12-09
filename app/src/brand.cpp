@@ -240,9 +240,9 @@ void drawSystemUI(Canvas &c, const Editor &e) {
   drawBattery(c, X(848), X(60), X(26), e.battery, e.charging, dim);
   box(40, 157, 944, 2, 0x25323a);
   // The appliances, six to a page (two rows of three): TRACKER, FX RACK, LIFEBLOOD, RECORDER, HARVESTER, GRANOLA; the
-  // next page below holds DRUMATIC and ARSONIST. Each card is its mark and its name; a column of dots at the right edge, one per page.
-  static const char *names[] = {"TRACKER", "FX RACK", "LIFEBLOOD", "RECORDER", "HARVESTER", "GRANOLA", "DRUMATIC", "ARSONIST"};
-  const uint32_t accents[] = {cyan, violet, ember, StudioAccent, HarvestAccent, GranolaAccent, DrumaticAccent, ArsonistAccent};
+  // next page below holds DRUMATIC, ARSONIST and PARLIAMENT. Each card is its mark and its name; a column of dots at the right edge, one per page.
+  static const char *names[] = {"TRACKER", "FX RACK", "LIFEBLOOD", "RECORDER", "HARVESTER", "GRANOLA", "DRUMATIC", "ARSONIST", "PARLIAMENT"};
+  const uint32_t accents[] = {cyan, violet, ember, StudioAccent, HarvestAccent, GranolaAccent, DrumaticAccent, ArsonistAccent, ParliamentAccent};
   static_assert(sizeof names / sizeof *names == HomeAppliances, "a name for every appliance");
   constexpr int cardW = 301, cardH = 270, gap = 20, top = 196, mark = 150;
   // (build 158) only the appliances installed, in order
@@ -258,7 +258,8 @@ void drawSystemUI(Canvas &c, const Editor &e) {
     box(left, y, cardW, cardH, active ? accent : 0x25323a);
     box(left + 4, y + 4, cardW - 8, cardH - 8, active ? 0x101a20 : 0x080d11);
     int mx = left + (cardW - mark) / 2, my = y + 18;
-    if (tile == 7) drawArsonistMark(c, X(mx), X(my), X(mark), accent);
+    if (tile == 8) drawParliamentMark(c, X(mx), X(my), X(mark), accent);
+    else if (tile == 7) drawArsonistMark(c, X(mx), X(my), X(mark), accent);
     else if (tile == 6) drawDrumaticMark(c, X(mx), X(my), X(mark), accent);
     else if (tile == 5) drawGranolaMark(c, X(mx), X(my), X(mark), accent);
     else if (tile == 4) drawHarvesterMark(c, X(mx), X(my), X(mark), accent);

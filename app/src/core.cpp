@@ -59,7 +59,7 @@ bool Editor::loadPattern(int slot){
   if(slot<0||slot>=32||!patterns[slot].state)return false;
   project=patternProject(slot);patternOverrides=patterns[slot].overrides;density=patterns[slot].density;
   cancelQueuedPattern();patternGeneration=++generationCounter;
-  activePattern=slot;editing=false;undoStack.clear();redoStack.clear();row=std::min(row,columnLength(project.tracks[track],column)-1);dirty=true;return true;
+  activePattern=slot;editing=false;undoStack.clear();redoStack.clear();projectEdits++;if(!parliamentMode)forgetUndo();row=std::min(row,columnLength(project.tracks[track],column)-1);dirty=true;return true;
 }
 bool Editor::queuePattern(int slot){
   if(slot<0||slot>=32||!patterns[slot].state)return false;
@@ -75,7 +75,7 @@ void Editor::adoptQueuedPattern(){
   project=*queuedProject;patternOverrides=patterns[slot].overrides;density=patterns[slot].density;
   applyMusicalSettings();   // (session settings changed while it waited)
   patternGeneration=queuedGeneration;cancelQueuedPattern();
-  activePattern=slot;editing=false;undoStack.clear();redoStack.clear();row=std::min(row,columnLength(project.tracks[track],column)-1);dirty=true;
+  activePattern=slot;editing=false;undoStack.clear();redoStack.clear();projectEdits++;if(!parliamentMode)forgetUndo();row=std::min(row,columnLength(project.tracks[track],column)-1);dirty=true;
 }
 void Editor::rollScaleAndRoot(){
   checkpoint();uint32_t seed=freshSeed()|1u;
@@ -611,9 +611,9 @@ Project demoProject() {
   return p;
 }
 void Editor::checkpoint() {
-  revision++;
+  revision++;projectEdits++;
   undoStack.push_back({project,sessionDefaults,patternOverrides,density});
-  if (undoStack.size() > 64)
+  if (undoStack.size() > 20)
     undoStack.erase(undoStack.begin());
   redoStack.clear();
   dirty = true;
@@ -627,7 +627,7 @@ void Editor::undo(bool redo) {
     return;
   }
   to.push_back({project,sessionDefaults,patternOverrides,density});
-  revision++;
+  revision++;projectEdits++;
   project = from.back().project;
   sessionDefaults=from.back().sessionDefaults;patternOverrides=from.back().overrides;density=from.back().density;
   from.pop_back();
@@ -993,24 +993,32 @@ bool Editor::focusedSetting(std::string &name,std::string &value) const {
   return false;
 }
 uint32_t parseAppliances(const std::string &text){
-  static const char*const ids[]={"tracker","fx-rack","lifeblood","recorder","harvester","granola","drumatic","arsonist"};
+  static const char*const ids[]={"tracker","fx-rack","lifeblood","recorder","harvester","granola","drumatic","arsonist","parliament"};
   static_assert(sizeof ids/sizeof*ids==HomeAppliances,"an id for every appliance");
-  uint32_t mask=0;std::istringstream in(text);std::string line;
+  uint32_t mask=0;bool declined=false;std::istringstream in(text);std::string line;
   while(std::getline(in,line)){
     while(!line.empty()&&std::isspace((unsigned char)line.back()))line.pop_back();
     size_t b=0;while(b<line.size()&&std::isspace((unsigned char)line[b]))b++;line=line.substr(b);
     for(auto&c:line)c=char(std::tolower((unsigned char)c));
     for(int k=0;k<HomeAppliances;k++)if(line==ids[k])mask|=1u<<k;
+    if(line=="!parliament")declined=true;
   }
-  return mask?mask:(1u<<HomeAppliances)-1;
+  if(!mask)return (1u<<HomeAppliances)-1;
+  // PARLIAMENT (build 159) came after the installer's choice (build 158): a file that does not name it was written
+  // before it was offered, so it shows; an installer that offers it and is told no writes "!parliament".
+  if(!declined)mask|=1u<<8;
+  return mask;
 }
 std::vector<int> Editor::homeList()const{
   std::vector<int> list;for(int k=0;k<HomeAppliances;k++)if(appliancesShown>>k&1)list.push_back(k);
   if(list.empty())for(int k=0;k<HomeAppliances;k++)list.push_back(k);
   return list;
 }
-void Editor::action(Action a) {
+void Editor::actionInner(Action a) {
+  // PARLIAMENT: after every action the session is written into the appliances it hosts again.
+  if(parliamentMode&&!parliamentActing){parliamentActing=true;actionInner(a);parliamentActing=false;if(parliamentMode)parliamentAfterAction();return;}
   if(a==Action::Back&&recipeMenu){recipeMenu=false;return;}
+  if(a==Action::Back&&parliamentMode&&parliamentAction(a))return;   // (PARLIAMENT's, or the open seat's appliance's below)
   if(a==Action::Back&&granolaMode){granolaAction(a);return;}
   // (build 157) GRANOLA's LIFEBLOOD field: F1 (lit amber) returns to the track, as BACK does; F2 (dim) still steps on.
   if(a==Action::PrevTrack&&granolaMode&&page==Page::LifebloodField&&!shift&&!shift2){granolaAction(Action::Back);return;}
@@ -1089,7 +1097,8 @@ void Editor::dispatch(Action a) {
       // USB DRIVE: FX RACK and LIFEBLOOD turn the bottom port into a USB host; the card stays the computer's.
       if(a==Action::Enter&&(applianceItem==1||applianceItem==2)&&studio&&studio->drive){notice="USB DRIVE IS ON";noticeMs=1600;++noticeSerial;return;}
       if(a==Action::Enter){
-        if(applianceItem==7)openArsonist();
+        if(applianceItem==8)openParliament();
+        else if(applianceItem==7)openArsonist();
         else if(applianceItem==6)openDrumatic();
         else if(applianceItem==5)openGranola();
         else if(applianceItem==4)openHarvest();
@@ -1115,6 +1124,7 @@ void Editor::dispatch(Action a) {
     }
     return;
   }
+  if((a==Action::Home||a==Action::Dashboard)&&parliamentMode&&parliamentAction(Action::Home))return;
   if((a==Action::Home||a==Action::Dashboard)&&granolaMode){granolaAction(Action::Home);return;}
   if((a==Action::Home||a==Action::Dashboard)&&drumaticMode){drumaticAction(Action::Home);return;}
   if((a==Action::Home||a==Action::Dashboard)&&arsonistMode){arsonistAction(Action::Home);return;}
@@ -1188,6 +1198,8 @@ void Editor::dispatch(Action a) {
     if(recordSource()>=0){++recordRequests;return;}
   }
   if(inFx()){fxAction(a);return;}
+  // PARLIAMENT first: its pages, and what it keeps for itself on a seat's; the rest is the seat's appliance's.
+  if(parliamentMode&&parliamentAction(a))return;
   // GRANOLA's own pages; on its LIFEBLOOD page LIFEBLOOD's controls take over (BACK returns).
   if(granolaMode&&(!inLifeblood()||a==Action::Mixer)){granolaAction(a);return;}
   if(drumaticMode&&(!inLifeblood()||a==Action::Mixer)){drumaticAction(a);return;}

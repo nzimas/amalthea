@@ -4,6 +4,7 @@
 #include "granola.hpp"
 #include "granola_synth.h"
 #include "outbox.hpp"
+#include "parliament.hpp"
 #include "ui.hpp"
 #include <algorithm>
 #include <cctype>
@@ -775,6 +776,17 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
 
   // ---- track tabs: the number, big; a level bar beneath; the selected one filled.
   auto tabs = [&](int y) {
+    if (e.hostSeat() >= 0) {   // a PARLIAMENT seat: its track alone, one band (its name, PLAY, its meter), no numbers
+      const int x = 24, w = 976;
+      box(x, y, w, 78, panel);
+      box(x, y, 8, 78, accent);
+      centre(x + 60, y + 14, w - 200, parliamentSeatName(e, e.hostSeat()), 44, t.filled() ? bright : dim);
+      if (t.playing) for (int r = 0; r < 22; ++r) box(x + 24, y + 14 + r, 1 + (r < 11 ? r : 22 - r) * 1.2f, 1, accent);
+      const float m = std::min(1.f, g.meter[size_t(sel)] * 1.4f);
+      if (m > .01f) box(x + 16, y + 68, (w - 24) * m, 5, accent);
+      if (const int o = t.octave) text(x + w - 80, y + 18, 72, (o > 0 ? "+" : "") + std::to_string(o), 36, accent);
+      return;
+    }
     for (int k = 0; k < GranolaTracks; ++k) {
       const int x = 24 + k * 164, w = 156;
       const bool on = k == sel, filled = g.track[size_t(k)].filled();
@@ -908,8 +920,10 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
   }
   // ================= PICKER: the folders (a group's, the groups as tabs), then a folder's samples
   if (e.page == Page::GranolaPicker) {
-    box(24, 14, 156, 78, accent);
-    centre(24, 22, 156, std::to_string(sel + 1), 48, ink);
+    if (e.hostSeat() < 0) {   // (a PARLIAMENT seat: no track number)
+      box(24, 14, 156, 78, accent);
+      centre(24, 22, 156, std::to_string(sel + 1), 48, ink);
+    }
     if (!g.problem.empty()) { text(220, 30, 780, g.problem, 44, 0xff7a4a); goto popups; }
     if (g.shelves.empty()) { drawGranolaMark(c, X(412), X(300), X(200), line); goto popups; }
     const int current = std::clamp(g.shelf, 0, int(g.shelves.size()) - 1);
@@ -969,8 +983,10 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
   // ================= LFO page: LFOS and MATRIX (F1 / F2), the die top right
   if (e.page == Page::GranolaLfo) {
     // Tabs: the track's number, LFOS, MATRIX.
-    box(24, 14, 120, 78, accent);
-    centre(24, 22, 120, std::to_string(sel + 1), 48, ink);
+    if (e.hostSeat() < 0) {   // (a PARLIAMENT seat: no track number)
+      box(24, 14, 120, 78, accent);
+      centre(24, 22, 120, std::to_string(sel + 1), 48, ink);
+    }
     for (int k = 0; k < 2; ++k) {
       const bool on = k == g.lfoTab;
       box(156 + k * 300, 14, 288, 78, on ? 0x2a2214 : panel);

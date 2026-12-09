@@ -598,11 +598,20 @@ struct granola_hybrid {
     hy_ck_t ck;
     int32_t gf, gw;
     int modulated;
+    sound_t df, dw;                              /* the sounds as drawn (before the values), for granola_hybrid_modulate */
+    int16_t base[GranolaSynthParams], off[GranolaSynthParams];   /* the values made with, and the offsets on them now */
     uint32_t stamp, seed;
     int32_t clock;
     hy_voice_t v[HY_VOICES];
     hy_note_t *queue; int queued, capacity;
 };
+/* BLEND: equal power (the swarm of six, unrelated phases, sits near the FM core's level as it is) */
+static void hy_blend(granola_hybrid *h, int32_t blend)
+{
+    double t = (double)blend / 127.0 * 1.5707963267948966;
+    h->gf = (int32_t)(cos(t) * 32767.0);
+    h->gw = (int32_t)(sin(t) * 32767.0);
+}
 granola_hybrid *granola_hybrid_new(int recipe, uint32_t seed, const int16_t *values, int capacity)
 {
     granola_hybrid *h = (granola_hybrid *)calloc(1, sizeof *h);
@@ -613,17 +622,30 @@ granola_hybrid *granola_hybrid_new(int recipe, uint32_t seed, const int16_t *val
     h->queue = (hy_note_t *)calloc((size_t)h->capacity, sizeof(hy_note_t));
     if (!h->queue) { free(h); return 0; }
     h->seed = seed;
-    hy_draw(recipe, seed, &h->f, &h->w, &blend);
+    hy_draw(recipe, seed, &h->df, &h->dw, &blend);
+    h->f = h->df; h->w = h->dw;
+    memcpy(h->base, values, sizeof h->base);
     hy_apply(values, &h->f, &h->w, &blend);
     for (k = 0; k < NLFO; k++) h->modulated |= lfo_on(&h->f.lfo[k]) | lfo_on(&h->w.lfo[k]);
     hy_cook(&h->ck, &h->f, &h->w);
-    /* BLEND: equal power (the swarm of six, unrelated phases, sits near the FM core's level as it is) */
-    {
-        double t = (double)blend / 127.0 * 1.5707963267948966;
-        h->gf = (int32_t)(cos(t) * 32767.0);
-        h->gw = (int32_t)(sin(t) * 32767.0);
-    }
+    hy_blend(h, blend);
     return h;
+}
+/* ARSONIST's LFOS (build 163): the values made with, each moved by its offset (0: as made), the sounds applied and
+ * cooked again; the voices read the cooked sound each block, so a note sounding follows. Only when the offsets
+ * changed; nothing allocated (the audio thread's). */
+void granola_hybrid_modulate(granola_hybrid *h, const int16_t *offset)
+{
+    int16_t v[GranolaSynthParams];
+    int32_t blend;
+    int p;
+    if (!memcmp(offset, h->off, sizeof h->off)) return;
+    memcpy(h->off, offset, sizeof h->off);
+    for (p = 0; p < GranolaSynthParams; p++) v[p] = (int16_t)clampi(h->base[p] + offset[p], HY_PARAMS[p].lo, HY_PARAMS[p].hi);
+    h->f = h->df; h->w = h->dw;
+    hy_apply(v, &h->f, &h->w, &blend);
+    hy_cook(&h->ck, &h->f, &h->w);
+    hy_blend(h, blend);
 }
 void granola_hybrid_free(granola_hybrid *h) { if (h) { free(h->queue); free(h); } }
 int32_t granola_hybrid_clock(const granola_hybrid *h) { return h->clock; }

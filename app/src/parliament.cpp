@@ -1,0 +1,429 @@
+// PARLIAMENT's session and seats (docs/PARLIAMENT.md): what a seat is, how a new one is drawn, how PARLIAMENT's
+// session is written into the appliances it hosts, and its SNAPSHOTS.
+#include "parliament.hpp"
+#include "arsonist.hpp"
+#include "arsonist_gen.hpp"
+#include "core.hpp"
+#include "drumatic.hpp"
+#include "holos.hpp"
+#include "lifeblood.hpp"
+#include "ui.hpp"
+#include <algorithm>
+#include <cmath>
+namespace amalthea {
+
+const char *parliamentKindName(int kind) {
+  static const char *n[] = {"EMPTY", "TRACKER", "DRUMATIC", "GRANOLA", "ARSONIST"};
+  static_assert(sizeof n / sizeof *n == ParliamentKinds, "a name for every kind");
+  return n[std::clamp(kind, 0, ParliamentKinds - 1)];
+}
+int parliamentCapacity(int kind) {
+  switch (kind) {
+    case PkTracker: return Tracks;
+    case PkDrumatic: return DrumaticRows;
+    case PkGranola: return GranolaTracks;
+    case PkArsonist: return ArsonistTracks;
+    default: return 0;
+  }
+}
+uint32_t parliamentKindAccent(int kind) {
+  switch (kind) {
+    case PkTracker: return 0x6ee7dc;
+    case PkDrumatic: return DrumaticAccent;
+    case PkGranola: return GranolaAccent;
+    case PkArsonist: return ArsonistAccent;
+    default: return 0x3a4650;
+  }
+}
+
+// ---------------------------------------------------------------- SESSION SETTINGS
+namespace {
+int fxTab(int tab) { return tab == PtDelay ? GtDelay : tab == PtReverb ? GtReverb : GtCompressor; }
+}
+int parliamentSettingsFields(int tab) { return tab == PtTempo ? 3 : granolaSettingsFields(fxTab(tab)); }
+const char *parliamentSettingsTabName(int tab) { static const char *n[] = {"TEMPO", "DELAY", "REVERB", "COMP"}; return n[std::clamp(tab, 0, ParliamentSettingsTabs - 1)]; }
+const char *parliamentSettingsFieldName(int tab, int f) {
+  static const char *tempo[] = {"TEMPO", "ROOT", "SCALE"};
+  if (tab == PtTempo) return f >= 0 && f < 3 ? tempo[f] : "";
+  return granolaSettingsFieldName(fxTab(tab), f);
+}
+std::string parliamentSettingsValue(const ParliamentState &p, int tab, int f) {
+  if (tab == PtTempo) return f == 0 ? std::to_string(p.tempo) + " BPM" : f == 1 ? std::string(granolaRootName(p.root)) : std::string(scaleName(p.scale));
+  return granolaFxValue(p.fx, fxTab(tab), f);
+}
+float parliamentSettingsBar(const ParliamentState &p, int tab, int f) {
+  if (tab == PtTempo) return f == 0 ? float(p.tempo - ParliamentTempoMin) / float(ParliamentTempoMax - ParliamentTempoMin) : -1.f;
+  return granolaFxBar(p.fx, fxTab(tab), f);
+}
+void parliamentSettingsStep(ParliamentState &p, int tab, int f, int d, bool coarse) {
+  if (tab == PtTempo) {
+    if (f == 0) p.tempo = std::clamp(p.tempo + d * (coarse ? 10 : 1), ParliamentTempoMin, ParliamentTempoMax);
+    else if (f == 1) p.root = (p.root + d + 12) % 12;
+    else p.scale = (p.scale + d + Scales) % Scales;
+    return;
+  }
+  granolaFxStep(p.fx, fxTab(tab), f, d, coarse);
+}
+
+// ---------------------------------------------------------------- the seats' names
+std::string parliamentSeatName(const Editor &e, int k) {
+  if (!e.parliament || k < 0 || k >= ParliamentSeats) return "";
+  const auto &p = *e.parliament;const auto &s = p.seat[size_t(k)];const int i = s.index;
+  switch (s.kind) {
+    case PkTracker: { const auto &t = e.project.tracks[size_t(i)];const int slot = std::clamp(int(t.instrument), 0, Instruments - 1);
+                      return patchFamily(trackPatch(e.project, i, slot)); }
+    case PkDrumatic: return p.drumatic ? drumaticRowName(p.drumatic->row[size_t(i)]) : "";
+    case PkGranola: { if (!p.granola) return "";const auto &t = p.granola->track[size_t(i)];
+                      return !t.name.empty() ? t.name : t.holos ? "HOLOS" : t.weasel ? "WEASEL" : t.lilliput ? "LILLIPUT" : t.synth ? "SYNTH" : "SAMPLE"; }
+    case PkArsonist: return p.arsonist ? arsonistEngineName(p.arsonist->track[size_t(i)].engine) : "";
+    default: return "";
+  }
+}
+std::string parliamentSeatDetail(const Editor &e, int k) {
+  if (!e.parliament || k < 0 || k >= ParliamentSeats) return "";
+  const auto &p = *e.parliament;const auto &s = p.seat[size_t(k)];const int i = s.index;
+  switch (s.kind) {
+    case PkTracker: { const auto &t = e.project.tracks[size_t(i)];const int slot = std::clamp(int(t.instrument), 0, Instruments - 1);
+                      return instrumentName(trackPatch(e.project, i, slot).engine); }
+    case PkDrumatic: return p.drumatic ? drumaticEngineName(p.drumatic->row[size_t(i)].engine) : "";
+    case PkGranola: { if (!p.granola) return "";const auto &t = p.granola->track[size_t(i)];
+                      return t.holos ? "HOLOS" : t.weasel ? "WEASEL" : t.lilliput ? "LILLIPUT" : t.synth ? "SYNTH" : t.mangling() ? "MANGLER" : "SAMPLE"; }
+    case PkArsonist: return p.arsonist ? arsonistStyleName(arsTrackStyle(*p.arsonist, i)) : "";
+    default: return "";
+  }
+}
+
+// ---------------------------------------------------------------- seats
+namespace {
+uint32_t mixSeed(uint32_t s, uint32_t salt) { s ^= salt * 0x9e3779b9u; s ^= s >> 15; s *= 0x2c1b3c6du; s ^= s >> 12; return s ? s : 1u; }
+// A DRUMATIC row hosted answers (FOLLOW) or is moved by (LINK) only rows that sit in PARLIAMENT: one pointing at a row
+// that is not is pointed at another seat's row, or (none) draws a PATTERN of its own.
+bool fitDrumaticRow(const ParliamentState &p, DrumaticState &d, int k, uint32_t seed) {
+  auto &r = d.row[size_t(k)];
+  if (r.engine != DeHolos || r.hol.family != 1) return false;
+  int others[DrumaticRows], n = 0;
+  for (int j = 0; j < DrumaticRows; ++j) if (j != k && p.seatOf(PkDrumatic, j) >= 0) others[n++] = j;
+  auto bad = [&](int v) { return v < 0 || v >= DrumaticRows || v == k || p.seatOf(PkDrumatic, v) < 0; };
+  bool changed = false;
+  auto &seq = r.hol.unit[HuSeq];
+  if (seq.kind == HkFollow && bad(seq.v[0])) {
+    if (n) seq.v[0] = int16_t(others[seed % uint32_t(n)]);
+    else { const HolosPatch was = r.hol;holosDrawRhythm(r.hol, seed, -1, &r.feel);if (!holosSameStructure(was, r.hol)) ++r.build; }
+    changed = true;
+  }
+  for (int u = HuMod1; u <= HuMod4; ++u) {
+    auto &m = r.hol.unit[size_t(u)];
+    if (m.kind == HkLink && bad(m.v[0]) && n) { m.v[0] = int16_t(others[(seed >> 3) % uint32_t(n)]);changed = true; }
+  }
+  return changed;
+}
+} // namespace
+
+void parliamentDrawSeat(Editor &e, int k, uint32_t seed) {
+  if (!e.parliament || k < 0 || k >= ParliamentSeats) return;
+  auto &p = *e.parliament;const auto &s = p.seat[size_t(k)];const int i = s.index;
+  switch (s.kind) {
+    case PkTracker: {   // the TRACKER's X held: a new sound for the track's instrument, then its notes
+      const int track = e.track, column = e.column;const bool shift = e.shift;
+      e.track = i;e.shift = false;e.editing = false;
+      e.column = 1;e.randomizeColumn();
+      e.column = 0;e.randomizeColumn();
+      e.track = track;e.column = column;e.shift = shift;
+      e.notice.clear();
+      break;
+    }
+    case PkDrumatic: {  // any drum machine, a whole row from any of its recipes (SHIFT + X)
+      auto &d = *p.drumatic;
+      drumaticSetRowEngine(d, i, int(seed % uint32_t(DrumaticEngines)), mixSeed(seed, 1));
+      drumaticDrawRow(d, i, mixSeed(seed, 2), -1);
+      fitDrumaticRow(p, d, i, mixSeed(seed, 3));
+      ++d.revision;
+      break;
+    }
+    case PkGranola: {   // a source that needs no sample (SYNTH, LILLIPUT, WEASEL, HOLOS), a whole new patch (SHIFT + X)
+      auto &g = *p.granola;auto &t = g.track[size_t(i)];
+      const int source = 1 + int(seed % 4u);
+      t.synth = source == 1;t.lilliput = source == 2;t.weasel = source == 3;t.holos = source == 4;
+      t.steps.clear();t.stepTicks = 0;
+      if (t.holos) granolaHolDraw(t, mixSeed(seed, 4), -1);
+      else if (t.weasel) granolaWslDraw(t, mixSeed(seed, 5), -1);
+      else if (t.lilliput) { granolaLilDraw(t, mixSeed(seed, 6), -1);t.width = .5f; }
+      else { granolaDrawSynthSound(t.syn, -1, mixSeed(seed, 7));granolaDrawSynthLine(t.syn, mixSeed(seed, 8));t.name = granolaSynthRecipeName(t.syn);++t.synthSerial; }
+      g.heads[size_t(i)]++;++g.revision;
+      break;
+    }
+    case PkArsonist: {  // a member of any style (ANY: chosen quietly), any instrument, its sound and a part
+      auto &a = *p.arsonist;
+      static const int engines[] = {AeRhythm, AeLead, AeBass, AeDrums, AeObrador, AeHive, AeOrchestra, AeVap, AeFmDrums};
+      const int engine = engines[seed % (sizeof engines / sizeof *engines)];
+      arsNewMemberStyle(a, i, mixSeed(seed, 9));
+      arsSetEngine(a, i, engine, mixSeed(seed, 10));
+      arsDrawSound(a, i, mixSeed(seed, 11));
+      const int riff = std::clamp(a.riffSelected, 0, ArsonistRiffs - 1);
+      a.riff[size_t(riff)].lineup |= uint32_t(1u << i);
+      arsDrawPart(a, riff, i, mixSeed(seed, 12));
+      if (arsDrumEngine(engine)) arsDrumsAnew(a, riff, i, mixSeed(seed, 13));   // (drums: any style and part, not the loop's intro)
+      ++a.revision;
+      break;
+    }
+    default: break;
+  }
+  ++e.revision;++e.projectEdits;
+}
+
+bool parliamentDrawSeatPart(Editor &e, int k, bool sound, uint32_t seed) {
+  if (!e.parliament || k < 0 || k >= ParliamentSeats) return false;
+  auto &p = *e.parliament;const auto &s = p.seat[size_t(k)];const int i = s.index;
+  switch (s.kind) {
+    case PkTracker: {   // the instrument's column (a new sound) or the NOTE column (new notes)
+      const int track = e.track, column = e.column;const bool shift = e.shift;
+      e.track = i;e.shift = false;e.editing = false;
+      e.column = sound ? 1 : 0;e.randomizeColumn();
+      e.track = track;e.column = column;e.shift = shift;
+      e.notice.clear();
+      break;
+    }
+    case PkDrumatic: {  // in the row's engine: its rhythm (X held), or its sound varied sharply (FUNC + X)
+      auto &d = *p.drumatic;
+      if (sound) drumaticVary(d, i, seed); else drumaticDrawRhythm(d, i, seed);
+      ++d.revision;
+      break;
+    }
+    case PkGranola: {
+      auto &g = *p.granola;auto &t = g.track[size_t(i)];
+      if (t.synth) {
+        if (sound) { granolaDrawSynthSound(t.syn, -1, mixSeed(seed, 1));t.name = granolaSynthRecipeName(t.syn); }
+        else granolaDrawSynthLine(t.syn, mixSeed(seed, 2));
+        ++t.synthSerial;
+      } else if (t.holos) {   // its SEQ, or its voice and the rest of the rack (the SEQ kept)
+        if (!sound) granolaHolDrawValues(t, HuSeq, mixSeed(seed, 3));
+        else {
+          granolaHolSwap(t, HuVoice, mixSeed(seed, 4));
+          for (int u = HuPartner; u < HolosUnits; ++u) granolaHolDrawValues(t, u, mixSeed(seed, 5 + uint32_t(u)));
+        }
+      } else if (t.weasel) {  // its SEQUENCER, or every other module
+        if (!sound) granolaWslDrawModule(t, WSL_SEQUENCER, mixSeed(seed, 20));
+        else for (int m = 0; m < WSL_MODULES; ++m) if (m != WSL_SEQUENCER) granolaWslDrawModule(t, m, mixSeed(seed, 21 + uint32_t(m)));
+      } else if (t.lilliput) {   // a feedback patch: a sound, no sequence
+        if (!sound) return false;
+        granolaLilDraw(t, mixSeed(seed, 40), -1);t.width = .5f;
+      } else return false;
+      ++g.revision;
+      break;
+    }
+    case PkArsonist: {  // the member's sound, or its part in the riff playing
+      auto &a = *p.arsonist;
+      if (sound) arsDrawSound(a, i, mixSeed(seed, 11));
+      else arsDrawPart(a, std::clamp(a.riffSelected, 0, ArsonistRiffs - 1), i, mixSeed(seed, 12));
+      ++a.revision;
+      break;
+    }
+    default: return false;
+  }
+  ++e.revision;++e.projectEdits;
+  return true;
+}
+
+bool parliamentAddSeat(Editor &e, int k, int kind, uint32_t seed) {
+  if (!e.parliament || k < 0 || k >= ParliamentSeats || kind <= PkEmpty || kind >= ParliamentKinds) return false;
+  auto &p = *e.parliament;
+  int index = -1;
+  for (int i = 0; i < parliamentCapacity(kind) && index < 0; ++i) if (p.seatOf(kind, i) < 0) index = i;
+  if (index < 0) return false;
+  if (p.seat[size_t(k)].kind != PkEmpty) parliamentEmptySeat(e, k);
+  p.seat[size_t(k)] = ParliamentSeat{};
+  p.seat[size_t(k)].kind = kind;p.seat[size_t(k)].index = index;
+  parliamentDrawSeat(e, k, seed);
+  ++p.revision;
+  parliamentSync(e);
+  return true;
+}
+
+void parliamentEmptySeat(Editor &e, int k) {
+  if (!e.parliament || k < 0 || k >= ParliamentSeats) return;
+  auto &p = *e.parliament;auto &s = p.seat[size_t(k)];const int i = s.index;
+  switch (s.kind) {
+    case PkTracker: e.project.tracks[size_t(i)] = Track{};++e.project.trackReset[size_t(i)];break;
+    case PkDrumatic: { auto &d = *p.drumatic;const uint64_t build = d.row[size_t(i)].build;d.row[size_t(i)] = DrumaticRow{};d.row[size_t(i)].build = build + 1;++d.revision;break; }
+    case PkGranola: { auto &g = *p.granola;g.track[size_t(i)] = GranolaTrackState{};g.heads[size_t(i)]++;g.reload[size_t(i)]++;++g.revision;break; }
+    case PkArsonist: { auto &a = *p.arsonist;a.track[size_t(i)].engine = AeOff;for (auto &rf : a.riff) rf.lineup &= ~uint32_t(1u << i);++a.revision;break; }
+    default: break;
+  }
+  s = ParliamentSeat{};
+  if (p.focus == k) p.focus = -1;
+  ++p.revision;++e.revision;++e.projectEdits;
+  parliamentSync(e);
+}
+
+// ---------------------------------------------------------------- the session, written into the appliances
+bool parliamentSync(Editor &e) {
+  if (!e.parliament) return false;
+  auto &p = *e.parliament;
+  bool trackerChanged = false;
+  // the transport: running while any seat plays
+  const bool run = p.anyPlaying() || p.leaving;
+  bool started = false;
+  if (run && !p.running) { p.running = true;++p.starts;started = true; }
+  if (!run && p.running) p.running = false;
+  // ---- the TRACKER (the editor's own project): its tempo and key, the transport, each track playing or not
+  {
+    auto &d = e.sessionDefaults;
+    const bool overridden = e.patternOverrides.bpm != 0 || e.patternOverrides.root != 255 || e.patternOverrides.scale != 255;
+    if (d.bpm != p.tempo || d.root != p.root || d.scale != p.scale || overridden || e.project.bpm != p.tempo || e.project.root != p.root || e.project.scale != p.scale) {
+      d.bpm = uint16_t(p.tempo);d.root = uint8_t(p.root);d.scale = uint8_t(p.scale);e.patternOverrides = PatternOverrides{};
+      e.applyMusicalSettings();trackerChanged = true;
+    }
+    if (e.playing != p.running) { e.playing = p.running;trackerChanged = true; }
+    for (int t = 0; t < Tracks; ++t) {
+      const int k = p.seatOf(PkTracker, t);
+      const bool mute = k < 0 || !p.sounding(k) || !p.audible(k);
+      auto &tr = e.project.tracks[size_t(t)];
+      if (tr.mute != mute || tr.solo) { tr.mute = mute;tr.solo = false;trackerChanged = true; }
+    }
+    if (trackerChanged) { ++e.revision;++e.projectEdits; }
+  }
+  // ---- GRANOLA
+  if (p.granola) {
+    auto &g = *p.granola;bool changed = false;
+    if (g.root != p.root || g.scale != p.scale || !g.keySet) {
+      g.root = p.root;g.scale = p.scale;g.keySet = true;changed = true;
+      for (auto &t : g.track) if (t.synth) ++t.synthSerial;   // the SYNTH lines are in the key
+    }
+    if (g.hostTempo != p.tempo) { g.hostTempo = p.tempo;changed = true; }
+    if (g.fx != p.fx) { g.fx = p.fx;changed = true; }
+    if (g.lifeblood || g.perf) { g.lifeblood = false;g.perf = false;changed = true; }
+    for (int i = 0; i < GranolaTracks; ++i) {
+      const int k = p.seatOf(PkGranola, i);auto &t = g.track[size_t(i)];
+      const bool playing = k >= 0 && p.sounding(k), mute = k < 0 || !p.audible(k);
+      if (t.playing != playing || t.mute != mute || t.solo) { t.playing = playing;t.mute = mute;t.solo = false;changed = true; }
+    }
+    if (changed) ++g.revision;
+  }
+  // ---- DRUMATIC: every row there to be seen (the seats decide which play), the clock running with the transport
+  if (p.drumatic) {
+    auto &d = *p.drumatic;bool changed = false;
+    if (d.tempo != p.tempo || d.root != p.root || d.scale != p.scale || d.rows != DrumaticRows || d.hostRun != p.running) {
+      d.tempo = p.tempo;d.root = p.root;d.scale = p.scale;d.rows = DrumaticRows;d.hostRun = p.running;changed = true;
+    }
+    if (d.fx != p.fx) { d.fx = p.fx;changed = true; }
+    if (d.lifeblood || d.perf || d.plus) { d.lifeblood = false;d.perf = false;d.plus = false;d.pad = {};changed = true; }
+    for (int i = 0; i < DrumaticRows; ++i) {
+      const int k = p.seatOf(PkDrumatic, i);auto &r = d.row[size_t(i)];
+      const bool playing = k >= 0 && p.sounding(k), mute = k < 0 || !p.audible(k);
+      if (r.playing != playing || r.mute != mute || r.solo) { r.playing = playing;r.mute = mute;r.solo = false;changed = true; }
+      if (k >= 0 && fitDrumaticRow(p, d, i, mixSeed(uint32_t(r.seed) ^ uint32_t(i), 13))) changed = true;
+    }
+    if (changed) ++d.revision;
+  }
+  // ---- ARSONIST: MANUAL, ANY (each member a style of its own), one part looping at PARLIAMENT's tempo
+  if (p.arsonist) {
+    auto &a = *p.arsonist;bool changed = false;
+    if (a.keyRoot != p.root || a.keyScale != p.scale) { arsSetKey(a, p.root, p.scale);changed = true; }
+    for (auto &rf : a.riff) if (rf.drawn && rf.tempo != p.tempo) { rf.tempo = p.tempo;changed = true; }
+    if (a.mode != 1 || a.any != 2) { a.mode = 1;a.any = 2;changed = true; }
+    if (a.fx != p.fx) { a.fx = p.fx;changed = true; }
+    if (a.sections() < 1) { a.song[0] = ArsSection{int8_t(std::clamp(a.riffSelected, 0, ArsonistRiffs - 1)), 2, AxFill};changed = true; }
+    const int riff = std::max(0, int(a.song[0].riff));
+    if (!a.loopRiff || a.riffSelected != riff || a.songRow != 0) { a.loopRiff = true;a.riffSelected = riff;a.songRow = 0;changed = true; }
+    if (a.playing != p.running) {
+      a.playing = p.running;
+      if (a.playing) { a.cueSection = 0;a.cueAtBar = false;++a.cue; }
+      changed = true;
+    }
+    for (int i = 0; i < ArsonistTracks; ++i) {
+      const int k = p.seatOf(PkArsonist, i);auto &t = a.track[size_t(i)];
+      const bool playing = k >= 0 && p.sounding(k), mute = k < 0 || !p.audible(k);
+      if (k < 0 && t.engine != AeOff) { t.engine = AeOff;changed = true; }
+      if (t.playing != playing || t.mute_ != mute || t.solo) { t.playing = playing;t.mute_ = mute;t.solo = false;changed = true; }
+      auto &rf = a.riff[size_t(riff)];
+      if (k >= 0 && !(rf.lineup >> i & 1)) { rf.lineup |= uint32_t(1u << i);changed = true; }
+    }
+    if (changed) ++a.revision;
+  }
+  // ---- the seat open: its track chosen in its appliance
+  if (p.focus >= 0 && p.focus < ParliamentSeats) {
+    const auto &s = p.seat[size_t(p.focus)];
+    if (s.kind == PkTracker && e.track != s.index) { e.track = s.index;e.editing = false; }
+    else if (s.kind == PkGranola && p.granola) p.granola->selected = s.index;
+    else if (s.kind == PkDrumatic && p.drumatic) p.drumatic->selected = s.index;
+    else if (s.kind == PkArsonist && p.arsonist) p.arsonist->selected = s.index;
+  }
+  (void)started;
+  return trackerChanged;
+}
+
+// ---------------------------------------------------------------- SNAPSHOTS
+void parliamentStoreSnapshot(Editor &e, int slot) {
+  if (!e.parliament || slot < 0 || slot >= ParliamentSnapshots) return;
+  auto &p = *e.parliament;
+  auto &n = p.snapshots[size_t(slot)];
+  n.seat = p.seat;n.tempo = p.tempo;n.root = p.root;n.scale = p.scale;n.fx = p.fx;n.lifeblood = p.lifeblood;
+  n.network = e.parliamentLifeblood ? std::make_shared<const LifebloodState>(lifebloodState(*e.parliamentLifeblood)) : nullptr;
+  p.stored[size_t(slot)] = true;p.activeSnapshot = slot;
+  // each appliance's tracks in its own snapshot of the same number
+  e.savePattern(slot);
+  if (p.granola) granolaStoreSnapshot(*p.granola, slot, nullptr);
+  if (p.drumatic) drumaticStoreSnapshot(*p.drumatic, slot, nullptr);
+  if (p.arsonist) {
+    auto c = std::make_shared<ArsonistState>(*p.arsonist);
+    c->snap = {};c->plan = {};c->clip.reset();
+    p.arsonist->snap[size_t(slot)] = c;
+  }
+}
+
+bool parliamentRecallSnapshot(Editor &e, int slot, double leaveBar) {
+  if (!e.parliament || slot < 0 || slot >= ParliamentSnapshots || !e.parliament->stored[size_t(slot)]) return false;
+  auto &p = *e.parliament;const auto &n = p.snapshots[size_t(slot)];
+  // on the bar (leaveBar): the seats playing now and stopped by the snapshot play on to the bar line (the same track
+  // in the same seat), then let go there
+  uint8_t leaving = 0;
+  if (leaveBar >= 0 && p.running)
+    for (int k = 0; k < ParliamentSeats; ++k) {
+      const auto &was = p.seat[size_t(k)], &will = n.seat[size_t(k)];
+      if (was.kind != PkEmpty && was.playing && !will.playing && was.kind == will.kind && was.index == will.index) leaving |= uint8_t(1u << k);
+    }
+  p.leaving = leaving;p.leaveBar = leaving ? leaveBar : 0;p.cuedSnapshot = -1;
+  // the seats exactly as they were stored, PLAY included: a snapshot is the machine's state (a seat stopped then stops
+  // now; one playing then plays, a seat that was stopped joining on the next bar from its first step)
+  const std::array<ParliamentSeat, ParliamentSeats> seats = n.seat;
+  p.seat = seats;p.tempo = n.tempo;p.root = n.root;p.scale = n.scale;p.fx = n.fx;p.lifeblood = n.lifeblood;
+  if (e.parliamentLifeblood && n.network) { lifebloodApply(*e.parliamentLifeblood, *n.network);e.parliamentLifeblood->network.generation = ++e.lbGeneration; }
+  // the TRACKER's pattern of the same number (its tracks keep their place in time)
+  if (e.patterns[size_t(slot)].state) {
+    const auto resets = e.project.trackReset;const int track = e.track;
+    e.loadPattern(slot);
+    e.project.trackReset = resets;e.track = track;
+  }
+  if (p.granola && p.granola->stored[size_t(slot)]) granolaRecallSnapshot(*p.granola, slot, nullptr);
+  if (p.drumatic && p.drumatic->stored[size_t(slot)]) drumaticRecallSnapshot(*p.drumatic, slot, nullptr);
+  if (p.arsonist && p.arsonist->snap[size_t(slot)]) {
+    auto &a = *p.arsonist;const auto sn = a.snap[size_t(slot)];
+    a.track = sn->track;a.riff = sn->riff;a.song = sn->song;a.style = sn->style;a.tuning = sn->tuning;a.seed = sn->seed;
+    ++a.revision;
+  }
+  if (p.focus >= 0 && p.seat[size_t(p.focus)].kind == PkEmpty) p.focus = -1;
+  p.activeSnapshot = slot;++p.revision;++e.revision;
+  parliamentSync(e);
+  return true;
+}
+
+bool parliamentTick(Editor &e) {
+  if (!e.parliament) return false;
+  auto &p = *e.parliament;bool changed = false;
+  if (p.leaving && (!p.running || p.beat >= p.leaveBar - 1e-9)) { p.leaving = 0;++p.revision;parliamentSync(e);changed = true; }
+  if (p.cuedSnapshot >= 0) {
+    if (!p.running) { p.cuedSnapshot = -1;return true; }   // (stopped meanwhile: nothing to wait for)
+    // recalled a little before the bar (the UI's pace): the seats it starts wait for the bar line in the audio, those
+    // it stops play on to it, both to the sample
+    constexpr double Lookahead = 0.12;   // seconds
+    const double nextBar = (std::floor(p.beat / 4 + 1e-9) + 1) * 4;
+    if ((nextBar - p.beat) * 60.0 / std::max(1, p.tempo) <= Lookahead) {
+      const int slot = p.cuedSnapshot;
+      parliamentRecallSnapshot(e, slot, nextBar);
+      if (e.parliamentLifeblood && !e.parliamentLifeblood->network.live(e.lbVertex)) e.lbVertex = LifebloodOut;
+      changed = true;
+    }
+  }
+  return changed;
+}
+} // namespace amalthea

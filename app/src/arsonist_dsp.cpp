@@ -212,6 +212,7 @@ struct Player {
     strings = sounding;
   }
   void silence() { for (auto &x : v) x.stop(0.02f); }
+  void letGo() { for (auto &x : v) x.stop(0.35f); }   // (STOP: the strings die away, a second or two)
 };
 
 // ------------------------------------------------------------------------------------------------ the drummer
@@ -415,6 +416,22 @@ struct Lane {
     for (int k = 0; k < n; ++k) { const float g = g0 + (lvlGain - g0) * float(k + 1) / float(n); l[k] *= g; r[k] *= g; }
   }
   static float ln2(float a, float b) { return 0.5f * (a * a + b * b); }
+  // LFOS (build 163): each LFO's phase, its sample and hold and drift, what it was set to last (a new shape or
+  // phase starts it again); its value now; the offsets on the member's destinations this callback.
+  std::array<double, ArsLfos> lfoPhase{};
+  std::array<float, ArsLfos> held{}, drift{}, driftTarget{}, lfoNow{};
+  std::array<GranolaLfo, ArsLfos> lfoSeen = [] { std::array<GranolaLfo, ArsLfos> a{};for (auto &l : a) l.shape = 0xff;return a; }();
+  uint32_t lfoRng = 0x9e3779b9u;
+  std::array<float, ArsLfoDests> off{};
+  // What the mix, the kit and the cloud read: the member's own values, moved (pan, width, delay, reverb, room), the
+  // mix's eased a chunk at a time (no zipper) from where they were.
+  float pan = 0, width = 1, delay = 0, reverb = 0, room = 0.55f;
+  float panNow = 0, delayNow = 0, reverbNow = 0;bool mixSeen = false;
+  std::array<float, 8> grainMod{};
+  // The rig set from the moved patch (adopt() leaves it alone meanwhile), and the patch each rig was last set to.
+  bool rigModulated = false;
+  RigPatch rigPatch;std::array<const void *, 2> rigFor{};
+  float lfoRand() { uint32_t &x = lfoRng; x ^= x << 13; x ^= x >> 17; x ^= x << 5; return float(x >> 8) * (1.f / 16777216.f) * 2 - 1; }
 };
 } // namespace
 
@@ -478,8 +495,18 @@ struct ArsonistAudio::Impl {
   // The master DELAY and REVERB (GRANOLA's), fed by the members' sends; set again when their settings change.
   EffectBuses buses{false};GranolaFx fxSeen;bool fxConfigured = false;int64_t busQuiet = int64_t(1) << 40;
   float delayBus[Chunk * 2]{}, reverbBus[Chunk * 2]{};
+  // PARLIAMENT (build 159): the members only (tracks()), their sends kept for the host's own master, no master here.
+  bool hosted = false;float hostDelay[512]{}, hostReverb[512]{};
+  // PARLIAMENT (hold()): the members held (playing, waiting for their bar). Hosted, every member keeps its own place in
+  // the riff (its CLOCK's lane, at its own factor), from the riff's first step each time it starts.
+  uint32_t hostHeld = 0;std::array<bool, ArsonistTracks> memberOn{};
+  std::array<float, ArsonistTracks> hostGain = [] { std::array<float, ArsonistTracks> a;a.fill(1.f);return a; }();
   // The order the members are claimed in: the heaviest of the last callback first, so a heavy one is never left for
   // last (set before the workers wake, read after they see the chunk).
+  // LFOS (build 163): the beats since the song started (running on, at the last tempo, while stopped), as they
+  // were at this callback's start; the chunk being rendered (the members move their sound on its first).
+  double lfoBeats = 0, lfoBase = 0;float lfoTempo = 120;int cbFrames = 256, chunkAt = 0;
+  std::array<std::array<float, ArsLfos>, ArsonistTracks> repLfo{};
   std::array<int, ArsonistTracks> order{0, 1, 2, 3, 4, 5, 6, 7};
   static_assert(ArsonistTracks == 8, "order lists every member");
   static double now() { return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
@@ -577,7 +604,7 @@ struct ArsonistAudio::Impl {
   void swapIn() {   // (pendingMutex held, fresh)
     const bool wasPlaying = pp->playing;
     std::swap(patchPtr, pending);pp = patchPtr.get();std::swap(bank, pendingBank);fresh = false;
-    if (pp->cue != seenCue) { seenCue = pp->cue; section = std::clamp(pp->cueSection, 0, std::max(0, pp->sections() - 1)); step = 0; repeat = 0; clockReset(); if (pp->playing && running) silenceNotes(); }
+    if (pp->cue != seenCue) { seenCue = pp->cue; section = std::clamp(pp->cueSection, 0, std::max(0, pp->sections() - 1)); step = 0; repeat = 0; clockReset(); if (pp->playing && running) for (int t = 0; t < ArsonistTracks; ++t) leave(t); }
     if (pp->playing && !wasPlaying) start();
     if (!pp->playing && wasPlaying) stopAll();
     if (step >= (riffNow() ? riffNow()->steps() : 1)) step = 0;
@@ -600,7 +627,8 @@ struct ArsonistAudio::Impl {
     }
     pendingMutex.unlock();
     // The rigs follow their knobs (a structural change came built in the bank).
-    if (bank) for (int t = 0; t < ArsonistTracks; ++t) for (auto &rg : bank->t[size_t(t)].rig) if (rg && !rg->structural(pp->track[size_t(t)].rig)) rg->set(pp->track[size_t(t)].rig);
+    // (a rig an LFO moves is set by its member, from the moved patch: renderTrack)
+    if (bank) for (int t = 0; t < ArsonistTracks; ++t) if (!lane[size_t(t)].rigModulated) for (auto &rg : bank->t[size_t(t)].rig) if (rg && !rg->structural(pp->track[size_t(t)].rig)) rg->set(pp->track[size_t(t)].rig);
     if (!fxConfigured || pp->fx != fxSeen) {   // (as DRUMATIC: the same units, the same sound)
       fxSeen = pp->fx;fxConfigured = true;
       MasterSettings m;
@@ -611,19 +639,31 @@ struct ArsonistAudio::Impl {
     }
   }
   void start() {
-    running = true;step = 0;repeat = 0;sinceStop = -1;clockReset();
+    running = true;step = 0;repeat = 0;sinceStop = -1;clockReset();lfoBeats = 0;
     if (section < 0 || section >= pp->sections()) section = 0;
     seek();
   }
-  void silenceNotes() { for (auto &ln : lane) { ln.a.silence(); ln.b.silence(); } }
+  // A member stops playing (a snapshot or a part without it, its seat stopped): what it was playing is let go as a
+  // player would, never cut. The strings ring and die away, the orchestra lets go, the synths release; the drums ring.
+  std::array<bool, ArsonistTracks> voiced{};   // (the member played in the last chunk)
+  void leave(int t) {
+    Lane &ln = lane[size_t(t)];
+    ln.a.letGo();ln.b.letGo();for (auto &x : ln.orch.v) x.stop(0.9f);
+    if (!bank) return;   // (the synths: their own release, as a key let go)
+    auto &b = bank->t[size_t(t)];
+    if (b.obrador) granola_engine_release(b.obrador.get());
+    if (b.hive) granola_hybrid_release(b.hive.get());
+    if (b.vap) arsVapRelease(b.vap.get());
+  }
   uint32_t endedCount = 0;
-  // After STOP the synths (OBRADOR, HIVE, VAP) ring a second, then fade out over two: their drones and swells
-  // release over many seconds, a hum left behind (guitars, drums and the DELAY and REVERB keep their tails).
+  // STOP lets go of the notes and their tails ring: guitars and bass die away as strings left to ring (never cut), the
+  // orchestra lets go as a section would, drums ring out. The synths (OBRADOR, HIVE, VAP) release and ring three
+  // seconds, then fade over four: their drones and swells release over many seconds, a hum left behind.
   int64_t sinceStop = -1;   // frames since STOP (-1: playing, or long faded)
-  static constexpr float StopHold = 1.f, StopFade = 2.f;
+  static constexpr float StopHold = 3.f, StopFade = 4.f;
   void stopAll() {
     running = false;section = 0;step = 0;repeat = 0;sinceStop = 0;
-    for (auto &ln : lane) { ln.a.silence(); ln.b.silence(); for (auto &x : ln.orch.v) x.stop(0.4f); }
+    for (auto &ln : lane) { ln.a.letGo(); ln.b.letGo(); for (auto &x : ln.orch.v) x.stop(0.9f); }
     for (int t = 0; t < ArsonistTracks; ++t) if (bank && bank->t[size_t(t)].obrador) granola_engine_release(bank->t[size_t(t)].obrador.get());
     for (int t = 0; t < ArsonistTracks; ++t) if (bank && bank->t[size_t(t)].hive) granola_hybrid_release(bank->t[size_t(t)].hive.get());
     for (int t = 0; t < ArsonistTracks; ++t) if (bank && bank->t[size_t(t)].vap) arsVapRelease(bank->t[size_t(t)].vap.get());
@@ -631,7 +671,7 @@ struct ArsonistAudio::Impl {
   bool audible(int t) const {
     const auto &tr = pp->track[size_t(t)];
     bool solo = false;for (auto &x : pp->track) solo |= x.solo;
-    return tr.playing && !tr.mute_ && (tr.solo || !solo);
+    return tr.playing && !tr.mute_ && (tr.solo || !solo) && !(hosted && (hostHeld >> t & 1));
   }
   // A note of track t's part, `delay` frames into this chunk.
   void trigger(int t, const ArsNote &n, int delay, double stepFrames) {
@@ -686,7 +726,15 @@ struct ArsonistAudio::Impl {
       bool on = audible(t) && (rf.lineup >> t & 1);   // (a track out of the part's lineup waits)
       // ALONE: the rhythm guitars open the riff by themselves, the band joins halfway.
       if (firstRepeat && prev && prev->transition == AxAlone && engine != AeRhythm && from < steps / 2) on = false;
+      if (voiced[size_t(t)] && !on) leave(t);
+      voiced[size_t(t)] = on;
       const double f = arsClockFactor(pp->track[size_t(t)].clock);
+      if (hosted) {
+        const bool started = pp->track[size_t(t)].playing && !(hostHeld >> t & 1);
+        if (started && !memberOn[size_t(t)]) { ln.cpos = 0;ln.cnext = 0; }
+        memberOn[size_t(t)] = started;
+        clocked(t, p, on, from, to, base, stepFrames, f, steps);continue;
+      }
       if (f != 1) { clocked(t, p, on, from, to, base, stepFrames, f, steps); continue; }   // (its own pace; no fills)
       while (ln.next < p.notes.size() && double(p.notes[ln.next].start) < to) {
         const ArsNote &n = p.notes[ln.next++];
@@ -775,7 +823,7 @@ struct ArsonistAudio::Impl {
     float *ring = st.ring.data();
     if (ln.ringOf != &st) { ln.ringOf = &st; ln.grains = 0; ln.ringAt = 0; ln.toNext = 0; }
     for (int k = 0; k < n; ++k) { const int w = (ln.ringAt + k) % GrainRing; ring[w * 2] = ln.l[k]; ring[w * 2 + 1] = ln.r[k]; }
-    const auto &v = tr.grain;
+    const auto &v = ln.grainMod;   // (the GRAINS, as the LFOS move them)
     const float size = granolaSizeSeconds(v[AgrSize]), density = granolaDensityHz(v[AgrDensity]);
     const float norm = 1.15f / std::sqrt(std::max(1.f, size * density)), dry = v[AgrDry];
     auto urand = [&] { uint32_t &x = ln.grainRng; x ^= x << 13; x ^= x >> 17; x ^= x << 5; return float(x >> 8) * (1.f / 16777216.f); };
@@ -801,7 +849,7 @@ struct ArsonistAudio::Impl {
         g.phase = -float(o);g.phaseInc = float(GrainTable) / float(length);
         const float shape = v[AgrShape];
         g.wa = shape < .5f ? W.hann.data() : W.tukey.data();g.wb = shape < .5f ? W.tukey.data() : W.struck.data();g.mix = shape < .5f ? shape * 2 : shape * 2 - 1;
-        const float place = (urand() * 2 - 1) * tr.width, a = (place + 1) * 0.785398f;
+        const float place = (urand() * 2 - 1) * ln.width, a = (place + 1) * 0.785398f;
         g.gl = std::min(1.f, std::cos(a) * 1.4142f) * norm;g.gr = std::min(1.f, std::sin(a) * 1.4142f) * norm;
         ln.grain[size_t(ln.grains++)] = g;
       }
@@ -828,10 +876,95 @@ struct ArsonistAudio::Impl {
   }
   // One member's sound over n frames into its lane (players or synth, rig, pedals, leveller). Touches only its own
   // lane and track build, so the members render side by side on the workers.
+  // LFOS (build 163), on the callback's first chunk: the member's four LFOs (locked to the beats since the song
+  // started, a division of the tempo each), the offsets through its matrix onto the destinations its engine has,
+  // and the sound moved: the mix's values, the kit's ROOM and the cloud read by the lane; the rig set from a moved
+  // patch; a synth's own parameters moved in its engine. Nothing allocates; an engine early-outs when nothing moved.
+  void modulate(const ArsTrack &tr, Lane &ln, TrackBuild *tb) {
+    const double dt = double(cbFrames) / Rate;
+    bool any = false;
+    for (int l = 0; l < ArsLfos; ++l) {
+      static const GranolaLfo none{};
+      const GranolaLfo &lfo = tr.lfoOff ? none : tr.lfo[size_t(l)];
+      auto &seen = ln.lfoSeen[size_t(l)];
+      if (lfo.shape != seen.shape || lfo.phase != seen.phase) { ln.held[size_t(l)] = ln.lfoRand(); ln.drift[size_t(l)] = 0; ln.driftTarget[size_t(l)] = ln.lfoRand(); }
+      seen = lfo;
+      if (lfo.shape == GLfoOff) { ln.lfoNow[size_t(l)] = 0; continue; }
+      const double cycle = holosSyncBeats(tr.lfoDiv[size_t(l)]), before = ln.lfoPhase[size_t(l)];
+      ln.lfoPhase[size_t(l)] = lfo.phase + lfoBase / cycle;
+      if (std::floor(ln.lfoPhase[size_t(l)]) != std::floor(before)) { ln.held[size_t(l)] = ln.lfoRand(); ln.driftTarget[size_t(l)] = ln.lfoRand(); }
+      const double hz = double(lfoTempo) / 60.0 / cycle;
+      ln.drift[size_t(l)] += (ln.driftTarget[size_t(l)] - ln.drift[size_t(l)]) * float(std::min(1.0, hz * dt * 4));
+      ln.lfoNow[size_t(l)] = granolaLfoValue(lfo.shape, ln.lfoPhase[size_t(l)], ln.held[size_t(l)], ln.drift[size_t(l)]);
+      any = true;
+    }
+    ln.off.fill(0.f);
+    if (any)
+      for (int d = 0; d < ArsLfoDests; ++d) {
+        float o = 0;bool routed = false;
+        for (int l = 0; l < ArsLfos; ++l) if (const int a = tr.mod[size_t(d)][size_t(l)]) { o += ln.lfoNow[size_t(l)] * float(a) * .005f; routed = true; }
+        if (routed && arsLfoDestValid(tr, d)) ln.off[size_t(d)] = o;
+      }
+    const auto &o = ln.off;
+    auto c01 = [](float v) { return clampf(v, 0.f, 1.f); };
+    ln.pan = clampf(tr.pan + o[AlPan] * 2, -1.f, 1.f);ln.width = c01(tr.width + o[AlWidth]);
+    ln.delay = c01(tr.delay + o[AlDelay]);ln.reverb = c01(tr.reverb + o[AlReverb]);ln.room = c01(tr.room + o[AlRoom]);
+    for (int k = 0; k < ArsGrains; ++k) ln.grainMod[size_t(k)] = tr.grain[size_t(k)];
+    if (tr.granular) for (int k = 0; k <= AlGrDry - AlGrPosition; ++k) {   // (PITCH is never a destination)
+      static const int G[] = {AgrPosition, AgrSize, AgrDensity, AgrSpray, AgrShape, AgrHarmony, AgrDry};
+      ln.grainMod[size_t(G[k])] = c01(tr.grain[size_t(G[k])] + o[size_t(AlGrPosition + k)]);
+    }
+    if (!tb) return;
+    // the rig: the amp's knobs, the cabinet's, each pedal's movable knobs (both guitarists' rigs alike)
+    bool rigMoved = false;
+    for (int d = AlAmpGain; d <= AlPedal6; ++d) rigMoved |= o[size_t(d)] != 0;
+    if (rigMoved || ln.rigModulated) {
+      RigPatch p = tr.rig;
+      if (rigMoved) {
+        static const int Amp[] = {RkGain, RkDrive, RkBass, RkMiddle, RkTreble, RkPresence};
+        for (int k = 0; k < 6; ++k) p.ampKnob[size_t(Amp[k])] = c01(p.ampKnob[size_t(Amp[k])] + o[size_t(AlAmpGain + k)]);
+        p.cabMix = c01(p.cabMix + o[AlCabMix]);p.lowCut = c01(p.lowCut + o[AlLowCut]);p.highCut = c01(p.highCut + o[AlHighCut]);
+        for (int k = 0; k < RigPedals; ++k) {
+          const float m = o[size_t(AlPedal1 + k)];
+          if (m == 0) continue;
+          RigPedal &pd = p.pedal[size_t(k)];const uint8_t movable = arsPedalMovable(pd.kind);
+          for (int j = 0; j < RigKnobs; ++j) if (movable >> j & 1) pd.knob[size_t(j)] = c01(pd.knob[size_t(j)] + m);
+        }
+      }
+      for (int k = 0; k < 2; ++k) {
+        Rig *rg = tb->rig[size_t(k)].get();
+        if (!rg || rg->structural(p) || (rg == ln.rigFor[size_t(k)] && p == ln.rigPatch)) continue;
+        rg->set(p);ln.rigFor[size_t(k)] = rg;
+      }
+      ln.rigPatch = p;ln.rigModulated = rigMoved;
+      if (!rigMoved) ln.rigFor = {};   // (back on the patch: adopt() sets it again from now on)
+    }
+    // a synth's own sound, from the parameters it was made with (never the pitch)
+    if (tr.engine == AeHive && tb->hive) {
+      static const int P[] = {GsyFeedback, GsyModA, GsyModB, GsyModDecay, GsyXY, GsyWave, GsyAnimate, GsyNoise, GsyBlend,
+                              GsyCutoff, GsyResonance, GsyFilterEnv, GsyDecay, GsyRelease, GsyDrive};
+      static_assert(sizeof P / sizeof *P == AlHvDrive - AlHvFeedback + 1, "HIVE's destinations");
+      int16_t v[GranolaSynthParams] = {};
+      for (int k = 0; k <= AlHvDrive - AlHvFeedback; ++k) if (const float m = o[size_t(AlHvFeedback + k)]) {
+        const granola_synth_param *info = granola_synth_param_info(P[k]);
+        v[P[k]] = int16_t(std::lround(m * float(info->hi - info->lo)));
+      }
+      granola_hybrid_modulate(tb->hive.get(), v);
+    }
+    if (tr.engine == AeObrador && tb->obrador) {
+      static_assert(AlObDrive - AlObCutoff + 1 == GranolaObradorDests, "OBRADOR's destinations");
+      granola_engine_modulate_obrador(tb->obrador.get(), &o[AlObCutoff]);
+    }
+    if (tr.engine == AeVap && tb->vap) {
+      static_assert(AlVpNoise - AlVpCutoff + 1 == ArsVapDests, "VAP's destinations");
+      arsVapModulate(tb->vap.get(), &o[AlVpCutoff]);
+    }
+  }
   void renderTrack(int t, int n) {
       const ArsTrack &tr = pp->track[size_t(t)];
       Lane &ln = lane[size_t(t)];
       TrackBuild *tb = bank ? &bank->t[size_t(t)] : nullptr;
+      if (chunkAt == 0) modulate(tr, ln, tb);
       std::fill(ln.l, ln.l + n, 0.f);std::fill(ln.r, ln.r + n, 0.f);
       float spread = 0;   // the stereo place of a mono source: 0 centre
       switch (tr.engine) {
@@ -842,13 +975,13 @@ struct ArsonistAudio::Impl {
           if (tr.doubled && tr.engine != AeBass) {
             ln.b.render(n);
             if (rb) rb->process(ln.b.buf, ln.b.buf, n);
-            float w = tr.width * 0.95f;
+            float w = ln.width * 0.95f;
             for (int k = 0; k < n; ++k) { ln.l[k] = ln.a.buf[k] * (0.5f + 0.5f * w) + ln.b.buf[k] * (0.5f - 0.5f * w); ln.r[k] = ln.b.buf[k] * (0.5f + 0.5f * w) + ln.a.buf[k] * (0.5f - 0.5f * w); }
           } else { for (int k = 0; k < n; ++k) ln.l[k] = ln.r[k] = ln.a.buf[k] * 0.75f; }
           break;
         }
         case AeDrums:
-          ln.drums.render(n, tr.room); std::copy(ln.drums.l, ln.drums.l + n, ln.l); std::copy(ln.drums.r, ln.drums.r + n, ln.r);
+          ln.drums.render(n, ln.room); std::copy(ln.drums.l, ln.drums.l + n, ln.l); std::copy(ln.drums.r, ln.drums.r + n, ln.r);
           break;
         case AeFmDrums:
           if (tb && tb->fm) { arsFmKitBlock(tb->fm.get(), ln.eng); for (int k = 0; k < n; ++k) { ln.l[k] = ln.eng[k * 2]; ln.r[k] = ln.eng[k * 2 + 1]; } }
@@ -891,24 +1024,35 @@ struct ArsonistAudio::Impl {
     advance(n);
     std::fill(out, out + n * 2, 0.f);
     std::fill(delayBus, delayBus + n * 2, 0.f);std::fill(reverbBus, reverbBus + n * 2, 0.f);
-    runTracks(n);
+    chunkAt = at;runTracks(n);
     if (sinceStop >= 0) sinceStop += n;   // (read by the members while they ran: moved on only here)
     askMissing();
     for (int t = 0; t < ArsonistTracks; ++t) {
       const ArsTrack &tr = pp->track[size_t(t)];
       Lane &ln = lane[size_t(t)];
-      float lv = tr.level * tr.level * (1 / 0.5625f);
-      float pl = std::sqrt(0.5f * (1 - tr.pan)) * 1.4142f, pr = std::sqrt(0.5f * (1 + tr.pan)) * 1.4142f;
+      float lv = tr.level * tr.level * (1 / 0.5625f) * (hosted ? hostGain[size_t(t)] : 1.f);
+      // (PAN and the sends as the LFOS move them, eased a chunk at a time)
+      if (!ln.mixSeen) { ln.panNow = ln.pan; ln.delayNow = ln.delay; ln.reverbNow = ln.reverb; ln.mixSeen = true; }
+      ln.panNow += (ln.pan - ln.panNow) * .4f;ln.delayNow += (ln.delay - ln.delayNow) * .4f;ln.reverbNow += (ln.reverb - ln.reverbNow) * .4f;
+      if (std::fabs(ln.pan - ln.panNow) < 1e-4f) ln.panNow = ln.pan;
+      if (std::fabs(ln.delay - ln.delayNow) < 1e-4f) ln.delayNow = ln.delay;
+      if (std::fabs(ln.reverb - ln.reverbNow) < 1e-4f) ln.reverbNow = ln.reverb;
+      const float pan = ln.panNow, dsend = ln.delayNow, rsend = ln.reverbNow;
+      float pl = std::sqrt(0.5f * (1 - pan)) * 1.4142f, pr = std::sqrt(0.5f * (1 + pan)) * 1.4142f;
       float peak = 0;
       for (int k = 0; k < n; ++k) {
         float L = ln.l[k] * lv * pl, R = ln.r[k] * lv * pr;
         out[k * 2] += L;out[k * 2 + 1] += R;
-        delayBus[k * 2] += L * tr.delay;delayBus[k * 2 + 1] += R * tr.delay;
-        reverbBus[k * 2] += L * tr.reverb;reverbBus[k * 2 + 1] += R * tr.reverb;
+        delayBus[k * 2] += L * dsend;delayBus[k * 2 + 1] += R * dsend;
+        reverbBus[k * 2] += L * rsend;reverbBus[k * 2 + 1] += R * rsend;
         stem[t][(at + k) * 2] = L;stem[t][(at + k) * 2 + 1] = R;
         peak = std::max(peak, std::max(std::fabs(L), std::fabs(R)));
       }
       ln.meter = std::max(peak, ln.meter * 0.97f);
+    }
+    if (hosted) {   // (the host mixes the members, their sends and its own master)
+      for (int k = 0; k < n * 2; ++k) { hostDelay[at * 2 + k] = delayBus[k]; hostReverb[at * 2 + k] = reverbBus[k]; }
+      return;
     }
     // The master: a low cut, the compressor, the DELAY and REVERB returns (their LEVELs), the limiter.
     const float hp = std::exp(-6.2831853f * 28.f / Rate);
@@ -920,7 +1064,7 @@ struct ArsonistAudio::Impl {
     const float attack = 1 - std::exp(-1 / (Rate * 0.01f)), rel = 1 - std::exp(-1 / (Rate * 0.25f)), thr = 0.5f, ratio = 3.f;
     const float dLevel = pp->fx.delayLevel * 0.01f * 2.4f, rLevel = pp->fx.reverbLevel * 0.01f;
     // (no member sending, and the returns long rung out: the DELAY and REVERB rest, the CPU kept for the band)
-    bool sending = false;for (const auto &tr : pp->track) sending |= tr.delay > 0 || tr.reverb > 0;
+    bool sending = false;for (const auto &ln : lane) sending |= ln.delayNow > 0 || ln.reverbNow > 0;
     busQuiet = sending ? 0 : busQuiet + n;
     const bool buses_ = busQuiet < int64_t(Rate) * 30;
     for (int k = 0; k < n; ++k) {
@@ -950,6 +1094,10 @@ struct ArsonistAudio::Impl {
     { std::array<float, ArsonistTracks> last{};for (int t = 0; t < ArsonistTracks; ++t) last[size_t(t)] = trackTime[size_t(t)].load(std::memory_order_relaxed);
       std::stable_sort(order.begin(), order.end(), [&](int a, int b) { return last[size_t(a)] > last[size_t(b)]; }); }
     for (auto &x : trackTime) x.store(0, std::memory_order_relaxed);
+    if (const ArsRiff *rf = riffNow()) lfoTempo = float(rf->tempo);
+    lfoBase = lfoBeats;cbFrames = frames;
+    lfoBeats += double(frames) * lfoTempo / (60.0 * Rate);
+    if (lfoBeats >= 48 * 1000) lfoBeats = std::fmod(lfoBeats, 48.0);   // (every division's cycle divides 48 beats)
     inCallback.store(true, std::memory_order_release);
     { std::lock_guard<std::mutex> lock(wakeMutex); ++callbacks; }
     wake.notify_all();
@@ -957,7 +1105,7 @@ struct ArsonistAudio::Impl {
     inCallback.store(false, std::memory_order_release);
     prof.total = now() - c0;
     for (int t = 0; t < ArsonistTracks; ++t) prof.track[size_t(t)] = trackTime[size_t(t)].load(std::memory_order_relaxed);
-    if (auto *rec = recorder.load(std::memory_order_acquire)) {
+    if (auto *rec = hosted ? nullptr : recorder.load(std::memory_order_acquire)) {
       const float *stems[StudioStemSlots]{};
       if (rec->armed()) for (int t = 0; t < ArsonistTracks; ++t) stems[t] = stem[t];
       rec->block(out, frames, stems, running);
@@ -967,6 +1115,7 @@ struct ArsonistAudio::Impl {
       for (int t = 0; t < ArsonistTracks; ++t) {
         repMeter[size_t(t)] = lane[size_t(t)].meter;repStrings[size_t(t)] = lane[size_t(t)].a.strings;repFrets[size_t(t)] = lane[size_t(t)].a.frets;
         repGate[size_t(t)] = bank && bank->t[size_t(t)].rig[0] ? bank->t[size_t(t)].rig[0]->gateOpen() : 1.f;
+        repLfo[size_t(t)] = lane[size_t(t)].lfoNow;
       }
       reportMutex.unlock();
     }
@@ -1036,9 +1185,21 @@ void ArsonistAudio::submit(const ArsonistState &s) {
 void ArsonistAudio::report(ArsonistState &s) {
   std::lock_guard<std::mutex> lock(impl->reportMutex);
   s.nowSection = impl->repSection;s.nowRepeat = impl->repRepeat;s.nowStep = impl->repStep;s.ended = impl->repEnded;s.cueSeen = impl->repCue;
-  s.meter = impl->repMeter;s.strings = impl->repStrings;s.frets = impl->repFrets;s.gate = impl->repGate;
+  s.meter = impl->repMeter;s.strings = impl->repStrings;s.frets = impl->repFrets;s.gate = impl->repGate;s.lfoNow = impl->repLfo;
 }
-void ArsonistAudio::render(float *out, int frames) { impl->render(out, frames); }
+void ArsonistAudio::render(float *out, int frames) { impl->hosted = false;impl->hostHeld = 0; impl->render(out, frames); }
+void ArsonistAudio::hold(uint32_t mask) { impl->hostHeld = mask; }
+void ArsonistAudio::trim(const float *gain) { for (int t = 0; t < ArsonistTracks; ++t) impl->hostGain[size_t(t)] = gain[t]; }
+// PARLIAMENT: the members' placed lanes (LEVEL and PAN), no master; their sends for the host (sends()).
+void ArsonistAudio::tracks(float (*lanes)[512], int frames) {
+  frames = std::min(frames, 256);
+  float scratch[512];
+  impl->hosted = true;impl->render(scratch, frames);
+  for (int t = 0; t < ArsonistTracks; ++t) std::copy(impl->stem[t], impl->stem[t] + frames * 2, lanes[t]);
+}
+void ArsonistAudio::sends(float *delay, float *reverb, int frames) {
+  for (int i = 0; i < std::min(frames, 256) * 2; ++i) { delay[i] += impl->hostDelay[i]; reverb[i] += impl->hostReverb[i]; }
+}
 bool ArsonistAudio::running() const { return impl->running; }
 ArsonistProfile ArsonistAudio::profile() const { return impl->prof; }
 void ArsonistAudio::setRecorder(StudioRecorder *r) { impl->recorder.store(r, std::memory_order_release); }

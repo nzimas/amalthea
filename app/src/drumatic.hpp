@@ -152,11 +152,13 @@ struct DrumaticState {
   std::array<DrumaticSnapshot, DrumaticSnapshots> snapshots{};
   std::array<bool, DrumaticSnapshots> stored{};
   int snapshotSlot = 0, activeSnapshot = -1;
+  uint32_t snapshotEdits = 0;   // a snapshot stored (the undo history shares an unchanged bank)
   int sessionSlot = 0, activeSession = -1, sessionRequest = 0;   // the main loop does the file work (1 load, 2 save)
   bool sessionNew = false;   // SESSIONS: the cursor is on + (ENTER: a blank slate)
   uint64_t born = 0;         // which state this is: a new one (entered again, or +) is new to the main loop too
   std::array<uint8_t, DrumaticSessionSlots> sessionState{};
   bool lifeblood = false;   // Y was pressed: the rows play through LIFEBLOOD
+  bool hostRun = false;     // PARLIAMENT (build 159): the clock runs while any seat plays, a row playing or not
   // PERFORMANCE (FUNC + B; drumatic_perf.hpp): the letter buttons held to play, nothing kept. Never saved.
   bool perf = false;
   std::array<bool, DrumaticPads> pad{};       // X, A, B, Y held
@@ -194,6 +196,10 @@ void drumaticHolChanged(DrumaticRow &, const HolosPatch &was);   // after an edi
 uint32_t drumaticListensTo(const DrumaticRow &);
 void drumaticStoreSnapshot(DrumaticState &, int slot, const LifebloodSession *network);
 void drumaticRecallSnapshot(DrumaticState &, int slot, LifebloodSession *network);
+// UNDO (undo.cpp): the machine as a snapshot holds it (LIFEBLOOD's network is LIFEBLOOD's own), with the SNAPSHOTS bank
+// (shared with `previous` while no snapshot was stored); put back as a snapshot is recalled, PLAY left as it is.
+std::shared_ptr<const void> drumaticUndoTake(const DrumaticState &, const std::shared_ptr<const void> &previous);
+void drumaticUndoPut(DrumaticState &, const void *taken, bool play);   // play: PLAY back too (a snapshot recall undone)
 // The + : one row more (the next of the kit, its FOLLOW and LINK pointed at the rows shown). False at eight.
 bool drumaticAddRow(DrumaticState &);
 void drumaticApplyFeel(DrumaticRow &);   // the row's FEEL into every engine's patch it holds (holosApplyFeel, bdsmApplyFeel ..)

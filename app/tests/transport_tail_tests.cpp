@@ -53,5 +53,18 @@ int main(){
  Project p=blankProject();p.master.busMix={12,34,56,78};p.tracks[3].inserts[1].space={1,2,3,4,5,6,7};p.tracks[3].steps[0].fx[1]={FxType::Space,45};
  std::string error;std::string path="tail-test-fixture.amalthea";require(saveProject(p,path,error),"save synthetic v10 fixture");Project loaded;require(loadProject(loaded,path,error),"read v10 fixture");std::filesystem::remove(path);
  require(loaded.master.busMix==p.master.busMix&&loaded.tracks[3].inserts[1].space==p.tracks[3].inserts[1].space&&loaded.tracks[3].steps[0].fx[1].type==FxType::Space,"v10 preserves mixes and independent space profile");
+ // (build 166) The master's REVERB and DELAY at their defaults: a send of a few percent is a touch of space, not a wash.
+ {
+  auto render=[](int delay,int reverb){
+   Project p=blankProject();p.patches[0].engine=1;for(int r=0;r<16;r+=4)p.tracks[0].steps[r].note=60;p.tracks[0].delaySend=uint8_t(delay);p.tracks[0].reverbSend=uint8_t(reverb);
+   Audio a;a.submit(p,true);std::vector<float> out(44100*8*2);a.render(out.data(),44100*4);a.submit(p,false);a.render(out.data()+44100*4*2,44100*4);return out;};
+  const auto dry=render(0,0);double ed=0;for(float v:dry)ed+=v*v;
+  auto effect=[&](int delay,int reverb){auto x=render(delay,reverb);double e=0;for(size_t i=0;i<x.size();i++){double d=x[i]-dry[i];e+=d*d;}return 10*std::log10(e/ed);};
+  const double r3=effect(0,3),r10=effect(0,10),d3=effect(3,0);
+  fprintf(stderr,"defaults: reverb 3%% %+.1f dB, 10%% %+.1f dB; delay 3%% %+.1f dB under the dry track\n",r3,r10,d3);
+  require(r3<-25&&d3<-28,"a 3% send is a touch, well under the track");
+  require(r10<-14&&r10>-30,"10% is clearly there, still under the track");
+  MasterSettings m;require(m.amount[9]==35&&m.extra[9][0]==25&&m.busMix[1]==45&&m.extra[8][1]==40,"the defaults");
+ }
  puts("PASS: natural stop tails, no new triggers, restart, all master dry/wet nulls and halfway blends, v10 persistence");
 }
