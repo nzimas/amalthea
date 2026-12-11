@@ -120,7 +120,8 @@ async function confirm(text, yes = "Continue") {
 }
 
 /* ---------- the release archive ---------- */
-let pkg = null;    // { build, files: Map(name -> Uint8Array) }
+let pkg = null;    // { build, board, files: Map(name -> Uint8Array) }
+const BOARD_NAME = { TG3040: "Brick", TG4040: "Brick Pro" };
 
 async function hashBytes(b) { return hex(new Uint8Array(await crypto.subtle.digest("SHA-256", b))); }
 
@@ -131,14 +132,18 @@ async function loadZip(bytes, name) {
   const files = new Map();
   for (const [path, data] of Object.entries(entries)) files.set(path.split("/").pop(), data);
   for (const f of ["BUILD", "SHA256SUMS", "amalthea-device.sh", "busybox", "amalthea-boot.img", "amalthea-rootfs.img.gz",
-                   "rootfs.sha256", "boot.sha256", "amalthea", "usb_f_uac2.ko"])
+                   "rootfs.sha256", "boot.sha256", "amalthea"])
     if (!files.has(f)) throw new Stop("That is not an Amalthea download.");
+  // the machine it is for (payload/BOARD; downloads before the Brick Pro have none and are the Brick's)
+  const board = files.has("BOARD") ? td.decode(files.get("BOARD")).trim() : "TG3040";
+  if (!BOARD_NAME[board]) throw new Stop("That download is for a machine this installer does not know.");
+  if (board === "TG3040" && !files.has("usb_f_uac2.ko")) throw new Stop("That is not an Amalthea download.");
   for (const line of td.decode(files.get("SHA256SUMS")).split("\n")) {
     const [sum, f] = line.trim().split(/\s+/);
     if (!sum) continue;
     if (!files.has(f) || (await hashBytes(files.get(f))) !== sum) throw new Stop("The download is damaged. Download it again.");
   }
-  return { build: td.decode(files.get("BUILD")).trim(), files, name };
+  return { build: td.decode(files.get("BUILD")).trim(), board, files, name };
 }
 
 async function choosePackage(file) {
@@ -147,8 +152,8 @@ async function choosePackage(file) {
   try {
     pkg = await loadZip(new Uint8Array(await file.arrayBuffer()), file.name);
     drop.className = "in-drop good";
-    text.textContent = `Build ${pkg.build} ✓` + (latest && Number(pkg.build) < Number(latest) ? ` (build ${latest} is out)` : "");
-    log(`archive ${file.name}: build ${pkg.build}, ${pkg.files.size} files verified`);
+    text.textContent = `Build ${pkg.build} for the ${BOARD_NAME[pkg.board]} ✓` + (latest && Number(pkg.build) < Number(latest) ? ` (build ${latest} is out)` : "");
+    log(`archive ${file.name}: build ${pkg.build} (${pkg.board}), ${pkg.files.size} files verified`);
   } catch (e) {
     pkg = null; drop.className = "in-drop bad"; text.textContent = e.message;
     log(`archive ${file.name}: ${e.message}`);
@@ -158,10 +163,13 @@ async function choosePackage(file) {
 
 /* ---------- the appliances chosen, and ARSONIST's sounds ---------- */
 const SOUNDS_TAG = "arsonist-sounds-1";
-const APPS = ["tracker", "fx-rack", "lifeblood", "recorder", "harvester", "granola", "drumatic", "arsonist", "parliament"];
+const APPS = ["tracker", "fx-rack", "lifeblood", "recorder", "harvester", "granola", "drumatic", "arsonist", "parliament", "attic"];
 /* What the Brick reads: the appliances chosen, one a line. PARLIAMENT came after build 158, whose files never named it
    (so a file without it still shows it): left out, it is written as "!parliament". */
-function appliancesText() { const c = chosen();return c.concat(c.includes("parliament") ? [] : ["!parliament"]).join("\n") + "\n"; }
+function appliancesText() {
+  const c = chosen();
+  return c.concat(c.includes("parliament") ? [] : ["!parliament"], c.includes("attic") ? [] : ["!attic"]).join("\n") + "\n";
+}
 let sounds = null;     // { file, entries: Map(name -> { start, size }), sums, stamp, total }
 function chosen() { return [...document.querySelectorAll("#in-apps input")].filter((i) => i.checked).map((i) => i.value); }
 function wantsArsonist() { return chosen().includes("arsonist"); }
@@ -230,6 +238,8 @@ async function latestRelease() {
     $("in-download").href = a.browser_download_url;
     $("in-download").textContent = `Download build ${latest}`;
     $("in-download-size").textContent = mb(a.size);
+    const pro = j.assets.find((x) => /^amalthea-\d+-installer-tg4040\.zip$/.test(x.name));
+    if (pro) { $("in-download-pro").href = pro.browser_download_url; $("in-download-pro-size").textContent = mb(pro.size); }
   } catch { /* offline or rate-limited: the link to the latest release still works */ }
   try {
     const j = await (await fetch(`https://api.github.com/repos/${REPO}/releases/tags/${SOUNDS_TAG}`)).json();
@@ -649,7 +659,9 @@ async function install() {
   now("Copying Amalthea to the Brick");
   await pushInstaller();
   await probe();
-  if (P.HW !== "TG3040") die("This is not a TRIMUI Brick. Nothing was changed.");
+  if (!BOARD_NAME[P.HW]) die("This is not a TRIMUI Brick or Brick Pro. Nothing was changed.");
+  if (P.HW !== pkg.board)
+    die(`This is a ${BOARD_NAME[P.HW]}, and the download is for the ${BOARD_NAME[pkg.board]}. Download Amalthea for the ${BOARD_NAME[P.HW]}. Nothing was changed.`);
   if (P.SYSTEM === "stock" || P.SYSTEM === "amalthea") await checkChoice();
   if (P.SYSTEM === "stock") return installFromStock();
   if (P.SYSTEM === "amalthea") return updateAmalthea();
@@ -672,7 +684,7 @@ async function restore() {
   log("restore the stock system");
   await pushInstaller();
   await probe();
-  if (P.HW !== "TG3040") die("This is not a TRIMUI Brick. Nothing was changed.");
+  if (!BOARD_NAME[P.HW]) die("This is not a TRIMUI Brick or Brick Pro. Nothing was changed.");
   if (P.SYSTEM === "stock") { finishPhases(); return "This Brick already runs the stock system."; }
   if (P.SYSTEM === "amalthea") {
     await confirm("Remove Amalthea and put the stock system back? Your sessions stay on the Brick.", "Restore");

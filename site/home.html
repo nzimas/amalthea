@@ -1,5 +1,5 @@
 <div class="hero">
-  <p class="eyebrow">TRIMUI Brick · Amalthea Studio</p>
+  <p class="eyebrow">TRIMUI Brick and Brick Pro · Amalthea Studio</p>
   <h1>Turn your TrimUI Brick into multiple instruments</h1>
   <p>Amalthea is <b>not an app on top of the stock firmware</b>. It replaces the Brick's operating system with
     Amalthea Linux, a minimal distribution built for one purpose: a platform for musical appliances, running
@@ -11,6 +11,7 @@
     New instruments arrive with new builds.</p>
   <div class="cta">
     <a class="btn primary" href="install.html">Install</a>
+    <a class="btn" href="appliances.html">The appliances</a>
     <a class="btn" href="manual.html">Read the manual</a>
     <a class="btn" href="screens.html">See the screens</a>
   </div>
@@ -83,7 +84,12 @@
   <article class="machine parliament">
     <img src="assets/screens/parliament-chamber.png" width="1024" height="768" alt="PARLIAMENT: eight seats, five of them taken by DRUMATIC, TRACKER, GRANOLA and ARSONIST tracks" loading="lazy">
     <h3>Parliament</h3>
-    <p>The appliances together. Eight seats, each a track of the Tracker, Drumatic, Granola or Arsonist, drawn at random and worked with that appliance's own pages. Every seat starts and stops on its own, coming in on the next bar from its first step. One tempo, one key, one master, LIFEBLOOD over all eight, and snapshots of the whole machine that change on the bar.</p>
+    <p>Not an instrument but a host for the others. Eight seats, each a part of another appliance: a Tracker track, a Granola track, a Drumatic row, an Arsonist member or a whole Attic, drawn at random and worked with that appliance's own pages. Every seat starts and stops on its own, coming in on the next bar from its first step. One tempo, one key, one master, LIFEBLOOD over all eight, and snapshots of the whole machine that change on the bar.</p>
+  </article>
+  <article class="machine attic">
+    <img src="assets/screens/attic-chain.png" width="1024" height="768" alt="ATTIC: a chain of modules along the top, the chosen module's units on the field below" loading="lazy">
+    <h3>Attic</h3>
+    <p>A chain of up to six modules that make and transform sound, moved by modulators wired to their values. It works like INA GRM's GRM Tools Atelier, except that you don't draw the wires: recipes and the X gestures build the patch, and you edit what they made. Eighteen kinds of module, from combs, pitch shifters and freezes to Mutable Instruments' Rings and Warps, a master reverb, and up to eight output channels through an Elektron Outbox 8.</p>
   </article>
 </div>
 
@@ -108,7 +114,7 @@
   <figure class="new">
     <figcaption>Amalthea Linux</figcaption>
     <ol>
-      <li class="app">Amalthea Studio: Tracker · FX RACK · LIFEBLOOD · RECORDER · HARVESTER · GRANOLA · DRUMATIC · ARSONIST · PARLIAMENT<small>framebuffer and ALSA, no UI framework</small></li>
+      <li class="app">Amalthea Studio: Tracker · FX RACK · LIFEBLOOD · RECORDER · HARVESTER · GRANOLA · DRUMATIC · ARSONIST · PARLIAMENT · ATTIC<small>framebuffer and ALSA, no UI framework</small></li>
       <li>Supervisor: blank, stopped start; restart on failure</li>
       <li>BusyBox init, built from source; read-only root (13 MB)</li>
       <li class="kept">The same board helpers</li>
@@ -142,7 +148,11 @@
     volume keys set its level.</dd>
   <dt>Wi-Fi and updates</dt><dd>The Brick joins your wireless network and, from the home screen, offers each new
     build: YES, and it updates itself and restarts, sessions untouched.</dd>
-  <dt>USB audio out</dt><dd>Plugged into a computer or phone, the Brick is a class-compliant stereo audio input.</dd>
+  <dt>USB audio out</dt><dd>Plugged into a computer or phone, the Brick is a class-compliant stereo audio input
+    (not yet on the Brick Pro).</dd>
+  <dt>Brick Pro</dt><dd>The same app runs on the TRIMUI Brick Pro, on a system image built from its own kernel. Its
+    left stick, turned like a knob, is a DJ filter: low pass one way, band pass and high pass the other. Unlocked it
+    filters the appliance's whole output; a click locks it to the track, member, module or seat chosen.</dd>
   <dt>Recovery</dt><dd>A USB recovery shell in RAM, and a one-click return to the stock system.</dd>
 </dl>
 

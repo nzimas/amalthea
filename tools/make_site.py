@@ -39,7 +39,7 @@ def inline(t):
 
     def link(m):
         url = m[2]
-        if not re.match(r"[a-z]+:|#", url):        # a file in the repository
+        if not re.match(r"[a-z]+:|#|[\w-]+\.html(#|$)", url):        # a file in the repository (not a page of the site)
             url = f"{REPO}/blob/main/{url}"
         return f'<a href="{html.escape(url)}">{m[1]}</a>'
     t = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", link, t)
@@ -144,7 +144,7 @@ def to_html(md, toc):
 def page(title, current, body, desc, head=""):
     """every page: the menu down the left (above the content on a narrow screen), the content, the footer"""
     nav = [("./", "Home"), ("screens.html", "Screens"), ("install.html", "Install"), ("manual.html", "Manual"),
-           ("changelog.html", "Changelog"), ("projects.html", "Other projects"), ("apps.html", "Apps"), (REPO, "GitHub")]
+           ("appliances.html", "Appliances"), ("changelog.html", "Changelog"), ("projects.html", "Other projects"), ("apps.html", "Apps"), (REPO, "GitHub")]
     links = "\n      ".join(f'<a href="{h}"' + (' aria-current="page"' if n == current else "") + f">{n}</a>"
                            for h, n in nav)
     donate = lambda cls, pad: f"""<form class="donate {cls}" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_top">
@@ -242,6 +242,38 @@ def manual():
                                            "The Amalthea manual: every control of the Tracker, FX and LIFEBLOOD on the TRIMUI Brick."))
 
 
+# The appliances: manuals/APPLIANCES.md is the section's first page, every other manuals/NAME.md an appliance's manual,
+# in the order the index lists them (appliances.html, then name.html).
+APPLIANCES = ["TRACKER", "FX-RACK", "LIFEBLOOD", "RECORDER", "HARVESTER", "GRANOLA", "DRUMATIC", "ARSONIST", "ATTIC",
+              "PARLIAMENT"]
+
+
+def appliances():
+    src = ROOT / "manuals"
+    def sub_nav(current):
+        links = [("appliances.html", "All appliances")] + [(f"{n.lower()}.html", n.replace("-", " ")) for n in APPLIANCES]
+        return ('<nav class="toc appliances-nav" aria-label="Appliances">\n' + "\n".join(
+            f'<a href="{h}"' + (' aria-current="page"' if n == current else "") + f">{html.escape(n)}</a>" for h, n in links)
+            + "\n</nav>")
+    md = (src / "APPLIANCES.md").read_text()
+    title = md.split("\n", 1)[0].lstrip("# ").strip()
+    body = f"<h1>{html.escape(title)}</h1>\n" + to_html(md.split("\n", 1)[1], [])
+    (DOCS / "appliances.html").write_text(page("Amalthea appliances", "Appliances",
+        '<div class="manual">' + sub_nav("All appliances") + "\n" + body + "</div>",
+        "The appliances of Amalthea on the TRIMUI Brick, each with its own manual."))
+    for name in APPLIANCES:
+        md = (src / f"{name}.md").read_text()
+        head, rest = md.split("\n", 1)
+        title = head.lstrip("# ").strip()
+        toc = []
+        body = to_html(rest, toc)
+        t = "\n".join(f'<a href="#{s}"' + (' class="sub"' if lv == 3 else "") + f">{html.escape(n)}</a>" for lv, s, n in toc if lv <= 3)
+        intro = f'<h1>{html.escape(title)}</h1>\n<nav class="toc" aria-label="Contents">\n{t}\n</nav>'
+        (DOCS / f"{name.lower()}.html").write_text(page(f"Amalthea: {title}", "Appliances",
+            '<div class="manual">' + sub_nav(name.replace("-", " ")) + "\n" + intro + "\n" + body + "</div>",
+            f"The manual of {title}, an appliance of Amalthea on the TRIMUI Brick."))
+
+
 def changelog():
     md = (ROOT / "CHANGELOG.md").read_text()
     body = "<h1>Changelog</h1>\n" + to_html(md, [])
@@ -251,6 +283,7 @@ def changelog():
 if __name__ == "__main__":
     fragments()
     manual()
+    appliances()
     changelog()
     (DOCS / ".nojekyll").write_text("")
-    print("site: docs/index.html, screens.html, install.html (web-install.html redirects), manual.html, changelog.html, projects.html, apps.html")
+    print("site: docs/index.html, screens.html, install.html (web-install.html redirects), manual.html, appliances.html (and one page per appliance), changelog.html, projects.html, apps.html")

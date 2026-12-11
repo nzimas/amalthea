@@ -1,3 +1,208 @@
+## Build 185 — The Brick Pro: the left stick is a DJ filter
+
+- **The left stick, turned like a knob**, is a DJ filter. It starts at neutral, where the sound is untouched.
+  Counter-clockwise is a low pass that closes down to about 50 Hz; clockwise is a band pass that opens into a high
+  pass. The resonance rises with the depth either way. A turn and a half takes it from neutral to either end, and a
+  small dead zone around neutral makes the middle easy to find again. Letting go of the stick leaves the filter where
+  it is.
+- **Unlocked**, it filters the whole output of the appliance (and each OUTBOX output when the appliance routes its own).
+- **The left stick's click locks it** to the part chosen: a TRACKER or GRANOLA track, an ARSONIST member, an ATTIC
+  module, a PARLIAMENT seat. Only that part is filtered, before its sends. Clicking again unlocks it. Leaving the
+  appliance unlocks it too.
+- **A badge** at the top of the screen shows the filter's curve while it is off neutral, and a padlock with the part's
+  name while it is locked.
+- The filter is a performance control: sessions and snapshots do not keep it. The Brick (no sticks) is unchanged.
+- **Updates over Wi-Fi on the Brick Pro**: the update manifest names the Pro's own root image (`root_tg4040`) beside
+  the Brick's, and the Pro checks that one. Before, the Pro would have been told it needs the installer.
+- **The installer** (the web page) accepts the Brick Pro, with its own download, and refuses a download made for the
+  other machine. It also offers ATTIC among the appliances to install.
+
+## Build 184 — The Brick Pro (TG4040)
+
+- **The Brick Pro** runs Amalthea: the same app binary as the Brick, on a system image made from the Pro's own
+  kernel and board files (amalthea-linux `BOARD=tg4040`). Its stock system is backed up first, on the Pro and on the
+  computer.
+- **F1 and F2** on the Pro: its input bridge sends them as the keyboard's F1 and F2; they now act as on the Brick.
+- **The sticks' clicks** on the Pro no longer act as F1 and F2 (they send the codes the Brick's F1 and F2 send): they
+  are kept free for the sticks' own performance jobs.
+- USB audio output is unavailable on the Pro for now (its gadget module is built for the Brick's kernel).
+
+## Build 183 — ARSONIST: the song plays on off the SONG page
+
+- **ARSONIST**: leaving the SONG page while the song plays no longer re-cues it. Before, the BAND page showed the part
+  last chosen on the SONG (often chosen while stopped) and playback jumped to it at the next bar. Now the song plays
+  on, untouched, on every page. The BAND shows the part playing and follows it as the song moves on. STOP there keeps
+  the part it stopped in as the one chosen.
+- Choosing a part while stopped and leaving the SONG works as before: the BAND shows that part, and PLAY loops it.
+- A test covers it: a song playing, the BAND and the MIXER and back, shows the part playing; no cue, and the play
+  position carries on.
+
+## Build 182 — ATTIC: FILTER, SHIFT, FREEZE, RINGS, WARPS, XR; master REVERB; ROUTING; OUTBOX speakers
+
+- Six new ATTIC modules:
+  - **FILTER**: resonant swept filters from the multimode filter insert.
+  - **SHIFT**: FREQ SHIFTER and RING MOD in one.
+  - **FREEZE**: a spectral freeze and smear.
+  - **RINGS**: Rings' resonators, with the patch as exciter.
+  - **WARPS**: cross-modulation between channels.
+  - **XR** (extended release): Rob Jackson's AuDelay recreated, one unit bit-exact with the plug-in. Delays of 0.2 to
+    16 s; up to four units, each on a pair of channels.
+- The first five reuse the platform's own DSP (shared, not copied) and have up to eight units over the channels. Each
+  of the six comes with a recipe and a SAMPLE recipe, is in the picker, X held and the modulators' threads, and has a
+  place in the CPU model. Docs: docs/FILTER.md, SHIFT.md, FREEZE.md, RINGS.md, WARPS.md, XR.md.
+- **The master REVERB**: one reverb for the whole ATTIC (the TRACKER's TAL), its controls on SETTINGS' new REVERB tab
+  (DECAY, PREDELAY, WIDTH, LOW, HIGH, LEVEL). Every source (GEN, PLAY) has a SEND: B shows LEVEL and SEND. The
+  send goes with the module's routing, and on an OUTBOX 8 the return comes back from the speakers it was sent from.
+  Saved with the session and in snapshots. A PARLIAMENT seat's sends go to PARLIAMENT's reverb.
+- **ROUTING** on ATTIC's SETTINGS (FIXED, NEAR, ROTATE, RANDOM; new sessions RANDOM). Each module's channels land on the
+  speakers there are by a route drawn whenever the module is drawn, in plain stereo as on an OUTBOX 8. Older sessions
+  load as FIXED.
+- **OUTBOX** tab on ATTIC's SETTINGS with an OUTBOX 8 connected: set which outputs have speakers. ATTIC then plays one
+  channel a speaker and the routes target only those (device settings, version 5).
+
+## Build 181 — ATTIC: DIST and CRUSH
+
+- **DIST**, ATTIC's twelfth module: Biztortion given the ATTIC treatment (docs/DIST.md). Up to eight units, each one of
+  Biztortion's chains on a band of its own: low and high cut around its PITCH (WIDTH apart, 12..48 dB), a PEAK to drive
+  into, DRIVE, the tanh + sine WAVESHAPER, SYMMETRY about BIAS, the hard clip, the SLEW limiter. Units fan and fold over
+  the channels as Atelier's do: one in stereo is a stereo Biztortion, more than the channels make a multiband
+  distortion; SPREAD reaches the others. Recipes DIST and DIST SAMPLE.
+- **CRUSH**, the thirteenth: sample-rate reduction and bit crushing, CORROSION and BITGLITTER merged (owner's choice;
+  docs/CRUSH.md). Up to eight crushers, each its RATE, BITS, JITTER, GAIN, SPREAD; DRIVE, ASYMMETRY, SLEW, TONE shared;
+  GLITTER blends CORROSION's hold with BitGlitter's two golden-ratio holds. Recipes CRUSH and CRUSH SAMPLE.
+- Both: in the kind picker (FUNC + UP, SHIFT + B held), drawn by X held, threaded by the modulators, in the CPU model,
+  B is their MIX. The picker no longer assumes SPACE is the last kind.
+- CRUSH's drawn LEVEL makes up for its DRIVE (draws were too loud).
+- CLONE: a unit added with FUNC + RIGHT no longer lands on top of another (its SIZE has eight steps: the free place is
+  judged where the value lands).
+
+## Build 180 — ATOMSMASH: never silent, real recipes
+
+- **ATOMSMASH** never pauses for more than 5 seconds and never stops by itself (the owner's rule).
+  - After 3 s with its GATE shut, or its sound too faint, the sequence skips to the next place it sounds. This covers
+    long steps with empty steps between them, gate shapes shut most of a step, and slow swells. The rhythm of what
+    sounds is unchanged, only the waits are cut.
+  - A pulse never plays an empty second layer.
+  - LOCKED (silence) is gone from PLAY, and the channel's own mute is cleared.
+  - LOOP and STREAM with no sample play NOISE.
+  - This holds for every recipe and every MAKE (X held, SHIFT + X, FUNC + X), and a test checks it.
+- **ATOMSMASH recipes are music.** The 199 factory channels that play on their own are its recipes, in 27 families
+  (Glitchscaper's presets; CLASSIC BEATS is one).
+  - Left out: 8 channels that were only ever a tick in their preset's mix. Raised: 52 that were quiet background
+    layers.
+  - SOURCE and SHIFT + X draw a recipe of any family, a little moved.
+  - FUNC + X varies inside the family.
+  - X held draws the panel's part from the family. On MAKE it is Glitchscaper's own GUIDED make.
+  - RECIPE browses the families.
+  - The free RANDOM and MINIMAL makes are gone from the gestures.
+
+## Build 179 — ATTIC: SPACE retired; GRANOLA: ATOMSMASH
+
+- **ATOMSMASH**, GRANOLA's sixth SOURCE: our recreation of one channel of Glitchscaper (docs/ATOMSMASH.md). It has a two-layer
+  Euclidean sequencer with five shaped envelopes per pulse, and a tone (12 rough wave tables), noise (12 colours),
+  LOOP or STREAM source. The sound goes through glitch, comb and filter, then phaser, chorus, level and limiter. Its
+  echo and reverb are the track's DELAY and REVERB sends.
+  - The track's top shows the sequence as two rings and the five envelopes as shapes. Four panels of cells:
+    SEQUENCE, SOUND, GLITCH, MAKE.
+  - X held makes the panel's part GUIDED by the MAKE options. SHIFT + X held makes a whole new channel RANDOM.
+    FUNC + X held is a MINIMAL variation.
+  - RECIPE offers Glitchscaper's 207 factory channels. The MOD MATRIX reaches nine macros.
+  - Snapshots, sessions and undo hold it whole. PARLIAMENT's GRANOLA seats draw it too.
+- **TEMPO** in GRANOLA's SESSION SETTINGS (KEY tab): the ATOMSMASH tracks' clock, random in a blank session.
+  Snapshots hold it. In PARLIAMENT, PARLIAMENT's tempo leads.
+
+- **SPACE** is retired: too heavy for the Brick for what it gives. It is no longer offered (picker, recipes, draws); a
+  saved patch holding one passes its sound untouched. The code is kept for a stronger machine (docs/SPACE.md: build
+  with `-DAMALTHEA_SPACE=ON`).
+
+## Build 178 — ATTIC: SPACE on cores of its own
+
+- **SPACE** no longer stutters on the Brick. SpaceFields alone takes about 60% of a core, too much beside the rest of
+  the machine on the audio thread, so it now runs on its own real-time thread, two periods behind (its output comes
+  11.6 ms late, the other channels with it), and the reverb's long tail is multiplied on another core. The sound is
+  the same sample for sample; the audio thread's share went from 78–127% of a core to about 1%. Faster start too: the
+  routing crossfade at the start no longer rebuilds the whole matrix every sample.
+
+## Build 177 — ATTIC: SPACE (SpaceFields)
+
+- **SPACE**, ATTIC's eleventh module: our recreation of IMAL's SpaceFields, the looping, pitch-shifting space with its
+  convolution reverb (docs/SPACE.md). It is SpaceFields to the FFT's rounding. Stereo only: one SpaceFields on
+  channels 1 and 2, the heaviest module (on OUTBOX 8 the other channels pass). Recipes **SPACE** and **SPACE SAMPLE** start from its 80
+  factory presets, each with its own IR.
+- SpaceFields' IRs and tables come from the copy installed on the owner's Mac and live only on the owner's Brick;
+  public builds hide SPACE.
+
+## Build 176 — ATTIC: CLONE (Replicant 3), PHASE (PhaseThree); added units threaded, placed apart and heard
+
+- **PHASE**, ATTIC's tenth module: our recreation of Audio Damage's PhaseThree, the dual phaser (docs/PHASE.md). One
+  unit in stereo is PhaseThree sample for sample: every factory preset renders identically. Up to eight units, each
+  a whole PhaseThree on a channel pair with its own generator rates and depths. Recipes **PHASE** and **PHASE SAMPLE**
+  start from its 14 factory presets.
+- The kind picker scrolls by rows now that there are ten kinds.
+
+- **CLONE**, ATTIC's ninth module: our recreation of Audio Damage's Replicant 3, the tempo-synced repeater (docs/CLONE.md).
+  One unit in stereo is Replicant sample for sample: every factory preset renders identically. Up to eight units,
+  each a repeater of its own on a channel pair. The effects, envelope, mode and delay are shared.
+- CLONE follows PARLIAMENT's tempo in a seat. On its own it keeps its TEMPO.
+- Three recipes, **CLONE**, **CLONE SAMPLE** and **CLONE PAIR**, start from Replicant's 59 factory presets.
+
+- A unit added with FUNC + RIGHT is moved by the modulators that move its neighbours' values (each with its own
+  depth). When none do, a modulator of the patch gets a thread to its level or place.
+- It lands clear of the other units across the field: a place from the recipe's draw when one is free, now and then
+  anywhere. Its level is near its neighbours' (gated with them in a gated module). Its spread is drawn.
+- FUNC + X on MODULATORS (and on CHAIN) also threads units added since the draw.
+- **Shoulder buttons in ATTIC:** L2 (beside SHIFT) always returns to the chain view, closing the picker, the REMOVE?
+  question or a panel. R2 (beside FUNC) steps back one level: the question, the picker, the panel, another page, then
+  a unit's row to GLOBAL to the chain row.
+
+## Build 175 — ATTIC: FUNC gestures for units and modules; HOLE recipes from ODC's presets
+
+- **FUNC + RIGHT / LEFT** on a module adds a unit (drawn in the recipe) or removes one at random.
+- **FUNC + UP** adds a module (the kind picker); **FUNC + DOWN** removes the selected one after a REMOVE? question.
+- The **- and + tiles** on CHAIN are gone; CLEAR stays.
+- **HOLE** draws start from Other Desert Cities' 106 factory presets most of the time.
+- Four more recipes: **HOLE DRONE**, **HOLE HITS**, **HOLE PAIR**, **HOLE SAMPLE**.
+
+## Build 174 — ATTIC: HOLE goes multichannel; later sources no longer cut the chain
+
+- **HOLE: up to eight delay lines** (ODC has two), laid out on the channels as TIME and GEN are. Each line has its
+  own time, level, SPREAD (how far it reaches the other channels), speed and taps, and its own tape. With two lines in
+  stereo HOLE sounds exactly as build 173 did.
+- **HOLE draws:** one to eight lines, times as a rhythm or scattered, levels and spreads drawn per line, so the
+  discs move about the field.
+- **A GEN or PLAY after the start of the chain no longer silences what came before it.** Drawn, added with + or
+  redrawn, it now meets the chain in a drawn way: LAYER (both heard), RIDE (the GEN follows or ducks under what
+  reaches it) or LEAD (mostly the new source, the chain under it). Never fully wet.
+
+## Build 173 — ATTIC: HOLE, our Other Desert Cities
+
+- **HOLE**, ATTIC's eighth module: a recreation of Audio Damage's Other Desert Cities delay.
+  - It has all six algorithms, the diffuser, and the regen, balance, width and mix laws. It was rebuilt from our own
+    study of the plug-in and matched against its renders: SHORES and THERMAL sample for sample, the others in pitch,
+    level and timing. See `docs/HOLE.md`.
+  - **The algorithms:** SHORES (stereo, saturated), MECCA (reverse), CACTUS (varispeed tape), THERMAL (up to 16 taps a
+    line), MIRAGE (rotating heads), SKY VALLEY (granular pitch).
+  - **On screen:** its two delay lines are the discs on the field, and the strip shows only the current algorithm's
+    controls. B is MIX.
+  - **Draws:** a new recipe, HOLE. STRIKE, CLOUD and SEQUENCE also use it now and then instead of TIME. Variations keep
+    the algorithm.
+  - **In a PARLIAMENT seat:** pitched algorithms snap to the seat's key.
+- **ATTIC:** + on MODULATORS always adds the modulator, even when none of its tries passes the level check.
+
+## Builds 167 to 172 — ATTIC
+
+- **ATTIC**, a new appliance on the home screen's second page. A chain of up to six modules that make and transform
+  sound, moved by modulators wired to their values. It works like INA GRM's GRM Tools Atelier, except that you don't
+  draw the wires: recipes, variations and the X gestures make the patch, and you edit what they made. The first
+  modules: GEN and PLAY (sources), COMB, BAND, PITCH, TIME and GAIN.
+- Drawing a new patch happens on a worker thread, and a patch changed while it plays crossfades into the new one
+  without a gap.
+- **ATTIC in PARLIAMENT**: a seat can hold a whole ATTIC, up to four of them. A seat's ATTIC follows the chamber's key.
+  Enter on the seat opens it in ATTIC; B gives its track settings.
+- Modules can be moved along the chain (their wires go with them), each module has a LEVEL and MIX, and a source a
+  REVERB SEND.
+- One mode, with CLEAR to empty the chain.
+
 ## Build 166 — UNDO / REDO in every appliance; the TRACKER's master reverb and delay tamed
 
 - **UNDO / REDO**, in every appliance and every view (TRACKER, FX RACK, LIFEBLOOD, RECORDER, HARVESTER, GRANOLA,
