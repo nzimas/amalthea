@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-# Amalthea installer, device side. Runs on the TRIMUI Brick (TG3040) under the static
+# Amalthea installer, device side. Runs on the TRIMUI Brick (TG3040) or Brick Pro (TG4040) under the static
 # BusyBox shipped next to it, so it never depends on the tools of the system it replaces:
 #
 #   /mnt/UDISK/amalthea-install/busybox sh /mnt/UDISK/amalthea-install/amalthea-device.sh COMMAND
@@ -17,7 +17,7 @@
 #   card             the SD card: mounted if it is not (CARD=, FREE_KB=, PACKS= the ARSONIST sounds' stamp)
 #   packs-commit     check the ARSONIST sounds copied to the card (*.next) against their sums, then put them in place
 #
-# Partitions (fixed on the TG3040): p4 boot (15 MiB), p5 rootfs (500 MiB), p10 UDISK (data).
+# Partitions: p4 boot, p5 rootfs, p10 UDISK (data). TG3040: boot 15 MiB, root 500 MiB; TG4040: 24 MiB, 560 MiB.
 # Nothing else is ever written: not the bootloader, the partition table, the stock overlay (p6),
 # the SD card (except AMALTHEA/ARSONIST, the sounds ARSONIST was chosen with) or any saved session.
 
@@ -34,8 +34,10 @@ BATT=${BATT:-/sys/class/power_supply/axp2202-battery}
 CPUINFO=${CPUINFO:-/proc/cpuinfo}
 MOUNTS=${MOUNTS:-/proc/mounts}
 SDCARD_DEV=${SDCARD_DEV:-/dev/mmcblk1p1}
-BOOT_BYTES=15728640
-ROOT_BYTES=524288000
+# The board, from the hardware serial; its partition sizes. The payload's images must be this board's.
+if grep -q TG4040 $CPUINFO; then HW=TG4040; BOOT_BYTES=25165824; ROOT_BYTES=587202560
+elif grep -q TG3040 $CPUINFO; then HW=TG3040; BOOT_BYTES=15728640; ROOT_BYTES=524288000
+else HW=other; BOOT_BYTES=0; ROOT_BYTES=0; fi
 
 # Every tool comes from the shipped BusyBox, whatever the running system provides.
 mkdir_bin() {
@@ -64,8 +66,8 @@ system_kind() {
   else echo unknown; fi
 }
 
-require_tg3040() {
-  grep -q TG3040 $CPUINFO || fail "This is not a TRIMUI Brick (TG3040); nothing was changed"
+require_board() {
+  test "$HW" != other || fail "This is not a TRIMUI Brick or Brick Pro; nothing was changed"
   test "$(part_bytes mmcblk0p4)" = "$BOOT_BYTES" || fail "Unexpected boot partition size; nothing was changed"
   test "$(part_bytes mmcblk0p5)" = "$ROOT_BYTES" || fail "Unexpected root partition size; nothing was changed"
   grep -q " $UDISK " $MOUNTS || fail "Internal data storage (/mnt/UDISK) is not mounted"
@@ -82,7 +84,7 @@ require_tg3040() {
 battery() { cat $BATT/capacity 2>/dev/null || echo 0; }
 
 cmd_probe() {
-  if grep -q TG3040 $CPUINFO; then echo "HW=TG3040"; else echo "HW=other"; fi
+  echo "HW=$HW"
   echo "SYSTEM=$(system_kind)"
   echo "KERNEL=$(uname -r) $(uname -v | cut -d ' ' -f 1)"
   v=$(head -n 1 /etc/version 2>/dev/null)
@@ -102,7 +104,7 @@ cmd_probe() {
 }
 
 cmd_backup() {
-  require_tg3040
+  require_board
   test "$(system_kind)" = stock || fail "Backups are taken from the stock system only"
   if test -f "$BK/SHA256SUMS" && (cd "$BK" && sha256sum -c -s SHA256SUMS); then
     say "A verified stock backup is already on the device"
@@ -126,9 +128,10 @@ cmd_backup() {
 }
 
 cmd_stage() {
-  require_tg3040
+  require_board
   case "$(system_kind)" in stock|amalthea) ;; *) fail "Stage from the stock system or from Amalthea" ;; esac
   (cd "$ST" && sha256sum -c -s SHA256SUMS) || fail "The payload on the device is damaged; run the installer again"
+  test "$(cat "$ST/BOARD" 2>/dev/null || echo TG3040)" = "$HW" || fail "This payload is for another board ($(cat "$ST/BOARD" 2>/dev/null || echo TG3040)); nothing was changed"
   free=$(df -k "$UDISK" | tail -n 1 | tr -s ' ' | cut -d ' ' -f 4)
   test "$free" -gt 600000 || fail "Not enough free internal storage (need 600 MB)"
   mkdir -p "$BASE/app"
@@ -145,7 +148,12 @@ cmd_stage() {
   # The appliance itself: the root supervisor runs app/amalthea in preference to the
   # copy inside the read-only root, and falls back to that copy if it fails to start.
   cp "$ST/amalthea" "$BASE/app/amalthea.next" && chmod 755 "$BASE/app/amalthea.next" && mv "$BASE/app/amalthea.next" "$BASE/app/amalthea"
-  cp "$ST/usb_f_uac2.ko" "$BASE/app/usb_f_uac2.ko.next" && mv "$BASE/app/usb_f_uac2.ko.next" "$BASE/app/usb_f_uac2.ko"
+  # USB audio's gadget module is built against one board's kernel: only a payload for this board carries it.
+  if test -f "$ST/usb_f_uac2.ko"; then
+    cp "$ST/usb_f_uac2.ko" "$BASE/app/usb_f_uac2.ko.next" && mv "$BASE/app/usb_f_uac2.ko.next" "$BASE/app/usb_f_uac2.ko"
+  else
+    rm -f "$BASE/app/usb_f_uac2.ko"
+  fi
   # Bluetooth MIDI: the app runs the stock firmware loader with this firmware (older payloads lack them).
   if test -f "$ST/bt-hciattach" && test -f "$ST/fw_xr829_bt.bin"; then
     mkdir -p "$BASE/app/bluetooth/firmware"
@@ -177,7 +185,7 @@ cmd_stage() {
 set_mode() { echo "$1" > "$BASE/boot.mode.next" && sync && mv "$BASE/boot.mode.next" "$BASE/boot.mode" && sync; }
 
 cmd_arm() {
-  require_tg3040
+  require_board
   kind=$(system_kind)
   case "$kind" in stock|amalthea) ;; *) fail "Arm from the stock system or from Amalthea" ;; esac
   test "$kind" = stock && ! test -f "$BK/SHA256SUMS" && fail "No stock backup on the device; run the installer again"
@@ -206,7 +214,7 @@ cmd_arm() {
 }
 
 cmd_retry_install() {
-  grep -q TG3040 $CPUINFO || fail "This is not a TRIMUI Brick (TG3040)"
+  test "$HW" != other || fail "This is not a TRIMUI Brick or Brick Pro"
   test "$(system_kind)" = recovery || fail "Retry is for Amalthea's RAM recovery only"
   test -f "$BASE/rootfs.img" && (cd "$BASE" && sha256sum -c -s rootfs.sha256) || fail "No intact staged root image; restore the stock system from the install page"
   test "$(hash_dev $BOOT $BOOT_BYTES)" = "$(hash_of "$BASE/boot.img")" || fail "The boot partition is not Amalthea's; nothing was changed"
@@ -216,7 +224,7 @@ cmd_retry_install() {
 }
 
 cmd_restore_prepare() {
-  require_tg3040
+  require_board
   test "$(system_kind)" = amalthea || fail "Restore starts from a running Amalthea system"
   (cd "$BK" && sha256sum -c -s SHA256SUMS) || fail "No verified stock backup on the device"
   test "$(battery)" -ge 40 || fail "Battery below 40%; charge the Brick first"
@@ -225,7 +233,7 @@ cmd_restore_prepare() {
 }
 
 cmd_restore_write() {
-  grep -q TG3040 $CPUINFO || fail "This is not a TRIMUI Brick (TG3040)"
+  test "$HW" != other || fail "This is not a TRIMUI Brick or Brick Pro"
   test "$(system_kind)" = recovery || fail "The stock partitions are written from Amalthea's RAM recovery only"
   grep -q "^$ROOT " $MOUNTS && fail "The root partition is mounted; refusing to write it"
   (cd "$BK" && sha256sum -c -s SHA256SUMS) || fail "Stock backup damaged"

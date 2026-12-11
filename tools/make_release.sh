@@ -6,12 +6,19 @@
 #   APP_BUILD  ../amalthea/build                 brick/amalthea, uac2_gadget/uac2mod/usb_f_uac2.ko
 #   SYS        ../amalthea-linux                 images/amalthea-boot.img, images/amalthea-rootfs.img, build/busybox,
 #                                                donor/usr/bin/hciattach, donor/lib/firmware/fw_xr829_bt.bin (Bluetooth)
+#   BOARD      tg3040 (TRIMUI Brick, default) or tg4040 (Brick Pro): images-tg4040/ and donor-tg4040/, its own
+#              vendor files; no USB audio module (it is built against the TG3040's kernel). payload/BOARD names it.
 set -eu
 HERE=$(cd "$(dirname "$0")/.." && pwd)
 APP_BUILD=${APP_BUILD:-$HERE/../amalthea/build}
 SYS=${SYS:-$HERE/../amalthea-linux}
 BUILD=$(cat "$HERE/app/BUILD_NUMBER")
-NAME=amalthea-$BUILD-installer
+BOARD=${BOARD:-tg3040}
+case "$BOARD" in
+  tg3040) IMAGES=images; DONOR=donor; NAME=amalthea-$BUILD-installer ;;
+  tg4040) IMAGES=images-tg4040; DONOR=donor-tg4040; NAME=amalthea-$BUILD-installer-tg4040 ;;
+  *) echo "unknown BOARD $BOARD" >&2; exit 1 ;;
+esac
 OUT=$HERE/build/$NAME
 rm -rf "$OUT" "$OUT.zip"
 mkdir -p "$OUT/payload"
@@ -24,20 +31,21 @@ P=$OUT/payload
 echo "$BUILD" > "$P/BUILD"
 cp "$HERE/installer/device/amalthea-device.sh" "$P/"
 cp "$SYS/build/busybox" "$P/busybox"
-cp "$SYS/images/amalthea-boot.img" "$P/"
-gzip -9 -n -c "$SYS/images/amalthea-rootfs.img" > "$P/amalthea-rootfs.img.gz"
-echo "$(shasum -a 256 "$SYS/images/amalthea-rootfs.img" | cut -d ' ' -f 1)  rootfs.img" > "$P/rootfs.sha256"
+cp "$SYS/$IMAGES/amalthea-boot.img" "$P/"
+gzip -9 -n -c "$SYS/$IMAGES/amalthea-rootfs.img" > "$P/amalthea-rootfs.img.gz"
+echo "$(shasum -a 256 "$SYS/$IMAGES/amalthea-rootfs.img" | cut -d ' ' -f 1)  rootfs.img" > "$P/rootfs.sha256"
 echo "$(shasum -a 256 "$P/amalthea-boot.img" | cut -d ' ' -f 1)  boot.img" > "$P/boot.sha256"
 cp "$APP_BUILD/brick/amalthea" "$P/amalthea"
-cp "$APP_BUILD/uac2_gadget/uac2mod/usb_f_uac2.ko" "$P/usb_f_uac2.ko"
+if test "$BOARD" = tg3040; then cp "$APP_BUILD/uac2_gadget/uac2mod/usb_f_uac2.ko" "$P/usb_f_uac2.ko"; fi
+echo "$BOARD" | tr a-z A-Z > "$P/BOARD"
 # Bluetooth MIDI: the stock XR829 firmware loader and its firmware (vendor files, unmodified).
-cp "$SYS/donor/usr/bin/hciattach" "$P/bt-hciattach"
-cp "$SYS/donor/lib/firmware/fw_xr829_bt.bin" "$P/fw_xr829_bt.bin"
+cp "$SYS/$DONOR/usr/bin/hciattach" "$P/bt-hciattach"
+cp "$SYS/$DONOR/lib/firmware/fw_xr829_bt.bin" "$P/fw_xr829_bt.bin"
 # Wi-Fi: the stock XR829 driver modules, their firmware, wpa_supplicant and its library.
-for m in xradio_mac xradio_core xradio_wlan; do cp "$SYS/donor/lib/modules/4.9.191/$m.ko" "$P/wifi-$m.ko"; done
-cp -L "$SYS/donor/usr/sbin/wpa_supplicant" "$P/wifi-wpa_supplicant"
-cp -L "$SYS/donor/usr/lib/libnl-tiny.so" "$P/wifi-libnl-tiny.so"
-for f in boot fw sdd etf; do cp "$SYS/donor/lib/firmware/${f}_xr829.bin" "$P/wifi-${f}_xr829.bin"; done
+for m in xradio_mac xradio_core xradio_wlan; do cp "$SYS/$DONOR/lib/modules/4.9.191/$m.ko" "$P/wifi-$m.ko"; done
+cp -L "$SYS/$DONOR/usr/sbin/wpa_supplicant" "$P/wifi-wpa_supplicant"
+cp -L "$SYS/$DONOR/usr/lib/libnl-tiny.so" "$P/wifi-libnl-tiny.so"
+for f in boot fw sdd etf; do cp "$SYS/$DONOR/lib/firmware/${f}_xr829.bin" "$P/wifi-${f}_xr829.bin"; done
 file "$P/amalthea" | grep -q 'ARM aarch64' || { echo "payload/amalthea is not an AArch64 build" >&2; exit 1; }
 file "$P/busybox" | grep -q 'statically linked' || { echo "payload/busybox must be static" >&2; exit 1; }
 (cd "$P" && for f in *; do [ "$f" = SHA256SUMS ] || shasum -a 256 "$f"; done > SHA256SUMS)
