@@ -401,11 +401,15 @@ int main() {
     check(g.riff[size_t(its)].part[0] == itsPart.part[0] && g.riff[size_t(its)].tempo == itsPart.tempo, "its own part comes back");
     bool same = true;for (int k = 0; k < ArsonistArrangement; ++k) same &= newSong[size_t(k)].riff == g.song[size_t(k)].riff && newSong[size_t(k)].repeats == g.song[size_t(k)].repeats;
     check(same, "the song is left as it is (snapshots are not the song)");
-    // the principle: the SONG plays only on the SONG page; elsewhere the part chosen there loops
+    // the principle: the SONG starts only on the SONG page; elsewhere the part chosen there loops. A song playing when
+    // the SONG is left plays on (owner); stopped, the part chosen there loops
     e.action(Action::ColumnSettings);check(e.page == Page::ArsonistSong && !g.loopRiff, "the SONG page: the song plays");
+    { const uint32_t cue = g.cue;e.action(Action::Down);
+      e.action(Action::ColumnSettings);check(e.page == Page::ArsonistBand && !g.loopRiff && g.cue == cue, "off the SONG while it plays: the song plays on");
+      e.action(Action::Play);check(!g.playing && g.loopRiff, "PLAY stops; the part it stopped in loops"); }
+    e.action(Action::ColumnSettings);check(e.page == Page::ArsonistSong, "the SONG again");
     e.action(Action::Down);const int chosen = g.songRow;
-    e.action(Action::ColumnSettings);check(e.page == Page::ArsonistBand && g.loopRiff && g.riffSelected == g.song[size_t(chosen)].riff && g.cueSection == chosen && g.cueAtBar, "off the SONG: the part chosen loops, from the next bar");
-    e.action(Action::Play);check(!g.playing, "PLAY stops");
+    e.action(Action::ColumnSettings);check(e.page == Page::ArsonistBand && g.loopRiff && g.riffSelected == g.song[size_t(chosen)].riff && !g.playing, "off the SONG stopped: the part chosen loops");
     e.action(Action::Play);check(g.playing && g.loopRiff && g.cueSection == chosen && !g.cueAtBar, "PLAY on the BAND: the part chosen loops");
     e.action(Action::Patterns);
     e.action(Action::Enter);check(g.cueAtBar, "recalled while playing: at the next bar");
@@ -657,6 +661,49 @@ int main() {
     ArsonistState c = b;c.cueSection = 0;++c.cue;c.cueAtBar = false;++c.revision;
     au.submit(c);au.render(buf.data(), 256);au.report(r);
     check(r.nowSection == 0, "a cue not at the bar jumps at once");
+  }
+  // ---- The Brick has no CANCEL: L2 (BACK) closes the SONG's lineup first, then leaves for the BAND; the MIXER's
+  // edit ends first
+  {
+    Editor e;e.openArsonist();auto &g = *e.arsonist;
+    e.action(Action::ColumnSettings);check(e.page == Page::ArsonistSong, "A: the SONG");
+    e.action(Action::Enter);check(g.lineupOpen, "ENTER: the lineup");
+    e.action(Action::Back);check(!g.lineupOpen && e.page == Page::ArsonistSong, "L2 closes the lineup");
+    e.action(Action::Back);check(e.page == Page::ArsonistBand && !g.lineupOpen, "L2 again: the BAND");
+    e.action(Action::Mixer);e.action(Action::Enter);check(e.page == Page::ArsonistMixer && g.mixerEdit, "the MIXER, editing");
+    e.action(Action::Back);check(e.page == Page::ArsonistMixer && !g.mixerEdit, "L2 ends the edit");
+    e.action(Action::Back);check(e.page == Page::ArsonistBand, "L2 again: the BAND");
+  }
+  // ---- (owner) a song playing, left for the BAND and back: the BAND shows the part playing and follows
+  // it; leaving the SONG never moves playback (the part chosen while stopped plays no part in it)
+  {
+    Editor e;e.openArsonist();auto &g = *e.arsonist;
+    arsAddPart(g, 1, AfBlast, 5);arsAddPart(g, 2, AfBlast, 6);
+    for (int k = 0; k < 3; ++k) g.song[size_t(k)].repeats = 1;
+    check(g.sections() == 3 && g.song[1].riff != g.song[0].riff && g.song[2].riff != g.song[1].riff, "three parts, each its own");
+    ArsonistAudio au;au.setPacks(arsonistLoadPacks("/nonexistent-arsonist-packs"));ArsonistFeed f;
+    std::vector<float> block(512);
+    auto run = [&](int chunks) { for (int k = 0; k < chunks; ++k) { arsonistFeed(au, g, f); au.render(block.data(), 256); au.report(g); } };
+    auto until = [&](int section) { for (int k = 0; k < 44100 * 60 / 256 && g.nowSection != section; ++k) run(1); return g.nowSection == section; };
+    // stopped: the last part chosen is the third (what the BAND showed before)
+    e.action(Action::ColumnSettings);check(e.page == Page::ArsonistSong, "the SONG page");
+    e.action(Action::Down);e.action(Action::Down);check(g.songRow == 2, "stopped: the third part chosen");
+    e.action(Action::ColumnSettings);check(e.page == Page::ArsonistBand && arsRiffShown(g) == g.song[2].riff, "stopped: the BAND shows the part chosen");
+    // the song from its start, on the SONG page
+    e.action(Action::ColumnSettings);e.action(Action::Up);e.action(Action::Up);check(g.songRow == 0, "the first part");
+    e.action(Action::Play);check(g.playing && !g.loopRiff && g.cueSection == 0, "PLAY on the SONG: the song from the first part");
+    run(4);check(until(1), "the song reaches the second part");
+    run(20);
+    // to the BAND (and the MIXER, and back): the playing part shown, playback where it was
+    const uint32_t cue = g.cue;const int section = g.nowSection;const double step = g.nowStep;
+    e.action(Action::ColumnSettings);check(e.page == Page::ArsonistBand, "A: the BAND");
+    check(!g.loopRiff && g.cue == cue, "the BAND: no cue, the song plays on");
+    check(arsRiffShown(g) == g.song[1].riff, "the BAND shows the part playing, not the one chosen before");
+    run(4);check(g.nowSection == section && g.nowStep > step, "the play position carries on");
+    e.action(Action::Mixer);e.action(Action::Mixer);check(e.page == Page::ArsonistBand && !g.loopRiff && g.cue == cue, "the MIXER and back: still no cue");
+    check(until(2), "the song moves on to the third part");
+    check(arsRiffShown(g) == g.song[2].riff, "and the BAND follows it");
+    e.action(Action::Play);check(!g.playing && g.songRow == 2 && arsRiffShown(g) == g.song[2].riff, "STOP on the BAND: the part it stopped in stays shown");
   }
   // ---- the master DELAY and REVERB (GRANOLA's, in SESSION SETTINGS) and each member's sends (TRACK SETTINGS); seeds
   // leave every send at 0 (owner, builds 149-150)

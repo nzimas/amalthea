@@ -18,7 +18,8 @@ struct UpdateInfo {
   std::string date;            // YYYY-MM-DD
   std::string url, sha256;     // the appliance binary
   uint64_t size = 0;
-  std::string root;            // SHA-256 of the root image it runs on
+  std::string root;            // SHA-256 of the root image it runs on (the Brick, TG3040)
+  std::string rootPro;         // the same for the Brick Pro (TG4040): "root_tg4040"; empty in manifests before it
 };
 struct UpdateStatus {
   enum class State { Idle, Checking, UpToDate, Available, NeedsInstaller, Downloading, Ready, Failed } state = State::Idle;
@@ -31,7 +32,7 @@ struct UpdateStatus {
 class Updater {
 public:
   // app: the binary the supervisor runs; installedRoot: the root image's SHA-256 (empty: unknown).
-  Updater(std::string app, int build, std::string installedRoot, std::string manifestBase);
+  Updater(std::string app, int build, std::string installedRoot, std::string manifestBase, bool brickPro = false);
   ~Updater();
   void check(const std::vector<std::string> &dns);   // asynchronous; once at a time
   void install();                                    // asynchronous, after Available

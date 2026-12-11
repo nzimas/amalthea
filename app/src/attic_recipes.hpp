@@ -1,0 +1,81 @@
+#pragma once
+#include <vector>
+// ATTIC's recipes (attic_recipes.cpp): whole patches drawn after the families of Atelier's factory patches, a
+// variation inside a recipe, and one processor or modulator drawn anew. Every draw is bounded in CPU (a cost
+// model, atticCost) and made playable.
+#include "attic_engine.hpp"
+#include <cstdint>
+#include <functional>
+#include <string>
+namespace amalthea {
+// Saved by number: append only.
+enum AtticRecipe : int { ArSwarm, ArCascade, ArStrike, ArCloud, ArSequence, ArTape, ArResonantSample, ArHole,
+                         ArHoleDrone, ArHoleHits, ArHolePair, ArHoleSample, ArClone, ArCloneSample, ArClonePair, ArPhase, ArPhaseSample,
+                         ArSpace, ArSpaceSample, ArDist, ArDistSample, ArCrush, ArCrushSample,
+                         ArFilter, ArFilterSample, ArShift, ArShiftSample, ArFreeze, ArFreezeSample, ArRings, ArRingsSample,
+                         ArWarps, ArWarpsSample, ArXr, ArXrSample,
+                         AtticRecipes };   // (appended: sessions keep the index)
+const char *atticRecipeName(int recipe);   // SWARM, CASCADE ...
+bool atticRecipeReady(int recipe);         // its processors are built (the others are skipped by "any")
+
+// ROUTING (SESSION SETTINGS; saved by number: append only): how each processor's channels are sent to the speakers
+// when it is drawn. FIXED: channel c on speaker c (Atelier's own); NEAR: channels trade places with a neighbouring
+// speaker; ROTATE: the whole picture turned round the speakers; RANDOM: any channel to any speaker.
+enum AtticRouting : int { AtrFixed, AtrNear, AtrRotate, AtrRandom, AtticRoutings };
+const char *atticRoutingName(int routing);
+// A processor's route drawn for `channels` speakers; every processor's (a new routing, the speakers changed).
+void atticDrawRoute(AtticProcessor &, int routing, int channels, uint32_t seed);
+void atticDrawRoutes(AtticPatch &, int routing, int channels, uint32_t seed);
+
+// The CPU a patch may take: atticCost over `channels` stays under `cost` (standalone: the Brick's block at 8 channels
+// with room for the rest; a PARLIAMENT seat: a share of it at 2 channels).
+// Standalone: 0.55 of the block less the master REVERB's (TAL: 13.5 TIME tap-channels on the Mac, 0.043; build 183).
+struct AtticBudget { float cost = 0.507f; int channels = 8; };
+constexpr AtticBudget atticSeatBudget{0.15f, 2};
+// SHIFT + X held: a whole new patch (recipe -1: any ready recipe; `recipe` receives the one drawn).
+AtticPatch atticDrawPatch(int &recipe, uint32_t seed, AtticBudget = {});
+// FUNC + X held: the same recipe and chain, its values, modulators and wires drawn again around what they are.
+AtticPatch atticVary(const AtticPatch &, int recipe, uint32_t seed);
+// The modulators only (their values and their wires' depths); the processors as they are. Loudness kept as atticVary.
+AtticPatch atticVaryModulators(const AtticPatch &, int recipe, uint32_t seed);
+// X held: processor `index` of the chain drawn anew in its kind (units, values, and the wires into it).
+void atticRedrawProcessor(AtticPatch &, int recipe, int index, uint32_t seed, AtticBudget = {});
+// SHIFT + B held: processor `index` replaced by one of another kind in the same role (source for source, effect for
+// effect), drawn as its recipe would, its wires drawn anew; false when nothing else would sound (the patch kept).
+// `kind` >= 0: that kind (the picker), else one of another kind in the same role.
+bool atticReplaceProcessor(AtticPatch &, int recipe, int index, uint32_t seed, AtticBudget = {}, int kind = -1);
+// The + and - tiles: up to AtticManualMax processors (a new one at the end; one removed, down to none).
+constexpr int AtticManualMax = 6;
+bool atticAddProcessor(AtticPatch &, int recipe, int kind, uint32_t seed, AtticBudget = {});
+bool atticRemoveProcessor(AtticPatch &, int index);
+// FUNC + RIGHT / LEFT on a module: a unit (channel) switched on and drawn as the recipe would draw one of this kind
+// (the first one off), or a unit at random switched off (never the last). False: none to add / remove.
+bool atticAddUnit(AtticPatch &, int recipe, int index, uint32_t seed, AtticBudget = {});
+bool atticRemoveUnit(AtticPatch &, int index, uint32_t seed);
+// SHIFT + F1 / F2: processor `from` swapped with its neighbour `to` (one place along); the wires follow them.
+void atticMoveProcessor(AtticPatch &, int from, int to);
+// MODULATORS' + and -: one of `kind` added, its threads into processor `target` (between one and all its nodes);
+// one removed with its wires.
+bool atticAddModulator(AtticPatch &, int recipe, int kind, int target, uint32_t seed);
+bool atticRemoveModulator(AtticPatch &, int index);
+// A new patch of `kinds`, in order, from `recipe` (-1: any ready one).
+AtticPatch atticDrawPatchKinds(int &recipe, uint32_t seed, const std::vector<int> &kinds, AtticBudget = {});
+bool atticSoundsAvailable();   // HARVESTER sounds on the card (PLAY can be drawn)
+// X held on a modulator: drawn anew in its kind, its wires out redrawn.
+void atticRedrawModulator(AtticPatch &, int recipe, int index, uint32_t seed);
+// Where PLAY's sounds come from (the appliance sets it: a sound file from the card for a seed). Without one,
+// RESONANT SAMPLE is not drawn and TAPE plays GEN.
+void atticSetSoundPicker(std::function<std::string(uint32_t seed)>);
+// How PLAY's sounds are loaded for the level check every draw makes (the appliance's loader).
+void atticSetSoundLoader(std::function<std::shared_ptr<const AtticSample>(const std::string &path)>);
+// A sound by path through that loader, kept (the last few) so engines built again share it.
+std::shared_ptr<const AtticSample> atticSound(const std::string &path);
+// The rate draws are heard at for their level check (the appliance's).
+void atticSetDrawRate(double sampleRate);
+// The patch rendered for a moment (silence in, two channels): its level (dB RMS over the last 2 s) and peak
+// (dB); growthDb: the last half of that window against the first (a level still climbing). Draws use it to set the output gain and to refuse runaways.
+void atticMeasure(const AtticPatch &, float &rmsDb, float &peakDb, double seconds = 4, float *growthDb = nullptr);
+// The patch's CPU cost in the Brick's units (1.0: the whole block); draws stay under atticCostBudget.
+float atticCost(const AtticPatch &, int channels);
+constexpr float atticCostBudget = 0.55f;
+} // namespace amalthea

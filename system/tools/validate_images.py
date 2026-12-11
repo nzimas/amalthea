@@ -4,23 +4,28 @@ import gzip
 import hashlib
 import json
 from pathlib import Path
+import os
 import stat
 import struct
+import sys
 
 repo = Path(__file__).resolve().parents[1]
-images = repo / 'images'
+os.environ.setdefault('AMALTHEA_LINUX_ROOT', str(repo))
+sys.path.insert(0, str(repo / 'tools'))
+from boards import BOARD, BUILD, IMAGES, SHARED
+images = IMAGES
 manifest = json.loads((images / 'manifest.json').read_text())
 for name in ('amalthea-boot.img', 'amalthea-rootfs.img', 'amalthea-initramfs.cpio.gz'):
     data = (images / name).read_bytes()
     assert len(data) == manifest[name]['bytes'], name
     assert hashlib.sha256(data).hexdigest() == manifest[name]['sha256'], name
 boot = (images / 'amalthea-boot.img').read_bytes()
-original = (repo / 'build/boot.img').read_bytes()
+original = (BUILD / 'boot.img').read_bytes()
 assert boot[:8] == original[:8] == b'ANDROID!'
 kernel_size = struct.unpack_from('<I', boot, 8)[0]
 ramdisk_size = struct.unpack_from('<I', boot, 16)[0]
 page = struct.unpack_from('<I', boot, 36)[0]
-assert page == 2048 and len(boot) == len(original) == 15728640
+assert page == 2048 and len(boot) == len(original) == BOARD['boot_bytes']
 kernel = boot[page:page + kernel_size]
 assert kernel == original[page:page + kernel_size]
 assert hashlib.sha256(kernel).hexdigest() == manifest['retained_kernel']['sha256']
@@ -54,7 +59,7 @@ assert stat.S_ISCHR(entries['dev/console'][0][1])
 assert stat.S_ISCHR(entries['dev/null'][0][1])
 for name in ('lib/ld-linux-aarch64.so.1', 'lib/libc.so.6', 'lib/libpthread.so.0', 'lib/libgcc_s.so.1'):
     assert name in entries, name
-config = (repo / 'build/busybox.config').read_text()
+config = (SHARED / 'busybox.config').read_text()
 for name in ('STATIC', 'FEATURE_STAT_FORMAT', 'FEATURE_MD5_SHA1_SUM_CHECK',
              'WATCHDOG', 'FEATURE_MOUNT_LOOP', 'SWITCH_ROOT', 'INIT'):
     assert f'CONFIG_{name}=y' in config, name

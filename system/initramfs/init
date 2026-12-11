@@ -18,7 +18,7 @@ rescue() {
  /sbin/amalthea-usb-recovery || true
  while :; do sleep 60;done
 }
-grep -q TG3040 /proc/cpuinfo || rescue 'Unexpected hardware'
+grep -q @BOARD@ /proc/cpuinfo || rescue 'Unexpected hardware'
 left=100
 while test ! -b /dev/mmcblk0p10 && test "$left" -gt 0; do usleep 100000;left=$((left-1));done
 mount -t ext4 -o rw,noatime /dev/mmcblk0p10 /mnt/UDISK || rescue 'Internal data mount failed'
@@ -33,8 +33,8 @@ case "$mode" in
  install)
   test -r "$BASE/rootfs.img" || rescue 'Install image missing'
   (cd "$BASE" && sha256sum -c rootfs.sha256) || rescue 'Install image checksum failed'
-  test "$(stat -c %s "$BASE/rootfs.img")" = 524288000 || rescue 'Install image size invalid'
-  test "$(blockdev --getsize64 /dev/mmcblk0p5)" = 524288000 || rescue 'Root partition size invalid'
+  test "$(stat -c %s "$BASE/rootfs.img")" = @ROOT_BYTES@ || rescue 'Install image size invalid'
+  test "$(blockdev --getsize64 /dev/mmcblk0p5)" = @ROOT_BYTES@ || rescue 'Root partition size invalid'
   target_dev=$(cat /sys/class/block/mmcblk0p5/dev)
   test -n "$target_dev" || rescue 'Root partition identity unavailable'
   grep -q " $target_dev " /proc/self/mountinfo && rescue 'Refusing to write mounted root'

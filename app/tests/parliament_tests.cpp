@@ -6,6 +6,9 @@
 #include "arsonist.hpp"
 #include "arsonist_dsp.hpp"
 #include "arsonist_gen.hpp"
+#include "attic.hpp"
+#include "attic_dsp.hpp"
+#include "attic_recipes.hpp"
 #include "holos.hpp"
 #include "audio.hpp"
 #include "core.hpp"
@@ -26,7 +29,7 @@ using namespace amalthea;
 
 static void check(bool b, const std::string &m) { if (!b) { fprintf(stderr, "FAIL: %s\n", m.c_str()); exit(1); } }
 
-// ENTER on the selected (empty) seat, the appliance `item` along (0 TRACKER .. 3 ARSONIST), ENTER.
+// ENTER on the selected (empty) seat, the appliance `item` along (0 TRACKER .. 4 ATTIC), ENTER.
 static void seat(Editor &e, int k, int item) {
   auto &p = *e.parliament;
   while (p.selected != k) e.action(Action::NextTrack);
@@ -40,10 +43,10 @@ int main() {
   // ---- the home screen holds it, ninth
   {
     Editor e;
-    check(e.homeList().size() == HomeAppliances && e.homeList().back() == 8, "PARLIAMENT: the ninth appliance");
-    check(parseAppliances("tracker\nparliament\n") == ((1u << 0) | (1u << 8)), "the installer's id");
-    check(parseAppliances("tracker\ngranola\n") == ((1u << 0) | (1u << 5) | (1u << 8)), "a file from before PARLIAMENT: it shows");
-    check(parseAppliances("tracker\n!parliament\n") == (1u << 0), "declined: hidden");
+    check(e.homeList().size() == HomeAppliances && e.homeList()[8] == 8, "PARLIAMENT: the ninth appliance");
+    check(parseAppliances("tracker\nparliament\n!attic\n") == ((1u << 0) | (1u << 8)), "the installer's id");
+    check(parseAppliances("tracker\ngranola\n!attic\n") == ((1u << 0) | (1u << 5) | (1u << 8)), "a file from before PARLIAMENT: it shows");
+    check(parseAppliances("tracker\n!parliament\n!attic\n") == (1u << 0), "declined: hidden");
   }
   Editor e;
   e.entropy = 0x1234567u;
@@ -63,7 +66,14 @@ int main() {
   bool notes = false;for (auto &st : e.project.tracks[0].steps) notes |= st.note >= 0;
   check(notes, "its notes drawn");
   seat(e, 2, 2);check(p.seat[2].kind == PkGranola && p.seat[2].index == 0, "seat 3: GRANOLA track 1");
-  check(p.granola->track[0].synth || p.granola->track[0].lilliput || p.granola->track[0].weasel || p.granola->track[0].holos, "a source that needs no sample");
+  check(p.granola->track[0].synth || p.granola->track[0].lilliput || p.granola->track[0].weasel || p.granola->track[0].holos || p.granola->track[0].atom, "a source that needs no sample");
+  { // ATOMSMASH in a seat: drawn among the others, its sequence and its tone drawn apart, at PARLIAMENT's tempo
+    bool atom = false;for (uint32_t k = 0; k < 40 && !atom; ++k) { parliamentDrawSeat(e, 2, 1000 + k);atom = p.granola->track[0].atom; }
+    check(atom && p.granola->track[0].atmSeed && parliamentSeatName(e, 2) == p.granola->track[0].name, "SHIFT + X held in a GRANOLA seat: ATOMSMASH among them");
+    auto &t = p.granola->track[0];const AtomPatch was = t.atm;
+    check(parliamentDrawSeatPart(e, 2, false, 77) && t.atm.v != was.v, "X held: its sequence");
+    const AtomPatch seq = t.atm;check(parliamentDrawSeatPart(e, 2, true, 78) && t.atm.v[AvBeats] == seq.v[AvBeats] && t.atm.v[AvSteps] == seq.v[AvSteps], "FUNC + X held: its tone, the sequence kept");
+    check(granolaAtomTempo(*p.granola) == p.tempo || p.granola->hostTempo == 0, "at PARLIAMENT's tempo"); }
   seat(e, 3, 3);check(p.seat[3].kind == PkArsonist && p.seat[3].index == 0, "seat 4: ARSONIST member 1");
   check(p.arsonist->track[0].engine != AeOff && p.arsonist->mode == 1 && p.arsonist->any == 2, "a member, MANUAL, ANY");
   seat(e, 4, 1);check(p.seat[4].kind == PkDrumatic && p.seat[4].index == 1, "seat 5: DRUMATIC row 2");
@@ -251,7 +261,7 @@ int main() {
     check(q.seat[0].kind == PkArsonist && q.seat[0].index == 0, "the seat kept");
     // GRANOLA: a SYNTH line anew, its sound kept
     auto &g = q.granola->track[0];
-    g.synth = true;g.lilliput = g.weasel = g.holos = false;
+    g.synth = true;g.lilliput = g.weasel = g.holos = g.atom = false;
     q.selected = 1;
     const auto synWas = g.syn;const int serial = g.synthSerial;
     a.action(Action::ShiftDown);a.action(Action::LockFxLfos);a.action(Action::ShiftUp);
@@ -329,7 +339,7 @@ int main() {
     e.parliamentFocus(-1);
     p.beat = 2.2;p.meter = {.3f, .5f, .2f, .6f, .4f, 0, 0, 0};p.heard = {true, true, true, false, true, false, false, false};
     shot("chamber");
-    p.selected = 6;p.choosing = true;p.chooseItem = 2;shot("choose");p.choosing = false;
+    p.selected = 6;p.choosing = true;p.chooseItem = 4;shot("choose");p.choosing = false;
     p.selected = 1;p.emptyAsk = true;shot("empty");p.emptyAsk = false;
     e.page = Page::ParliamentSnapshots;shot("snapshots");
     e.page = Page::ParliamentSessions;p.sessionState[5] = 1;shot("sessions");
@@ -398,6 +408,107 @@ int main() {
     q.snapshotSlot = 0;a.action(Action::LoadPattern);
     for (auto &s : q.seat) s.playing = false;parliamentSync(a);block();block();
     check(q.cuedSnapshot < 0 && !q.anyPlaying(), "the transport stopped: the cue dropped, nothing starts");
+  }
+
+  // ---- ATTIC seats: a whole ATTIC each, within a seat's CPU, heard through PARLIAMENT, in snapshots and sessions
+  {
+    Editor a;a.entropy = 0xa771c;a.openParliament();auto &q = *a.parliament;
+    // the chooser: three across, DOWN a row
+    while (q.selected != 2) a.action(Action::NextTrack);
+    a.action(Action::Enter);check(q.choosing && q.chooseItem == 0, "the chooser");
+    a.action(Action::Down);check(q.chooseItem == 3, "DOWN: the row below (ARSONIST)");
+    a.action(Action::Right);check(q.chooseItem == 4, "RIGHT: ATTIC");
+    a.action(Action::Up);check(q.chooseItem == 1, "UP: the row above");
+    a.action(Action::Down);a.action(Action::Down);check(q.chooseItem == 4, "DOWN stays in the last row");
+    a.action(Action::Cancel);check(!q.choosing, "CANCEL: closed");a.notice.clear();
+    seat(a, 0, 4);seat(a, 1, 4);
+    check(q.seat[0].kind == PkAttic && q.seat[1].kind == PkAttic && q.seat[0].index != q.seat[1].index, "two ATTIC seats, two ATTICs");
+    for (int k = 0; k < 2; ++k) {
+      const auto &at = *q.attic[size_t(q.seat[size_t(k)].index)];
+      check(!at.patch.chain.empty(), "a seated ATTIC has its patch");
+      check(atticCost(at.patch, 2) <= atticSeatBudget.cost * 1.001f, "within a seat's CPU");
+    }
+    check(q.attic[0]->born != q.attic[1]->born, "each its own identity");
+    check(!parliamentSeatName(a, 0).empty() && parliamentSeatDetail(a, 0).find(atticKindName(q.attic[size_t(q.seat[0].index)]->patch.chain[0].kind)) != std::string::npos, "the seat names its recipe and chain");
+    // the audio, as the main loop feeds it
+    Audio tracker;DrumaticAudio drumatic;GranolaAudio granola;ArsonistAudio arsonist;AtticRackAudio rack;
+    ParliamentAudio pa(tracker, drumatic, granola, arsonist, &rack);pa.activate(true);rack.activate(true);
+    q.tempo = 120;
+    auto feed = [&] {
+      parliamentSync(a);pa.submit(q);
+      for (int t = 0; t < AtticRackTracks; ++t) { auto &at = *q.attic[size_t(t)];rack.track(t).submit(at, 2, false);rack.track(t).transport(at.playing && !at.patch.chain.empty(), at.level); }
+    };
+    std::vector<float> out(512);
+    auto run = [&](double seconds) { double rms = 0;long n = 0;for (int i = 0; i < int(seconds * 44100 / 256); ++i) { pa.render(out.data(), 256);for (float v : out) { check(std::isfinite(v), "finite");rms += double(v) * v;++n; } } return std::sqrt(rms / double(n)); };
+    feed();check(run(.5) < 1e-5, "nothing playing: silence");
+    while (q.selected != 0) a.action(Action::NextTrack);
+    a.action(Action::Play);feed();
+    const double heard = run(3);
+    fprintf(stderr, "an ATTIC seat: %.1f dB RMS\n", 20 * std::log10(std::max(1e-9, heard)));
+    check(heard > 1e-3, "the ATTIC seat sounds");
+    // PAN and the sends: placed in its lane, fed to PARLIAMENT's master DELAY / REVERB after level and pan
+    {
+      const int t = q.seat[0].index;
+      float lanes[12][512] = {};float d[512] = {}, r[512] = {};
+      rack.mix(t, -1.f, 0.f, 0.f);for (int k = 0; k < 4; ++k) rack.tracks(lanes, 256);
+      double L = 0, R = 0;for (int i = 0; i < 256; ++i) { L += std::fabs(lanes[t][2 * i]);R += std::fabs(lanes[t][2 * i + 1]); }
+      check(L > 0 && R < 1e-6 * (L + 1e-9), "PAN hard left: the right side silent");
+      rack.sends(d, r, 256);double ds = 0;for (float v : d) ds += std::fabs(v);check(ds == 0, "no sends: nothing to the master effects");
+      // (its modules' own SENDs go to PARLIAMENT's reverb too: the seat's REVERB is what it adds on top of them)
+      rack.mix(t, 0.f, .5f, 1.f);rack.tracks(lanes, 256);
+      std::fill(d, d + 512, 0.f);std::fill(r, r + 512, 0.f);rack.sends(d, r, 256);
+      float d0[512] = {}, r0[512] = {};rack.mix(t, 0.f, .5f, 0.f);rack.sends(d0, r0, 256);
+      double lane = 0, rv = 0, dl = 0;for (int i = 0; i < 512; ++i) { lane += std::fabs(lanes[t][i]);rv += std::fabs(r[i] - r0[i]);dl += std::fabs(d[i]); }
+      check(lane > 0 && std::fabs(rv - lane) < 1e-3 * lane && std::fabs(dl - .5 * lane) < 1e-3 * lane, "REVERB 100% and DELAY 50% of the lane");
+      rack.mix(t, 0.f, 0.f, 0.f);
+    }
+    // snapshots: each ATTIC's machine in its own snapshot of the same number
+    auto &first = *q.attic[size_t(q.seat[0].index)];
+    const auto before = first.patch;
+    parliamentStoreSnapshot(a, 3);
+    check(first.snap[3] != nullptr, "the ATTIC's own snapshot 4");
+    parliamentDrawSeat(a, 0, 0x1234);
+    check(!atticSameShape(before, first.patch) || before.chain[0].v != first.patch.chain[0].v, "SHIFT + X held: a new patch");
+    parliamentRecallSnapshot(a, 3);
+    check(first.patch.chain.size() == before.chain.size() && first.patch.chain[0].v == before.chain[0].v, "the snapshot brings the patch back");
+    // sessions
+    const auto root = (std::filesystem::temp_directory_path() / ("parliament-attic-" + std::to_string(getpid()))).string();
+    std::string err;
+    check(saveParliament(a, root, 2, err), "saved: " + err);
+    Editor f;f.openParliament();
+    check(loadParliament(f, root, 2, err), "loaded: " + err);
+    const auto &back = *f.parliament->attic[size_t(q.seat[0].index)];
+    check(f.parliament->seat[0].kind == PkAttic && back.patch.chain.size() == first.patch.chain.size() && back.patch.chain[0].v == first.patch.chain[0].v && back.patch.level == first.patch.level, "the ATTIC back, its level too");
+    check(back.snap[3] != nullptr && back.budget.cost == atticSeatBudget.cost && !back.playing, "its snapshots back, a seat's CPU, not playing");
+    std::filesystem::remove_all(root);
+    // opened, a seat is ATTIC's pages without MODE (always AUTO)
+    while (q.selected != 0) a.action(Action::NextTrack);
+    a.action(Action::Enter);check(a.atticMode && a.page == Page::AtticChain && a.attic == q.attic[size_t(q.seat[0].index)], "ENTER: the seat's ATTIC");
+    {   // and it is ATTIC that is drawn (its CHAIN, then its MODULATORS), not the chamber
+      AudioStats st;Canvas shown(1024, 768), atticOwn(1024, 768), chamber(1024, 768);
+      a.notice.clear();drawUI(shown, a, st);drawAtticUI(atticOwn, a);drawParliamentUI(chamber, a);
+      check(shown.pixels == atticOwn.pixels && shown.pixels != chamber.pixels, "ENTER shows the ATTIC's CHAIN page");
+      a.action(Action::ColumnSettings);check(a.page == Page::AtticMods, "A: its MODULATORS");
+      a.notice.clear();drawUI(shown, a, st);drawAtticUI(atticOwn, a);
+      check(shown.pixels == atticOwn.pixels, "drawn as ATTIC's MODULATORS");
+      a.action(Action::ColumnSettings);
+    }
+    a.action(Action::Back);check(!a.atticMode && q.focus < 0, "BACK: the chamber");
+    a.action(Action::TrackSettings);check(a.atticMode && a.page == Page::AtticSettings, "B: its SETTINGS");
+    {
+      int f[8];const int nf = atticSettingFields(true, f);
+      check(nf == 6 && f[5] == AsfRouting && f[0] == AsfOutput && f[1] == AsfPan && f[2] == AsfDelay && f[3] == AsfReverb, "a seat's track: LEVEL, PAN, DELAY, REVERB, MORPH, ROUTING");
+      auto &at = *a.attic;at.settingsField = 0;
+      a.action(Action::Down);a.action(Action::Left);a.action(Action::Left);check(at.pan < 0 && a.notice == "PAN", "PAN left");
+      a.action(Action::Down);for (int k = 0; k < 30; ++k) a.action(Action::Right);check(std::fabs(at.delaySend - .3f) < 1e-4f, "DELAY send 30%");
+      a.action(Action::Down);for (int k = 0; k < 40; ++k) a.action(Action::Right);check(std::fabs(at.reverbSend - .4f) < 1e-4f, "REVERB send 40%");
+      AudioStats st;Canvas cv(1024, 768);a.notice.clear();drawUI(cv, a, st);
+      const char *dir = getenv("PARLIAMENT_SCREENSHOTS");if (dir) writePPM(cv, std::string(dir) + "/parliament-attic-track.ppm");
+    }
+    a.action(Action::Back);a.action(Action::Back);check(!a.atticMode && q.focus < 0, "BACK: the chamber");
+    // emptying the seat empties its ATTIC
+    parliamentEmptySeat(a, 1);
+    check(q.seat[1].kind == PkEmpty, "the seat empty");
   }
 
   printf("parliament tests passed\n");

@@ -49,17 +49,17 @@ tracks with PITCH (and TUNE and FINE in TRACK SETTINGS). X never changes them.
 | F1 / F2 | Previous / next track |
 | PLAY | Start / stop this track (a triangle on its tab while it plays) |
 | SHIFT + PLAY | Every track: stops them all if any plays, else starts them all |
-| X held | A new cloud for this track (LEVEL, TUNE and FINE kept); on a MANGLER track, a new mangle; on a BALLSY track, a new box (and the balls thrown again); on a FUGITIVE track, a new fugue (the heads start the subject again); on a LILLIPUT track, the selected channel drawn anew; on a WEASEL track, the chosen module (in its PATCH, the pins); on a HOLOS track, the chosen module's values |
-| SHIFT + X held | (SYNTH) A new sound, from any recipe, and a new line; the cloud kept. (LILLIPUT, WEASEL) A whole new patch, from any recipe. (HOLOS) A whole new synthesizer |
+| X held | A new cloud for this track (LEVEL, TUNE and FINE kept); on a MANGLER track, a new mangle; on a BALLSY track, a new box (and the balls thrown again); on a FUGITIVE track, a new fugue (the heads start the subject again); on a LILLIPUT track, the selected channel drawn anew; on a WEASEL track, the chosen module (in its PATCH, the pins); on a HOLOS track, the chosen module's values; on an ATOMSMASH track, the panel's part from its family's recipes (on MAKE: Glitchscaper's GUIDED make) |
+| SHIFT + X held | (SYNTH) A new sound, from any recipe, and a new line; the cloud kept. (LILLIPUT, WEASEL) A whole new patch, from any recipe. (HOLOS) A whole new synthesizer. (ATOMSMASH) A whole new channel, from any recipe |
 | FUNC + X held | (FUNC: the rear right button.) A variation inside the recipe, on any track, whatever its MODE: HOLOS, WEASEL and LILLIPUT a new patch of the same recipe; the SYNTH (in GRAINS, BALLSY or FUGITIVE) its sound and line (the box or the fugue kept); a SAMPLE track its cloud or, MANGLER, its mangle. Each time it goes a different way and a different distance (on HOLOS always a sharp one); the popup names the recipe and says VARIATION. Also in TRACK SETTINGS. See Variations below |
 | A | The LFO page (A again returns): LFOS and MATRIX tabs (F1 / F2), the die top right. On the page, X held draws only the tab shown (NEW LFOS, or NEW MATRIX, routed from the LFOs there); the die draws both |
 | A held | The LFOs and their routes off, kept as they are; held again, on as they were (only the die replaces them). The LFO page shows OFF and draws them still |
-| B | TRACK SETTINGS, in four tabs (SHIFT + F1 / F2 between them; F1 / F2 alone still choose the track). SOURCE: SOURCE (SAMPLE / SYNTH / LILLIPUT / WEASEL / HOLOS), ENGINE (a SYNTH track), SAMPLE (the picker) or SYNTH (the recipe), MODE (GRAINS / MANGLER on a SAMPLE track, GRAINS / BALLSY / FUGITIVE on a SYNTH track), MIN LOOP (MANGLER). TONE: TUNE, FINE, RING (not MANGLER), FILTER (OFF, LOW PASS, HIGH PASS, BAND PASS, NOTCH), CUTOFF (20 Hz to 20 kHz), RESONANCE. MIX: PAN, WIDTH, DELAY and REVERB sends. FADE: FADE IN and FADE OUT |
+| B | TRACK SETTINGS, in four tabs (SHIFT + F1 / F2 between them; F1 / F2 alone still choose the track). SOURCE: SOURCE (SAMPLE / SYNTH / LILLIPUT / WEASEL / HOLOS / ATOMSMASH), ENGINE (a SYNTH track), SAMPLE (the picker) or SYNTH (the recipe), MODE (GRAINS / MANGLER on a SAMPLE track, GRAINS / BALLSY / FUGITIVE on a SYNTH track), MIN LOOP (MANGLER). TONE: TUNE, FINE, RING (not MANGLER), FILTER (OFF, LOW PASS, HIGH PASS, BAND PASS, NOTCH), CUTOFF (20 Hz to 20 kHz), RESONANCE. MIX: PAN, WIDTH, DELAY and REVERB sends. FADE: FADE IN and FADE OUT |
 | B held | PERFORMANCE on / off (on the track page, in TRACK SETTINGS or on the LFO page; see below) |
 | Y | LIFEBLOOD over the six tracks |
 | Bottom-middle | SNAPSHOTS: the cross picks a slot, a tap loads, a hold stores |
 | SHIFT + bottom-middle | SESSIONS: a tap loads, a hold saves; ENTER opens the SESSION SETTINGS. The + above the slots (UP from the top row), ENTER: a new, blank session, as after a restart. Leaving GRANOLA and coming back also starts blank |
-| SHIFT + the cross | (LILLIPUT) Choose a channel: UP / DOWN within its rack, LEFT / RIGHT the other rack, the same row (see LILLIPUT). (WEASEL) Choose a module (see WEASEL). (HOLOS) Move along the rack, LEFT / RIGHT along a row, UP / DOWN the other row (see HOLOS) |
+| SHIFT + the cross | (LILLIPUT) Choose a channel: UP / DOWN within its rack, LEFT / RIGHT the other rack, the same row (see LILLIPUT). (WEASEL) Choose a module (see WEASEL). (HOLOS) Move along the rack, LEFT / RIGHT along a row, UP / DOWN the other row (see HOLOS). (ATOMSMASH) LEFT / RIGHT: the panel |
 | SHIFT + UP / DOWN | OCTAVE (not on a LILLIPUT, WEASEL or HOLOS track): the track an octave up or down (−3 .. +3), whatever it plays (SAMPLE, MANGLER, SYNTH: the whole line), at once. A large overlay shows the arrow and the octave; the track's tab keeps a small badge (+1, −2) while it is moved. Sessions and snapshots keep it. |
 | FUNC + bottom-middle | MIXER (the TRACKER's): a strip per track, LEVEL, MUTE and SOLO. LEFT / RIGHT choose the track, UP / DOWN the row; ENTER edits (UP / DOWN move LEVEL, SHIFT ten times further; any direction turns MUTE or SOLO); CANCEL ends the edit, then leaves; the gesture again returns |
 | SHIFT + A | The STUDIO recorder, armed / disarmed, as in the TRACKER (see below) |
@@ -628,6 +628,15 @@ that never dies is let go after 20 s. Snapshots and sessions hold SOURCE, the ra
 while the track plays another SOURCE, for a return to it); a rack recalled or loaded is built and played
 into anew. Older builds pass the new lines over.
 
+## ATOMSMASH
+
+SOURCE's sixth choice (build 179): our recreation of one channel of Glitchscaper, a Euclidean glitch generator in
+two layers, without its echo and reverb (the track's DELAY and REVERB sends take their place). It plays at the
+session's TEMPO (SESSION SETTINGS, KEY tab, 10–300 BPM; PARLIAMENT's in a seat), every ATOMSMASH track on one clock.
+The whole of it (the rings and envelopes on top, four panels of cells, MAKE, the 207 factory channels as RECIPES,
+the macros the MOD MATRIX reaches, what was measured against the original): docs/ATOMSMASH.md. Its 199 recipes
+come in 27 families (Glitchscaper's factory presets); new patches and variations always come from them.
+
 ## Variations
 
 FUNC (the rear right button) + X held varies what the track plays inside its recipe (build 128). It sits
@@ -639,6 +648,7 @@ VARIATION.
 
 | Source | What a variation moves |
 | --- | --- |
+| ATOMSMASH | A draw of a recipe of its family, the patch moved part of the way towards it |
 | HOLOS | Always sharp. Every knob most of the way, a choice and a modulator's TARGET taken over by chance, macros re-routed; often a module swapped for another of its kind, or the whole shape (layout and stages) new |
 | WEASEL | Every value part of the way, a choice by chance; two pins meet part of the way, a pin in one and not the other comes or goes by chance. Then made playable, as every draw is |
 | LILLIPUT | Some channels drawn anew in the recipe's manner (one for a nudge, nearly all when sharp); the others' pan and tone nudged, their loops (where they sing) kept. Now and then, the sharper the likelier, a whole new patch of the recipe |

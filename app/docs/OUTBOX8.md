@@ -76,7 +76,7 @@ doesn't write to the Outbox's flash.
     clock offset with no underruns.
 - **Safety.** The outputs are DC-coupled, so every channel passes a 4 Hz high-pass on its way out.
   Every source also has its own limiter at -1 dBFS.
-- **The port.** An appliance that offers the Outbox calls `want(true)`; today that is GRANOLA.
+- **The port.** An appliance that offers the Outbox calls `want(true)`; today that is GRANOLA and standalone ATTIC.
   - The bottom port then turns host and powers the Outbox once no computer has been attached for
     three seconds. This is the same `BrickUsbRole` that FX RACK uses for the FM1.
   - Leaving the appliance returns the port to device mode.
@@ -85,8 +85,22 @@ doesn't write to the Outbox's flash.
   profile and every close. It lasts until reboot, so it can be read once the laptop is back.
 
 The Brick has a single USB port. FX RACK and standalone LIFEBLOOD use it for the FM1, so the Outbox
-is offered only inside GRANOLA (owner's decision, 2 December 2026). The only clean way to have both
+is offered only inside GRANOLA and ATTIC (owner's decision, 2 December 2026). The only clean way to have both
 would be a powered hub with the FM1 and the Outbox on it, which hasn't been tried on the Brick.
+
+## In ATTIC
+
+ATTIC plays one channel a lit speaker. On SETTINGS (ENTER), with an OUTBOX 8 connected, PREV/NEXT TRACK step to an
+**OUTBOX** tab: eight rows, OUT 1 .. OUT 8. UP/DOWN pick an output and LEFT/RIGHT set whether a speaker is on it. Each row
+shows the channel it plays (CH n, in that channel's colour) or OFF, and a meter. At least one speaker stays on.
+
+- The choice is the device's (`DeviceSettings::outboxSpeakers`, a bit an output, settings file version 5), not the
+  session's: the speakers are the room's.
+- ATTIC's bus is as wide as the speakers lit (1 .. 8 channels). Channel k plays the k-th lit output. With OUT 1, 3 and 4
+  lit, ATTIC runs on three channels, on those three outputs.
+- Changing the speakers redraws every module's ROUTING (docs/ATTIC.md, Build 182) onto the speakers there are.
+- The jack (OUT 1-2) folds the channels as before: odd channels left, even right, scaled min(1, 0.7·√(8/C)); a single
+  channel plays both sides.
 
 ## In GRANOLA
 

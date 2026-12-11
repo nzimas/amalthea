@@ -7,10 +7,12 @@ from pathlib import Path, PurePosixPath
 import re
 import shutil
 import subprocess
+import sys
 
-ROOT = Path('/work')
-DONOR = ROOT/'donor'
-OUT = ROOT/'build/root'
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from boards import BOARD, BUILD, DONOR, ROOT, SHARED, substitute
+
+OUT = BUILD/'root'
 APP = Path('/app/build/brick/amalthea')
 manifest = []
 
@@ -40,11 +42,15 @@ def donor_resolve(logical):
     raise ValueError(f'symlink loop: {logical}')
 
 
-def copy(source, destination, origin):
+def copy(source, destination, origin, board_text=False):
     target = OUT/destination.lstrip('/')
     target.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(source, target)
     shutil.copymode(source, target)
+    if board_text:
+        data = target.read_bytes()
+        if b'@' in data:
+            target.write_bytes(substitute(data.decode()).encode())
     source_sha=hashlib.sha256(target.read_bytes()).hexdigest()
     elf_header=target.read_bytes()[:20]
     if elf_header[:4]==b'\x7fELF' and elf_header[18:20]==b'\xb7\x00':
@@ -87,8 +93,8 @@ def main():
                  'etc/alsa', 'proc', 'sys', 'dev', 'tmp', 'run', 'root', 'newroot',
                  'mnt/UDISK', 'mnt/SDCARD', 'data', 'boot', 'var', 'usr/share/amalthea'):
         (OUT/name).mkdir(parents=True, exist_ok=True)
-    copy(ROOT/'build/busybox', '/bin/busybox', 'BusyBox 1.37.0 built from verified source')
-    subprocess.run([str(ROOT/'build/busybox'), '--install', '-s', str(OUT/'bin')], check=True)
+    copy(SHARED/'busybox', '/bin/busybox', 'BusyBox 1.37.0 built from verified source')
+    subprocess.run([str(SHARED/'busybox'), '--install', '-s', str(OUT/'bin')], check=True)
     # BusyBox is invoked by basename, with one physical static executable.
     for path in (OUT/'bin').iterdir():
         if path.is_symlink():
@@ -113,7 +119,7 @@ def main():
         copy(DONOR/'lib/firmware'/name, '/lib/firmware/'+name, 'Matched board GPU firmware')
     for source in sorted((ROOT/'rootfs').rglob('*')):
         if source.is_file():
-            target=copy(source, '/'+str(source.relative_to(ROOT/'rootfs')), 'Amalthea Linux system source')
+            target=copy(source, '/'+str(source.relative_to(ROOT/'rootfs')), 'Amalthea Linux system source', board_text=True)
             if target.read_bytes().startswith(b'#!'):
                 target.chmod(0o755)
     (OUT/'etc/amalthea-root').write_text('Amalthea Linux 1\n')
@@ -126,7 +132,7 @@ def main():
     (OUT/'var').symlink_to('/run')
     (OUT/'data/amalthea').symlink_to('/mnt/UDISK/tracker-linux')
     (OUT/'usr/share/amalthea/manifest.json').write_text(json.dumps(manifest, indent=2)+'\n')
-    (ROOT/'build/root-manifest.json').write_text(json.dumps(manifest, indent=2)+'\n')
+    (BUILD/'root-manifest.json').write_text(json.dumps(manifest, indent=2)+'\n')
     forbidden = ('MainUI', 'runtrimui.sh', 'procd', 'opkg', 'RetroArch', 'retroarch')
     assert not any(p.name in forbidden for p in OUT.rglob('*'))
     print(f'Allowlisted rootfs: {len(manifest)} files, {sum(p["bytes"] for p in manifest)} bytes')

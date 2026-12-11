@@ -16,6 +16,13 @@
   the Brick's, and the Pro checks that one. Before, the Pro would have been told it needs the installer.
 - **The installer** (the web page) accepts the Brick Pro, with its own download, and refuses a download made for the
   other machine. It also offers ATTIC among the appliances to install.
+- **L2 (BACK) does the work CANCEL did.** The Brick has no CANCEL button, so some screens had no way back:
+  - GRANOLA's sample picker: from a folder's samples, L2 goes up to the folders (the sample heard stops), then to
+    the track.
+  - GRANOLA's MIXER and ARSONIST's MIXER: L2 ends an edit first, then leaves.
+  - TRACKER: L2 ends a step edit unwritten (as CANCEL did) and leaves ERASE, even with no page to go back to.
+  - ARSONIST's SONG: L2 closes the lineup (or a question, or the bar's icon) first, then goes to the BAND. Before,
+    it went to the BAND and left the lineup open behind it.
 
 ## Build 184 — The Brick Pro (TG4040)
 

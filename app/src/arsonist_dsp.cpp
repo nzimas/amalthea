@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // ARSONIST's audio (arsonist_dsp.hpp).
+#include "dj_filter.hpp"
 #include "arsonist_dsp.hpp"
 #include "arsonist_synth.hpp"
 #include "studio.hpp"
@@ -1019,6 +1020,7 @@ struct ArsonistAudio::Impl {
         if (g0 < 1) for (int k = 0; k < n; ++k) { const float g = g0 + (g1 - g0) * float(k + 1) / float(n); ln.l[k] *= g; ln.r[k] *= g; }
       }
   }
+  DjPartFilter dj;   // (the Brick Pro's DJ filter, locked to a member)
   void renderChunk(float *out, int n, int at) {
     if (barReached || sectionReached || (waitBar && !running)) swapAtBar();
     advance(n);
@@ -1027,6 +1029,8 @@ struct ArsonistAudio::Impl {
     chunkAt = at;runTracks(n);
     if (sinceStop >= 0) sinceStop += n;   // (read by the members while they ran: moved on only here)
     askMissing();
+    // The Brick Pro's DJ filter locked to a member: on its sound, before its PAN and sends.
+    if (!hosted) { const int t = dj.follow(DjTarget::Arsonist); if (t >= 0 && t < ArsonistTracks) dj.f.process(lane[size_t(t)].l, lane[size_t(t)].r, n, dj.value(), Rate); }
     for (int t = 0; t < ArsonistTracks; ++t) {
       const ArsTrack &tr = pp->track[size_t(t)];
       Lane &ln = lane[size_t(t)];

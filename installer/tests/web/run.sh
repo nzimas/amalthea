@@ -66,14 +66,14 @@ grep -q "Saved to .*backup-SIMSERIAL01" "$WORK/log.txt" && echo "ok: stock backu
 r=$(page install "&apps=granola,arsonist"); case "$r" in fail:*"ARSONIST's sounds yet"*) ;; *) echo "FAIL: ARSONIST without its sounds: $r"; exit 1 ;; esac
 echo "ok: ARSONIST without its sounds refused before anything changed"
 [ "$(page install "&apps=granola,arsonist&sounds=/sounds.zip")" = ok ] || { cat "$WORK/log.txt"; exit 1; }
-[ "$(docker exec "$SIM_CONTAINER" cat /mnt/UDISK/tracker-linux/appliances.amalthea | tr '\n' ' ')" = "granola arsonist !parliament " ] \
-  && echo "ok: appliances.amalthea names the appliances chosen (PARLIAMENT left out: !parliament)" || { echo "FAIL: appliances.amalthea"; exit 1; }
+[ "$(docker exec "$SIM_CONTAINER" cat /mnt/UDISK/tracker-linux/appliances.amalthea | tr '\n' ' ')" = "granola arsonist !parliament !attic " ] \
+  && echo "ok: appliances.amalthea names the appliances chosen (PARLIAMENT and ATTIC left out: !parliament, !attic)" || { echo "FAIL: appliances.amalthea"; exit 1; }
 docker exec "$SIM_CONTAINER" sh -c 'cd /sim/card/AMALTHEA/ARSONIST && sha256sum -c SHA256SUMS >/dev/null && test -s PACKS.stamp && ! ls *.next 2>/dev/null' \
   && echo "ok: ARSONIST's sounds on the card, checked, in place" || { echo "FAIL: sounds on the card"; cat "$WORK/log.txt"; exit 1; }
 [ "$(page install "&apps=granola,arsonist&sounds=/sounds.zip")" = ok ] && grep -q "already on the card" "$WORK/log.txt" \
   && echo "ok: an update does not copy the sounds again" || { echo "FAIL: sounds copied twice"; exit 1; }
 [ "$(page install "&apps=arsonist")" = ok ] && echo "ok: the sounds on the card: no archive needed" || { echo "FAIL: ARSONIST with its sounds on the card"; exit 1; }
-[ "$(page install "&apps=arsonist,parliament")" = ok ] && [ "$(docker exec "$SIM_CONTAINER" cat /mnt/UDISK/tracker-linux/appliances.amalthea | tr '\n' ' ')" = "arsonist parliament " ] \
+[ "$(page install "&apps=arsonist,parliament")" = ok ] && [ "$(docker exec "$SIM_CONTAINER" cat /mnt/UDISK/tracker-linux/appliances.amalthea | tr '\n' ' ')" = "arsonist parliament !attic " ] \
   && echo "ok: PARLIAMENT chosen: named" || { echo "FAIL: PARLIAMENT chosen"; exit 1; }
 docker exec "$SIM_CONTAINER" rm -rf /mnt/UDISK/amalthea-stock-backup
 [ "$(page restore)" = ok ] || { cat "$WORK/log.txt"; exit 1; }; expect stock "restore from the computer's backup"
@@ -90,6 +90,17 @@ docker exec "$SIM_CONTAINER" rm /sim/fail-root-write
 docker exec "$SIM_CONTAINER" sh -c 'echo 35 > /sim/batt/capacity'
 r=$(page install); case "$r" in fail:*battery*) ;; *) echo "FAIL: low battery accepted: $r"; exit 1 ;; esac
 expect stock "low battery refused, nothing changed"
+# the Brick Pro's download on a Brick: refused before anything changes
+PRO=$(ls "$ROOT"/build/amalthea-*-installer-tg4040.zip 2>/dev/null | sort -V | tail -n 1)
+if [ -n "$PRO" ]; then
+  docker exec "$SIM_CONTAINER" sh -c 'echo 90 > /sim/batt/capacity'
+  kill "$ADBD" 2>/dev/null || true; wait "$ADBD" 2>/dev/null || true
+  python3 "$HERE/fake_adbd.py" --port "$PORT" --zip "$PRO" --sounds "$WORK/sounds.zip" --result "$WORK/result.json" --boot-seconds 5 $AUTHFLAG \
+    2>> "$WORK/adbd.log" &
+  ADBD=$!; sleep 1
+  r=$(page install); case "$r" in fail:*"Download Amalthea for the Brick."*) ;; *) echo "FAIL: Brick Pro download on a Brick: $r"; exit 1 ;; esac
+  expect stock "the Brick Pro's download refused on a Brick, nothing changed"
+fi
 if grep -q "bad checksum\|packet before connection" "$WORK/adbd.log"; then echo "FAIL: protocol errors"; grep "bad checksum\|before" "$WORK/adbd.log" | head; exit 1; fi
 echo "ok: no protocol errors seen by the old-adbd emulation${AUTHFLAG:+ (with ADB authentication)}"
 echo "all browser installer scenarios passed"

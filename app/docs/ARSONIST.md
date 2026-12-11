@@ -31,8 +31,10 @@ the controls.
 - **SNAPSHOTS** (bottom-middle): thirty-two (build 157; eight a row), each the part looping and the whole sound (members, rigs, mix, key) as it
   was. Recalled, it comes in at the next bar and its part loops; the song's arrangement is left as it is
   (snapshots are not the song).
-- **Where the song plays** (build 153): only on the SONG page. Every other page loops one part: the one chosen on the
-  SONG (or the snapshot recalled). Leaving the SONG while it plays, the part chosen there loops from the next bar.
+- **Where the song plays** (build 153): it starts only on the SONG page. Every other page loops one part: the one chosen
+  on the SONG (or the snapshot recalled). Leaving the SONG stopped, the part chosen there loops. Leaving it while the
+  song PLAYS (after build 181, owner), the song plays on, untouched: the BAND shows the part playing and follows it as
+  the song moves on; STOP there keeps the part it stopped in. A snapshot recalled still loops its own part.
 - **SESSIONS** (SHIFT + bottom-middle), **SESSION SETTINGS** (ENTER there), in tabs (F1 / F2; UP / DOWN a row,
   LEFT / RIGHT change it): **STYLE** (GENRE, then the STYLE within it), **KEY** (ROOT, SCALE: any of the 38;
   X held draws a random key that suits the genre), **SONG** (TUNING, TEMPO, SONG END, MASTER), **DELAY** (TIME,

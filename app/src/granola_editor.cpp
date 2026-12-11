@@ -26,10 +26,15 @@
 //                LEFT / RIGHT chooses a module along the row, SHIFT + UP / DOWN the other row; UP / DOWN a knob, LEFT /
 //                RIGHT turn it. X held: the module's values anew; ENTER: another module of its kind in its place; SHIFT
 //                + X held: a whole new synthesizer. RECIPE as LILLIPUT's. A modulator's TARGET re-patches its lead.
+//   ATOMSMASH    (SOURCE's sixth choice) our GlitchScaper channel: a two-layer Euclidean sequencer firing five envelopes
+//                over a tone, noise or tape, a glitch, a comb and a filter. SHIFT + LEFT / RIGHT: the panel (SEQUENCE,
+//                SOUND, GLITCH, MAKE); UP / DOWN a cell, LEFT / RIGHT change it; on an envelope ENTER steps its shape.
+//                X held: GlitchScaper's MAKE for the panel (GUIDED by MAKE's options); SHIFT + X held: a whole patch made
+//                RANDOM; FUNC + X held: MINIMAL. RECIPE: a factory preset's channel (ENTER: it again, as it was).
 //   Y            LIFEBLOOD with the six tracks as its inputs; BACK (L2) or F1 (lit amber) returns to the track.
 //   FUNC + bottom-middle  the MIXER: LEVEL, MUTE and SOLO per track, as the TRACKER's.
 //   Bottom-middle  SNAPSHOTS (tap loads, hold stores); SHIFT + bottom-middle SESSIONS (tap loads,
-//                hold saves, ENTER: SESSION SETTINGS: KEY, DELAY, REVERB).
+//                hold saves, ENTER: SESSION SETTINGS: KEY (ROOT, SCALE, TEMPO), DELAY, REVERB).
 #include "core.hpp"
 #include "granola.hpp"
 #include "lifeblood.hpp"
@@ -40,12 +45,13 @@ namespace amalthea {
 
 void Editor::openGranola() {
   static uint64_t births = 0;
-  if (!granola) {   // a blank session: a random root and scale
+  if (!granola) {   // a blank session: a random root and scale, and a random TEMPO (ATOMSMASH's)
     granola = std::make_shared<GranolaState>(); granola->born = ++births;
     uint32_t s = project.seed ^ 0x3c6ef372u;
     if (entropy) s ^= randomNext(entropy);
     if (!s) s = 1;
     granola->root = int(randomNext(s) % 12u); granola->scale = int(randomNext(s) % uint32_t(Scales)); granola->keySet = true;
+    granola->tempo = std::clamp(blankTempo(s), GranolaTempoMin, GranolaTempoMax);
   }
   if (!granolaLifeblood) {
     granolaLifeblood = std::make_shared<LifebloodSession>();
@@ -100,6 +106,14 @@ void Editor::granolaAction(Action a) {
   // ---- leaving LIFEBLOOD (and the other pages) for the track
   if (a == Action::Back || a == Action::Home) {
     if (page == Page::GranolaTrack && t.weasel && g.wslPatch) { g.wslPatch = false; revision++; return; }   // (WEASEL's PATCH closes first)
+    // (The Brick has no CANCEL: BACK does its work.) The picker's samples go up to the folders first, the
+    // MIXER's edit ends first.
+    if (a == Action::Back && page == Page::GranolaPicker && !g.pickFolder && !g.shelves.empty()) {
+      if (!g.auditionPath.empty()) { g.auditionPath.clear(); ++g.audition; }
+      g.pickFolder = true; revision++; return;
+    }
+    if (a == Action::Back && page == Page::GranolaMixer && g.mixerEdit) { g.mixerEdit = false; revision++; return; }
+    if (page == Page::GranolaMixer) g.mixerEdit = false;
     // LIFEBLOOD's inner pages return to its field first, the field to the track.
     if (inLifeblood()) { page = page == Page::LifebloodField ? Page::GranolaTrack : Page::LifebloodField; return; }
     toTrack(); return;
@@ -331,9 +345,9 @@ void Editor::granolaAction(Action a) {
   }
   // ---- FUNC (the rear button) + X held, on any track: a variation of what it plays, inside its recipe
   if (a == Action::RandomizeColumn && shift2 && !shift && (page == Page::GranolaTrack || page == Page::GranolaSettings)) {
-    granolaVary(t, fresh(0x7feb352du));
+    granolaVary(t, fresh(0x7feb352du), granolaAtomTempo(g));
     changed();
-    say(t.holos || t.weasel || t.lilliput || t.synth ? t.name : t.mangling() ? "MANGLE" : "CLOUD", "VARIATION");
+    say(t.atom || t.holos || t.weasel || t.lilliput || t.synth ? t.name : t.mangling() ? "MANGLE" : "CLOUD", "VARIATION");
     return;
   }
   // ---- SHIFT + X held, anywhere on a SYNTH track: a new sound (any recipe) and a new line
@@ -356,6 +370,13 @@ void Editor::granolaAction(Action a) {
     granolaWslDraw(t, fresh(0x3c6ef372u), -1);
     changed();
     say("WEASEL", t.name);
+    return;
+  }
+  // ---- SHIFT + X held on an ATOMSMASH track: a whole new patch, from any recipe (a little moved)
+  if (a == Action::RandomizeColumn && shift && t.atom && (page == Page::GranolaTrack || page == Page::GranolaSettings)) {
+    granolaAtomDraw(t, -1, fresh(0x1656667bu));
+    changed();
+    say("ATOMSMASH", t.name);
     return;
   }
   // ---- SHIFT + X held on a HOLOS track: a whole new synthesizer, from any recipe
@@ -407,14 +428,20 @@ void Editor::granolaAction(Action a) {
       say(granolaSynthEngineName(t.syn.engine), granolaSynthRecipeName(t.syn));
       return;
     }
-    if (g.setting == GsSource) {   // SAMPLE, SYNTH, LILLIPUT or WEASEL (a SYNTH, a LILLIPUT or a WEASEL never drawn is drawn now)
+    if (g.setting == GsSource) {   // SAMPLE, SYNTH, LILLIPUT, WEASEL, HOLOS or ATOMSMASH (one never drawn is drawn now)
       if (a != Action::Left && a != Action::Right && a != Action::Enter) return;
-      const int to = ((t.holos ? 4 : t.weasel ? 3 : t.lilliput ? 2 : t.synth ? 1 : 0) + (a == Action::Left ? 4 : 1)) % 5;
+      const int to = ((t.atom ? 5 : t.holos ? 4 : t.weasel ? 3 : t.lilliput ? 2 : t.synth ? 1 : 0) + (a == Action::Left ? 5 : 1)) % 6;
       t.synth = to == 1;
       t.lilliput = to == 2;
       t.weasel = to == 3;
       t.holos = to == 4;
-      if (t.holos) {
+      t.atom = to == 5;
+      if (t.atom) {
+        if (!t.atmSeed) granolaAtomDraw(t, -1, fresh(0x1656667bu));
+        else t.name = granolaAtomName(t);
+        t.steps.clear(); t.stepTicks = 0;
+        changed();
+      } else if (t.holos) {
         if (!t.holSeed) granolaHolDraw(t, fresh(0x6b43a9b5u), -1);
         else t.name = holosRecipeName(t.hol.recipe);
         t.steps.clear(); t.stepTicks = 0;
@@ -438,7 +465,16 @@ void Editor::granolaAction(Action a) {
         t.steps.clear(); t.stepTicks = 0;
         changed();
       }
-      say("SOURCE", t.holos ? "HOLOS" : t.weasel ? "WEASEL" : t.lilliput ? "LILLIPUT" : t.synth ? "SYNTH" : "SAMPLE");
+      say("SOURCE", t.atom ? "ATOMSMASH" : t.holos ? "HOLOS" : t.weasel ? "WEASEL" : t.lilliput ? "LILLIPUT" : t.synth ? "SYNTH" : "SAMPLE");
+      return;
+    }
+    if (g.setting == GsSample && t.atom) {   // RECIPE: LEFT / RIGHT a patch of the next / previous family, ENTER another of this one
+      const int f = atomFamilyOf(t.atm), n = atomFamilies();
+      if (a == Action::Left || a == Action::Right) granolaAtomDraw(t, f < 0 ? (a == Action::Right ? 0 : n - 1) : (f + (a == Action::Right ? 1 : n - 1)) % n, fresh(0x2c1b3c6du));
+      else if (a == Action::Enter) granolaAtomDraw(t, f, fresh(0x2c1b3c6du));
+      else return;
+      changed();
+      say("RECIPE", t.name);
       return;
     }
     if (g.setting == GsSample && t.holos) {   // RECIPE: LEFT / RIGHT a synthesizer of the next one, ENTER another of the same
@@ -570,6 +606,47 @@ void Editor::granolaAction(Action a) {
       changed();
       say(holosParamName(mod, p), granolaHolosValue(t.hol, unit, p));
       g.shown = GranolaHolosShown; g.shownSerial = noticeSerial;
+    }
+    return;
+  }
+  // ---- the TRACK page of an ATOMSMASH track: the panels (SHIFT + LEFT / RIGHT), the panel's cells
+  if (t.atom) {
+    auto &panel = g.atomPanel[size_t(g.selected)];
+    if (panel >= GranolaAtomPanels) panel = 0;
+    int list[10];const int count = granolaAtomCells(panel, list);
+    auto &cell = g.atomCell[size_t(g.selected)][panel];
+    if (cell >= count) cell = 0;
+    const int c = list[cell];
+    const int d = a == Action::Right ? 1 : a == Action::Left ? -1 : 0;
+    if (a == Action::RandomizeColumn) {   // X held: the panel's part from the family's recipes; on MAKE, GlitchScaper's
+      // own MAKE of sequence and tone, GUIDED by the options shown there
+      if (panel == ApnMake) { granolaAtomMake(t, g, 3, AmGuided, fresh(0x68e31da4u)); changed(); say("MAKE", "GUIDED"); return; }
+      granolaAtomPart(t, panel == ApnSequence ? 1 : panel == ApnSound ? 2 : 4, fresh(0x68e31da4u));
+      changed();
+      say(granolaAtomPanelName(panel), atomFamilyName(atomFamilyOf(t.atm)));
+      return;
+    }
+    if (shift && d) { panel = uint8_t(std::clamp(int(panel) + d, 0, GranolaAtomPanels - 1)); plain(granolaAtomPanelName(panel), 600); revision++; return; }
+    if (shift && (a == Action::Up || a == Action::Down)) {   // OCTAVE, as on every track
+      const int to = std::clamp(t.octave + (a == Action::Up ? 1 : -1), -GranolaOctaves, GranolaOctaves);
+      g.octaveMove = to == t.octave ? 0 : to - t.octave;
+      if (to != t.octave) { t.octave = to; changed(); }
+      say("OCTAVE", t.octave ? (t.octave > 0 ? "+" : "") + std::to_string(t.octave) : "0");
+      g.shown = GranolaOctaveCell; g.shownSerial = noticeSerial;
+      return;
+    }
+    if (a == Action::Up || a == Action::Down) { cell = uint8_t((cell + (a == Action::Down ? 1 : count - 1)) % count); revision++; return; }
+    if (a == Action::Enter && granolaAtomShape(t.atm, c, shift ? -1 : 1)) {   // an envelope: its next shape
+      changed();
+      say(granolaAtomCellName(c), atomShapeName(t.atm.v[size_t(AvGateShape + 2 * (c - GranolaAtomEnv))]));
+      g.shown = GranolaAtomShown; g.shownSerial = noticeSerial;
+      return;
+    }
+    if (d) {
+      granolaAtomStep(t.atm, c, d);   // (the recipe stays: its family is what FUNC + X varies within)
+      changed();
+      say(granolaAtomCellName(c), granolaAtomCellText(t.atm, c));
+      g.shown = GranolaAtomShown; g.shownSerial = noticeSerial;
     }
     return;
   }

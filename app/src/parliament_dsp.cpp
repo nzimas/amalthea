@@ -1,4 +1,5 @@
 // PARLIAMENT's audio: the hosted engines' tracks mixed as seats (parliament_dsp.hpp).
+#include "dj_filter.hpp"
 #include "parliament_dsp.hpp"
 #include "effects.hpp"
 #include "fx_audio.hpp"
@@ -37,6 +38,7 @@ float ParliamentAudio::engineGain(int kind) {
     case PkDrumatic: return .7f;
     case PkGranola: return .7f;
     case PkArsonist: return .58f;
+    case PkAttic: return 1.f;   // (each ATTIC levelled by its draw, -20 dB RMS, its own limiter)
     default: return 0.f;
   }
 }
@@ -107,6 +109,7 @@ struct ParliamentAudio::Impl {
   }
   // Every engine over n frames; the seats' lanes from them; the sends into the buses. A seat started while others play
   // waits (its track held in its engine, silent and not started) and starts on the next bar line, from its first step.
+  DjPartFilter dj;   // (the Brick Pro's DJ filter, locked to a seat)
   void seats(int n) {
     adopt();
     // the transport (re)started: the bar count begins now and the seats playing start at once
@@ -157,6 +160,8 @@ struct ParliamentAudio::Impl {
       }
       meter[size_t(k)] = std::max(peak, meter[size_t(k)] * .97f);
     }
+    // The Brick Pro's DJ filter locked to a seat: on what the seat plays into the chamber (its sends are its own).
+    { const int k = dj.follow(DjTarget::Parliament); if (k >= 0 && k < ParliamentSeats) dj.f.process(seatLane[k], n, 2, dj.value(), Rate); }
     if (running) beat += n * beatsPerFrame;
   }
 
@@ -168,8 +173,8 @@ struct ParliamentAudio::Impl {
   }
 };
 
-ParliamentAudio::ParliamentAudio(FxTrackSource &tracker, FxTrackSource &drumatic, FxTrackSource &granola, FxTrackSource &arsonist) : impl(std::make_unique<Impl>()) {
-  impl->engine[PkTracker] = &tracker;impl->engine[PkDrumatic] = &drumatic;impl->engine[PkGranola] = &granola;impl->engine[PkArsonist] = &arsonist;
+ParliamentAudio::ParliamentAudio(FxTrackSource &tracker, FxTrackSource &drumatic, FxTrackSource &granola, FxTrackSource &arsonist, FxTrackSource *attic) : impl(std::make_unique<Impl>()) {
+  impl->engine[PkTracker] = &tracker;impl->engine[PkDrumatic] = &drumatic;impl->engine[PkGranola] = &granola;impl->engine[PkArsonist] = &arsonist;impl->engine[PkAttic] = attic;
 }
 ParliamentAudio::~ParliamentAudio() = default;
 void ParliamentAudio::activate(bool on) { enabled.store(on, std::memory_order_release); }

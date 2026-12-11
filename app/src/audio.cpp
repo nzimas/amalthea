@@ -1,3 +1,4 @@
+#include "dj_filter.hpp"
 #include "audio.hpp"
 #include "studio_recorder.hpp"
 #include "fx_rack.hpp"
@@ -959,6 +960,8 @@ struct Audio::Impl {
       for(int tr=0;tr<Tracks;tr+=4)processTrackInserts(tr);
       std::unique_lock<std::mutex> lock(insertMutex);insertDone.wait(lock,[this]{return !insertJob;});
     }else for(int tr=0;tr<Tracks;tr++)processTrackInserts(tr);
+    // The Brick Pro's DJ filter locked to a track: on that track, after its inserts (its sends are taken after it).
+    {static DjPartFilter dj;const int lockedTrack=dj.follow(DjTarget::Tracker);if(lockedTrack>=0&&lockedTrack<Tracks)dj.f.process(trackAudio[lockedTrack].data(),ENG_BLK,2,dj.value());}
     const int key=master.sidechain()?master.sidechainSource():-1;
     for (int frame = 0; frame < ENG_BLK; frame++) {
       float dl = 0, dr = 0, rl = 0, rr = 0, kl = 0, kr = 0;

@@ -2,6 +2,7 @@
 #include "granola.hpp"
 #include "lilliput.h"
 #include "weasel.h"
+#include "atomsmash.hpp"
 #include <algorithm>
 #include <cmath>
 namespace amalthea {
@@ -12,10 +13,16 @@ float granolaVariationAmount(uint32_t seed) {
   return .1f + .9f * std::pow(u, 1.5f);   // mostly a nudge, sometimes a turn, now and then nearly a new draw
 }
 
-float granolaVary(GranolaTrackState &t, uint32_t seed) {
+float granolaVary(GranolaTrackState &t, uint32_t seed, int tempo) {
   // HOLOS: always sharp (the owner's: a variation of a rack is a real turn); the others: from a nudge to sharp
   const float a = t.holos ? .75f + .25f * granolaVariationAmount(seed ^ 0x2545f491u) : granolaVariationAmount(seed);
   uint32_t s = seed ^ 0x85ebca6bu;if (!s) s = 1;
+  if (t.atom) {   // ATOMSMASH: a draw of its family, the patch moved part of the way towards it
+    atomVary(t.atm, s, a);
+    t.name = granolaAtomName(t);
+    (void)tempo;
+    return a;
+  }
   if (t.holos) {
     const HolosPatch was = t.hol;
     holosVary(t.hol, s, a);

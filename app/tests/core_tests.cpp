@@ -67,6 +67,13 @@ int main() {
   check(e.pending.note == n + 1 && e.pending.condition.every == 2, "RIGHT selects the CONDITION field; UP changes it");
   e.action(Action::Cancel);
   check(!e.editing && e.project.tracks[0].steps[0].note == n, "cancel preserves original");
+  // The Brick has no CANCEL: L2 (BACK) ends the edit unwritten, even with no page to go back to.
+  e.history.clear();e.action(Action::Enter);e.action(Action::Up);
+  e.action(Action::Back);
+  check(!e.editing && e.page == Page::Pattern && e.project.tracks[0].steps[0].note == n, "BACK ends the edit unwritten");
+  // ERASE (SHIFT + ENTER): BACK leaves it, the page stays.
+  e.action(Action::ShiftDown);e.action(Action::Enter);e.action(Action::ShiftUp);check(e.erasing, "SHIFT + ENTER: ERASE");
+  e.action(Action::Back);check(!e.erasing && e.page == Page::Pattern, "BACK leaves ERASE");
   e.action(Action::Enter);
   e.action(Action::Up);
   e.action(Action::Enter);

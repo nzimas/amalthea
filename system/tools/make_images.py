@@ -8,10 +8,10 @@ from pathlib import Path
 import shutil
 import struct
 import subprocess
+import sys
 
-ROOT = Path('/work')
-BUILD = ROOT/'build'
-IMAGES = ROOT/'images'
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from boards import BOARD, BUILD, IMAGES, ROOT, SHARED, substitute
 
 
 def run(*args, **kwargs):
@@ -29,14 +29,14 @@ def main():
             assert hashlib.sha256((IMAGES/name).read_bytes()).hexdigest()==previous[name]['sha256'], name
     IMAGES.mkdir(exist_ok=True)
     filesystem = IMAGES/'amalthea-rootfs.img'
-    native_root=Path('/tmp/amalthea-image-root')
+    native_root=Path('/tmp/amalthea-image-root-'+BOARD['cpu'])
     if native_root.exists():
         shutil.rmtree(native_root)
     # mke2fs 1.45 cannot list xattrs on Docker's macOS bind-mount symlinks.
     # A native container staging tree also gives all system files root ownership.
     shutil.copytree(BUILD/'root',native_root,symlinks=True)
     with filesystem.open('wb') as stream:
-        stream.truncate(524288000)
+        stream.truncate(BOARD['root_bytes'])
     # Disable modern ext4 features unsupported by the retained Linux 4.9 BSP.
     run('mke2fs', '-q', '-t', 'ext4', '-b', '4096', '-I', '256', '-L', 'AMALTHEA',
         '-O', '^metadata_csum,^64bit', '-E', 'lazy_itable_init=0,lazy_journal_init=0',
@@ -47,19 +47,19 @@ def main():
         (IMAGES/'manifest.json').write_text(json.dumps(previous,indent=2)+'\n')
         print(json.dumps(previous,indent=2))
         return
-    ram = Path('/tmp/amalthea-ramroot')
+    ram = Path('/tmp/amalthea-ramroot-'+BOARD['cpu'])
     if ram.exists():
         shutil.rmtree(ram)
     for name in ('bin', 'sbin', 'lib', 'dev', 'proc', 'sys', 'tmp', 'newroot', 'mnt/UDISK'):
         (ram/name).mkdir(parents=True)
-    shutil.copy2(BUILD/'busybox', ram/'bin/busybox')
+    shutil.copy2(SHARED/'busybox', ram/'bin/busybox')
     shutil.copy2(ROOT/'rootfs/bin/adb_shell', ram/'bin/adb_shell')
-    for name in (BUILD/'busybox-applets.txt').read_text().splitlines():
+    for name in (SHARED/'busybox-applets.txt').read_text().splitlines():
         if name != 'busybox':
             (ram/'bin'/name).symlink_to('busybox')
     (ram/'sbin').rmdir()
     (ram/'sbin').symlink_to('bin')
-    shutil.copy2(ROOT/'initramfs/init', ram/'init')
+    (ram/'init').write_text(substitute((ROOT/'initramfs/init').read_text()))
     (ram/'init').chmod(0o755)
     (ram/'rdinit').symlink_to('init')
     shutil.copy2(BUILD/'root/sbin/amalthea-usb-recovery', ram/'bin/amalthea-usb-recovery')
@@ -90,6 +90,7 @@ def main():
     header[576:608]=sha.digest()+bytes(12)
     align=lambda data:data+bytes((-len(data))%page)
     boot=bytes(header)+align(kernel)+align(packed)
+    assert len(original)==BOARD['boot_bytes'], 'The stock boot image is not this board\'s'
     assert len(boot)<=len(original), 'Custom ramdisk exceeds boot partition'
     boot+=bytes(len(original)-len(boot))
     assert boot[page:page+kernel_size]==kernel

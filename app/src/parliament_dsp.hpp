@@ -14,7 +14,7 @@ class FxAudio;class StudioRecorder;
 class ParliamentAudio : public FxTrackSource {
 public:
   // The hosted engines, by kind (ParliamentKind): they outlive this.
-  ParliamentAudio(FxTrackSource &tracker, FxTrackSource &drumatic, FxTrackSource &granola, FxTrackSource &arsonist);
+  ParliamentAudio(FxTrackSource &tracker, FxTrackSource &drumatic, FxTrackSource &granola, FxTrackSource &arsonist, FxTrackSource *attic = nullptr);
   ~ParliamentAudio() override;
   void activate(bool);
   bool active() const { return enabled.load(std::memory_order_acquire); }

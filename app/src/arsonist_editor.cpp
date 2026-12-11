@@ -60,15 +60,18 @@ void Editor::arsonistAction(Action a) {
   auto say = [&](const std::string &name, const std::string &value) { notice = name; noticeDetail = value; noticeMs = 900; noticeDetailSerial = ++noticeSerial; };
   auto plain = [&](const std::string &text, int ms = 1300) { notice = text; noticeDetail.clear(); noticeMs = ms; ++noticeSerial; };
   auto changed = [&] { ++g.revision; revision++; };
-  // The principle (build 153): the SONG plays only on the SONG page. Every other page loops one part: the one
+  // The principle (build 153): the SONG starts only on the SONG page. Every other page loops one part: the one
   // chosen on the SONG (or the snapshot recalled), so there is no LOOP / WHOLE SONG to switch. Kept after every
-  // action: leaving the SONG, the part chosen there loops (from the next bar if playing); on it, the song plays on.
+  // action: leaving the SONG stopped, the part chosen there loops; on it, the song plays on. Owner (after build 181): a
+  // song PLAYING when the SONG is left plays on, untouched: the BAND shows the part playing and follows it; the
+  // part chosen on the SONG takes over only once it stops.
   struct AfterAction { std::function<void()> f; ~AfterAction() { f(); } } afterAction{[this, &g] {
     if (!arsonistMode || arsonist.get() != &g) return;
     const int n = g.sections();
     // (MANUAL: the arranger plays the song of snapshots; PARTS, the machine's own parts, loops like the other pages)
     if (page == Page::ArsonistSong && (!g.manual() || g.arranger)) { if (g.loopRiff) { g.loopRiff = false; ++g.revision; revision++; } return; }
     if (g.loopRiff || !n) return;
+    if (g.playing && !g.manual()) return;   // (the song playing: never re-cued by a page)
     const int row = std::clamp(g.songRow, 0, n - 1);
     g.loopRiff = true;g.riffSelected = std::max(0, int(g.song[size_t(row)].riff));
     if (g.playing) { g.cueSection = row; g.cueAtBar = true; ++g.cue; }
@@ -87,7 +90,11 @@ void Editor::arsonistAction(Action a) {
   if (a == Action::ShiftDown || a == Action::ShiftUp) { shift = a == Action::ShiftDown; revision++; return; }
   if (a == Action::Shift2Down || a == Action::Shift2Up) { shift2 = a == Action::Shift2Down; return; }
   if (a == Action::Back && page == Page::ArsonistLfo) { page = Page::ArsonistTrack; g.lfoEdit = false; revision++; return; }   // (the LFOS: back to the member)
-  if (a == Action::Back || a == Action::Home) { toBand(); revision++; return; }
+  // (The Brick has no CANCEL: BACK does its work.) The SONG closes its lineup, its question or its bar first,
+  // then leaves; the MIXER ends its edit first.
+  if (a == Action::Back && page == Page::ArsonistSong) a = Action::Cancel;
+  if (a == Action::Back && page == Page::ArsonistMixer && g.mixerEdit) { g.mixerEdit = false; revision++; return; }
+  if (a == Action::Back || a == Action::Home) { toBand(); g.mixerEdit = false; revision++; return; }
   const bool songPage = page == Page::ArsonistSong && (!g.manual() || g.arranger);   // (the page the song plays on)
   if (a == Action::Play && songPage && g.arranging() && !g.playing) {   // MANUAL: the song of snapshots, from the row chosen
     if (!g.planSections()) { plain("NO SNAPSHOTS", 900); return; }
@@ -107,6 +114,8 @@ void Editor::arsonistAction(Action a) {
       if (!g.loopRiff || row < 0) { row = std::clamp(g.songRow, 0, g.sections() - 1); if (!g.loopRiff || !g.riff[size_t(std::clamp(g.riffSelected, 0, ArsonistRiffs - 1))].drawn) g.riffSelected = std::max(0, int(g.song[size_t(row)].riff)); }
       g.loopRiff = true;g.cueSection = row;g.cueAtBar = false;++g.cue;
     }
+    // (the song stopped off the SONG page: the part it stopped in is the one chosen, so the BAND keeps showing it)
+    if (g.playing && !g.loopRiff && !songPage && !g.manual() && g.nowSection >= 0 && g.sections() > 0) g.songRow = std::clamp(g.nowSection, 0, g.sections() - 1);
     g.playing = !g.playing;plain(g.playing ? "PLAY" : "STOP", 600);
     changed();
     return;

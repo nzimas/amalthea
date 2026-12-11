@@ -873,8 +873,8 @@ void Editor::leaveAppliance(){
   // counter the main loop watches: a reset would forget the network and save it switched off), the
   // update offer (its accept counter), the battery, and the serials the main loop compares.
   auto net=wifi;auto netView=wifiView;auto joins=wifiJoins;auto offer=update;int charge=battery;bool plugged=charging;
-  auto auditions=auditionSerial;
-  *this=Editor{};project=blankProject();device=preferences;volume=output;visibleRows=rows;studio=studioState;harvest=harvestState;
+  auto auditions=auditionSerial;const bool asyncDraws=atticAsyncDraws;
+  *this=Editor{};atticAsyncDraws=asyncDraws;project=blankProject();device=preferences;volume=output;visibleRows=rows;studio=studioState;harvest=harvestState;
   bluetooth=radio;bluetoothView=radioView;bluetoothCommand=radioCommand;externalBpm=clockBpm;
   wifi=net;wifiView=netView;wifiJoins=joins;update=offer;battery=charge;charging=plugged;auditionSerial=auditions;
   entropy=noise;if(entropy){project.seed^=randomNext(entropy);if(!project.seed)project.seed=1;randomizeBlankPatches();}
@@ -993,20 +993,23 @@ bool Editor::focusedSetting(std::string &name,std::string &value) const {
   return false;
 }
 uint32_t parseAppliances(const std::string &text){
-  static const char*const ids[]={"tracker","fx-rack","lifeblood","recorder","harvester","granola","drumatic","arsonist","parliament"};
+  static const char*const ids[]={"tracker","fx-rack","lifeblood","recorder","harvester","granola","drumatic","arsonist","parliament","attic"};
   static_assert(sizeof ids/sizeof*ids==HomeAppliances,"an id for every appliance");
-  uint32_t mask=0;bool declined=false;std::istringstream in(text);std::string line;
+  uint32_t mask=0;bool declined=false,atticDeclined=false;std::istringstream in(text);std::string line;
   while(std::getline(in,line)){
     while(!line.empty()&&std::isspace((unsigned char)line.back()))line.pop_back();
     size_t b=0;while(b<line.size()&&std::isspace((unsigned char)line[b]))b++;line=line.substr(b);
     for(auto&c:line)c=char(std::tolower((unsigned char)c));
     for(int k=0;k<HomeAppliances;k++)if(line==ids[k])mask|=1u<<k;
     if(line=="!parliament")declined=true;
+    if(line=="!attic")atticDeclined=true;
   }
   if(!mask)return (1u<<HomeAppliances)-1;
   // PARLIAMENT (build 159) came after the installer's choice (build 158): a file that does not name it was written
   // before it was offered, so it shows; an installer that offers it and is told no writes "!parliament".
   if(!declined)mask|=1u<<8;
+  // ATTIC (item 9) likewise: shown unless the installer wrote "!attic".
+  if(!atticDeclined)mask|=1u<<9;
   return mask;
 }
 std::vector<int> Editor::homeList()const{
@@ -1024,6 +1027,7 @@ void Editor::actionInner(Action a) {
   if(a==Action::PrevTrack&&granolaMode&&page==Page::LifebloodField&&!shift&&!shift2){granolaAction(Action::Back);return;}
   if(a==Action::Back&&drumaticMode){drumaticAction(a);return;}
   if(a==Action::Back&&arsonistMode){arsonistAction(a);return;}
+  if(a==Action::Back&&atticMode){atticAction(a);return;}
   // The TRACKER's LIFEBLOOD: its inner pages return to the field, the field to the pattern.
   if(a==Action::Back&&trackerNetwork&&inLifeblood()){page=page==Page::LifebloodField?Page::Pattern:Page::LifebloodField;mixer=false;history.clear();return;}
   if(a==Action::Back){back();return;}
@@ -1051,6 +1055,9 @@ void Editor::back() {
   if(powerPrompt||poweringOff||exitStage!=ExitStage::None||page==Page::Appliances||splash)return;
   // Leave an in-place edit mode first; otherwise step back one page.
   if(inFx()&&fxLevelEdit){fxLevelEdit=false;return;}
+  // (The Brick has no CANCEL: BACK does its work.) An open edit ends unwritten, as CANCEL ends it; ERASE ends.
+  if(editing){editing=false;if(page==Page::Pattern&&!mixer)status="EDIT CANCELLED";return;}
+  if(erasing){erasing=false;status="ERASE MODE OFF";return;}
   if(history.empty()){if(homeSettings&&page==Page::Device){page=Page::Appliances;homeSettings=false;}return;}
   auto to=history.back();history.pop_back();
   page=to.page;mixer=to.mixer;editing=fxLevelEdit=false;
@@ -1097,7 +1104,8 @@ void Editor::dispatch(Action a) {
       // USB DRIVE: FX RACK and LIFEBLOOD turn the bottom port into a USB host; the card stays the computer's.
       if(a==Action::Enter&&(applianceItem==1||applianceItem==2)&&studio&&studio->drive){notice="USB DRIVE IS ON";noticeMs=1600;++noticeSerial;return;}
       if(a==Action::Enter){
-        if(applianceItem==8)openParliament();
+        if(applianceItem==9)openAttic();
+        else if(applianceItem==8)openParliament();
         else if(applianceItem==7)openArsonist();
         else if(applianceItem==6)openDrumatic();
         else if(applianceItem==5)openGranola();
@@ -1128,6 +1136,7 @@ void Editor::dispatch(Action a) {
   if((a==Action::Home||a==Action::Dashboard)&&granolaMode){granolaAction(Action::Home);return;}
   if((a==Action::Home||a==Action::Dashboard)&&drumaticMode){drumaticAction(Action::Home);return;}
   if((a==Action::Home||a==Action::Dashboard)&&arsonistMode){arsonistAction(Action::Home);return;}
+  if((a==Action::Home||a==Action::Dashboard)&&atticMode){atticAction(a==Action::Dashboard?Action::Back:Action::Home);return;}   // (SHIFT + L2 as L2: the CHAIN)
   if((a==Action::Home||a==Action::Dashboard)&&trackerNetwork&&inLifeblood()){page=page==Page::LifebloodField?Page::Pattern:Page::LifebloodField;mixer=false;return;}
   if((a==Action::Home||a==Action::Dashboard)&&inLifeblood()){lifebloodAction(Action::Home);return;}
   if((a==Action::Home||a==Action::Dashboard)&&inStudio()){studioAction(Action::Home);return;}
@@ -1204,6 +1213,7 @@ void Editor::dispatch(Action a) {
   if(granolaMode&&(!inLifeblood()||a==Action::Mixer)){granolaAction(a);return;}
   if(drumaticMode&&(!inLifeblood()||a==Action::Mixer)){drumaticAction(a);return;}
   if(arsonistMode){arsonistAction(a);return;}
+  if(atticMode){atticAction(a);return;}
   // The TRACKER's LIFEBLOOD: FUNC + bottom-middle opens the tracker's MIXER (BACK from it, the pattern).
   if(trackerNetwork&&inLifeblood()&&a==Action::Mixer){page=Page::Mixer;mixer=true;editing=trackBanner=effectBanner=false;mixerPage=mixerTrack/6;history.clear();return;}
   if(inLifeblood()){lifebloodAction(a);return;}

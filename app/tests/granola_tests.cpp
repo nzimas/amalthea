@@ -335,6 +335,10 @@ int main(int argc, char **argv) {
       e.action(Action::Cancel);e.action(Action::Down);e.action(Action::Enter);e.action(Action::Left);
       check(m.solo && g.audible(k) && !g.audible(was), "SOLO: only soloed tracks are heard");
       e.action(Action::Cancel);e.action(Action::Cancel);check(e.page == Page::GranolaTrack, "CANCEL again leaves");
+      // The Brick has no CANCEL: L2 (BACK) ends the edit, then leaves.
+      e.action(Action::Mixer);e.action(Action::Enter);check(g.mixerEdit, "ENTER edits again");
+      e.action(Action::Back);check(!g.mixerEdit && e.page == Page::GranolaMixer, "BACK ends the edit");
+      e.action(Action::Back);check(e.page == Page::GranolaTrack, "BACK again leaves");
       e.action(Action::Mixer);e.action(Action::Mixer);check(e.page == Page::GranolaTrack, "the gesture again returns to the track");
       e.page = Page::LifebloodField;e.action(Action::Mixer);check(e.page == Page::GranolaMixer, "the mixer opens from LIFEBLOOD too");
       e.action(Action::TrackSettings);check(e.page == Page::GranolaSettings, "B from the mixer: track settings");
@@ -712,6 +716,11 @@ int main(int argc, char **argv) {
       e.action(Action::Right);check(g.shelf == 2 && g.entry == 0 && g.auditionPath == "/v/d", "RIGHT among samples: the next folder");
       e.action(Action::Cancel);check(e.page == Page::GranolaPicker && g.pickFolder && g.auditionPath.empty(), "BACK: the folders, silent");
       e.action(Action::Cancel);check(e.page == Page::GranolaSettings, "BACK again: TRACK SETTINGS");
+      // The Brick has no CANCEL: L2 (BACK) goes up to the folders, then to the track.
+      e.action(Action::Enter);e.action(Action::Enter);check(e.page == Page::GranolaPicker && !g.pickFolder && !g.auditionPath.empty(), "into a folder again, heard");
+      e.action(Action::Back);check(e.page == Page::GranolaPicker && g.pickFolder && g.auditionPath.empty(), "L2: the folders, silent");
+      e.action(Action::Back);check(e.page == Page::GranolaTrack, "L2 again: the track");
+      e.action(Action::TrackSettings);g.setting = GsSample;
       g.track[0].path = "/m/c";e.action(Action::Enter);
       check(e.page == Page::GranolaPicker && !g.pickFolder && g.shelf == 1 && g.entry == 1, "with a sample: straight into its folder, on it");
       e.action(Action::Enter);check(g.loadPath == "/m/c" && e.page == Page::GranolaTrack, "ENTER keeps it"); }
@@ -1000,7 +1009,7 @@ int main(int argc, char **argv) {
       check(std::memcmp(&t.lil.ch[3], &mine, sizeof mine) && !std::memcmp(&t.lil.ch[2], &others, sizeof others), "X held: the channel alone drawn anew");
       const uint32_t was = t.lilSeed;e.action(Action::ShiftDown);e.action(Action::RandomizeColumn);e.action(Action::ShiftUp);
       check(t.lilSeed != was, "SHIFT + X held: a whole patch");
-      e.action(Action::TrackSettings);g.setting = GsSource;for (int i = 0; i < 3; ++i) e.action(Action::Right);check(!t.lilliput && !t.synth && !t.weasel && !t.holos && t.lilSeed, "on (past WEASEL and HOLOS) to SAMPLE: LILLIPUT kept for later"); }
+      e.action(Action::TrackSettings);g.setting = GsSource;for (int i = 0; i < 4; ++i) e.action(Action::Right);check(!t.lilliput && !t.synth && !t.weasel && !t.holos && !t.atom && t.lilSeed, "on (past WEASEL, HOLOS and ATOMSMASH) to SAMPLE: LILLIPUT kept for later"); }
   }
   // ---- WEASEL: the West Coast voice, eight modules and a pin matrix in one track
   {
@@ -1112,8 +1121,8 @@ int main(int argc, char **argv) {
       e.action(Action::Enter);e.action(Action::Enter);check(!g.wslPatch, "and ENTER");
       const uint32_t was = t.wslSeed;e.action(Action::ShiftDown);e.action(Action::RandomizeColumn);e.action(Action::ShiftUp);
       check(t.wslSeed != was, "SHIFT + X held: a whole patch");
-      e.action(Action::TrackSettings);g.setting = GsSource;e.action(Action::Right);e.action(Action::Right);check(!t.weasel && !t.synth && !t.lilliput && !t.holos && t.wslSeed, "on (past HOLOS) to SAMPLE: WEASEL kept for later");
-      e.action(Action::Left);e.action(Action::Left);check(t.weasel && t.name == wsl_family_name(t.wsl.family), "and back to it, as it was"); }
+      e.action(Action::TrackSettings);g.setting = GsSource;for (int i = 0; i < 3; ++i) e.action(Action::Right);check(!t.weasel && !t.synth && !t.lilliput && !t.holos && !t.atom && t.wslSeed, "on (past HOLOS and ATOMSMASH) to SAMPLE: WEASEL kept for later");
+      for (int i = 0; i < 3; ++i) e.action(Action::Left);check(t.weasel && t.name == wsl_family_name(t.wsl.family), "and back to it, as it was"); }
   }
   // ---- HOLOS: a whole synthesizer drawn from every engine's pieces, as a two-row rack
   {
@@ -1215,8 +1224,168 @@ int main(int argc, char **argv) {
         const uint64_t b0 = t.holBuild;e.action(Action::Enter);check(t.holBuild != b0 && holosKindRole(t.hol.unit[size_t(u)].kind) == holosKindRole(kind), "ENTER: another module of its kind"); }
       const uint32_t was = t.holSeed;e.action(Action::ShiftDown);e.action(Action::RandomizeColumn);e.action(Action::ShiftUp);
       check(t.holSeed != was, "SHIFT + X held: a whole new synthesizer");
-      e.action(Action::TrackSettings);g.setting = GsSource;e.action(Action::Right);check(!t.holos && !t.weasel && t.holSeed, "on to SAMPLE: HOLOS kept for later");
-      e.action(Action::Left);check(t.holos && t.name == holosRecipeName(t.hol.recipe), "and back to it, as it was"); }
+      e.action(Action::TrackSettings);g.setting = GsSource;e.action(Action::Right);e.action(Action::Right);check(!t.holos && !t.weasel && !t.atom && t.holSeed, "on (past ATOMSMASH) to SAMPLE: HOLOS kept for later");
+      e.action(Action::Left);e.action(Action::Left);check(t.holos && t.name == holosRecipeName(t.hol.recipe), "and back to it, as it was"); }
+  }
+  // ---- ATOMSMASH: our recreation of GlitchScaper's channel (its reverb and delay are GRANOLA's sends)
+  {
+    auto atomEq = [](const AtomPatch &a, const AtomPatch &b) { return a.v == b.v && a.option == b.option && a.recipe == b.recipe; };
+    auto play = [](const AtomPatch &p, uint32_t seed, double secs, double tempo, bool running, double &beat, AtomVoice &v) {
+      std::vector<float> out;float buf[512];AtomCtx c;c.tempo = tempo;c.running = running;
+      for (int i = 0; i < int(secs * 44100 / 256); ++i) { c.beat = beat;v.render(p, c, buf, 256);out.insert(out.end(), buf, buf + 512);beat += 256 * tempo / 60.0 / 44100; }
+      (void)seed;return out;
+    };
+    check(atomRecipes() > 150 && atomRecipes() < atomFactoryCount(), "ATOMSMASH: the factory channels that play alone, as recipes");
+    check(atomFamilies() >= 20 && std::string(atomFamilyName(0)) == "ABSTRACT A", "in families (a factory preset each)");
+    { int all = 0;for (int f = 0; f < atomFamilies(); ++f) { all += atomFamilySize(f);
+        for (int i = 0; i < atomFamilySize(f); ++i) { AtomPatch p;atomRecipe(p, atomFamilyMember(f, i));check(atomFamilyOf(p) == f, "a recipe of its family"); } }
+      check(all == atomRecipes(), "every recipe in one family");
+      bool beats = false;for (int f = 0; f < atomFamilies(); ++f) beats |= std::string(atomFamilyName(f)) == "CLASSIC BEATS";check(beats, "CLASSIC BEATS 01 .. 12: one family"); }
+    // every recipe plays on its own as one channel: sounding a tenth of the time and more, heard
+    { int quiet = 0;
+      for (int r = 0; r < atomRecipes(); ++r) {
+        AtomPatch p;atomRecipe(p, r);AtomVoice v;v.reset(1);double beat = 0;const auto out = play(p, 0, 40, 110, true, beat, v);
+        int act = 0, wins = 0;double sum = 0;
+        for (size_t w = 0; w + 1764 <= out.size(); w += 1764) { float pk = 0;for (size_t i = w; i < w + 1764; ++i) { pk = std::max(pk, std::fabs(out[i]));sum += double(out[i]) * out[i]; } ++wins;act += pk > .01f; }
+        const double rr = 20 * std::log10(std::sqrt(sum / double(out.size())) + 1e-9);
+        check(act * 10 >= wins * .8 && rr > -42, ("ATOMSMASH recipe plays alone: " + atomRecipeTitle(r)).c_str());
+        quiet += rr < -34;
+      }
+      check(quiet < 5, "and hardly any quiet"); }
+    // the same patch, the same sound; a make is the same for a seed
+    { AtomPatch p;atomRecipe(p, 17);AtomVoice a, b;a.reset(3);b.reset(3);double ba = 0, bb = 0;
+      const auto x = play(p, 0, 3, 120, true, ba, a), y = play(p, 0, 3, 120, true, bb, b);check(x == y, "ATOMSMASH: the same patch plays the same");
+      AtomPatch m1, m2;atomMakeSequence(m1, AmRandom, 99);atomMakeSequence(m2, AmRandom, 99);atomMakeTone(m1, AmGuided, 7, 120);atomMakeTone(m2, AmGuided, 7, 120);
+      check(atomEq(m1, m2), "a MAKE is the same for a seed");
+      AtomPatch c = m1;c.v[AvBeats] = 250;c.v[AvLevel] = 200;atomCheck(c);check(c.v[AvBeats] <= 127 && c.v[AvLevel] <= 127, "values kept in range"); }
+    // every recipe: finite, never past full scale
+    { double cpu = 0;float top = 0;
+      for (int r = 0; r < atomRecipes(); ++r) {
+        AtomPatch p;atomRecipe(p, r);AtomVoice v;v.reset(1);double beat = 0;
+        const auto t0 = std::chrono::steady_clock::now();
+        const auto out = play(p, 0, 8, 120, true, beat, v);
+        cpu += std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count() / 8;
+        bool fin = true;float peak = 0;for (float x : out) { fin &= std::isfinite(x);peak = std::max(peak, std::fabs(x)); }
+        check(fin && peak <= 1.f, ("ATOMSMASH recipe " + atomRecipeTitle(r)).c_str());
+        top = std::max(top, peak);
+      }
+      printf("ATOMSMASH recipes: peak %.2f; Mac cpu %.3f%% a voice (the Brick: several times that)\n", top, cpu / atomRecipes() * 100); }
+    // The owner's rule: never silent for more than five seconds while it plays, never stopping by itself. Every recipe
+    // and MAKE draws of each kind (X held: GUIDED, FUNC + X: MINIMAL, SHIFT + X: RANDOM), a minute each, slow and fast.
+    // Near-silence: 20 ms with no sample over -50 dBFS (the voice's output, its LEVEL in it).
+    { auto longest = [&](const AtomPatch &p, double tempo) {
+        AtomVoice v;v.reset(1);double beat = 0;const auto out = play(p, 0, 60, tempo, true, beat, v);
+        double run = 0, worst = 0;
+        for (size_t w = 0; w + 1764 <= out.size(); w += 1764) {
+          float pk = 0;for (size_t i = w; i < w + 1764; ++i) pk = std::max(pk, std::fabs(out[i]));
+          run = pk < .003f ? run + .02 : 0;worst = std::max(worst, run);
+        }
+        return worst;   // (silence to the end counts: it is the longest run)
+      };
+      double worst = 0;std::string where;
+      auto judge = [&](const AtomPatch &p, double tempo, const std::string &what) {
+        const double g = longest(p, tempo);
+        if (g > worst) { worst = g; where = what + " at " + std::to_string(int(tempo)) + " BPM"; }
+        check(g <= 5, ("ATOMSMASH never silent past 5 s: " + what + " at " + std::to_string(int(tempo)) + " BPM").c_str());
+      };
+      for (int r = 0; r < atomRecipes(); ++r) for (double tempo : {20.0, 120.0}) judge([&] { AtomPatch p;atomRecipe(p, r);return p; }(), tempo, atomRecipeTitle(r));
+      // every gesture: SHIFT + X (a recipe drawn), FUNC + X (a variation), X held on each panel, MAKE's GUIDED
+      static const char *kinds[] = {"SHIFT + X", "FUNC + X", "X SEQUENCE", "X SOUND", "X GLITCH", "MAKE"};
+      for (int kind = 0; kind < 6; ++kind)
+        for (uint32_t k = 0; k < 24; ++k) {
+          GranolaState st;auto &t = st.track[0];t.atom = true;
+          granolaAtomDraw(t, -1, 300 + k);
+          for (int o = 0; o < AtomOptions; ++o) t.atm.option[size_t(o)] = uint8_t((k + uint32_t(o) * 2) % 3);
+          st.tempo = k % 2 ? 30 : 160;
+          if (kind == 0) granolaAtomDraw(t, -1, 700 + k);
+          else if (kind == 1) for (uint32_t n = 0; n < 4; ++n) granolaVary(t, 900 + k * 7 + n, st.tempo);   // (four in a row)
+          else if (kind < 5) granolaAtomPart(t, 1 << (kind - 2), 800 + k);
+          else granolaAtomMake(t, st, 3, AmGuided, 600 + k);
+          judge(t.atm, st.tempo, std::string(kinds[kind]) + " " + std::to_string(k));
+        }
+      { AtomPatch p;atomRecipe(p, 5);p.v[AvSource] = AsrLoop;judge(p, 120, "LOOP without a sample");
+        p.v[AvPlay] = AtpLock;atomCheck(p);check(p.v[AvPlay] == AtpSequence, "LOCKED (silence) becomes SEQUENCE");judge(p, 120, "an old LOCKED patch"); }
+      printf("ATOMSMASH: longest near-silence %.2f s (%s)\n", worst, where.c_str()); }
+    // stopped: the step that sounds plays out, then silence
+    { AtomPatch p;atomRecipe(p, 3);AtomVoice v;v.reset(2);double beat = 0;play(p, 0, 2, 140, true, beat, v);
+      play(p, 0, 6, 140, false, beat, v);const auto after = play(p, 0, 1, 140, false, beat, v);
+      float peak = 0;for (float x : after) peak = std::max(peak, std::fabs(x));check(peak < 1e-4f, "ATOMSMASH stopped: the step plays out, then silence"); }
+    // Through GRANOLA: an ATOMSMASH track sounds, shows its sequence, and stops
+    { GranolaAudio au;au.activate(true);GranolaState st;st.playAll(false);
+      auto &t = st.track[0];t.atom = true;granolaAtomRecipe(t, 0);t.reverb = 0;t.delay = 0;t.playing = true;
+      au.submit(st, {}, {});
+      auto out = run(au, 5);au.report(st);
+      const double level = rms(out, 44100);
+      printf("ATOMSMASH track rms %.3f\n", level);
+      check(level > .005 && st.atom[0].serial > 0 && st.atom[0].steps > 0, "an ATOMSMASH track sounds and shows its sequence");
+      t.playing = false;au.submit(st, {}, {});run(au, 25);auto after = run(au, 1);check(rms(after) < 1e-5, "STOP: it plays out, then it is silent");
+      check(std::string(granolaDestName(GdPosition, PlayAtom)) == atomMacroName(0) && granolaParamOfDest(GdPosition, PlayAtom) == -1, "the matrix names ATOMSMASH's macros"); }
+    // TEMPO: the session's, PARLIAMENT's in a seat
+    { GranolaState st;st.tempo = 97;check(granolaAtomTempo(st) == 97, "ATOMSMASH plays at the session's TEMPO");
+      st.hostTempo = 133;check(granolaAtomTempo(st) == 133, "in a PARLIAMENT seat, at PARLIAMENT's"); }
+    // The controls
+    { Editor e;e.openGranola();auto &g = *e.granola;auto &t = g.track[0];
+      check(g.tempo >= GranolaTempoMin && g.tempo <= GranolaTempoMax, "a blank session: a TEMPO in reach");
+      e.action(Action::TrackSettings);g.setting = GsSource;for (int i = 0; i < 5; ++i) e.action(Action::Right);
+      check(t.atom && !t.holos && !t.weasel && !t.lilliput && !t.synth && t.atmSeed && t.play() == PlayAtom && t.name == granolaAtomName(t), "SOURCE: SAMPLE, SYNTH, LILLIPUT, WEASEL, HOLOS, ATOMSMASH (made)");
+      e.action(Action::Down);check(g.setting == GsSample, "then its RECIPE");
+      check(atomRecipeOf(t.atm.recipe) >= 0 && t.name == atomRecipeName(t.atm.recipe), "the first ATOMSMASH: one of the recipes");
+      { const int f = atomFamilyOf(t.atm);e.action(Action::Right);
+        check(atomFamilyOf(t.atm) == (f + 1) % atomFamilies() && t.name == atomRecipeName(t.atm.recipe), "RIGHT: a patch of the next family");
+        e.action(Action::Left);check(atomFamilyOf(t.atm) == f, "LEFT: back");
+        const uint32_t seed = t.atmSeed;e.action(Action::Enter);check(atomFamilyOf(t.atm) == f && t.atmSeed != seed, "ENTER: another of the family"); }
+      e.action(Action::TrackSettings);check(e.page == Page::GranolaTrack, "B: back to the track");
+      check(g.atomPanel[0] == ApnSequence, "the track opens on the SEQUENCE");
+      { g.atomCell[0][ApnSequence] = 0;const int was = t.atm.v[AvBeats];e.action(Action::Right);
+        check(t.atm.v[AvBeats] != was && g.shown == GranolaAtomShown && atomFamilyOf(t.atm) >= 0, "RIGHT steps BEATS, its popup shows it; its family stays");
+        e.action(Action::Down);check(g.atomCell[0][ApnSequence] == 1, "DOWN: the next cell"); }
+      e.action(Action::ShiftDown);e.action(Action::Right);e.action(Action::ShiftUp);check(g.atomPanel[0] == ApnSound, "SHIFT + RIGHT: SOUND");
+      { int list[10];const int n = granolaAtomCells(ApnSound, list);int at = 0;while (at < n && list[at] != GranolaAtomEnv) ++at;
+        check(at < n, "SOUND holds the GATE envelope");
+        g.atomCell[0][ApnSound] = uint8_t(at);const int was = t.atm.v[AvGateShape];e.action(Action::Enter);
+        check(t.atm.v[AvGateShape] != was && g.shown == GranolaAtomShown, "ENTER on an envelope: its next shape");
+        const auto seqWas = std::vector<uint8_t>(t.atm.v.begin() + AvBeats, t.atm.v.begin() + AvBeats + 4);
+        const AtomPatch before = t.atm;e.action(Action::RandomizeColumn);
+        check(!atomEq(before, t.atm) && std::vector<uint8_t>(t.atm.v.begin() + AvBeats, t.atm.v.begin() + AvBeats + 4) == seqWas && atomFamilyOf(t.atm) == atomFamilyOf(before), "X held on SOUND: the sound from its family, the sequence kept"); }
+      e.action(Action::ShiftDown);e.action(Action::Left);e.action(Action::ShiftUp);
+      { const AtomPatch before = t.atm;e.action(Action::RandomizeColumn);check(!atomEq(before, t.atm), "X held on SEQUENCE: the sequence made anew"); }
+      e.action(Action::ShiftDown);e.action(Action::Up);e.action(Action::ShiftUp);check(t.octave == 1, "SHIFT + UP: OCTAVE");
+      { const uint32_t was = t.atmSeed;e.action(Action::ShiftDown);e.action(Action::RandomizeColumn);e.action(Action::ShiftUp);
+        check(t.atmSeed != was && atomRecipeOf(t.atm.recipe) >= 0, "SHIFT + X held: a whole new channel, from a recipe");
+        AtomPatch r;atomRecipe(r, atomRecipeOf(t.atm.recipe));int far = 0;
+        for (int k = 0; k < AtomValues; ++k) far = std::max(far, std::abs(int(r.v[size_t(k)]) - int(t.atm.v[size_t(k)])));
+        check(far <= 10, "a little moved at most"); }
+      { const AtomPatch was = t.atm;const int f = atomFamilyOf(t.atm);
+        for (int n = 0; n < 3; ++n) { e.action(Action::Shift2Down);e.action(Action::RandomizeColumn);e.action(Action::Shift2Up); }
+        check(!atomEq(was, t.atm) && e.notice == t.name && atomFamilyOf(t.atm) == f, "FUNC + X held: a variation inside its family"); }
+      { g.atomPanel[0] = ApnMake;const AtomPatch was = t.atm;e.action(Action::RandomizeColumn);
+        check(!atomEq(was, t.atm) && e.notice == "MAKE", "X held on MAKE: GlitchScaper's own GUIDED make");g.atomPanel[0] = ApnSequence; }
+      // snapshots and undo hold it all, the TEMPO too
+      { const AtomPatch kept = t.atm;const int tempo = g.tempo;granolaStoreSnapshot(g, 2, nullptr);
+        auto undo = granolaUndoTake(g, nullptr);
+        t.atm.v[AvBeats] = uint8_t((t.atm.v[AvBeats] + 9) % 128);g.tempo = tempo == 200 ? 201 : 200;t.atom = false;
+        granolaRecallSnapshot(g, 2, nullptr);check(t.atom && atomEq(t.atm, kept) && g.tempo == tempo, "a snapshot holds ATOMSMASH and the TEMPO");
+        t.atm.v[AvSteps] = uint8_t((t.atm.v[AvSteps] + 9) % 128);g.tempo = 55;
+        granolaUndoPut(g, undo.get(), false);check(atomEq(t.atm, kept) && g.tempo == tempo, "undo too"); }
+      // a session holds it
+      { auto dir = std::filesystem::temp_directory_path() / "granola-atomsmash-test";std::filesystem::remove_all(dir);
+        g.tempo = 87;g.snapshots[2].track[0].atm.v[AvPulses] = 5;
+        std::string error;LifebloodSession net;check(saveGranola(g, net, dir.string(), 0, error), "a session with ATOMSMASH saves");
+        GranolaState back;LifebloodSession nb;check(loadGranola(back, nb, dir.string(), 0, error), "and loads");
+        check(back.track[0].atom && atomEq(back.track[0].atm, t.atm) && back.track[0].atmSeed == t.atmSeed && back.tempo == 87 && back.track[0].name == t.name, "the channel, its seed and the TEMPO come back");
+        check(back.stored[2] && back.snapshots[2].track[0].atom && back.snapshots[2].track[0].atm.v[AvPulses] == 5 && back.snapshots[2].tempo == g.snapshots[2].tempo, "and its snapshot's");
+        std::filesystem::remove_all(dir); }
+      { // its screens draw (GRANOLA_SCREENSHOTS: written there)
+        Canvas c(1024, 768);AudioStats as;const char *dir = getenv("GRANOLA_SCREENSHOTS");
+        g.atom[0] = atomPattern(t.atm);g.atom[0].serial = 1;g.atom[0].env = {.9f, .5f, .3f, .7f, .2f};t.playing = true;
+        auto shot = [&](const char *name) { drawUI(c, e, as); if (dir) writePPM(c, std::string(dir) + "/" + name + ".ppm"); };
+        e.notice.clear();
+        for (int k = 0; k < GranolaAtomPanels; ++k) { g.atomPanel[0] = uint8_t(k);shot((std::string("atom-") + granolaAtomPanelName(k)).c_str()); }
+        g.atomPanel[0] = ApnSound;e.action(Action::Enter);shot("atom-popup");e.notice.clear();
+        e.action(Action::Session);e.action(Action::Enter);shot("atom-key");
+        e.page = Page::GranolaTrack;e.notice.clear();t.playing = false; }
+      e.action(Action::TrackSettings);g.setting = GsSource;e.action(Action::Right);check(!t.atom && t.atmSeed, "on to SAMPLE: ATOMSMASH kept for later");
+      e.action(Action::Left);check(t.atom && t.name == granolaAtomName(t), "and back to it, as it was"); }
   }
   // ---- FUNC + X held: a variation inside the recipe, on every kind of track
   {

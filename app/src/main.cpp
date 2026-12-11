@@ -1,3 +1,4 @@
+#include "dj_filter.hpp"
 #include "audio.hpp"
 #include "fx_audio.hpp"
 #include "lifeblood.hpp"
@@ -11,6 +12,7 @@
 #include "wifi.hpp"
 #include "updater.hpp"
 #include "harvester.hpp"
+#include "harvest_dsp.hpp"
 #include "granola.hpp"
 #include "granola_dsp.hpp"
 #include "granola_ballsy.hpp"
@@ -18,6 +20,9 @@
 #include "drumatic_dsp.hpp"
 #include "arsonist.hpp"
 #include "arsonist_dsp.hpp"
+#include "attic.hpp"
+#include "attic_dsp.hpp"
+#include "attic_recipes.hpp"
 #include "parliament.hpp"
 #include "parliament_dsp.hpp"
 #include "outbox.hpp"
@@ -56,7 +61,7 @@ using namespace amalthea;
 static volatile sig_atomic_t running = 1;
 static void stop(int) { running = 0; }
 // (The TRACKER with LIFEBLOOD on runs the network itself: it comes before the FX appliance.)
-struct AudioRouter {Audio&tracker;FxAudio&fx;StudioPlayer&player;GranolaAudio&granola;DrumaticAudio&drumatic;ArsonistAudio&arsonist;ParliamentAudio&parliament;void render(float*out,int n){if(player.active())player.render(out,n);else if(parliament.active())parliament.render(out,n);else if(granola.active())granola.render(out,n);else if(drumatic.active())drumatic.render(out,n);else if(arsonist.active()){for(int at=0;at<n;at+=256)arsonist.render(out+at*2,std::min(256,n-at));}else if(tracker.lifebloodOn())tracker.render(out,n);else if(fx.active())fx.render(out,n);else tracker.render(out,n);}};
+struct AudioRouter {Audio&tracker;FxAudio&fx;StudioPlayer&player;GranolaAudio&granola;DrumaticAudio&drumatic;ArsonistAudio&arsonist;ParliamentAudio&parliament;AtticAudio&attic;void render(float*out,int n){if(player.active())player.render(out,n);else if(parliament.active())parliament.render(out,n);else if(granola.active())granola.render(out,n);else if(drumatic.active())drumatic.render(out,n);else if(arsonist.active()){for(int at=0;at<n;at+=256)arsonist.render(out+at*2,std::min(256,n-at));}else if(attic.active())attic.render(out,n);else if(tracker.lifebloodOn())tracker.render(out,n);else if(fx.active())fx.render(out,n);else tracker.render(out,n);}};
 static void callback(void *p, Uint8 *stream, int len) {static_cast<AudioRouter*>(p)->render(reinterpret_cast<float*>(stream),len/8);}
 struct Button {
   int x, y, w, h;
@@ -208,6 +213,7 @@ struct Brick {
   DrumaticAudio *drumatic=nullptr;   // DRUMATIC, likewise
   ArsonistAudio *arsonist=nullptr;   // ARSONIST, likewise
   ParliamentAudio *parliament=nullptr;   // PARLIAMENT: before them all (it plays them)
+  AtticAudio *attic=nullptr;   // ATTIC: its eight channels go to an OUTBOX 8 as they are
   std::thread thread;
   static constexpr const char *governorPath="/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor";
   std::string previousGovernor;
@@ -329,7 +335,11 @@ struct Brick {
         bool fxMode=effects.active();
         auto renderStart=std::chrono::steady_clock::now();
         const bool outboxOn=outbox.present();bool routed=false;
-        if(player&&player->active())player->render(data,256);else if(parliament&&parliament->active())parliament->render(data,256);else if(granola&&granola->active()){granola->render(data,256,outboxOn?out8:nullptr);routed=outboxOn;}else if(drumatic&&drumatic->active())drumatic->render(data,256);else if(arsonist&&arsonist->active())arsonist->render(data,256);else if(audio.lifebloodOn())audio.render(data,256);else if(effects.active())effects.render(data,256);else audio.render(data,256);
+        if(player&&player->active())player->render(data,256);else if(parliament&&parliament->active())parliament->render(data,256);else if(granola&&granola->active()){granola->render(data,256,outboxOn?out8:nullptr);routed=outboxOn;}else if(drumatic&&drumatic->active())drumatic->render(data,256);else if(arsonist&&arsonist->active())arsonist->render(data,256);else if(attic&&attic->active())routed=attic->render(data,256,outboxOn?out8:nullptr);else if(audio.lifebloodOn())audio.render(data,256);else if(effects.active())effects.render(data,256);else audio.render(data,256);
+        // The Brick Pro's DJ filter, unlocked: on the whole output (and on each OUTBOX output when the appliance
+        // routes its own). Locked to a part, it works inside the appliance; here it eases back to neutral.
+        {static DjFilter djMix,djOut8;auto &dj=djFilter();const float v=dj.locked()?0.f:dj.value.load(std::memory_order_relaxed);
+         djMix.process(data,256,2,v);if(routed)djOut8.process(out8,256,OutboxOutputs,v);}
         if(outboxOn){
           if(!routed){std::fill(out8,out8+256*OutboxOutputs,0.f);for(int i=0;i<256;i++){out8[i*OutboxOutputs]=data[i*2];out8[i*OutboxOutputs+1]=data[i*2+1];}}
           outbox.push(out8,256);
@@ -387,6 +397,41 @@ struct Brick {
   }
 };
 #endif
+// The board: the Brick Pro (TG4040) has the Brick's guts plus two sticks; its hardware serial names it.
+static bool brickPro() {
+  static const bool pro = [] {
+    std::ifstream f("/proc/cpuinfo"); std::string line;
+    while (std::getline(f, line)) if (line.find("TG4040") != std::string::npos) return true;
+    return false;
+  }();
+  return pro;
+}
+
+// The Brick Pro's DJ filter: where its click locks it. The appliance shown and its part chosen: a TRACKER or
+// GRANOLA track, an ARSONIST member, an ATTIC module, a PARLIAMENT seat (the one open, else the one chosen).
+// Anything else has no parts to lock to (Mix): the filter stays on the whole output.
+struct DjLock { DjTarget target = DjTarget::Mix; int part = -1; std::string name; };
+static DjLock djLockHere(const Editor &e) {
+  auto in = [&](Page a, Page b) { return int(e.page) >= int(a) && int(e.page) <= int(b); };
+  if (e.inParliament() && e.parliament) {
+    const int seat = e.parliament->focus >= 0 ? e.parliament->focus : e.parliament->selected;
+    return {DjTarget::Parliament, seat, "SEAT " + std::to_string(seat + 1)};
+  }
+  if (in(Page::GranolaTrack, Page::GranolaMixer) && e.granola) return {DjTarget::Granola, e.granola->selected, "TRACK " + std::to_string(e.granola->selected + 1)};
+  if (in(Page::ArsonistBand, Page::ArsonistLfo) && e.arsonist) return {DjTarget::Arsonist, e.arsonist->selected, "TRACK " + std::to_string(e.arsonist->selected + 1)};
+  if (in(Page::AtticChain, Page::AtticSettings) && e.attic) {
+    const int k = e.attic->selected;
+    std::string name = "MODULE " + std::to_string(k + 1);
+    if (k >= 0 && k < int(e.attic->patch.chain.size())) name = std::to_string(k + 1) + " " + atticKindName(e.attic->patch.chain[size_t(k)].kind);
+    return {DjTarget::Attic, k, name};
+  }
+  switch (e.page) {
+    case Page::Pattern: case Page::Track: case Page::Column: case Page::Macro: case Page::Mixer: case Page::Master:
+      return {DjTarget::Tracker, e.track, "TRACK " + std::to_string(e.track + 1)};
+    default: return {};
+  }
+}
+
 int main(int argc, char **argv) {
   std::string screenshot, render, projectPath = "session.amalthea";
 #ifndef AMALTHEA_BRICK
@@ -473,9 +518,9 @@ int main(int argc, char **argv) {
     for (auto &t : editor.project.tracks)
       t.mute = false;
   // STUDIO: declared before the audio, so they outlive the audio thread.
-  StudioRecorder recorder;StudioPlayer player;GranolaAudio granola;DrumaticAudio drumatic;ArsonistAudio arsonist;
-  Audio audio(budget);FxAudio effects(audio.stats);ParliamentAudio parliament(audio,drumatic,granola,arsonist);AudioRouter router{audio,effects,player,granola,drumatic,arsonist,parliament};
-  audio.setRecorder(&recorder);effects.setRecorder(&recorder);granola.setRecorder(&recorder);drumatic.setRecorder(&recorder);arsonist.setRecorder(&recorder);parliament.setRecorder(&recorder);
+  StudioRecorder recorder;StudioPlayer player;GranolaAudio granola;DrumaticAudio drumatic;ArsonistAudio arsonist;AtticAudio attic;AtticRackAudio atticRack;
+  Audio audio(budget);FxAudio effects(audio.stats);ParliamentAudio parliament(audio,drumatic,granola,arsonist,&atticRack);AudioRouter router{audio,effects,player,granola,drumatic,arsonist,parliament,attic};
+  audio.setRecorder(&recorder);effects.setRecorder(&recorder);granola.setRecorder(&recorder);drumatic.setRecorder(&recorder);arsonist.setRecorder(&recorder);parliament.setRecorder(&recorder);attic.setRecorder(&recorder);
   // Bluetooth MIDI: the radio's thread and the audio meet in the port.
   MidiPort midiPort;audio.setMidi(&midiPort);
   {   // (build 158) the appliances the installer put on the home screen
@@ -505,7 +550,7 @@ int main(int argc, char **argv) {
   // installer last wrote decides whether a build can come over Wi-Fi or needs the installer.
   std::string installedRoot;
   {std::ifstream f("/mnt/UDISK/amalthea-linux/installed-root.sha256");f>>installedRoot;}
-  Updater updater("/mnt/UDISK/amalthea-linux/app/amalthea",AMALTHEA_BUILD,installedRoot,update::Base);
+  Updater updater("/mnt/UDISK/amalthea-linux/app/amalthea",AMALTHEA_BUILD,installedRoot,update::Base,brickPro());
   bool updateChecked=false,updateLooking=false;uint64_t updateShown=0,updateAccepted=editor.update.accepted,updateFinds=editor.update.finds;int updateOffered=0;
   auto updateRestartAt=std::chrono::steady_clock::now();
   Canvas canvas(w, h);
@@ -537,7 +582,7 @@ int main(int argc, char **argv) {
   SDL_Texture *texture = nullptr;
   SDL_AudioDeviceID device = 0;
 #ifdef AMALTHEA_BRICK
-  Brick brick;brick.player=&player;brick.granola=&granola;brick.drumatic=&drumatic;brick.arsonist=&arsonist;brick.parliament=&parliament;
+  Brick brick;brick.player=&player;brick.granola=&granola;brick.drumatic=&drumatic;brick.arsonist=&arsonist;brick.parliament=&parliament;brick.attic=&attic;
   if (!brick.init(audio,effects, editor.device.brightness)) {
     fprintf(stderr, "Brick initialization failed\n");
     return 1;
@@ -548,7 +593,12 @@ int main(int argc, char **argv) {
       {307, Action::Master},      {308, Action::RandomizeColumn},
       {310, Action::ShiftDown}, {311, Action::Shift2Down},
       {314, Action::Session},     {315, Action::Enter},
-      {316, Action::Play}, {317, Action::PrevTrack}, {318, Action::NextTrack}};
+      {316, Action::Play}, {317, Action::PrevTrack}, {318, Action::NextTrack},
+      // The Brick Pro (TG4040): its input bridge sends F1 / F2 as the keyboard's F1 / F2 (317 / 318 are
+      // its sticks' clicks there). The Brick never sends these codes.
+      {KEY_F1, Action::PrevTrack}, {KEY_F2, Action::NextTrack}};
+  // On the Brick Pro, 317 / 318 are the sticks' clicks: kept free of F1 / F2's work (the sticks get their own).
+  if (brickPro()) { physical.erase(317); physical.erase(318); fprintf(stderr, "Brick Pro (TG4040): F1 / F2 on KEY_F1 / KEY_F2; stick clicks free\n"); }
   // Optional local override file: evdev-code action-name. No dependency on SDL
   // button indices.
   std::map<std::string, Action> names = {
@@ -601,6 +651,7 @@ int main(int argc, char **argv) {
   OutboxOut outboxDevice;   // (nothing outside the Brick)
 #endif
   bool uiDirty = true, syncNeeded = false, savePending = false;
+  DjKnob djKnob;std::string djLockName;   // (the Brick Pro's DJ filter: the left stick as a knob; the part it is locked to)
   auto start=std::chrono::steady_clock::now(), lastDraw=start, saveAt=start, noticeUntil=start;
   SessionBank sessionBank(projectPath);
   // The TRACKER's LIFEBLOOD (Y) is saved beside its session (slot-NN.lifeblood, LIFEBLOOD's format, its
@@ -629,12 +680,31 @@ int main(int argc, char **argv) {
   // STUDIO: session files beside the other banks; takes on the SD card (a local folder off the Brick).
   const auto studioBankRoot=(std::filesystem::path(projectPath).parent_path()/"studio-session-slots").string();
   const auto studioLocalCard=(std::filesystem::path(projectPath).parent_path()/"studio-card").string();
+  // ATTIC's PLAY: sounds from the card's HARVESTER library (a draw picks one; up to 60 s of it is loaded).
+  atticSetDrawRate(AtticRate);
+  atticSetSoundPicker([studioLocalCard](uint32_t seed)->std::string{
+    std::string status;const auto card=studioCardRoot(studioLocalCard,status);
+    if(card.empty())return {};
+    auto lib=harvestLibrary(card,false);
+    if(lib.empty())return {};
+    return lib[seed%lib.size()].path;
+  });
+  atticSetSoundLoader([](const std::string&path)->std::shared_ptr<const AtticSample>{
+    std::vector<float> st;int rate=0;std::string err;
+    if(!harvest::readWav(path,st,rate,err)||rate<=0||st.size()<2)return nullptr;
+    auto smp=std::make_shared<AtticSample>();
+    smp->channels=2;smp->rate=rate;
+    st.resize(std::min(st.size(),size_t(rate)*120));
+    smp->frames=int(st.size()/2);smp->data=std::move(st);
+    return smp;
+  });
   std::string studioCard;
   bool savingStudio=false;
   editor.sessionState=sessionBank.scan();
   int saveSlot=0;
   bool savingPattern=false,exitAfterSave=false,savingFx=false,savingLifeblood=false;
   bool arsonistExitSave=false;  // ARSONIST: likewise (arsonistWork)
+  bool atticExitSave=false;     // ATTIC: likewise (atticWork)
   bool drumaticExitSave=false;  // DRUMATIC: likewise (drumaticWork)
   bool granolaExitSave=false;   // GRANOLA: leave after saving (its file work is in granolaWork)
   bool parliamentExitSave=false;   // PARLIAMENT: likewise (parliamentWork)
@@ -655,12 +725,15 @@ int main(int argc, char **argv) {
   // there and on its LFO page switches the member's LFOS off and on (a tap opens and closes the LFO page).
   auto arsonistTrackPage=[&]{return editor.inArsonist()&&!editor.inLifeblood()&&(editor.page==Page::ArsonistTrack||editor.page==Page::ArsonistLfo);};
   auto arsonistShiftB=[&]{return editor.inArsonist()&&(editor.page==Page::ArsonistTrack||editor.page==Page::ArsonistBand);};
+  // ATTIC's CHAIN: SHIFT + B held replaces the selected processor by another kind (a SHIFT + B tap stays a step down).
+  auto atticChainB=[&]{return editor.inAttic()&&!editor.inLifeblood()&&editor.page==Page::AtticChain;};
   auto perfKey=[&](Action a){return (perfPage()&&a==Action::ColumnSettings)||(granolaPerfPage()&&a==Action::TrackSettings)||(drumaticRowPage()&&editor.shift&&a==Action::TrackSettings)
                                     ||(arsonistShiftB()&&editor.shift&&a==Action::TrackSettings)
+                                    ||(atticChainB()&&editor.shift&&a==Action::TrackSettings)
                                     ||(parliamentSeats()&&editor.shift&&a==Action::ColumnSettings)
                                     ||(arsonistTrackPage()&&a==Action::ColumnSettings);};
   auto perfOrGranola=[&]{return perfPage()||granolaPerfPage()||(drumaticRowPage()&&perfButton.tap==Action::TrackSettings)
-                                ||(arsonistShiftB()&&perfButton.tap==Action::TrackSettings)||(parliamentSeats()&&perfButton.tap==Action::ColumnSettings)
+                                ||(arsonistShiftB()&&perfButton.tap==Action::TrackSettings)||(atticChainB()&&perfButton.tap==Action::TrackSettings)||(parliamentSeats()&&perfButton.tap==Action::ColumnSettings)
                                 ||(arsonistTrackPage()&&perfButton.tap==Action::ColumnSettings);};
   PowerButton powerButton;
   IdleWatch idle;   // SCREEN OFF / POWER OFF: minutes since the last button
@@ -706,6 +779,7 @@ int main(int argc, char **argv) {
       if(editor.exitSaveRequested&&editor.inGranola()){editor.exitSaveRequested=false;granolaExitSave=true;}
       if(editor.exitSaveRequested&&editor.inDrumatic()){editor.exitSaveRequested=false;drumaticExitSave=true;}
       if(editor.exitSaveRequested&&editor.inArsonist()){editor.exitSaveRequested=false;arsonistExitSave=true;}
+      if(editor.exitSaveRequested&&editor.inAttic()){editor.exitSaveRequested=false;atticExitSave=true;}
       if(editor.exitSaveRequested){editor.exitSaveRequested=false;exitAfterSave=savePending=true;savingFx=editor.inFx();savingLifeblood=editor.inLifeblood()&&!editor.trackerNetwork;savingStudio=editor.inStudio();
         saveSlot=savingStudio?(editor.studio&&editor.studio->activeSession>=0?editor.studio->activeSession:editor.studio?editor.studio->sessionSlot:0):savingLifeblood?(editor.lbActiveSession>=0?editor.lbActiveSession:editor.lbSessionSlot):savingFx?(editor.fxActiveSession>=0?editor.fxActiveSession:editor.fxSessionSlot):(editor.activeSession>=0?editor.activeSession:editor.sessionSlot);
         saveAt=std::chrono::steady_clock::now()+std::chrono::milliseconds(180);}
@@ -755,6 +829,16 @@ int main(int argc, char **argv) {
       if(a==Action::Load)a=snaps?Action::LoadPattern:Action::LoadSession;
       auto before=editor.noticeSerial;
       if(snaps||editor.page==Page::ArsonistSessions)editor.action(a);
+      if(editor.noticeSerial!=before){noticeUntil=std::chrono::steady_clock::now()+std::chrono::milliseconds(editor.noticeMs);editor.noticeMs=1200;}
+      syncNeeded=true;return;
+    }
+    // ATTIC's banks: SNAPSHOTS (the editor) and SESSIONS (atticWork does the files).
+    if(editor.inAttic()&&(a==Action::Save||a==Action::Load||a==Action::SaveSession||a==Action::LoadSession||a==Action::SavePattern||a==Action::LoadPattern)){
+      bool snaps=editor.page==Page::AtticSnapshots;
+      if(a==Action::Save)a=snaps?Action::SavePattern:Action::SaveSession;
+      if(a==Action::Load)a=snaps?Action::LoadPattern:Action::LoadSession;
+      auto before=editor.noticeSerial;
+      if(snaps||editor.page==Page::AtticSessions)editor.action(a);
       if(editor.noticeSerial!=before){noticeUntil=std::chrono::steady_clock::now()+std::chrono::milliseconds(editor.noticeMs);editor.noticeMs=1200;}
       syncNeeded=true;return;
     }
@@ -818,6 +902,7 @@ int main(int argc, char **argv) {
       if(editor.exitSaveRequested&&editor.inGranola()){editor.exitSaveRequested=false;granolaExitSave=true;}
       if(editor.exitSaveRequested&&editor.inDrumatic()){editor.exitSaveRequested=false;drumaticExitSave=true;}
       if(editor.exitSaveRequested&&editor.inArsonist()){editor.exitSaveRequested=false;arsonistExitSave=true;}
+      if(editor.exitSaveRequested&&editor.inAttic()){editor.exitSaveRequested=false;atticExitSave=true;}
     if(editor.exitSaveRequested){
       editor.exitSaveRequested=false;exitAfterSave=true;savePending=true;savingFx=editor.inFx();savingLifeblood=editor.inLifeblood()&&!editor.trackerNetwork;savingStudio=editor.inStudio();
       saveSlot=savingStudio?(editor.studio&&editor.studio->activeSession>=0?editor.studio->activeSession:editor.studio?editor.studio->sessionSlot:0):savingLifeblood?(editor.lbActiveSession>=0?editor.lbActiveSession:editor.lbSessionSlot):savingFx?(editor.fxActiveSession>=0?editor.fxActiveSession:editor.fxSessionSlot):(editor.activeSession>=0?editor.activeSession:editor.sessionSlot);
@@ -1074,7 +1159,7 @@ int main(int argc, char **argv) {
   auto granolaKeep=[&](std::shared_ptr<const GranolaSample> s,int track){
     auto&g=*editor.granola;auto&t=g.track[size_t(track)];
     if(t.synth||t.holos){t.path=s->path;return;}   // (switched to SYNTH or HOLOS while it loaded: kept for SAMPLE)
-    granolaSamples[size_t(track)]=s;t.path=s->path;if(!t.weasel)t.name=s->name;t.seconds=s->seconds();t.peaks=s->peaks;   // (WEASEL keeps its recipe's name: the sample is its TAPE)
+    granolaSamples[size_t(track)]=s;t.path=s->path;if(!t.weasel&&!t.atom)t.name=s->name;t.seconds=s->seconds();t.peaks=s->peaks;   // (WEASEL and ATOMSMASH keep their recipe's name: the sample is their TAPE)
     g.heads[size_t(track)]++;
     ++g.revision;uiDirty=true;
   };
@@ -1150,7 +1235,7 @@ int main(int argc, char **argv) {
     // GRANOLA offers the OUTBOX 8: the bottom port turns host once no computer is attached.
     // (PARLIAMENT hosts GRANOLA: it works while PARLIAMENT is open, its seats or not; parliamentWork does the rest)
     const bool hosted=editor.inParliament();
-    outboxDevice.want(editor.inGranola()&&editor.granola&&!hosted);
+    outboxDevice.want((editor.inGranola()&&editor.granola&&!hosted)||(editor.inAttic()&&editor.attic&&!editor.inParliament()));   // (ATTIC too: eight channels; a seated one is two)
     if((!editor.inGranola()&&!hosted)||!editor.granola){
       if(granolaActive){
         granolaActive=false;granola.audition(nullptr);granolaPicked.reset();granolaQueue.clear();
@@ -1401,6 +1486,102 @@ int main(int argc, char **argv) {
     arsonist.report(s);
     if(s.ended!=arsonistSeenEnd){arsonistSeenEnd=s.ended;if(s.playing&&!hosted){s.playing=false;++s.revision;}uiDirty=true;}
     if(s.playing&&(s.nowSection!=was||int(s.nowStep)!=int(wasStep)))uiDirty=true;   // (the song strip and the fretboard move)
+  };
+  // ATTIC: the session files, the patch sent to the audio (an engine built here when its shape changes), PLAY, the
+  // field's live values back. Eight channels while an OUTBOX 8 streams, else two.
+  bool atticActive=false;uint64_t atticSeenRevision=~0ull,atticBorn=0;uint32_t atticSeenMorph=0;int atticChannels=2;
+  const auto atticBankRoot=(std::filesystem::path(projectPath).parent_path()/"attic-session-slots").string();
+  auto atticSave=[&](int slot,std::string&why)->bool{
+    auto&s=*editor.attic;
+    bool ok=saveAttic(s,atticBankRoot,slot,why);
+    if(ok)s.activeSession=slot;
+    s.sessionState=scanAttic(atticBankRoot);
+    return ok;
+  };
+  auto atticLoad=[&](int slot){
+    auto&s=*editor.attic;std::string why;AtticState loaded;
+    if(!loadAttic(loaded,atticBankRoot,slot,why)){tell(why);return;}
+    editor.forgetUndo();
+    // The session's machine; the editor's cursors and the card's state stay this state's; nothing plays.
+    loaded.sessionSlot=s.sessionSlot;loaded.sessionState=s.sessionState;loaded.born=s.born;loaded.selected=s.selected;
+    loaded.playing=false;loaded.revision=s.revision+1;loaded.morphSerial=s.morphSerial;loaded.activeSession=slot;
+    loaded.trace=s.trace;loaded.traceAt=s.traceAt;loaded.channels=s.channels;
+    loaded.selected=std::clamp(loaded.selected,0,std::max(0,int(loaded.patch.chain.size())-1));loaded.row=std::min(s.row,0);
+    s=loaded;
+    tell("ATTIC SESSION "+std::to_string(slot+1)+" LOADED");
+  };
+  editor.atticAsyncDraws=true;   // (ATTIC's draws on a worker thread: atticPoll lands them)
+  bool atticOutboxSeen=false;
+  auto atticWork=[&]{
+    if(editor.atticPoll())uiDirty=true;
+    if(!editor.inAttic()||!editor.attic||editor.inParliament()){   // (a seated ATTIC: atticRackWork)
+      if(atticActive){atticActive=false;attic.transport(false,0);attic.activate(false);}
+      return;
+    }
+    auto&s=*editor.attic;
+    if(atticExitSave){
+      atticExitSave=false;std::string why;int slot=s.activeSession>=0?s.activeSession:s.sessionSlot;
+      if(atticSave(slot,why)){tell("ATTIC SESSION "+std::to_string(slot+1)+" SAVED");editor.leaveAppliance();uiDirty=syncNeeded=true;return;}
+      editor.exitStage=Editor::ExitStage::None;tell(why);
+    }
+    if(s.born!=atticBorn){atticBorn=s.born;atticActive=false;attic.restart();}   // (a new ATTIC: entered, or + on SESSIONS)
+    if(!atticActive){atticActive=true;atticSeenRevision=~0ull;atticSeenMorph=s.morphSerial;s.sessionState=scanAttic(atticBankRoot);attic.activate(true);}
+    if(s.sessionRequest){
+      int request=s.sessionRequest;s.sessionRequest=0;std::string why;
+      if(request==1)atticLoad(s.sessionSlot);
+      else if(atticSave(s.sessionSlot,why))tell("ATTIC SESSION "+std::to_string(s.sessionSlot+1)+" SAVED");else tell(why);
+    }
+    // OUTBOX 8: a channel for each output with a speaker (SETTINGS' OUTBOX tab); else the jack's two
+    const bool outbox=outboxDevice.present();
+    const uint8_t speakers=editor.device.outboxSpeakers?editor.device.outboxSpeakers:0xff;
+    int channels=2;if(outbox){channels=0;for(int k=0;k<8;k++)channels+=speakers>>k&1;}
+    attic.setOutputs(speakers);
+    if(outbox!=atticOutboxSeen){atticOutboxSeen=outbox;tell(outbox?"OUTBOX 8 CONNECTED":"OUTBOX 8 DISCONNECTED",1400);}
+    if(outbox!=s.outboxPresent){s.outboxPresent=outbox;uiDirty=true;}
+    if(outbox){auto status=outboxDevice.status();if(status!=s.outboxStatus){s.outboxStatus=status;uiDirty=true;}}
+    if(s.routeChannels!=channels){   // ROUTING follows the speakers there are: every route drawn again for them
+      s.routeChannels=channels;atticDrawRoutes(s.patch,s.routing,channels,s.seed^uint32_t(channels*0x27d4eb2du));++s.revision;
+    }
+    if(s.revision!=atticSeenRevision||s.morphSerial!=atticSeenMorph||channels!=atticChannels){
+      const bool morph=s.morphSerial!=atticSeenMorph;
+      atticSeenRevision=s.revision;atticSeenMorph=s.morphSerial;atticChannels=channels;
+      attic.submit(s,channels,morph);
+    }
+    attic.transport(s.playing,s.level);
+    attic.report(s);
+  };
+  // PARLIAMENT's ATTICs: each its patch and PLAY to its engine in the rack (PARLIAMENT's gate holds it to the bar);
+  // the one open shows its live values. Two channels each.
+  bool atticRackActive=false;uint64_t atticRackBorn=0;
+  std::array<uint64_t,AtticRackTracks> rackSeenRevision{};std::array<uint32_t,AtticRackTracks> rackSeenMorph{};
+  auto atticRackWork=[&]{
+    if(!editor.inParliament()||!editor.parliament){
+      if(atticRackActive){atticRackActive=false;for(int t=0;t<AtticRackTracks;++t)atticRack.track(t).transport(false,0);atticRack.activate(false);}
+      return;
+    }
+    auto&p=*editor.parliament;
+    if(p.born!=atticRackBorn){atticRackBorn=p.born;atticRackActive=false;}
+    if(!atticRackActive){
+      atticRackActive=true;
+      for(int t=0;t<AtticRackTracks;++t){atticRack.track(t).restart();rackSeenRevision[size_t(t)]=~0ull;rackSeenMorph[size_t(t)]=p.attic[size_t(t)]?p.attic[size_t(t)]->morphSerial:0;}
+      atticRack.activate(true);
+    }
+    for(int t=0;t<AtticRackTracks;++t){
+      auto&a=p.attic[size_t(t)];
+      if(!a)continue;
+      auto&au=atticRack.track(t);
+      au.setKey(p.root,scaleMask(p.scale));   // (in PARLIAMENT's key and scale, with the other seats)
+      au.setTempo(float(p.tempo));   // (CLONE on PARLIAMENT's tempo)
+      atticRack.mix(t,a->pan,a->delaySend,a->reverbSend);
+      if(a->routeChannels!=2){a->routeChannels=2;atticDrawRoutes(a->patch,a->routing,2,a->seed^0x27d4eb2du);++a->revision;}   // (a seat plays two)
+      if(a->revision!=rackSeenRevision[size_t(t)]||a->morphSerial!=rackSeenMorph[size_t(t)]){
+        const bool morph=a->morphSerial!=rackSeenMorph[size_t(t)];
+        rackSeenRevision[size_t(t)]=a->revision;rackSeenMorph[size_t(t)]=a->morphSerial;
+        au.submit(*a,2,morph);
+      }
+      au.transport(a->playing&&!a->patch.chain.empty(),a->level);
+      au.report(*a);
+    }
   };
   // PARLIAMENT: the engines it hosts work in their own lambdas above (hosted); here its audio, LIFEBLOOD over the
   // seats and its session folders.
@@ -1841,6 +2022,30 @@ int main(int argc, char **argv) {
       volumePoll=now+std::chrono::milliseconds(80);
     }
     while (read(brick.input, &ev, sizeof ev) == sizeof ev) {
+      // The Brick Pro's sticks: the left one turned like a knob is the DJ filter, its click locks the filter to
+      // the part chosen (and unlocks it). The right one is not used yet.
+      if(brickPro()&&ev.type==EV_ABS&&(ev.code==ABS_X||ev.code==ABS_Y||ev.code==ABS_RX||ev.code==ABS_RY)){
+        if(ev.code==ABS_X||ev.code==ABS_Y){
+          const float axis=std::clamp(float(ev.value)/32767.f,-1.f,1.f);
+          if(djKnob.move(ev.code==ABS_X?axis:djKnob.x,ev.code==ABS_Y?-axis:djKnob.y)){
+            djFilter().value.store(djKnob.value(),std::memory_order_relaxed);uiDirty=true;
+          }
+          if(idle.touch(millis()))wake();
+        }
+        continue;
+      }
+      if(brickPro()&&ev.type==EV_KEY&&(ev.code==BTN_THUMBL||ev.code==BTN_THUMBR)){
+        if(ev.code==BTN_THUMBL&&ev.value==1){
+          auto &dj=djFilter();
+          if(dj.locked())dj.unlock();
+          else if(const DjLock here=djLockHere(editor);here.target!=DjTarget::Mix&&here.part>=0){
+            djLockName=here.name;dj.part.store(here.part);dj.target.store(int(here.target));
+          }
+          uiDirty=true;
+        }
+        if(idle.touch(millis()))wake();
+        continue;
+      }
       if(ev.type==EV_KEY||(ev.type==EV_ABS&&(ev.code==ABS_HAT0X||ev.code==ABS_HAT0Y||ev.code==ABS_Z||ev.code==ABS_RZ))){
         const bool press=ev.type==EV_KEY?ev.value==1:(ev.code==ABS_Z||ev.code==ABS_RZ)?ev.value>127:ev.value!=0;
         if(idle.touch(millis())){wake();if(press)continue;}
@@ -1971,6 +2176,8 @@ int main(int argc, char **argv) {
     granolaWork();
     drumaticWork();
     arsonistWork();
+    atticWork();
+    atticRackWork();
     parliamentWork();
     // ---- Wi-Fi
     {
@@ -2149,11 +2356,17 @@ int main(int argc, char **argv) {
 #else
     const bool canDraw=true;
 #endif
+    // The DJ filter locked to a part of an appliance that is no longer shown (another appliance, home): unlocked,
+    // back on the whole output.
+    if(brickPro()&&djFilter().locked()&&int(djLockHere(editor).target)!=djFilter().target.load()){djFilter().unlock();uiDirty=true;}
     if (canDraw && (uiDirty ||
         ((editor.inAppliance()||editor.inLifeblood()||editor.page==Page::Mixer || (editor.playing && editor.page==Page::Pattern)) && now - lastDraw >= std::chrono::milliseconds(33)))) {
       uiDirty = false;
       if(idle.dark)canvas.rect(0,0,canvas.w,canvas.h,0);   // (the Brick's panel is off: nothing to draw)
-      else drawUI(canvas, editor, audio.stats, help);
+      else {
+        drawUI(canvas, editor, audio.stats, help);
+        if(brickPro())drawDjBadge(canvas,djFilter().value.load(std::memory_order_relaxed),djFilter().locked(),djLockName);
+      }
 #ifdef AMALTHEA_BRICK
       brick.present(canvas);
 #else

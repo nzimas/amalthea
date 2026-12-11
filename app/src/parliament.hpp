@@ -1,6 +1,6 @@
 #pragma once
 // PARLIAMENT, the ninth appliance (docs/PARLIAMENT.md): eight SEATS, each holding a track of another appliance: a
-// TRACKER track, a DRUMATIC row, a GRANOLA track or an ARSONIST member. A seat is worked with its own appliance's pages
+// TRACKER track, a DRUMATIC row, a GRANOLA track, an ARSONIST member or an ATTIC (a whole patch, its own engine). A seat is worked with its own appliance's pages
 // and gestures; PARLIAMENT keeps the session around them: TEMPO, ROOT and SCALE, the master DELAY, REVERB and
 // COMPRESSOR, LIFEBLOOD over the eight seats, SNAPSHOTS and SESSIONS. Each seat starts and stops on its own and joins
 // the others on the next bar.
@@ -14,14 +14,14 @@
 #include <memory>
 #include <string>
 namespace amalthea {
-struct LifebloodState;struct LifebloodSession;struct DrumaticState;struct ArsonistState;struct Editor;
+struct LifebloodState;struct LifebloodSession;struct DrumaticState;struct ArsonistState;struct AtticState;struct Editor;
 
 constexpr int ParliamentSeats = 8, ParliamentSnapshots = 32, ParliamentSessionSlots = 64;
 constexpr int ParliamentTempoMin = 40, ParliamentTempoMax = 290;   // (ARSONIST's parts play from 40 to 290)
 // What a seat holds. (Saved by number: append only.)
-enum ParliamentKind : int { PkEmpty, PkTracker, PkDrumatic, PkGranola, PkArsonist, ParliamentKinds };
+enum ParliamentKind : int { PkEmpty, PkTracker, PkDrumatic, PkGranola, PkArsonist, PkAttic, ParliamentKinds };
 const char *parliamentKindName(int kind);
-int parliamentCapacity(int kind);   // the tracks each appliance offers: 12, 8, 6, 8
+int parliamentCapacity(int kind);   // the tracks each appliance offers: 12, 8, 6, 8, 4
 uint32_t parliamentKindAccent(int kind);
 
 struct ParliamentSeat {
@@ -50,7 +50,7 @@ struct ParliamentState {
   bool lifeblood = false;   // Y was pressed: the seats play through LIFEBLOOD
   // The chamber: the seat chosen; the seat whose appliance's pages are open (-1: PARLIAMENT's own pages).
   int selected = 0, focus = -1;
-  // ENTER on an empty seat: the appliances to choose from (chooseItem: TRACKER, DRUMATIC, GRANOLA, ARSONIST).
+  // ENTER on an empty seat: the appliances to choose from (chooseItem: TRACKER, DRUMATIC, GRANOLA, ARSONIST, ATTIC).
   bool choosing = false;int chooseItem = 0;
   // SHIFT + ENTER on a seat: EMPTY it? (KEEP / EMPTY)
   bool emptyAsk = false, emptyYes = false;
@@ -67,6 +67,8 @@ struct ParliamentState {
   std::shared_ptr<GranolaState> granola;
   std::shared_ptr<DrumaticState> drumatic;
   std::shared_ptr<ArsonistState> arsonist;
+  // ATTIC: a rack of whole ATTICs (AtticRackTracks), one a seat; each keeps PARLIAMENT's snapshots in its own.
+  std::array<std::shared_ptr<AtticState>, 4> attic{};
   // The transport: running while any seat plays (every engine's clock runs from the same moment).
   bool running = false;
   uint32_t starts = 0;      // changed each time the transport starts (the audio's bar count begins again)

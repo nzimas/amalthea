@@ -175,6 +175,11 @@ int granolaSettingRows(const GranolaTrackState &t, std::array<int, GranolaSettin
       rows[size_t(n++)] = s;
     return n;
   }
+  if (t.atom) {   // ATOMSMASH: its RECIPE (in SAMPLE's place), the TAPE LOOP and STREAM read, TUNE, the filter, the mix, the fades
+    for (int s : {int(GsSource), int(GsSample), int(GsTape), int(GsTune), int(GsFilter), int(GsCutoff), int(GsResonance), int(GsPan), int(GsWidth), int(GsDelay), int(GsReverb), int(GsFadeIn), int(GsFadeOut)})
+      rows[size_t(n++)] = s;
+    return n;
+  }
   if (t.weasel) {   // WEASEL: its RECIPE (in SAMPLE's place), the TAPE its REELS read, TUNE, the filter, the mix, the fades
     for (int s : {int(GsSource), int(GsSample), int(GsTape), int(GsTune), int(GsFilter), int(GsCutoff), int(GsResonance), int(GsPan), int(GsWidth), int(GsDelay), int(GsReverb), int(GsFadeIn), int(GsFadeOut)})
       rows[size_t(n++)] = s;
@@ -265,11 +270,11 @@ std::string granolaParamValue(const GranolaState &g, int track, int p, float v) 
   }
   return granolaParamValue(p, v);
 }
-int granolaSettingsFields(int tab) { return tab == GtKey ? 2 : tab == GtDelay || tab == GtCompressor ? 4 : tab == GtOutbox ? GranolaOutboxRows : 6; }
+int granolaSettingsFields(int tab) { return tab == GtKey ? 3 : tab == GtDelay || tab == GtCompressor ? 4 : tab == GtOutbox ? GranolaOutboxRows : 6; }
 int granolaSettingsTabCount(const GranolaState &g) { return g.outboxPresent ? GranolaSettingsTabs : GtOutbox; }
 const char *granolaSettingsTabName(int tab) { static const char *n[] = {"KEY", "DELAY", "REVERB", "COMP", "OUTBOX"}; return n[std::clamp(tab, 0, GranolaSettingsTabs - 1)]; }
 const char *granolaSettingsFieldName(int tab, int f) {
-  static const char *key[] = {"ROOT", "SCALE"}, *delay[] = {"TIME", "FEEDBACK", "TONE", "LEVEL"},
+  static const char *key[] = {"ROOT", "SCALE", "TEMPO"}, *delay[] = {"TIME", "FEEDBACK", "TONE", "LEVEL"},
                     *reverb[] = {"DECAY", "PREDELAY", "WIDTH", "LOW", "HIGH", "LEVEL"}, *comp[] = {"THRESHOLD", "RATIO", "ATTACK", "RELEASE"};
   if (f < 0 || f >= granolaSettingsFields(tab)) return "";
   static const char *outbox[] = {"1", "2", "3", "4", "5", "6", "MIX"};
@@ -300,16 +305,18 @@ std::string granolaFxValue(const GranolaFx &fx, int tab, int f) {
 float granolaFxBar(const GranolaFx &x, int tab, int f) { return *fxField(const_cast<GranolaFx &>(x), tab, f) / 100.f; }
 void granolaFxStep(GranolaFx &x, int tab, int f, int d, bool coarse) { int &v = *fxField(x, tab, f); v = std::clamp(v + d * (coarse ? 10 : 1), 0, 100); }
 std::string granolaSettingsValue(const GranolaState &g, int tab, int f) {
-  if (tab == GtKey) return f == 0 ? std::string(granolaRootName(g.root)) : std::string(scaleName(g.scale));
+  if (tab == GtKey) return f == 0 ? std::string(granolaRootName(g.root)) : f == 1 ? std::string(scaleName(g.scale)) : std::to_string(g.tempo) + " BPM";
   if (tab == GtOutbox) return outboxDestinationName(g.outbox[size_t(granolaOutboxSourceOfRow(f))]);
   return granolaFxValue(g.fx, tab, f);
 }
 bool granolaSettingsCentred(int tab, int f) { return tab == GtDelay && f == 2; }
 float granolaSettingsBar(const GranolaState &g, int tab, int f) {
-  if (tab == GtKey || tab == GtOutbox) return -1;
+  if (tab == GtKey) return f == 2 ? float(g.tempo - GranolaTempoMin) / float(GranolaTempoMax - GranolaTempoMin) : -1.f;
+  if (tab == GtOutbox) return -1;
   return *fxField(const_cast<GranolaFx &>(g.fx), tab, f) / 100.f;
 }
 void granolaSettingsStep(GranolaState &g, int tab, int f, int d, bool coarse) {
+  if (tab == GtKey && f == 2) { g.tempo = std::clamp(g.tempo + d * (coarse ? 10 : 1), GranolaTempoMin, GranolaTempoMax); return; }
   if (tab == GtKey) {
     if (f == 0) g.root = (g.root + d + 12) % 12; else g.scale = (g.scale + d + Scales) % Scales;
     g.keySet = true;
@@ -525,6 +532,8 @@ const char *granolaDestName(int d, int play) {
   static const char *hol[] = {"MACRO 1", "MACRO 2", "MACRO 3", "MACRO 4", "MACRO 5", "MACRO 6", "MACRO 7", "MACRO 8", "MACRO 9"};
   static_assert(GranolaHolosDests == GdTone + 1, "HOLOS's macros are the first nine destinations");
   if (play == PlayHolos && d >= 0 && d <= GdTone) return hol[d];
+  static_assert(GranolaAtomDests == GdTone + 1, "ATOMSMASH's macros are the first nine destinations");
+  if (play == PlayAtom && d >= 0 && d <= GdTone) return atomMacroName(d);
   if (play != PlayGrains && d >= 0 && d <= GdTone) return granolaParamName(granolaParamOfDest(d, play));
   return d >= 0 && d < GranolaDests ? names[d] : "";
 }

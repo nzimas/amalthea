@@ -20,7 +20,7 @@ add_library(amalthea_mbedtls STATIC ${AMALTHEA_MBEDTLS_SOURCES})
 target_include_directories(amalthea_mbedtls PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/third_party/mbedtls/include)
 target_compile_options(amalthea_mbedtls PRIVATE -w)
 set_target_properties(amalthea_mbedtls PROPERTIES POSITION_INDEPENDENT_CODE ON)
-add_library(amalthea_core src/core.cpp src/brand.cpp src/fx_rack.cpp src/fx_audio.cpp src/bigorna_master.c src/persistent_audio_log.cpp src/usb_role.cpp src/usb_audio_out.cpp src/outbox.cpp src/audio_probe.cpp src/fx_ui.cpp src/native_fx.cpp src/lifeblood.cpp src/lifeblood_master.cpp src/lifeblood_editor.cpp src/lifeblood_ui.cpp src/ported_inserts.cpp src/discovery_inserts.cpp src/modulation_inserts.cpp src/mi_rings.cpp src/mi_plaits.cpp third_party/smartelectronix/crazyivan/Flanger.cpp third_party/smartelectronix/crazyivan/TriOsc.cpp third_party/smartelectronix/crazyivan/OnePoleLP.cpp third_party/smartelectronix/crazyivan/EnvFollower.cpp src/native_engines.cpp src/device_settings.cpp src/sessions.cpp src/insert_settings.cpp src/nornios_insert.cpp third_party/nornios/BiztortionEngine.cpp src/audio.cpp src/effects.cpp src/lush_reverb.cpp src/tal_reverb.cpp src/track_macros.cpp third_party/cloudseed/DSP/Biquad.cpp third_party/cloudseed/DSP/RandomBuffer.cpp src/motif.c src/melody.cpp src/patches.c src/studio.cpp src/studio_recorder.cpp src/studio_editor.cpp src/studio_ui.cpp src/studio_profile.cpp src/studio_master.cpp src/ble_midi.cpp src/sbc.cpp src/a2dp.cpp src/bluetooth.cpp src/wifi.cpp src/updater.cpp src/fx_lfo.cpp src/harvest_dsp.cpp src/harvest_net.cpp src/harvest_decode.cpp src/harvest_sources.cpp src/harvester.cpp src/harvest_editor.cpp src/harvest_ui.cpp src/granola.cpp src/granola_dsp.cpp src/granola_editor.cpp src/granola_ui.cpp src/granola_session.cpp src/granola_line.cpp src/granola_synth.cpp src/granola_engines.cpp src/granola_mangler.cpp src/granola_ballsy.cpp src/granola_fugitive.cpp src/granola_lilliput.cpp src/lilliput.c src/granola_weasel.cpp src/weasel.c src/holos.cpp src/holos_dsp.cpp src/granola_holos.cpp src/granola_vary.cpp src/bdsm.cpp src/bdsm_dsp.cpp src/gleetch.cpp src/gleetch_dsp.cpp src/neural.cpp src/neural_dsp.cpp src/byteme.cpp src/byteme_gen.cpp src/byteme_dsp.cpp src/drumatic.cpp src/drumatic_perf.cpp src/drumatic_dsp.cpp src/drumatic_session.cpp src/drumatic_editor.cpp src/drumatic_ui.cpp src/arsonist_gen.cpp src/arsonist_pack.cpp src/arsonist_dsp.cpp src/arsonist_edit.cpp src/arsonist_session.cpp src/arsonist_editor.cpp src/arsonist_ui.cpp src/arsonist_synth.cpp src/parliament.cpp src/parliament_dsp.cpp src/parliament_editor.cpp src/parliament_session.cpp src/parliament_ui.cpp src/undo.cpp)
+add_library(amalthea_core src/core.cpp src/brand.cpp src/fx_rack.cpp src/fx_audio.cpp src/bigorna_master.c src/persistent_audio_log.cpp src/usb_role.cpp src/usb_audio_out.cpp src/outbox.cpp src/audio_probe.cpp src/fx_ui.cpp src/native_fx.cpp src/lifeblood.cpp src/lifeblood_master.cpp src/lifeblood_editor.cpp src/lifeblood_ui.cpp src/ported_inserts.cpp src/discovery_inserts.cpp src/modulation_inserts.cpp src/mi_rings.cpp src/mi_plaits.cpp third_party/smartelectronix/crazyivan/Flanger.cpp third_party/smartelectronix/crazyivan/TriOsc.cpp third_party/smartelectronix/crazyivan/OnePoleLP.cpp third_party/smartelectronix/crazyivan/EnvFollower.cpp src/native_engines.cpp src/device_settings.cpp src/sessions.cpp src/insert_settings.cpp src/nornios_insert.cpp third_party/nornios/BiztortionEngine.cpp src/audio.cpp src/effects.cpp src/lush_reverb.cpp src/tal_reverb.cpp src/dj_filter.cpp src/track_macros.cpp third_party/cloudseed/DSP/Biquad.cpp third_party/cloudseed/DSP/RandomBuffer.cpp src/motif.c src/melody.cpp src/patches.c src/studio.cpp src/studio_recorder.cpp src/studio_editor.cpp src/studio_ui.cpp src/studio_profile.cpp src/studio_master.cpp src/ble_midi.cpp src/sbc.cpp src/a2dp.cpp src/bluetooth.cpp src/wifi.cpp src/updater.cpp src/fx_lfo.cpp src/harvest_dsp.cpp src/harvest_net.cpp src/harvest_decode.cpp src/harvest_sources.cpp src/harvester.cpp src/harvest_editor.cpp src/harvest_ui.cpp src/granola.cpp src/granola_dsp.cpp src/granola_editor.cpp src/granola_ui.cpp src/granola_session.cpp src/granola_line.cpp src/granola_synth.cpp src/granola_engines.cpp src/granola_mangler.cpp src/granola_ballsy.cpp src/granola_fugitive.cpp src/granola_lilliput.cpp src/lilliput.c src/granola_weasel.cpp src/weasel.c src/holos.cpp src/holos_dsp.cpp src/granola_holos.cpp src/atomsmash.cpp src/granola_atomsmash.cpp src/granola_vary.cpp src/bdsm.cpp src/bdsm_dsp.cpp src/gleetch.cpp src/gleetch_dsp.cpp src/neural.cpp src/neural_dsp.cpp src/byteme.cpp src/byteme_gen.cpp src/byteme_dsp.cpp src/drumatic.cpp src/drumatic_perf.cpp src/drumatic_dsp.cpp src/drumatic_session.cpp src/drumatic_editor.cpp src/drumatic_ui.cpp src/arsonist_gen.cpp src/arsonist_pack.cpp src/arsonist_dsp.cpp src/arsonist_edit.cpp src/arsonist_session.cpp src/arsonist_editor.cpp src/arsonist_ui.cpp src/arsonist_synth.cpp src/parliament.cpp src/parliament_dsp.cpp src/parliament_editor.cpp src/parliament_session.cpp src/parliament_ui.cpp src/undo.cpp)
 add_library(clouds_dsp
  third_party/clouds/clouds/dsp/correlator.cc third_party/clouds/clouds/dsp/granular_processor.cc
  third_party/clouds/clouds/dsp/mu_law.cc third_party/clouds/clouds/resources.cc
@@ -52,6 +52,22 @@ file(GLOB NATIVE_FX_SOURCES src/native/*.cpp)
 target_sources(amalthea_core PRIVATE ${NATIVE_FX_SOURCES})
 file(GLOB ENGINE_SOURCES src/engine_*.c)
 target_sources(amalthea_core PRIVATE ${ENGINE_SOURCES})
+# ATTIC (docs/ATTIC.md): its engine, processors, modulation and recipes, and the appliance around them.
+file(GLOB ATTIC_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/attic*.cpp)
+target_sources(amalthea_core PRIVATE ${ATTIC_SOURCES})
+# XR (docs/XR.md): AuDelay's arithmetic written out, fused where the plug-in fuses (std::fma): no fusing of its own.
+set_source_files_properties(src/attic_xr_dsp.cpp PROPERTIES COMPILE_OPTIONS "-ffp-contract=off;-fno-fast-math")
+# SPACE's engine (docs/SPACE.md): our reconstruction of SpaceFields' modules; their arithmetic is written out, fused
+# where the plug-in fuses (std::fma), so the compiler must not fuse on its own.
+file(GLOB SPACE_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/space/*.cpp)
+target_sources(amalthea_core PRIVATE ${SPACE_SOURCES})
+set_source_files_properties(${SPACE_SOURCES} PROPERTIES COMPILE_OPTIONS "-ffp-contract=off;-fno-fast-math")
+# SPACE is retired (owner, after build 178: too heavy for the Brick for what it gives). Its code stays and is compiled,
+# but ATTIC offers it only in a build made with -DAMALTHEA_SPACE=ON (for a stronger machine).
+option(AMALTHEA_SPACE "Offer ATTIC's SPACE (SpaceFields); retired" OFF)
+if(AMALTHEA_SPACE)
+  target_compile_definitions(amalthea_core PRIVATE AMALTHEA_SPACE)
+endif()
 target_include_directories(amalthea_core PUBLIC src third_party/fugitive)
 target_compile_options(amalthea_core PRIVATE -O3 -fno-math-errno -fwrapv -Wno-unused-function)
 # ARSONIST's rigs: Guitarix's pedals, amps, tone stacks and cabinets (GPL, third_party/guitarix), compiled with their
@@ -372,6 +388,12 @@ add_test(NAME arsonist COMMAND arsonist_tests)
 add_executable(parliament_tests tests/parliament_tests.cpp src/ui.cpp)
 target_link_libraries(parliament_tests PRIVATE amalthea_core)
 add_test(NAME parliament COMMAND parliament_tests)
+add_executable(attic_tests tests/attic_tests.cpp src/ui.cpp)
+target_link_libraries(attic_tests PRIVATE amalthea_core)
+add_test(NAME attic COMMAND attic_tests)
 add_executable(undo_tests tests/undo_tests.cpp src/ui.cpp)
 target_link_libraries(undo_tests PRIVATE amalthea_core)
 add_test(NAME undo_redo COMMAND undo_tests)
+add_executable(dj_filter_tests tests/dj_filter_tests.cpp)
+target_link_libraries(dj_filter_tests PRIVATE amalthea_core)
+add_test(NAME dj_filter COMMAND dj_filter_tests)

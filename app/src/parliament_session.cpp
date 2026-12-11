@@ -4,6 +4,7 @@
 // LIFEBLOOD's network). Each appliance's session keeps its own snapshots, so a PARLIAMENT snapshot comes back whole.
 #include "parliament.hpp"
 #include "arsonist.hpp"
+#include "attic.hpp"
 #include "core.hpp"
 #include "drumatic.hpp"
 #include "lifeblood.hpp"
@@ -71,6 +72,8 @@ bool saveParliament(const Editor &e, const std::string &root, int slot, std::str
   if (p.granola && !saveGranola(*p.granola, none, file(dir, "granola"), 0, error)) return false;
   if (p.drumatic && !saveDrumatic(*p.drumatic, none, file(dir, "drumatic"), 0, error)) return false;
   if (p.arsonist && !saveArsonist(*p.arsonist, file(dir, "arsonist"), 0, error)) return false;
+  for (size_t t = 0; t < p.attic.size(); ++t)   // the ATTICs: attic/slot-0N.attic, each with its snapshots
+    if (p.attic[t] && !p.attic[t]->patch.chain.empty() && !saveAttic(*p.attic[t], file(dir, "attic"), int(t), error)) return false;
   if (!SessionBank(file(dir, "tracker.amalthea")).save(0, e, error)) return false;
   if (e.parliamentLifeblood && !saveLifeblood(*e.parliamentLifeblood, file(dir, "lifeblood.amalthea"), error)) return false;
   for (int k = 0; k < ParliamentSnapshots; ++k) {
@@ -141,6 +144,15 @@ bool loadParliament(Editor &e, const std::string &root, int slot, std::string &e
     loaded.sessionSlot = a.sessionSlot;loaded.sessionState = a.sessionState;loaded.born = a.born;loaded.packsMissing = a.packsMissing;loaded.missing = a.missing;
     loaded.playing = false;loaded.revision = a.revision + 1;loaded.cue = a.cue + 1;loaded.cueSection = 0;
     a = loaded;
+  }
+  for (size_t t = 0; t < p.attic.size(); ++t) {   // each ATTIC into the one hosted (its identity and CPU share stay)
+    auto &a = p.attic[t];
+    if (!a) continue;
+    AtticState loaded;std::string why;
+    if (!loadAttic(loaded, file(dir, "attic"), int(t), why)) loaded = AtticState{};   // (none saved: an empty ATTIC)
+    loaded.born = a->born;loaded.budget = a->budget;loaded.revision = a->revision + 1;loaded.morphSerial = a->morphSerial;
+    loaded.playing = false;loaded.selected = std::clamp(loaded.selected, 0, std::max(0, int(loaded.patch.chain.size()) - 1));
+    *a = loaded;
   }
   {
     SessionBank bank(file(dir, "tracker.amalthea"));

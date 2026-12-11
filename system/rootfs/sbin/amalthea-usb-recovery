@@ -20,7 +20,7 @@ mkdir -p "$G/strings/0x409" "$G/configs/c.1/strings/0x409" "$G/functions/ffs.adb
 echo Amalthea > "$G/strings/0x409/manufacturer"
 echo 'Amalthea Linux' > "$G/strings/0x409/product"
 serial=$(sed -n 's/.*androidboot.serialno=\([^ ]*\).*/\1/p' /proc/cmdline)
-test -n "$serial" || serial=amalthea-tg3040
+test -n "$serial" || serial=amalthea-@board@
 echo "$serial" > "$G/strings/0x409/serialnumber"
 echo 0xc0 > "$G/configs/c.1/bmAttributes"
 echo 500 > "$G/configs/c.1/MaxPower"

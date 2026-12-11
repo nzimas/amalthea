@@ -1,7 +1,7 @@
-# PARLIAMENT (build 159)
+# PARLIAMENT (build 159; ATTIC seats build 170)
 
 PARLIAMENT hosts the other appliances. It has eight **seats**. Each seat holds one track of the TRACKER, DRUMATIC,
-GRANOLA or ARSONIST, worked with that appliance's own pages and gestures. PARLIAMENT owns the session around them:
+GRANOLA or ARSONIST, or a whole ATTIC, worked with that appliance's own pages and gestures. PARLIAMENT owns the session around them:
 tempo, key, master effects, LIFEBLOOD, snapshots and sessions. It is the ninth appliance, on the home screen's second
 page, after DRUMATIC and ARSONIST.
 
@@ -10,9 +10,10 @@ page, after DRUMATIC and ARSONIST.
 - Eight seats in two rows of four. The cross or F1 / F2 chooses one.
 - Each seat shows its appliance's mark and colour, its sound's name and kind, a play lamp and a level meter.
 - The top of the screen shows the tempo, the key and four beat lamps.
-- **ENTER on an empty seat** offers the four appliances as big cards (LEFT / RIGHT, ENTER). A new track is drawn in
+- **ENTER on an empty seat** offers the appliances as big cards laid out like the home screen: three across, two rows
+  a page, more pages as appliances are added (LEFT / RIGHT along, UP / DOWN a row, ENTER). A new track is drawn in
   the one chosen. Each card shows how many of that appliance's tracks are seated, out of how many it has (TRACKER 12,
-  DRUMATIC 8, GRANOLA 6, ARSONIST 8). A full appliance says so.
+  DRUMATIC 8, GRANOLA 6, ARSONIST 8, ATTIC 4). A full appliance says so.
 - **ENTER on a seated seat** opens its track in its own appliance.
 - **B** opens the seat's settings page in its appliance.
 - **X held** draws the seat's track anew.
@@ -23,6 +24,8 @@ page, after DRUMATIC and ARSONIST.
   - GRANOLA: SYNTH its line or its sound; HOLOS its SEQ or the rest of its rack; WEASEL its SEQUENCER or its other
     modules. LILLIPUT has no sequence: SHIFT + A held says NO SEQUENCE, SHIFT + X held draws a new patch.
   - ARSONIST: the member's part in the part playing, or its sound.
+  - ATTIC: no sequence (SHIFT + A held says NO SEQUENCE); SHIFT + X held is a variation in its recipe. X held is a
+    whole new patch.
 - A SHIFT + A tap still records (STUDIO).
 - The MIXER's LEVEL is the seat's track's: it is applied in its engine with the track's own level, so it moves the
   track's DELAY and REVERB sends too (a LILLIPUT patch, which has no LEVEL on its page, is levelled here).
@@ -36,6 +39,11 @@ What a new seat gets:
   set to SAMPLE on the track's settings.
 - ARSONIST: a member in MANUAL mode with ANY style, so the genre and style are picked quietly per draw. It gets a random
   instrument, its sound and a part.
+- ATTIC: a whole patch from any recipe. PARLIAMENT hosts four ATTICs, each its own engine, in stereo (an ATTIC seat is
+  never routed to an OUTBOX 8). Each seat's draws must fit 0.15 of the Brick's CPU at two channels (standalone ATTIC:
+  0.55 at eight), so four ATTIC seats take at most 0.6. Opened, a seat shows ATTIC's CHAIN, MODULATORS and SETTINGS
+  pages with all its gestures; its SNAPSHOTS and SESSIONS are PARLIAMENT's. PARLIAMENT's snapshots keep each ATTIC's
+  machine in its own snapshot of the same number; a session folder keeps them as attic/slot-0N.attic.
 
 ## Transport: each seat plays alone
 

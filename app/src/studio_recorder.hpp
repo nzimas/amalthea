@@ -10,7 +10,7 @@
 #include <thread>
 #include <vector>
 namespace amalthea {
-enum class StudioSource : uint8_t { Tracker, FxRack, Lifeblood, UsbDirect, Granola, Drumatic, Arsonist, Parliament };
+enum class StudioSource : uint8_t { Tracker, FxRack, Lifeblood, UsbDirect, Granola, Drumatic, Arsonist, Parliament, Attic };
 const char *studioSourceName(StudioSource);
 constexpr int StudioStemSlots = 12;          // Tracker tracks; FX RACK and GRANOLA use 6, LIFEBLOOD 2
 constexpr int StudioRate = 44100;

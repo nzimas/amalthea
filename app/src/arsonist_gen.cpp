@@ -2315,9 +2315,13 @@ void arsStepPartKind(ArsonistState &s, int riff, int track, int d, uint32_t seed
   if (engine == AeOff) return;
   Rng r(mix(seed, 0xb17u + uint32_t(track)));
   if (arsDrumEngine(engine)) {
-    const int now = feelOfDrumKind(p.kind);
-    const int feel = arsNextFeel(now >= 0 ? now : rf.feel, d < 0 ? -1 : 1);
-    drumsAt(s, rf, track, feel, speedFor(s, rf, feel, mix(seed, 7)), r, p, true);
+    const int now = feelOfDrumKind(p.kind), was = p.kind;
+    int feel = now >= 0 ? now : rf.feel;
+    for (int t = 0; t < ArsFeels; ++t) {   // the next feel whose part is another type (neighbours may share one)
+      feel = arsNextFeel(feel, d < 0 ? -1 : 1);
+      drumsAt(s, rf, track, feel, speedFor(s, rf, feel, mix(seed, 7 + uint32_t(t))), r, p, true);
+      if (p.kind != was) break;
+    }
   } else {
     std::vector<int> kinds;
     switch (engine) {

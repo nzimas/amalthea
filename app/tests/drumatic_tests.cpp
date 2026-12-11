@@ -1126,15 +1126,17 @@ int main() {
     Editor e;e.page = Page::Appliances;e.applianceItem = 4;
     e.action(Action::Down);check(e.applianceItem == 7, "DOWN from the second row: ARSONIST, below");
     e.action(Action::Left);check(e.applianceItem == 6, "LEFT: DRUMATIC beside it");
+    e.action(Action::Down);check(e.applianceItem == 9, "DOWN again: ATTIC, the row below");
     e.action(Action::Down);check(e.applianceItem == 0, "DOWN again: back to the top");
-    e.action(Action::Up);check(e.applianceItem == 6, "UP from the top: the last page");
+    e.action(Action::Up);check(e.applianceItem == 9, "UP from the top: the last row");
+    e.action(Action::Up);check(e.applianceItem == 6, "UP: the row above it");
     e.action(Action::Up);check(e.applianceItem == 3, "UP: the row above");
     e.applianceItem = 5;e.action(Action::Down);check(e.applianceItem == 8, "DOWN from the right column: PARLIAMENT, below");
     e.applianceItem = 6;e.action(Action::Enter);check(e.drumaticMode && e.page == Page::DrumaticRow, "ENTER opens DRUMATIC");
   }
   // ---- (build 158) only the appliances installed: appliances.amalthea names them
   {
-    check(parseAppliances("tracker\n  GRANOLA \r\narsonist\nnonsense\n") == (1u | 1u << 5 | 1u << 7 | 1u << 8), "appliances.amalthea: the names, any case (PARLIAMENT, newer than the file, too)");
+    check(parseAppliances("tracker\n  GRANOLA \r\narsonist\nnonsense\n") == (1u | 1u << 5 | 1u << 7 | 1u << 8 | 1u << 9), "appliances.amalthea: the names, any case (PARLIAMENT and ATTIC, newer than the file, too)");
     check(parseAppliances("") == (1u << HomeAppliances) - 1 && parseAppliances("x\n") == (1u << HomeAppliances) - 1, "none named: all of them");
     Editor e;e.page = Page::Appliances;e.appliancesShown = parseAppliances("granola\narsonist\nlifeblood\nharvester\n");e.applianceItem = 0;
     e.action(Action::Right);check(e.applianceItem == 4, "TRACKER not installed: RIGHT from the first shown lands on the second (HARVESTER)");

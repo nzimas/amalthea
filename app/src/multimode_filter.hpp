@@ -5,6 +5,7 @@
 #include <cmath>
 namespace amalthea {
 class MultimodeFilter {
+public:
  // Matched 15-tap half-band filters suppress interpolation images and
  // nonlinear aliases. Their combined latency is seven base-rate samples.
  struct Halfband {
@@ -15,6 +16,11 @@ class MultimodeFilter {
    for(int i=0;i<8;i++)y+=history[(at+16-2*i)&15]*c[i];at=(at+1)&15;return y;
   }
  };
+ // The modes' output weights (LP, BP, HP, NOTCH, ALL PASS, PEAK) for k = 1/Q: input, band (v1) and low (v2).
+ static void outputWeights(const double*w,double k,double&input,double&band,double&low){
+  input=w[2]+w[3]+w[4]-w[5];band=k*(w[1]-w[2]-w[3]-2*w[4]+w[5]);low=w[0]-w[2]+2*w[5];
+ }
+private:
  struct Channel {double ic1=0,ic2=0;Halfband up,down;std::array<double,8> dry{};int dryAt=0;};
  std::array<Channel,2> state{};
  std::array<double,6> weights{{1,0,0,0,0,0}};
@@ -35,9 +41,7 @@ public:
   g+=(targetG-g)*smooth;k+=(targetK-k)*smooth;gain+=(targetGain-gain)*smooth;level+=(targetLevel-level)*smooth;
   for(int i=0;i<6;i++)weights[i]+=((i==mode?1.:0.)-weights[i])*smooth;
   const double a1=1/(1+g*(g+k));
-  const double inputWeight=weights[2]+weights[3]+weights[4]-weights[5];
-  const double bandWeight=k*(weights[1]-weights[2]-weights[3]-2*weights[4]+weights[5]);
-  const double lowWeight=weights[0]-weights[2]+2*weights[5];
+  double inputWeight,bandWeight,lowWeight;outputWeights(weights.data(),k,inputWeight,bandWeight,lowWeight);
   const double driveScale=gain>1.00001?1/std::tanh(gain):1;
   float *out[]={&left,&right};
   for(int c=0;c<2;c++){

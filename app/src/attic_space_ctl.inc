@@ -1,0 +1,18 @@
+// SPACE's values and SpaceFields' controls (CTRL Cnn): {id, n, steps}; steps 0: the value as the plug-in holds it
+// (0..1), else a button of steps + 1 states, held as its step. (Shared by attic_space_dsp.cpp and tools/space_check.cpp.)
+  {"input", 1, 0}, {"output", 3, 0}, {"drywet", 4, 0}, {"hpf", 6, 0}, {"saturation", 7, 0}, {"rec_length", 8, 0},
+  {"rec_mode", 9, 5}, {"rec_threshold", 12, 0}, {"rec_cross", 13, 0}, {"rec_transition", 14, 0}, {"steps", 15, 0},
+  {"step_fade", 16, 0}, {"agc", 17, 3}, {"attenuate", 18, 0}, {"level1", 19, 0}, {"pan1", 20, 0}, {"pitch1_", 21, 0},
+  {"pulse1", 22, 0}, {"freq1", 23, 0}, {"res1", 24, 0}, {"filter1", 25, 3}, {"feedback1", 26, 0}, {"rate1", 27, 0},
+  {"dim1", 28, 4}, {"level2", 29, 0}, {"pan2", 30, 0}, {"pitch2_", 31, 0}, {"pulse2", 32, 0}, {"freq2", 33, 0},
+  {"res2", 34, 0}, {"filter2", 35, 3}, {"feedback2", 36, 0}, {"rate2", 37, 0}, {"dim2", 38, 4}, {"level3", 39, 0},
+  {"pan3", 40, 0}, {"pitch3_", 41, 0}, {"pulse3", 42, 0}, {"freq3", 43, 0}, {"res3", 44, 0}, {"filter3", 45, 3},
+  {"feedback3", 46, 0}, {"rate3", 47, 0}, {"dim3", 48, 4}, {"reverb_mix_", 49, 0}, {"predelay", 50, 0},
+  {"reverb_length", 51, 0}, {"reverb_fade", 52, 0}, {"reverb_pitch", 53, 0}, {"reverb_early", 54, 0},
+  {"mod_depth", 55, 0}, {"mod_rate", 56, 0}, {"reverse", 57, 1}, {"reverb_eq", 58, 4}, {"l00_mode", 59, 9},
+  {"l00_depth", 60, 0}, {"l00_rand", 61, 0}, {"l00_rate", 62, 0}, {"l00_rate10", 63, 0}, {"l01_mode", 64, 9},
+  {"l01_depth", 65, 0}, {"l01_rand", 66, 0}, {"l01_rate", 67, 0}, {"l01_rate10", 68, 0}, {"l10_mode", 69, 9},
+  {"l10_depth", 70, 0}, {"l10_rand", 71, 0}, {"l10_rate", 72, 0}, {"l10_rate10", 73, 0}, {"l11_mode", 74, 9},
+  {"l11_depth", 75, 0}, {"l11_rand", 76, 0}, {"l11_rate", 77, 0}, {"l11_rate10", 78, 0}, {"l20_mode", 79, 9},
+  {"l20_depth", 80, 0}, {"l20_rand", 81, 0}, {"l20_rate", 82, 0}, {"l20_rate10", 83, 0}, {"l21_mode", 84, 9},
+  {"l21_depth", 85, 0}, {"l21_rand", 86, 0}, {"l21_rate", 87, 0}, {"l21_rate10", 88, 0},

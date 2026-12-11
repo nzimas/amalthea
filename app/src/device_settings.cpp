@@ -29,10 +29,11 @@ bool ensureFolder(const std::string&dir){
 }
 static bool idleValid(const DeviceSettings&s){return s.screenMinutes>=ScreenOffMin&&s.screenMinutes<=ScreenOffMax&&s.powerMinutes>=PowerOffMin&&s.powerMinutes<=PowerOffMax&&s.powerMinutes>=s.screenMinutes;}
 bool saveDeviceSettings(const DeviceSettings&s,const std::string&path,std::string&error){
- if(s.brightness>100||(s.disabledInserts&~mask()).any()||!idleValid(s)){error="INVALID DEVICE SETTINGS";return false;}
- std::array<uint8_t,28>b{{'A','M','D','V',4,s.brightness}};for(int n=0;n<128;n++)if(s.disabledInserts[n])b[6+n/8]|=uint8_t(1<<(n%8));
- b[22]=s.screenMinutes;b[23]=s.powerMinutes;
- auto crc=checksum(b.data(),24);for(int n=0;n<4;n++)b[24+n]=(crc>>(8*n))&255;
+ if(s.brightness>100||(s.disabledInserts&~mask()).any()||!idleValid(s)||!s.outboxSpeakers){error="INVALID DEVICE SETTINGS";return false;}
+ // version 5: version 4 and one byte, the OUTBOX 8 speakers
+ std::array<uint8_t,29>b{{'A','M','D','V',5,s.brightness}};for(int n=0;n<128;n++)if(s.disabledInserts[n])b[6+n/8]|=uint8_t(1<<(n%8));
+ b[22]=s.screenMinutes;b[23]=s.powerMinutes;b[24]=s.outboxSpeakers;
+ auto crc=checksum(b.data(),25);for(int n=0;n<4;n++)b[25+n]=(crc>>(8*n))&255;
  auto dir=std::filesystem::path(path).parent_path();if(!ensureFolder(dir.string())){error="CANNOT CREATE DEVICE SETTINGS";return false;}
  auto tmp=path+".tmp";FILE*f=fopen(tmp.c_str(),"wb");if(!f){error="CANNOT OPEN DEVICE SETTINGS";return false;}
  bool ok=fwrite(b.data(),1,b.size(),f)==b.size()&&fflush(f)==0&&fsync(fileno(f))==0;if(fclose(f))ok=false;if(ok)ok=rename(tmp.c_str(),path.c_str())==0;
@@ -41,13 +42,14 @@ bool saveDeviceSettings(const DeviceSettings&s,const std::string&path,std::strin
 }
 bool loadDeviceSettings(DeviceSettings&out,const std::string&path,std::string&error){
  FILE*f=fopen(path.c_str(),"rb");if(!f){error="CANNOT OPEN DEVICE SETTINGS";return false;}
- std::array<uint8_t,28>b{};size_t length=fread(b.data(),1,b.size(),f);bool ok=fgetc(f)==EOF;fclose(f);
- int bytes=b[4]==1?4:b[4]==2?8:16, payload=6+bytes+(b[4]>=4?2:0);
+ std::array<uint8_t,29>b{};size_t length=fread(b.data(),1,b.size(),f);bool ok=fgetc(f)==EOF;fclose(f);
+ int bytes=b[4]==1?4:b[4]==2?8:16, payload=6+bytes+(b[4]>=4?2:0)+(b[4]>=5?1:0);
  uint32_t stored=0;for(int n=0;n<4;n++)stored|=uint32_t(b[payload+n])<<(8*n);
  DeviceSettings s;s.brightness=b[5];for(int n=0;n<bytes*8;n++)if(b[6+n/8]>>(n%8)&1)s.disabledInserts.set(n);
  if(b[4]>=4){s.screenMinutes=b[22];s.powerMinutes=b[23];}
+ if(b[4]>=5)s.outboxSpeakers=b[24];
  std::bitset<128> retired;for(auto t:{FxType::Diode,FxType::Rat,FxType::Lowpass,FxType::Highpass})retired.set(int(t));
- if(!ok||length!=size_t(payload+4)||b[0]!='A'||b[1]!='M'||b[2]!='D'||b[3]!='V'||b[4]<1||b[4]>4||stored!=checksum(b.data(),payload)||s.brightness>100||!idleValid(s)||(s.disabledInserts&~(mask()|retired)).any()){error="INVALID DEVICE SETTINGS";return false;}
+ if(!ok||length!=size_t(payload+4)||b[0]!='A'||b[1]!='M'||b[2]!='D'||b[3]!='V'||b[4]<1||b[4]>5||!s.outboxSpeakers||stored!=checksum(b.data(),payload)||s.brightness>100||!idleValid(s)||(s.disabledInserts&~(mask()|retired)).any()){error="INVALID DEVICE SETTINGS";return false;}
  s.disabledInserts&=mask();
  out=s;return true;
 }

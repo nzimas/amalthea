@@ -12,6 +12,7 @@
 // held run are one step (its name popped up each time, the repeats close together), so a sweep is one change.
 #include "core.hpp"
 #include "arsonist.hpp"
+#include "attic.hpp"
 #include "drumatic.hpp"
 #include "fx_rack.hpp"
 #include "granola.hpp"
@@ -26,7 +27,7 @@
 
 namespace amalthea {
 
-enum UndoSubject : int { UsTracker, UsGranola, UsDrumatic, UsArsonist, UsParliament, UsLifeblood, UsFx, UsStudio, UsHarvest, UndoSubjects };
+enum UndoSubject : int { UsTracker, UsGranola, UsDrumatic, UsArsonist, UsParliament, UsLifeblood, UsFx, UsStudio, UsHarvest, UsAttic, UsAttic2, UsAttic3, UsAttic4, UndoSubjects };   // (UsAttic + k: PARLIAMENT's ATTIC k)
 constexpr size_t UndoLevels = 20;
 constexpr double UndoRunSeconds = .4;   // a direction held (its repeats) on one value is one step
 
@@ -58,9 +59,10 @@ struct UndoTarget {
   int appliance = -1;uint64_t scope = 0;
   bool tracker = false;
   GranolaState *granola = nullptr;DrumaticState *drumatic = nullptr;ArsonistState *arsonist = nullptr;ParliamentState *parliament = nullptr;
-  LifebloodSession *lifeblood = nullptr;FxRack *fx = nullptr;StudioState *studio = nullptr;HarvestState *harvest = nullptr;
+  LifebloodSession *lifeblood = nullptr;FxRack *fx = nullptr;StudioState *studio = nullptr;HarvestState *harvest = nullptr;std::array<AtticState *, 4> attics{};
   bool has(int s) const {
     switch (s) {
+      case UsAttic: case UsAttic2: case UsAttic3: case UsAttic4: return attics[size_t(s - UsAttic)];
       case UsTracker: return tracker;case UsGranola: return granola;case UsDrumatic: return drumatic;case UsArsonist: return arsonist;
       case UsParliament: return parliament;case UsLifeblood: return lifeblood;case UsFx: return fx;case UsStudio: return studio;
       default: return harvest;
@@ -68,6 +70,7 @@ struct UndoTarget {
   }
   const void *object(const Editor &e, int s) const {
     switch (s) {
+      case UsAttic: case UsAttic2: case UsAttic3: case UsAttic4: return attics[size_t(s - UsAttic)];
       case UsTracker: return &e.project;case UsGranola: return granola;case UsDrumatic: return drumatic;case UsArsonist: return arsonist;
       case UsParliament: return parliament;case UsLifeblood: return lifeblood;case UsFx: return fx;case UsStudio: return studio;
       default: return harvest;
@@ -81,7 +84,9 @@ UndoTarget target(Editor &e) {
   if (e.parliamentMode && e.parliament) {
     auto &p = *e.parliament;id(8, &p, p.born);
     t.parliament = &p;t.tracker = true;t.granola = p.granola.get();t.drumatic = p.drumatic.get();t.arsonist = p.arsonist.get();t.lifeblood = e.parliamentLifeblood.get();
-  } else if (e.arsonistMode && e.arsonist) { id(7, e.arsonist.get(), e.arsonist->born);t.arsonist = e.arsonist.get(); }
+    for (size_t k = 0; k < t.attics.size(); ++k) t.attics[k] = p.attic[k].get();
+  } else if (e.atticMode && e.attic) { id(9, e.attic.get(), e.attic->born);t.attics[0] = e.attic.get(); }
+  else if (e.arsonistMode && e.arsonist) { id(7, e.arsonist.get(), e.arsonist->born);t.arsonist = e.arsonist.get(); }
   else if (e.drumaticMode && e.drumatic) { id(6, e.drumatic.get(), e.drumatic->born);t.drumatic = e.drumatic.get();t.lifeblood = e.drumaticLifeblood.get(); }
   else if (e.granolaMode && e.granola) { id(5, e.granola.get(), e.granola->born);t.granola = e.granola.get();t.lifeblood = e.granolaLifeblood.get(); }
   else if (e.inHarvest() && e.harvest) { id(4, e.harvest.get(), 0);t.harvest = e.harvest.get(); }
@@ -119,6 +124,7 @@ uint64_t stampOf(const Editor &e, const UndoTarget &t, int s) {
     case UsGranola: return mix(mix(t.granola->revision, t.granola->snapshotEdits), t.granola->load);
     case UsDrumatic: return mix(t.drumatic->revision, t.drumatic->snapshotEdits);
     case UsArsonist: return t.arsonist->revision;
+    case UsAttic: case UsAttic2: case UsAttic3: case UsAttic4: return t.attics[size_t(s - UsAttic)]->revision;
     case UsParliament: return mix(t.parliament->revision, uint64_t(int64_t(t.parliament->cuedSnapshot)));
     case UsLifeblood: return lifebloodStamp(*t.lifeblood);
     case UsFx: { FxRack r = *t.fx;r.running = false;r.reset = 0;return fnvOf(r); }
@@ -132,6 +138,13 @@ std::shared_ptr<const void> take(const Editor &e, const UndoTarget &t, int s, co
     case UsGranola: return granolaUndoTake(*t.granola, previous);
     case UsDrumatic: return drumaticUndoTake(*t.drumatic, previous);
     case UsArsonist: return std::make_shared<ArsonistState>(*t.arsonist);
+    case UsAttic: case UsAttic2: case UsAttic3: case UsAttic4: {   // the machine (the cursors, the reports and the sessions' are the editor's and the main loop's)
+      const auto &a = *t.attics[size_t(s - UsAttic)];auto u = std::make_shared<AtticState>();
+      u->patch = a.patch;u->recipe = a.recipe;u->seed = a.seed;u->morph = a.morph;u->level = a.level;u->playing = a.playing;
+      u->snap = a.snap;u->activeSnap = a.activeSnap;u->pan = a.pan;u->delaySend = a.delaySend;u->reverbSend = a.reverbSend;
+      u->routing = a.routing;u->routeChannels = a.routeChannels;u->reverb = a.reverb;
+      return u;
+    }
     case UsParliament: return std::make_shared<ParliamentState>(*t.parliament);
     case UsLifeblood: {
       const auto &l = *t.lifeblood;auto u = std::make_shared<LifebloodUndo>();
@@ -163,6 +176,7 @@ uint64_t playMask(const Editor &e, const UndoTarget &t) {
   if (t.granola) for (int k = 0; k < GranolaTracks; ++k) h = mix(h, t.granola->track[size_t(k)].playing);
   if (t.drumatic) for (int k = 0; k < DrumaticRows; ++k) h = mix(h, t.drumatic->row[size_t(k)].playing);
   if (t.arsonist) h = mix(h, t.arsonist->playing);
+  for (auto *a : t.attics) if (a) h = mix(h, a->playing);
   if (t.parliament) for (auto &s : t.parliament->seat) h = mix(h, s.playing && s.kind != PkEmpty);
   (void)e;return h;
 }
@@ -189,6 +203,17 @@ void put(Editor &e, const UndoTarget &t, int s, const void *data, bool play) {
       a.riffSelected = std::clamp(u.riffSelected, 0, ArsonistRiffs - 1);
       a.songIconsOff();a.songAsk = a.songPasteAsk = a.songClearAsk = a.songDeleteAsk = 0;a.lineupOpen = false;
       if (play) { a.playing = u.playing;a.loopRiff = u.loopRiff; }
+      ++a.revision;
+      break;
+    }
+    case UsAttic: case UsAttic2: case UsAttic3: case UsAttic4: {
+      const auto &u = *static_cast<const AtticState *>(data);auto &a = *t.attics[size_t(s - UsAttic)];
+      a.patch = u.patch;a.recipe = u.recipe;a.seed = u.seed;a.morph = u.morph;a.level = u.level;a.snap = u.snap;a.activeSnap = u.activeSnap;a.pan = u.pan;a.delaySend = u.delaySend;a.reverbSend = u.reverbSend;a.picking = false;
+      a.routing = u.routing;a.routeChannels = u.routeChannels;a.reverb = u.reverb;
+      a.selected = std::clamp(a.selected, 0, std::max(0, int(a.patch.chain.size()) - 1));
+      a.modSelected = std::clamp(a.modSelected, 0, std::max(0, int(a.patch.mods.size()) - 1));
+      if (a.row > 0 && !atticUnitOn(a.patch.chain.empty() ? AtticProcessor{} : a.patch.chain[size_t(a.selected)], a.row - 1)) a.row = 0;
+      if (play) a.playing = u.playing;
       ++a.revision;
       break;
     }

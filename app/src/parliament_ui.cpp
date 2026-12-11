@@ -18,6 +18,7 @@ void kindMark(Canvas &c, int kind, int x, int y, int size) {
     case PkDrumatic: drawDrumaticMark(c, x, y, size, a);break;
     case PkGranola: drawGranolaMark(c, x, y, size, a);break;
     case PkArsonist: drawArsonistMark(c, x, y, size, a);break;
+    case PkAttic: drawAtticMark(c, x, y, size, a);break;
     default: break;
   }
 }
@@ -179,21 +180,27 @@ void drawParliamentUI(Canvas &c, const Editor &e) {
       }
       if (on) frame(x, y, cw, ch, 6, accent);
     }
-    // ENTER on an empty seat: the appliances, four big cards
+    // ENTER on an empty seat: the appliances as on the home screen, three across, two rows a page
     if (p.choosing) {
-      box(24, 150, 976, 520, 0x0e0b16);frame(24, 150, 976, 520, 6, accent);
-      for (int i = 0; i < 4; ++i) {
-        const int kind = PkTracker + i;
-        const float x = 44 + i * 240, y = 176, w = 224, h = 468;
+      box(24, 150, 976, 560, 0x0e0b16);frame(24, 150, 976, 560, 6, accent);
+      constexpr int Choices = ParliamentKinds - 1, PerPage = 6;
+      const int first = p.chooseItem / PerPage * PerPage;
+      for (int i = first; i < std::min(Choices, first + PerPage); ++i) {
+        const int kind = PkTracker + i, cell = i - first;
+        const float w = 296, h = 254, x = 48 + (cell % 3) * (w + 16), y = 174 + (cell / 3) * (h + 16);
         const bool on = i == p.chooseItem;
         bool full = true;
         for (int t = 0; t < parliamentCapacity(kind); ++t) if (p.seatOf(kind, t) < 0) full = false;
         box(x, y, w, h, on ? chosen : panel);
         box(x, y, w, 8, full ? line : parliamentKindAccent(kind));
-        kindMark(c, kind, X(x + w / 2 - 80), X(y + 60), X(160));
-        centre(x + 6, y + 290, w - 12, parliamentKindName(kind), 40, full ? dim : on ? bright : 0xc8c2d4);
-        centre(x + 6, y + 360, w - 12, std::to_string(p.count(kind)) + " / " + std::to_string(parliamentCapacity(kind)), 36, full ? 0xc8402a : dim);
+        kindMark(c, kind, X(x + w / 2 - 56), X(y + 24), X(112));
+        centre(x + 6, y + 150, w - 12, parliamentKindName(kind), 40, full ? dim : on ? bright : 0xc8c2d4);
+        centre(x + 6, y + 204, w - 12, std::to_string(p.count(kind)) + " / " + std::to_string(parliamentCapacity(kind)), 32, full ? 0xc8402a : dim);
         if (on) frame(x, y, w, h, 6, parliamentKindAccent(kind));
+      }
+      if (Choices > PerPage) {   // the pages: a dot each
+        const int pages = (Choices + PerPage - 1) / PerPage;
+        for (int k = 0; k < pages; ++k) box(512 - pages * 14 + k * 28, 692, 14, 8, k == first / PerPage ? bright : line);
       }
     }
     // SHIFT + ENTER: EMPTY the seat? KEEP / EMPTY

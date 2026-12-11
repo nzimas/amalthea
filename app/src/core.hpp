@@ -75,8 +75,11 @@ struct DeviceSettings {
   uint8_t screenMinutes=ScreenOffMin, powerMinutes=PowerOffMin;   // power off never comes before the screen goes dark
   // One bit per FxType (the native effects take the numbers past 63).
   std::bitset<128> disabledInserts{};
+  // OUTBOX 8: the outputs with speakers (bit 0: OUT 1; never none). ATTIC plays as many channels as there are, and
+  // routes to these only. The room's, not a session's: kept here.
+  uint8_t outboxSpeakers=0xff;
   bool insertEnabled(FxType type)const{return !disabledInserts[int(type)];}
-  bool operator==(const DeviceSettings&o)const{return brightness==o.brightness&&screenMinutes==o.screenMinutes&&powerMinutes==o.powerMinutes&&disabledInserts==o.disabledInserts;}
+  bool operator==(const DeviceSettings&o)const{return brightness==o.brightness&&screenMinutes==o.screenMinutes&&powerMinutes==o.powerMinutes&&disabledInserts==o.disabledInserts&&outboxSpeakers==o.outboxSpeakers;}
   bool operator!=(const DeviceSettings&o)const{return !(*this==o);}
 };
 // A folder for a file about to be written. On the Brick /data/amalthea is a symlink to
@@ -362,7 +365,8 @@ enum class Page { Pattern, Session, Master, Track, Randomizer, Sessions, Column,
   GranolaTrack, GranolaSettings, GranolaPicker, GranolaSnapshots, GranolaSessions, GranolaSessionSettings, GranolaLfo, GranolaMixer,
   DrumaticRow, DrumaticSettings, DrumaticSnapshots, DrumaticSessions, DrumaticSessionSettings, DrumaticLfo, DrumaticMixer,
   ArsonistBand, ArsonistTrack, ArsonistSettings, ArsonistSong, ArsonistSnapshots, ArsonistSessions, ArsonistSessionSettings, ArsonistMixer, ArsonistCredits, ArsonistLfo,
-  ParliamentChamber, ParliamentSnapshots, ParliamentSessions, ParliamentSettings, ParliamentMixer };
+  ParliamentChamber, ParliamentSnapshots, ParliamentSessions, ParliamentSettings, ParliamentMixer,
+  AtticChain, AtticMods, AtticSnapshots, AtticSessions, AtticSettings };
 struct Project {
   uint32_t seed = 0x414d414c;
   uint16_t bpm = 120, length = PatternRows;
@@ -456,9 +460,10 @@ struct GranolaState;
 struct DrumaticState;
 struct ArsonistState;
 struct ParliamentState;
-constexpr int HomeAppliances=9;   // the home screen's appliances, six to a page
+struct AtticState;
+constexpr int HomeAppliances=10;   // the home screen's appliances, six to a page
 // appliances.amalthea (build 158, written by the installer): the ids installed, one a line (tracker, fx-rack,
-// lifeblood, recorder, harvester, granola, drumatic, arsonist, parliament); the mask of HomeAppliances' bits, all when none is named.
+// lifeblood, recorder, harvester, granola, drumatic, arsonist, parliament, attic); the mask of HomeAppliances' bits, all when none is named.
 uint32_t parseAppliances(const std::string &text);
 struct Editor {
   Project project{};
@@ -555,8 +560,8 @@ struct Editor {
   bool studioPlaying=false;double studioPosition=0,studioLength=0;
   // The appliance a Shift + A records: 0 TRACKER, 1 FX RACK, 2 LIFEBLOOD, 3 USB DIRECT (in STUDIO); -1 none (home).
   // (The TRACKER's LIFEBLOOD pages are the tracker's.)
-  int recordSource()const{return page==Page::Appliances||inHarvest()?-1:parliamentMode?7:arsonistMode?6:drumaticMode?5:granolaMode?4:inStudio()?3:inFx()?1:inLifeblood()&&!trackerNetwork?2:0;}   // (StudioSource)
-  bool inAppliance()const{return inFx()||(inLifeblood()&&!trackerNetwork)||inStudio()||inHarvest()||granolaMode||drumaticMode||arsonistMode||parliamentMode;}
+  int recordSource()const{return page==Page::Appliances||inHarvest()?-1:atticMode?8:parliamentMode?7:arsonistMode?6:drumaticMode?5:granolaMode?4:inStudio()?3:inFx()?1:inLifeblood()&&!trackerNetwork?2:0;}   // (StudioSource)
+  bool inAppliance()const{return inFx()||(inLifeblood()&&!trackerNetwork)||inStudio()||inHarvest()||granolaMode||drumaticMode||arsonistMode||parliamentMode||atticMode;}
   // HARVESTER appliance (harvest_editor.cpp): the state survives leaving it, like STUDIO's; the
   // main loop owns the engine, the card and the player (docs/HARVESTER.md).
   std::shared_ptr<HarvestState> harvest;
@@ -586,6 +591,18 @@ struct Editor {
   bool inArsonist()const{return arsonistMode;}
   void arsonistAction(Action);
   void openArsonist();
+  // ATTIC appliance (attic_editor.cpp): a chain of processors and its modulators, after GRM's Atelier. Not kept:
+  // entered again, it starts blank (a patch drawn, nothing playing).
+  std::shared_ptr<AtticState> attic;
+  bool atticMode=false;
+  bool inAttic()const{return atticMode;}
+  void atticAction(Action);
+  void openAttic();
+  // The X gestures' draws (each hears its patch for a few seconds: up to a second on the Brick). Async (the app):
+  // drawn on a worker thread and applied by atticPoll() on the main loop; otherwise (tests, tools) at once.
+  bool atticAsyncDraws=false;
+  std::shared_ptr<struct AtticDrawJob> atticDrawing;
+  bool atticPoll();   // true: a draw landed
   // PARLIAMENT appliance (parliament_editor.cpp): eight SEATS, each a track of the TRACKER, DRUMATIC, GRANOLA or
   // ARSONIST, worked with that appliance's own pages. While a seat is open its appliance's mode is set too (the
   // TRACKER's is the editor's own pages) and the hosted states below are the appliances'; PARLIAMENT's controls
@@ -832,8 +849,8 @@ struct SessionButton {
   void press(uint64_t now) { if(!down) {down=true;fired=false;pressedAt=now;} }
   void press(uint64_t now,const Editor &e) {
     if(down)return;
-    bool pattern=e.page==Page::Patterns||e.page==Page::PatternSettings||e.page==Page::LifebloodSnapshots||e.page==Page::GranolaSnapshots||e.page==Page::DrumaticSnapshots||e.page==Page::ArsonistSnapshots||e.page==Page::ParliamentSnapshots;
-    bool session=e.page==Page::Sessions||e.page==Page::Session||e.page==Page::FxSessions||e.page==Page::FxSessionSettings||e.page==Page::LifebloodSessions||e.page==Page::StudioSessions||e.page==Page::GranolaSessions||e.page==Page::DrumaticSessions||e.page==Page::ArsonistSessions||e.page==Page::ParliamentSessions;
+    bool pattern=e.page==Page::Patterns||e.page==Page::PatternSettings||e.page==Page::LifebloodSnapshots||e.page==Page::GranolaSnapshots||e.page==Page::DrumaticSnapshots||e.page==Page::ArsonistSnapshots||e.page==Page::ParliamentSnapshots||e.page==Page::AtticSnapshots;
+    bool session=e.page==Page::Sessions||e.page==Page::Session||e.page==Page::FxSessions||e.page==Page::FxSessionSettings||e.page==Page::LifebloodSessions||e.page==Page::StudioSessions||e.page==Page::GranolaSessions||e.page==Page::DrumaticSessions||e.page==Page::ArsonistSessions||e.page==Page::ParliamentSessions||e.page==Page::AtticSessions;
     tap=e.shift2?Action::Mixer:e.shift?Action::Session:pattern?Action::LoadPattern:session?Action::LoadSession:Action::Patterns;
     hold=e.shift2||e.shift?Action::Reserved:pattern?Action::SavePattern:session?Action::SaveSession:Action::Reserved;
     press(now);

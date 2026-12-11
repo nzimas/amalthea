@@ -44,10 +44,10 @@ bool hex64(const std::string &s){if(s.size()!=64)return false;for(char c:s)if(!s
 bool parseManifest(const std::string &j,UpdateInfo &u){
   UpdateInfo r;std::string build,size;
   if(!field(j,"build",build)||!field(j,"date",r.date)||!field(j,"app",r.url)||!field(j,"sha256",r.sha256)||!field(j,"size",size))return false;
-  field(j,"root",r.root);
+  field(j,"root",r.root);field(j,"root_tg4040",r.rootPro);
   if(build.size()>6||size.size()>10)return false;
   r.build=std::atoi(build.c_str());r.size=std::strtoull(size.c_str(),nullptr,10);
-  if(r.build<=0||r.size==0||r.size>64u*1024*1024||!hex64(r.sha256)||(!r.root.empty()&&!hex64(r.root)))return false;
+  if(r.build<=0||r.size==0||r.size>64u*1024*1024||!hex64(r.sha256)||(!r.root.empty()&&!hex64(r.root))||(!r.rootPro.empty()&&!hex64(r.rootPro)))return false;
   if(r.url.rfind("https://",0)!=0||r.date.size()!=10||r.date[4]!='-'||r.date[7]!='-')return false;
   u=r;return true;
 }
@@ -221,7 +221,7 @@ struct Https {
 }
 
 struct Updater::Impl {
-  std::string app,root,base;int build;
+  std::string app,root,base;int build;bool pro=false;
   mutable std::mutex mutex;UpdateStatus shown;
   std::thread worker;bool busy=false;std::vector<uint32_t> dns;
   Impl(std::string a,int b,std::string r,std::string m):app(std::move(a)),root(std::move(r)),base(std::move(m)),build(b){}
@@ -245,7 +245,9 @@ struct Updater::Impl {
     {std::lock_guard<std::mutex> l(mutex);shown.info=info;}
     if(info.build<=build){set(UpdateStatus::State::UpToDate);return;}
     // A build on another root image needs the installer (it rewrites the system).
-    if(!info.root.empty()&&!root.empty()&&info.root!=root){set(UpdateStatus::State::NeedsInstaller);return;}
+    // (the Brick Pro has a root image of its own: the manifest's root_tg4040)
+    const std::string &want=pro?info.rootPro:info.root;
+    if(!want.empty()&&!root.empty()&&want!=root){set(UpdateStatus::State::NeedsInstaller);return;}
     set(UpdateStatus::State::Available);
   }
   void install(std::vector<uint32_t> dns){
@@ -274,7 +276,7 @@ struct Updater::Impl {
 };
 // DEVICE SETTINGS: "BUILD 77   1 DEC 2026".
 std::string amaltheaBuildText(){return "BUILD "+std::to_string(AMALTHEA_BUILD)+"   "+update::formatDate(AMALTHEA_BUILD_DATE);}
-Updater::Updater(std::string app,int build,std::string root,std::string base):impl(std::make_unique<Impl>(std::move(app),build,std::move(root),std::move(base))){}
+Updater::Updater(std::string app,int build,std::string root,std::string base,bool pro):impl(std::make_unique<Impl>(std::move(app),build,std::move(root),std::move(base))){impl->pro=pro;}
 // A check or download still running when the appliance ends keeps its state alive until it finishes.
 Updater::~Updater(){if(impl->running()){impl->worker.detach();impl.release();}}
 namespace {

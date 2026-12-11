@@ -1,6 +1,6 @@
 // PARLIAMENT's controls (docs/PARLIAMENT.md).
 //   CHAMBER      the eight seats (two rows of four): the cross (or F1 / F2) chooses one. ENTER: an empty seat offers the
-//                appliances (TRACKER, DRUMATIC, GRANOLA, ARSONIST: LEFT / RIGHT, ENTER takes one, a new track drawn in
+//                appliances (TRACKER, DRUMATIC, GRANOLA, ARSONIST, ATTIC: LEFT / RIGHT, ENTER takes one, a new track drawn in
 //                it); a seat holding one opens its track, worked with its own appliance's pages and gestures.
 //                B: the seat's own settings page. PLAY starts and stops the seat (it joins on the next bar); SHIFT + PLAY
 //                every seat. X held: the seat's track drawn anew; SHIFT + A held a new sequence (the sound kept); SHIFT +
@@ -18,6 +18,7 @@
 #include "parliament.hpp"
 #include "arsonist.hpp"
 #include "arsonist_gen.hpp"
+#include "attic.hpp"
 #include "drumatic.hpp"
 #include "lifeblood.hpp"
 #include <chrono>
@@ -27,8 +28,8 @@ namespace amalthea {
 namespace {
 bool parliamentPage(Page p) { return p == Page::ParliamentChamber || p == Page::ParliamentSnapshots || p == Page::ParliamentSessions || p == Page::ParliamentSettings || p == Page::ParliamentMixer; }
 // The page a seat opens on (its appliance's main page), and its settings page.
-Page basePage(int kind) { return kind == PkTracker ? Page::Pattern : kind == PkDrumatic ? Page::DrumaticRow : kind == PkGranola ? Page::GranolaTrack : Page::ArsonistTrack; }
-Page settingsPage(int kind) { return kind == PkTracker ? Page::Track : kind == PkDrumatic ? Page::DrumaticSettings : kind == PkGranola ? Page::GranolaSettings : Page::ArsonistSettings; }
+Page basePage(int kind) { return kind == PkTracker ? Page::Pattern : kind == PkDrumatic ? Page::DrumaticRow : kind == PkGranola ? Page::GranolaTrack : kind == PkAttic ? Page::AtticChain : Page::ArsonistTrack; }
+Page settingsPage(int kind) { return kind == PkTracker ? Page::Track : kind == PkDrumatic ? Page::DrumaticSettings : kind == PkGranola ? Page::GranolaSettings : kind == PkAttic ? Page::AtticSettings : Page::ArsonistSettings; }
 }
 
 int Editor::parliamentFocusKind() const {
@@ -58,6 +59,11 @@ void Editor::openParliament() {
     for (auto &t : p.arsonist->track) t.engine = AeOff;
     for (auto &rf : p.arsonist->riff) rf.lineup = 0;
     p.arsonist->mode = 1;p.arsonist->any = 2;p.arsonist->born = born;
+    for (int t = 0; t < AtticRackTracks; ++t) {   // the ATTICs: empty until seated (a seat draws its patch)
+      p.attic[size_t(t)] = std::make_shared<AtticState>();
+      p.attic[size_t(t)]->born = (uint64_t(1) << 41) + p.born * 8 + uint64_t(t);
+      p.attic[size_t(t)]->budget = atticSeatBudget;
+    }
     // the TRACKER's tracks start empty (the editor's project: each track's instrument already drawn)
     for (int t = 0; t < Tracks; ++t) { project.tracks[size_t(t)] = Track{};++project.trackReset[size_t(t)]; }
     patterns = {};activePattern = -1;undoStack.clear();redoStack.clear();
@@ -83,7 +89,7 @@ void Editor::openParliament() {
 void Editor::parliamentFocus(int k) {
   if (!parliament) return;
   auto &p = *parliament;
-  granolaMode = drumaticMode = arsonistMode = false;trackerNetwork = false;
+  granolaMode = drumaticMode = arsonistMode = atticMode = false;trackerNetwork = false;
   mixer = editing = recipeMenu = erasing = false;selectAnchor = -1;trackBanner = false;
   history.clear();
   if (k < 0 || k >= ParliamentSeats || p.seat[size_t(k)].kind == PkEmpty) { p.focus = -1;page = Page::ParliamentChamber;revision++;return; }
@@ -94,6 +100,7 @@ void Editor::parliamentFocus(int k) {
     case PkGranola: granolaMode = true;p.granola->selected = s.index;break;
     case PkDrumatic: drumaticMode = true;p.drumatic->selected = s.index;p.drumatic->plus = false;break;
     case PkArsonist: arsonistMode = true;p.arsonist->selected = s.index;break;
+    case PkAttic: atticMode = true;attic = p.attic[size_t(s.index)];attic->row = std::min(attic->row, 0);break;
     default: break;
   }
   page = basePage(s.kind);
@@ -268,9 +275,13 @@ bool Editor::parliamentAction(Action a) {
     revision++;
     return true;
   }
-  if (p.choosing) {   // the appliances: TRACKER, DRUMATIC, GRANOLA, ARSONIST
-    if (a == Action::Left || a == Action::Up) p.chooseItem = (p.chooseItem + 3) % 4;
-    else if (a == Action::Right || a == Action::Down) p.chooseItem = (p.chooseItem + 1) % 4;
+  if (p.choosing) {   // the appliances: TRACKER, DRUMATIC, GRANOLA, ARSONIST, ATTIC
+    constexpr int Choices = ParliamentKinds - 1;
+    // the grid: LEFT / RIGHT along (wrapping), UP / DOWN a row (three across; across pages of two rows)
+    if (a == Action::Left) p.chooseItem = (p.chooseItem + Choices - 1) % Choices;
+    else if (a == Action::Right) p.chooseItem = (p.chooseItem + 1) % Choices;
+    else if (a == Action::Up) { if (p.chooseItem >= 3) p.chooseItem -= 3; }
+    else if (a == Action::Down) { if (p.chooseItem + 3 < Choices) p.chooseItem += 3; else if (p.chooseItem / 3 < (Choices - 1) / 3) p.chooseItem = Choices - 1; }
     else if (a == Action::Cancel) p.choosing = false;
     else if (a == Action::Enter) {
       const int kind = PkTracker + p.chooseItem;
@@ -328,6 +339,7 @@ void Editor::parliamentAfterAction() {
   if (p.focus >= 0 && !inLifeblood()) {
     switch (parliamentFocusKind()) {
       case PkArsonist: if (page != Page::ArsonistTrack && page != Page::ArsonistSettings && page != Page::ArsonistLfo) page = Page::ArsonistTrack;break;
+      case PkAttic: if (page != Page::AtticChain && page != Page::AtticMods && page != Page::AtticSettings) page = Page::AtticChain;break;   // (its snapshots and sessions are PARLIAMENT's)
       case PkGranola: if (page == Page::GranolaSnapshots || page == Page::GranolaSessions || page == Page::GranolaSessionSettings || page == Page::GranolaMixer) page = Page::GranolaTrack;break;
       case PkDrumatic: if (page == Page::DrumaticSnapshots || page == Page::DrumaticSessions || page == Page::DrumaticSessionSettings || page == Page::DrumaticMixer) page = Page::DrumaticRow;
                        if (drumatic) drumatic->plus = false;break;

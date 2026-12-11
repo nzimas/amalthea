@@ -17,6 +17,9 @@ void drawAmaltheaMark(Canvas &,int x,int y,int size,uint32_t accent,int variant=
 std::string amaltheaMarkSVG(int variant,uint32_t accent,const std::string &title);
 // Battery: an outlined cell and its percentage; nothing when percent < 0.
 void drawBattery(Canvas &,int x,int y,int height,int percent,bool charging,uint32_t color);
+// The Brick Pro's DJ filter (docs/DJ-FILTER.md), over every screen while it is off neutral or locked: its
+// response as a small curve, and a padlock with the part's name when it is locked to one.
+void drawDjBadge(Canvas &,float value,bool locked,const std::string &part);
 void drawFxUI(Canvas &,const Editor &,const AudioStats &);
 void drawLifebloodUI(Canvas &,const Editor &,const AudioStats &);
 // LIFEBLOOD's mark: nodes joined by vessels, in a size x size square.
@@ -45,6 +48,9 @@ void drawParliamentUI(Canvas &,const Editor &);
 void drawParliamentMark(Canvas &,int x,int y,int size,uint32_t accent);
 void drawArsonistUI(Canvas &,const Editor &);
 void drawArsonistMark(Canvas &,int x,int y,int size,uint32_t accent);
+constexpr uint32_t AtticAccent=0xe07a9e;   // a dusty rose
+void drawAtticUI(Canvas &,const Editor &);
+void drawAtticMark(Canvas &,int x,int y,int size,uint32_t accent);
 // The recorder's state (ARMED / REC / TAIL) over every appliance page.
 void drawRecordBadge(Canvas &,const Editor &);
 uint32_t trackColor(int track);

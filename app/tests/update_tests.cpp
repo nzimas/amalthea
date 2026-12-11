@@ -30,7 +30,12 @@ int main(int argc,char**argv){
    UpdateInfo bad;
    check(!update::parseManifest("{\"build\":78}",bad),"incomplete manifest refused");
    auto http=Manifest;http.replace(http.find("https"),5,"http");check(!update::parseManifest(http,bad),"a plain-HTTP address refused");
-   auto shortHash=Manifest;shortHash.replace(shortHash.find("2d7116"),6,"");check(!update::parseManifest(shortHash,bad),"a malformed hash refused");}
+   auto shortHash=Manifest;shortHash.replace(shortHash.find("2d7116"),6,"");check(!update::parseManifest(shortHash,bad),"a malformed hash refused");
+   // the Brick Pro's root, its own field; absent in older manifests
+   check(u.rootPro.empty(),"no Brick Pro root in an older manifest");
+   auto pro=Manifest;pro.insert(pro.rfind('}'),",\"root_tg4040\":\"0da0c62d00000000000000000000000000000000000000000000000000000000\"");
+   UpdateInfo p;check(update::parseManifest(pro,p)&&p.rootPro.rfind("0da0c62d",0)==0&&p.root==u.root,"the Brick Pro's root parsed beside the Brick's");
+   auto badPro=pro;badPro.replace(badPro.find("0da0c62d"),8,"0DA0");check(!update::parseManifest(badPro,bad),"a malformed Brick Pro root refused");}
   check(update::sha256("x")=="2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881","SHA-256");
   check(update::formatDate("2026-12-01")=="1 DEC 2026"&&update::formatDate("2027-03-15")=="15 MAR 2027","release dates");
   // DNS: a query for github.com, and an answer with a CNAME then the A record.

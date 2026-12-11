@@ -173,6 +173,22 @@ void writeHol(std::ostream &o, const HolosPatch &p) {
   o << ' ' << HolosMacros;
   for (const auto &r : p.macro) o << ' ' << int(r.unit) << ' ' << int(r.param) << ' ' << r.lo << ' ' << r.hi;
 }
+// ATOMSMASH: its recipe, its MAKE options, GlitchScaper's 38 values (build 179)
+void writeAtom(std::ostream &o, const AtomPatch &p) {
+  o << ' ' << p.recipe;
+  for (auto v : p.option) o << ' ' << int(v);
+  for (auto v : p.v) o << ' ' << int(v);
+}
+bool readAtom(std::istream &l, AtomPatch &out) {
+  AtomPatch p;int r = -1;
+  if (!(l >> r)) return false;
+  p.recipe = int16_t(r >= 0 && r < atomFactoryCount() ? r : -1);   // (the factory channel: its family)
+  for (auto &v : p.option) { int x = 0; if (!(l >> x)) return false; v = uint8_t(std::clamp(x, 0, 2)); }
+  for (auto &v : p.v) { int x = 0; if (!(l >> x)) return false; v = uint8_t(std::clamp(x, 0, 127)); }
+  atomCheck(p);
+  out = p;
+  return true;
+}
 bool readHol(std::istream &l, HolosPatch &out) {
   HolosPatch p{};
   int layout = 0, recipe = 0, space = 0, units = 0;
@@ -208,7 +224,7 @@ void takeSnapshot(GranolaSnapshot &n, const GranolaState &g, const LifebloodSess
   n.play = true;
   for (auto &t : n.track) { t.steps.clear(); t.stepTicks = 0; t.peaks.clear(); t.seconds = 0; t.synthSerial = 0; }
   n.whole = true;
-  n.root = g.root; n.scale = g.scale; n.keySet = g.keySet; n.fx = g.fx; n.outbox = g.outbox; n.lifeblood = g.lifeblood;
+  n.root = g.root; n.scale = g.scale; n.keySet = g.keySet; n.tempo = g.tempo; n.fx = g.fx; n.outbox = g.outbox; n.lifeblood = g.lifeblood;
   n.network = network ? std::make_shared<const LifebloodState>(lifebloodState(*network)) : nullptr;
 }
 // play: a recalled snapshot starts and stops the tracks as they were (PERF's return leaves PLAY as the performer left it).
@@ -237,10 +253,12 @@ void applySnapshot(GranolaState &g, const GranolaSnapshot &n, LifebloodSession *
       if (s.holos && (!t.holos || std::memcmp(&s.hol, &t.hol, sizeof s.hol))) ++t.holTrim;
       if (!holosSameStructure(s.hol, t.hol)) ++t.holBuild;
       t.holos = s.holos; t.hol = s.hol; t.holSeed = s.holSeed;
+      t.atom = s.atom; t.atm = s.atm; t.atmSeed = s.atmSeed;   // ATOMSMASH (its voice reads the patch as it is)
       if (render) ++t.synthSerial;
       if (load) ++g.reload[size_t(k)];
     }
-    g.root = n.root; g.scale = n.scale; g.keySet = n.keySet; g.fx = n.fx; g.outbox = n.outbox; g.lifeblood = n.lifeblood;
+    g.root = n.root; g.scale = n.scale; g.keySet = n.keySet; g.fx = n.fx;
+    if (n.tempo > 0) g.tempo = n.tempo; g.outbox = n.outbox; g.lifeblood = n.lifeblood;
     if (network && n.network) lifebloodApply(*network, *n.network);
   }
 }
@@ -316,6 +334,7 @@ bool saveGranola(const GranolaState &g, const LifebloodSession &network, const s
     o.precision(7);
     o << Magic << '\n' << "key " << g.root << ' ' << g.scale << ' ' << int(g.keySet) << '\n' << "lifeblood " << int(g.lifeblood) << '\n';
     o << "outbox";for (auto d : g.outbox) o << ' ' << int(d);o << '\n';
+    o << "atomtempo " << g.tempo << '\n';   // ATOMSMASH's TEMPO (build 179; older builds pass the line over)
     o << "fx ";writeFx(o, g.fx);o << '\n';
     for (int t = 0; t < GranolaTracks; ++t) {
       o << "track " << t << ' ';writeSound(o, g.track[size_t(t)]);o << '\n';
@@ -327,6 +346,7 @@ bool saveGranola(const GranolaState &g, const LifebloodSession &network, const s
       if (tr.lilSeed) { o << "lilliput " << t << ' ' << int(tr.lilliput) << ' ' << tr.lilSeed;writeLil(o, tr.lil);o << '\n'; }   // LILLIPUT (kept while the track plays another SOURCE; build 121)   // a SYNTH track's MODE (older builds pass the line over)
       if (tr.wslSeed) { o << "weasel " << t << ' ' << int(tr.weasel) << ' ' << tr.wslSeed;writeWsl(o, tr.wsl);o << '\n'; }   // WEASEL (likewise; build 124)
       if (tr.holSeed) { o << "holos " << t << ' ' << int(tr.holos) << ' ' << tr.holSeed;writeHol(o, tr.hol);o << '\n'; }   // HOLOS (likewise; build 127)
+      if (tr.atmSeed) { o << "atomsmash " << t << ' ' << int(tr.atom) << ' ' << tr.atmSeed;writeAtom(o, tr.atm);o << '\n'; }   // ATOMSMASH (likewise; build 179)
       if (tr.octave) o << "octave " << t << ' ' << tr.octave << '\n';   // (older builds pass the line over)
       if (tr.minLoop != GranolaMinLoopDefault) o << "minloop " << t << ' ' << tr.minLoop << '\n';   // MANGLER's MIN LOOP (older builds pass the line over)
       if (tr.fadeIn || tr.fadeOut) o << "fade " << t << ' ' << tr.fadeIn << ' ' << tr.fadeOut << '\n';   // FADE IN / OUT (older builds pass the line over)
@@ -342,6 +362,7 @@ bool saveGranola(const GranolaState &g, const LifebloodSession &network, const s
       o << "snapkey " << k << ' ' << n.root << ' ' << n.scale << ' ' << int(n.keySet) << ' ' << int(n.lifeblood) << '\n';
       o << "snapfx " << k << ' ';writeFx(o, n.fx);o << '\n';
       o << "snapoutbox " << k;for (auto d : n.outbox) o << ' ' << int(d);o << '\n';
+      if (n.tempo > 0) o << "snaptempo " << k << ' ' << n.tempo << '\n';   // (build 179)
       for (int t = 0; t < GranolaTracks; ++t) {
         const auto &tr = n.track[size_t(t)];
         o << "snaptrack " << k << ' ' << t << ' ' << int(tr.synth) << ' ' << int(tr.mangler) << ' ' << tr.octave << ' ' << tr.minLoop << ' ' << int(tr.mute) << ' ' << int(tr.solo) << ' ' << tr.fadeIn << ' ' << tr.fadeOut << ' ' << int(tr.ballsy) << ' ' << int(tr.fugitive) << '\n';   // (the fades: build 112; BALLSY: 118; FUGITIVE: 125)
@@ -349,6 +370,7 @@ bool saveGranola(const GranolaState &g, const LifebloodSession &network, const s
         if (tr.lilSeed) { o << "snaplilliput " << k << ' ' << t << ' ' << int(tr.lilliput) << ' ' << tr.lilSeed;writeLil(o, tr.lil);o << '\n'; }
         if (tr.wslSeed) { o << "snapweasel " << k << ' ' << t << ' ' << int(tr.weasel) << ' ' << tr.wslSeed;writeWsl(o, tr.wsl);o << '\n'; }
         if (tr.holSeed) { o << "snapholos " << k << ' ' << t << ' ' << int(tr.holos) << ' ' << tr.holSeed;writeHol(o, tr.hol);o << '\n'; }
+        if (tr.atmSeed) { o << "snapatomsmash " << k << ' ' << t << ' ' << int(tr.atom) << ' ' << tr.atmSeed;writeAtom(o, tr.atm);o << '\n'; }
         o << "snapsample " << k << ' ' << t << ' ' << tr.path << '\n';
       }
       o << "snapplay " << k;for (const auto &tr : n.track) o << ' ' << int(tr.playing);o << '\n';   // (build 131)
@@ -378,7 +400,15 @@ bool loadGranola(GranolaState &g, LifebloodSession &network, const std::string &
     if (word == "key") { int set = 0; l >> r.root >> r.scale >> set; r.root = ((r.root % 12) + 12) % 12; r.scale = std::clamp(r.scale, 0, Scales - 1); r.keySet = set; }
     else if (word == "lifeblood") { int on = 0; l >> on; r.lifeblood = on; }
     else if (word == "outbox") { for (auto &d : r.outbox) { int v = 0; if (l >> v) d = uint8_t(std::clamp(v, 0, OutboxDestinations - 1)); } r.outbox[GoDelay] = r.outbox[GoReverb] = 0; }   // (the returns' own outputs: gone in build 112)
-    else if (word == "tempo") {}
+    else if (word == "tempo") {}   // (build 95's, for the SYNTH: each recipe has its own now)
+    else if (word == "atomtempo") { int v = 120; if (l >> v) r.tempo = std::clamp(v, GranolaTempoMin, GranolaTempoMax); }
+    else if (word == "atomsmash") {
+      int t = -1, on = 0; uint32_t seed = 0; l >> t >> on >> seed;
+      if (t < 0 || t >= GranolaTracks) { error = "DAMAGED SESSION"; return false; }
+      auto &tr = r.track[size_t(t)];
+      if (!readAtom(l, tr.atm)) { error = "DAMAGED SESSION"; return false; }
+      tr.atmSeed = seed; tr.atom = on && seed;
+    }
     else if (word == "mangler") { int m = GranolaMinLoopDefault; if (l >> m) for (auto &tk : r.track) tk.minLoop = std::clamp(m, 0, GranolaMinLoopSteps - 1); }   // builds 106-107: one for the session
     else if (word == "octave") { int t = -1, v = 0; l >> t >> v; if (t < 0 || t >= GranolaTracks) { error = "DAMAGED SESSION"; return false; } r.track[size_t(t)].octave = std::clamp(v, -GranolaOctaves, GranolaOctaves); }
     else if (word == "minloop") { int t = -1, m = GranolaMinLoopDefault; l >> t >> m; if (t < 0 || t >= GranolaTracks) { error = "DAMAGED SESSION"; return false; } r.track[size_t(t)].minLoop = std::clamp(m, 0, GranolaMinLoopSteps - 1); }
@@ -443,6 +473,10 @@ bool loadGranola(GranolaState &g, LifebloodSession &network, const std::string &
       else if (word == "snapweasel") { auto *tr = track(); int on = 0; uint32_t seed = 0; l >> on >> seed;
         if (!tr || !readWsl(l, tr->wsl)) { error = "DAMAGED SESSION"; return false; }
         tr->wslSeed = seed; tr->weasel = on && seed; }
+      else if (word == "snaptempo") { int v = 0; if (l >> v) n.tempo = std::clamp(v, GranolaTempoMin, GranolaTempoMax); }
+      else if (word == "snapatomsmash") { auto *tr = track(); int on = 0; uint32_t seed = 0; l >> on >> seed;
+        if (!tr || !readAtom(l, tr->atm)) { error = "DAMAGED SESSION"; return false; }
+        tr->atmSeed = seed; tr->atom = on && seed; }
       else if (word == "snapholos") { auto *tr = track(); int on = 0; uint32_t seed = 0; l >> on >> seed;
         if (!tr || !readHol(l, tr->hol)) { error = "DAMAGED SESSION"; return false; }
         tr->holSeed = seed; tr->holos = on && seed; }
@@ -453,14 +487,16 @@ bool loadGranola(GranolaState &g, LifebloodSession &network, const std::string &
   }
   if (!ended) { error = "DAMAGED SESSION"; return false; }
   for (auto &n : r.snapshots) for (auto &tr : n.track) {
+    tr.atom = tr.atom && !tr.lilliput && !tr.weasel && !tr.holos;
     tr.holos = tr.holos && !tr.lilliput && !tr.weasel;
     tr.weasel = tr.weasel && !tr.lilliput;
-    tr.synth = tr.synth && tr.syn.seed && !tr.lilliput && !tr.weasel && !tr.holos;
-    tr.name = tr.holos ? holosRecipeName(tr.hol.recipe) : tr.weasel ? wsl_family_name(tr.wsl.family) : tr.lilliput ? lil_family_name(tr.lil.family) : tr.synth ? granolaSynthRecipeName(tr.syn) : tr.path.empty() ? std::string() : sampleName(tr.path);
+    tr.synth = tr.synth && tr.syn.seed && !tr.lilliput && !tr.weasel && !tr.holos && !tr.atom;
+    tr.name = tr.atom ? granolaAtomName(tr) : tr.holos ? holosRecipeName(tr.hol.recipe) : tr.weasel ? wsl_family_name(tr.wsl.family) : tr.lilliput ? lil_family_name(tr.lil.family) : tr.synth ? granolaSynthRecipeName(tr.syn) : tr.path.empty() ? std::string() : sampleName(tr.path);
   }
-  for (auto &tr : r.track) if (tr.lilliput) { tr.synth = false; tr.weasel = false; tr.name = lil_family_name(tr.lil.family); }
-  for (auto &tr : r.track) if (tr.weasel) { tr.synth = false; tr.holos = false; tr.name = wsl_family_name(tr.wsl.family); }
-  for (auto &tr : r.track) if (tr.holos) { tr.synth = false; tr.name = holosRecipeName(tr.hol.recipe); }
+  for (auto &tr : r.track) if (tr.lilliput) { tr.synth = false; tr.weasel = false; tr.atom = false; tr.name = lil_family_name(tr.lil.family); }
+  for (auto &tr : r.track) if (tr.weasel) { tr.synth = false; tr.holos = false; tr.atom = false; tr.name = wsl_family_name(tr.wsl.family); }
+  for (auto &tr : r.track) if (tr.holos) { tr.synth = false; tr.atom = false; tr.name = holosRecipeName(tr.hol.recipe); }
+  for (auto &tr : r.track) if (tr.atom) { tr.synth = false; tr.name = granolaAtomName(tr); }
   LifebloodSession net;
   if (std::filesystem::exists(granolaNetworkPath(root, slot)) && !loadLifeblood(net, granolaNetworkPath(root, slot), error)) return false;
   // What the session holds replaces the work; the screens' places and the shelves stay.
@@ -471,7 +507,7 @@ bool loadGranola(GranolaState &g, LifebloodSession &network, const std::string &
   for (int k = 0; k < GranolaTracks; ++k) g.track[size_t(k)].playing = playing[size_t(k)];   // loading never starts or stops a track
   for (int k = 0; k < GranolaTracks; ++k) { g.track[size_t(k)].lilTrim = trim[size_t(k)] + 1; g.track[size_t(k)].wslTrim = wtrim[size_t(k)] + 1; g.track[size_t(k)].holTrim = htrim[size_t(k)] + 1; g.track[size_t(k)].holBuild = hbuild[size_t(k)] + 1; }   // (a LILLIPUT or WEASEL loaded is played into anew)
   for (auto &t : g.track) { t.peaks.clear(); t.seconds = 0; }
-  g.root = r.root; g.scale = r.scale; g.keySet = r.keySet; g.lifeblood = r.lifeblood; g.fx = r.fx; g.outbox = r.outbox;
+  g.root = r.root; g.scale = r.scale; g.keySet = r.keySet; g.tempo = r.tempo; g.lifeblood = r.lifeblood; g.fx = r.fx; g.outbox = r.outbox;
   g.snapshots = r.snapshots; g.stored = r.stored; g.activeSnapshot = -1;
   network = net;
   return true;

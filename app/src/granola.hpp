@@ -11,6 +11,7 @@
 #include "lilliput.h"
 #include "weasel.h"
 #include "holos.hpp"
+#include "atomsmash.hpp"
 namespace amalthea {
 
 constexpr int GranolaTracks = 6;
@@ -57,9 +58,10 @@ float granolaFugitiveGate(float v);             // a note's share of its step: .
 // The subject's notes as degrees of the key above its root, in the order they are played (their count returned).
 int granolaFugitiveSubject(int chord, int pattern, int root, int span, int scaleSize, int8_t *out);
 uint32_t granolaFugitiveColour(int head);
-// A track's play mode: the cloud, MANGLER (a SAMPLE track's), BALLSY or FUGITIVE (a SYNTH track's), LILLIPUT or WEASEL (their own SOURCEs).
+// A track's play mode: the cloud, MANGLER (a SAMPLE track's), BALLSY or FUGITIVE (a SYNTH track's), LILLIPUT, WEASEL, HOLOS or
+// ATOMSMASH (their own SOURCEs).
 // (A bool `mangler` passed where a mode is asked for reads as GRAINS or MANGLER.)
-enum GranolaPlay : int { PlayGrains, PlayMangler, PlayBallsy, PlayLilliput, PlayWeasel, PlayFugitive, PlayHolos };
+enum GranolaPlay : int { PlayGrains, PlayMangler, PlayBallsy, PlayLilliput, PlayWeasel, PlayFugitive, PlayHolos, PlayAtom };
 constexpr int BallsyMaxBalls = 8, BallsyWallShapes = 7, BallsyRanges = 4;   // WALLS: 3 .. 8 sides, then a circle
 constexpr int granolaBallsyBalls(float v) { return 1 + int(v * (BallsyMaxBalls - 1) + .5f); }
 constexpr int granolaBallsySides(float v) { return 3 + int(v * (BallsyWallShapes - 1) + .5f); }   // 9: the circle
@@ -179,7 +181,7 @@ constexpr int granolaDestOfParam(int p) {
   return -1;
 }
 constexpr int granolaParamOfDest(int d, int play) {
-  return d >= 0 && d <= GdTone && play != PlayLilliput && play != PlayWeasel && play != PlayHolos
+  return d >= 0 && d <= GdTone && play != PlayLilliput && play != PlayWeasel && play != PlayHolos && play != PlayAtom
        ? (play == PlayFugitive ? granolaFugitiveDest(d) : play == PlayBallsy ? BySpeed + d : play == PlayMangler ? MgPosition + d : d) : -1;
 }
 // Each cell: how far an LFO moves a destination, -100 .. 100 (% of half its travel, each way).
@@ -228,6 +230,29 @@ int granolaHolosRowUnits(const HolosPatch &, int row, int *list);   // the panel
 int granolaHolosRow(int panel);                                      // the row a panel sits in
 std::string granolaHolosValue(const HolosPatch &, int unit, int param);
 int granolaHolosDestOfParam(const HolosPatch &, int unit, int param);   // the MOD MATRIX destination that moves it (-1: none)
+
+// ---- the ATOMSMASH source (granola_atomsmash.cpp; the engine: atomsmash.hpp): our recreation of one channel of IMAL's
+// GlitchScaper. Its track page: four panels (SHIFT + LEFT / RIGHT): SEQUENCE, SOUND, GLITCH and MAKE; UP / DOWN a cell,
+// LEFT / RIGHT change it; on an envelope's cell LEFT / RIGHT move its change point and ENTER steps its shape. X held:
+// a MAKE as the panel's (SEQUENCE: a sequence; SOUND and GLITCH: a tone; MAKE: both), GUIDED by the MAKE options;
+// SHIFT + X held: both made RANDOM (a whole new patch); FUNC + X held: both made MINIMAL. RECIPE (TRACK SETTINGS): a
+// factory preset's channel; TAPE: the sample LOOP and STREAM read. Every ATOMSMASH track runs on one clock at the
+// session's TEMPO (PARLIAMENT's, in PARLIAMENT). On an ATOMSMASH track the MOD MATRIX's first nine are its macros.
+enum GranolaAtomPanel : int { ApnSequence, ApnSound, ApnGlitch, ApnMake, GranolaAtomPanels };
+constexpr int GranolaAtomEnv = 100, GranolaAtomOption = 200;   // a cell: an AtomValue, GranolaAtomEnv + envelope, GranolaAtomOption + option
+constexpr int GranolaAtomShown = -8;    // the value popup's: the panel's cell
+constexpr int GranolaAtomDests = AtomMacros;
+const char *granolaAtomPanelName(int panel);
+int granolaAtomCells(int panel, int *list);   // the panel's cells, in order (at most ten: two rows of five)
+const char *granolaAtomCellName(int cell);
+std::string granolaAtomCellText(const AtomPatch &, int cell);
+float granolaAtomCellBar(const AtomPatch &, int cell);   // 0 .. 1
+void granolaAtomStep(AtomPatch &, int cell, int dir);    // LEFT / RIGHT (an envelope: its change point)
+bool granolaAtomShape(AtomPatch &, int cell, int dir);   // ENTER on an envelope's cell: its next shape (false: not an envelope)
+int granolaAtomDestOfCell(int cell);                     // the MOD MATRIX destination that moves it (-1: none)
+constexpr int GranolaTempoMin = 10, GranolaTempoMax = 300;   // (the TRACKER's reach)
+// What ATOMSMASH plays at: PARLIAMENT's tempo when it hosts GRANOLA, else the session's TEMPO.
+int granolaAtomTempo(const struct GranolaState &);
 
 // ---- the SYNTH source (granola_line.cpp, granola_synth.cpp; the engine: granola_synth.h)
 // Its line: VASCULAR's melody controller. Ticks: 24 a beat, four beats a bar, one to four bars.
@@ -324,7 +349,7 @@ struct GranolaTrackState : GranolaSound {
   std::string path, name; // the sample (empty: none); name: the recipe's in SYNTH
   bool synth = false;     // SOURCE: the SYNTH (its line rendered by the hybrid, then granulated)
   bool mangler = false;   // MODE: the sample through MANGLER instead of the cloud (a SAMPLE track only)
-  bool mangling() const { return mangler && !synth && !lilliput && !weasel && !holos; }
+  bool mangling() const { return mangler && !synth && !lilliput && !weasel && !holos && !atom; }
   bool ballsy = false;    // MODE on a SYNTH track: BALLSY, the SYNTH played live by the balls instead of granulated
   bool bouncing() const { return ballsy && synth && !fugitive; }
   bool fugitive = false;  // MODE on a SYNTH track: FUGITIVE, the SYNTH played live by the fugue's heads (never with `ballsy`)
@@ -342,14 +367,17 @@ struct GranolaTrackState : GranolaSound {
   uint32_t holSeed = 0;   // the last whole draw's (0: never drawn)
   uint32_t holTrim = 0;   // changed when the patch is new: the audio finds its level again
   uint64_t holBuild = 0;  // changed when its structure changes: the main loop makes a new rack
-  int play() const { return holos ? PlayHolos : weasel ? PlayWeasel : lilliput ? PlayLilliput : fleeing() ? PlayFugitive : bouncing() ? PlayBallsy : mangling() ? PlayMangler : PlayGrains; }
+  bool atom = false;      // SOURCE: ATOMSMASH, our GlitchScaper channel (never with the others; LOOP and STREAM read `path`)
+  AtomPatch atm{};        // its patch (all zero until first made)
+  uint32_t atmSeed = 0;   // the last make's or recipe's (0: never made)
+  int play() const { return atom ? PlayAtom : holos ? PlayHolos : weasel ? PlayWeasel : lilliput ? PlayLilliput : fleeing() ? PlayFugitive : bouncing() ? PlayBallsy : mangling() ? PlayMangler : PlayGrains; }
   int octave = 0;   // OCTAVE, -3 .. 3
   int minLoop = GranolaMinLoopDefault;   // MANGLER's MIN LOOP (a step of granolaMinLoopSeconds)
   int fadeIn = 0, fadeOut = 0;   // FADE IN and FADE OUT (steps of granolaFadeSeconds)
   GranolaSynth syn;
   uint64_t synthSerial = 0;   // the SYNTH changed: render it again
   std::vector<GranolaNote> steps;int stepTicks = 0;   // the rendered line, for the screen
-  bool filled() const { return synth || lilliput || weasel || holos || !path.empty(); }
+  bool filled() const { return synth || lilliput || weasel || holos || atom || !path.empty(); }
   bool playing = false;   // PLAY starts and stops this track; SHIFT + PLAY every track
   bool mute = false, solo = false;   // the MIXER's
   double seconds = 0;
@@ -411,6 +439,7 @@ struct GranolaSnapshot {
   bool whole = false;
   bool play = true;   // the tracks' PLAY was taken (false: saved before build 131; recalling leaves PLAY alone)
   int root = 0, scale = 2;bool keySet = false;
+  int tempo = 0;   // ATOMSMASH's TEMPO (0: taken before build 179; recalling leaves it alone)
   GranolaFx fx;
   GranolaOutboxRoutes outbox = granolaOutboxDefault();
   bool lifeblood = false;
@@ -429,6 +458,7 @@ struct GranolaState {
   std::array<GranolaTrackState, GranolaTracks> track{};
   int root = 0, scale = 2;    // the session's key (scale numbers as the TRACKER's: 2 MINOR, 3 MAJOR)
   bool keySet = false;        // the key was chosen (by hand; samples are tuned to it with PITCH)
+  int tempo = 120;            // TEMPO (SESSION SETTINGS' KEY): what the ATOMSMASH tracks' sequences run at
   void playAll(bool on) { for (auto &t : track) t.playing = on; }
   bool anyPlaying() const { for (auto &t : track) if (t.playing) return true; return false; }
   bool anySolo() const { for (auto &t : track) if (t.solo) return true; return false; }
@@ -518,6 +548,9 @@ struct GranolaState {
   // HOLOS: the row shown and the panel chosen (per track), the knob (per track and unit); what the rack reports.
   std::array<uint8_t, GranolaTracks> holRow{}, holPanel{};std::array<std::array<uint8_t, HolosUnits>, GranolaTracks> holCell{};
   std::array<HolosView, GranolaTracks> hol{};
+  // ATOMSMASH: the panel shown and its cell (per track and panel); what each voice reports (its sequence, envelopes).
+  std::array<uint8_t, GranolaTracks> atomPanel{};std::array<std::array<uint8_t, GranolaAtomPanels>, GranolaTracks> atomCell{};
+  std::array<AtomView, GranolaTracks> atom{};
   std::array<std::array<float, GranolaLfos>, GranolaTracks> lfoNow{};   // each LFO's value now, -1 .. 1
   struct Grain { float at = 0, age = 0; };   // position 0 .. 1, age 0 (new) .. 1 (gone)
   std::array<std::array<Grain, 24>, GranolaTracks> grains{};
@@ -569,10 +602,20 @@ void granolaWslDrawPins(GranolaTrackState &, uint32_t seed);
 void granolaHolDraw(GranolaTrackState &, uint32_t seed, int recipe);
 void granolaHolDrawValues(GranolaTrackState &, int unit, uint32_t seed);
 void granolaHolSwap(GranolaTrackState &, int unit, uint32_t seed);
-// FUNC + X held (granola_vary.cpp): what the track plays varied inside its recipe -- HOLOS, WEASEL, LILLIPUT, the
+// ATOMSMASH's: a MAKE (what: 1 the sequence, 2 the tone, 3 both; mode: AtomMakeMode), its sequence never the same as
+// another ATOMSMASH track's of `g`; a factory channel (RECIPE). Each sets the track's DELAY and REVERB sends from the
+// echo and the space GlitchScaper would give it.
+void granolaAtomMake(GranolaTrackState &, const GranolaState &g, int what, int mode, uint32_t seed);
+void granolaAtomRecipe(GranolaTrackState &, int recipe);   // a recipe as it is (k: atomRecipes())
+// SHIFT + X, the SOURCE chosen, RECIPE: a whole patch from a recipe of `family` (-1: any), a little moved.
+void granolaAtomDraw(GranolaTrackState &, int family, uint32_t seed);
+// X held on a panel: its part from the family's recipes (1 the sequence, 2 the sound, 4 the glitch).
+void granolaAtomPart(GranolaTrackState &, int parts, uint32_t seed);
+std::string granolaAtomName(const GranolaTrackState &);
+// FUNC + X held (granola_vary.cpp): what the track plays varied inside its recipe -- ATOMSMASH, HOLOS, WEASEL, LILLIPUT, the
 // SYNTH (in any MODE), or a SAMPLE track's cloud or mangle. Returns how far it went (0 .. 1): on HOLOS always
 // sharp; elsewhere mostly a nudge, sometimes a turn, now and then nearly a new draw.
-float granolaVary(GranolaTrackState &, uint32_t seed);
+float granolaVary(GranolaTrackState &, uint32_t seed, int tempo = 120);   // (tempo: ATOMSMASH's, granolaAtomTempo)
 float granolaVariationAmount(uint32_t seed);
 void granolaRandomizeLfos(GranolaSound &, uint32_t &seed);   // the die: the four LFOs and the matrix
 // X held on the LFO page: its tab alone (the LFOs, keeping every routed LFO running; or the matrix, from the running LFOs).
