@@ -14,6 +14,17 @@ void drawFxUI(Canvas&c,const Editor&e,const AudioStats&audio){
  text(24,114,590,input,30,dim);
  bool clock=audio.usbClock.load();std::string clockText=clock?std::string(audio.usbRunning?"EXT ":"EXT STOP ")+std::to_string(int(audio.usbBpm.load()+.5f))+" BPM":std::string(r.running?"INT ":"INT STOP ")+std::to_string(r.tempo)+" BPM";
  text(630,114,370,clockText,30,clock?accent:dim);box(24,169,976,2,0x28313e);
+ if(e.page==Page::FxSnapshots){
+  static const FxBank none{};const auto&b=e.fxBank?*e.fxBank:none;
+  text(24,187,700,"SNAPSHOTS",38,accent);if(b.active>=0)text(880,187,120,std::to_string(b.active+1),38);
+  for(int i=0;i<FxSnapshots;i++){int x=24+(i%8)*122,y=246+(i/8)*63;bool selected=e.fxSnapshotSlot==i,active=b.active==i,filled=b.stored[size_t(i)];
+   box(x,y,112,57,active?0x73b5ff:selected?accent:0x293648);box(x+3,y+3,106,51,selected?0x45305e:filled?0x1a2432:0x0b1018);
+   text(x+12,y+2,90,std::to_string(i+1),26,filled?0xf0f4fa:dim);
+   if(active)box(x+91,y+10,10,10,0x73b5ff);
+   if(filled){const auto&rack=b.snapshots[size_t(i)];   // its twelve slots: lit with an effect in them
+    for(int k=0;k<FxSlots;k++)box(x+12+(k/2)*15,y+38+(k%2)*8,12,6,rack.slots[size_t(k)].effect.type==FxType::None?0x293648:rack.bypass[size_t(k/2)]?0x5a4a78:accent);}
+  }return;
+ }
  if(e.page==Page::FxSessions){
   text(24,187,976,"FX RACK SESSIONS",38,accent);
   for(int i=0;i<64;i++){int x=24+(i%8)*122,y=252+(i/8)*58;bool selected=e.fxSessionSlot==i,active=e.fxActiveSession==i;

@@ -34,6 +34,7 @@ void writeBody(std::ostream &o, const ArsonistState &s) {
       o << ' ' << int(t.granular);for (float v : t.grain) o << ' ' << v;   // (build 153: PLAY MODE and the GRAINS)
       o << ' ' << t.style;   // (build 154: ANY, the member's style)
       o << ' ' << t.clock;   // (build 155: CLOCK)
+      o << ' ' << int(t.out);   // (build 189: OUT)
       o << '\n';
       const RigPatch &r = t.rig;
       o << "rig " << k << ' ' << int(r.amp) << ' ' << int(r.tube) << ' ' << int(r.stack) << ' ' << int(r.cab) << ' ' << r.cabMix << ' ' << r.lowCut << ' ' << r.highCut << ' ' << r.level;
@@ -83,6 +84,7 @@ bool saveArsonist(const ArsonistState &s, const std::string &root, int slot, std
     if (!o) { error = "CANNOT WRITE SESSION"; return false; }
     o.precision(9);   // (every float comes back exactly)
     o << Magic << '\n';
+    o << speakerSettingsLine(s.speakers) << '\n';   // SPEAKERS (build 189; the session's, not a snapshot's)
     writeBody(o, s);
     for (int k = 0; k < ArsonistSnapshots; ++k) {   // the SNAPSHOTS, each the whole machine and its part
       if (!s.snap[size_t(k)]) continue;
@@ -124,6 +126,8 @@ bool parseBody(std::istream &in, ArsonistState &s, const std::string &endWord, s
       GranolaFx x = s.fx;
       for (int *v : {&x.delayTime, &x.delayFeedback, &x.delayTone, &x.delayLevel, &x.reverbDecay, &x.reverbPredelay, &x.reverbWidth, &x.reverbLow, &x.reverbHigh, &x.reverbLevel}) { l >> *v; *v = std::clamp(*v, 0, 100); }
       if (l) s.fx = x;
+    } else if (word == "speakers") {
+      std::string rest;std::getline(l, rest);speakerSettingsParse(rest, s.speakers);
     } else if (word == "key") {
       l >> s.keyRoot >> s.keyScale;
       s.keyRoot = ((s.keyRoot % 12) + 12) % 12;s.keyScale = std::clamp(s.keyScale, 0, Scales - 1);keyed = true;
@@ -150,6 +154,7 @@ bool parseBody(std::istream &in, ArsonistState &s, const std::string &endWord, s
       if (l >> gran) { t.granular = gran != 0; for (float &v : t.grain) { float x = v; if (l >> x) v = c01(x); } }
       int style = -1;if (l >> style) t.style = std::clamp(style, -1, ArsonistStyles - 1);
       int clock = ArsClockOne;if (l >> clock) t.clock = std::clamp(clock, 0, ArsClocks - 1);
+      int outV = 0;if (l >> outV) t.out = uint8_t(std::clamp(outV, 0, TrackOutValues - 1));
     } else if (word == "rig") {
       int k = -1;l >> k;
       if (k < 0 || k >= ArsonistTracks) continue;

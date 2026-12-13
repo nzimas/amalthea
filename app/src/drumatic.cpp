@@ -1,5 +1,6 @@
 // DRUMATIC's state: the rows' draws, ROW SETTINGS, SESSION SETTINGS, the SNAPSHOTS (drumatic.hpp).
 #include "drumatic.hpp"
+#include <utility>
 #include "core.hpp"
 #include "lifeblood.hpp"
 #include "walk.h"
@@ -18,12 +19,13 @@ std::string followText(const DrumaticRow &r) { return r.hol.unit[HuSeq].kind == 
 DrumaticRow::DrumaticRow() { reverb = 0; delay = 0; width = .6f; filter = GfOff; cutoff = .7f; resonance = .2f; }
 
 // ---------------------------------------------------------------- the draws
-const char *drumaticEngineName(int e) { return e == DeBdsm ? "BDSM" : e == DeGleetch ? "GLEETCH" : e == DeNeural ? "NEURAL" : e == DeByteme ? "BYTEME" : "HOLOS"; }
+const char *drumaticEngineName(int e) { return e == DeBdsm ? "BDSM" : e == DeGleetch ? "GLEETCH" : e == DeNeural ? "NEURAL" : e == DeByteme ? "BYTEME" : e == DeMekanos ? "MEKANOS" : "HOLOS"; }
 std::string drumaticRowName(const DrumaticRow &r) {
   if (r.engine == DeBdsm) return r.bd.seed ? bdsmRecipeName(r.bd.recipe) : "-";
   if (r.engine == DeGleetch) return r.gl.seed ? gleetchRecipeName(r.gl.recipe) : "-";
   if (r.engine == DeNeural) return r.ne.seed ? neuralRecipeName(r.ne.recipe) : "-";
   if (r.engine == DeByteme) return r.bt.seed ? byteRecipeName(r.bt.recipe) : "-";
+  if (r.engine == DeMekanos) return r.mk.seed ? mekanosRecipeName(r.mk.recipe) : "-";
   return r.name;
 }
 std::string drumaticMacroName(const DrumaticRow &r, int m) {
@@ -32,6 +34,7 @@ std::string drumaticMacroName(const DrumaticRow &r, int m) {
   case DeGleetch: return gleetchMacroName(m);
   case DeNeural: return neuralMacroName(m);
   case DeByteme: return byteMacroName(m);
+  case DeMekanos: return mekanosMacroName(m);
   default: return holosMacroName(r.hol, m);
   }
 }
@@ -41,6 +44,7 @@ int drumaticRowRole(const DrumaticRow &r) {
   case DeGleetch: return gleetchRecipeRole(r.gl.recipe);
   case DeNeural: return DrumKick;   // (a whole kit: its kick keeps the bar's first beat)
   case DeByteme: return byteRecipeRole(r.bt.recipe);
+  case DeMekanos: return mekanosRecipeRole(r.mk.recipe);
   default: return r.hol.unit[HuVoice].kind == HkKick ? int(DrumKick) : int(DrumPerc);
   }
 }
@@ -69,6 +73,11 @@ void drawBytemeRow(DrumaticState &g, int k, uint32_t seed, int recipe) {
   g.btPad[size_t(k)] = 0; g.btState[size_t(k)] = 0; g.btStep[size_t(k)] = 0;
   ++g.revision;
 }
+void drawMekanosRow(DrumaticState &g, int k, uint32_t seed, int recipe) {
+  mekanosDraw(g.row[size_t(k)].mk, seed ? seed : 1, recipe, k);
+  mekanosApplyFeel(g.row[size_t(k)].mk, g.row[size_t(k)].feel);
+  ++g.revision;
+}
 // the engine's recipe of a role, and whether a row has ever been drawn in it
 int recipeOfRole(int engine, int role, uint32_t s) {
   switch (engine) {
@@ -76,11 +85,12 @@ int recipeOfRole(int engine, int role, uint32_t s) {
   case DeGleetch: return gleetchRecipeOfRole(role, s);
   case DeNeural: return neuralRecipeOfRole(role, s);
   case DeByteme: return byteRecipeOfRole(role, s);
+  case DeMekanos: return mekanosRecipeOfRole(role, s);
   default: return holosDrumRecipeOfRole(role, s);
   }
 }
 bool drawnIn(const DrumaticRow &r, int engine) {
-  return engine == DeBdsm ? r.bd.seed != 0 : engine == DeGleetch ? r.gl.seed != 0 : engine == DeNeural ? r.ne.seed != 0 : engine == DeByteme ? r.bt.seed != 0 : r.seed != 0;
+  return engine == DeBdsm ? r.bd.seed != 0 : engine == DeGleetch ? r.gl.seed != 0 : engine == DeNeural ? r.ne.seed != 0 : engine == DeByteme ? r.bt.seed != 0 : engine == DeMekanos ? r.mk.seed != 0 : r.seed != 0;
 }
 }
 void drumaticDrawRow(DrumaticState &g, int k, uint32_t seed, int recipe) {
@@ -90,6 +100,7 @@ void drumaticDrawRow(DrumaticState &g, int k, uint32_t seed, int recipe) {
   if (engine == DeGleetch) { drawGleetchRow(g, k, seed, recipe); return; }
   if (engine == DeNeural) { drawNeuralRow(g, k, seed, recipe); return; }
   if (engine == DeByteme) { drawBytemeRow(g, k, seed, recipe); return; }
+  if (engine == DeMekanos) { drawMekanosRow(g, k, seed, recipe); return; }
   auto &r = g.row[size_t(k)];
   holosDrawDrum(r.hol, seed ? seed : 1, recipe, k);
   drumaticApplyFeel(r);
@@ -153,6 +164,11 @@ void drumaticSetRowEngine(DrumaticState &g, int k, int engine, uint32_t seed) {
   ++g.revision;
 }
 void drumaticSetEngine(DrumaticState &g, int engine, uint32_t seed) { for (int k = 0; k < DrumaticRows; ++k) drumaticSetRowEngine(g, k, engine, seed); }
+void drumaticMekanosTempo(DrumaticState &g, uint32_t seed) {   // MEKANOS is for fast music: a slower tempo drawn again, 140 .. 180
+  if (g.tempo >= DrumaticMekanosTempoMin) return;
+  const uint32_t t = seed * 0x2c1b3c6du + 0x297a2d39u;
+  g.tempo = DrumaticMekanosTempoMin + int((t >> 8) % uint32_t(DrumaticMekanosTempoDrawn - DrumaticMekanosTempoMin + 1));
+}
 void drumaticHolChanged(DrumaticRow &r, const HolosPatch &was) {
   if (!holosSameStructure(was, r.hol)) ++r.build;
   ++r.trim;
@@ -163,6 +179,7 @@ void drumaticApplyFeel(DrumaticRow &r) {   // every engine's patch the row holds
   if (r.gl.seed) gleetchApplyFeel(r.gl, r.feel);
   if (r.ne.seed) neuralApplyFeel(r.ne, r.feel);
   if (r.bt.seed) byteApplyFeel(r.bt, r.feel);
+  if (r.mk.seed) mekanosApplyFeel(r.mk, r.feel);
 }
 void drumaticSyncLfos(DrumaticRow &r) { for (int l = 0; l < GranolaLfos; ++l) r.lfoDiv[size_t(l)] = uint8_t(holosSyncOfHz(r.lfo[size_t(l)].rate)); }
 void drumaticDrawRhythm(DrumaticState &g, int k, uint32_t seed) {
@@ -171,6 +188,7 @@ void drumaticDrawRhythm(DrumaticState &g, int k, uint32_t seed) {
   if (r.engine == DeGleetch) { gleetchDrawRhythm(r.gl, seed, &r.feel); ++g.revision; return; }
   if (r.engine == DeNeural) { neuralDrawRhythm(r.ne, seed, &r.feel); ++g.revision; return; }
   if (r.engine == DeByteme) { byteDrawRhythm(r.bt, seed, &r.feel); ++g.revision; return; }
+  if (r.engine == DeMekanos) { mekanosDrawRhythm(r.mk, seed, &r.feel); ++g.revision; return; }
   const HolosPatch was = r.hol;
   holosDrawRhythm(r.hol, seed, k, &r.feel);
   drumaticFitRows(g, k, seed ^ 0x2f6b1u);
@@ -185,6 +203,7 @@ void drumaticVary(DrumaticState &g, int k, uint32_t seed) {
     if (r.engine == DeBdsm) bdsmVary(r.bd, s ? s : 1, amount);
     else if (r.engine == DeGleetch) gleetchVary(r.gl, s ? s : 1, amount);
     else if (r.engine == DeByteme) byteVary(r.bt, s ? s : 1, amount);
+    else if (r.engine == DeMekanos) mekanosVary(r.mk, s ? s : 1, amount);
     else neuralVary(r.ne, s ? s : 1, amount);
     drumaticApplyFeel(r);
     ++g.revision;
@@ -200,8 +219,9 @@ void drumaticVary(DrumaticState &g, int k, uint32_t seed) {
   named(r);
   ++g.revision;
 }
-uint32_t drumaticListensTo(const DrumaticRow &r) {   // (a HOLOS row's; the other engines' rows listen to none)
+uint32_t drumaticListensTo(const DrumaticRow &r) {   // (a HOLOS row's, a MEKANOS row's; the other engines' rows listen to none)
   uint32_t mask = 0;
+  if (r.engine == DeMekanos) return mekanosListensTo(r.mk, -1);   // (its CROSS lanes and its RULE; itself included, dropped by the callers)
   if (r.engine != DeHolos) return 0;
   const auto &seq = r.hol.unit[HuSeq];
   if (seq.kind == HkFollow) mask |= 1u << std::clamp(int(seq.v[0]), 0, DrumaticRows - 1);
@@ -210,24 +230,39 @@ uint32_t drumaticListensTo(const DrumaticRow &r) {   // (a HOLOS row's; the othe
 }
 
 // ---------------------------------------------------------------- ROW SETTINGS
-const char *drumaticRowTabName(int tab) { static const char *n[] = {"SOUND", "RHYTHM", "MIX"}; return n[std::clamp(tab, 0, DrumaticRowTabs - 1)]; }
-int drumaticRowTab(int s) { return s >= DsLevel ? 2 : s >= DsClock ? 1 : 0; }
-int drumaticRowTabFirst(int tab) { return tab == 2 ? DsLevel : tab == 1 ? DsClock : DsEngine; }
-int drumaticRowTabCount(int tab, int) { return tab == 2 ? DrumaticSettings - DsLevel : tab == 1 ? DsLevel - DsClock : DsClock; }
+const char *drumaticRowTabName(int tab) { static const char *n[] = {"SOUND", "RHYTHM", "MIX", "ENGINE"}; return n[std::clamp(tab, 0, DrumaticRowTabs - 1)]; }
+int drumaticRowTab(int s) { return s >= DsEngineTab ? DrtEngine : s >= DsLevel ? DrtMix : s >= DsClock ? DrtRhythm : DrtSound; }
+int drumaticRowTabFirst(int tab) { return tab == DrtEngine ? DsEngineTab : tab == DrtMix ? DsLevel : tab == DrtRhythm ? DsClock : DsEngine; }
+int drumaticRowTabCount(int tab, int) {
+  return tab == DrtEngine ? MekanosEngineFields : tab == DrtMix ? DrumaticSettings - DsLevel : tab == DrtRhythm ? DsLevel - DsClock : DsClock;
+}
+int drumaticRowTabsOf(int engine) { return engine == DeMekanos ? 4 : 3; }
+int drumaticRowTabShown(int engine, int place) {
+  static const int mk[4] = {DrtSound, DrtEngine, DrtRhythm, DrtMix}, plain[3] = {DrtSound, DrtRhythm, DrtMix};
+  return engine == DeMekanos ? mk[std::clamp(place, 0, 3)] : plain[std::clamp(place, 0, 2)];
+}
+int drumaticRowTabPlace(int engine, int tab) {
+  for (int i = 0; i < drumaticRowTabsOf(engine); ++i) if (drumaticRowTabShown(engine, i) == tab) return i;
+  return -1;
+}
 float drumaticClockRatio(int clock) { static const float r[DrumaticClocks] = {.125f, .25f, .5f, 1, 2, 4}; return r[std::clamp(clock, 0, DrumaticClocks - 1)]; }
 const char *drumaticSettingName(int s, int engine) {
+  if (s >= DsEngineTab) return mekanosEngineName(s - DsEngineTab);
   if (engine == DeBdsm) { if (s == DsClock) return "TEMPO"; if (s == DsLength) return "STEPS"; if (s == DsShift) return "SKIPS"; }
   if (engine == DeGleetch) { if (s == DsLength) return "STEPS"; if (s == DsShift) return "ROTATE"; }
   if (engine == DeNeural) { if (s == DsDirection) return "RESET"; if (s == DsLength) return "THRESHOLDS"; }
   if (engine == DeByteme) { if (s == DsLength) return "STEPS"; if (s == DsShift) return "ROTATE"; }
+  if (engine == DeMekanos) { if (s == DsLength) return "STEPS"; if (s == DsShift) return "ROTATE"; }
   static const char *n[] = {"ENGINE", "RECIPE", "TUNE", "FILTER", "CUTOFF", "RESONANCE", "CLOCK", "DIRECTION", "LENGTH", "SHIFT", "SWING",
-                            "DENSITY", "COMPLEXITY", "RATCHETS", "LEVEL", "PAN", "WIDTH", "DELAY", "REVERB"};
+                            "DENSITY", "COMPLEXITY", "RATCHETS", "LEVEL", "PAN", "WIDTH", "DELAY", "REVERB", "OUT"};
   static_assert(sizeof n / sizeof *n == DrumaticSettings, "every setting named");
   return s >= 0 && s < DrumaticSettings ? n[s] : "";
 }
 std::string drumaticSettingValue(const DrumaticRow &r, int s, int engine) {
   auto pct = [](float v) { return std::to_string(int(std::lround(v * 100))) + "%"; };
+  if (s >= DsEngineTab) return mekanosEngineText(r.mk, s - DsEngineTab);
   if (s == DsEngine) return drumaticEngineName(engine);
+  if (s == DsOut) return trackOutName(r.out);
   if (engine == DeNeural) switch (s) {
     case DsRecipe: return drumaticRowName(r);
     case DsDirection: return neuralResetName(r.ne.reset);
@@ -246,6 +281,13 @@ std::string drumaticSettingValue(const DrumaticRow &r, int s, int engine) {
     case DsClock: return bdsmParamText(r.bd, BpTempo);
     case DsLength: return bdsmParamText(r.bd, BpSteps);
     case DsShift: return bdsmParamText(r.bd, BpSkips);
+    default: break;
+  }
+  if (engine == DeMekanos) switch (s) {
+    case DsRecipe: return drumaticRowName(r);
+    case DsClock: return mekanosParamText(r.mk, MpClock);
+    case DsLength: return mekanosParamText(r.mk, MpSteps) + " STEPS";
+    case DsShift: return mekanosParamText(r.mk, MpRotate);
     default: break;
   }
   if (engine == DeGleetch) switch (s) {
@@ -278,6 +320,7 @@ std::string drumaticSettingValue(const DrumaticRow &r, int s, int engine) {
   return "";
 }
 float drumaticSettingBar(const DrumaticRow &r, int s, int engine) {
+  if (s >= DsEngineTab) return mekanosEngineBar(r.mk, s - DsEngineTab);
   if (s == DsEngine) return -1;
   if (engine == DeNeural) switch (s) {
     case DsDirection: return -1;
@@ -294,6 +337,12 @@ float drumaticSettingBar(const DrumaticRow &r, int s, int engine) {
     case DsClock: return -1;
     case DsLength: return bdsmBar(r.bd, BpSteps);
     case DsShift: return bdsmBar(r.bd, BpSkips);
+    default: break;
+  }
+  if (engine == DeMekanos) switch (s) {
+    case DsClock: return -1;
+    case DsLength: return mekanosBar(r.mk, MpSteps);
+    case DsShift: return mekanosLength(r.mk) > 1 ? float(r.mk.v[MpRotate] % mekanosLength(r.mk)) / float(mekanosLength(r.mk) - 1) : 0.f;
     default: break;
   }
   if (engine == DeGleetch) switch (s) {
@@ -324,6 +373,7 @@ bool drumaticSettingCentred(int s) { return s == DsTune || s == DsPan; }
 void drumaticSettingStep(DrumaticRow &r, int s, int d, bool coarse, int row, uint32_t seed, int engine) {
   auto nudge = [&](float &v, float lo, float hi) { v = std::clamp(std::round((v + d * (coarse ? .1f : .01f)) * 100) / 100, lo, hi); };
   if (s == DsEngine) return;   // (the caller: drumaticSetRowEngine)
+  if (s >= DsEngineTab) { if (engine == DeMekanos) mekanosEngineStep(r.mk, s - DsEngineTab, d, coarse); return; }
   if (engine == DeNeural) switch (s) {
     case DsRecipe: { const int n = neuralRecipes(), to = ((r.ne.seed ? r.ne.recipe : 0) + d + n) % n; neuralDraw(r.ne, seed ? seed : 1, to); drumaticApplyFeel(r); return; }
     case DsDirection: r.ne.reset = int16_t(std::clamp(r.ne.reset + d, 0, NeuralResets - 1)); return;
@@ -342,6 +392,13 @@ void drumaticSettingStep(DrumaticRow &r, int s, int d, bool coarse, int row, uin
     case DsClock: bdsmStep(r.bd, BpTempo, d); return;
     case DsLength: bdsmStep(r.bd, BpSteps, d); bdsmApplyFeel(r.bd, r.feel); return;   // (DENSITY: the same share)
     case DsShift: bdsmStep(r.bd, BpSkips, d, coarse); return;
+    default: break;
+  }
+  if (engine == DeMekanos) switch (s) {
+    case DsRecipe: { const int n = mekanosRecipes(), to = ((r.mk.seed ? r.mk.recipe : 0) + d + n) % n; mekanosDraw(r.mk, seed ? seed : 1, to, row); drumaticApplyFeel(r); return; }
+    case DsClock: mekanosStep(r.mk, MpClock, d); return;
+    case DsLength: mekanosStep(r.mk, MpSteps, d, coarse); mekanosApplyFeel(r.mk, r.feel); return;   // (DENSITY: the same share)
+    case DsShift: { const int len = mekanosLength(r.mk); mekanosSet(r.mk, MpRotate, ((r.mk.v[MpRotate] + d) % len + len) % len); return; }
     default: break;
   }
   if (engine == DeGleetch) switch (s) {
@@ -393,14 +450,16 @@ const char *drumaticDestName(int d) {
 namespace {
 int fxTab(int tab) { return tab == DtDelay ? GtDelay : tab == DtReverb ? GtReverb : GtCompressor; }
 }
-int drumaticSettingsFields(int tab) { return tab == DtTempo ? 4 : granolaSettingsFields(fxTab(tab)); }
-const char *drumaticSettingsTabName(int tab) { static const char *n[] = {"TEMPO", "DELAY", "REVERB", "COMP"}; return n[std::clamp(tab, 0, DrumaticSettingsTabs - 1)]; }
+int drumaticSettingsFields(int tab) { return tab == DtTempo ? 4 : tab == DtSpeakers ? 1 : granolaSettingsFields(fxTab(tab)); }
+const char *drumaticSettingsTabName(int tab) { static const char *n[] = {"TEMPO", "DELAY", "REVERB", "COMP", "SPEAKERS"}; return n[std::clamp(tab, 0, DrumaticSettingsTabs - 1)]; }
 const char *drumaticSettingsFieldName(int tab, int f) {
+  if (tab == DtSpeakers) return "";
   static const char *tempo[] = {"TEMPO", "SWING", "ROOT", "SCALE"};
   if (tab == DtTempo) return f >= 0 && f < 4 ? tempo[f] : "";
   return granolaSettingsFieldName(fxTab(tab), f);
 }
 std::string drumaticSettingsValue(const DrumaticState &g, int tab, int f) {
+  if (tab == DtSpeakers) return "";
   if (tab == DtTempo) {
     if (f == 0) return std::to_string(g.tempo) + " BPM";
     if (f == 1) return std::to_string(g.swing) + "%";
@@ -410,11 +469,13 @@ std::string drumaticSettingsValue(const DrumaticState &g, int tab, int f) {
   return granolaFxValue(g.fx, fxTab(tab), f);
 }
 float drumaticSettingsBar(const DrumaticState &g, int tab, int f) {
+  if (tab == DtSpeakers) return -1;
   if (tab == DtTempo) return f == 0 ? float(g.tempo - DrumaticTempoMin) / float(DrumaticTempoMax - DrumaticTempoMin) : f == 1 ? g.swing / 100.f : -1.f;
   return granolaFxBar(g.fx, fxTab(tab), f);
 }
 bool drumaticSettingsCentred(int tab, int f) { return tab == DtDelay && f == 2; }
 void drumaticSettingsStep(DrumaticState &g, int tab, int f, int d, bool coarse) {
+  if (tab == DtSpeakers) return;   // (the editor's: speakerStep)
   if (tab == DtTempo) {
     if (f == 0) g.tempo = std::clamp(g.tempo + d * (coarse ? 10 : 1), DrumaticTempoMin, DrumaticTempoMax);
     else if (f == 1) g.swing = std::clamp(g.swing + d * (coarse ? 10 : 2), 0, 100);
@@ -446,7 +507,7 @@ void drumaticStoreSnapshot(DrumaticState &g, int slot, const LifebloodSession *n
 }
 void drumaticRecallSnapshot(DrumaticState &g, int slot, LifebloodSession *network) {
   if (slot < 0 || slot >= DrumaticSnapshots || !g.stored[size_t(slot)]) return;
-  const auto &n = g.snapshots[size_t(slot)];
+  const auto &n = std::as_const(g.snapshots)[size_t(slot)];
   for (int k = 0; k < DrumaticRows; ++k) {
     auto &r = g.row[size_t(k)];const auto &s = n.row[size_t(k)];
     const bool playing = r.playing;const uint32_t trim = r.trim, trigger = r.bdTrigger;const uint64_t build = r.build;
@@ -471,18 +532,14 @@ struct DrumaticUndo {
   int rows = 1, tempo = 132, swing = 0, root = 0, scale = 2;
   GranolaFx fx;
   bool lifeblood = false, kit = false;
-  std::shared_ptr<const std::array<DrumaticSnapshot, DrumaticSnapshots>> bank;
-  std::array<bool, DrumaticSnapshots> stored{};
-  int activeSnapshot = -1;uint32_t edits = 0;
+  int activeSnapshot = -1;
 };
 } // namespace
-std::shared_ptr<const void> drumaticUndoTake(const DrumaticState &g, const std::shared_ptr<const void> &previous) {
+std::shared_ptr<const void> drumaticUndoTake(const DrumaticState &g, const std::shared_ptr<const void> &) {
   auto u = std::make_shared<DrumaticUndo>();
   u->row = g.row;u->rows = g.rows;u->tempo = g.tempo;u->swing = g.swing;u->root = g.root;u->scale = g.scale;u->fx = g.fx;
   u->lifeblood = g.lifeblood;u->kit = g.kit;
-  const auto *was = static_cast<const DrumaticUndo *>(previous.get());
-  u->bank = was && was->edits == g.snapshotEdits && was->stored == g.stored ? was->bank : std::make_shared<const std::array<DrumaticSnapshot, DrumaticSnapshots>>(g.snapshots);
-  u->stored = g.stored;u->activeSnapshot = g.activeSnapshot;u->edits = g.snapshotEdits;
+  u->activeSnapshot = g.activeSnapshot;
   return u;
 }
 void drumaticUndoPut(DrumaticState &g, const void *taken, bool play) {
@@ -499,7 +556,7 @@ void drumaticUndoPut(DrumaticState &g, const void *taken, bool play) {
   g.rows = std::clamp(u.rows, 1, DrumaticRows); g.plus = false;
   if (g.selected >= g.rows) g.selected = g.rows - 1;
   g.tempo = u.tempo; g.swing = u.swing; g.root = u.root; g.scale = u.scale; g.fx = u.fx; g.lifeblood = u.lifeblood; g.kit = u.kit;
-  g.snapshots = *u.bank;g.stored = u.stored;g.activeSnapshot = u.activeSnapshot;g.snapshotEdits = u.edits;
+  g.activeSnapshot = u.activeSnapshot;   // (the snapshots stored stay: never in the history)
   ++g.revision;
 }
 } // namespace amalthea

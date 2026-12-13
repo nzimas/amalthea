@@ -114,7 +114,7 @@
 <tr><td>F1 / F2</td><td>Previous / next node in flow order</td><td>Previous / next page of parameters</td></tr>
 <tr><td>Enter</td><td>Open the node</td><td>Nothing</td></tr>
 <tr><td>Play</td><td>Bypass: crossfade to the dry input and back</td><td>The same</td></tr>
-<tr><td>Bank / Shift + Bank</td><td>Snapshots (32) / sessions (64)</td><td>The same</td></tr>
+<tr><td>Bank / Shift + Bank</td><td>Snapshots (64) / sessions (64)</td><td>The same</td></tr>
 <tr><td>Shift + A</td><td>Arm / disarm the recorder</td><td>The same</td></tr>
 <tr><td>Home</td><td>The field</td><td>The field</td></tr>
 </table>
@@ -178,9 +178,9 @@
 <img src="assets/screens/lifeblood-comp.png" width="1024" height="768" alt="The COMP tab: compressor settings with the gain reduction shown live" loading="lazy">
 <img src="assets/screens/lifeblood-eq.png" width="1024" height="768" alt="The EQ tab: ten bands of ±12 dB with a profile" loading="lazy">
 <h2 id="snapshots-and-sessions">Snapshots and sessions</h2>
-<p><b>Bank</b> opens the 32 snapshots of the session; <b>Shift + Bank</b> opens the 64 sessions. In both, the cross selects a slot, a tap of Bank recalls or loads it, a hold of Bank stores or saves it, and Enter opens the session settings. A returns to the field.</p>
+<p><b>Bank</b> opens the 64 snapshots of the session, eight rows of eight; <b>Shift + Bank</b> opens the 64 sessions. In both, the cross selects a slot, a tap of Bank recalls or loads it, a hold of Bank stores or saves it, and Enter opens the session settings. A returns to the field.</p>
 <p>A snapshot is the whole network: its nodes, their parameters and its vessels. Recalling one crossfades to it as a new network does. A stored snapshot is written into the loaded session file at once. With no session loaded it stays in memory, and the screen says SAVE A SESSION TO KEEP IT.</p>
-<p>A session holds the network, its snapshots and the session settings. Nothing is written except when you save.</p>
+<p>A session holds the network, its snapshots and the session settings. Nothing is written except when you save. A session saved by build 192 or later does not open in an older build; an older session opens with its snapshots in the first 32 slots.</p>
 <img src="assets/screens/lifeblood-snapshots.png" width="1024" height="768" alt="LIFEBLOOD's snapshots: tap Bank to recall, hold to store" loading="lazy">
 <h2 id="effects">Effects</h2>
 <p>The nodes are the same effects as the TRACKER's FX columns and the FX RACK's slots (the full list is in the <a href="fx-rack.html">FX RACK</a> manual), except RANDOM. Effects switched off in the TRACKER's INSERT FX list are left out of the draws.</p>
@@ -189,7 +189,8 @@
 <h2 id="undo-and-redo">Undo and redo</h2>
 <p>LIFEBLOOD remembers its last twenty changes. Hold <b>Shift</b>, then also hold <b>FUNC</b>: F1 and F2 light green. <b>F1</b> undoes the last change and <b>F2</b> redoes it; keep both held to step further.</p>
 <ul>
-<li>A network grown, rewired or redrawn, a node's effect or value changed, a snapshot stored or recalled and a setting changed are steps. A direction held on one value is a single step.</li>
+<li>A network grown, rewired or redrawn, a node's effect or value changed, a snapshot recalled and a setting changed are steps. A direction held on one value is a single step.</li>
+<li>Storing a snapshot is not a step, so undo never takes a stored snapshot away.</li>
 <li>A popup names what came back, with UNDO or REDO large beneath it.</li>
 <li>Play (the bypass) is never a step.</li>
 <li>Loading a session begins a new history. Saving and loading are not steps.</li>
@@ -199,6 +200,7 @@
 <ul>
 <li>Once Y has been pressed, the tracks play through the network until you leave the host.</li>
 <li>The network's mix goes through the host's master effects and limiter, and tempo-synced effects follow the host's tempo.</li>
+<li>With tracks sent to other channels in the host's SPEAKERS tab (see the <a href="manual.html#speakers">manual</a>), GRANOLA splits the network's output into six lanes, and lane k plays where track k plays; the field then draws OUT as six ports named after those channels. In the other hosts LIFEBLOOD's mix plays on 1-2.</li>
 <li>Bank opens LIFEBLOOD's snapshots and FUNC + Bank the host's mixer. A plug-in has no sessions of its own: Shift + Bank opens its settings, and the network, its settings and its snapshots are saved with the host's session.</li>
 <li>Back or Home returns from LIFEBLOOD's inner pages to the field, and from the field to the host's main page.</li>
 </ul>
@@ -207,7 +209,7 @@
 <p>Hold <b>FUNC</b>, then also hold <b>Shift</b> (the other order is undo). A prompt asks CANCEL / OK, then SAVE BEFORE EXIT? NO / YES. YES saves into the loaded session slot (or the one selected); either answer returns to the home screen.</p></div>
     </main>
     <footer>
-      <p>Amalthea build 185. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
+      <p>Amalthea build 202. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
         <a href="https://github.com/nzimas/amalthea/blob/main/LICENSE">GNU GPL v3</a>. Not affiliated with TRIMUI.</p>
       <form class="donate donate-foot" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_top">
         <input type="hidden" name="cmd" value="_xclick">

@@ -18,7 +18,7 @@ tempo and key.
 | Appliance | What a seat holds | Seats at most | How it works |
 | --- | --- | --- | --- |
 | TRACKER | One track: its instrument and its notes | 12 | [TRACKER](tracker.html) |
-| DRUMATIC | One row, in any of its five engines | 8 | [DRUMATIC](drumatic.html) |
+| DRUMATIC | One row, in any of its six engines | 8 | [DRUMATIC](drumatic.html) |
 | GRANOLA | One track | 6 | [GRANOLA](granola.html) |
 | ARSONIST | One member of the band, looping one part | 8 | [ARSONIST](arsonist.html) |
 | ATTIC | A whole ATTIC: its chain, modulators and settings | 4 | [ATTIC](attic.html) |
@@ -29,9 +29,11 @@ each a separate engine. Any mix of appliances can fill the eight seats.
 What a new seat gets:
 
 - **TRACKER:** the track's instrument drawn anew, then its notes.
-- **DRUMATIC:** a random drum machine (HOLOS, BDSM, GLEETCH, NEURAL or BYTEME) and a whole row from its recipes.
-- **GRANOLA:** a source that needs no sample (SYNTH, LILLIPUT, WEASEL, HOLOS or ATOMSMASH) and a whole patch. SOURCE
-  can still be set to SAMPLE on the track's settings.
+- **DRUMATIC:** a random drum machine (HOLOS, BDSM, GLEETCH, NEURAL, BYTEME or MEKANOS) and a whole row from its
+  recipes.
+- **GRANOLA:** a source that needs no sample (SYNTH, LILLIPUT, WEASEL, HOLOS, ATOMSMASH, CHOWN, TESTY or CIRCUITS)
+  and a whole patch. A TESTY or CIRCUITS seat is drawn to play by itself, with nothing fed in. SOURCE can still be set
+  to SAMPLE on the track's settings.
 - **ARSONIST:** a member with a random instrument, its sound and a part, in any genre and style.
 - **ATTIC:** a whole patch from any recipe.
 
@@ -64,7 +66,8 @@ SHIFT + hold A and SHIFT + hold X split a part into its sequence and its sound, 
 - **TRACKER:** the note column, or the instrument.
 - **DRUMATIC:** the row's rhythm in its engine, or its sound varied sharply.
 - **GRANOLA:** SYNTH its line or its sound; HOLOS its SEQ or the rest of its rack; WEASEL its SEQUENCER or its other
-  modules; ATOMSMASH its sequence, or its sound and glitch. LILLIPUT has no sequence: SHIFT + hold A says NO
+  modules; ATOMSMASH its sequence, or its sound and glitch; CHOWN its cursors placed anew, or its sound varied in its
+  recipe; TESTY its GENERATOR, or its sound; CIRCUITS its fingers' motion, or its sound. LILLIPUT has no sequence: SHIFT + hold A says NO
   SEQUENCE, and SHIFT + hold X draws a new patch.
 - **ARSONIST:** the member's part, or its sound.
 - **ATTIC:** no sequence (NO SEQUENCE). SHIFT + hold X is a variation in its recipe; hold X a whole new patch.
@@ -104,7 +107,8 @@ other tracks or their numbers. Everything works as in that appliance, with these
 An ATTIC seat opens on its CHAIN page, with the MODULATORS page on A and every ATTIC gesture, as described in
 [ATTIC](attic.html). The differences:
 
-- It plays in stereo, on two channels, and never to an OUTBOX 8. Its ROUTING draws over those two.
+- It plays in stereo: its ROUTING draws over two channels, and the seat's OUT (see MIXER, below) says where they
+  go.
 - Its draws are kept within 0.15 of the Brick's audio time, where ATTIC on its own may take about half. Four ATTIC
   seats together take at most 0.6. The patches are therefore smaller: fewer units, lighter modules.
 - Every pitch is in PARLIAMENT's key and scale. GEN notes and the pitches of COMB, BAND, DIST, FILTER and RINGS snap
@@ -144,11 +148,16 @@ once (SHIFT: 10 % steps). 80 % is the seat's own level. A seat's fader moves its
 LILLIPUT seat, which has no LEVEL on its own page, is levelled here. There is no MUTE or SOLO: stop a seat to silence
 it.
 
+At the foot of each strip is the seat's **OUT**, the channels it plays on, in the channel's colour. Enter takes the
+next OUT and SHIFT + Enter the one before. The outputs themselves are set in the SPEAKERS tab of SESSION SETTINGS;
+the [manual](manual.html#speakers) explains both. A seat keeps its share of PARLIAMENT's DELAY and REVERB on its own
+channels. LIFEBLOOD's mix plays on 1-2.
+
 <img src="assets/screens/parliament-mixer.png" width="1024" height="768" alt="PARLIAMENT's MIXER: a fader per seat" loading="lazy">
 
 ## Snapshots (Bank)
 
-32 snapshots. Hold stores, tap recalls. A snapshot is the whole machine: the seats and which of them play, the tempo,
+64 snapshots, on a page of eight rows of eight. Hold stores, tap recalls. A snapshot is the whole machine: the seats and which of them play, the tempo,
 the key, the master effects, LIFEBLOOD's network, and each appliance's own state, kept in that appliance's snapshot of
 the same number (the TRACKER's pattern, GRANOLA's and DRUMATIC's snapshots, ARSONIST as it was, each ATTIC's machine).
 
@@ -156,12 +165,12 @@ Tapped while seats play, a snapshot waits for the next bar (its tile blinks) and
 starts join there, from their first step. The seats it stops play on to the bar line and stop exactly on it, their
 notes left to ring. Stopping everything meanwhile drops the cue.
 
-<img src="assets/screens/parliament-snapshots.png" width="1024" height="768" alt="PARLIAMENT's 32 SNAPSHOTS, three stored" loading="lazy">
+<img src="assets/screens/parliament-snapshots.png" width="1024" height="768" alt="PARLIAMENT's SNAPSHOTS, three stored" loading="lazy">
 
 ## Sessions (SHIFT + Bank)
 
 64 sessions. Tap loads, hold saves; the + above the slots gives a blank session (eight empty seats, a random tempo and
-key). Enter opens SESSION SETTINGS, in four tabs that F1 / F2 change:
+key). Enter opens SESSION SETTINGS, in five tabs that F1 / F2 change:
 
 | Tab | Fields |
 | --- | --- |
@@ -169,6 +178,7 @@ key). Enter opens SESSION SETTINGS, in four tabs that F1 / F2 change:
 | DELAY | TIME, FEEDBACK, TONE, LEVEL |
 | REVERB | DECAY, PREDELAY, WIDTH, LOW, HIGH, LEVEL |
 | COMP | THRESHOLD, RATIO, ATTACK, RELEASE |
+| SPEAKERS | Each output's channel, and ALIGN (see the [manual](manual.html#speakers)) |
 
 UP / DOWN choose a field, LEFT / RIGHT change it; Enter or B returns to the chamber.
 
@@ -189,3 +199,6 @@ The installer asks whether to install PARLIAMENT, like every appliance.
 The Brick Pro's left stick is a DJ filter: turned like a knob, counter-clockwise is a low pass and clockwise a band
 pass, then a high pass. Unlocked, it filters the whole of PARLIAMENT. Clicking the left stick locks it to the seat open, or else the seat chosen in the chamber. A seat is filtered as it plays into the chamber; the appliance inside the seat does not filter its own parts. Click again to
 unlock; leaving PARLIAMENT unlocks it too. The [manual](manual.html#the-dj-filter) has the details.
+
+In an ATTIC seat the right stick works as in ATTIC: its click draws values of the patch and turning moves them. The
+side button's PERFORMANCE belongs to ATTIC on its own and does nothing in a seat.

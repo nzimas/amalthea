@@ -11,10 +11,18 @@
 namespace amalthea {
 
 // The processors (saved by number: append only) and the modulators.
-enum AtticKind : int { AkGen, AkComb, AkBand, AkPitch, AkTime, AkPlay, AkGain, AkHole, AkClone, AkPhase, AkSpace, AkDist, AkCrush, AkFilter, AkShift, AkFreeze, AkRings, AkWarps, AkXr, AtticKinds };   // AkHole: HOLE (docs/HOLE.md); AkDist: DIST (docs/DIST.md); AkCrush: CRUSH (docs/CRUSH.md); FILTER, SHIFT, FREEZE, RINGS, WARPS, XR: docs/<NAME>.md
+enum AtticKind : int { AkGen, AkComb, AkBand, AkPitch, AkTime, AkPlay, AkGain, AkHole, AkClone, AkPhase, AkSpace, AkDist, AkCrush, AkFilter, AkShift, AkFreeze, AkRings, AkWarps, AkXr, AkMelt, AkMince, AkVibra, Ak914, AkGong, AtticKinds };   // AkHole: HOLE (docs/HOLE.md); AkDist: DIST (docs/DIST.md); AkCrush: CRUSH (docs/CRUSH.md); FILTER, SHIFT, FREEZE, RINGS, WARPS, XR, MELT, MINCE, VIBRA, 914, GONG: docs/<NAME>.md
 enum AtticModKind : int { AmAgitation, AmPeak, AmControl, AtticModKinds };
+// 914 (docs/914.md): its bands are its units, each in its place: a low pass, twelve band passes, a high pass.
+constexpr int Atti914Bands = 14;
+float atti914Hz(int band);                // 80, 125, 175 ... 5600, 8000
 const char *atticKindName(int kind);      // GEN, COMB ...
 bool atticSpaceAvailable();               // SPACE: offered (retired: only with AMALTHEA_SPACE, and SpaceFields' data here)
+// GONG (docs/GONG.md): its recorded responses, read from the card on a thread of their own. nullptr: ready (or none asked
+// for); "LOADING GONG" while they are read; "NO GONG FILES" when one is missing (the module then passes its input).
+const char *atticGongStatus();
+void atticGongQuiet(bool);                // (this thread's engines ask for no response, using only those made: the level checks)
+int atticGongFrames(int pitch, bool pillow, bool high, int mic);   // a shipped response's length (GONG's cost)
 const char *atticKindTag(int kind);       // GRMGen, GRMComb ... (Atelier's element names)
 const char *atticModName(int kind);       // AGITATION, PEAK, CONTROL
 const char *atticModTag(int kind);        // GRMAgitation ...
@@ -70,10 +78,22 @@ struct AtticSample {
   double rate = 48000;
   std::vector<float> data;
 };
+// The Brick Pro's right stick (docs/ATTIC.md, "The right stick"): a value it moves. `v` in the chain is always what is
+// heard; base is where the value stands with the stick's turn at 0 and depth how far a full turn takes it (signed: some
+// go the other way), both in the parameter's normalised range. last: the value the stick left there (another one now: it
+// was edited or drawn since, and the stick goes on from there).
+struct AtticStickTarget {
+  int8_t target = -1;      // the processor in the chain
+  int16_t slot = 0;        // the value's slot
+  float base = 0, depth = 0, last = 0;
+};
+constexpr int AtticStickLeast = 5, AtticStickMost = 20;
 struct AtticPatch {
   std::vector<AtticProcessor> chain;       // in series, left to right
   std::vector<AtticModulator> mods;
   std::vector<AtticWire> wires;
+  std::vector<AtticStickTarget> stick;     // what the right stick moves: never a value a wire goes into, nor a wire into one of these
+  float stickTurn = 0;                     // where it is turned to, -1 .. 1
   float inputGain = 0, outputGain = 0;     // dB
   float level = 0;                         // dB: ATTIC's own trim after the output (the draws' level check)
 };
@@ -84,6 +104,12 @@ AtticModulator atticDefaultModulator(int kind);
 bool atticSameShape(const AtticPatch &, const AtticPatch &);
 bool atticReadGrmtools(const std::string &xml, AtticPatch &, std::string &why);
 
+// Two processors one module can serve in turn, its state kept: the same kind, PLAY's same sound, CLONE's same repeaters
+// on (its memory is theirs).
+bool atticSameProcessor(const AtticProcessor &, const AtticProcessor &);
+// Where each module, modulator and wire of a patch comes from in the engine before (its place there, -1: a new one).
+struct AtticJoin { std::vector<int> chain, mods, wires; };
+
 // The engine: prepare once, give it a patch, process blocks of non-interleaved channels in place
 // (the input in, the output out). Not thread-safe: the appliance hands it patches on the audio thread.
 class AtticEngine {
@@ -93,8 +119,22 @@ public:
   void prepare(double sampleRate, int channels);
   // A new patch: every module and modulator instance built afresh (allocates; tails cut).
   void setPatch(const AtticPatch &);
+  // MORPH, module by module: a patch some of whose modules, modulators and wires are another engine's, still running.
+  // setPatch (main thread) builds only what is new; inherit (audio thread, before any process()) takes the rest over
+  // from that engine with its state, by swapping pointers: nothing is allocated, copied twice or run twice, and the
+  // other engine is then only to be deleted. The channels must be the same.
+  void setPatch(const AtticPatch &, AtticJoin);
+  void inherit(AtticEngine &before);
+  // How much of a module is in the chain: 0, its input goes on and it does not run at all; 1, all of it (a source: its
+  // own sound; a processor: its output in place of its input). Ramped over the next block.
+  void setPresence(int processor, float);
+  float presence(int processor) const;
+  // Each processor's place in the patch the user sees, -1 one that is leaving (none given: its own).
+  void setPlaces(std::vector<int>);
   // The same shape (atticSameShape) with new values and depths: no allocation, every state kept (MORPH, edits).
   void setValues(const AtticPatch &);
+  // How long a bypass or a route changed from now on takes to cross over (MORPH); 0: their own 20 and 30 ms.
+  void setBlendTime(float seconds);
   // The screen's view, read after process(): a parameter's value as last evaluated, modulation in (unit: whose
   // copy; a unit's own parameter is its slot already), and a modulator's latest output (-0.5 .. 1).
   float liveValue(int processor, int slot, int unit = 0) const;

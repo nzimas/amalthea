@@ -1,6 +1,7 @@
 // LIFEBLOOD controls. The field page shows the network; X grows a new one, Y
 // redraws every node's parameters, B starts or stops angiogenesis.
 #include "lifeblood.hpp"
+#include <utility>
 #include "fx_rack.hpp"
 #include <algorithm>
 #include <cmath>
@@ -82,7 +83,7 @@ void Editor::lifebloodAction(Action a){
   if(!snapshots&&a==Action::SaveSession)lbSessionRequest=2;
   if(snapshots&&a==Action::LoadPattern){
    if(!s.stored[slot]){announce("EMPTY SNAPSHOT");return;}
-   n=s.snapshots[slot];n.generation=++lbGeneration;s.activeSnapshot=slot;
+   n=std::as_const(s.snapshots)[size_t(slot)];n.generation=++lbGeneration;s.activeSnapshot=slot;
    if(s.angiogenesis.active)s.angiogenesis.start(n);
    if(!n.live(lbVertex))lbVertex=LifebloodOut;revision++;announce("SNAPSHOT "+std::to_string(slot+1)+" LOADED",1200);
   }
@@ -91,7 +92,7 @@ void Editor::lifebloodAction(Action a){
    auto copy=n;bool dropped=false;
    for(int k=0;k<LifebloodMaxNodes;k++)if(s.angiogenesis.wither[k]>0){copy.node[k].active=false;dropped=true;for(int v=0;v<LifebloodVertices;v++)copy.link[v][2+k]=copy.link[2+k][v]=0;}
    if(dropped){uint32_t seed=s.seed;lifebloodRepair(copy,seed);}
-   s.snapshots[slot]=copy;s.stored[slot]=true;++s.snapshotEdits;s.activeSnapshot=slot;revision++;
+   s.snapshots[size_t(slot)]=copy;s.stored[slot]=true;++s.snapshotEdits;s.activeSnapshot=slot;revision++;
    if(lbPlugin())announce("SNAPSHOT "+std::to_string(slot+1)+" STORED",1400);
    else if(lbActiveSession>=0){lbSessionRequest=3;announce("SNAPSHOT "+std::to_string(slot+1)+" STORED",1400);}
    else announce("SNAPSHOT "+std::to_string(slot+1)+" STORED / SAVE A SESSION TO KEEP IT",2200);
@@ -184,7 +185,7 @@ void Editor::lifebloodAction(Action a){
  if(a==Action::Enter){
   if(lifebloodNodeVertex(lbVertex)&&n.live(lbVertex)){page=Page::LifebloodNode;lbParameter=lbPage=0;}
   else if(lbVertex>=LifebloodTrackBase){int t=lbVertex-LifebloodTrackBase;announce((lbPlugin()?"TRACK ":"FM1 TRACK ")+std::to_string(t+1)+(n.source(lbVertex)&&(n.heard>>t&1)?" / HEARD":" / SILENT"),1200);}
-  else announce(lbVertex==LifebloodIn?"IN: FM1 USB AUDIO":granolaMode&&lbLanes?"OUT: SIX LANES TO OUTBOX 8":"OUT: HEADPHONES AND USB",1200);
+  else announce(lbVertex==LifebloodIn?"IN: FM1 USB AUDIO":granolaMode&&lbLanes?"OUT: SIX LANES TO THE TRACKS' OUTS":"OUT: HEADPHONES AND USB",1200);
   return;
  }
  if(a==Action::PrevTrack||a==Action::NextTrack){

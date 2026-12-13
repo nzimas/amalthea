@@ -303,7 +303,7 @@ void arsClearLfos(ArsTrack &t) { t.lfo = {}; t.lfoDiv = {{2, 2, 2, 2}}; t.mod = 
 
 // ------------------------------------------------------------------------------------------------ TRACK SETTINGS
 const char *arsSettingName(int k) {
-  static const char *const n[] = {"ENGINE", "PLAY MODE", "CLOCK", "TIGHT", "DYNAMICS", "PALM MUTE", "DOUBLED", "LEVEL", "PAN", "WIDTH", "DELAY SEND", "REVERB SEND"};
+  static const char *const n[] = {"ENGINE", "PLAY MODE", "CLOCK", "TIGHT", "DYNAMICS", "PALM MUTE", "DOUBLED", "LEVEL", "PAN", "WIDTH", "DELAY SEND", "REVERB SEND", "OUT"};
   return n[std::clamp(k, 0, ArsSettings - 1)];
 }
 const char *arsTrackTabName(int tab) { static const char *n[] = {"PLAY", "MIX"}; return n[std::clamp(tab, 0, ArsTrackTabs - 1)]; }
@@ -334,6 +334,7 @@ std::string arsSettingText(const ArsTrack &t, int k) {
     case AsPan: { int v = int(std::lround(t.pan * 100)); return v == 0 ? "CENTRE" : (v < 0 ? "L " : "R ") + std::to_string(std::abs(v)); }
     case AsWidth: return pct(t.width);
     case AsDelay: return pct(t.delay);
+    case AsOut: return trackOutName(t.out);
     default: return pct(t.reverb);
   }
 }
@@ -362,12 +363,12 @@ void arsSettingStep(ArsTrack &t, int k, int d, bool coarse) {
 }
 
 // ------------------------------------------------------------------------------------------------ SESSION SETTINGS
-const char *arsSettingsTabName(int t) { static const char *const n[] = {"STYLE", "KEY", "SONG", "DELAY", "REVERB", "CREDITS"}; return n[std::clamp(t, 0, ArsSettingsTabs - 1)]; }
-int arsSettingsTabFields(int t) { static const int n[] = {2, 2, 5, 4, 6, 1}; return n[std::clamp(t, 0, ArsSettingsTabs - 1)]; }
+const char *arsSettingsTabName(int t) { static const char *const n[] = {"STYLE", "KEY", "SONG", "DELAY", "REVERB", "SPEAKERS", "CREDITS"}; return n[std::clamp(t, 0, ArsSettingsTabs - 1)]; }
+int arsSettingsTabFields(int t) { static const int n[] = {2, 2, 5, 4, 6, 1, 1}; return n[std::clamp(t, 0, ArsSettingsTabs - 1)]; }
 int arsSettingsTabField(int t, int row) {
   static const int f[ArsSettingsTabs][6] = {{AxsGenre, AxsStyle}, {AxsRoot, AxsScale}, {AxsMode, AxsTuning, AxsTempo, AxsLoop, AxsMaster},
                                             {AxsDelayTime, AxsDelayFeedback, AxsDelayTone, AxsDelayLevel},
-                                            {AxsReverbDecay, AxsReverbPredelay, AxsReverbWidth, AxsReverbLow, AxsReverbHigh, AxsReverbLevel}, {AxsCredits}};
+                                            {AxsReverbDecay, AxsReverbPredelay, AxsReverbWidth, AxsReverbLow, AxsReverbHigh, AxsReverbLevel}, {AxsCredits}, {AxsCredits}};
   t = std::clamp(t, 0, ArsSettingsTabs - 1);
   return f[t][std::clamp(row, 0, arsSettingsTabFields(t) - 1)];
 }

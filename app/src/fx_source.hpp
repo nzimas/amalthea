@@ -11,6 +11,9 @@ struct FxTrackSource {
   // PARLIAMENT (build 159): the master DELAY and REVERB sends of the tracks the last tracks() call rendered, added
   // into delay and reverb (stereo, interleaved, `frames` frames), at the level the appliance's own master reads them.
   virtual void sends(float *delay, float *reverb, int frames) { (void)delay; (void)reverb; (void)frames; }
+  // SPEAKERS (build 189): each track's DELAY and REVERB send as the last tracks() call played it (0 .. 1, by track),
+  // so PARLIAMENT shares the master returns out among the seats.
+  virtual void sendLevels(float *delay, float *reverb) { (void)delay; (void)reverb; }
   // PARLIAMENT (build 160), audio thread, before tracks(): the tracks in `mask` are held, silent and not started
   // although they are set playing (a seat waiting for its bar). A track leaving the mask starts from its first step
   // at the first frame the next tracks() call renders, at the tempo it is clocked at.

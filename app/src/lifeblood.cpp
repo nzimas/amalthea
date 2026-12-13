@@ -464,12 +464,12 @@ bool lifebloodAssignLanes(LifebloodNetwork&n,uint32_t&seed,uint8_t allowed){
 }
 void lifebloodClearLanes(LifebloodNetwork&n){n.lane.fill(0);}
 
-// Sessions: AMLB4 (AMLB4 adds the OUTBOX 8 lanes as a trailer; AMLB1 also loads: one stereo IN, a 9 x 9 link matrix, no PATH).
+// Sessions: AMLB5 (64 snapshots; before it 32. AMLB4 added the OUTBOX 8 lanes as a trailer; AMLB1 also loads: one stereo IN, a 9 x 9 link matrix, no PATH).
 // Header, CRC-32, then the body. InsertSettings are written as a
 // list of (length, bytes) members in a fixed, append-only order, so a later build
 // whose profiles grow still reads these files (missing members keep defaults).
 namespace {
-uint32_t crc(const std::vector<uint8_t>&b,size_t from){uint32_t c=~0u;for(size_t i=from;i<b.size();i++){c^=b[i];for(int j=0;j<8;j++)c=(c>>1)^(0xedb88320u&-(c&1));}return ~c;}
+uint32_t crc(const std::vector<uint8_t>&b,size_t from){return sessionCrc(b.data()+from,b.size()-from);}
 template<class F> void members(InsertSettings&s,F f){
  f(s.qdelay.data(),s.qdelay.size());f(s.matrix.data(),s.matrix.size());
  for(auto&n:s.nodes)f(n.data(),n.size());
@@ -514,9 +514,19 @@ bool readNetwork(Reader&r,LifebloodNetwork&n,int version){
  return lifebloodValid(n);
 }
 }
+void putInsertSettings(std::vector<uint8_t>&out,const InsertSettings&settings){
+ Writer w;auto s=settings;w.put(memberCount(),1);members(s,[&](uint8_t*p,size_t len){w.put(uint32_t(len),2);for(size_t i=0;i<len;i++)w.put(p[i],1);});
+ out.insert(out.end(),w.b.begin(),w.b.end());
+}
+bool getInsertSettings(const std::vector<uint8_t>&b,size_t&at,InsertSettings&s){
+ Reader r{b,at};const int stored=int(r.get(1));std::vector<std::vector<uint8_t>> values;
+ for(int i=0;i<stored&&r.ok;i++){auto len=r.get(2);if(len>4096)return false;std::vector<uint8_t>v(len);for(auto&x:v)x=uint8_t(r.get(1));values.push_back(std::move(v));}
+ int index=0;members(s,[&](uint8_t*p,size_t len){if(index<int(values.size())){auto&v=values[size_t(index)];for(size_t i=0;i<std::min(len,v.size());i++)p[i]=std::min<uint8_t>(v[i],100);}index++;});
+ at=r.at;return r.ok;
+}
 std::string lifebloodPath(const std::string&root,int slot){if(slot<0||slot>=LifebloodSessionSlots)return {};char name[32];snprintf(name,sizeof name,"slot-%02d.amalthea",slot+1);return (std::filesystem::path(root)/name).string();}
 bool saveLifeblood(const LifebloodSession&s,const std::string&path,std::string&error){
- Writer w;w.b={'A','M','L','B',4,0,0,0,0};
+ Writer w;w.b={'A','M','L','B',5,0,0,0,0};
  w.put(s.tempo,2);w.put(s.character,1);w.put(s.maxNodes,1);w.put(s.growth,1);w.put(s.mix,1);w.put(s.seed,4);w.put(uint32_t(s.activeSnapshot+1),1);w.put(s.path,1);
  // AMLB3: the mastering stage.
  const auto&m=s.master;
@@ -536,16 +546,16 @@ bool saveLifeblood(const LifebloodSession&s,const std::string&path,std::string&e
 }
 bool loadLifeblood(LifebloodSession&out,const std::string&path,std::string&error){
  std::ifstream f(path,std::ios::binary);if(!f){error="NO LIFEBLOOD SESSION";return false;}
- f.seekg(0,std::ios::end);auto size=f.tellg();if(size<9||size>4000000){error="INVALID LIFEBLOOD SIZE";return false;}f.seekg(0);
+ f.seekg(0,std::ios::end);auto size=f.tellg();if(size<9||size>8000000){error="INVALID LIFEBLOOD SIZE";return false;}f.seekg(0);
  std::vector<uint8_t>b(size);if(!f.read(reinterpret_cast<char*>(b.data()),size)){error="LIFEBLOOD READ FAILED";return false;}
- if(std::string(b.begin(),b.begin()+4)!="AMLB"||b[4]<1||b[4]>4){error="INVALID LIFEBLOOD HEADER";return false;}
- const int version=b[4];
+ if(std::string(b.begin(),b.begin()+4)!="AMLB"||b[4]<1||b[4]>5){error="INVALID LIFEBLOOD HEADER";return false;}
+ const int version=b[4],kept=version>=5?LifebloodSnapshots:32;   // (its snapshots)
  uint32_t stored=b[5]|b[6]<<8|b[7]<<16|uint32_t(b[8])<<24;if(crc(b,9)!=stored){error="LIFEBLOOD CHECKSUM";return false;}
  Reader r{b,9};LifebloodSession s;
  s.tempo=uint16_t(r.get(2));s.character=uint8_t(r.get(1));s.maxNodes=uint8_t(r.get(1));s.growth=uint8_t(r.get(1));s.mix=uint8_t(r.get(1));s.seed=r.get(4);s.activeSnapshot=int(r.get(1))-1;
  if(version>=2)s.path=uint8_t(r.get(1));
  else s.path=lifebloodRhythmic(s.character)?PathRhythmic:PathAbstract;   // AMLB1: the path its CHARACTER implies
- r.ok&=s.tempo>=30&&s.tempo<=300&&s.character<LifebloodCharacters&&s.maxNodes>=3&&s.maxNodes<=LifebloodMaxNodes&&s.growth<=100&&s.mix<=100&&s.activeSnapshot<LifebloodSnapshots&&s.path<LifebloodPaths;
+ r.ok&=s.tempo>=30&&s.tempo<=300&&s.character<LifebloodCharacters&&s.maxNodes>=3&&s.maxNodes<=LifebloodMaxNodes&&s.growth<=100&&s.mix<=100&&s.activeSnapshot<kept&&s.path<LifebloodPaths;
  if(version>=3){
   auto&m=s.master;auto g=[&]{return uint8_t(r.get(1));};
   m.compOn=g();m.compProfile=g();m.threshold=int8_t(g());m.ratio=g();m.attack=g();m.release=g();m.knee=g();m.makeup=g();m.sidechain=g();m.mix=g();m.eqOn=g();m.eqProfile=g();
@@ -553,11 +563,11 @@ bool loadLifeblood(LifebloodSession&out,const std::string&path,std::string&error
   r.ok&=masterValid(m);
  }
  if(r.ok)r.ok=readNetwork(r,s.network,version);
- for(int i=0;i<LifebloodSnapshots&&r.ok;i++){s.stored[i]=r.get(1);if(s.stored[i])r.ok=readNetwork(r,s.snapshots[i],version);}
+ for(int i=0;i<kept&&r.ok;i++){s.stored[i]=r.get(1);if(s.stored[i])r.ok=readNetwork(r,s.snapshots[i],version);}
  if(version>=4){
   auto lanes=[&](LifebloodNetwork&n){int count=int(r.get(1));r.ok&=count>=1&&count<=64;
    for(int v=0;v<count&&r.ok;v++){auto l=r.get(1);r.ok&=l<=LifebloodLanes;if(v<LifebloodVertices)n.lane[size_t(v)]=uint8_t(l);}};
-  lanes(s.network);for(int i=0;i<LifebloodSnapshots&&r.ok;i++)if(s.stored[i])lanes(s.snapshots[i]);
+  lanes(s.network);for(int i=0;i<kept&&r.ok;i++)if(s.stored[i])lanes(s.snapshots[i]);
  }
  if(!r.ok||r.at!=b.size()){error="INVALID LIFEBLOOD CONTENT";return false;}
  if(!s.seed)s.seed=1;

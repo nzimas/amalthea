@@ -47,7 +47,7 @@ const char *wifiKeyRow(int page,int row){
 }
 const char *patternQuantizeName(int i){static const char *names[]={"LONGEST TRACK","SHORTEST TRACK"};return names[std::clamp(i,0,PatternQuantizeModes-1)];}
 bool Editor::savePattern(int slot){
-  if(slot<0||slot>=32)return false;
+  if(slot<0||slot>=TrackerPatterns)return false;
   patterns[slot]={std::make_shared<Project>(project),patternOverrides,density};activePattern=slot;dirty=true;return true;
 }
 Project Editor::patternProject(int slot)const{
@@ -56,13 +56,13 @@ Project Editor::patternProject(int slot)const{
   return p;
 }
 bool Editor::loadPattern(int slot){
-  if(slot<0||slot>=32||!patterns[slot].state)return false;
+  if(slot<0||slot>=TrackerPatterns||!patterns[slot].state)return false;
   project=patternProject(slot);patternOverrides=patterns[slot].overrides;density=patterns[slot].density;
   cancelQueuedPattern();patternGeneration=++generationCounter;
   activePattern=slot;editing=false;undoStack.clear();redoStack.clear();projectEdits++;if(!parliamentMode)forgetUndo();row=std::min(row,columnLength(project.tracks[track],column)-1);dirty=true;return true;
 }
 bool Editor::queuePattern(int slot){
-  if(slot<0||slot>=32||!patterns[slot].state)return false;
+  if(slot<0||slot>=TrackerPatterns||!patterns[slot].state)return false;
   if(!playing)return loadPattern(slot);
   queuedPattern=slot;queuedProject=std::make_shared<Project>(patternProject(slot));
   queuedGeneration=++generationCounter;queueSubmitted=false;return true;
@@ -873,8 +873,8 @@ void Editor::leaveAppliance(){
   // counter the main loop watches: a reset would forget the network and save it switched off), the
   // update offer (its accept counter), the battery, and the serials the main loop compares.
   auto net=wifi;auto netView=wifiView;auto joins=wifiJoins;auto offer=update;int charge=battery;bool plugged=charging;
-  auto auditions=auditionSerial;const bool asyncDraws=atticAsyncDraws;
-  *this=Editor{};atticAsyncDraws=asyncDraws;project=blankProject();device=preferences;volume=output;visibleRows=rows;studio=studioState;harvest=harvestState;
+  auto auditions=auditionSerial;const bool asyncDraws=atticAsyncDraws;auto speakersNow=speakerMap;
+  *this=Editor{};speakerMap=speakersNow;atticAsyncDraws=asyncDraws;project=blankProject();device=preferences;volume=output;visibleRows=rows;studio=studioState;harvest=harvestState;
   bluetooth=radio;bluetoothView=radioView;bluetoothCommand=radioCommand;externalBpm=clockBpm;
   wifi=net;wifiView=netView;wifiJoins=joins;update=offer;battery=charge;charging=plugged;auditionSerial=auditions;
   entropy=noise;if(entropy){project.seed^=randomNext(entropy);if(!project.seed)project.seed=1;randomizeBlankPatches();}
@@ -939,7 +939,7 @@ void Editor::randomizeEventParameter(bool wholeColumn){
 bool Editor::focusedSetting(std::string &name,std::string &value) const {
   const auto &t=project.tracks[track];auto pct=[](int v){return std::to_string(v)+"%";};
   if(page==Page::Track){
-    static const char *names[]={"LENGTH","CLOCK","DIRECTION","INSTRUMENT","VOLUME","PAN","ABRASION SEND","CORROSION SEND","MODULATION SEND","DELAY SEND","REVERB SEND"};
+    static const char *names[]={"LENGTH","CLOCK","DIRECTION","INSTRUMENT","VOLUME","PAN","ABRASION SEND","CORROSION SEND","MODULATION SEND","DELAY SEND","REVERB SEND","OUT"};
     if(trackField<0||trackField>=TrackFields)return false;
     const int setting=TrackFieldOrder[trackField];
     name=names[setting];
@@ -952,6 +952,7 @@ bool Editor::focusedSetting(std::string &name,std::string &value) const {
       case 5:value=units::pan((int(t.pan)+100)/2);break;
       case 6:case 7:case 8:value=pct(t.macroSend[setting-6]);break;
       case 9:value=pct(t.delaySend);break;
+      case 11:value=trackOutName(t.out);break;
       default:value=pct(t.reverbSend);break;
     }
     return true;
@@ -1400,8 +1401,8 @@ void Editor::dispatch(Action a) {
     if(a==Action::Cancel){page=Page::Pattern;return;}
     if(a==Action::Left)patternSlot=patternSlot/8*8+(patternSlot+7)%8;
     if(a==Action::Right)patternSlot=patternSlot/8*8+(patternSlot+1)%8;
-    if(a==Action::Up)patternSlot=(patternSlot+24)%32;
-    if(a==Action::Down)patternSlot=(patternSlot+8)%32;
+    if(a==Action::Up)patternSlot=(patternSlot+TrackerPatterns-8)%TrackerPatterns;
+    if(a==Action::Down)patternSlot=(patternSlot+8)%TrackerPatterns;
     if(a==Action::Enter){page=Page::PatternSettings;sessionField=0;}return;
   }
   if(page==Page::PatternSettings){
@@ -1530,6 +1531,7 @@ void Editor::dispatch(Action a) {
         case 6:case 7:case 8: change(t.macroSend[setting-6],0,100,d*(shift?10:1));break;
         case 9: change(t.delaySend,0,100,d*(shift?10:1));break;
         case 10: change(t.reverbSend,0,100,d*(shift?10:1));break;
+        case 11: t.out=uint8_t(trackOutStep(t.out,d,speakerMap.present));break;   // OUT: the channels an output plays
       }
     }
     return;
@@ -1543,6 +1545,10 @@ void Editor::dispatch(Action a) {
       else{if(!(t.macroOverride&mask))t.macros[macroModule]=project.master.macros[macroModule];t.macroOverride|=mask;auto &v=t.macros[macroModule].value[macroField-1];v=std::clamp(int(v)+(a==Action::Right?1:-1)*(shift?10:1),0,100);}
     }return;
   }
+  if (page == Page::Session && (a == Action::PrevTrack || a == Action::NextTrack)) {   // F1 / F2: SESSION and SPEAKERS
+    sessionSpeakers = !sessionSpeakers; sessionEdit = false; return;
+  }
+  if (page == Page::Session && sessionSpeakers && a != Action::Cancel) { bool moved = false; speakersAction(trackerSpeakers, trackerSpeakersField, a, moved); return; }
   if (page != Page::Pattern) {
     if (a == Action::Cancel && page==Page::Session && sessionEdit) { sessionEdit = false; return; }
     if (a == Action::Cancel) { page = page==Page::Session?Page::Sessions:Page::Pattern; return; }
@@ -1978,7 +1984,9 @@ std::vector<uint8_t> encodeProject(const Project &p) {
   {int count=0;for(const auto&t:p.tracks)for(const auto&s:t.steps)for(const auto&f:s.fx)count+=f.randomEveryStep;
    put(b,count,2);
    for(int tr=0;tr<Tracks;tr++)for(int r=0;r<MaxRows;r++)for(int k=0;k<2;k++)if(p.tracks[tr].steps[r].fx[k].randomEveryStep){put(b,tr,1);put(b,r,2);put(b,k,1);}}
-  std::vector<uint8_t> h={'A','M','A','L',35,0,0,0};put(h,crc(b),4);h.insert(h.end(),b.begin(),b.end());return h;
+  // AMAL36: each track's OUT (SPEAKERS, build 189).
+  for(const auto&t:p.tracks)put(b,t.out,1);
+  std::vector<uint8_t> h={'A','M','A','L',36,0,0,0};put(h,crc(b),4);h.insert(h.end(),b.begin(),b.end());return h;
 }
 bool saveProject(const Project &p,const std::string &path,std::string &err){
   auto b=encodeProject(p);
@@ -2028,11 +2036,11 @@ bool decodeProject(Project &out,const std::vector<uint8_t>&b,std::string &err){
   constexpr size_t legacySize = 12 + 8 + Tracks * (3 + MaxRows * 11);
   constexpr size_t extra = 2 + Instruments * 5 + MasterModules;
   constexpr size_t macroBytes=MacroCount*MacroParameters+Tracks*(MacroCount+1+MacroCount*MacroParameters);
-  if(size<std::streamoff(legacySize)||size>std::streamoff(legacySize+extra+MasterModules*3+Tracks*6+Tracks*2*InsertSettingsBytes+Tracks*6*3+4+Tracks*2*7+4+macroBytes+EventConditionBytes+TrackPatchBytes+NoteLockBytes+FilterSettingsBytes+PortSettingsBytes+2+Tracks*MaxRows+Tracks*MaxRows*2+ModulationSettingsBytes+2+Tracks*2*255*255+VariationBytes+RandomFxBytes+ParameterConditionBytes+RandomModifierBytes+ShuffleModifierBytes+ChordArpBytes+Mod2Bytes+RepeatsBytes+FxLfoBytes+EveryStepBytes)){
+  if(size<std::streamoff(legacySize)||size>std::streamoff(legacySize+extra+MasterModules*3+Tracks*6+Tracks*2*InsertSettingsBytes+Tracks*6*3+4+Tracks*2*7+4+macroBytes+EventConditionBytes+TrackPatchBytes+NoteLockBytes+FilterSettingsBytes+PortSettingsBytes+2+Tracks*MaxRows+Tracks*MaxRows*2+ModulationSettingsBytes+2+Tracks*2*255*255+VariationBytes+RandomFxBytes+ParameterConditionBytes+RandomModifierBytes+ShuffleModifierBytes+ChordArpBytes+Mod2Bytes+RepeatsBytes+FxLfoBytes+EveryStepBytes+Tracks)){
     err="INVALID PROJECT SIZE";return false;
   }
   if (b.size() != size || std::string(b.begin(), b.begin() + 4) != "AMAL" ||
-      (b[4] < 1 || b[4] > 35) || b[5] || b[6] || b[7]) {
+      (b[4] < 1 || b[4] > 36) || b[5] || b[6] || b[7]) {
     err = "INVALID PROJECT OR VERSION";
     return false;
   }
@@ -2079,7 +2087,8 @@ bool decodeProject(Project &out,const std::vector<uint8_t>&b,std::string &err){
   const size_t lfoEnd=b[4]>=34?repeatsEnd+2+lfoCount*14:repeatsEnd;
   size_t everyCount=0;
   if(b[4]>=35){if(lfoEnd+2>b.size()){err="VERSION SIZE MISMATCH";return false;}everyCount=b[lfoEnd]|size_t(b[lfoEnd+1])<<8;}
-  if (size != std::streamoff(b[4]>=35?lfoEnd+2+everyCount*4:lfoEnd)) {
+  const size_t everyEnd=b[4]>=35?lfoEnd+2+everyCount*4:lfoEnd;
+  if (size != std::streamoff(everyEnd+(b[4]>=36?Tracks:0))) {
     err = "VERSION SIZE MISMATCH"; return false;
   }
   size_t i = 8;
@@ -2275,11 +2284,34 @@ bool decodeProject(Project &out,const std::vector<uint8_t>&b,std::string &err){
     if(ok){auto &f=p.tracks[tr].steps[r].fx[slot];f.lfo={uint8_t(shape),uint8_t(rate),uint8_t(depth),uint8_t(targets),seed};f.lfoCondition={uint8_t(occ),uint8_t(every)};}}}
   if(b[4]>=35){get(2);for(size_t k=0;k<everyCount;k++){auto tr=get(1),r=get(2),slot=get(1);
     ok &= tr<uint32_t(Tracks)&&r<uint32_t(MaxRows)&&slot<2;if(ok)p.tracks[tr].steps[r].fx[slot].randomEveryStep=true;}}
+  // AMAL36: each track's OUT; older payloads play every track on 1-2.
+  if(b[4]>=36)for(auto &t:p.tracks){auto v=get(1);ok&=v<uint32_t(TrackOutValues);t.out=uint8_t(v);}
   if (!ok) {
     err = "PROJECT VALUES OUT OF RANGE";
     return false;
   }
   out = p;
+  return true;
+}
+} // namespace amalthea
+namespace amalthea {
+bool Editor::speakersAction(SpeakerSettings &s,int &field,Action a,bool &changed){
+  changed=false;
+  const auto &m=speakerMap;const int fields=speakerFields(m);
+  field=std::clamp(field,0,fields-1);
+  if(a==Action::Up){field=(field+fields-1)%fields;return true;}
+  if(a==Action::Down){field=(field+1)%fields;return true;}
+  const int d=a==Action::Right?1:a==Action::Left?-1:0;
+  if(!d)return false;
+  const SpeakerSettings was=s;
+  speakerStep(s,m,field,d);
+  if(s==was)return true;
+  changed=true;
+  // what it plays now (the map is resolved again by the main loop; said from the settings)
+  std::string name,value;
+  if(field>=int(m.outputs.size())){name="ALIGN";value=s.align?std::to_string(s.align)+" MS":"OFF";}
+  else{const auto &o=m.outputs[size_t(field)];name=o.device+" "+o.side;const int c=s.find(o.key);value=c>0?"CHANNEL "+std::to_string(c):"OFF";}
+  notice=name;noticeDetail=value;noticeMs=900;noticeDetailSerial=++noticeSerial;
   return true;
 }
 } // namespace amalthea

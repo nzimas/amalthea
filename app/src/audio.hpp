@@ -44,7 +44,9 @@ public:
   explicit Audio(size_t voiceBudget = 128);
   ~Audio() override;
   bool submit(const Project &, bool playing, int auditionTrack=-1, const Step *auditionStep=nullptr,const DeviceSettings *device=nullptr,bool endAudition=false,PatternSync sync={});
-  void render(float *stereo, int frames);
+  // chans (SPEAKERS, else null): when a track plays off 1-2, every channel as the tracks' OUTs place them
+  // (speakers.hpp), and true. (LIFEBLOOD on: its mix plays on 1-2.)
+  bool render(float *stereo, int frames, float *chans = nullptr);
   // LIFEBLOOD (Y in the TRACKER): the FxAudio running the network over the twelve tracks (nullptr: off).
   // render() then runs the network itself (it pulls the tracks through tracks()), and the master
   // effects, the ceiling, the recorder and the meters follow it. The UI thread sets it.
@@ -54,6 +56,7 @@ public:
   void tracks(float (*lanes)[512], int frames) override;
   int inputs() const override { return Tracks; }
   void sends(float *delay, float *reverb, int frames) override;
+  void sendLevels(float *delay, float *reverb) override;
   void hold(uint32_t mask) override;
   void trim(const float *gain) override;
   // STUDIO: every rendered block goes to the recorder (mix, and each track holding notes).

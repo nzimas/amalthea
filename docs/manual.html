@@ -56,14 +56,17 @@
 <a href="#volume-and-output" class="sub">Volume and output</a>
 <a href="#the-brick-pro">The Brick Pro</a>
 <a href="#the-dj-filter" class="sub">The DJ filter</a>
+<a href="#the-right-stick" class="sub">The right stick</a>
+<a href="#the-side-button" class="sub">The side button</a>
 <a href="#appliances">Appliances</a>
 <a href="#bluetooth-midi">Bluetooth MIDI</a>
 <a href="#bluetooth-speakers-and-headphones">Bluetooth speakers and headphones</a>
+<a href="#speakers">Speakers</a>
 <a href="#wi-fi">Wi-Fi</a>
 <a href="#effects">Effects</a>
 <a href="#updating-recovery-and-going-back-to-stock">Updating, recovery and going back to stock</a>
 </nav>
-<p>Build 185. The TRIMUI Brick and Brick Pro under Amalthea: the buttons, the home screen, the card, Bluetooth, Wi-Fi and updating. Each appliance has its own manual, on the <a href="appliances.html">appliances page</a>. To install, see <a href="install.html">the installation guide</a>.</p>
+<p>Build 202. The TRIMUI Brick and Brick Pro under Amalthea: the buttons, the home screen, the card, Bluetooth, Wi-Fi and updating. Each appliance has its own manual, on the <a href="appliances.html">appliances page</a>. To install, see <a href="install.html">the installation guide</a>.</p>
 <h2 id="the-brick-under-amalthea">The Brick under Amalthea</h2>
 <h3 id="buttons">Buttons</h3>
 <p>Amalthea names the Brick's buttons by what they do. The same names are used throughout this manual.</p>
@@ -86,8 +89,8 @@
 </table>
 <p>"Hold" means 0.8 s unless stated otherwise. A held button acts once; letting it go does not act again.</p>
 <h3 id="starting-leaving-and-switching-off">Starting, leaving and switching off</h3>
-<p>Power on: after the boot logo, the home screen, <b>AMALTHEA STUDIO</b>, shows the appliances, six to a page in two rows of three: <b>TRACKER</b>, <b>FX RACK</b> and <b>LIFEBLOOD</b>, then <b>RECORDER</b>, <b>HARVESTER</b> and <b>GRANOLA</b>. Below them, on the second page, are <b>DRUMATIC</b>, <b>ARSONIST</b> and <b>PARLIAMENT</b>: press down from the bottom row to reach them. Left / right move within a row, up / down between the rows (down from the last row returns to the first); <b>Enter</b> opens the selected one. The battery charge is shown top right (red at 15 % or less, a bolt while charging). A short press of <b>Bank</b> opens the general settings (BRIGHTNESS, SCREEN OFF, POWER OFF, BLUETOOTH, WI-FI, FIND UPDATE, and the installed build with its release date); Back, Home or Cancel return to the home screen.</p>
-<p><b>SCREEN OFF and POWER OFF</b> save the battery. Both count the minutes since the last button pressed. SCREEN OFF (5 to 60 minutes; 5 to begin with) turns the screen dark; the next press wakes it and does nothing else. POWER OFF (30 to 60 minutes) shuts the Brick down. Left / right change them five minutes at a time. SCREEN OFF can never be longer than POWER OFF: raising it raises POWER OFF with it.</p>
+<p>Power on: after the boot logo, the home screen, <b>AMALTHEA STUDIO</b>, shows the appliances, six to a page in two rows of three: <b>TRACKER</b>, <b>FX RACK</b> and <b>LIFEBLOOD</b>, then <b>RECORDER</b>, <b>HARVESTER</b> and <b>GRANOLA</b>. Below them, on the second page, are <b>DRUMATIC</b>, <b>ARSONIST</b>, <b>PARLIAMENT</b> and <b>ATTIC</b>: press down from the bottom row to reach them. Left / right move within a row, up / down between the rows (down from the last row returns to the first); <b>Enter</b> opens the selected one. The battery charge is shown top right (red at 15 % or less, a bolt while charging). A short press of <b>Bank</b> opens the general settings (BRIGHTNESS, SCREEN OFF, POWER OFF, BLUETOOTH, WI-FI, FIND UPDATE, and the installed build with its release date); Back, Home or Cancel return to the home screen.</p>
+<p><b>SCREEN OFF and POWER OFF</b> save the battery. Both count the minutes since the last button pressed. SCREEN OFF (5 to 60 minutes; 5 to begin with) turns the screen dark; the next press wakes it and does nothing else. POWER OFF (30 to 60 minutes) shuts the Brick down. Left / right change them five minutes at a time. SCREEN OFF can never be longer than POWER OFF: raising it raises POWER OFF with it. The screen always comes on when Amalthea starts, even if the last run ended while SCREEN OFF had it dark.</p>
 <img src="assets/screens/device-settings-power.png" width="1024" height="768" alt="DEVICE SETTINGS: BRIGHTNESS, SCREEN OFF, POWER OFF, BLUETOOTH, WI-FI and FIND UPDATE" loading="lazy">
 <p>With Wi-Fi joined, the home screen looks for a newer build once a start. If there is one, a dialog shows the build you have and the new one, with its release date: <b>YES</b> downloads it and restarts Amalthea (your sessions stay as they are), <b>NO</b> asks again at the next start. A build that needs a new system says to use the installer instead.</p>
 <p>Every appliance <b>starts blank and stopped</b>. Nothing is recalled automatically and nothing is saved behind your back: you load and save sessions yourself, from the bank pages. Leaving the TRACKER, GRANOLA, DRUMATIC, ARSONIST or PARLIAMENT and entering it again also starts blank: nothing of the last visit is kept. A blank TRACKER or DRUMATIC session starts at a random tempo between 10 and 300 BPM, in a random root and scale; a blank GRANOLA session gets a random root and scale (it has no tempo of its own); a blank ARSONIST session is one INTRO in a random style and key.</p>
@@ -97,7 +100,8 @@
 <h3 id="undo-and-redo">Undo and redo</h3>
 <p>Every appliance, on every page, remembers its last <b>twenty</b> changes. Hold <b>Shift</b>, then also hold <b>FUNC</b>: F1 and F2 light green. <b>F1</b> undoes the last change, <b>F2</b> redoes it. Keep both held to step further back or forward.</p>
 <ul>
-<li>Anything that changes the sound or the music is a step: a random draw (hold X, and every other), a value changed, a note, a seat taken or emptied, a snapshot stored or recalled, a LIFEBLOOD network grown. A direction held on one value is a single step.</li>
+<li>Anything that changes the sound or the music is a step: a random draw (hold X, and every other), a value changed, a note, a seat taken or emptied, a snapshot recalled, a LIFEBLOOD network grown. A direction held on one value is a single step.</li>
+<li>Storing a snapshot is not a step, because it is a save. Undo never takes away a stored snapshot, whatever it undoes.</li>
 <li>A popup names what came back, with UNDO or REDO large beneath it. With nothing left it says NOTHING TO UNDO (or REDO).</li>
 <li><b>Play</b> is never a step, and undo leaves what is playing as it is. The exception is a snapshot recalled: a snapshot is the whole machine, so undoing it brings back everything, what was playing included.</li>
 <li>A sound undone comes back as a snapshot brings it back: samples load again, synths are rendered again, racks rebuilt.</li>
@@ -106,14 +110,15 @@
 </ul>
 <img src="assets/screens/granola-undo.png" width="1024" height="768" alt="GRANOLA with the UNDO popup: NEW CLOUD above a large UNDO" loading="lazy">
 <h3 id="volume-and-output">Volume and output</h3>
-<p>The volume keys set the output level; a bar shows it for 1.5 s in every appliance. Output goes to the headphone jack and the speaker as on the stock system, or to a Bluetooth speaker or headphones (see <a href="#bluetooth-speakers-and-headphones">Bluetooth speakers and headphones</a>): while one plays, the Brick's own speaker and jack go quiet, and the volume keys set the Bluetooth level.</p>
+<p>The volume keys set the output level; a bar shows it for 1.5 s in every appliance. Output goes to the headphone jack and the speaker as on the stock system, or to a Bluetooth speaker or headphones (see <a href="#bluetooth-speakers-and-headphones">Bluetooth speakers and headphones</a>), or to several outputs at once. The <a href="#speakers">SPEAKERS</a> tab decides which output plays what. The volume keys set the Bluetooth level too.</p>
 <p><b>USB audio out.</b> While the USB-C port is not hosting a USB device (that is, outside FX RACK, LIFEBLOOD's capture and the RECORDER's USB DIRECT), the Brick presents itself to a connected computer or phone as a class-compliant audio input, <i>Amalthea Audio</i> (stereo, 44.1 kHz, 16-bit): record the instrument's mix with any audio software, no driver needed. It carries the mix before the volume keys, like a line output.</p>
 <h2 id="the-brick-pro">The Brick Pro</h2>
 <p>Amalthea runs on the TRIMUI Brick Pro (TG4040) as well as the Brick. It is the same app on both: the Pro has the same processor, screen and audio chip, so everything in this manual works the same way there. The installer recognises which of the two it is talking to and writes that machine's own system image, built from its own kernel.</p>
 <p>The differences:</p>
 <ul>
-<li><b>The two sticks.</b> The left stick is a DJ filter (below). The right stick is not used yet.</li>
-<li><b>The sticks' clicks</b> do nothing else. F1 and F2 are the buttons below the screen, as on the Brick.</li>
+<li><b>The two sticks.</b> The left stick is a DJ filter (below). The right stick moves values of the patch in ATTIC and GRANOLA (below). On a GRANOLA CHOWN track the two sticks play its two channels instead, and the DJ filter steps aside there.</li>
+<li><b>The side button</b>, below the volume keys, works ATTIC's PERFORMANCE (below).</li>
+<li><b>F1 and F2</b> are the buttons below the screen, as on the Brick.</li>
 <li><b>USB audio out</b> is not available on the Pro yet, because its gadget driver is built for the Brick's kernel. Bluetooth audio and the OUTBOX work.</li>
 </ul>
 <h3 id="the-dj-filter">The DJ filter</h3>
@@ -135,6 +140,17 @@
 <p>The other appliances have no parts to lock to, so the filter stays on their whole output. Going home or to another appliance unlocks it.</p>
 <p>A small box at the top right of the screen shows the filter's curve while it is away from neutral. When it is locked the box turns yellow and shows a padlock and the part's name.</p>
 <p>The filter is played, not stored: sessions and snapshots do not keep it.</p>
+<h3 id="the-right-stick">The right stick</h3>
+<p>In ATTIC and GRANOLA the right stick is a modulator turned by hand. Click it to draw its targets, values of the patch that no modulator moves. Turn it like a knob and they all move together, some up and some down. SHIFT + click lets them go where they are.</p>
+<ul>
+<li><b>ATTIC:</b> 5 to 20 values of the whole patch. Modulators drawn afterwards keep off them. While it turns, its knob is drawn big in the middle of the screen.</li>
+<li><b>GRANOLA:</b> 3 to 10 of the selected track's MOD MATRIX destinations that no LFO moves, so it reaches every SOURCE. With FUNC held it works on every track with a SOURCE at once, each with targets of its own. A bar shows how far it is turned.</li>
+<li>Unlike the DJ filter, the targets and the turn are part of the sound: snapshots, sessions and undo keep them.</li>
+</ul>
+<p>The other appliances don't use it yet. The <a href="attic.html">ATTIC</a> and <a href="granola.html">GRANOLA</a> manuals have the details.</p>
+<h3 id="the-side-button">The side button</h3>
+<p>The button below the volume keys works ATTIC's PERFORMANCE. Hold it and PERFORMANCE starts: from then on everything may change, and holding it again puts ATTIC back as it was when PERFORMANCE began, unsaved changes included. PLAY stays as you left it. A red frame round the screen says PERFORMANCE is on. Tapped, the button opens its page, where a tile per channel mutes a speaker by hand, or one of nine modes mutes and unmutes them on its own.</p>
+<p>The button does nothing in the other appliances, nor in a PARLIAMENT seat. The <a href="attic.html">ATTIC</a> manual has the details.</p>
 <h2 id="appliances">Appliances</h2>
 <p>Each appliance has its own manual. The <a href="appliances.html">appliances page</a> says what each one is.</p>
 <table>
@@ -144,10 +160,10 @@
 <tr><td><a href="lifeblood.html">LIFEBLOOD</a></td><td>A generated network of effects</td></tr>
 <tr><td><a href="recorder.html">RECORDER</a></td><td>Records, masters and exports takes</td></tr>
 <tr><td><a href="harvester.html">HARVESTER</a></td><td>Finds sounds on the internet for the sample archive</td></tr>
-<tr><td><a href="granola.html">GRANOLA</a></td><td>A six-track granular instrument</td></tr>
-<tr><td><a href="drumatic.html">DRUMATIC</a></td><td>An industrial drum machine of up to eight rows</td></tr>
+<tr><td><a href="granola.html">GRANOLA</a></td><td>A six-track granular instrument; a track can also take its sound from eight other SOURCEs, CHOWN, TESTY and CIRCUITS among them</td></tr>
+<tr><td><a href="drumatic.html">DRUMATIC</a></td><td>An industrial drum machine of up to eight rows, in six engines, MEKANOS among them</td></tr>
 <tr><td><a href="arsonist.html">ARSONIST</a></td><td>A generative band of eight members</td></tr>
-<tr><td><a href="attic.html">ATTIC</a></td><td>A chain of modules moved by modulators</td></tr>
+<tr><td><a href="attic.html">ATTIC</a></td><td>A chain of modules (MELT, MINCE, VIBRA and 914 among them) moved by modulators, morphing between snapshots</td></tr>
 <tr><td><a href="parliament.html">PARLIAMENT</a></td><td>A host: eight seats, each a part of another appliance</td></tr>
 </table>
 <h2 id="bluetooth-midi">Bluetooth MIDI</h2>
@@ -167,17 +183,40 @@
 <li><b>Pairing.</b> None to do in most cases. A controller that asks for encryption pairs by itself (no code); one that asks for a passkey cannot be used, since the Brick has no keypad.</li>
 </ul>
 <h2 id="bluetooth-speakers-and-headphones">Bluetooth speakers and headphones</h2>
-<p>The Brick plays its stereo output to a Bluetooth speaker or pair of headphones, or to two at once (A2DP, SBC at up to 328 kbit/s each). Only the mix travels; nothing comes back.</p>
+<p>The Brick plays to a Bluetooth speaker or pair of headphones, or to two at once (A2DP, SBC at up to 328 kbit/s each). Each speaker plays two channels, chosen in the <a href="#speakers">SPEAKERS</a> tab. Nothing comes back.</p>
 <ul>
 <li><b>Choosing one.</b> The BLUETOOTH page (above) lists the speakers and headphones it finds nearby, a cone beside the name, along with the MIDI devices. Put the speaker in pairing mode; Enter on it pairs, plays to it and remembers it. Its line then says PLAYING. Enter again lets it go and forgets it.</li>
-<li><b>Two speakers.</b> Enter on a second speaker plays to it as well: both get the whole stereo output at the same quality as one. A third waits (TWO SPEAKERS PLAY ALREADY) until you let one go. The two can sound a few tens of milliseconds apart, as each speaker buffers on its own. While the BLUETOOTH page is open with one speaker playing, the Brick looks for others, which can break the sound up for a moment.</li>
-<li><b>Coming back.</b> The remembered speakers are reconnected whenever Bluetooth is on and they can be reached. The Brick keeps one address, so a speaker paired once knows it again.</li>
-<li><b>The Brick's own speaker</b> and the headphone jack go quiet while a Bluetooth speaker plays, as when a cable is in the jack, and come back when it stops.</li>
+<li><b>The paired list.</b> Speakers and the MIDI controller paired before are listed first, marked PAIRED, by the name they were last heard by, whether they are in range or not. Because of this you don't wait for a search to find a speaker you already know.</li>
+<li><b>Two speakers.</b> Enter on a second speaker plays to it as well, at the same quality as one. A lone speaker plays channels 1 and 2, the Brick's own mix. With two, each takes channels of its own: the first 3 and 4, the second 5 and 6. This means they are silent until something plays there (ATTIC spreads over them by itself): set both to 1 and 2 in the SPEAKERS tab to hear the whole mix on both, or send tracks to them with each track's OUT. A third waits (TWO SPEAKERS PLAY ALREADY) until you let one go. The two can sound a few tens of milliseconds apart, as each speaker buffers on its own. While the BLUETOOTH page is open with one speaker playing, the Brick looks for others, which can break the sound up for a moment.</li>
+<li><b>Coming back.</b> The remembered speakers are reconnected whenever Bluetooth is on and they can be reached. A paired speaker that a search hears is connected at once. The Brick keeps one address, so a speaker paired once knows it again.</li>
+<li><b>The Brick's own speaker</b> and the headphone jack go quiet while a Bluetooth speaker plays one of their channels, so the same sound isn't heard twice, 0.2 s apart. They come back when it stops. With ALIGN on (see <a href="#speakers">SPEAKERS</a>) they play on, delayed to meet the speaker.</li>
 <li><b>Volume.</b> The volume keys set the Bluetooth level too. USB audio out stays at line level.</li>
 <li><b>Why it stopped.</b> When a speaker refuses or cannot be reached, the reason shows at the top of the page.</li>
-<li><b>Latency.</b> Bluetooth audio runs about 150 to 250 ms behind the jack, as Bluetooth audio does everywhere: fine for listening, not for playing in time with the jack.</li>
+<li><b>Latency.</b> Bluetooth audio runs about 150 to 250 ms behind the jack, as Bluetooth audio does everywhere: fine for listening, not for playing in time with the jack. ALIGN in the SPEAKERS tab delays the wired outputs by the same amount, so wired and Bluetooth speakers play together.</li>
 </ul>
 <img src="assets/screens/bluetooth-speaker.png" width="1024" height="768" alt="The BLUETOOTH page: the switches, a linked MIDI controller and a speaker marked PLAYING" loading="lazy">
+<h2 id="speakers">Speakers</h2>
+<p>Every appliance's SESSION SETTINGS has a <b>SPEAKERS</b> tab. It lists every output there is and the channel each one plays. Each track then has an <b>OUT</b>, the channels it plays on. Together they let one session play over several speakers, with a track or a group of tracks on each. In the TRACKER, F1 / F2 on the session settings switch between SESSION and SPEAKERS.</p>
+<p>There are 16 channels. The outputs are:</p>
+<ul>
+<li><b>BRICK L and R:</b> the jack, or the speaker when nothing is plugged in. They are always listed.</li>
+<li><b>OUTBOX 1 to 8:</b> the eight outputs of an Elektron Outbox 8 on the USB-C port, listed while it streams.</li>
+<li><b>Bluetooth:</b> a left and a right output for each speaker, listed by its name while it plays.</li>
+</ul>
+<p>In the tab, UP / DOWN choose an output, then ALIGN at the bottom. LEFT / RIGHT change the output's channel: OFF, then 1 to 16. Each output shows its channel in that channel's colour, with its level under it. Several outputs can play the same channel, and all of them play at once.</p>
+<p>An output you haven't set takes a default. BRICK L and R play 1 and 2, and so does a Bluetooth speaker playing alone. Every other output takes the next free channel from 3: the Outbox's outputs first, then the speakers in the order they connected. The first change you make by hand fixes every output where it is, so the others don't move when a device comes or goes.</p>
+<p><b>ALIGN.</b> Bluetooth plays about 0.2 s late. With ALIGN on (50 to 500 ms; it starts at 200), the BRICK and the Outbox wait that long, so everything plays together. With ALIGN off (the default) the wired outputs play at once, and the BRICK goes quiet wherever a Bluetooth speaker plays one of its channels.</p>
+<p><b>A track's OUT</b> is a pair (1-2 up to 15-16) or a single channel (1 to 16). On a pair, the track's left goes to the first channel and its right to the second; on a single channel it plays in mono. LEFT / RIGHT offer only the OUTs that some output plays, and 1-2 always. A track whose channels no output plays falls back to 1-2, and its row says PLAYS ON 1-2. Where to find it:</p>
+<table>
+<tr><th>Appliance</th><th>OUT</th></tr>
+<tr><td>TRACKER</td><td>The last row of TRACK SETTINGS</td></tr>
+<tr><td>GRANOLA</td><td>The MIX tab of TRACK SETTINGS</td></tr>
+<tr><td>DRUMATIC</td><td>The MIX tab of ROW SETTINGS</td></tr>
+<tr><td>ARSONIST</td><td>The MIX tab of TRACK SETTINGS</td></tr>
+<tr><td>PARLIAMENT</td><td>The foot of each strip in the MIXER</td></tr>
+</table>
+<p>Each track keeps its share of the master DELAY and REVERB on its own channels, by how much it sends, and its tail stays there after it stops sending. The master compressor works on the whole mix and applies the same gain to every channel, and each channel has its own limiter. ATTIC has no tracks: it spreads its sound over the lowest channels any output plays, up to eight.</p>
+<p>The SPEAKERS settings are saved with the session, and a speaker keeps its channels across sessions. Snapshots and undo hold each track's OUT. While every track is on 1-2 the appliance plays its stereo mix as before, at no extra cost.</p>
 <h2 id="wi-fi">Wi-Fi</h2>
 <p>DEVICE SETTINGS &gt; WI-FI joins one wireless network (WPA / WPA2 personal, or open). Switch WI-FI on: the networks in range are listed under it, strongest first, with their signal; secured ones carry a padlock. Enter on a network opens a keyboard for its password (the D-pad moves, Enter types; the wide keys switch to capitals or symbols, add a space, delete, and OK). The card at the top shows the network, its signal and the Brick's address. The network is remembered and rejoined at every start while Wi-Fi is on; Enter on it again forgets it. WEP and enterprise networks are not supported. Wi-Fi brings <a href="#updating-recovery-and-going-back-to-stock">updates</a> without a computer.</p>
 <h2 id="effects">Effects</h2>
@@ -199,12 +238,13 @@
 <li><b>Choosing the appliances:</b> the install page asks which appliances to install; the home screen shows only those. Install again with other ticks to change the choice (the Brick keeps it in <code>appliances.amalthea</code>). Ticking ARSONIST installs its sounds on the SD card (see <a href="arsonist.html#the-sample-packs">The sample packs</a>).</li>
 <li><b>Sessions on the computer:</b> they live on the Brick in <code>/mnt/UDISK/tracker-linux</code> (<code>session-slots/</code>, <code>fx-session-slots/</code>, <code>lifeblood-session-slots/</code>, and <code>studio-session-slots/</code> for RECORDER). The installer copies all four (and the device and Bluetooth settings) on every update; you can also <code>adb pull /mnt/UDISK/tracker-linux</code> at any time.</li>
 <li><b>Takes:</b> RECORDER's takes, masters and exports are on the SD card, under <code>AMALTHEA/RECORDER/</code>, never in the internal memory. Copy them with USB DRIVE (RECORDER, Shift + Bank) or by reading the card in a computer.</li>
+<li><b>Older builds:</b> sessions saved by build 192 or later hold 64 snapshots (or patterns), and the TRACKER, LIFEBLOOD and PARLIAMENT can't open them in an older build. Older sessions open in the new build as they were, their snapshots in the first 32 slots.</li>
 <li><b>Recovery:</b> if an installation is interrupted, the Brick's boot manager never boots a half-written system: it stays in a RAM recovery shell reachable over USB (ADB). Press Install on the install page again to finish it.</li>
 <li><b>Stock:</b> on the <a href="https://nzimas.github.io/amalthea/install.html">install page</a>, <i>Go back to the stock system</i> writes back the stock backup the installer took.</li>
 </ul></div>
     </main>
     <footer>
-      <p>Amalthea build 185. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
+      <p>Amalthea build 202. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
         <a href="https://github.com/nzimas/amalthea/blob/main/LICENSE">GNU GPL v3</a>. Not affiliated with TRIMUI.</p>
       <form class="donate donate-foot" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_top">
         <input type="hidden" name="cmd" value="_xclick">

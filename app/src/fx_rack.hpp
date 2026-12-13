@@ -1,5 +1,6 @@
 #pragma once
 #include "core.hpp"
+#include "snapshot_bank.hpp"
 #include "walk.h"
 #include <bitset>
 namespace amalthea {
@@ -17,6 +18,12 @@ struct FxRack {
  std::array<bool,FxChannels> bypass{}; // true: both slots skipped, channel passes dry at its level
  uint32_t seed=0x179adb41;
  uint16_t tempo=120;bool running=false;uint64_t reset=0;
+};
+// SNAPSHOTS: the whole rack, PLAY too, 64 a session. Apart from the rack, which the audio is sent whole.
+constexpr int FxSnapshots=64;
+struct FxBank {
+ SnapshotBank<FxRack,FxSnapshots> snapshots;std::bitset<FxSnapshots> stored{};
+ int active=-1;
 };
 int fxParameterKey(FxType,int module,int field);
 void resolveFxStep(const FxRackSlot&,int step,Effect&,InsertSettings&);
@@ -77,8 +84,9 @@ struct UsbMapping {int count=0,offset=0;bool stereo=false;};
 UsbMapping fm1Mapping(int firmware,int channels);
 const char* fm1Name(int firmware);
 int fm1Firmware(const std::string&);
-bool saveFxRack(const FxRack&,const std::string&,std::string&);
+// bank: the session's snapshots (null: none written, none read).
+bool saveFxRack(const FxRack&,const std::string&,std::string&,const FxBank*bank=nullptr);
 std::string fxSessionPath(const std::string&root,int slot);
 std::array<uint8_t,64> scanFxSessions(const std::string&root);
-bool loadFxRack(FxRack&,const std::string&,std::string&);
+bool loadFxRack(FxRack&,const std::string&,std::string&,FxBank*bank=nullptr);
 }

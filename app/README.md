@@ -142,7 +142,7 @@ one undo restores both pitches and instrument cells.
 Only a deliberate save writes the session. Unsaved edits are not written automatically or on exit. Pending step edits are not committed by saving.
 Slots are `/mnt/UDISK/tracker-linux/session-slots/slot-01.amalthea` through `slot-64.amalthea`. The old `/mnt/UDISK/tracker-linux/session.amalthea` remains untouched and is available as slot 01 until a new slot-01 file exists.
 
-Patterns: short bottom-middle opens an 8×4 bank of 32 slots. Shift+bottom-middle
+Patterns: short bottom-middle opens an 8×8 bank of 64 slots. Shift+bottom-middle
 opens the 8×8 bank of 64 sessions; FUNC (right shoulder)+bottom-middle opens Mixer.
 In either bank, the cross moves the white selection outline. The loaded slot has
 a dedicated blue fill and light underline, independent of track colors. `+` means

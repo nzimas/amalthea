@@ -71,7 +71,7 @@ moves it from there.
 | TRACK SETTINGS | B | The member's settings, in two tabs |
 | LFOS | A on the TRACK page | The member's four LFOs and their MOD MATRIX |
 | SONG | A | The song, part by part (in MANUAL mode A opens the ARRANGER first) |
-| SNAPSHOTS | Bank | 32 snapshots |
+| SNAPSHOTS | Bank | 64 snapshots |
 | SESSIONS | Shift + Bank | 64 sessions; Enter opens the SESSION SETTINGS |
 | MIXER | FUNC + Bank | LEVEL, MUTE and SOLO per member |
 
@@ -134,7 +134,7 @@ feel and pace, and so does hold X.
 ## TRACK SETTINGS (B)
 
 Two tabs: **PLAY** (ENGINE, PLAY MODE, CLOCK, TIGHT, DYNAMICS, PALM MUTE, DOUBLED) and **MIX** (LEVEL, PAN, WIDTH,
-DELAY SEND, REVERB SEND). Shift + F1 / F2 change the tab; F1 / F2 alone still change the member. Up / down choose a
+DELAY SEND, REVERB SEND, OUT). Shift + F1 / F2 change the tab; F1 / F2 alone still change the member. Up / down choose a
 row within the tab, left / right change it (Shift: further). Rows the member's engine has no use for are not shown.
 B, Enter or Back returns to the BAND.
 
@@ -148,9 +148,13 @@ B, Enter or Back returns to the BAND.
 - **DYNAMICS** (guitars, bass, drums): how much the strength of the playing moves.
 - **PALM MUTE** (guitars and bass): how far palm mutes damp the strings.
 - **DOUBLED** (guitars): ONE GUITAR, or TWO GUITARS, left and right.
-- **LEVEL**, **PAN** and **WIDTH**.
+- **LEVEL**, **PAN** and **WIDTH**. PAN is a bar drawn from a centre mark: left of the mark is left, right of it is
+  right.
 - **DELAY SEND** and **REVERB SEND:** to the master DELAY and REVERB. A new song starts with every send at 0, so the
   effects are only what you dial in.
+- **OUT:** the channels the member plays on, a pair or a single channel. The outputs are set in the SPEAKERS tab of
+  the session settings; the [manual](manual.html#speakers) explains both. A member off 1-2 keeps its share of the
+  DELAY and REVERB on its own channels, and the MASTER level applies to every channel.
 
 <img src="assets/screens/arsonist-settings-play.png" width="1024" height="768" alt="TRACK SETTINGS, PLAY tab, for a rhythm guitar: ENGINE, CLOCK, TIGHT, DYNAMICS, PALM MUTE and DOUBLED" loading="lazy">
 
@@ -245,7 +249,7 @@ right move along the bar, and down returns to the parts. F2 also goes straight t
 
 ## Snapshots (Bank)
 
-Thirty-two snapshots, eight to a row. The cross chooses a slot.
+Sixty-four snapshots, eight rows of eight. The cross chooses a slot.
 
 - **Hold Bank** stores one: the part looping (the one chosen on the SONG) and the whole sound as it is. That is the
   members, their rigs, settings and LFOs, the mix, the DELAY and REVERB, the style, the tuning and the key.
@@ -321,6 +325,7 @@ left / right change it. Back returns to the BAND.
   where they sit on the neck when the TUNING changes, so the KEY moves with the strings.
 - **DELAY** (TIME, FEEDBACK, TONE, LEVEL) and **REVERB** (DECAY, PREDELAY, WIDTH, LOW, HIGH, LEVEL): the master
   effects, fed by each member's sends.
+- **SPEAKERS:** each output's channel, and ALIGN. The [manual](manual.html#speakers) explains it.
 - **CREDITS:** Enter shows the samples' and the amps' credits and licences.
 
 <img src="assets/screens/arsonist-session-style.png" width="1024" height="768" alt="SESSION SETTINGS, STYLE: GENRE POST-PUNK, STYLE GREY" loading="lazy">
@@ -365,8 +370,9 @@ Shift + A again disarms it. With + STEMS each of the eight members gets a stem o
 ARSONIST remembers its last twenty changes. Hold **Shift**, then also hold **FUNC**: F1 and F2 light green. **F1**
 undoes the last change and **F2** redoes it; keep both held to step further.
 
-- A draw, a value changed, a part added, moved or deleted, and a snapshot stored or recalled are steps. A direction
-  held on one value is a single step.
+- A draw, a value changed, a part added, moved or deleted, and a snapshot recalled are steps. A direction held on
+  one value is a single step.
+- Storing a snapshot is not a step, so undo never takes a stored snapshot away.
 - A popup names what came back, with UNDO or REDO large beneath it.
 - Play is never a step, and undo leaves what is playing as it is. A snapshot recall is the exception: undoing it
   brings back everything, what was playing included.

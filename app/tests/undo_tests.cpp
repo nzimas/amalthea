@@ -1,5 +1,6 @@
 // UNDO / REDO (build 166): SHIFT held, then FUNC held, F1 undoes and F2 redoes, in every appliance. Each appliance's
 // whole session (as it saves it) is compared before a change, after it, after UNDO and after REDO; PLAY is never undone.
+#include "attic.hpp"
 #include "arsonist.hpp"
 #include "core.hpp"
 #include "drumatic.hpp"
@@ -37,7 +38,7 @@ static std::string session(Editor &e) {
   else if (e.drumaticMode) ok = saveDrumatic(*e.drumatic, e.drumaticLifeblood ? *e.drumaticLifeblood : none, d.string(), 0, err);
   else if (e.granolaMode) ok = saveGranola(*e.granola, e.granolaLifeblood ? *e.granolaLifeblood : none, d.string(), 0, err);
   else if (e.inLifeblood()) ok = saveLifeblood(*e.lifeblood, (d / "net.lifeblood").string(), err);
-  else if (e.inFx()) ok = saveFxRack(*e.fxRack, (d / "rack.fx").string(), err);
+  else if (e.inFx()) ok = saveFxRack(*e.fxRack, (d / "rack.fx").string(), err, e.fxBank.get());
   else ok = saveProject(e.project, (d / "tracker.amalthea").string(), err);
   check(ok, "the session saves: " + err);
   return slurp(d);
@@ -108,10 +109,31 @@ int main() {
     Editor e;e.entropy = 0x11feu;e.openLifeblood();
     roundTrip(e, "LIFEBLOOD", [&] { e.action(Action::RandomizeColumn); });
   }
+  // ---- a snapshot stored stays, whatever edit before it is undone
+  {
+    auto keeps = [&](const std::string &name, auto open, auto stored) {
+      Editor e;e.entropy = 0x6a1u;open(e);
+      e.action(Action::ShiftDown);e.action(Action::RandomizeColumn);e.action(Action::ShiftUp);e.action(Action::RandomizeColumn);
+      e.action(Action::Patterns);e.action(Action::SavePattern);check(stored(e), name + ": a snapshot stored");
+      gesture(e, false);check(e.noticeDetail == "UNDO" && stored(e), name + ": UNDO of an earlier edit keeps it");
+      gesture(e, true);check(stored(e), name + ": and REDO");
+    };
+    keeps("GRANOLA", [](Editor &e) { e.openGranola(); }, [](Editor &e) { return bool(e.granola->stored[0]); });
+    keeps("DRUMATIC", [](Editor &e) { e.openDrumatic(); }, [](Editor &e) { return bool(e.drumatic->stored[0]); });
+    keeps("LIFEBLOOD", [](Editor &e) { e.openLifeblood(); }, [](Editor &e) { return bool(e.lifeblood->stored[0]); });
+    keeps("ARSONIST", [](Editor &e) { e.openArsonist(); }, [](Editor &e) { return bool(e.arsonist->snap[0]); });
+    keeps("ATTIC", [](Editor &e) { e.openAttic(); }, [](Editor &e) { return bool(e.attic->snap[0]); });
+  }
   // ---- FX RACK: X held on a slot, a random effect
   {
     Editor e;e.page = Page::FxAppliance;e.fxRack = std::make_shared<FxRack>();e.fxRow = 0;
     roundTrip(e, "FX RACK", [&] { e.action(Action::RandomizeColumn); });
+    // a snapshot stored stays, whatever is undone after it; recalling one is undone, PLAY too
+    e.action(Action::RandomizeColumn);e.action(Action::Patterns);e.action(Action::SavePattern);const auto kept = e.fxRack->slots[0].effect;
+    gesture(e, false);check(e.fxBank->stored[0], "FX RACK: UNDO keeps the snapshot stored");
+    e.fxRack->running = true;const auto before = e.fxRack->slots[0].effect;e.action(Action::LoadPattern);
+    check(!e.fxRack->running && e.fxRack->slots[0].effect.type == kept.type, "FX RACK: a snapshot recalled");
+    gesture(e, false);check(e.fxRack->running && e.fxRack->slots[0].effect.type == before.type && e.fxRack->slots[0].effect.value == before.value, "FX RACK: UNDO, PLAY too");
   }
   // ---- PARLIAMENT: a seat taken (and its track drawn in DRUMATIC), then emptied by UNDO
   {

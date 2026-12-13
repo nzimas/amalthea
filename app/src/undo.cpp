@@ -23,6 +23,7 @@
 #include "studio_master.hpp"
 #include <chrono>
 #include <cstring>
+#include <functional>
 #include <type_traits>
 
 namespace amalthea {
@@ -98,11 +99,11 @@ UndoTarget target(Editor &e) {
 }
 
 // ---------------------------------------------------------------- the subjects: stamp, take, put
+// (SNAPSHOTS stored are never in the history: storing one is a save, and undoing an edit must not take it away)
 struct TrackerUndo { Project project;MusicalSettings sessionDefaults;PatternOverrides overrides;DensitySettings density; };
 struct LifebloodUndo {
   LifebloodState state;
-  std::shared_ptr<const std::array<LifebloodNetwork, LifebloodSnapshots>> bank;
-  std::bitset<LifebloodSnapshots> stored;int activeSnapshot = -1;uint32_t edits = 0;
+  int activeSnapshot = -1;
 };
 struct StudioUndo {
   bool stems = false;int tailMax = 30;MasterPlan plan;std::vector<StudioState::Stem> stemMix;std::string stemsTake;int exportWhat = 0, exportBits = 24;
@@ -127,7 +128,7 @@ uint64_t stampOf(const Editor &e, const UndoTarget &t, int s) {
     case UsAttic: case UsAttic2: case UsAttic3: case UsAttic4: return t.attics[size_t(s - UsAttic)]->revision;
     case UsParliament: return mix(t.parliament->revision, uint64_t(int64_t(t.parliament->cuedSnapshot)));
     case UsLifeblood: return lifebloodStamp(*t.lifeblood);
-    case UsFx: { FxRack r = *t.fx;r.running = false;r.reset = 0;return fnvOf(r); }
+    case UsFx: { FxRack r = *t.fx;r.reset = 0;return fnvOf(r); }   // (its snapshots are not in the history: undo never takes one away)
     case UsStudio: return studioStamp(*t.studio);
     default: return fnvOf(t.harvest->settings);
   }
@@ -140,8 +141,8 @@ std::shared_ptr<const void> take(const Editor &e, const UndoTarget &t, int s, co
     case UsArsonist: return std::make_shared<ArsonistState>(*t.arsonist);
     case UsAttic: case UsAttic2: case UsAttic3: case UsAttic4: {   // the machine (the cursors, the reports and the sessions' are the editor's and the main loop's)
       const auto &a = *t.attics[size_t(s - UsAttic)];auto u = std::make_shared<AtticState>();
-      u->patch = a.patch;u->recipe = a.recipe;u->seed = a.seed;u->morph = a.morph;u->level = a.level;u->playing = a.playing;
-      u->snap = a.snap;u->activeSnap = a.activeSnap;u->pan = a.pan;u->delaySend = a.delaySend;u->reverbSend = a.reverbSend;
+      u->patch = a.patch;u->recipe = a.recipe;u->seed = a.seed;u->morph = a.morph;u->randomMorph = a.randomMorph;u->pitchGlide = a.pitchGlide;u->level = a.level;u->playing = a.playing;
+      u->activeSnap = a.activeSnap;u->pan = a.pan;u->delaySend = a.delaySend;u->reverbSend = a.reverbSend;
       u->routing = a.routing;u->routeChannels = a.routeChannels;u->reverb = a.reverb;
       return u;
     }
@@ -149,9 +150,7 @@ std::shared_ptr<const void> take(const Editor &e, const UndoTarget &t, int s, co
     case UsLifeblood: {
       const auto &l = *t.lifeblood;auto u = std::make_shared<LifebloodUndo>();
       u->state = lifebloodState(l);
-      const auto *was = static_cast<const LifebloodUndo *>(previous.get());
-      u->bank = was && was->edits == l.snapshotEdits && was->stored == l.stored ? was->bank : std::make_shared<const std::array<LifebloodNetwork, LifebloodSnapshots>>(l.snapshots);
-      u->stored = l.stored;u->activeSnapshot = l.activeSnapshot;u->edits = l.snapshotEdits;
+      u->activeSnapshot = l.activeSnapshot;
       return u;
     }
     case UsFx: return std::make_shared<FxRack>(*t.fx);
@@ -177,6 +176,7 @@ uint64_t playMask(const Editor &e, const UndoTarget &t) {
   if (t.drumatic) for (int k = 0; k < DrumaticRows; ++k) h = mix(h, t.drumatic->row[size_t(k)].playing);
   if (t.arsonist) h = mix(h, t.arsonist->playing);
   for (auto *a : t.attics) if (a) h = mix(h, a->playing);
+  if (t.fx) h = mix(h, t.fx->running);
   if (t.parliament) for (auto &s : t.parliament->seat) h = mix(h, s.playing && s.kind != PkEmpty);
   (void)e;return h;
 }
@@ -197,7 +197,7 @@ void put(Editor &e, const UndoTarget &t, int s, const void *data, bool play) {
       const auto &u = *static_cast<const ArsonistState *>(data);auto &a = *t.arsonist;
       a.style = u.style;a.tuning = u.tuning;a.any = u.any;a.keyRoot = u.keyRoot;a.keyScale = u.keyScale;
       a.track = u.track;a.riff = u.riff;a.song = u.song;a.loop = u.loop;a.mode = u.mode;a.plan = u.plan;
-      a.master = u.master;a.fx = u.fx;a.seed = u.seed;a.snap = u.snap;a.activeSnap = u.activeSnap;
+      a.master = u.master;a.fx = u.fx;a.seed = u.seed;a.activeSnap = u.activeSnap;
       // the cursors where the parts are
       a.songRow = std::clamp(a.songRow, 0, std::max(0, a.sections() - 1));a.planRow = std::clamp(a.planRow, 0, std::max(0, a.planSections() - 1));
       a.riffSelected = std::clamp(u.riffSelected, 0, ArsonistRiffs - 1);
@@ -208,7 +208,7 @@ void put(Editor &e, const UndoTarget &t, int s, const void *data, bool play) {
     }
     case UsAttic: case UsAttic2: case UsAttic3: case UsAttic4: {
       const auto &u = *static_cast<const AtticState *>(data);auto &a = *t.attics[size_t(s - UsAttic)];
-      a.patch = u.patch;a.recipe = u.recipe;a.seed = u.seed;a.morph = u.morph;a.level = u.level;a.snap = u.snap;a.activeSnap = u.activeSnap;a.pan = u.pan;a.delaySend = u.delaySend;a.reverbSend = u.reverbSend;a.picking = false;
+      a.patch = u.patch;a.recipe = u.recipe;a.seed = u.seed;a.morph = u.morph;a.randomMorph = u.randomMorph;a.pitchGlide = u.pitchGlide;a.morphToSnap = -1;a.level = u.level;a.activeSnap = u.activeSnap;a.pan = u.pan;a.delaySend = u.delaySend;a.reverbSend = u.reverbSend;a.picking = false;
       a.routing = u.routing;a.routeChannels = u.routeChannels;a.reverb = u.reverb;
       a.selected = std::clamp(a.selected, 0, std::max(0, int(a.patch.chain.size()) - 1));
       a.modSelected = std::clamp(a.modSelected, 0, std::max(0, int(a.patch.mods.size()) - 1));
@@ -225,7 +225,7 @@ void put(Editor &e, const UndoTarget &t, int s, const void *data, bool play) {
         if (!play && before.kind == now.kind && before.index == now.index && before.kind != PkEmpty) now.playing = before.playing;
       }
       p.tempo = u.tempo;p.root = u.root;p.scale = u.scale;p.fx = u.fx;p.lifeblood = u.lifeblood;
-      p.snapshots = u.snapshots;p.stored = u.stored;p.activeSnapshot = u.activeSnapshot;
+      p.activeSnapshot = u.activeSnapshot;
       p.cuedSnapshot = -1;p.choosing = p.emptyAsk = false;
       ++p.revision;
       if (p.focus >= 0 && p.seat[size_t(p.focus)].kind == PkEmpty) e.parliamentFocus(-1);
@@ -236,14 +236,15 @@ void put(Editor &e, const UndoTarget &t, int s, const void *data, bool play) {
       const bool same = sameStructure(l.network, u.state.network);
       lifebloodApply(l, u.state);
       if (!same) l.network.generation = ++e.lbGeneration;   // (another network: the audio crossfades to it)
-      l.snapshots = *u.bank;l.stored = u.stored;l.activeSnapshot = u.activeSnapshot;l.snapshotEdits = u.edits;
+      l.activeSnapshot = u.activeSnapshot;
       if (!l.network.live(e.lbVertex)) e.lbVertex = LifebloodOut;
       e.revision++;
       break;
     }
     case UsFx: {
       auto &r = *t.fx;const bool running = r.running;const uint64_t reset = r.reset;
-      r = *static_cast<const FxRack *>(data);r.running = running;r.reset = reset;
+      const auto &u = *static_cast<const FxRack *>(data);
+      r = u;r.running = play ? u.running : running;r.reset = reset;
       e.revision++;
       break;
     }
@@ -339,6 +340,11 @@ void Editor::action(Action a) {
   const bool gesture = shift && shift2 && (a == Action::PrevTrack || a == Action::NextTrack);
   if (gesture || a == Action::Undo || a == Action::Redo) {
     const bool redo = a == Action::NextTrack || a == Action::Redo;
+    if (!redo && atticMode && atticDrawing && !atticDrawing->dropped) {   // (ATTIC still drawing what was asked for last: that is what is undone)
+      atticDrawing->dropped = true;
+      notice = "DRAWING";noticeDetail = "UNDO";noticeMs = 1100;noticeDetailSerial = ++noticeSerial;revision++;
+      return;
+    }
     if (target(*this).appliance >= 0 && undoStep(redo)) return;
     if (gesture) {   // (nothing there: said so)
       if (target(*this).appliance >= 0) { say(redo ? "NOTHING TO REDO" : "NOTHING TO UNDO");noticeMs = 1000;++noticeSerial; }
@@ -347,13 +353,17 @@ void Editor::action(Action a) {
     actionInner(a);   // (the TRACKER's own steps, taken outside an action)
     return;
   }
+  recorded(a, [&] { actionInner(a); });
+}
+
+void Editor::recorded(Action a, const std::function<void()> &change) {
   const auto t = settle(*this);
-  if (t.appliance < 0) { actionInner(a);return; }
+  if (t.appliance < 0) { change();return; }
   auto &h = undoOf(*this);
   h.noticeBefore = noticeSerial;std::string value;h.hadSetting = focusedSetting(h.settingName, value);
   const Page pageBefore = page;const uint64_t playedBefore = playMask(*this, t);
   undoForce = false;
-  actionInner(a);
+  change();
   const bool force = undoForce;undoForce = false;
   // the history is the appliance's: leaving it (or a new session) is settled at the next action
   const auto after = target(*this);

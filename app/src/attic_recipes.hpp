@@ -4,6 +4,7 @@
 // variation inside a recipe, and one processor or modulator drawn anew. Every draw is bounded in CPU (a cost
 // model, atticCost) and made playable.
 #include "attic_engine.hpp"
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <string>
@@ -13,7 +14,8 @@ enum AtticRecipe : int { ArSwarm, ArCascade, ArStrike, ArCloud, ArSequence, ArTa
                          ArHoleDrone, ArHoleHits, ArHolePair, ArHoleSample, ArClone, ArCloneSample, ArClonePair, ArPhase, ArPhaseSample,
                          ArSpace, ArSpaceSample, ArDist, ArDistSample, ArCrush, ArCrushSample,
                          ArFilter, ArFilterSample, ArShift, ArShiftSample, ArFreeze, ArFreezeSample, ArRings, ArRingsSample,
-                         ArWarps, ArWarpsSample, ArXr, ArXrSample,
+                         ArWarps, ArWarpsSample, ArXr, ArXrSample, ArMelt, ArMeltSample, ArMince, ArMinceSample, ArVibra, ArVibraSample, Ar914, Ar914Sample, Ar914Chase,
+                         ArGong, ArGongSample, ArGongFactory,
                          AtticRecipes };   // (appended: sessions keep the index)
 const char *atticRecipeName(int recipe);   // SWARM, CASCADE ...
 bool atticRecipeReady(int recipe);         // its processors are built (the others are skipped by "any")
@@ -30,7 +32,7 @@ void atticDrawRoutes(AtticPatch &, int routing, int channels, uint32_t seed);
 // The CPU a patch may take: atticCost over `channels` stays under `cost` (standalone: the Brick's block at 8 channels
 // with room for the rest; a PARLIAMENT seat: a share of it at 2 channels).
 // Standalone: 0.55 of the block less the master REVERB's (TAL: 13.5 TIME tap-channels on the Mac, 0.043; build 183).
-struct AtticBudget { float cost = 0.507f; int channels = 8; };
+struct AtticBudget { float cost = 0.507f; int channels = 8; int speakers = 2; };   // speakers: there now (the draws cover them)
 constexpr AtticBudget atticSeatBudget{0.15f, 2};
 // SHIFT + X held: a whole new patch (recipe -1: any ready recipe; `recipe` receives the one drawn).
 AtticPatch atticDrawPatch(int &recipe, uint32_t seed, AtticBudget = {});
@@ -51,6 +53,12 @@ bool atticRemoveProcessor(AtticPatch &, int index);
 // FUNC + RIGHT / LEFT on a module: a unit (channel) switched on and drawn as the recipe would draw one of this kind
 // (the first one off), or a unit at random switched off (never the last). False: none to add / remove.
 bool atticAddUnit(AtticPatch &, int recipe, int index, uint32_t seed, AtticBudget = {});
+// More than two speakers (two Bluetooth speakers, an OUTBOX 8): each module's units switched on until every speaker
+// has one of its own (CLONE, PHASE and XR: a unit a pair of channels), as far as the kind holds units and the CPU budget
+// allows. A new unit takes a neighbour's values with its place moved a little, and its modulation (threadUnit). In
+// stereo nothing changes. only: that processor alone (-1: all). Sources (GEN, PLAY) given more units are trimmed to
+// keep their loudness. Every draw does it (b.speakers); the main loop too when speakers are added.
+void atticCoverSpeakers(AtticPatch &, int speakers, uint32_t seed, AtticBudget = {}, int only = -1);
 bool atticRemoveUnit(AtticPatch &, int index, uint32_t seed);
 // SHIFT + F1 / F2: processor `from` swapped with its neighbour `to` (one place along); the wires follow them.
 void atticMoveProcessor(AtticPatch &, int from, int to);
@@ -63,9 +71,22 @@ AtticPatch atticDrawPatchKinds(int &recipe, uint32_t seed, const std::vector<int
 bool atticSoundsAvailable();   // HARVESTER sounds on the card (PLAY can be drawn)
 // X held on a modulator: drawn anew in its kind, its wires out redrawn.
 void atticRedrawModulator(AtticPatch &, int recipe, int index, uint32_t seed);
+// The Brick Pro's right stick. Its targets drawn anew (the old ones let go where they are): 5 to 20 values of the
+// modules that sound, none of them one a modulator moves, some going up and some down as it turns. Fewer when fewer are
+// free. Returns how many. Every draw of a modulator's wires keeps off them in turn (atticStickHolds).
+int atticDrawStick(AtticPatch &, uint32_t seed);
+bool atticStickHolds(const AtticPatch &, int processor, int slot);
+// The stick turned to `turn` (-1 .. 1): its targets moved. False: nothing to move, or it is there.
+bool atticStickTo(AtticPatch &, float turn);
+void atticClearStick(AtticPatch &);   // (the values stay where they are)
 // Where PLAY's sounds come from (the appliance sets it: a sound file from the card for a seed). Without one,
 // RESONANT SAMPLE is not drawn and TAPE plays GEN.
 void atticSetSoundPicker(std::function<std::string(uint32_t seed)>);
+// PLAY's SAMPLE row (the module panel, B on CHAIN): every sound a PLAY may play, in order (the appliance's lister:
+// the card's HARVESTER library). A draw still picks one at random; the row lets the performer choose another.
+struct AtticSoundEntry { std::string path, name; std::array<uint8_t, 48> peaks{}; };
+void atticSetSoundLister(std::function<std::vector<AtticSoundEntry>()>);
+std::vector<AtticSoundEntry> atticSoundList();
 // How PLAY's sounds are loaded for the level check every draw makes (the appliance's loader).
 void atticSetSoundLoader(std::function<std::shared_ptr<const AtticSample>(const std::string &path)>);
 // A sound by path through that loader, kept (the last few) so engines built again share it.

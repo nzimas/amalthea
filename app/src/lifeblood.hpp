@@ -9,12 +9,13 @@
 // (and its tail) while vessels grow and wither around it.
 #include "core.hpp"
 #include "lifeblood_master.hpp"
+#include "snapshot_bank.hpp"
 #include <array>
 #include <bitset>
 #include <string>
 namespace amalthea {
 constexpr int LifebloodMaxNodes=7,LifebloodTracks=12,LifebloodLanes=6,LifebloodFm1Tracks=6,LifebloodTrackBase=2+LifebloodMaxNodes,LifebloodVertices=LifebloodTrackBase+LifebloodTracks;
-constexpr int LifebloodSnapshots=32,LifebloodSessionSlots=64;
+constexpr int LifebloodSnapshots=64,LifebloodSessionSlots=64;
 constexpr int LifebloodIn=0,LifebloodOut=1,LifebloodFloor=2;
 constexpr bool lifebloodNodeVertex(int v){return v>=2&&v<LifebloodTrackBase;}
 constexpr bool lifebloodInput(int v){return v==LifebloodIn||v>=LifebloodTrackBase;}
@@ -118,10 +119,10 @@ struct Angiogenesis {
 
 struct LifebloodSession {
  LifebloodNetwork network=blankLifeblood();
- std::array<LifebloodNetwork,LifebloodSnapshots> snapshots{};
+ SnapshotBank<LifebloodNetwork,LifebloodSnapshots> snapshots;
  std::bitset<LifebloodSnapshots> stored{};
  int activeSnapshot=-1;
- uint32_t snapshotEdits=0;   // a snapshot stored (the undo history shares an unchanged bank)
+ uint32_t snapshotEdits=0;   // a snapshot stored (counted; the undo history's stamp)
  // Session settings.
  uint16_t tempo=120;               // tempo-synced effects; external MIDI clock overrides
  uint8_t character=CharacterAny;   // recipe X grows from

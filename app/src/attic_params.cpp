@@ -299,6 +299,52 @@ const AtticParamDef xrParams[] = {
   {"regen_", 0, 1, 0.5f, 1, U}, {"lofi_", 0, 1, 0.5f, 1, U}, {"mod_", 0, 1, 0.5f, 1, U}, {"pan_", 0, 1, 0.5f, 1, U},
   {"mix_", 0, 1, 0.5f, 1, U}, {"out", -12, 6, 0, 0x1.b5a28cp+0f, 0}, {"mix", 0, 1, 1, 1, 0},
 };
+// MELT (docs/MELT.md): GRM's Fusion, up to eight players over a memory of spectra. DELAY in seconds (the plug-in's square
+// law), FREQ a place on its axis (its square of 22050 Hz), LENGTH, ANGLE in degrees (0: all bins at one delay; 90: one
+// pitch spread over time), GAIN, FEEDBACK, PAN, WIDTH; SMOOTH, SIZE (frames of 256 << n samples), OUT and MIX shared.
+const AtticParamDef meltParams[] = {
+  {"active_", 0, 1, 0, 1, U | B}, {"delay_", 0, 10, 1, 0.5f, U | S}, {"freq_", 0, 1, 0.1506f, 1, U | Hz}, {"length_", 0.001f, 1, 0.15f, 1, U},
+  {"angle_", -90, 90, 0, 1, U}, {"gain_", -40, 0, -6, 1, U}, {"feedback_", 0, 1, 0, 1, U}, {"pan_", -1, 1, 0, 1, U}, {"width_", 0, 1, 0.5f, 1, U},
+  {"smooth", 0, 1, 0, 1, 0}, {"size", 0, 9, 2, 1, I}, {"out", -96, 24, 0, 1, 0}, {"mix", 0, 1, 1, 1, 0},
+};
+// MINCE (docs/MINCE.md): GRM's Grinder, up to four. AMP and FREQ (how long each bin's amplitude and frequency are held),
+// SIZE (frames of 4 << n samples), SAMPLE, GAIN; AUX (OFF, SOUND, CHANNEL: the one NEXT along), BALANCE, DEPTH, AUX GAIN;
+// the sound's player (PLAY, LOOP, BEGIN, END, RESTART) and MIX shared.
+const AtticParamDef minceParams[] = {
+  {"active_", 0, 1, 0, 1, U | B}, {"amp_", 0, 1, 0.02f, 1, U}, {"freq_", 0, 1, 0.02f, 1, U}, {"size_", 0, 11, 6, 1, U | I},
+  {"sample_", 0, 1, 0, 1, U | B}, {"gain_", -96, 24, 0, 1, U}, {"aux_", 0, 2, 0, 1, U | I}, {"next_", 1, 7, 1, 1, U | I},
+  {"balance_", 0, 1, 1, 1, U}, {"depth_", 0, 1, 1, 1, U}, {"aux_gain_", -96, 24, 0, 1, U},
+  {"sound", 0, 1, 1, 1, B}, {"loop", 0, 1, 0, 1, B}, {"begin", 0, 1, 0, 1, 0}, {"end", 0, 1, 1, 1, 0}, {"restart", 0, 1, 0, 1, B}, {"mix", 0, 1, 1, 1, 0},
+};
+// VIBRA (docs/VIBRA.md): eleven resonators, the sound the exciter. A unit: PITCH, MODEL (KARPLUS .. TUBE), DECAY (seconds
+// to -60 dB), DAMPING (how much sooner the treble goes), BRIGHTNESS, GAIN, SPREAD; STIFFNESS and POSITION (STRING's),
+// BANDWIDTH (the bodies'), DIFFUSION, INPUT, TRANSPOSE shared.
+const AtticParamDef vibraParams[] = {
+  {"active_", 0, 1, 0, 1, U | B}, {"pitch_", 24, 108, 48, 1, U}, {"model_", 0, 10, 2, 1, U | I}, {"decay_", 0.05f, 20, 2, 1, U | S | Lg},
+  {"damping_", 0, 1, 0.3f, 1, U}, {"brightness_", 0, 1, 0.5f, 1, U}, {"gain_", -40, 6, 0, 1, U}, {"spread_", 0, 1, 0, 1, U},
+  {"stiffness", 0, 1, 0.2f, 1, 0}, {"position", 0, 1, 0.3f, 1, 0}, {"bandwidth", 4, 400, 20, 1, Hz | Lg}, {"diffusion", 0, 1, 0, 1, 0},
+  {"input", -24, 24, 0, 1, 0}, {"transpose", -48, 48, 0, 1, 0}, {"level", -40, 6, -6, 1, 0}, {"mix", 0, 1, 1, 1, 0},
+};
+// 914 (docs/914.md): a fixed filter bank, a unit a band (atti914Hz). A band: its level. TRANSPOSE (the twelve between the
+// ends), BANDWIDTH (octaves), DRIVE (each band's own) and SPREAD (1: every band on every channel) shared.
+const AtticParamDef bankParams[] = {
+  {"active_", 0, 1, 1, 1, U | B}, {"gain_", -40, 6, 0, 1, U},
+  {"transpose", -24, 24, 0, 1, 0}, {"bandwidth", 0.03f, 1, 0.5f, 1, Lg}, {"drive", 0, 24, 0, 1, 0}, {"spread", 0, 1, 1, 1, 0},
+  {"level", -40, 6, 0, 1, 0}, {"mix", 0, 1, 1, 1, 0},
+};
+// GONG (docs/GONG.md): AudioThing's Gong Amp, its controls in the AU's normalised values. A unit is a whole Gong Amp on a
+// channel pair: its WET, DRIVE, MODULATION, the three microphones' levels, HOWL, CHAIN 1 and 2, TRIP (SYNC, SPEED,
+// SPREAD). Shared: what chooses the responses (PITCH LOW / NORMAL / HIGH, DYNAMIC LO / HI, PILLOW, the microphones on,
+// TAIL: seconds of response kept), DRY, SOFT CLIP and MIX.
+const AtticParamDef gongParams[] = {
+  {"active_", 0, 1, 0, 1, U | B}, {"wet_", 0, 1, 0.5f, 1, U}, {"drive_", 0, 1, 0, 1, U}, {"modulation_", 0, 1, 0, 1, U},
+  {"mono_", 0, 1, 1, 1, U}, {"stereo_", 0, 1, 1, 1, U}, {"resonate_", 0, 1, 1, 1, U},
+  {"howl_", 0, 1, 0, 1, U | B}, {"chain1_", 0, 1, 0, 1, U | B}, {"chain2_", 0, 1, 0, 1, U | B},
+  {"trip_", 0, 1, 0, 1, U | B}, {"trip_sync_", 0, 1, 0, 1, U | B}, {"trip_speed_", 0, 1, 0.111111112f, 1, U}, {"trip_spread_", 0, 1, 0.961843729f, 1, U},
+  {"pitch", 0, 2, 1, 1, I}, {"dynamic", 0, 1, 0, 1, I}, {"pillow", 0, 1, 0, 1, B},
+  {"mono_on", 0, 1, 1, 1, B}, {"stereo_on", 0, 1, 0, 1, B}, {"resonate_on", 0, 1, 0, 1, B},
+  {"dry", 0, 1, 0.500824392f, 1, 0}, {"soft_clip", 0, 1, 1, 1, B}, {"tail", 1, 64, 64, 0.5f, S}, {"mix", 0, 1, 1, 1, 0},
+};
 
 // The modulators (spec/modulation.md §2.1, §3.1, §4.1). Atelier's patches name polyadic "multiplicity"
 // (older ones "free"): read as polyadic.
@@ -341,6 +387,11 @@ const AtticKindDef &atticKind(int kind) {
     make(ringsParams, int(std::size(ringsParams)), 8),
     make(warpsParams, int(std::size(warpsParams)), 8),
     make(xrParams, int(std::size(xrParams)), 4),
+    make(meltParams, int(std::size(meltParams)), 8),
+    make(minceParams, int(std::size(minceParams)), 4),
+    make(vibraParams, int(std::size(vibraParams)), 8),
+    make(bankParams, int(std::size(bankParams)), Atti914Bands),
+    make(gongParams, int(std::size(gongParams)), 4),
   };
   return defs[std::clamp(kind, 0, AtticKinds - 1)];
 }
@@ -351,12 +402,16 @@ const AtticKindDef &atticModKindDef(int kind) {
   return defs[std::clamp(kind, 0, AtticModKinds - 1)];
 }
 
+float atti914Hz(int band) {
+  static const float hz[Atti914Bands] = {80, 125, 175, 250, 350, 500, 700, 1000, 1400, 2000, 2800, 4000, 5600, 8000};
+  return hz[std::clamp(band, 0, Atti914Bands - 1)];
+}
 const char *atticKindName(int k) {
-  static const char *n[] = {"GEN", "COMB", "BAND", "PITCH", "TIME", "PLAY", "GAIN", "HOLE", "CLONE", "PHASE", "SPACE", "DIST", "CRUSH", "FILTER", "SHIFT", "FREEZE", "RINGS", "WARPS", "XR"};
+  static const char *n[] = {"GEN", "COMB", "BAND", "PITCH", "TIME", "PLAY", "GAIN", "HOLE", "CLONE", "PHASE", "SPACE", "DIST", "CRUSH", "FILTER", "SHIFT", "FREEZE", "RINGS", "WARPS", "XR", "MELT", "MINCE", "VIBRA", "914", "GONG"};
   return n[std::clamp(k, 0, AtticKinds - 1)];
 }
 const char *atticKindTag(int k) {
-  static const char *n[] = {"GRMGen", "GRMComb", "GRMBand", "GRMPitch", "GRMTime", "GRMPlay", "GRMGain", "AmaltheaHole", "AmaltheaClone", "AmaltheaPhase", "AmaltheaSpace", "AmaltheaDist", "AmaltheaCrush", "AmaltheaFilter", "AmaltheaShift", "AmaltheaFreeze", "AmaltheaRings", "AmaltheaWarps", "AmaltheaXr"};
+  static const char *n[] = {"GRMGen", "GRMComb", "GRMBand", "GRMPitch", "GRMTime", "GRMPlay", "GRMGain", "AmaltheaHole", "AmaltheaClone", "AmaltheaPhase", "AmaltheaSpace", "AmaltheaDist", "AmaltheaCrush", "AmaltheaFilter", "AmaltheaShift", "AmaltheaFreeze", "AmaltheaRings", "AmaltheaWarps", "AmaltheaXr", "AmaltheaMelt", "AmaltheaMince", "AmaltheaVibra", "Amalthea914", "AmaltheaGong"};
   return n[std::clamp(k, 0, AtticKinds - 1)];
 }
 const char *atticModName(int k) {
@@ -420,9 +475,13 @@ AtticProcessor atticDefaultProcessor(int kind) {
   const auto &d = atticKind(kind);
   for (int i = 0; i < d.count; ++i)
     for (int u = 0; u < ((d.params[i].flags & ApfUnit) ? d.units : 1); ++u) p.v[size_t(atticSlot(d, i, u))] = d.params[i].def;
-  if (kind == AkClone || kind == AkPhase || kind == AkDist || kind == AkCrush || kind == AkFilter || kind == AkShift || kind == AkFreeze || kind == AkRings || kind == AkWarps || kind == AkXr) {   // Replicant's, PhaseThree's birth: one (the effects after them: one)
+  if (kind == AkClone || kind == AkPhase || kind == AkDist || kind == AkCrush || kind == AkFilter || kind == AkShift || kind == AkFreeze || kind == AkRings || kind == AkWarps || kind == AkXr || kind == AkMelt || kind == AkMince || kind == AkVibra || kind == AkGong) {   // Replicant's, PhaseThree's birth: one (the effects after them: one)
     const int a = atticParamIndex(d, "active_");
     for (int u = 0; u < d.units; ++u) p.v[size_t(atticSlot(d, a, u))] = u == 0 ? 1.f : 0.f;
+  }
+  if (kind == AkMelt) {   // the plug-in's player 1; the others half a second apart after it
+    const int t = atticParamIndex(d, "delay_");
+    for (int u = 0; u < d.units; ++u) p.v[size_t(atticSlot(d, t, u))] = 1 + 0.5f * float(u);
   }
   if (kind == AkHole) {   // ODC's own defaults: two lines on (each on its own channel), times apart; eight times ready
     const int a = atticParamIndex(d, "active_"), t = atticParamIndex(d, "delay_");

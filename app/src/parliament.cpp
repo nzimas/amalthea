@@ -10,6 +10,7 @@
 #include "holos.hpp"
 #include "lifeblood.hpp"
 #include "ui.hpp"
+#include <utility>
 #include <algorithm>
 #include <cmath>
 namespace amalthea {
@@ -44,22 +45,26 @@ uint32_t parliamentKindAccent(int kind) {
 namespace {
 int fxTab(int tab) { return tab == PtDelay ? GtDelay : tab == PtReverb ? GtReverb : GtCompressor; }
 }
-int parliamentSettingsFields(int tab) { return tab == PtTempo ? 3 : granolaSettingsFields(fxTab(tab)); }
-const char *parliamentSettingsTabName(int tab) { static const char *n[] = {"TEMPO", "DELAY", "REVERB", "COMP"}; return n[std::clamp(tab, 0, ParliamentSettingsTabs - 1)]; }
+int parliamentSettingsFields(int tab) { return tab == PtTempo ? 3 : tab == PtSpeakers ? 1 : granolaSettingsFields(fxTab(tab)); }
+const char *parliamentSettingsTabName(int tab) { static const char *n[] = {"TEMPO", "DELAY", "REVERB", "COMP", "SPEAKERS"}; return n[std::clamp(tab, 0, ParliamentSettingsTabs - 1)]; }
 const char *parliamentSettingsFieldName(int tab, int f) {
   static const char *tempo[] = {"TEMPO", "ROOT", "SCALE"};
   if (tab == PtTempo) return f >= 0 && f < 3 ? tempo[f] : "";
+  if (tab == PtSpeakers) return "";
   return granolaSettingsFieldName(fxTab(tab), f);
 }
 std::string parliamentSettingsValue(const ParliamentState &p, int tab, int f) {
+  if (tab == PtSpeakers) return "";
   if (tab == PtTempo) return f == 0 ? std::to_string(p.tempo) + " BPM" : f == 1 ? std::string(granolaRootName(p.root)) : std::string(scaleName(p.scale));
   return granolaFxValue(p.fx, fxTab(tab), f);
 }
 float parliamentSettingsBar(const ParliamentState &p, int tab, int f) {
+  if (tab == PtSpeakers) return -1;
   if (tab == PtTempo) return f == 0 ? float(p.tempo - ParliamentTempoMin) / float(ParliamentTempoMax - ParliamentTempoMin) : -1.f;
   return granolaFxBar(p.fx, fxTab(tab), f);
 }
 void parliamentSettingsStep(ParliamentState &p, int tab, int f, int d, bool coarse) {
+  if (tab == PtSpeakers) return;   // (the editor's: speakerStep)
   if (tab == PtTempo) {
     if (f == 0) p.tempo = std::clamp(p.tempo + d * (coarse ? 10 : 1), ParliamentTempoMin, ParliamentTempoMax);
     else if (f == 1) p.root = (p.root + d + 12) % 12;
@@ -78,7 +83,7 @@ std::string parliamentSeatName(const Editor &e, int k) {
                       return patchFamily(trackPatch(e.project, i, slot)); }
     case PkDrumatic: return p.drumatic ? drumaticRowName(p.drumatic->row[size_t(i)]) : "";
     case PkGranola: { if (!p.granola) return "";const auto &t = p.granola->track[size_t(i)];
-                      return !t.name.empty() ? t.name : t.atom ? "ATOMSMASH" : t.holos ? "HOLOS" : t.weasel ? "WEASEL" : t.lilliput ? "LILLIPUT" : t.synth ? "SYNTH" : "SAMPLE"; }
+                      return !t.name.empty() ? t.name : t.circuits ? "CIRCUITS" : t.testy ? "TESTY" : t.chown ? "CHOWN" : t.atom ? "ATOMSMASH" : t.holos ? "HOLOS" : t.weasel ? "WEASEL" : t.lilliput ? "LILLIPUT" : t.synth ? "SYNTH" : "SAMPLE"; }
     case PkArsonist: return p.arsonist ? arsonistEngineName(p.arsonist->track[size_t(i)].engine) : "";
     case PkAttic: return p.attic[size_t(i)] ? atticRecipeName(p.attic[size_t(i)]->recipe) : "";
     default: return "";
@@ -92,7 +97,7 @@ std::string parliamentSeatDetail(const Editor &e, int k) {
                       return instrumentName(trackPatch(e.project, i, slot).engine); }
     case PkDrumatic: return p.drumatic ? drumaticEngineName(p.drumatic->row[size_t(i)].engine) : "";
     case PkGranola: { if (!p.granola) return "";const auto &t = p.granola->track[size_t(i)];
-                      return t.atom ? "ATOMSMASH" : t.holos ? "HOLOS" : t.weasel ? "WEASEL" : t.lilliput ? "LILLIPUT" : t.synth ? "SYNTH" : t.mangling() ? "MANGLER" : "SAMPLE"; }
+                      return t.circuits ? "CIRCUITS" : t.testy ? "TESTY" : t.chown ? "CHOWN" : t.atom ? "ATOMSMASH" : t.holos ? "HOLOS" : t.weasel ? "WEASEL" : t.lilliput ? "LILLIPUT" : t.synth ? "SYNTH" : t.mangling() ? "MANGLER" : "SAMPLE"; }
     case PkArsonist: return p.arsonist ? arsonistStyleName(arsTrackStyle(*p.arsonist, i)) : "";
     case PkAttic: {   // its chain: GEN > COMB > TIME
       if (!p.attic[size_t(i)]) return "";
@@ -151,12 +156,15 @@ void parliamentDrawSeat(Editor &e, int k, uint32_t seed) {
       ++d.revision;
       break;
     }
-    case PkGranola: {   // a source that needs no sample (SYNTH, LILLIPUT, WEASEL, HOLOS, ATOMSMASH), a whole new patch (SHIFT + X)
+    case PkGranola: {   // a source that needs no sample (SYNTH, LILLIPUT, WEASEL, HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS), a whole new patch (SHIFT + X)
       auto &g = *p.granola;auto &t = g.track[size_t(i)];
-      const int source = 1 + int(seed % 5u);
-      t.synth = source == 1;t.lilliput = source == 2;t.weasel = source == 3;t.holos = source == 4;t.atom = source == 5;
+      const int source = 1 + int(seed % 8u);
+      t.synth = source == 1;t.lilliput = source == 2;t.weasel = source == 3;t.holos = source == 4;t.atom = source == 5;t.chown = source == 6;t.testy = source == 7;t.circuits = source == 8;
       t.steps.clear();t.stepTicks = 0;
-      if (t.atom) granolaAtomDraw(t, -1, mixSeed(seed, 9));   // (a recipe, a little moved; LOOP and STREAM play NOISE without a sample)
+      if (t.circuits) granolaCircuitsDraw(t, -1, mixSeed(seed, 17));   // (likewise)
+      else if (t.testy) granolaTestyDraw(t, -1, mixSeed(seed, 16), p.root, p.scale);   // (with nothing fed: one that plays by itself)
+      else if (t.chown) granolaChownDraw(t, -1, mixSeed(seed, 15));   // (a recipe, a little moved)
+      else if (t.atom) granolaAtomDraw(t, -1, mixSeed(seed, 9));   // (a recipe, a little moved; LOOP and STREAM play NOISE without a sample)
       else if (t.holos) granolaHolDraw(t, mixSeed(seed, 4), -1);
       else if (t.weasel) granolaWslDraw(t, mixSeed(seed, 5), -1);
       else if (t.lilliput) { granolaLilDraw(t, mixSeed(seed, 6), -1);t.width = .5f; }
@@ -184,8 +192,9 @@ void parliamentDrawSeat(Editor &e, int k, uint32_t seed) {
       const AtticState was = *a;   // (in place: the editor may show it; its identity, snapshots and revision stay)
       atticBlank(*a, mixSeed(seed, 14), atticSeatBudget);
       a->born = was.born;a->snap = was.snap;a->revision = was.revision + 1;a->morphSerial = was.morphSerial;
-      a->sessionState = was.sessionState;a->morph = was.morph;a->level = was.level;   // (a seat is always AUTO)
+      a->sessionState = was.sessionState;a->morph = was.morph;a->randomMorph = was.randomMorph;a->pitchGlide = was.pitchGlide;a->level = was.level;   // (a seat is always AUTO)
       a->pan = was.pan;a->delaySend = was.delaySend;a->reverbSend = was.reverbSend;   // (its track settings stay)
+      atticMorphTo(*a, AmtRandom);
       break;
     }
     default: break;
@@ -217,6 +226,15 @@ bool parliamentDrawSeatPart(Editor &e, int k, bool sound, uint32_t seed) {
         if (sound) { granolaDrawSynthSound(t.syn, -1, mixSeed(seed, 1));t.name = granolaSynthRecipeName(t.syn); }
         else granolaDrawSynthLine(t.syn, mixSeed(seed, 2));
         ++t.synthSerial;
+      } else if (t.circuits) {   // its fingers' motion, or a sharp variation
+        if (sound) { circuitsVary(t.crc, mixSeed(seed, 36u), .75f, granolaCircuitsFed(t)); t.name = granolaCircuitsName(t); }
+        else granolaCircuitsPart(t, CrnHands, mixSeed(seed, 37u));
+      } else if (t.testy) {   // its GENERATOR (its rhythm, when it has one), or a sharp variation
+        if (sound) { testyVary(t.tst, mixSeed(seed, 34u), .75f, granolaTestyInputs(t)); t.name = granolaTestyName(t); }
+        else granolaTestyPart(t, TpnGenerator, mixSeed(seed, 35u), p.root, p.scale);
+      } else if (t.chown) {   // its cursors placed anew (as CHOWN's X held), or its sound varied sharply in its recipe
+        if (sound) { chownVary(t.chw, mixSeed(seed, 32u), .75f); t.name = granolaChownName(t); }
+        else granolaChownPlace(t, mixSeed(seed, 33u));
       } else if (t.atom) {   // its sequence, or its sound and glitch, from its family's recipes (as ATOMSMASH's X held)
         granolaAtomPart(t, sound ? 6 : 1, mixSeed(seed, sound ? 31u : 30u));
       } else if (t.holos) {   // its SEQ, or its voice and the rest of the rack (the SEQ kept)
@@ -246,7 +264,7 @@ bool parliamentDrawSeatPart(Editor &e, int k, bool sound, uint32_t seed) {
       if (!sound || !p.attic[size_t(i)]) return false;
       auto &a = *p.attic[size_t(i)];
       a.patch = atticVary(a.patch, a.recipe, mixSeed(seed, 15));a.activeSnap = -1;
-      ++a.revision;
+      atticMorphTo(a, AmtRandom);++a.revision;
       break;
     }
     default: return false;
@@ -412,7 +430,7 @@ void parliamentStoreSnapshot(Editor &e, int slot) {
   for (auto &a : p.attic)   // each ATTIC its machine in its own snapshot of the same number
     if (a) {
       auto c = std::make_shared<AtticState>();
-      c->patch = a->patch;c->recipe = a->recipe;c->seed = a->seed;c->morph = a->morph;c->level = a->level;c->playing = a->playing;
+      c->patch = a->patch;c->recipe = a->recipe;c->seed = a->seed;c->morph = a->morph;c->randomMorph = a->randomMorph;c->level = a->level;c->playing = a->playing;
       c->pan = a->pan;c->delaySend = a->delaySend;c->reverbSend = a->reverbSend;
       a->snap[size_t(slot)] = c;
     }
@@ -420,7 +438,7 @@ void parliamentStoreSnapshot(Editor &e, int slot) {
 
 bool parliamentRecallSnapshot(Editor &e, int slot, double leaveBar) {
   if (!e.parliament || slot < 0 || slot >= ParliamentSnapshots || !e.parliament->stored[size_t(slot)]) return false;
-  auto &p = *e.parliament;const auto &n = p.snapshots[size_t(slot)];
+  auto &p = *e.parliament;const auto &n = std::as_const(p.snapshots)[size_t(slot)];
   // on the bar (leaveBar): the seats playing now and stopped by the snapshot play on to the bar line (the same track
   // in the same seat), then let go there
   uint8_t leaving = 0;
@@ -448,13 +466,12 @@ bool parliamentRecallSnapshot(Editor &e, int slot, double leaveBar) {
     a.track = sn->track;a.riff = sn->riff;a.song = sn->song;a.style = sn->style;a.tuning = sn->tuning;a.seed = sn->seed;
     ++a.revision;
   }
-  for (auto &a : p.attic)   // each ATTIC as it was: the same shape glides over its MORPH, another crossfades
+  for (auto &a : p.attic)   // each ATTIC as it was, over its MORPH (SNAPSHOTS)
     if (a && a->snap[size_t(slot)]) {
       const auto &n = *a->snap[size_t(slot)];
-      const bool same = atticSameShape(a->patch, n.patch);
       a->patch = n.patch;a->recipe = n.recipe;a->seed = n.seed;a->level = n.level;a->activeSnap = slot;
       a->pan = n.pan;a->delaySend = n.delaySend;a->reverbSend = n.reverbSend;
-      if (same) ++a->morphSerial;
+      atticMorphTo(*a, AmtSnapshots);
       ++a->revision;
     }
   if (p.focus >= 0 && p.seat[size_t(p.focus)].kind == PkEmpty) p.focus = -1;

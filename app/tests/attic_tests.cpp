@@ -84,10 +84,13 @@ int main() {
     e.action(Action::RandomizeColumn);                                                       // X held
     check(!samePatch(kept, g.patch), "X held: the processor drawn anew");
     g.playing = false;
-    const uint32_t morphs = g.morphSerial;const bool shapeSame = atticSameShape(kept, g.patch);
+    check(g.morphSerial >= 3 && g.morphWhat == AmtRandom, "the X gestures go over MORPH's RANDOMIZATION time");
+    const uint32_t morphs = g.morphSerial;g.morph = 4;g.randomMorph = 2;
     e.action(Action::Patterns);g.snapSlot = 3;e.action(Action::LoadPattern);
     check(samePatch(kept, g.patch) && g.recipe == keptRecipe && g.playing && g.activeSnap == 3, "tap: recalled, PLAY with it");
-    check((g.morphSerial != morphs) == shapeSame, "the same shape morphs; another crossfades");
+    check(g.morphSerial == morphs + 1 && g.morphWhat == AmtSnapshots, "a snapshot goes over MORPH's SNAPSHOTS time, whatever its modules");
+    check(g.morphToSnap == 3, "and SNAPSHOTS knows where it goes");
+    check(g.morph == 4 && g.randomMorph == 2, "the MORPH times stay as they are set");
     g.snapSlot = 5;e.action(Action::LoadPattern);check(e.notice == "EMPTY SNAPSHOT", "an empty slot says so");
   }
   // ---- FUNC + X on MODULATORS: the modulators only; SHIFT + B held: another kind in the same role
@@ -199,7 +202,7 @@ int main() {
     auto &g = *e.attic;
     auto func = [&](Action a) { e.action(Action::Shift2Down);e.action(a);e.action(Action::Shift2Up); };
     e.action(Action::Mixer);check(e.page == Page::AtticSettings, "SETTINGS");
-    { int f[8];check(atticSettingFields(false, f) == 3 && f[2] == AsfRouting, "SETTINGS: MORPH, OUTPUT and ROUTING, no MODE"); }
+    { int f[8];check(atticSettingFields(false, f) == 2 && f[0] == AsfOutput && f[1] == AsfRouting, "SETTINGS: OUTPUT and ROUTING"); }
     e.action(Action::Mixer);check(e.page == Page::AtticChain, "the chain");
     while (int(g.patch.chain.size()) > 2) { g.selected = int(g.patch.chain.size()) - 1;g.row = -1;func(Action::Down);check(g.confirmRemove, "FUNC + DOWN: the question");e.action(Action::Enter); }
     check(g.patch.chain.size() == 2 && !g.confirmRemove, "FUNC + DOWN, ENTER: removed down to two");
@@ -325,6 +328,13 @@ int main() {
     e.action(Action::ShiftUp);
     for (int i = 0; i < 2000 && !e.atticPoll(); ++i) std::this_thread::sleep_for(std::chrono::milliseconds(5));
     check(!e.atticDrawing && g.revision != rev && !samePatch(first, g.patch) && e.notice == "NEW PATCH", "async: the draw lands");
+    undo(e);check(samePatch(first, g.patch), "async: undo takes back what landed after the press");
+    auto land = [&] { for (int i = 0; i < 2000 && e.atticDrawing && !e.atticPoll(); ++i) std::this_thread::sleep_for(std::chrono::milliseconds(5)); };
+    e.action(Action::RandomizeColumn);land();
+    check(!samePatch(first, g.patch), "async: X held draws the module");
+    undo(e);check(samePatch(first, g.patch), "async: and undo puts it back");
+    e.action(Action::RandomizeColumn);undo(e);land();
+    check(!e.atticDrawing && samePatch(first, g.patch), "async: undo while it draws drops the draw");
     e.action(Action::RandomizeColumn);
     e.leaveAppliance();
     for (int i = 0; i < 2000 && e.atticDrawing && !e.atticDrawing->done; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(5));
@@ -347,21 +357,104 @@ int main() {
     e.action(Action::Right);check(!samePatch(unedited, g.patch), "RIGHT on GLOBAL changes a value");
     undo(e);check(samePatch(unedited, g.patch), "and undo restores it");
   }
+  // ---- the right stick: 5 to 20 values no modulator moves, both ways at once; the modulators' draws keep off them in turn
+  {
+    auto apart = [](const AtticPatch &p) {
+      for (size_t k = 0; k < p.stick.size(); ++k) {
+        const auto &t = p.stick[k];
+        if (t.target < 0 || size_t(t.target) >= p.chain.size()) return false;
+        for (const auto &w : p.wires) if (!w.toMod && w.target == t.target && w.slot == t.slot) return false;
+        for (size_t j = 0; j < k; ++j) if (p.stick[j].target == t.target && p.stick[j].slot == t.slot) return false;
+      }
+      return true;
+    };
+    auto at = [](const AtticPatch &p, const AtticStickTarget &t) { return p.chain[size_t(t.target)].v[size_t(t.slot)]; };
+    AtticPatch plain;plain.chain.push_back(atticDefaultProcessor(AkGen));plain.chain.push_back(atticDefaultProcessor(AkTime));
+    for (int i = 0; i < 2; ++i) {
+      auto &q = plain.chain[size_t(i)];const auto &d = atticKind(q.kind);
+      for (int u = 0; u < 8; ++u) q.v[size_t(atticSlot(d, atticFieldParams(q.kind).active, u))] = 1;
+    }
+    int least = 99, most = 0;
+    for (uint32_t seed = 1; seed <= 200; ++seed) {
+      AtticPatch p = plain;const int n = atticDrawStick(p, seed);
+      least = std::min(least, n);most = std::max(most, n);
+      check(n == int(p.stick.size()) && n >= AtticStickLeast && n <= AtticStickMost && apart(p), "5 to 20 targets, each once");
+      int up = 0;for (const auto &t : p.stick) up += t.depth > 0;
+      check(up > 0 && up < n, "some up and some down");
+      const AtticPatch before = p;
+      check(atticStickTo(p, 1) && p.stickTurn == 1, "turned");
+      int rose = 0, fell = 0;
+      for (const auto &t : p.stick) { rose += at(p, t) > at(before, t);fell += at(p, t) < at(before, t); }
+      check(rose + fell > 0, "the values move");
+      atticStickTo(p, -1);atticStickTo(p, 0);
+      for (const auto &t : p.stick) check(std::fabs(at(p, t) - at(before, t)) <= 1e-3f * (1 + std::fabs(at(before, t))), "and come back, past the ends of their ranges too");
+    }
+    check(least <= 6 && most >= 19, "the whole span of counts is drawn");
+    // a value edited meanwhile: the stick goes on from there
+    { AtticPatch p = plain;p.stick.push_back({0, int16_t(atticSlot(atticKind(AkGen), atticParamIndex(atticKind(AkGen), "freq_"), 0)), 0, .1f, 69});
+      p.stick[0].base = atticToNorm(atticKind(AkGen).params[atticParamIndex(atticKind(AkGen), "freq_")], 69);
+      float &v = p.chain[0].v[size_t(p.stick[0].slot)];v = 69;
+      atticStickTo(p, .5f);check(std::fabs(v - 74.4f) < .01f, "half a turn: half its depth");
+      v = 40;atticStickTo(p, 1);check(std::fabs(v - 45.4f) < .01f, "on from an edit");
+      atticClearStick(p);check(std::fabs(v - 45.4f) < .01f && p.stick.empty() && p.stickTurn == 0, "cleared: the value stays"); }
+    for (uint32_t seed = 1; seed <= 4; ++seed) {
+      AtticState s;atticBlank(s, seed * 977);AtticPatch &p = s.patch;
+      atticDrawStick(p, seed);check(apart(p), "off what the modulators move");
+      atticStickTo(p, .4f);
+      const size_t held = p.stick.size();
+      for (int m = 0; m < int(p.mods.size()); ++m) { atticRedrawModulator(p, s.recipe, m, seed + 50 + uint32_t(m));check(apart(p), "a modulator drawn anew keeps off the stick's"); }
+      check(atticAddModulator(p, s.recipe, AmAgitation, 0, seed + 70) && apart(p), "one added too");
+      p = atticVaryModulators(p, s.recipe, seed + 80);check(apart(p) && p.stick.size() == held, "a variation too");
+      p = atticVary(p, s.recipe, seed + 90);check(apart(p) && p.stick.size() == held, "of the patch too");
+      atticAddUnit(p, s.recipe, 0, seed + 95);check(apart(p), "a unit added too");
+      atticRedrawProcessor(p, s.recipe, 0, seed + 100);check(apart(p), "a module drawn anew too");
+      for (const auto &t : p.stick) if (t.target == 0) { const auto &q = p.chain[0];check(t.slot < atticKind(q.kind).slots, "its targets are its own"); }
+      atticDrawStick(p, seed + 5);check(apart(p), "the click again: off the modulators as they are now");
+      if (p.chain.size() > 1) {
+        const AtticPatch was = p;
+        atticMoveProcessor(p, 0, 1);check(p.stick.size() == was.stick.size() && apart(p), "the targets go with a module moved");
+        for (size_t k = 0; k < p.stick.size(); ++k) check(at(p, p.stick[k]) == at(was, was.stick[k]), "the same values");
+        atticRemoveProcessor(p, 0);size_t left = 0;for (const auto &t : was.stick) left += t.target != 1;
+        check(p.stick.size() == left && apart(p), "a module removed takes its own with it");
+      }
+    }
+    // everything held: a modulator has nothing to take, and does not take it
+    { AtticPatch p;p.chain.push_back(atticDefaultProcessor(AkGain));const auto &d = atticKind(AkGain);
+      for (int i = 0; i < d.count; ++i) p.stick.push_back({0, int16_t(atticSlot(d, i)), 0, .2f, 0});
+      p.mods.push_back(atticDefaultModulator(AmAgitation));
+      for (uint32_t k = 1; k < 6; ++k) { atticRedrawModulator(p, ArSwarm, 0, k);check(p.wires.empty(), "all held: no thread"); } }
+    // the editor: click, turn, SHIFT + click, undo; saved with the session
+    Editor e;e.openAttic();auto &g = *e.attic;g.patch = plain;
+    e.atticStickClick();const size_t n = g.patch.stick.size();
+    check(n >= size_t(AtticStickLeast) && e.notice == "STICK" && e.noticeDetail == std::to_string(n) + " TARGETS", "the click draws them");
+    const uint64_t rev = g.revision;check(e.atticStickTurn(.3f) && g.revision != rev && std::fabs(g.patch.stickTurn - .3f) < 1e-6f, "the stick turns them");
+    check(e.atticStickTurn(9) && g.patch.stickTurn == 1 && !e.atticStickTurn(1), "to its end");
+    { const auto dir = std::filesystem::temp_directory_path() / ("attic-stick-" + std::to_string(::getpid()));std::string why;AtticState b;
+      check(saveAttic(g, dir.string(), 0, why) && loadAttic(b, dir.string(), 0, why), "saved and loaded: " + why);
+      bool same = b.patch.stickTurn == 1 && b.patch.stick.size() == n;
+      for (size_t k = 0; same && k < n; ++k) { const auto &x = g.patch.stick[k], &y = b.patch.stick[k];same = x.target == y.target && x.slot == y.slot && x.base == y.base && x.depth == y.depth && x.last == y.last; }
+      check(same, "the targets come back exactly");std::filesystem::remove_all(dir); }
+    const AtticPatch turned = g.patch;
+    e.action(Action::ShiftDown);e.atticStickClick();e.action(Action::ShiftUp);
+    check(g.patch.stick.empty() && samePatch(g.patch, turned) && !e.atticStickTurn(-.5f), "SHIFT + click: let go, the sound as it was");
+    undo(e);check(g.patch.stick.size() == n && g.patch.stickTurn == 1, "undo brings them back");
+    e.page = Page::Appliances;check(!e.atticStickHere(), "only in ATTIC");
+  }
   // ---- sessions round-trip (and their snapshots)
   {
     const auto dir = std::filesystem::temp_directory_path() / ("attic-tests-" + std::to_string(::getpid()));
     std::filesystem::remove_all(dir);
-    AtticState a;atticBlank(a, 4242);a.morph = 3.5f;a.level = 0.61f;
+    AtticState a;atticBlank(a, 4242);a.morph = 3.5f;a.randomMorph = 12.25f;a.pitchGlide = true;a.level = 0.61f;
     a.patch.chain[0].bypass = true;
-    auto sn = std::make_shared<AtticState>();atticBlank(*sn, 99);sn->playing = true;a.snap[7] = sn;
+    auto sn = std::make_shared<AtticState>();atticBlank(*sn, 99);sn->playing = true;a.snap[63] = sn;
     std::string why;
     check(saveAttic(a, dir.string(), 2, why), "saved: " + why);
     check(scanAttic(dir.string())[2] == 1 && scanAttic(dir.string())[1] == 0, "the slot is full");
     AtticState b;
     check(loadAttic(b, dir.string(), 2, why), "loaded: " + why);
     check(samePatch(a.patch, b.patch), "the patch comes back exactly");
-    check(b.recipe == a.recipe && b.seed == a.seed && b.morph == a.morph && b.level == a.level, "its settings too");
-    check(b.snap[7] && samePatch(b.snap[7]->patch, sn->patch) && b.snap[7]->playing && !b.snap[0], "and its snapshots");
+    check(b.recipe == a.recipe && b.seed == a.seed && b.morph == a.morph && b.randomMorph == a.randomMorph && b.pitchGlide && b.level == a.level, "its settings too");
+    check(b.snap[63] && samePatch(b.snap[63]->patch, sn->patch) && b.snap[63]->playing && !b.snap[0], "and its snapshots");
     check(!loadAttic(b, dir.string(), 3, why) && why == "EMPTY SESSION", "an empty slot");
     std::filesystem::remove_all(dir);
   }
@@ -370,7 +463,7 @@ int main() {
     AtticState s;atticBlank(s, 17);s.level = 0.8f;
     AtticAudio audio;audio.activate(true);
     audio.submit(s, 2, false);
-    std::vector<float> out(512), out8(256 * 8);
+    std::vector<float> out(512), out8(256 * SpeakerChannels);
     audio.transport(false, s.level);
     float quiet = 0;for (int k = 0; k < 20; ++k) { audio.render(out.data(), 256); for (float v : out) quiet = std::max(quiet, std::fabs(v)); }
     check(quiet == 0, "nothing before PLAY");
@@ -386,10 +479,20 @@ int main() {
     for (int k = 0; k < 100; ++k) { audio.render(out.data(), 256); for (float v : out) finite &= std::isfinite(v); }
     int r = -1;t.patch = atticDrawPatch(r, 31337);
     audio.submit(t, 8, false);
-    bool routed = false;float l8 = 0;
-    for (int k = 0; k < 200; ++k) { routed = audio.render(out.data(), 256, out8.data()); for (float v : out8) { l8 = std::max(l8, std::fabs(v)); finite &= std::isfinite(v); } }
+    bool routed = false;float l8 = 0, beyond = 0;
+    audio.setOutputs(0x3fc);   // SPEAKERS: channels 3 .. 10 (an OUTBOX 8 with defaults)
+    for (int k = 0; k < 200; ++k) {
+      routed = audio.render(out.data(), 256, out8.data());
+      for (int i = 0; i < 256; ++i) for (int c = 0; c < SpeakerChannels; ++c) {
+        const float v = out8[size_t(i * SpeakerChannels + c)];finite &= std::isfinite(v);
+        if (c >= 2 && c < 10) l8 = std::max(l8, std::fabs(v)); else beyond = std::max(beyond, std::fabs(v));
+      }
+    }
     audio.report(t);
-    check(routed && finite && t.channels == 8 && l8 > 1e-5f, "eight channels to an OUTBOX 8");
+    check(routed && finite && t.channels == 8 && l8 > 1e-5f, "eight channels onto the channels SPEAKERS gives");
+    check(beyond == 0, "nothing on the channels it was not given");
+    audio.setOutputs(0x3);
+    check(!audio.render(out.data(), 256, out8.data()), "channels 1-2 only: the stereo mix is all");
     // STOP: the tail fades (and the master REVERB's after it) and the engine rests
     audio.transport(false, s.level);
     for (int k = 0; k < 44100 * 12 / 256; ++k) audio.render(out.data(), 256);
@@ -653,9 +756,9 @@ int main() {
   }
   // ---- FILTER, SHIFT, FREEZE, RINGS, WARPS, XR: kinds, names, the field, channels, silence, recipes
   {
-    check(AkFilter == 13 && AkShift == 14 && AkFreeze == 15 && AkRings == 16 && AkWarps == 17 && AkXr == 18 && AtticKinds == 19, "the six: appended");
-    const char *names[] = {"FILTER", "SHIFT", "FREEZE", "RINGS", "WARPS", "XR"};
-    for (int k = 0; k < 6; ++k) check(std::string(atticKindName(AkFilter + k)) == names[k], std::string(names[k]) + ": named");
+    check(AkFilter == 13 && AkShift == 14 && AkFreeze == 15 && AkRings == 16 && AkWarps == 17 && AkXr == 18 && AkMelt == 19 && AkMince == 20 && AkVibra == 21 && Ak914 == 22 && AkGong == 23 && AtticKinds == 24, "the six, MELT, MINCE, VIBRA, 914 and GONG: appended");
+    const char *names[] = {"FILTER", "SHIFT", "FREEZE", "RINGS", "WARPS", "XR", "MELT", "MINCE", "VIBRA"};
+    for (int k = 0; k < 9; ++k) check(std::string(atticKindName(AkFilter + k)) == names[k], std::string(names[k]) + ": named");
     auto pd = [&](int kind, const char *id) -> const AtticParamDef & { const auto &d = atticKind(kind); return d.params[atticParamIndex(d, id)]; };
     check(atticValueText(pd(AkFilter, "mode_"), 1) == "BAND PASS" && atticValueText(pd(AkFilter, "res_"), 4) == "Q 4.00"
           && atticValueText(pd(AkShift, "side_"), 0) == "RING" && atticValueText(pd(AkShift, "side_"), 1) == "UP" && atticValueText(pd(AkShift, "side_"), -1) == "DOWN"
@@ -665,7 +768,7 @@ int main() {
           && atticValueText(pd(AkWarps, "drive"), 0.5f).find("DB") == std::string::npos, "the six: their values on screen");
     check(atticFieldParams(AkShift).x == atticParamIndex(atticKind(AkShift), "hz_") && atticFieldParams(AkWarps).size == atticParamIndex(atticKind(AkWarps), "timbre_")
           && atticFieldParams(AkFilter).size == atticParamIndex(atticKind(AkFilter), "res_"), "the six: the field");
-    for (int kind = AkFilter; kind <= AkXr; ++kind) check(atticUnitsUsed(atticDefaultProcessor(kind)) == 1, std::string(atticKindName(kind)) + ": one unit at birth");
+    for (int kind = AkFilter; kind <= AkVibra; ++kind) check(atticUnitsUsed(atticDefaultProcessor(kind)) == 1, std::string(atticKindName(kind)) + ": one unit at birth");
     { const char *w = nullptr; atticModuleSetting(AkXr, &w); check(std::string(w) == "MIX", "XR: B is MIX"); }
     check(atticKind(AkXr).units == 4 && atticFieldParams(AkXr).x == atticParamIndex(atticKind(AkXr), "time_"), "XR: four units, across its TIME");
     auto render = [&](const AtticProcessor &q, int C, bool silent, std::vector<std::vector<float>> &out, int seconds = 1) {
@@ -680,7 +783,7 @@ int main() {
       }
     };
     auto diff = [&](const std::vector<std::vector<float>> &x, const std::vector<std::vector<float>> &y, int c) { double s = 0; for (size_t i = 0; i < x[size_t(c)].size(); ++i) s += std::fabs(double(x[size_t(c)][i]) - y[size_t(c)][i]); return s; };
-    for (int kind = AkFilter; kind <= AkXr; ++kind) {
+    for (int kind = AkFilter; kind <= AkVibra; ++kind) {
       const auto &d = atticKind(kind);
       const std::string name = atticKindName(kind);
       auto with = [&](int units) { AtticProcessor q = atticDefaultProcessor(kind); for (int u = 0; u < d.units; ++u) q.v[size_t(atticSlot(d, atticParamIndex(d, "active_"), u))] = u < units; return q; };
@@ -701,6 +804,160 @@ int main() {
       double ea = 0, eb = 0; for (float v : a[0]) ea += double(v) * v; for (float v : b[0]) eb += double(v) * v;
       const double db = 10 * std::log10((eb + 1e-12) / (ea + 1e-12));
       check(std::fabs(db) < 12, "RINGS: MODAL and STRING within 12 dB (" + std::to_string(db) + ")");
+    }
+    check(atticValueText(pd(AkMelt, "size"), 2) == "1024" && atticValueText(pd(AkMelt, "size"), 9) == "131072" && atticValueText(pd(AkMelt, "freq_"), 0.1506f) == "500 HZ"
+          && atticValueText(pd(AkMelt, "freq_"), 1) == "22.1 KHZ" && atticValueText(pd(AkMelt, "angle_"), -45) == "-45 DEG" && atticValueText(pd(AkMelt, "delay_"), 1) == "1.00 S"
+          && atticValueText(pd(AkMince, "size_"), 0) == "4" && atticValueText(pd(AkMince, "size_"), 11) == "8192" && atticValueText(pd(AkMince, "freq_"), 0.5f) == "50%"
+          && atticValueText(pd(AkMince, "aux_"), 2) == "CHANNEL" && atticValueText(pd(AkMince, "next_"), 2) == "+2 CH" && atticParamName(pd(AkMince, "freq_")) == "FREQUENCY"
+          && atticParamName(pd(AkMince, "amp_")) == "AMPLITUDE" && atticParamName(pd(AkMelt, "freq_")) == "FREQUENCY", "MELT, MINCE: their values and names on screen");
+    { const auto m = atticFieldParams(AkMelt), g = atticFieldParams(AkMince); const auto &md = atticKind(AkMelt), &gd = atticKind(AkMince);
+      check(m.x == atticParamIndex(md, "delay_") && m.y == atticParamIndex(md, "freq_") && g.x == atticParamIndex(gd, "freq_") && g.y == atticParamIndex(gd, "amp_") && md.units == 8 && gd.units == 4, "MELT, MINCE: the plug-ins' planes"); }
+    // one module alone, blocks of `size` samples, its input made by `make`
+    auto alone = [&](const AtticProcessor &q, int total, int size, auto make) {
+      AtticPatch p; p.chain.push_back(q);
+      AtticEngine e; e.prepare(44100, 2); e.setPatch(p);
+      std::vector<float> out, l, r;
+      l.resize(size_t(size)); r.resize(size_t(size));
+      for (int at = 0; at < total; at += size) {
+        for (int i = 0; i < size; ++i) l[size_t(i)] = r[size_t(i)] = make(at + i);
+        float *io[2] = {l.data(), r.data()};
+        e.process(io, size);
+        out.insert(out.end(), l.begin(), l.end());
+      }
+      return out;
+    };
+    { // VIBRA: its names and values; the pitch asked for, DECAY its seconds; every model bounded; a model changed as it plays
+      const auto &d = atticKind(AkVibra);
+      const char *models[] = {"KARPLUS", "STRING", "BAR", "TUNED BAR", "GLASS", "BOWL", "MEMBRANE", "BELL", "PLATE", "CLAMPED", "TUBE"};
+      for (int m = 0; m < 11; ++m) check(atticValueText(pd(AkVibra, "model_"), float(m)) == models[m], std::string("VIBRA: ") + models[m]);
+      check(atticValueText(pd(AkVibra, "decay_"), 2) == "2.00 S" && atticValueText(pd(AkVibra, "bandwidth"), 20) == "20 HZ" && atticValueText(pd(AkVibra, "pitch_"), 48) == "C3"
+            && atticValueText(pd(AkVibra, "input"), 6) == "+6.0 DB", "VIBRA: its values on screen");
+      const auto f = atticFieldParams(AkVibra);
+      check(d.units == 8 && f.x == atticParamIndex(d, "pitch_") && f.y == atticParamIndex(d, "gain_") && f.size == atticParamIndex(d, "decay_"), "VIBRA: the field");
+      auto vibra = [&](int model, float note, float decay) {
+        AtticProcessor q = atticDefaultProcessor(AkVibra);
+        auto at = [&](const char *id) -> float & { return q.v[size_t(atticSlot(d, atticParamIndex(d, id), 0))]; };
+        at("model_") = float(model); at("pitch_") = note; at("decay_") = decay; at("damping_") = 0.1f;
+        return q;
+      };
+      auto holds = [&](int model, const char *id) {
+        const AtticProcessor q = vibra(model, 60, 2);
+        int ps[64]; const int n = atticGlobalParams(AkVibra, ps, &q);
+        for (int i = 0; i < n; ++i) if (std::string(d.params[ps[i]].id) == id) return true;
+        return false;
+      };
+      check(holds(1, "position") && holds(1, "stiffness") && !holds(1, "bandwidth") && !holds(0, "position") && holds(6, "bandwidth") && !holds(6, "stiffness") && holds(6, "diffusion"), "VIBRA: only what its models use is shown");
+      uint32_t g = 1;
+      auto burst = [&g](int n) { g = g * 1664525u + 1013904223u; return n < 1500 ? 0.4f * (float(g >> 8) / 8388608.f - 1) : 0.f; };
+      auto power = [](const std::vector<float> &y, size_t from, double hz) {   // at one frequency, over 8192 samples, windowed
+        double re = 0, im = 0;
+        for (int i = 0; i < 8192; ++i) { const double h = 0.5 - 0.5 * std::cos(6.283185307 * i / 8192), a = 6.283185307 * hz * i / 44100; re += h * y[from + size_t(i)] * std::cos(a); im += h * y[from + size_t(i)] * std::sin(a); }
+        return re * re + im * im;
+      };
+      for (int m = 0; m < 11; ++m) for (float note : {48.f, 72.f}) {
+        const auto y = alone(vibra(m, note, 2), 2 * 44100, 256, burst);
+        const double hz = 440 * std::exp2((note - 69) / 12.0);
+        int best = -99; double most = -1;
+        for (int c = -40; c <= 40; c += 4) { const double v = power(y, 13000, hz * std::exp2(c / 1200.0)); if (v > most) { most = v; best = c; } }
+        const double t60 = 60 / std::max(1e-9, 10 * std::log10(power(y, 13000, hz) / (power(y, 13000 + 44100, hz) + 1e-30)));
+        check(std::abs(best) <= 8, std::string("VIBRA ") + models[m] + ": in tune (" + std::to_string(best) + " cents)");
+        check(t60 > 1.6 && t60 < 2.4, std::string("VIBRA ") + models[m] + ": DECAY in seconds (" + std::to_string(t60) + ")");
+      }
+      for (int m = 0; m < 11; ++m) {   // hit hard: noise at full level, and a tone on its own pitch, INPUT and DECAY at their most
+        AtticProcessor q = vibra(m, 60, 20);
+        q.v[size_t(atticSlot(d, atticParamIndex(d, "input")))] = 24;
+        q.v[size_t(atticSlot(d, atticParamIndex(d, "diffusion")))] = 1;
+        q.v[size_t(atticSlot(d, atticParamIndex(d, "stiffness")))] = 1;
+        float peak = 0; bool finite = true;
+        for (float v : alone(q, 2 * 44100, 256, [](int n) { return 0.9f * std::sin(6.283185307f * 261.6256f * float(n) / 44100); })) { peak = std::max(peak, std::fabs(v)); finite = finite && std::isfinite(v); }
+        uint32_t s = 7;
+        for (float v : alone(q, 44100, 256, [&s](int) { s = s * 1664525u + 1013904223u; return float(s >> 8) / 8388608.f - 1; })) { peak = std::max(peak, std::fabs(v)); finite = finite && std::isfinite(v); }
+        check(finite && peak < 4, std::string("VIBRA ") + models[m] + ": never runs away (" + std::to_string(peak) + ")");
+      }
+      { // MODEL, PITCH and DIFFUSION changed as it plays: finite, no jump louder than the sound, still sounding
+        AtticPatch p; p.chain.push_back(vibra(0, 48, 3));
+        AtticEngine e; e.prepare(44100, 2); e.setPatch(p);
+        std::vector<float> l(64), r(64); float *io[2] = {l.data(), r.data()};
+        bool finite = true; float last = 0, jump = 0; double late = 0; uint32_t s = 3;
+        for (int k = 0; k < 44 * 60; ++k) {
+          if (k % 60 == 59) {
+            const int m = (k / 60 * 7 + 3) % 11;
+            p.chain[0] = vibra(m, 36 + float((k / 60 * 5) % 48), 3);
+            p.chain[0].v[size_t(atticSlot(d, atticParamIndex(d, "diffusion")))] = (k / 60) % 3 * 0.4f;
+            e.setValues(p);
+          }
+          for (int i = 0; i < 64; ++i) { s = s * 1664525u + 1013904223u; l[size_t(i)] = r[size_t(i)] = k % 20 ? 0.f : 0.3f * (float(s >> 8) / 8388608.f - 1); }
+          e.process(io, 64);
+          for (float v : l) { finite = finite && std::isfinite(v); jump = std::max(jump, std::fabs(v - last)); last = v; if (k > 40 * 60) late += double(v) * v; }
+        }
+        check(finite && late > 1e-4 && jump < 1.5f, "VIBRA: its models changed as it plays (" + std::to_string(jump) + ")");
+      }
+      { AtticProcessor q = vibra(6, 60, 2); AtticPatch p, v; p.chain = {atticDefaultProcessor(AkGen), q};
+        p.chain[0].v[size_t(atticSlot(atticKind(AkGen), atticParamIndex(atticKind(AkGen), "active_")))] = 1;
+        v = atticVary(p, ArVibra, 5);
+        check(v.chain[1].v[size_t(atticSlot(d, atticParamIndex(d, "model_")))] == 6, "VIBRA: a variation keeps its models"); }
+    }
+    { // MELT: ANGLE 0, the whole band: what went in comes back at DELAY; FEEDBACK brings it again
+      const auto &d = atticKind(AkMelt);
+      AtticProcessor q = atticDefaultProcessor(AkMelt);
+      auto at = [&](const char *id, int u = 0) -> float & { return q.v[size_t(atticSlot(d, atticParamIndex(d, id), u))]; };
+      at("delay_") = 0.5f; at("length_") = 1; at("freq_") = 0.5f; at("gain_") = 0; at("feedback_") = 0.5f;
+      auto burst = [](int n) { const int k = n - 44100; return k >= 0 && k < 2000 ? 0.4f * std::sin(0.09f * float(k)) : 0.f; };
+      const auto y = alone(q, 3 * 44100, 256, burst);
+      auto energy = [&](double from, double to) { double s = 0; for (size_t i = size_t(from * 44100); i < size_t(to * 44100); ++i) s += double(y[i]) * y[i]; return s; };
+      const double first = energy(1.45, 1.62), between = energy(1.1, 1.4) + energy(1.68, 1.9), second = energy(1.95, 2.15);
+      check(first > 0.1 && between < first * 0.01 && second > first * 0.05 && second < first, "MELT: an echo at DELAY, and FEEDBACK's after it");
+      at("size") = 9; at("feedback_") = 0;
+      const auto big = alone(q, 8 * 44100, 256, [&](int n) { return burst(n - 2 * 44100); });   // (3 s in: 3.3 s later it is out)
+      double late = 0; bool finite = true;
+      for (size_t i = 0; i < big.size(); ++i) { if (i > 6 * 44100) late += double(big[i]) * big[i]; finite = finite && std::isfinite(big[i]); }
+      check(finite && late > 1e-3, "MELT: frames of 131072 come out");
+    }
+    { // MINCE: both halves free, the sound itself, the frame later; held, one spectrum after the sound has gone
+      const auto &d = atticKind(AkMince);
+      AtticProcessor q = atticDefaultProcessor(AkMince);
+      auto at = [&](const char *id, int u = 0) -> float & { return q.v[size_t(atticSlot(d, atticParamIndex(d, id), u))]; };
+      auto tone = [](int n) { return 0.3f * std::sin(0.05f * float(n)) + 0.2f * std::sin(0.31f * float(n)); };
+      at("amp_") = 0; at("freq_") = 0;
+      for (int log : {0, 2, 4, 5, 6, 8, 9, 11}) {
+        at("size_") = float(log);
+        const int N = 4 << log, late = (N >= 256 ? N - 64 : N == 128 ? 128 : 64) + (N >= 2048 ? N / 8 : 0);
+        for (int size : {256, 100}) {   // (blocks that are no whole number of 64: a tick later)
+          const auto y = alone(q, 88200, size, tone);
+          double least = 1e9;
+          for (int more = 0; more <= 64; more += 64) {
+            double yx = 0, xx = 0, yy = 0;   // (its gain fitted: 1.06, the windows' 1.5 at -3 dB; less in the shortest frames)
+            for (int i = 44100; i < 80000; ++i) { const double x = tone(i - late - more), v = y[size_t(i)]; yx += v * x; xx += x * x; yy += v * v; }
+            const double gain = yx / xx;
+            if (gain > 0.7 && gain < 1.1) least = std::min(least, 1 - yx * yx / (xx * yy));
+          }
+          check(least < 1e-2, "MINCE: both at 0, the sound itself at " + std::to_string(N) + " in blocks of " + std::to_string(size) + " (" + std::to_string(least) + ")");
+        }
+      }
+      at("size_") = 8; at("amp_") = 0.97f; at("freq_") = 0.97f;
+      const auto held = alone(q, 4 * 44100, 256, [&](int n) { return n < 44100 ? tone(n) : 0.f; });
+      double tail = 0; for (int i = 60000; i < 70000; ++i) tail += double(held[size_t(i)]) * held[size_t(i)];
+      at("amp_") = 0;
+      const auto loose = alone(q, 4 * 44100, 256, [&](int n) { return n < 44100 ? tone(n) : 0.f; });
+      double gone = 0; for (int i = 60000; i < 70000; ++i) gone += double(loose[size_t(i)]) * loose[size_t(i)];
+      check(tail > 1e-3 && gone < tail * 1e-3, "MINCE: the amplitudes held ring on; let go, they stop with the sound");
+    }
+    { // a new SIZE while playing: nothing but finite sound, and the sound back after it
+      for (int kind : {int(AkMelt), int(AkMince)}) {
+        AtticPatch p; p.chain.push_back(atticDefaultProcessor(kind));
+        const auto &d = atticKind(kind);
+        const char *id = kind == AkMelt ? "size" : "size_";
+        AtticEngine e; e.prepare(44100, 2); e.setPatch(p);
+        std::vector<float> l(256), r(256); float *io[2] = {l.data(), r.data()};
+        bool finite = true; double late = 0;
+        for (int k = 0; k < 8 * 172; ++k) {
+          if (k % 172 == 100 && k < 5 * 172) { p.chain[0].v[size_t(atticSlot(d, atticParamIndex(d, id)))] = float((k / 172) * 2 % 7); e.setValues(p); }
+          for (int i = 0; i < 256; ++i) l[size_t(i)] = r[size_t(i)] = 0.3f * std::sin(0.03f * float(k * 256 + i));
+          e.process(io, 256);
+          for (float v : l) { finite = finite && std::isfinite(v); if (k > 7 * 172) late += double(v) * v; }
+        }
+        check(finite && late > 1e-3, std::string(atticKindName(kind)) + ": SIZE changed while it plays");
+      }
     }
     { // XR: a 16 s unit still answers after 16 s; a unit switched off stops listening and rings on
       const auto &d = atticKind(AkXr);
@@ -723,7 +980,141 @@ int main() {
       for (int k = 0; k < 12 * 44100 / 256; ++k) { std::fill(l.begin(), l.end(), 0.f); std::fill(r.begin(), r.end(), 0.f); e.process(io, 256); for (float v : l) tail += std::fabs(v); }
       check(tail > 1e-3, "XR: a unit switched off rings on");
     }
-    for (int rec = ArFilter; rec <= ArXr; rec += 2) {
+    { // 914: fourteen bands in their places, all open at birth; level on average; a band alone; its bands on the channels
+      const auto &d = atticKind(Ak914);
+      auto at = [&](AtticProcessor &q, const char *id, int u = 0) -> float & { return q.v[size_t(atticSlot(d, atticParamIndex(d, id), u))]; };
+      const AtticProcessor full = atticDefaultProcessor(Ak914);
+      const auto f = atticFieldParams(Ak914);
+      check(std::string(atticKindName(Ak914)) == "914" && std::string(atticKindTag(Ak914)) == "Amalthea914" && d.units == 14 && atticUnitsUsed(full) == 14, "914: fourteen bands, all open");
+      check(f.x < 0 && f.y == atticParamIndex(d, "gain_") && f.active == atticParamIndex(d, "active_") && atti914Hz(0) == 80 && atti914Hz(7) == 1000 && atti914Hz(13) == 8000, "914: a fader a band");
+      check(atticValueText(pd(Ak914, "bandwidth"), 0.5f) == "0.50 OCT" && atticValueText(pd(Ak914, "gain_"), -40) == "-INF" && atticValueText(pd(Ak914, "drive"), 6) == "+6.0 DB"
+            && atticValueText(pd(Ak914, "transpose"), -7) == "-7.0 ST", "914: its values on screen");
+      { const char *w = nullptr; atticModuleSetting(Ak914, &w); check(std::string(w) == "MIX", "914: B is MIX"); }
+      { int pk[64]; const int np = atticPickerKinds(false, pk); bool has = false; for (int k = 0; k < np; ++k) has |= pk[k] == Ak914; check(has, "914: in the picker"); }
+      // how loud a tone comes out, against how loud it went in
+      auto tone = [&](const AtticProcessor &q, double hz, double amp = 0.1) {
+        const auto y = alone(q, 2 * 44100, 256, [&](int n) { return float(amp * std::sin(6.283185307179586 * hz * n / 44100)); });
+        double e = 0; for (size_t i = 44100; i < y.size(); ++i) e += double(y[i]) * y[i];
+        return 10 * std::log10(e / double(y.size() - 44100) / (amp * amp / 2) + 1e-12);
+      };
+      double sum = 0; int n = 0;
+      for (double hz = 40; hz < 15000; hz *= std::exp2(1.0 / 6)) { const double db = tone(full, hz); sum += db; ++n; check(db > -9 && db < 7, "914: the whole bank at " + std::to_string(hz) + " (" + std::to_string(db) + " dB)"); }
+      check(std::fabs(sum / n) < 3, "914: level on average (" + std::to_string(sum / n) + " dB)");
+      auto only = [&](int band) { AtticProcessor q = full; for (int u = 0; u < 14; ++u) at(q, "active_", u) = u == band; return q; };
+      for (int u = 1; u < 13; ++u) {
+        const double hz = atti914Hz(u), in = tone(only(u), hz), below = tone(only(u), hz / 2), above = tone(only(u), hz * 2);
+        check(std::fabs(in) < 0.2 && below < -9 && above < -9 && below > -20 && above > -25, "914: band " + std::to_string(u + 1) + " alone (" + std::to_string(in) + ", " + std::to_string(below) + ", " + std::to_string(above) + ")");
+      }
+      check(std::fabs(tone(only(0), 30)) < 0.5 && tone(only(0), 320) < -40 && std::fabs(tone(only(13), 15000)) < 0.5 && tone(only(13), 2000) < -40, "914: its ends, four poles each");
+      { AtticProcessor q = only(7); at(q, "transpose") = 12; check(std::fabs(tone(q, 2000)) < 0.2 && tone(q, 1000) < -9, "914: TRANSPOSE moves a band");
+        q = only(7); at(q, "bandwidth") = 0.03f; check(tone(q, 1000) > 3 && tone(q, 1000) < 9 && tone(q, 1100) < -8, "914: BANDWIDTH, down to a ringing line");
+        q = only(0); at(q, "transpose") = 24; check(std::fabs(tone(q, 30)) < 0.5 && tone(q, 320) < -40, "914: the ends stay where they are");
+        q = only(7); at(q, "drive") = 24; const double loud = tone(q, 1000, 0.9), low = tone(q, 1000, 0.001);
+        check(loud < 3 && low > 10 && low < 13, "914: DRIVE (" + std::to_string(loud) + ", " + std::to_string(low) + ")"); }
+      { // SPREAD: up, all of it on every channel, each channel its own sound; down, the bands shared out
+        AtticProcessor split = full; at(split, "spread") = 0;
+        std::vector<std::vector<float>> a, b, none, quiet;
+        AtticProcessor off = full; for (int u = 0; u < 14; ++u) at(off, "active_", u) = 0;
+        render(full, 8, false, a); render(split, 8, false, b); render(off, 8, false, none); render(full, 2, true, quiet);
+        bool every = true, apart = true, finite = true;
+        for (int c = 0; c < 8; ++c) { every = every && diff(a, none, c) > 1 && diff(b, none, c) > 0.5; apart = apart && diff(a, b, c) > 0.5; for (float v : a[size_t(c)]) finite = finite && std::isfinite(v); }
+        check(every && apart && finite, "914: on every one of eight channels, whole or shared out");
+        double q = 0; for (auto &ch : quiet) for (float v : ch) q += std::fabs(v);
+        check(q < 1e-3, "914: silence in, silence out"); }
+      { // everything thrown about as it plays, and hit hard: finite, bounded
+        AtticPatch p; p.chain.push_back(full);
+        AtticEngine e; e.prepare(44100, 2); e.setPatch(p);
+        std::vector<float> l(64), r(64); float *io[2] = {l.data(), r.data()};
+        uint32_t s = 5; auto uni = [&s] { s = s * 1664525u + 1013904223u; return float(s >> 8) / 16777216.f; };
+        bool finite = true; float peak = 0;
+        for (int k = 0; k < 4000; ++k) {
+          if (k % 4 == 0) {
+            auto &q = p.chain[0];
+            at(q, "transpose") = -24 + 48 * uni(); at(q, "bandwidth") = k % 8 ? 0.03f : 1.f; at(q, "drive") = 24 * uni(); at(q, "spread") = uni();
+            for (int u = 0; u < 14; ++u) { at(q, "active_", u) = uni() > 0.3f; at(q, "gain_", u) = -40 + 46 * uni(); }
+            e.setValues(p);
+          }
+          for (int i = 0; i < 64; ++i) l[size_t(i)] = r[size_t(i)] = 2 * uni() - 1;
+          e.process(io, 64);
+          for (float v : l) { finite = finite && std::isfinite(v); peak = std::max(peak, std::fabs(v)); }
+        }
+        check(finite && peak < 24, "914: never runs away (" + std::to_string(peak) + ")"); }
+      {   // (a sound "on the card" for 914 SAMPLE: two seconds of struck, decaying tones and noise)
+        auto smp = std::make_shared<AtticSample>();
+        smp->frames = 96000; smp->data.resize(96000);
+        uint32_t s = 9;
+        for (int i = 0; i < 96000; ++i) { s = s * 1664525u + 1013904223u; const float t = float(i % 12000) / 48000; smp->data[size_t(i)] = std::exp(-8 * t) * (0.4f * std::sin(6.2831853f * (110 + 55 * float(i / 12000)) * t) + 0.2f * (float(s >> 8) / 8388608.f - 1)); }
+        atticSetSoundPicker([](uint32_t) { return std::string("test"); });
+        atticSetSoundLoader([smp](const std::string &) -> std::shared_ptr<const AtticSample> { return smp; });
+      }
+      for (int rec : {int(Ar914), int(Ar914Sample), int(Ar914Chase)}) {
+        int here = 0, settled = 0, shapes = 0;
+        for (uint32_t sd = 1; sd <= 10; ++sd) {
+          int kk = rec; const AtticPatch dp = atticDrawPatch(kk, sd * 389);
+          bool has = false;
+          for (const auto &x : dp.chain) if (x.kind == Ak914) { has = true; shapes |= 1 << atticUnitsUsed(x); }
+          here += has; settled += kk == rec && dp.level > -12 && atticCost(dp, 8) <= atticCostBudget;
+        }
+        check(here == 10 && settled >= 8 && __builtin_popcount(unsigned(shapes)) >= 2, std::string(atticRecipeName(rec)) + ": drawn, heard, settled, in budget (" + std::to_string(here) + ", " + std::to_string(settled) + ")");
+      }
+      atticSetSoundPicker(nullptr); atticSetSoundLoader(nullptr);
+      { // the older recipes reach for it too, and not every time
+        int with = 0, drawn = 0;
+        for (int rec : {int(ArCascade), int(ArCloud), int(ArTape), int(ArHole), int(ArHoleDrone), int(ArDist), int(ArCrush), int(ArPhase)})
+          for (uint32_t sd = 1; sd <= 6; ++sd) { int kk = rec; const AtticPatch dp = atticDrawPatch(kk, sd * 977); bool has = false; for (const auto &x : dp.chain) has = has || x.kind == Ak914; with += has; ++drawn; }
+        check(with >= 2 && with < drawn / 2, "914: in some of the older recipes' patches (" + std::to_string(with) + " of " + std::to_string(drawn) + ")"); }
+      { int kk = ArCloud; AtticPatch dp = atticDrawPatch(kk, 5); const size_t last = dp.chain.size() - 1;
+        check(atticReplaceProcessor(dp, kk, int(last), 33, {}, Ak914) && dp.chain[last].kind == Ak914, "914: replaced in from the picker");
+        const int was = atticUnitsUsed(dp.chain[last]);
+        if (was > 1) check(atticRemoveUnit(dp, int(last), 3) && atticUnitsUsed(dp.chain[last]) == was - 1 && atticAddUnit(dp, kk, int(last), 4, {}) && atticUnitsUsed(dp.chain[last]) == was, "914: a band closed, a band opened"); }
+    }
+    { // GONG: Gong Amp's controls; four Gong Amps on pairs; its responses from the card (here none: it passes its input)
+      const auto &d = atticKind(AkGong);
+      auto at = [&](AtticProcessor &q, const char *id, int u = 0) -> float & { return q.v[size_t(atticSlot(d, atticParamIndex(d, id), u))]; };
+      const AtticProcessor one = atticDefaultProcessor(AkGong);
+      const auto f = atticFieldParams(AkGong);
+      check(std::string(atticKindName(AkGong)) == "GONG" && std::string(atticKindTag(AkGong)) == "AmaltheaGong" && d.units == 4 && atticUnitsUsed(one) == 1, "GONG: four units, one on");
+      check(f.x == atticParamIndex(d, "drive_") && f.y == atticParamIndex(d, "wet_") && f.active == atticParamIndex(d, "active_"), "GONG: across DRIVE, up WET");
+      check(atticValueText(pd(AkGong, "pitch"), 0) == "LOW" && atticValueText(pd(AkGong, "pitch"), 2) == "HIGH" && atticValueText(pd(AkGong, "dynamic"), 1) == "HI"
+            && atticValueText(pd(AkGong, "wet_"), 0.5f) == "+0.0 DB" && atticValueText(pd(AkGong, "dry"), 0) == "-INF" && atticValueText(pd(AkGong, "tail"), 64) == "FULL"
+            && atticParamName(pd(AkGong, "chain1_")) == "CHAIN 1", "GONG: its values and names on screen");
+      { int pk[64]; const int np = atticPickerKinds(false, pk); bool has = false; for (int k = 0; k < np; ++k) has |= pk[k] == AkGong; check(has, "GONG: in the picker"); }
+      { AtticProcessor a = one, b = one; at(b, "drive_") = 0.7f; at(b, "wet_") = 0.3f;
+        AtticProcessor c = one; at(c, "pitch") = 0; AtticProcessor m = one; at(m, "stereo_on") = 1; AtticProcessor u = one; at(u, "active_", 2) = 1;
+        check(atticSameProcessor(a, b) && !atticSameProcessor(a, c) && !atticSameProcessor(a, m) && !atticSameProcessor(a, u), "GONG: its responses and units are its shape, its knobs glide"); }
+      setenv("GONG_RESPONSES", "/nonexistent/gong-responses", 1);
+      auto noise = [](int n) { uint32_t s = uint32_t(n) * 2654435761u + 12345u; s ^= s >> 13; return float(s & 0xffff) / 65536.f - 0.5f; };
+      AtticProcessor dry = one; at(dry, "mix") = 0;
+      const auto ref = alone(dry, 8192, 256, noise);
+      bool same = true;
+      const auto y0 = alone(one, 8192, 256, noise);   // (asked for, not there yet: untouched)
+      for (size_t i = 0; i < ref.size(); ++i) same = same && y0[i] == ref[i];
+      AtticPatch hp; hp.chain.push_back(one); AtticEngine held; held.prepare(44100, 2); held.setPatch(hp);   // (a GONG still there: the field says why it is silent)
+      for (int k = 0; k < 200 && !(atticGongStatus() && std::string(atticGongStatus()) == "NO GONG FILES"); ++k) std::this_thread::sleep_for(std::chrono::milliseconds(10));
+      check(atticGongStatus() && std::string(atticGongStatus()) == "NO GONG FILES", "GONG: no files on the card, said so");
+      const auto y1 = alone(one, 8192, 256, noise);
+      for (size_t i = 0; i < ref.size(); ++i) same = same && y1[i] == ref[i];
+      check(same, "GONG: without its responses, its input untouched");
+      unsetenv("GONG_RESPONSES");
+      { AtticPatch a, b; AtticProcessor q = one; at(q, "pitch") = 1; a.chain.push_back(q); at(q, "stereo_on") = 1; at(q, "resonate_on") = 1; b.chain.push_back(q);
+        AtticPatch c = a; at(c.chain[0], "active_", 1) = 1;
+        check(atticCost(a, 2) > 0.1f && atticCost(b, 2) > atticCost(a, 2) * 1.5f && atticCost(c, 2) > atticCost(a, 2) * 1.8f, "GONG: a microphone and a Gong Amp more cost more"); }
+      for (int rec : {int(ArGong), int(ArGongFactory)}) {
+        int here = 0, settled = 0, factory = 0;
+        for (uint32_t sd = 1; sd <= 10; ++sd) {
+          int kk = rec; const AtticPatch dp = atticDrawPatch(kk, sd * 389);
+          bool has = false;
+          for (auto x : dp.chain) if (x.kind == AkGong) { has = true; factory += atticUnitsUsed(x) == 1 && at(x, "tail") == 64 && at(x, "mix") == 1; }
+          here += has; settled += kk == rec && atticCost(dp, 8) <= atticCostBudget;
+        }
+        check(here == 10 && settled >= 8 && (rec != ArGongFactory || factory == 10), std::string(atticRecipeName(rec)) + ": drawn, settled, in budget (" + std::to_string(here) + ", " + std::to_string(settled) + ")");
+      }
+      { int kk = ArGong; AtticPatch dp = atticDrawPatch(kk, 3); AtticProcessor q = one; at(q, "pitch") = 0;
+        for (int u = 0; u < 4; ++u) at(q, "active_", u) = 1;
+        at(q, "stereo_on") = 1; at(q, "resonate_on") = 1; dp.chain.push_back(q);
+        check(atticCost(dp, 8) > atticCostBudget, "GONG: four Gong Amps of three microphones, over the budget"); }
+    }
+    for (int rec = ArFilter; rec <= ArVibra; rec += 2) {
       const int want = AkFilter + (rec - ArFilter) / 2;
       int here = 0, settled = 0, units = 0, pairs = 0;
       for (uint32_t sd = 1; sd <= 10; ++sd) {
@@ -742,7 +1133,7 @@ int main() {
       if (want == AkXr) check(__builtin_popcount(unsigned(pairs)) >= 4, "XR: its times drawn far apart");
     }
     { int kk = ArCloud; AtticPatch dp = atticDrawPatch(kk, 5); const size_t n = dp.chain.size();
-      for (int kind = AkFilter; kind <= AkXr; ++kind) check(atticReplaceProcessor(dp, kk, int(n - 1), 11 + kind, {}, kind) && dp.chain[n - 1].kind == kind, std::string(atticKindName(kind)) + ": replaced in from the picker"); }
+      for (int kind = AkFilter; kind <= AkVibra; ++kind) check(atticReplaceProcessor(dp, kk, int(n - 1), 11 + kind, {}, kind) && dp.chain[n - 1].kind == kind, std::string(atticKindName(kind)) + ": replaced in from the picker"); }
   }
   // ---- ROUTING: each module's channels relocated onto the speakers there are
   {
@@ -809,16 +1200,23 @@ int main() {
       const float was = g.patch.chain[0].v[size_t(sl)]; e.action(Action::Right);
       check(g.patch.chain[0].v[size_t(sl)] > was, "SEND: RIGHT raises it");
     }
-    { // the session keeps the REVERB; recipes draw sends
+    { // the session keeps the REVERB; nothing drawn sends to it, and a SEND set stays
       AtticState a; int kk = ArCloud; a.patch = atticDrawPatch(kk, 5); a.reverb.decay = 77; a.reverb.level = 12;
       const auto dir = std::filesystem::temp_directory_path() / ("attic-reverb-" + std::to_string(::getpid()));
       std::string why; AtticState b;
       check(saveAttic(a, dir.string(), 0, why) && loadAttic(b, dir.string(), 0, why) && b.reverb == a.reverb, "REVERB: saved with the session");
       std::filesystem::remove_all(dir);
-      int sending = 0, sources = 0;
-      for (uint32_t sd = 1; sd <= 30; ++sd) { int k = -1; const auto p = atticDrawPatch(k, sd);
+      int sending = 0, sources = 0, kept = 0, asked = 0;
+      auto sendOf = [](AtticProcessor &x) -> float & { return x.v[size_t(atticSlot(atticKind(x.kind), atticModuleSend(x.kind)))]; };
+      for (uint32_t sd = 1; sd <= 30; ++sd) { int k = -1; auto p = atticDrawPatch(k, sd);
+        for (const auto &v : {atticVary(p, k, sd + 100)}) for (auto x : v.chain) if (atticModuleSend(x.kind) >= 0) sending += sendOf(x) > 0;
+        if (sd <= 8) for (size_t i = 0; i < p.chain.size(); ++i) if (atticModuleSend(p.chain[i].kind) >= 0) {   // (set by hand, then drawn again and varied)
+          AtticPatch q = p; sendOf(q.chain[i]) = 0.25f; atticRedrawProcessor(q, k, int(i), sd + 7); asked += 2; kept += sendOf(q.chain[i]) == 0.25f;
+          q = atticVary(q, k, sd + 9); kept += sendOf(q.chain[i]) == 0.25f;
+        }
         for (const auto &x : p.chain) if (x.kind == AkGen || x.kind == AkPlay) { ++sources; sending += x.v[size_t(atticSlot(atticKind(x.kind), atticModuleSend(x.kind)))] > 0; } }
-      check(sources > 10 && sending > sources / 2 && sending < sources, "SEND: recipes draw it (mostly some, now and then none)");
+      check(sources > 10 && sending == 0, "SEND: no recipe or variation sends to the master REVERB");
+      check(asked > 4 && kept == asked, "SEND: set by hand, it stays as the module is drawn again or varied");
     }
     { // the audio: the reverb heard; on an OUTBOX its return on the speaker the send came from
       AtticState s; s.patch = AtticPatch{};
@@ -839,34 +1237,157 @@ int main() {
       check(tailOf(s.patch) > 2 * tailOf(dry), "REVERB: a send rings on in the reverb after STOP");
     }
   }
-  // ---- the OUTBOX tab: which outputs have speakers, kept in the device settings
+  // ---- MORPH: a machine goes to another over its time, with the same modules or others; an edit does not end it
+  {
+    const auto &d = atticKind(AkGen);
+    AtticPatch loud; loud.chain.push_back(atticDefaultProcessor(AkGen));
+    loud.chain[0].v[size_t(atticSlot(d, atticParamIndex(d, "active_"), 0))] = 1;
+    AtticPatch faint = loud; faint.level = -60;                                  // the same modules
+    AtticPatch other = faint; other.chain.push_back(atticDefaultProcessor(AkGain));   // other modules
+    auto level = [](AtticAudio &a, double seconds) {   // rendered that long; the RMS of its last 100 ms
+      const int blocks = int(seconds * AtticRate / 256), last = std::max(0, blocks - 17);
+      std::vector<float> out(512); double sum = 0; int n = 0;
+      for (int k = 0; k < blocks; ++k) { a.render(out.data(), 256); if (k >= last) for (float v : out) { sum += double(v) * v; ++n; } }
+      return std::sqrt(sum / std::max(1, n));
+    };
+    for (int what = 0; what < AtticMorphs; ++what)
+      for (const AtticPatch *to : {&faint, &other}) {
+        const std::string name = std::string("MORPH ") + atticMorphName(what) + (to == &faint ? ", the same modules: " : ", other modules: ");
+        auto begin = [&](AtticAudio &a, AtticState &s) { s.patch = loud; a.submit(s, 2, false); a.activate(true); a.transport(true, s.level); return level(a, 1); };
+        AtticAudio slow, off; AtticState s, t;
+        const double full = begin(slow, s); check(full > 1e-3, name + "it sounds");
+        s.patch = *to; atticMorphTime(s, what) = 2; atticMorphTime(s, 1 - what) = 0; atticMorphTo(s, what);
+        slow.submit(s, 2, true);
+        check(level(slow, 0.5) > full * 0.2, name + "a quarter of the way, still there");
+        s.level = 0.7f; slow.submit(s, 2, false); slow.transport(true, s.level);   // (OUTPUT edited meanwhile)
+        check(level(slow, 0.25) > full * 0.05, name + "an edit does not end it");
+        check(level(slow, 1.8) < full * 0.01, name + "there at the end");
+        begin(off, t); t.patch = *to; atticMorphTime(t, what) = 0; atticMorphTime(t, 1 - what) = 30; atticMorphTo(t, what);
+        off.submit(t, 2, true);
+        check(level(off, 0.6) < full * 0.01, name + "OFF: at once (the other's time is not used)");
+      }
+    {   // one recalled in the middle of another: no silence, and the last one is where it ends
+      AtticAudio a; AtticState s; s.patch = loud; a.submit(s, 2, false); a.activate(true); a.transport(true, s.level);
+      const double full = level(a, 1);
+      s.morph = 2; s.patch = other; atticMorphTo(s, AmtSnapshots); a.submit(s, 2, true); level(a, 0.5);
+      s.patch = loud; atticMorphTo(s, AmtSnapshots); a.submit(s, 2, true);
+      check(level(a, 0.3) > full * 0.2, "MORPH: turned back half way, it goes on sounding");
+      check(level(a, 2.5) > full * 0.5, "MORPH: and arrives");
+    }
+    {   // a seat's heavy patches: the module both have goes on, so it never falls silent
+      const auto &c = atticKind(AkComb);
+      AtticPatch heavy = loud; heavy.chain.push_back(atticDefaultProcessor(AkComb));
+      for (int u = 0; u < c.units; ++u) heavy.chain[1].v[size_t(atticSlot(c, atticParamIndex(c, "active_"), u))] = 1;
+      AtticPatch heavier = heavy; heavier.chain.push_back(atticDefaultProcessor(AkGain));
+      AtticAudio a; a.setHosted(true); AtticState s; s.patch = heavy; a.submit(s, 2, false); a.activate(true); a.transport(true, s.level);
+      const double full = level(a, 1);
+      s.morph = 2; s.patch = heavier; atticMorphTo(s, AmtSnapshots); a.submit(s, 2, true);
+      for (int k = 0; k < 5; ++k) check(level(a, 0.4) > full * 0.2, "MORPH: a seat goes on sounding all the way");
+    }
+    {   // recalls on recalls, landed and not (report: the main loop's), an edit and an added module among them
+      AtticAudio a; AtticState s; s.patch = loud; a.submit(s, 2, false); a.activate(true); a.transport(true, s.level); level(a, 0.5);
+      std::vector<AtticPatch> all = {loud, other};
+      for (uint32_t seed = 1; seed < 5; ++seed) { AtticState b; atticBlank(b, seed * 977u); all.push_back(b.patch); }
+      for (int k = 0; k < 40; ++k) {
+        s.morph = k % 3 == 0 ? 0.4f : 3.f; s.patch = all[size_t(k * 7 % int(all.size()))]; atticMorphTo(s, AmtSnapshots); a.submit(s, 2, k % 5 != 4);
+        level(a, k % 4 == 0 ? 1.2 : 0.1); a.report(s);
+        if (int(s.patch.chain.size()) < AtticChainMax) { s.patch.chain.push_back(atticDefaultProcessor(AkGain)); a.submit(s, 2, false); level(a, 0.1); a.report(s); }
+        s.level = k & 1 ? 0.6f : 0.8f; a.submit(s, 2, false); level(a, 0.05); a.report(s);
+      }
+      s.patch = loud; s.morph = 0.5f; atticMorphTo(s, AmtSnapshots); a.submit(s, 2, true); level(a, 1); a.report(s);
+      check(level(a, 0.5) > 1e-3, "MORPH: forty recalls on recalls, and it arrives at the last one");
+    }
+    {   // PITCH GLIDE: an octave up over two seconds. On, notes between the two are heard; off, never one
+      const int freq = atticSlot(d, atticParamIndex(d, "freq_"), 0);
+      for (int how = 0; how < 4; ++how) {   // (the second pair: the pitch moved by a CONTROL whose AMP changes)
+        const bool glide = how & 1, wired = how & 2;
+        AtticPatch low = loud, high;
+        low.chain[0].v[size_t(freq)] = 57;
+        if (wired) {
+          low.mods.push_back(atticDefaultModulator(AmControl)); low.mods[0].id = 1;
+          AtticWire w; w.source = 0; w.target = 0; w.slot = int16_t(freq); w.scale = 2; low.wires.push_back(w);
+        }
+        high = low;
+        if (wired) high.mods[0].v[size_t(atticSlot(atticModKindDef(AmControl), atticParamIndex(atticModKindDef(AmControl), "amp")))] = 12.f / 108;
+        else high.chain[0].v[size_t(freq)] = 69;
+        AtticAudio a; AtticState s; s.patch = low; s.pitchGlide = glide; a.submit(s, 2, false); a.activate(true); a.transport(true, s.level); level(a, 1);
+        std::vector<float> out(512);
+        auto tone = [&](const std::vector<float> &x, double hz) {   // how much of that frequency (Hann)
+          double re = 0, im = 0; const double n = double(x.size());
+          for (size_t i = 0; i < x.size(); ++i) { const double h = .5 - .5 * std::cos(2 * M_PI * double(i) / n), p = 2 * M_PI * hz * double(i) / AtticRate; re += x[i] * h * std::cos(p); im += x[i] * h * std::sin(p); }
+          return std::sqrt(re * re + im * im) / n;
+        };
+        auto take = [&](int blocks) { std::vector<float> x; for (int k = 0; k < blocks; ++k) { a.render(out.data(), 256); for (int f = 0; f < 256; ++f) x.push_back(out[size_t(f * 2)] + out[size_t(f * 2 + 1)]); } return x; };
+        const double before = tone(take(32), 220);
+        s.patch = high; s.morph = 2; atticMorphTo(s, AmtSnapshots); a.submit(s, 2, true);
+        double between = 0;
+        for (int k = 0; k < 11; ++k) { const auto x = take(32); for (double hz = 262; hz < 372; hz += 5) between = std::max(between, tone(x, hz)); }
+        level(a, 0.5); a.report(s); level(a, 0.5);
+        const std::string name = std::string("PITCH GLIDE ") + (glide ? "ON" : "OFF") + (wired ? ", through a modulator" : "");
+        check(before > 1e-3 && tone(take(32), 440) > before * 0.3, name + ": it arrives an octave up");
+        check(glide ? between > before * 0.1 : between < before * 0.02, name + (glide ? ": the notes between are heard" : ": no note between is heard"));
+      }
+    }
+    {   // SNAPSHOTS' overlay: how far the audio is, for a snapshot only
+      AtticAudio a; AtticState s; s.patch = loud; a.submit(s, 2, false); a.activate(true); a.transport(true, s.level); level(a, 0.5);
+      a.report(s); check(s.morphProgress < 0, "the overlay: none without a morph");
+      s.patch = other; s.morph = 2; atticMorphTo(s, AmtSnapshots); a.submit(s, 2, true); a.report(s);
+      check(s.morphProgress == 0, "the overlay: there at once, at the start");
+      level(a, 1); a.report(s); check(s.morphProgress > 0.4f && s.morphProgress < 0.6f, "the overlay: half way");
+      s.level = 0.7f; a.submit(s, 2, false); level(a, 0.5); a.report(s); check(s.morphProgress > 0.65f && s.morphProgress < 0.85f, "the overlay: an edit does not end it");
+      level(a, 0.7); a.report(s); check(s.morphProgress < 0, "the overlay: gone when it has arrived");
+      s.patch = loud; s.randomMorph = 2; atticMorphTo(s, AmtRandom); a.submit(s, 2, true); level(a, 0.3); a.report(s); check(s.morphProgress < 0, "the overlay: not for a draw");
+      s.patch = other; s.morph = 0; atticMorphTo(s, AmtSnapshots); a.submit(s, 2, true); a.report(s); check(s.morphProgress < 0, "the overlay: not with a time of OFF");
+    }
+    {   // the plan: one in, one out; the CPU kept to; a source there all along
+      auto move = [](bool stays, bool running, bool source, float cost) { AtticMove m; m.stays = stays; m.running = running; m.source = source; m.cost = cost; return m; };
+      const std::vector<AtticMove> moves = {move(true, true, true, .05f), move(false, true, true, .1f), move(true, false, true, .1f), move(false, true, false, .25f),
+                                            move(true, false, false, .25f), move(false, true, false, .1f), move(true, false, false, .1f)};
+      for (float limit : {.52f, .6f, .7f, 2.f})
+        for (float seconds : {.2f, 10.f}) {
+          const auto f = atticMorphPlan(moves, 0.01f, limit, seconds);
+          float most = 0; bool sounding = true, inside = true;
+          for (int at = 0; at <= 1000; ++at) {
+            const float t = seconds * (float(at) + 0.5f) / 1001; float cost = 0.01f; bool source = false;
+            for (size_t k = 0; k < moves.size(); ++k) {
+              const bool on = moves[k].running ? f[k].to > 0 || t < f[k].end : t >= f[k].start;
+              if (on) { cost += moves[k].cost; source |= moves[k].source; }
+            }
+            most = std::max(most, cost); sounding &= source;
+          }
+          for (size_t k = 0; k < moves.size(); ++k) inside &= f[k].start >= 0 && f[k].end <= seconds * 1.001f && f[k].end > f[k].start && f[k].to == (moves[k].stays ? 1.f : 0.f);
+          check(most <= limit + 1e-3f, "MORPH's plan: within the CPU");
+          check(sounding && inside, "MORPH's plan: a source all along, everything there in time");
+        }
+    }
+    check(atticMorphStep(0, 1, false) > 0 && atticMorphStep(0.05f, -1, false) == 0 && atticMorphText(0) == "OFF" && atticMorphStep(AtticMorphMax, 1, true) == AtticMorphMax, "MORPH: OFF .. 60 s");
+  }
+  // ---- the SETTINGS tabs: SESSION, MORPH, REVERB, SPEAKERS
   {
     Editor e; e.entropy = 0x51u; e.openAttic();
-    e.attic->outboxPresent = true;
+    SpeakerPresence there; there.outbox = true; e.speakerMap = speakerResolve(e.attic->speakers, there);
     e.action(Action::Session); e.action(Action::Enter);
-    check(e.page == Page::AtticSettings, "OUTBOX: SETTINGS");
-    e.action(Action::NextTrack); check(e.attic->settingsTab == 1, "REVERB: the second tab");
-    e.action(Action::NextTrack); check(e.attic->settingsTab == 2, "OUTBOX: its tab");
-    e.action(Action::Down); e.action(Action::Left);
-    check(e.device.outboxSpeakers == 0xfd, "OUTBOX: OUT 2 off");
-    e.device.outboxSpeakers = 0x02; e.action(Action::Left);
-    check(e.device.outboxSpeakers == 0x02, "OUTBOX: the last speaker stays on");
-    e.action(Action::Right); e.action(Action::Up); e.action(Action::Right);
-    check(e.device.outboxSpeakers == 0x03, "OUTBOX: OUT 1 on");
-    e.action(Action::PrevTrack); e.action(Action::PrevTrack); check(e.attic->settingsTab == 0, "OUTBOX: back to SESSION");
-    e.attic->outboxPresent = false; e.attic->settingsTab = 2; e.action(Action::Down); check(e.attic->settingsTab == 0, "OUTBOX: no tab without one");
+    check(e.page == Page::AtticSettings, "SPEAKERS: SETTINGS");
+    e.action(Action::NextTrack); check(e.attic->settingsTab == AtbMorph, "MORPH: the second tab");
+    { const float snaps = e.attic->morph;
+      e.action(Action::Right); check(e.attic->morph > snaps && e.attic->randomMorph == 0, "MORPH: SNAPSHOTS first");
+      e.action(Action::Down); e.action(Action::Right); check(e.attic->randomMorph > 0 && e.notice == "RANDOMIZATION", "MORPH: then RANDOMIZATION");
+      check(!e.attic->pitchGlide, "PITCH GLIDE: off at first");
+      e.action(Action::Down); e.action(Action::Right); check(e.attic->pitchGlide && e.notice == "PITCH GLIDE" && e.noticeDetail == "ON", "PITCH GLIDE: the third row, on");
+      e.action(Action::Left); check(!e.attic->pitchGlide, "PITCH GLIDE: off"); e.action(Action::Down); check(e.attic->morphField == 0, "MORPH: round"); }
+    e.action(Action::NextTrack); check(e.attic->settingsTab == AtbReverb, "REVERB: the third tab");
+    e.action(Action::NextTrack); check(e.attic->settingsTab == AtbSpeakers, "SPEAKERS: its tab");
+    e.action(Action::Down); e.action(Action::Right);   // BRICK R: from 2 to 3
+    check(e.attic->speakers.find("BRICK R") == 3, "SPEAKERS: BRICK R on channel 3");
+    check(e.attic->speakers.find("OUTBOX 1") == 3, "SPEAKERS: the outputs kept their channels as one moved");
+    e.action(Action::NextTrack); check(e.attic->settingsTab == 0, "SPEAKERS: round to SESSION");
     // REVERB: UP / DOWN its fields, LEFT / RIGHT their values (SHIFT by ten), saved with the session and snapshots
-    e.attic->settingsTab = 1; e.attic->reverbField = 0;
+    e.attic->settingsTab = AtbReverb; e.attic->reverbField = 0;
     const int decay = e.attic->reverb.decay;
     e.action(Action::Right); check(e.attic->reverb.decay == decay + 1, "REVERB: DECAY up");
     e.action(Action::Down); e.action(Action::Down); e.action(Action::Down); e.action(Action::Down); e.action(Action::Down);
     check(e.attic->reverbField == 5, "REVERB: LEVEL, the sixth"); e.action(Action::Down); check(e.attic->reverbField == 0, "REVERB: round");
     check(std::string(atticReverbFieldName(1)) == "PREDELAY" && std::string(atticReverbFieldName(5)) == "LEVEL", "REVERB: its names");
-    const auto file = (std::filesystem::temp_directory_path() / ("attic-device-" + std::to_string(::getpid()))).string();
-    DeviceSettings d; d.outboxSpeakers = 0x0d; DeviceSettings back; std::string why;
-    check(saveDeviceSettings(d, file, why) && loadDeviceSettings(back, file, why) && back.outboxSpeakers == 0x0d && back == d, "OUTBOX: the speakers saved with the device");
-    d.outboxSpeakers = 0; check(!saveDeviceSettings(d, file, why), "OUTBOX: no speakers is refused");
-    std::filesystem::remove(file);
   }
   // ---- every page draws
   {
@@ -881,12 +1402,15 @@ int main() {
     e.action(Action::ColumnSettings);check(e.page == Page::AtticMods, "A: MODULATORS");shot("modulators");
     e.action(Action::ColumnSettings);check(e.page == Page::AtticChain, "A again: the chain");
     e.action(Action::Patterns);shot("snapshots");
+    e.attic->morphFromSnap = 2;e.attic->morphToSnap = 6;e.attic->morphProgress = .4f;shot("snapshots-morph");e.attic->morphProgress = -1;
     e.action(Action::Session);check(e.page == Page::AtticSessions, "SHIFT + bottom-middle: SESSIONS");shot("sessions");
     e.action(Action::Enter);check(e.page == Page::AtticSettings, "ENTER: SETTINGS");shot("settings");
-    e.action(Action::Right);check(e.attic->morph > 1.f, "MORPH up");
-    e.attic->outboxPresent = true;e.attic->settingsTab = 2;e.device.outboxSpeakers = 0x0d;e.attic->outboxField = 2;e.notice.clear();shot("settings-outbox");
-    e.attic->settingsTab = 1;e.attic->reverbField = 0;e.notice.clear();shot("settings-reverb");
-    e.attic->settingsTab = 0;e.attic->settingsField = 2;e.notice.clear();shot("settings-routing");e.attic->outboxPresent = false;e.device.outboxSpeakers = 0xff;
+    e.attic->settingsTab = AtbMorph;e.attic->morph = 8;e.notice.clear();shot("settings-morph");
+    e.attic->morphField = AtticMorphGlideRow;e.attic->pitchGlide = true;shot("settings-glide");e.attic->morphField = 0;e.attic->pitchGlide = false;
+    { SpeakerPresence there; there.outbox = true; e.speakerMap = speakerResolve(e.attic->speakers, there); }
+    e.attic->settingsTab = AtbSpeakers;e.attic->outboxField = 2;e.notice.clear();shot("settings-speakers");
+    e.attic->settingsTab = AtbReverb;e.attic->reverbField = 0;e.notice.clear();shot("settings-reverb");
+    e.attic->settingsTab = AtbSession;e.attic->settingsField = 1;e.notice.clear();shot("settings-routing");e.speakerMap = SpeakerMap{};
     e.action(Action::Mixer);e.attic->selected = int(e.attic->patch.chain.size());e.attic->row = -1;e.notice.clear();shot("chain-clear");
     e.attic->picking = true;e.attic->pickAdd = true;e.attic->pickItem = AkHole;shot("picker");e.attic->picking = false;
     { const AtticPatch keep = e.attic->patch; AtticProcessor h = atticDefaultProcessor(AkHole);
@@ -903,15 +1427,17 @@ int main() {
       for (size_t i = 0; i < cp.chain.size(); ++i) if (cp.chain[i].kind == AkPhase) { e.attic->patch = cp; e.attic->selected = int(i); e.attic->focus = int(i); }
       e.attic->row = 0; shot("phase-global"); e.attic->row = 1; shot("phase-unit"); e.attic->row = -1;
       e.attic->patch = keep; }
-    for (int rec : {int(ArDist), int(ArCrush), int(ArFilter), int(ArShift), int(ArFreeze), int(ArRings), int(ArWarps), int(ArXr)}) {
+    for (int rec : {int(ArDist), int(ArCrush), int(ArFilter), int(ArShift), int(ArFreeze), int(ArRings), int(ArWarps), int(ArXr), int(ArMelt), int(ArMince), int(ArVibra), int(Ar914)}) {
       const AtticPatch keep = e.attic->patch; int kk = rec; AtticPatch cp = atticDrawPatch(kk, 23);
-      const int want = rec == ArDist ? AkDist : rec == ArCrush ? AkCrush : AkFilter + (rec - ArFilter) / 2;
+      const int want = rec == Ar914 ? Ak914 : rec == ArDist ? AkDist : rec == ArCrush ? AkCrush : AkFilter + (rec - ArFilter) / 2;
       std::string nm = atticKindName(want); for (auto &ch : nm) ch = char(std::tolower(ch));
       for (size_t i = 0; i < cp.chain.size(); ++i) if (cp.chain[i].kind == want) { e.attic->patch = cp; e.attic->selected = int(i); e.attic->focus = int(i); }
       e.attic->row = 0; shot((nm + "-global").c_str()); e.attic->row = 1; shot((nm + "-unit").c_str()); e.attic->row = -1; shot((nm + "-chain").c_str());
       e.attic->picking = true; e.attic->pickAdd = true; e.attic->pickItem = want; shot((nm + "-picker").c_str()); e.attic->picking = false;
       e.attic->patch = keep;
     }
+    { const AtticPatch keep = e.attic->patch; atticDrawStick(e.attic->patch, 7); atticStickTo(e.attic->patch, .5f); e.notice.clear();
+      for (int k = 0; k < int(keep.chain.size()); ++k) { e.attic->selected = k; shot(("stick-" + std::to_string(k + 1)).c_str()); } e.attic->patch = keep; }
     e.attic->selected = 0;e.attic->confirmRemove = true;shot("chain-remove");e.attic->confirmRemove = false;
     e.attic->selected = 0;e.attic->moduleOpen = true;shot("module-level");
     { auto keep = e.attic->patch; e.attic->patch.chain.insert(e.attic->patch.chain.begin(), atticDefaultProcessor(AkGen)); e.attic->moduleRow = 1; e.notice.clear(); shot("module-send"); e.attic->patch = keep; e.attic->moduleRow = 0; }

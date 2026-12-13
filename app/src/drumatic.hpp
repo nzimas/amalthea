@@ -10,6 +10,7 @@
 #include "gleetch.hpp"
 #include "neural.hpp"
 #include "byteme.hpp"
+#include "mekanos.hpp"
 #include <array>
 #include <cstdint>
 #include <memory>
@@ -19,9 +20,10 @@ namespace amalthea {
 constexpr int DrumaticRows = 8;
 // The drum machines a row can be (ROW SETTINGS, SOUND, ENGINE): HOLOS (a HOLOS rack), BDSM (a Metal Fetishist, bdsm.hpp),
 // GLEETCH (an Ephemere part, gleetch.hpp), NEURAL (a whole Axon 3: seven neurons, seven voices, neural.hpp) and BYTEME
-// (a Relic Waves of twelve generated sounds on the BITSTREAM sequencer, byteme.hpp). Each row
+// (a Relic Waves of twelve generated sounds on the BITSTREAM sequencer, byteme.hpp) and MEKANOS (a macro oscillator on
+// a sequencer of rules, chains and rows heard, mekanos.hpp). Each row
 // plays its own; it keeps a patch of each, so switching back and forth loses nothing. (Saved by number: append only.)
-enum DrumaticEngine : int { DeHolos, DeBdsm, DeGleetch, DeNeural, DeByteme, DrumaticEngines };
+enum DrumaticEngine : int { DeHolos, DeBdsm, DeGleetch, DeNeural, DeByteme, DeMekanos, DrumaticEngines };
 const char *drumaticEngineName(int engine);
 // A row: its rack and its mix. GranolaSound gives it GRANOLA's mix and LFO parts: LEVEL (value[GLevel]), TUNE, PAN,
 // WIDTH, the filter, the sends, four LFOs and the MOD MATRIX (its first nine destinations: the rack's MACROS).
@@ -53,12 +55,16 @@ struct DrumaticRow : GranolaSound {
   // BYTEME: the row's code, its twelve sounds' settings, BITSTREAM and its eight STATES (its STEPS and ROTATE are the
   // RHYTHM tab's LENGTH and SHIFT); the TRIGGER button strikes the selected pad.
   BytePatch bt{};
+  // MEKANOS: the row's voice and its sequencer (its CLOCK, STEPS and ROTATE are the RHYTHM tab's CLOCK, LENGTH and
+  // SHIFT); the TRIGGER button strikes it.
+  MekanosPatch mk{};
   int engine = DeHolos;     // the drum machine this row plays
   // A snapshot's HOLOS SEQ memory (a TURING's register, a walk, the last degree): taken from the audio when it is
   // stored, put back into the rack when it is recalled (seqRestore changes; seqHeld: there is one).
   HolosSeqMemory seqMemory{};
   bool seqHeld = false;
   uint32_t seqRestore = 0;
+  uint8_t out = 0;   // OUT (MIX): the channels it plays on (speakers.hpp's trackOut: 0 is 1-2)
   DrumaticRow();
 };
 // ROW SETTINGS (B): three tabs (SHIFT + F1 / F2): SOUND, RHYTHM (CLOCK, DIRECTION, LENGTH and SHIFT of the SEQ's
@@ -67,8 +73,15 @@ struct DrumaticRow : GranolaSound {
 // the names and values follow the engine.)
 // RHYTHM goes on: DENSITY, COMPLEXITY, RATCHETS (the FEEL, every engine).
 enum DrumaticSetting : int { DsEngine, DsRecipe, DsTune, DsFilter, DsCutoff, DsResonance, DsClock, DsDirection, DsLength, DsShift, DsSwing,
-                             DsDensity, DsComplexity, DsRatchets, DsLevel, DsPan, DsWidth, DsDelay, DsReverb, DrumaticSettings };
-constexpr int DrumaticRowTabs = 3, DrumaticClocks = 6, DrumaticDirections = 19;
+                             DsDensity, DsComplexity, DsRatchets, DsLevel, DsPan, DsWidth, DsDelay, DsReverb, DsOut, DrumaticSettings };
+// ROW SETTINGS' tabs: SOUND, RHYTHM, MIX, and (a MEKANOS row) ENGINE, shown between SOUND and RHYTHM. ENGINE's fields
+// follow the settings: DsEngineTab + a MekanosEngineField.
+constexpr int DrumaticRowTabs = 4, DrumaticClocks = 6, DrumaticDirections = 19;
+enum DrumaticRowTabId : int { DrtSound, DrtRhythm, DrtMix, DrtEngine };
+constexpr int DsEngineTab = DrumaticSettings;
+int drumaticRowTabsOf(int engine);              // how many tabs a row of that engine shows
+int drumaticRowTabShown(int engine, int place); // the tab at a place, left to right
+int drumaticRowTabPlace(int engine, int tab);   // where a tab shows (-1: not on that engine)
 float drumaticClockRatio(int clock);   // 1/8 .. 4
 const char *drumaticRowTabName(int tab);
 int drumaticRowTab(int setting);
@@ -80,10 +93,14 @@ float drumaticSettingBar(const DrumaticRow &, int setting, int engine = DeHolos)
 bool drumaticSettingCentred(int setting);
 // One click (RECIPE: the next recipe's row drawn; the caller rebuilds). `row`: which row it is.
 void drumaticSettingStep(DrumaticRow &, int setting, int d, bool coarse, int row, uint32_t seed, int engine = DeHolos);
-// SESSION SETTINGS (ENTER on SESSIONS): TEMPO (TEMPO, SWING, ROOT, SCALE), DELAY, REVERB, COMP (GRANOLA's effects). (Each
-// row's ENGINE is its own: ROW SETTINGS.)
-enum DrumaticSettingsTab : int { DtTempo, DtDelay, DtReverb, DtComp, DrumaticSettingsTabs };
+// SESSION SETTINGS (ENTER on SESSIONS): TEMPO (TEMPO, SWING, ROOT, SCALE), DELAY, REVERB, COMP (GRANOLA's effects),
+// SPEAKERS (speakers.hpp: the editor works it). (Each row's ENGINE is its own: ROW SETTINGS.)
+enum DrumaticSettingsTab : int { DtTempo, DtDelay, DtReverb, DtComp, DtSpeakers, DrumaticSettingsTabs };
 constexpr int DrumaticTempoMin = 10, DrumaticTempoMax = 300;
+// A blank session never starts under 120 BPM (owner); a row turned to MEKANOS lifts the tempo to 140 at least (IDM).
+constexpr int DrumaticBlankTempoMin = 120, DrumaticMekanosTempoMin = 140, DrumaticMekanosTempoDrawn = 180;
+// A row turned to MEKANOS in DRUMATIC: a tempo under 140 drawn again, 140 .. 180 (PARLIAMENT's seats keep the house's)
+void drumaticMekanosTempo(struct DrumaticState &, uint32_t seed);
 int drumaticSettingsFields(int tab);
 const char *drumaticSettingsTabName(int tab);
 const char *drumaticSettingsFieldName(int tab, int field);
@@ -96,7 +113,7 @@ std::string drumaticMacroName(const DrumaticRow &, int macro);   // a macro's kn
 std::string drumaticRowName(const DrumaticRow &);                // its recipe's, in the engine it plays
 int drumaticRowRole(const DrumaticRow &);                        // the role it plays (HolosDrumRole): a kick, mostly
 
-constexpr int DrumaticSnapshots = 32, DrumaticSessionSlots = 64;
+constexpr int DrumaticSnapshots = 64, DrumaticSessionSlots = 64;
 struct LifebloodState;struct LifebloodSession;
 // A SNAPSHOT: the whole machine (every row with its PLAY, MUTE and SOLO, the clock, the key, the effects, LIFEBLOOD's
 // network). Recalling it starts and stops the rows as they were; the rows still playing keep their place on the clock.
@@ -145,19 +162,23 @@ struct DrumaticState {
   // BYTEME's panel: the section, the pad, the STATE and the step chosen, the control in each section (per row).
   std::array<uint8_t, DrumaticRows> btSection{}, btPad{}, btState{}, btStep{};
   std::array<std::array<uint8_t, ByteSections>, DrumaticRows> btCell{};
+  // MEKANOS's panel: the section chosen (per row), the control in each section.
+  std::array<uint8_t, DrumaticRows> mkSection{};
+  std::array<std::array<uint8_t, MekanosSections>, DrumaticRows> mkCell{};
   int setting = DsEngine;                     // ROW SETTINGS' row
   int lfoTab = 0, lfoRow = 0, lfoColumn = 0;bool lfoEdit = false;   // the LFO page (A), as GRANOLA's
   int mixerField = 0;bool mixerEdit = false;  // the MIXER (FUNC + bottom-middle)
   int settingsTab = 0, settingsField = 0;     // SESSION SETTINGS
-  std::array<DrumaticSnapshot, DrumaticSnapshots> snapshots{};
+  SnapshotBank<DrumaticSnapshot, DrumaticSnapshots> snapshots;
   std::array<bool, DrumaticSnapshots> stored{};
   int snapshotSlot = 0, activeSnapshot = -1;
-  uint32_t snapshotEdits = 0;   // a snapshot stored (the undo history shares an unchanged bank)
+  uint32_t snapshotEdits = 0;   // a snapshot stored (counted; the undo history's stamp)
   int sessionSlot = 0, activeSession = -1, sessionRequest = 0;   // the main loop does the file work (1 load, 2 save)
   bool sessionNew = false;   // SESSIONS: the cursor is on + (ENTER: a blank slate)
   uint64_t born = 0;         // which state this is: a new one (entered again, or +) is new to the main loop too
   std::array<uint8_t, DrumaticSessionSlots> sessionState{};
   bool lifeblood = false;   // Y was pressed: the rows play through LIFEBLOOD
+  SpeakerSettings speakers;   // SPEAKERS: the outputs' channels (saved with the session)
   bool hostRun = false;     // PARLIAMENT (build 159): the clock runs while any seat plays, a row playing or not
   // PERFORMANCE (FUNC + B; drumatic_perf.hpp): the letter buttons held to play, nothing kept. Never saved.
   bool perf = false;
@@ -176,7 +197,8 @@ struct DrumaticState {
   std::array<GleetchView, DrumaticRows> glView{};
   std::array<NeuralView, DrumaticRows> neView{};
   std::array<ByteView, DrumaticRows> btView{};
-  std::array<ByteThumbs, DrumaticRows> btThumbs{};   // each BYTEME row's twelve sounds, pictured (serial: the kit)
+  std::array<ByteThumbs, DrumaticRows> btThumbs{};
+  std::array<MekanosView, DrumaticRows> mkView{};   // each BYTEME row's twelve sounds, pictured (serial: the kit)
   double beat = 0;                         // the transport, in beats (0 while stopped)
   uint64_t revision = 0;
 };

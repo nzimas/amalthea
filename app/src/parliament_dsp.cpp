@@ -1,4 +1,5 @@
 // PARLIAMENT's audio: the hosted engines' tracks mixed as seats (parliament_dsp.hpp).
+#include "speakers.hpp"
 #include "dj_filter.hpp"
 #include "parliament_dsp.hpp"
 #include "effects.hpp"
@@ -53,6 +54,8 @@ struct ParliamentAudio::Impl {
   float lanes[ParliamentKinds][12][512];
   float delayBus[512]{}, reverbBus[512]{};
   float seatLane[ParliamentSeats][512];
+  float sendD[ParliamentKinds][32]{}, sendR[ParliamentKinds][32]{};   // each engine's tracks' sends (sendLevels)
+  SpeakerTracks spread;   // SPEAKERS: the seats spread over the channels
   int ranFrames = 0;   // frames seats() rendered for the network this chunk
   // the transport: beats since it started; each seat waiting for its bar, and its gain now
   uint32_t starts = 0;bool running = false;double beat = 0;
@@ -93,6 +96,7 @@ struct ParliamentAudio::Impl {
       const float g = engineGain(kind);
       float d[512]{}, r[512]{};
       e->sends(d, r, n);
+      e->sendLevels(sendD[kind], sendR[kind]);
       for (int i = 0; i < n * 2; ++i) { delayBus[at * 2 + i] += d[i] * g;reverbBus[at * 2 + i] += r[i] * g; }
     }
   }
@@ -203,16 +207,22 @@ void ParliamentAudio::tracks(float (*lanes)[512], int frames) {
   impl->publish();
 }
 
-void ParliamentAudio::render(float *out, int frames) {
+bool ParliamentAudio::render(float *out, int frames, float *chans) {
   FlushDenormals ftz;
   auto &m = *impl;
+  const uint16_t present = speakerPresent();
+  std::array<uint8_t, ParliamentSeats> outs{};for (int k = 0; k < ParliamentSeats; ++k) outs[size_t(k)] = m.patch.seat[size_t(k)].kind == PkEmpty ? 0 : m.patch.seat[size_t(k)].out;
+  const bool spreads = chans && SpeakerTracks::spreads(outs.data(), ParliamentSeats, present);
   for (int at = 0; at < frames; at += 256) {
     const int n = std::min(256, frames - at);
     float *o = out + at * 2;
+    float compGain[256], dRet[512], rRet[512];
     // LIFEBLOOD on: the network renders the seats (it calls tracks(), which also fills the sends)
     auto *net = m.network.load(std::memory_order_acquire);
+    bool laned = !net;
     if (net) { m.ranFrames = 0;net->render(o, n); }
     if (!net || m.ranFrames != n) {   // (no network, or it took no seats: they play dry)
+      laned = true;
       m.seats(n);
       m.publish();
       for (int f = 0; f < n * 2; ++f) { float x = 0;for (int k = 0; k < ParliamentSeats; ++k) x += m.seatLane[k][f];o[f] = x; }
@@ -227,6 +237,7 @@ void ParliamentAudio::render(float *out, int frames) {
       m.compEnvelope += (peak > m.compEnvelope ? attack : release) * (peak - m.compEnvelope);
       const float gain = m.compEnvelope > threshold ? std::pow(threshold / std::max(m.compEnvelope, 1e-12f), 1 - 1 / ratio) : 1.f;
       o[f * 2] *= gain;o[f * 2 + 1] *= gain;
+      compGain[f] = gain;
     }
     // the master DELAY and REVERB returns, fed by every seat's own sends
     const float dLevel = x.delayLevel * .01f * 2.4f, rLevel = x.reverbLevel * .01f;
@@ -235,6 +246,7 @@ void ParliamentAudio::render(float *out, int frames) {
       m.buses.delay(m.delayBus[f * 2], m.delayBus[f * 2 + 1], dl, dr);
       m.buses.reverb(m.reverbBus[f * 2], m.reverbBus[f * 2 + 1], rl, rr);
       o[f * 2] += dl * dLevel + rl * rLevel;o[f * 2 + 1] += dr * dLevel + rr * rLevel;
+      dRet[f * 2] = dl * dLevel;dRet[f * 2 + 1] = dr * dLevel;rRet[f * 2] = rl * rLevel;rRet[f * 2 + 1] = rr * rLevel;
     }
     // the limiter: peaks above -1 dBFS pull the gain down at once, it recovers over ~200 ms
     for (int f = 0; f < n; ++f) {
@@ -248,6 +260,24 @@ void ParliamentAudio::render(float *out, int frames) {
       if (rec->armed()) for (int k = 0; k < ParliamentSeats; ++k) if (m.patch.seat[size_t(k)].kind != PkEmpty) stems[k] = m.seatLane[k];
       rec->block(o, n, stems, m.running);
     }
+    // SPEAKERS: each seat on its OUT with its share of the DELAY and REVERB (speakers.hpp), each channel limited
+    if (spreads) {
+      static const float silent[512] = {};
+      const float *ln[ParliamentSeats];float dSent[ParliamentSeats], rSent[ParliamentSeats];
+      for (int k = 0; k < ParliamentSeats; ++k) {
+        const auto &s = m.patch.seat[size_t(k)];
+        const bool seated = laned && s.kind > PkEmpty && s.kind < ParliamentKinds && s.index >= 0 && s.index < 32;
+        ln[k] = seated ? m.seatLane[k] : silent;
+        dSent[k] = seated ? SpeakerTracks::sent(ln[k], n, m.sendD[s.kind][s.index]) : 0.f;
+        rSent[k] = seated ? SpeakerTracks::sent(ln[k], n, m.sendR[s.kind][s.index]) : 0.f;
+      }
+      SpeakerTracks::Block b;
+      b.frames = n;b.tracks = ParliamentSeats;b.lane = ln;b.gain = 1;b.dry = compGain;b.delay = laned ? dRet : nullptr;b.reverb = laned ? rRet : nullptr;
+      b.delaySent = dSent;b.reverbSent = rSent;b.out = outs.data();b.delayTail = granolaDelayTail(x);b.reverbTail = granolaReverbTail(x);
+      m.spread.mix(b, chans + at * SpeakerChannels, present);
+      if (!laned) for (int f = 0; f < n; ++f) { chans[(at + f) * SpeakerChannels] += o[f * 2];chans[(at + f) * SpeakerChannels + 1] += o[f * 2 + 1]; }   // (LIFEBLOOD: its mix on 1-2)
+    }
   }
+  return spreads;
 }
 } // namespace amalthea

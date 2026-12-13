@@ -18,6 +18,8 @@ struct ModSystem {
     float cached = 0;
     // The value this block (evaluated once a block, whoever asks again): wires summed onto the normalised base.
     float eval(ModSystem &, const AtticParamDef &, float baseNorm, bool isBool);
+    // The state of the same view in another system, whose wire wireFrom[k] is this one's wire k (-1: a new one).
+    void take(View &, const std::vector<int> &wireFrom);
   };
   struct Inst {
     ModSystem &sys;
@@ -35,6 +37,7 @@ struct ModSystem {
     float step();    // run the algorithm one tick
     float param(int slot);
     void init();
+    void take(Inst &, const std::vector<int> &wireFrom);
   };
   struct Shared { std::unique_ptr<Inst> inst; bool wanted = false; float out = 0; };
 
@@ -50,6 +53,9 @@ struct ModSystem {
   void rebuild(const AtticPatch &, double fs);
   void beginBlock();
   View makeView(int processor, int slot);
+  // Go on from where another system is (modFrom[m]: its modulator that is this one's m, -1 a new one). The views are
+  // the caller's (View::take). Audio thread: nothing allocated.
+  void inherit(ModSystem &, const std::vector<int> &modFrom, const std::vector<int> &wireFrom);
 };
 } // namespace attic
 } // namespace amalthea

@@ -374,6 +374,8 @@ void MasterEffects::process(float &l,float &r,float sendDL,float sendDR,float se
   buses.delay(l*wet+sendDL,r*wet+sendDR,dl,dr);l+=dl*settings.busMix[1]/100.f;r+=dr*settings.busMix[1]/100.f;
   float rl=0,rr=0;wet=settings.amount[9]*settings.busMix[2]/10000.f;
   buses.reverb(sendRL,sendRR,rl,rr);l+=rl*wet;r+=rr*wet;
+  lastParts.gain=gain;lastParts.dl=dl*settings.busMix[1]/100.f;lastParts.dr=dr*settings.busMix[1]/100.f;lastParts.rl=rl*wet;lastParts.rr=rr*wet;
+  lastParts.out=.5f*(outputGain[0]+outputGain[1]);
   float dryL=l,dryR=r;   // (the output stage's Mix at 0 bypasses it entirely, drive included)
   l*=outputGain[0];r*=outputGain[1];
   // The limiter holds peaks a little above the ceiling; the soft knee then rounds them

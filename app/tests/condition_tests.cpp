@@ -52,7 +52,8 @@ int main(){
    check(pattern(2,3,2)==".##...##...#","2:3 REPEATS 2: waits for its occurrence, then two on, three off");
    check(pattern(1,1,2)=="##.##.##.##.","1:1 REPEATS 2: two on, one off");}
   Project q;std::string err;check(decodeProject(q,encodeProject(p),err)&&q.tracks[0].steps[0].modifier.repeats==2&&q.tracks[0].steps[0].modifier2.repeats==3,"REPEATS round trip (AMAL33)");
-  auto bad=encodeProject(p);bad[bad.size()-1]=MaxRepeats+1;{uint32_t c=~0u;for(size_t i=12;i<bad.size();i++){c^=bad[i];for(int j=0;j<8;j++)c=(c>>1)^(0xedb88320u&uint32_t(-int(c&1)));}c=~c;for(int j=0;j<4;j++)bad[8+j]=(c>>(8*j))&255;}
+  auto bad=encodeProject(p);bad[bad.size()-1-Tracks]=MaxRepeats+1;   // (the tracks' OUT, AMAL36, follow)
+  {uint32_t c=~0u;for(size_t i=12;i<bad.size();i++){c^=bad[i];for(int j=0;j<8;j++)c=(c>>1)^(0xedb88320u&uint32_t(-int(c&1)));}c=~c;for(int j=0;j<4;j++)bad[8+j]=(c>>(8*j))&255;}
   check(!decodeProject(q,bad,err),"REPEATS beyond 16 refused");
   // TRANSPOSE takes REPEATS on exactly the same cycles as OFFSET (and ARP).
   for(int o=1;o<=3;o++)for(int n=o;n<=4;n++)for(int r=1;r<=4;r++){Step x,y;x.modifier={1,ModifierType::Offset};y.modifier={1,ModifierType::Transpose};

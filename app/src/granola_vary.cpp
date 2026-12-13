@@ -17,6 +17,21 @@ float granolaVary(GranolaTrackState &t, uint32_t seed, int tempo) {
   // HOLOS: always sharp (the owner's: a variation of a rack is a real turn); the others: from a nudge to sharp
   const float a = t.holos ? .75f + .25f * granolaVariationAmount(seed ^ 0x2545f491u) : granolaVariationAmount(seed);
   uint32_t s = seed ^ 0x85ebca6bu;if (!s) s = 1;
+  if (t.circuits) {   // CIRCUITS: likewise (its inputs and INPUT stay)
+    circuitsVary(t.crc, s, a, granolaCircuitsFed(t));
+    t.name = granolaCircuitsName(t);
+    return a;
+  }
+  if (t.testy) {   // TESTY: likewise (its inputs stay)
+    testyVary(t.tst, s, a, granolaTestyInputs(t));
+    t.name = granolaTestyName(t);
+    return a;
+  }
+  if (t.chown) {   // CHOWN: likewise, inside its recipe's family (the pads' HOLD and the levels stay)
+    chownVary(t.chw, s, a);
+    t.name = granolaChownName(t);
+    return a;
+  }
   if (t.atom) {   // ATOMSMASH: a draw of its family, the patch moved part of the way towards it
     atomVary(t.atm, s, a);
     t.name = granolaAtomName(t);

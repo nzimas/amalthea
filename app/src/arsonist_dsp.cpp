@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // ARSONIST's audio (arsonist_dsp.hpp).
+#include "speakers.hpp"
 #include "dj_filter.hpp"
 #include "arsonist_dsp.hpp"
 #include "arsonist_synth.hpp"
@@ -496,6 +497,8 @@ struct ArsonistAudio::Impl {
   // The master DELAY and REVERB (GRANOLA's), fed by the members' sends; set again when their settings change.
   EffectBuses buses{false};GranolaFx fxSeen;bool fxConfigured = false;int64_t busQuiet = int64_t(1) << 40;
   float delayBus[Chunk * 2]{}, reverbBus[Chunk * 2]{};
+  SpeakerTracks spread;   // SPEAKERS (build 189): the members spread over the channels
+  float *chans = nullptr;uint16_t present = 3;bool spreads = false;   // (this render's)
   // PARLIAMENT (build 159): the members only (tracks()), their sends kept for the host's own master, no master here.
   bool hosted = false;float hostDelay[512]{}, hostReverb[512]{};
   // PARLIAMENT (hold()): the members held (playing, waiting for their bar). Hosted, every member keeps its own place in
@@ -1071,6 +1074,7 @@ struct ArsonistAudio::Impl {
     bool sending = false;for (const auto &ln : lane) sending |= ln.delayNow > 0 || ln.reverbNow > 0;
     busQuiet = sending ? 0 : busQuiet + n;
     const bool buses_ = busQuiet < int64_t(Rate) * 30;
+    float compGain[Chunk], dRet[Chunk * 2], rRet[Chunk * 2];
     for (int k = 0; k < n; ++k) {
       float pk = std::max(std::fabs(out[k * 2]), std::fabs(out[k * 2 + 1]));
       compEnv += (pk > compEnv ? attack : rel) * (pk - compEnv);
@@ -1081,8 +1085,21 @@ struct ArsonistAudio::Impl {
         buses.reverb(reverbBus[k * 2] * 0.7f, reverbBus[k * 2 + 1] * 0.7f, rl, rr);
       }
       out[k * 2] = out[k * 2] * g + dl * dLevel + rl * rLevel;out[k * 2 + 1] = out[k * 2 + 1] * g + dr * dLevel + rr * rLevel;
+      compGain[k] = g;dRet[k * 2] = dl * dLevel;dRet[k * 2 + 1] = dr * dLevel;rRet[k * 2] = rl * rLevel;rRet[k * 2 + 1] = rr * rLevel;
     }
     float master = pp->master * pp->master * 0.9f;
+    if (spreads) {   // SPEAKERS: each member on its OUT with its share of the DELAY and REVERB (speakers.hpp), each channel limited
+      const float *ln[ArsonistTracks];float dSent[ArsonistTracks], rSent[ArsonistTracks];uint8_t outs[ArsonistTracks];
+      for (int t = 0; t < ArsonistTracks; ++t) {
+        ln[t] = stem[t] + at * 2;outs[t] = pp->track[size_t(t)].out;
+        dSent[t] = SpeakerTracks::sent(ln[t], n, lane[size_t(t)].delayNow);rSent[t] = SpeakerTracks::sent(ln[t], n, lane[size_t(t)].reverbNow);
+      }
+      for (int k = 0; k < n * 2; ++k) { dRet[k] *= master;rRet[k] *= master; }
+      SpeakerTracks::Block b;
+      b.frames = n;b.tracks = ArsonistTracks;b.lane = ln;b.gain = master;b.dry = compGain;b.delay = dRet;b.reverb = rRet;
+      b.delaySent = dSent;b.reverbSent = rSent;b.out = outs;b.delayTail = granolaDelayTail(pp->fx);b.reverbTail = granolaReverbTail(pp->fx);
+      spread.mix(b, chans + at * SpeakerChannels, present);
+    }
     for (int k = 0; k < n; ++k) {
       float L = out[k * 2] * master, R = out[k * 2 + 1] * master;
       float pk = std::max(std::fabs(L), std::fabs(R));
@@ -1191,7 +1208,16 @@ void ArsonistAudio::report(ArsonistState &s) {
   s.nowSection = impl->repSection;s.nowRepeat = impl->repRepeat;s.nowStep = impl->repStep;s.ended = impl->repEnded;s.cueSeen = impl->repCue;
   s.meter = impl->repMeter;s.strings = impl->repStrings;s.frets = impl->repFrets;s.gate = impl->repGate;s.lfoNow = impl->repLfo;
 }
-void ArsonistAudio::render(float *out, int frames) { impl->hosted = false;impl->hostHeld = 0; impl->render(out, frames); }
+bool ArsonistAudio::render(float *out, int frames, float *chans) {
+  impl->hosted = false;impl->hostHeld = 0;
+  auto &m = *impl;
+  m.present = speakerPresent();m.chans = chans;
+  m.spreads = false;
+  if (chans && m.pp) { uint8_t outs[ArsonistTracks];for (int t = 0; t < ArsonistTracks; ++t) outs[t] = m.pp->track[size_t(t)].out;m.spreads = SpeakerTracks::spreads(outs, ArsonistTracks, m.present); }
+  m.render(out, frames);
+  return m.spreads;
+}
+void ArsonistAudio::sendLevels(float *delay, float *reverb) { for (int t = 0; t < ArsonistTracks; ++t) { delay[t] = impl->lane[size_t(t)].delayNow;reverb[t] = impl->lane[size_t(t)].reverbNow; } }
 void ArsonistAudio::hold(uint32_t mask) { impl->hostHeld = mask; }
 void ArsonistAudio::trim(const float *gain) { for (int t = 0; t < ArsonistTracks; ++t) impl->hostGain[size_t(t)] = gain[t]; }
 // PARLIAMENT: the members' placed lanes (LEVEL and PAN), no master; their sends for the host (sends()).

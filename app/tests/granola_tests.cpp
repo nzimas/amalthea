@@ -11,7 +11,6 @@
 #include "granola_mangler.hpp"
 #include "granola_synth.h"
 #include "lifeblood.hpp"
-#include "outbox.hpp"
 #include "studio.hpp"
 #include "studio_recorder.hpp"
 #include "ui.hpp"
@@ -308,7 +307,7 @@ int main(int argc, char **argv) {
       e.action(Action::Right);check(g.track[1].tune == 1, "TUNE in semitones");
       for (int i = 0; i < 6; ++i) e.action(Action::Down);
       check(granolaSettingTab(g.setting) == TtTone, "UP / DOWN stay in the tab");
-      e.shift = true;e.action(Action::NextTrack);check(g.setting == GsPan, "MIX: PAN first");
+      e.shift = true;e.action(Action::NextTrack);check(g.setting == GsLevel, "MIX: LEVEL first");
       e.action(Action::NextTrack);check(g.setting == GsFadeIn, "FADE: FADE IN first");
       e.action(Action::NextTrack);check(g.setting == GsSource, "round to SOURCE");
       e.action(Action::PrevTrack);e.shift = false;check(g.setting == GsFadeIn, "SHIFT + F1: back");
@@ -318,32 +317,31 @@ int main(int argc, char **argv) {
       e.action(Action::NextTrack);check(g.selected == (track + 1) % GranolaTracks, "F2 alone still chooses the track");
       e.action(Action::PrevTrack);g.track[1].fadeIn = g.track[1].fadeOut = 0;g.setting = GsTune; }
     e.action(Action::TrackSettings);check(e.page == Page::GranolaTrack, "B again returns");
-    { // MIXER: FUNC + bottom-middle, worked as the TRACKER's
+    { // MIXER: FUNC + bottom-middle, a fader per track and nothing else
       SessionButton b;e.shift2 = true;b.press(0, e);check(b.release(10) == Action::Mixer, "FUNC + bottom-middle: the mixer");e.shift2 = false;
-      e.action(Action::Mixer);check(e.page == Page::GranolaMixer && g.mixerField == 0 && !g.mixerEdit, "the mixer opens on LEVEL");
       const int was = g.selected;
+      e.action(Action::Mixer);check(e.page == Page::GranolaMixer && g.selected == was, "the mixer opens on the track last shown");
       e.action(Action::Right);const int k = g.selected;check(k == (was + 1) % GranolaTracks, "RIGHT: the next strip, the selected track");
-      auto &m = g.track[size_t(k)];const float lv = m.value[GLevel];
-      e.action(Action::Up);check(g.mixerField == 2 && m.value[GLevel] == lv, "UP before ENTER chooses the row");
-      e.action(Action::Down);e.action(Action::Enter);check(g.mixerEdit, "ENTER edits LEVEL");
-      e.action(Action::Down);check(std::fabs(m.value[GLevel] - (lv - .01f)) < 1e-4f, "DOWN lowers it a step");
-      e.action(Action::ShiftDown);e.action(Action::Up);e.action(Action::ShiftUp);check(std::fabs(m.value[GLevel] - (lv + .09f)) < 1e-4f, "SHIFT: ten steps");
-      e.action(Action::Left);check(std::fabs(m.value[GLevel] - (lv + .09f)) < 1e-4f, "LEFT leaves LEVEL alone");
-      e.action(Action::Cancel);check(!g.mixerEdit && e.page == Page::GranolaMixer, "CANCEL ends the edit");
-      e.action(Action::Down);e.action(Action::Enter);e.action(Action::Right);check(m.mute && !g.audible(k), "MUTE silences the track");
-      e.action(Action::Up);check(!m.mute, "any direction turns it back");
-      e.action(Action::Cancel);e.action(Action::Down);e.action(Action::Enter);e.action(Action::Left);
-      check(m.solo && g.audible(k) && !g.audible(was), "SOLO: only soloed tracks are heard");
-      e.action(Action::Cancel);e.action(Action::Cancel);check(e.page == Page::GranolaTrack, "CANCEL again leaves");
-      // The Brick has no CANCEL: L2 (BACK) ends the edit, then leaves.
-      e.action(Action::Mixer);e.action(Action::Enter);check(g.mixerEdit, "ENTER edits again");
-      e.action(Action::Back);check(!g.mixerEdit && e.page == Page::GranolaMixer, "BACK ends the edit");
-      e.action(Action::Back);check(e.page == Page::GranolaTrack, "BACK again leaves");
+      auto &m = g.track[size_t(k)];m.value[GLevel] = .5f;const float lv = .5f;
+      e.action(Action::Down);check(std::fabs(m.value[GLevel] - (lv - .01f)) < 1e-4f, "DOWN lowers its fader, no ENTER first");
+      e.action(Action::ShiftDown);e.action(Action::Up);e.action(Action::ShiftUp);check(std::fabs(m.value[GLevel] - (lv + .09f)) < 1e-4f, "SHIFT + UP: ten steps");
+      e.action(Action::Enter);e.action(Action::Up);check(std::fabs(m.value[GLevel] - (lv + .1f)) < 1e-4f && !m.mute && !m.solo, "ENTER does nothing: no edit, no MUTE, no SOLO");
+      e.action(Action::Left);check(g.selected == was && std::fabs(m.value[GLevel] - (lv + .1f)) < 1e-4f, "LEFT: the strip before, the fader left alone");
+      e.action(Action::Cancel);check(e.page == Page::GranolaTrack, "CANCEL leaves");
+      e.action(Action::Mixer);e.action(Action::Back);check(e.page == Page::GranolaTrack, "BACK too");
       e.action(Action::Mixer);e.action(Action::Mixer);check(e.page == Page::GranolaTrack, "the gesture again returns to the track");
       e.page = Page::LifebloodField;e.action(Action::Mixer);check(e.page == Page::GranolaMixer, "the mixer opens from LIFEBLOOD too");
       e.action(Action::TrackSettings);check(e.page == Page::GranolaSettings, "B from the mixer: track settings");
       e.action(Action::TrackSettings);
-      m.solo = false;m.value[GLevel] = lv;g.mixerField = 0;g.selected = was;
+      // the same LEVEL in TRACK SETTINGS, right above PAN, whatever the track plays
+      e.page = Page::GranolaSettings;g.setting = GsLevel;auto &s = g.track[size_t(g.selected)];s.value[GLevel] = .5f;
+      e.action(Action::Right);check(std::fabs(s.value[GLevel] - .51f) < 1e-4f && e.notice == "LEVEL", "TRACK SETTINGS: LEVEL moves the fader");
+      e.action(Action::Down);check(g.setting == GsPan, "PAN right below it");e.page = Page::GranolaTrack;g.setting = GsTune;
+      for (int source = 0; source < 8; ++source) {
+        GranolaTrackState q;(source == 1 ? q.lilliput : source == 2 ? q.weasel : source == 3 ? q.holos : source == 4 ? q.atom : source == 5 ? q.chown : source == 6 ? q.testy : source == 7 ? q.circuits : q.synth) = source != 0;
+        std::array<int, GranolaSettings> rows{};const int n = granolaSettingRows(q, TtMix, rows);
+        check(n >= 2 && n <= 6 && rows[0] == GsLevel && rows[1] == GsPan, "MIX: LEVEL, then PAN, on every SOURCE"); }
+      s.value[GLevel] = m.value[GLevel] = GranolaTrackState{}.value[GLevel];g.selected = was;
     }
     { // OCTAVE: SHIFT + UP / DOWN on the track page, the cell left where it was
       auto &k = g.track[size_t(g.selected)];const int param = g.param;
@@ -379,10 +377,11 @@ int main(int argc, char **argv) {
     int time = g.fx.delayTime;e.action(Action::Right);check(g.fx.delayTime == time + 1, "TIME steps");
     e.action(Action::NextTrack);check(g.settingsTab == GtReverb, "F2: REVERB");
     e.action(Action::NextTrack);check(g.settingsTab == GtCompressor, "F2: COMP");
-    e.action(Action::NextTrack);check(g.settingsTab == GtKey, "no OUTBOX connected: back round to KEY");
+    e.action(Action::NextTrack);check(g.settingsTab == GtSpeakers, "F2: SPEAKERS (always: the BRICK is one)");
+    e.action(Action::NextTrack);check(g.settingsTab == GtKey, "and back round to KEY");
     e.action(Action::Cancel);check(e.page == Page::GranolaTrack, "back to the track");
     // The sends in TRACK SETTINGS.
-    e.action(Action::TrackSettings);g.setting = GsPan;while (g.setting != GsReverb) e.action(Action::Down);
+    e.action(Action::TrackSettings);g.setting = GsLevel;while (g.setting != GsReverb) e.action(Action::Down);
     float send = g.track[1].reverb;e.action(Action::Right);check(g.track[1].reverb > send, "the REVERB send");
     e.action(Action::TrackSettings);
     e.action(Action::Master);check(e.inLifeblood() && e.inGranola() && g.lifeblood, "Y: LIFEBLOOD over the tracks");
@@ -698,6 +697,14 @@ int main(int argc, char **argv) {
     { GranolaAudio a;a.activate(true);GranolaState st;setup(st);st.track[0].lfo[0] = {GLfoSquare, 2, 0};st.track[0].mod[GdSize][0] = 100;st.track[0].at(MgLength) = .4f;   // SIZE's row: LENGTH
       a.submit(st, samples);run(a, .1);GranolaState v;a.report(v);
       check(std::fabs(v.live[0][MgLength] - st.track[0].at(MgLength)) > .2f && v.live[0][GSize] == st.track[0].value[GSize], "a route moves LENGTH on a MANGLER track, not SIZE"); }
+    // The right stick reaches them the same way, LFOs switched off or not, gliding to where it is turned.
+    { GranolaAudio a;a.activate(true);GranolaState st;setup(st);auto &t = st.track[0];t.at(MgLength) = .4f;t.stick[GdSize] = 100;t.stickTurn = .3f;t.lfoOff = true;
+      a.submit(st, samples);run(a, .3);GranolaState v;a.report(v);
+      check(std::fabs(v.live[0][MgLength] - .7f) < .02f, ("the right stick moves LENGTH: a third of a turn, a third of its travel (" + std::to_string(v.live[0][MgLength]) + ")").c_str());
+      t.stickTurn = -.3f;a.submit(st, samples);run(a, .3);a.report(v);
+      check(std::fabs(v.live[0][MgLength] - .1f) < .02f, "and the other way");
+      t.stick = {};a.submit(st, samples);run(a, .3);a.report(v);
+      check(std::fabs(v.live[0][MgLength] - .4f) < .02f, "let go: back where the track's own value is"); }
     // The picker: the folders (the groups as tabs), ENTER into one, its samples, BACK out again.
     { Editor e;e.openGranola();auto &g = *e.granola;
       g.shelves = {{"BALANCED", "MUSIC", {{"/m/a", "M0001 BALANCED"}}}, {"DRONE", "MUSIC", {{"/m/b", "M0002 DRONE"}, {"/m/c", "M0003 DRONE"}}},
@@ -745,7 +752,7 @@ int main(int argc, char **argv) {
       // MIN LOOP: a MANGLER track's own, in TRACK SETTINGS after MODE (RING, the cloud's, gives way).
       e.action(Action::TrackSettings);g.setting = GsMode;e.action(Action::Down);check(g.setting == GsMinLoop, "MIN LOOP follows MODE on a MANGLER track");
       { std::array<int, GranolaSettings> rows{};const int n = granolaSettingRows(t, rows);bool ring = false;for (int i = 0; i < n; ++i) ring |= rows[size_t(i)] == GsRing;
-        check(!ring && n == 15, "its RING gives way"); }
+        check(!ring && n == 17, "its RING gives way (OUT among the rows)"); }
       e.action(Action::Right);check(t.minLoop == GranolaMinLoopDefault + 1 && e.noticeDetail == "60 MS", "MIN LOOP steps");
       check(g.track[size_t((g.selected + 1) % GranolaTracks)].minLoop == GranolaMinLoopDefault, "the other tracks keep theirs");
       e.action(Action::ShiftDown);e.action(Action::Left);e.action(Action::Left);e.action(Action::ShiftUp);check(t.minLoop == 0 && e.noticeDetail == "5 MS", "SHIFT: four steps, down to 5 ms");
@@ -991,7 +998,7 @@ int main(int argc, char **argv) {
       e.action(Action::TrackSettings);g.setting = GsSource;e.action(Action::Right);e.action(Action::Right);
       check(t.lilliput && !t.synth && t.lilSeed && t.play() == PlayLilliput && t.name == lil_family_name(t.lil.family), "SOURCE: SAMPLE, SYNTH, LILLIPUT (drawn)");
       std::array<int, GranolaSettings> rows{};const int n = granolaSettingRows(t, rows);
-      check(n == 11 && std::find(rows.begin(), rows.begin() + n, int(GsMode)) == rows.begin() + n && std::find(rows.begin(), rows.begin() + n, int(GsTune)) == rows.begin() + n, "its settings: no MODE, no TUNE");
+      check(n == 13 && std::find(rows.begin(), rows.begin() + n, int(GsMode)) == rows.begin() + n && std::find(rows.begin(), rows.begin() + n, int(GsTune)) == rows.begin() + n, "its settings: no MODE, no TUNE");
       e.action(Action::Down);check(g.setting == GsSample, "then its RECIPE");
       const int fam = t.lil.family;const uint32_t trim = t.lilTrim;e.action(Action::Right);
       check(t.lil.family == (fam + 1) % lil_families() && t.lilTrim != trim, "RIGHT: a patch of the next recipe, played into anew");
@@ -1009,7 +1016,7 @@ int main(int argc, char **argv) {
       check(std::memcmp(&t.lil.ch[3], &mine, sizeof mine) && !std::memcmp(&t.lil.ch[2], &others, sizeof others), "X held: the channel alone drawn anew");
       const uint32_t was = t.lilSeed;e.action(Action::ShiftDown);e.action(Action::RandomizeColumn);e.action(Action::ShiftUp);
       check(t.lilSeed != was, "SHIFT + X held: a whole patch");
-      e.action(Action::TrackSettings);g.setting = GsSource;for (int i = 0; i < 4; ++i) e.action(Action::Right);check(!t.lilliput && !t.synth && !t.weasel && !t.holos && !t.atom && t.lilSeed, "on (past WEASEL, HOLOS and ATOMSMASH) to SAMPLE: LILLIPUT kept for later"); }
+      e.action(Action::TrackSettings);g.setting = GsSource;for (int i = 0; i < 7; ++i) e.action(Action::Right);check(!t.lilliput && !t.synth && !t.weasel && !t.holos && !t.atom && !t.chown && !t.testy && !t.circuits && t.lilSeed, "on (past WEASEL, HOLOS, ATOMSMASH, CHOWN, TESTY and CIRCUITS) to SAMPLE: LILLIPUT kept for later"); }
   }
   // ---- WEASEL: the West Coast voice, eight modules and a pin matrix in one track
   {
@@ -1121,8 +1128,8 @@ int main(int argc, char **argv) {
       e.action(Action::Enter);e.action(Action::Enter);check(!g.wslPatch, "and ENTER");
       const uint32_t was = t.wslSeed;e.action(Action::ShiftDown);e.action(Action::RandomizeColumn);e.action(Action::ShiftUp);
       check(t.wslSeed != was, "SHIFT + X held: a whole patch");
-      e.action(Action::TrackSettings);g.setting = GsSource;for (int i = 0; i < 3; ++i) e.action(Action::Right);check(!t.weasel && !t.synth && !t.lilliput && !t.holos && !t.atom && t.wslSeed, "on (past HOLOS and ATOMSMASH) to SAMPLE: WEASEL kept for later");
-      for (int i = 0; i < 3; ++i) e.action(Action::Left);check(t.weasel && t.name == wsl_family_name(t.wsl.family), "and back to it, as it was"); }
+      e.action(Action::TrackSettings);g.setting = GsSource;for (int i = 0; i < 6; ++i) e.action(Action::Right);check(!t.weasel && !t.synth && !t.lilliput && !t.holos && !t.atom && !t.chown && !t.testy && !t.circuits && t.wslSeed, "on (past HOLOS, ATOMSMASH, CHOWN, TESTY and CIRCUITS) to SAMPLE: WEASEL kept for later");
+      for (int i = 0; i < 6; ++i) e.action(Action::Left);check(t.weasel && t.name == wsl_family_name(t.wsl.family), "and back to it, as it was"); }
   }
   // ---- HOLOS: a whole synthesizer drawn from every engine's pieces, as a two-row rack
   {
@@ -1224,8 +1231,217 @@ int main(int argc, char **argv) {
         const uint64_t b0 = t.holBuild;e.action(Action::Enter);check(t.holBuild != b0 && holosKindRole(t.hol.unit[size_t(u)].kind) == holosKindRole(kind), "ENTER: another module of its kind"); }
       const uint32_t was = t.holSeed;e.action(Action::ShiftDown);e.action(Action::RandomizeColumn);e.action(Action::ShiftUp);
       check(t.holSeed != was, "SHIFT + X held: a whole new synthesizer");
-      e.action(Action::TrackSettings);g.setting = GsSource;e.action(Action::Right);e.action(Action::Right);check(!t.holos && !t.weasel && !t.atom && t.holSeed, "on (past ATOMSMASH) to SAMPLE: HOLOS kept for later");
-      e.action(Action::Left);e.action(Action::Left);check(t.holos && t.name == holosRecipeName(t.hol.recipe), "and back to it, as it was"); }
+      e.action(Action::TrackSettings);g.setting = GsSource;for (int i = 0; i < 5; ++i) e.action(Action::Right);check(!t.holos && !t.weasel && !t.atom && !t.chown && !t.testy && !t.circuits && t.holSeed, "on (past ATOMSMASH, CHOWN, TESTY and CIRCUITS) to SAMPLE: HOLOS kept for later");
+      for (int i = 0; i < 5; ++i) e.action(Action::Left);check(t.holos && t.name == holosRecipeName(t.hol.recipe), "and back to it, as it was"); }
+  }
+  // ---- CHOWN: our recreation of Stria (tests/chown_tests.cpp tests its engine; here, the track that plays it)
+  {
+    Editor e;e.openGranola();auto &g = *e.granola;auto &t = g.track[0];
+    e.action(Action::TrackSettings);g.setting = GsSource;for (int i = 0; i < 6; ++i) e.action(Action::Right);
+    check(t.chown && !t.atom && t.chwSeed && t.chw.recipe >= 0 && t.name == granolaChownName(t) && t.play() == PlayChown, "SOURCE: CHOWN, a recipe drawn");
+    { std::array<int, GranolaSettings> rows{};const int n = granolaSettingRows(t, rows);bool tape = false;for (int i = 0; i < n; ++i) tape |= rows[size_t(i)] == GsTape || rows[size_t(i)] == GsMode;
+      check(n > 6 && !tape, "its settings: RECIPE and the mix, no TAPE, no MODE"); }
+    { g.setting = GsSample;const int f = chownFamilyOf(t.chw);e.action(Action::Right);
+      check(chownFamilyOf(t.chw) == (f + 1) % chownFamilies() && e.notice == "RECIPE", "RECIPE: RIGHT a recipe of the next family");
+      const int f2 = chownFamilyOf(t.chw);e.action(Action::Enter);check(chownFamilyOf(t.chw) == f2, "ENTER: another of the same family"); }
+    e.action(Action::TrackSettings);check(e.page == Page::GranolaTrack, "back to its track");
+    { const ChownPatch was = t.chw;e.action(Action::RandomizeColumn);
+      check(t.chw.v[CvPad1X] != was.v[CvPad1X] && t.chw.v[CvPad2X] != was.v[CvPad2X] && t.chw.recipe == was.recipe && e.notice == "CURSORS", "X held: the cursors placed anew, the recipe kept"); }
+    { e.action(Action::ShiftDown);const ChownPatch was = t.chw;e.action(Action::RandomizeColumn);e.action(Action::ShiftUp);
+      check(t.chw != was && t.chw.recipe >= 0, "SHIFT + X held: a whole new patch from a recipe"); }
+    { e.action(Action::Shift2Down);const ChownPatch was = t.chw;e.action(Action::RandomizeColumn);e.action(Action::Shift2Up);
+      check(t.chw != was && chownFamilyOf(t.chw) == chownFamilyOf(was) && t.chw.v[CvHold1] == was.v[CvHold1], "FUNC + X held: a variation in its family, the HOLDs kept"); }
+    { // the panels and their cells
+      g.chwPanel[0] = 0;g.chwCell[0][0] = 0;e.action(Action::ShiftDown);e.action(Action::Right);e.action(Action::ShiftUp);
+      check(g.chwPanel[0] == CpnPad2, "SHIFT + RIGHT: the next panel");
+      g.chwPanel[0] = CpnPad1;g.chwCell[0][CpnPad1] = 2;const float rate = t.chw.v[CvRate1];e.action(Action::Right);
+      check(t.chw.v[CvRate1] > rate && g.shown == GranolaChownShown, "RIGHT on RATE: faster");
+      g.chwCell[0][CpnPad1] = 0;const float hold = t.chw.v[CvHold1];e.action(Action::Enter);check(t.chw.v[CvHold1] != hold, "ENTER on HOLD: switched");
+      for (int pn = 0; pn < GranolaChownPanels; ++pn) { int list[10];const int n = granolaChownCells(t.chw, pn, list);check(n >= 4 && n <= 10, "every panel: four to ten cells"); }
+      bool every[ChownValues] = {};
+      for (int grid = 0; grid < ChownGrids; ++grid) { ChownPatch q = t.chw;q.v[CvGrid] = float(grid);for (int pn = 0; pn < GranolaChownPanels; ++pn) { int list[10];const int n = granolaChownCells(q, pn, list);for (int i = 0; i < n; ++i) every[list[i]] = true; } }
+      int missing = 0;for (int v = 0; v < ChownValues; ++v) if (!every[v] && v != CvPad1X && v != CvPad1Y && v != CvPad2X && v != CvPad2Y && v != CvAutoGen && v != CvAutoX && v != CvAutoY) ++missing;
+      check(missing == 0, "every value of the engine on a panel (the cursors on the fields; no AUTO)");
+      bool autoShown = false;for (int pn = 0; pn < GranolaChownPanels; ++pn) { int list[10];const int n = granolaChownCells(t.chw, pn, list);for (int i = 0; i < n; ++i) autoShown |= list[i] == CvAutoGen; }
+      check(!autoShown && std::string(granolaChownPanelName(CpnPad1)) == "CH1" && std::string(granolaChownPanelName(CpnPad2)) == "CH2", "no AUTO; the panels CH1 and CH2"); }
+    { // the Brick Pro's sticks: a cursor moves while its stick is pushed (its pad touched), and stays when let go
+      check(e.granolaSticksHere(), "on a CHOWN track page the sticks are CHOWN's");
+      t.chw.v[CvYTarget] = 1;t.chw.v[CvPad1X] = t.chw.v[CvPad1Y] = .5f;chownCheck(t.chw);const float x = t.chw.v[CvPad1X], y = t.chw.v[CvPad1Y];
+      e.granolaSticks({.9f, .9f, 0, 0}, .1);
+      check(t.chw.v[CvPad1X] > x && g.chwTouch[0][0] && !g.chwTouch[0][1], "the left stick moves CH1's cursor and touches it");
+      check(t.chw.v[CvPad1Y] > y && std::fabs(t.chw.v[CvLength1] - (chownRange(CvLength1).lo + t.chw.v[CvPad1Y] * (chownRange(CvLength1).hi - chownRange(CvLength1).lo))) < 1e-4f, "its Y scrubs LENGTH (Y MOVES)");
+      const float at = t.chw.v[CvPad1X];e.granolaSticks({.05f, 0, 0, 0}, .1);
+      check(t.chw.v[CvPad1X] == at && !g.chwTouch[0][0], "within the dead zone: still, untouched");
+      const float hold = t.chw.v[CvHold2];e.granolaStickClick(1);check(t.chw.v[CvHold2] != hold, "the right stick's click HOLDs CH2");
+      e.page = Page::GranolaSettings;check(!e.granolaSticksHere(), "elsewhere the sticks are the DJ filter's");
+      e.granolaSticks({.9f, 0, 0, 0}, .1);check(!g.chwTouch[0][0], "and touch nothing");e.page = Page::GranolaTrack; }
+    { // it sounds, in its lane, near -20 dB RMS (its trim), and stops when stopped
+      GranolaAudio a;a.activate(true);
+      GranolaState st;st.track[0].chown = true;chownRecipe(st.track[0].chw, 5);st.track[0].chwSeed = 1;st.track[0].playing = true;st.track[0].reverb = 0;st.track[0].delay = 0;
+      std::array<std::shared_ptr<const GranolaSample>, GranolaTracks> samples{};
+      a.submit(st, samples);
+      auto out = run(a, 6);double r = rms(out, 44100 * 2);
+      check(r > .02 && r < .4, "a CHOWN track sounds, near its lane's level");
+      bool fin = true;for (float x : out) fin &= std::isfinite(x);check(fin, "and every sample is a number");
+      GranolaState shown;a.report(shown);check(shown.chw[0].serial > 0 && shown.chw[0].gridCount > 0, "its voice reports what the screen draws");
+      st.track[0].playing = false;a.submit(st, samples);run(a, 12);auto tail = run(a, 1);check(rms(tail) < 1e-4, "stopped, it rings out and falls silent"); }
+    // snapshots and undo hold it
+    { const ChownPatch kept = t.chw;granolaStoreSnapshot(g, 4, nullptr);auto undo = granolaUndoTake(g, nullptr);
+      t.chw.v[CvRate1] = 1;t.chown = false;
+      granolaRecallSnapshot(g, 4, nullptr);check(t.chown && t.chw == kept, "a snapshot holds CHOWN");
+      t.chw.v[CvRate2] = 1;granolaUndoPut(g, undo.get(), false);check(t.chw == kept, "undo too"); }
+    // a session holds it, its LFOs too
+    { auto dir = std::filesystem::temp_directory_path() / "granola-chown-test";std::filesystem::remove_all(dir);
+      t.chw.lfo[0] = ChownLfo{int8_t(CvSpread1), 2, .75f, .1f, .8f};g.snapshots[4].track[0].chw.v[CvRate1] = 3.5f;
+      std::string error;LifebloodSession net;check(saveGranola(g, net, dir.string(), 0, error), "a session with CHOWN saves");
+      GranolaState back;LifebloodSession nb;check(loadGranola(back, nb, dir.string(), 0, error), "and loads");
+      check(back.track[0].chown && back.track[0].chw == t.chw && back.track[0].chwSeed == t.chwSeed && back.track[0].name == t.name, "the patch, its LFOs and its seed come back");
+      check(back.stored[4] && back.snapshots[4].track[0].chown && back.snapshots[4].track[0].chw.v[CvRate1] == 3.5f, "and its snapshot's");
+      std::filesystem::remove_all(dir); }
+    { // its screens draw (GRANOLA_SCREENSHOTS: written there)
+      Canvas c(1024, 768);AudioStats as;const char *dir = getenv("GRANOLA_SCREENSHOTS");
+      g.chw[0].serial = 1;g.chw[0].notes = {3, 2};g.chw[0].pos = {t.chw.v[CvPad1X], t.chw.v[CvPad1Y], t.chw.v[CvPad2X], t.chw.v[CvPad2Y]};t.playing = true;
+      auto shot = [&](const char *name) { drawUI(c, e, as); if (dir) writePPM(c, std::string(dir) + "/" + name + ".ppm"); };
+      e.notice.clear();e.page = Page::GranolaTrack;shot("chown-track");
+      g.chwPanel[0] = CpnGrid;shot("chown-grid");
+      g.chwTouch[0] = {true, false};shot("chown-touched");g.chwTouch[0] = {};
+      e.page = Page::GranolaSettings;g.setting = GsSample;shot("chown-settings");e.page = Page::GranolaTrack; }
+  }
+  // ---- TESTY: our recreation of Arguments (tests/testy_tests.cpp tests its engine; here, the track that plays it)
+  {
+    Editor e;e.openGranola();auto &g = *e.granola;auto &t = g.track[0];
+    e.action(Action::TrackSettings);g.setting = GsSource;for (int i = 0; i < 7; ++i) e.action(Action::Right);
+    check(t.testy && !t.chown && t.tstSeed && t.tst.recipe >= 0 && testyAlone(t.tst.recipe) && t.name == granolaTestyName(t) && t.play() == PlayTesty, "SOURCE: TESTY, a recipe that plays by itself");
+    auto has = [&](int row) { std::array<int, GranolaSettings> rows{};const int n = granolaSettingRows(t, rows);for (int i = 0; i < n; ++i) if (rows[size_t(i)] == row) return true;return false; };
+    check(has(GsInputA) && has(GsInputB) && !has(GsTape) && !has(GsMode), "its settings: INPUT A and B; no sample row while neither reads one");
+    { // the inputs: OFF, SAMPLE, the other tracks
+      g.setting = GsInputA;check(granolaTestyInputs(t) == 0, "nothing fed");
+      e.action(Action::Right);check(t.tstA == TinSample && has(GsTape) && granolaTestyInputs(t) == 1 && t.tst.choice(TvArgument) != TaB, "RIGHT: SAMPLE, its row, a patch that lets it through");
+      e.action(Action::Right);check(t.tstA == TinTrack + 1 && granolaTestyInputName(e, t.tstA, false) == "TRACK 2", "then TRACK 2: never itself");
+      for (int i = 0; i < GranolaTestyInputs; ++i) { e.action(Action::Right);check(t.tstA != TinTrack, "TRACK 1 cannot feed itself"); }
+      t.tstA = TinSample;e.action(Action::Enter);check(e.page == Page::GranolaPicker && g.setting == GsInputA, "ENTER on SAMPLE: the picker");e.page = Page::GranolaSettings;
+      g.setting = GsInputB;check(granolaTestyInputName(e, t.tstB, true) == "GENERATOR", "INPUT B: its GENERATOR");
+      e.action(Action::Left);check(t.tstB == TinTrack + GranolaTracks - 1 && granolaTestyInputs(t) == 2, "LEFT: the last track"); t.tstB = TinOff; }
+    { g.setting = GsSample;const int f = testyFamilyOf(t.tst);e.action(Action::Right);
+      check(testyFamilyOf(t.tst) == testyFamilyNext(f, 1, 1) && e.notice == "RECIPE", "RECIPE: RIGHT the next family");
+      const int f2 = testyFamilyOf(t.tst);e.action(Action::Enter);check(testyFamilyOf(t.tst) == f2, "ENTER: another of the same family"); }
+    const uint8_t fed = t.tstA = TinTrack + 2;
+    e.action(Action::TrackSettings);check(e.page == Page::GranolaTrack, "back to its track");
+    for (int pn = 0; pn < GranolaTestyPanels; ++pn) { g.tstPanel[0] = uint8_t(pn);const int f = testyFamilyOf(t.tst);e.action(Action::RandomizeColumn);
+      check(testyFamilyOf(t.tst) == f && t.tstA == fed, "X held: the panel anew, in its family, the inputs kept"); }
+    { e.action(Action::ShiftDown);const TestyPatch was = t.tst;e.action(Action::RandomizeColumn);e.action(Action::ShiftUp);
+      check(t.tst != was && t.tst.recipe >= 0 && t.tstA == fed, "SHIFT + X held: a whole new patch, the inputs kept"); }
+    { e.action(Action::Shift2Down);const TestyPatch was = t.tst;e.action(Action::RandomizeColumn);e.action(Action::Shift2Up);
+      check(t.tst != was && testyFamilyOf(t.tst) == testyFamilyOf(was) && t.tstA == fed, "FUNC + X held: a variation in its family"); }
+    { // every value of the engine on a panel
+      bool every[TestyValues] = {};
+      for (int mode = 0; mode < 2; ++mode) for (int sync = 0; sync < 2; ++sync) { TestyPatch q = t.tst;q.v[TvMode] = float(mode);q.v[TvSync] = float(sync);
+        for (int pn = 0; pn < GranolaTestyPanels; ++pn) { int list[10];const int n = granolaTestyCells(q, pn, list);check(n >= 4 && n <= 8, "every panel: four to eight cells");for (int i = 0; i < n; ++i) every[list[i]] = true; } }
+      check(std::all_of(every, every + TestyValues, [](bool x) { return x; }), "every value of the engine has its cell");
+      g.tstPanel[0] = TpnArgument;g.tstCell[0][TpnArgument] = 2;t.tst.v[TvGainA] = .3f;e.action(Action::Right);
+      check(t.tst.v[TvGainA] > .3f && g.shown == GranolaTestyShown, "RIGHT on A GAIN: up"); }
+    { // another track fed through it, the other one's LEVEL at 0; with nothing fed, silence
+      GranolaAudio a;a.activate(true);
+      GranolaState st;auto &src = st.track[2];src.chown = true;chownRecipe(src.chw, 5);src.chwSeed = 1;src.playing = true;src.value[GLevel] = 0;src.reverb = src.delay = 0;
+      auto &x = st.track[0];x.testy = true;x.tstSeed = 1;testyDefaults(x.tst);x.tst.v[TvArgument] = TaA;x.playing = true;x.reverb = x.delay = 0;x.tstA = TinTrack + 2;
+      std::array<std::shared_ptr<const GranolaSample>, GranolaTracks> samples{};
+      a.submit(st, samples);auto out = run(a, 4);
+      const double r = rms(out, 44100 * 2);check(r > .005 && r < .6, "a track with its LEVEL at 0 heard through the TESTY track it feeds");
+      bool fin = true;for (float v : out) fin &= std::isfinite(v);check(fin, "and every sample is a number");
+      GranolaState shown;a.report(shown);check(shown.tst[0].serial > 0, "its voice reports what the screen draws");
+      // two that feed each other, and a chain: they run
+      st.track[1] = x;st.track[1].tstA = TinTrack + 0;st.track[0].tstA = TinTrack + 1;a.submit(st, samples);out = run(a, 2);
+      fin = true;for (float v : out) fin &= std::isfinite(v) && std::fabs(v) < 16;check(fin, "two feeding each other: bounded");
+      for (auto &k : st.track) k.playing = false;
+      a.submit(st, samples);run(a, 24);check(rms(run(a, 1)) < 1e-4, "stopped, it rings out and falls silent"); }
+    { const TestyPatch kept = t.tst;granolaStoreSnapshot(g, 4, nullptr);auto undo = granolaUndoTake(g, nullptr);
+      t.tst.v[TvMix] = .11f;t.tstA = TinOff;t.testy = false;
+      granolaRecallSnapshot(g, 4, nullptr);check(t.testy && t.tst == kept && t.tstA == fed, "a snapshot holds TESTY and its inputs");
+      t.tst.v[TvMix] = .12f;t.tstA = TinOff;granolaUndoPut(g, undo.get(), false);check(t.tst == kept && t.tstA == fed, "undo too"); }
+    { auto dir = std::filesystem::temp_directory_path() / "granola-testy-test";std::filesystem::remove_all(dir);
+      std::string error;LifebloodSession net;check(saveGranola(g, net, dir.string(), 0, error), "a session with TESTY saves");
+      GranolaState back;LifebloodSession nb;check(loadGranola(back, nb, dir.string(), 0, error), "and loads");
+      check(back.track[0].testy && back.track[0].tst == t.tst && back.track[0].tstA == fed && back.track[0].name == t.name, "the patch and its inputs come back");
+      check(back.stored[4] && back.snapshots[4].track[0].testy && back.snapshots[4].track[0].tstA == fed, "and its snapshot's");
+      std::filesystem::remove_all(dir); }
+    { // its screens draw (GRANOLA_SCREENSHOTS: written there)
+      Canvas c(1024, 768);AudioStats as;const char *dir = getenv("GRANOLA_SCREENSHOTS");
+      g.tst[0].serial = 1;for (int i = 0; i < TestyScope; ++i) { g.tst[0].a[size_t(i)] = std::sin(i * .2f) * .7f;g.tst[0].b[size_t(i)] = i / 48 ? .6f : -.6f;g.tst[0].out[size_t(i)] = g.tst[0].a[size_t(i)] * g.tst[0].b[size_t(i)]; }
+      t.playing = true;
+      auto shot = [&](const char *name) { drawUI(c, e, as);if (dir) writePPM(c, std::string(dir) + "/" + name + ".ppm"); };
+      e.page = Page::GranolaTrack;e.notice.clear();
+      for (int k = 0; k < GranolaTestyPanels; ++k) { g.tstPanel[0] = uint8_t(k);shot((std::string("testy-") + granolaTestyPanelName(k)).c_str()); }
+      g.tstPanel[0] = TpnArgument;g.tstCell[0][TpnArgument] = 0;e.action(Action::Enter);shot("testy-popup");e.notice.clear();
+      e.page = Page::GranolaSettings;g.setting = GsInputA;shot("testy-settings");e.page = Page::GranolaTrack;t.playing = false; }
+  }
+  // ---- CIRCUITS: the touch-plate circuits (tests/circuits_tests.cpp tests its engine; here, the track that plays it)
+  {
+    Editor e;e.openGranola();auto &g = *e.granola;auto &t = g.track[0];
+    e.action(Action::TrackSettings);g.setting = GsSource;for (int i = 0; i < 8; ++i) e.action(Action::Right);
+    check(t.circuits && !t.testy && t.crcSeed && t.crc.recipe >= 0 && circuitsAlone(t.crc.recipe) && t.name == granolaCircuitsName(t) && t.play() == PlayCircuits, "SOURCE: CIRCUITS, a touch that sounds by itself");
+    e.action(Action::Right);check(!t.circuits && !t.testy && !t.synth && t.crcSeed, "on to SAMPLE: CIRCUITS kept for later");
+    e.action(Action::Left);check(t.circuits && t.name == granolaCircuitsName(t), "and back to it, as it was");
+    auto has = [&](int row) { std::array<int, GranolaSettings> rows{};const int n = granolaSettingRows(t, rows);for (int i = 0; i < n; ++i) if (rows[size_t(i)] == row) return true;return false; };
+    check(has(GsInputA) && has(GsInputB) && !has(GsTape) && !has(GsMode), "its settings: INPUT A and B; no sample row while neither reads one");
+    { g.setting = GsInputA;check(!granolaCircuitsFed(t), "nothing fed");
+      e.action(Action::Right);check(t.crcA == TinSample && has(GsTape) && granolaCircuitsFed(t) && circuitsLets(t.crc.recipe) && t.tstA == TinOff, "RIGHT: SAMPLE, its row, a touch that lets it through; TESTY's input apart");
+      e.action(Action::Right);check(t.crcA == TinTrack + 1 && granolaCircuitsInputName(e, t.crcA, false) == "TRACK 2", "then TRACK 2: never itself");
+      for (int i = 0; i < GranolaTestyInputs; ++i) { e.action(Action::Right);check(t.crcA != TinTrack, "TRACK 1 cannot feed itself"); }
+      t.crcA = TinSample;e.action(Action::Enter);check(e.page == Page::GranolaPicker && g.setting == GsInputA, "ENTER on SAMPLE: the picker");e.page = Page::GranolaSettings;
+      g.setting = GsInputB;check(granolaCircuitsInputName(e, t.crcB, true) == "AS A", "INPUT B: as A");
+      e.action(Action::Left);check(t.crcB == TinTrack + GranolaTracks - 1, "LEFT: the last track");t.crcB = TinOff; }
+    { g.setting = GsSample;const int f = circuitsFamilyOf(t.crc);e.action(Action::Right);
+      check(circuitsFamilyOf(t.crc) == circuitsFamilyNext(f, 1, true) && e.notice == "RECIPE", "RECIPE: RIGHT the next family");
+      const int f2 = circuitsFamilyOf(t.crc);e.action(Action::Enter);check(circuitsFamilyOf(t.crc) == f2, "ENTER: another of the same family"); }
+    const uint8_t fed = t.crcA = TinTrack + 2;
+    e.action(Action::TrackSettings);check(e.page == Page::GranolaTrack, "back to its track");
+    for (int pn = 0; pn < GranolaCircuitsPanels; ++pn) { g.crcPanel[0] = uint8_t(pn);const int f = circuitsFamilyOf(t.crc);e.action(Action::RandomizeColumn);
+      check(circuitsFamilyOf(t.crc) == f && t.crcA == fed, "X held: the panel anew, in its family, the inputs kept"); }
+    { e.action(Action::ShiftDown);const CircuitsPatch was = t.crc;e.action(Action::RandomizeColumn);e.action(Action::ShiftUp);
+      check(t.crc != was && circuitsLets(t.crc.recipe) && t.crcA == fed, "SHIFT + X held: a whole new touch, the inputs kept"); }
+    { e.action(Action::Shift2Down);const CircuitsPatch was = t.crc;e.action(Action::RandomizeColumn);e.action(Action::Shift2Up);
+      check(t.crc != was && circuitsFamilyOf(t.crc) == circuitsFamilyOf(was) && t.crcA == fed, "FUNC + X held: a variation in its family"); }
+    { bool every[CircuitsValues] = {};
+      for (int pn = 0; pn < GranolaCircuitsPanels; ++pn) { int list[10];const int n = granolaCircuitsCells(pn, list);check(n >= 5 && n <= 6, "every panel: five or six cells");for (int i = 0; i < n; ++i) every[list[i]] = true; }
+      check(std::all_of(every, every + CircuitsValues, [](bool x) { return x; }), "every value of the engine has its cell");
+      g.crcPanel[0] = CrnCircuit;g.crcCell[0][CrnCircuit] = 0;t.crc.v[CiGain1] = .3f;e.action(Action::Right);
+      check(t.crc.v[CiGain1] > .3f && g.shown == GranolaCircuitsShown, "RIGHT on GAIN 1: up");
+      g.crcPanel[0] = CrnFingers;g.crcCell[0][CrnFingers] = 2;t.crc.v[CiFinger + 2] = 0;e.action(Action::Left);check(t.crc.plate(2) == CircuitsGround, "LEFT from LIFTED: the GROUND");
+      e.action(Action::Right);check(t.crc.plate(2) == -1, "and back off"); }
+    { // another track fed through it, the other one's LEVEL at 0
+      GranolaAudio a;a.activate(true);
+      GranolaState st;auto &src = st.track[2];src.chown = true;chownRecipe(src.chw, 5);src.chwSeed = 1;src.playing = true;src.value[GLevel] = 0;src.reverb = src.delay = 0;
+      auto &x = st.track[0];x.circuits = true;x.crcSeed = 1;circuitsDefaults(x.crc);x.playing = true;x.reverb = x.delay = 0;
+      std::array<std::shared_ptr<const GranolaSample>, GranolaTracks> samples{};
+      a.submit(st, samples);check(rms(run(a, 2), 44100) < 2e-3, "no finger, nothing fed: silence");
+      x.crcA = TinTrack + 2;a.submit(st, samples);auto out = run(a, 4);
+      const double r = rms(out, 44100 * 2);if (!(r > .005 && r < .6)) printf("  fed: %.4f\n", r);
+      check(r > .005 && r < .6, "a track with its LEVEL at 0 heard through the CIRCUITS track it feeds");
+      bool fin = true;for (float v : out) fin &= std::isfinite(v);check(fin, "and every sample is a number");
+      GranolaState shown;a.report(shown);check(shown.crc[0].serial > 0, "its voice reports what the screen draws");
+      st.track[1] = x;st.track[1].crcA = TinTrack + 0;st.track[0].crcA = TinTrack + 1;a.submit(st, samples);out = run(a, 2);
+      fin = true;for (float v : out) fin &= std::isfinite(v) && std::fabs(v) < 16;check(fin, "two feeding each other: bounded");
+      for (auto &k : st.track) k.playing = false;
+      a.submit(st, samples);run(a, 24);check(rms(run(a, 1)) < 1e-4, "stopped, it rings out and falls silent"); }
+    { const CircuitsPatch kept = t.crc;granolaStoreSnapshot(g, 4, nullptr);auto undo = granolaUndoTake(g, nullptr);
+      t.crc.v[CiGain2] = .11f;t.crcA = TinOff;t.circuits = false;
+      granolaRecallSnapshot(g, 4, nullptr);check(t.circuits && t.crc == kept && t.crcA == fed, "a snapshot holds CIRCUITS and its inputs");
+      t.crc.v[CiGain2] = .12f;t.crcA = TinOff;granolaUndoPut(g, undo.get(), false);check(t.crc == kept && t.crcA == fed, "undo too"); }
+    { auto dir = std::filesystem::temp_directory_path() / "granola-circuits-test";std::filesystem::remove_all(dir);
+      std::string error;LifebloodSession net;check(saveGranola(g, net, dir.string(), 0, error), "a session with CIRCUITS saves");
+      GranolaState back;LifebloodSession nb;check(loadGranola(back, nb, dir.string(), 0, error), "and loads");
+      check(back.track[0].circuits && back.track[0].crc == t.crc && back.track[0].crcA == fed && back.track[0].name == t.name, "the patch and its inputs come back");
+      check(back.stored[4] && back.snapshots[4].track[0].circuits && back.snapshots[4].track[0].crcA == fed, "and its snapshot's");
+      std::filesystem::remove_all(dir); }
+    { Canvas c(1024, 768);AudioStats as;const char *dir = getenv("GRANOLA_SCREENSHOTS");
+      circuitsDraw(t.crc, 0, 7, CircuitsMove, false);t.name = granolaCircuitsName(t);t.playing = true;
+      g.crc[0].serial = 1;for (int i = 0; i < CircuitsFingers; ++i) g.crc[0].press[size_t(i)] = t.crc.plate(i) < 0 ? 0 : .3f + .12f * i;
+      g.crc[0].level = {.5f, .1f, .8f, .3f};
+      auto shot = [&](const char *name) { drawUI(c, e, as);if (dir) writePPM(c, std::string(dir) + "/" + name + ".ppm"); };
+      e.page = Page::GranolaTrack;e.notice.clear();
+      for (int k = 0; k < GranolaCircuitsPanels; ++k) { g.crcPanel[0] = uint8_t(k);shot((std::string("circuits-") + granolaCircuitsPanelName(k)).c_str()); }
+      g.crcPanel[0] = CrnFingers;g.crcCell[0][CrnFingers] = 0;e.action(Action::Right);shot("circuits-popup");e.notice.clear();
+      e.page = Page::GranolaSettings;g.setting = GsInputA;shot("circuits-settings");e.page = Page::GranolaTrack;t.playing = false; }
   }
   // ---- ATOMSMASH: our recreation of GlitchScaper's channel (its reverb and delay are GRANOLA's sends)
   {
@@ -1384,8 +1600,8 @@ int main(int argc, char **argv) {
         g.atomPanel[0] = ApnSound;e.action(Action::Enter);shot("atom-popup");e.notice.clear();
         e.action(Action::Session);e.action(Action::Enter);shot("atom-key");
         e.page = Page::GranolaTrack;e.notice.clear();t.playing = false; }
-      e.action(Action::TrackSettings);g.setting = GsSource;e.action(Action::Right);check(!t.atom && t.atmSeed, "on to SAMPLE: ATOMSMASH kept for later");
-      e.action(Action::Left);check(t.atom && t.name == granolaAtomName(t), "and back to it, as it was"); }
+      e.action(Action::TrackSettings);g.setting = GsSource;for (int i = 0; i < 4; ++i) e.action(Action::Right);check(!t.atom && !t.chown && !t.testy && !t.circuits && t.atmSeed, "on (past CHOWN, TESTY and CIRCUITS) to SAMPLE: ATOMSMASH kept for later");
+      for (int i = 0; i < 4; ++i) e.action(Action::Left);check(t.atom && t.name == granolaAtomName(t), "and back (past them) to it, as it was"); }
   }
   // ---- FUNC + X held: a variation inside the recipe, on every kind of track
   {
@@ -1570,7 +1786,7 @@ int main(int argc, char **argv) {
       GranolaState old;LifebloodSession oldNet;
       check(loadGranola(old, oldNet, dir.string(), 5, error) && old.track[0].minLoop == 9 && old.track[1].minLoop == 11, "a session's MIN LOOP of builds 106-107 reaches every track");
       std::filesystem::remove(granolaSessionPath(dir.string(), 5)); }
-    check(back.track[3].mute && !back.track[3].solo && back.track[5].solo && !back.track[5].mute && !back.track[0].mute, "the MIXER's MUTE and SOLO");
+    { bool heard = true;for (int k = 0; k < GranolaTracks; ++k) heard &= back.audible(k);check(heard, "a session saved with a MUTE and a SOLO loads with every track heard"); }
     check(netBack.mix == 66 && netBack.tempo == 97 && netBack.network.count() == net.network.count(), "LIFEBLOOD's settings and network");
     { // a session written before PITCH (ten values a sound) still loads, PITCH at its centre
       std::ifstream in(granolaSessionPath(dir.string(), 3));std::string all((std::istreambuf_iterator<char>(in)), {}), out, line;
@@ -1605,30 +1821,30 @@ int main(int argc, char **argv) {
   {
     GranolaState g;LifebloodSession net;uint32_t seed = 21;
     net.network = growLifeblood({CharacterAny, 4, PathAny, GranolaTracks, 0x3f}, seed, DeviceSettings{});net.mix = 70;net.tempo = 101;net.master.compOn = 1;
-    g.root = 4;g.scale = 3;g.keySet = true;g.lifeblood = true;g.fx.reverbDecay = 12;g.outbox[2] = 7;
+    g.root = 4;g.scale = 3;g.keySet = true;g.lifeblood = true;g.fx.reverbDecay = 12;g.track[2].out = 7;
     g.track[0].path = "/a.wav";g.track[0].name = "A";g.track[0].value[GLevel] = .3f;g.track[0].playing = true;
     g.track[1].synth = true;granolaDrawSynthSound(g.track[1].syn, 3, 33);granolaDrawSynthLine(g.track[1].syn, 34);
     g.track[2].mangler = true;g.track[2].minLoop = 12;g.track[2].octave = 2;g.track[3].mute = true;g.track[4].solo = true;g.track[5].fadeOut = 9;
-    granolaStoreSnapshot(g, 7, &net);
+    granolaStoreSnapshot(g, 63, &net);
     const auto shot = g;const auto netShot = net;
-    check(g.stored[7] && g.snapshots[7].whole && g.snapshots[7].network && g.snapshots[7].track[0].playing && !g.snapshots[7].track[1].playing, "a snapshot is stored whole, PLAY too");
+    check(g.stored[63] && g.snapshots[63].whole && g.snapshots[63].network && g.snapshots[63].track[0].playing && !g.snapshots[63].track[1].playing, "a snapshot is stored whole, PLAY too");
     // everything moves
-    g.root = 9;g.scale = 2;g.lifeblood = false;g.fx.reverbDecay = 80;g.outbox[2] = 1;
+    g.root = 9;g.scale = 2;g.lifeblood = false;g.fx.reverbDecay = 80;g.track[2].out = 1;
     g.track[0].path = "/b.wav";g.track[0].value[GLevel] = .9f;g.track[0].playing = false;g.track[1].playing = true;
     g.track[1].synth = false;g.track[1].path = "/c.wav";
     g.track[2].mangler = false;g.track[2].minLoop = 3;g.track[2].octave = -1;g.track[3].mute = false;g.track[4].solo = false;
     uint32_t other = 5;net.network = growLifeblood({CharacterAny, 6, PathAny, GranolaTracks, 0x3f}, other, DeviceSettings{});net.mix = 20;net.tempo = 140;net.master.compOn = 0;
     const auto reload0 = g.reload[0], heads = g.heads[3];
-    granolaRecallSnapshot(g, 7, &net);
-    check(g.root == 4 && g.scale == 3 && g.keySet && g.lifeblood && g.fx.reverbDecay == 12 && g.outbox[2] == 7, "recalled: the key, LIFEBLOOD on, the effects, the OUTBOX routing");
+    granolaRecallSnapshot(g, 63, &net);
+    check(g.root == 4 && g.scale == 3 && g.keySet && g.lifeblood && g.fx.reverbDecay == 12 && g.track[2].out == 7, "recalled: the key, LIFEBLOOD on, the effects, a track's OUT");
     check(g.track[0].path == "/a.wav" && g.reload[0] != reload0 && std::fabs(g.track[0].value[GLevel] - .3f) < 1e-6f, "a track's sample (loaded again) and LEVEL");
-    check(g.track[0].playing && !g.track[1].playing && g.heads[3] != heads && g.activeSnapshot == 7, "PLAY as it was stored, the playheads to POSITION");
+    check(g.track[0].playing && !g.track[1].playing && g.heads[3] != heads && g.activeSnapshot == 63, "PLAY as it was stored, the playheads to POSITION");
     check(g.track[1].synth && g.track[1].syn == shot.track[1].syn, "a SYNTH track");
     check(g.track[2].mangler && g.track[2].minLoop == 12 && g.track[2].octave == 2 && g.track[3].mute && g.track[4].solo, "MODE, MIN LOOP, OCTAVE, MUTE and SOLO");
     check(net.mix == 70 && net.tempo == 101 && net.master.compOn == 1 && net.network.count() == netShot.network.count() && net.network.link == netShot.network.link, "LIFEBLOOD's network and settings");
-    g.root = 5;auto serial = g.track[1].synthSerial;granolaRecallSnapshot(g, 7, &net);
+    g.root = 5;auto serial = g.track[1].synthSerial;granolaRecallSnapshot(g, 63, &net);
     check(g.track[1].synthSerial != serial, "a SYNTH renders again when the key differs");
-    serial = g.track[1].synthSerial;const auto again = g.reload[0];granolaRecallSnapshot(g, 7, &net);
+    serial = g.track[1].synthSerial;const auto again = g.reload[0];granolaRecallSnapshot(g, 63, &net);
     check(serial == g.track[1].synthSerial && again == g.reload[0], "nothing loads or renders when it is the same");
     // in the session
     auto dir = std::filesystem::temp_directory_path() / "granola-snapshot-test";
@@ -1636,16 +1852,16 @@ int main(int argc, char **argv) {
     check(saveGranola(shot, netShot, dir.string(), 2, error), "a session with a whole snapshot saves");
     GranolaState back;LifebloodSession netBack;
     check(loadGranola(back, netBack, dir.string(), 2, error), "and loads");
-    const auto &b = back.snapshots[7];
-    check(back.stored[7] && b.whole && b.root == 4 && b.scale == 3 && b.keySet && b.lifeblood && b.fx.reverbDecay == 12 && b.outbox[2] == 7, "the snapshot's key, effects, routing");
+    const auto &b = back.snapshots[63];
+    check(back.stored[63] && b.whole && b.root == 4 && b.scale == 3 && b.keySet && b.lifeblood && b.fx.reverbDecay == 12 && b.track[2].out == 7, "the snapshot's key, effects, a track's OUT");
     check(b.track[0].path == "/a.wav" && b.track[0].name == "A" && std::fabs(b.track[0].value[GLevel] - .3f) < 1e-6f, "its sample and LEVEL");
     check(b.track[1].synth && b.track[1].syn == shot.track[1].syn && b.track[1].name == granolaSynthRecipeName(shot.track[1].syn), "its SYNTH");
-    check(b.track[2].mangler && b.track[2].minLoop == 12 && b.track[2].octave == 2 && b.track[3].mute && b.track[4].solo && !b.track[0].mangler, "its MODE, MIN LOOP, OCTAVE, MUTE and SOLO");
-    check(b.track[5].fadeOut == 9 && back.snapshots[7].track[0].fadeOut == 0, "its fades");
+    check(b.track[2].mangler && b.track[2].minLoop == 12 && b.track[2].octave == 2 && !b.track[3].mute && !b.track[4].solo && !b.track[0].mangler, "its MODE, MIN LOOP and OCTAVE; its MUTE and SOLO let go");
+    check(b.track[5].fadeOut == 9 && back.snapshots[63].track[0].fadeOut == 0, "its fades");
     check(b.play && b.track[0].playing && !b.track[1].playing && !back.track[0].playing, "its PLAY (and loading starts nothing)");
-    { auto t = back;t.track[0].playing = false;t.track[2].playing = true;granolaRecallSnapshot(t, 7, &netBack);
+    { auto t = back;t.track[0].playing = false;t.track[2].playing = true;granolaRecallSnapshot(t, 63, &netBack);
       check(t.track[0].playing && !t.track[2].playing, "a loaded snapshot recalls PLAY"); }
-    { auto t = back;t.snapshots[7].play = false;t.track[2].playing = true;granolaRecallSnapshot(t, 7, &netBack);
+    { auto t = back;t.snapshots[63].play = false;t.track[2].playing = true;granolaRecallSnapshot(t, 63, &netBack);
       check(t.track[2].playing && !t.track[0].playing, "a snapshot saved before build 131 leaves PLAY alone"); }
     check(b.network && b.network->mix == 70 && b.network->tempo == 101 && b.network->master.compOn == 1 && b.network->network.link == netShot.network.link && b.network->network.count() == netShot.network.count(), "its LIFEBLOOD");
     { // a session saved before build 111: its snapshots hold the sounds, and recall those alone
@@ -1654,9 +1870,9 @@ int main(int argc, char **argv) {
       while (std::getline(lines, line)) if (line.rfind("snap", 0) != 0 || line.rfind("snapshot ", 0) == 0) out += line + "\n";
       std::ofstream(granolaSessionPath(dir.string(), 4)) << out;
       GranolaState old;LifebloodSession oldNet;
-      check(loadGranola(old, oldNet, dir.string(), 4, error) && old.stored[7] && !old.snapshots[7].whole, "an older session's snapshot loads, as sounds");
+      check(loadGranola(old, oldNet, dir.string(), 4, error) && old.stored[63] && !old.snapshots[63].whole, "an older session's snapshot loads, as sounds");
       old.root = 11;old.track[2].octave = -3;old.track[0].value[GLevel] = .8f;const auto r = old.reload[0];
-      granolaRecallSnapshot(old, 7, &oldNet);
+      granolaRecallSnapshot(old, 63, &oldNet);
       check(old.root == 11 && old.track[2].octave == -3 && r == old.reload[0] && std::fabs(old.track[0].value[GLevel] - .3f) < 1e-6f, "and recalls the sounds alone");
     }
     std::filesystem::remove_all(dir);
@@ -1881,29 +2097,33 @@ int main(int argc, char **argv) {
     g.pickFolder = false;g.auditionPath = "f";g.entry = 1;shot("picker");g.pickFolder = true;
     g.stored[0] = g.stored[3] = g.stored[9] = true;g.activeSnapshot = 3;g.snapshotSlot = 9;e.page = Page::GranolaSnapshots;shot("snapshots");
     g.sessionState[0] = g.sessionState[1] = 1;g.activeSession = 1;e.page = Page::GranolaSessions;shot("sessions");
-    { // the MIXER: levels, a mute, a solo, meters, the edit on the selected strip
+    { // the MIXER: faders and meters, the selected strip framed
       auto keep = g;
-      g.meter = {.4f, .7f, 0, .2f, .55f, .1f};g.track[1].value[GLevel] = .5f;g.track[2].value[GLevel] = 1;g.track[3].mute = true;g.track[4].solo = true;g.track[0].playing = g.track[4].playing = true;
-      e.page = Page::GranolaMixer;g.mixerField = 0;g.mixerEdit = false;shot("mixer");
-      g.track[4].solo = false;g.mixerField = 1;g.mixerEdit = true;shot("mixer-edit");
+      g.meter = {.4f, .7f, 0, .2f, .55f, .1f};g.track[1].value[GLevel] = .5f;g.track[2].value[GLevel] = 1;g.track[0].playing = g.track[4].playing = true;
+      e.page = Page::GranolaMixer;shot("mixer");
+      { const int sel = g.setting;e.page = Page::GranolaSettings;g.setting = GsLevel;shot("settings-mix");g.setting = sel; }
       g = keep;
     }
     e.page = Page::GranolaSessionSettings;g.settingsTab = GtKey;shot("settings-key");
     g.settingsTab = GtDelay;g.settingsField = 2;g.fx.delayTone = 22;shot("settings-delay");g.fx.delayTone = 80;shot("settings-delay-bright");g.fx.delayTone = 50;
     g.settingsTab = GtReverb;g.settingsField = 2;shot("settings-reverb");
     g.settingsTab = GtCompressor;g.settingsField = 0;g.fx.compThreshold = 60;shot("settings-compressor");g.fx.compThreshold = 100;
-    // OUTBOX 8: the routing grid (with an Outbox connected), and LIFEBLOOD's OUT as six lanes.
-    g.outboxPresent = true;g.outboxStatus = "OS 1.00E";g.outbox[GoMix] = 12;g.outbox[4] = 0;
-    g.outboxMeter = {.5f, .2f, .7f, .1f, 0, .4f, .6f, .55f};g.settingsTab = GtOutbox;g.settingsField = 2;shot("settings-outbox");
+    // SPEAKERS: the BRICK, an OUTBOX 8 and a Bluetooth speaker; and LIFEBLOOD's OUT as six lanes to the tracks' OUTs.
+    {
+      SpeakerPresence there;there.outbox = true;there.btAddress[0] = "41:42:DA:4C:90:EA";there.btName[0] = "TRIBIT";
+      e.speakerMap = speakerResolve(g.speakers, there);e.speakerMap.outboxStatus = "OS 1.00E";
+      g.track[1].out = 1;g.track[2].out = 8 + 6;
+    }
+    g.settingsTab = GtSpeakers;g.settingsField = 2;shot("settings-speakers");
     {
       e.lifeblood = std::make_shared<LifebloodSession>();uint32_t seed = 21;DeviceSettings device;
       e.lifeblood->network = growLifeblood({CharacterSpace, 5, PathAbstract, 6, 0x3f}, seed, device);
-      e.lbLanes = true;e.lbLaneMask = 0x2f;for (int k = 0; k < 6; ++k) e.lbLaneNames[size_t(k)] = outboxDestinationName(g.outbox[size_t(k)]);
+      e.lbLanes = true;e.lbLaneMask = 0x2f;for (int k = 0; k < 6; ++k) e.lbLaneNames[size_t(k)] = trackOutName(g.track[size_t(k)].out);
       lifebloodAssignLanes(e.lifeblood->network, seed, e.lbLaneMask);
       e.lbInputs = 6;e.page = Page::LifebloodField;e.lbVertex = LifebloodOut;shot("lifeblood-lanes");
       e.page = Page::GranolaSessionSettings;
     }
-    g.outboxPresent = false;g.settingsTab = GtKey;
+    g.settingsTab = GtKey;
     { // the SYNTH: its line where the waveform was, the grains over it; its page
       auto &y = g.track[3];y.synth = true;granolaDrawSynthSound(y.syn, 0, 5);granolaDrawSynthLine(y.syn, 9);y.syn.line.bars = 2;
       auto s3 = granolaRenderSynth(y.syn, 9, 2, y.steps, y.stepTicks);y.peaks = s3->peaks;y.seconds = s3->seconds();y.name = s3->name;
@@ -2010,6 +2230,69 @@ int main(int argc, char **argv) {
       h.holos = false;h.playing = false;g.selected = 0;
     }
     e.page = Page::Appliances;e.applianceItem = 5;shot("home");
+  }
+  // ---- the Brick Pro's right stick: 3 to 10 MATRIX destinations no LFO moves, turned by hand
+  {
+    GranolaSound t;uint32_t seed = 11;granolaRandomizeLfos(t, seed);
+    bool counts = true, free = true, mixed = true, routedFree = true;
+    for (uint32_t k = 1; k <= 200; ++k) {
+      granolaRandomizeLfos(t, seed);
+      const int n = granolaDrawStick(t, k * 2654435761u);
+      int open = 0;for (int d = 0; d < GranolaDests; ++d) open += !t.routed(d);
+      counts &= n == t.stickTargets() && n == std::min(open, n) && n <= GranolaStickMost && (n >= GranolaStickLeast || n == open);
+      int up = 0, down = 0;
+      for (int d = 0; d < GranolaDests; ++d) { const int a = t.stick[size_t(d)]; free &= !(a && t.routed(d)); up += a > 0; down += a < 0;
+        if (d == GdPosition) free &= std::abs(a) <= 30; }
+      mixed &= n < 2 || (up && down);
+      counts &= t.stickTurn == 0;
+      uint32_t s2 = k;granolaRandomizeMatrix(t, s2);   // the matrix drawn again keeps off them
+      for (int d = 0; d < GranolaDests; ++d) routedFree &= !(t.stick[size_t(d)] && t.routed(d));
+    }
+    check(counts, "the right stick: 3 to 10 targets (fewer only when fewer are free), from the middle");
+    check(free && mixed, "none an LFO moves, POSITION at most 30, some up and some down");
+    check(routedFree, "a matrix drawn afterwards keeps off them");
+    { GranolaSound u;granolaClearLfos(u);check(granolaDrawStick(u, 5) >= GranolaStickLeast, "no LFOs: all fifteen free");
+      int d = 0;while (!u.stick[size_t(d)]) ++d;
+      u.lfo[0].shape = GLfoSine;u.mod[size_t(d)][0] = 40;check(granolaStickYield(u) == 1 && !u.stick[size_t(d)], "a route set by hand takes its destination from the stick");
+      check(granolaStickTo(u, .5f) && u.stickTurn == .5f && !granolaStickTo(u, .5f) && granolaStickTo(u, 7) && u.stickTurn == 1, "turned, to its end");
+      granolaClearStick(u);check(!u.stickTargets() && u.stickTurn == 0 && !granolaStickTo(u, .2f), "let go: nothing to turn"); }
+    // the editor: click, turn, SHIFT + click, undo; snapshots and sessions hold it
+    Editor e;e.openGranola();auto &g = *e.granola;g.selected = 2;auto &tr = g.track[2];tr.chown = false;e.page = Page::GranolaTrack;
+    check(e.granolaStickHere(), "here on a track page");
+    e.granolaStickClick();const auto drawn = tr.stick;const int n = tr.stickTargets();
+    check(n >= 1 && e.notice == "STICK" && e.noticeDetail == std::to_string(n) + (n == 1 ? " TARGET" : " TARGETS"), "the click draws them");
+    const uint64_t rev = g.revision;check(e.granolaStickTurn(.25f) && g.revision != rev && std::fabs(tr.stickTurn - .25f) < 1e-6f && e.noticeDetail == "TRACK 3" && g.stickSerial == e.noticeSerial && !g.stickAll, "turned, the turn shown as a bar");
+    e.page = Page::GranolaLfo;g.lfoTab = 1;check(e.granolaStickTurn(.25f) && std::fabs(tr.stickTurn - .5f) < 1e-6f, "on the MATRIX page too");
+    { const auto dir = std::filesystem::temp_directory_path() / "granola-stick-test";std::filesystem::remove_all(dir);
+      granolaStoreSnapshot(g, 5, nullptr);
+      std::string error;LifebloodSession net;check(saveGranola(g, net, dir.string(), 0, error), "a session with the stick saves");
+      GranolaState back;LifebloodSession nb;check(loadGranola(back, nb, dir.string(), 0, error), "and loads");
+      check(back.track[2].stick == drawn && back.track[2].stickTurn == .5f && back.stored[5] && back.snapshots[5].track[2].stick == drawn, "its targets and turn come back, its snapshot's too");
+      std::filesystem::remove_all(dir); }
+    e.action(Action::ShiftDown);e.granolaStickClick();e.action(Action::ShiftUp);
+    check(!tr.stickTargets() && e.noticeDetail == "CLEARED", "SHIFT + click: let go");
+    e.action(Action::ShiftDown);e.action(Action::Shift2Down);e.action(Action::PrevTrack);e.action(Action::Shift2Up);e.action(Action::ShiftUp);
+    check(tr.stick == drawn && tr.stickTurn == .5f, "undo brings them back");
+    tr.chown = true;e.page = Page::GranolaTrack;check(!e.granolaStickHere(), "not on a CHOWN track page (its pads)");
+    e.page = Page::GranolaLfo;check(e.granolaStickHere(), "but on its MATRIX page");
+    e.page = Page::Appliances;check(!e.granolaStickHere(), "only in GRANOLA");
+    { Canvas c(1024, 768);AudioStats as;const char *dir = getenv("GRANOLA_SCREENSHOTS");tr.chown = false;
+      e.page = Page::GranolaLfo;g.lfoTab = 1;g.lfoRow = 0;e.notice.clear();drawUI(c, e, as);if (dir) writePPM(c, std::string(dir) + "/stick-matrix.ppm");
+      e.page = Page::GranolaTrack;e.granolaStickTurn(-.1f);drawUI(c, e, as);if (dir) writePPM(c, std::string(dir) + "/stick-turn.ppm"); }
+    // FUNC + the stick: every track with a SOURCE at once, the others left alone; FUNC + SHIFT + click lets all go
+    { Editor f;f.openGranola();auto &h = *f.granola;h.selected = 0;f.page = Page::GranolaTrack;
+      for (auto &u : h.track) { u.chown = false;u.synth = false;u.lilliput = u.weasel = u.holos = u.atom = u.testy = u.circuits = false;u.path.clear();granolaClearStick(u); }
+      h.track[0].synth = true;h.track[2].circuits = true;h.track[5].path = "x.wav";
+      f.action(Action::Shift2Down);f.granolaStickClick();
+      bool drawn = true;for (int k = 0; k < GranolaTracks; ++k) drawn &= (h.track[size_t(k)].stickTargets() > 0) == h.track[size_t(k)].sourced();
+      check(drawn && f.noticeDetail == "3 TRACKS" && h.stickAll, "FUNC + click: targets on every track with a SOURCE, none on the empty ones");
+      check(h.track[0].stick != h.track[2].stick || h.track[2].stick != h.track[5].stick, "each its own");
+      check(f.granolaStickTurn(.4f) && h.track[0].stickTurn == .4f && h.track[2].stickTurn == .4f && h.track[5].stickTurn == .4f && h.track[1].stickTurn == 0, "FUNC + turn: all turned together");
+      { Canvas c(1024, 768);AudioStats as;const char *dir = getenv("GRANOLA_SCREENSHOTS");h.track[2].stickTurn = -.7f;drawUI(c, f, as);if (dir) writePPM(c, std::string(dir) + "/stick-all.ppm"); }
+      f.action(Action::Shift2Up);check(f.granolaStickTurn(.2f) && std::fabs(h.track[0].stickTurn - .6f) < 1e-6f && std::fabs(h.track[5].stickTurn - .4f) < 1e-6f, "FUNC let go: the selected track alone");
+      granolaPerfStart(h, nullptr);f.action(Action::Shift2Down);f.granolaStickTurn(-.3f);f.action(Action::ShiftDown);f.granolaStickClick();f.action(Action::ShiftUp);f.action(Action::Shift2Up);
+      check(!h.track[0].stickTargets() && !h.track[5].stickTargets() && f.noticeDetail == "ALL CLEARED", "FUNC + SHIFT + click: all let go");
+      granolaPerfEnd(h, nullptr);check(h.track[0].stickTargets() && std::fabs(h.track[0].stickTurn - .6f) < 1e-6f && h.track[5].stickTurn == .4f, "in PERFORMANCE all of it was for the moment"); }
   }
   (void)argc;(void)argv;
   puts("granola ok");

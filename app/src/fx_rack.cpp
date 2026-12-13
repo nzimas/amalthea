@@ -1,4 +1,5 @@
 #include "fx_rack.hpp"
+#include <utility>
 #include <algorithm>
 #include <cmath>
 #include <cctype>
@@ -165,7 +166,7 @@ const char*fm1Name(int f){static const char*n[]={"FM1","BIGORNA","TONITOR","NORI
 int fm1Firmware(const std::string&s){std::string v=s;for(auto&c:v)c=std::tolower(static_cast<unsigned char>(c));if(v.find("bigorna")!=v.npos)return 1;if(v.find("tonitor")!=v.npos)return 2;if(v.find("norilsk")!=v.npos)return 3;if(v.find("lilliput")!=v.npos||v.find("liliput")!=v.npos)return 4;return 0;}
 UsbMapping fm1Mapping(int firmware,int channels){if(channels==2)return {1,0,true};if(channels==3)return {3,0,false};if(channels==6)return {6,0,false};if(channels==8&&(firmware==1||firmware==2||firmware==4))return {6,2,false};return {};}
 void Editor::fxAction(Action a){
- if(!fxRack)fxRack=std::make_shared<FxRack>();auto&r=*fxRack;
+ if(!fxRack)fxRack=std::make_shared<FxRack>();if(!fxBank)fxBank=std::make_shared<FxBank>();auto&r=*fxRack;
  if(a==Action::Home){page=Page::FxAppliance;fxLevelEdit=false;return;}
  if(a==Action::RandomizeColumn&&page==Page::FxAppliance){
   // Hold X / Shift+hold X act on the focused slot only; level and bypass rows have no slot.
@@ -177,8 +178,27 @@ void Editor::fxAction(Action a){
   notice=slot.effect.type==FxType::None?"NO EFFECTS ENABLED":fxName(slot.effect.type);noticeMs=1500;++noticeSerial;return;
  }
  if(a==Action::Play){r.running=!r.running;revision++;return;}
- if(a==Action::Patterns||a==Action::Session){page=Page::FxSessions;return;}
+ if(a==Action::Patterns){page=Page::FxSnapshots;return;}
+ if(a==Action::Session){page=Page::FxSessions;return;}
  if(a==Action::Mixer){page=Page::FxAppliance;return;}
+ if(page==Page::FxSnapshots){   // the whole rack, PLAY too: a tap recalls, a hold stores
+  auto&b=*fxBank;int&slot=fxSnapshotSlot;const std::string name="SNAPSHOT "+std::to_string(slot+1);
+  auto announce=[&](const std::string&text,int ms){notice=text;noticeMs=ms;++noticeSerial;};
+  if(a==Action::Left)slot=(slot+FxSnapshots-1)%FxSnapshots;if(a==Action::Right)slot=(slot+1)%FxSnapshots;
+  if(a==Action::Up)slot=(slot+FxSnapshots-8)%FxSnapshots;if(a==Action::Down)slot=(slot+8)%FxSnapshots;
+  if(a==Action::Cancel||a==Action::ColumnSettings||a==Action::TrackSettings)page=Page::FxAppliance;
+  if(a==Action::LoadPattern||a==Action::Enter){
+   if(!b.stored[size_t(slot)]){announce("EMPTY SNAPSHOT",1200);return;}
+   const auto reset=r.reset;r=std::as_const(b.snapshots)[size_t(slot)];r.reset=reset;   // (the steps keep their place)
+   b.active=slot;revision++;announce(name+" LOADED",1200);
+  }
+  if(a==Action::SavePattern){
+   b.snapshots[size_t(slot)]=r;b.stored[size_t(slot)]=true;b.active=slot;revision++;
+   if(fxActiveSession>=0){fxSessionRequest=3;announce(name+" STORED",1400);}
+   else announce(name+" STORED / SAVE A SESSION TO KEEP IT",2200);
+  }
+  return;
+ }
  if(page==Page::FxSessions){
   if(a==Action::Left)fxSessionSlot=(fxSessionSlot+63)%64;if(a==Action::Right)fxSessionSlot=(fxSessionSlot+1)%64;
   if(a==Action::Up)fxSessionSlot=(fxSessionSlot+56)%64;if(a==Action::Down)fxSessionSlot=(fxSessionSlot+8)%64;
@@ -249,21 +269,50 @@ void Editor::fxAction(Action a){
 }
 namespace amalthea {
 namespace {
-uint32_t rackCrc(const std::vector<uint8_t>&b,size_t count){uint32_t c=~0u;for(size_t i=0;i<count;i++){c^=b[i];for(int j=0;j<8;j++)c=(c>>1)^(0xedb88320u&-(c&1));}return ~c;}
+uint32_t rackCrc(const std::vector<uint8_t>&b,size_t count){return sessionCrc(b.data(),count);}
+// AFXR6: the snapshots after the rack. Settings still at their defaults and steps' values not locked are not written.
+void putSnapshot(std::vector<uint8_t>&b,const FxRack&r){
+ auto put=[&](uint32_t v,int n){while(n--){b.push_back(v&255);v>>=8;}};
+ put(r.running,1);put(r.tempo,2);put(r.seed,4);for(auto v:r.levels)put(v,1);for(auto v:r.bypass)put(v,1);
+ static const auto plain=[]{std::vector<uint8_t>v;putInsertSettings(v,InsertSettings{});return v;}();
+ for(auto&s:r.slots){
+  std::vector<uint8_t> settings;putInsertSettings(settings,s.settings);const bool set=settings!=plain;
+  put(uint8_t(s.effect.type),1);put(s.effect.value,1);put(set,1);if(set)b.insert(b.end(),settings.begin(),settings.end());
+  put(s.length,1);put(s.clock,1);put(s.direction,1);put(s.density,1);put(s.complexity,1);put(s.sequenced,1);put(s.tempo,2);
+  for(auto&step:s.steps){put(step.enabled,1);put(uint32_t(step.locks.count()),1);for(int k=0;k<FxLocks;k++)if(step.locks[size_t(k)]){put(uint32_t(k),1);put(step.values[size_t(k)],1);}}
+ }
 }
-bool saveFxRack(const FxRack&r,const std::string&path,std::string&error){
+bool getSnapshot(const std::vector<uint8_t>&b,size_t&at,FxRack&r){
+ bool ok=true;auto get=[&](int n){uint32_t v=0;for(int i=0;i<n;i++){if(at>=b.size()){ok=false;return v;}v|=uint32_t(b[at++])<<(i*8);}return v;};
+ r.running=get(1)==1;r.tempo=uint16_t(get(2));ok&=r.tempo>=30&&r.tempo<=300;r.seed=get(4);
+ for(auto&v:r.levels){v=uint8_t(get(1));ok&=v<=100;}for(auto&v:r.bypass)v=get(1)==1;
+ for(auto&s:r.slots){
+  const auto type=get(1);ok&=type<uint32_t(FxType::Count)&&FxType(type)!=FxType::Random;s.effect.value=uint8_t(get(1));ok&=s.effect.value<=100;
+  const auto set=get(1);ok&=set<2;if(!ok)return false;
+  s.effect.type=FxType(type);if(set&&!getInsertSettings(b,at,s.settings))return false;
+  s.length=uint8_t(get(1));s.clock=uint8_t(get(1));s.direction=uint8_t(get(1));s.density=uint8_t(get(1));s.complexity=uint8_t(get(1));s.sequenced=get(1)==1;s.tempo=uint16_t(get(2));
+  ok&=s.length>=1&&s.length<=16&&s.clock<6&&s.direction<Directions&&s.density<=100&&s.complexity<=100&&(s.tempo==0||(s.tempo>=30&&s.tempo<=300));
+  for(auto&step:s.steps){step.enabled=get(1)==1;const int locks=int(get(1));for(int i=0;i<locks&&ok;i++){const auto k=get(1);const auto v=get(1);ok&=k<uint32_t(FxLocks)&&v<=100;if(ok){step.locks[k]=true;step.values[k]=uint8_t(v);}}}
+  if(!ok)return false;
+ }
+ return ok;
+}
+}
+bool saveFxRack(const FxRack&r,const std::string&path,std::string&error,const FxBank*bank){
+ const bool snapshots=bank&&bank->stored.any();   // (none: the file older builds read)
  Project p=blankProject();for(int c=0;c<6;c++)for(int k=0;k<2;k++){auto&s=r.slots[c*2+k];p.tracks[c].steps[0].fx[k]=s.effect;p.tracks[c].inserts[k]=s.settings;}
- auto project=encodeProject(p);std::vector<uint8_t>b={'A','F','X','R',5};auto put=[&](uint32_t v,int n){while(n--){b.push_back(v&255);v>>=8;}};
+ auto project=encodeProject(p);std::vector<uint8_t>b={'A','F','X','R',uint8_t(snapshots?6:5)};auto put=[&](uint32_t v,int n){while(n--){b.push_back(v&255);v>>=8;}};
  put(project.size(),4);b.insert(b.end(),project.begin(),project.end());put(r.tempo,2);put(r.seed,4);for(auto v:r.levels)put(v,1);
  for(auto&s:r.slots){put(s.length,1);put(s.clock,1);put(s.direction,1);put(s.sequenced,1);put(s.density,1);for(auto&step:s.steps){put(step.enabled,1);for(int byte=0;byte<16;byte++){int v=0;for(int bit=0;bit<8;bit++)v|=int(step.locks[byte*8+bit])<<bit;put(v,1);}for(auto v:step.values)put(v,1);}}
  for(auto v:r.bypass)put(v,1);
  for(auto&s:r.slots){put(s.complexity,1);put(s.tempo,2);}
+ if(snapshots){put(uint32_t(bank->active+1),1);for(int k=0;k<FxSnapshots;k++){put(bank->stored[size_t(k)],1);if(bank->stored[size_t(k)])putSnapshot(b,bank->snapshots[size_t(k)]);}}
  put(rackCrc(b,b.size()),4);auto dir=std::filesystem::path(path).parent_path();if(!ensureFolder(dir.string())){error="CANNOT CREATE FX RACK BANK";return false;}auto tmp=path+".tmp";FILE*f=fopen(tmp.c_str(),"wb");if(!f){error="CANNOT OPEN FX RACK SESSION";return false;}bool ok=fwrite(b.data(),1,b.size(),f)==b.size()&&fflush(f)==0&&fsync(fileno(f))==0;if(fclose(f))ok=false;if(ok)ok=rename(tmp.c_str(),path.c_str())==0;if(!ok){remove(tmp.c_str());error="FX RACK SAVE FAILED";}return ok;
 }
-bool loadFxRack(FxRack&out,const std::string&path,std::string&error){
- std::ifstream f(path,std::ios::binary);if(!f){error="NO FX RACK SESSION";return false;}f.seekg(0,std::ios::end);auto size=f.tellg();if(size<13||size>300000){error="INVALID FX RACK SIZE";return false;}f.seekg(0);std::vector<uint8_t>b(size);if(!f.read(reinterpret_cast<char*>(b.data()),size))return false;
+bool loadFxRack(FxRack&out,const std::string&path,std::string&error,FxBank*bank){
+ std::ifstream f(path,std::ios::binary);if(!f){error="NO FX RACK SESSION";return false;}f.seekg(0,std::ios::end);auto size=f.tellg();if(size<13||size>8000000){error="INVALID FX RACK SIZE";return false;}f.seekg(0);std::vector<uint8_t>b(size);if(!f.read(reinterpret_cast<char*>(b.data()),size))return false;
  size_t at=5;bool ok=true;auto get=[&](int n){uint32_t v=0;for(int i=0;i<n;i++){if(at>=b.size()){ok=false;return v;}v|=uint32_t(b[at++])<<(i*8);}return v;};
- if(std::string(b.begin(),b.begin()+4)!="AFXR"||(b[4]<1||b[4]>5)){error="INVALID FX RACK HEADER";return false;}
+ if(std::string(b.begin(),b.begin()+4)!="AFXR"||(b[4]<1||b[4]>6)){error="INVALID FX RACK HEADER";return false;}
  auto n=get(4);if(n>200000||n>b.size()-at){error="INVALID FX RACK PROFILE";return false;}Project p;std::vector<uint8_t>project(b.begin()+at,b.begin()+at+n);at+=n;if(!decodeProject(p,project,error))return false;
  FxRack r;if(b[4]>=2)r.tempo=get(2);ok&=r.tempo>=30&&r.tempo<=300;r.seed=get(4);for(auto&v:r.levels){v=get(1);ok&=v<=100;}
  for(int k=0;k<12;k++){auto&s=r.slots[k];s.effect=p.tracks[k/2].steps[0].fx[k%2];s.settings=p.tracks[k/2].inserts[k%2];s.length=get(1);s.clock=get(1);s.direction=get(1);auto seq=get(1);s.sequenced=seq;if(b[4]>=3)s.density=get(1);ok&=s.density<=100;ok&=s.length>=1&&s.length<=16&&s.clock<6&&s.direction<Directions&&seq<2;
@@ -271,7 +320,12 @@ bool loadFxRack(FxRack&out,const std::string&path,std::string&error){
  }
  if(b[4]>=4)for(auto&v:r.bypass){auto stored=get(1);v=stored;ok&=stored<2;}
  if(b[4]>=5)for(auto&s:r.slots){s.complexity=get(1);s.tempo=get(2);ok&=s.complexity<=100&&(s.tempo==0||(s.tempo>=30&&s.tempo<=300));}
- auto crc=rackCrc(b,b.size()-4);auto stored=get(4);if(!ok||at!=b.size()||crc!=stored){error="INVALID FX RACK CONTENT";return false;}r.reset=out.reset+1;out=std::move(r);return true;
+ FxBank kept;
+ if(b[4]>=6&&ok){
+  kept.active=int(get(1))-1;ok&=kept.active<FxSnapshots;
+  for(int k=0;k<FxSnapshots&&ok;k++){const auto stored=get(1);ok&=stored<2;if(stored==1&&ok){ok=getSnapshot(b,at,kept.snapshots[size_t(k)]);kept.stored[size_t(k)]=true;}}
+ }
+ auto crc=rackCrc(b,b.size()-4);auto stored=get(4);if(!ok||at!=b.size()||crc!=stored){error="INVALID FX RACK CONTENT";return false;}r.reset=out.reset+1;out=std::move(r);if(bank)*bank=std::move(kept);return true;
 }
 }
 

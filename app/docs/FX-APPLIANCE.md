@@ -38,7 +38,10 @@ Google Fonts; editable identity vectors are in assets/identity.
   TEMPO is per slot under internal clock: SESSION follows the session tempo, or
   30–300 BPM. External MIDI clock overrides it.
 - L2: Back to the previous page (or out of level edit). R2: return to FX RACK mixer.
-  Middle button: FX RACK sessions.
+  Middle button: SNAPSHOTS. Shift + middle button: FX RACK sessions.
+- Snapshots: 64 per session. Middle tap recalls, middle hold stores. Each holds the whole rack: effects and their
+  parameters, levels, BYPASS, every slot's sequence, the tempo and Play. With a session loaded, a stored snapshot is
+  written into its file at once. (Session format AFXR6; a session without snapshots is written as AFXR5.)
 - Sessions: cross selects one of 64 slots; middle tap loads, middle hold saves.
   Enter opens tempo, Load and Save controls. Loaded slot has a blue marker.
 - Play toggles internal transport. External MIDI transport has priority while locked.

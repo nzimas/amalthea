@@ -60,6 +60,8 @@ What a take holds depends on the session's setting: MIX ONLY, or + STEMS (see Se
 | ARSONIST | The output, as heard | Each of the eight members |
 | PARLIAMENT | The output, as heard | Each seat in use |
 | ATTIC | The output, as heard | None: ATTIC records its mix only |
+
+The mix is the appliance's stereo mix. A track sent to other channels with its OUT (see [Speakers](manual.html#speakers) in the general manual) is still in it, because the recorder takes the mix before it is shared out over the outputs. It doesn't record each channel apart: record with + STEMS to keep the tracks separate.
 | USB DIRECT | The device's channels summed | Each channel the device advertises |
 
 ### USB DIRECT

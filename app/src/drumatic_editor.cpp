@@ -23,18 +23,19 @@
 #include "core.hpp"
 #include "drumatic.hpp"
 #include "lifeblood.hpp"
+#include <utility>
 #include <algorithm>
 #include <cmath>
 namespace amalthea {
 
 void Editor::openDrumatic() {
   static uint64_t births = 0;
-  if (!drumatic) {   // a blank session: one row, a random tempo, root and scale
+  if (!drumatic) {   // a blank session: one row, a random tempo (never under DrumaticBlankTempoMin), root and scale
     drumatic = std::make_shared<DrumaticState>(); drumatic->born = ++births; drumatic->rows = 1;
     uint32_t s = project.seed ^ 0x7f4a7c15u;
     if (entropy) s ^= randomNext(entropy);
     if (!s) s = 1;
-    drumatic->tempo = std::clamp(blankTempo(s), DrumaticTempoMin, DrumaticTempoMax);
+    drumatic->tempo = DrumaticBlankTempoMin + int(randomNext(s) % uint32_t(DrumaticTempoMax - DrumaticBlankTempoMin + 1));
     drumatic->root = int(randomNext(s) % 12u); drumatic->scale = int(randomNext(s) % uint32_t(Scales));
   }
   if (!drumatic->kit) {
@@ -112,6 +113,12 @@ void Editor::drumaticAction(Action a) {
       changed(); say(bdsmSectionName(section), "RANDOM");
       return;
     }
+    if (r.engine == DeMekanos) {   // the section drawn anew (the row's FEEL kept)
+      const int section = std::clamp(int(g.mkSection[size_t(g.selected)]), 0, MekanosSections - 1);
+      mekanosDrawSection(r.mk, section, fresh(0x2545f491u), g.selected); drumaticApplyFeel(r);
+      changed(); say(mekanosSectionName(section), "RANDOM");
+      return;
+    }
     if (r.engine == DeGleetch) {   // Ephemere's die on the section
       const int section = std::clamp(int(g.glSection[size_t(g.selected)]), 0, GleetchSections - 1);
       gleetchDrawSection(r.gl, section, fresh(0x2545f491u)); drumaticApplyFeel(r);   // (the row's FEEL kept)
@@ -154,8 +161,8 @@ void Editor::drumaticAction(Action a) {
   }
   // ROW SETTINGS' tabs: SHIFT + F1 / F2
   if (shift && page == Page::DrumaticSettings && (a == Action::PrevTrack || a == Action::NextTrack)) {
-    const int tab = (drumaticRowTab(g.setting) + (a == Action::NextTrack ? 1 : DrumaticRowTabs - 1)) % DrumaticRowTabs;
-    g.setting = drumaticRowTabFirst(tab);
+    const int n = drumaticRowTabsOf(r.engine), at = std::max(0, drumaticRowTabPlace(r.engine, drumaticRowTab(g.setting)));
+    g.setting = drumaticRowTabFirst(drumaticRowTabShown(r.engine, (at + (a == Action::NextTrack ? 1 : n - 1)) % n));
     revision++;
     return;
   }
@@ -213,7 +220,7 @@ void Editor::drumaticAction(Action a) {
     if (snapshots && a == Action::LoadPattern) {
       if (!g.stored[size_t(slot)]) { plain("EMPTY SNAPSHOT"); return; }
       drumaticRecallSnapshot(g, slot, drumaticLifeblood.get());
-      lbBypass = g.snapshots[size_t(slot)].bypass;
+      lbBypass = std::as_const(g.snapshots)[size_t(slot)].bypass;
       if (drumaticLifeblood) {
         drumaticLifeblood->network.generation = ++lbGeneration;
         if (!drumaticLifeblood->network.live(lbVertex)) lbVertex = LifebloodOut;
@@ -250,6 +257,7 @@ void Editor::drumaticAction(Action a) {
   if (page == Page::DrumaticSessionSettings) {
     if (a == Action::Cancel || a == Action::Enter || a == Action::TrackSettings) { toRow(); return; }
     if (a == Action::PrevTrack || a == Action::NextTrack) { g.settingsTab = (g.settingsTab + (a == Action::NextTrack ? 1 : DrumaticSettingsTabs - 1)) % DrumaticSettingsTabs; g.settingsField = 0; return; }
+    if (g.settingsTab == DtSpeakers) { bool moved = false; if (speakersAction(g.speakers, g.settingsField, a, moved) && moved) changed(); return; }
     const int fields = drumaticSettingsFields(g.settingsTab);
     if (a == Action::Up) { g.settingsField = (g.settingsField + fields - 1) % fields; return; }
     if (a == Action::Down) { g.settingsField = (g.settingsField + 1) % fields; return; }
@@ -314,13 +322,15 @@ void Editor::drumaticAction(Action a) {
   if (a == Action::TrackSettings) { if (page == Page::DrumaticSettings) toRow(); else page = Page::DrumaticSettings; return; }
   if (page == Page::DrumaticSettings) {
     if (a == Action::Cancel) { toRow(); return; }
+    if (drumaticRowTabPlace(r.engine, drumaticRowTab(g.setting)) < 0) g.setting = DsEngine;   // (ENGINE's tab gone with MEKANOS)
     const int tab = drumaticRowTab(g.setting), first = drumaticRowTabFirst(tab), count = drumaticRowTabCount(tab, r.engine);
     if (a == Action::Up || a == Action::Down) { g.setting = first + (g.setting - first + (a == Action::Down ? 1 : count - 1)) % count; revision++; return; }
     int d = a == Action::Right ? 1 : a == Action::Left ? -1 : 0;
     if (a == Action::Enter && g.setting == DsRecipe) d = 0;
     if (a == Action::Enter && g.setting == DsRecipe) {   // ENTER on RECIPE: another row of the same recipe
       const int recipe = r.engine == DeBdsm ? (r.bd.seed ? int(r.bd.recipe) : -1) : r.engine == DeGleetch ? (r.gl.seed ? int(r.gl.recipe) : -1)
-                       : r.engine == DeNeural ? (r.ne.seed ? int(r.ne.recipe) : -1) : r.engine == DeByteme ? (r.bt.seed ? int(r.bt.recipe) : -1) : r.hol.family == 1 ? int(r.hol.recipe) : -1;
+                       : r.engine == DeNeural ? (r.ne.seed ? int(r.ne.recipe) : -1) : r.engine == DeByteme ? (r.bt.seed ? int(r.bt.recipe) : -1)
+                       : r.engine == DeMekanos ? (r.mk.seed ? int(r.mk.recipe) : -1) : r.hol.family == 1 ? int(r.hol.recipe) : -1;
       drumaticDrawRow(g, g.selected, fresh(0x2545f491u), recipe);
       changed(); say("RECIPE", drumaticRowName(r)); return;
     }
@@ -331,8 +341,13 @@ void Editor::drumaticAction(Action a) {
     if (!d) return;
     if (g.setting == DsEngine) {   // the row plays another drum machine (drawn now if it never played it)
       drumaticSetRowEngine(g, g.selected, (r.engine + d + DrumaticEngines) % DrumaticEngines, fresh(0x6d2b79f5u));
+      if (r.engine == DeMekanos) drumaticMekanosTempo(g, fresh(0x1b873593u));
       changed(); say("ENGINE", drumaticEngineName(r.engine));
       return;
+    }
+    if (g.setting == DsOut) {   // OUT: the channels the row plays on (those the outputs play)
+      r.out = uint8_t(trackOutStep(r.out, d, speakerMap.present));
+      changed(); say("OUT", trackOutName(r.out)); return;
     }
     drumaticSettingStep(r, g.setting, d, shift, g.selected, fresh(0x3c6ef372u), r.engine);
     changed();
@@ -453,6 +468,45 @@ void Editor::drumaticAction(Action a) {
     bdsmStep(r.bd, k, d);
     changed();
     say(bdsmParamName(k), bdsmParamText(r.bd, k));
+    return;
+  }
+  // ---- the ROW page: MEKANOS's panel: VOICE, ENVELOPE, LFO, CROSS above; RHYTHM, ROLLS, LOGIC below. FUNC held while
+  // a lockable control turns (MODEL, NOTE, TIMBRE, COLOR, DECAY, PITCH DECAY): its value written into the step playing
+  // (the ONO-SENDAI's REC); FUNC + ENTER: that control's locks gone from every step.
+  if (r.engine == DeMekanos) {
+    auto &section = g.mkSection[size_t(g.selected)];
+    if (section >= MekanosSections) section = 0;
+    int list[8];const int count = mekanosSectionControls(section, list);
+    auto &cell = g.mkCell[size_t(g.selected)][size_t(section)];
+    if (cell >= count) cell = 0;
+    const int d = a == Action::Right ? 1 : a == Action::Left ? -1 : 0;
+    const int k = list[cell];
+    if (a == Action::Enter && shift2) {
+      if (!mekanosLockable(k)) { plain("NO LOCKS", 600); return; }
+      const int gone = mekanosClearLocks(r.mk, k);
+      changed(); say(mekanosParamName(k), gone ? "LOCKS CLEARED" : "NO LOCKS"); return;
+    }
+    if (a == Action::Enter) { ++r.bdTrigger; changed(); return; }   // the TRIGGER button
+    if (shift && d) { section = uint8_t((section + d + MekanosSections) % MekanosSections); plain(mekanosSectionName(section), 600); revision++; return; }
+    if (a == Action::Up || a == Action::Down) {
+      if (shift) {   // the panel's other row of sections
+        static const uint8_t other[MekanosSections] = {MsecRhythm, MsecRolls, MsecLogic, MsecLogic, MsecVoice, MsecEnv, MsecLfo};
+        section = other[section]; plain(mekanosSectionName(section), 600); revision++; return;
+      }
+      cell = uint8_t((cell + (a == Action::Down ? 1 : count - 1)) % count); revision++; return;
+    }
+    if (!d) return;
+    if (shift2 && mekanosLockable(k)) {   // REC: the step playing takes its own value, a turn from the one it plays (the row's knob kept)
+      const int at = g.mkView[size_t(g.selected)].step;
+      if (at < 0) { plain("NOT PLAYING", 600); return; }
+      MekanosPatch t = r.mk;mekanosSet(t, k, mekanosLockValue(r.mk, at, k));mekanosStep(t, k, d, false);
+      mekanosLock(r.mk, at, k, t.v[size_t(k)]);
+      changed(); say(mekanosParamName(k) + std::string(" STEP ") + std::to_string(at + 1), mekanosParamText(t, k, g.selected)); return;
+    }
+    mekanosStep(r.mk, k, d, false);
+    if (k == MpSteps) mekanosApplyFeel(r.mk, r.feel);   // (DENSITY: the same share)
+    changed();
+    say(mekanosParamName(k), mekanosParamText(r.mk, k, g.selected));
     return;
   }
   // ---- the ROW page: GLEETCH's panel: OSC, FILTER, AMP ENV, PITCH ENV above; OUT, RHYTHM, GLITCH below

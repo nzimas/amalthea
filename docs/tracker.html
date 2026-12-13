@@ -243,6 +243,7 @@
 <li><b>DIRECTION:</b> forward, reverse, ping-pong, pendulum, odd-even, rocking, cascade, pairs, blocks reverse, blocks retro, converge, diverge, double, stride, drunk, meander, shuffle, random or fragments.</li>
 <li><b>VOLUME</b> and <b>PAN</b>.</li>
 <li>The sends, in chain order: <b>ABRASION</b>, <b>CORROSION</b>, <b>MODULATION</b>, <b>DELAY</b> and <b>REVERB</b>.</li>
+<li><b>OUT:</b> the channels the track plays on, a pair or a single channel. The outputs are set in the SPEAKERS tab of the session settings (below); the <a href="manual.html#speakers">manual</a> explains both. A track off 1-2 keeps its share of the DELAY and REVERB and the output stage's gain on its own channels. When the compressor has a SIDECHAIN, its source track passes unducked there too. LIFEBLOOD's mix plays on 1-2.</li>
 </ul>
 <img src="assets/screens/track-settings.png" width="1024" height="768" alt="Track settings: instrument, length, clock, direction, volume, pan and the sends" loading="lazy">
 <h2 id="column-settings-a">Column settings (A)</h2>
@@ -313,12 +314,12 @@
 <ul>
 <li>Once Y has been pressed, the tracks play through the network on every TRACKER page until you leave the TRACKER.</li>
 <li>Back or Home returns from LIFEBLOOD's inner pages to the field, and from the field to the pattern. Y opens it again.</li>
-<li>On LIFEBLOOD's pages, Bank opens its 32 snapshots (tap recalls, hold stores), Shift + Bank its settings, and FUNC + Bank the TRACKER's mixer. It has no sessions of its own.</li>
+<li>On LIFEBLOOD's pages, Bank opens its 64 snapshots (tap recalls, hold stores), Shift + Bank its settings, and FUNC + Bank the TRACKER's mixer. It has no sessions of its own.</li>
 <li>The network's mix goes through the TRACKER's master: the DELAY and REVERB returns, the master effects, the sidechain and the limiter. Tempo-synced effects follow the TRACKER's tempo.</li>
 <li>Saving a TRACKER session saves the network, its settings and its snapshots with it, and loading the session brings them back. Loading a session saved without LIFEBLOOD switches it off.</li>
 </ul>
 <h2 id="patterns-and-sessions">Patterns and sessions</h2>
-<p><b>Bank</b> opens the 8 × 4 bank of the current session's 32 patterns; <b>Shift + Bank</b> opens the 8 × 8 bank of 64 sessions.</p>
+<p><b>Bank</b> opens the 8 × 8 bank of the current session's 64 patterns; <b>Shift + Bank</b> opens the 8 × 8 bank of 64 sessions.</p>
 <table>
 <tr><th>To</th><th>Do this</th></tr>
 <tr><td>Select a slot</td><td>Cross</td></tr>
@@ -329,11 +330,13 @@
 </table>
 <p>A <code>+</code> in a slot marks a saved slot and <code>!</code> a damaged one; the loaded slot is filled blue. Down from the bottom row wraps to the top row. Back returns to the pattern.</p>
 <p>A pattern holds everything about the twelve tracks. While the TRACKER plays, a pattern load waits (an amber NEXT) until the end of the current loop of the longest or the shortest track, as SWITCH QUANTIZE says. A pattern's own settings (Enter on its slot) are TEMPO (30–300 BPM), SCALE and ROOT NOTE, each following the session's value until you set one; left / right change them.</p>
-<p>A session holds its 32 patterns, its working state and defaults, and LIFEBLOOD's network when it is on. Saving is atomic and checked, and nothing is ever written except when you save.</p>
+<p>A session holds its 64 patterns, its working state and defaults, and LIFEBLOOD's network when it is on. Saving is atomic and checked, and nothing is ever written except when you save.</p>
 <p>The <b>+</b> above the session slots clears the TRACKER to how it is after a restart: nothing playing, no session loaded, LIFEBLOOD off. No saved session is touched. While the cursor is on +, tap and hold of Bank do nothing.</p>
 <h3 id="session-settings">Session settings</h3>
 <p>Enter on a session slot opens them: <b>TEMPO</b> (10–300 BPM), <b>SCALE</b> (38 scales), <b>ROOT NOTE</b> and <b>SWITCH QUANTIZE</b> (LONGEST TRACK or SHORTEST TRACK). Up / down choose a row. Enter starts an edit, left / right change the value, and Enter ends it. A returns to the session slots.</p>
 <p>Right from SCALE or ROOT NOTE reaches the die beside them: Enter on the die, or hold X on any of the three, rolls a new scale and root.</p>
+<p>F1 / F2 switch between SESSION and <b>SPEAKERS</b>: each output's channel, and ALIGN. The <a href="manual.html#speakers">manual</a> explains it. The SPEAKERS settings are saved with the session.</p>
+<p>A session saved by build 192 or later holds 64 patterns and does not open in an older build. An older session opens with its patterns in the first 32 slots.</p>
 <img src="assets/screens/session-settings.png" width="1024" height="768" alt="Session settings: tempo, scale and root note with the die, and switch quantize" loading="lazy">
 <h2 id="recording-shift-a">Recording (Shift + A)</h2>
 <p><b>Shift + A</b> arms the <a href="recorder.html">RECORDER</a> without leaving the TRACKER. A red frame surrounds the screen, dim while armed and solid while a take runs. Play starts a take on the first sample of the transport; after Stop the take runs on until the tails have died away. Shift + A again disarms it.</p>
@@ -358,7 +361,7 @@
 <p>The Brick Pro's left stick is a DJ filter: turned like a knob, counter-clockwise is a low pass and clockwise a band pass, then a high pass. Unlocked, it filters the whole of TRACKER. Clicking the left stick locks it to the track chosen. The track is filtered after its insert effects and before its sends. Click again to unlock; leaving TRACKER unlocks it too. The <a href="manual.html#the-dj-filter">manual</a> has the details.</p></div>
     </main>
     <footer>
-      <p>Amalthea build 185. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
+      <p>Amalthea build 202. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
         <a href="https://github.com/nzimas/amalthea/blob/main/LICENSE">GNU GPL v3</a>. Not affiliated with TRIMUI.</p>
       <form class="donate donate-foot" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_top">
         <input type="hidden" name="cmd" value="_xclick">

@@ -165,33 +165,43 @@ std::string granolaParamValue(int p, float v) {
   }
 }
 const char *granolaSettingName(int s) {
-  static const char *names[] = {"SOURCE", "SAMPLE", "MODE", "TUNE", "FINE", "PAN", "WIDTH", "RING", "FILTER", "CUTOFF", "RESONANCE", "DELAY", "REVERB", "MIN LOOP", "ENGINE", "FADE IN", "FADE OUT", "TAPE"};
+  static const char *names[] = {"SOURCE", "SAMPLE", "MODE", "TUNE", "FINE", "PAN", "WIDTH", "RING", "FILTER", "CUTOFF", "RESONANCE", "DELAY", "REVERB", "MIN LOOP", "ENGINE", "FADE IN", "FADE OUT", "TAPE", "OUT", "INPUT A", "INPUT B", "LEVEL"};
   return s >= 0 && s < GranolaSettings ? names[s] : "";
 }
 int granolaSettingRows(const GranolaTrackState &t, std::array<int, GranolaSettings> &rows) {
   int n = 0;
   if (t.holos) {   // HOLOS: its RECIPE (in SAMPLE's place), TUNE, the filter, the mix, the fades
-    for (int s : {int(GsSource), int(GsSample), int(GsTune), int(GsFilter), int(GsCutoff), int(GsResonance), int(GsPan), int(GsWidth), int(GsDelay), int(GsReverb), int(GsFadeIn), int(GsFadeOut)})
+    for (int s : {int(GsSource), int(GsSample), int(GsTune), int(GsFilter), int(GsCutoff), int(GsResonance), int(GsLevel), int(GsPan), int(GsWidth), int(GsDelay), int(GsReverb), int(GsOut), int(GsFadeIn), int(GsFadeOut)})
+      rows[size_t(n++)] = s;
+    return n;
+  }
+  if (t.testy || t.circuits) {   // TESTY and CIRCUITS: the RECIPE (in SAMPLE's place), its inputs, the sample when one of them reads it, TUNE, the filter, the mix, the fades
+    for (int s : {int(GsSource), int(GsSample), int(GsInputA), int(GsInputB), int(GsTape), int(GsTune), int(GsFine), int(GsFilter), int(GsCutoff), int(GsResonance), int(GsLevel), int(GsPan), int(GsWidth), int(GsDelay), int(GsReverb), int(GsOut), int(GsFadeIn), int(GsFadeOut)})
+      if (s != GsTape || (t.circuits ? t.crcA == TinSample || t.crcB == TinSample : t.tstA == TinSample || t.tstB == TinSample)) rows[size_t(n++)] = s;
+    return n;
+  }
+  if (t.chown) {   // CHOWN: its RECIPE (in SAMPLE's place), TUNE, the filter, the mix, the fades
+    for (int s : {int(GsSource), int(GsSample), int(GsTune), int(GsFilter), int(GsCutoff), int(GsResonance), int(GsLevel), int(GsPan), int(GsWidth), int(GsDelay), int(GsReverb), int(GsOut), int(GsFadeIn), int(GsFadeOut)})
       rows[size_t(n++)] = s;
     return n;
   }
   if (t.atom) {   // ATOMSMASH: its RECIPE (in SAMPLE's place), the TAPE LOOP and STREAM read, TUNE, the filter, the mix, the fades
-    for (int s : {int(GsSource), int(GsSample), int(GsTape), int(GsTune), int(GsFilter), int(GsCutoff), int(GsResonance), int(GsPan), int(GsWidth), int(GsDelay), int(GsReverb), int(GsFadeIn), int(GsFadeOut)})
+    for (int s : {int(GsSource), int(GsSample), int(GsTape), int(GsTune), int(GsFilter), int(GsCutoff), int(GsResonance), int(GsLevel), int(GsPan), int(GsWidth), int(GsDelay), int(GsReverb), int(GsOut), int(GsFadeIn), int(GsFadeOut)})
       rows[size_t(n++)] = s;
     return n;
   }
   if (t.weasel) {   // WEASEL: its RECIPE (in SAMPLE's place), the TAPE its REELS read, TUNE, the filter, the mix, the fades
-    for (int s : {int(GsSource), int(GsSample), int(GsTape), int(GsTune), int(GsFilter), int(GsCutoff), int(GsResonance), int(GsPan), int(GsWidth), int(GsDelay), int(GsReverb), int(GsFadeIn), int(GsFadeOut)})
+    for (int s : {int(GsSource), int(GsSample), int(GsTape), int(GsTune), int(GsFilter), int(GsCutoff), int(GsResonance), int(GsLevel), int(GsPan), int(GsWidth), int(GsDelay), int(GsReverb), int(GsOut), int(GsFadeIn), int(GsFadeOut)})
       rows[size_t(n++)] = s;
     return n;
   }
   if (t.lilliput) {   // LILLIPUT: its RECIPE (in SAMPLE's place), the filter, the mix, the fades
-    for (int s : {int(GsSource), int(GsSample), int(GsFilter), int(GsCutoff), int(GsResonance), int(GsPan), int(GsWidth), int(GsDelay), int(GsReverb), int(GsFadeIn), int(GsFadeOut)})
+    for (int s : {int(GsSource), int(GsSample), int(GsFilter), int(GsCutoff), int(GsResonance), int(GsLevel), int(GsPan), int(GsWidth), int(GsDelay), int(GsReverb), int(GsOut), int(GsFadeIn), int(GsFadeOut)})
       rows[size_t(n++)] = s;
     return n;
   }
-  for (int s : {int(GsSource), int(GsEngine), int(GsSample), int(GsMode), int(GsMinLoop), int(GsTune), int(GsFine), int(GsPan), int(GsWidth), int(GsRing),
-                int(GsFilter), int(GsCutoff), int(GsResonance), int(GsDelay), int(GsReverb)}) {
+  for (int s : {int(GsSource), int(GsEngine), int(GsSample), int(GsMode), int(GsMinLoop), int(GsTune), int(GsFine), int(GsLevel), int(GsPan), int(GsWidth), int(GsRing),
+                int(GsFilter), int(GsCutoff), int(GsResonance), int(GsDelay), int(GsReverb), int(GsOut)}) {
     if (s == GsEngine && !t.synth) continue;
     if ((s == GsMinLoop) != t.mangling() && (s == GsMinLoop || s == GsRing)) continue;
     if (s == GsRing && (t.bouncing() || t.fleeing())) continue;   // (RING is the cloud's BODY)
@@ -208,9 +218,9 @@ int granolaSettingRows(const GranolaTrackState &t, int tab, std::array<int, Gran
 }
 int granolaSettingTab(int s) {
   switch (s) {
-  case GsSource: case GsEngine: case GsSample: case GsMode: case GsMinLoop: case GsTape: return TtSource;
+  case GsSource: case GsEngine: case GsSample: case GsMode: case GsMinLoop: case GsTape: case GsInputA: case GsInputB: return TtSource;
   case GsTune: case GsFine: case GsRing: case GsFilter: case GsCutoff: case GsResonance: return TtTone;
-  case GsPan: case GsWidth: case GsDelay: case GsReverb: return TtMix;
+  case GsLevel: case GsPan: case GsWidth: case GsDelay: case GsReverb: case GsOut: return TtMix;
   default: return TtFade;
   }
 }
@@ -270,15 +280,14 @@ std::string granolaParamValue(const GranolaState &g, int track, int p, float v) 
   }
   return granolaParamValue(p, v);
 }
-int granolaSettingsFields(int tab) { return tab == GtKey ? 3 : tab == GtDelay || tab == GtCompressor ? 4 : tab == GtOutbox ? GranolaOutboxRows : 6; }
-int granolaSettingsTabCount(const GranolaState &g) { return g.outboxPresent ? GranolaSettingsTabs : GtOutbox; }
-const char *granolaSettingsTabName(int tab) { static const char *n[] = {"KEY", "DELAY", "REVERB", "COMP", "OUTBOX"}; return n[std::clamp(tab, 0, GranolaSettingsTabs - 1)]; }
+int granolaSettingsFields(int tab) { return tab == GtKey ? 3 : tab == GtDelay || tab == GtCompressor ? 4 : tab == GtSpeakers ? 1 : 6; }
+int granolaSettingsTabCount(const GranolaState &) { return GranolaSettingsTabs; }
+const char *granolaSettingsTabName(int tab) { static const char *n[] = {"KEY", "DELAY", "REVERB", "COMP", "SPEAKERS"}; return n[std::clamp(tab, 0, GranolaSettingsTabs - 1)]; }
 const char *granolaSettingsFieldName(int tab, int f) {
   static const char *key[] = {"ROOT", "SCALE", "TEMPO"}, *delay[] = {"TIME", "FEEDBACK", "TONE", "LEVEL"},
                     *reverb[] = {"DECAY", "PREDELAY", "WIDTH", "LOW", "HIGH", "LEVEL"}, *comp[] = {"THRESHOLD", "RATIO", "ATTACK", "RELEASE"};
   if (f < 0 || f >= granolaSettingsFields(tab)) return "";
-  static const char *outbox[] = {"1", "2", "3", "4", "5", "6", "MIX"};
-  if (tab == GtOutbox) return outbox[f];
+  if (tab == GtSpeakers) return "";
   return tab == GtKey ? key[f] : tab == GtDelay ? delay[f] : tab == GtCompressor ? comp[f] : reverb[f];
 }
 namespace {
@@ -306,13 +315,13 @@ float granolaFxBar(const GranolaFx &x, int tab, int f) { return *fxField(const_c
 void granolaFxStep(GranolaFx &x, int tab, int f, int d, bool coarse) { int &v = *fxField(x, tab, f); v = std::clamp(v + d * (coarse ? 10 : 1), 0, 100); }
 std::string granolaSettingsValue(const GranolaState &g, int tab, int f) {
   if (tab == GtKey) return f == 0 ? std::string(granolaRootName(g.root)) : f == 1 ? std::string(scaleName(g.scale)) : std::to_string(g.tempo) + " BPM";
-  if (tab == GtOutbox) return outboxDestinationName(g.outbox[size_t(granolaOutboxSourceOfRow(f))]);
+  if (tab == GtSpeakers) return "";
   return granolaFxValue(g.fx, tab, f);
 }
 bool granolaSettingsCentred(int tab, int f) { return tab == GtDelay && f == 2; }
 float granolaSettingsBar(const GranolaState &g, int tab, int f) {
   if (tab == GtKey) return f == 2 ? float(g.tempo - GranolaTempoMin) / float(GranolaTempoMax - GranolaTempoMin) : -1.f;
-  if (tab == GtOutbox) return -1;
+  if (tab == GtSpeakers) return -1;
   return *fxField(const_cast<GranolaFx &>(g.fx), tab, f) / 100.f;
 }
 void granolaSettingsStep(GranolaState &g, int tab, int f, int d, bool coarse) {
@@ -323,7 +332,7 @@ void granolaSettingsStep(GranolaState &g, int tab, int f, int d, bool coarse) {
     for (auto &t : g.track) if (t.synth) ++t.synthSerial;   // the SYNTH lines are in the key
     return;
   }
-  if (tab == GtOutbox) { auto &v = g.outbox[size_t(granolaOutboxSourceOfRow(f))]; v = uint8_t((v + d + OutboxDestinations) % OutboxDestinations); return; }
+  if (tab == GtSpeakers) return;   // (the editor's: speakerStep)
   int &v = *fxField(g.fx, tab, f);
   v = std::clamp(v + d * (coarse ? 10 : 1), 0, 100);
 }
@@ -490,11 +499,12 @@ void drawRoutes(GranolaSound &t, uint32_t &seed) {
   const int routes = 2 + int(randomNext(seed) % 5);
   for (int r = 0; r < routes; ++r) {
     int dest = int(randomNext(seed) % GranolaDests), tries = 0;
-    while (tries++ < 20) {   // a destination nothing moves yet
-      bool used = false;for (auto a : t.mod[size_t(dest)]) used |= a != 0;
+    while (tries++ < 40) {   // a destination nothing moves yet (the right stick's are taken)
+      bool used = t.stick[size_t(dest)] != 0;for (auto a : t.mod[size_t(dest)]) used |= a != 0;
       if (!used) break;
       dest = int(randomNext(seed) % GranolaDests);
     }
+    if (t.stick[size_t(dest)]) continue;   // (none left free of the stick)
     const int lfo = from[randomNext(seed) % uint32_t(n)];
     const float most = dest == GdPosition ? 30 : dest == GdResonance ? 40 : 70;
     int amount = int(std::lround(between(seed, 15, most) / 5)) * 5;
@@ -508,13 +518,52 @@ void granolaRandomizeLfos(GranolaSound &t, uint32_t &seed) {
   t.mod = GranolaMatrix{};
   drawLfoShapes(t, seed);
   drawRoutes(t, seed);
+  granolaStickYield(t);
 }
-void granolaRandomizeLfoShapes(GranolaSound &t, uint32_t &seed) { t.lfoOff = false; drawLfoShapes(t, seed); }
-void granolaRandomizeMatrix(GranolaSound &t, uint32_t &seed) { t.lfoOff = false; drawRoutes(t, seed); }
+void granolaRandomizeLfoShapes(GranolaSound &t, uint32_t &seed) { t.lfoOff = false; drawLfoShapes(t, seed); granolaStickYield(t); }
+void granolaRandomizeMatrix(GranolaSound &t, uint32_t &seed) { t.lfoOff = false; drawRoutes(t, seed); granolaStickYield(t); }
+int granolaStickYield(GranolaSound &t) {
+  int n = 0;
+  for (int d = 0; d < GranolaDests; ++d) if (t.stick[size_t(d)] && t.routed(d)) { t.stick[size_t(d)] = 0; ++n; }
+  return n;
+}
 void granolaClearLfos(GranolaSound &t) { for (auto &l : t.lfo) l = GranolaLfo{}; t.mod = GranolaMatrix{}; t.lfoOff = false; }
 bool GranolaSound::hasLfos() const {
   for (int d = 0; d < GranolaDests; ++d) for (int k = 0; k < GranolaLfos; ++k) if (lfo[size_t(k)].shape != GLfoOff && mod[size_t(d)][size_t(k)] != 0) return true;
   return false;
+}
+bool GranolaSound::routed(int dest) const {
+  if (dest < 0 || dest >= GranolaDests) return false;
+  for (int k = 0; k < GranolaLfos; ++k) if (lfo[size_t(k)].shape != GLfoOff && mod[size_t(dest)][size_t(k)] != 0) return true;
+  return false;
+}
+int GranolaSound::stickTargets() const { int n = 0; for (auto a : stick) n += a != 0; return n; }
+int granolaDrawStick(GranolaSound &t, uint32_t seed) {
+  if (!seed) seed = 1;
+  int free[GranolaDests], n = 0;
+  for (int d = 0; d < GranolaDests; ++d) if (!t.routed(d)) free[n++] = d;
+  for (int i = n - 1; i > 0; --i) std::swap(free[i], free[randomNext(seed) % uint32_t(i + 1)]);
+  const int want = std::min(n, GranolaStickLeast + int(randomNext(seed) % uint32_t(GranolaStickMost - GranolaStickLeast + 1)));
+  t.stick = {};
+  t.stickTurn = 0;   // (from the middle: the new targets start where the track's own values are)
+  int up = 0;
+  for (int i = 0; i < want; ++i) {
+    const int d = free[i];
+    // POSITION moves least (past ~30 % the cloud jumps round the sample), RESONANCE not far; the rest up to all the way
+    const float most = d == GdPosition ? 30 : d == GdResonance ? 50 : 100, least = d == GdPosition ? 10 : 30;
+    int amount = int(std::lround(between(seed, least, most) / 5)) * 5;
+    if (unit(seed) < .4f) amount = -amount; else ++up;
+    t.stick[size_t(d)] = int8_t(std::clamp(amount, -100, 100));
+  }
+  if (want > 1 && (up == 0 || up == want)) { auto &a = t.stick[size_t(free[randomNext(seed) % uint32_t(want)])]; a = int8_t(-a); }   // (some go down as others go up: never all one way)
+  return want;
+}
+void granolaClearStick(GranolaSound &t) { t.stick = {}; t.stickTurn = 0; }
+bool granolaStickTo(GranolaSound &t, float turn) {
+  turn = std::clamp(turn, -1.f, 1.f);
+  if (!t.stickTargets() || turn == t.stickTurn) return false;
+  t.stickTurn = turn;
+  return true;
 }
 bool GranolaSound::modulates(int dest) const {
   if (dest < 0 || dest >= GranolaDests || lfoOff) return false;
@@ -534,6 +583,12 @@ const char *granolaDestName(int d, int play) {
   if (play == PlayHolos && d >= 0 && d <= GdTone) return hol[d];
   static_assert(GranolaAtomDests == GdTone + 1, "ATOMSMASH's macros are the first nine destinations");
   if (play == PlayAtom && d >= 0 && d <= GdTone) return atomMacroName(d);
+  static_assert(GranolaChownDests == GdTone + 1, "CHOWN's macros are the first nine destinations");
+  static_assert(GranolaTestyDests == GdTone + 1, "TESTY's macros are the first nine destinations");
+  static_assert(GranolaCircuitsDests == GdTone + 1, "CIRCUITS's macros are the first nine destinations");
+  if (play == PlayCircuits && d >= 0 && d <= GdTone) return circuitsMacroName(d);
+  if (play == PlayTesty && d >= 0 && d <= GdTone) return testyMacroName(d);
+  if (play == PlayChown && d >= 0 && d <= GdTone) return chownMacroName(d);
   if (play != PlayGrains && d >= 0 && d <= GdTone) return granolaParamName(granolaParamOfDest(d, play));
   return d >= 0 && d < GranolaDests ? names[d] : "";
 }

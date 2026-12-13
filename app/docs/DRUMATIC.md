@@ -17,11 +17,15 @@ Each row plays its own drum machine, its ENGINE
   single row plays a full pattern (see [NEURAL](#neural) below);
 - **BYTEME** (from build 142): the row is NightRadio's Relic Waves, decoded from the app itself: a CODE makes twelve
   synthesized sounds, played on BITSTREAM, a sequencer that recalls a STATE of the sound on each step (see
-  [BYTEME](#byteme) below).
+  [BYTEME](#byteme) below);
+- **MEKANOS** (from build 197): the row is a kit of up to six sounds on Mutable Instruments' macro oscillator (47
+  models), struck by a sequencer of rules: a Markov walk through the loop, counters that listen to other rows, shaped rolls and per-step
+  locks. It is built after the idea of the Spherical Sound Society's ONO-SENDAI and aimed at the music Autechre have
+  made since Confield, and Richard Devine's (see [MEKANOS](#mekanos) below).
 
 Each row keeps a patch of each engine, so switching back and forth loses nothing; switching to an engine the row never
 played draws it a patch. Any mix is allowed: four NEURAL rows beside two HOLOS and two GLEETCH rows, for instance.
-The rows, their mix, the LFOs, the transport, SNAPSHOTS, SESSIONS and LIFEBLOOD work the same way in all five.
+The rows, their mix, the LFOs, the transport, SNAPSHOTS, SESSIONS and LIFEBLOOD work the same way in all six.
 
 In HOLOS each row is a whole HOLOS rack:
 
@@ -70,7 +74,7 @@ The row plates show a cable between rows that listen to each other. A gesture fo
 | A | the LFO page (LFOS and MATRIX), as in GRANOLA: each row has its own four LFOs and its own MOD MATRIX. X held there draws only the tab shown (new LFOs, or a new MATRIX); the die draws both |
 | SHIFT + A | arms the STUDIO recorder (as in GRANOLA and the TRACKER); again, disarms |
 | FUNC + B | PERFORMANCE on / off (see below) |
-| B | ROW SETTINGS, with three tabs; SHIFT + F1 / F2 changes the tab |
+| B | ROW SETTINGS, with three tabs (four on a MEKANOS row); SHIFT + F1 / F2 changes the tab |
 | Y | LIFEBLOOD over the eight rows |
 | FUNC + bottom-middle | the MIXER (LEVEL, MUTE, SOLO) |
 | bottom-middle | SNAPSHOTS: tap recalls, hold stores |
@@ -88,6 +92,8 @@ On the ROW page:
 ROW SETTINGS has three tabs:
 
 - **SOUND:** RECIPE (ENTER draws the same recipe again), TUNE, FILTER, CUTOFF, RESONANCE.
+- **ENGINE** (from build 198): only on a MEKANOS row, between SOUND and RHYTHM. It holds what belongs to the engine
+  rather than to the row; see [MEKANOS](#mekanos).
 - **RHYTHM:** this tab uses the TRACKER's track timing.
   - CLOCK: 1/8, 1/4, 1/2, 1X, 2X, 4X of the session tempo.
   - DIRECTION: the TRACKER's 19 walks; FORWARD is the default.
@@ -104,6 +110,7 @@ ROW SETTINGS has three tabs:
       - GLEETCH: PULSES. Past the first tries a new rhythm may take one pulse more or fewer, for a new figure.
       - NEURAL: the voices' average share of the pulses, reached by the thresholds (neuron 1's last, and never back to
         its old rate on X held), then the LIKELIHOODs.
+      - MEKANOS: HITS. The steps play by RANK, so a thinner pattern keeps its strongest hits.
     - COMPLEXITY: how often a bar plays up, over a few steps, the same in every engine (src/rhythm_feel.hpp).
       - It may stop and start again, skip ahead, loop the last steps, rush (twice as fast) or drag (half as fast).
       - Now and then a step drops out (less often, one is added), and the fourth bar may get a fill.
@@ -114,16 +121,19 @@ ROW SETTINGS has three tabs:
       - GLEETCH: RATCHET.
       - NEURAL: each neuron's RATCHET chance.
       - BDSM: new repeats inside the step (the Metal Fetishist has none of its own).
+      - MEKANOS: ROLL, the odds that a step's roll plays. A RULE set to ROLL swaps the model instead.
     - Sessions saved before build 140 load with COMPLEXITY 0 and RATCHETS ON at 0 %, so their rows play as they did.
-- **MIX:** LEVEL, PAN, WIDTH, DELAY send, REVERB send.
+- **MIX:** LEVEL, PAN, WIDTH, DELAY send, REVERB send, OUT (build 189: the channels the row plays on, docs/SPEAKERS.md).
 
 SESSION SETTINGS has these tabs:
 
-- TEMPO (master tempo, 10–300 BPM, plus SWING). A blank session draws its tempo anywhere in that range, and a random
-  ROOT and SCALE (build 141);
+- TEMPO (master tempo, 10–300 BPM, plus SWING). A blank session draws its tempo between 120 and 300 BPM (from build
+  198; 10 to 300 before), and a random ROOT and SCALE (build 141). When a row turns to MEKANOS and the tempo is below
+  140, it is drawn again between 140 and 180 (a PARLIAMENT seat keeps the house tempo);
 - DELAY;
 - REVERB;
-- COMP.
+- COMP;
+- SPEAKERS (build 189): every output there is and the channel it plays (docs/SPEAKERS.md).
 
 The ROW page foot also shows the tempo.
 
@@ -182,7 +192,7 @@ PLAY (or SHIFT + PLAY) stops the SEQ, never the sound: the voice's release and e
 
 ## Sessions and snapshots
 
-- **Snapshots:** there are 32. Each holds the whole machine, every parameter of every engine of every row, shown or
+- **Snapshots:** there are 64. Each holds the whole machine, every parameter of every engine of every row, shown or
   not:
   - each row's ENGINE and its patch in all four engines (the HOLOS rack, the BDSM voice and its loop, the GLEETCH part
     with its RANDOM ranges, the NEURAL network with every neuron and voice), its mix, LFOs, MOD MATRIX, RHYTHM, PLAY,
@@ -605,6 +615,179 @@ and the STATES' ranges.
 - **Cost on the Mac:** a pass is worked out once per pass, not per step. Eight BYTEME rows (96 sounds) cost about
   0.7 % of a core, and a twelve-pad kit takes about 5 ms to make.
 
+## MEKANOS
+
+A MEKANOS row is a kit and a sequencer in one, after the idea of the Spherical Sound Society's ONO-SENDAI: up to six
+sounds on Mutable Instruments' Braids, each step playing one of them with its own model, decay, pitch decay, TIMBRE and
+COLOR. The ONO-SENDAI's RANDOM picks one of 128 fixed patterns. MEKANOS draws every pattern anew, and its sequencer decides as it
+plays, following what Autechre and Richard Devine have said about their own ways of working:
+
+- rules, not dice: every decision comes from a chaos seeded by the pattern, so a pattern plays the same each time the
+  transport starts, and snapshots and undo keep it;
+- a sequencer that walks a network of permitted jumps instead of a straight line (Autechre's 16 × 16 transition matrix,
+  as Emiliano Pennisi rebuilt it in his AE Machine);
+- rows that listen to each other ("if that snare plays that roll three times, then I'll do this");
+- one hit at a time, a ball bouncing off different surfaces;
+- rolls that speed up or slow down, each hit a step in pitch;
+- values that move together: a shorter hit is a brighter one;
+- the locks read when a hit starts, and a model per step.
+
+### The kit
+
+- **Up to six sounds** (build 198). Each has its own MODEL, NOTE, FINE, TIMBRE, COLOR, LEVEL and its own envelope:
+  ATTACK, DECAY, PITCH DECAY, PITCH TIME, BITS and RATE. SOUND on the VOICE section chooses which one the VOICE and
+  ENVELOPE knobs show and turn.
+- **Each step plays one sound of the kit**, and its locks belong to that sound. On RHYTHM's ring each lamp has its
+  sound's colour.
+- **Two voices.** A hit takes the quieter, so a long sound (a drone, a pad, a bowl) rings on under the hits after it.
+- **VOICES** (the ENGINE tab): OFF, each step plays its own sound; KIT, by CHANCE a step plays another sound of the kit;
+  ALL, by CHANCE another sound on any of the 47 models. The choice comes from the pattern's chaos, so it repeats as the
+  pattern does. Two ways of working follow: a kit on one row, the sounds moving between the steps, or a row per sound,
+  layer on layer, with VOICES OFF.
+- **BENT** (the ENGINE tab): a distortion on the row's sum, after Sinevibes' Malfunction (`src/bent_dsp.{hpp,cpp}`).
+  It is part of the engine, not a module, and written so other engines can use it later.
+  - A circuit-bent filter run at four times the rate, a gate and a level;
+  - MODE A or B, two ways the circuit bends;
+  - BEND (its frequency) and RESONANCE;
+  - CUTOFF: a filter after it (OFF, LP, HP, BP, NOTCH, PEAK), 1 to 4 stages;
+  - two LFOs, one on BEND and one on the filter, 15 shapes, synced to the tempo;
+  - MIX, dry to wet.
+  BENT chooses OFF or one of 24 presets: LOW WOBBLE, CORRODED, CURSED, PLAIN, WUB, TORTURE, FLIP, CRUNCH, KICK MUNCH,
+  TURNTABLE, PHASER, SERPENT, PUNCH, SANDPAPER, RISING, TAKEOFF, SHAKE, SMACK, STAIRS, STEP BENDER, RUPTURE, TORN,
+  ETCHING, WARP. Choosing one sets all its values. MODE, BEND, RESONANCE, CUTOFF and MIX then turn them.
+
+### The ENGINE tab
+
+On a MEKANOS row, ROW SETTINGS shows ENGINE between SOUND and RHYTHM: VOICES, CHANCE, BENT, MODE, BEND, RESONANCE,
+CUTOFF and MIX. CHANCE is dim with VOICES OFF, and BENT's knobs are dim with BENT OFF.
+
+### The voice
+
+- **The oscillator** is Braids' own code (MIT, `third_party/braids`), all 47 models from CSAW to DATA. Braids' tables
+  are made for 96 kHz, so it runs at 88.2 kHz (twice 44.1), tuned up 1.467 semitones to stay in pitch, and a 23-tap
+  half-band filter brings it down to 44.1 kHz. Its controls are set every twelve frames.
+- **The struck models** (PLUCK, BELL, DRUM, KICK, SNARE) are struck on each hit. The others sound through the
+  amplitude envelope.
+- **The amplitude envelope:** ATTACK (0 to 2 s on a curve, so the first half stays short; 0 to 60 ms before build 198) starts from wherever the envelope stands, so a hit on a hit never
+  clicks. DECAY (6 ms to 4 s) is exponential, down 80 dB at its end. The gain follows the envelope a sixteenth of the
+  way each frame, as the ONO-SENDAI's does.
+- **The pitch envelope:** PITCH DECAY (up to 30 semitones up or down) falls back to the note over PITCH TIME (2 ms to
+  1.2 s).
+- **BITS** (16 down to 4) and **RATE** (a hold, 44 kHz down to 4 kHz), then LEVEL. The two voices are summed, BENT
+  bends the sum when it is on, and a soft saturation ends the row.
+- **LFO A** moves TIMBRE and **LFO B** moves COLOR: SINE, TRIANGLE, RAMP, SQUARE, S+H or DRIFT, at a division of the
+  tempo. They are read when a hit starts.
+
+### The sequencer
+
+- **The steps.** Up to 32 (STEPS), turned by ROTATE. Each step has:
+  - a RANK: the HITS lowest ranks play, so DENSITY thins a pattern from the top and its bones stay;
+  - an accent;
+  - its EXITS: the steps CHAIN may jump to from there;
+  - a ROLL (its number of hits) and a NUDGE, a push later off the grid (NUDGE on RHYTHM sets how far, up to half a step);
+  - its SOUND, one of the kit;
+  - its locks: MODEL, NOTE (an interval from its sound's), DECAY, PITCH DECAY, TIMBRE and COLOR.
+- **The pointer.** At each step it moves on by one (back by one when REVERSED). By CHAIN's odds it jumps instead to
+  one of the step's EXITS, or anywhere if the step has none. A CROSS lane set to ADDRESS pushes it.
+- **DIRECTION** (the RHYTHM tab): anything but forward starts the pointer backwards.
+- **CLOCK** is a ratio of the tempo: 1/2X, 2/3X, 3/4X, 1X, 5/4X, 4/3X, 3/2X or 2X. Rows at different ratios, and odd
+  lengths such as 13 or 15 steps, slide against each other and meet again.
+- **YIELD.** A hit within YIELD (up to 60 ms) of another row's hit is left out.
+- **MUTATE.** At each turn of the loop it may move one hit, add or take one exit, or change one step's model. Now and
+  then the loop goes home again, so the changes come and go round a fixed pattern.
+- **CHAOS** sets the logistic map behind every decision: lower is closer to a cycle, higher is wilder.
+- **The RULE** counts the hits of a row (WHEN: another row, or SELF). At COUNT (2 to 16) it does one thing:
+  - SWAP: another model;
+  - MUTE: a loop of silence;
+  - RESTART: back to the first step;
+  - REVERSE: the pointer turns round;
+  - SHORT: a loop of short hits;
+  - OCTAVE: a loop an octave up;
+  - ROLL: the next hit rolls (with RATCHETS off it swaps the model instead).
+- **ROLLS.** A roll's hits come ROLL SPEED apart (16 to 48 a second). CURVE multiplies each gap by 0.75 to 1.33, so
+  the roll speeds up like a ball coming to rest, or slows down. Each hit is ROLL PITCH on from the last (up to an
+  octave, up or down over the roll), with TIMBRE opening as it goes. No roll plays with RATCHETS off.
+- **CROSS.** Two lanes. Each takes the contour of a row (FROM, itself included) into PITCH, TIMBRE, COLOR, DECAY,
+  MODEL, ADDRESS, LEVEL or CRUSH, by DEPTH, either way. PITCH, TIMBRE, COLOR, LEVEL and CRUSH move all the time;
+  DECAY and MODEL are read when a hit starts. The cables over the rows show who listens to whom.
+- **COMPLEXITY** plays up a bar now and then, as in every engine.
+
+### Controls
+
+The ROW page has seven sections. VOICE, ENVELOPE, LFO and CROSS are above. RHYTHM, ROLLS and LOGIC are below. RHYTHM
+shows the loop as a ring of lamps round the STEPS knob, each lamp in its model's colour (orange analog, blue digital,
+green physical, violet noise and particles), accents and rolls big, the pointer white. LOGIC lights a lamp for each
+hit the RULE has counted.
+
+| Control | Does |
+|---------|------|
+| SHIFT + LEFT / RIGHT | the section |
+| SHIFT + UP / DOWN | the other row of sections |
+| UP / DOWN | the control |
+| LEFT / RIGHT | turn it |
+| FUNC + LEFT / RIGHT | on MODEL, NOTE, TIMBRE, COLOR, DECAY or PITCH DECAY: the step playing takes its own value (the ONO-SENDAI's REC). The sound's knob is kept |
+| FUNC + ENTER | that control's locks cleared from every step |
+| ENTER | TRIGGER (the sound SOUND shows) |
+| X held | a new rhythm (at least half the hits move); the sound kept |
+| SHIFT + X held | a whole new row from any MEKANOS recipe |
+| FUNC + X held | a variation: the tone moved, the rhythm kept |
+| SHIFT + B held | the section drawn anew |
+
+STEPS, ROTATE and CLOCK are also the RHYTHM tab's LENGTH, SHIFT and CLOCK. The LFO macros on a MEKANOS row are
+TIMBRE, COLOR, NOTE, DECAY, PITCH DECAY, CRUSH, CROSS, CHAIN and MUTATE.
+
+### Recipes
+
+There are 64 recipes, eight per role, all MEKANOS's own (the first forty from build 197, kits since build 198):
+
+- KICK: CRANKCASE, FLYWHEEL, BALLAST, SUMP, GOVERNOR, PISTON, FORGE, RAM;
+- SNARE: SHEAR PIN, ESCAPEMENT, SPRAG, DETENT, COTTER, RATCHET, SPRING PIN, LATCH;
+- HATS: SPROCKET, PAWL, SWASH, BURR, KNURL, TIMING CHAIN, STROBE, FERRULE;
+- METAL: TAPPET, CAMSHAFT, BUSHING, GIMBAL, ARMATURE, CRANKPIN, PULLEY, BEARING;
+- NOISE: SPARK GAP, COMMUTATOR, ARC, BRUSHGEAR, SLAG, SHORT CIRCUIT, STATIC, FUSE;
+- PERC: CLEVIS, TOGGLE, LINKAGE, CLUTCH, ROCKER, TAPPING, ROTOR, DOWEL;
+- TEXTURE: DRIVETRAIN, BELLOWS, GEARTRAIN, CARDAN, MAINSPRING, FURNACE, DYNAMO, BOILER;
+- PULSE: SOLENOID, RELAY, STEPPER, SERVO, ACTUATOR, OSCILLATOR, TREADLE, ESCAPE WHEEL.
+
+A recipe steers a draw but holds no pattern. It sets:
+
+- **the kit:** four to six kinds of sound, the first the row's own. There are twenty kinds: KICK, SUB, SNARE, CRACK,
+  HAT, CLICK, METAL, ZAP, BLIP, PLUCK, BASS, DRONE, PAD, STAB, GRAIN, VOX, GLITCH, TOM, BOWL and SWEEP. Each kind
+  has its models, its range of note, TIMBRE, COLOR, DECAY and pitch envelope, its attack (long for DRONE and PAD), its
+  odds of crushing, and its place in the rhythm;
+- **the bones of the rhythm:**
+  - ANCHOR: a plain figure for the role, one hit flexed a step;
+  - EUCLID: a Euclidean spread, one hit moved;
+  - BOUNCE: clusters whose gaps shrink or grow;
+  - SCATTER: a sparse walk that seldom puts two hits side by side;
+- how often the loop keeps 16 steps;
+- the odds of rolls, chains, MUTATE, CROSS and the RULE;
+- the odds that BENT is on (one of its presets, BEND and MIX moved a little), and that VOICES is KIT or ALL.
+
+The sounds go to the steps by the order they play in. The strongest steps on the beat take the anchors (KICK, SUB,
+BASS), the next the accents (SNARE, CRACK, STAB, TOM), the rest the fills (HAT, CLICK, METAL, ZAP, BLIP, PLUCK, GRAIN,
+VOX, GLITCH), a fill kept a few steps running. One or two steps sure to play take a long sound (DRONE, PAD, BOWL,
+SWEEP) that rings under the rest. Each step then gets its own touch on its sound: decay, TIMBRE and COLOR drawn
+together from its energy (a shorter hit is a brighter one), now and then another note or another model of its kind.
+
+DENSITY plays more of a MEKANOS loop than one sound would: 30 % plays 44 % of the steps (20 % plus 80 % of DENSITY).
+
+CROSS and the RULE listen to the rows next to the row drawn. SHIFT + B held on VOICE or ENVELOPE draws every sound of
+the kit anew in its kind.
+
+### The code
+
+- **Files:**
+  - the controls, the recipes and the draws: `src/mekanos.{hpp,cpp}`;
+  - BENT: `src/bent_dsp.{hpp,cpp}` and its presets, `src/bent_presets.inc`;
+  - the voice and the sequencer: `src/mekanos_dsp.cpp`;
+  - Braids at 88.2 kHz and its half-band filter: `src/mekanos_osc.{hpp,cpp}`;
+  - Braids itself: `third_party/braids` (MIT, unchanged);
+  - tests: `tests/drumatic_tests.cpp`.
+- **What it holds:** a MEKANOS row is saved as `mekanos k` (and `snapmekanos s k` in a snapshot): recipe, seed, the
+  controls, each step's eleven values, then (from build 198) `kit` with the sounds, `sounds` with each step's sound,
+  and `bent` with its preset and every value. A row saved before build 198 loads as a kit of one sound.
+
 ## The audio
 
 The rows run in two passes (in BDSM every row is in the first) on two worker threads:
@@ -616,7 +799,7 @@ CLOCK scales each row's tempo from transport frame 0, so the divisions stay in p
 
 The audio chain follows GRANOLA's: filter, LFOs and matrix, compressor, shared delay and reverb buses, limiter.
 
-DRUMATIC has no OUTBOX 8 support.
+From build 189, DRUMATIC plays on an OUTBOX 8 and Bluetooth speakers through SPEAKERS and each row's OUT (docs/SPEAKERS.md). With LIFEBLOOD on, its mix plays on 1-2.
 
 Code:
 

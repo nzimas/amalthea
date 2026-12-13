@@ -4,6 +4,7 @@
 #include "ui.hpp"
 #include "lifeblood.hpp"
 #include "fx_rack.hpp"
+#include <utility>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -80,16 +81,16 @@ void drawLifebloodUI(Canvas&c,const Editor&e,const AudioStats&audio){
  if(e.page==Page::LifebloodSnapshots||e.page==Page::LifebloodSessions){
   bool snapshots=e.page==Page::LifebloodSnapshots;int count=snapshots?LifebloodSnapshots:LifebloodSessionSlots;
   text(24,187,976,snapshots?"SNAPSHOTS":"LIFEBLOOD SESSIONS",38,Accent);
-  int rowHeight=snapshots?110:58,cell=snapshots?100:49;
-  for(int i=0;i<count;i++){int x=24+(i%8)*122,y=252+(i/8)*rowHeight;
+  int rowHeight=snapshots?63:58,cell=snapshots?57:49,top=snapshots?246:252;
+  for(int i=0;i<count;i++){int x=24+(i%8)*122,y=top+(i/8)*rowHeight;
    bool selected=(snapshots?e.lbSnapshotSlot:e.lbSessionSlot)==i,active=snapshots?s.activeSnapshot==i:e.lbActiveSession==i;
    bool filled=snapshots?bool(s.stored[i]):e.lbSessionState[i]==1,damaged=!snapshots&&e.lbSessionState[i]==2;
    box(x,y,112,cell,active?0x73b5ff:selected?Accent:0x233040);box(x+3,y+3,106,cell-6,selected?0x123634:filled?0x18222e:0x0b1018);
-   text(x+12,y+7,90,std::to_string(i+1)+(damaged?" !":filled?" +":""),29,filled?Ivory:Dim);
-   if(active)box(x+91,y+7,10,10,0x73b5ff);
-   if(snapshots&&filled){const auto&k=s.snapshots[i];text(x+12,y+52,90,lifebloodCharacterName(k.character),20,Dim);}
+   text(x+12,y+(snapshots?2:7),90,std::to_string(i+1)+(damaged?" !":filled?" +":""),snapshots?26:29,filled?Ivory:Dim);
+   if(active)box(x+(snapshots?94:91),y+(snapshots?42:7),snapshots?8:10,snapshots?8:10,0x73b5ff);
+   if(snapshots&&filled){const auto&k=std::as_const(s.snapshots)[size_t(i)];text(x+12,y+34,90,lifebloodCharacterName(k.character),16,Dim);}
   }
-  text(24,snapshots?700:722,976,snapshots?"TAP: LOAD   HOLD: STORE   ENTER: SETTINGS":"TAP: LOAD   HOLD: SAVE   ENTER: SETTINGS",24,Dim);
+  if(!snapshots)text(24,722,976,"TAP: LOAD   HOLD: SAVE   ENTER: SETTINGS",24,Dim);
   return;
  }
  if(e.page==Page::LifebloodSettings){

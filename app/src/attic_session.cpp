@@ -14,9 +14,12 @@ namespace amalthea {
 namespace {
 constexpr const char *Magic = "AMALTHEA ATTIC 1";
 
+void writeStick(std::ostream &, const AtticPatch &);
 // The machine (a session's, a snapshot's).
 void writeBody(std::ostream &o, const AtticState &s) {
   o << "state " << s.recipe << ' ' << s.seed << ' ' << s.morph << ' ' << s.level << ' ' << int(s.playing) << '\n';
+  if (s.randomMorph != 0) o << "morphrandom " << s.randomMorph << '\n';   // MORPH's RANDOMIZATION (build 191; older builds pass it over)
+  if (s.pitchGlide) o << "morphglide 1\n";   // MORPH's PITCH GLIDE (build 192; not there: off)
   o << "gain " << s.patch.inputGain << ' ' << s.patch.outputGain << '\n';
   o << "level " << s.patch.level << '\n';   // (the draw's level check)
   o << "routing " << s.routing << ' ' << s.routeChannels << '\n';
@@ -55,6 +58,26 @@ void writeBody(std::ostream &o, const AtticState &s) {
     if (param < 0) continue;
     o << "wire " << int(w.source) << ' ' << int(w.toMod) << ' ' << int(w.target) << ' ' << d->params[param].id << ' ' << unit << ' ' << w.scale << '\n';
   }
+  writeStick(o, s.patch);
+}
+
+// A slot by its parameter's id and unit, as a wire names it.
+bool slotName(const AtticKindDef &d, int slot, int &param, int &unit) {
+  for (int i = 0; i < d.count; ++i)
+    for (int u = 0; u < ((d.params[i].flags & ApfUnit) ? d.units : 1); ++u)
+      if (atticSlot(d, i, u) == slot) { param = i; unit = u; return true; }
+  return false;
+}
+// What the right stick moves (after build 196; older builds pass the lines over): where it is turned to, a line a value.
+void writeStick(std::ostream &o, const AtticPatch &p) {
+  if (p.stick.empty()) return;
+  o << "stick " << p.stickTurn << '\n';
+  for (const auto &t : p.stick) {
+    if (t.target < 0 || size_t(t.target) >= p.chain.size()) continue;
+    const auto &d = atticKind(p.chain[size_t(t.target)].kind);
+    int param = 0, unit = 0;
+    if (slotName(d, t.slot, param, unit)) o << "hold " << int(t.target) << ' ' << d.params[param].id << ' ' << unit << ' ' << t.base << ' ' << t.depth << ' ' << t.last << '\n';
+  }
 }
 
 bool parseBody(std::istream &in, AtticState &s, const std::string &endWord, std::array<std::shared_ptr<const AtticState>, AtticSnapshots> *snaps) {
@@ -82,6 +105,12 @@ bool parseBody(std::istream &in, AtticState &s, const std::string &endWord, std:
       s.morph = std::isfinite(s.morph) ? std::clamp(s.morph, 0.f, AtticMorphMax) : 1.f;
       s.level = std::isfinite(s.level) ? std::clamp(s.level, 0.f, 1.f) : 0.8f;
       s.playing = playing != 0;
+    } else if (word == "morphrandom") {
+      float v = 0;
+      if (l >> v) s.randomMorph = std::isfinite(v) ? std::clamp(v, 0.f, AtticMorphMax) : 0.f;
+    } else if (word == "morphglide") {
+      int v = 0;
+      if (l >> v) s.pitchGlide = v != 0;
     } else if (word == "gain") {
       l >> s.patch.inputGain >> s.patch.outputGain;
     } else if (word == "mix") {
@@ -103,6 +132,8 @@ bool parseBody(std::istream &in, AtticState &s, const std::string &endWord, std:
     } else if (word == "routing") {
       int r = 0, c = 2;
       if (l >> r >> c) { s.routing = std::clamp(r, 0, AtticRoutings - 1); s.routeChannels = std::clamp(c, 1, 8); }
+    } else if (word == "speakers") {
+      std::string rest;std::getline(l, rest);speakerSettingsParse(rest, s.speakers);
     } else if (word == "reverb") {
       AtticReverb v;
       for (int f = 0; f < AtticReverbFields; ++f) { int x = 0; if (!(l >> x)) break; atticReverbField(v, f) = std::clamp(x, 0, 100); }
@@ -160,6 +191,24 @@ bool parseBody(std::istream &in, AtticState &s, const std::string &endWord, std:
       const auto &d = atticModKindDef(m.kind);
       const int i = atticParamIndex(d, id);
       if (i >= 0) m.v[size_t(atticSlot(d, i))] = std::isfinite(v) ? std::clamp(v, d.params[i].min, d.params[i].max) : d.params[i].def;
+    } else if (word == "stick") {
+      float v = 0;
+      if (l >> v) s.patch.stickTurn = std::isfinite(v) ? std::clamp(v, -1.f, 1.f) : 0.f;
+    } else if (word == "hold") {   // (after the wires: a value one of them goes into is the modulator's)
+      int target = -1, unit = 0;
+      std::string id;
+      AtticStickTarget t;
+      l >> target >> id >> unit >> t.base >> t.depth >> t.last;
+      if (!l || int(s.patch.stick.size()) >= AtticStickMost || target < 0 || size_t(target) >= s.patch.chain.size()) continue;
+      const auto &d = atticKind(s.patch.chain[size_t(target)].kind);
+      const int i = atticParamIndex(d, id);
+      if (i < 0 || (d.params[i].flags & (ApfBool | ApfInt)) || ((d.params[i].flags & ApfUnit) && (unit < 0 || unit >= d.units))) continue;
+      if (!std::isfinite(t.base) || !std::isfinite(t.depth) || !std::isfinite(t.last)) continue;
+      t.target = int8_t(target); t.slot = int16_t(atticSlot(d, i, unit));
+      t.depth = std::clamp(t.depth, -1.f, 1.f);
+      bool taken = atticStickHolds(s.patch, target, t.slot);
+      for (const auto &w : s.patch.wires) taken |= !w.toMod && w.target == target && w.slot == t.slot;
+      if (!taken) s.patch.stick.push_back(t);
     } else if (word == "wire") {
       int source = -1, toMod = 0, target = -1, unit = 0;
       std::string id;
@@ -195,6 +244,7 @@ bool saveAttic(const AtticState &s, const std::string &root, int slot, std::stri
     if (!o) { error = "CANNOT WRITE SESSION"; return false; }
     o.precision(9);   // (every float comes back exactly)
     o << Magic << '\n';
+    o << speakerSettingsLine(s.speakers) << '\n';   // SPEAKERS (build 189; older builds pass the line over)
     writeBody(o, s);
     for (int k = 0; k < AtticSnapshots; ++k) {
       if (!s.snap[size_t(k)]) continue;

@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 #include <array>
+#include <cstddef>
 #include <cstdint>
+#include <vector>
 #include "../third_party/nornios_ports/PortsMetadata.hpp"
 #include "native_fx.hpp"
 namespace amalthea {
@@ -55,4 +57,8 @@ struct InsertSettings {
 };
 // Legacy base payload; v10 appends Space profiles after the v9 data.
 constexpr int InsertSettingsBytes=9+7+6+2+8*37;
+// An effect's settings in a session file (LIFEBLOOD's nodes, the FX RACK's snapshots): a count, then each member's length
+// and bytes in a fixed order that only grows, so later builds still read them. (lifeblood.cpp)
+void putInsertSettings(std::vector<uint8_t>&, const InsertSettings &);
+bool getInsertSettings(const std::vector<uint8_t>&, size_t &at, InsertSettings &);
 }

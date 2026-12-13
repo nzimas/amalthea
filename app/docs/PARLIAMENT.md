@@ -100,12 +100,15 @@ and REVERB sends feed them. The mix ends in a limiter at -1 dBFS.
 - **FUNC + bottom-middle: MIXER.** A fader per seat in its appliance's colour. LEFT / RIGHT (or F1 / F2) choose the
   seat, UP / DOWN move its fader (SHIFT: 10% steps). No MUTE, no SOLO, no EDIT (owner, build 165); sessions saved
   with a seat muted or soloed load with every seat heard.
+  At the foot of each strip is its OUT (build 189), the channels the seat plays on, in the channel's colour. ENTER takes
+  the next OUT and SHIFT + ENTER the one before (docs/SPEAKERS.md). Seat levels are restored on load again: from
+  build 165 to 188 a misplaced comment had lost them.
 - **Snapshots on the bar** (build 165): a tap while seats play cues the snapshot (its tile blinks); it is recalled
   0.12 s before the next bar line (`parliamentTick`, from the main loop). Seats it starts wait in the audio for the bar
   line, as any seat started. Seats it stops (`leaving`) stay playing in their engines until that bar line
   (`leaveBar`); `ParliamentAudio` holds them from the bar's sample, and their notes ring (ARSONIST lets go, never cuts).
   Stopped meanwhile, the cue is dropped.
-- **Bottom-middle: SNAPSHOTS** (32). Hold stores, tap recalls. A snapshot holds the whole machine:
+- **Bottom-middle: SNAPSHOTS** (64). Hold stores, tap recalls. A snapshot holds the whole machine:
   - the seats, the tempo, the key, the master effects and LIFEBLOOD's network;
   - each appliance's own snapshot of the same number: the TRACKER's pattern, GRANOLA's and DRUMATIC's snapshots, and
     a copy of ARSONIST.
@@ -113,7 +116,8 @@ and REVERB sends feed them. The mix ends in a limiter at -1 dBFS.
     starts joins on the next bar, from its first step).
 - **SHIFT + bottom-middle: SESSIONS** (64). Tap loads, hold saves.
   - The + above the slots gives a blank session.
-  - ENTER opens SESSION SETTINGS: TEMPO (TEMPO, ROOT, SCALE), DELAY, REVERB and COMP. F1 / F2 change the tab.
+  - ENTER opens SESSION SETTINGS: TEMPO (TEMPO, ROOT, SCALE), DELAY, REVERB, COMP and SPEAKERS (build 189,
+    docs/SPEAKERS.md). F1 / F2 change the tab.
 - **Exit** with FUNC then SHIFT, as everywhere: EXIT PARLIAMENT? then SAVE BEFORE EXIT?. Entered again, it starts
   blank.
 

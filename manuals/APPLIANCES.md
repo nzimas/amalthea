@@ -1,8 +1,9 @@
 # Appliances
 
 Amalthea turns the Brick into a set of appliances. Each one is a separate instrument or tool with its own screens,
-sessions and snapshots, and each is opened from the home screen. They share one platform underneath: the synthesis
-engines, the effects, LIFEBLOOD, the RECORDER, undo and redo, Bluetooth and Wi-Fi. Every appliance starts blank and
+sessions and snapshots (64 a session in every music appliance), and each is opened from the home screen. They share
+one platform underneath: the synthesis engines, the effects, LIFEBLOOD, the RECORDER, undo and redo, the SPEAKERS
+tab, Bluetooth and Wi-Fi. Every appliance starts blank and
 stopped, and nothing is kept unless you save a session.
 
 The installer asks which appliances to put on the home screen. Leaving one out only hides it: installing again
@@ -19,12 +20,14 @@ master chain. Everything can be written by hand or drawn at random with X, alway
 
 **[GRANOLA](granola.html).** Six tracks of granular sound. A track plays a cloud of grains from a sample on the card,
 through a body of strings tuned to the session's key. A track can take its sound from a synthesiser instead: SYNTH,
-LILLIPUT (a no-input mixer), WEASEL (a West Coast voice), HOLOS (a synthesiser drawn as a rack of modules) or
-ATOMSMASH (a glitch sequencer).
+LILLIPUT (a no-input mixer), WEASEL (a West Coast voice), HOLOS (a synthesiser drawn as a rack of modules),
+ATOMSMASH (a glitch sequencer), CHOWN (granular FM in two channels), TESTY (two signals joined by arithmetic, bent
+and filtered) or CIRCUITS (two preamplifier circuits fed back into each other, played by touch). On the Brick Pro the
+right stick moves a track's values by hand.
 
 **[DRUMATIC](drumatic.html).** An industrial drum machine of up to eight rows. Each row is a whole drum voice with its
-own sequencer, played by one of five engines: HOLOS, BDSM, GLEETCH, NEURAL or BYTEME. The rows can follow and
-modulate each other.
+own sequencer, played by one of six engines: HOLOS, BDSM, GLEETCH, NEURAL, BYTEME or MEKANOS (a kit of up to six
+sounds struck by a sequencer of rules). The rows can follow and modulate each other.
 
 **[ARSONIST](arsonist.html).** A generative band of eight members: guitars and bass on a modelled neck through pedals,
 amp and cabinet, sampled and FM drums, an orchestra, synthesisers. A style (black metal, doom, sludge, industrial,
@@ -33,7 +36,10 @@ sample packs that are downloaded separately.
 
 **[ATTIC](attic.html).** A chain of up to six modules that make and transform sound, moved by modulators wired to
 their values. It works like INA GRM's GRM Tools Atelier, except that you don't draw the wires: recipes and the X
-gestures build the patches, and you edit what they made. It can spread its sound over up to eight channels.
+gestures build the patches, and you edit what they made. Its modules include MELT and MINCE (spectral), VIBRA (eleven
+resonators) and 914 (a fixed filter bank). MORPH glides from one snapshot or draw to the next, module by module. It
+spreads its sound over up to eight channels. On the Brick Pro the right stick moves the patch by hand, and the side
+button works PERFORMANCE: change anything, then go back to where you started.
 
 ## The host
 

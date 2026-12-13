@@ -1,6 +1,6 @@
 #pragma once
 // ATTIC's effect units on their channels (docs/ATTIC.md): the rule DIST and CRUSH follow, shared by FILTER, SHIFT,
-// RINGS and WARPS (attic_units.cpp).
+// RINGS, WARPS and VIBRA (attic_units.cpp).
 //   unit k of A sounding plays every channel c with (k mod C) == (c mod A) (gen.md §4), each with its own state: one
 //   unit in stereo works on both channels; two are a channel each; more than the channels stack on a channel.
 //   SPREAD sends what a unit makes to the other channels (spread^2, its power kept); GAIN is the unit's, faded in

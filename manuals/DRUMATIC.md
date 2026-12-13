@@ -2,7 +2,7 @@
 
 DRUMATIC is an industrial drum machine of up to eight rows. Each row is a whole drum voice with its own sequencer, and the rows can follow and modulate each other. The rows sit side by side along the top of the screen as plates, and the selected row's panel fills the rest.
 
-Each row plays one of five drum machines, its ENGINE: HOLOS, BDSM, GLEETCH, NEURAL or BYTEME. Any mix is allowed, for instance four NEURAL rows beside two HOLOS and two GLEETCH rows. The rows, their mix, the LFOs, the transport, snapshots, sessions and LIFEBLOOD work the same way whatever the engine.
+Each row plays one of six drum machines, its ENGINE: HOLOS, BDSM, GLEETCH, NEURAL, BYTEME or MEKANOS. Any mix is allowed, for instance four NEURAL rows beside two HOLOS and two GLEETCH rows. The rows, their mix, the LFOs, the transport, snapshots, sessions and LIFEBLOOD work the same way whatever the engine.
 
 <img src="assets/screens/drumatic.png" width="1024" height="768" alt="DRUMATIC: eight drum rows as plates above one row's rack of modules and patch cables" loading="lazy">
 
@@ -10,7 +10,7 @@ Each row plays one of five drum machines, its ENGINE: HOLOS, BDSM, GLEETCH, NEUR
 
 DRUMATIC is the first icon of the second home page: press down from the bottom row of the first page, then **Enter**.
 
-It always opens blank and stopped, with one row. A blank session starts at a random tempo between 10 and 300 BPM, in a random root and scale. Nothing of a previous visit is kept, and nothing is saved unless you save it.
+It always opens blank and stopped, with one row. A blank session starts at a random tempo between 120 and 300 BPM, in a random root and scale. A row turned to MEKANOS lifts a tempo below 140 to a new one between 140 and 180. Nothing of a previous visit is kept, and nothing is saved unless you save it.
 
 To leave, hold **FUNC** first, then also hold **Shift**. The reverse order is undo, described at the end. A prompt asks CANCEL / OK; OK then asks SAVE BEFORE EXIT?, NO / YES. YES saves into the loaded session slot (or the selected one) and returns home; NO discards the workspace.
 
@@ -43,6 +43,8 @@ The recipes cover eight roles: KICK, SNARE, HATS, METAL, NOISE, PERC, TEXTURE an
 
 **ENGINE** is the first row of ROW SETTINGS, SOUND tab; left / right change it. Each row keeps a patch of each engine, so switching back and forth loses nothing. Switching to an engine the row has never played draws it a patch. Sessions saved before build 137, when one ENGINE served the whole session, keep that engine on every row.
 
+A MEKANOS row has a fourth tab in ROW SETTINGS, ENGINE, between SOUND and RHYTHM.
+
 <img src="assets/screens/drumatic-row-engine.png" width="1024" height="768" alt="ROW SETTINGS, SOUND: ENGINE set to BYTEME, then RECIPE, TUNE, FILTER, CUTOFF and RESONANCE" loading="lazy">
 
 ## Controls
@@ -66,7 +68,7 @@ The recipes cover eight roles: KICK, SNARE, HATS, METAL, NOISE, PERC, TEXTURE an
 
 The three X gestures work on the row page and in ROW SETTINGS.
 
-Shift + hold B keeps what makes the module itself. A HOLOS module keeps its kind (a SEQ keeps its tempo, a LINK the row it listens to). A BDSM, GLEETCH, NEURAL or BYTEME section draws within ranges that always sound, and a rhythm section always gives another rhythm.
+Shift + hold B keeps what makes the module itself. A HOLOS module keeps its kind (a SEQ keeps its tempo, a LINK the row it listens to). A BDSM, GLEETCH, NEURAL, BYTEME or MEKANOS section draws within ranges that always sound, and a rhythm section always gives another rhythm.
 
 ## HOLOS
 
@@ -157,18 +159,69 @@ There are 16 recipes, two per role (BIT KICK, FM THUMP, FRACTAL SNAP, CHAIN BASS
 
 <img src="assets/screens/drumatic-byteme.png" width="1024" height="768" alt="A BYTEME row: the CODE with twelve pads as waveforms, SOUND, BITS, STATES and STEPS" loading="lazy">
 
+## MEKANOS
+
+Each row is a kit and a sequencer in one, after the idea of the Spherical Sound Society's ONO-SENDAI. Up to six sounds play on the macro oscillator of Mutable Instruments' Braids (47 models, from CSAW to DATA), and each step plays one of them. The sequencer works by rules rather than dice, in the manner Autechre and Richard Devine have described: every decision comes from a chaos seeded by the pattern, so a pattern plays the same each time the transport starts, and snapshots and undo keep it.
+
+### The kit
+
+- **Sounds.** Each sound has its own MODEL, NOTE, FINE, TIMBRE, COLOR and LEVEL, and its own envelope: ATTACK (up to 2 s), DECAY, PITCH DECAY, PITCH TIME, BITS and RATE. **SOUND** on the VOICE section chooses which one the VOICE and ENVELOPE knobs turn.
+- **Steps.** Each step plays one sound of the kit, with its own locks of MODEL, NOTE, DECAY, PITCH DECAY, TIMBRE and COLOR. A step's decay, TIMBRE and COLOR are drawn together, so a shorter hit is a brighter one.
+- **Two voices.** A hit takes the quieter of the two, so a long sound (a drone, a pad, a bowl) rings on under the hits after it.
+- **LFO A and LFO B** move TIMBRE and COLOR at a division of the tempo. They are read when a hit starts.
+
+### The sequencer
+
+- **The pointer** moves on by one step at a time. By CHAIN's odds it jumps instead to one of the step's permitted EXITS, so the loop is walked as a network rather than a line.
+- **HITS and RANK.** Each step has a rank, and the lowest ranks play. This means DENSITY thins a pattern from the top and keeps its strongest hits.
+- **CLOCK** is a ratio of the tempo: 1/2X, 2/3X, 3/4X, 1X, 5/4X, 4/3X, 3/2X or 2X. Rows at different ratios, and odd lengths such as 13 steps, slide against each other and meet again.
+- **MUTATE** may move a hit, add or take an exit, or change a step's model at each turn of the loop. Now and then the loop goes home again, so the changes come and go round a fixed pattern.
+- **The RULE** counts another row's hits (or its own), and at COUNT (2 to 16) does one thing: SWAP the model, MUTE a loop, RESTART, REVERSE the pointer, play a loop of SHORT hits, an OCTAVE up, or ROLL the next hit.
+- **ROLLS** come 16 to 48 hits a second. CURVE makes them speed up like a ball coming to rest, or slow down, and each hit steps in pitch by ROLL PITCH. No roll plays with RATCHETS off.
+- **CROSS.** Two lanes each take the contour of a row into PITCH, TIMBRE, COLOR, DECAY, MODEL, ADDRESS (the pointer), LEVEL or CRUSH, either way. The cables over the rows show who listens to whom.
+- **YIELD** leaves out a hit that lands within YIELD (up to 60 ms) of another row's hit, so hits seldom land together.
+
+The row page shows the panel in seven sections: VOICE, ENVELOPE, LFO and CROSS above, RHYTHM, ROLLS and LOGIC below. RHYTHM draws the loop as a ring of lamps round the STEPS knob, each lamp in its sound's colour, accents and rolls big and the pointer white. LOGIC lights a lamp for each hit the RULE has counted.
+
+| To | Do this |
+| --- | --- |
+| Choose a section | Shift + left / right |
+| The other row of sections | Shift + up / down |
+| Choose a control, turn it | Up / down, left / right |
+| Write a value into the step playing (MODEL, NOTE, TIMBRE, COLOR, DECAY, PITCH DECAY) | FUNC + left / right |
+| Clear that control's locks from every step | FUNC + Enter |
+| Strike the sound SOUND shows | Enter |
+
+Hold X draws a new rhythm and keeps the sounds. FUNC + hold X moves the tone and keeps the rhythm. Shift + hold B draws the section shown; on VOICE or ENVELOPE it draws every sound of the kit anew in its kind.
+
+### The ENGINE tab
+
+On a MEKANOS row, ROW SETTINGS has an ENGINE tab between SOUND and RHYTHM. It holds what belongs to the engine rather than to the row.
+
+- **VOICES:** OFF, each step plays its own sound; KIT, by CHANCE a step plays another sound of the kit; ALL, by CHANCE another sound on any of the 47 models. The choice comes from the pattern's chaos, so it repeats as the pattern does. CHANCE is dim with VOICES OFF.
+- **BENT:** a distortion on the row, after Sinevibes' Malfunction. A circuit-bent filter (MODE A or B, BEND and RESONANCE) is followed by a second filter (CUTOFF: LP, HP, BP, NOTCH or PEAK) and moved by two LFOs synced to the tempo. BENT is OFF or one of 24 presets (LOW WOBBLE, CORRODED, WUB, KICK MUNCH, STEP BENDER, RUPTURE and others). Choosing a preset sets all its values; MODE, BEND, RESONANCE, CUTOFF and MIX then turn them. Its knobs are dim with BENT OFF.
+
+This gives two ways of working: one row as a whole kit, its sounds moving between the steps, or a row per sound, layered, with VOICES OFF.
+
+### Recipes
+
+There are 64 recipes, eight per role (CRANKCASE, ESCAPEMENT, SPROCKET, CAMSHAFT, SPARK GAP, LINKAGE, FURNACE, SOLENOID and others). A recipe steers a draw but holds no pattern. It sets a kit of four to six kinds of sound out of twenty (KICK and SUB to DRONE, PAD, VOX and SWEEP), the bones of the rhythm (ANCHOR, EUCLID, BOUNCE or SCATTER), and the odds of rolls, chains, MUTATE, CROSS, the RULE, BENT and VOICES.
+
+The sounds go to the steps by the order the steps play in. The strongest steps on the beat take the anchors (KICK, SUB, BASS), the next the accents, the rest the fills, and one or two steps sure to play take a long sound that rings under the rest.
+
 ## ROW SETTINGS (B)
 
-**B** opens ROW SETTINGS for the selected row; B again returns. There are three tabs. **Shift + F1 / F2** move between them, while F1 / F2 alone still choose the row. Up / down choose a row of the tab, left / right change it.
+**B** opens ROW SETTINGS for the selected row; B again returns. There are three tabs, and four on a MEKANOS row. **Shift + F1 / F2** move between them, while F1 / F2 alone still choose the row. Up / down choose a row of the tab, left / right change it.
 
 - **SOUND:** ENGINE, RECIPE, TUNE (−24 to +24 semitones), FILTER, CUTOFF, RESONANCE. Left / right on RECIPE give a row of the next or previous recipe; Enter draws the same recipe again.
+- **ENGINE:** only on a MEKANOS row; see [The ENGINE tab](#the-engine-tab).
 - **RHYTHM:** the TRACKER's timing. CLOCK (1/8 to 4X the session tempo), DIRECTION (the TRACKER's 19 ways through a pattern; FORWARD to begin with), LENGTH (3 to 32 steps), SHIFT (rotates the pattern) and SWING (SESSION, or the row's own). LENGTH and SHIFT apply to a PATTERN; a FOLLOW row shows the row it answers instead. Then the three FEEL rows, below.
-- **MIX:** LEVEL, PAN, WIDTH, and the DELAY and REVERB sends. Each row's REVERB send starts at 0, and a new draw keeps what you set.
+- **MIX:** LEVEL, PAN, WIDTH, the DELAY and REVERB sends, and OUT. Each row's REVERB send starts at 0, and a new draw keeps what you set. OUT is described under [Speakers](#speakers).
 
 Some engines rename the RHYTHM rows for their own sequencer:
 
 - In BDSM, CLOCK, LENGTH and SHIFT become TEMPO, STEPS and SKIPS.
-- In GLEETCH and BYTEME, LENGTH and SHIFT become STEPS and ROTATE.
+- In GLEETCH, BYTEME and MEKANOS, LENGTH and SHIFT become STEPS and ROTATE. A MEKANOS row's CLOCK is a ratio, 1/2X to 2X.
 - A NEURAL row has CLOCK, RESET (NEVER, or every 1, 2, 4 or 8 bars), THRESHOLDS (every threshold except neuron 1's moved one up or one down, for a sparser or denser pattern), SHIFT (the pattern moved along) and SWING.
 
 <img src="assets/screens/drumatic-rhythm.png" width="1024" height="768" alt="ROW SETTINGS, RHYTHM: CLOCK, DIRECTION, LENGTH, SHIFT, SWING" loading="lazy">
@@ -177,9 +230,9 @@ Some engines rename the RHYTHM rows for their own sequencer:
 
 The RHYTHM tab ends with three rows, in every engine. Every new rhythm (hold X, a new row, a variation, Shift + hold B on a rhythm section) is drawn within them, and changing them changes the rhythm that is playing.
 
-- **DENSITY:** the share of the steps that play, 30 % to begin with (5 of 16). In BDSM it sets the SKIPS, in GLEETCH the PULSES, in NEURAL the thresholds and likelihoods.
+- **DENSITY:** the share of the steps that play, 30 % to begin with (5 of 16). In BDSM it sets the SKIPS, in GLEETCH the PULSES, in NEURAL the thresholds and likelihoods, in MEKANOS the HITS. A MEKANOS loop plays more than one sound would: 30 % plays 44 % of its steps, because a kit shares the steps out.
 - **COMPLEXITY** (20 % to begin with): how often a bar departs from the pattern. It stops and starts again, skips ahead, loops its last steps, rushes or drags, drops a step, or the fourth bar gets a fill. At 0 % the rhythm plays strictly. More COMPLEXITY never makes it much busier.
-- **RATCHETS:** OFF to begin with. Enter switches them on, and left / right set their share. OFF means no hit ever repeats, fills included, whatever the engine's own knobs say. BDSM gains repeats of its own when they are on.
+- **RATCHETS:** OFF to begin with. Enter switches them on, and left / right set their share. OFF means no hit ever repeats, fills included, whatever the engine's own knobs say. BDSM gains repeats of its own when they are on. In MEKANOS they are the odds that a step's roll plays.
 
 Sessions saved before build 140 keep playing as they did.
 
@@ -225,9 +278,9 @@ The row plates show what is happening: the number of the row whose steps a row i
 
 ## Snapshots (Bank)
 
-**Bank** opens SNAPSHOTS, 32 slots. The cross chooses a slot; tap Bank to recall it, hold Bank to store into it.
+**Bank** opens SNAPSHOTS, 64 slots in eight rows of eight. The cross chooses a slot; tap Bank to recall it, hold Bank to store into it. Sessions saved with 32 snapshots open with them in the first 32 slots.
 
-A snapshot holds the whole machine: every row (its ENGINE, its patches of all five engines, its loop, its LFOs and matrix) with whether it plays, its mute and solo; the rows shown; the clock; the key; the effects; and LIFEBLOOD's network and whether it is bypassed. Whatever a HOLOS rack's SEQ has made up while playing is given back on recall. Recalling a snapshot starts and stops the rows as they were, and rows still playing keep their place on the clock.
+A snapshot holds the whole machine: every row (its ENGINE, its patches of all six engines, its loop, its LFOs and matrix, its OUT) with whether it plays, its mute and solo; the rows shown; the clock; the key; the effects; and LIFEBLOOD's network and whether it is bypassed. Whatever a HOLOS rack's SEQ has made up while playing is given back on recall. Recalling a snapshot starts and stops the rows as they were, and rows still playing keep their place on the clock.
 
 ## Sessions (Shift + Bank)
 
@@ -243,6 +296,21 @@ Up from the top row of slots reaches the **+**. Enter on it gives a new, blank s
 - **DELAY:** TIME, FEEDBACK, TONE and LEVEL. TONE colours the echoes, DARK to the left of FLAT and BRIGHT to the right, and works inside the feedback loop, so each repeat is coloured a little more.
 - **REVERB:** DECAY, PREDELAY, WIDTH, LOW, HIGH and LEVEL.
 - **COMP:** THRESHOLD, RATIO, ATTACK and RELEASE, on the mix before the DELAY and REVERB returns.
+- **SPEAKERS:** every output there is and the channel it plays; see [Speakers](#speakers).
+
+## Speakers
+
+DRUMATIC can play on more than two channels: on the Brick's jack, an Elektron OUTBOX 8 and Bluetooth speakers at once. Two settings decide where a row is heard.
+
+**SPEAKERS**, a tab of SESSION SETTINGS, lists every output there is: BRICK L and R, always; the OUTBOX 8's eight outputs while one streams; and a left and right for each Bluetooth speaker playing, by its name. Up / down choose an output, left / right set its channel, OFF or 1 to 16. Several outputs can play the same channel. An output nobody has set takes a default: the BRICK plays 1 and 2, and the others take the next free channels from 3.
+
+**ALIGN**, at the bottom of the tab, deals with Bluetooth playing about 0.2 s late. On (50 to 500 ms, 200 to begin with), the wired outputs wait that long, so everything plays together. Off, they play at once, and the BRICK goes quiet when a Bluetooth speaker plays one of its channels, so the same sound is not heard twice.
+
+**OUT**, on the MIX tab of ROW SETTINGS, is where the row plays: a pair (1-2, 3-4 and so on to 15-16) or a single channel (1 to 16). On a single channel the row plays left and right summed. Left / right offer only the OUTs some output plays, and 1-2 always. A row whose channels no output plays falls back to 1-2, and its row shows PLAYS ON 1-2.
+
+Each row is taken after its whole chain. The compressor acts on the mix and its gain is applied to every row on its way out, so each channel is compressed as its part of the mix is. There is still one DELAY and one REVERB for the whole machine. Their return is shared out among the rows by how much each sends, and a row's tail stays on its channels after it stops sending. LIFEBLOOD's mix plays on 1-2.
+
+The SPEAKERS settings are saved with the session. Snapshots and undo hold each row's OUT.
 
 ## LIFEBLOOD inside DRUMATIC
 
@@ -260,11 +328,12 @@ A take starts when a row starts playing and keeps the tail after the last one st
 
 DRUMATIC remembers its last twenty changes. Hold **Shift**, then also hold **FUNC**: F1 and F2 light green. **F1** undoes the last change and **F2** redoes it; keep both held to step further.
 
-- Every random draw is a step, as is a value changed, a row added, a snapshot stored or recalled, or a LIFEBLOOD network grown. A direction held on one value counts as one step.
+- Every random draw is a step, as is a value changed, a row added, a snapshot recalled, or a LIFEBLOOD network grown.
+- Storing a snapshot is a save, not a step, so undo never takes a stored snapshot away. A direction held on one value counts as one step.
 - A popup names what came back, with UNDO or REDO large beneath it, or NOTHING TO UNDO.
 - Play is never a step, and undo leaves what is playing as it is. The exception is a recalled snapshot: undoing it brings back everything, what was playing included.
 - Entering DRUMATIC, loading a session or starting a blank one begins a new history. Saving and loading are not steps.
 
 ## DRUMATIC in PARLIAMENT
 
-A DRUMATIC row can also sit in a seat of [PARLIAMENT](parliament.html), which hosts several appliances at once and plays them at one tempo and in one key.
+A DRUMATIC row can also sit in a seat of [PARLIAMENT](parliament.html), which hosts several appliances at once and plays them at one tempo and in one key. Its drummer seats can draw MEKANOS too, and a seat keeps the house tempo rather than lifting it.

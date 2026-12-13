@@ -21,8 +21,9 @@ public:
   // UI thread: the seats, the tempo and the master effects.
   void submit(const ParliamentState &);
   void report(ParliamentState &);
-  // Audio thread: the whole mix, limited.
-  void render(float *out, int frames);
+  // Audio thread: the whole mix, limited. chans (SPEAKERS, else null): when a seat plays off 1-2, every channel as the
+  // seats' OUTs place them (speakers.hpp), and true. (LIFEBLOOD on: its mix plays on 1-2.)
+  bool render(float *out, int frames, float *chans = nullptr);
   void setLifeblood(FxAudio *);
   void setRecorder(StudioRecorder *);
   // Audio thread (LIFEBLOOD): the eight seats' lanes, each at its level (silent while empty, muted or waiting for its bar).

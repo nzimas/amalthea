@@ -28,7 +28,7 @@ int main() {
   e.action(Action::Right);require(e.project.tracks[0].instrument==1,"instrument edits");e.action(Action::Left);
   {std::string name,value;e.focusedSetting(name,value);require(name=="INSTRUMENT","the first row is INSTRUMENT");}
   e.action(Action::Down);e.action(Action::Left);require(e.project.tracks[0].length==15,"length edits");
-  {int n=0;for(int i=0;i<TrackFields;i++){e.trackField=i;std::string name,value;e.focusedSetting(name,value);require(name!="ENGINE","no ENGINE row");n+=name=="REVERB SEND";}require(n==1&&TrackFields==11,"eleven rows, the sends last");}
+  {int n=0;for(int i=0;i<TrackFields;i++){e.trackField=i;std::string name,value;e.focusedSetting(name,value);require(name!="ENGINE","no ENGINE row");n+=name=="REVERB SEND";}require(n==1&&TrackFields==12,"twelve rows, the sends then OUT last");}
   e.trackField=3;e.action(Action::Left);require(e.project.tracks[0].direction==18,"direction wraps");
   e.action(Action::NextTrack);require(e.track==1&&e.page==Page::Track,"F2 navigates tracks inside settings");
   e.action(Action::TrackSettings);e.column=1;e.action(Action::Enter);e.action(Action::Up);

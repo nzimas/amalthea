@@ -131,7 +131,7 @@
 <tr><td>TRACK SETTINGS</td><td>B</td><td>The member's settings, in two tabs</td></tr>
 <tr><td>LFOS</td><td>A on the TRACK page</td><td>The member's four LFOs and their MOD MATRIX</td></tr>
 <tr><td>SONG</td><td>A</td><td>The song, part by part (in MANUAL mode A opens the ARRANGER first)</td></tr>
-<tr><td>SNAPSHOTS</td><td>Bank</td><td>32 snapshots</td></tr>
+<tr><td>SNAPSHOTS</td><td>Bank</td><td>64 snapshots</td></tr>
 <tr><td>SESSIONS</td><td>Shift + Bank</td><td>64 sessions; Enter opens the SESSION SETTINGS</td></tr>
 <tr><td>MIXER</td><td>FUNC + Bank</td><td>LEVEL, MUTE and SOLO per member</td></tr>
 </table>
@@ -173,7 +173,7 @@
 <img src="assets/screens/arsonist-track-rhythm.png" width="1024" height="768" alt="A rhythm guitar's TRACK page: the fretboard, a flanger pedal, the amp and the cabinet, and the pedal's knobs" loading="lazy">
 <img src="assets/screens/arsonist-track-drums.png" width="1024" height="768" alt="The DRUMS member's TRACK page: the kit, with MULDJORD chosen" loading="lazy">
 <h2 id="track-settings-b">TRACK SETTINGS (B)</h2>
-<p>Two tabs: <b>PLAY</b> (ENGINE, PLAY MODE, CLOCK, TIGHT, DYNAMICS, PALM MUTE, DOUBLED) and <b>MIX</b> (LEVEL, PAN, WIDTH, DELAY SEND, REVERB SEND). Shift + F1 / F2 change the tab; F1 / F2 alone still change the member. Up / down choose a row within the tab, left / right change it (Shift: further). Rows the member's engine has no use for are not shown. B, Enter or Back returns to the BAND.</p>
+<p>Two tabs: <b>PLAY</b> (ENGINE, PLAY MODE, CLOCK, TIGHT, DYNAMICS, PALM MUTE, DOUBLED) and <b>MIX</b> (LEVEL, PAN, WIDTH, DELAY SEND, REVERB SEND, OUT). Shift + F1 / F2 change the tab; F1 / F2 alone still change the member. Up / down choose a row within the tab, left / right change it (Shift: further). Rows the member's engine has no use for are not shown. B, Enter or Back returns to the BAND.</p>
 <ul>
 <li><b>ENGINE:</b> any of the engines above, or OFF. A new engine draws its sound and its parts in every part of the song.</li>
 <li><b>PLAY MODE</b> (OBRADOR and HIVE): LINEAR, or GRANULAR (below).</li>
@@ -182,8 +182,9 @@
 <li><b>DYNAMICS</b> (guitars, bass, drums): how much the strength of the playing moves.</li>
 <li><b>PALM MUTE</b> (guitars and bass): how far palm mutes damp the strings.</li>
 <li><b>DOUBLED</b> (guitars): ONE GUITAR, or TWO GUITARS, left and right.</li>
-<li><b>LEVEL</b>, <b>PAN</b> and <b>WIDTH</b>.</li>
+<li><b>LEVEL</b>, <b>PAN</b> and <b>WIDTH</b>. PAN is a bar drawn from a centre mark: left of the mark is left, right of it is right.</li>
 <li><b>DELAY SEND</b> and <b>REVERB SEND:</b> to the master DELAY and REVERB. A new song starts with every send at 0, so the effects are only what you dial in.</li>
+<li><b>OUT:</b> the channels the member plays on, a pair or a single channel. The outputs are set in the SPEAKERS tab of the session settings; the <a href="manual.html#speakers">manual</a> explains both. A member off 1-2 keeps its share of the DELAY and REVERB on its own channels, and the MASTER level applies to every channel.</li>
 </ul>
 <img src="assets/screens/arsonist-settings-play.png" width="1024" height="768" alt="TRACK SETTINGS, PLAY tab, for a rhythm guitar: ENGINE, CLOCK, TIGHT, DYNAMICS, PALM MUTE and DOUBLED" loading="lazy">
 <img src="assets/screens/arsonist-settings-mix.png" width="1024" height="768" alt="TRACK SETTINGS, MIX tab: LEVEL, PAN, WIDTH, DELAY SEND and REVERB SEND" loading="lazy">
@@ -238,7 +239,7 @@
 <tr><td>A whole new song in the style: parts, arrangement and sounds</td><td>Shift + hold X</td></tr>
 </table>
 <h2 id="snapshots-bank">Snapshots (Bank)</h2>
-<p>Thirty-two snapshots, eight to a row. The cross chooses a slot.</p>
+<p>Sixty-four snapshots, eight rows of eight. The cross chooses a slot.</p>
 <ul>
 <li><b>Hold Bank</b> stores one: the part looping (the one chosen on the SONG) and the whole sound as it is. That is the members, their rigs, settings and LFOs, the mix, the DELAY and REVERB, the style, the tuning and the key.</li>
 <li><b>Tap Bank</b> (or Enter) recalls it and plays it. If something is already playing, the snapshot comes in at the next bar. Its part loops.</li>
@@ -275,6 +276,7 @@
 <li><b>KEY:</b> ROOT and SCALE (any of 38). Every part is drawn in the key. Changing it moves the parts into the new key and keeps the riffs. <b>Hold X</b> on this tab draws a random key that suits the genre.</li>
 <li><b>SONG:</b> MODE (AUTOMATIC or MANUAL); TUNING (E, E FLAT, D, C or B standard); TEMPO (every part's tempo moved together); SONG END (AGAIN plays the song again, STOP stops at its end); MASTER (the master level). The riffs stay where they sit on the neck when the TUNING changes, so the KEY moves with the strings.</li>
 <li><b>DELAY</b> (TIME, FEEDBACK, TONE, LEVEL) and <b>REVERB</b> (DECAY, PREDELAY, WIDTH, LOW, HIGH, LEVEL): the master effects, fed by each member's sends.</li>
+<li><b>SPEAKERS:</b> each output's channel, and ALIGN. The <a href="manual.html#speakers">manual</a> explains it.</li>
 <li><b>CREDITS:</b> Enter shows the samples' and the amps' credits and licences.</li>
 </ul>
 <img src="assets/screens/arsonist-session-style.png" width="1024" height="768" alt="SESSION SETTINGS, STYLE: GENRE POST-PUNK, STYLE GREY" loading="lazy">
@@ -298,7 +300,8 @@
 <h2 id="undo-and-redo">Undo and redo</h2>
 <p>ARSONIST remembers its last twenty changes. Hold <b>Shift</b>, then also hold <b>FUNC</b>: F1 and F2 light green. <b>F1</b> undoes the last change and <b>F2</b> redoes it; keep both held to step further.</p>
 <ul>
-<li>A draw, a value changed, a part added, moved or deleted, and a snapshot stored or recalled are steps. A direction held on one value is a single step.</li>
+<li>A draw, a value changed, a part added, moved or deleted, and a snapshot recalled are steps. A direction held on one value is a single step.</li>
+<li>Storing a snapshot is not a step, so undo never takes a stored snapshot away.</li>
 <li>A popup names what came back, with UNDO or REDO large beneath it.</li>
 <li>Play is never a step, and undo leaves what is playing as it is. A snapshot recall is the exception: undoing it brings back everything, what was playing included.</li>
 <li>A sound undone comes back as a snapshot brings it back.</li>
@@ -339,7 +342,7 @@
 <p>The Brick Pro's left stick is a DJ filter: turned like a knob, counter-clockwise is a low pass and clockwise a band pass, then a high pass. Unlocked, it filters the whole of ARSONIST. Clicking the left stick locks it to the member chosen. The member is filtered before its pan and sends. Click again to unlock; leaving ARSONIST unlocks it too. The <a href="manual.html#the-dj-filter">manual</a> has the details.</p></div>
     </main>
     <footer>
-      <p>Amalthea build 185. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
+      <p>Amalthea build 202. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
         <a href="https://github.com/nzimas/amalthea/blob/main/LICENSE">GNU GPL v3</a>. Not affiliated with TRIMUI.</p>
       <form class="donate donate-foot" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_top">
         <input type="hidden" name="cmd" value="_xclick">

@@ -125,10 +125,11 @@ int main(){
    for(int r=0;r<4;r++)require(f.project.tracks[0].steps[r].modifier.type==ModifierType::Shuffle,"every selected row gets the SHUFFLE");}
   // Older sessions load; a damaged depth is refused.
   {Project p=blankProject();p.tracks[2].steps[7].modifier=plain(RecipeChop);p.tracks[2].steps[7].modifier.depth[DepthFlam]=55;auto b=encodeProject(p);
-   require(b[4]==35,"sessions are AMAL35");
+   require(b[4]==36,"sessions are AMAL36");
+   b.resize(b.size()-Tracks);b[4]=35;legacyCrc(b);   // (as AMAL35: the tracks' OUT off the end)
    const size_t mod2=Tracks*3+4+2+2+2;   // (the AMAL32 MOD 2 column, without cells, AMAL33's REPEATS and AMAL34's FX LFOs)
    Project q;std::string err;
-   Project r=blankProject();auto rb=encodeProject(r);auto legacy=twelveSlotBytes(rb);require(decodeProject(q,legacy,err),"an AMAL25 payload still loads");
+   Project r=blankProject();auto rb=encodeProject(r);rb.resize(rb.size()-Tracks);rb[4]=35;legacyCrc(rb);auto legacy=twelveSlotBytes(rb);require(decodeProject(q,legacy,err),"an AMAL25 payload still loads");
    rb.resize(rb.size()-mod2-5-3);rb[4]=29;legacyCrc(rb);require(decodeProject(q,rb,err),"an AMAL29 payload still loads");
    auto b30=b;b30.resize(b30.size()-mod2-5);b30[4]=30;legacyCrc(b30);require(decodeProject(q,b30,err)&&q.tracks[2].steps[7].modifier.depth[DepthFlam]==55,"an AMAL30 payload still loads, with its SHUFFLE");
    const size_t tail=5+mod2;   // (the AMAL31 CHORD / ARP counts and the MOD 2 column after the SHUFFLE cells)

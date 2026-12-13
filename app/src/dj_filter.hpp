@@ -40,7 +40,7 @@ struct DjKnob {
 // 16 frames, so turning never zips.
 class DjFilter {
  public:
-  static constexpr int MaxChannels = 8;
+  static constexpr int MaxChannels = 16;
   // interleaved (n frames of `channels`)
   void process(float *io, int frames, int channels, float value, float rate = 44100);
   // planar

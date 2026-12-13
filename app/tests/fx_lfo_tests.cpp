@@ -101,7 +101,7 @@ int main(int argc,char**argv){
    e.action(Action::Up);check(e.pending.fx[0].random&&!e.pending.fx[0].randomEveryStep,"YES, every CYCLE by default");
    e.eventField=1;e.action(Action::Up);check(e.pending.fx[0].randomEveryStep,"EVERY: STEP");
    if(argc>1){e.notice.clear();Canvas c(1024,768);AudioStats st;drawUI(c,e,st);writePPM(c,std::string(argv[1])+"/fx-random.ppm");}
-   e.action(Action::Enter);Project q;std::string err;check(decodeProject(q,encodeProject(e.project),err)&&q.tracks[0].steps[0].fx[0].randomEveryStep,"saved (AMAL35)");
+   e.action(Action::Enter);Project q;std::string err;check(decodeProject(q,encodeProject(e.project),err)&&q.tracks[0].steps[0].fx[0].randomEveryStep,"saved (AMAL36)");
    auto steps=[&](bool every){
      Project p=blankProject();p.bpm=120;auto &t=p.tracks[0];t.length=16;t.steps[0].note=48;t.steps[0].length=16;
      auto &f=t.steps[0].fx[0];f={FxType::Filter,100,8};f.random=true;f.randomEveryStep=every;

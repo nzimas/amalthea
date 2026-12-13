@@ -5,6 +5,7 @@ inline void legacyCrc(std::vector<uint8_t> &b){uint32_t crc=~0u;for(size_t i=12;
 // A current (AMAL34, fifteen-slot) payload rewritten as AMAL25 with the twelve slots it had
 // before OBRADOR, RINGS and PLAITS. Other payloads are returned unchanged.
 inline std::vector<uint8_t> twelveSlotBytes(std::vector<uint8_t> b) {
+ if(b[4]==36){b.resize(b.size()-Tracks);b[4]=35;}   // the tracks' OUT (AMAL36; fixtures hold none)
  if(b[4]==35){b.resize(b.size()-2);b[4]=34;}   // RANDOM EVERY STEP (AMAL35; fixtures hold none)
  if(b[4]==34){b.resize(b.size()-2);b[4]=33;}   // FX LFOs (AMAL34; fixtures hold none)
  if(b[4]==33){b.resize(b.size()-2);b[4]=32;}   // MOD REPEATS (AMAL33; fixtures hold none)

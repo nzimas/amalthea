@@ -54,7 +54,7 @@ To connect a computer again, leave LIFEBLOOD first. LIFEBLOOD does not open whil
 | F1 / F2 | Previous / next node in flow order | Previous / next page of parameters |
 | Enter | Open the node | Nothing |
 | Play | Bypass: crossfade to the dry input and back | The same |
-| Bank / Shift + Bank | Snapshots (32) / sessions (64) | The same |
+| Bank / Shift + Bank | Snapshots (64) / sessions (64) | The same |
 | Shift + A | Arm / disarm the recorder | The same |
 | Home | The field | The field |
 
@@ -175,7 +175,7 @@ is at a fair level.
 
 ## Snapshots and sessions
 
-**Bank** opens the 32 snapshots of the session; **Shift + Bank** opens the 64 sessions. In both, the cross selects a
+**Bank** opens the 64 snapshots of the session, eight rows of eight; **Shift + Bank** opens the 64 sessions. In both, the cross selects a
 slot, a tap of Bank recalls or loads it, a hold of Bank stores or saves it, and Enter opens the session settings.
 A returns to the field.
 
@@ -183,7 +183,9 @@ A snapshot is the whole network: its nodes, their parameters and its vessels. Re
 new network does. A stored snapshot is written into the loaded session file at once. With no session loaded it
 stays in memory, and the screen says SAVE A SESSION TO KEEP IT.
 
-A session holds the network, its snapshots and the session settings. Nothing is written except when you save.
+A session holds the network, its snapshots and the session settings. Nothing is written except when you save. A
+session saved by build 192 or later does not open in an older build; an older session opens with its snapshots in
+the first 32 slots.
 
 <img src="assets/screens/lifeblood-snapshots.png" width="1024" height="768" alt="LIFEBLOOD's snapshots: tap Bank to recall, hold to store" loading="lazy">
 
@@ -204,8 +206,9 @@ ends it. The take is the network's output; with + STEMS it also records IN (dry)
 LIFEBLOOD remembers its last twenty changes. Hold **Shift**, then also hold **FUNC**: F1 and F2 light green. **F1**
 undoes the last change and **F2** redoes it; keep both held to step further.
 
-- A network grown, rewired or redrawn, a node's effect or value changed, a snapshot stored or recalled and a
-  setting changed are steps. A direction held on one value is a single step.
+- A network grown, rewired or redrawn, a node's effect or value changed, a snapshot recalled and a setting changed
+  are steps. A direction held on one value is a single step.
+- Storing a snapshot is not a step, so undo never takes a stored snapshot away.
 - A popup names what came back, with UNDO or REDO large beneath it.
 - Play (the bypass) is never a step.
 - Loading a session begins a new history. Saving and loading are not steps.
@@ -219,6 +222,9 @@ silent while muted. The controls on the field are the ones above.
 - Once Y has been pressed, the tracks play through the network until you leave the host.
 - The network's mix goes through the host's master effects and limiter, and tempo-synced effects follow the host's
   tempo.
+- With tracks sent to other channels in the host's SPEAKERS tab (see the [manual](manual.html#speakers)), GRANOLA
+  splits the network's output into six lanes, and lane k plays where track k plays; the field then draws OUT as six
+  ports named after those channels. In the other hosts LIFEBLOOD's mix plays on 1-2.
 - Bank opens LIFEBLOOD's snapshots and FUNC + Bank the host's mixer. A plug-in has no sessions of its own: Shift +
   Bank opens its settings, and the network, its settings and its snapshots are saved with the host's session.
 - Back or Home returns from LIFEBLOOD's inner pages to the field, and from the field to the host's main page.

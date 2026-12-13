@@ -4,7 +4,9 @@
 #include <bitset>
 #include "insert_settings.hpp"
 #include "macro_settings.hpp"
+#include "speakers.hpp"
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 #include <memory>
@@ -105,7 +107,7 @@ bool loadBluetoothSettings(BluetoothSettings &,const std::string &,std::string &
 struct BluetoothView {
   enum Power { Off, Starting, On, Failed } power=Off;
   std::string failure;
-  struct Device { std::string name,address; uint8_t type=1; bool connected=false,connecting=false,host=false,audio=false,streaming=false; };
+  struct Device { std::string name,address; uint8_t type=1; bool connected=false,connecting=false,host=false,audio=false,streaming=false,known=false; };   // known: paired before (listed first)
   std::vector<Device> devices;   // controllers and speakers found (or connected), then computers and phones connected to the Brick
   std::string audioFailure;      // why the speaker did not take the sound
 };
@@ -320,6 +322,7 @@ struct Track {
   std::array<Step, MaxRows> steps{};
   uint8_t level = DefaultTrackLevel;
   int8_t pan = 0;
+  uint8_t out = 0;   // OUT: the channels it plays on (speakers.hpp's trackOut: 0 is 1-2)
   bool mute = false, solo = false;
   uint8_t length = PatternRows, clock = 3, direction = 0, instrument = 0;
   uint8_t delaySend = 0, reverbSend = 0;
@@ -366,7 +369,8 @@ enum class Page { Pattern, Session, Master, Track, Randomizer, Sessions, Column,
   DrumaticRow, DrumaticSettings, DrumaticSnapshots, DrumaticSessions, DrumaticSessionSettings, DrumaticLfo, DrumaticMixer,
   ArsonistBand, ArsonistTrack, ArsonistSettings, ArsonistSong, ArsonistSnapshots, ArsonistSessions, ArsonistSessionSettings, ArsonistMixer, ArsonistCredits, ArsonistLfo,
   ParliamentChamber, ParliamentSnapshots, ParliamentSessions, ParliamentSettings, ParliamentMixer,
-  AtticChain, AtticMods, AtticSnapshots, AtticSessions, AtticSettings };
+  AtticChain, AtticMods, AtticSnapshots, AtticSessions, AtticSettings,
+  FxSnapshots, AtticPerf };
 struct Project {
   uint32_t seed = 0x414d414c;
   uint16_t bpm = 120, length = PatternRows;
@@ -449,10 +453,12 @@ constexpr uint8_t EuclideanMode=0x80;
 constexpr int densityPercent(uint8_t v){return v&0x7f;}
 constexpr bool euclideanMode(uint8_t v){return v&EuclideanMode;}
 
+constexpr int TrackerPatterns=64;   // the TRACKER's snapshots: its PATTERNS
 struct PatternSlot { std::shared_ptr<const Project> state; PatternOverrides overrides{}; DensitySettings density{}; };
 struct UndoState { Project project; MusicalSettings sessionDefaults; PatternOverrides overrides; DensitySettings density; };
 bool trackAudible(const Project &,int);
 struct FxRack;
+struct FxBank;
 struct LifebloodSession;
 struct StudioState;
 struct HarvestState;
@@ -509,6 +515,7 @@ struct Editor {
   uint32_t appliancesShown=(1u<<HomeAppliances)-1;
   std::vector<int> homeList()const;
   std::shared_ptr<FxRack> fxRack;
+  std::shared_ptr<FxBank> fxBank;   // its SNAPSHOTS
   // TRACKER's LIFEBLOOD (Y): a plug-in over the twelve tracks, as GRANOLA's is over its six. Once Y
   // has been pressed the tracks play through the network until the tracker is left (PLAY on its
   // pages bypasses it); it is saved beside the tracker session (slot-NN.lifeblood), its snapshots
@@ -521,9 +528,9 @@ struct Editor {
   int fxVisibleChannels=6;
   int fxChannel=0,fxRow=0,fxStep=0,fxParameter=0,fxPage=0,fxPreference=0;
   bool fxLevelEdit=false,fxDefaultEdit=false;int fxRandomizerField=0;
-  int fxSessionSlot=0,fxActiveSession=-1,fxSessionField=0,fxSessionRequest=0;
+  int fxSnapshotSlot=0,fxSessionSlot=0,fxActiveSession=-1,fxSessionField=0,fxSessionRequest=0;   // (the request: 1 load, 2 save, 3 a snapshot stored: the loaded session saved)
   std::array<uint8_t,64> fxSessionState{};
-  bool inFx()const{return page==Page::FxAppliance||page==Page::FxSequencer||page==Page::FxParameters||page==Page::FxPreferences||page==Page::FxSessions||page==Page::FxSessionSettings||page==Page::FxRandomizer;}
+  bool inFx()const{return page==Page::FxAppliance||page==Page::FxSequencer||page==Page::FxParameters||page==Page::FxPreferences||page==Page::FxSnapshots||page==Page::FxSessions||page==Page::FxSessionSettings||page==Page::FxRandomizer;}
   void fxAction(Action);
   // LIFEBLOOD appliance (lifeblood_editor.cpp). lbVertex: selected vertex (0 IN, 1 OUT, 2+ nodes).
   std::shared_ptr<LifebloodSession> lifeblood;
@@ -541,6 +548,13 @@ struct Editor {
   // mapped. lbLanes: an Outbox is connected (the field draws the lanes); lbLaneMask: the lanes
   // mapped somewhere (drawn lanes land on them); lbLaneNames: each lane's destination.
   bool lbLanes=false;uint8_t lbLaneMask=0x3f;std::array<std::string,6> lbLaneNames{};
+  // SPEAKERS (speakers.hpp): the outputs there are, each with its channel as the shown appliance's session sets them
+  // (the main loop resolves it). The tab, in every appliance's SESSION SETTINGS: UP / DOWN an output (then ALIGN),
+  // LEFT / RIGHT its channel. True when the action was the tab's; changed when a value changed (said too).
+  SpeakerMap speakerMap;
+  SpeakerSettings trackerSpeakers;   // the TRACKER's (saved with its session)
+  bool sessionSpeakers=false;int trackerSpeakersField=0;   // SESSION: F1 / F2 show SPEAKERS (its row)
+  bool speakersAction(SpeakerSettings &,int &field,Action,bool &changed);
   bool inLifeblood()const{return page==Page::LifebloodField||page==Page::LifebloodNode||page==Page::LifebloodSnapshots||page==Page::LifebloodSessions||page==Page::LifebloodSettings;}
   // STUDIO appliance (studio_editor.cpp). The state survives leaving an appliance: Route A
   // records the other appliances into the loaded STUDIO session (docs/STUDIO.md).
@@ -576,6 +590,19 @@ struct Editor {
   bool inGranola()const{return granolaMode;}
   void granolaAction(Action);
   void openGranola();
+  // The Brick Pro's sticks on a CHOWN track page (granola_editor.cpp): whether they move its cursors here (the DJ filter
+  // steps aside then); the sticks as they are (left x, y, right x, y; -1 .. 1, y up) for dt seconds (each pushed
+  // past its dead zone moves its cursor, faster the further, and plays its pad); a stick's click (0 left, 1 right)
+  // HOLDs its pad. Returns true when something moved.
+  bool granolaSticksHere()const;
+  // The Brick Pro's right stick in GRANOLA (not on a CHOWN track page, whose pads it plays), granola_editor.cpp:
+  // turned like a knob (`turns` since the last call, clockwise positive, 1 = from the middle to an end) it moves the
+  // selected track's targets; its click draws 3 to 10 anew, SHIFT + click lets them go. True when something changed.
+  bool granolaStickHere()const;
+  bool granolaStickTurn(float turns);
+  void granolaStickClick();
+  bool granolaSticks(const std::array<float,4>&stick,double dt);
+  void granolaStickClick(int stick);
   // DRUMATIC appliance (drumatic_editor.cpp): eight drum ROWS, each a HOLOS rack. Its pages, and LIFEBLOOD's while
   // Y has it over the rows (drumaticMode stays set). The state survives leaving it.
   std::shared_ptr<DrumaticState> drumatic;
@@ -594,6 +621,7 @@ struct Editor {
   // ATTIC appliance (attic_editor.cpp): a chain of processors and its modulators, after GRM's Atelier. Not kept:
   // entered again, it starts blank (a patch drawn, nothing playing).
   std::shared_ptr<AtticState> attic;
+  std::shared_ptr<const std::vector<struct AtticSoundEntry>> atticSounds;   // PLAY's SAMPLE row: the library, read when its panel opens
   bool atticMode=false;
   bool inAttic()const{return atticMode;}
   void atticAction(Action);
@@ -602,7 +630,26 @@ struct Editor {
   // drawn on a worker thread and applied by atticPoll() on the main loop; otherwise (tests, tools) at once.
   bool atticAsyncDraws=false;
   std::shared_ptr<struct AtticDrawJob> atticDrawing;
-  bool atticPoll();   // true: a draw landed
+  bool atticPoll();   // true: a draw landed (a step of the undo history, as the press that asked for it)
+  bool atticLand();
+  // The Brick Pro's right stick in ATTIC (a PARLIAMENT seat's too), attic_editor.cpp: turned like a knob (`turns`: how far
+  // since the last call, clockwise positive, 1 = from the middle to an end), its targets move; its click draws them
+  // anew, SHIFT + click lets them go. True when something changed.
+  // atticStickBig: the stick is being turned (main.cpp holds it a moment after the last turn): its knob is drawn big.
+  bool atticStickBig=false;
+  bool atticStickHere()const;
+  // ATTIC's PERFORMANCE (Brick Pro, attic_perf.hpp, attic_editor.cpp): the side button held turns it on (its page
+  // opens) and off (the machine as it was when it began; the undo history starts again); tapped while on, its page and
+  // back to where it was. Not a PARLIAMENT seat's.
+  std::shared_ptr<struct AtticPerf> atticPerf;
+  Page atticPerfBack=Page::AtticChain;
+  bool atticPerfHere()const;
+  bool atticPerfOn()const;
+  void atticPerfHold();
+  void atticPerfTap();
+  void atticPerfEnd();
+  bool atticStickTurn(float turns);
+  void atticStickClick();
   // PARLIAMENT appliance (parliament_editor.cpp): eight SEATS, each a track of the TRACKER, DRUMATIC, GRANOLA or
   // ARSONIST, worked with that appliance's own pages. While a seat is open its appliance's mode is set too (the
   // TRACKER's is the editor's own pages) and the hosted states below are the appliances'; PARLIAMENT's controls
@@ -685,7 +732,7 @@ struct Editor {
   }();
   MusicalSettings sessionDefaults{};
   PatternOverrides patternOverrides{};
-  std::array<PatternSlot,32> patterns{};
+  std::array<PatternSlot,TrackerPatterns> patterns{};
   int patternSlot=0,activePattern=-1,mixerPage=0,mixerTrack=0,mixerField=0;
   void applyMusicalSettings();
   bool savePattern(int);
@@ -801,6 +848,8 @@ struct Editor {
   bool undoStep(bool redo);  // false: nothing to undo / redo (nothing said)
   void forgetUndo();
   void actionInner(Action);
+  // `change` run as `a` did it: what it moves is a step of the undo history (an action; a draw landing after its own).
+  void recorded(Action a,const std::function<void()>&change);
   // Back (L2) returns to the previous page. History stays inside the current
   // appliance: entering or leaving one clears it, so Back never exits an appliance.
   struct Location { Page page; bool mixer; bool operator==(const Location&o)const{return page==o.page&&mixer==o.mixer;} };
@@ -849,7 +898,7 @@ struct SessionButton {
   void press(uint64_t now) { if(!down) {down=true;fired=false;pressedAt=now;} }
   void press(uint64_t now,const Editor &e) {
     if(down)return;
-    bool pattern=e.page==Page::Patterns||e.page==Page::PatternSettings||e.page==Page::LifebloodSnapshots||e.page==Page::GranolaSnapshots||e.page==Page::DrumaticSnapshots||e.page==Page::ArsonistSnapshots||e.page==Page::ParliamentSnapshots||e.page==Page::AtticSnapshots;
+    bool pattern=e.page==Page::Patterns||e.page==Page::PatternSettings||e.page==Page::FxSnapshots||e.page==Page::LifebloodSnapshots||e.page==Page::GranolaSnapshots||e.page==Page::DrumaticSnapshots||e.page==Page::ArsonistSnapshots||e.page==Page::ParliamentSnapshots||e.page==Page::AtticSnapshots;
     bool session=e.page==Page::Sessions||e.page==Page::Session||e.page==Page::FxSessions||e.page==Page::FxSessionSettings||e.page==Page::LifebloodSessions||e.page==Page::StudioSessions||e.page==Page::GranolaSessions||e.page==Page::DrumaticSessions||e.page==Page::ArsonistSessions||e.page==Page::ParliamentSessions||e.page==Page::AtticSessions;
     tap=e.shift2?Action::Mixer:e.shift?Action::Session:pattern?Action::LoadPattern:session?Action::LoadSession:Action::Patterns;
     hold=e.shift2||e.shift?Action::Reserved:pattern?Action::SavePattern:session?Action::SaveSession:Action::Reserved;

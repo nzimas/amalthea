@@ -28,7 +28,7 @@ the controls.
   part's lineup: the eight tracks, each IN or OUT. The **−** (left of the +; F1) asks DELETE or KEEP for the part
   chosen. A track keeps its instrument and sound for the whole song; a part
   chooses which tracks play.
-- **SNAPSHOTS** (bottom-middle): thirty-two (build 157; eight a row), each the part looping and the whole sound (members, rigs, mix, key) as it
+- **SNAPSHOTS** (bottom-middle): sixty-four (eight rows of eight), each the part looping and the whole sound (members, rigs, mix, key) as it
   was. Recalled, it comes in at the next bar and its part loops; the song's arrangement is left as it is
   (snapshots are not the song).
 - **Where the song plays** (build 153): it starts only on the SONG page. Every other page loops one part: the one chosen
@@ -39,7 +39,8 @@ the controls.
   LEFT / RIGHT change it): **STYLE** (GENRE, then the STYLE within it), **KEY** (ROOT, SCALE: any of the 38;
   X held draws a random key that suits the genre), **SONG** (TUNING, TEMPO, SONG END, MASTER), **DELAY** (TIME,
   FEEDBACK, TONE, LEVEL) and **REVERB** (DECAY, PREDELAY, WIDTH, LOW, HIGH, LEVEL), the master effects as GRANOLA
-  and DRUMATIC have them (build 150), **CREDITS** (ENTER).
+  and DRUMATIC have them (build 150), **SPEAKERS** (build 189, docs/SPEAKERS.md), **CREDITS** (ENTER).
+  Each member's MIX tab ends with OUT, the channels it plays on.
 - **MIXER** (FUNC + bottom-middle): LEVEL, MUTE, SOLO per member.
 
 ## Controls

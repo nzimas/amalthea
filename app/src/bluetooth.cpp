@@ -37,7 +37,7 @@
 namespace amalthea {
 // ---- the stereo output for a speaker (bluetooth.hpp)
 BluetoothAudio &bluetoothAudio() { static BluetoothAudio a; return a; }
-void BluetoothAudio::push(const float *stereo, int frames) {
+void BluetoothAudio::push(const float *stereo, int frames, const float *lanes, int stride) {
   const uint32_t at = w.load(std::memory_order_relaxed);
   uint32_t used = 0;bool any = false;   // (the reader furthest behind decides the room left)
   for (int k = 0; k < BluetoothSpeakers; ++k) if (on[size_t(k)].load(std::memory_order_acquire)) { any = true; used = std::max(used, at - r[size_t(k)].load(std::memory_order_acquire)); }
@@ -47,7 +47,9 @@ void BluetoothAudio::push(const float *stereo, int frames) {
   const float to = gain.load(std::memory_order_relaxed), step = (to - applied) / float(std::max(frames, 1));
   for (int i = 0; i < frames; ++i) {
     applied += step;
-    const size_t k = size_t((at + uint32_t(i)) & (Size - 1)) * 2; buffer[k] = stereo[i * 2] * applied; buffer[k + 1] = stereo[i * 2 + 1] * applied;
+    float *d = buffer.data() + size_t((at + uint32_t(i)) & (Size - 1)) * BluetoothLanes;
+    if (lanes) for (int c = 0; c < BluetoothLanes; ++c) d[c] = lanes[i * stride + c] * applied;
+    else for (int k = 0; k < BluetoothSpeakers; ++k) { d[2 * k] = stereo[i * 2] * applied; d[2 * k + 1] = stereo[i * 2 + 1] * applied; }
   }
   applied = to;
   w.store(at + uint32_t(frames), std::memory_order_release);
@@ -56,7 +58,10 @@ int BluetoothAudio::pop(float *stereo, int frames, int reader) {
   auto &rr = r[size_t(reader)];
   const uint32_t at = rr.load(std::memory_order_relaxed);
   frames = std::min(frames, available(reader));
-  for (int i = 0; i < frames; ++i) { const size_t k = size_t((at + uint32_t(i)) & (Size - 1)) * 2; stereo[i * 2] = buffer[k]; stereo[i * 2 + 1] = buffer[k + 1]; }
+  for (int i = 0; i < frames; ++i) {
+    const float *d = buffer.data() + size_t((at + uint32_t(i)) & (Size - 1)) * BluetoothLanes + 2 * reader;
+    stereo[i * 2] = d[0]; stereo[i * 2 + 1] = d[1];
+  }
   rr.store(at + uint32_t(frames), std::memory_order_release);
   return frames;
 }
@@ -99,7 +104,7 @@ namespace mgmt { enum : uint16_t { ReadIndexList=0x0003,SetPowered=0x0005,SetCon
   StartDiscovery=0x0023,StopDiscovery=0x0024,ConfirmName=0x0025,
   SetBredr=0x002a,SetStaticAddress=0x002b,AddAdvertising=0x003e,RemoveAdvertising=0x003f,
   EvCommandComplete=0x0001,EvCommandStatus=0x0002,EvNewLinkKey=0x0009,EvPinCodeRequest=0x000e,EvUserConfirmRequest=0x000f,EvUserPasskeyRequest=0x0010,
-  EvAuthFailed=0x0011,EvDeviceFound=0x0012,EvDiscovering=0x0013 }; }
+  EvDeviceConnected=0x000b,EvAuthFailed=0x0011,EvDeviceFound=0x0012,EvDiscovering=0x0013 }; }
 constexpr uint8_t DiscoverLe=0x06,DiscoverAll=0x07;   // LE (public and random); and BR/EDR (speakers) with it
 // A speaker or headphones: Class of Device "audio / video" (major 4), or the audio or rendering service bits.
 bool audioClass(const uint8_t *eir,size_t n){
@@ -113,7 +118,11 @@ bool audioClass(const uint8_t *eir,size_t n){
 std::string eirName(const uint8_t *eir,size_t n){
   for(size_t at=0;at+1<n;){
     size_t len=eir[at];if(!len||at+1+len>n)break;
-    if((eir[at+1]==0x09||eir[at+1]==0x08)&&len>1)return std::string(reinterpret_cast<const char*>(eir+at+2),len-1);
+    if((eir[at+1]==0x09||eir[at+1]==0x08)&&len>1){
+      std::string name(reinterpret_cast<const char*>(eir+at+2),len-1);
+      while(!name.empty()&&(name.back()=='\0'||name.back()==' '))name.pop_back();   // (some pad it)
+      return name;
+    }
     at+=1+len;
   }
   return {};
@@ -152,7 +161,7 @@ struct Bluetooth::Impl {
   bool wantOn=false,wantScan=false;uint64_t enableSerial=0;
   std::vector<std::pair<std::string,uint8_t>> connects;std::vector<std::string> disconnects;
   std::string remembered;uint8_t rememberedType=1;
-  std::vector<std::string> speakersWanted;std::string keysPath;   // the speakers the Brick plays to (reconnected whenever they can be); their pairing keys
+  std::vector<std::string> speakersWanted;std::string keysPath,namesPath;   // the speakers the Brick plays to (reconnected whenever they can be); their pairing keys; the paired devices' names
   BluetoothStatus shown;
   std::atomic<bool> alive{true};
   std::thread thread;
@@ -187,6 +196,43 @@ struct Bluetooth::Impl {
   bool held(const Speaker *sp)const{for(auto &x:spks)if(x.get()==sp)return true;return false;}
   bool anyStreaming()const{for(auto &x:spks)if(x->src.streaming())return true;return false;}
   int avdtpListener=-1,sdpListener=-1;std::vector<int> sdpConns;
+  // ---- the paired devices' names (namesPath): read once, written when one is learnt or changes
+  std::map<std::string,std::string> knownNames;bool namesRead=false;
+  std::string pageNow;   // a paired speaker an inquiry just heard: connected to at once
+  void readNames(){
+    if(namesRead)return;
+    std::string path;{std::lock_guard<std::mutex> l(mutex);path=namesPath;}if(path.empty())return;
+    namesRead=true;
+    if(FILE *f=std::fopen(path.c_str(),"r")){
+      char line[320];
+      while(std::fgets(line,sizeof line,f)){
+        std::string t(line);while(!t.empty()&&(t.back()=='\n'||t.back()=='\r'))t.pop_back();
+        if(t.size()>18&&t[17]==' ')knownNames[t.substr(0,17)]=t.substr(18);
+      }
+      std::fclose(f);
+    }
+  }
+  bool isKnown(const std::string &address){
+    std::lock_guard<std::mutex> l(mutex);
+    return remembered==address||std::find(speakersWanted.begin(),speakersWanted.end(),address)!=speakersWanted.end();
+  }
+  // A name heard for a device: kept (and written) when the device is paired or being connected to
+  void learnName(const std::string &address,const std::string &name){
+    if(name.empty())return;
+    if(Speaker *sp=speakerAt(address))sp->name=name;
+    for(auto &x:seen)if(x.device.address==address)x.device.name=name;
+    if(!speakerAt(address)&&!isKnown(address))return;
+    readNames();
+    auto &k=knownNames[address];if(k==name)return;
+    k=name;
+    std::string path;{std::lock_guard<std::mutex> l(mutex);path=namesPath;}if(path.empty())return;
+    const std::string tmp=path+".tmp";
+    if(FILE *f=std::fopen(tmp.c_str(),"w")){
+      bool ok=true;for(auto &[a,n]:knownNames)ok&=std::fprintf(f,"%s %s\n",a.c_str(),n.c_str())>0;
+      ok&=std::fflush(f)==0&&fsync(fileno(f))==0;std::fclose(f);if(ok)rename(tmp.c_str(),path.c_str());
+    }
+    std::fprintf(stderr,"Bluetooth: %s is called %s\n",address.c_str(),name.c_str());
+  }
 
   void poke(){if(wake[1]>=0){char c=1;if(write(wake[1],&c,1)<0){}}}
   // ---- management socket
@@ -237,7 +283,19 @@ struct Bluetooth::Impl {
         if(it==seen.end()){seen.push_back({});it=seen.end()-1;it->device.address=address;}
         it->device.addressType=p[6];it->device.rssi=int8_t(p[7]);it->at=now();
         if(audio)it->device.audio=true;
-        auto advertised=bredr?eirName(eir,eirLen):ble::advertisedName(eir,eirLen);if(!advertised.empty())it->device.name=advertised;
+        auto advertised=bredr?eirName(eir,eirLen):ble::advertisedName(eir,eirLen);
+        if(!advertised.empty()){it->device.name=advertised;learnName(address,advertised);}
+        // a paired speaker that is not playing, heard: connect to it now (it is there and listening)
+        if(bredr&&!speakerAt(address)&&int(spks.size())<BluetoothSpeakers){
+          bool wanted;{std::lock_guard<std::mutex> l(mutex);wanted=std::find(speakersWanted.begin(),speakersWanted.end(),address)!=speakersWanted.end();}
+          if(wanted&&pageNow.empty()){pageNow=address;std::fprintf(stderr,"Bluetooth: the paired speaker %s is here\n",address.c_str());}
+        }
+        return;
+      }
+      case mgmt::EvDeviceConnected:{   // a link up: the kernel asked for the name on the way (connected speakers say who they are)
+        if(len<13)return;
+        const size_t eirLen=size_t(p[11]|p[12]<<8);if(13+eirLen>len)return;
+        learnName(addressText(p),eirName(p+13,eirLen));
         return;
       }
       case mgmt::EvDiscovering:
@@ -397,7 +455,9 @@ struct Bluetooth::Impl {
     if(reader<0)return nullptr;
     spks.push_back(std::make_unique<Speaker>());Speaker *sp=spks.back().get();
     sp->address=address;sp->reader=reader;parseAddress(address,sp->peer);
-    for(auto &x:seen)if(x.device.address==address)sp->name=x.device.name;
+    readNames();
+    if(auto k=knownNames.find(address);k!=knownNames.end())sp->name=k->second;
+    for(auto &x:seen)if(x.device.address==address&&!x.device.name.empty())sp->name=x.device.name;
     sp->src.send=[sp](const std::vector<uint8_t> &p){if(sp->sig>=0&&::send(sp->sig,p.data(),p.size(),MSG_DONTWAIT)<0){}};
     sp->deadline=now()+25;
     return sp;
@@ -406,6 +466,7 @@ struct Bluetooth::Impl {
     if(power!=BluetoothStatus::Power::On||speakerAt(address)||int(spks.size())>=BluetoothSpeakers)return;
     if(discovering){command(mgmt::StopDiscovery,{discoveryType},nullptr,1);discovering=false;discoveryAt=now()+3;}
     Speaker *sp=newSpeaker(address);if(!sp)return;
+    learnName(address,sp->name);   // (chosen from the list: its name kept from now on)
     audioFailure.clear();
     sp->sig=l2connect(sp->peer,a2dp::PsmAvdtp,true);
     if(sp->sig<0){audioFailure="SPEAKER NOT REACHED";dropSpeaker(sp,10);return;}
@@ -610,18 +671,31 @@ struct Bluetooth::Impl {
     std::string sig=std::to_string(int(power))+failure+(discovering?"s":"")+audioFailure;
     auto speakerOf=[&](BleDevice &d){
       const Speaker *sp=speakerAt(d.address);if(!sp)return;
-      d.audio=true;d.streaming=sp->src.streaming();d.connected=sp->sig>=0&&!sp->sigConnecting&&sp->src.state>=a2dp::Source::State::Open;d.connecting=!d.connected;
+      d.audio=true;d.streaming=sp->src.streaming();d.speaker=sp->reader;d.channels=d.streaming?(sp->src.sbc.mode==0x08?1:2):0;d.connected=sp->sig>=0&&!sp->sigConnecting&&sp->src.state>=a2dp::Source::State::Open;d.connecting=!d.connected;
       if(d.name.empty())d.name=sp->name;
     };
-    for(auto &x:seen){
-      auto d=x.device;
+    // the paired devices first (the speakers, then the controller), there or not, by the names they were last heard by;
+    // then whatever the search hears
+    readNames();
+    std::vector<std::string> wantedNow;std::string controller;uint8_t controllerType=1;
+    {std::lock_guard<std::mutex> l(mutex);wantedNow=speakersWanted;controller=remembered;controllerType=rememberedType;}
+    auto listed=[&](const std::string &a){return std::any_of(s.found.begin(),s.found.end(),[&](const BleDevice &d){return d.address==a;});};
+    auto add=[&](BleDevice d){
       if(d.audio||speakerAt(d.address)){d.connected=d.connecting=false;speakerOf(d);}
       else{auto c=find(d.address);d.connected=c&&c->central&&!c->connecting;d.connecting=c&&c->central&&c->connecting;}
-      s.found.push_back(d);sig+=d.address+d.name+(d.connected?"c":d.connecting?"o":"")+(d.streaming?"p":"");
-    }
-    for(auto &sp:spks)if(std::none_of(s.found.begin(),s.found.end(),[&](const BleDevice &d){return d.address==sp->address;})){
-      BleDevice d;d.address=sp->address;d.addressType=0;speakerOf(d);s.found.push_back(d);sig+=d.address+d.name+(d.connected?"c":"o")+(d.streaming?"p":"");
-    }
+      if(d.name.empty())if(auto k=knownNames.find(d.address);k!=knownNames.end())d.name=k->second;
+      s.found.push_back(d);sig+=d.address+d.name+(d.known?"k":"")+(d.connected?"c":d.connecting?"o":"")+(d.streaming?"p":"");
+    };
+    auto pairedOne=[&](const std::string &a,uint8_t type,bool audio){
+      if(a.empty()||listed(a))return;
+      BleDevice d;d.address=a;d.addressType=type;d.audio=audio;
+      for(auto &x:seen)if(x.device.address==a){d=x.device;d.addressType=type;break;}
+      d.audio=d.audio||audio;d.known=true;add(d);
+    };
+    for(auto &a:wantedNow)pairedOne(a,0,true);
+    pairedOne(controller,controllerType,false);
+    for(auto &x:seen)if(!listed(x.device.address))add(x.device);
+    for(auto &sp:spks)if(!listed(sp->address)){BleDevice d;d.address=sp->address;d.addressType=0;add(d);}
     for(auto &c:conns){
       if(c->connecting)continue;
       bool ready=c->link&&c->link->canSendMidi();
@@ -658,9 +732,17 @@ struct Bluetooth::Impl {
         // (paging one while another is being reached would only slow both)
         for(size_t k=0;k<spks.size();)if(std::find(speakers.begin(),speakers.end(),spks[k]->address)==speakers.end())dropSpeaker(spks[k].get(),0);else k++;
         const bool reaching=std::any_of(spks.begin(),spks.end(),[](const std::unique_ptr<Speaker> &x){return x->sigConnecting||x->mediaConnecting||x->src.state<a2dp::Source::State::Open;});
+        // A paired speaker the search just heard: at once. Otherwise none while the page searches for speakers (a page
+        // stops the search, and a speaker that is off would keep cutting it short before it hears anything or learns
+        // any name): the tries come between searches, and less often while the page is shown.
+        if(!pageNow.empty()){
+          const std::string a=pageNow;pageNow.clear();
+          if(!reaching&&!speakerAt(a)&&std::find(speakers.begin(),speakers.end(),a)!=speakers.end()){speakerRetryAt[a]=0;connectSpeaker(a);}
+        }
+        const bool searching=discovering&&discoveryType==DiscoverAll;
         for(auto &a:speakers){
-          if(reaching||speakerAt(a)||int(spks.size())>=BluetoothSpeakers)break;
-          double &at=speakerRetryAt[a];if(t<at)continue;
+          if(reaching||searching||speakerAt(a)||int(spks.size())>=BluetoothSpeakers)break;
+          double &at=speakerRetryAt[a];if(t<at+(scanWanted?15:0))continue;
           connectSpeaker(a);if(!speakerAt(a))at=t+15;
           break;
         }
@@ -802,6 +884,7 @@ void Bluetooth::rememberSpeakers(const std::vector<std::string> &addresses){
   impl->poke();
 }
 void Bluetooth::keys(const std::string &path){std::lock_guard<std::mutex> l(impl->mutex);impl->keysPath=path;}
+void Bluetooth::names(const std::string &path){std::lock_guard<std::mutex> l(impl->mutex);impl->namesPath=path;}
 void Bluetooth::remember(const std::string &address,uint8_t type){
   {std::lock_guard<std::mutex> l(impl->mutex);impl->remembered=address;impl->rememberedType=type;}
   impl->poke();

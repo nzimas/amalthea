@@ -85,65 +85,23 @@ doesn't write to the Outbox's flash.
   profile and every close. It lasts until reboot, so it can be read once the laptop is back.
 
 The Brick has a single USB port. FX RACK and standalone LIFEBLOOD use it for the FM1, so the Outbox
-is offered only inside GRANOLA and ATTIC (owner's decision, 2 December 2026). The only clean way to have both
+is offered only in the appliances (until build 188 only GRANOLA and ATTIC, by the owner's decision of 2 December 2026;
+from build 189 every appliance and the TRACKER). The only clean way to have both
 would be a powered hub with the FM1 and the Outbox on it, which hasn't been tried on the Brick.
 
-## In ATTIC
+## In the appliances
 
-ATTIC plays one channel a lit speaker. On SETTINGS (ENTER), with an OUTBOX 8 connected, PREV/NEXT TRACK step to an
-**OUTBOX** tab: eight rows, OUT 1 .. OUT 8. UP/DOWN pick an output and LEFT/RIGHT set whether a speaker is on it. Each row
-shows the channel it plays (CH n, in that channel's colour) or OFF, and a meter. At least one speaker stays on.
+From build 189, the Outbox's eight outputs are outputs like any other. They are listed in the SPEAKERS tab of every appliance's SESSION SETTINGS, and by default they play channels 3 to 10. Tracks reach them through their OUT, and ATTIC through its channels. The routing, and the way every channel carries its share of the master effects, is in docs/SPEAKERS.md.
 
-- The choice is the device's (`DeviceSettings::outboxSpeakers`, a bit an output, settings file version 5), not the
-  session's: the speakers are the room's.
-- ATTIC's bus is as wide as the speakers lit (1 .. 8 channels). Channel k plays the k-th lit output. With OUT 1, 3 and 4
-  lit, ATTIC runs on three channels, on those three outputs.
-- Changing the speakers redraws every module's ROUTING (docs/ATTIC.md, Build 182) onto the speakers there are.
-- The jack (OUT 1-2) folds the channels as before: odd channels left, even right, scaled min(1, 0.7·√(8/C)); a single
-  channel plays both sides.
-
-## In GRANOLA
-
-SESSION SETTINGS gets a fifth tab, **OUTBOX**, shown only while an Outbox is streaming.
-
-- Each row is a source: the six tracks and the MIX. (Until build 111 the DELAY and REVERB returns had
-  rows of their own; now every destination carries its own effects, below.)
-- Each row shows the eight outputs, with the ones it goes to lit and showing their level.
-- LEFT / RIGHT step the row's destination: OFF, one output 1–8 (left and right summed at -3 dB, so a
-  centred source keeps its level), or a pair 1-2, 3-4, 5-6, 7-8.
-- The default sends the tracks to OUT 1–6, with the MIX off: OUT 7-8 are free.
-- The routing is saved with the session as a line `outbox ...` (nine values; the two that routed the
-  returns are written 0 and ignored on loading). Older sessions load the default.
-- The bottom line shows the Outbox's OS, or its profile warning.
-
-Where each source is taken from:
-
-- **Tracks** are taken after their whole chain (grains, BODY, TONE, filter, LEVEL and PAN) at the
-  mix's level.
-- **Every output carries the master effects** (build 112), with nothing run twice: one DELAY, one
-  REVERB and one COMPRESSOR serve the mix and all eight outputs.
-  - The COMPRESSOR's gain, worked out on the mix sample by sample, is applied to every track on its
-    way to its output, so each output is compressed exactly as its part of the mix is.
-  - The DELAY and REVERB return is shared out among the tracks, each getting the part its own sends
-    feed. A track with its sends at 0 carries no wet; two tracks sending alike share it evenly. The
-    shares always add up to the mix's own return.
-  - A track's part is held for as long as the effect's tail rings (from the DELAY's time and feedback,
-    the REVERB's decay), so after a track stops sending its tail stays on its output and fades there.
-  - Every output a track goes to gets its share, whatever the destination (one output or a pair).
-    No output is given to the returns themselves.
-  - Six tracks on six outputs, every send on, the whole of GRANOLA's audio with the eight outputs:
-    997 µs a block on the Brick (17 % of the 5.8 ms block, measured with the app running beside it);
-    on the Mac 49 µs, against 137 µs with an effect chain per output.
-- **The MIX** is the finished stereo mix with the master effects, compressed and limited.
-- The Brick's own jack keeps playing the full mix throughout.
+Until build 188, only GRANOLA (an OUTBOX tab with a destination for each track and the MIX) and ATTIC (an OUTBOX tab saying which outputs had speakers) could use the Outbox. GRANOLA's old `outbox` session line is now ignored. ATTIC's old choice of speakers (`DeviceSettings::outboxSpeakers`) still turns an output OFF by default.
 
 ## LIFEBLOOD inside GRANOLA: the second layer
 
 LIFEBLOOD's single OUT is split into six **lanes**. Each vessel into OUT drains into one lane, and the
-lanes always sum to OUT; in a test the difference was 3e-8. GRANOLA sends lane k wherever track k is
-routed. So:
+lanes always sum to OUT; in a test the difference was 3e-8. GRANOLA sends lane k wherever track k's OUT
+is. So:
 
-- **Bypassed** (PLAY), lane k is track k: the OUTBOX tab's routing as it stands.
+- **Bypassed** (PLAY), lane k is track k, on its OUT.
 - **On**, each lane is part dry and part wet, by MIX:
   - the dry part is lane k's own track;
   - the wet part is whatever the network drains into lane k, after the network's loudness match.
@@ -154,8 +112,8 @@ routed. So:
 - The mastering EQ and compressor, and the output limiter, stay on the stereo mix. The lanes are
   stems taken before them.
 
-With an Outbox connected, the field draws OUT as six ports down the right edge. Each port is named
-for its destination ("3", "7-8", "OFF" dimmed), and each vessel ends at its own port. The lanes are
+While any track plays off 1-2, the field draws OUT as six ports down the right edge. Each port is named
+for its track's OUT ("3", "7-8"), and each vessel ends at its own port. The lanes are
 saved with the network: LIFEBLOOD sessions are now AMLB4, with the lanes in a trailer after the
 snapshots, so AMLB1–3 files still load.
 
@@ -165,7 +123,7 @@ snapshots, so AMLB1–3 files still load.
 2. Open GRANOLA with nothing on the Brick's port (unplug the laptop).
 3. After three seconds the port turns host. Then connect the Outbox's USB DATA port to the Brick.
 4. The Outbox's LED turns **blue**: the Brick is hosting it.
-5. "OUTBOX 8 CONNECTED" appears, and the OUTBOX tab appears in SESSION SETTINGS.
+5. "OUTBOX 8 CONNECTED" appears, and its eight outputs appear in the SPEAKERS tab of SESSION SETTINGS.
 
 ### Why the port is SOURCE only while hosting the Outbox (build 100)
 

@@ -4,6 +4,7 @@
 #include "core.hpp"
 #include "parliament.hpp"
 #include "ui.hpp"
+#include <utility>
 #include <algorithm>
 #include <cmath>
 namespace amalthea {
@@ -74,7 +75,7 @@ void drawParliamentUI(Canvas &c, const Editor &e) {
       box(px + pw / 2 - 24, py + ph / 2 - 5, 48, 10, pon ? bright : accent);
       if (pon) frame(px, py, pw, ph, 5, accent);
     }
-    const int top = 112, cellW = 118, cellH = snapshots ? 150 : 76, gap = 4;
+    const int top = 112, cellW = 118, cellH = 76, gap = 4;
     for (int k = 0; k < count; ++k) {
       const int x = 24 + (k % 8) * (cellW + gap), y = top + (k / 8) * (cellH + gap);
       const bool full = snapshots ? p.stored[size_t(k)] : p.sessionState[size_t(k)] == 1, damaged = !snapshots && p.sessionState[size_t(k)] == 2;
@@ -83,11 +84,11 @@ void drawParliamentUI(Canvas &c, const Editor &e) {
       if (k == active) box(x, y + cellH - 8, cellW, 8, gold);
       if (snapshots && k == p.cuedSnapshot && int(p.beat * 2) % 2 == 0) box(x, y + cellH - 8, cellW, 8, accent);   // (cued: on the next bar)
       if (on) frame(x, y, cellW, cellH, 5, accent);
-      centre(x, y + cellH / 2 - (snapshots ? 26 : 20), cellW, std::to_string(k + 1), snapshots ? 44 : 34, on ? bright : full ? 0xd8cdf5 : dim);
+      centre(x, snapshots && full ? y + 2 : y + cellH / 2 - 20, cellW, std::to_string(k + 1), snapshots && full ? 30 : 34, on ? bright : full ? 0xd8cdf5 : dim);
       if (snapshots && full) {   // the seats it holds: a dot each, in its appliance's colour
         for (int s = 0; s < ParliamentSeats; ++s) {
-          const int kind = p.snapshots[size_t(k)].seat[size_t(s)].kind;
-          box(x + 12 + (s % 4) * 25, y + cellH - 44 + (s / 4) * 14, 20, 10, kind ? parliamentKindAccent(kind) : line);
+          const int kind = std::as_const(p.snapshots)[size_t(k)].seat[size_t(s)].kind;
+          box(x + 12 + (s % 4) * 25, y + 45 + (s / 4) * 11, 20, 8, kind ? parliamentKindAccent(kind) : line);
         }
       }
     }
@@ -100,7 +101,11 @@ void drawParliamentUI(Canvas &c, const Editor &e) {
       box(24 + k * tabW, 14, tabW - 6, 78, on ? accent : panel);
       centre(24 + k * tabW, 24, tabW - 6, parliamentSettingsTabName(k), 44, on ? ink : dim);
     }
-    const int fields = parliamentSettingsFields(p.settingsTab), rowH = p.settingsTab == PtTempo ? 180 : 104;
+    if (p.settingsTab == PtSpeakers) {   // SPEAKERS: every output there is and the channel it plays (every appliance's)
+      float meters[SpeakerOutputs];for (int k = 0; k < SpeakerOutputs; ++k) meters[k] = speakerMeters()[size_t(k)].load(std::memory_order_relaxed);
+      drawSpeakersTab(c, e.speakerMap, p.settingsField, accent, meters);
+    }
+    const int fields = p.settingsTab == PtSpeakers ? 0 : parliamentSettingsFields(p.settingsTab), rowH = p.settingsTab == PtTempo ? 180 : 104;
     for (int f = 0; f < fields; ++f) {
       const int y = 112 + f * rowH;
       const bool on = p.settingsField == f;
@@ -120,7 +125,7 @@ void drawParliamentUI(Canvas &c, const Editor &e) {
       text(810, y + 24, 180, value, 40, on ? bright : dim);
     }
   }
-  // ================= MIXER: a strip per seat, in its appliance's colour
+  // ================= MIXER: a strip per seat, in its appliance's colour; its OUT at the foot (ENTER)
   else if (e.page == Page::ParliamentMixer) {
     drawParliamentMark(c, X(24), X(14), X(80), accent);
     text(120, 24, 620, "MIXER", 52, accent);
@@ -135,7 +140,12 @@ void drawParliamentUI(Canvas &c, const Editor &e) {
       if (s.kind == PkEmpty) continue;
       if (s.playing) play(x + 10, 126, 22, col);
       centre(x, 184, w, std::to_string(int(std::lround(s.level * 100))) + "%", 34, heard ? bright : dim);
-      const int top = 248, rail = 450, fy = top + int((1 - s.level) * rail);
+      const int top = 248, rail = 390, fy = top + int((1 - s.level) * rail);
+      {   // OUT: the channels it plays on, in the first one's colour (grey: no output plays them, so 1-2)
+        const bool heardOut = trackOutHeard(s.out, e.speakerMap.present) == s.out;
+        box(x + 8, 668, w - 16, 70, heardOut ? speakerChannelColour(trackOutLeft(s.out) + 1) : line);
+        centre(x + 8, 680, w - 16, trackOutName(s.out), 40, heardOut ? 0x111111 : dim);
+      }
       if (on) frame(x + 10, top - 18, w - 20, rail + 36, 4, accent);
       box(x + 52, top, 8, rail, ink);
       for (int tick = 0; tick <= 10; ++tick) box(x + 24, top + tick * rail / 10, 18, tick % 5 ? 1 : 2, line);

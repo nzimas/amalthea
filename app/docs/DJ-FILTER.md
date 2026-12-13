@@ -1,5 +1,7 @@
 # The DJ filter (Brick Pro)
 
+(The right stick works in ATTIC: docs/ATTIC.md, "The right stick".)
+
 The Brick Pro's left stick, turned in a circle like a knob, is a filter on the sound. The Brick has no sticks and does
 not have it.
 

@@ -1,3 +1,175 @@
+## Build 202 — ATTIC: PERFORMANCE, PLAY's SAMPLE, the big stick knob
+
+- **ATTIC: PERFORMANCE** (Brick Pro). The side button below the volume keys, held, turns it on and off. While it is
+  on everything may change; when it goes off ATTIC is as it was when it began, unsaved changes included, and PLAY
+  stays as you left it. Tapped, it opens its page and goes back. A red frame round the screen says it is on. Saving
+  while it is on saves the machine as it was before it.
+- **ATTIC: the gate page.** A tile for each channel ATTIC plays on; X mutes and unmutes one by hand. Nine MODE tiles
+  mute and unmute the channels on their own: SCATTER, VORTEX, PAIRS, SOLO, SWARM, BUILD, FLICKER, DROPS, and OPEN to
+  stop. Their timing never sits on a grid: it wanders around PACE, stalls and rushes. A gate shuts the whole speaker,
+  the reverb's return on it too.
+- **ATTIC: PLAY's SAMPLE.** B on a PLAY shows LEVEL, SEND and SAMPLE. A PLAY still starts with a sound at random;
+  on SAMPLE, LEFT and RIGHT walk the HARVESTER library (FUNC ten at a time), heard at once.
+- **ATTIC: the right stick's knob** is drawn big in the middle of the screen while you turn it, and goes back to its
+  place when you stop.
+
+## Build 201 — GRANOLA: the right stick on all tracks
+
+- **GRANOLA: the right stick on all tracks.** FUNC held, the stick works on every track with a SOURCE at once: the
+  click draws each track its own targets, FUNC + SHIFT + click lets all go, and turning turns them all. In
+  PERFORMANCE it is undone with the rest when PERF ends.
+- **GRANOLA: the stick's popup is a bar**, from the middle to the left or right, with its targets as squares; with
+  FUNC, a row for each track. No more percentages.
+
+## Build 200 — GRANOLA: the right stick, lighter CIRCUITS
+
+- **GRANOLA: the right stick** (Brick Pro). A fifth modulator for the selected track, turned by hand, on the MOD
+  MATRIX destinations no LFO moves, so it reaches every SOURCE. Its click draws 3 to 10 targets, SHIFT + click lets
+  them go; turned like a knob it moves them, some up and some down. The MATRIX page shows them in a column S.
+  Snapshots and sessions hold them (docs/GRANOLA.md).
+- **GRANOLA: CIRCUITS asks less of the processor.** The same circuit and the same solver, with the arithmetic laid out
+  for the Brick's cores: the twelve sums of each channel run side by side instead of one after another, a clipped
+  amplifier skips a calculation whose answer is already known, a step the solver retries reuses what it has, and the
+  output filter does 7 multiplications instead of 23. The sound is unchanged: renders of every recipe differ only by
+  rounding, less than a change of the hiss's seed makes.
+
+## Build 199 — ATTIC: GONG
+
+- **GONG**, ATTIC's 24th module (docs/GONG.md): our recreation of AudioThing's Gong Amp, a gong used as a resonant
+  amplifier with three microphones on it. Up to four on channel pairs. Its 36 recorded responses (164 MB) live on the
+  card in AMALTHEA/GONG; without them GONG passes its input and the field says NO GONG FILES. Recipes GONG,
+  GONG SAMPLE and GONG FACTORY (the 24 factory sounds); VIBRA and XR now and then end in a GONG.
+
+## Build 198 — DRUMATIC: MEKANOS kits, ENGINE tab, BENT
+
+- **MEKANOS plays kits.** A row holds up to six sounds, each with its own model, note, tone and envelope, and each step
+  plays one of them. A long sound rings on under the hits after it. SOUND on the VOICE section picks the sound the
+  knobs turn, and the ring of steps shows each step in its sound's colour.
+- **MEKANOS: 64 recipes**, eight per role. A recipe is a kit of four to six kinds of sound (twenty kinds, from KICK and
+  SUB to DRONE, PAD, VOX and SWEEP). They go to the steps by the order the steps play in: anchors on the beat, accents,
+  fills, and a long sound under the rest. Sessions keep the old forty by name.
+- **MEKANOS: the ENGINE tab** in ROW SETTINGS, between SOUND and RHYTHM, only on a MEKANOS row.
+  - VOICES OFF, KIT or ALL, and CHANCE: steps play another sound of the kit, or any model, by the pattern's chaos.
+  - BENT, a distortion on the row after Sinevibes' Malfunction: a circuit-bent filter, a filter after it and two LFOs.
+    OFF or one of 24 presets, then MODE, BEND, RESONANCE, CUTOFF and MIX. Recipes turn it on now and then.
+- **MEKANOS: DENSITY plays more of the loop** (30 % plays 44 % of the steps), and ATTACK reaches 2 s.
+- **DRUMATIC's tempo:** a blank session starts between 120 and 300 BPM. A row turned to MEKANOS lifts a slower tempo
+  to 140 or more.
+
+## Build 197 — DRUMATIC MEKANOS, GRANOLA CIRCUITS
+
+- **MEKANOS**, DRUMATIC's sixth ENGINE (docs/DRUMATIC.md): one voice of Mutable Instruments' Braids (47 models) in
+  each row, struck by a sequencer of rules, after the idea of the ONO-SENDAI and aimed at Autechre and Richard Devine.
+  - Every pattern is drawn anew, and its steps carry their own model, note, decay, pitch decay, TIMBRE and COLOR.
+  - The pointer walks each step's permitted jumps, and MUTATE rewrites them as it plays.
+  - A RULE counts another row's hits and acts at a count. Two CROSS lanes take other rows' contours into the voice.
+  - Rolls speed up or slow down in pitch. YIELD keeps hits from landing together.
+  - FUNC + LEFT / RIGHT writes a value into the step playing.
+  - 40 recipes, five per role. PARLIAMENT's drummer seats can draw it too.
+- **CIRCUITS**, GRANOLA's ninth SOURCE (docs/CIRCUITS.md): our own instrument after the idea of Landscape's Stereo Field.
+  Two preamplifier circuits with their inner points on plates; six fingers join them and they feed back, sing and pulse.
+  INPUT A and INPUT B take the track's SAMPLE or other GRANOLA tracks, as TESTY's do. 120 recipes in ten families.
+- **GRANOLA's MIXER is faders only.** LEFT / RIGHT choose the track, UP / DOWN move its fader at once. MUTE, SOLO and the
+  edit mode are gone. Sessions saved with a track muted or soloed load with every track heard.
+  To hear a track only through the TESTY track it feeds, turn its LEVEL to 0.
+- **GRANOLA: LEVEL in TRACK SETTINGS**, right above PAN, on every SOURCE. It is the MIXER's fader.
+- **ATTIC: the Brick Pro's right stick.** Click it and 5 to 20 values of the patch are drawn at random; turn it and they
+  all move, some up and some down. SHIFT + click lets them go where they are. It only takes values no modulator moves,
+  and modulators drawn afterwards keep off the ones it holds. Snapshots, sessions and undo hold the targets.
+
+## Build 196 — the screen at start
+
+- **The screen comes on when Amalthea starts**, even if the app before it ended while SCREEN OFF had the screen dark. It
+  stayed black until a reboot.
+
+## Build 195 — GRANOLA: TESTY
+
+- **TESTY**, GRANOLA's eighth SOURCE: our recreation of AudioThing's Arguments (docs/TESTY.md). It joins two signals with
+  an arithmetic operation, bends the result with a function and filters it. INPUT A is OFF, the track's SAMPLE or another
+  GRANOLA TRACK; INPUT B is its own GENERATOR, the SAMPLE or a TRACK. With nothing fed it plays by itself. A track that
+  feeds it can be muted. 86 recipes in nine families, made from the plug-in's factory presets. X held draws the panel
+  shown anew.
+
+## Build 194 — ATTIC: 914
+
+- **914**, a new ATTIC module: a fixed filter bank of fourteen bands, 80 Hz to 8 kHz, a fader each (docs/914.md). TRANSPOSE,
+  BANDWIDTH, DRIVE and SPREAD are shared; SPREAD down, the bands are shared out over the speakers. It brings the recipes
+  914, 914 SAMPLE and 914 CHASE, and the older recipes draw it now and then.
+
+## Build 193 — ATTIC: VIBRA
+
+- **VIBRA**, a new ATTIC module: eleven resonators played by whatever reaches them, as RINGS is (docs/VIBRA.md). Two
+  strings (KARPLUS, STRING) and nine bodies (BAR, TUNED BAR, GLASS, BOWL, MEMBRANE, BELL, PLATE, CLAMPED, TUBE). There are
+  up to eight units, and each has its own model, pitch, decay, damping and brightness. It plays on every channel there
+  is and brings the recipes VIBRA and VIBRA SAMPLE.
+
+## Build 192 — 64 snapshots, FX RACK snapshots, ATTIC refined
+
+- **ATTIC: PITCH GLIDE** in SETTINGS' MORPH tab, OFF by default. Off, a morph never slides a pitch: modules whose notes
+  change fade over to their new version. On, the notes slide there, as in build 191.
+- **64 snapshots a session** (there were 32) in the TRACKER (its patterns), LIFEBLOOD, GRANOLA, DRUMATIC, ARSONIST,
+  PARLIAMENT and ATTIC, on a page of eight rows of eight, like SESSIONS. Saved sessions open as they were, their
+  snapshots in the first 32 slots. An empty slot takes no memory. Sessions saved by this build do not open in older ones
+  in the TRACKER, LIFEBLOOD and PARLIAMENT, nor in LIFEBLOOD inside another appliance.
+- **FX RACK has SNAPSHOTS**: 64 a session, each the whole rack, PLAY too. Bottom-middle opens them; SESSIONS moved to
+  SHIFT + bottom-middle, as everywhere else.
+- **Undo keeps your snapshots.** Undoing an edit took away any snapshot stored after it, in GRANOLA, DRUMATIC,
+  LIFEBLOOD, ARSONIST, PARLIAMENT and ATTIC.
+- **ATTIC: SNAPSHOTS shows the morph**: the slot it left, the slot it goes to and a bar between them, at the bottom.
+- **ATTIC has a refined look** (docs/LOOK.md): proportional type in a few sizes, smooth circles, lines and letters, round
+  corners, and no label shrunk to fit.
+- **ATTIC: new patches use no master reverb.** Every source starts with SEND at 0, and X keeps a SEND you have set.
+
+## Build 191 — ATTIC: MELT, MINCE and MORPH
+
+- **MELT**, a new ATTIC module: GRM Tools' Fusion recreated (docs/MELT.md). Ten seconds of the sound kept as spectra, read
+  by up to eight players along lines across time and frequency, with feedback. The page draws the lines.
+- **MINCE**, a new ATTIC module: GRM Tools' Grinder recreated (docs/MINCE.md). Every bin's amplitude and frequency held
+  separately, frames from 4 to 8192 samples, and a second sound (from the card or another channel) to cross in.
+- Both play on every channel there is, in pairs, and bring the recipes MELT, MELT SAMPLE, MINCE and MINCE SAMPLE.
+- **ATTIC: MORPH has its own tab** in SETTINGS, with a time (OFF to 60 s) for **SNAPSHOTS** and one for
+  **RANDOMIZATION** (the X gestures).
+- **Every snapshot change morphs.** Before, the time was only used between snapshots with identical modules and
+  threads; any others switched in 200 ms.
+- **The morph works module by module.** Modules both snapshots have keep running and their values glide. The others fade
+  in and out one after another, so the CPU never runs two whole patches.
+- Editing a value or recalling another snapshot during a morph no longer cuts it short.
+- **Undo works for everything randomized in ATTIC.** X held, and modules added, replaced or removed, were missing from
+  the undo history.
+- **The F1 and F2 lights go off** when SHIFT and FUNC are let go (Brick Pro).
+
+## Build 190 — CHOWN: recipes of its own, CH1 and CH2
+
+- **203 recipes of CHOWN's own** in eight families: GLASS, BELLS, DRIFT, TIDE, SPECTRA, SWARM, DEEP and RUST. Each
+  family has twelve made from scratch; the rest begin from Stria's factory presets, grouped by how they sound and
+  renamed. Stria's preset names and banks are gone from the screen.
+- **Both channels play in every recipe.** Each recipe holds CH1 and CH2 with the X-FADE in the middle. Their VOLUMEs
+  are measured so neither is buried. Presets that had no second pad get a CH2 made in the character of the first.
+- **No AUTO.** A channel plays while it is held or while its stick moves it, and nothing else plays it.
+- **CH1 and CH2** instead of PAD 1 and PAD 2, on the screen, the panels, the MOD MATRIX and the overlays.
+- **Sharper colours**: CH1 cyan, CH2 magenta, each field tinted in its colour with its cursor on a crosshair. GRANOLA's
+  amber is left for the selection only.
+- **Overlays long enough to read**: a stick's click (CH1 HOLD, CH2 FREE) used to vanish at once; it now stays 1.6
+  seconds, as a switch or a choice changed on a CHOWN cell does.
+- **Levels**: each recipe sits near -20 dB in its lane, with its peaks kept under -3 dB.
+
+## Build 189 — CHOWN, GRANOLA's seventh SOURCE
+
+- **CHOWN** is our recreation of Stria, the iPad granular FM synthesizer, as a GRANOLA SOURCE (docs/CHOWN.md). Two
+  pads of short FM notes: PAD 1 reads its pitches from a grid (geometric, harmonic, Fibonacci, scalar or tempered),
+  PAD 2 plays one free FM pair a note, held to the session's key. Doppler, chopper, out of range, sync grain,
+  spectral arpeggiator, reverb and dynamics follow, as in Stria. It runs natively, with no Csound, and keeps Stria's
+  control-rate stepping, its note clocks and its morph glide, which are part of how it sounds.
+- **Stria's 107 factory presets are the recipes**, in their banks' families. Each is trimmed to sit near -20 dB in its
+  lane.
+- **Checked against Stria's own orchestra**: rendered through both, the level agrees within 3 dB in 105 of the 107
+  presets (median 0.5 dB).
+- **The track page shows the two pads**, a cursor on each, the notes sounding as rings, and the panel's cells beneath.
+  X held places the cursors anew; SHIFT + X held draws a whole new patch; FUNC + X held varies it in its family.
+- **On the Brick Pro the sticks play the pads**: the left one moves PAD 1's cursor, the right one PAD 2's, and a pad
+  plays while its stick is pushed. A stick's click holds its pad. On a CHOWN track page the DJ filter steps aside.
+- PARLIAMENT seats can draw CHOWN too.
+
 ## Build 185 — The Brick Pro: the left stick is a DJ filter
 
 - **The left stick, turned like a knob**, is a DJ filter. It starts at neutral, where the sound is untouched.

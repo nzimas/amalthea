@@ -5,7 +5,7 @@
 #include "granola_mangler.hpp"
 #include "granola_ballsy.hpp"
 #include "granola_fugitive.hpp"
-#include "outbox.hpp"
+#include "speakers.hpp"
 #include "core.hpp"
 #include "effects.hpp"
 #include "studio_recorder.hpp"
@@ -30,6 +30,10 @@ namespace {
 constexpr int MaxGrains = 40;      // per track; a full cloud skips new grains (never cuts one short)
 constexpr int Table = 1024;
 constexpr float WslGain = 1.f;
+constexpr float TestyGain = .62f;   // TESTY's output into its lane (its recipes play at .16 RMS)
+constexpr float CircuitsGain = .62f;   // CIRCUITS's, likewise (each recipe's trim, circuitsTrim, brings it to .16 RMS)
+constexpr float TapGain = 1.6f;     // another track's lane into TESTY or CIRCUITS (near a sample's level: its operators bend by level)
+constexpr float ChownGain = 1.f;    // CHOWN's output into its lane (each recipe's trim, chownTrim, brings it near -20 dB RMS)
 constexpr float AtomGain = 1.5f;    // ATOMSMASH's output (GlitchScaper's own, its mix's 0.4 in it) into its lane: near -20 dB RMS as it plays
 constexpr float HolGain = 1.f;      // HOLOS's output into its lane (its trim brings every patch near -20 dB RMS)      // WEASEL's output into its lane (its trim brings every patch near -20 dB RMS)
 constexpr float LilGain = 1.f;      // LILLIPUT's output into its lane (its trim brings every patch near -16 dB)
@@ -239,11 +243,15 @@ struct Patch {
     bool weasel = false;wsl_patch_t wsl{};uint32_t wslTrim = 0;     // WEASEL: likewise (its REELS read `sample`)
     bool holos = false;HolosPatch hol{};uint32_t holTrim = 0;HolosRack *rack = nullptr;   // HOLOS: its patch and the rack made of it
     bool atom = false;AtomPatch atm{};   // ATOMSMASH: its patch (LOOP and STREAM read `sample`)
+    bool chown = false;ChownPatch chw{};std::array<bool, 2> touch{};   // CHOWN: its patch, the pads touched
+    bool testy = false;TestyPatch tst{};int inA = 0, inB = 0;   // TESTY: its patch and its inputs (the SAMPLE is `sample`)
+    bool circuits = false;CircuitsPatch crc{};   // CIRCUITS: its patch (its inputs: inA and inB too)
     int tune = 0, fine = 0, octave = 0; float pan = 0, width = .6f, ring = .55f, delay = 0, reverb = 0;
     int filter = GfOff; float cutoff = .7f, resonance = .3f;
     std::array<GranolaLfo, GranolaLfos> lfo{};
     GranolaMatrix mod{};
     bool lfoOff = false;   // switched off: no LFO runs (they start again from their phase when back on)
+    std::array<int8_t, GranolaDests> stick{};float stickTurn = 0;   // the right stick: a fifth modulator, turned by hand
     bool playing = false, audible = true;
     float fadeIn = 0, fadeOut = 0;   // seconds
     const GranolaSample *sample = nullptr;
@@ -254,13 +262,12 @@ struct Patch {
   std::array<int8_t, 8> harmony{};int harmonyCount = 0;   // HARMONY's intervals for the key
   std::array<int8_t, 12> scaleSteps{};int scaleSize = 7;   // the key's semitones above the root (BALLSY's walls)
   GranolaFx fx;
-  GranolaOutboxRoutes outbox = granolaOutboxDefault();
+  std::array<uint8_t, GranolaTracks> out{};   // each track's OUT
   double atomTempo = 120;   // the ATOMSMASH tracks' clock
 };
 
 struct Report {
   std::array<float, GranolaTracks> head{}, meter{};
-  std::array<float, OutboxOutputs> outbox{};
   std::array<std::array<float, GranolaAllParams>, GranolaTracks> live{};
   std::array<GranolaState::Mangle, GranolaTracks> mangle{};
   std::array<GranolaState::Ballsy, GranolaTracks> ballsy{};
@@ -269,6 +276,9 @@ struct Report {
   std::array<wsl_view_t, GranolaTracks> wsl{};
   std::array<HolosView, GranolaTracks> hol{};
   std::array<AtomView, GranolaTracks> atom{};
+  std::array<ChownView, GranolaTracks> chw{};
+  std::array<TestyView, GranolaTracks> tst{};
+  std::array<CircuitsView, GranolaTracks> crc{};
   std::array<std::array<float, GranolaLfos>, GranolaTracks> lfo{};
   std::array<std::array<GranolaState::Grain, 24>, GranolaTracks> grains{};
   float audition = -1;
@@ -301,6 +311,7 @@ struct GranolaAudio::Impl {
     float dAmount = 0, rAmount = 0;   // this block's DELAY and REVERB sends, their mean level (the OUTBOX share)
     std::array<GranolaState::Grain, 24> recent{};int recentAt = 0;
     std::array<float, GranolaAllParams> live{};std::array<float, GranolaLfos> lfoNow{};
+    std::array<float, GranolaDests> stickOff{};   // the right stick's offsets as they glide to where it is turned
     Mangler mangler;bool mangling = false;
     Ballsy ballsy;bool bouncing = false;
     Fugitive fugitive;bool fleeing = false;
@@ -318,8 +329,12 @@ struct GranolaAudio::Impl {
         quiet = peak < 3e-5f ? quiet + float(dt) : 0.f; stopped += float(dt);
         if (quiet > 4 || stopped >= 20) ringing = false;
       }
-    } lilTail, wslTail, atomTail;
+    } lilTail, wslTail, atomTail, chownTail, testyTail, circuitsTail;
     AtomVoice *atomVoice = nullptr;bool atomOn = false;   // ATOMSMASH: its own voice (made with the audio)
+    ChownVoice *chownVoice = nullptr;bool chownOn = false;   // CHOWN: likewise
+    TestyVoice testyVoice;bool testyOn = false;double tape = 0;float feed = 0;   // TESTY: its voice, its place in the sample, its inputs' gate
+    CircuitsVoice circuitsVoice;bool circuitsOn = false;float circuitsTrim = 0;   // CIRCUITS: likewise (`tape` and `feed` are its too)
+    float tap[512]{}, tapWas[512]{};   // the lane before LEVEL and MUTE, for a TESTY or CIRCUITS track to read: this block's, and the last 256 frames before it
     HolosRack *rack = nullptr, *oldRack = nullptr;int oldFade = 0;   // HOLOS: the rack playing, and the one it replaced (faded out)
     float lane[512]{};
   };
@@ -334,12 +349,9 @@ struct GranolaAudio::Impl {
   // The master DELAY and REVERB (the TRACKER's buses), fed by each track's sends.
   EffectBuses buses;GranolaFx fxSeen;bool fxConfigured = false;
   float delayBus[512]{}, reverbBus[512]{};
-  // OUTBOX 8: each output's limiter gain and level (for the screen).
-  std::array<float, OutboxOutputs> outboxGain{}, outboxPeak{};
-  // OUTBOX 8: the one DELAY and REVERB shared among the tracks' destinations. Each track's part of what
-  // feeds them, held as long as their tails ring (outboxShare), and the share it was given last block.
-  std::array<float, GranolaTracks> delayHeld{}, reverbHeld{}, delayShare{}, reverbShare{};
-  float compGain[256]{};   // the COMPRESSOR's gain, sample by sample: every output's tracks get it too
+  // SPEAKERS: the tracks spread over the channels (each with its share of the DELAY and REVERB).
+  SpeakerTracks spread;
+  float compGain[256]{};   // the COMPRESSOR's gain, sample by sample: every channel's tracks get it too
   std::atomic<FxAudio *> network{nullptr};
   // The recorder: each track's lane at the mix's .7, kept while it is armed (its stems).
   std::atomic<StudioRecorder *> recorder{nullptr};
@@ -356,7 +368,10 @@ struct GranolaAudio::Impl {
   std::array<std::thread, 2> workers;std::mutex jobMutex;std::condition_variable jobReady, jobDone;
   uint64_t generation = 0;int remaining = 0, jobFrames = 0;bool exiting = false;
   std::atomic<int> nextTrack{0};
-  void share(int n) { for (int k; (k = nextTrack.fetch_add(1, std::memory_order_relaxed)) < GranolaTracks;) renderTrack(k, n); }
+  void share(int n) { for (int k; (k = nextTrack.fetch_add(1, std::memory_order_relaxed)) < passCount;) renderTrack(pass[size_t(k)], n); }
+  // The tracks of this pass. A TESTY or CIRCUITS track that reads another is rendered after the rest (the second pass).
+  std::array<int, GranolaTracks> pass{};int passCount = 0;
+  static bool reads(const Patch::Track &p) { return (p.testy || p.circuits) && (p.inA >= TinTrack || p.inB >= TinTrack); }
   static void realtime() {
 #ifdef __linux__
     sched_param priority{};priority.sched_priority = 11;pthread_setschedparam(pthread_self(), SCHED_FIFO, &priority);
@@ -370,6 +385,7 @@ struct GranolaAudio::Impl {
     for (int k = 0; k < GranolaTracks; ++k) if ((t[size_t(k)].lil = static_cast<lil_t *>(std::malloc(lil_size())))) lil_init(t[size_t(k)].lil, uint32_t(k + 1) * 7919u);
     for (int k = 0; k < GranolaTracks; ++k) if ((t[size_t(k)].wsl = static_cast<wsl_t *>(std::malloc(wsl_size())))) wsl_init(t[size_t(k)].wsl, uint32_t(k + 1) * 104729u);
     for (auto &tr : t) tr.atomVoice = new AtomVoice;   // (its noises built here, never on the audio thread)
+    testyWarm();chownWarm();for (auto &tr : t) tr.chownVoice = new ChownVoice;   // (likewise: its tables, its effects' memory)
     (void)windows();   // built here, never on the audio thread
     for (int w = 0; w < 2; ++w) workers[size_t(w)] = std::thread([this, w] {
       realtime();
@@ -385,7 +401,7 @@ struct GranolaAudio::Impl {
       }
     });
   }
-  ~Impl() { { std::lock_guard<std::mutex> lock(jobMutex); exiting = true; } jobReady.notify_all(); for (auto &w : workers) if (w.joinable()) w.join(); for (auto &tr : t) { std::free(tr.lil); std::free(tr.wsl); delete tr.atomVoice; } }
+  ~Impl() { { std::lock_guard<std::mutex> lock(jobMutex); exiting = true; } jobReady.notify_all(); for (auto &w : workers) if (w.joinable()) w.join(); for (auto &tr : t) { std::free(tr.lil); std::free(tr.wsl); delete tr.atomVoice; delete tr.chownVoice; } }
 
   void adopt() {
     if (pendingMutex.try_lock()) {
@@ -407,6 +423,30 @@ struct GranolaAudio::Impl {
     }
   }
 
+  // n frames of a track's sample at `ratio` of its speed, looped, the end faded into the start over 10 ms.
+  static void readTape(TrackDsp &tr, const GranolaSample *s, double ratio, float *out, int n) {
+    std::fill(out, out + n * 2, 0.f);
+    if (!s || s->frames < 64) return;
+    const int level = ratio > 1.9 ? (ratio > 3.8 ? 2 : 1) : 0;   // (read fast: the band-limited copy, as the grains do)
+    const auto &d = s->level[size_t(level)];
+    const int frames = int(d.size() / 2);
+    if (frames < 16) return;
+    const double share = 1. / double(1 << level), fade = std::min(441. * share, frames * .25), length = frames - fade;
+    auto at = [&](double pos, int c) {
+      const int i = int(pos);const float x = float(pos - i);
+      auto v = [&](int k) { return float(d[size_t(std::clamp(i + k, 0, frames - 1)) * 2 + size_t(c)]) * (1.f / 32768); };
+      const float a = v(-1), b = v(0), e = v(1), g = v(2);   // (Hermite)
+      return b + .5f * x * (e - a + x * (2 * a - 5 * b + 4 * e - g + x * (3 * (b - e) + g - a)));
+    };
+    for (int f = 0; f < n; ++f) {
+      double pos = tr.tape * share;   // (tape: in the sample's own frames)
+      if (pos >= length + fade || pos < 0) { pos = 0; tr.tape = 0; }
+      const double over = pos - length;
+      for (int c = 0; c < 2; ++c) out[f * 2 + c] = over > 0 ? at(pos, c) * float(1 - over / fade) + at(over, c) * float(over / fade) : at(pos, c);
+      tr.tape += ratio;
+      if (tr.tape * share >= length + fade) tr.tape -= length / share;
+    }
+  }
   // One track over n frames into tr.lane (stereo, level and pan applied).
   void renderTrack(int k, int n) {
     auto &tr = t[size_t(k)];
@@ -446,6 +486,15 @@ struct GranolaAudio::Impl {
     std::array<float, GranolaDests> off{};
     for (int dd = 0; dd < GranolaDests; ++dd)
       for (int l = 0; l < GranolaLfos; ++l) if (p.mod[size_t(dd)][size_t(l)]) off[size_t(dd)] += lv[size_t(l)] * p.mod[size_t(dd)][size_t(l)] * .005f;
+    // The right stick (LFOs switched off or not): a full turn moves a target its cell's share of the whole travel (100:
+    // all of it). It glides there (~30 ms), so turning never steps and a new draw of its targets never jumps.
+    { const float k = float(1 - std::exp(-dt / .03));
+      for (int dd = 0; dd < GranolaDests; ++dd) {
+        auto &o = tr.stickOff[size_t(dd)];
+        o += (p.stickTurn * p.stick[size_t(dd)] * .01f - o) * k;
+        if (std::fabs(o) < 1e-6f) o = 0;
+        off[size_t(dd)] += o;
+      } }
     const float positionOffset = off[GdPosition];
     // On a MANGLER track the first nine destinations are MANGLER's parameters, on a BALLSY track BALLSY's (the
     // first, SPEED, included: POSITION's offset is the playhead's).
@@ -458,7 +507,7 @@ struct GranolaAudio::Impl {
     const GranolaSample *s = tr.sample;
     const int frames = s ? s->frames : 0;
     // ---- the playhead: set by hand, else it travels at SCAN while playing
-    if (p.heads != tr.heads) { tr.heads = p.heads; tr.head = double(p.value[GPosition]) * frames; tr.mangler.restart(); tr.ballsy.reset(p.ballsySeed ^ uint32_t(p.heads * 0x9e3779b9u)); tr.fugitive.reset(); }
+    if (p.heads != tr.heads) { tr.heads = p.heads; tr.tape = 0; tr.head = double(p.value[GPosition]) * frames; tr.mangler.restart(); tr.ballsy.reset(p.ballsySeed ^ uint32_t(p.heads * 0x9e3779b9u)); tr.fugitive.reset(); }
     if (running && frames > 0) {
       tr.head += granolaScanSpeed(v[GScan]) * n;
       tr.head = std::fmod(tr.head, double(frames));
@@ -471,7 +520,7 @@ struct GranolaAudio::Impl {
     // ---- new grains (only while playing)
     const float size = granolaSizeSeconds(v[GSize]), density = granolaDensityHz(v[GDensity]);
     const float overlap = size * density, norm = 1.15f / std::sqrt(std::max(1.f, overlap));
-    if (running && s && !tr.swapping && !p.mangler && !p.ballsy && !p.fugitive && !p.weasel && !p.holos && !p.atom) {
+    if (running && s && !tr.swapping && !p.mangler && !p.ballsy && !p.fugitive && !p.weasel && !p.holos && !p.atom && !p.chown && !p.testy && !p.circuits) {
       const double interval = GranolaRate / density;
       const float spray = granolaSpraySeconds(v[GSpray]) * GranolaRate;
       const float shape = v[GShape];
@@ -677,8 +726,102 @@ struct GranolaAudio::Impl {
         out[f * 2] += (mid + sd) * AtomGain; out[f * 2 + 1] += (mid - sd) * AtomGain;
       }
     }
+    // ---- CHOWN: its voice (from silence each time the track turns CHOWN; its control periods staggered by track), the
+    // MOD MATRIX's first nine on its macros, the key held by PAD 2, WIDTH on its sides. Stopped, no new notes: those
+    // sounding end and its effects' tails ring.
+    if (p.chown != tr.chownOn) { tr.chownOn = p.chown; if (p.chown && tr.chownVoice) tr.chownVoice->reset(uint32_t(k + 1), k * ChownBlock / GranolaTracks); }
+    if (p.chown && tr.chownVoice && p.playing) tr.chownTail.playing();
+    if (p.chown && tr.chownVoice && (p.playing || tr.chownTail.ringing)) {
+      ChownCtx ctx;
+      ctx.running = p.playing; ctx.touch = p.touch;
+      ctx.transpose = p.tune + 12 * p.octave;
+      ctx.root = patch.root; ctx.scaleMask = 0;
+      for (int i = 0; i < patch.scaleSize; ++i) ctx.scaleMask = uint16_t(ctx.scaleMask | 1u << patch.scaleSteps[size_t(i)]);
+      for (int m = 0; m < ChownMacros; ++m) ctx.macro[size_t(m)] = std::clamp(off[size_t(GdPosition + m)], -1.f, 1.f);
+      float buf[512];
+      tr.chownVoice->render(p.chw, ctx, buf, n);
+      if (!p.playing) tr.chownTail.after(buf, n, dt);
+      const float side = widthNow * 2, gain = ChownGain * chownTrim(p.chw);
+      for (int f = 0; f < n; ++f) {
+        const float mid = (buf[f * 2] + buf[f * 2 + 1]) * .5f, sd = (buf[f * 2] - buf[f * 2 + 1]) * .5f * side;
+        out[f * 2] += (mid + sd) * gain; out[f * 2 + 1] += (mid - sd) * gain;
+      }
+    }
+    // ---- TESTY: its voice (from silence each time the track turns TESTY). A and B are the sample, looped, or another
+    // track's lane, or (B) its own GENERATOR; the MOD MATRIX's first nine on its macros, WIDTH on its sides. Stopped,
+    // its inputs close and its generator stands still: what its filter holds rings out.
+    if (p.testy != tr.testyOn) { tr.testyOn = p.testy; if (p.testy) { tr.testyVoice.reset(uint32_t(k + 1)); tr.tape = 0; tr.feed = 0; } }
+    if (p.testy && running) tr.testyTail.playing();
+    if (p.testy && (running || tr.testyTail.ringing)) {
+      TestyCtx ctx;
+      float tape[512], in[2][512], buf[512];
+      const bool wants = p.inA == TinSample || p.inB == TinSample;
+      if (wants) readTape(tr, running && !tr.swapping ? s : nullptr, std::pow(2., (p.tune + 12 * p.octave + p.fine * .01) / 12), tape, n);
+      const float f0 = tr.feed, f1 = std::clamp(running ? f0 + n / 220.f : f0 - n / 220.f, 0.f, 1.f);   // (5 ms)
+      tr.feed = f1;
+      for (int i = 0; i < 2; ++i) {
+        const int from = i ? p.inB : p.inA;
+        if (from == TinOff) continue;
+        const float *src = tape;float gain = 1;
+        if (from >= TinTrack) {
+          const int o = from - TinTrack;
+          if (o == k || o >= GranolaTracks) continue;
+          // (one read in this same pass may not be done: its block before this one)
+          src = reads(patch.track[size_t(o)]) ? t[size_t(o)].tapWas + (256 - n) * 2 : t[size_t(o)].tap; gain = TapGain;
+        }
+        for (int f = 0; f < n; ++f) { const float g = gain * (f0 + (f1 - f0) * float(f + 1) / float(n)); in[i][f * 2] = src[f * 2] * g; in[i][f * 2 + 1] = src[f * 2 + 1] * g; }
+        (i ? ctx.b : ctx.a) = in[i];
+      }
+      ctx.sidechain = p.inB != TinOff; ctx.running = running;
+      ctx.tempo = patch.atomTempo; ctx.seconds = atomBeat * 60 / patch.atomTempo; ctx.clocked = true;
+      ctx.transpose = p.tune + 12 * p.octave;
+      for (int m = 0; m < TestyMacros; ++m) ctx.macro[size_t(m)] = std::clamp(off[size_t(GdPosition + m)], -1.f, 1.f);
+      tr.testyVoice.render(p.tst, ctx, buf, n);
+      if (!running) { const float g = tr.testyTail.gain(); for (int i = 0; i < n * 2; ++i) buf[i] *= g; tr.testyTail.after(buf, n, dt); }
+      const float side = widthNow * 2;
+      for (int f = 0; f < n; ++f) {
+        const float mid = (buf[f * 2] + buf[f * 2 + 1]) * .5f, sd = (buf[f * 2] - buf[f * 2 + 1]) * .5f * side;
+        out[f * 2] += (mid + sd) * TestyGain; out[f * 2 + 1] += (mid - sd) * TestyGain;
+      }
+    }
+    // ---- CIRCUITS: its voice (from silence each time the track turns CIRCUITS). INPUT A into circuit 1, INPUT B into
+    // circuit 2, as TESTY takes its own; the MOD MATRIX's first nine on its macros, TUNE on its capacitors, WIDTH on its
+    // sides. Stopped, its inputs close and the fingers lift: what the capacitors hold rings out.
+    if (p.circuits != tr.circuitsOn) { tr.circuitsOn = p.circuits; if (p.circuits) { tr.circuitsVoice.reset(uint32_t(k + 1)); tr.tape = 0; tr.feed = 0; tr.circuitsTrim = 0; } }
+    if (p.circuits && running) tr.circuitsTail.playing();
+    if (p.circuits && (running || tr.circuitsTail.ringing)) {
+      CircuitsCtx ctx;
+      float tape[512], in[2][512], buf[512];
+      if (p.inA == TinSample || p.inB == TinSample) readTape(tr, running && !tr.swapping ? s : nullptr, std::pow(2., (p.tune + 12 * p.octave + p.fine * .01) / 12), tape, n);
+      const float f0 = tr.feed, f1 = std::clamp(running ? f0 + n / 220.f : f0 - n / 220.f, 0.f, 1.f);   // (5 ms)
+      tr.feed = f1;
+      for (int i = 0; i < 2; ++i) {
+        const int from = i ? p.inB : p.inA;
+        if (from == TinOff) continue;
+        const float *src = tape;float gain = 1;
+        if (from >= TinTrack) {
+          const int o = from - TinTrack;
+          if (o == k || o >= GranolaTracks) continue;
+          src = reads(patch.track[size_t(o)]) ? t[size_t(o)].tapWas + (256 - n) * 2 : t[size_t(o)].tap; gain = TapGain;   // (as TESTY's)
+        }
+        for (int f = 0; f < n; ++f) { const float g = gain * (f0 + (f1 - f0) * float(f + 1) / float(n)); in[i][f * 2] = src[f * 2] * g; in[i][f * 2 + 1] = src[f * 2 + 1] * g; }
+        (i ? ctx.b : ctx.a) = in[i];
+      }
+      ctx.running = running; ctx.tempo = patch.atomTempo; ctx.seconds = atomBeat * 60 / patch.atomTempo;
+      ctx.transpose = float(p.tune + 12 * p.octave) + p.fine * .01f;
+      for (int m = 0; m < CircuitsMacros; ++m) ctx.macro[size_t(m)] = std::clamp(off[size_t(GdPosition + m)], -1.f, 1.f);
+      tr.circuitsVoice.render(p.crc, ctx, buf, n);
+      if (!running) { const float g = tr.circuitsTail.gain(); for (int i = 0; i < n * 2; ++i) buf[i] *= g; tr.circuitsTail.after(buf, n, dt); }
+      const float side = widthNow * 2, t0 = tr.circuitsTrim, t1 = circuitsTrim(p.crc, ctx.a || ctx.b);
+      for (int f = 0; f < n; ++f) {   // (a touch can burst far past its usual level: rounded off)
+        const float g = t0 + (t1 - t0) * float(f + 1) / float(n), l = std::tanh(buf[f * 2] * g * 1.6f) * .625f, r = std::tanh(buf[f * 2 + 1] * g * 1.6f) * .625f;
+        const float mid = (l + r) * .5f, sd = (l - r) * .5f * side;
+        out[f * 2] += (mid + sd) * CircuitsGain; out[f * 2 + 1] += (mid - sd) * CircuitsGain;
+      }
+      tr.circuitsTrim = t1;
+    }
     // ---- BODY
-    const float mix = p.mangler || p.ballsy || p.fugitive || p.lilliput || p.weasel || p.holos || p.atom ? 0.f : v[GBody];   // BODY and TONE are the cloud's
+    const float mix = p.mangler || p.ballsy || p.fugitive || p.lilliput || p.weasel || p.holos || p.atom || p.chown || p.testy || p.circuits ? 0.f : v[GBody];   // BODY and TONE are the cloud's
     const float lpCoef = .535f;   // the strings' loop low-pass (their brightness), fixed
     if (mix > .001f || tr.bodyMix > .001f) {
       tr.body.tune(granolaBodyNotes(patch.root, patch.scale), p.ring, lpCoef);
@@ -688,7 +831,7 @@ struct GranolaAudio::Impl {
     // ---- TONE
     {
       // The square root makes the first steps either side of the centre already audible.
-      float d = p.mangler || p.ballsy || p.fugitive || p.lilliput || p.weasel || p.holos || p.atom ? 0.f : (v[GTone] - .5f) * 2, a = std::fabs(d), s = std::sqrt(a);
+      float d = p.mangler || p.ballsy || p.fugitive || p.lilliput || p.weasel || p.holos || p.atom || p.chown || p.testy || p.circuits ? 0.f : (v[GTone] - .5f) * 2, a = std::fabs(d), s = std::sqrt(a);
       float lpTarget = d < 0 ? 16000.f * std::pow(150.f / 16000.f, s) : 20000.f;
       float hpTarget = d > 0 ? 60.f * std::pow(6000.f / 60.f, s) : 20.f;
       tr.lpHz += (lpTarget - tr.lpHz) * .35f; tr.hpHz += (hpTarget - tr.hpHz) * .35f;
@@ -703,6 +846,7 @@ struct GranolaAudio::Impl {
     // ---- the multimode FILTER
     tr.filter.set(p.filter, granolaCutoffHz(cutoffNow), resonanceNow);
     tr.filter.process(out, n);
+    for (int i = 0; i < n * 2; ++i) tr.tap[i] = std::isfinite(out[i]) ? out[i] * tr.fadeGain : 0.f;   // (for a TESTY track: before LEVEL)
     // ---- LEVEL and PAN (equal-power balance), gliding across the block
     float level = v[GLevel] / .75f; level *= level;
     level *= hostGain[size_t(k)];   // (PARLIAMENT: the seat's LEVEL)
@@ -756,11 +900,13 @@ struct GranolaAudio::Impl {
       }
       if (tr.rack) report.hol[size_t(k)] = tr.rack->view(); else report.hol[size_t(k)] = HolosView{};
       report.atom[size_t(k)] = tr.atomOn && tr.atomVoice ? tr.atomVoice->view() : AtomView{};
+      report.chw[size_t(k)] = tr.chownOn && tr.chownVoice ? tr.chownVoice->view() : ChownView{};
+      report.crc[size_t(k)] = tr.circuitsOn ? tr.circuitsVoice.view() : CircuitsView{};
+      report.tst[size_t(k)] = tr.testyOn ? tr.testyVoice.view() : TestyView{};
       report.meter[size_t(k)] = tr.meter;
       report.live[size_t(k)] = tr.live;report.lfo[size_t(k)] = tr.lfoNow;
       report.grains[size_t(k)] = tr.recent;
     }
-    report.outbox = outboxPeak;
     report.audition = aud && aud->frames ? float(audPos / aud->frames) : -1;
     reportMutex.unlock();
   }
@@ -777,21 +923,31 @@ struct GranolaAudio::Impl {
       patch.track[size_t(k)].playing = asked[size_t(k)] && !held;
       if (held) t[size_t(k)].heads = ~0ull;
       // (released: LILLIPUT and WEASEL from silence, their sequences from the top)
-      else if (wasHeld >> k & 1) { t[size_t(k)].lilOn = false;t[size_t(k)].wslOn = false;t[size_t(k)].atomOn = false; }
+      else if (wasHeld >> k & 1) { t[size_t(k)].lilOn = false;t[size_t(k)].wslOn = false;t[size_t(k)].atomOn = false;t[size_t(k)].testyOn = false;t[size_t(k)].circuitsOn = false; }
     }
     wasHeld = hostHeld;
     for (int at = 0; at < frames; at += 256) {
       int n = std::min(256, frames - at);
-      // ATOMSMASH's clock: from 0 when the first of its tracks starts
-      bool atomRunning = false;for (const auto &tk : patch.track) atomRunning |= tk.atom && tk.playing;
+      // ATOMSMASH's clock (TESTY's synced LFOs and CIRCUITS's synced fingers keep it too): from 0 when the first of their tracks starts
+      bool atomRunning = false;for (const auto &tk : patch.track) atomRunning |= (tk.atom || tk.testy || tk.circuits) && tk.playing;
       if (atomRunning && !atomClock) atomBeat = 0;
       atomClock = atomRunning;
       // The six tracks shared out between this thread and the two workers, a track at a time.
-      nextTrack.store(0, std::memory_order_relaxed);
-      { std::lock_guard<std::mutex> lock(jobMutex); jobFrames = n; remaining = 2; ++generation; }
-      jobReady.notify_all();
-      share(n);
-      { std::unique_lock<std::mutex> lock(jobMutex); jobDone.wait(lock, [&] { return remaining == 0; }); }
+      // A TESTY track that reads another waits for the rest: a second pass, when there is one.
+      for (int second = 0; second < 2; ++second) {
+        int count = 0;for (int k = 0; k < GranolaTracks; ++k) if (reads(patch.track[size_t(k)]) == bool(second)) ++count;
+        if (!count) continue;
+        {
+          std::lock_guard<std::mutex> lock(jobMutex);   // (the workers are idle: the pass is theirs to read once woken)
+          passCount = 0;for (int k = 0; k < GranolaTracks; ++k) if (reads(patch.track[size_t(k)]) == bool(second)) pass[size_t(passCount++)] = k;
+          nextTrack.store(0, std::memory_order_relaxed);
+          if (count > 1) { jobFrames = n; remaining = 2; ++generation; }
+        }
+        if (count > 1) jobReady.notify_all();
+        share(n);
+        if (count > 1) { std::unique_lock<std::mutex> lock(jobMutex); jobDone.wait(lock, [&] { return remaining == 0; }); }
+      }
+      for (auto &tr : t) { std::memmove(tr.tapWas, tr.tapWas + n * 2, sizeof(float) * size_t(512 - n * 2)); std::memcpy(tr.tapWas + 512 - n * 2, tr.tap, sizeof(float) * size_t(n * 2)); }
       // The Brick Pro's DJ filter locked to a track: on that track as it leaves it (its sends are taken after).
       { const int k = dj.follow(DjTarget::Granola); if (k >= 0 && k < GranolaTracks) dj.f.process(t[size_t(k)].lane, n, 2, dj.value(), GranolaRate); }
       for (int k = 0; k < GranolaTracks; ++k) std::copy(t[size_t(k)].lane, t[size_t(k)].lane + n * 2, dst[k] + at * 2);
@@ -834,28 +990,33 @@ void GranolaAudio::submit(const GranolaState &st, const std::array<std::shared_p
   for (int k = 0; k < GranolaTracks; ++k) {
     const auto &s = st.track[size_t(k)];
     auto &d = p.track[size_t(k)];
-    d.value = s.value; d.tune = s.tune; d.fine = s.fine; d.pan = s.pan; d.width = s.width; d.ring = s.ring; d.filter = s.filter; d.cutoff = s.cutoff; d.resonance = s.resonance; d.lfo = s.lfo; d.mod = s.mod; d.lfoOff = s.lfoOff; d.playing = s.playing; d.fadeIn = granolaFadeSeconds(s.fadeIn); d.fadeOut = granolaFadeSeconds(s.fadeOut);
+    d.value = s.value; d.tune = s.tune; d.fine = s.fine; d.pan = s.pan; d.width = s.width; d.ring = s.ring; d.filter = s.filter; d.cutoff = s.cutoff; d.resonance = s.resonance; d.lfo = s.lfo; d.mod = s.mod; d.lfoOff = s.lfoOff; d.stick = s.stick; d.stickTurn = s.stickTurn; d.playing = s.playing; d.fadeIn = granolaFadeSeconds(s.fadeIn); d.fadeOut = granolaFadeSeconds(s.fadeOut);
     d.audible = st.audible(k); d.octave = s.octave;
     d.delay = s.delay; d.reverb = s.reverb;
     d.mangle = s.mangle; d.mangleSeed = s.mangleSeed; d.mangler = s.mangling(); d.minLoop = granolaMinLoopSeconds(s.minLoop);
-    d.sample = s.lilliput || s.holos ? nullptr : samples[size_t(k)].get();
+    d.sample = s.lilliput || s.holos || s.chown ? nullptr : samples[size_t(k)].get();
     d.holos = s.holos && racks[size_t(k)]; d.hol = s.hol; d.holTrim = s.holTrim; d.rack = s.holos ? racks[size_t(k)].get() : nullptr;
     if (m.racks[size_t(k)] != racks[size_t(k)]) { if (m.racks[size_t(k)]) m.retired.push_back({nullptr, now, serial, nullptr, m.racks[size_t(k)]}); m.racks[size_t(k)] = racks[size_t(k)]; }
     d.lilliput = s.lilliput; d.lil = s.lil; d.lilTrim = s.lilTrim;
     d.weasel = s.weasel && !s.lilliput && !s.synth; d.wsl = s.wsl; d.wslTrim = s.wslTrim;
     d.atom = s.atom && !s.weasel && !s.lilliput && !s.synth && !s.holos; d.atm = s.atm;
+    d.chown = s.chown && !s.atom && !s.weasel && !s.lilliput && !s.synth && !s.holos; d.chw = s.chw; d.touch = st.chwTouch[size_t(k)];
+    d.testy = s.testy && !s.chown && !s.atom && !s.weasel && !s.lilliput && !s.synth && !s.holos; d.tst = s.tst; d.inA = s.tstA; d.inB = s.tstB;
+    d.circuits = s.circuits && !s.testy && !s.chown && !s.atom && !s.weasel && !s.lilliput && !s.synth && !s.holos; d.crc = s.crc;
+    if (d.circuits) { d.inA = s.crcA; d.inB = s.crcB == TinOff ? s.crcA : s.crcB; }   // (B off: as A)
     d.balls = s.balls; d.ballsySeed = s.ballsySeed ? s.ballsySeed : 1; d.ballsy = s.bouncing();
     d.fugHead = s.fugHead; d.fugSubject = s.fugSubject; d.fugitiveSeed = s.fugitiveSeed ? s.fugitiveSeed : 1; d.fugitive = s.fleeing();
     d.instrument = s.synth ? instruments[size_t(k)].get() : nullptr;
     if (s.synth) { d.tempo = st.hostTempo > 0 ? st.hostTempo : granolaSynthTempo(s.syn); d.lowest = 48 + st.root + 12 * granolaSynthOctave(s.syn); }
     if (m.instruments[size_t(k)] != instruments[size_t(k)]) { if (m.instruments[size_t(k)]) m.retired.push_back({nullptr, now, serial, m.instruments[size_t(k)]}); m.instruments[size_t(k)] = instruments[size_t(k)]; }
     d.heads = st.heads[size_t(k)];
+    p.out[size_t(k)] = s.out;
     if (m.held[size_t(k)] != samples[size_t(k)]) { if (m.held[size_t(k)]) m.retired.push_back({m.held[size_t(k)], now, serial}); m.held[size_t(k)] = samples[size_t(k)]; }
   }
   auto iv = granolaHarmonyIntervals(st.scale);
   p.harmonyCount = int(std::min<size_t>(iv.size(), p.harmony.size()));
   for (int i = 0; i < p.harmonyCount; ++i) p.harmony[size_t(i)] = int8_t(iv[size_t(i)]);
-  p.root = st.root; p.scale = st.scale; p.fx = st.fx; p.outbox = st.outbox; p.atomTempo = granolaAtomTempo(st);
+  p.root = st.root; p.scale = st.scale; p.fx = st.fx; p.atomTempo = granolaAtomTempo(st);
   { const uint16_t mask = scaleMask(st.scale); p.scaleSize = 0; for (int i = 0; i < 12; ++i) if (mask >> i & 1) p.scaleSteps[size_t(p.scaleSize++)] = int8_t(i); if (!p.scaleSize) { p.scaleSize = 1; p.scaleSteps[0] = 0; } }
   { std::lock_guard<std::mutex> lock(m.pendingMutex); m.pending = p; m.fresh = true; }
   // A sample is freed once the audio has taken a later patch and had a moment to fade it out.
@@ -874,8 +1035,8 @@ void GranolaAudio::audition(std::shared_ptr<const GranolaSample> s) {
 void GranolaAudio::report(GranolaState &st) {
   auto &m = *impl;
   std::lock_guard<std::mutex> lock(m.reportMutex);
-  st.ballsy = m.report.ballsy;st.fugitive = m.report.fugitive;st.lil = m.report.lil;st.wsl = m.report.wsl;st.hol = m.report.hol;st.atom = m.report.atom;
-  st.head = m.report.head; st.live = m.report.live; st.lfoNow = m.report.lfo; st.grains = m.report.grains; st.mangle = m.report.mangle; st.meter = m.report.meter; st.outboxMeter = m.report.outbox;
+  st.ballsy = m.report.ballsy;st.fugitive = m.report.fugitive;st.lil = m.report.lil;st.wsl = m.report.wsl;st.hol = m.report.hol;st.atom = m.report.atom;st.chw = m.report.chw;st.tst = m.report.tst;st.crc = m.report.crc;
+  st.head = m.report.head; st.live = m.report.live; st.lfoNow = m.report.lfo; st.grains = m.report.grains; st.mangle = m.report.mangle; st.meter = m.report.meter;
   if (m.report.audition < 0 && auditionOn.load() && m.auditionHeld) auditionOn.store(false);
 }
 
@@ -892,25 +1053,29 @@ struct FlushDenormals {
 void GranolaAudio::tracks(float (*lanes)[512], int frames) { FlushDenormals ftz; impl->lanes(lanes, frames); impl->keepStems(lanes, frames); }
 void GranolaAudio::hold(uint32_t mask) { impl->hostHeld = mask; }
 void GranolaAudio::trim(const float *gain) { for (int k = 0; k < GranolaTracks; ++k) impl->hostGain[size_t(k)] = gain[k]; }
+void GranolaAudio::sendLevels(float *delay, float *reverb) { for (int k = 0; k < GranolaTracks; ++k) { delay[k] = impl->t[size_t(k)].sendD; reverb[k] = impl->t[size_t(k)].sendR; } }
 void GranolaAudio::sends(float *delay, float *reverb, int frames) {
   for (int i = 0; i < std::min(frames, 256) * 2; ++i) { delay[i] += impl->delayBus[i]; reverb[i] += impl->reverbBus[i]; }
 }
 void GranolaAudio::setRecorder(StudioRecorder *r) { impl->recorder.store(r, std::memory_order_release); }
 void GranolaAudio::setLifeblood(FxAudio *network) { impl->network.store(network, std::memory_order_release); }
 
-void GranolaAudio::render(float *out, int frames, float *out8) {
+bool GranolaAudio::render(float *out, int frames, float *chans) {
   FlushDenormals ftz;
   auto &m = *impl;
   m.hostHeld = 0;m.hostGain.fill(1.f);
   float lanes[GranolaTracks][512];
+  const uint16_t present = speakerPresent();
+  const bool spreads = chans && SpeakerTracks::spreads(m.patch.out.data(), GranolaTracks, present);
   for (int at = 0; at < frames; at += 256) {
     int n = std::min(256, frames - at);
     float *o = out + at * 2;
     // LIFEBLOOD on: the network renders the tracks (it calls tracks(), which also fills the sends).
-    // For the OUTBOX 8 it also splits its OUT into six lanes (lane k: track k where it passes straight).
+    // For SPEAKERS it also splits its OUT into six lanes (lane k: track k where it passes straight).
+    bool laned = true;
     if (auto *net = m.network.load(std::memory_order_acquire)) {
-      if (!out8) net->render(o, n);
-      else if (!net->render(o, n, lanes)) for (auto &l : lanes) std::fill(l, l + n * 2, 0.f);
+      if (!spreads) net->render(o, n);
+      else if (!net->render(o, n, lanes)) { for (auto &l : lanes) std::fill(l, l + n * 2, 0.f); laned = false; }
     } else {
       m.lanes(lanes, n);
       m.keepStems(lanes, n);
@@ -961,55 +1126,22 @@ void GranolaAudio::render(float *out, int frames, float *out8) {
       bool running = false;
       for (const auto &tr : m.patch.track) running |= tr.playing;
       const float *stems[StudioStemSlots]{};
-      if (rec->armed()) for (int k = 0; k < GranolaTracks; ++k) if (m.patch.track[size_t(k)].sample || m.patch.track[size_t(k)].lilliput || m.patch.track[size_t(k)].weasel || m.patch.track[size_t(k)].holos || m.patch.track[size_t(k)].atom) stems[k] = m.stem[k];   // (tracks with a sample, a synth, LILLIPUT or WEASEL)
+      if (rec->armed()) for (int k = 0; k < GranolaTracks; ++k) if (m.patch.track[size_t(k)].sample || m.patch.track[size_t(k)].lilliput || m.patch.track[size_t(k)].weasel || m.patch.track[size_t(k)].holos || m.patch.track[size_t(k)].atom || m.patch.track[size_t(k)].chown || m.patch.track[size_t(k)].testy || m.patch.track[size_t(k)].circuits) stems[k] = m.stem[k];   // (tracks with a sample, a synth, LILLIPUT or WEASEL)
       rec->block(o, n, stems, running);
     }
-    // OUTBOX 8: every output or pair carries the master effects, with nothing run twice. Its tracks (at
-    // the mix's .7) take the COMPRESSOR's gain as the mix had it, sample by sample. The one DELAY and
-    // REVERB return is shared out: each track gets the part its own sends feed, so a track sending nothing
-    // carries no wet, and the shares add up to the mix's return. What a track sent is held as long as
-    // the effect's tail rings (outboxShare), so its tail follows it after it stops sending.
-    if (out8) {
-      float *d = out8 + at * OutboxOutputs;
-      std::fill(d, d + n * OutboxOutputs, 0.f);
-      const auto &route = m.patch.outbox;
-      const float block = float(n) / GranolaRate;
-      const float delayKeep = std::exp(-block / granolaDelayTail(x)), reverbKeep = std::exp(-block / granolaReverbTail(x));
-      float delayAll = 0, reverbAll = 0;
-      for (int k = 0; k < GranolaTracks; ++k) {
-        const auto &tr = m.t[size_t(k)];
-        auto &dh = m.delayHeld[size_t(k)], &rh = m.reverbHeld[size_t(k)];
-        dh = std::max(tr.dAmount, dh * delayKeep); rh = std::max(tr.rAmount, rh * reverbKeep);
-        delayAll += dh; reverbAll += rh;
-      }
-      float wet[512];
-      for (int k = 0; k < GranolaTracks; ++k) {
-        const size_t i = size_t(k);
-        const float dTo = delayAll > 1e-9f ? m.delayHeld[i] / delayAll : 0, rTo = reverbAll > 1e-9f ? m.reverbHeld[i] / reverbAll : 0;
-        const float dFrom = m.delayShare[i], rFrom = m.reverbShare[i];
-        m.delayShare[i] = dTo; m.reverbShare[i] = rTo;
-        if (!route[i]) continue;
-        for (int f = 0; f < n; ++f) {
-          const float q = float(f + 1) / float(n), ds = dFrom + (dTo - dFrom) * q, rs = rFrom + (rTo - rFrom) * q;
-          for (int c = 0; c < 2; ++c) wet[f * 2 + c] = lanes[k][f * 2 + c] * .7f * m.compGain[f] + dRet[f * 2 + c] * ds + rRet[f * 2 + c] * rs;
-        }
-        outboxAdd(wet, n, route[i], d);
-      }
-      outboxAdd(o, n, route[GoMix], d);
-      for (int c = 0; c < OutboxOutputs; ++c) {
-        float &gain = m.outboxGain[size_t(c)], peak = 0;
-        if (gain <= 0) gain = 1;
-        for (int f = 0; f < n; ++f) {
-          float &x = d[f * OutboxOutputs + c], a = std::fabs(x);
-          float need = a * gain > .89f ? .89f / a : 1.f;
-          if (need < gain) gain = need; else gain += (1 - gain) * .00012f;
-          x = std::isfinite(x) ? std::clamp(x * gain, -.98f, .98f) : 0.f;
-          peak = std::max(peak, std::fabs(x));
-        }
-        m.outboxPeak[size_t(c)] = std::max(peak, m.outboxPeak[size_t(c)] * .94f);
-      }
+    // SPEAKERS: each track on its OUT with its share of the DELAY and REVERB (speakers.hpp), the COMPRESSOR's
+    // gain sample by sample, each channel limited.
+    if (spreads) {
+      const float *ln[GranolaTracks];float dSent[GranolaTracks], rSent[GranolaTracks];
+      for (int k = 0; k < GranolaTracks; ++k) { ln[k] = lanes[k];dSent[k] = m.t[size_t(k)].dAmount;rSent[k] = m.t[size_t(k)].rAmount; }
+      SpeakerTracks::Block b;
+      b.frames = n;b.tracks = GranolaTracks;b.lane = ln;b.gain = .7f;b.dry = m.compGain;b.delay = laned ? dRet : nullptr;b.reverb = laned ? rRet : nullptr;
+      b.delaySent = dSent;b.reverbSent = rSent;b.out = m.patch.out.data();b.delayTail = granolaDelayTail(x);b.reverbTail = granolaReverbTail(x);
+      m.spread.mix(b, chans + at * SpeakerChannels, present);
+      if (!laned) for (int f = 0; f < n; ++f) { chans[(at + f) * SpeakerChannels] += o[f * 2];chans[(at + f) * SpeakerChannels + 1] += o[f * 2 + 1]; }   // (a network giving no lanes: its mix on 1-2)
     }
   }
+  return spreads;
 }
 
 // ---------------------------------------------------------------- files

@@ -196,6 +196,72 @@ bool readBt(std::istream &l, BytePatch &out) {
   out = p;
   return true;
 }
+// MEKANOS's row (from build 197): recipe, seed; how many controls and each; how many steps and each step's eleven
+// values (RANK, MODEL, NOTE, ROLL, NUDGE, ACCENT, EXITS, DECAY, PITCH, TIMBRE, COLOR).
+void writeMk(std::ostream &o, const MekanosPatch &p) {
+  o << ' ' << p.recipe << ' ' << p.seed << ' ' << MekanosParams;
+  for (int v : p.v) o << ' ' << v;
+  o << ' ' << MekanosLoopMax;
+  for (const auto &st : p.step)
+    o << ' ' << int(st.rank) << ' ' << int(st.model) << ' ' << int(st.note) << ' ' << int(st.roll) << ' ' << int(st.nudge) << ' ' << int(st.accent)
+      << ' ' << st.exits << ' ' << st.decay << ' ' << st.pitch << ' ' << st.timbre << ' ' << st.color;
+  // (build 198) the KIT, each step's sound, BENT
+  o << " kit " << int(p.sounds) << ' ' << MekanosSoundParams;
+  for (const auto &snd : p.kit) for (int v : snd) o << ' ' << v;
+  o << " sounds";
+  for (const auto &st : p.step) o << ' ' << int(st.sound);
+  const auto &b = p.bent;
+  auto f = [&](float x) { char t[32]; std::snprintf(t, sizeof t, " %.9g", double(x)); o << t; };
+  auto lfo = [&](const BentLfo &l) { f(l.depthPercent); f(l.frequencyHz); f(l.stereoDegrees); o << ' ' << l.numerator << ' ' << l.denominator << ' ' << l.waveform << ' ' << int(l.sync); };
+  o << " bent " << int(p.bentPreset);
+  f(b.bendHz); f(b.bendResonancePercent); f(b.gateDb); f(b.levelPercent); o << ' ' << int(b.bendB);
+  f(b.filterHz); f(b.filterResonancePercent); o << ' ' << int(b.filter) << ' ' << b.stages; f(b.mixPercent);
+  lfo(b.bendLfo); lfo(b.filterLfo);
+}
+bool readMk(std::istream &l, MekanosPatch &out) {
+  MekanosPatch p{};int recipe = 0, n = 0;
+  l >> recipe >> p.seed >> n;
+  if (!l || n < 0 || n > 256) return false;
+  for (int i = 0; i < n; ++i) { int x = 0; l >> x; if (i < MekanosParams) p.v[size_t(i)] = int16_t(std::clamp(x, -32768, 32767)); }
+  l >> n;
+  if (!l || n < 0 || n > 256) return false;
+  for (int i = 0; i < n; ++i) {
+    int rank = 0, model = -1, note = 0, roll = 0, nudge = 0, accent = 0, decay = -1, pitch = -1, timbre = -1, color = -1;uint32_t exits = 0;
+    l >> rank >> model >> note >> roll >> nudge >> accent >> exits >> decay >> pitch >> timbre >> color;
+    if (i >= MekanosLoopMax) continue;
+    auto &st = p.step[size_t(i)];
+    st.rank = int8_t(std::clamp(rank, 0, MekanosLoopMax - 1)); st.model = int8_t(std::clamp(model, -1, MekanosModels - 1));
+    st.note = int8_t(std::clamp(note, -36, 36)); st.roll = int8_t(std::clamp(roll, 0, 12)); st.nudge = int8_t(std::clamp(nudge, -100, 100));
+    st.accent = accent == 1; st.exits = exits;
+    st.decay = int16_t(std::clamp(decay, -1, MekanosKnob)); st.pitch = int16_t(std::clamp(pitch, -1, MekanosKnob));
+    st.timbre = int16_t(std::clamp(timbre, -1, MekanosKnob)); st.color = int16_t(std::clamp(color, -1, MekanosKnob));
+  }
+  if (!l) return false;
+  // the KIT (before build 198: one sound, the row's knobs), each step's sound, BENT
+  p.sounds = 1;
+  for (auto &snd : p.kit) for (int k = 0; k < MekanosParams; ++k) if (mekanosSoundSlot(k) >= 0) snd[size_t(mekanosSoundSlot(k))] = p.v[size_t(k)];
+  std::string word;
+  if (l >> word && word == "kit") {
+    int sounds = 1, per = 0;l >> sounds >> per;
+    if (!l || per < 0 || per > 64) return false;
+    for (int k = 0; k < MekanosSounds; ++k) for (int i = 0; i < per; ++i) { int x = 0; l >> x; if (i < MekanosSoundParams) p.kit[size_t(k)][size_t(i)] = int16_t(std::clamp(x, -32768, 32767)); }
+    p.sounds = int8_t(std::clamp(sounds, 1, MekanosSounds));
+    if (l >> word && word == "sounds") for (auto &st : p.step) { int x = 0; l >> x; st.sound = int8_t(std::clamp(x, 0, MekanosSounds - 1)); }
+    if (l >> word && word == "bent") {
+      int preset = 0, bendB = 0, filter = 1;auto &b = p.bent;
+      auto lfo = [&](BentLfo &x) { int sync = 1; l >> x.depthPercent >> x.frequencyHz >> x.stereoDegrees >> x.numerator >> x.denominator >> x.waveform >> sync; x.sync = sync != 0; };
+      l >> preset >> b.bendHz >> b.bendResonancePercent >> b.gateDb >> b.levelPercent >> bendB >> b.filterHz >> b.filterResonancePercent >> filter >> b.stages >> b.mixPercent;
+      lfo(b.bendLfo); lfo(b.filterLfo);
+      if (!l) return false;
+      b.bendB = bendB != 0; b.filter = BentFilter(std::clamp(filter, 0, 5));
+      p.bentPreset = int8_t(preset);
+    }
+  }
+  p.recipe = int16_t(recipe);
+  mekanosCheck(p);
+  out = p;
+  return true;
+}
 } // namespace
 
 std::string drumaticSessionPath(const std::string &root, int slot) { char b[32]; std::snprintf(b, sizeof b, "/slot-%02d.drumatic", slot + 1); return root + b; }
@@ -213,6 +279,8 @@ bool saveDrumatic(const DrumaticState &g, const LifebloodSession &network, const
     o << "clock " << g.tempo << ' ' << g.swing << ' ' << g.root << ' ' << g.scale << ' ' << int(g.lifeblood) << '\n';
     o << "fx";writeFx(o, g.fx);o << '\n';
     o << "rows " << g.rows << '\n';   // (from build 139: the rows shown)
+    o << speakerSettingsLine(g.speakers) << '\n';   // SPEAKERS (build 189; older builds pass the line over)
+    o << "outs";for (const auto &r : g.row) o << ' ' << int(r.out);o << '\n';   // each row's OUT (build 189)
     for (int k = 0; k < DrumaticRows; ++k) {
       const auto &r = g.row[size_t(k)];
       o << "row " << k;writeMix(o, r);o << '\n';
@@ -222,6 +290,7 @@ bool saveDrumatic(const DrumaticState &g, const LifebloodSession &network, const
       o << "bdsm " << k;writeBd(o, r.bd);o << '\n';
       if (r.gl.seed) { o << "gleetch " << k;writeGl(o, r.gl);o << '\n'; }
       if (r.bt.seed) { o << "byteme " << k;writeBt(o, r.bt);o << '\n'; }
+      if (r.mk.seed) { o << "mekanos " << k;writeMk(o, r.mk);o << '\n'; }
     }
     for (int s = 0; s < DrumaticSnapshots; ++s) {
       if (!g.stored[size_t(s)]) continue;
@@ -235,9 +304,11 @@ bool saveDrumatic(const DrumaticState &g, const LifebloodSession &network, const
         if (n.row[size_t(k)].gl.seed) { o << "snapgleetch " << s << ' ' << k;writeGl(o, n.row[size_t(k)].gl);o << '\n'; }
         if (n.row[size_t(k)].ne.seed) { o << "snapneural " << s << ' ' << k;writeNe(o, n.row[size_t(k)].ne);o << '\n'; }
         if (n.row[size_t(k)].bt.seed) { o << "snapbyteme " << s << ' ' << k;writeBt(o, n.row[size_t(k)].bt);o << '\n'; }
+        if (n.row[size_t(k)].mk.seed) { o << "snapmekanos " << s << ' ' << k;writeMk(o, n.row[size_t(k)].mk);o << '\n'; }
         o << "snaprowengine " << s << ' ' << k << ' ' << n.row[size_t(k)].engine << '\n';
       }
       o << "snaprows " << s << ' ' << n.rows << ' ' << int(n.bypass) << '\n';   // (build 139)
+      o << "snapouts " << s;for (const auto &r : n.row) o << ' ' << int(r.out);o << '\n';   // (build 189)
       for (int k = 0; k < DrumaticRows; ++k) {   // each HOLOS rack's SEQ memory (build 139)
         const auto &r = n.row[size_t(k)];
         if (!r.seqHeld) continue;
@@ -268,7 +339,6 @@ bool loadDrumatic(DrumaticState &g, LifebloodSession &network, const std::string
   std::array<int, DrumaticSnapshots> snapEngine;snapEngine.fill(DeHolos);
   std::array<std::array<int, DrumaticRows>, DrumaticSnapshots> snapRowEngine;for (auto &a : snapRowEngine) a.fill(-1);
   auto engineOf = [](std::istream &l) { int e = 0; l >> e; return std::clamp(e, 0, DrumaticEngines - 1); };
-  for (auto &n : r.snapshots) n.play = false;   // (a snapplay line, from build 131, gives it)
   auto damaged = [&] { error = "DAMAGED SESSION"; return false; };
   while (std::getline(in, line)) {
     std::istringstream l(line);std::string word;l >> word;
@@ -276,8 +346,11 @@ bool loadDrumatic(DrumaticState &g, LifebloodSession &network, const std::string
     if (word == "clock") { int on = 0; l >> r.tempo >> r.swing >> r.root >> r.scale >> on; r.lifeblood = on == 1; }
     else if (word == "engine") sessionEngine = engineOf(l);
     else if (word == "rows") { int n = 0; l >> n; r.rows = std::clamp(n, 1, DrumaticRows); }
+    else if (word == "speakers") { std::string rest; std::getline(l, rest); speakerSettingsParse(rest, r.speakers); }
+    else if (word == "outs") { for (auto &row : r.row) { int v = 0; if (l >> v) row.out = uint8_t(std::clamp(v, 0, TrackOutValues - 1)); } }
     else if (word == "rowengine") { int k = -1; l >> k; if (k < 0 || k >= DrumaticRows) return damaged(); rowEngine[size_t(k)] = engineOf(l); }
     else if (word == "byteme") { int k = -1; l >> k; if (k < 0 || k >= DrumaticRows || !readBt(l, r.row[size_t(k)].bt)) return damaged(); }
+    else if (word == "mekanos") { int k = -1; l >> k; if (k < 0 || k >= DrumaticRows || !readMk(l, r.row[size_t(k)].mk)) return damaged(); }
     else if (word == "neural") { int k = -1; l >> k; if (k < 0 || k >= DrumaticRows || !readNe(l, r.row[size_t(k)].ne)) return damaged(); }
     else if (word == "gleetch") { int k = -1; l >> k; if (k < 0 || k >= DrumaticRows || !readGl(l, r.row[size_t(k)].gl)) return damaged(); }
     else if (word == "bdsm") { int k = -1; l >> k; if (k < 0 || k >= DrumaticRows || !readBd(l, r.row[size_t(k)].bd)) return damaged(); }
@@ -291,17 +364,21 @@ bool loadDrumatic(DrumaticState &g, LifebloodSession &network, const std::string
     else if (word.rfind("snap", 0) == 0) {
       int s = -1; l >> s;
       if (s < 0 || s >= DrumaticSnapshots) return damaged();
+      const bool fresh = !r.snapshots.has(size_t(s));
       auto &n = r.snapshots[size_t(s)];
+      if (fresh) n.play = false;   // (a snapplay line, from build 131, gives it)
       r.stored[size_t(s)] = true;
       if (word == "snapclock") { int on = 0; l >> n.tempo >> n.swing >> n.root >> n.scale >> on; n.lifeblood = on == 1; }
       else if (word == "snapengine") snapEngine[size_t(s)] = engineOf(l);
       else if (word == "snaprowengine") { int k = -1; l >> k; if (k < 0 || k >= DrumaticRows) return damaged(); snapRowEngine[size_t(s)][size_t(k)] = engineOf(l); }
       else if (word == "snapbyteme") { int k = -1; l >> k; if (k < 0 || k >= DrumaticRows || !readBt(l, n.row[size_t(k)].bt)) return damaged(); }
+      else if (word == "snapmekanos") { int k = -1; l >> k; if (k < 0 || k >= DrumaticRows || !readMk(l, n.row[size_t(k)].mk)) return damaged(); }
       else if (word == "snapneural") { int k = -1; l >> k; if (k < 0 || k >= DrumaticRows || !readNe(l, n.row[size_t(k)].ne)) return damaged(); }
       else if (word == "snapgleetch") { int k = -1; l >> k; if (k < 0 || k >= DrumaticRows || !readGl(l, n.row[size_t(k)].gl)) return damaged(); }
       else if (word == "snapbdsm") { int k = -1; l >> k; if (k < 0 || k >= DrumaticRows || !readBd(l, n.row[size_t(k)].bd)) return damaged(); }
       else if (word == "snapplay") { for (auto &row : n.row) { int on = 0; if (!(l >> on)) return damaged(); row.playing = on == 1; } n.play = true; }
       else if (word == "snapfx") { if (!readFx(l, n.fx)) return damaged(); }
+      else if (word == "snapouts") { for (auto &row : n.row) { int v = 0; if (l >> v) row.out = uint8_t(std::clamp(v, 0, TrackOutValues - 1)); } }
       else if (word == "snaprows") { int rows = DrumaticRows, bypass = 0; l >> rows >> bypass; n.rows = std::clamp(rows, 1, DrumaticRows); n.bypass = bypass == 1; }
       else if (word == "snapseq") {
         int k = -1, walk = 0, degree = 0; l >> k >> walk >> degree;
@@ -322,14 +399,14 @@ bool loadDrumatic(DrumaticState &g, LifebloodSession &network, const std::string
   }
   if (!ended) return damaged();
   for (int k = 0; k < DrumaticRows; ++k) r.row[size_t(k)].engine = rowEngine[size_t(k)] >= 0 ? rowEngine[size_t(k)] : sessionEngine;
-  for (int s = 0; s < DrumaticSnapshots; ++s)
+  for (int s = 0; s < DrumaticSnapshots; ++s) if (r.snapshots.has(size_t(s)))
     for (int k = 0; k < DrumaticRows; ++k) r.snapshots[size_t(s)].row[size_t(k)].engine = snapRowEngine[size_t(s)][size_t(k)] >= 0 ? snapRowEngine[size_t(s)][size_t(k)] : snapEngine[size_t(s)];
   auto tidy = [](int &tempo, int &swing, int &root, int &scale) {
     tempo = std::clamp(tempo, DrumaticTempoMin, DrumaticTempoMax); swing = std::clamp(swing, 0, 100);
     root = ((root % 12) + 12) % 12; scale = std::clamp(scale, 0, Scales - 1);
   };
   tidy(r.tempo, r.swing, r.root, r.scale);
-  for (auto &n : r.snapshots) { tidy(n.tempo, n.swing, n.root, n.scale); for (int k = 0; k < DrumaticRows; ++k) { holosFixRows(n.row[size_t(k)].hol, k); n.row[size_t(k)].name = holosNameOf(n.row[size_t(k)].hol); } }
+  for (int s = 0; s < DrumaticSnapshots; ++s) if (r.snapshots.has(size_t(s))) { auto &n = r.snapshots[size_t(s)]; tidy(n.tempo, n.swing, n.root, n.scale); for (int k = 0; k < DrumaticRows; ++k) { holosFixRows(n.row[size_t(k)].hol, k); n.row[size_t(k)].name = holosNameOf(n.row[size_t(k)].hol); } }
   LifebloodSession net;
   if (std::filesystem::exists(drumaticNetworkPath(root, slot)) && !loadLifeblood(net, drumaticNetworkPath(root, slot), error)) return false;
   // What the session holds replaces the work; loading never starts or stops a row.
@@ -341,7 +418,7 @@ bool loadDrumatic(DrumaticState &g, LifebloodSession &network, const std::string
     d.name = holosNameOf(d.hol);
     d.playing = playing; d.trim = trim + 1; d.build = build + 1; d.bdTrigger = trigger;
   }
-  g.tempo = r.tempo; g.swing = r.swing; g.root = r.root; g.scale = r.scale; g.fx = r.fx; g.lifeblood = r.lifeblood;
+  g.tempo = r.tempo; g.swing = r.swing; g.root = r.root; g.scale = r.scale; g.fx = r.fx; g.lifeblood = r.lifeblood; g.speakers = r.speakers;
   g.rows = r.rows; g.plus = false; g.selected = std::min(g.selected, g.rows - 1);
   for (int k = g.rows; k < DrumaticRows; ++k) g.row[size_t(k)].playing = false;
   g.snapshots = r.snapshots; g.stored = r.stored; g.activeSnapshot = -1;

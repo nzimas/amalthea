@@ -65,7 +65,7 @@
 <a href="#the-chain">The chain</a>
 <a href="#units-and-channels">Units and channels</a>
 <a href="#the-chain-page">The CHAIN page</a>
-<a href="#level-mix-and-send-b" class="sub">LEVEL, MIX and SEND (B)</a>
+<a href="#level-mix-send-and-sample-b" class="sub">LEVEL, MIX, SEND and SAMPLE (B)</a>
 <a href="#the-kind-picker" class="sub">The kind picker</a>
 <a href="#the-modulators-page-a">The MODULATORS page (A)</a>
 <a href="#the-three-kinds" class="sub">The three kinds</a>
@@ -90,14 +90,22 @@
 <a href="#rings" class="sub">RINGS</a>
 <a href="#warps" class="sub">WARPS</a>
 <a href="#xr" class="sub">XR</a>
+<a href="#melt" class="sub">MELT</a>
+<a href="#mince" class="sub">MINCE</a>
+<a href="#vibra" class="sub">VIBRA</a>
+<a href="#914" class="sub">914</a>
 <a href="#the-master-reverb">The master REVERB</a>
 <a href="#settings-func-bank">SETTINGS (FUNC + Bank)</a>
 <a href="#routing" class="sub">ROUTING</a>
-<a href="#the-outbox-tab" class="sub">The OUTBOX tab</a>
+<a href="#the-morph-tab" class="sub">The MORPH tab</a>
+<a href="#the-speakers-tab" class="sub">The SPEAKERS tab</a>
 <a href="#playing">Playing</a>
 <a href="#snapshots-and-sessions">Snapshots and sessions</a>
 <a href="#cpu">CPU</a>
-<a href="#on-the-brick-pro">On the Brick Pro</a>
+<a href="#the-dj-filter-brick-pro">The DJ filter (Brick Pro)</a>
+<a href="#the-right-stick-brick-pro">The right stick (Brick Pro)</a>
+<a href="#performance-brick-pro">PERFORMANCE (Brick Pro)</a>
+<a href="#the-gate-page" class="sub">The gate page</a>
 </nav>
 <p>A chain of up to six modules that make and transform sound, brought to life by modulators wired to their values. ATTIC follows INA GRM's GRM Tools Atelier in how it works and sounds, but you don't draw the wires: recipes, variations and the X gestures make the patches, and you then edit what they made. It is on the home screen's second page, after PARLIAMENT.</p>
 <img src="assets/screens/attic-chain.png" width="1024" height="768" alt="ATTIC's CHAIN page: GEN, RINGS and TIME as tiles, the RINGS units as discs on the field, the modulators at the right with their threads" loading="lazy">
@@ -106,17 +114,19 @@
 <p>A patch is a chain of <b>modules</b> run in series, left to right, and a set of <b>modulators</b>. The first module usually makes the sound; the ones after it transform what reaches them.</p>
 <ul>
 <li><b>Sources</b> make sound: <b>GEN</b> (oscillators) and <b>PLAY</b> (a sound from the card). A source further down the chain is never fully wet: it is drawn to layer over what reaches it, ride it (its oscillators follow or duck the sound coming in) or lead with the chain under it.</li>
-<li><b>Processors</b> transform sound: COMB, BAND, PITCH, TIME, GAIN, HOLE, CLONE, PHASE, DIST, CRUSH, FILTER, SHIFT, FREEZE, RINGS, WARPS and XR (see <a href="#modules">Modules</a>).</li>
+<li><b>Processors</b> transform sound: COMB, BAND, PITCH, TIME, GAIN, HOLE, CLONE, PHASE, DIST, CRUSH, FILTER, SHIFT, FREEZE, RINGS, WARPS, XR, MELT, MINCE, VIBRA and 914 (see <a href="#modules">Modules</a>).</li>
 <li><b>Modulators</b> make control signals: AGITATION, PEAK and CONTROL, up to twelve in a patch. Their wires reach values of the modules and of other modulators.</li>
 </ul>
 <p>The chain holds up to six modules. What they may cost together is limited too (see <a href="#cpu">CPU</a>).</p>
 <h2 id="units-and-channels">Units and channels</h2>
 <p>Most modules hold several <b>units</b>: GEN's oscillators, COMB's resonators, TIME's taps, HOLE's delay lines. Each unit has its own values (its pitch or time, its level, its spread) and the module has its global values, shared by all its units.</p>
-<p>ATTIC thinks in <b>channels</b>. On the headphone jack, the speaker or Bluetooth there are two. With an Elektron OUTBOX 8 connected there is one channel for each output with a speaker (see <a href="#the-outbox-tab">The OUTBOX tab</a>). Units are laid out on the channels in turn: with more channels than units a unit plays on several, with more units than channels they share one. A unit's <b>SPREAD</b> decides how far it reaches the other channels: at 0 it plays only on its own, at the top on all of them.</p>
-<p>The channels are coloured (1 green, 2 red, and so on), and each unit is drawn in its channel's colour.</p>
+<p>ATTIC thinks in <b>channels</b>. It runs one channel for each channel the outputs play, up to eight, as the SPEAKERS tab sets them (see <a href="#the-speakers-tab">The SPEAKERS tab</a>). On the headphone jack or the speaker alone there are two. An Elektron OUTBOX 8 or a second Bluetooth speaker brings more.</p>
+<p>Units are laid out on the channels in turn: with more channels than units a unit plays on several, with more units than channels they share one. A unit's <b>SPREAD</b> decides how far it reaches the other channels: at 0 it plays only on its own, at the top on all of them.</p>
+<p>With more than two channels, every draw (a new patch, hold X on a module, a module added or replaced) switches units on until each speaker has one of its own, as far as the module holds units and the CPU allows. CLONE, PHASE, XR, MELT and MINCE count a unit for each pair of channels. A unit switched on this way takes a neighbour's values, its place moved a little, and its modulation. Speakers added while a patch plays do the same to it, and the sources are trimmed so it stays as loud.</p>
+<p>Each unit is drawn in the colour of the speaker it ends up on: its channel is followed through its module's route and every module after it. The colours are the same as on the SPEAKERS tab: 1 green, 2 red, 3 blue, 4 yellow, 5 cyan, 6 magenta, 7 orange, 8 white.</p>
 <h2 id="the-chain-page">The CHAIN page</h2>
 <p>The modules are tiles across the top, joined left to right, each with a pip for every unit (lit when the unit is on). After them is a bin, <b>CLEAR</b>. Below the tiles is the selected module's <b>field</b>, and below the field a <b>strip</b> of its values. The modulators are a column of dots at the right of the field, each pulsing with its output.</p>
-<p><b>The field</b> shows the module's units as discs that move as they are modulated. Across is the unit's pitch or time, up is its level; the disc's size and the ring around it (its halo) show two more values, usually a decay or depth and the SPREAD. A modulator's threads run from its dot into the discs it moves; a thread into a global value lands in the field's top left corner. A lamp at the field's top right is lit while ATTIC plays. GAIN has no units: its field is one disc sized by its GAIN.</p>
+<p><b>The field</b> shows the module's units as discs that move as they are modulated. Across is the unit's pitch or time, up is its level; the disc's size and the ring around it (its halo) show two more values, usually a decay or depth and the SPREAD. A modulator's threads run from its dot into the discs it moves; a thread into a global value lands in the field's top left corner. A lamp at the field's top right is lit while ATTIC plays. GAIN has no units: its field is one disc sized by its GAIN. On the Brick Pro the right stick's knob sits above the modulators (see <a href="#the-right-stick-brick-pro">The right stick</a>).</p>
 <p>UP / DOWN move between three kinds of row:</p>
 <ol>
 <li><b>The chain.</b> LEFT / RIGHT (or F1 / F2) choose a module; the strip names it, its recipe and how many units are on. Enter goes down to its global values.</li>
@@ -133,7 +143,7 @@
 <tr><td>Switch a unit on or off</td><td>Enter on its row</td></tr>
 <tr><td>Choose a module from any row</td><td>F1 / F2</td></tr>
 <tr><td>Bypass the module, or bring it back (its tile dims and is crossed)</td><td>Y</td></tr>
-<tr><td>The module's LEVEL or MIX (and a source's SEND)</td><td>B</td></tr>
+<tr><td>The module's LEVEL or MIX (and a source's SEND, and PLAY's SAMPLE)</td><td>B</td></tr>
 <tr><td>Move the module one place along the chain; its wires go with it</td><td>SHIFT + F1 / F2</td></tr>
 <tr><td>Add a unit to the module, drawn as its recipe would draw one</td><td>FUNC + RIGHT</td></tr>
 <tr><td>Remove a unit at random (never the last)</td><td>FUNC + LEFT</td></tr>
@@ -149,16 +159,17 @@
 <p>FUNC + RIGHT and LEFT work on the chain row and on GLOBAL. A unit added is placed clear of the others across the field, at a level near theirs, and the modulators that move its neighbours move it too, each with its own depth.</p>
 <img src="assets/screens/attic-unit.png" width="1024" height="768" alt="A RINGS unit chosen: the unit ringed on the field and its values in the strip, DAMPING framed" loading="lazy">
 <img src="assets/screens/attic-global.png" width="1024" height="768" alt="HOLE's global values: ALGORITHM CACTUS, REGEN, MIX, FREEZE and CROSSFEED" loading="lazy">
-<h3 id="level-mix-and-send-b">LEVEL, MIX and SEND (B)</h3>
+<h3 id="level-mix-send-and-sample-b">LEVEL, MIX, SEND and SAMPLE (B)</h3>
 <p><b>B</b> opens the selected module's one setting as a big slider:</p>
 <ul>
 <li><b>LEVEL</b> for the sources (GEN, PLAY), GAIN, CLONE and PHASE;</li>
 <li><b>MIX</b>, dry against wet, for the other processors.</li>
 </ul>
-<p>LEFT / RIGHT change it (FUNC: ten times further). On GEN and PLAY the panel has a second row, <b>SEND</b>, the source's send into the master REVERB; UP / DOWN move between the two. B, Enter, Back or Home close the panel.</p>
+<p>LEFT / RIGHT change it (FUNC: ten times further). On GEN and PLAY the panel has a second row, <b>SEND</b>, the source's send into the master REVERB. UP / DOWN move between the rows. B, Enter, Back or Home close the panel.</p>
+<p>On a PLAY there is a third row, <b>SAMPLE</b>. A PLAY that is drawn still starts with a sound picked at random from the card's HARVESTER library. On SAMPLE, LEFT / RIGHT walk the library in order (FUNC: ten at a time), and the new sound is heard at once: the module crosses over to it in 200 ms. The panel shows the sound's name, its place in the library and its shape. Without HARVESTER sounds on the card the row is not there. The sound belongs to the module, so snapshots, sessions and undo hold it.</p>
 <img src="assets/screens/attic-level-send.png" width="1024" height="768" alt="B on a GEN: its LEVEL and SEND as big sliders over the CHAIN page" loading="lazy">
 <h3 id="the-kind-picker">The kind picker</h3>
-<p>FUNC + UP (add) and SHIFT + hold B (replace) open the kind picker: the eighteen kinds as cards, three across, the rows scrolling. The cross chooses one, Enter adds it or puts it in the place of the selected module, Back or Home close the picker. The new module is drawn as the current recipe would draw it, and its route to the speakers is drawn with it (see <a href="#routing">ROUTING</a>). When replacing, choosing the kind the module already is says SAME KIND. The chain holds six modules at most: a seventh says CHAIN FULL.</p>
+<p>FUNC + UP (add) and SHIFT + hold B (replace) open the kind picker: the kinds as cards, three across, the rows scrolling. The cross chooses one, Enter adds it or puts it in the place of the selected module, Back or Home close the picker. The new module is drawn as the current recipe would draw it, and its route to the speakers is drawn with it (see <a href="#routing">ROUTING</a>). When replacing, choosing the kind the module already is says SAME KIND. The chain holds six modules at most: a seventh says CHAIN FULL.</p>
 <img src="assets/screens/attic-picker.png" width="1024" height="768" alt="The kind picker over the CHAIN page: GEN, COMB, BAND, PITCH, TIME, PLAY, GAIN, HOLE and CLONE cards" loading="lazy">
 <h2 id="the-modulators-page-a">The MODULATORS page (A)</h2>
 <p>One row per modulator: its name, a trace of its last moments of output, and its destinations as chips (a module, its number and the value it moves, with X2, X3 and so on when it moves that value on several units). The chosen modulator's values are in the strip below. <b>-</b> and <b>+</b> sit at the top right.</p>
@@ -192,7 +203,8 @@
 <tr><td>A variation inside the recipe: every value moved a little, the chain and its kinds kept</td><td>FUNC + hold X (CHAIN)</td></tr>
 <tr><td>The modulators and their depths varied, the modules kept</td><td>FUNC + hold X (MODULATORS)</td></tr>
 </table>
-<p>A popup names what was drawn: NEW PATCH and its recipe, or the module or modulator with NEW. A change made while ATTIC plays never leaves a gap: the new patch is started a third of a second early and crossfaded in over 200 ms, at about the loudness of the one it replaces.</p>
+<p>A popup names what was drawn: NEW PATCH and its recipe, or the module or modulator with NEW. How a draw comes in while ATTIC plays is set by the <b>RANDOMIZATION</b> time on SETTINGS' MORPH tab (see <a href="#the-morph-tab">The MORPH tab</a>). At OFF, where it starts, the new patch is started a third of a second early and crossfaded in over 200 ms, at about the loudness of the one it replaces, so there is never a gap. With a time set, the draw morphs in over that time, as a snapshot does.</p>
+<p>Draws are undo steps, like any edit. Undoing while the screen still says DRAWING drops that draw.</p>
 <h3 id="recipes">Recipes</h3>
 <p>A recipe sets the chain, how many units each module has, the ranges of their values, and which modulators wire to which values at which depths. They are drawn the way Atelier's own factory patches are made. The recipe of the patch is named on the chain row's strip.</p>
 <table>
@@ -207,9 +219,13 @@
 <tr><td>HOLE, HOLE DRONE, HOLE HITS, HOLE PAIR, HOLE SAMPLE</td><td>A sparse source, a held chord, strikes, two HOLEs in a row, or a sound, into HOLE</td></tr>
 <tr><td>CLONE, CLONE PAIR, CLONE SAMPLE</td><td>Pulses, a moving chord or a sound into CLONE (PAIR: two CLONEs on one tempo)</td></tr>
 <tr><td>PHASE, DIST, CRUSH, FILTER, SHIFT, FREEZE, RINGS, WARPS, XR</td><td>Material chosen for that module (chords, clusters, struck pulses), then the module, now and then a space after it</td></tr>
-<tr><td>PHASE SAMPLE, DIST SAMPLE … XR SAMPLE</td><td>The same with a sound from the card</td></tr>
+<tr><td>MELT, MINCE</td><td>Material into MELT's lines (bands echoing at different delays, tilted sweeps, pitches smeared over time, the whole band in canon) or into MINCE's holds (both halves held, the pitches or the amplitudes held, very short frames, a second sound crossed in)</td></tr>
+<tr><td>VIBRA</td><td>Strikes or a chord into one to six resonators on the patch's notes, the models one for all, a family or each its own</td></tr>
+<tr><td>914</td><td>Noise, a chord or strikes through a bank drawn as a contour, a few formants, a comb, bands shared out over the speakers, or a few narrow enough to ring</td></tr>
+<tr><td>914 CHASE</td><td>The bank closed, a PEAK opening each band in its own time, mostly on a speaker each</td></tr>
+<tr><td>PHASE SAMPLE, DIST SAMPLE … 914 SAMPLE</td><td>The same with a sound from the card</td></tr>
 </table>
-<p>A space, in these recipes, is a TIME, a HOLE or an XR closing the chain. The recipes that need a sound (RESONANT SAMPLE and every SAMPLE recipe) are drawn only when there are HARVESTER sounds on the card.</p>
+<p>A space, in these recipes, is a TIME, a HOLE or an XR closing the chain. Where CASCADE, CLOUD, TAPE, RESONANT SAMPLE and the HOLE recipes end in a BAND, about a third draw a 914 there instead, and DIST, CRUSH, PHASE, VIBRA and FREEZE SAMPLE now and then get a 914 before their module. The recipes that need a sound (RESONANT SAMPLE and every SAMPLE recipe) are drawn only when there are HARVESTER sounds on the card.</p>
 <h2 id="modules">Modules</h2>
 <p>Each module below with what it does, its main controls, and what the field shows (across, up, the disc's size, its halo). Values not named here are in the strip, under the names the screen gives them.</p>
 <h3 id="gen">GEN</h3>
@@ -224,7 +240,7 @@
 <ul>
 <li>Units: PLAY, START, PITCH, GAIN.</li>
 <li>Field: START across, GAIN up.</li>
-<li>B: LEVEL and SEND.</li>
+<li>B: LEVEL, SEND and SAMPLE (the sound played, see <a href="#level-mix-send-and-sample-b">LEVEL, MIX, SEND and SAMPLE</a>).</li>
 </ul>
 <h3 id="comb">COMB</h3>
 <p>Up to 16 tuned resonators, the struck-string and metal sounds of the chain. <b>DECAY</b> runs to 20 s, and at 20 s a resonator rings for ever. <b>DAMPING</b> goes from metallic to pure, <b>INHARMONICITY</b> bends the partials away from harmonic, <b>POSITION</b> is where the resonator is picked up (at the top, odd harmonics only). TRANSPOSE and DECAY SCALE move every resonator at once.</p>
@@ -335,22 +351,67 @@
 <li>B: MIX.</li>
 </ul>
 <h3 id="xr">XR</h3>
-<p>Rob Jackson's AuDelay, recreated: delays of 0.2–16 s. Three echoes at golden-ratio times feed three loops, so the rhythms never settle on a grid. <b>DENSITY</b> brings in the second and third streams and, past 75 %, lets the loops feed each other into a grainy wash. <b>REGEN</b> is how long they last (it never runs away), <b>MOD</b> a slow chorus that builds over the repeats, <b>PAN</b> swings each loop across, <b>LO-FI</b> goes from clean through warm to a crushed "oil can". Moving TIME while the loops sound glides the heads like tape.</p>
+<p>Rob Jackson's AuDelay, recreated: delays of 0.2 to 16 s. Three echoes at golden-ratio times feed three loops, so the rhythms never settle on a grid. <b>DENSITY</b> brings in the second and third streams and, past 75 %, lets the loops feed each other into a grainy wash. <b>REGEN</b> is how long they last (it never runs away), <b>MOD</b> a slow chorus that builds over the repeats, <b>PAN</b> swings each loop across, <b>LO-FI</b> goes from clean through warm to a crushed "oil can". Moving TIME while the loops sound glides the heads like tape.</p>
 <ul>
 <li>Units: up to 4, each a whole AuDelay on a pair of channels: TIME, DENSITY, REGEN, LO-FI, MOD, PAN, MIX.</li>
 <li>Field: TIME across, the unit's MIX up, REGEN as the size, DENSITY as the halo.</li>
 <li>B: MIX (ATTIC's, over the whole module).</li>
 </ul>
 <p>XR is limited to four units because each holds 48 s of delay memory, about 17 MB.</p>
+<h3 id="melt">MELT</h3>
+<p>GRM Tools' Fusion, recreated. MELT keeps the last ten seconds of the sound as spectra, and up to eight players read that memory along lines drawn across time and frequency.</p>
+<p>A player's <b>DELAY</b> (0 to 10 s) is how far back the middle of its line reads, <b>FREQUENCY</b> is where that middle sits in the band, and <b>LENGTH</b> is how long the line is (at the top, the whole band). <b>ANGLE</b> tilts it. At 0 every frequency is read at the same delay, so a long line is an echo and a short one the echo of a band. Tilted, the lows and the highs come from different times, and near 90 degrees one narrow band is read from many moments at once. <b>FEEDBACK</b> writes what a player reads back into the memory; a bin that is already loud takes none, so it never runs away in one leap.</p>
+<p><b>SIZE</b> is the frame, 256 to 131072 samples. Short frames keep the attacks, long ones melt them. A new SIZE empties the memory. <b>SMOOTH</b> fades the ends of the lines, and <b>OUT</b> is the module's level. MELT delays the sound by about one frame, the dry with it, and a little more at the longest sizes.</p>
+<ul>
+<li>Units: up to 8 players: DELAY, FREQUENCY, LENGTH, ANGLE, GAIN, FEEDBACK, PAN, WIDTH. They play on pairs of channels, each pair with a memory of its own.</li>
+<li>Field: DELAY across, FREQUENCY up, each player drawn as its line.</li>
+<li>B: MIX.</li>
+</ul>
+<p>MELT takes about 23 MB of memory in stereo and 80 MB on eight channels.</p>
+<h3 id="mince">MINCE</h3>
+<p>GRM Tools' Grinder, recreated. MINCE takes the sound apart into the amplitude and the frequency of every bin, and holds the two separately.</p>
+<p><b>AMPLITUDE</b> and <b>FREQUENCY</b> set how long each half is held: at 0 it follows the sound at once, at the top it stays as it is for ever. Holding the frequencies alone puts the sound's movement on fixed pitches. Holding the amplitudes alone leaves a wash that the pitches run through. With both at 0 the sound comes back as it was.</p>
+<p><b>SIZE</b> is the frame, 4 to 8192 samples. The shortest grind the sound into noise, the longest smear it. <b>SAMPLE</b>, while on, lets a new spectrum in whatever the holds say, so a PEAK wired to it catches moments.</p>
+<p><b>AUX</b> crosses in a second sound, taken apart the same way: OFF, SOUND (one from the card, played by the module's SOUND, LOOP, BEGIN, END and RESTART values) or CHANNEL (the channel <b>NEXT</b> places along). <b>DEPTH</b> is how much of it, <b>AUX GAIN</b> its level, and <b>BALANCE</b> what it gives: at 0 its pitches, at the top its amplitudes.</p>
+<ul>
+<li>Units: up to 4, each on a pair of channels: AMPLITUDE, FREQUENCY, SIZE, SAMPLE, GAIN, AUX, NEXT, BALANCE, DEPTH, AUX GAIN.</li>
+<li>Field: FREQUENCY across, AMPLITUDE up, SIZE as the size.</li>
+<li>B: MIX.</li>
+</ul>
+<h3 id="vibra">VIBRA</h3>
+<p>Eleven resonators played by whatever reaches them, as RINGS is, after Audio Damage's Tessera. Each unit has its own <b>MODEL</b>, so a chord can be a string, a bell and a membrane:</p>
+<ul>
+<li><b>KARPLUS</b>, a plucked string that saturates early, and <b>STRING</b>, a stiff string with a pickup;</li>
+<li><b>BAR</b> (free at both ends), <b>TUNED BAR</b> (undercut, as a marimba's) and <b>CLAMPED</b> (held at one end);</li>
+<li><b>GLASS</b>, <b>BOWL</b>, <b>MEMBRANE</b>, <b>BELL</b> and <b>PLATE</b>;</li>
+<li><b>TUBE</b>, closed at one end, odd partials only.</li>
+</ul>
+<p><b>DECAY</b> (50 ms to 20 s) is the time to fall by 60 dB. <b>DAMPING</b> is how much sooner the treble goes, so with high DAMPING a string falls sooner than DECAY says. <b>BRIGHTNESS</b> balances the low and high partials. Every loop saturates softly, so a tone that lands on a resonance is held. A change of MODEL fades the old resonator out and starts the new one empty.</p>
+<p>For the whole module: <b>STIFFNESS</b> stretches a STRING's partials upward and <b>POSITION</b> is where it is picked up; both show only while a unit is a STRING. <b>BANDWIDTH</b> (4 to 400 Hz) is the width of a body's partials, shown only while a unit is a body; narrow ones speak slowly. <b>DIFFUSION</b> smears the strike, <b>INPUT</b> drives the resonators (high, the loops saturate), and <b>TRANSPOSE</b> moves every pitch.</p>
+<p>VIBRA has no motion engines of its own. ATTIC's modulators do that work: a PEAK on the units' GAIN lets them through one by one.</p>
+<ul>
+<li>Units: up to 8: PITCH, MODEL, DECAY, DAMPING, BRIGHTNESS, GAIN, SPREAD.</li>
+<li>Field: PITCH across, GAIN up, DECAY as the size, SPREAD as the halo.</li>
+<li>B: MIX.</li>
+</ul>
+<h3 id="914">914</h3>
+<p>A fixed filter bank of fourteen bands, after Moog's 914: a low pass at 80 Hz, band passes at 125, 175, 250, 350, 500, 700 Hz, 1, 1.4, 2, 2.8, 4 and 5.6 kHz, and a high pass at 8 kHz. Each band is a unit, and its only value is its <b>GAIN</b>. Enter on a band opens or closes it. All fourteen are open in a new 914.</p>
+<p><b>TRANSPOSE</b> moves the twelve band passes together, up to two octaves either way; the two ends stay. <b>BANDWIDTH</b> is in octaves, from a ringing line (0.03) to wide bands that overlap (1); narrow bands are brought up, so noise through the bank keeps its loudness. <b>DRIVE</b> saturates each band by itself, so the bands don't intermodulate, and at 0 dB the bank is clean. <b>SPREAD</b> at the top gives every channel the whole bank; at 0 the bands are shared out over the speakers (in stereo the odd ones left and the even ones right).</p>
+<ul>
+<li>Units: 14 bands: GAIN.</li>
+<li>Field: a fader for each band, its frequency under it, in the colour of the speaker it plays on. LEFT / RIGHT on a band's row move its fader.</li>
+<li>B: MIX.</li>
+</ul>
 <h2 id="the-master-reverb">The master REVERB</h2>
 <p>One reverb serves the whole ATTIC (the TRACKER's TAL reverb, with GRANOLA's settings). The sources feed it through their <b>SEND</b> (B on GEN or PLAY); the processors have no send. A source's send is taken after its routing, so the reverb comes back from the speakers the sound went to. After STOP the reverb rings on until its tail is gone.</p>
-<p>Its controls are on the SETTINGS page's <b>REVERB</b> tab: DECAY, PREDELAY, WIDTH, LOW, HIGH and LEVEL, 0 to 100 %. UP / DOWN choose one, LEFT / RIGHT change it (SHIFT or FUNC: by ten). The reverb is saved with the session and held in every snapshot.</p>
+<p>Nothing drawn sends to the reverb: every source in a new patch starts with SEND at 0, and the reverb is added by hand. A SEND you have set stays when its module is drawn again or the patch is varied. A whole new patch (SHIFT + hold X) starts with none.</p>
+<p>Its controls are on the SETTINGS page's <b>VERB</b> tab: DECAY, PREDELAY, WIDTH, LOW, HIGH and LEVEL, 0 to 100 %. UP / DOWN choose one, LEFT / RIGHT change it (SHIFT or FUNC: by ten). The reverb is saved with the session and held in every snapshot.</p>
 <img src="assets/screens/attic-settings-reverb.png" width="1024" height="768" alt="SETTINGS, REVERB tab: DECAY, PREDELAY, WIDTH, LOW, HIGH and LEVEL" loading="lazy">
 <h2 id="settings-func-bank">SETTINGS (FUNC + Bank)</h2>
-<p>FUNC + Bank, or Enter on the SESSIONS page, opens SETTINGS. F1 / F2 change the tab: <b>SESSION</b>, <b>REVERB</b> and, with an OUTBOX 8 connected, <b>OUTBOX</b>. UP / DOWN choose a field, LEFT / RIGHT change it (SHIFT or FUNC: ten times further). Enter returns to the CHAIN.</p>
+<p>FUNC + Bank, or Enter on the SESSIONS page, opens SETTINGS. F1 / F2 change the tab: <b>SETUP</b>, <b>MORPH</b>, <b>VERB</b> (the master REVERB, above) and <b>SPKR</b> (SPEAKERS). UP / DOWN choose a field, LEFT / RIGHT change it (SHIFT or FUNC: ten times further). Enter returns to the CHAIN.</p>
+<p>The SETUP tab:</p>
 <table>
 <tr><th>Field</th><th>What it does</th></tr>
-<tr><td>MORPH</td><td>How long a snapshot takes to glide in, 0 to 60 s (1 s to begin with)</td></tr>
 <tr><td>OUTPUT</td><td>ATTIC's output level, 0 to 100 % (80 % to begin with)</td></tr>
 <tr><td>ROUTING</td><td>How each module's channels are sent to the speakers (below)</td></tr>
 </table>
@@ -363,26 +424,89 @@
 <li><b>RANDOM:</b> any channel to any speaker.</li>
 </ul>
 <p>New sessions start on RANDOM, so even in plain stereo left and right fall differently from module to module. Changing ROUTING, or the speakers there are, draws every route again. Routes are not set by hand.</p>
-<h3 id="the-outbox-tab">The OUTBOX tab</h3>
-<p>With an Elektron OUTBOX 8 connected, ATTIC plays a channel for each of its outputs that has a speaker, and the jack still gets everything folded to stereo. On the OUTBOX tab, UP / DOWN choose an output and RIGHT / LEFT say whether a speaker is on it; at least one stays on. Each output shows the channel it plays and its level. How to connect the OUTBOX 8 is in <a href="granola.html">GRANOLA</a>.</p>
-<img src="assets/screens/attic-settings-outbox.png" width="1024" height="768" alt="SETTINGS, OUTBOX tab: eight outputs, three of them with speakers playing channels 1 to 3" loading="lazy">
+<h3 id="the-morph-tab">The MORPH tab</h3>
+<p>Two times, each from OFF to 60 s, and a switch. They belong to the session, not to the snapshots, so recalling a snapshot never changes them.</p>
+<table>
+<tr><th>Field</th><th>What it does</th></tr>
+<tr><td>SNAPSHOTS</td><td>How long a recalled snapshot takes to arrive (1 s to begin with)</td></tr>
+<tr><td>RANDOMIZATION</td><td>How long a draw takes to arrive: hold X on a module or a modulator, FUNC + hold X, SHIFT + hold X (OFF to begin with)</td></tr>
+<tr><td>PITCH GLIDE</td><td>Whether pitches slide during a morph (OFF to begin with)</td></tr>
+</table>
+<p>Adding, removing or replacing a module, a unit or a modulator is always immediate, and so is undo.</p>
+<p><b>A morph works module by module</b>, in one engine. A module both patches have (the same kind in the same place) goes on running: its values glide and its tails are not cut. A module only the old patch has fades out, and one only the new patch has fades in, one after another, each overlapping the next by half, so the changes are spread over the whole time. Modulators and their threads do the same: old threads sink to nothing, new ones rise from it. The levels, OUTPUT and the master REVERB glide with the rest.</p>
+<p>Half way there are hybrids of the two patches, at a level nobody has checked; the limiter holds the peaks. A value edited during a morph is heard at once and the rest goes on. Another recall or draw goes on from what is sounding.</p>
+<p><b>PITCH GLIDE</b> decides what happens to a module whose notes differ. Off, no pitch slides: that module fades out as it is while the new one fades in. On, its notes slide to their new places. A delay time, a playing rate and a resonator's inharmonicity count as pitches here, because moving them moves the pitch. Filter cutoffs (BAND, FILTER, DIST) always sweep.</p>
+<h3 id="the-speakers-tab">The SPEAKERS tab</h3>
+<p>The SPKR tab lists every output there is and the channel each one plays:</p>
+<ul>
+<li><b>BRICK</b> L and R: the jack, or the speaker when nothing is plugged in. Always listed.</li>
+<li><b>OUTBOX 8</b>: its eight outputs, while one is connected and streaming. How to connect it is in <a href="granola.html">GRANOLA</a>.</li>
+<li><b>Bluetooth</b>: a left and a right output for each speaker playing, shown by its name. Up to two speakers play at once (see the <a href="manual.html#bluetooth-speakers-and-headphones">manual</a>).</li>
+</ul>
+<p>UP / DOWN choose an output, LEFT / RIGHT change its channel: OFF, then 1 to 16. Several outputs can play the same channel, and all the outputs play at once. Each output shows its channel in the channel's colour, with its level under it. ATTIC plays one channel for each channel some output plays, up to eight, and its units are laid out over them.</p>
+<p>An output you haven't set takes a default: BRICK L and R are 1 and 2, a Bluetooth speaker playing alone is 1 and 2, and every other output takes the next free channel from 3 (the OUTBOX's outputs first, then the speakers in the order they connected). The first change made by hand writes down every output's channel, so the others stay where they were. The settings are saved with the session, and a Bluetooth speaker keeps its channels from session to session.</p>
+<p><b>ALIGN</b> is the last row. Bluetooth plays about 0.2 s late, because of how Bluetooth audio is buffered. With ALIGN on (50 to 500 ms, 200 to begin with) the BRICK and the OUTBOX wait that long, so everything plays together. With ALIGN off the wired outputs play at once, and the BRICK goes quiet when a Bluetooth speaker plays one of its channels, so the same sound is not heard twice, 0.2 s apart.</p>
 <h2 id="playing">Playing</h2>
 <p><b>Play</b> starts and stops ATTIC. Stopping lets the tails ring: the sound falls 60 dB over four seconds, and the reverb rings out after it. ATTIC's output ends in a limiter at -1 dBFS.</p>
 <p><b>SHIFT + A</b> arms and disarms the STUDIO recorder, as in the other appliances.</p>
 <h2 id="snapshots-and-sessions">Snapshots and sessions</h2>
-<p><b>Bank: SNAPSHOTS</b> (32, eight a row). Hold stores, tap (or Enter) recalls. A snapshot is the whole machine: the chain, the modulators and wires, the recipe, OUTPUT, MORPH, ROUTING, the master REVERB, and whether ATTIC was playing, so recalling it also starts or stops ATTIC as it was. A snapshot of the same shape as the patch playing (the same modules, modulators and number of wires) glides to its values over MORPH; any other is crossfaded in. A stored tile shows its chain as coloured bars and its modulators as dots, and a bar along its foot if it was stored playing.</p>
-<p><b>SHIFT + Bank: SESSIONS</b> (64). Tap loads, hold saves; the + above the slots gives a new session, drawn from any recipe and stopped. Enter opens SETTINGS. A session holds the patch, its settings and its 32 snapshots, in <code>attic-session-slots/slot-NN.attic</code>.</p>
-<p><b>Undo and redo</b> work as everywhere (SHIFT, then FUNC held; F1 undoes, F2 redoes): every draw, value, unit, module, snapshot stored or recalled is a step.</p>
+<p><b>Bank: SNAPSHOTS</b> (64, eight rows of eight). Hold stores, tap (or Enter) recalls. A snapshot is the whole machine: the chain, the modulators and wires, the recipe, OUTPUT, ROUTING, the master REVERB, the right stick's targets, and whether ATTIC was playing, so recalling it also starts or stops ATTIC as it was. A stored tile shows its chain as coloured bars and its modulators as dots, and a bar along its foot if it was stored playing.</p>
+<p>Every recall morphs, over the SNAPSHOTS time on the MORPH tab (see <a href="#the-morph-tab">The MORPH tab</a>). While it morphs, a bar at the foot of the SNAPSHOTS page shows the slot it left, how far it has got and the slot it goes to (LIVE when it left no snapshot).</p>
+<p><b>SHIFT + Bank: SESSIONS</b> (64). Tap loads, hold saves; the + above the slots gives a new session, drawn from any recipe and stopped. Enter opens SETTINGS. A session holds the patch, its settings, the MORPH times, the SPEAKERS tab and its 64 snapshots.</p>
+<p><b>Undo and redo</b> work as everywhere (SHIFT, then FUNC held; F1 undoes, F2 redoes), 20 steps back. Every draw, value, unit, module and modulator added, replaced or removed, and every snapshot recalled, is a step. Storing a snapshot is not, so undo never takes a stored snapshot away.</p>
 <p>To leave, hold FUNC, then SHIFT: EXIT ATTIC? and then SAVE BEFORE EXIT?, as in every appliance. The installer asks whether to install ATTIC.</p>
 <h2 id="cpu">CPU</h2>
-<p>Every module costs a measured share of the Brick's processor, per unit and per channel. Every draw (a new patch, a variation, hold X, a module added or replaced) is kept within about half of the Brick's audio time, counted at eight channels whether an OUTBOX 8 is connected or not, with the master REVERB's share taken off first. Where a draw would go over, units are switched off until it fits.</p>
+<p>Every module costs a measured share of the Brick's processor, per unit and per channel. Every draw (a new patch, a variation, hold X, a module added or replaced) is kept within about half of the Brick's audio time, counted at eight channels whatever the speakers, with the master REVERB's share taken off first. Where a draw would go over, units are switched off until it fits. A 914 is first shared out over the channels, and loses bands only after that.</p>
 <p>Units you add yourself (FUNC + RIGHT, or Enter on a unit that is off) are not checked against that budget. A module filled by hand can ask for more than the Brick has, and the sound will then break up: take a few units off, or bypass a module, to bring it back.</p>
-<p>The heaviest modules for their size are FREEZE (an FFT analysis and resynthesis on every channel), RINGS in MODAL with many MODES, WARPS (four times oversampled), XR and CLONE. GEN, TIME and the filters are cheap per unit.</p>
-<h2 id="on-the-brick-pro">On the Brick Pro</h2>
-<p>The Brick Pro's left stick is a DJ filter: turned like a knob, counter-clockwise is a low pass and clockwise a band pass, then a high pass. Unlocked, it filters the whole of ATTIC. Clicking the left stick locks it to the module chosen. A source has only the sound it adds filtered; a processor has everything that leaves it filtered. Click again to unlock; leaving ATTIC unlocks it too. The <a href="manual.html#the-dj-filter">manual</a> has the details.</p></div>
+<p>A morph runs the modules of one patch and only the one or two that are changing, never two whole patches. It is kept within a limit too, so a module coming in may wait for another to leave.</p>
+<p>The heaviest modules for their size are FREEZE (an FFT analysis and resynthesis on every channel), RINGS in MODAL with many MODES, WARPS (four times oversampled), XR, CLONE, MELT and MINCE (most at its shortest frames). GEN, TIME, the filters and 914 are cheap per unit.</p>
+<h2 id="the-dj-filter-brick-pro">The DJ filter (Brick Pro)</h2>
+<p>The Brick Pro's left stick is a DJ filter: turned like a knob, counter-clockwise is a low pass and clockwise a band pass, then a high pass. Unlocked, it filters the whole of ATTIC. Clicking the left stick locks it to the module chosen. A source has only the sound it adds filtered; a processor has everything that leaves it filtered. Click again to unlock; leaving ATTIC unlocks it too. The <a href="manual.html#the-dj-filter">manual</a> has the details.</p>
+<h2 id="the-right-stick-brick-pro">The right stick (Brick Pro)</h2>
+<p>Push the right stick to its rim and turn it like a knob: 5 to 20 values of the patch move at once.</p>
+<ul>
+<li><b>Click</b> it to draw its targets at random. <b>SHIFT + click</b> lets them go where they are, so the sound does not jump.</li>
+<li><b>Turn</b> it to move them. A turn and a half goes from the middle to either end. Each target has its own distance and its own direction, so some go up while others go down. Back in the middle they are where they were.</li>
+<li>With fewer than five values free it takes those there are. With none it says NOTHING FREE.</li>
+</ul>
+<p>The stick and the modulators never share a value. The click draws only from values no AGITATION, PEAK or CONTROL moves at that moment. Every draw that makes threads afterwards (hold X, FUNC + hold X, a modulator, a unit or a module added) leaves the stick's targets alone, and a modulator whose module is all held goes to another module.</p>
+<p>It can move what the modulators move, further than they do, and other continuous values of the modules (damping, position, mix and so on). It never takes a switch, a stepped value, a module's LEVEL (GAIN's own GAIN it does), the reverb SEND or a feedback. Bypassed modules and units that are off are left out.</p>
+<p>On the CHAIN page a knob above the modulators shows the turn. White threads run to what it moves in the module shown, and a white dot marks each module it moves something in. While you turn it, the knob is also drawn big in the middle of the screen, on every ATTIC page, and goes back to its place 0.7 s after the last turn.</p>
+<p>A value it holds can still be edited or drawn anew: the stick goes on from the new value. A module moved along the chain keeps its targets; one removed or replaced by another kind loses them. SHIFT + hold X draws a new patch, so it starts with none.</p>
+<p>The targets and the turn are part of the patch, so snapshots, sessions and undo hold them. The click and SHIFT + click are undo steps; turning is not. The stick works the same in an ATTIC seat in PARLIAMENT.</p>
+<h2 id="performance-brick-pro">PERFORMANCE (Brick Pro)</h2>
+<p>PERFORMANCE keeps the machine as it is, lets you change anything, then puts it back. It is worked by the side button below the volume keys. The Brick has no such button, and a PARLIAMENT seat has no PERFORMANCE.</p>
+<ul>
+<li><b>Hold the side button</b> to turn it on. ATTIC keeps the machine as it is at that moment, unsaved changes included, and opens the gate page. A red frame goes round the screen, on every page, while it is on.</li>
+<li><b>While it is on</b> everything may change, on any page: draws, edits, snapshots, settings.</li>
+<li><b>Hold it again</b> to turn it off. ATTIC goes back to what it kept (the patch, the recipe, OUTPUT, the MORPH times, ROUTING, the REVERB, the snapshots, SPEAKERS), heard over 200 ms. PLAY stays as you left it. The undo history starts again, so nothing done during the performance comes back.</li>
+<li><b>Tap it</b> while on to open the gate page, and again to go back to the page you came from. Tapped while off, it says HOLD FOR PERFORMANCE.</li>
+<li><b>Saving</b> while it is on saves the machine as it was before PERFORMANCE began. Loading a session ends it, with nothing to restore.</li>
+</ul>
+<h3 id="the-gate-page">The gate page</h3>
+<p>The page gates ATTIC's channels, the ones the SPEAKERS tab gives it: four speakers, four channels. With only the jack, left and right are channels 1 and 2. A gate shuts a whole speaker, the master REVERB's return on it included.</p>
+<p>UP / DOWN move between the rows (the channels, the MODE tiles, PACE), LEFT / RIGHT choose a tile, and X or Enter acts on it. Back (L2) returns to the page PERFORMANCE was opened from.</p>
+<ul>
+<li><b>The top row</b> has a tile for each channel, in its colour, as bright as its gate is open. X mutes it by hand (the tile is crossed out) and unmutes it. A hand mute holds whatever a MODE does.</li>
+<li><b>The MODE tiles</b>, three across: X starts one, and X again draws it anew. Each tile's dots show its idea; the one playing shows the gates as they are.
+<ul>
+<li><b>SCATTER:</b> one, two or three channels at a time flip at random, leaning back towards half open.</li>
+<li><b>VORTEX:</b> one channel open (two side by side with five or more) going round the speakers. It speeds up, slows down, now and then turns back or skips one.</li>
+<li><b>PAIRS:</b> two groups take turns: 1 3 against 2 4, or the halves, or 1 4 against 2 3. Now and then both play, and now and then they regroup.</li>
+<li><b>SOLO:</b> one channel at a time, jumping anywhere but where it was.</li>
+<li><b>SWARM:</b> every channel its own gate at its own pace, never all shut.</li>
+<li><b>BUILD:</b> channels open one by one until all play, stay a while, then fall back to one at once or empty one by one.</li>
+<li><b>FLICKER:</b> all open, then sudden bursts of fast random gating.</li>
+<li><b>DROPS:</b> all open, with short holes where everything stops at once.</li>
+<li><b>OPEN:</b> no MODE. Every channel open, hand mutes cleared.</li>
+</ul></li>
+<li><b>PACE:</b> LEFT / RIGHT (FUNC: further). The mean time between moves runs from 3 s at the left to 75 ms at the right.</li>
+</ul>
+<p>The timing never sits on a grid. Each wait is drawn around PACE, the pace itself drifts over seconds, and now and then there is a stall (three to seven times longer) or a rush (a few moves four times faster). Each X also draws how soft the gates are, within the MODE's range: opening in 3 to 23 ms, closing in 8 to 158 ms. FLICKER and DROPS are hard. At fast paces closing is quickened, so a gate still shuts between moves.</p>
+<p>The right stick works on the gate page as on ATTIC's others. Gates and hand mutes are never saved, in a session or in a snapshot.</p></div>
     </main>
     <footer>
-      <p>Amalthea build 185. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
+      <p>Amalthea build 202. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
         <a href="https://github.com/nzimas/amalthea/blob/main/LICENSE">GNU GPL v3</a>. Not affiliated with TRIMUI.</p>
       <form class="donate donate-foot" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_top">
         <input type="hidden" name="cmd" value="_xclick">

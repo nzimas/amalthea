@@ -1,3 +1,4 @@
+#include "speakers.hpp"
 #include "dj_filter.hpp"
 #include "audio.hpp"
 #include "studio_recorder.hpp"
@@ -396,6 +397,11 @@ struct Audio::Impl {
   std::array<float,Tracks> currentLeft{},currentRight{};
   uint64_t age = 0;
   float block[ENG_BLK * 2]{};
+  // SPEAKERS (build 189): this block over every channel, when the tracks spread (spreadOn: render() decides)
+  float chanBlock[ENG_BLK * SpeakerChannels]{};
+  SpeakerTracks spread;bool spreadOn=false;uint16_t spreadPresent=3;
+  std::array<std::array<float,ENG_BLK*2>,Tracks> spreadLane{};
+  float spreadRet[ENG_BLK*2]{},spreadRev[ENG_BLK*2]{};
   // STUDIO: the recorder (UI sets it once), and the tracks holding notes (their stems).
   std::atomic<StudioRecorder*> recorder{nullptr};
   std::array<bool,Tracks> material{};
@@ -978,6 +984,25 @@ struct Audio::Impl {
       // LIFEBLOOD: the master waits for the network's output (afterNetwork).
       auto &k=sends[frame];k[0]=dl;k[1]=dr;k[2]=rl;k[3]=rr;k[4]=kl;k[5]=kr;
       if(!networkBlock)master.process(block[frame*2],block[frame*2+1],dl,dr,rl,rr,kl,kr);
+      if(spreadOn&&!networkBlock){   // SPEAKERS: each track as the master's compressor and output stage left it (the key unducked)
+        const auto &p=master.parts();
+        for(int tr=0;tr<Tracks;tr++){
+          const bool on=audible[tr]||auditionActive[tr];const float g=(tr==key?1.f:p.gain)*p.out;
+          spreadLane[tr][frame*2]=on?trackAudio[tr][frame*2]*g:0.f;spreadLane[tr][frame*2+1]=on?trackAudio[tr][frame*2+1]*g:0.f;
+        }
+        spreadRet[frame*2]=p.dl*p.out;spreadRet[frame*2+1]=p.dr*p.out;spreadRev[frame*2]=p.rl*p.out;spreadRev[frame*2+1]=p.rr*p.out;
+      }
+    }
+    if(spreadOn&&!networkBlock){
+      const float *ln[Tracks];float dSent[Tracks],rSent[Tracks];uint8_t outs[Tracks];
+      const float wet=master.delayWet();
+      for(int tr=0;tr<Tracks;tr++){
+        ln[tr]=spreadLane[tr].data();outs[tr]=project.tracks[tr].out;
+        dSent[tr]=SpeakerTracks::sent(ln[tr],ENG_BLK,mix[tr].delay+wet);rSent[tr]=SpeakerTracks::sent(ln[tr],ENG_BLK,mix[tr].reverb);
+      }
+      SpeakerTracks::Block b;
+      b.frames=ENG_BLK;b.tracks=Tracks;b.lane=ln;b.delay=spreadRet;b.reverb=spreadRev;b.delaySent=dSent;b.reverbSent=rSent;b.out=outs;
+      spread.mix(b,chanBlock,spreadPresent);
     }
     for (int frame=0;frame<ENG_BLK;frame++) {
       block[2*frame] = std::clamp(block[2*frame], -.95f, .95f);
@@ -1133,7 +1158,8 @@ void Audio::sends(float *delay, float *reverb, int frames) {
   auto &a = *impl;const int n = std::min(frames, a.netFrames);
   for (int i = 0; i < n; i++) { delay[i*2] += a.netSend[i][0]; delay[i*2+1] += a.netSend[i][1]; reverb[i*2] += a.netSend[i][2]; reverb[i*2+1] += a.netSend[i][3]; }
 }
-void Audio::render(float *stereo, int frames) {
+void Audio::sendLevels(float *delay, float *reverb) { for (int tr = 0; tr < Tracks; tr++) { delay[tr] = impl->currentMix[tr].delay; reverb[tr] = impl->currentMix[tr].reverb; } }
+bool Audio::render(float *stereo, int frames, float *chans) {
   impl->hostHeld.store(0, std::memory_order_relaxed);impl->hostGain.fill(1.f);
 #if defined(__aarch64__)
   // Subnormal filter/reverb tails can stall Cortex-A53 audio. Scope FTZ to this
@@ -1144,6 +1170,9 @@ void Audio::render(float *stereo, int frames) {
   asm volatile("msr fpcr, %0" :: "r"(realtimeFpcr));
 #endif
   auto &a = *impl;
+  a.spreadPresent=speakerPresent();
+  {uint8_t outs[Tracks];for(int tr=0;tr<Tracks;tr++)outs[tr]=a.project.tracks[tr].out;a.spreadOn=chans&&SpeakerTracks::spreads(outs,Tracks,a.spreadPresent);}
+  const bool spreads=a.spreadOn;
   if(auto *net=a.lifeblood.load(std::memory_order_acquire)){
     // LIFEBLOOD: the network pulls the tracks (tracks()) as it renders, then the master follows it.
     for(int at=0;at<frames;at+=256){
@@ -1154,6 +1183,10 @@ void Audio::render(float *stereo, int frames) {
         for(int i=0;i<n*2;i++){float v=0;for(int tr=0;tr<Tracks;tr++)v+=lanes[tr][i];out[i]=v;}
       }
       a.afterNetwork(out,n);
+      if(spreads){   // (LIFEBLOOD: its mix plays on 1-2)
+        std::fill(chans+at*SpeakerChannels,chans+(at+n)*SpeakerChannels,0.f);
+        for(int i=0;i<n;i++){chans[(at+i)*SpeakerChannels]=out[i*2];chans[(at+i)*SpeakerChannels+1]=out[i*2+1];}
+      }
     }
   }else{
     a.networkBlock=false;
@@ -1162,12 +1195,14 @@ void Audio::render(float *stereo, int frames) {
         a.makeBlock(stats);
       stereo[2 * i] = a.block[2 * a.cursor];
       stereo[2 * i + 1] = a.block[2 * a.cursor + 1];
+      if(spreads)std::copy(a.chanBlock+a.cursor*SpeakerChannels,a.chanBlock+(a.cursor+1)*SpeakerChannels,chans+i*SpeakerChannels);
       a.cursor++;
     }
   }
 #if defined(__aarch64__)
   asm volatile("msr fpcr, %0" :: "r"(previousFpcr));
 #endif
+  return spreads;
 }
 void Audio::setRecorder(StudioRecorder *r) { impl->recorder.store(r, std::memory_order_release); }
 void Audio::setLifeblood(FxAudio *net) { impl->lifeblood.store(net, std::memory_order_release); }

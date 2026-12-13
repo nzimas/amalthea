@@ -10,6 +10,7 @@
 #include <filesystem>
 #include <fstream>
 #include <unistd.h>
+#include <utility>
 using namespace amalthea;
 static void check(bool x,const char*s){if(!x){fprintf(stderr,"FAIL: %s\n",s);exit(1);}}
 int main(int argc,char**argv){
@@ -93,7 +94,7 @@ int main(int argc,char**argv){
   nav.action(Action::Back);check(nav.page==Page::FxSequencer,"Back returns to sequencer");
   nav.action(Action::Enter);nav.action(Action::Back);check(nav.page==Page::FxSequencer,"Back from step parameters");
   nav.action(Action::Back);check(nav.page==Page::FxAppliance,"Back from sequencer to mixer");
-  nav.action(Action::Back);check(nav.page==Page::FxAppliance&&nav.inFx(),"Back never leaves the appliance");}e.action(Action::Patterns);check(e.page==Page::FxSessions,"middle key opens FX sessions");e.action(Action::Right);e.action(Action::Enter);e.action(Action::Right);check(e.fxRack->tempo==121,"session tempo editable");
+  nav.action(Action::Back);check(nav.page==Page::FxAppliance&&nav.inFx(),"Back never leaves the appliance");}e.action(Action::Session);check(e.page==Page::FxSessions,"Shift + middle key opens FX sessions");e.action(Action::Right);e.action(Action::Enter);e.action(Action::Right);check(e.fxRack->tempo==121,"session tempo editable");
  SessionButton button;button.press(0,e);check(button.release(20)==Action::LoadSession,"session tap loads selected FX slot");button.press(100,e);check(button.tick(900)==Action::SaveSession&&button.release(950)==Action::Reserved,"session hold saves once without also loading");
  auto dir=std::filesystem::temp_directory_path()/("amalthea-fx-test-"+std::to_string(getpid()));auto path=fxSessionPath(dir.string(),11);std::string error;e.fxRack->tempo=177;e.fxRack->running=true;
  e.fxRack->bypass[4]=true;check(saveFxRack(*e.fxRack,path,error),"synthetic FX session saved atomically");FxRack loaded;check(loadFxRack(loaded,path,error),"synthetic FX session loads");check(loaded.tempo==177&&loaded.slots[0].density==45&&!loaded.running&&loaded.slots[0].effect.type==s.effect.type&&loaded.slots[0].steps[0].locks[0],"tempo/profiles/steps restored with transport stopped");check(loaded.bypass[4]&&!loaded.bypass[0]&&loaded.slots[0].tempo==97&&loaded.slots[0].complexity==63&&loaded.slots[1].tempo==0,"bypass, slot tempo and complexity restored");check(scanFxSessions(dir.string())[11]==1,"64-slot bank scans saved slot");{
@@ -107,6 +108,23 @@ int main(int argc,char**argv){
   auto legacy=fxSessionPath(dir.string(),12);std::ofstream old(legacy,std::ios::binary);old.write(reinterpret_cast<const char*>(bytes.data()),bytes.size());old.close();
   FxRack previous;check(loadFxRack(previous,legacy,error)&&previous.slots[0].density==45&&previous.tempo==177&&!previous.bypass[4]&&previous.slots[0].complexity==50&&previous.slots[0].tempo==0,"AFXR2 sessions load with default density and no bypass");
  }
+ // SNAPSHOTS: 64, the whole rack and PLAY; a hold stores, a tap recalls; a session keeps them.
+ {Editor m;m.page=Page::Appliances;m.applianceItem=1;m.action(Action::Enter);m.action(Action::RandomizeColumn);auto&r=*m.fxRack;
+  m.action(Action::Patterns);check(m.page==Page::FxSnapshots&&m.inFx(),"middle key opens SNAPSHOTS");
+  SessionButton key;key.press(0,m);check(key.release(20)==Action::LoadPattern,"a tap recalls");key.press(100,m);check(key.tick(900)==Action::SavePattern&&key.release(950)==Action::Reserved,"a hold stores once");
+  m.action(Action::LoadPattern);check(m.notice=="EMPTY SNAPSHOT","an empty slot says so");
+  m.action(Action::Up);check(m.fxSnapshotSlot==56,"up from the first row: the eighth");m.action(Action::Down);m.action(Action::Left);check(m.fxSnapshotSlot==63,"eight rows of eight, wrapping");
+  r.tempo=141;r.running=true;r.bypass[2]=true;r.levels[3]=37;r.slots[0].sequenced=true;r.slots[0].steps[4].enabled=true;r.slots[0].steps[4].locks[0]=true;r.slots[0].steps[4].values[0]=61;r.slots[5].settings.amp[0]=77;
+  const FxRack then=r;m.action(Action::SavePattern);check(m.fxBank->stored[63]&&m.fxBank->active==63&&m.fxSessionRequest==0,"stored; no session loaded, none written");
+  r=FxRack{};r.reset=9;m.action(Action::LoadPattern);
+  check(r.tempo==141&&r.running&&r.bypass[2]&&r.levels[3]==37&&r.reset==9&&r.slots[0].effect.type==then.slots[0].effect.type&&!memcmp(&r.slots[0].settings,&then.slots[0].settings,sizeof(InsertSettings))&&r.slots[0].steps[4].values[0]==61&&r.slots[5].settings.amp[0]==77,"recalled whole, PLAY too");
+  m.fxSessionSlot=20;auto sp=fxSessionPath(dir.string(),20);check(saveFxRack(r,sp,error,m.fxBank.get()),"a session with snapshots saves");
+  FxRack back;FxBank bank;check(loadFxRack(back,sp,error,&bank)&&!back.running,"it loads, stopped");
+  const auto&n=std::as_const(bank.snapshots)[63];check(bank.active==63&&bank.stored.count()==1&&n.running&&n.tempo==141&&n.bypass[2]&&n.levels[3]==37&&n.slots[0].effect.type==then.slots[0].effect.type&&!memcmp(&n.slots[0].settings,&then.slots[0].settings,sizeof(InsertSettings))&&n.slots[0].steps[4].enabled&&n.slots[0].steps[4].locks[0]&&n.slots[0].steps[4].values[0]==61&&n.slots[5].settings.amp[0]==77,"its snapshot whole");
+  check(scanFxSessions(dir.string())[20]==1,"the scan takes it as sound");
+  check(loadFxRack(back,path,error,&bank)&&bank.stored.none()&&bank.active<0,"a session from before has no snapshots, and none are left over");
+  m.fxActiveSession=20;m.action(Action::SavePattern);check(m.fxSessionRequest==3,"with a session loaded, a stored snapshot is written into it");
+  AudioStats ui;for(int width:{640,1024}){Canvas view(width,width*3/4);drawUI(view,m,ui);for(auto v:view.pixels)check((v>>24)==255,"the SNAPSHOTS page renders opaque");}}
  std::filesystem::remove_all(dir);
  AudioStats stats;FxAudio audio(stats);FxRack rack;rack.tempo=120;rack.running=true;rack.slots[0].length=7;rack.slots[1].clock=4;check(audio.submit(rack,DeviceSettings{}),"FX snapshot queued");float out[512]{};
  for(int i=0;i<44100;i+=256)audio.render(out,std::min(256,44100-i));int slow=stats.fxStep[0],fast=stats.fxStep[1];check(slow>=0&&slow<7&&fast>=0&&fast<16&&slow!=fast,"internal clock runs independent lengths and divisions without USB clock");

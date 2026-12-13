@@ -44,6 +44,32 @@ float ModSystem::View::eval(ModSystem &sys, const AtticParamDef &p, float baseNo
   return cached;
 }
 
+void ModSystem::View::take(View &o, const std::vector<int> &wireFrom) {
+  block = o.block; cached = o.cached;
+  for (auto &c : conns) {
+    const int w = wireFrom[size_t(c.wire)];
+    if (w < 0) continue;
+    for (auto &x : o.conns) if (x.wire == w) { c.inst->take(*x.inst, wireFrom); break; }
+  }
+}
+void ModSystem::Inst::take(Inst &o, const std::vector<int> &wireFrom) {
+  rng = o.rng;
+  phase = o.phase; dir = o.dir; running = o.running; jit = o.jit; from = o.from; to = o.to;
+  prevTrig = o.prevTrig; ok = o.ok; lastAmp = o.lastAmp; y = o.y; dc = o.dc; stage = o.stage; idx = o.idx;
+  std::swap(buf, o.buf); w = o.w; v = o.v; d = o.d; y1 = o.y1; y2 = o.y2;
+  for (size_t k = 0; k < views.size() && k < o.views.size(); ++k) views[k].take(o.views[k], wireFrom);
+}
+void ModSystem::inherit(ModSystem &o, const std::vector<int> &modFrom, const std::vector<int> &wireFrom) {
+  block = o.block;
+  for (size_t m = 0; m < shared.size(); ++m) {
+    const int j = modFrom[m];
+    if (j < 0) continue;
+    auto &s = shared[m]; auto &x = o.shared[size_t(j)];
+    s.wanted = x.wanted; s.out = x.out; lastOut[m] = o.lastOut[size_t(j)];
+    s.inst->take(*x.inst, wireFrom);
+  }
+}
+
 ModSystem::Inst::Inst(ModSystem &s, int m, int depth) : sys(s), mod(m) {
   rng = sys.seed();
   const auto &def = atticModKindDef(sys.patch->mods[size_t(m)].kind);

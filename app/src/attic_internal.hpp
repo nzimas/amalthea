@@ -94,6 +94,11 @@ std::unique_ptr<Module> makeFreeze();
 std::unique_ptr<Module> makeRings();
 std::unique_ptr<Module> makeWarps();
 std::unique_ptr<Module> makeXr();
+std::unique_ptr<Module> makeMelt();
+std::unique_ptr<Module> makeMince();
+std::unique_ptr<Module> makeVibra();
+std::unique_ptr<Module> make914();
+std::unique_ptr<Module> makeGong();
 // SPACE (tools): its units' random source (the plug-in draws arc4random) and the reverb's rebuilds done in line, as the
 // reference emulates the plug-in's worker; for comparisons with ~/tools/sf_re.
 void atticSpaceTools(uint32_t (*rand)(void *), void *ctx, bool syncReverb);

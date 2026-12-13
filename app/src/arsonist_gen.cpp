@@ -1870,7 +1870,7 @@ bool operator==(const ArsPart &a, const ArsPart &b) { return a.kind == b.kind &&
 bool operator==(const ArsTrack &a, const ArsTrack &b) {
   return a.engine == b.engine && a.seed == b.seed && a.rig == b.rig && a.doubled == b.doubled && a.tightness == b.tightness && a.dynamics == b.dynamics &&
          a.mute == b.mute && a.kit == b.kit && a.room == b.room && a.recipe == b.recipe && a.synthSeed == b.synthSeed && a.level == b.level &&
-         a.pan == b.pan && a.width == b.width && a.delay == b.delay && a.reverb == b.reverb && a.mute_ == b.mute_ && a.solo == b.solo && a.playing == b.playing &&
+         a.pan == b.pan && a.width == b.width && a.out == b.out && a.delay == b.delay && a.reverb == b.reverb && a.mute_ == b.mute_ && a.solo == b.solo && a.playing == b.playing &&
          a.granular == b.granular && a.grain == b.grain && a.clock == b.clock && a.lfoDiv == b.lfoDiv && a.mod == b.mod && a.lfoOff == b.lfoOff &&
          std::equal(a.lfo.begin(), a.lfo.end(), b.lfo.begin(), [](const GranolaLfo &x, const GranolaLfo &y) { return x.shape == y.shape && x.rate == y.rate && x.phase == y.phase; });
 }
@@ -2074,7 +2074,7 @@ ArsonistState arsPerformance(const ArsonistState &g, int section, int held) {
   p.track = g.track;p.fx = g.fx;p.seed = g.seed;
   const int n = g.planSections();
   const int at = std::clamp(section, 0, std::max(0, n - 1));
-  // (build 157) 32 snapshots, 16 riff slots: a snapshot's part goes in the slot of its own number when it can, else
+  // (build 157) 64 snapshots, 16 riff slots: a snapshot's part goes in the slot of its own number when it can, else
   // the first free one. The rows about to play are placed first (this row, the held one, the one before); a song of
   // more than 16 different snapshots puts its far rows on this row's part, until the feed sends them as they come.
   std::array<int, ArsonistSnapshots> slotOf;slotOf.fill(-1);

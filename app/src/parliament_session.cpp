@@ -26,6 +26,11 @@ void readFx(std::istream &l, GranolaFx &x) {
   for (int *v : {&x.delayTime, &x.delayFeedback, &x.delayTone, &x.delayLevel, &x.reverbDecay, &x.reverbPredelay, &x.reverbWidth, &x.reverbLow, &x.reverbHigh, &x.reverbLevel,
                  &x.compThreshold, &x.compRatio, &x.compAttack, &x.compRelease}) { int n = *v;if (l >> n) *v = std::clamp(n, 0, 100); }
 }
+// The seats' OUTs (build 189): a line of their own, so older builds pass it over.
+void writeOuts(std::ostream &o, const std::array<ParliamentSeat, ParliamentSeats> &seats) { for (const auto &s : seats) o << ' ' << int(s.out); }
+void readOuts(std::istream &l, std::array<ParliamentSeat, ParliamentSeats> &seats) {
+  for (auto &s : seats) { int v = 0; if (!(l >> v)) break; s.out = uint8_t(std::clamp(v, 0, TrackOutValues - 1)); }
+}
 void writeSeats(std::ostream &o, const std::array<ParliamentSeat, ParliamentSeats> &seats) {
   for (const auto &s : seats) o << ' ' << s.kind << ' ' << s.index << ' ' << int(s.mute) << ' ' << int(s.solo) << ' ' << int(std::lround(s.level * 100));
 }
@@ -35,7 +40,8 @@ bool readSeats(std::istream &l, std::array<ParliamentSeat, ParliamentSeats> &sea
     if (!(l >> kind >> index >> mute >> solo >> level)) return false;
     s = ParliamentSeat{};
     if (kind > PkEmpty && kind < ParliamentKinds && index >= 0 && index < parliamentCapacity(kind)) { s.kind = kind;s.index = index; }
-    s.mute = s.solo = false;(void)mute;(void)solo;   // older files: MUTE/SOLO no longer exists.level = std::clamp(level, 0, 100) * .01f;
+    s.mute = s.solo = false;(void)mute;(void)solo;   // (older files: MUTE/SOLO no longer exists)
+    s.level = std::clamp(level, 0, 100) * .01f;
   }
   // one track of an appliance in one seat only
   for (int a = 0; a < ParliamentSeats; ++a) for (int b = a + 1; b < ParliamentSeats; ++b)
@@ -90,10 +96,13 @@ bool saveParliament(const Editor &e, const std::string &root, int slot, std::str
     o << "session " << p.tempo << ' ' << p.root << ' ' << p.scale << ' ' << int(p.lifeblood) << '\n';
     o << "fx";writeFx(o, p.fx);o << '\n';
     o << "seats";writeSeats(o, p.seat);o << '\n';
+    o << "outs";writeOuts(o, p.seat);o << '\n';
+    o << speakerSettingsLine(p.speakers) << '\n';   // SPEAKERS (build 189)
     for (int k = 0; k < ParliamentSnapshots; ++k) {
       if (!p.stored[size_t(k)]) continue;
       const auto &n = p.snapshots[size_t(k)];
       o << "snapshot " << k << ' ' << n.tempo << ' ' << n.root << ' ' << n.scale << ' ' << int(n.lifeblood);writeFx(o, n.fx);writeSeats(o, n.seat);o << '\n';
+      o << "snapouts " << k;writeOuts(o, n.seat);o << '\n';
     }
     o << "end\n";
     o.flush();
@@ -121,6 +130,9 @@ bool loadParliament(Editor &e, const std::string &root, int slot, std::string &e
       r.tempo = std::clamp(r.tempo, ParliamentTempoMin, ParliamentTempoMax);r.root = ((r.root % 12) + 12) % 12;r.scale = std::clamp(r.scale, 0, Scales - 1);
     } else if (word == "fx") readFx(l, r.fx);
     else if (word == "seats") seats = readSeats(l, r.seat);
+    else if (word == "outs") readOuts(l, r.seat);
+    else if (word == "speakers") { std::string rest;std::getline(l, rest);speakerSettingsParse(rest, r.speakers); }
+    else if (word == "snapouts") { int k = -1;l >> k;if (k >= 0 && k < ParliamentSnapshots) readOuts(l, r.snapshots[size_t(k)].seat); }
     else if (word == "snapshot") {
       int k = -1, lb = 0;l >> k;
       if (k < 0 || k >= ParliamentSnapshots) continue;
@@ -175,7 +187,7 @@ bool loadParliament(Editor &e, const std::string &root, int slot, std::string &e
     const auto &now = p.seat[size_t(k)];auto &to = r.seat[size_t(k)];
     to.playing = to.kind != PkEmpty && to.kind == now.kind && to.index == now.index && now.playing;   // loading never starts a seat
   }
-  p.seat = r.seat;p.tempo = r.tempo;p.root = r.root;p.scale = r.scale;p.fx = r.fx;p.lifeblood = r.lifeblood;
+  p.seat = r.seat;p.tempo = r.tempo;p.root = r.root;p.scale = r.scale;p.fx = r.fx;p.lifeblood = r.lifeblood;p.speakers = r.speakers;
   p.snapshots = r.snapshots;p.stored = r.stored;p.activeSnapshot = -1;
   p.focus = -1;p.choosing = p.emptyAsk = false;
   ++p.revision;++p.granola->revision;++p.drumatic->revision;++e.revision;

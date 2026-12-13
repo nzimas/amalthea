@@ -1,6 +1,6 @@
 # HARVESTER
 
-HARVESTER finds sound on the open internet, cuts out the part worth having, and keeps the pieces you choose in the SD card's sample archive. [GRANOLA](granola.html)'s sample picker reads from that archive, and [ATTIC](attic.html)'s PLAY draws its sounds from its MUSIC shelf.
+HARVESTER finds sound on the open internet, cuts out the part worth having, and keeps the pieces you choose in the SD card's sample archive. [GRANOLA](granola.html)'s sample picker reads from that archive, and [ATTIC](attic.html)'s PLAY draws its sounds from its MUSIC shelf. On a PLAY's SAMPLE row you can also step through that shelf by hand, and each sound is heard at once.
 
 It needs Wi-Fi and the SD card. Each harvest fetches recordings, analyses them, and cuts a number of samples that pass its tests; you listen to them, keep what you want, and replace the rest. There are no descriptors, keys or scales on screen: a sample is shown as its waveform.
 

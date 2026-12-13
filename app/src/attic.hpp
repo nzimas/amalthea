@@ -3,6 +3,7 @@
 // The CHAIN layout: the chain as tiles across the top, the selected processor's units as discs on a field below, the
 // modulators in a column at the right with their threads into the discs they move.
 // The editor, the screens and the main loop share AtticState; the audio has its own copies (attic_dsp.hpp).
+#include "speakers.hpp"
 #include "attic_engine.hpp"
 #include "attic_recipes.hpp"
 #include <atomic>
@@ -14,11 +15,16 @@
 #include <string>
 namespace amalthea {
 
-constexpr int AtticSnapshots = 32, AtticSessionSlots = 64;
+constexpr int AtticSnapshots = 64, AtticSessionSlots = 64;
 constexpr int AtticRackTracks = 4;     // the ATTICs a PARLIAMENT hosts (its ATTIC seats)
 constexpr int AtticUnitsMax = 32;      // the most units a kind may hold (the field's report)
 constexpr int AtticTrace = 96;         // a modulator's trace on the MODULATORS page (main-loop frames)
-constexpr float AtticMorphMax = 60.f;  // MORPH: 0 .. 60 s (skew 0.25), 1 s by default (Atelier's)
+constexpr float AtticMorphMax = 60.f;  // MORPH: 0 (OFF) .. 60 s (skew 0.25)
+// SETTINGS' MORPH tab, a time each: SNAPSHOTS (a snapshot recalled; 1 s by default, Atelier's) and RANDOMIZATION (the X
+// gestures: a modulator or a module drawn anew, a variation, a whole new patch; OFF by default). Append only.
+enum AtticMorph { AmtSnapshots, AmtRandom, AtticMorphs };
+// The MORPH tab's rows: a time each, then PITCH GLIDE (on: the pitches slide to their new notes; off: they never do).
+constexpr int AtticMorphGlideRow = AtticMorphs, AtticMorphRows = AtticMorphs + 1;
 
 // The field's picture of a kind: which unit parameters place a unit's disc (parameter indices, -1 none).
 //   x: pitch / frequency / delay / start;  y: level (gain);  size: decay or width;  spread: its halo;  active: on / off.
@@ -39,14 +45,17 @@ int atticModuleSend(int kind);
 // The kind picker's tiles in order: the modulator kinds, or the processor kinds offered (SPACE only where it is
 // available). Returns how many; the picker's pickItem is a kind, its place found here.
 int atticPickerKinds(bool mods, int *kinds);
-// SETTINGS' fields: standalone MORPH, OUTPUT, ROUTING; a PARLIAMENT seat its track: LEVEL, PAN, DELAY, REVERB, MORPH,
-// ROUTING. With an OUTBOX 8 streaming (standalone) a second tab, OUTBOX: its eight outputs, the ones with speakers lit.
-enum AtticSettingField { AsfMorph, AsfOutput, AsfPan, AsfDelay, AsfReverb, AsfRouting };
+// SETTINGS' fields: standalone OUTPUT, ROUTING (the MORPH times have a tab of their own); a PARLIAMENT seat its track:
+// LEVEL, PAN, DELAY, REVERB, its two MORPH times, PITCH GLIDE, ROUTING. With an OUTBOX 8 streaming (standalone) a second tab, OUTBOX: its eight outputs, the ones with speakers lit.
+enum AtticSettingField { AsfMorph, AsfOutput, AsfPan, AsfDelay, AsfReverb, AsfRouting, AsfRandomMorph, AsfPitchGlide };
+enum AtticSettingsTab { AtbSession, AtbMorph, AtbReverb, AtbSpeakers, AtticSettingsTabs };   // (a seat: its one page)
 int atticSettingFields(bool hosted, int *fields);
 std::string atticParamName(const AtticParamDef &);    // "freq_" -> "FREQ", "global_gain" -> "GLOBAL GAIN"
 float atticStepValue(const AtticParamDef &, float value, int d, bool coarse);
 // MORPH's own curve (normalised, skew 0.25) and its text.
 float atticMorphStep(float seconds, int d, bool coarse);
+std::string atticMorphText(float seconds);     // OFF, 1.00 S, 12.5 S
+float atticMorphNorm(float seconds);           // its bar, 0 .. 1
 
 // The master REVERB (SETTINGS' REVERB tab; the TRACKER's TAL reverb, as GRANOLA's): 0 .. 100 each. Fed by the sources'
 // SENDs (GEN, PLAY), its return on the speakers they were sent from. A PARLIAMENT seat has none: its sends go to
@@ -65,7 +74,9 @@ struct AtticState {
   AtticPatch patch;
   int recipe = 0;
   uint32_t seed = 1;
-  float morph = 1.f;          // MORPH seconds (SESSION SETTINGS)
+  float morph = 1.f;          // MORPH, SNAPSHOTS: seconds (SETTINGS' MORPH tab)
+  float randomMorph = 0.f;    // MORPH, RANDOMIZATION: seconds
+  bool pitchGlide = false;    // MORPH, PITCH GLIDE: the pitches slide; off, a module whose pitches change fades over to itself anew
   float level = 0.8f;         // OUTPUT
   float pan = 0, delaySend = 0, reverbSend = 0;   // a PARLIAMENT seat's track: PAN (-1..1), its master DELAY / REVERB sends
   int routing = AtrRandom;    // ROUTING (attic_recipes.hpp): how a processor drawn sends its channels to the speakers
@@ -73,19 +84,25 @@ struct AtticState {
   AtticReverb reverb;         // the master REVERB (standalone; saved with the session and in every snapshot)
   bool playing = false;
   uint64_t revision = 0;      // changed by every edit: the audio is sent the patch
-  uint32_t morphSerial = 0;   // changed by a snapshot recalled: the audio glides to the patch over MORPH
+  uint32_t morphSerial = 0;   // changed by a snapshot recalled or an X gesture: the audio goes to the patch over its MORPH
+  int morphWhat = AmtSnapshots;   // which of the two it was (AtticMorph). Not saved
   // SNAPSHOTS: the whole machine (the patch, its recipe, OUTPUT, PLAY). Saved with the session.
   std::array<std::shared_ptr<const AtticState>, AtticSnapshots> snap{};
   int snapSlot = 0, activeSnap = -1;
+  // The snapshot morph under way, for SNAPSHOTS' overlay: from which slot (-1: from no snapshot) to which (-1: none), and
+  // how far the audio is (0 .. 1; -1: no morph). Not saved.
+  int morphFromSnap = -1, morphToSnap = -1;
+  float morphProgress = -1;
   // The editor's (attic_editor.cpp): the cursors. Not saved.
   int selected = 0;           // the processor shown
   int row = 0;                // -1 the chain, 0 its GLOBAL values, k + 1 unit k
   int focus = 0;              // the value chosen in the strip
   int modSelected = 0, modFocus = 0;   // the MODULATORS page
   int settingsField = 0;
-  int settingsTab = 0;        // SETTINGS: 0 its fields, 1 REVERB (standalone), 2 OUTBOX (an OUTBOX 8 streaming)
+  int settingsTab = 0;        // SETTINGS: AtticSettingsTab (standalone)
+  int morphField = 0;         // the MORPH tab's row (AtticMorph, then PITCH GLIDE)
   int reverbField = 0;        // the REVERB tab's field
-  int outboxField = 0;        // the OUTBOX tab's output (0..7)
+  int outboxField = 0;        // the SPEAKERS tab's field
   bool picking = false, pickAdd = false;   // the kind picker (a + tile, or SHIFT + B held): open, and for which
   bool pickMods = false;
   bool confirmRemove = false;              // FUNC + DOWN on CHAIN: "remove this module?" (ENTER yes, anything else no)
@@ -107,11 +124,14 @@ struct AtticState {
   std::array<std::array<float, AtticTrace>, AtticModsMax> trace{};
   int traceAt = 0;
   float meter = 0;
-  // OUTBOX 8 (the main loop's): streaming, its OS or profile warning, each output's level (from the audio)
-  bool outboxPresent = false;
-  std::string outboxStatus;
-  std::array<float, 8> outboxMeter{};
+  std::array<float, 8> outboxMeter{};   // each channel's level (from the audio)
+  SpeakerSettings speakers;   // SPEAKERS: the outputs' channels (saved with the session; ATTIC plays its units over them)
 };
+
+const char *atticMorphName(int what);          // SNAPSHOTS, RANDOMIZATION
+float &atticMorphTime(AtticState &, int what);
+// The patch just put in the state is to be reached over that MORPH (the caller bumps the revision).
+void atticMorphTo(AtticState &, int what);
 
 // Sessions (attic_session.cpp): plain text, one fact a line, written whole.
 std::string atticSessionPath(const std::string &root, int slot);
@@ -133,6 +153,7 @@ struct AtticDrawJob {
   int routing = AtrRandom, channels = 2;   // (the processors drawn get their routes)
   uint64_t born = 0;
   std::atomic<bool> done{false};
+  bool dropped = false;       // undone while it drew: not applied (the main thread's)
   std::thread thread;
   ~AtticDrawJob() { if (thread.joinable()) thread.join(); }
   void run();   // (attic_editor.cpp)

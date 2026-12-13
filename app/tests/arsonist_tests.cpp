@@ -248,7 +248,7 @@ int main() {
     ArsonistState a;a.style = AsNightside;a.tuning = AtD;arsDrawSong(a, 31337);a.master = .6f;a.track[2].pan = -.4f;a.track[1].mute_ = true;a.fx.reverbDecay = 77;a.fx.delayTone = 20;a.track[3].reverb = .3f;a.track[4].delay = .2f;a.track[5].granular = true;a.track[5].grain[AgrHarmony] = .66f;
     a.riff[size_t(a.song[0].riff)].lineup = 0x15;
     a.riff[size_t(a.song[0].riff)].part[0].speed = 2;   // (a drum feel at its own pace)
-    { auto sn = std::make_shared<ArsonistState>(a);sn->songRow = 1;sn->riff[size_t(a.song[1].riff)].tempo = 77;a.snap[4] = sn; }
+    { auto sn = std::make_shared<ArsonistState>(a);sn->songRow = 1;sn->riff[size_t(a.song[1].riff)].tempo = 77;a.snap[4] = sn;a.snap[63] = sn; }
     a.mode = 1;a.plan[0] = ArsSection{4, 3, AxBreak};a.plan[1] = ArsSection{4, 1, AxNone};a.track[6].clock = 2;   // (build 155: MANUAL, CLOCK)
     std::string err;
     check(saveArsonist(a, root, 3, err), "save: " + err);
@@ -259,7 +259,7 @@ int main() {
     check(b.mode == 1 && b.planSections() == 2 && b.plan[0].riff == 4 && b.plan[0].repeats == 3 && b.plan[0].transition == AxBreak && b.track[6].clock == 2,
           "MODE, the song of snapshots and CLOCK come back");
     check(b.riff[size_t(b.song[0].riff)].lineup == 0x15, "a part's lineup comes back");
-    check(b.snap[4] && !b.snap[3] && b.snap[4]->songRow == 1 && sameSong(*a.snap[4], *b.snap[4]), "a snapshot comes back whole, with its part");
+    check(b.snap[4] && !b.snap[3] && b.snap[63] && sameSong(*a.snap[63], *b.snap[63]) && b.snap[4]->songRow == 1 && sameSong(*a.snap[4], *b.snap[4]), "a snapshot comes back whole, with its part");
     check(std::fabs(b.master - .6f) < 1e-4f && b.track[1].mute_ && std::fabs(b.track[2].pan + .4f) < 1e-4f, "the mix comes back");
     check(b.keyRoot == a.keyRoot && b.keyScale == a.keyScale, "the key comes back");
     check(b.fx == a.fx && std::fabs(b.track[3].reverb - .3f) < 1e-4f && std::fabs(b.track[4].delay - .2f) < 1e-4f, "the master DELAY and REVERB and the sends come back");
@@ -442,7 +442,7 @@ int main() {
       { const auto keep = g.snap;g.snap[0] = std::make_shared<ArsonistState>(g);{ auto s3 = std::make_shared<ArsonistState>(g);s3->riff[size_t(arsSnapshotRiff(*s3))].tempo = 95;g.snap[3] = s3; }
         g.mode = 1;g.arranger = true;g.plan[0] = ArsSection{0, 4, AxFill};g.plan[1] = ArsSection{3, 2, AxBreak};g.plan[2] = ArsSection{0, 8, AxNone};g.planRow = 1;
         shot(Page::ArsonistSong, "arranger");g.arranger = false;shot(Page::ArsonistSong, "parts");
-        for (int k : {5, 9, 17, 26, 31}) g.snap[size_t(k)] = g.snap[3];g.activeSnap = 3;g.snapSlot = 17;shot(Page::ArsonistSnapshots, "snapshots-32");g.activeSnap = -1;
+        for (int k : {5, 9, 17, 26, 31, 44, 58, 63}) g.snap[size_t(k)] = g.snap[3];g.activeSnap = 3;g.snapSlot = 17;shot(Page::ArsonistSnapshots, "snapshots-64");g.activeSnap = -1;
         g.mode = 0;g.plan = {};g.snap = keep;g.arranger = true; }
       g.setting = AsClock;shot(Page::ArsonistSettings, "settings-clock");
       {   // (build 164) TRACK SETTINGS in tabs: a doubled rhythm guitar's PLAY and MIX
@@ -512,7 +512,7 @@ int main() {
     const ArsonistState perf = arsPerformance(g, 1, 1);
     check(perf.sections() == 2 && perf.song[1].riff == 1 && perf.riff[1].tempo == B->riff[size_t(rr)].tempo && perf.track[size_t(t)].mute_ && perf.trackSection == 1,
           "the performance: the plan as the song, each snapshot's part, the row's sound, waiting for its row");
-    // (build 157) 32 snapshots, 16 riff slots: a plan of 20 different snapshots plays the rows about to play exactly
+    // (build 157) 64 snapshots, 16 riff slots: a plan of 20 different snapshots plays the rows about to play exactly
     {
       ArsonistState w = g;
       std::array<int, 20> tempo{};
@@ -520,7 +520,7 @@ int main() {
         auto c = std::make_shared<ArsonistState>(g);c->songRow = 0;c->riff[size_t(rr)].tempo = 60 + k;tempo[size_t(k)] = 60 + k;
         w.snap[size_t(31 - k)] = c;w.plan[size_t(k)] = ArsSection{int8_t(31 - k), 1, AxNone};
       }
-      check(ArsonistSnapshots == 32 && w.planSections() == 20, "32 snapshots; a plan of 20 rows, each its own snapshot");
+      check(ArsonistSnapshots == 64 && w.planSections() == 20, "64 snapshots; a plan of 20 rows, each its own snapshot");
       bool exact = true, safe = true;
       for (int at = 0; at < 20; ++at) {
         const ArsonistState q = arsPerformance(w, at, at + 1 < 20 ? at + 1 : -1);

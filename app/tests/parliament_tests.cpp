@@ -66,7 +66,7 @@ int main() {
   bool notes = false;for (auto &st : e.project.tracks[0].steps) notes |= st.note >= 0;
   check(notes, "its notes drawn");
   seat(e, 2, 2);check(p.seat[2].kind == PkGranola && p.seat[2].index == 0, "seat 3: GRANOLA track 1");
-  check(p.granola->track[0].synth || p.granola->track[0].lilliput || p.granola->track[0].weasel || p.granola->track[0].holos || p.granola->track[0].atom, "a source that needs no sample");
+  check(p.granola->track[0].synth || p.granola->track[0].lilliput || p.granola->track[0].weasel || p.granola->track[0].holos || p.granola->track[0].atom || p.granola->track[0].chown || p.granola->track[0].testy || p.granola->track[0].circuits, "a source that needs no sample");
   { // ATOMSMASH in a seat: drawn among the others, its sequence and its tone drawn apart, at PARLIAMENT's tempo
     bool atom = false;for (uint32_t k = 0; k < 40 && !atom; ++k) { parliamentDrawSeat(e, 2, 1000 + k);atom = p.granola->track[0].atom; }
     check(atom && p.granola->track[0].atmSeed && parliamentSeatName(e, 2) == p.granola->track[0].name, "SHIFT + X held in a GRANOLA seat: ATOMSMASH among them");
@@ -74,6 +74,23 @@ int main() {
     check(parliamentDrawSeatPart(e, 2, false, 77) && t.atm.v != was.v, "X held: its sequence");
     const AtomPatch seq = t.atm;check(parliamentDrawSeatPart(e, 2, true, 78) && t.atm.v[AvBeats] == seq.v[AvBeats] && t.atm.v[AvSteps] == seq.v[AvSteps], "FUNC + X held: its tone, the sequence kept");
     check(granolaAtomTempo(*p.granola) == p.tempo || p.granola->hostTempo == 0, "at PARLIAMENT's tempo"); }
+  { // CHOWN in a seat: drawn among the others; X held places its cursors, FUNC + X held varies its sound
+    bool chown = false;for (uint32_t k = 0; k < 60 && !chown; ++k) { parliamentDrawSeat(e, 2, 2000 + k);chown = p.granola->track[0].chown; }
+    check(chown && p.granola->track[0].chwSeed && parliamentSeatName(e, 2) == p.granola->track[0].name, "SHIFT + X held in a GRANOLA seat: CHOWN among them");
+    auto &t = p.granola->track[0];const ChownPatch was = t.chw;
+    check(parliamentDrawSeatPart(e, 2, false, 79) && t.chw.v[CvPad2X] != was.v[CvPad2X] && t.chw.recipe == was.recipe, "X held: its cursors");
+    const ChownPatch placed = t.chw;check(parliamentDrawSeatPart(e, 2, true, 80) && t.chw != placed && chownFamilyOf(t.chw) == chownFamilyOf(placed), "FUNC + X held: its sound, in its family"); }
+  { // TESTY in a seat: drawn among the others; only another GRANOLA seat can feed it
+    bool testy = false;for (uint32_t k = 0; k < 80 && !testy; ++k) { parliamentDrawSeat(e, 2, 3000 + k);testy = p.granola->track[0].testy; }
+    auto &t = p.granola->track[0];
+    check(testy && t.tstSeed && parliamentSeatName(e, 2) == t.name, "SHIFT + X held in a GRANOLA seat: TESTY among them");
+    check(parliamentDrawSeatPart(e, 2, false, 81) && parliamentDrawSeatPart(e, 2, true, 82) && t.testy, "X held its GENERATOR, FUNC + X held its sound"); }
+  { // CIRCUITS in a seat: likewise
+    bool circuits = false;for (uint32_t k = 0; k < 80 && !circuits; ++k) { parliamentDrawSeat(e, 2, 4000 + k);circuits = p.granola->track[0].circuits; }
+    auto &t = p.granola->track[0];
+    check(circuits && t.crcSeed && parliamentSeatName(e, 2) == t.name, "SHIFT + X held in a GRANOLA seat: CIRCUITS among them");
+    const int f = circuitsFamilyOf(t.crc);
+    check(parliamentDrawSeatPart(e, 2, false, 83) && parliamentDrawSeatPart(e, 2, true, 84) && t.circuits && circuitsFamilyOf(t.crc) == f, "X held its HANDS, FUNC + X held its sound"); }
   seat(e, 3, 3);check(p.seat[3].kind == PkArsonist && p.seat[3].index == 0, "seat 4: ARSONIST member 1");
   check(p.arsonist->track[0].engine != AeOff && p.arsonist->mode == 1 && p.arsonist->any == 2, "a member, MANUAL, ANY");
   seat(e, 4, 1);check(p.seat[4].kind == PkDrumatic && p.seat[4].index == 1, "seat 5: DRUMATIC row 2");
@@ -261,7 +278,7 @@ int main() {
     check(q.seat[0].kind == PkArsonist && q.seat[0].index == 0, "the seat kept");
     // GRANOLA: a SYNTH line anew, its sound kept
     auto &g = q.granola->track[0];
-    g.synth = true;g.lilliput = g.weasel = g.holos = g.atom = false;
+    g.synth = true;g.lilliput = g.weasel = g.holos = g.atom = g.chown = g.testy = g.circuits = false;
     q.selected = 1;
     const auto synWas = g.syn;const int serial = g.synthSerial;
     a.action(Action::ShiftDown);a.action(Action::LockFxLfos);a.action(Action::ShiftUp);
@@ -457,7 +474,8 @@ int main() {
       // (its modules' own SENDs go to PARLIAMENT's reverb too: the seat's REVERB is what it adds on top of them)
       rack.mix(t, 0.f, .5f, 1.f);rack.tracks(lanes, 256);
       std::fill(d, d + 512, 0.f);std::fill(r, r + 512, 0.f);rack.sends(d, r, 256);
-      float d0[512] = {}, r0[512] = {};rack.mix(t, 0.f, .5f, 0.f);rack.sends(d0, r0, 256);
+      float r0[512] = {};int hf = 0;   // (the modules' own, at the seat's LEVEL of 1: the sends follow a whole block, MORPH's glide)
+      if (const float *hs = rack.track(t).hostSends(hf)) for (int i = 0; i < 2 * std::min(256, hf); ++i) r0[i] = hs[i];
       double lane = 0, rv = 0, dl = 0;for (int i = 0; i < 512; ++i) { lane += std::fabs(lanes[t][i]);rv += std::fabs(r[i] - r0[i]);dl += std::fabs(d[i]); }
       check(lane > 0 && std::fabs(rv - lane) < 1e-3 * lane && std::fabs(dl - .5 * lane) < 1e-3 * lane, "REVERB 100% and DELAY 50% of the lane");
       rack.mix(t, 0.f, 0.f, 0.f);
@@ -465,11 +483,11 @@ int main() {
     // snapshots: each ATTIC's machine in its own snapshot of the same number
     auto &first = *q.attic[size_t(q.seat[0].index)];
     const auto before = first.patch;
-    parliamentStoreSnapshot(a, 3);
-    check(first.snap[3] != nullptr, "the ATTIC's own snapshot 4");
+    parliamentStoreSnapshot(a, 63);
+    check(first.snap[63] != nullptr, "the ATTIC's own snapshot 64");
     parliamentDrawSeat(a, 0, 0x1234);
     check(!atticSameShape(before, first.patch) || before.chain[0].v != first.patch.chain[0].v, "SHIFT + X held: a new patch");
-    parliamentRecallSnapshot(a, 3);
+    parliamentRecallSnapshot(a, 63);
     check(first.patch.chain.size() == before.chain.size() && first.patch.chain[0].v == before.chain[0].v, "the snapshot brings the patch back");
     // sessions
     const auto root = (std::filesystem::temp_directory_path() / ("parliament-attic-" + std::to_string(getpid()))).string();
@@ -479,7 +497,7 @@ int main() {
     check(loadParliament(f, root, 2, err), "loaded: " + err);
     const auto &back = *f.parliament->attic[size_t(q.seat[0].index)];
     check(f.parliament->seat[0].kind == PkAttic && back.patch.chain.size() == first.patch.chain.size() && back.patch.chain[0].v == first.patch.chain[0].v && back.patch.level == first.patch.level, "the ATTIC back, its level too");
-    check(back.snap[3] != nullptr && back.budget.cost == atticSeatBudget.cost && !back.playing, "its snapshots back, a seat's CPU, not playing");
+    check(f.parliament->stored[63] && f.patterns[63].state && back.snap[63] != nullptr && back.budget.cost == atticSeatBudget.cost && !back.playing, "its snapshots back, a seat's CPU, not playing");
     std::filesystem::remove_all(root);
     // opened, a seat is ATTIC's pages without MODE (always AUTO)
     while (q.selected != 0) a.action(Action::NextTrack);
@@ -497,7 +515,7 @@ int main() {
     a.action(Action::TrackSettings);check(a.atticMode && a.page == Page::AtticSettings, "B: its SETTINGS");
     {
       int f[8];const int nf = atticSettingFields(true, f);
-      check(nf == 6 && f[5] == AsfRouting && f[0] == AsfOutput && f[1] == AsfPan && f[2] == AsfDelay && f[3] == AsfReverb, "a seat's track: LEVEL, PAN, DELAY, REVERB, MORPH, ROUTING");
+      check(nf == 8 && f[4] == AsfMorph && f[5] == AsfRandomMorph && f[6] == AsfPitchGlide && f[7] == AsfRouting && f[0] == AsfOutput && f[1] == AsfPan && f[2] == AsfDelay && f[3] == AsfReverb, "a seat's track: LEVEL, PAN, DELAY, REVERB, its two MORPH times, PITCH GLIDE, ROUTING");
       auto &at = *a.attic;at.settingsField = 0;
       a.action(Action::Down);a.action(Action::Left);a.action(Action::Left);check(at.pan < 0 && a.notice == "PAN", "PAN left");
       a.action(Action::Down);for (int k = 0; k < 30; ++k) a.action(Action::Right);check(std::fabs(at.delaySend - .3f) < 1e-4f, "DELAY send 30%");

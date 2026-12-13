@@ -240,6 +240,7 @@ bool Editor::parliamentAction(Action a) {
   if (page == Page::ParliamentSettings) {
     if (a == Action::Cancel || a == Action::Enter || a == Action::TrackSettings) { page = Page::ParliamentChamber;return true; }
     if (a == Action::PrevTrack || a == Action::NextTrack) { p.settingsTab = (p.settingsTab + (a == Action::NextTrack ? 1 : ParliamentSettingsTabs - 1)) % ParliamentSettingsTabs;p.settingsField = 0;revision++;return true; }
+    if (p.settingsTab == PtSpeakers) { bool moved = false;if (speakersAction(p.speakers, p.settingsField, a, moved) && moved) changed();else revision++;return true; }
     const int fields = parliamentSettingsFields(p.settingsTab);
     if (a == Action::Up) { p.settingsField = (p.settingsField + fields - 1) % fields;revision++;return true; }
     if (a == Action::Down) { p.settingsField = (p.settingsField + 1) % fields;revision++;return true; }
@@ -251,10 +252,14 @@ bool Editor::parliamentAction(Action a) {
     return true;
   }
 
-  // ---- the MIXER: a fader per seat. LEFT/RIGHT (or F1/F2) choose the seat, UP/DOWN move its fader
+  // ---- the MIXER: a fader per seat. LEFT/RIGHT (or F1/F2) choose the seat, UP/DOWN move its fader, ENTER its OUT
+  // (the next channels an output plays; SHIFT + ENTER the ones before)
   if (page == Page::ParliamentMixer) {
     auto &s = p.seat[size_t(p.selected)];
     if (a == Action::Cancel) page = Page::ParliamentChamber;
+    else if (a == Action::Enter) {
+      if (s.kind != PkEmpty) { s.out = uint8_t(trackOutStep(s.out, shift ? -1 : 1, speakerMap.present));changed();say(seatName(p.selected) + " OUT", trackOutName(s.out)); }
+    }
     else if (a == Action::Up || a == Action::Down) {
       if (s.kind != PkEmpty) { s.level = std::clamp(std::round((s.level + (a == Action::Up ? 1 : -1) * (shift ? .1f : .01f)) * 100) / 100, 0.f, 1.f);changed(); }
     } else if (a == Action::Left || a == Action::Right || a == Action::PrevTrack || a == Action::NextTrack)

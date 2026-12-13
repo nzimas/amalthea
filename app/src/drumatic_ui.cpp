@@ -253,6 +253,79 @@ void drawDrumaticUI(Canvas &c, const Editor &e) {
   // PITCH ENV), OUT, RHYTHM and GLITCH below. Under each knob that has one, its RANDOM range as Ephemere shows it: a
   // little bar from the middle, right for upward, left for downward. The envelopes glow in their RELEASE knobs; the loop
   // runs round the STEPS knob.
+  // ---- MEKANOS's panel (the ROW page when the row plays MEKANOS): VOICE, ENVELOPE, LFO, CROSS above; RHYTHM (its loop
+  // as a ring of lamps round the STEPS knob, each lamp in its step's model's colour, the pointer white), ROLLS and LOGIC
+  // below. The envelopes glow in DECAY and P DECAY, the lanes in their DEPTH, the RULE in COUNT when it fires.
+  auto mekanosPanel = [&] {
+    const auto &mk = r.mk;const auto &mv = g.mkView[size_t(sel)];
+    const int section = std::clamp(int(g.mkSection[size_t(sel)]), 0, MekanosSections - 1);
+    int chosenList[8];const int chosenN = mekanosSectionControls(section, chosenList);
+    const int chosen = chosenList[std::clamp(int(g.mkCell[size_t(sel)][size_t(section)]), 0, chosenN - 1)];
+    auto modelColour = [](int m) {   // a colour a model family: analog, digital, physical, noise
+      static const uint32_t fam[4] = {0xd8742c, 0x3fa7d6, 0x8bc34a, 0xc06bd8};
+      return fam[m < 17 ? 0 : m < 28 ? 1 : m < 37 ? 2 : 3];
+    };
+    auto soundColour = [](int k) {   // a colour a sound of the kit
+      static const uint32_t col[MekanosSounds] = {0xd8742c, 0x3fa7d6, 0x8bc34a, 0xc06bd8, 0xe0c040, 0xe05a6a};
+      return col[std::clamp(k, 0, MekanosSounds - 1)];
+    };
+    auto control = [&](int k, float x, float y, float w, float h) {
+      const bool on = k == chosen;
+      const float cx = x + w / 2;
+      if (on) box(x + 2, y + 2, w - 4, h - 4, 0x221a14);
+      const int steps = mekanosParamSteps(k);
+      const bool knobLike = !steps || k == MpNote || k == MpSteps || k == MpHits || k == MpRotate || k == MpRuleCount;
+      if (!knobLike) {   // a switch: its setting on a chip (smaller letters for a long name)
+        const std::string v = k == MpModel ? mekanosModelName(mk.v[MpModel]) : mekanosParamText(mk, k, sel);
+        const int size = v.size() > 9 ? 18 : v.size() > 6 ? 22 : 28;
+        box(x + 6, y + h / 2 - 36, w - 12, 46, on ? 0x2b2219 : 0x15171a);
+        frame(x + 6, y + h / 2 - 36, w - 12, 46, 3, k == MpModel ? modelColour(mk.v[MpModel]) : k == MpSound ? soundColour(mk.v[MpSound]) : on ? hazard : line);
+        centre(x + 6, y + h / 2 - 13 - size / 2, w - 12, v, size, on ? bright : 0xc0c6cc);
+      } else if (k == MpNote) centre(x, y + h / 2 - 36, w, mekanosParamText(mk, k), 34, on ? hazard : bright);   // a note: its name, big
+      else {
+        float glow = 0;
+        if (k == MpDecay) glow = mv.amp; else if (k == MpPitchAmt) glow = mv.pitch;
+        else if (k == MpDepthA) glow = std::fabs(mv.lfoA); else if (k == MpDepthB) glow = std::fabs(mv.lfoB);
+        else if (k == MpX1Depth) glow = mv.cross1; else if (k == MpX2Depth) glow = mv.cross2; else if (k == MpRuleCount) glow = mv.rule;
+        knob(cx, y + h / 2 - 14, std::min(w, h) * .25f, mekanosBar(mk, k), on, glow);
+      }
+      centre(x, y + h - 30, w, mekanosParamLabel(k), 22, on ? hazard : dim);
+    };
+    struct Sec { float x, y, w, h; int cols; };
+    const Sec sec[MekanosSections] = {{24, 182, 240, 264, 3}, {268, 182, 240, 264, 3}, {512, 182, 240, 264, 3}, {756, 182, 244, 264, 3},
+                                      {24, 452, 500, 252, 0}, {528, 452, 200, 252, 2}, {732, 452, 268, 252, 3}};
+    for (int q = 0; q < MekanosSections; ++q) {
+      const auto &z = sec[q];
+      box(z.x, z.y, z.w, z.h, panel);
+      box(z.x, z.y, z.w, 4, q == section ? accent : line);
+      if (q == section) frame(z.x, z.y, z.w, z.h, 4, accent);
+      text(z.x + 12, z.y + 10, z.w - 24, mekanosSectionName(q), 26, q == section ? accent : dim);
+      int list[8];const int count = mekanosSectionControls(q, list);
+      if (q == MsecRhythm) {   // the loop round the STEPS knob, then HITS .. YIELD in a grid to its right
+        const float cx = z.x + 124, cy = z.y + 142, rad = 46;
+        const int n = std::clamp(mv.length, 1, MekanosLoopMax);
+        for (int i = 0; i < n; ++i) {
+          const float a = (-90 + i * 360.f / n) * 3.14159265f / 180, rr = rad + 34;
+          const int st = mv.steps[size_t(i)];
+          const uint32_t col = i == mv.step && r.playing ? 0xffffff : st ? soundColour(mv.sound[size_t(i)]) : 0x2a2f35;   // (each step its sound's colour)
+          disc(c, X(cx + std::cos(a) * rr), X(cy + std::sin(a) * rr), X(st == 2 ? 9.f : st ? 6.f : 3.5f), col);
+        }
+        knob(cx, cy, rad, mekanosBar(mk, MpSteps), chosen == MpSteps, 0);
+        centre(cx - 50, cy - 20, 100, mekanosParamText(mk, MpSteps), 40, chosen == MpSteps ? hazard : bright);
+        disc(c, X(z.x + z.w - 30), X(z.y + 24), X(11), mv.trigLed > .1f ? 0xff4020 : 0x3a1a14);   // the TRIGGER lamp
+        for (int i = 1; i < count; ++i) control(list[i], z.x + 244 + ((i - 1) % 3) * 85, z.y + 40 + ((i - 1) / 3) * 106, 85, 106);
+        continue;
+      }
+      if (q == MsecVoice && mk.bentPreset) text(z.x + z.w - 80, z.y + 12, 70, "BENT", 22, hazard);   // (BENT on: the ENGINE tab)
+      if (q == MsecLogic && mk.v[MpRuleWhen] > 0) {   // the RULE's count so far: a lamp a hit
+        const int of = mk.v[MpRuleCount] + 2;
+        for (int i = 0; i < of; ++i) disc(c, X(z.x + z.w - 16 - (of - 1 - i) * 12), X(z.y + 24), X(4), i < mv.count ? hazard : line);
+      }
+      const int rowsN = (count + z.cols - 1) / z.cols;
+      const float cw = z.w / z.cols, ch = (z.h - 40) / rowsN;
+      for (int i = 0; i < count; ++i) control(list[i], z.x + (i % z.cols) * cw, z.y + 40 + (i / z.cols) * ch, cw, ch);
+    }
+  };
   auto gleetchPanel = [&] {
     const auto &gl = r.gl;const auto &gv = g.glView[size_t(sel)];
     const int section = std::clamp(int(g.glSection[size_t(sel)]), 0, GleetchSections - 1);
@@ -589,7 +662,7 @@ void drawDrumaticUI(Canvas &c, const Editor &e) {
       box(px + pw / 2 - 24, py + ph / 2 - 5, 48, 10, pon ? bright : accent);
       if (pon) frame(px, py, pw, ph, 5, accent);
     }
-    const int top = 112, cellW = 118, cellH = snapshots ? 150 : 76, gap = 4;
+    const int top = 112, cellW = 118, cellH = 76, gap = 4;
     for (int k = 0; k < count; ++k) {
       const int x = 24 + (k % 8) * (cellW + gap), y = top + (k / 8) * (cellH + gap);
       const bool full = snapshots ? g.stored[size_t(k)] : g.sessionState[size_t(k)] == 1, damaged = !snapshots && g.sessionState[size_t(k)] == 2;
@@ -597,7 +670,7 @@ void drawDrumaticUI(Canvas &c, const Editor &e) {
       box(x, y, cellW, cellH, full ? 0x4a2a14 : damaged ? 0x5a1414 : panel);
       if (k == active) box(x, y + cellH - 8, cellW, 8, hazard);
       if (on) frame(x, y, cellW, cellH, 5, accent);
-      centre(x, y + cellH / 2 - (snapshots ? 26 : 20), cellW, std::to_string(k + 1), snapshots ? 44 : 34, on ? bright : full ? 0xf0c8a0 : dim);
+      centre(x, y + cellH / 2 - 20, cellW, std::to_string(k + 1), 34, on ? bright : full ? 0xf0c8a0 : dim);
     }
     goto popups;
   }
@@ -643,6 +716,11 @@ void drawDrumaticUI(Canvas &c, const Editor &e) {
       const bool on = k == g.settingsTab;
       box(24 + k * tabW, 14, tabW - 6, 78, on ? accent : panel);
       centre(24 + k * tabW, 24, tabW - 6, drumaticSettingsTabName(k), 44, on ? ink : dim);
+    }
+    if (g.settingsTab == DtSpeakers) {   // SPEAKERS: every output there is and the channel it plays (every appliance's)
+      float meters[SpeakerOutputs];for (int k = 0; k < SpeakerOutputs; ++k) meters[k] = speakerMeters()[size_t(k)].load(std::memory_order_relaxed);
+      drawSpeakersTab(c, e.speakerMap, g.settingsField, accent, meters);
+      goto popups;
     }
     const int fields = drumaticSettingsFields(g.settingsTab), rowH = g.settingsTab == DtTempo ? 150 : 104;
     for (int f = 0; f < fields; ++f) {
@@ -759,23 +837,25 @@ void drawDrumaticUI(Canvas &c, const Editor &e) {
   // ================= ROW SETTINGS (B)
   if (e.page == Page::DrumaticSettings) {
     rows(14, false);
-    const int tab = drumaticRowTab(g.setting), tabW = 976 / DrumaticRowTabs;
-    for (int k = 0; k < DrumaticRowTabs; ++k) {
-      const bool here = k == tab;
+    const int setting = drumaticRowTabPlace(r.engine, drumaticRowTab(g.setting)) < 0 ? int(DsEngine) : g.setting;   // (ENGINE's tab gone with MEKANOS)
+    const int tab = drumaticRowTab(setting), tabs = drumaticRowTabsOf(r.engine), tabW = 976 / tabs;
+    for (int k = 0; k < tabs; ++k) {
+      const bool here = drumaticRowTabShown(r.engine, k) == tab;
       box(24 + k * tabW, 142, tabW - 6, 60, here ? accent : panel);
-      centre(24 + k * tabW, 150, tabW - 6, drumaticRowTabName(k), 38, here ? ink : dim);
+      centre(24 + k * tabW, 150, tabW - 6, drumaticRowTabName(drumaticRowTabShown(r.engine, k)), 38, here ? ink : dim);
     }
     const int first = drumaticRowTabFirst(tab), count = drumaticRowTabCount(tab, r.engine);
     const bool tight = count > 6;   // (a HOLOS row's RHYTHM: eight)
     const int rowH = tight ? 67 : count > 5 ? 88 : 104, h = rowH - 8, o = (h - 96) / 2, nameSize = tight ? 36 : 40;   // (six on SOUND: ENGINE first)
     for (int i = 0; i < count; ++i) {
       const int s = first + i, y = 216 + i * rowH;
-      const bool on = g.setting == s, quiet = (s == DsCutoff || s == DsResonance) && r.filter == GfOff;
+      const bool on = setting == s, quiet = s >= DsEngineTab ? mekanosEngineQuiet(r.mk, s - DsEngineTab) : (s == DsCutoff || s == DsResonance) && r.filter == GfOff;
       box(24, y, 976, h, on ? chosen : panel);
       if (on) frame(24, y, 976, h, 5, accent);
       text(52, y + 26 + o, 300, drumaticSettingName(s, r.engine), nameSize, on ? accent : quiet ? line : dim);
       const std::string value = drumaticSettingValue(r, s, r.engine);
       const float bar = drumaticSettingBar(r, s, r.engine);
+      if (s == DsOut) { drawTrackOut(c, r.out, e.speakerMap.present, 360, y + 8, h - 16); continue; }   // OUT: its channels in their colours
       if (s == DsRatchets) {   // OFF | ON, and their share when on
         for (int k = 0; k < 2; ++k) {
           const bool lit = (k == 1) == r.feel.ratchets;
@@ -806,6 +886,7 @@ void drawDrumaticUI(Canvas &c, const Editor &e) {
     else if (r.engine == DeGleetch) gleetchPanel();
     else if (r.engine == DeNeural) neuralPanel();
     else if (r.engine == DeByteme) bytemePanel();
+    else if (r.engine == DeMekanos) mekanosPanel();
     else drawHolosRack(c, r.hol, g.view[size_t(sel)], g.holRow[size_t(sel)], g.holPanel[size_t(sel)], g.holCell[size_t(sel)], accent, wx, wy, ww, wh);
     // the foot: hazard ends, the recipe's name, the bar's four beats
     stripes(24, 712, 60, 44); stripes(940, 712, 60, 44);
@@ -878,7 +959,25 @@ popups:
       const int k = l[std::clamp(int(g.btCell[size_t(sel)][size_t(sc)]), 0, ln - 1)];
       if ((k < ByteParams || k >= BcStateParam) && e.notice == byteControlName(k)) btk = k;
     }
-    if (btk >= 0) {
+    // a control of MEKANOS's panel just turned: its bar, its choices, or centred
+    int mkk = -1;
+    if (detail && r.engine == DeMekanos && e.page == Page::DrumaticRow) {
+      const int sc = std::clamp(int(g.mkSection[size_t(sel)]), 0, MekanosSections - 1);
+      int l[8];const int ln = mekanosSectionControls(sc, l);
+      const int k = l[std::clamp(int(g.mkCell[size_t(sel)][size_t(sc)]), 0, ln - 1)];
+      if (e.notice == mekanosParamName(k)) mkk = k;
+    }
+    if (mkk >= 0) {
+      text(60, y + 34, 900, e.notice, 40, dim);
+      text(60, y + 84, 900, e.noticeDetail, e.noticeDetail.size() > 12 ? 72 : 96, bright);
+      const int bx = 60, by = y + 214, bw = 904, bh = 30, steps = mekanosParamSteps(mkk);
+      const float bar = mekanosBar(r.mk, mkk);
+      box(bx, by, bw, bh, line);
+      if (steps && steps <= 16) { const int at = r.mk.v[size_t(mkk)]; for (int k = 0; k < steps; ++k) box(bx + k * bw / steps + 2, by, bw / steps - 4, bh, k == at ? accent : 0x3a3f45); }
+      else if (mekanosParamCentred(mkk)) { box(bx + bw / 2 + std::min(0.f, (bar - .5f) * bw), by, std::max(6.f, std::fabs(bar - .5f) * bw), bh, accent); box(bx + bw / 2 - 2, by - 8, 4, bh + 16, dim); }
+      else box(bx, by, std::max(6.f, bar * bw), bh, accent);
+    }
+    else if (btk >= 0) {
       const bool stp = btk >= BcStateParam;const int sp = btk - BcStateParam, stn = std::clamp(int(g.btState[size_t(sel)]), 0, ByteStates - 1);
       text(60, y + 34, 900, (stp ? "STATE " + std::to_string(stn + 1) + "  " : std::string()) + e.notice, 40, dim);
       text(60, y + 84, 900, e.noticeDetail, 96, bright);

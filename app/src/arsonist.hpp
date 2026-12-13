@@ -92,7 +92,7 @@ struct ArsPart {
 };
 bool operator==(const ArsPart &, const ArsPart &);
 
-constexpr int ArsonistTracks = 8, ArsonistRiffs = 16, ArsonistArrangement = 32, ArsonistSnapshots = 32;
+constexpr int ArsonistTracks = 8, ArsonistRiffs = 16, ArsonistArrangement = 32, ArsonistSnapshots = 64;
 // A chord of the riff's skeleton: its root (MIDI, the guitar's register), its quality and where it starts.
 enum ArsChordQuality : uint8_t { AcPower, AcMinor, AcMajor, AcAdd9, AcSus2, AcFlat6, AcFlat9, AcDim, AcOctave, AcTritone, ArsChordQualities };
 struct ArsChord { float start = 0, length = 16; uint8_t root = 40, quality = AcMinor; };
@@ -150,6 +150,7 @@ struct ArsTrack {
   // (FM DRUMS: its kit is drawn from synthSeed)
   uint32_t synthSeed = 1;
   float level = 0.75f, pan = 0, width = 1, delay = 0, reverb = 0;   // DELAY SEND, REVERB SEND (seeds leave them at 0)
+  uint8_t out = 0;              // OUT (build 189): the channels it plays on (speakers.hpp's trackOut: 0 is 1-2)
   // PLAY MODE (OBRADOR, HIVE; build 153): LINEAR (the engine as it plays) or GRANULAR: GRANOLA's cloud of grains read
   // from the last seconds the engine played, its GRAINS panel (ArsGrain: GRANOLA's curves) on the TRACK page.
   bool granular = false;
@@ -258,6 +259,8 @@ struct ArsonistState {
   int lfoTab = 0, lfoRow = 0, lfoColumn = 0;bool lfoEdit = false;
   std::array<std::array<float, ArsLfos>, ArsonistTracks> lfoNow{};   // (the audio's report: each LFO's value, -1 .. 1)
   int settingsTab = 0, settingsField = 0;   // SESSION SETTINGS' tab (ArsSettingsTab) and row
+  int speakersField = 0;                   // SPEAKERS' row (its own: the tab's rows are the outputs')
+  SpeakerSettings speakers;                // SPEAKERS: the outputs' channels (saved with the session)
   int sessionSlot = 0, activeSession = -1, sessionRequest = 0;   // the main loop does the file work (1 load, 2 save)
   bool sessionNew = false;         // SESSIONS: the cursor is on + (ENTER: a blank slate)
   std::array<uint8_t, 64> sessionState{};
@@ -292,7 +295,7 @@ void arsClearLfos(ArsTrack &);
 // curves), DRY (the engine heard as well).
 enum ArsGrain : int { AgrPosition, AgrSize, AgrDensity, AgrSpray, AgrShape, AgrHarmony, AgrPitch, AgrDry, ArsGrains };
 constexpr float ArsGrainSeconds = 4;
-enum ArsSetting : int { AsEngine, AsPlay, AsClock, AsTight, AsDynamics, AsMute, AsDouble, AsLevel, AsPan, AsWidth, AsDelay, AsReverb, ArsSettings };   // (DELAY SEND, REVERB SEND)
+enum ArsSetting : int { AsEngine, AsPlay, AsClock, AsTight, AsDynamics, AsMute, AsDouble, AsLevel, AsPan, AsWidth, AsDelay, AsReverb, AsOut, ArsSettings };   // (DELAY SEND, REVERB SEND; OUT: speakers.hpp)
 const char *arsSettingName(int);
 std::string arsSettingText(const ArsTrack &, int);
 float arsSettingBar(const ArsTrack &, int);
@@ -305,7 +308,8 @@ int arsSettingRows(const ArsTrack &, int tab, int *rows);   // the tab's rows sh
 void arsSettingStep(ArsTrack &, int, int d, bool coarse);
 // SESSION SETTINGS, in tabs: STYLE (GENRE, STYLE), KEY (ROOT, SCALE), SONG (TUNING, TEMPO: every riff's, SONG END),
 // MIX (MASTER, REVERB, DELAY), CREDITS.
-enum ArsSettingsTab : int { AstStyle, AstKey, AstSong, AstDelay, AstReverb, AstCredits, ArsSettingsTabs };
+// SPEAKERS (build 189): every appliance's (speakers.hpp; the editor works it).
+enum ArsSettingsTab : int { AstStyle, AstKey, AstSong, AstDelay, AstReverb, AstSpeakers, AstCredits, ArsSettingsTabs };
 enum ArsSessionSetting : int { AxsGenre, AxsStyle, AxsRoot, AxsScale, AxsTuning, AxsTempo, AxsLoop, AxsMaster, AxsCredits,
                              AxsDelayTime, AxsDelayFeedback, AxsDelayTone, AxsDelayLevel,
                              AxsReverbDecay, AxsReverbPredelay, AxsReverbWidth, AxsReverbLow, AxsReverbHigh, AxsReverbLevel,

@@ -16,7 +16,7 @@
 namespace amalthea {
 struct LifebloodState;struct LifebloodSession;struct DrumaticState;struct ArsonistState;struct AtticState;struct Editor;
 
-constexpr int ParliamentSeats = 8, ParliamentSnapshots = 32, ParliamentSessionSlots = 64;
+constexpr int ParliamentSeats = 8, ParliamentSnapshots = 64, ParliamentSessionSlots = 64;
 constexpr int ParliamentTempoMin = 40, ParliamentTempoMax = 290;   // (ARSONIST's parts play from 40 to 290)
 // What a seat holds. (Saved by number: append only.)
 enum ParliamentKind : int { PkEmpty, PkTracker, PkDrumatic, PkGranola, PkArsonist, PkAttic, ParliamentKinds };
@@ -30,7 +30,8 @@ struct ParliamentSeat {
   bool playing = false;     // PLAY starts and stops the seat (it joins on the next bar)
   bool mute = false, solo = false;
   float level = .8f;        // the MIXER's LEVEL (the seat's gain in PARLIAMENT's mix; .8 is unity)
-  bool operator==(const ParliamentSeat &o) const { return kind == o.kind && index == o.index && playing == o.playing && mute == o.mute && solo == o.solo && level == o.level; }
+  uint8_t out = 0;          // the MIXER's OUT (build 189): the channels the seat plays on (speakers.hpp's trackOut: 0 is 1-2)
+  bool operator==(const ParliamentSeat &o) const { return kind == o.kind && index == o.index && playing == o.playing && mute == o.mute && solo == o.solo && level == o.level && out == o.out; }
 };
 
 // A SNAPSHOT: the whole machine. PARLIAMENT's part (the seats, the session, LIFEBLOOD) is kept here; each appliance's
@@ -54,7 +55,7 @@ struct ParliamentState {
   bool choosing = false;int chooseItem = 0;
   // SHIFT + ENTER on a seat: EMPTY it? (KEEP / EMPTY)
   bool emptyAsk = false, emptyYes = false;
-  std::array<ParliamentSnapshot, ParliamentSnapshots> snapshots{};
+  SnapshotBank<ParliamentSnapshot, ParliamentSnapshots> snapshots;
   std::array<bool, ParliamentSnapshots> stored{};
   int snapshotSlot = 0, activeSnapshot = -1;
   int sessionSlot = 0, activeSession = -1, sessionRequest = 0;   // the main loop does the file work (1 load, 2 save)
@@ -62,6 +63,7 @@ struct ParliamentState {
   std::array<uint8_t, ParliamentSessionSlots> sessionState{};
   int settingsTab = 0, settingsField = 0;   // SESSION SETTINGS: TEMPO (TEMPO, ROOT, SCALE), DELAY, REVERB, COMP
   int mixerField = 0;bool mixerEdit = false;
+  SpeakerSettings speakers;   // SPEAKERS: the outputs' channels (saved with the session)
   uint64_t born = 0, revision = 0;
   // The appliances hosted (the TRACKER's is the editor's own project). Made when PARLIAMENT opens; never null in it.
   std::shared_ptr<GranolaState> granola;
@@ -91,7 +93,8 @@ struct ParliamentState {
 };
 
 // SESSION SETTINGS: the tabs and their fields (TEMPO: TEMPO, ROOT, SCALE; then the master effects, GRANOLA's).
-enum ParliamentSettingsTab : int { PtTempo, PtDelay, PtReverb, PtComp, ParliamentSettingsTabs };
+// SPEAKERS (build 189): every appliance's (speakers.hpp; the editor works it).
+enum ParliamentSettingsTab : int { PtTempo, PtDelay, PtReverb, PtComp, PtSpeakers, ParliamentSettingsTabs };
 int parliamentSettingsFields(int tab);
 const char *parliamentSettingsTabName(int tab);
 const char *parliamentSettingsFieldName(int tab, int field);

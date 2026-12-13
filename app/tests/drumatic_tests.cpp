@@ -62,6 +62,7 @@ static std::string rowDiff(const DrumaticRow &a, const DrumaticRow &b, float tol
   if (a.ne.v != b.ne.v || a.ne.n != b.ne.n || a.ne.to != b.ne.to || a.ne.role != b.ne.role || a.ne.reset != b.ne.reset || a.ne.shift != b.ne.shift || a.ne.recipe != b.ne.recipe || a.ne.seed != b.ne.seed) return "the NEURAL network";
   if (a.bt.code != b.bt.code || a.bt.locked != b.bt.locked || a.bt.lockCode != b.bt.lockCode || a.bt.v != b.bt.v || a.bt.st != b.bt.st || a.bt.chain != b.bt.chain || a.bt.recipe != b.bt.recipe || a.bt.seed != b.bt.seed) return "the BYTEME row";
   for (int i = 0; i < ByteLoopMax; ++i) { const auto &x = a.bt.step[size_t(i)], &y = b.bt.step[size_t(i)]; if (x.state != y.state || x.lock != y.lock || x.glide != y.glide) return "BYTEME's steps"; }
+  if (a.mk != b.mk) return "the MEKANOS row (its kit, steps, BENT)";
   if (!near(a.value[GLevel], b.value[GLevel], tol) || a.tune != b.tune || !near(a.pan, b.pan, tol) || !near(a.width, b.width, tol)) return "LEVEL, TUNE, PAN, WIDTH";
   if (a.filter != b.filter || !near(a.cutoff, b.cutoff, tol) || !near(a.resonance, b.resonance, tol)) return "the filter";
   if (!near(a.delay, b.delay, tol) || !near(a.reverb, b.reverb, tol)) return "the sends";
@@ -471,7 +472,7 @@ int main() {
     for (int k = 0; k < DrumaticRows; ++k) {
       drumaticSetRowEngine(g, k, k % DrumaticEngines, 70 + uint32_t(k));
       for (int e2 = 0; e2 < DrumaticEngines; ++e2) if (e2 != k % DrumaticEngines) { auto t = g;drumaticSetRowEngine(t, k, e2, 80 + uint32_t(k));   // a patch of every engine in every row
-        g.row[size_t(k)].hol = t.row[size_t(k)].hol;g.row[size_t(k)].bd = t.row[size_t(k)].bd;g.row[size_t(k)].gl = t.row[size_t(k)].gl;g.row[size_t(k)].ne = t.row[size_t(k)].ne;g.row[size_t(k)].bt = t.row[size_t(k)].bt; }
+        g.row[size_t(k)].hol = t.row[size_t(k)].hol;g.row[size_t(k)].bd = t.row[size_t(k)].bd;g.row[size_t(k)].gl = t.row[size_t(k)].gl;g.row[size_t(k)].ne = t.row[size_t(k)].ne;g.row[size_t(k)].bt = t.row[size_t(k)].bt;g.row[size_t(k)].mk = t.row[size_t(k)].mk; }
       auto &r = g.row[size_t(k)];
       r.value[GLevel] = u();r.tune = int(u() * 48) - 24;r.pan = u() * 2 - 1;r.width = u();r.filter = int(u() * GranolaFilterModes);r.cutoff = u();r.resonance = u();
       r.delay = u();r.reverb = u();r.mute = u() < .5f;r.solo = u() < .3f;r.playing = u() < .6f;r.lfoOff = u() < .5f;
@@ -486,13 +487,13 @@ int main() {
       g.view[size_t(k)].memory.walk = int16_t(k - 2);g.view[size_t(k)].memory.degree = int16_t(3 * k);
     }
     g.tempo = 97;g.swing = 41;g.root = 5;g.scale = 3;g.fx.delayTime = 17;g.fx.reverbHigh = 83;g.fx.compRatio = 61;g.lifeblood = true;g.rows = 6;
-    drumaticStoreSnapshot(g, 7, nullptr);g.snapshots[7].bypass = true;
+    drumaticStoreSnapshot(g, 63, nullptr);g.snapshots[63].bypass = true;
     const DrumaticState then = g;
     // everything moves
     for (int k = 0; k < DrumaticRows; ++k) { drumaticSetRowEngine(g, k, (k + 1) % DrumaticEngines, 5);drumaticDrawRow(g, k, 500 + uint32_t(k), -1);
       auto &r = g.row[size_t(k)];r.feel = HolosFeel{};r.feel.density = 999;r.value[GLevel] = .1f;r.pan = .9f;r.mute = !r.mute;r.playing = !r.playing;r.clock = 1;r.lfoDiv.fill(0);r.mod[0][0] = 77; }
     g.tempo = 150;g.swing = 0;g.root = 0;g.scale = 0;g.fx = GranolaFx{};g.lifeblood = false;g.rows = 2;
-    drumaticRecallSnapshot(g, 7, nullptr);
+    drumaticRecallSnapshot(g, 63, nullptr);
     auto fxSame = [](const GranolaFx &a, const GranolaFx &b) { return std::memcmp(&a, &b, sizeof a) == 0; };
     check(g.tempo == 97 && g.swing == 41 && g.root == 5 && g.scale == 3 && fxSame(g.fx, then.fx) && g.lifeblood && g.rows == 6, "a snapshot: the clock, the key, the effects, LIFEBLOOD, the rows shown");
     for (int k = 0; k < DrumaticRows; ++k) {
@@ -508,8 +509,8 @@ int main() {
     DrumaticState back;LifebloodSession net2;
     check(loadDrumatic(back, net2, dir.string(), 0, err), "loaded: " + err);
     check(back.rows == 6, "the session: the rows shown");
-    const auto &n0 = g.snapshots[7], &n1 = back.snapshots[7];
-    check(back.stored[7] && n1.rows == 6 && n1.bypass && n1.tempo == 97 && n1.swing == 41 && n1.root == 5 && n1.scale == 3 && fxSame(n1.fx, n0.fx) && n1.lifeblood, "the session's snapshot: clock, key, effects, LIFEBLOOD, BYPASS, rows");
+    const auto &n0 = g.snapshots[63], &n1 = back.snapshots[63];
+    check(back.stored[63] && n1.rows == 6 && n1.bypass && n1.tempo == 97 && n1.swing == 41 && n1.root == 5 && n1.scale == 3 && fxSame(n1.fx, n0.fx) && n1.lifeblood, "the session's snapshot: clock, key, effects, LIFEBLOOD, BYPASS, rows");
     for (int k = 0; k < DrumaticRows; ++k) {
       const auto d = rowDiff(n1.row[size_t(k)], n0.row[size_t(k)], 1e-5f);
       check(d.empty(), "the session's snapshot holds every parameter: row " + std::to_string(k + 1) + ", " + d);
@@ -1095,6 +1096,170 @@ int main() {
       std::filesystem::remove_all(dir);
     }
   }
+  // ================= MEKANOS: a macro oscillator on a sequencer of rules, chains and rows heard
+  {
+    check(mekanosRecipes() >= 64, "sixty-four MEKANOS recipes");
+    { bool kits = true;int bent = 0, voices = 0, many = 0;std::set<int> models;
+      for (int r = 0; r < mekanosRecipes(); ++r) for (uint32_t t = 0; t < 6; ++t) {
+        MekanosPatch p;mekanosDraw(p, 3000 + uint32_t(r) * 31 + t, r, 1);
+        kits &= p.sounds >= 3 && p.sounds <= MekanosSounds;
+        std::set<int> heard;for (int i = 0; i < mekanosLength(p); ++i) heard.insert(p.step[size_t(i)].sound);
+        many += heard.size() >= 3;bent += p.bentPreset > 0;voices += p.v[MpVoices] != MvOff;
+        for (int k = 0; k < p.sounds; ++k) models.insert(mekanosSoundValue(p, k, MpModel));
+      }
+      const int n = mekanosRecipes() * 6;
+      printf("MEKANOS draws: %d of %d with 3+ sounds on the loop, BENT %d, VOICES %d, %zu models\n", many, n, bent, voices, models.size());
+      check(kits && many > n * 3 / 4, "a MEKANOS recipe is a kit, its sounds spread over the loop");
+      check(bent > n / 5 && bent < n * 4 / 5 && voices > n / 5 && voices < n * 4 / 5, "recipes draw BENT and VOICES, not always");
+      check(int(models.size()) >= 40, "the kits reach most of the models"); }
+    { check(bentPresets() == 24 && std::string(bentPresetName(0)) == "LOW WOBBLE", "BENT's 24 presets");
+      MekanosPatch p;mekanosDraw(p, 4242, 0, 0);
+      p.bentPreset = 0;mekanosEngineStep(p, MeBent, 1, false);check(p.bentPreset == 1 && p.bent == bentPreset(0), "ENGINE: BENT turned on loads its first preset");
+      check(mekanosEngineText(p, MeBent) == std::string("LOW WOBBLE") && !mekanosEngineQuiet(p, MeMix), "ENGINE: BENT named, its knobs awake");
+      mekanosEngineStep(p, MeBent, -1, false);check(p.bentPreset == 0 && mekanosEngineQuiet(p, MeMix), "ENGINE: BENT OFF, its knobs asleep");
+      p.v[MpVoices] = MvOff;mekanosEngineStep(p, MeVoices, 1, false);check(p.v[MpVoices] == MvKit && mekanosEngineText(p, MeVoices) == std::string("KIT"), "ENGINE: VOICES KIT");
+      // BENT on a row: the sound changed, bounded
+      auto render = [](const MekanosPatch &q) {
+        MekanosVoice v;MekanosCtx c;c.running = true;c.bpm = 160;std::vector<float> o;float buf[512];
+        for (int b = 0; b < 400; ++b) { c.frame = b * 256.0;v.render(q, c, buf, 256);o.insert(o.end(), buf, buf + 256); }
+        return o;
+      };
+      MekanosPatch dry = p;dry.bentPreset = 0;MekanosPatch wet = p;wet.bentPreset = 8;wet.bent = bentPreset(7);   // CRUNCH
+      const auto a = render(dry), b = render(wet);double diff = 0;float pk = 0;bool fin = true;
+      for (size_t i = 0; i < a.size(); ++i) { diff += std::fabs(a[i] - b[i]); pk = std::max(pk, std::fabs(b[i])); fin &= std::isfinite(b[i]); }
+      check(fin && pk <= .98f && diff / double(a.size()) > 1e-3, "BENT changes the row's sound, bounded"); }
+    { // VOICES: KIT plays other sounds of the kit on the steps (the pattern's chaos, the same each time)
+      MekanosPatch p;mekanosDraw(p, 515, 0, 0);p.sounds = 3;for (auto &st : p.step) st.sound = 0;p.v[MpChance] = 900;p.v[MpHits] = int16_t(mekanosLength(p));
+      p.v[MpChain] = p.v[MpMutate] = 0;
+      auto heard = [&](int mode) {
+        p.v[MpVoices] = int16_t(mode);MekanosVoice v;MekanosCtx c;c.running = true;c.bpm = 160;float buf[512];std::set<int> h;
+        for (int b = 0; b < 300; ++b) { c.frame = b * 256.0;v.render(p, c, buf, 256);if (v.sig.hits) h.insert(v.view.heard); }
+        return h;
+      };
+      check(heard(MvOff).size() == 1 && heard(MvKit).size() >= 2, "VOICES OFF: each step its own sound; KIT: others of the kit"); }
+    { // the tempo: DRUMATIC never opens below 120; a row turned MEKANOS lifts it to 140 or more
+      bool fast = true;for (int k = 0; k < 20; ++k) { Editor e;e.openDrumatic();fast &= e.drumatic->tempo >= DrumaticBlankTempoMin; }
+      check(fast, "a blank DRUMATIC session: 120 BPM or more");
+      Editor e;e.openDrumatic();auto &g = *e.drumatic;g.tempo = 100;
+      e.action(Action::TrackSettings);g.setting = DsEngine;while (g.row[0].engine != DeMekanos) e.action(Action::Right);
+      check(g.tempo >= DrumaticMekanosTempoMin && g.tempo <= DrumaticMekanosTempoDrawn, "MEKANOS: the tempo lifted to 140 or more");
+      g.tempo = 250;e.action(Action::Right);e.action(Action::Left);check(g.row[0].engine == DeMekanos && g.tempo == 250, "MEKANOS: a faster tempo kept");
+      DrumaticState d;drumaticDrawKit(d, 5);d.tempo = 100;drumaticSetRowEngine(d, 0, DeMekanos, 9);check(d.tempo == 100, "the row alone (PARLIAMENT's seats): the tempo kept"); }
+    { std::set<std::string> names;for (int r = 0; r < mekanosRecipes(); ++r) names.insert(mekanosRecipeName(r));check(int(names.size()) == mekanosRecipes(), "every MEKANOS recipe its own name"); }
+    { bool roles = true;for (int role = 0; role < DrumRoles; ++role) roles &= mekanosRecipeRole(mekanosRecipeOfRole(role, 77)) == role;check(roles, "a MEKANOS recipe for every role"); }
+    { MekanosPatch a, b;mekanosDraw(a, 1234, -1, 2);mekanosDraw(b, 1234, -1, 2);check(a.v == b.v && a.step == b.step && a.seed == b.seed, "a MEKANOS draw: the same for the same seed"); }
+    { std::set<uint32_t> hits;std::set<int> lengths;
+      for (uint32_t t = 0; t < 200; ++t) { MekanosPatch p;mekanosDraw(p, 9000 + t * 7919, 3, 1);HolosFeel f;mekanosApplyFeel(p, f);hits.insert(mekanosHitsOf(p).hits);lengths.insert(mekanosLength(p)); }
+      check(hits.size() > 150 && lengths.size() >= 5, "MEKANOS's patterns are drawn, not picked from a set (" + std::to_string(hits.size()) + " of 200 apart, " + std::to_string(lengths.size()) + " lengths)"); }
+    { MekanosPatch p;mekanosDraw(p, 55, 0, 0);HolosFeel f;f.ratchets = false;mekanosApplyFeel(p, f);check(p.v[MpRoll] == 0, "RATCHETS off: no rolls");
+      f.ratchets = true;mekanosApplyFeel(p, f);check(p.v[MpRoll] > 0, "RATCHETS on: rolls"); }
+    { MekanosPatch p;mekanosDraw(p, 66, 7, 3);const int len = mekanosLength(p);
+      const int snd = p.step[2].sound, note = mekanosSoundValue(p, snd, MpNote);
+      mekanosLock(p, 2, MpTimbre, 900);mekanosLock(p, 2, MpNote, note + 7);
+      check(mekanosLockValue(p, 2, MpTimbre) == 900 && mekanosLockValue(p, 2, MpNote) == note + 7 && p.step[2].note == 7, "a step's locks: TIMBRE, and NOTE as an interval on its sound");
+      check(mekanosClearLocks(p, MpTimbre) >= 1 && mekanosLockValue(p, 2, MpTimbre) == mekanosSoundValue(p, snd, MpTimbre), "FUNC + ENTER: the locks gone");
+      (void)len; }
+    { MekanosPatch p;mekanosDraw(p, 77, -1, 4);check((mekanosListensTo(p, 4) & (1u << 4)) == 0, "a row's CROSS and RULE: never itself in the cables"); }
+    {
+      DrumaticState g;drumaticDrawKit(g, 2026);
+      drumaticSetEngine(g, DeMekanos, 91);
+      for (int k = 0; k < DrumaticRows; ++k) check(g.row[size_t(k)].engine == DeMekanos && g.row[size_t(k)].mk.seed, "ENGINE MEKANOS: every row drawn");
+      g.playAll(true);
+      DrumaticAudio a;auto racks = racksOf(g);a.submit(g, racks);
+      const auto t0 = std::chrono::steady_clock::now();
+      auto out = run(a, 6);
+      const double cpu = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count() / 6;
+      double sum = 0;float peak = 0;bool finite = true;
+      for (size_t i = 44100 * 2; i < out.size(); ++i) { finite &= std::isfinite(out[i]);sum += double(out[i]) * out[i];peak = std::max(peak, std::fabs(out[i])); }
+      const double rms = std::sqrt(sum / double(out.size() - 44100 * 2));
+      printf("MEKANOS kit (8 rows): rms %.3f, peak %.3f, cpu %.2f%%\n", rms, peak, cpu * 100);
+      check(finite && peak <= .98f && rms > .02, "eight MEKANOS rows play, limited");
+      DrumaticState s = g;a.report(s);
+      check(s.view[0].drumLength == mekanosLength(g.row[0].mk) && s.mkView[0].length == mekanosLength(g.row[0].mk), "the plates read MEKANOS's loop");
+      // the same pattern plays the same each time the transport starts (the chaos seeded by the pattern; the noise
+      // inside the models aside, so the hits are compared, not the sound)
+      {
+        MekanosPatch p;mekanosDraw(p, 13, -1, 0);p.v[MpChain] = 700;p.v[MpMutate] = 600;p.v[MpHits] = 6;
+        auto hitsOf = [&] {
+          MekanosVoice v;MekanosCtx c;c.running = true;c.bpm = 140;std::vector<double> at;float buf[512];
+          for (int b = 0; b < 300; ++b) { c.frame = b * 256.0;v.render(p, c, buf, 256);for (int i = 0; i < v.sig.hits; ++i) at.push_back(v.sig.at[size_t(i)]); }
+          return at;
+        };
+        const auto h1 = hitsOf(), h2 = hitsOf();
+        check(!h1.empty() && h1 == h2, "MEKANOS plays the same pattern the same way each time (" + std::to_string(h1.size()) + " hits)");
+      }
+      // every recipe alone: audible and bounded
+      for (int r = 0; r < mekanosRecipes(); ++r) {
+        DrumaticState one;drumaticDrawKit(one, 7);
+        for (int k = 0; k < DrumaticRows; ++k) one.row[size_t(k)].playing = false;
+        drumaticSetRowEngine(one, 0, DeMekanos, 11);mekanosDraw(one.row[0].mk, 400 + uint32_t(r), r, 0);one.row[0].feel.density = 500;mekanosApplyFeel(one.row[0].mk, one.row[0].feel);one.row[0].playing = true;
+        DrumaticAudio b;b.submit(one, racks);auto o = run(b, 4);
+        float pk = 0;bool fin = true;for (float x : o) { fin &= std::isfinite(x);pk = std::max(pk, std::fabs(x)); }
+        check(fin && pk > .02f && pk <= .98f, std::string("MEKANOS recipe plays: ") + mekanosRecipeName(r) + " peak " + std::to_string(pk));
+      }
+      // every model struck once: audible, finite
+      {
+        bool all = true;std::string quiet;
+        for (int m = 0; m < MekanosModels; ++m) {
+          MekanosVoice v;MekanosPatch p;mekanosDraw(p, 3, 0, -1);p.sounds = 1;p.bentPreset = 0;p.v[MpVoices] = MvOff;mekanosShowSound(p, 0);
+          mekanosSet(p, MpModel, m);mekanosSet(p, MpDecay, 600);mekanosSet(p, MpLevel, 800);mekanosSet(p, MpBits, 0);mekanosSet(p, MpRate, 0);mekanosSet(p, MpAttack, 0);
+          p.v[MpLfoA] = p.v[MpLfoB] = 0;for (auto &st : p.step) { st.model = -1; st.sound = 0; }
+          MekanosCtx c;c.trigger = 0;float buf[512];v.render(p, c, buf, 256);c.trigger = 1;
+          float pk = 0;bool fin = true;for (int b = 0; b < 40; ++b) { v.render(p, c, buf, 512);for (int i = 0; i < 512; ++i) { fin &= std::isfinite(buf[i]);pk = std::max(pk, std::fabs(buf[i])); } }
+          if (!fin || pk < .005f) { all = false; quiet += std::string(" ") + mekanosModelName(m); }
+        }
+        check(all, "every MEKANOS model sounds when struck:" + quiet);
+      }
+      // mixed: a row of each engine side by side
+      drumaticSetRowEngine(g, 1, DeHolos, 1);drumaticSetRowEngine(g, 2, DeBdsm, 2);drumaticSetRowEngine(g, 3, DeGleetch, 3);drumaticSetRowEngine(g, 4, DeNeural, 4);drumaticSetRowEngine(g, 5, DeByteme, 5);
+      a.submit(g, racks);kitsReady(a, g, racks);auto mixed = run(a, 2);
+      float p2 = 0;bool f2 = true;for (float x : mixed) { f2 &= std::isfinite(x);p2 = std::max(p2, std::fabs(x)); }
+      check(f2 && p2 > .01f && p2 <= .98f, "six engines in one session, a row each");
+    }
+    // the controls, the session and the snapshots
+    {
+      Editor e;e.openDrumatic();auto &g = *e.drumatic;
+      e.action(Action::TrackSettings);g.setting = DsEngine;
+      for (int k = 0; k < 5; ++k) e.action(Action::Right);
+      check(g.row[0].engine == DeMekanos && g.row[0].mk.seed && e.noticeDetail == "MEKANOS", "ENGINE: MEKANOS, drawn");
+      check(drumaticSettingName(DsLength, DeMekanos) == std::string("STEPS") && drumaticSettingName(DsShift, DeMekanos) == std::string("ROTATE"), "RHYTHM: STEPS and ROTATE");
+      { auto &r = g.row[0];const int len = mekanosLength(r.mk);g.setting = DsShift;r.mk.v[MpRotate] = int16_t(len - 1);e.action(Action::Right);check(r.mk.v[MpRotate] == 0, "ROTATE wraps round the loop"); }
+      { g.setting = DsEngine;e.shift = true;e.action(Action::NextTrack);e.shift = false;
+        check(drumaticRowTab(g.setting) == DrtEngine && g.setting == DsEngineTab, "MEKANOS: SHIFT + R1 from SOUND opens ENGINE");
+        e.shift = true;e.action(Action::NextTrack);e.shift = false;check(drumaticRowTab(g.setting) == DrtRhythm, "and RHYTHM after it");
+        g.setting = DsEngineTab + MeVoices;const int v0 = g.row[0].mk.v[MpVoices];e.action(Action::Right);
+        check(g.row[0].mk.v[MpVoices] == std::min(v0 + 1, MekanosVoicesModes - 1) || v0 == MekanosVoicesModes - 1, "ENGINE: RIGHT turns VOICES");
+        check(drumaticRowTabsOf(DeHolos) == 3 && drumaticRowTabPlace(DeHolos, DrtEngine) < 0 && drumaticRowTabsOf(DeMekanos) == 4, "ENGINE: a MEKANOS row's tab alone"); }
+      e.action(Action::TrackSettings);check(e.page == Page::DrumaticRow, "back to the row");
+      auto &r = g.row[0];
+      g.mkSection[0] = MsecVoice;g.mkCell[0][MsecVoice] = 3;
+      { const int v = r.mk.v[MpTimbre];e.action(Action::Right);check(r.mk.v[MpTimbre] == std::min(v + 20, MekanosKnob) && e.notice == "TIMBRE", "RIGHT turns TIMBRE"); }
+      e.shift = true;e.action(Action::Right);e.shift = false;check(g.mkSection[0] == MsecEnv, "SHIFT + RIGHT: ENVELOPE");
+      e.shift = true;e.action(Action::Down);e.shift = false;check(g.mkSection[0] == MsecRolls, "SHIFT + DOWN: the row below");
+      const uint32_t t = r.bdTrigger;e.action(Action::Enter);check(r.bdTrigger == t + 1, "ENTER: TRIGGER");
+      { g.mkSection[0] = MsecVoice;g.mkCell[0][MsecVoice] = 3;g.mkView[0].step = 2;mekanosShowSound(r.mk, r.mk.step[2].sound);for (auto &st : r.mk.step) st.timbre = -1;const int base = r.mk.v[MpTimbre];
+        e.shift2 = true;e.action(Action::Right);e.shift2 = false;
+        check(r.mk.v[MpTimbre] == base && mekanosLockValue(r.mk, 2, MpTimbre) != base, "FUNC + RIGHT: REC into the step playing, the knob kept");
+        e.shift2 = true;e.action(Action::Enter);e.shift2 = false;check(e.noticeDetail == "LOCKS CLEARED" && mekanosLockValue(r.mk, 2, MpTimbre) == base, "FUNC + ENTER: TIMBRE's locks cleared"); }
+      { const MekanosPatch w = r.mk;g.mkSection[0] = MsecCross;e.action(Action::LockParams);
+        check(r.mk.v[MpModel] == w.v[MpModel] && r.mk.step == w.step && e.notice == "CROSS" && e.noticeDetail == "RANDOM", "SHIFT + B held: CROSS drawn anew, the rest kept"); }
+      { const auto h0 = mekanosHitsOf(r.mk);e.action(Action::RandomizeColumn);check(!(mekanosHitsOf(r.mk) == h0) && e.noticeDetail == "NEW RHYTHM", "X held: a new rhythm"); }
+      e.shift = true;e.action(Action::RandomizeColumn);e.shift = false;check(e.noticeDetail == drumaticRowName(r), "SHIFT + X: a whole MEKANOS row");
+      g.snapshotSlot = 2;drumaticStoreSnapshot(g, 2, nullptr);
+      const MekanosPatch kept = r.mk;
+      drumaticSetEngine(g, DeHolos, 3);drumaticDrawRow(g, 0, 5, -1);
+      drumaticRecallSnapshot(g, 2, nullptr);check(r.engine == DeMekanos && r.mk == kept, "a snapshot holds the engine and the MEKANOS row");
+      const auto dir = std::filesystem::temp_directory_path() / "drumatic-mekanos-tests";
+      std::filesystem::remove_all(dir);std::string err;
+      check(saveDrumatic(g, *e.drumaticLifeblood, dir.string(), 1, err), "a MEKANOS session saves: " + err);
+      DrumaticState back;LifebloodSession net;
+      check(loadDrumatic(back, net, dir.string(), 1, err), "and loads: " + err);
+      bool same = back.snapshots[2].row[0].engine == DeMekanos && back.snapshots[2].row[0].mk == kept;
+      for (int k = 0; k < DrumaticRows; ++k) { const auto &x = back.row[size_t(k)], &y = g.row[size_t(k)]; same &= x.engine == y.engine && x.mk == y.mk; }
+      check(same, "the session holds each MEKANOS row: its kit, steps, locks and BENT");
+      std::filesystem::remove_all(dir);
+    }
+  }
   // ================= X held: NEW RHYTHM is always a new rhythm, in every engine (at least half the hits moved; the
   // owner heard one press in five come out nearly the same before build 137)
   {
@@ -1104,6 +1269,7 @@ int main() {
       if (r.engine == DeBdsm) { int l = 0; const uint32_t m = bdsmHits(r.bd, &l); return unroll(m, l); }
       if (r.engine == DeGleetch) { const auto h = gleetchHits(r.gl); return unroll(h.hits, h.length); }
       if (r.engine == DeByteme) return unroll(byteHits(r.bt, r.feel.density / 1000.f), byteLength(r.bt));
+      if (r.engine == DeMekanos) { const auto h = mekanosHitsOf(r.mk); return unroll(h.hits, h.length); }
       if (r.engine == DeNeural) { uint8_t f[64]; neuralPattern(r.ne, f, 64); V v(64 * 7); for (int i = 0; i < 64; ++i) for (int n = 0; n < 7; ++n) v[size_t(n * 64 + i)] = f[i] >> n & 1; return v; }
       const auto &q = r.hol.unit[HuSeq]; if (q.kind != HkPattern) return V(64, 2); int l = 0; const uint32_t m = holosPatternHits(q, &l); return unroll(m, l);
     };
@@ -1206,6 +1372,16 @@ int main() {
     g.selected = 0;g.btSection[0] = BsecSound;g.btCell[0][BsecSound] = 1;e.action(Action::Right);shot("byteme-popup");e.notice.clear();
     g.btSection[0] = BsecBits;shot("byteme-row-bits");
     e.page = Page::DrumaticSettings;g.setting = DsEngine;shot("byteme-engine");g.setting = DsLength;shot("byteme-settings-rhythm");
+    // MEKANOS
+    drumaticSetEngine(g, DeMekanos, 2026);g.playAll(true);g.row[3].playing = false;a.submit(g, racks);run(a, 2.3);a.report(g);
+    e.page = Page::DrumaticRow;g.selected = 0;g.mkSection[0] = MsecVoice;g.mkCell[0][MsecVoice] = 0;shot("mekanos-row");
+    g.selected = 1;g.mkSection[1] = MsecRhythm;g.mkCell[1][MsecRhythm] = 1;run(a, .3);a.report(g);shot("mekanos-row-rhythm");
+    g.selected = 2;g.mkSection[2] = MsecCross;g.mkCell[2][MsecCross] = 2;run(a, .3);a.report(g);shot("mekanos-row-cross");
+    g.selected = 3;g.mkSection[3] = MsecLogic;g.mkCell[3][MsecLogic] = 5;shot("mekanos-row-logic");
+    g.selected = 0;g.mkSection[0] = MsecVoice;g.mkCell[0][MsecVoice] = 0;e.action(Action::Right);shot("mekanos-popup");e.notice.clear();
+    e.page = Page::DrumaticSettings;g.selected = 0;g.row[0].mk.bentPreset = 8;g.row[0].mk.bent = bentPreset(7);g.row[0].mk.v[MpVoices] = MvKit;
+    g.setting = DsEngineTab + MeBent;shot("mekanos-engine-tab");e.page = Page::DrumaticRow;
+    e.page = Page::DrumaticSettings;g.setting = DsEngine;shot("mekanos-engine");
   }
   // ================= RECORDING: SHIFT + A arms the STUDIO recorder; a take holds the mix and a stem per row
   {

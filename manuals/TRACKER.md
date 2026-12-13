@@ -278,6 +278,10 @@ pattern.
   retro, converge, diverge, double, stride, drunk, meander, shuffle, random or fragments.
 - **VOLUME** and **PAN**.
 - The sends, in chain order: **ABRASION**, **CORROSION**, **MODULATION**, **DELAY** and **REVERB**.
+- **OUT:** the channels the track plays on, a pair or a single channel. The outputs are set in the SPEAKERS tab of
+  the session settings (below); the [manual](manual.html#speakers) explains both. A track off 1-2 keeps its share of
+  the DELAY and REVERB and the output stage's gain on its own channels. When the compressor has a SIDECHAIN, its
+  source track passes unducked there too. LIFEBLOOD's mix plays on 1-2.
 
 <img src="assets/screens/track-settings.png" width="1024" height="768" alt="Track settings: instrument, length, clock, direction, volume, pan and the sends" loading="lazy">
 
@@ -394,7 +398,7 @@ dry tracks). The TRACKER's Play works on every other page.
 - Once Y has been pressed, the tracks play through the network on every TRACKER page until you leave the TRACKER.
 - Back or Home returns from LIFEBLOOD's inner pages to the field, and from the field to the pattern. Y opens it
   again.
-- On LIFEBLOOD's pages, Bank opens its 32 snapshots (tap recalls, hold stores), Shift + Bank its settings, and
+- On LIFEBLOOD's pages, Bank opens its 64 snapshots (tap recalls, hold stores), Shift + Bank its settings, and
   FUNC + Bank the TRACKER's mixer. It has no sessions of its own.
 - The network's mix goes through the TRACKER's master: the DELAY and REVERB returns, the master effects, the
   sidechain and the limiter. Tempo-synced effects follow the TRACKER's tempo.
@@ -403,7 +407,7 @@ dry tracks). The TRACKER's Play works on every other page.
 
 ## Patterns and sessions
 
-**Bank** opens the 8 × 4 bank of the current session's 32 patterns; **Shift + Bank** opens the 8 × 8 bank of 64
+**Bank** opens the 8 × 8 bank of the current session's 64 patterns; **Shift + Bank** opens the 8 × 8 bank of 64
 sessions.
 
 | To | Do this |
@@ -422,7 +426,7 @@ until the end of the current loop of the longest or the shortest track, as SWITC
 settings (Enter on its slot) are TEMPO (30–300 BPM), SCALE and ROOT NOTE, each following the session's value until
 you set one; left / right change them.
 
-A session holds its 32 patterns, its working state and defaults, and LIFEBLOOD's network when it is on. Saving is
+A session holds its 64 patterns, its working state and defaults, and LIFEBLOOD's network when it is on. Saving is
 atomic and checked, and nothing is ever written except when you save.
 
 The **+** above the session slots clears the TRACKER to how it is after a restart: nothing playing, no session
@@ -436,6 +440,12 @@ value, and Enter ends it. A returns to the session slots.
 
 Right from SCALE or ROOT NOTE reaches the die beside them: Enter on the die, or hold X on any of the three, rolls a
 new scale and root.
+
+F1 / F2 switch between SESSION and **SPEAKERS**: each output's channel, and ALIGN. The
+[manual](manual.html#speakers) explains it. The SPEAKERS settings are saved with the session.
+
+A session saved by build 192 or later holds 64 patterns and does not open in an older build. An older session opens
+with its patterns in the first 32 slots.
 
 <img src="assets/screens/session-settings.png" width="1024" height="768" alt="Session settings: tempo, scale and root note with the die, and switch quantize" loading="lazy">
 

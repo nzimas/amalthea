@@ -151,7 +151,7 @@ int main(){
    require(arp.arpMode==ArpUpDown&&arp.arp[ArpSetRate]==7&&arp.arp[ArpSetLength]==6&&arp.arp[ArpSetBass]==2,"ARP committed");
    Project q;std::string err;require(decodeProject(q,encodeProject(e.project),err),"AMAL32 round trip");
    require(q.tracks[0].steps[1].modifier==chord&&q.tracks[0].steps[2].modifier==arp,"CHORD and ARP cells round trip");
-   auto b=encodeProject(e.project);auto bad=b;bad[bad.size()-1-(Tracks*3+4+2+2+2+5)]=1;legacyCrc(bad);require(!decodeProject(q,bad,err),"BASS 1 is refused");   // (the empty MOD 2 column, REPEATS and FX LFOs follow)
+   auto b=encodeProject(e.project);auto bad=b;bad[bad.size()-1-(Tracks*3+4+2+2+2+5+Tracks)]=1;legacyCrc(bad);require(!decodeProject(q,bad,err),"BASS 1 is refused");   // (the empty MOD 2 column, REPEATS, FX LFOs and the tracks' OUT follow)
    // Hold X on a setting draws it alone.
    e.action(Action::Enter);e.action(Action::NextTrack);auto before=e.pending.modifier;for(int i=0;i<6;i++)e.randomizeEventParameter(false);
    auto now=e.pending.modifier;now.arp[ArpSetRate]=before.arp[ArpSetRate];require(now==before,"hold X: the selected setting only");e.action(Action::Cancel);}

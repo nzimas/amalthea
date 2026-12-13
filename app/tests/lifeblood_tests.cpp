@@ -108,14 +108,26 @@ int main(int argc,char**argv){
  // Sessions: snapshots round trip; damage is rejected.
  auto dir=std::filesystem::temp_directory_path()/("amalthea-lifeblood-"+std::to_string(getpid()));std::string error;
  {LifebloodSession s;uint32_t seed=5;s.network=growLifeblood({CharacterSpace,7,pathOf(CharacterSpace)},seed,device);s.tempo=97;s.character=CharacterPulse;s.maxNodes=5;s.growth=70;s.mix=64;
-  s.snapshots[3]=growLifeblood({CharacterGrit,4,pathOf(CharacterGrit)},seed,device);s.stored[3]=true;s.snapshots[31]=s.network;s.stored[31]=true;s.activeSnapshot=31;
+  s.snapshots[3]=growLifeblood({CharacterGrit,4,pathOf(CharacterGrit)},seed,device);s.stored[3]=true;s.snapshots[63]=s.network;s.stored[63]=true;s.activeSnapshot=63;
   auto path=lifebloodPath(dir.string(),4);check(saveLifeblood(s,path,error),"session saves");
   LifebloodSession loaded;check(loadLifeblood(loaded,path,error),"session loads");
-  check(loaded.tempo==97&&loaded.character==CharacterPulse&&loaded.maxNodes==5&&loaded.growth==70&&loaded.mix==64&&loaded.activeSnapshot==31,"settings survive");
-  check(loaded.stored.count()==2&&loaded.stored[3]&&loaded.stored[31],"stored snapshots survive");
+  check(loaded.tempo==97&&loaded.character==CharacterPulse&&loaded.maxNodes==5&&loaded.growth==70&&loaded.mix==64&&loaded.activeSnapshot==63,"settings survive");
+  check(loaded.stored.count()==2&&loaded.stored[3]&&loaded.stored[63],"stored snapshots survive");
   for(int k=0;k<LifebloodMaxNodes;k++){auto&a=s.snapshots[3].node[k],&b=loaded.snapshots[3].node[k];check(a.active==b.active,"node slots survive");if(!a.active)continue;
    check(a.effect.type==b.effect.type&&a.effect.value==b.effect.value&&a.rank==b.rank&&!memcmp(&a.settings,&b.settings,sizeof a.settings)&&std::abs(a.x-b.x)<.001f,"node effect, parameters and place survive");}
   check(!memcmp(&loaded.network.link,&s.network.link,sizeof s.network.link),"vessels survive");
+  // A session saved before there were 64 (AMLB4, 32 snapshots): they open in the first 32 slots.
+  {LifebloodSession few=s;few.snapshots[31]=s.snapshots[3];few.stored[31]=true;few.stored[63]=false;few.activeSnapshot=31;auto np=lifebloodPath(dir.string(),10);check(saveLifeblood(few,np,error),"saves with the last 32 empty");
+   std::vector<uint8_t> b;{std::ifstream f(np,std::ios::binary);b.assign((std::istreambuf_iterator<char>(f)),{});}
+   const size_t lanes=size_t(1+few.stored.count())*(1+LifebloodVertices);   // (the trailer, after the snapshots)
+   b.erase(b.end()-std::ptrdiff_t(lanes+32),b.end()-std::ptrdiff_t(lanes));b[4]=4;
+   uint32_t c=~0u;for(size_t i=9;i<b.size();i++){c^=b[i];for(int j=0;j<8;j++)c=(c>>1)^(0xedb88320u&uint32_t(-int(c&1)));}c=~c;for(int i=0;i<4;i++)b[5+i]=uint8_t(c>>(i*8));
+   auto op=lifebloodPath(dir.string(),11);{std::ofstream o(op,std::ios::binary);o.write(reinterpret_cast<const char*>(b.data()),std::streamsize(b.size()));}
+   LifebloodSession old;check(loadLifeblood(old,op,error)&&old.activeSnapshot==31&&old.stored.count()==2&&old.stored[3]&&old.stored[31],"a 32-snapshot session still opens");
+   check(!memcmp(&old.snapshots[31].link,&few.snapshots[31].link,sizeof few.snapshots[31].link),"its last snapshot where it was");}
+  // The bank: an empty slot holds nothing, copies share, writing one leaves the other.
+  {SnapshotBank<LifebloodNetwork,LifebloodSnapshots> a;const auto&read=a;check(read[40].count()==0&&!a.has(40),"reading an empty slot makes nothing");
+   a[5]=s.network;auto b=a;const auto&other=b;check(&read[5]==&other[5],"a copy shares its snapshots");b[5].character=uint8_t((s.network.character+1)%LifebloodCharacters);check(&read[5]!=&other[5]&&read[5].character==s.network.character,"writing one copy leaves the other");}
   auto states=scanLifeblood(dir.string());check(states[4]==1&&states[0]==0,"bank scan finds the saved slot");
   // A snapshot stored by builds 29-34 mid-absorption: vessels to a node no longer there.
   {LifebloodSession broken=s;auto&net=broken.snapshots[3];int k=0;while(!net.node[k].active)k++;net.node[k].active=false;
@@ -274,13 +286,13 @@ int main(int argc,char**argv){
   e.action(Action::NextTrack);check(e.lbSettingsTab==0,"F2 wraps to GENERAL");e.action(Action::PrevTrack);check(e.lbSettingsTab==2,"F1 goes back");
   for(int p=1;p<CompProfiles;p++){LifebloodMaster x;applyCompProfile(x,p);check(masterValid(x)&&x.compProfile==p,"every COMP profile is valid");}
   for(int p=1;p<EqProfiles;p++){LifebloodMaster x;applyEqProfile(x,p);check(masterValid(x)&&x.eqProfile==p,"every EQ profile is valid");}
-  // Persistence: AMLB3 (now AMLB4) keeps it; the default is what older sessions load with.
+  // Persistence: AMLB3 (now AMLB5) keeps it; the default is what older sessions load with.
   auto dir=std::filesystem::temp_directory_path()/("amalthea-master-"+std::to_string(getpid()));std::string error;auto path=lifebloodPath(dir.string(),1);
   check(saveLifeblood(s,path,error),"a mastered session saves");LifebloodSession loaded;check(loadLifeblood(loaded,path,error)&&sameMaster(loaded.master,m),"mastering survives a save");
-  {std::ifstream f(path,std::ios::binary);char h[5];f.read(h,5);check(h[4]==4,"sessions are AMLB4 (the OUTBOX 8 lanes)");}
+  {std::ifstream f(path,std::ios::binary);char h[5];f.read(h,5);check(h[4]==5,"sessions are AMLB5 (64 snapshots)");}
   {std::ifstream f(path,std::ios::binary);std::vector<uint8_t> b((std::istreambuf_iterator<char>(f)),{});
-   // Rewrite as AMLB2: drop the AMLB4 lanes trailer and the 22 mastering bytes after PATH.
-   b.resize(b.size()-size_t(1+s.stored.count())*(1+LifebloodVertices));
+   // Rewrite as AMLB2: drop the AMLB4 lanes trailer, the last 32 (empty) snapshots and the 22 mastering bytes after PATH.
+   b.resize(b.size()-size_t(1+s.stored.count())*(1+LifebloodVertices)-32);
    b.erase(b.begin()+9+12,b.begin()+9+12+22);b[4]=2;uint32_t c=~0u;for(size_t i=9;i<b.size();i++){c^=b[i];for(int j=0;j<8;j++)c=(c>>1)^(0xedb88320u&uint32_t(-int(c&1)));}c=~c;for(int i=0;i<4;i++)b[5+i]=uint8_t(c>>(i*8));
    auto old=lifebloodPath(dir.string(),2);{std::ofstream o(old,std::ios::binary);o.write((const char*)b.data(),b.size());}
    LifebloodSession o;check(loadLifeblood(o,old,error)&&sameMaster(o.master,LifebloodMaster{})&&o.tempo==s.tempo,"an AMLB2 session loads with mastering off");}

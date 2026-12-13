@@ -4,6 +4,7 @@
 #include "attic_internal.hpp"
 #include "attic_mod.hpp"
 #include <cctype>
+#include <cmath>
 #include <cstdlib>
 #include <cstring>
 #include <map>
@@ -61,9 +62,13 @@ struct AtticEngine::Impl final : ParamSource {
   GainSmooth gIn, gOut;
   float startFade = 0, startC = 0, gLevel = -1;
   std::vector<float> bypassMix;   // 0: the processor's output, 1: its input
+  std::vector<float> presNow, presTo;   // each module's presence (MORPH): at the end of the last block, at this one's
+  AtticJoin join;                 // what comes from the engine before (inherit); empty: nothing
+  std::vector<int> places;        // each processor's place as the user sees it (empty: its own)
   std::vector<float> sendLast;    // each source's REVERB send at the end of the last block (-1: none yet)
   // ROUTING: each processor's lanes now (and those it is leaving, x going 0 -> 1 over 30 ms, constant power)
-  struct Route { uint8_t cur[MaxChannels] = {}, prev[MaxChannels] = {}; float x = 1; bool set = false; };
+  struct Route { uint8_t cur[MaxChannels] = {}, prev[MaxChannels] = {}; float x = 1; bool set = false, hurry = false; };
+  float blend = 0;   // (MORPH: the seconds a bypass or a route takes to cross over; 0: 20 and 30 ms)
   std::vector<Route> routes;
   void route(size_t k, Bus &bus) {
     if (routes.size() != modules.size()) routes.assign(modules.size(), Route{});
@@ -71,9 +76,9 @@ struct AtticEngine::Impl final : ParamSource {
     uint8_t want[MaxChannels];
     atticRouteLanes(patch.chain[k].route, C, want);
     if (!r.set) { std::copy(want, want + C, r.cur); r.x = 1; r.set = true; }
-    else if (!std::equal(want, want + C, r.cur)) {   // (a change while one is still fading: from where it is mostly)
-      if (r.x >= 0.5f) std::copy(r.cur, r.cur + C, r.prev);
-      std::copy(want, want + C, r.cur); r.x = 0;
+    else if (!std::equal(want, want + C, r.cur)) {
+      if (r.x < 1) r.hurry = true;   // (a change while one is still fading: that one ends in 30 ms, then this one starts)
+      else { std::copy(r.cur, r.cur + C, r.prev); std::copy(want, want + C, r.cur); r.x = 0; r.hurry = false; }
     }
     bool ident = r.x >= 1;
     for (int c = 0; ident && c < C; ++c) ident = r.cur[c] == c;
@@ -83,7 +88,7 @@ struct AtticEngine::Impl final : ParamSource {
     for (int c = 0; c < C; ++c) std::copy(bus.ch[c], bus.ch[c] + n, tmp[c]);
     if (r.x >= 1) { for (int c = 0; c < C; ++c) std::copy(tmp[c], tmp[c] + n, bus.ch[r.cur[c]]); return; }
     for (int c = 0; c < C; ++c) std::fill(bus.ch[c], bus.ch[c] + n, 0.f);
-    const float step = 1.f / (0.03f * float(fs));
+    const float step = 1.f / ((r.hurry ? 0.03f : std::max(0.03f, blend)) * float(fs));
     float x = r.x;
     for (int i = 0; i < n; ++i) {
       x = std::min(1.f, x + step);
@@ -121,6 +126,11 @@ struct AtticEngine::Impl final : ParamSource {
       case AkRings: return makeRings();
       case AkWarps: return makeWarps();
       case AkXr: return makeXr();
+      case AkMelt: return makeMelt();
+      case AkMince: return makeMince();
+      case AkVibra: return makeVibra();
+      case Ak914: return make914();
+      case AkGong: return makeGong();
       default: return nullptr;
     }
   }
@@ -128,10 +138,21 @@ struct AtticEngine::Impl final : ParamSource {
     modules.clear();
     slots.clear();
     mods.rebuild(patch, fs);
+    places.clear();
+    presNow.assign(patch.chain.size(), 1.f);
+    presTo = presNow;
+    routes.assign(patch.chain.size(), Route{});
+    sendLast.assign(patch.chain.size(), -1.f);
+    bypassMix.assign(patch.chain.size(), 0.f);
     for (size_t k = 0; k < patch.chain.size(); ++k) {
       const auto &p = patch.chain[k];
-      auto m = make(p.kind);
-      if (m) { m->prepare(fs, C); m->configure(p); }
+      bypassMix[k] = p.bypass ? 1.f : 0.f;
+      std::unique_ptr<Module> m;
+      if (k >= join.chain.size() || join.chain[k] < 0) {   // (else the engine before has it: inherit)
+        m = make(p.kind);
+        if (m) { m->prepare(fs, C); m->configure(p); }
+        if (!join.chain.empty()) presNow[k] = presTo[k] = 0;   // (it comes into a chain that is sounding: setPresence)
+      }
       modules.push_back(std::move(m));
       Slots s;
       s.def = &atticKind(p.kind);
@@ -185,18 +206,35 @@ void atticRouteLanes(const std::array<uint8_t, 8> &route, int C, uint8_t *lanes)
   }
 }
 
+bool atticSameProcessor(const AtticProcessor &a, const AtticProcessor &b) {
+  if (a.kind != b.kind || a.source != b.source) return false;
+  if (a.kind == AkClone) {   // (a repeater switched on needs its memory)
+    const auto &d = atticKind(AkClone);
+    const int act = atticParamIndex(d, "active_");
+    for (int u = 0; u < d.units; ++u) {
+      const size_t sl = size_t(atticSlot(d, act, u));
+      if ((a.v[sl] > 0) != (b.v[sl] > 0)) return false;
+    }
+  }
+  if (a.kind == AkGong) {   // (its units on, and the responses it reads: PITCH, DYNAMIC, PILLOW, the microphones, TAIL)
+    const auto &d = atticKind(AkGong);
+    const int act = atticParamIndex(d, "active_");
+    for (int u = 0; u < d.units; ++u) {
+      const size_t sl = size_t(atticSlot(d, act, u));
+      if ((a.v[sl] > 0) != (b.v[sl] > 0)) return false;
+    }
+    for (const char *id : {"pitch", "dynamic", "pillow", "mono_on", "stereo_on", "resonate_on"}) {
+      const size_t sl = size_t(atticSlot(d, atticParamIndex(d, id)));
+      if (std::lround(a.v[sl]) != std::lround(b.v[sl])) return false;
+    }
+    const size_t tl = size_t(atticSlot(d, atticParamIndex(d, "tail")));
+    if (std::fabs(a.v[tl] - b.v[tl]) > 0.01f) return false;
+  }
+  return true;
+}
 bool atticSameShape(const AtticPatch &a, const AtticPatch &b) {
   if (a.chain.size() != b.chain.size() || a.mods.size() != b.mods.size() || a.wires.size() != b.wires.size()) return false;
-  for (size_t k = 0; k < a.chain.size(); ++k) if (a.chain[k].kind != b.chain[k].kind || a.chain[k].source != b.chain[k].source) return false;
-  for (size_t k = 0; k < a.chain.size(); ++k)   // (CLONE: a repeater switched on needs its memory)
-    if (a.chain[k].kind == AkClone) {
-      const auto &d = atticKind(AkClone);
-      const int act = atticParamIndex(d, "active_");
-      for (int u = 0; u < d.units; ++u) {
-        const size_t sl = size_t(atticSlot(d, act, u));
-        if ((a.chain[k].v[sl] > 0) != (b.chain[k].v[sl] > 0)) return false;
-      }
-    }
+  for (size_t k = 0; k < a.chain.size(); ++k) if (!atticSameProcessor(a.chain[k], b.chain[k])) return false;
   for (size_t k = 0; k < a.mods.size(); ++k) if (a.mods[k].kind != b.mods[k].kind) return false;
   for (size_t k = 0; k < a.wires.size(); ++k) {
     const auto &x = a.wires[k], &y = b.wires[k];
@@ -215,25 +253,47 @@ void AtticEngine::prepare(double rate, int channels) {
   impl->startFade = 0;
   impl->startC = 1 - std::exp2(-1.f / (rate > 64000 ? 8192.f : 4096.f));
   impl->build();
-  impl->routes.clear(); impl->sendLast.clear();
 }
-void AtticEngine::setPatch(const AtticPatch &p) {
+void AtticEngine::setPatch(const AtticPatch &p) { setPatch(p, AtticJoin{}); }
+void AtticEngine::setPatch(const AtticPatch &p, AtticJoin join) {
   impl->patch = p;
+  impl->join = std::move(join);
   impl->build();
-  impl->bypassMix.clear();
-  impl->routes.clear(); impl->sendLast.clear();
 }
+void AtticEngine::inherit(AtticEngine &before) {
+  auto &I = *impl; auto &O = *before.impl;
+  const auto &J = I.join;
+  if (J.chain.size() != I.modules.size() || J.mods.size() != I.patch.mods.size() || J.wires.size() != I.patch.wires.size()) return;
+  for (size_t k = 0; k < I.modules.size(); ++k) {
+    const int from = J.chain[k];
+    if (from < 0) continue;
+    const size_t j = size_t(from);
+    std::swap(I.modules[k], O.modules[j]);
+    I.bypassMix[k] = O.bypassMix[j]; I.routes[k] = O.routes[j]; I.sendLast[k] = O.sendLast[j];
+    I.presNow[k] = O.presNow[j]; I.presTo[k] = O.presTo[j];
+    auto &a = I.slots[k].views; auto &b = O.slots[j].views;
+    for (size_t v = 0; v < a.size() && v < b.size(); ++v) a[v].take(b[v], J.wires);
+  }
+  I.mods.inherit(O.mods, J.mods, J.wires);
+  I.gIn = O.gIn; I.gOut = O.gOut; I.gLevel = O.gLevel;
+  I.startFade = O.startFade;
+  I.dj = O.dj;
+}
+void AtticEngine::setPresence(int k, float p) { if (k >= 0 && size_t(k) < impl->presTo.size()) impl->presTo[size_t(k)] = std::clamp(p, 0.f, 1.f); }
+float AtticEngine::presence(int k) const { return k >= 0 && size_t(k) < impl->presTo.size() ? impl->presTo[size_t(k)] : 0.f; }
+void AtticEngine::setPlaces(std::vector<int> places) { impl->places = std::move(places); }
+void AtticEngine::setBlendTime(float seconds) { impl->blend = std::max(0.f, seconds); }
 void AtticEngine::setValues(const AtticPatch &p) {
   auto &I = *impl;
   if (!atticSameShape(I.patch, p)) { setPatch(p); return; }
   for (size_t k = 0; k < p.chain.size(); ++k) {
     auto &d = I.patch.chain[k];
-    d.v = p.chain[k].v;
     d.bypass = p.chain[k].bypass;
     d.route = p.chain[k].route;
     auto &s = I.slots[k];
-    for (int sl = 0; sl < s.def->slots; ++sl)
-      if (s.param[size_t(sl)]) {
+    for (int sl = 0; sl < s.def->slots; ++sl)   // (only what moved: a long MORPH comes here every block)
+      if (s.param[size_t(sl)] && d.v[size_t(sl)] != p.chain[k].v[size_t(sl)]) {
+        d.v[size_t(sl)] = p.chain[k].v[size_t(sl)];
         s.norm[size_t(sl)] = atticToNorm(*s.param[size_t(sl)], d.v[size_t(sl)]);
         s.plain[size_t(sl)] = atticFromNorm(*s.param[size_t(sl)], s.norm[size_t(sl)]);
       }
@@ -264,11 +324,7 @@ void AtticEngine::process(float *const *io, int frames, float *const *send) {
   auto &I = *impl;
   static const AtticParamDef ioGain{"gain", -120, 6, 0, 4, 0};
   const float tau = float(I.fs) * 0.02f, c1 = 1 - std::exp(-1 / tau);
-  const float bypassStep = 1 / (0.02f * float(I.fs));
-  if (I.bypassMix.size() != I.modules.size()) {
-    I.bypassMix.assign(I.modules.size(), 0.f);
-    for (size_t k = 0; k < I.modules.size(); ++k) I.bypassMix[k] = I.patch.chain[k].bypass ? 1.f : 0.f;
-  }
+  const float bypassStep = 1 / (std::max(0.02f, I.blend) * float(I.fs));
   for (int at = 0; at < frames; at += Block) {
     Bus bus;
     bus.channels = I.C;
@@ -294,13 +350,17 @@ void AtticEngine::process(float *const *io, int frames, float *const *send) {
     float dry[MaxChannels][Block];
     for (size_t k = 0; k < I.modules.size(); ++k) {
       if (!I.modules[k]) continue;
+      const float p0 = I.presNow[k], p1 = I.presTo[k], pInc = (p1 - p0) / float(n);
+      I.presNow[k] = p1;
+      if (p0 <= 0 && p1 <= 0) continue;   // (MORPH: gone, or not there yet: it costs nothing)
+      const bool partly = p0 < 1 || p1 < 1;
       float &b = I.bypassMix[k];
       const bool by = I.patch.chain[k].bypass;
       if (by && b >= 1) continue;   // bypassed: its input goes on
       I.current = int(k);
       const bool fading = b > 0 || by;
-      if (fading) for (int c = 0; c < I.C; ++c) std::copy(bus.ch[c], bus.ch[c] + n, dry[c]);
-      const bool djHere = int(k) == djModule, djSource = djHere && (I.patch.chain[k].kind == AkGen || I.patch.chain[k].kind == AkPlay);
+      if (fading || partly) for (int c = 0; c < I.C; ++c) std::copy(bus.ch[c], bus.ch[c] + n, dry[c]);
+      const bool djHere = djModule >= 0 && (k < I.places.size() ? I.places[k] : int(k)) == djModule, djSource = djHere && (I.patch.chain[k].kind == AkGen || I.patch.chain[k].kind == AkPlay);
       if (djSource) for (int c = 0; c < I.C; ++c) std::copy(bus.ch[c], bus.ch[c] + n, I.djBefore[c]);
       I.modules[k]->block(I, bus);
       I.route(k, bus);
@@ -318,11 +378,15 @@ void AtticEngine::process(float *const *io, int frames, float *const *send) {
         I.dj.f.process(bus.ch, n, I.C, I.dj.value(), float(I.fs));
         if (djSource) for (int c = 0; c < I.C; ++c) for (int i = 0; i < n; ++i) bus.ch[c][i] += I.djBefore[c][i];
       }
+      if (partly)   // MORPH: as much of it as there is now
+        for (int c = 0; c < I.C; ++c) {
+          float x = p0;
+          for (int i = 0; i < n; ++i) { x += pInc; bus.ch[c][i] = dry[c][i] + x * (bus.ch[c][i] - dry[c][i]); }
+        }
       // A source's REVERB send: what leaves it (after its routing: the send goes with each channel to its speaker),
       // ramped across the block from its last value, faded with its bypass.
       const int kind = I.patch.chain[k].kind;
       if (send && (kind == AkGen || kind == AkPlay)) {
-        if (I.sendLast.size() != I.modules.size()) I.sendLast.assign(I.modules.size(), -1.f);
         const auto &def = atticKind(kind);
         static const int sendGen = atticParamIndex(atticKind(AkGen), "send"), sendPlay = atticParamIndex(atticKind(AkPlay), "send");
         const float to = std::clamp(I.value(atticSlot(def, kind == AkGen ? sendGen : sendPlay), 0), 0.f, 1.f);
@@ -332,8 +396,8 @@ void AtticEngine::process(float *const *io, int frames, float *const *send) {
         if (from > 0 || to > 0) {
           const float inc = (to - from) / float(n), bInc = fading ? (by ? bypassStep : -bypassStep) : 0.f;
           for (int c = 0; c < I.C; ++c) {
-            float g = from, x = b0;
-            for (int i = 0; i < n; ++i) { g += inc; x = std::clamp(x + bInc, 0.f, 1.f); sb[c][i] += bus.ch[c][i] * g * (fading ? 1 - x : 1.f); }
+            float g = from, x = b0, p = p0;
+            for (int i = 0; i < n; ++i) { g += inc; p += pInc; x = std::clamp(x + bInc, 0.f, 1.f); sb[c][i] += bus.ch[c][i] * g * p * (fading ? 1 - x : 1.f); }
           }
         }
       }

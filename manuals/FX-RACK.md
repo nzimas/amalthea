@@ -18,7 +18,7 @@ The manual names the Brick's buttons by what they do.
 | D-pad | Cross | Move; change values |
 | Bottom-right (Start) | Enter | Open the selected item; begin or end an edit |
 | Bottom-left (Menu) | Play | Start / stop the internal transport |
-| Bottom-middle (Select) | Bank | The sessions |
+| Bottom-middle (Select) | Bank | Snapshots; with Shift, sessions |
 | L1 | Shift | Hold for the alternative function |
 | R1 | FUNC | Hold for the second alternative function |
 | L2 | Back | The previous page |
@@ -63,7 +63,7 @@ Each strip is one FM-1 track: FX1, FX2, its level and BYPASS.
 | The same effect, new parameters | Shift + hold X on FX1 / FX2 |
 | Start / stop the internal transport | Play |
 | Arm / disarm the recorder | Shift + A |
-| Sessions | Bank |
+| Snapshots / sessions | Bank / Shift + Bank |
 
 An overlay names the effect a draw chose. The other slot of the strip is never touched. Hold X on the level or the
 BYPASS row does nothing.
@@ -160,9 +160,22 @@ Twelve heavy effects at once can exceed what the Brick can process in real time.
 slots, a 5.8 ms audio block took about 6.9 ms. The output buffer absorbs short spikes but not a sustained overload,
 so with a dense rack, use fewer of the heaviest effects.
 
+## Snapshots
+
+**Bank** opens SNAPSHOTS, 64 slots in eight rows of eight. The cross chooses a slot; tap Bank (or Enter) to recall it,
+hold Bank to store into it. Back returns to the rack.
+
+A snapshot holds the whole rack: every slot's effect, defaults, locks and sequencer settings, the levels, the
+bypasses, the tempo and whether the transport is playing. Recalling one starts or stops the internal transport as it
+was, and the steps keep their place, so a sequence carries on in time. A filled slot shows the rack's twelve slots as
+small marks, lit where there is an effect and violet where the strip is bypassed. The recalled slot has a blue mark.
+
+Snapshots belong to the session. With a session loaded, a stored snapshot is written into its file at once. Without
+one, the notice says SAVE A SESSION TO KEEP IT, because nothing is saved until you save a session.
+
 ## Sessions
 
-**Bank** opens the 64 FX RACK sessions, eight to a row. They are separate from the TRACKER's sessions.
+**Shift + Bank** opens the 64 FX RACK sessions, eight to a row. They are separate from the TRACKER's sessions.
 
 | To | Do this |
 | --- | --- |
@@ -173,8 +186,8 @@ so with a dense rack, use fewer of the heaviest effects.
 
 A saved slot shows its number bright, and the loaded one has a blue mark. Enter on a slot opens a page with
 SESSION TEMPO (30–300 BPM, left / right; Shift: ten at a time), LOAD and SAVE (Enter on either). A session holds
-every slot's effect, defaults, locks and sequencer settings, the levels, the bypasses and the tempo. A loaded
-session starts stopped.
+every slot's effect, defaults, locks and sequencer settings, the levels, the bypasses, the tempo and the 64
+snapshots. A loaded session starts stopped.
 
 ## Recording (Shift + A)
 
@@ -189,7 +202,9 @@ The take is the rack's output. With + STEMS, each channel gets a stem of its own
 FX RACK remembers its last twenty changes. Hold **Shift**, then also hold **FUNC**: F1 and F2 light green. **F1**
 undoes the last change and **F2** redoes it; keep both held to step further.
 
-- A draw, a lock or a value changed, a level or a bypass is a step. A direction held on one value is a single step.
+- A draw, a lock or a value changed, a level, a bypass or a recalled snapshot is a step. A direction held on one
+  value is a single step.
+- Storing a snapshot is a save, not a step, so undo never takes a stored snapshot away.
 - A popup names what came back, with UNDO or REDO large beneath it.
 - Play is never a step, and undo leaves the transport as it is.
 - Loading a session begins a new history. Saving and loading are not steps.

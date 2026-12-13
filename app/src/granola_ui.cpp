@@ -804,6 +804,189 @@ void drawAtom(Canvas &c, const GranolaState &g, int sel, int wx, int wy, int ww,
   }
   (void)text;
 }
+// TESTY's colours: its panels (the ARGUMENT's amber, the GENERATOR's blue, the FILTER's green).
+uint32_t testyPanelColour(int panel) { static const uint32_t c[GranolaTestyPanels] = {0xf2b25c, 0x7fb0e0, 0x8fc9a8}; return c[std::clamp(panel, 0, GranolaTestyPanels - 1)]; }
+// TESTY's top: A and B as they come in, the ARGUMENT that joins them written under both, and what comes out with the
+// FUNCTION that bent it. Each on its own scope; an input that is off is a flat line.
+void drawTesty(Canvas &c, const Editor &e, const GranolaState &g, int sel, int wx, int wy, int ww) {
+  const float S = c.w / 1024.f;
+  auto X = [&](float n) { return int(n * S); };
+  auto box = [&](float x, float y, float w, float h, uint32_t col) { c.rect(X(x), X(y), std::max(1, X(w)), std::max(1, X(h)), col); };
+  auto text = [&](float x, float y, float w, const std::string &t, int size, uint32_t col) { c.textFit(X(x), X(y), X(w), t, X(float(size)), col); };
+  constexpr uint32_t bright = 0xf6f1e7, dim = 0x8c8577, line = 0x2c271e, ground = 0x0d0b08;
+  const auto &t = g.track[size_t(sel)];
+  const auto &v = g.tst[size_t(sel)];
+  const bool live = v.serial != 0;
+  const float gap = 34, w = (float(ww) - 24 - 2 * gap) / 3, h = 150, y = float(wy) + 52;
+  const uint32_t col[3] = {testyPanelColour(TpnArgument), testyPanelColour(TpnGenerator), testyPanelColour(TpnFilter)};
+  const std::string name[3] = {"A  " + granolaTestyInputName(e, t.tstA, false), "B  " + granolaTestyInputName(e, t.tstB, true), "OUT"};
+  for (int k = 0; k < 3; ++k) {
+    const float x = float(wx) + 12 + float(k) * (w + gap);
+    const bool off = k == 0 && t.tstA == TinOff;
+    text(x, float(wy) + 12, w, name[k], 30, off ? dim : col[k]);
+    box(x, y, w, h, ground);
+    box(x, y + h / 2, w, 1, line);
+    const auto &d = k == 0 ? v.a : k == 1 ? v.b : v.out;
+    float before = y + h / 2;
+    const float scale = k == 2 ? 2.f : 1.f;
+    for (int i = 0; i < TestyScope; ++i) {
+      const float s = live ? std::clamp(d[size_t(i)] * scale, -1.f, 1.f) : 0.f, at = y + h / 2 - s * (h / 2 - 6);
+      const float lo = std::min(at, before), hi = std::max(at, before);
+      box(x + float(i) * w / TestyScope, lo - 2, w / TestyScope + 1, hi - lo + 4, off ? line : col[k]);
+      before = at;
+    }
+    if (k == 2 && t.tst.choice(TvFilterOn)) box(x + std::clamp(live ? v.cutoff : t.tst.v[TvCutoff], 0.f, 1.f) * (w - 6), y + h - 10, 6, 10, bright);   // the filter, where it is now
+  }
+  // the argument under A and B, the function under what comes out
+  auto word = [&](float x, float width, const std::string &s, uint32_t colour) { c.textFit(X(x) + std::max(0, (X(width) - int(s.size()) * X(27.f)) / 2), X(y + h + 18), X(width), s, X(46.f), colour); };
+  const bool roulette = t.tst.choice(TvRoulette);
+  word(float(wx) + 12, 2 * w + gap, roulette ? "ROULETTE" : testyArgumentName(t.tst.choice(TvArgument)), bright);
+  word(float(wx) + 12 + 2 * (w + gap), w, roulette ? "" : testyFunctionName(t.tst.choice(TvFunction)), bright);
+}
+// CIRCUITS's colours: the left hand's fingers and the right's; the HANDS and CIRCUIT panels' own.
+uint32_t circuitsHandColour(int finger) { return finger < CircuitsFingers / 2 ? 0xff8f5a : 0x5fc8e8; }
+uint32_t circuitsPanelColour(int panel) { static const uint32_t c[GranolaCircuitsPanels] = {0xff8f5a, 0x5fc8e8, 0xd8a6e0, 0x9fd06c}; return c[std::clamp(panel, 0, GranolaCircuitsPanels - 1)]; }
+// CIRCUITS's top: the two circuits as two fans of plates, each half a channel: the bright plates at the bottom, the deep
+// ones at the top. The fingers on them, as wide as they press now, are joined by the skin: each hand's to its palm, the
+// palms to each other. A channel's plates glow with what it puts out; the GROUND is the bar between the fans. Beside
+// them what goes in.
+void drawCircuits(Canvas &c, const Editor &e, const GranolaState &g, int sel, int wx, int wy, int ww, int wh) {
+  const float S = c.w / 1024.f;
+  auto X = [&](float n) { return int(n * S); };
+  auto box = [&](float x, float y, float w, float h, uint32_t col) { c.rect(X(x), X(y), std::max(1, X(w)), std::max(1, X(h)), col); };
+  auto text = [&](float x, float y, float w, const std::string &t, int size, uint32_t col) { c.textFit(X(x), X(y), X(w), t, X(float(size)), col); };
+  auto stroke = [&](float x0, float y0, float x1, float y1, float t, uint32_t col) { thick(c, x0 * S, y0 * S, x1 * S, y1 * S, std::max(1.f, t * S), col); };
+  constexpr uint32_t bright = 0xf6f1e7, dim = 0x8c8577, line = 0x2c271e, ink = 0x0a0a0b;
+  const auto &t = g.track[size_t(sel)];
+  const auto &v = g.crc[size_t(sel)];
+  const bool live = t.playing && v.serial;
+  const float base = float(wy + wh) - 58, middle = float(wx) + float(ww) / 2, apart = 236;
+  static const float radius[3] = {78, 152, 226}, angle[3] = {.20f, .72f, 1.26f};
+  static const uint8_t ring[CircuitsPerChannel] = {0, 2, 2, 2, 0, 1, 1, 1, 0}, turn[CircuitsPerChannel] = {0, 0, 1, 2, 1, 1, 0, 2, 2};   // by plate: how far out, how high up
+  auto place = [&](int plate, float &x, float &y) {
+    if (plate >= CircuitsGround) { x = middle;y = base - 10;return; }
+    const int channel = plate / CircuitsPerChannel, k = plate % CircuitsPerChannel;
+    const bool right = channel == 1 || channel == 2;   // (its half of the fan)
+    const float r = radius[ring[k]], a = angle[turn[k]];
+    x = middle + (channel < 2 ? -apart : apart) + (right ? 1.f : -1.f) * r * std::cos(a);y = base - r * std::sin(a);
+  };
+  // the fans: each channel's arcs, then its plates
+  for (int ch = 0; ch < CircuitsChannels; ++ch) {
+    const bool right = ch == 1 || ch == 2;
+    const float cx = middle + (ch < 2 ? -apart : apart), lit = live ? std::sqrt(v.level[size_t(ch)]) : 0.f;
+    for (float r : radius) {
+      float px = 0, py = 0;
+      for (int i = 0; i <= 14; ++i) {
+        const float a = .04f + 1.47f * float(i) / 14, x = cx + (right ? 1.f : -1.f) * r * std::cos(a), y = base - r * std::sin(a);
+        if (i) stroke(px, py, x, y, 3, mix(line, dim, lit));
+        px = x;py = y;
+      }
+    }
+    for (int k = 0; k < CircuitsPerChannel; ++k) { float x, y;place(ch * CircuitsPerChannel + k, x, y);disc(c, X(x), X(y), X(11), mix(0x4a4234, 0xd8b878, lit)); }
+  }
+  box(middle - 5, base - 34, 10, 40, 0x4a4234);   // the GROUND
+  // the hands: from each finger to its palm, from palm to palm
+  float fx[CircuitsFingers]{}, fy[CircuitsFingers]{}, press[CircuitsFingers]{}, palmX[2]{}, palmY[2]{};int on[2]{};
+  for (int i = 0; i < CircuitsFingers; ++i) {
+    const int plate = t.crc.plate(i);
+    if (plate < 0) continue;
+    place(plate, fx[i], fy[i]);press[i] = live ? v.press[size_t(i)] : t.crc.v[size_t(CiPress + i)];
+    const int hand = i / (CircuitsFingers / 2);palmX[hand] += fx[i];palmY[hand] += fy[i];++on[hand];
+  }
+  for (int hand = 0; hand < 2; ++hand) if (on[hand]) { palmX[hand] /= float(on[hand]);palmY[hand] /= float(on[hand]); }
+  if (on[0] && on[1]) stroke(palmX[0], palmY[0], palmX[1], palmY[1], 2 + 6 * (1 - t.crc.v[CiApart]), 0x6a5a4c);
+  for (int i = 0; i < CircuitsFingers; ++i) if (t.crc.plate(i) >= 0) stroke(fx[i], fy[i], palmX[i / 3], palmY[i / 3], 1 + 9 * press[i], mix(0x3a3428, circuitsHandColour(i), .25f + .5f * press[i]));
+  const int pn = std::clamp(int(g.crcPanel[size_t(sel)]), 0, GranolaCircuitsPanels - 1);
+  const int chosen = pn <= CrnPressure ? int(g.crcCell[size_t(sel)][size_t(pn)]) : -1;
+  for (int i = 0; i < CircuitsFingers; ++i) {
+    if (t.crc.plate(i) < 0) continue;
+    const float r = 13 + 15 * press[i];
+    if (i == chosen) disc(c, X(fx[i]), X(fy[i]), X(r + 6), bright);
+    disc(c, X(fx[i]), X(fy[i]), X(r), circuitsHandColour(i));
+    c.text(X(fx[i] - 7), X(fy[i] - 10), std::to_string(i + 1), X(20.f), ink);
+  }
+  // what goes in
+  text(float(wx) + 12, float(wy) + 10, 300, "A  " + granolaCircuitsInputName(e, t.crcA, false), 26, t.crcA == TinOff ? dim : bright);
+  text(float(wx + ww) - 212, float(wy) + 10, 200, "B  " + granolaCircuitsInputName(e, t.crcB, true), 26, t.crcB == TinOff ? dim : bright);
+}
+// CHOWN's colours: CH1 cyan and CH2 magenta, apart from each other and from GRANOLA's amber (which marks what is
+// selected); the other panels in quieter tints of what they shape.
+constexpr uint32_t ChownCh1 = 0x2fc6ff, ChownCh2 = 0xff4fa8;
+uint32_t chownPanelColour(int panel) {
+  static const uint32_t c[GranolaChownPanels] = {ChownCh1, ChownCh2, 0x8fd06c, 0xa596f0, 0xb4b4bc, 0xe0675a, 0xcfcf6a, 0x6f8fd0, 0x9ea6b6};
+  return c[std::clamp(panel, 0, GranolaChownPanels - 1)];
+}
+// CHOWN's top: its two channels side by side, each an XY field in its own colour. CH1 over its pitch grid (a line per
+// entry, the notes the cursor plays lit), CH2 over the key (a line per note of it across its octaves, the roots
+// bright). On each its cursor on a crosshair, rings for the notes sounding, HOLD lit when held, the stick's touch as a
+// halo. Between them the X-FADE, CH1's share from the top, CH2's from the bottom.
+void drawChown(Canvas &c, const GranolaState &g, int sel, int wx, int wy, int ww, int wh) {
+  const float S = c.w / 1024.f;
+  auto X = [&](float n) { return int(n * S); };
+  auto box = [&](float x, float y, float w, float h, uint32_t col) { c.rect(X(x), X(y), std::max(1, X(w)), std::max(1, X(h)), col); };
+  auto frame = [&](float x, float y, float w, float h, float t, uint32_t col) { box(x, y, w, t, col); box(x, y + h - t, w, t, col); box(x, y, t, h, col); box(x + w - t, y, t, h, col); };
+  auto text = [&](float x, float y, float w, const std::string &t, int size, uint32_t col) { c.textFit(X(x), X(y), X(w), t, X(float(size)), col); };
+  constexpr uint32_t bright = 0xf6f1e7, ground = 0x050506, ink = 0x08080a;
+  const auto &t = g.track[size_t(sel)];
+  const auto &p = t.chw;
+  const auto &v = g.chw[size_t(sel)];
+  const bool live = t.playing && v.serial;
+  const std::array<float, 4> pos = live ? v.pos : std::array<float, 4>{p.v[CvPad1X], p.v[CvPad1Y], p.v[CvPad2X], p.v[CvPad2Y]};
+  const int top = wy + 14, ph = wh - 82, gap = 52, pw = (ww - 24 - gap) / 2;
+  const int px[2] = {wx + 12, wx + 12 + pw + gap};
+  const uint32_t col[2] = {ChownCh1, ChownCh2};
+  for (int ch = 0; ch < 2; ++ch) {
+    const int x0 = px[ch], y0 = top;
+    const uint32_t hue = col[ch], deep = mix(ground, hue, .07f), faint = mix(ground, hue, .22f), mid = mix(ground, hue, .5f);
+    const bool held = p.v[size_t(ch ? CvHold2 : CvHold1)] >= .5f, touched = g.chwTouch[size_t(sel)][size_t(ch)];
+    const bool on = held || touched;
+    box(x0, y0, pw, ph, deep);
+    if (!ch) {   // the grid: an entry a line (a dense grid as a tint), the notes the cursor plays lit, its root brightest
+      ChownPatch q = p;float grid[ChownGridMax];int topIndex = 0;
+      chownGridBuild(q, grid, ChownGridMax, &topIndex);
+      const int n = std::max(1, topIndex);
+      const float step = float(pw - 8) / float(n);
+      if (step >= 3) for (int i = 0; i < n; ++i) box(x0 + 4 + i * step, y0 + 6, 2, ph - 12, faint);
+      else box(x0 + 4, y0 + 6, pw - 8, ph - 12, mix(deep, faint, .5f));
+      const int b = int(pos[0] * float(n)), st = std::clamp(int(p.v[CvStep]), 1, 9), voices = std::clamp(int(p.v[CvVoices]), 1, 8);
+      for (int k = 0; k < voices; ++k) {
+        const int i = b + k * st;
+        if (i >= n) break;
+        box(x0 + 4 + i * step + std::max(0.f, step / 2 - 2), y0 + 6, std::max(3.f, std::min(6.f, step)), ph - 12, k ? mid : hue);
+      }
+      text(x0 + 14, y0 + ph - 42, pw - 28, chownGridName(int(p.v[CvGrid])), 26, mid);
+    } else {     // the key across CH2's octaves: its notes as lines, the roots bright
+      const int oct = std::clamp(int(p.v[CvOctaves]), 1, 8), span = 12 * oct, base = int(std::lround(p.v[CvBase]));
+      const uint16_t mask = scaleMask(g.scale);
+      for (int s = 0; s <= span; ++s) {
+        const int deg = (((base + s - g.root) % 12) + 12) % 12;
+        if (!(mask >> deg & 1)) continue;
+        box(x0 + 4 + float(s) / float(span) * float(pw - 8) - 1, y0 + 6, deg ? 2 : 4, ph - 12, deg ? faint : mid);
+      }
+      const float hz = live && v.pad2Hz > 0 ? v.pad2Hz : chownPad2Hz(pos[2], oct, p.v[CvBase], g.root, mask);
+      text(x0 + 14, y0 + ph - 42, pw - 28, std::to_string(int(std::lround(hz))) + " HZ", 26, mid);
+    }
+    // the cursor on its crosshair: rings for the notes sounding, a halo while its stick touches it
+    const float cx = x0 + pos[size_t(2 * ch)] * pw, cy = y0 + (1 - pos[size_t(2 * ch + 1)]) * ph;
+    box(x0 + 2, cy - 1, pw - 4, 2, on ? mid : faint);
+    box(cx - 1, y0 + 2, 2, ph - 4, on ? mid : faint);
+    const int notes = live ? std::min(8, int(v.notes[size_t(ch)])) : 0;
+    for (int r = 0; r < notes; ++r) ring(c, X(cx), X(cy), X(26 + 9 * r), X(24 + 9 * r), r % 2 ? mid : hue);
+    if (touched) ring(c, X(cx), X(cy), X(23), X(19), bright);
+    disc(c, X(cx), X(cy), X(15), on ? hue : mid);
+    disc(c, X(cx), X(cy), X(6), ground);
+    frame(x0, y0, pw, ph, 3, on ? hue : faint);
+    text(x0 + 14, y0 + 12, 120, ch ? "CH2" : "CH1", 34, hue);
+    if (held) { box(x0 + pw - 114, y0 + 12, 100, 36, hue); text(x0 + pw - 106, y0 + 17, 84, "HOLD", 26, ink); }
+  }
+  // the X-FADE between them: CH1's share lit from the top, CH2's from the bottom
+  const int fx = px[1] - gap / 2 - 8, fh = ph - 20;
+  const float xf = std::clamp(p.v[CvXFade], 0.f, 1.f);
+  box(fx, top + 10, 16, fh, mix(ground, bright, .12f));
+  box(fx, top + 10, 16, (1 - xf) * fh, ChownCh1);
+  box(fx, top + 10 + (1 - xf) * fh, 16, xf * fh, ChownCh2);
+  box(fx - 6, top + 10 + (1 - xf) * fh - 2, 28, 4, bright);
+}
 void drawHolos(Canvas &c, const GranolaState &g, int sel, int wx, int wy, int ww, int wh) {
   drawHolosRack(c, g.track[size_t(sel)].hol, g.hol[size_t(sel)], g.holRow[size_t(sel)], g.holPanel[size_t(sel)], g.holCell[size_t(sel)], GranolaAccent, wx, wy, ww, wh);
 }
@@ -866,7 +1049,7 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
       box(px + pw / 2 - 24, py + ph / 2 - 5, 48, 10, pon ? bright : accent);
       if (pon) frame(px, py, pw, ph, 5, accent);
     }
-    const int top = 112, cellW = 118, cellH = snapshots ? 150 : 76, gap = 4;
+    const int top = 112, cellW = 118, cellH = 76, gap = 4;
     for (int k = 0; k < count; ++k) {
       const int x = 24 + (k % 8) * (cellW + gap), y = top + (k / 8) * (cellH + gap);
       const bool full = snapshots ? g.stored[size_t(k)] : g.sessionState[size_t(k)] == 1, damaged = !snapshots && g.sessionState[size_t(k)] == 2;
@@ -874,44 +1057,35 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
       box(x, y, cellW, cellH, full ? 0x4a3a1c : damaged ? 0x4a1c1c : panel);
       if (k == active) box(x, y + cellH - 8, cellW, 8, bright);
       if (on) frame(x, y, cellW, cellH, 5, accent);
-      centre(x, y + cellH / 2 - (snapshots ? 26 : 20), cellW, std::to_string(k + 1), snapshots ? 44 : 34, on ? bright : full ? 0xe6d2a8 : dim);
+      centre(x, y + cellH / 2 - 20, cellW, std::to_string(k + 1), 34, on ? bright : full ? 0xe6d2a8 : dim);
     }
     (void)rows;
     goto popups;
   }
-  // ================= MIXER: a strip per track, the TRACKER's (a fader, its meter, MUTE and SOLO)
+  // ================= MIXER: a strip per track (a fader and its meter), the selected one framed
   if (e.page == Page::GranolaMixer) {
     text(24, 24, 700, "MIXER", 52, accent);
-    const bool anySolo = g.anySolo();
     for (int k = 0; k < GranolaTracks; ++k) {
       const auto &tr = g.track[size_t(k)];
       const int x = 24 + k * 164, w = 156;
-      const bool on = k == sel, heard = g.audible(k);
+      const bool on = k == sel;
       box(x, 100, w, 650, on ? 0x2a2214 : panel);
       box(x, 100, w, 6, on ? accent : tr.filled() ? 0x6a5428 : line);
+      if (on) frame(x, 100, w, 650, 5, accent);
       centre(x, 114, w, std::to_string(k + 1), 52, on ? accent : tr.filled() ? bright : dim);
       if (tr.playing) for (int r = 0; r < 22; ++r) box(x + 12, 126 + r, 1 + (r < 11 ? r : 22 - r) * 1.2f, 1, accent);
       const float level = tr.value[GLevel];
-      centre(x, 184, w, granolaParamValue(GLevel, level), 34, heard ? bright : dim);
+      centre(x, 184, w, granolaParamValue(GLevel, level), 34, bright);
       // The fader: a recessed rail with ticks (the long one at unity), a handle and the meter beside.
-      const int top = 248, rail = 300, fy = top + int((1 - level) * rail);
-      if (on && g.mixerField == 0) { frame(x + 18, top - 18, w - 36, rail + 36, 4, g.mixerEdit ? accent : dim); }
+      const int top = 256, rail = 460, fy = top + int((1 - level) * rail);
       box(x + 74, top, 8, rail, 0x050403);
       for (int tick = 0; tick <= 10; ++tick) box(x + 40, top + tick * rail / 10, 18, tick % 5 ? 1 : 2, line);
       box(x + 34, top + int(.25f * rail), 30, 3, dim);   // unity
-      box(x + 50, fy - 8, 56, 16, heard ? (on ? accent : 0xc9a050) : 0x4a443a);
-      box(x + 54, fy - 1, 48, 2, ink);
+      box(x + 48, fy - 12, 60, 24, on ? accent : 0xc9a050);
+      box(x + 52, fy - 1, 52, 2, ink);
       const float m = std::min(1.f, g.meter[size_t(k)] * 1.4f);
-      box(x + 120, top, 6, rail, line);
-      if (m > .01f) box(x + 120, top + rail - int(m * rail), 6, int(m * rail), accent);
-      for (int f = 1; f < 3; ++f) {
-        const int y = 598 + (f - 1) * 72;
-        const bool value = f == 1 ? tr.mute : tr.solo, focus = on && g.mixerField == f;
-        if (focus) frame(x + 6, y - 6, w - 12, 64, 4, g.mixerEdit ? accent : dim);
-        box(x + 12, y, w - 24, 52, value ? (f == 1 ? 0xc8643a : 0xd8c84a) : line);
-        centre(x + 12, y + 9, w - 24, f == 1 ? "MUTE" : "SOLO", 32, value ? ink : bright);
-      }
-      if (anySolo && !tr.solo) box(x + 20, 230, w - 40, 3, dim);
+      box(x + 122, top, 8, rail, line);
+      if (m > .01f) box(x + 122, top + rail - int(m * rail), 8, int(m * rail), accent);
     }
     goto popups;
   }
@@ -923,26 +1097,10 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
       box(24 + k * tabW, 14, tabW - 6, 78, on ? accent : panel);
       centre(24 + k * tabW, 24, tabW - 6, granolaSettingsTabName(k), 44, on ? ink : dim);
     }
-    // OUTBOX: a source a row, the eight outputs across; where it goes is lit, with its level.
-    if (g.settingsTab == GtOutbox) {
-      const int rowH = 68, cellW = 88, x0 = 268;
-      for (int f = 0; f < GranolaOutboxRows; ++f) {
-        const int y = 108 + f * rowH;
-        const bool on = g.settingsField == f;
-        box(24, y, 976, rowH - 6, on ? 0x2a2214 : panel);
-        if (on) frame(24, y, 976, rowH - 6, 4, accent);
-        text(44, y + 12, 210, granolaSettingsFieldName(GtOutbox, f), 38, on ? accent : f < GranolaTracks ? bright : dim);
-        const int dest = g.outbox[size_t(granolaOutboxSourceOfRow(f))];
-        const uint8_t mask = outboxDestinationMask(dest);
-        for (int o = 0; o < OutboxOutputs; ++o) {
-          const int x = x0 + o * (cellW + 4);
-          const bool lit = mask >> o & 1, joined = lit && (mask >> (o + 1) & 1) && dest >= OutboxFirstPair;
-          box(x, y + 8, cellW + (joined ? 4 : 0), rowH - 22, lit ? (on ? accent : 0x8a6a2c) : line);
-          centre(x, y + 12, cellW, std::to_string(o + 1), 34, lit ? ink : 0x4a443a);
-          if (lit) { float m = std::min(1.f, g.outboxMeter[size_t(o)] * 1.4f); if (m > .01f) box(x + 6, y + rowH - 22, (cellW - 12) * m, 4, ink); }
-        }
-      }
-      if (!g.outboxStatus.empty()) text(44, 724, 940, "OUTBOX 8  " + g.outboxStatus, 30, g.outboxStatus.rfind("OS ", 0) == 0 ? dim : 0xff7a4a);
+    // SPEAKERS: every output there is and the channel it plays (the same tab in every appliance)
+    if (g.settingsTab == GtSpeakers) {
+      float meters[SpeakerOutputs];for (int k = 0; k < SpeakerOutputs; ++k) meters[k] = speakerMeters()[size_t(k)].load(std::memory_order_relaxed);
+      drawSpeakersTab(c, e.speakerMap, g.settingsField, accent, meters);
       goto popups;
     }
     const int fields = granolaSettingsFields(g.settingsTab), rowH = g.settingsTab == GtKey ? (fields > 2 ? 212 : 290) : 104;
@@ -1094,8 +1252,10 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
         }
       }
     } else {
-      // Columns: the four LFOs (their shape, small, moving); rows: the destinations.
-      const int nameW = 300, cx = 24 + nameW + 8, cw = 164, top = 150, rh = 40;
+      // Columns: the four LFOs (their shape, small, moving), then the right stick's (read-only: its click draws them, its
+      // turn shown on top); rows: the destinations.
+      const int nameW = 280, cx = 24 + nameW + 8, cw = 133, top = 150, rh = 40;
+      constexpr uint32_t stickColour = 0xe8e8e8;
       for (int c = 0; c < GranolaLfos; ++c) {
         const auto &l = t.lfo[size_t(c)];
         const bool off = l.shape == GLfoOff, paused = t.lfoOff;
@@ -1104,9 +1264,16 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
         text(x + 10, 110, 40, std::to_string(c + 1), 30, off || paused ? line : g.lfoColumn == c ? accent : bright);
         if (!off) { wave(l.shape, x + 44, 108, cw - 54, 32, paused ? line : 0x9a8a6a); if (!paused) box(x + cw - 12, 124 - now[size_t(c)] * 13 - 3, 8, 8, bright); }
       }
+      { const int x = cx + GranolaLfos * (cw + 4), n = t.stickTargets();   // the stick: S, and its turn as a bar from the middle
+        box(x, 104, cw, 40, panel);
+        text(x + 10, 110, 40, "S", 30, n ? stickColour : line);
+        const float bw = cw - 54.f, mid = x + 44 + bw / 2;
+        box(x + 44, 122, bw, 4, line);
+        if (n && t.stickTurn != 0) box(mid + std::min(0.f, t.stickTurn * bw / 2), 118, std::max(3.f, std::fabs(t.stickTurn) * bw / 2), 12, stickColour);
+        box(mid - 1, 112, 2, 24, dim); }
       for (int r = 0; r < GranolaDests; ++r) {
         const int y = top + r * rh;
-        const bool row = g.lfoRow == r, moving = t.modulates(r);
+        const bool row = g.lfoRow == r, moving = t.modulates(r) || t.stick[size_t(r)];
         box(24, y, nameW, rh - 4, row ? 0x2a2214 : panel);
         text(36, y + 6, nameW - 24, t.holos && r <= GdTone ? std::to_string(r + 1) + " " + holosMacroName(t.hol, r) : std::string(granolaDestName(r, t.play())), 26, row ? accent : moving ? bright : dim);
         for (int c = 0; c < GranolaLfos; ++c) {
@@ -1120,6 +1287,13 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
           box(mid - 1, y + 7, 2, 22, editing ? ink : dim);
           if (a) text(x + cw - 58, y + 8, 56, (a > 0 ? "+" : "") + std::to_string(a), 22, editing ? ink : off ? line : bright);
         }
+        { const int x = cx + GranolaLfos * (cw + 4), a = t.stick[size_t(r)];   // the stick's cell
+          box(x, y, cw, rh - 4, panel);
+          const float bw = cw - 70.f, mid = x + 8 + bw / 2;
+          box(x + 8, y + 15, bw, 6, line);
+          if (a) box(mid + std::min(0.f, a / 100.f * bw / 2), y + 11, std::max(4.f, std::fabs(a / 100.f) * bw / 2), 14, stickColour);
+          box(mid - 1, y + 7, 2, 22, dim);
+          if (a) text(x + cw - 58, y + 8, 56, (a > 0 ? "+" : "") + std::to_string(a), 22, stickColour); }
       }
     }
     goto popups;
@@ -1143,21 +1317,24 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
       const bool filterOff = (r == GsCutoff || r == GsResonance) && t.filter == GfOff;
       box(24, y, 976, 90, on ? 0x2a2214 : panel);
       if (on) frame(24, y, 976, 90, 5, accent);
-      text(52, y + 22, 300, r == GsSample && (t.lilliput || t.weasel || t.holos || t.atom) ? "RECIPE" : r == GsSample && t.synth ? "SYNTH" : granolaSettingName(r), 40, on ? accent : filterOff ? line : dim);
+      text(52, y + 22, 300, r == GsSample && (t.lilliput || t.weasel || t.holos || t.atom || t.chown || t.testy || t.circuits) ? "RECIPE" : r == GsTape && (t.testy || t.circuits) ? "SAMPLE" : r == GsSample && t.synth ? "SYNTH" : granolaSettingName(r), 40, on ? accent : filterOff ? line : dim);
       std::string value;
       switch (r) {
-      case GsSource: value = t.atom ? "ATOMSMASH" : t.holos ? "HOLOS" : t.weasel ? "WEASEL" : t.lilliput ? "LILLIPUT" : t.synth ? "SYNTH" : "SAMPLE"; break;
+      case GsSource: value = t.circuits ? "CIRCUITS" : t.testy ? "TESTY" : t.chown ? "CHOWN" : t.atom ? "ATOMSMASH" : t.holos ? "HOLOS" : t.weasel ? "WEASEL" : t.lilliput ? "LILLIPUT" : t.synth ? "SYNTH" : "SAMPLE"; break;
       case GsTape: {   // the sample WEASEL's REELS read (its name from the file's)
         auto n = t.path.substr(t.path.find_last_of('/') + 1);n = n.substr(0, n.find_last_of('.'));
         for (auto &ch : n) ch = char(std::toupper((unsigned char)ch));
         value = t.path.empty() ? "NONE" : n;
         break;
       }
+      case GsInputA: value = t.circuits ? granolaCircuitsInputName(e, t.crcA, false) : granolaTestyInputName(e, t.tstA, false); break;
+      case GsInputB: value = t.circuits ? granolaCircuitsInputName(e, t.crcB, true) : granolaTestyInputName(e, t.tstB, true); break;
       case GsMode: value = t.fleeing() ? "FUGITIVE" : t.bouncing() ? "BALLSY" : t.mangling() ? "MANGLER" : "GRAINS"; break;
       case GsEngine: value = granolaSynthEngineName(t.syn.engine); break;
-      case GsSample: value = t.lilliput || t.weasel || t.holos || t.atom ? t.name : t.synth ? granolaSynthRecipeName(t.syn) : t.name.empty() ? "EMPTY" : t.name; break;
+      case GsSample: value = t.lilliput || t.weasel || t.holos || t.atom || t.chown || t.testy || t.circuits ? t.name : t.synth ? granolaSynthRecipeName(t.syn) : t.name.empty() ? "EMPTY" : t.name; break;
       case GsTune: value = (t.tune > 0 ? "+" : "") + std::to_string(t.tune); break;
       case GsFine: value = (t.fine > 0 ? "+" : "") + std::to_string(t.fine); break;
+      case GsLevel: value = granolaParamValue(GLevel, t.value[GLevel]); break;
       case GsPan: value = std::fabs(t.pan) < .01f ? "CENTRE" : (t.pan < 0 ? "L " : "R ") + percent(std::fabs(t.pan)); break;
       case GsWidth: value = percent(t.width); break;
       case GsRing: value = percent(t.ring); break;
@@ -1169,10 +1346,12 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
       case GsMinLoop: value = std::to_string(int(std::lround(granolaMinLoopSeconds(t.minLoop) * 1000))) + " MS"; break;
       case GsFadeIn: value = granolaFadeText(t.fadeIn); break;
       case GsFadeOut: value = granolaFadeText(t.fadeOut); break;
+      case GsOut: value = trackOutName(t.out); break;
       }
-      if (r == GsSource || r == GsEngine || r == GsSample || r == GsTape || r == GsMode || r == GsTune || r == GsFine || r == GsFilter) text(360, y + 18, 620, value, 48, on ? bright : filterOff ? line : dim);
+      if (r == GsOut) { drawTrackOut(c, t.out, e.speakerMap.present, 360, y + 16, 58); continue; }   // OUT: its channels in their colours
+      if (r == GsSource || r == GsEngine || r == GsSample || r == GsTape || r == GsInputA || r == GsInputB || r == GsMode || r == GsTune || r == GsFine || r == GsFilter) text(360, y + 18, 620, value, 48, on ? bright : filterOff ? line : dim);
       else {   // a bar, and its number
-        const float v = r == GsPan ? (t.pan + 1) / 2 : r == GsWidth ? t.width : r == GsRing ? t.ring : r == GsCutoff ? t.cutoff : r == GsResonance ? t.resonance : r == GsDelay ? t.delay : r == GsMinLoop ? float(t.minLoop) / (GranolaMinLoopSteps - 1)
+        const float v = r == GsLevel ? t.value[GLevel] : r == GsPan ? (t.pan + 1) / 2 : r == GsWidth ? t.width : r == GsRing ? t.ring : r == GsCutoff ? t.cutoff : r == GsResonance ? t.resonance : r == GsDelay ? t.delay : r == GsMinLoop ? float(t.minLoop) / (GranolaMinLoopSteps - 1)
                       : r == GsFadeIn ? float(t.fadeIn) / (GranolaFadeSteps - 1) : r == GsFadeOut ? float(t.fadeOut) / (GranolaFadeSteps - 1) : t.reverb;
         const uint32_t fill = on ? accent : filterOff ? line : dim;
         if (r == GsFadeIn || r == GsFadeOut) {   // the fade's shape: a ramp as long as it lasts
@@ -1205,6 +1384,18 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
     const float head = g.head[size_t(sel)];
     if (t.fleeing()) drawFugitive(c, g, sel, wx, wy, ww, wh);
     else if (t.bouncing()) drawBallsy(c, g, sel, wx, wy, ww, wh);
+    else if (t.circuits) {
+      drawCircuits(c, e, g, sel, wx, wy, ww, wh);
+      centre(wx + 80, wy + wh - 42, ww - 360, t.name, 30, dim);   // (the recipe's name, between PLAY and LB)
+    }
+    else if (t.testy) {
+      drawTesty(c, e, g, sel, wx, wy, ww);
+      centre(wx + 80, wy + wh - 50, ww - 360, t.name, 30, dim);   // (the recipe's name, between PLAY and LB)
+    }
+    else if (t.chown) {
+      drawChown(c, g, sel, wx, wy, ww, wh);
+      centre(wx + 80, wy + wh - 50, ww - 360, t.name, 30, dim);   // (the recipe's name, between PLAY and LB)
+    }
     else if (t.atom) {
       drawAtom(c, g, sel, wx, wy, ww, wh);
       centre(wx + 80, wy + wh - 50, ww - 360, t.name, 30, dim);   // (the recipe's name, between PLAY and LB)
@@ -1306,7 +1497,7 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
     // Playing: a triangle; stopped: a square (bottom-left of the waveform).
     if (t.playing) for (int r = 0; r < 36; ++r) box(wx + 18, wy + wh - 54 + r, 2 + (r < 18 ? r : 36 - r) * 1.3f, 1, accent);
     else box(wx + 18, wy + wh - 52, 30, 30, dim);
-    if (!t.lilliput && !t.weasel && !t.holos && !t.atom) {   // (LILLIPUT plays in no key; WEASEL's tiles, HOLOS's rack and ATOMSMASH's rings fill the top)
+    if (!t.lilliput && !t.weasel && !t.holos && !t.atom && !t.chown && !t.testy && !t.circuits) {   // (LILLIPUT plays in no key; WEASEL's tiles, HOLOS's rack and ATOMSMASH's rings fill the top)
       const std::string key = std::string(granolaRootName(g.root)) + " " + scaleName(g.scale);
       text(wx + ww - 16 - int(key.size()) * 28 * 24 / 32, wy + 10, 420, key, 28, g.keySet ? dim : line);
     }
@@ -1338,7 +1529,7 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
         if (centred) { box(bx + bw / 2 + std::min(0.f, (v - .5f) * bw), by, std::max(4.f, std::fabs(v - .5f) * bw), bh, here ? accent : 0x9a8a6a); box(bx + bw / 2 - 1, by - 6, 3, bh + 12, dim); }
         else box(bx, by, std::max(4.f, v * bw), bh, here ? accent : 0x9a8a6a);
         if (std::fabs(vn - v) > .008f) box(bx + vn * bw - 3, by - 8, 6, bh + 16, bright);
-        if (t.modulates(granolaLilDestOfCell(cell))) for (int i = 0; i < 28; ++i) box(x + w - 46 + i, y + 28 + 7 * std::sin(i * .45f), 2, 3, bright);
+        if (t.modulates(granolaLilDestOfCell(cell))) for (int i = 0; i < 28; ++i) box(x + w - 46 + i, y + 28 + 7 * std::sin(i * .45f), 2, 3, bright); if (granolaStickMoves(t, granolaLilDestOfCell(cell))) box(x + w - 62, y + 24, 9, 9, 0xe8e8e8);   // (the right stick: a white mark)
         text(x + 12, y + 96, w - 24, value, 28, here ? bright : dim);
       }
     }
@@ -1357,7 +1548,7 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
         if (here) { box(x, y + h - 5, w, 5, accent); box(x, y, 5, h, accent); box(x + w - 5, y, 5, h, accent); }
         text(x + 12, y + 12, w - 24, wsl_param_name(pr), 28, here ? accent : dim);
         const std::string value = granolaWslValue(t.wsl, pr);
-        if (t.modulates(granolaWslDestOfParam(pr))) for (int k = 0; k < 28; ++k) box(x + w - 46 + k, y + 28 + 7 * std::sin(k * .45f), 2, 3, bright);
+        if (t.modulates(granolaWslDestOfParam(pr))) for (int k = 0; k < 28; ++k) box(x + w - 46 + k, y + 28 + 7 * std::sin(k * .45f), 2, 3, bright); if (granolaStickMoves(t, granolaWslDestOfParam(pr))) box(x + w - 62, y + 24, 9, 9, 0xe8e8e8);   // (the right stick: a white mark)
         if (wsl_param_steps(pr) && !wsl_param_centred(pr)) { text(x + 12, y + 60, w - 24, value, 40, here ? bright : 0xc8b48a); continue; }
         const int bx = x + 12, by = y + 64, bw = w - 24, bh = 22;
         const float vv = granolaWslBar(t.wsl, pr);
@@ -1414,7 +1605,7 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
         for (int i = 0; i < HolosMacros; ++i) {
           const int x = 24 + (i % 5) * 198, y = 462 + (i / 5) * 148, w = 188, hh = 138;
           const auto &r = h.macro[size_t(i)];
-          const bool moving = t.modulates(GdPosition + i);
+          const bool moving = t.modulates(GdPosition + i) || granolaStickMoves(t, GdPosition + i);
           box(x, y, w, hh, panel);
           box(x, y, w, 6, r.unit >= 0 ? GranolaAccent : line);
           text(x + 12, y + 12, 40, std::to_string(i + 1), 40, moving ? accent : dim);
@@ -1438,7 +1629,7 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
           box(x, y, w, 6, holosIsMod(m.kind) && pr == HolosTargetParam ? holLead(panelSel - HuMod1 + 1) : plateCol(m.kind));
           if (here) { box(x, y + hh - 5, w, 5, accent); box(x, y, 5, hh, accent); box(x + w - 5, y, 5, hh, accent); }
           text(x + 12, y + 12, w - 24, holosParamName(m, pr), 28, here ? accent : dim);
-          if (t.modulates(granolaHolosDestOfParam(h, panelSel, pr))) for (int k = 0; k < 28; ++k) box(x + w - 46 + k, y + 28 + 7 * std::sin(k * .45f), 2, 3, bright);
+          if (t.modulates(granolaHolosDestOfParam(h, panelSel, pr))) for (int k = 0; k < 28; ++k) box(x + w - 46 + k, y + 28 + 7 * std::sin(k * .45f), 2, 3, bright); if (granolaStickMoves(t, granolaHolosDestOfParam(h, panelSel, pr))) box(x + w - 62, y + 24, 9, 9, 0xe8e8e8);   // (the right stick: a white mark)
           const std::string value = granolaHolosValue(h, panelSel, pr);
           const int steps = holosParamSteps(m, pr);
           if ((steps && !holosParamCentred(m, pr)) || (holosIsMod(m.kind) && pr == HolosTargetParam)) { text(x + 12, y + 56, w - 24, value, holosIsMod(m.kind) && pr == HolosTargetParam ? 28 : 40, here ? bright : 0xc8b48a); continue; }
@@ -1468,7 +1659,7 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
         box(x, y, w, 6, env ? atomEnvColour(ce - GranolaAtomEnv) : atomPanelColour(pn));
         if (here) frame(x, y, w, h, 5, accent);
         text(x + 12, y + 12, w - 24, granolaAtomCellName(ce), 28, here ? accent : dim);
-        if (t.modulates(granolaAtomDestOfCell(ce))) for (int k = 0; k < 28; ++k) box(x + w - 46 + k, y + 28 + 7 * std::sin(k * .45f), 2, 3, bright);
+        if (t.modulates(granolaAtomDestOfCell(ce))) for (int k = 0; k < 28; ++k) box(x + w - 46 + k, y + 28 + 7 * std::sin(k * .45f), 2, 3, bright); if (granolaStickMoves(t, granolaAtomDestOfCell(ce))) box(x + w - 62, y + 24, 9, 9, 0xe8e8e8);   // (the right stick: a white mark)
         if (env) {   // its shape, and where it changes
           const int e = ce - GranolaAtomEnv, sh = t.atm.v[size_t(AvGateShape + 2 * e)];
           const float cp = t.atm.v[size_t(AvGateAt + 2 * e)] / 127.f;
@@ -1496,7 +1687,86 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
       // the four panels, as marks along the bottom edge (the one shown lit, in its colour)
       for (int k = 0; k < GranolaAtomPanels; ++k) box(24 + k * 247, 752, 235, 8, k == pn ? atomPanelColour(k) : line);
     }
-    if (!popup && !t.lilliput && !t.weasel && !t.holos && !t.atom)
+    // ---- CIRCUITS: the panel's cells (its colour along their tops, a finger's its hand's; the panels as marks along the bottom edge)
+    if (!popup && t.circuits) {
+      const int pn = std::clamp(int(g.crcPanel[size_t(sel)]), 0, GranolaCircuitsPanels - 1);
+      int list[10];const int count = granolaCircuitsCells(pn, list);
+      const int at = std::clamp(int(g.crcCell[size_t(sel)][size_t(pn)]), 0, count - 1), perRow = (count + 1) / 2;
+      const int cw = (976 - (perRow - 1) * 10) / perRow;
+      for (int i = 0; i < count; ++i) {
+        const int ce = list[i];
+        const int x = 24 + (i % perRow) * (cw + 10), y = 462 + (i / perRow) * 148, w = cw, h = 138;
+        const bool here = at == i, lifted = pn <= CrnPressure && t.crc.plate(i) < 0;
+        box(x, y, w, h, here ? 0x2a2214 : panel);
+        box(x, y, w, 6, pn <= CrnPressure ? circuitsHandColour(i) : circuitsPanelColour(pn));
+        if (here) frame(x, y, w, h, 5, accent);
+        text(x + 12, y + 12, w - 24, circuitsValueName(ce), 28, here ? accent : dim);
+        if (t.modulates(granolaCircuitsDestOfValue(ce))) for (int k = 0; k < 28; ++k) box(x + w - 46 + k, y + 28 + 7 * std::sin(k * .45f), 2, 3, bright); if (granolaStickMoves(t, granolaCircuitsDestOfValue(ce))) box(x + w - 62, y + 24, 9, 9, 0xe8e8e8);   // (the right stick: a white mark)
+        const std::string value = circuitsValueText(t.crc, ce);
+        if (circuitsSteps(ce)) { text(x + 12, y + 56, w - 24, value, 40, lifted ? line : here ? bright : 0xc8b48a); continue; }
+        const int bx = x + 12, by = y + 64, bw = w - 24, bh = 22;
+        box(bx, by, bw, bh, line);
+        box(bx, by, std::max(4.f, circuitsBar(t.crc, ce) * bw), bh, lifted ? 0x3a3428 : here ? accent : 0x9a8a6a);
+        text(x + 12, y + 96, w - 24, value, 28, here ? bright : dim);
+      }
+      const int mw = 976 / GranolaCircuitsPanels;
+      for (int k = 0; k < GranolaCircuitsPanels; ++k) box(24 + k * mw, 752, mw - 10, 8, k == pn ? circuitsPanelColour(k) : line);
+    }
+    // ---- TESTY: the panel's cells (its colour along their tops; the panels as marks along the bottom edge)
+    if (!popup && t.testy) {
+      const int pn = std::clamp(int(g.tstPanel[size_t(sel)]), 0, GranolaTestyPanels - 1);
+      int list[10];const int count = granolaTestyCells(t.tst, pn, list);
+      const int at = std::clamp(int(g.tstCell[size_t(sel)][size_t(pn)]), 0, count - 1), perRow = (count + 1) / 2;
+      const int cw = (976 - (perRow - 1) * 10) / perRow;
+      for (int i = 0; i < count; ++i) {
+        const int ce = list[i];
+        const int x = 24 + (i % perRow) * (cw + 10), y = 462 + (i / perRow) * 148, w = cw, h = 138;
+        const bool here = at == i;
+        box(x, y, w, h, here ? 0x2a2214 : panel);
+        box(x, y, w, 6, testyPanelColour(pn));
+        if (here) frame(x, y, w, h, 5, accent);
+        text(x + 12, y + 12, w - 24, testyValueName(ce), 28, here ? accent : dim);
+        if (t.modulates(granolaTestyDestOfValue(ce))) for (int k = 0; k < 28; ++k) box(x + w - 46 + k, y + 28 + 7 * std::sin(k * .45f), 2, 3, bright); if (granolaStickMoves(t, granolaTestyDestOfValue(ce))) box(x + w - 62, y + 24, 9, 9, 0xe8e8e8);   // (the right stick: a white mark)
+        const std::string value = testyValueText(t.tst, ce);
+        if (testySteps(ce)) { text(x + 12, y + 56, w - 24, value, 40, here ? bright : 0xc8b48a); continue; }
+        const int bx = x + 12, by = y + 64, bw = w - 24, bh = 22;
+        const float vv = testyBar(t.tst, ce);
+        box(bx, by, bw, bh, line);
+        if (testyCentred(ce)) box(bx + bw / 2 + std::min(0.f, (vv - .5f) * bw), by, std::max(4.f, std::fabs(vv - .5f) * bw), bh, here ? accent : 0x9a8a6a);
+        else box(bx, by, std::max(4.f, vv * bw), bh, here ? accent : 0x9a8a6a);
+        text(x + 12, y + 96, w - 24, value, 28, here ? bright : dim);
+      }
+      const int mw = 976 / GranolaTestyPanels;
+      for (int k = 0; k < GranolaTestyPanels; ++k) box(24 + k * mw, 752, mw - 10, 8, k == pn ? testyPanelColour(k) : line);
+    }
+    // ---- CHOWN: the panel's cells (its colour along their tops; the panels as marks along the bottom edge); a choice its
+    // word, a value its bar; a wave beside the name of one an LFO of its own or the MOD MATRIX sweeps
+    if (!popup && t.chown) {
+      const int pn = std::clamp(int(g.chwPanel[size_t(sel)]), 0, GranolaChownPanels - 1);
+      int list[10];const int count = granolaChownCells(t.chw, pn, list);
+      const int at = std::clamp(int(g.chwCell[size_t(sel)][size_t(pn)]), 0, count - 1), perRow = (count + 1) / 2;
+      const int cw = (976 - (perRow - 1) * 10) / perRow;
+      for (int i = 0; i < count; ++i) {
+        const int ce = list[i];
+        const int x = 24 + (i % perRow) * (cw + 10), y = 462 + (i / perRow) * 148, w = cw, h = 138;
+        const bool here = at == i;
+        box(x, y, w, h, here ? 0x2a2214 : panel);
+        box(x, y, w, 8, chownPanelColour(pn));
+        if (here) frame(x, y, w, h, 5, accent);
+        text(x + 12, y + 14, w - 24, chownValueName(ce), 28, here ? accent : dim);
+        if (t.modulates(granolaChownDestOfValue(ce)) || granolaChownSwept(t.chw, ce)) for (int k = 0; k < 28; ++k) box(x + w - 46 + k, y + 28 + 7 * std::sin(k * .45f), 2, 3, bright); if (granolaStickMoves(t, granolaChownDestOfValue(ce))) box(x + w - 62, y + 24, 9, 9, 0xe8e8e8);   // (the right stick: a white mark)
+        const std::string value = chownValueText(t.chw, ce);
+        if (chownRange(ce).steps > 0) { text(x + 12, y + 56, w - 24, value, 40, here ? bright : 0xc8b48a); continue; }
+        const int bx = x + 12, by = y + 64, bw = w - 24, bh = 22;
+        const float vv = chownBar(t.chw, ce);
+        box(bx, by, bw, bh, line);
+        box(bx, by, std::max(4.f, vv * bw), bh, here ? accent : 0x9a8a6a);
+        text(x + 12, y + 96, w - 24, value, 28, here ? bright : dim);
+      }
+      const int mw = 976 / GranolaChownPanels;
+      for (int k = 0; k < GranolaChownPanels; ++k) box(24 + k * mw, 752, mw - 10, 8, k == pn ? chownPanelColour(k) : line);
+    }
+    if (!popup && !t.lilliput && !t.weasel && !t.holos && !t.atom && !t.chown && !t.testy && !t.circuits)
       for (int cell = 0; cell < GranolaCells; ++cell) {
         const int own = granolaCellParam(cell, t.play());
         const int x = 24 + (cell % 5) * 198, y = 462 + (cell / 5) * 148, w = 188, h = 138;
@@ -1553,7 +1823,7 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
             }
           }
           text(x + 12, y + 96, w - 24, granolaParamValue(g, sel, p, t.at(p)), 28, on ? bright : dim);
-          if (t.modulates(granolaDestOfParam(p))) for (int i = 0; i < 28; ++i) box(x + w - 46 + i, y + 26 + 7 * std::sin(i * .45f), 2, 3, bright);
+          if (t.modulates(granolaDestOfParam(p))) for (int i = 0; i < 28; ++i) box(x + w - 46 + i, y + 26 + 7 * std::sin(i * .45f), 2, 3, bright); if (granolaStickMoves(t, granolaDestOfParam(p))) box(x + w - 62, y + 22, 9, 9, 0xe8e8e8);   // (the right stick: a white mark)
           continue;
         }
         if (p == MgDirection || p == MgVoices || p == FgDirection) {   // pictures, not bars: the way it reads, the voices sounding
@@ -1572,7 +1842,7 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
             }
           } else for (int k = 0; k < 3; ++k) box(bx + k * (bw / 3), by + 4, bw / 3 - 10, bh - 8, k < granolaMangleVoices(t.at(p)) ? col : line);
           text(x + 12, y + 96, w - 24, granolaParamValue(p, t.at(p)), 28, on ? bright : dim);
-          if (t.modulates(granolaDestOfParam(p))) for (int i = 0; i < 28; ++i) box(x + w - 46 + i, y + 26 + 7 * std::sin(i * .45f), 2, 3, bright);
+          if (t.modulates(granolaDestOfParam(p))) for (int i = 0; i < 28; ++i) box(x + w - 46 + i, y + 26 + 7 * std::sin(i * .45f), 2, 3, bright); if (granolaStickMoves(t, granolaDestOfParam(p))) box(x + w - 62, y + 22, 9, 9, 0xe8e8e8);   // (the right stick: a white mark)
           continue;
         }
         const float base = t.at(p), now = p == GPosition || p == MgPosition ? (p == MgPosition ? (t.playing ? g.mangle[size_t(sel)].start : base) : live[GPosition]) : live[size_t(p)];
@@ -1590,6 +1860,7 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
           box(bx + now * bw - 3, by - 8, 6, bh + 16, bright);
           for (int i = 0; i < 28; ++i) box(x + w - 46 + i, y + 26 + 7 * std::sin(i * .45f), 2, 3, bright);
         }
+        if (granolaStickMoves(t, granolaDestOfParam(p))) { if (!moved) box(bx + now * bw - 3, by - 8, 6, bh + 16, 0xe8e8e8); box(x + w - 62, y + 22, 9, 9, 0xe8e8e8); }
         const std::string value = granolaParamValue(g, sel, p, p == GPosition || p == MgPosition ? now : base);
         text(x + 12, y + 96, w - 24, value, 28, on ? bright : dim);
       }
@@ -1603,7 +1874,28 @@ popups:
     box(30, y + 6, 964, h - 12, 0x14110c);
     // A parameter's popup also carries its bar, so a change can be seen as well as read.
     const bool bar = detail && e.page == Page::GranolaTrack && g.shownSerial == e.noticeSerial && g.shown != -2;
-    if (bar && g.shown == GranolaOctaveCell) {
+    // The right stick: where it is turned, as a bar from the middle (left down, right up); its targets as squares.
+    // FUNC: a row for each track, dark where it has no SOURCE.
+    if (detail && g.stickSerial == e.noticeSerial) {
+      constexpr uint32_t stickInk = 0xe8e8e8;   // (the stick's colour, as its column on the MATRIX page)
+      auto bipolar = [&](int bx, int by, int bw, int bh, float v, bool on) {
+        box(bx, by, bw, bh, line);
+        const int cx = bx + bw / 2, reach = int(std::lround(std::min(1.f, std::fabs(v)) * float(bw / 2)));
+        if (on && reach > 0) box(v < 0 ? cx - reach : cx, by, reach, bh, stickInk);
+        box(cx - 2, by - bh / 4, 4, bh + bh / 2, on ? accent : dim);
+      };
+      text(60, y + 24, 900, "STICK  " + e.noticeDetail, 40, dim);
+      if (!g.stickAll) {
+        bipolar(60, y + 110, 904, 84, t.stickTurn, true);
+        for (int i = 0; i < t.stickTargets(); ++i) box(60 + i * 40, y + 226, 28, 28, stickInk);
+      } else for (int k = 0; k < GranolaTracks; ++k) {
+        const auto &u = g.track[size_t(k)];const int ry = y + 80 + k * 32, n = u.sourced() ? u.stickTargets() : 0;
+        text(60, ry - 2, 40, std::to_string(k + 1), 28, u.sourced() ? bright : line);
+        bipolar(110, ry + 2, 700, 22, u.stickTurn, n > 0);
+        for (int i = 0; i < n; ++i) box(836 + i * 13, ry + 5, 9, 16, stickInk);
+      }
+    }
+    else if (bar && g.shown == GranolaOctaveCell) {
       // OCTAVE: an arrow the way it moved (a bar at the limit), the octave large, and the seven places.
       const int ax = 120, ay = y + 40, aw = 150, ah = 150;
       if (g.octaveMove) for (int r = 0; r < ah / 2; ++r) {   // the head
@@ -1670,6 +1962,44 @@ popups:
         else box(bx, by, std::max(6.f, vv * bw), bh, accent);
       }
     }
+    else if (bar && g.shown == GranolaCircuitsShown && t.circuits) {   // a CIRCUITS cell: its bar or its choices
+      const int bx = 60, by = y + 210, bw = 904, bh = 34;
+      const int pn = std::clamp(int(g.crcPanel[size_t(sel)]), 0, GranolaCircuitsPanels - 1);
+      int list[10];const int count = granolaCircuitsCells(pn, list);
+      const int at = std::clamp(int(g.crcCell[size_t(sel)][size_t(pn)]), 0, count - 1), ce = list[at], steps = circuitsSteps(ce);
+      text(60, y + 24, 900, e.notice, 40, pn <= CrnPressure ? circuitsHandColour(at) : circuitsPanelColour(pn));
+      text(60, y + 74, 900, e.noticeDetail, 96, bright);
+      box(bx, by, bw, bh, line);
+      if (steps && steps <= 16) { for (int k = 0; k < steps; ++k) box(bx + k * bw / steps + 2, by, bw / steps - 4, bh, k == t.crc.choice(ce) ? accent : 0x3a3428); }
+      else if (steps) box(bx + t.crc.choice(ce) * bw / steps, by, bw / steps, bh, accent);   // (a finger: where it is along the plates)
+      else box(bx, by, std::max(6.f, circuitsBar(t.crc, ce) * bw), bh, accent);
+    }
+    else if (bar && g.shown == GranolaTestyShown && t.testy) {   // a TESTY cell: its bar or its choices
+      const int bx = 60, by = y + 210, bw = 904, bh = 34;
+      const int pn = std::clamp(int(g.tstPanel[size_t(sel)]), 0, GranolaTestyPanels - 1);
+      int list[10];const int count = granolaTestyCells(t.tst, pn, list);
+      const int ce = list[std::clamp(int(g.tstCell[size_t(sel)][size_t(pn)]), 0, count - 1)], steps = testySteps(ce);
+      text(60, y + 24, 900, e.notice, 40, testyPanelColour(pn));
+      text(60, y + 74, 900, e.noticeDetail, 96, bright);
+      const float vv = testyBar(t.tst, ce);
+      box(bx, by, bw, bh, line);
+      if (steps) { for (int k = 0; k < steps; ++k) box(bx + k * bw / steps + 2, by, bw / steps - 4, bh, k == t.tst.choice(ce) ? accent : 0x3a3428); }
+      else if (testyCentred(ce)) { box(bx + bw / 2 + std::min(0.f, (vv - .5f) * bw), by, std::max(6.f, std::fabs(vv - .5f) * bw), bh, accent); box(bx + bw / 2 - 2, by - 8, 4, bh + 16, dim); }
+      else box(bx, by, std::max(6.f, vv * bw), bh, accent);
+    }
+    else if (bar && g.shown == GranolaChownShown && t.chown) {   // a CHOWN cell: its bar or its choices
+      const int bx = 60, by = y + 210, bw = 904, bh = 34;
+      const int pn = std::clamp(int(g.chwPanel[size_t(sel)]), 0, GranolaChownPanels - 1);
+      int list[10];const int count = granolaChownCells(t.chw, pn, list);
+      const int ce = list[std::clamp(int(g.chwCell[size_t(sel)][size_t(pn)]), 0, count - 1)];
+      text(60, y + 24, 900, e.notice, 40, chownPanelColour(pn));
+      text(60, y + 74, 900, e.noticeDetail, 96, bright);
+      const auto &r = chownRange(ce);
+      const float vv = chownBar(t.chw, ce);
+      box(bx, by, bw, bh, line);
+      if (r.steps > 0 && r.steps <= 16) { const int now = int(t.chw.v[size_t(ce)] - r.lo); for (int k = 0; k < r.steps; ++k) box(bx + k * bw / r.steps + 2, by, bw / r.steps - 4, bh, k == now ? accent : 0x3a3428); }
+      else box(bx, by, std::max(6.f, vv * bw), bh, accent);
+    }
     else if (bar && g.shown == GranolaAtomShown && t.atom) {   // an ATOMSMASH cell: its bar, its choices, or its shape
       const int bx = 60, by = y + 210, bw = 904, bh = 34;
       const int pn = std::clamp(int(g.atomPanel[size_t(sel)]), 0, GranolaAtomPanels - 1);
@@ -1695,7 +2025,7 @@ popups:
       else if (atomCentred(ce)) { box(bx + bw / 2 + std::min(0.f, (vv - .5f) * bw), by, std::max(6.f, std::fabs(vv - .5f) * bw), bh, accent); box(bx + bw / 2 - 2, by - 8, 4, bh + 16, dim); }
       else box(bx, by, std::max(6.f, vv * bw), bh, accent);
     }
-    else if (bar && g.shown != GranolaLilShown && g.shown != GranolaWslShown && g.shown != GranolaHolosShown && g.shown != GranolaAtomShown) {
+    else if (bar && g.shown != GranolaLilShown && g.shown != GranolaWslShown && g.shown != GranolaHolosShown && g.shown != GranolaAtomShown && g.shown != GranolaChownShown && g.shown != GranolaTestyShown && g.shown != GranolaCircuitsShown) {
       const int p = g.shown;
       const float v = p == GranolaPanCell ? (t.pan + 1) / 2 : p == GranolaWidthCell ? t.width : t.at(p);
       const bool centred = p == GranolaPanCell || p == GTone || p == GScan || p == GPitch || p == MgTravel || p == BySpin;

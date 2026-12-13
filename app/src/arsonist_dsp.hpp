@@ -42,11 +42,13 @@ class ArsonistAudio : public FxTrackSource {
   void submit(const ArsonistState &);
   // What the audio is doing (the section, the step, meters, the strings sounding) into the state.
   void report(ArsonistState &);
-  // Audio thread: the whole mix, stereo interleaved, limited.
-  void render(float *out, int frames);
+  // Audio thread: the whole mix, stereo interleaved, limited. chans (SPEAKERS, else null): when a member plays off 1-2,
+  // every channel as the members' OUTs place them (speakers.hpp), and true.
+  bool render(float *out, int frames, float *chans = nullptr);
   // PARLIAMENT (build 159): the eight members' lanes, placed, before the master (which is the host's); their sends.
   void tracks(float (*lanes)[512], int frames) override;
   void sends(float *delay, float *reverb, int frames) override;
+  void sendLevels(float *delay, float *reverb) override;
   void hold(uint32_t mask) override;
   void trim(const float *gain) override;
   int inputs() const override { return ArsonistTracks; }

@@ -235,6 +235,7 @@ void Editor::arsonistAction(Action a) {
     if (a == Action::Cancel) { toBand(); return; }
     if (a == Action::PrevTrack || a == Action::NextTrack) { tab = (tab + (a == Action::NextTrack ? 1 : ArsSettingsTabs - 1)) % ArsSettingsTabs; g.settingsField = 0; revision++; return; }
     if (a == Action::Enter) { if (tab == AstCredits) page = Page::ArsonistCredits; else toBand(); return; }
+    if (tab == AstSpeakers) { bool moved = false; if (speakersAction(g.speakers, g.speakersField, a, moved) && moved) changed(); else revision++; return; }
     if (a == Action::RandomizeColumn && tab == AstKey) {   // X held: a random key that suits the genre
       arsRandomKey(g, fresh(0x3a9f1b27u));
       changed();say("KEY", std::string(arsonistRootName(g.keyRoot)) + " " + scaleName(g.keyScale));
@@ -251,7 +252,7 @@ void Editor::arsonistAction(Action a) {
     return;
   }
 
-  // ---- SNAPSHOTS: the whole machine, thirty-two times (eight a row)
+  // ---- SNAPSHOTS: the whole machine, sixty-four times (eight a row)
   if (page == Page::ArsonistSnapshots) {
     int &slot = g.snapSlot;
     slot = std::clamp(slot, 0, ArsonistSnapshots - 1);
@@ -615,6 +616,10 @@ void Editor::arsonistAction(Action a) {
     if (g.setting == AsEngine) {   // another engine: its sound and its parts in every riff drawn for it
       arsSetEngine(g, sel, (t.engine + d + ArsonistEngines) % ArsonistEngines, fresh(0x6d2b79f5u));
       changed(); say("ENGINE", arsonistEngineName(t.engine)); return;
+    }
+    if (g.setting == AsOut) {   // OUT: the channels the member plays on (those the outputs play)
+      t.out = uint8_t(trackOutStep(t.out, d, speakerMap.present));
+      changed(); say("OUT", trackOutName(t.out)); return;
     }
     arsSettingStep(t, g.setting, d, shift);
     changed(); say(arsSettingName(g.setting), arsSettingText(t, g.setting));

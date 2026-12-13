@@ -71,6 +71,7 @@
 <a href="#sequencer-settings-a" class="sub">Sequencer settings (A)</a>
 <a href="#generating-a-sequence" class="sub">Generating a sequence</a>
 <a href="#effects">Effects</a>
+<a href="#snapshots">Snapshots</a>
 <a href="#sessions">Sessions</a>
 <a href="#recording-shift-a">Recording (Shift + A)</a>
 <a href="#undo-and-redo">Undo and redo</a>
@@ -86,7 +87,7 @@
 <tr><td>D-pad</td><td>Cross</td><td>Move; change values</td></tr>
 <tr><td>Bottom-right (Start)</td><td>Enter</td><td>Open the selected item; begin or end an edit</td></tr>
 <tr><td>Bottom-left (Menu)</td><td>Play</td><td>Start / stop the internal transport</td></tr>
-<tr><td>Bottom-middle (Select)</td><td>Bank</td><td>The sessions</td></tr>
+<tr><td>Bottom-middle (Select)</td><td>Bank</td><td>Snapshots; with Shift, sessions</td></tr>
 <tr><td>L1</td><td>Shift</td><td>Hold for the alternative function</td></tr>
 <tr><td>R1</td><td>FUNC</td><td>Hold for the second alternative function</td></tr>
 <tr><td>L2</td><td>Back</td><td>The previous page</td></tr>
@@ -118,7 +119,7 @@
 <tr><td>The same effect, new parameters</td><td>Shift + hold X on FX1 / FX2</td></tr>
 <tr><td>Start / stop the internal transport</td><td>Play</td></tr>
 <tr><td>Arm / disarm the recorder</td><td>Shift + A</td></tr>
-<tr><td>Sessions</td><td>Bank</td></tr>
+<tr><td>Snapshots / sessions</td><td>Bank / Shift + Bank</td></tr>
 </table>
 <p>An overlay names the effect a draw chose. The other slot of the strip is never touched. Hold X on the level or the BYPASS row does nothing.</p>
 <p><b>BYPASS</b> passes the strip dry at its level, crossfaded over 10 ms. Its sequencers keep running, so switching the slots on again stays in time.</p>
@@ -172,8 +173,12 @@
 </ul>
 <p>Rhythmic effects follow the FM-1's MIDI clock or the session tempo, and realign on Start. Effects switched off in the TRACKER's INSERT FX list are left out of the draws. Their sources, licences and adaptations: <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/NATIVE-EFFECTS.md">native effects</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/INSERT-PORTS.md">ported inserts</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/EFFECTS-AND-REFERENCES.md">effects and references</a>.</p>
 <p>Twelve heavy effects at once can exceed what the Brick can process in real time. Measured with twelve CRUSHCLONE slots, a 5.8 ms audio block took about 6.9 ms. The output buffer absorbs short spikes but not a sustained overload, so with a dense rack, use fewer of the heaviest effects.</p>
+<h2 id="snapshots">Snapshots</h2>
+<p><b>Bank</b> opens SNAPSHOTS, 64 slots in eight rows of eight. The cross chooses a slot; tap Bank (or Enter) to recall it, hold Bank to store into it. Back returns to the rack.</p>
+<p>A snapshot holds the whole rack: every slot's effect, defaults, locks and sequencer settings, the levels, the bypasses, the tempo and whether the transport is playing. Recalling one starts or stops the internal transport as it was, and the steps keep their place, so a sequence carries on in time. A filled slot shows the rack's twelve slots as small marks, lit where there is an effect and violet where the strip is bypassed. The recalled slot has a blue mark.</p>
+<p>Snapshots belong to the session. With a session loaded, a stored snapshot is written into its file at once. Without one, the notice says SAVE A SESSION TO KEEP IT, because nothing is saved until you save a session.</p>
 <h2 id="sessions">Sessions</h2>
-<p><b>Bank</b> opens the 64 FX RACK sessions, eight to a row. They are separate from the TRACKER's sessions.</p>
+<p><b>Shift + Bank</b> opens the 64 FX RACK sessions, eight to a row. They are separate from the TRACKER's sessions.</p>
 <table>
 <tr><th>To</th><th>Do this</th></tr>
 <tr><td>Select a slot</td><td>Cross</td></tr>
@@ -181,14 +186,15 @@
 <tr><td>Save into it</td><td>Hold Bank</td></tr>
 <tr><td>SESSION TEMPO, LOAD and SAVE</td><td>Enter</td></tr>
 </table>
-<p>A saved slot shows its number bright, and the loaded one has a blue mark. Enter on a slot opens a page with SESSION TEMPO (30–300 BPM, left / right; Shift: ten at a time), LOAD and SAVE (Enter on either). A session holds every slot's effect, defaults, locks and sequencer settings, the levels, the bypasses and the tempo. A loaded session starts stopped.</p>
+<p>A saved slot shows its number bright, and the loaded one has a blue mark. Enter on a slot opens a page with SESSION TEMPO (30–300 BPM, left / right; Shift: ten at a time), LOAD and SAVE (Enter on either). A session holds every slot's effect, defaults, locks and sequencer settings, the levels, the bypasses, the tempo and the 64 snapshots. A loaded session starts stopped.</p>
 <h2 id="recording-shift-a">Recording (Shift + A)</h2>
 <p><b>Shift + A</b> arms the <a href="recorder.html">RECORDER</a> without leaving FX RACK. A red frame surrounds the screen, dim while armed and solid while a take runs. The take follows FX RACK's own transport, or the FM-1's MIDI transport while it sends clock. After Stop the take runs on until the tails have died away. Shift + A again disarms it.</p>
 <p>The take is the rack's output. With + STEMS, each channel gets a stem of its own, after its inserts.</p>
 <h2 id="undo-and-redo">Undo and redo</h2>
 <p>FX RACK remembers its last twenty changes. Hold <b>Shift</b>, then also hold <b>FUNC</b>: F1 and F2 light green. <b>F1</b> undoes the last change and <b>F2</b> redoes it; keep both held to step further.</p>
 <ul>
-<li>A draw, a lock or a value changed, a level or a bypass is a step. A direction held on one value is a single step.</li>
+<li>A draw, a lock or a value changed, a level, a bypass or a recalled snapshot is a step. A direction held on one value is a single step.</li>
+<li>Storing a snapshot is a save, not a step, so undo never takes a stored snapshot away.</li>
 <li>A popup names what came back, with UNDO or REDO large beneath it.</li>
 <li>Play is never a step, and undo leaves the transport as it is.</li>
 <li>Loading a session begins a new history. Saving and loading are not steps.</li>
@@ -197,7 +203,7 @@
 <p>Hold <b>FUNC</b>, then also hold <b>Shift</b> (the other order is undo). A prompt asks CANCEL / OK, then SAVE BEFORE EXIT? NO / YES. YES saves into the loaded session slot (or the one selected); either answer returns to the home screen, and the port goes back to device mode so a computer can be connected. Home (R2) only returns to the rack.</p></div>
     </main>
     <footer>
-      <p>Amalthea build 185. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
+      <p>Amalthea build 202. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
         <a href="https://github.com/nzimas/amalthea/blob/main/LICENSE">GNU GPL v3</a>. Not affiliated with TRIMUI.</p>
       <form class="donate donate-foot" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_top">
         <input type="hidden" name="cmd" value="_xclick">

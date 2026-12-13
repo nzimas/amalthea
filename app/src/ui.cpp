@@ -234,7 +234,7 @@ static void drawScreen(Canvas &c, const Editor &e, const AudioStats &audio, bool
   else snprintf(b, sizeof b, "%s  %03d BPM", e.playing ? "PLAY" : "STOP",
            e.project.bpm);
   txt(410, 18, b, 28);
-  drawBattery(c, X(300), X(22), X(20), e.battery, e.charging, DIM);
+  drawBattery(c, X(e.homeSettings?640:300), X(22), X(20), e.battery, e.charging, DIM);   // (SETTINGS is wider than TRACKER and has no tempo line: further right)
   const std::string trackBadge=globalPage?(e.page==Page::Dashboard?"MENU":e.page==Page::GlobalInserts?"FX":e.page==Page::Bluetooth?"BT":e.page==Page::Wifi||e.page==Page::WifiPassword?"NET":"SYS"):bankPage?(e.page==Page::Sessions||e.page==Page::Session?"S":"P")+((e.page==Page::Sessions||e.page==Page::Session?e.activeSession:e.activePattern)<0?"--":std::to_string((e.page==Page::Sessions||e.page==Page::Session?e.activeSession:e.activePattern)+1)):e.page==Page::Mixer?std::to_string(e.mixerPage+1)+"/2":"T"+std::to_string(e.track+1);
   if(e.hostSeat()<0||globalPage||bankPage){rect(788,6,204,104,accent);rect(780,14,220,88,accent);
   txt(780+(220-int(trackBadge.size())*54)/2,8,trackBadge,72,BG);}
@@ -402,6 +402,7 @@ static void drawScreen(Canvas &c, const Editor &e, const AudioStats &audio, bool
           if(d.streaming)txt(790,y+14,"PLAYING",36,selected?BG:MINT);
           else if(d.connected||d.host)txt(820,y+14,"LINKED",36,selected?BG:MINT);
           else if(d.connecting)txt(880,y+14,"...",36,ink);
+          else if(d.known)txt(820,y+14,"PAIRED",36,selected?BG:DIM);
         }
       }
       if(e.bluetooth.enabled&&v.power==BluetoothView::On&&!devices)txt(48,196+BluetoothToggles*76+20,"SEARCHING",32,DIM);
@@ -420,7 +421,7 @@ static void drawScreen(Canvas &c, const Editor &e, const AudioStats &audio, bool
       }
     } else if(e.page==Page::Sessions||e.page==Page::Patterns) {
       bool sessions=e.page==Page::Sessions;int selectedSlot=sessions?e.sessionSlot:e.patternSlot;
-      int active=sessions?e.activeSession:e.activePattern,count=sessions?64:32;
+      int active=sessions?e.activeSession:e.activePattern,count=sessions?64:TrackerPatterns;
       txt(32,130,sessions?"SESSIONS":"PATTERNS",44,0x94b6ff);
       auto saved=[&](int slot){return sessions?e.sessionState[slot]:uint8_t(bool(e.patterns[slot].state));};
       std::string live=active<0?"NEW":std::to_string(active+1);
@@ -433,7 +434,7 @@ static void drawScreen(Canvas &c, const Editor &e, const AudioStats &audio, bool
       }
       fit(420,142,sessions?440:564,"LOADED "+live+next+" / "+std::to_string(selectedSlot+1)+(saved(selectedSlot)==1?" SAVED":saved(selectedSlot)==2?" DAMAGED":" EMPTY"),24,DIM);
       for(int slot=0;slot<count;slot++){
-        int x=24+slot%8*122,y=198+slot/8*(sessions?68:134),height=sessions?60:122;
+        int x=24+slot%8*122,y=198+slot/8*68,height=60;
         bool selected=slot==selectedSlot&&!(sessions&&e.sessionNew),loaded=slot==active;
         // Slots holding data stand apart from empty ones: a lighter body, a bright top band and a
         // white number; empty slots stay dark with a dimmed number. The loaded slot keeps its vivid
@@ -446,12 +447,12 @@ static void drawScreen(Canvas &c, const Editor &e, const AudioStats &audio, bool
         if(!loaded&&state==2)rect(x,y,114,6,0xffb35c);
         if(!loaded&&!state)rect(x,y,114,1,0x1e2430);
         snprintf(b,sizeof b,"%02d%s",slot+1,state==1?"+":state==2?"!":"");
-        txt(x+12,y+(sessions?5:22),b,sessions?32:36,loaded||state?0xffffff:0x4a5468);
+        txt(x+12,y+5,b,32,loaded||state?0xffffff:0x4a5468);
         if(loaded)rect(x+12,y+height-10,90,4,0xc4d6ff);
-        // The pattern waiting for its bar: an amber frame and NEXT.
+        // The pattern waiting for its bar: an amber frame and number (NEXT and the number are at the top).
         if(!sessions&&slot==e.queuedPattern){
           rect(x,y,114,4,0xffb35c);rect(x,y+height-4,114,4,0xffb35c);rect(x,y,4,height,0xffb35c);rect(x+110,y,4,height,0xffb35c);
-          txt(x+12,y+height-38,"NEXT",24,0xffb35c);
+          txt(x+12,y+5,b,32,0xffb35c);
         }
       }
     } else if(e.page==Page::Mixer){
@@ -512,25 +513,32 @@ static void drawScreen(Canvas &c, const Editor &e, const AudioStats &audio, bool
     } else if(e.page==Page::Track) {
       const auto &t=e.project.tracks[e.track];
       txt(32,130,"TRACK SETTINGS",42,0xffff00);
-      const char *names[]={"LENGTH","CLOCK","DIRECTION","INSTRUMENT","VOLUME","PAN","ABRASION SEND","CORROSION SEND","MODULATION SEND","DELAY SEND","REVERB SEND"};
+      const char *names[]={"LENGTH","CLOCK","DIRECTION","INSTRUMENT","VOLUME","PAN","ABRASION SEND","CORROSION SEND","MODULATION SEND","DELAY SEND","REVERB SEND","OUT"};
       std::string values[]={std::to_string(t.length)+" STEPS",clockName(t.clock),amalthea_direction_name(t.direction),
         std::to_string(t.instrument+1)+" "+instrumentName(trackPatch(e.project,e.track,t.instrument).engine),
         std::to_string(t.level)+"%",units::pan((int(t.pan)+100)/2),
         std::to_string(t.macroSend[0])+"%",std::to_string(t.macroSend[1])+"%",std::to_string(t.macroSend[2])+"%",
-        std::to_string(t.delaySend)+"%",std::to_string(t.reverbSend)+"%"};
+        std::to_string(t.delaySend)+"%",std::to_string(t.reverbSend)+"%",trackOutName(t.out)};
       int first=std::clamp(e.trackField-7,0,TrackFields-8);
       for(int i=first;i<std::min(first+8,TrackFields);i++) {
         int y=198+(i-first)*68;bool selected=i==e.trackField;
         if(selected)rect(24,y,976,62,accent);auto ink=selected?BG:FG;
         const int k=TrackFieldOrder[i];
         txt(48,y+6,names[k],34,ink);
+        if(k==11){drawTrackOut(c,t.out,e.speakerMap.present,420,y+6,50);continue;}   // OUT: its channels in their colours
         int x=std::max(420,970-int(values[k].size())*38*24/32);
         fit(x,y+4,970-x,values[k],38,ink);
       }
       rect(996,198,4,538,LINE);rect(996,198+first*538/TrackFields,4,538*8/TrackFields,accent);
+    } else if (e.page == Page::Session&&e.sessionSpeakers) {   // SPEAKERS (F1 / F2 from SESSION): every appliance's
+      txt(32,132,"SESSION "+std::to_string(e.sessionSlot+1),36,DIM);
+      rect(560,118,440,58,0x94b6ff);txt(600,128,"SPEAKERS",38,BG);
+      float meters[SpeakerOutputs];for(int k=0;k<SpeakerOutputs;k++)meters[k]=speakerMeters()[size_t(k)].load(std::memory_order_relaxed);
+      drawSpeakersTab(c,e.speakerMap,e.trackerSpeakersField,0x94b6ff,meters,190);
     } else if (e.page == Page::Session||e.page==Page::PatternSettings) {
       bool session=e.page==Page::Session;
       txt(32,132,(session?"SESSION ":"PATTERN ")+std::to_string((session?e.sessionSlot:e.patternSlot)+1),44,0x94b6ff);
+      if(session){rect(560,118,440,58,LINE);txt(600,128,"SPEAKERS",38,DIM);}   // (F1 / F2: the SPEAKERS tab)
       auto o=(e.patternSlot==e.activePattern||(e.activePattern<0&&e.patternSlot==0))?e.patternOverrides:e.patterns[e.patternSlot].overrides;
       const auto&d=e.sessionDefaults;
       std::string values[]={session?std::to_string(d.bpm)+" BPM":o.bpm?std::to_string(o.bpm)+" BPM":"SESSION / "+std::to_string(d.bpm),

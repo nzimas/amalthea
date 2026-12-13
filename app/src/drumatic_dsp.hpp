@@ -20,12 +20,14 @@ public:
   // audio has let go of them.
   void submit(const DrumaticState &, const std::array<std::shared_ptr<HolosRack>, DrumaticRows> &racks);
   void report(DrumaticState &);
-  // Audio thread: the whole mix, limited.
-  void render(float *out, int frames);
+  // Audio thread: the whole mix, limited. chans (SPEAKERS, else null): when a row plays off 1-2, every channel as the
+  // rows' OUTs place them (speakers.hpp), and true.
+  bool render(float *out, int frames, float *chans = nullptr);
   void setLifeblood(FxAudio *);
   void setRecorder(StudioRecorder *);
   void tracks(float (*lanes)[512], int frames) override;
   void sends(float *delay, float *reverb, int frames) override;
+  void sendLevels(float *delay, float *reverb) override;
   void hold(uint32_t mask) override;
   void trim(const float *gain) override;
   int inputs() const override { return DrumaticRows; }

@@ -105,6 +105,11 @@ public:
   // keyL/keyR: the sidechain source track's part of l/r (exempt from ducking, and the detector's input when SIDECHAIN is on)
   void process(float &,float &,float delayL=0,float delayR=0,float reverbL=0,float reverbR=0,float keyL=0,float keyR=0);
   bool sidechain()const{return settings.sidechain[0];}
+  // SPEAKERS (build 189): what the last process() did, for a mix spread over channels: the compressor's gain, the
+  // DELAY and REVERB returns as added, the output stage's gain; and the share of the mix the DELAY takes in (WET).
+  struct Parts{float gain=1,dl=0,dr=0,rl=0,rr=0,out=1;};
+  const Parts &parts()const{return lastParts;}
+  float delayWet()const{return settings.amount[8]/100.f;}
   int sidechainSource()const{return settings.sidechain[1];}
   void clear(int bpm=120);
 private:
@@ -114,6 +119,6 @@ private:
   float outputCeiling=.95f;
   float envelope=0,limiterGain=1,attack=.01f,release=.001f,ratio=1,threshold=.7f,limiterRelease=.001f;
   uint32_t randomState=0x12345678;
-
+  Parts lastParts;
 };
 } // namespace amalthea

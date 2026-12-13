@@ -32,7 +32,7 @@
 //                X held: GlitchScaper's MAKE for the panel (GUIDED by MAKE's options); SHIFT + X held: a whole patch made
 //                RANDOM; FUNC + X held: MINIMAL. RECIPE: a factory preset's channel (ENTER: it again, as it was).
 //   Y            LIFEBLOOD with the six tracks as its inputs; BACK (L2) or F1 (lit amber) returns to the track.
-//   FUNC + bottom-middle  the MIXER: LEVEL, MUTE and SOLO per track, as the TRACKER's.
+//   FUNC + bottom-middle  the MIXER: a fader per track. LEFT / RIGHT the track, UP / DOWN its LEVEL.
 //   Bottom-middle  SNAPSHOTS (tap loads, hold stores); SHIFT + bottom-middle SESSIONS (tap loads,
 //                hold saves, ENTER: SESSION SETTINGS: KEY (ROOT, SCALE, TEMPO), DELAY, REVERB).
 #include "core.hpp"
@@ -90,7 +90,7 @@ void Editor::granolaAction(Action a) {
     else {
       granolaPerfEnd(g, granolaLifeblood.get());
       if (granolaLifeblood) { granolaLifeblood->network.generation = ++lbGeneration; if (!granolaLifeblood->network.live(lbVertex)) lbVertex = LifebloodOut; }
-      g.lfoEdit = false; g.mixerEdit = false;
+      g.lfoEdit = false;
       plain("PERFORMANCE OFF", 1000);
     }
     revision++;
@@ -106,14 +106,11 @@ void Editor::granolaAction(Action a) {
   // ---- leaving LIFEBLOOD (and the other pages) for the track
   if (a == Action::Back || a == Action::Home) {
     if (page == Page::GranolaTrack && t.weasel && g.wslPatch) { g.wslPatch = false; revision++; return; }   // (WEASEL's PATCH closes first)
-    // (The Brick has no CANCEL: BACK does its work.) The picker's samples go up to the folders first, the
-    // MIXER's edit ends first.
+    // (The Brick has no CANCEL: BACK does its work.) The picker's samples go up to the folders first.
     if (a == Action::Back && page == Page::GranolaPicker && !g.pickFolder && !g.shelves.empty()) {
       if (!g.auditionPath.empty()) { g.auditionPath.clear(); ++g.audition; }
       g.pickFolder = true; revision++; return;
     }
-    if (a == Action::Back && page == Page::GranolaMixer && g.mixerEdit) { g.mixerEdit = false; revision++; return; }
-    if (page == Page::GranolaMixer) g.mixerEdit = false;
     // LIFEBLOOD's inner pages return to its field first, the field to the track.
     if (inLifeblood()) { page = page == Page::LifebloodField ? Page::GranolaTrack : Page::LifebloodField; return; }
     toTrack(); return;
@@ -125,9 +122,9 @@ void Editor::granolaAction(Action a) {
     changed();
     return;
   }
-  if (a == Action::Mixer) {   // FUNC + bottom-middle: the MIXER (the TRACKER's); again, the track
+  if (a == Action::Mixer) {   // FUNC + bottom-middle: the MIXER; again, the track
     const bool open = page == Page::GranolaMixer;
-    toTrack(); g.mixerEdit = false;
+    toTrack();
     if (!open) page = Page::GranolaMixer;
     revision++;
     return;
@@ -153,7 +150,6 @@ void Editor::granolaAction(Action a) {
   if ((a == Action::PrevTrack || a == Action::NextTrack) && page != Page::GranolaSessionSettings && page != Page::GranolaLfo) {
     if (page == Page::GranolaPicker || page == Page::GranolaSnapshots || page == Page::GranolaSessions) return;
     g.selected = (g.selected + (a == Action::NextTrack ? 1 : GranolaTracks - 1)) % GranolaTracks;
-    g.mixerEdit = false;
     say("TRACK " + std::to_string(g.selected + 1), g.track[size_t(g.selected)].name.empty() ? "EMPTY" : g.track[size_t(g.selected)].name);
     revision++;
     return;
@@ -203,25 +199,17 @@ void Editor::granolaAction(Action a) {
     if (!snapshots && a == Action::SaveSession) g.sessionRequest = 2;
     return;
   }
-  // ---- the MIXER: a strip per track (LEVEL, MUTE, SOLO), worked as the TRACKER's. LEFT / RIGHT choose
-  // the track (it is the selected one), UP / DOWN the row; ENTER edits it: UP / DOWN move LEVEL (SHIFT:
-  // ten times further), any direction turns MUTE or SOLO; CANCEL ends the edit, then leaves.
+  // ---- the MIXER: a fader per track. LEFT / RIGHT choose the track (it is the selected one), UP / DOWN move its LEVEL
+  // (SHIFT: ten times further). No MUTE, no SOLO, no edit (the owner's call); TRACK SETTINGS' MIX has the same LEVEL.
   if (page == Page::GranolaMixer) {
-    if (a == Action::TrackSettings || a == Action::ColumnSettings || a == Action::LockFxLfos) { page = Page::GranolaTrack; g.mixerEdit = false; }   // B, A: their pages
+    if (a == Action::TrackSettings || a == Action::ColumnSettings || a == Action::LockFxLfos) page = Page::GranolaTrack;   // B, A: their pages
     else {
-      const bool arrow = a == Action::Up || a == Action::Down || a == Action::Left || a == Action::Right;
-      if (a == Action::Cancel) { if (g.mixerEdit) g.mixerEdit = false; else toTrack(); }
-      else if (a == Action::Enter) g.mixerEdit = !g.mixerEdit;
-      else if (g.mixerEdit && arrow) {
-        if (g.mixerField == 0) {
-          if (a == Action::Up || a == Action::Down) {
-            auto &v = t.value[GLevel];
-            v = std::clamp(std::round((v + (a == Action::Up ? 1 : -1) * (shift ? .1f : .01f)) * 100) / 100, 0.f, 1.f);
-            changed();
-          }
-        } else { bool &b = g.mixerField == 1 ? t.mute : t.solo; b = !b; changed(); }
+      if (a == Action::Cancel) toTrack();
+      else if (a == Action::Up || a == Action::Down) {
+        auto &v = t.value[GLevel];
+        v = std::clamp(std::round((v + (a == Action::Up ? 1 : -1) * (shift ? .1f : .01f)) * 100) / 100, 0.f, 1.f);
+        changed();
       } else if (a == Action::Left || a == Action::Right) g.selected = (g.selected + (a == Action::Right ? 1 : GranolaTracks - 1)) % GranolaTracks;
-      else if (a == Action::Up || a == Action::Down) g.mixerField = (g.mixerField + (a == Action::Down ? 1 : 2)) % 3;
       revision++;
       return;
     }
@@ -230,6 +218,7 @@ void Editor::granolaAction(Action a) {
   if (page == Page::GranolaSessionSettings) {
     if (a == Action::Cancel || a == Action::Enter || a == Action::TrackSettings) { toTrack(); return; }
     if (a == Action::PrevTrack || a == Action::NextTrack) { const int tabs = granolaSettingsTabCount(g); g.settingsTab = (g.settingsTab + (a == Action::NextTrack ? 1 : tabs - 1)) % tabs; g.settingsField = 0; return; }
+    if (g.settingsTab == GtSpeakers) { bool moved = false; if (speakersAction(g.speakers, g.settingsField, a, moved) && moved) changed(); return; }
     const int fields = granolaSettingsFields(g.settingsTab);
     if (a == Action::Up) { g.settingsField = (g.settingsField + fields - 1) % fields; return; }
     if (a == Action::Down) { g.settingsField = (g.settingsField + 1) % fields; return; }
@@ -333,6 +322,7 @@ void Editor::granolaAction(Action a) {
       if (!g.lfoEdit) { g.lfoColumn = (g.lfoColumn + d + GranolaLfos) % GranolaLfos; revision++; return; }
       auto &cell = t.mod[size_t(g.lfoRow)][size_t(g.lfoColumn)];
       cell = int8_t(std::clamp(int(cell) + d * (shift ? 25 : 5), -100, 100));
+      granolaStickYield(t);   // (a route set by hand takes the destination from the right stick)
       changed(); return;
     }
     auto &l = t.lfo[size_t(g.lfoRow / 3)];
@@ -341,13 +331,14 @@ void Editor::granolaAction(Action a) {
     case 1: l.rate = std::clamp(l.rate * std::pow(shift ? 1.8f : 1.06f, float(d)), GranolaRateMin, GranolaRateMax); break;
     case 2: l.phase = std::round((l.phase + d * (shift ? .25f : .05f)) * 20) / 20; l.phase -= std::floor(l.phase); break;
     }
+    granolaStickYield(t);
     changed(); return;
   }
   // ---- FUNC (the rear button) + X held, on any track: a variation of what it plays, inside its recipe
   if (a == Action::RandomizeColumn && shift2 && !shift && (page == Page::GranolaTrack || page == Page::GranolaSettings)) {
     granolaVary(t, fresh(0x7feb352du), granolaAtomTempo(g));
     changed();
-    say(t.atom || t.holos || t.weasel || t.lilliput || t.synth ? t.name : t.mangling() ? "MANGLE" : "CLOUD", "VARIATION");
+    say(t.circuits || t.testy || t.chown || t.atom || t.holos || t.weasel || t.lilliput || t.synth ? t.name : t.mangling() ? "MANGLE" : "CLOUD", "VARIATION");
     return;
   }
   // ---- SHIFT + X held, anywhere on a SYNTH track: a new sound (any recipe) and a new line
@@ -370,6 +361,27 @@ void Editor::granolaAction(Action a) {
     granolaWslDraw(t, fresh(0x3c6ef372u), -1);
     changed();
     say("WEASEL", t.name);
+    return;
+  }
+  // ---- SHIFT + X held on a CIRCUITS track: a whole new touch, from any recipe that suits its inputs
+  if (a == Action::RandomizeColumn && shift && t.circuits && (page == Page::GranolaTrack || page == Page::GranolaSettings)) {
+    granolaCircuitsDraw(t, -1, fresh(0x3ad8025fu));
+    changed();
+    say("CIRCUITS", t.name);
+    return;
+  }
+  // ---- SHIFT + X held on a TESTY track: a whole new patch, from any recipe that suits its inputs (a little moved)
+  if (a == Action::RandomizeColumn && shift && t.testy && (page == Page::GranolaTrack || page == Page::GranolaSettings)) {
+    granolaTestyDraw(t, -1, fresh(0x1b873593u), g.root, g.scale);
+    changed();
+    say("TESTY", t.name);
+    return;
+  }
+  // ---- SHIFT + X held on a CHOWN track: a whole new patch, from any recipe (a little moved)
+  if (a == Action::RandomizeColumn && shift && t.chown && (page == Page::GranolaTrack || page == Page::GranolaSettings)) {
+    granolaChownDraw(t, -1, fresh(0x5f356495u));
+    changed();
+    say("CHOWN", t.name);
     return;
   }
   // ---- SHIFT + X held on an ATOMSMASH track: a whole new patch, from any recipe (a little moved)
@@ -421,6 +433,13 @@ void Editor::granolaAction(Action a) {
       say("MODE", t.mangler ? "MANGLER" : "GRAINS");
       return;
     }
+    if (g.setting == GsOut) {   // OUT: the channels the track plays on (those the outputs play)
+      if (a != Action::Left && a != Action::Right) return;
+      t.out = uint8_t(trackOutStep(t.out, a == Action::Right ? 1 : -1, speakerMap.present));
+      changed();
+      say("OUT", trackOutName(t.out));
+      return;
+    }
     if (g.setting == GsEngine) {   // the SYNTH's ENGINE: HYBRID or RINGS (a recipe of it drawn from the same seed)
       if (a != Action::Left && a != Action::Right && a != Action::Enter) return;
       granolaSetSynthEngine(t.syn, (t.syn.engine + (a == Action::Left ? GranolaSynthEngines - 1 : 1)) % GranolaSynthEngines);
@@ -428,15 +447,33 @@ void Editor::granolaAction(Action a) {
       say(granolaSynthEngineName(t.syn.engine), granolaSynthRecipeName(t.syn));
       return;
     }
-    if (g.setting == GsSource) {   // SAMPLE, SYNTH, LILLIPUT, WEASEL, HOLOS or ATOMSMASH (one never drawn is drawn now)
+    if (g.setting == GsSource) {   // SAMPLE, SYNTH, LILLIPUT, WEASEL, HOLOS, ATOMSMASH, CHOWN, TESTY or CIRCUITS (one never drawn is drawn now)
       if (a != Action::Left && a != Action::Right && a != Action::Enter) return;
-      const int to = ((t.atom ? 5 : t.holos ? 4 : t.weasel ? 3 : t.lilliput ? 2 : t.synth ? 1 : 0) + (a == Action::Left ? 5 : 1)) % 6;
+      const int to = ((t.circuits ? 8 : t.testy ? 7 : t.chown ? 6 : t.atom ? 5 : t.holos ? 4 : t.weasel ? 3 : t.lilliput ? 2 : t.synth ? 1 : 0) + (a == Action::Left ? 8 : 1)) % 9;
       t.synth = to == 1;
       t.lilliput = to == 2;
       t.weasel = to == 3;
       t.holos = to == 4;
       t.atom = to == 5;
-      if (t.atom) {
+      t.chown = to == 6;
+      t.testy = to == 7;
+      t.circuits = to == 8;
+      if (t.circuits) {
+        if (!t.crcSeed) granolaCircuitsDraw(t, -1, fresh(0x3ad8025fu));
+        else t.name = granolaCircuitsName(t);
+        t.steps.clear(); t.stepTicks = 0;
+        changed();
+      } else if (t.testy) {
+        if (!t.tstSeed) granolaTestyDraw(t, -1, fresh(0x1b873593u), g.root, g.scale);
+        else t.name = granolaTestyName(t);
+        t.steps.clear(); t.stepTicks = 0;
+        changed();
+      } else if (t.chown) {
+        if (!t.chwSeed) granolaChownDraw(t, -1, fresh(0x5f356495u));
+        else t.name = granolaChownName(t);
+        t.steps.clear(); t.stepTicks = 0;
+        changed();
+      } else if (t.atom) {
         if (!t.atmSeed) granolaAtomDraw(t, -1, fresh(0x1656667bu));
         else t.name = granolaAtomName(t);
         t.steps.clear(); t.stepTicks = 0;
@@ -465,7 +502,63 @@ void Editor::granolaAction(Action a) {
         t.steps.clear(); t.stepTicks = 0;
         changed();
       }
-      say("SOURCE", t.atom ? "ATOMSMASH" : t.holos ? "HOLOS" : t.weasel ? "WEASEL" : t.lilliput ? "LILLIPUT" : t.synth ? "SYNTH" : "SAMPLE");
+      say("SOURCE", t.circuits ? "CIRCUITS" : t.testy ? "TESTY" : t.chown ? "CHOWN" : t.atom ? "ATOMSMASH" : t.holos ? "HOLOS" : t.weasel ? "WEASEL" : t.lilliput ? "LILLIPUT" : t.synth ? "SYNTH" : "SAMPLE");
+      return;
+    }
+    if ((g.setting == GsInputA || g.setting == GsInputB) && t.circuits) {   // CIRCUITS's inputs: likewise (INPUT B OFF: AS A)
+      const bool b = g.setting == GsInputB;
+      uint8_t &in = b ? t.crcB : t.crcA;
+      if (a == Action::Enter && in == TinSample) { g.setting = GsTape; granolaAction(a); g.setting = b ? GsInputB : GsInputA; return; }
+      if (a != Action::Left && a != Action::Right && a != Action::Enter) return;
+      const bool was = granolaCircuitsFed(t);
+      in = uint8_t(granolaTestyInputStep(*this, g.selected, in, a == Action::Left ? -1 : 1));
+      // A touch that does not let what is fed be heard, now fed (or one that needs it, now without): another that suits.
+      const bool now = granolaCircuitsFed(t);
+      if (now != was && t.crc.recipe >= 0 && !(now ? circuitsLets(t.crc.recipe) : circuitsAlone(t.crc.recipe))) granolaCircuitsDraw(t, -1, fresh(0x3ad8025fu));
+      changed();
+      say(b ? "INPUT B" : "INPUT A", granolaCircuitsInputName(*this, in, b)); noticeMs = 1600;
+      return;
+    }
+    if (g.setting == GsInputA || g.setting == GsInputB) {   // TESTY's inputs: LEFT / RIGHT another; ENTER on SAMPLE the picker
+      const bool b = g.setting == GsInputB;
+      uint8_t &in = b ? t.tstB : t.tstA;
+      if (a == Action::Enter && in == TinSample) { g.setting = GsTape; granolaAction(a); g.setting = b ? GsInputB : GsInputA; return; }
+      if (a != Action::Left && a != Action::Right && a != Action::Enter) return;
+      const int was = granolaTestyInputs(t);
+      in = uint8_t(granolaTestyInputStep(*this, g.selected, in, a == Action::Left ? -1 : 1));
+      // A patch that only plays by itself, now fed, would not let the input through (and one that needs an input, unfed,
+      // is silent): another that suits it. One that suits stays.
+      const int now = granolaTestyInputs(t);
+      if (bool(now) != bool(was) && (now ? t.tst.choice(TvArgument) == TaB : t.tst.recipe >= 0 && !testyAlone(t.tst.recipe))) granolaTestyDraw(t, -1, fresh(0x1b873593u), g.root, g.scale);
+      changed();
+      say(b ? "INPUT B" : "INPUT A", granolaTestyInputName(*this, in, b)); noticeMs = 1600;
+      return;
+    }
+    if (g.setting == GsSample && t.circuits) {   // RECIPE: LEFT / RIGHT a touch of the next / previous family that suits, ENTER another of this one
+      const int f = circuitsFamilyOf(t.crc);
+      if (a == Action::Left || a == Action::Right) granolaCircuitsDraw(t, circuitsFamilyNext(f < 0 ? (a == Action::Right ? -1 : 0) : f, a == Action::Right ? 1 : -1, granolaCircuitsFed(t)), fresh(0x7a3c9e1bu));
+      else if (a == Action::Enter) granolaCircuitsDraw(t, f, fresh(0x7a3c9e1bu));
+      else return;
+      changed();
+      say("RECIPE", t.name);
+      return;
+    }
+    if (g.setting == GsSample && t.testy) {   // RECIPE: LEFT / RIGHT a patch of the next / previous family that suits, ENTER another of this one
+      const int f = testyFamilyOf(t.tst), n = granolaTestyInputs(t);
+      if (a == Action::Left || a == Action::Right) granolaTestyDraw(t, testyFamilyNext(f < 0 ? (a == Action::Right ? -1 : 0) : f, a == Action::Right ? 1 : -1, n), fresh(0x7a3c9e1bu), g.root, g.scale);
+      else if (a == Action::Enter) granolaTestyDraw(t, f, fresh(0x7a3c9e1bu), g.root, g.scale);
+      else return;
+      changed();
+      say("RECIPE", t.name);
+      return;
+    }
+    if (g.setting == GsSample && t.chown) {   // RECIPE: LEFT / RIGHT a patch of the next / previous family, ENTER another of this one
+      const int f = chownFamilyOf(t.chw), n = chownFamilies();
+      if (a == Action::Left || a == Action::Right) granolaChownDraw(t, f < 0 ? (a == Action::Right ? 0 : n - 1) : (f + (a == Action::Right ? 1 : n - 1)) % n, fresh(0x7a3c9e1bu));
+      else if (a == Action::Enter) granolaChownDraw(t, f, fresh(0x7a3c9e1bu));
+      else return;
+      changed();
+      say("RECIPE", t.name);
       return;
     }
     if (g.setting == GsSample && t.atom) {   // RECIPE: LEFT / RIGHT a patch of the next / previous family, ENTER another of this one
@@ -531,6 +624,10 @@ void Editor::granolaAction(Action a) {
     switch (g.setting) {
     case GsTune: t.tune = std::clamp(t.tune + d * (shift ? 12 : 1), -24, 24); say("TUNE", (t.tune > 0 ? "+" : "") + std::to_string(t.tune)); break;
     case GsFine: t.fine = std::clamp(t.fine + d * big, -50, 50); say("FINE", (t.fine > 0 ? "+" : "") + std::to_string(t.fine) + " CENTS"); break;
+    case GsLevel: {   // the MIXER's fader
+      auto &v = t.value[GLevel];v = std::clamp(std::round((v + d * .01f * big) * 100) / 100, 0.f, 1.f);
+      say("LEVEL", granolaParamValue(GLevel, v)); break;
+    }
     case GsPan: t.pan = std::clamp(std::round((t.pan + d * .02f * big) * 50) / 50, -1.f, 1.f);
       say("PAN", std::fabs(t.pan) < .01f ? "CENTRE" : (t.pan < 0 ? "LEFT " : "RIGHT ") + percent(std::fabs(t.pan))); break;
     case GsWidth: t.width = std::clamp(t.width + d * .01f * big, 0.f, 1.f); say("WIDTH", percent(t.width)); break;
@@ -606,6 +703,115 @@ void Editor::granolaAction(Action a) {
       changed();
       say(holosParamName(mod, p), granolaHolosValue(t.hol, unit, p));
       g.shown = GranolaHolosShown; g.shownSerial = noticeSerial;
+    }
+    return;
+  }
+  // ---- the TRACK page of a CIRCUITS track: the panels (SHIFT + LEFT / RIGHT), the panel's cells; X held draws the panel anew
+  if (t.circuits) {
+    auto &panel = g.crcPanel[size_t(g.selected)];
+    if (panel >= GranolaCircuitsPanels) panel = 0;
+    int list[10];const int count = granolaCircuitsCells(panel, list);
+    auto &cell = g.crcCell[size_t(g.selected)][panel];
+    if (cell >= count) cell = 0;
+    const int c = list[cell];
+    const int d = a == Action::Right ? 1 : a == Action::Left ? -1 : 0;
+    if (a == Action::RandomizeColumn) {
+      granolaCircuitsPart(t, panel, fresh(0x41c64e6du));
+      changed();
+      say(granolaCircuitsPanelName(panel), "ANEW"); noticeMs = 1600;
+      return;
+    }
+    if (shift && d) { panel = uint8_t(std::clamp(int(panel) + d, 0, GranolaCircuitsPanels - 1)); plain(granolaCircuitsPanelName(panel), 600); revision++; return; }
+    if (shift && (a == Action::Up || a == Action::Down)) {   // OCTAVE, as on every track
+      const int to = std::clamp(t.octave + (a == Action::Up ? 1 : -1), -GranolaOctaves, GranolaOctaves);
+      g.octaveMove = to == t.octave ? 0 : to - t.octave;
+      if (to != t.octave) { t.octave = to; changed(); }
+      say("OCTAVE", t.octave ? (t.octave > 0 ? "+" : "") + std::to_string(t.octave) : "0");
+      g.shown = GranolaOctaveCell; g.shownSerial = noticeSerial;
+      return;
+    }
+    if (a == Action::Up || a == Action::Down) { cell = uint8_t((cell + (a == Action::Down ? 1 : count - 1)) % count); revision++; return; }
+    if (d || (a == Action::Enter && circuitsSteps(c))) {   // (a choice: ENTER steps it too)
+      circuitsStep(t.crc, c, d ? d : 1, shift);
+      changed();
+      say(circuitsValueName(c), circuitsValueText(t.crc, c)); if (circuitsSteps(c)) noticeMs = 1600;
+      g.shown = GranolaCircuitsShown; g.shownSerial = noticeSerial;
+    }
+    return;
+  }
+  // ---- the TRACK page of a TESTY track: the panels (SHIFT + LEFT / RIGHT), the panel's cells; X held draws the panel anew
+  if (t.testy) {
+    auto &panel = g.tstPanel[size_t(g.selected)];
+    if (panel >= GranolaTestyPanels) panel = 0;
+    int list[10];const int count = granolaTestyCells(t.tst, panel, list);
+    auto &cell = g.tstCell[size_t(g.selected)][panel];
+    if (cell >= count) cell = 0;
+    const int c = list[cell];
+    const int d = a == Action::Right ? 1 : a == Action::Left ? -1 : 0;
+    if (a == Action::RandomizeColumn) {
+      granolaTestyPart(t, panel, fresh(0x41c64e6du), g.root, g.scale);
+      changed();
+      say(granolaTestyPanelName(panel), "ANEW"); noticeMs = 1600;
+      return;
+    }
+    if (shift && d) { panel = uint8_t(std::clamp(int(panel) + d, 0, GranolaTestyPanels - 1)); plain(granolaTestyPanelName(panel), 600); revision++; return; }
+    if (shift && (a == Action::Up || a == Action::Down)) {   // OCTAVE, as on every track
+      const int to = std::clamp(t.octave + (a == Action::Up ? 1 : -1), -GranolaOctaves, GranolaOctaves);
+      g.octaveMove = to == t.octave ? 0 : to - t.octave;
+      if (to != t.octave) { t.octave = to; changed(); }
+      say("OCTAVE", t.octave ? (t.octave > 0 ? "+" : "") + std::to_string(t.octave) : "0");
+      g.shown = GranolaOctaveCell; g.shownSerial = noticeSerial;
+      return;
+    }
+    if (a == Action::Up || a == Action::Down) { cell = uint8_t((cell + (a == Action::Down ? 1 : count - 1)) % count); revision++; return; }
+    if (d || (a == Action::Enter && testySteps(c))) {   // (a choice: ENTER steps it too)
+      testyStep(t.tst, c, d ? d : 1, shift);
+      changed();
+      say(testyValueName(c), testyValueText(t.tst, c)); if (testySteps(c)) noticeMs = 1600;
+      g.shown = GranolaTestyShown; g.shownSerial = noticeSerial;
+    }
+    return;
+  }
+  // ---- the TRACK page of a CHOWN track: the panels (SHIFT + LEFT / RIGHT), the panel's cells; X held places the cursors
+  if (t.chown) {
+    auto &panel = g.chwPanel[size_t(g.selected)];
+    if (panel >= GranolaChownPanels) panel = 0;
+    int list[10];const int count = granolaChownCells(t.chw, panel, list);
+    auto &cell = g.chwCell[size_t(g.selected)][panel];
+    if (cell >= count) cell = 0;
+    const int c = list[cell];
+    const int d = a == Action::Right ? 1 : a == Action::Left ? -1 : 0;
+    if (a == Action::RandomizeColumn) {   // X held: the cursors placed anew (the Brick's own way to play the pads)
+      granolaChownPlace(t, fresh(0x41c64e6du));
+      changed();
+      say("CURSORS", "PLACED"); noticeMs = 1600;
+      return;
+    }
+    if (shift && d) { panel = uint8_t(std::clamp(int(panel) + d, 0, GranolaChownPanels - 1)); plain(granolaChownPanelName(panel), 600); revision++; return; }
+    if (shift && (a == Action::Up || a == Action::Down)) {   // OCTAVE, as on every track
+      const int to = std::clamp(t.octave + (a == Action::Up ? 1 : -1), -GranolaOctaves, GranolaOctaves);
+      g.octaveMove = to == t.octave ? 0 : to - t.octave;
+      if (to != t.octave) { t.octave = to; changed(); }
+      say("OCTAVE", t.octave ? (t.octave > 0 ? "+" : "") + std::to_string(t.octave) : "0");
+      g.shown = GranolaOctaveCell; g.shownSerial = noticeSerial;
+      return;
+    }
+    if (a == Action::Up || a == Action::Down) { cell = uint8_t((cell + (a == Action::Down ? 1 : count - 1)) % count); revision++; return; }
+    if (a == Action::Enter && chownRange(c).steps > 0) {   // a choice: ENTER steps it too (a switch turns)
+      const float before = t.chw.v[size_t(c)];chownStep(t.chw, c, shift ? -1 : 1, false);
+      if (t.chw.v[size_t(c)] == before) t.chw.v[size_t(c)] = shift ? chownRange(c).hi : chownRange(c).lo;   // round from the end
+      if (c == CvYTarget) chownScrubY(t.chw);
+      changed();
+      say(chownValueName(c), chownValueText(t.chw, c)); noticeMs = 1600;   // (a switch or a choice: long enough to read)
+      g.shown = GranolaChownShown; g.shownSerial = noticeSerial;
+      return;
+    }
+    if (d) {
+      chownStep(t.chw, c, d, shift);   // (the recipe stays: its family is what FUNC + X varies within)
+      if (c == CvYTarget || c == CvPad1Y) chownScrubY(t.chw);
+      changed();
+      say(chownValueName(c), chownValueText(t.chw, c)); if (chownRange(c).steps > 0) noticeMs = 1600;
+      g.shown = GranolaChownShown; g.shownSerial = noticeSerial;
     }
     return;
   }
@@ -846,5 +1052,91 @@ void Editor::granolaAction(Action a) {
     show(edited, granolaParamName(edited), granolaParamValue(edited, v));
     return;
   }
+}
+// ---- the Brick Pro's right stick: a fifth modulator for the selected track, on the MATRIX's destinations no LFO moves
+bool Editor::granolaStickHere() const {
+  if (!granolaMode || !granola || inLifeblood() || granolaSticksHere()) return false;
+  return page == Page::GranolaTrack || page == Page::GranolaSettings || page == Page::GranolaLfo || page == Page::GranolaMixer;
+}
+// FUNC held: every track with a SOURCE at once, each by the same turn (each its own targets). In PERFORMANCE all of it
+// goes back with the rest when PERF ends.
+bool Editor::granolaStickTurn(float turns) {
+  if (!granolaStickHere()) return false;
+  auto &g = *granola;
+  bool moved = false;
+  if (shift2) { for (auto &t : g.track) if (t.sourced()) moved |= granolaStickTo(t, t.stickTurn + turns); }
+  else { auto &t = g.track[size_t(g.selected)];moved = granolaStickTo(t, t.stickTurn + turns); }
+  if (!moved) return false;
+  ++g.revision; revision++;   // (no undo step: the click is one, turning is not)
+  notice = "STICK"; noticeDetail = shift2 ? "ALL TRACKS" : "TRACK " + std::to_string(g.selected + 1); noticeMs = 700; noticeDetailSerial = ++noticeSerial;
+  g.stickSerial = noticeSerial; g.stickAll = shift2;   // (drawn as bars: granola_ui.cpp)
+  return true;
+}
+void Editor::granolaStickClick() {
+  if (!granolaStickHere()) return;
+  auto &g = *granola;
+  const int k = g.selected;
+  const bool clear = shift, all = shift2;
+  auto say = [&](const std::string &value) { notice = "STICK"; noticeDetail = value; noticeMs = 900; noticeDetailSerial = ++noticeSerial; revision++; if (all) { g.stickSerial = noticeSerial;g.stickAll = true; } };
+  auto chosen = [&](int i) { return all ? g.track[size_t(i)].sourced() : i == k; };
+  int with = 0, sourced = 0;
+  for (int i = 0; i < GranolaTracks; ++i) if (chosen(i)) { ++sourced;with += g.track[size_t(i)].stickTargets() > 0; }
+  if (all && !sourced) { say("NO TRACKS"); return; }
+  if (clear && !with) { say("NO TARGETS"); return; }
+  uint32_t base = project.seed ^ uint32_t(g.revision * 0x9e3779b9u);
+  if (entropy) base ^= randomNext(entropy);
+  ++undoDepth;   // (a step of the undo history, as a press)
+  recorded(Action::RandomizeColumn, [&] {
+    int drawn = 0, tracks = 0;
+    for (int i = 0; i < GranolaTracks; ++i) {
+      if (!chosen(i)) continue;
+      auto &t = g.track[size_t(i)];
+      if (clear) { granolaClearStick(t);continue; }
+      const uint32_t seed = base ^ uint32_t((i + 1) * 0x5bd1e995u);
+      const int n = granolaDrawStick(t, seed ? seed : 1);
+      drawn += n;tracks += n > 0;
+    }
+    ++g.revision;
+    if (clear) say(all ? "ALL CLEARED" : "CLEARED");
+    else if (all) say(tracks ? std::to_string(tracks) + (tracks == 1 ? " TRACK" : " TRACKS") : "NOTHING FREE");
+    else say(drawn ? std::to_string(drawn) + (drawn == 1 ? " TARGET" : " TARGETS") : "NOTHING FREE");
+  });
+  --undoDepth;
+}
+// ---- the Brick Pro's sticks on a CHOWN track page
+bool Editor::granolaSticksHere() const {
+  return granola && page == Page::GranolaTrack && granola->track[size_t(granola->selected)].chown;
+}
+bool Editor::granolaSticks(const std::array<float, 4> &stick, double dt) {
+  if (!granola) return false;
+  auto &g = *granola;
+  bool moved = false;
+  const bool here = granolaSticksHere();
+  for (int k = 0; k < GranolaTracks; ++k) {
+    std::array<bool, 2> touch{};
+    if (here && k == g.selected) {
+      auto &t = g.track[size_t(k)];
+      for (int pad = 0; pad < 2; ++pad) {
+        // past a dead zone, a push moves its cursor at up to 0.8 of the pad a second, slowly near the middle
+        constexpr float Dead = .14f, Speed = .8f;
+        float a[2];
+        for (int i = 0; i < 2; ++i) { const float v = stick[size_t(2 * pad + i)], m = std::max(0.f, std::fabs(v) - Dead) / (1 - Dead); a[i] = (v < 0 ? -m : m) * m; }
+        touch[size_t(pad)] = a[0] != 0 || a[1] != 0;
+        if (touch[size_t(pad)]) { granolaChownMove(t, pad, a[0] * Speed * float(dt), a[1] * Speed * float(dt)); moved = true; }
+      }
+    }
+    if (touch != g.chwTouch[size_t(k)]) { g.chwTouch[size_t(k)] = touch; moved = true; }
+  }
+  if (moved) { ++g.revision; revision++; }
+  return moved;
+}
+void Editor::granolaStickClick(int stick) {
+  if (!granolaSticksHere()) return;
+  auto &g = *granola;
+  auto &t = g.track[size_t(g.selected)];
+  float &hold = t.chw.v[size_t(stick ? CvHold2 : CvHold1)];
+  hold = hold >= .5f ? 0.f : 1.f;
+  ++g.revision; revision++;
+  notice = stick ? "CH2" : "CH1"; noticeDetail = hold >= .5f ? "HOLD" : "FREE"; noticeMs = 1600; noticeDetailSerial = ++noticeSerial;
 }
 } // namespace amalthea

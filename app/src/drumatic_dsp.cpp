@@ -1,4 +1,5 @@
 // DRUMATIC's audio: the eight racks on one transport, each row's mix, the master effects (drumatic_dsp.hpp).
+#include "speakers.hpp"
 #include <climits>
 #include "drumatic_dsp.hpp"
 #include "core.hpp"
@@ -50,6 +51,7 @@ struct Patch {
   struct Row {
     HolosPatch hol{};uint32_t trim = 0;HolosRack *rack = nullptr;
     int tune = 0;float level = .75f, pan = 0, width = .6f, delay = 0, reverb = 0;
+    uint8_t out = 0;   // OUT (SPEAKERS)
     int filter = GfOff;float cutoff = .7f, resonance = .2f;
     std::array<GranolaLfo, GranolaLfos> lfo{};GranolaMatrix mod{};bool lfoOff = false;
     bool playing = false, audible = true;
@@ -60,6 +62,7 @@ struct Patch {
     GleetchPatch gl{};                              // GLEETCH: the voice
     NeuralPatch ne{};int neTrigger = 0;             // NEURAL: the network and its voices; the neuron TRIGGER strikes
     BytePatch bt{};const ByteKit *btKit = nullptr;int btPad = 0;   // BYTEME: the row, its twelve sounds (kept alive by the UI side), the pad TRIGGER strikes
+    MekanosPatch mk{};                              // MEKANOS: the voice and its sequencer
     int engine = DeHolos;                           // the drum machine the row plays
     int role = DrumKick;
     HolosSeqMemory seqMemory{};bool seqHeld = false;uint32_t seqRestore = 0;   // a snapshot's SEQ memory, given back
@@ -80,6 +83,7 @@ struct Report {
   std::array<GleetchView, DrumaticRows> gl{};
   std::array<NeuralView, DrumaticRows> ne{};
   std::array<ByteView, DrumaticRows> bt{};
+  std::array<MekanosView, DrumaticRows> mk{};
   double beat = 0;
   std::array<int8_t, DrumaticRows> source{};uint32_t twisted = 0, wobbling = 0;int warp = 0;   // PERFORMANCE
   uint32_t gated = 0;int frozen = 0;   // the rows the GATE mutes now; FREEZE's loop (sixteenths, 0: none)
@@ -129,6 +133,7 @@ struct DrumaticAudio::Impl {
     ByteVoice btv;                                   // BYTEME's
     float btRev[1024]{}, btEcho[1024]{};bool btSending = false;   // its RELIC FX sends, this block (after LEVEL and PAN)
     float btShare = 0;                               // its share of the RELIC FX return (smoothed)
+    MekanosVoice mkv;                                // MEKANOS's
     int engineNow = -1, fadeFrom = 0, engineFade = 0;   // a change of engine: the old one fades out over 512 frames
   };
   std::array<RowDsp, DrumaticRows> r{};
@@ -195,6 +200,7 @@ struct DrumaticAudio::Impl {
   // The RELIC FX bus: one for every BYTEME row (never one per row); its return goes back to the rows that sent.
   ByteFx relic;float relicRev[512]{}, relicEcho[512]{}, relicOut[512]{};float relicReverb = 50, relicEchoAmt = 0;
   float delayBus[512]{}, reverbBus[512]{};
+  SpeakerTracks spread;   // SPEAKERS: the rows spread over the channels
   float limitGain = 1, compEnvelope = 0;
   std::atomic<FxAudio *> network{nullptr};
   std::atomic<StudioRecorder *> recorder{nullptr};
@@ -415,7 +421,31 @@ struct DrumaticAudio::Impl {
       if (sends) tr.btSending = true;
       return true;
     };
-    auto engine = [&](int e, float *buf, bool live) { return e == DeBdsm ? bdsm(buf) : e == DeGleetch ? gleetch(buf) : e == DeNeural ? neural(buf, live) : e == DeByteme ? byteme(buf, live) : holos(buf); };
+    auto mekanos = [&](float *buf) {
+      if (!p.mk.seed) return false;
+      MekanosCtx ctx;
+      ctx.frame = seqFrame - rowStart[size_t(k)]; ctx.bpm = patch.bpm * perf.bpmFactor; ctx.swing = p.swing >= 0 ? p.swing : patch.swing;
+      ctx.running = p.playing; ctx.trigger = p.bdTrigger; ctx.transpose = p.tune + perfTranspose; ctx.rewind = seqRewind; ctx.direction = p.direction;
+      ctx.hush = perf.gateOn && (perf.muted >> k & 1);
+      ctx.complexity = p.feel.complexity / 1000.f; ctx.noRatchets = !p.feel.ratchets;
+      for (int m = 0; m < MekanosMacros; ++m) ctx.macro[size_t(m)] = macroNow(m);
+      ctx.rows = sig.data(); ctx.self = k;
+      float mono[512];
+      const auto &src = tw.source >= 0 && tw.source != k ? patch.row[size_t(tw.source)] : p;
+      if (&src != &p && src.engine == DeMekanos && src.mk.seed) {   // SHUFFLE: the source's sequencer (its steps, rhythm, rolls and logic), on this row's voice
+        MekanosPatch b = p.mk;
+        b.seed = src.mk.seed;
+        for (int i = 0; i < MekanosLoopMax; ++i) {
+          auto &d = b.step[size_t(i)];const auto &o = src.mk.step[size_t(i)];
+          d.rank = o.rank; d.accent = o.accent; d.exits = o.exits; d.roll = o.roll; d.nudge = o.nudge;
+        }
+        for (int q = MpSteps; q < MpSound; ++q) b.v[size_t(q)] = src.mk.v[size_t(q)];   // (the rhythm's knobs: its own SOUND, VOICES, CHANCE kept)
+        tr.mkv.render(b, ctx, mono, n);
+      } else tr.mkv.render(p.mk, ctx, mono, n);
+      for (int f = 0; f < n; ++f) buf[f * 2] = buf[f * 2 + 1] = mono[f];
+      return true;
+    };
+    auto engine = [&](int e, float *buf, bool live) { return e == DeBdsm ? bdsm(buf) : e == DeGleetch ? gleetch(buf) : e == DeNeural ? neural(buf, live) : e == DeByteme ? byteme(buf, live) : e == DeMekanos ? mekanos(buf) : holos(buf); };
     float buf[512];
     tr.neSending = false; tr.btSending = false;
     bool sounding = engine(p.engine, buf, true);
@@ -438,7 +468,7 @@ struct DrumaticAudio::Impl {
         out[f * 2] = mid + sd; out[f * 2 + 1] = mid - sd;
       }
     }
-    const HolosRowSignal *now = p.engine == DeBdsm ? &tr.bdv.sig : p.engine == DeGleetch ? &tr.glv.sig : p.engine == DeNeural ? &tr.nev.sig : p.engine == DeByteme ? &tr.btv.sig : tr.rack ? &tr.rack->signal() : nullptr;
+    const HolosRowSignal *now = p.engine == DeBdsm ? &tr.bdv.sig : p.engine == DeGleetch ? &tr.glv.sig : p.engine == DeNeural ? &tr.nev.sig : p.engine == DeByteme ? &tr.btv.sig : p.engine == DeMekanos ? &tr.mkv.sig : tr.rack ? &tr.rack->signal() : nullptr;
     if (now) {
       const auto &s = *now;
       sigNext[size_t(k)] = s;
@@ -502,8 +532,13 @@ struct DrumaticAudio::Impl {
         v.drumLength = std::min(b.length, HolosPatternMax); v.drumStep = b.step; v.env = tr.btv.sig.env; v.serial = 1;
         for (int i = 0; i < v.drumLength; ++i) { const int st = b.steps[size_t(i)]; v.drum[size_t(i)] = int8_t(st < 0 ? 0 : st >= 8 ? 2 : 1); }
         report.view[size_t(k)] = v;
+      } else if (engine == DeMekanos) {   // and MEKANOS's loop as it stands (MUTATE's moves in it): accents and rolls tall
+        HolosView v{};const auto &b = tr.mkv.view;
+        v.drumLength = std::min(b.length, HolosPatternMax); v.drumStep = b.step < HolosPatternMax ? b.step : -1; v.env = b.amp; v.serial = 1;
+        for (int i = 0; i < v.drumLength; ++i) v.drum[size_t(i)] = b.steps[size_t(i)];
+        report.view[size_t(k)] = v;
       } else report.view[size_t(k)] = tr.rack ? tr.rack->view() : HolosView{};
-      report.bd[size_t(k)] = tr.bdv.view; report.gl[size_t(k)] = tr.glv.view; report.ne[size_t(k)] = tr.nev.view; report.bt[size_t(k)] = tr.btv.view;
+      report.bd[size_t(k)] = tr.bdv.view; report.gl[size_t(k)] = tr.glv.view; report.ne[size_t(k)] = tr.nev.view; report.bt[size_t(k)] = tr.btv.view; report.mk[size_t(k)] = tr.mkv.view;
       report.meter[size_t(k)] = tr.meter; report.hit[size_t(k)] = tr.hit; report.lfo[size_t(k)] = tr.lfoNow;
     }
     report.beat = running ? frame / (60.0 / std::max(1.f, patch.bpm) * Rate) : 0;
@@ -680,6 +715,7 @@ void DrumaticAudio::tracks(float (*lanes)[512], int frames) { FlushDenormals ftz
 
 void DrumaticAudio::hold(uint32_t mask) { impl->hosted = true;impl->hostHeld = mask; }
 void DrumaticAudio::trim(const float *gain) { for (int k = 0; k < DrumaticRows; ++k) impl->hostGain[size_t(k)] = gain[k]; }
+void DrumaticAudio::sendLevels(float *delay, float *reverb) { for (int k = 0; k < DrumaticRows; ++k) { delay[k] = impl->r[size_t(k)].delayNow; reverb[k] = impl->r[size_t(k)].reverbNow; } }
 void DrumaticAudio::sends(float *delay, float *reverb, int frames) {
   for (int i = 0; i < std::min(frames, 256) * 2; ++i) { delay[i] += impl->delayBus[i]; reverb[i] += impl->reverbBus[i]; }
 }
@@ -693,6 +729,7 @@ void DrumaticAudio::submit(const DrumaticState &st, const std::array<std::shared
     const auto &s = st.row[size_t(k)];
     auto &d = p.row[size_t(k)];
     d.hol = s.hol; d.trim = s.trim; d.rack = racks[size_t(k)].get();
+    d.out = s.out;
     d.tune = s.tune; d.level = s.value[GLevel]; d.pan = s.pan; d.width = s.width; d.delay = s.delay; d.reverb = s.reverb;
     d.filter = s.filter; d.cutoff = s.cutoff; d.resonance = s.resonance;
     d.lfo = s.lfo; d.mod = s.mod; d.lfoOff = s.lfoOff; d.lfoDiv = s.lfoDiv;
@@ -701,6 +738,7 @@ void DrumaticAudio::submit(const DrumaticState &st, const std::array<std::shared
     d.seqMemory = s.seqMemory; d.seqHeld = s.seqHeld; d.seqRestore = s.seqRestore; d.feel = s.feel;
     d.listens = drumaticListensTo(s);
     d.bd = s.bd; d.bdTrigger = s.bdTrigger; d.gl = s.gl; d.ne = s.ne; d.neTrigger = st.neNeuron[size_t(k)];
+    d.mk = s.mk;
     d.bt = s.bt; d.btPad = st.btPad[size_t(k)];
     if (s.engine == DeByteme && s.bt.seed) {   // its twelve sounds: the kit made for its code (the last one meanwhile)
       auto kit = m.kits.kit(k, s.bt);
@@ -722,7 +760,7 @@ void DrumaticAudio::submit(const DrumaticState &st, const std::array<std::shared
 void DrumaticAudio::report(DrumaticState &st) {
   auto &m = *impl;
   std::lock_guard<std::mutex> lock(m.reportMutex);
-  st.view = m.report.view; st.lfoNow = m.report.lfo; st.meter = m.report.meter; st.hit = m.report.hit; st.beat = m.report.beat; st.bdView = m.report.bd; st.glView = m.report.gl; st.neView = m.report.ne; st.btView = m.report.bt;
+  st.view = m.report.view; st.lfoNow = m.report.lfo; st.meter = m.report.meter; st.hit = m.report.hit; st.beat = m.report.beat; st.bdView = m.report.bd; st.glView = m.report.gl; st.neView = m.report.ne; st.btView = m.report.bt; st.mkView = m.report.mk;
   st.perfSource = m.report.source; st.perfTwisted = m.report.twisted; st.perfWobbling = m.report.wobbling; st.perfWarp = m.report.warp;
   st.perfGated = m.report.gated; st.perfFrozen = m.report.frozen;
   for (int k = 0; k < DrumaticRows; ++k) {
@@ -735,16 +773,22 @@ void DrumaticAudio::report(DrumaticState &st) {
   }
 }
 
-void DrumaticAudio::render(float *out, int frames) {
+bool DrumaticAudio::render(float *out, int frames, float *chans) {
   impl->hosted = false;impl->hostHeld = 0;impl->hostGain.fill(1.f);
   FlushDenormals ftz;
   auto &m = *impl;
   float lanes[DrumaticRows][512];
+  const uint16_t present = speakerPresent();
+  std::array<uint8_t, DrumaticRows> outs{};for (int k = 0; k < DrumaticRows; ++k) outs[size_t(k)] = m.patch.row[size_t(k)].out;
+  const bool spreads = chans && SpeakerTracks::spreads(outs.data(), DrumaticRows, present);
   for (int at = 0; at < frames; at += 256) {
     const int n = std::min(256, frames - at);
     float *o = out + at * 2;
-    if (auto *net = m.network.load(std::memory_order_acquire)) net->render(o, n);   // LIFEBLOOD calls tracks()
-    else {
+    float compGain[256], dRet[512], rRet[512];
+    bool laned = true;
+    if (auto *net = m.network.load(std::memory_order_acquire)) {   // LIFEBLOOD calls tracks(); its mix plays on 1-2 (its lanes are GRANOLA's)
+      net->render(o, n);laned = false;
+    } else {
       m.lanes(lanes, n);
       m.keepStems(lanes, n);
       for (int f = 0; f < n * 2; ++f) { float x = 0; for (int k = 0; k < DrumaticRows; ++k) x += lanes[k][f]; o[f] = x * .7f; }
@@ -759,6 +803,7 @@ void DrumaticAudio::render(float *out, int frames) {
       m.compEnvelope += (peak > m.compEnvelope ? attack : release) * (peak - m.compEnvelope);
       const float gain = m.compEnvelope > threshold ? std::pow(threshold / std::max(m.compEnvelope, 1e-12f), 1 - 1 / ratio) : 1.f;
       o[f * 2] *= gain; o[f * 2 + 1] *= gain;
+      compGain[f] = gain;
     }
     const float dLevel = x.delayLevel * .01f * 2.4f, rLevel = x.reverbLevel * .01f;
     for (int f = 0; f < n; ++f) {
@@ -766,6 +811,7 @@ void DrumaticAudio::render(float *out, int frames) {
       m.buses.delay(m.delayBus[f * 2] * .7f, m.delayBus[f * 2 + 1] * .7f, dl, dr);
       m.buses.reverb(m.reverbBus[f * 2] * .7f, m.reverbBus[f * 2 + 1] * .7f, rl, rr);
       o[f * 2] += dl * dLevel + rl * rLevel; o[f * 2 + 1] += dr * dLevel + rr * rLevel;
+      dRet[f * 2] = dl * dLevel; dRet[f * 2 + 1] = dr * dLevel; rRet[f * 2] = rl * rLevel; rRet[f * 2 + 1] = rr * rLevel;
     }
     for (int f = 0; f < n; ++f) {
       const float peak = std::max(std::fabs(o[f * 2]), std::fabs(o[f * 2 + 1]));
@@ -780,6 +826,18 @@ void DrumaticAudio::render(float *out, int frames) {
       if (rec->armed()) for (int k = 0; k < DrumaticRows; ++k) if (m.patch.row[size_t(k)].rack || m.patch.row[size_t(k)].engine != DeHolos) stems[k] = m.stem[k];
       rec->block(o, n, stems, running);
     }
+    // SPEAKERS: each row on its OUT with its share of the DELAY and REVERB (speakers.hpp), each channel limited
+    if (spreads) {
+      if (!laned) for (auto &l : lanes) std::fill(l, l + n * 2, 0.f);
+      const float *ln[DrumaticRows];float dSent[DrumaticRows], rSent[DrumaticRows];
+      for (int k = 0; k < DrumaticRows; ++k) { ln[k] = lanes[k];dSent[k] = SpeakerTracks::sent(lanes[k], n, m.r[size_t(k)].delayNow);rSent[k] = SpeakerTracks::sent(lanes[k], n, m.r[size_t(k)].reverbNow); }
+      SpeakerTracks::Block b;
+      b.frames = n;b.tracks = DrumaticRows;b.lane = ln;b.gain = .7f;b.dry = compGain;b.delay = laned ? dRet : nullptr;b.reverb = laned ? rRet : nullptr;
+      b.delaySent = dSent;b.reverbSent = rSent;b.out = outs.data();b.delayTail = granolaDelayTail(x);b.reverbTail = granolaReverbTail(x);
+      m.spread.mix(b, chans + at * SpeakerChannels, present);
+      if (!laned) for (int f = 0; f < n; ++f) { chans[(at + f) * SpeakerChannels] += o[f * 2];chans[(at + f) * SpeakerChannels + 1] += o[f * 2 + 1]; }   // (a network giving no lanes: its mix on 1-2)
+    }
   }
+  return spreads;
 }
 } // namespace amalthea

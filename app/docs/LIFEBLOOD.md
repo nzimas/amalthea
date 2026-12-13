@@ -29,13 +29,14 @@ passes dry. Nothing is recalled until a session is loaded deliberately.
 | L2 | Back | Back |
 | FUNC then Shift | Exit, with the save prompt | Same |
 
-Snapshots (32 per session) and sessions (64 slots) use the Tracker's bank
+Snapshots (64 per session) and sessions (64 slots) use the Tracker's bank
 gestures: the cross selects a slot, a tap on the bottom-middle button loads it,
 a 0.8 s hold stores or saves it, Enter opens the session settings. A stored
 snapshot is written into the loaded session file at once; with no session
 loaded it stays in memory and the bar says so, until a session is saved.
 Session files live in `lifeblood-session-slots/` beside the other banks, in
-format AMLB4. AMLB1 files load with one stereo IN and the PATH their CHARACTER implies; AMLB4 adds
+format AMLB5 (64 snapshots; AMLB4 and earlier files hold 32, which open in the first 32
+slots). AMLB1 files load with one stereo IN and the PATH their CHARACTER implies; AMLB4 adds
 GRANOLA's OUTBOX 8 lanes, which are explained in docs/OUTBOX8.md.
 Installs back these files up with the other banks.
 

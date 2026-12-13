@@ -2,7 +2,7 @@
 
 GRANOLA is a six-track granular instrument. Each track plays a cloud of grains drawn from a sample on the SD card, through a BODY of strings tuned to the session's key. The waveform is the main picture: it shows the playhead, each grain as it starts, and the lit stretch where grains may start.
 
-A track can also take its sound from a synthesizer instead of a sample. There are six sources in all: SAMPLE, SYNTH, LILLIPUT (a no-input mixer), WEASEL (a West Coast voice), HOLOS (a whole synthesizer drawn as a rack of modules) and ATOMSMASH (a glitch sequencer). A SAMPLE track can also be played by MANGLER instead of grains, and a SYNTH track by BALLSY or FUGITIVE. Each has its own section below.
+A track can also take its sound from a synthesizer instead of a sample. There are nine sources in all: SAMPLE, SYNTH, LILLIPUT (a no-input mixer), WEASEL (a West Coast voice), HOLOS (a whole synthesizer drawn as a rack of modules), ATOMSMASH (a glitch sequencer), CHOWN (clouds of short FM notes), TESTY (two signals joined by arithmetic) and CIRCUITS (two feedback circuits played by touch). TESTY and CIRCUITS can also process the track's sample or other tracks. A SAMPLE track can also be played by MANGLER instead of grains, and a SYNTH track by BALLSY or FUGITIVE. Each has its own section below.
 
 <img src="assets/screens/granola.png" width="1024" height="768" alt="GRANOLA: a sample's waveform with its playhead and grains, and ten parameters as bars" loading="lazy">
 
@@ -10,7 +10,7 @@ A track can also take its sound from a synthesizer instead of a sample. There ar
 
 GRANOLA is on the first home page, the third icon of the bottom row. Select it and press **Enter**.
 
-It always opens blank and stopped: six empty tracks, no session loaded, LIFEBLOOD blank. A blank session gets a random root and scale, and a random TEMPO between 10 and 300 BPM (the tempo only matters to ATOMSMASH tracks). Nothing of a previous visit is kept, and nothing is saved unless you save it.
+It always opens blank and stopped: six empty tracks, no session loaded, LIFEBLOOD blank. A blank session gets a random root and scale, and a random TEMPO between 10 and 300 BPM (the tempo only matters to ATOMSMASH tracks and to what is synced on TESTY and CIRCUITS). Nothing of a previous visit is kept, and nothing is saved unless you save it.
 
 To leave, hold **FUNC** first, then also hold **Shift**. The reverse order is undo, described at the end. A prompt asks CANCEL / OK; OK then asks SAVE BEFORE EXIT?, NO / YES. YES saves into the loaded session slot (or the selected one) and returns home; NO discards the workspace.
 
@@ -59,7 +59,7 @@ Three cells hold a second parameter. Hold **Shift** and SPRAY becomes WIDTH, BOD
 
 ### Octave
 
-**Shift + up / down** moves the track an octave up or down, three octaves at most either way. It works on a sample, a MANGLER track, a SYNTH track (the whole melody moves) and an ATOMSMASH track, and it is heard at once. It does not apply to LILLIPUT, WEASEL or HOLOS, where Shift and the cross choose a module instead. A large overlay shows the arrow and the octave for a moment, and the track's tab keeps a small +1 or −2 while it is moved. Sessions and snapshots keep it.
+**Shift + up / down** moves the track an octave up or down, three octaves at most either way. It works on a sample, a MANGLER track, a SYNTH track (the whole melody moves), ATOMSMASH, CHOWN, TESTY and CIRCUITS, and it is heard at once. It does not apply to LILLIPUT, WEASEL or HOLOS, where Shift and the cross choose a module instead. A large overlay shows the arrow and the octave for a moment, and the track's tab keeps a small +1 or −2 while it is moved. Sessions and snapshots keep it.
 
 <img src="assets/screens/granola-octave.png" width="1024" height="768" alt="The OCTAVE overlay: an arrow up and +1, the track's tab marked +1" loading="lazy">
 
@@ -67,20 +67,20 @@ Three cells hold a second parameter. Hold **Shift** and SPRAY becomes WIDTH, BOD
 
 X has three gestures. Each one draws from the track's recipes, never at random over every value.
 
-- **Hold X:** a new cloud for the track (LEVEL, TUNE and FINE are kept). On a MANGLER track it draws a new mangle, on BALLSY a new box, on FUGITIVE a new fugue, on LILLIPUT the selected channel, on WEASEL and HOLOS the chosen module, and on ATOMSMASH the part on the panel shown.
-- **Shift + hold X:** a whole new patch from any recipe. On a SYNTH track that is a new sound and a new line; on LILLIPUT, WEASEL and ATOMSMASH a new patch; on HOLOS a new synthesizer. On a SAMPLE track it acts as hold X.
+- **Hold X:** a new cloud for the track (LEVEL, TUNE and FINE are kept). On a MANGLER track it draws a new mangle, on BALLSY a new box, on FUGITIVE a new fugue, on LILLIPUT the selected channel, on WEASEL and HOLOS the chosen module, on ATOMSMASH, TESTY and CIRCUITS the part on the panel shown, and on CHOWN the channels' cursors.
+- **Shift + hold X:** a whole new patch from any recipe. On a SYNTH track that is a new sound and a new line; on LILLIPUT, WEASEL, ATOMSMASH, CHOWN, TESTY and CIRCUITS a new patch; on HOLOS a new synthesizer. On a SAMPLE track it acts as hold X.
 - **FUNC + hold X:** a variation inside the track's recipe, on any source (see Variations below).
 
 ## TRACK SETTINGS (B)
 
 **B** opens TRACK SETTINGS for the selected track; B again returns. The settings are in four tabs. **Shift + F1 / F2** move between the tabs, while F1 / F2 alone still change the track. Up / down choose a row, left / right change it (Shift: ten times further).
 
-- **SOURCE:** SOURCE (SAMPLE, SYNTH, LILLIPUT, WEASEL, HOLOS or ATOMSMASH), then what the source needs: ENGINE on a SYNTH track; SAMPLE, SYNTH or RECIPE; TAPE on WEASEL and ATOMSMASH; MODE (GRAINS or MANGLER on a SAMPLE track, GRAINS, BALLSY or FUGITIVE on a SYNTH track); MIN LOOP on a MANGLER track.
+- **SOURCE:** SOURCE (SAMPLE, SYNTH, LILLIPUT, WEASEL, HOLOS, ATOMSMASH, CHOWN, TESTY or CIRCUITS), then what the source needs: ENGINE on a SYNTH track; SAMPLE, SYNTH or RECIPE; TAPE on WEASEL and ATOMSMASH; INPUT A, INPUT B and, when an input reads it, SAMPLE on TESTY and CIRCUITS; MODE (GRAINS or MANGLER on a SAMPLE track, GRAINS, BALLSY or FUGITIVE on a SYNTH track); MIN LOOP on a MANGLER track.
 - **TONE:** TUNE (semitones, −24 to +24; Shift moves an octave), FINE (cents, −50 to +50), RING (how long the strings ring), and FILTER (OFF, LOW PASS, HIGH PASS, BAND PASS, NOTCH) with its CUTOFF and RESONANCE.
-- **MIX:** PAN, WIDTH, and the DELAY and REVERB sends.
+- **MIX:** LEVEL, PAN, WIDTH, the DELAY and REVERB sends, and OUT, the channels the track plays on (see Speakers and outputs below). LEVEL is the same as the track page's LEVEL and the mixer's fader.
 - **FADE:** FADE IN and FADE OUT (see below).
 
-A tab shows only the rows that apply. LILLIPUT has no TUNE or FINE, and HOLOS, WEASEL and ATOMSMASH have no FINE. RING belongs to the strings of the cloud, so it appears only on a track played as grains.
+A tab shows only the rows that apply. LILLIPUT has no TUNE or FINE, and HOLOS, WEASEL, ATOMSMASH and CHOWN have no FINE. RING belongs to the strings of the cloud, so it appears only on a track played as grains.
 
 <img src="assets/screens/granola-settings-tone.png" width="1024" height="768" alt="TRACK SETTINGS, TONE tab: TUNE, FINE, RING, FILTER, CUTOFF and RESONANCE" loading="lazy">
 
@@ -93,7 +93,7 @@ Switching SOURCE to a source the track has never played draws it a patch from a 
 1. **The folders.** The top folders (MUSIC, VOICES, and any of your own) are tabs: left / right move between them. Under each are its folders, such as the HARVESTER's characters and topics, with how many samples each holds. Up / down choose one, Enter opens it.
 2. **The samples.** Up / down move through them (Shift: five at a time), and each is heard as soon as the cursor rests on it. Left / right go to the previous or next folder. **Enter** loads the sample into the track.
 
-**B** returns to TRACK SETTINGS, **Back** to the track page. A track that already has a sample opens the picker on it. GRANOLA keeps the first 40 s of a sample.
+**Back** goes up from a folder's samples to the folders (the sample heard stops), and from the folders to the track page. **B** returns to TRACK SETTINGS from either level. A track that already has a sample opens the picker on it. GRANOLA keeps the first 40 s of a sample.
 
 <img src="assets/screens/granola-picker-folders.png" width="1024" height="768" alt="The sample picker's folders: MUSIC and VOICES as tabs, characters with their sample counts" loading="lazy">
 
@@ -324,6 +324,113 @@ An ATOMSMASH track never pauses for more than about 5 seconds while it plays, an
 
 On the LFO page the first nine destinations are FREQ, MOD, GATE, PITCH ENV, GLITCH ENV, COMB ENV, FILTER ENV, LEVEL and PAN. In TRACK SETTINGS an ATOMSMASH track has SOURCE, RECIPE, TAPE, TUNE, the filter, the mix and the fades. Snapshots, sessions and undo keep the whole channel, its MAKE options and its recipe.
 
+## CHOWN
+
+Set a track's SOURCE to CHOWN and it plays clouds of short FM notes from two channels, CH1 and CH2, after Stria, the iPad granular FM synthesizer. Each channel fires notes at its own rate, and each note is a small FM voice with its own ratios, spread and side. Both channels play into the track as one sound.
+
+- **CH1** reads its pitches from a grid of frequencies: GEOMETRIC, HARMONIC, FIBONACCI, SCALAR or TEMPERED. Its cursor's X chooses where in the grid the notes start, and its Y moves the value the recipe names (LENGTH, unless the recipe says otherwise).
+- **CH2** plays one free FM pair a note, held to the session's key. Its X is the pitch, across OCTAVES above BASE, and its Y scales the ratios, the index and the spread.
+- After them come DOPPLER (a bend, a gate and a pan sweep inside each note), a CHOPPER, OUT OF RANGE, SYNC GRAIN, a SPECTRAL ARP, a REVERB and DYNAMICS.
+
+The reverb stays inside CHOWN, because its settings are part of each recipe's sound. The track's DELAY and REVERB sends still feed GRANOLA's master effects.
+
+The track page shows the two channels on top: CH1 in cyan over its grid, a line per frequency, and CH2 in magenta over the key across its octaves, with the roots bright. Each cursor sits on a crosshair, with rings for the notes sounding and HOLD lit while its channel is held. The X-FADE sits between them. A wave beside a cell's name means an LFO moves it.
+
+The cells are in nine panels. **Shift + left / right** choose the panel, up / down a cell, left / right change it.
+
+| Panel | Cells |
+| --- | --- |
+| CH1 | HOLD, VOLUME, RATE, LENGTH, SPREAD, INDEX, MORPH, then the grid's VOICES, STEP and SHAPE |
+| CH2 | HOLD, VOLUME, RATE, LENGTH, SPREAD, INDEX, MORPH, OCTAVES, BASE and the X-FADE |
+| GRID | The grid's kind and its own values, then the FM ratios' ranges |
+| MOTION | Each channel's ATTACK and RELEASE, and how far its notes wander |
+| PLAY | What CH1's Y moves, POLYPHONY, and the DOPPLER |
+| CHOP | The CHOPPER and OUT OF RANGE |
+| SYNC | SYNC GRAIN and the SPECTRAL ARP |
+| REVERB | The reverb |
+| DYNAMICS | A compressor or expander |
+
+A channel plays while it is held or while a stick moves it, and nothing else plays it. Every recipe holds both channels, with the X-FADE in the middle, so both play as soon as the track does. **Hold X** places the cursors anew, which is how the Brick plays the channels. **Shift + hold X** draws a whole new patch from any recipe, and **FUNC + hold X** a variation inside the family.
+
+On the Brick Pro the sticks play the channels on a CHOWN track page: the left one moves CH1's cursor, the right one CH2's. A channel plays while its stick is pushed, held or not, and the cursor moves faster the further the stick is pushed. It stays where you let it go. A stick's click turns its channel's HOLD on and off. On that page the DJ filter and the right stick's modulation step aside.
+
+There are 203 recipes in eight families: GLASS, BELLS, DRIFT, TIDE, SPECTRA, SWARM, DEEP and RUST. The RECIPE row in TRACK SETTINGS steps through the families: left / right give a recipe of the next or previous family, Enter another of the same one. Each recipe is set so that neither channel is buried and the track sits at about the same level as the others.
+
+On the LFO page the first nine destinations are CH1 X, CH2 X, CH2 Y, RATE, LENGTH, SPREAD, FM INDEX, MORPH and X-FADE. In TRACK SETTINGS a CHOWN track has SOURCE, RECIPE, TUNE, the filter, the mix and the fades. Snapshots, sessions and undo keep the whole patch.
+
+## TESTY
+
+Set a track's SOURCE to TESTY and two signals, A and B, are joined by an arithmetic operation, bent by a mathematical function and filtered, as if they were voltages in an analogue computer. It follows AudioThing's Arguments. B is usually TESTY's own GENERATOR, an oscillator or an LFO. Fed with sound, TESTY is a processor: it chops, ring modulates, distorts and sweeps. With nothing fed, the GENERATOR is heard and it is a synthesizer.
+
+- **ARGUMENT** is one of nine: A, B, A + B, A − B, B − A, A × B / 10, the root of A² + B², A / |B| and 10 A / |B|. A **FUNCTION**, one of six, then bends the result.
+- **GENERATOR**: ten waves, as an OSC (0.1 Hz to 20 kHz) or an LFO, which can lock to the session's TEMPO. FUZZY makes it wander.
+- **FILTER**: eight types, with CUTOFF and RESO, each also moved by the GENERATOR.
+- A GAIN, B GAIN, MIX, OUTPUT, SOFT CLIP and OVERSAMPLE complete it.
+
+The track page draws A, B and the output as three scopes, with the ARGUMENT written under A and B and the FUNCTION under the output. The cells are in three panels, ARGUMENT, GENERATOR and FILTER: **Shift + left / right** choose the panel.
+
+### The inputs
+
+**INPUT A** and **INPUT B** are in TRACK SETTINGS, under RECIPE. Left / right choose.
+
+- **INPUT A:** OFF (TESTY plays by itself), SAMPLE, or TRACK 1 to 6.
+- **INPUT B:** GENERATOR, SAMPLE, or TRACK 1 to 6.
+
+SAMPLE is the track's own sample, looped. A SAMPLE row appears under the inputs when one of them reads it, and Enter there, or on the input, opens the picker. TUNE, FINE and the octave change its speed, and the GENERATOR's pitch when it is an OSC.
+
+A TRACK is taken after its filter and fades, before its LEVEL and PAN. This means you can turn a feeding track's LEVEL to 0 and hear it only through TESTY. The feeding track has to play, because a stopped track feeds nothing. A track cannot feed itself. Two TESTY tracks can feed each other, but one hears the other a few milliseconds late.
+
+No recipe or gesture changes the inputs. Snapshots, sessions and undo keep them.
+
+### Recipes and draws
+
+There are 86 recipes in nine families: DRONE, TONE, RHYTHM, DRUMS, CHOP, MOVE, TUNE, DIRT and DUET. Each begins from one of the plug-in's factory presets and is named after what it does. They play at about the same level.
+
+A draw takes a recipe that suits what is fed. With nothing fed it picks one that plays by itself; with A fed, one that lets A through; DUET mostly when B is fed too. When the first input is fed, or the last one taken away, and the patch cannot work that way, another is drawn. Oscillator pitches and ringing filters are brought to the nearest note of the key.
+
+- **Hold X:** the panel shown, drawn anew from its family's recipes.
+- **Shift + hold X:** a whole new patch from any recipe.
+- **FUNC + hold X:** a variation inside the family.
+- **RECIPE** in TRACK SETTINGS: left / right give a patch of the next or previous family, Enter another of the same one.
+
+On the LFO page the first nine destinations are A GAIN, B GAIN, RATE, FUZZY, CUTOFF, RESO, the GENERATOR to CUTOFF, the GENERATOR to RESO, and MIX. Stop closes the inputs and the GENERATOR stands still, while what the filter holds rings out.
+
+## CIRCUITS
+
+Set a track's SOURCE to CIRCUITS and it becomes two stereo preamplifier circuits whose inner points come out to metal plates. Six fingers on the plates join the points through the skin, and the circuits feed back into themselves: they sing, pulse, choke and crackle, and the pressure bends it. Fed with sound, the same touch becomes a processor. It is our own instrument after the idea of Landscape's Stereo Field. That instrument's circuit is not public, so this one is ours, with its parts chosen until it measures like recordings of the original.
+
+- Each channel has nine plates: IN, BRIGHT IN, MID IN, DEEP IN, FEEDBACK, TONE, BRIGHT OUT, DEEP OUT and JACK. Plates with alike names differ by the capacitor behind them, so a bright one joined to another howls high and a deep one low.
+- There are six fingers, three on each hand, and the two hands are joined through the body. Pressing harder lowers a finger's resistance and widens its contact. The GROUND plate drains the hand.
+- The amplifiers clip, and the harder they clip the more they choke their own input and pull the supply down. The slow pulses under the singing tones come from this.
+
+With one finger, or none, CIRCUITS is silent, because it takes two plates joined to make a loop.
+
+The track page draws the two circuits as two fans of plates, bright ones at the bottom and deep ones at the top, with the GROUND between them. The fingers sit on their plates, as large as they press, joined to their hand (the left orange, the right blue). Plates glow with their channel's level, and the inputs are named in the corners.
+
+The cells are in four panels. **Shift + left / right** choose the panel.
+
+| Panel | Cells |
+| --- | --- |
+| FINGERS | The plate under each finger, or LIFTED |
+| PRESSURE | How hard each finger presses |
+| HANDS | MOTION (STILL, TREMBLE, TAP, STROKE, BREATH) with its AMOUNT, RATE and SYNC; SKIN, dry to wet; HANDS APART |
+| CIRCUIT | GAIN 1 and 2, VOLUME 1 and 2, and INPUT, how loud the inputs go in |
+
+With INPUT low, the circuit's own howl wins; set high, what is fed drowns it. With SYNC on, the MOTION locks to the session's TEMPO.
+
+**INPUT A** (OFF, SAMPLE or TRACK 1 to 6) goes into the first circuit. **INPUT B** is AS A (the same sound into the second circuit as well), SAMPLE or TRACK 1 to 6. Both are in TRACK SETTINGS and work as on a TESTY track: a SAMPLE row appears when an input reads it, a feeding track is taken before its LEVEL and has to play, and no recipe or gesture changes the inputs.
+
+TUNE, FINE and the octave scale every capacitor, so the whole circuit moves up or down. It sits in no key.
+
+There are 120 recipes in ten families: VOICE, WHISTLE, GLIDE, PULSE, CHOPPED, STATIC, BURSTS, TAPS, CHOKE and DRIVE. They were found by playing thousands of touches through the circuit and keeping those that sound, stay alive when moved a little, and are least like each other. 96 sound by themselves. 84 suit something fed: they clearly change it and still let it be heard. CHOKE and DRIVE are silent by themselves, so they are drawn only when something is fed.
+
+- **Hold X:** the panel shown, drawn anew.
+- **Shift + hold X:** a whole new touch from any recipe that suits what is fed.
+- **FUNC + hold X:** a variation inside the family.
+- **RECIPE** in TRACK SETTINGS: left / right give the next or previous family, Enter another of the same one.
+
+As on TESTY, when the first input is fed, or the last one taken away, and the touch does not suit that, another is drawn. On the LFO page the first nine destinations are PRESS (all fingers), SKIN, GAIN 1, GAIN 2, VOLUME 1, VOLUME 2, RATE, AMOUNT and INPUT. Stop closes the inputs and lifts the fingers, and what the capacitors hold rings out. Snapshots, sessions and undo keep the whole touch.
+
 ## The LFO page (A)
 
 **A** opens the track's LFO page; A again returns to the track. Its two tabs, LFOS and MATRIX, are chosen with **F1 / F2**.
@@ -331,7 +438,7 @@ On the LFO page the first nine destinations are FREQ, MOD, GATE, PITCH ENV, GLIT
 - **LFOS:** four LFOs, each drawn as its waveform, with SHAPE (OFF, SINE, TRIANGLE, RAMP UP, RAMP DOWN, SQUARE, STEPS, DRIFT), RATE (0.03 to 4.5 Hz) and PHASE. Up / down move through the rows, left / right change them (Shift: larger steps).
 - **MATRIX:** the destinations down the side, the four LFOs across. Move to a cell and press Enter; left / right then set how far that LFO moves that destination, −100 to +100 in steps of 5 (Shift: 25). Enter again ends the edit.
 
-The destinations are the cloud's cells, TONE, PAN, WIDTH, CUTOFF, RESONANCE and the DELAY and REVERB sends; never LEVEL or PITCH. On the other sources the first nine destinations become that source's own, as described in its section. A bar that an LFO moves has a bright marker riding on it.
+The destinations are the cloud's cells, TONE, PAN, WIDTH, CUTOFF, RESONANCE and the DELAY and REVERB sends; never LEVEL or PITCH. On the other sources the first nine destinations become that source's own, as described in its section. A bar that an LFO moves has a bright marker riding on it. On the Brick Pro the MATRIX has a fifth column, S, for the right stick (see On the Brick Pro).
 
 **Hold X** on the LFO page draws only the tab shown: new LFOs on LFOS, a new matrix on MATRIX. **The die**, top right (up from the first row, then Enter), draws both tabs at once.
 
@@ -346,13 +453,14 @@ Hold **FUNC** and hold **X** for a variation: a new patch inside the track's rec
 - HOLOS, WEASEL and LILLIPUT vary their patch.
 - A SYNTH track varies its sound and line; in BALLSY and FUGITIVE the box or the fugue stays.
 - ATOMSMASH moves towards another recipe of its family.
+- CHOWN, TESTY and CIRCUITS vary their patch inside the recipe's family.
 - A SAMPLE track varies its cloud or, in MANGLER, its mangle.
 
 A variation keeps the recipe, the track's settings, its LFOs and its matrix.
 
 ## PERFORMANCE (hold B)
 
-Hold **B** on the track page, in TRACK SETTINGS or on the LFO page, and PERF appears beside LB at the top. Now change anything: values, LFOs, random draws, MODE, the mixer, octaves, the key, the effects, LIFEBLOOD, or recall a snapshot. Hold B again and everything returns to how it was when PERF began. What plays keeps playing through the return, without jumps.
+Hold **B** on the track page, in TRACK SETTINGS or on the LFO page, and PERF appears beside LB at the top. Now change anything: values, LFOs, random draws, MODE, the mixer, octaves, the key, the effects, LIFEBLOOD, the right stick's targets, or recall a snapshot. Hold B again and everything returns to how it was when PERF began. What plays keeps playing through the return, without jumps.
 
 A snapshot stored during PERF keeps what you hear. A session saved during PERF saves the state from before it. Leaving GRANOLA ends PERF.
 
@@ -360,11 +468,11 @@ A snapshot stored during PERF keeps what you hear. A session saved during PERF s
 
 ## Key and tempo
 
-Every session has one ROOT and SCALE, set in SESSION SETTINGS. A blank session starts in a random one. SYNTH tracks (BALLSY and FUGITIVE included) and HOLOS's sequencers play in it.
+Every session has one ROOT and SCALE, set in SESSION SETTINGS. A blank session starts in a random one. SYNTH tracks (BALLSY and FUGITIVE included), HOLOS's sequencers and CHOWN's CH2 play in it, and TESTY brings its oscillators and ringing filters to it. CIRCUITS sits in no key.
 
 Samples are not analysed when they load, so GRANOLA does not know their pitch. Tune each one by ear with PITCH, TUNE and FINE to fit what the SYNTH tracks play. The strings and HARMONY only ever use the key's root, fifth, octaves and third, so they stay in key whatever the sample.
 
-The session's TEMPO, on the same tab, drives only the ATOMSMASH tracks. Every other source keeps its own time: a SYNTH recipe has its own tempo, and the grains have none.
+The session's TEMPO, on the same tab, drives the ATOMSMASH tracks, a synced LFO on a TESTY track and a synced MOTION on a CIRCUITS track. Every other source keeps its own time: a SYNTH recipe has its own tempo, and the grains have none.
 
 ## Fade in and fade out
 
@@ -376,30 +484,30 @@ A fading track keeps playing until it is silent, and Play pressed in the middle 
 
 ## Mixer (FUNC + Bank)
 
-**FUNC + Bank** opens the mixer: six channels, one per track, each with a level fader, a meter, MUTE and SOLO. Left / right choose the track, up / down the row. **Enter** begins and ends an edit: on the fader up / down move the level (Shift: ten times further), and on MUTE or SOLO any direction switches it. FUNC + Bank again, Back, A or B return to the track.
+**FUNC + Bank** opens the mixer: six faders, one per track, each with a meter. It opens on the track you were on. Left / right choose the track, and up / down move its fader at once (Shift: ten times further). FUNC + Bank again, Back, A or B return to the track.
 
-The fader is the track page's LEVEL, so snapshots keep it. A mark sits at 75 %. Several solos may be on at once, and mute wins over solo. A muted track is silent everywhere: in its DELAY and REVERB sends, its LIFEBLOOD lane and its Outbox 8 output.
+The fader is the track's LEVEL, the same as the track page's LEVEL and the LEVEL row in TRACK SETTINGS, so snapshots keep it. A mark sits at 75 %.
 
-<img src="assets/screens/granola-mixer.png" width="1024" height="768" alt="GRANOLA's mixer: six faders with meters, MUTE and SOLO" loading="lazy">
+The mixer has faders only: there is no MUTE, no SOLO and no edit mode. Sessions saved with a track muted or soloed load with every track heard. To silence a track, turn its fader down. To hear a track only through a TESTY or CIRCUITS track it feeds, turn its LEVEL to 0, because those inputs take the track before its LEVEL.
 
 ## Snapshots (Bank)
 
-**Bank** opens SNAPSHOTS, 32 slots. The cross chooses a slot; tap Bank to recall it, hold Bank to store into it.
+**Bank** opens SNAPSHOTS, 64 slots in an 8 × 8 grid, laid out as SESSIONS is. The cross chooses a slot; tap Bank to recall it, hold Bank to store into it. An empty slot takes no memory.
 
 A snapshot holds the whole machine as it was when stored:
 
-- every track: its sound and level, its sample or SYNTH with engine, recipe and melody, its LILLIPUT, WEASEL, HOLOS or ATOMSMASH patch, MODE, MIN LOOP, octave, whether it plays, mute and solo;
+- every track: its sound and level, its sample or SYNTH with engine, recipe and melody, its LILLIPUT, WEASEL, HOLOS, ATOMSMASH, CHOWN, TESTY or CIRCUITS patch, the TESTY and CIRCUITS inputs, MODE, MIN LOOP, octave, OUT, the right stick's targets and turn, and whether it plays;
 - the key and the TEMPO;
-- the delay, reverb and compressor, and the Outbox routing;
+- the delay, reverb and compressor;
 - whether LIFEBLOOD is on, and LIFEBLOOD's network with its settings.
 
-Recalling a snapshot starts and stops the tracks as they were when it was stored. It loads any sample that differs (the old one plays until the new one is in) and renders a SYNTH again when its sound, melody or key changed. Snapshots stored before build 131 leave play alone. Snapshots in sessions saved before build 111 held only the sounds and still recall those alone; store them again to make them whole.
+Recalling a snapshot starts and stops the tracks as they were when it was stored. It loads any sample that differs (the old one plays until the new one is in) and renders a SYNTH again when its sound, melody or key changed. Sessions saved when there were 32 slots open with their snapshots in the first 32. Snapshots stored before build 131 leave play alone. Snapshots in sessions saved before build 111 held only the sounds and still recall those alone; store them again to make them whole.
 
 ## Sessions (Shift + Bank)
 
 **Shift + Bank** opens SESSIONS, 64 slots in an 8 × 8 grid. Tap Bank to load the selected slot, hold Bank to save into it. Loading a session starts nothing.
 
-A session keeps the samples, every track with its mute and solo, the snapshots, the effects and LIFEBLOOD. Leaving GRANOLA offers to save it, and coming back starts blank.
+A session keeps the samples, every track, the snapshots, the effects, the SPEAKERS settings and LIFEBLOOD. LIFEBLOOD's part of a session saved by build 192 or later does not open in older builds, because its SNAPSHOTS bank grew to 64. Leaving GRANOLA offers to save it, and coming back starts blank.
 
 Up from the top row of slots reaches the **+**. Enter on it gives a new, blank session, as after a restart: nothing playing, no session loaded, LIFEBLOOD blank, a new random key and tempo. No saved session is touched. Down, left or right return to the slots.
 
@@ -411,7 +519,7 @@ Up from the top row of slots reaches the **+**. Enter on it gives a new, blank s
 - **DELAY:** TIME, FEEDBACK, TONE and LEVEL.
 - **REVERB:** DECAY, PREDELAY, WIDTH, LOW, HIGH and LEVEL.
 - **COMP:** THRESHOLD, RATIO, ATTACK and RELEASE. This is the TRACKER's compressor, on the mix before the DELAY and REVERB returns.
-- **OUTBOX**, only while an Elektron Outbox 8 is connected (see below).
+- **SPEAKERS:** which channel each output plays, and ALIGN (see Speakers and outputs below).
 
 The DELAY's **TONE** colours the echoes. FLAT sits in the middle of its bar. To the left the echoes turn DARK (a low-pass, down to 200 Hz), to the right BRIGHT (a low cut, up to 3 kHz). It works inside the delay's feedback loop, as on tape and analogue delays: the first echo is coloured and each repeat a little more, so dark echoes keep darkening as they fade.
 
@@ -419,7 +527,7 @@ The DELAY's **TONE** colours the echoes. FLAT sits in the middle of its bar. To 
 
 ## Stopping
 
-Stopping a track ends its notes and lets every tail ring out: a HOLOS rack's release, echoes and rooms, WEASEL's space, LILLIPUT's send effects, MANGLER's echo, and the master DELAY and REVERB.
+Stopping a track ends its notes and lets every tail ring out: a HOLOS rack's release, echoes and rooms, WEASEL's space, LILLIPUT's send effects, MANGLER's echo, CHOWN's reverb, what TESTY's filter and CIRCUITS' capacitors hold, and the master DELAY and REVERB.
 
 ## LIFEBLOOD inside GRANOLA
 
@@ -437,7 +545,8 @@ A take starts when a track starts playing and keeps the tail after the last one 
 
 GRANOLA remembers its last twenty changes. Hold **Shift**, then also hold **FUNC**: F1 and F2 light green. **F1** undoes the last change and **F2** redoes it; keep both held to step further.
 
-- Every random draw is a step, as is a value changed, a snapshot stored or recalled, or a LIFEBLOOD network grown. A direction held on one value counts as one step.
+- Every random draw is a step, as is a value changed, a snapshot recalled, a LIFEBLOOD network grown, or a click of the Brick Pro's right stick. A direction held on one value counts as one step. Turning the right stick is not a step.
+- Storing a snapshot is not a step, because it is a save. Undo never takes away a snapshot you have stored.
 - A popup names what came back, with UNDO or REDO large beneath it, or NOTHING TO UNDO.
 - Play is never a step, and undo leaves what is playing as it is. The exception is a recalled snapshot: undoing it brings back everything, what was playing included.
 - An undone sound comes back as a snapshot brings it back: samples load again, synths are rendered again, racks are rebuilt.
@@ -445,9 +554,31 @@ GRANOLA remembers its last twenty changes. Hold **Shift**, then also hold **FUNC
 
 <img src="assets/screens/granola-undo.png" width="1024" height="768" alt="GRANOLA with the UNDO popup: NEW CLOUD above a large UNDO" loading="lazy">
 
-## Elektron Outbox 8
+## Speakers and outputs
 
-GRANOLA can play through an Elektron Outbox 8, putting its tracks on separate outputs.
+GRANOLA can put its tracks on separate outputs: the Brick's own two, an Elektron Outbox 8's eight, and the left and right of each Bluetooth speaker playing. It does this with channels, numbered 1 to 16. Each output plays one channel, and each track plays on one channel or a pair of them.
+
+### The SPEAKERS tab
+
+**SESSION SETTINGS, SPEAKERS** lists every output there is: BRICK L and R (the jack, or the speaker when nothing is plugged in), the Outbox's outputs 1 to 8 while one streams, and each Bluetooth speaker by its name. Up / down choose an output, left / right its channel: OFF, then 1 to 16. Several outputs may play the same channel. Each output shows its channel in that channel's colour, with its level beneath.
+
+An output you have not set takes a default. The Brick plays 1 and 2. A Bluetooth speaker playing alone plays 1 and 2 as well. Every other output takes the next free channel from 3 upwards, the Outbox's outputs first and then the speakers in the order they connected. The first change you make by hand writes down every output's channel, so the others stay where they were. The settings are saved with the session.
+
+**ALIGN**, at the bottom of the tab, deals with Bluetooth's delay of about 0.2 s. On (50 to 500 ms, 200 to start), the Brick and the Outbox wait that long, so every output plays together. Off, the wired outputs play at once, and the Brick goes quiet when a Bluetooth speaker plays one of its channels, so the same sound is not heard twice.
+
+### A track's OUT
+
+**OUT**, the last row of TRACK SETTINGS' MIX tab, sets where the track plays: a pair (1-2, 3-4 and on to 15-16) or a single channel (1 to 16). On a pair the track's left goes to the first channel and its right to the second. On a single channel the track plays in mono. Left / right offer only the OUTs whose channels some output plays, and 1-2 is always offered. A track whose channels no output plays falls back to 1-2, and its row shows PLAYS ON 1-2. Snapshots and undo keep the OUT.
+
+While every track is on 1-2, GRANOLA plays its stereo mix as before. When any track plays elsewhere:
+
+- A track is taken after its whole chain: grains, BODY, filter, LEVEL and PAN.
+- Every channel carries the master effects. Each track gets the compressor as the mix has it, and its share of the one DELAY and REVERB, set by its own sends. A track with its sends at 0 comes out dry, and a track's tail stays on its channels after it stops. Nothing is run twice, so the Brick's load barely changes.
+- Every channel has its own limiter.
+
+Sessions saved before build 189 had an OUTBOX tab in its place. Its routing is not carried over, so set the tracks' OUT again.
+
+### Connecting an Outbox 8
 
 1. Power the Outbox from its USB POWER port, with a charger or a computer.
 2. Open GRANOLA with nothing plugged into the Brick's USB-C port. After three seconds the port turns into a host.
@@ -455,26 +586,38 @@ GRANOLA can play through an Elektron Outbox 8, putting its tracks on separate ou
 
 If the Outbox was plugged in first, unplug it and plug it in again. A computer plugged in while GRANOLA hosts the port gets it back after a few seconds, and leaving GRANOLA returns the port to the computer too.
 
-**SESSION SETTINGS, OUTBOX** (shown only while the Outbox is connected) is a grid: a row for each of the six tracks and for the MIX, and a column for each output, lit where the row goes and showing its level. Left / right step a row through OFF, one output (1 to 8) or a pair (1-2, 3-4, 5-6, 7-8). By default the tracks go to outputs 1 to 6, leaving 7-8 free. The routing is saved with the session.
+GRANOLA reads the Outbox's setup and never changes it. The bottom line of the SPEAKERS tab shows its OS version, or what its profile does to the outputs, to fix in Elektron's own setup page.
 
-<img src="assets/screens/granola-settings-outbox.png" width="1024" height="768" alt="The OUTBOX tab: a row for each track and the mix, a column for each output" loading="lazy">
+### LIFEBLOOD's lanes
 
-- A track is taken after its whole chain: grains, BODY, filter, LEVEL and PAN.
-- Every output carries the master effects. Each track gets the compressor as the mix has it, and its share of the one DELAY and REVERB, set by its own sends. A track with its sends at 0 comes out dry, and a track's tail stays on its output after it stops. Nothing is run twice, so the Brick's load barely changes.
-- The MIX is the finished mix, with the effects, compressed and limited.
-- The Brick's own headphone jack keeps playing the whole mix.
-- GRANOLA reads the Outbox's setup and never changes it. The bottom line shows its OS version, or a warning such as OUT 7-8 ARE CV, to fix in Elektron's own setup page.
-
-With LIFEBLOOD playing (not bypassed), its OUT becomes six lanes, one for each track's output, and its field draws them as six ports on the right. A track passing straight through keeps its own lane. Every other vessel into OUT is given a lane at random, drawn again whenever the network grows (X) or rewires (A). This means the network's effects wander across the Outbox's outputs, but never into a track whose row is set to OFF: set a row to OFF to keep LIFEBLOOD away from it. Bypassed, each track plays its own output again.
+With LIFEBLOOD playing (not bypassed), its OUT becomes six lanes, and lane 1 plays where track 1 plays, lane 2 where track 2 plays, and so on. While any track is off 1-2, the field draws OUT as six ports on the right, each named after its track's OUT. A track passing straight through keeps its own lane. Every other vessel into OUT is given a lane at random, drawn again whenever the network grows (X) or rewires (A). This means the network's effects wander across the channels. Bypassed, each track plays its own OUT again.
 
 <img src="assets/screens/granola-lifeblood-lanes.png" width="1024" height="768" alt="LIFEBLOOD inside GRANOLA with OUT split into six lanes" loading="lazy">
 
 ## GRANOLA in PARLIAMENT
 
-A GRANOLA track can also sit in a seat of [PARLIAMENT](parliament.html), which hosts several appliances at once. In a seat, Shift + hold X can draw ATOMSMASH among the seat's sources, and it plays at PARLIAMENT's tempo. With no sample chosen, an ATOMSMASH seat's LOOP and STREAM play NOISE.
+A GRANOLA track can also sit in a seat of [PARLIAMENT](parliament.html), which hosts several appliances at once. In a seat, Shift + hold X can draw ATOMSMASH and CHOWN among the seat's sources. ATOMSMASH, a synced TESTY LFO and a synced CIRCUITS MOTION play at PARLIAMENT's tempo. With no sample chosen, an ATOMSMASH seat's LOOP and STREAM play NOISE. On a TESTY or CIRCUITS seat, the TRACK inputs are the other GRANOLA seats.
 
 ## On the Brick Pro
 
-The Brick Pro's left stick is a DJ filter: turned like a knob, counter-clockwise is a low pass and clockwise a band
-pass, then a high pass. Unlocked, it filters the whole of GRANOLA. Clicking the left stick locks it to the track chosen. The track is filtered before its sends, so its delay and reverb hear it filtered. Click again to
-unlock; leaving GRANOLA unlocks it too. The [manual](manual.html#the-dj-filter) has the details.
+### The left stick
+
+The Brick Pro's left stick is a DJ filter: turned like a knob, counter-clockwise is a low pass and clockwise a band pass, then a high pass. Unlocked, it filters the whole of GRANOLA. Clicking the left stick locks it to the track chosen. The track is filtered before its sends, so its delay and reverb hear it filtered. Click again to unlock; leaving GRANOLA unlocks it too. The [manual](manual.html#the-dj-filter) has the details.
+
+On a CHOWN track page the filter steps aside, because there the sticks play CHOWN's channels.
+
+### The right stick
+
+The right stick is a fifth modulator for the selected track, turned by hand. It moves only the MATRIX destinations that no LFO moves, so it works on every SOURCE: through the first nine destinations it reaches the cloud and each source's own macros, and below them PAN, WIDTH, CUTOFF, RESONANCE and the DELAY and REVERB sends.
+
+1. **Click it** to draw 3 to 10 targets among the free destinations, each with its own depth, some up and some down. The popup says how many, or NOTHING FREE when an LFO already moves every destination.
+2. **Turn it** like a knob to move them all: clockwise up, the other way down. It starts from the middle, where the track's own values are, and a turn and a half takes it to an end. The values glide, so turning never steps.
+3. **Shift + click** lets the targets go where they are.
+
+While you turn it, a popup shows the turn as a bar from the middle, left down and right up, with the targets as squares beneath. On the MATRIX page its depths are a fifth column, S, in white. On a track page, a value the stick moves has a small white square.
+
+**Hold FUNC** and the stick works on every track with a SOURCE at once; empty tracks are left alone. FUNC + click draws each track its own targets, FUNC + Shift + click lets them all go, and FUNC + turning turns every track by the same amount. The popup then has a row for each track, with its bar and its targets.
+
+- It works with the LFOs switched off. An LFO given a route later, by hand or by a draw, takes that destination from the stick.
+- It works on the track pages, in TRACK SETTINGS, on the LFO page and in the mixer. It does nothing in LIFEBLOOD or on a CHOWN track page, where the sticks play the channels.
+- A click is a step of undo; turning is not. Snapshots and sessions keep the targets and the turn. In PERFORMANCE they return to how they were when PERF ends, like everything else.

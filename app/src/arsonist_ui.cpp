@@ -429,7 +429,13 @@ void drawArsonistUI(Canvas &c, const Editor &e) {
       if (on) box(24, y, 8, 86, blood);
       text(48, y + 20, 400, arsSettingName(k), 44, on ? bone : ash);
       const float v = arsSettingBar(tr, k);
-      if (v >= 0) bar(440, y + 34, 280, 18, v, on ? blood : 0x5a2a2a);
+      if (k == AsOut) { drawTrackOut(c, tr.out, e.speakerMap.present, 440, int(y) + 12, 62); continue; }   // OUT: its channels in their colours
+      if (k == AsPan) {   // bipolar: a mark at the centre, filled from it towards the side the track leans to
+        const float bx = 440, bw = 280, cx = bx + bw / 2, p = std::clamp(tr.pan, -1.f, 1.f) * bw / 2;
+        box(bx, y + 34, bw, 18, line);
+        if (std::fabs(p) >= 1) box(p < 0 ? cx + p : cx, y + 34, std::fabs(p), 18, on ? blood : 0x5a2a2a);
+        box(cx - 2, y + 26, 4, 34, on ? bone : ash);
+      } else if (v >= 0) bar(440, y + 34, 280, 18, v, on ? blood : 0x5a2a2a);
       right(730, y + 18, 250, arsSettingText(tr, k), 46, on ? bone : ash);
     }
     goto popups;
@@ -632,25 +638,25 @@ void drawArsonistUI(Canvas &c, const Editor &e) {
     goto popups;
   }
 
-  // ================= SNAPSHOTS: thirty-two (build 157), the whole machine each
+  // ================= SNAPSHOTS: sixty-four, the whole machine each
   if (e.page == Page::ArsonistSnapshots) {
     text(24, 16, 600, "SNAPSHOTS", 56, blood);
     if (g.activeSnap >= 0 && g.snap[size_t(g.activeSnap)]) text(620, 26, 240, std::to_string(g.activeSnap + 1), 44, bone);
-    constexpr float cw = 118, ch = 156, gap = 4;
+    constexpr float cw = 118, ch = 76, gap = 4;
     for (int k = 0; k < ArsonistSnapshots; ++k) {
       const auto &sn = g.snap[size_t(k)];
-      const float x = 24 + (k % 8) * (cw + gap), y = 108 + (k / 8) * (ch + gap);
+      const float x = 24 + (k % 8) * (cw + gap), y = 112 + (k / 8) * (ch + gap);
       const bool on = k == g.snapSlot, live = k == g.activeSnap && sn;
       box(x, y, cw, ch, sn ? (live ? 0x4a1414 : coal) : 0x0c0a0a);
       if (on) frame(x, y, cw, ch, 5, blood);
-      centre(x, y + 8, cw, std::to_string(k + 1), 44, on ? bone : sn ? 0xd8cfc4 : 0x3a3030);
-      if (!sn) continue;
+      if (!sn) { centre(x, y + 18, cw, std::to_string(k + 1), 34, on ? bone : 0x3a3030); continue; }
+      text(x + 10, y + 2, 50, std::to_string(k + 1), 30, on ? bone : 0xd8cfc4);
       const int row = std::clamp(sn->songRow, 0, std::max(0, sn->sections() - 1));
       const ArsRiff &pr = sn->riff[size_t(std::max(0, int(sn->song[size_t(row)].riff)))];
-      centre(x + 2, y + 62, cw - 4, arsPartLabel(*sn, row), 22, ash);
-      centre(x + 2, y + 90, cw - 4, std::to_string(pr.tempo), 30, live ? blood : bone);
-      for (int t = 0; t < ArsonistTracks; ++t) box(x + 8 + t * (cw - 16) / 8, y + ch - 28, (cw - 16) / 8 - 2, 10, sn->track[size_t(t)].engine == AeOff ? 0x0c0a0a : pr.lineup >> t & 1 ? (live ? blood : 0x6a3a3a) : line);
-      if (live && g.loopRiff) box(x, y + ch - 8, cw, 8, ember);
+      centre(x + 2, y + 37, cw - 4, arsPartLabel(*sn, row), 18, ash);
+      text(x + 62, y + 6, 50, std::to_string(pr.tempo), 24, live ? blood : bone);
+      for (int t = 0; t < ArsonistTracks; ++t) box(x + 8 + t * (cw - 16) / 8, y + 61, (cw - 16) / 8 - 2, 6, sn->track[size_t(t)].engine == AeOff ? 0x0c0a0a : pr.lineup >> t & 1 ? (live ? blood : 0x6a3a3a) : line);
+      if (live && g.loopRiff) box(x, y + ch - 6, cw, 6, ember);
     }
     goto popups;
   }
@@ -687,6 +693,11 @@ void drawArsonistUI(Canvas &c, const Editor &e) {
       centre(24 + k * tabW, 34, tabW - 6, arsSettingsTabName(k), 32, on ? bone : ash);
     }
     const int rows = arsSettingsTabFields(tab);
+    if (tab == AstSpeakers) {   // SPEAKERS: every output there is and the channel it plays (every appliance's)
+      float meters[SpeakerOutputs];for (int k = 0; k < SpeakerOutputs; ++k) meters[k] = speakerMeters()[size_t(k)].load(std::memory_order_relaxed);
+      drawSpeakersTab(c, e.speakerMap, g.speakersField, blood, meters);
+      goto popups;
+    }
     if (tab == AstCredits) {   // the credits behind ENTER
       drawArsonistMark(c, X(412), X(220), X(200), blood);
       centre(24, 480, 976, "CREDITS", 56, bone);

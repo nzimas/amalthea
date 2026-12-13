@@ -16,11 +16,12 @@
 //   SHIFT + X held  a whole new patch from any recipe.   FUNC + X held  a variation inside the recipe (on MODULATORS:
 //                   the modulators and their depths only).
 //   PLAY         start / stop (stop lets the tails ring: the audio fades them over a few seconds).
-//   Bottom-middle  SNAPSHOTS: hold keeps the whole machine; tap (or ENTER) recalls it with MORPH.
+//   Bottom-middle  SNAPSHOTS: hold keeps the whole machine; tap (or ENTER) recalls it over MORPH's SNAPSHOTS time.
 //   SHIFT + bottom-middle  SESSIONS (tap loads, hold saves; + above them: a blank session; ENTER: SETTINGS).
-//   FUNC + bottom-middle  SETTINGS: MORPH, OUTPUT.
+//   FUNC + bottom-middle  SETTINGS: SESSION (OUTPUT, ROUTING), MORPH (SNAPSHOTS, RANDOMIZATION), REVERB, SPEAKERS.
 #include "core.hpp"
 #include "attic.hpp"
+#include "attic_perf.hpp"
 #include "space/space_data.hpp"
 #include <cctype>
 #include <algorithm>
@@ -67,6 +68,9 @@ AtticFieldParams atticFieldParams(int kind) {
   if (kind == AkRings) f.size = atticParamIndex(d, "damping_");  // RINGS: its pitch; how long it rings
   if (kind == AkWarps) { f.x = atticParamIndex(d, "algo_"); f.size = atticParamIndex(d, "timbre_"); }   // WARPS: its algorithm; its timbre
   if (kind == AkXr) { f.x = atticParamIndex(d, "time_"); f.y = atticParamIndex(d, "mix_"); f.size = atticParamIndex(d, "regen_"); f.spread = atticParamIndex(d, "density_"); }   // XR: across its TIME, up its MIX; REGEN its size, DENSITY its halo
+  if (kind == AkMelt) { f.x = atticParamIndex(d, "delay_"); f.y = atticParamIndex(d, "freq_"); f.size = atticParamIndex(d, "length_"); f.spread = -1; }   // MELT: the plug-in's plane, time across and frequency up (attic_ui.cpp draws its lines)
+  if (kind == AkMince) { f.x = atticParamIndex(d, "freq_"); f.y = atticParamIndex(d, "amp_"); f.size = atticParamIndex(d, "size_"); }   // MINCE: the plug-in's square, the frequencies held across, the amplitudes up; its frames
+  if (kind == AkVibra) f.size = atticParamIndex(d, "decay_");   // VIBRA: across, its pitch; the dot, how long it rings
   if (kind == AkDist) f.size = atticParamIndex(d, "drive_");   // DIST: across, its band's pitch; the dot, its drive
   if (kind == AkCrush) {   // CRUSH: across, its hold rate; the dot, its bits
     f.x = atticParamIndex(d, "rate_");
@@ -78,6 +82,8 @@ AtticFieldParams atticFieldParams(int kind) {
     if (!(p.flags & ApfUnit) || (p.flags & ApfBool) || i == f.x || i == f.y || i == f.size || i == f.spread) continue;
     if (f.x < 0) f.x = i; else f.y = i;
   }
+  if (kind == Ak914) { f.x = -1; f.y = atticParamIndex(d, "gain_"); }   // 914: a band stands in its place (attic_ui.cpp), up its level
+  if (kind == AkGong) { f.x = atticParamIndex(d, "drive_"); f.y = atticParamIndex(d, "wet_"); f.size = atticParamIndex(d, "modulation_"); f.spread = -1; }   // GONG: across its DRIVE, up its WET; MODULATION its size
   return f;
 }
 bool atticUnitOn(const AtticProcessor &p, int unit) {
@@ -91,9 +97,19 @@ int atticUnitsUsed(const AtticProcessor &p) {
   for (int u = 0; u < atticKind(p.kind).units; ++u) n += atticUnitOn(p, u);
   return n;
 }
-// HOLE shows only what its algorithm uses (ODC's panels): every other kind, everything.
+// HOLE shows only what its algorithm uses (ODC's panels), VIBRA what its units' models use: every other kind, everything.
 namespace {
-bool holeShows(const AtticProcessor *q, const char *id) {
+bool vibraShows(const AtticProcessor &q, const char *id) {
+  const bool string = std::strcmp(id, "stiffness") == 0 || std::strcmp(id, "position") == 0, body = std::strcmp(id, "bandwidth") == 0;
+  if (!string && !body) return true;
+  const auto &d = atticKind(AkVibra);
+  const int m = atticParamIndex(d, "model_");
+  for (int u = 0; u < d.units; ++u)
+    if (atticUnitOn(q, u)) { const long k = std::lround(q.v[size_t(atticSlot(d, m, u))]); if (string ? k == 1 : k >= 2) return true; }
+  return false;
+}
+bool shows(const AtticProcessor *q, const char *id) {
+  if (q && q->kind == AkVibra) return vibraShows(*q, id);
   if (!q || q->kind != AkHole) return true;
   const auto &d = atticKind(AkHole);
   const int alg = int(std::lround(q->v[size_t(atticSlot(d, atticParamIndex(d, "algorithm")))]));
@@ -125,14 +141,14 @@ bool holeShows(const AtticProcessor *q, const char *id) {
 int atticGlobalParams(int kind, int *params, const AtticProcessor *q) {
   const auto &d = atticKind(kind);
   int n = 0;
-  for (int i = 0; i < d.count && n < 64; ++i) if (!(d.params[i].flags & ApfUnit) && holeShows(q, d.params[i].id)) params[n++] = i;
+  for (int i = 0; i < d.count && n < 64; ++i) if (!(d.params[i].flags & ApfUnit) && shows(q, d.params[i].id)) params[n++] = i;
   return n;
 }
 int atticUnitParams(int kind, int *params, const AtticProcessor *q) {
   const auto &d = atticKind(kind);
   const int a = atticFieldParams(kind).active;
   int n = 0;
-  for (int i = 0; i < d.count && n < 64; ++i) if ((d.params[i].flags & ApfUnit) && i != a && holeShows(q, d.params[i].id)) params[n++] = i;
+  for (int i = 0; i < d.count && n < 64; ++i) if ((d.params[i].flags & ApfUnit) && i != a && shows(q, d.params[i].id)) params[n++] = i;
   return n;
 }
 std::string atticParamName(const AtticParamDef &p) {
@@ -140,8 +156,10 @@ std::string atticParamName(const AtticParamDef &p) {
   while (!s.empty() && s.back() == '_') s.pop_back();
   for (auto &c : s) c = c == '_' ? ' ' : char(std::toupper(static_cast<unsigned char>(c)));
   if (s == "DRYWET") s = "MIX";
-  if (s == "FREQ") s = "PITCH";
+  if (s == "FREQ") s = p.max == 1 ? "FREQUENCY" : "PITCH";   // (MELT's and MINCE's are no notes)
+  if (s == "AMP" && (p.flags & ApfUnit)) s = "AMPLITUDE";
   if (s == "LOFI") s = "LO-FI";   // (XR, as AuDelay names it)
+  if (s == "CHAIN1" || s == "CHAIN2") s = std::string("CHAIN ") + s.back();   // (GONG's, as Gong Amp names them)
   return s;
 }
 std::string atticValueText(const AtticParamDef &p, float v) {
@@ -152,6 +170,19 @@ std::string atticValueText(const AtticParamDef &p, float v) {
     static const char *n[] = {"SHORES", "MECCA", "CACTUS", "THERMAL", "MIRAGE", "SKY VALLEY"};
     return n[std::clamp(int(std::lround(v)), 0, 5)];
   }
+  // MELT's and MINCE's (GRM's units)
+  if (std::strcmp(id, "size") == 0) { std::snprintf(b, sizeof b, "%d", 256 << std::clamp(int(std::lround(v)), 0, 9)); return b; }
+  if (std::strcmp(id, "size_") == 0 && p.max == 11) { std::snprintf(b, sizeof b, "%d", 4 << std::clamp(int(std::lround(v)), 0, 11)); return b; }
+  if (std::strcmp(id, "freq_") == 0 && p.max == 1) {
+    if (!(p.flags & ApfHz)) { std::snprintf(b, sizeof b, "%d%%", int(std::lround(v * 100))); return b; }
+    const double hz = double(v) * v * 22050;
+    if (hz >= 1000) std::snprintf(b, sizeof b, "%.1f KHZ", hz / 1000);
+    else std::snprintf(b, sizeof b, "%.0f HZ", hz);
+    return b;
+  }
+  if (std::strcmp(id, "angle_") == 0) { std::snprintf(b, sizeof b, std::fabs(v) < 0.5f ? "0 DEG" : "%+.0f DEG", double(v)); return b; }
+  if (std::strcmp(id, "aux_") == 0) { static const char *n[] = {"OFF", "SOUND", "CHANNEL"}; return n[std::clamp(int(std::lround(v)), 0, 2)]; }
+  if (std::strcmp(id, "next_") == 0) { std::snprintf(b, sizeof b, "+%d CH", int(std::lround(v))); return b; }
   // CLONE's (Replicant's names)
   if (std::strcmp(id, "size_") == 0) { const int k = std::clamp(int(std::lround(v)), 0, 7); std::snprintf(b, sizeof b, "1/%d", 1 << (7 - k)); return b; }
   if (std::strcmp(id, "size_mode_") == 0) {
@@ -184,6 +215,21 @@ std::string atticValueText(const AtticParamDef &p, float v) {
     std::snprintf(b, sizeof b, "%s %d%%", v > 0 ? "UP" : "DOWN", int(std::lround(std::fabs(v) * 100))); return b;
   }
   if (std::strcmp(id, "shift_") == 0) { std::snprintf(b, sizeof b, "%+.1f ST", double(v)); return b; }
+  if (std::strcmp(id, "model_") == 0) {   // VIBRA's
+    static const char *n[] = {"KARPLUS", "STRING", "BAR", "TUNED BAR", "GLASS", "BOWL", "MEMBRANE", "BELL", "PLATE", "CLAMPED", "TUBE"};
+    return n[std::clamp(int(std::lround(v)), 0, 10)];
+  }
+  if (std::strcmp(id, "bandwidth") == 0 && p.max == 1) { std::snprintf(b, sizeof b, "%.2f OCT", double(v)); return b; }   // 914's
+  // GONG's (Gong Amp's names and laws)
+  if (std::strcmp(id, "pitch") == 0 && (p.flags & ApfInt)) { static const char *n[] = {"LOW", "NORMAL", "HIGH"}; return n[std::clamp(int(std::lround(v)), 0, 2)]; }
+  if (std::strcmp(id, "dynamic") == 0) return std::lround(v) >= 1 ? "HI" : "LO";
+  if ((std::strcmp(id, "wet_") == 0 || std::strcmp(id, "dry") == 0) && p.max == 1) {   // 4 x^2 to unity at the middle, then 1 + 6 (x - 0.5)
+    const float g = v <= 0.5f ? 4 * v * v : 1 + 6 * (v - 0.5f);
+    if (g < 0.001f) return "-INF";
+    std::snprintf(b, sizeof b, "%+.1f DB", double(20 * std::log10(g))); return b;
+  }
+  if (std::strcmp(id, "trip_speed_") == 0) { std::snprintf(b, sizeof b, "%.2f HZ", double(std::exp(v * 7.6009026f - 4.6051702f))); return b; }   // (free; with SYNC a division of the bar)
+  if (std::strcmp(id, "tail") == 0 && v >= 63.99f) return "FULL";
   if (std::strcmp(id, "model") == 0) return v >= 0.5f ? "STRING" : "MODAL";
   if (std::strcmp(id, "modes") == 0) { std::snprintf(b, sizeof b, "%d MODES", int(std::lround(v))); return b; }
   if (std::strcmp(id, "input") == 0) { std::snprintf(b, sizeof b, "%+.1f DB", double(v)); return b; }
@@ -266,10 +312,25 @@ float atticStepValue(const AtticParamDef &p, float v, int d, bool coarse) {
   const float n = std::clamp(atticToNorm(p, v) + float(d) * (coarse ? 0.1f : 0.01f), 0.f, 1.f);
   return atticFromNorm(p, n);
 }
+namespace {
+const AtticParamDef MorphDef{"morph", 0, AtticMorphMax, 1, 0.25f, 0};
+constexpr float MorphLeast = 0.05f;   // (under it nothing is heard to morph: OFF is the next step down)
+} // namespace
+float atticMorphNorm(float seconds) { return std::clamp(atticToNorm(MorphDef, seconds), 0.f, 1.f); }
 float atticMorphStep(float seconds, int d, bool coarse) {
-  const AtticParamDef p{"morph", 0, AtticMorphMax, 1, 0.25f, 0};
-  return atticFromNorm(p, std::clamp(atticToNorm(p, seconds) + float(d) * (coarse ? 0.1f : 0.02f), 0.f, 1.f));
+  if (seconds < MorphLeast && d > 0) return MorphLeast;
+  const float v = atticFromNorm(MorphDef, std::clamp(atticToNorm(MorphDef, seconds) + float(d) * (coarse ? 0.1f : 0.02f), 0.f, 1.f));
+  return v < MorphLeast ? 0.f : v;
 }
+std::string atticMorphText(float seconds) {
+  if (seconds <= 0) return "OFF";
+  char b[32];
+  std::snprintf(b, sizeof b, seconds < 10 ? "%.2f S" : "%.1f S", double(seconds));
+  return b;
+}
+const char *atticMorphName(int what) { static const char *n[] = {"SNAPSHOTS", "RANDOMIZATION"}; return n[std::clamp(what, 0, AtticMorphs - 1)]; }
+float &atticMorphTime(AtticState &s, int what) { return what == AmtRandom ? s.randomMorph : s.morph; }
+void atticMorphTo(AtticState &s, int what) { s.morphWhat = what; ++s.morphSerial; }
 
 int atticModuleSetting(int kind, const char **name) {
   const char *id = "mix";
@@ -295,8 +356,8 @@ int atticPickerKinds(bool mods, int *kinds) {
 }
 
 int atticSettingFields(bool hosted, int *f) {
-  if (hosted) { f[0] = AsfOutput; f[1] = AsfPan; f[2] = AsfDelay; f[3] = AsfReverb; f[4] = AsfMorph; f[5] = AsfRouting; return 6; }
-  f[0] = AsfMorph; f[1] = AsfOutput; f[2] = AsfRouting; return 3;
+  if (hosted) { f[0] = AsfOutput; f[1] = AsfPan; f[2] = AsfDelay; f[3] = AsfReverb; f[4] = AsfMorph; f[5] = AsfRandomMorph; f[6] = AsfPitchGlide; f[7] = AsfRouting; return 8; }
+  f[0] = AsfOutput; f[1] = AsfRouting; return 2;
 }
 
 const char *atticReverbFieldName(int f) { static const char *n[] = {"DECAY", "PREDELAY", "WIDTH", "LOW", "HIGH", "LEVEL"}; return n[std::clamp(f, 0, AtticReverbFields - 1)]; }
@@ -317,6 +378,7 @@ void atticBlank(AtticState &s, uint32_t seed, AtticBudget b) {
 }
 
 void AtticDrawJob::run() {
+  budget.speakers = channels;   // (the draws give the speakers there are a unit each: atticCoverSpeakers)
   switch (kind) {
     case AdNew: {
       if (!kinds.empty()) { int r = -1; patch = atticDrawPatchKinds(r, seed, kinds, budget); recipe = std::max(0, r); break; }
@@ -355,12 +417,22 @@ void AtticDrawJob::run() {
 // ---------------------------------------------------------------------------------------------- the editor
 bool Editor::atticPoll() {
   if (!atticDrawing || !atticDrawing->done.load(std::memory_order_acquire)) return false;
+  if (undoDepth > 0) return atticLand();   // (drawn within the action itself: its step)
+  bool landed = false;
+  ++undoDepth;
+  recorded(Action::RandomizeColumn, [&] { landed = atticLand(); });
+  --undoDepth;
+  return landed;
+}
+bool Editor::atticLand() {
   auto job = std::move(atticDrawing);
   if (job->thread.joinable()) job->thread.join();
-  if (!attic || !atticMode || attic->born != job->born) return false;   // (left, or another ATTIC since)
+  if (job->dropped || !attic || !atticMode || attic->born != job->born) return false;   // (undone while it drew; left, or another ATTIC since)
   auto &g = *attic;
+  const float stickTurn = g.patch.stickTurn;   // (the right stick may have turned while it drew)
   const int keptKind = job->kind == AdReplace && job->index < int(g.patch.chain.size()) ? g.patch.chain[size_t(job->index)].kind : -1;
   g.patch = std::move(job->patch);
+  atticStickTo(g.patch, stickTurn);
   g.recipe = job->recipe;
   g.selected = std::clamp(g.selected, 0, std::max(0, int(g.patch.chain.size()) - 1));
   g.modSelected = std::clamp(g.modSelected, 0, std::max(0, int(g.patch.mods.size()) - 1));
@@ -372,6 +444,8 @@ bool Editor::atticPoll() {
   if (job->kind == AdAddMod) g.modSelected = std::max(0, int(g.patch.mods.size()) - 1);
   if (job->kind == AdRemoveMod) g.modSelected = std::clamp(job->index, 0, std::max(0, int(g.patch.mods.size()) - 1));
   if (job->kind == AdProcessor && g.row > 0 && !g.patch.chain.empty() && !atticUnitOn(g.patch.chain[size_t(g.selected)], g.row - 1)) g.row = 0;
+  // the X gestures go over MORPH's RANDOMIZATION time (a module, unit or modulator added, removed or replaced: at once)
+  if (job->kind == AdNew || job->kind == AdVary || job->kind == AdModulators || job->kind == AdModulator || job->kind == AdProcessor) atticMorphTo(g, AmtRandom);
   ++g.revision; revision++;
   notice = job->kind == AdNew ? "NEW PATCH" : job->kind == AdVary ? atticRecipeName(g.recipe) : job->kind == AdModulators ? "MODULATORS"
          : job->kind == AdModulator ? std::string(atticModName(g.patch.mods[size_t(g.modSelected)].kind)) + " " + std::to_string(g.modSelected + 1)
@@ -390,6 +464,72 @@ bool Editor::atticPoll() {
   }
   noticeMs = 900; noticeDetailSerial = ++noticeSerial;
   return true;
+}
+
+// ---------------------------------------------------------------------------------------------- the right stick
+bool Editor::atticStickHere() const { return atticMode && attic && !inLifeblood() && ((int(page) >= int(Page::AtticChain) && int(page) <= int(Page::AtticSettings)) || page == Page::AtticPerf); }
+
+// ---------------------------------------------------------------------------------------------- PERFORMANCE
+bool Editor::atticPerfHere() const { return atticMode && attic && !parliamentMode && !inLifeblood() && exitStage == ExitStage::None; }
+bool Editor::atticPerfOn() const { return atticPerf && atticPerf->on; }
+void Editor::atticPerfHold() {
+  if (!atticPerfHere()) return;
+  if (!atticPerf) atticPerf = std::make_shared<AtticPerf>();
+  auto &g = *attic;
+  g.picking = g.confirmRemove = g.moduleOpen = false;
+  if (!atticPerf->on) {
+    atticPerfStart(*atticPerf, g);
+    atticPerfBack = page == Page::AtticPerf ? Page::AtticChain : page;
+    page = Page::AtticPerf;
+    notice = "PERFORMANCE ON"; noticeDetail.clear(); noticeMs = 900; ++noticeSerial;
+  } else {
+    atticPerfEnd();
+    notice = "PERFORMANCE OFF"; noticeDetail.clear(); noticeMs = 900; ++noticeSerial;
+  }
+  revision++;
+}
+void Editor::atticPerfTap() {
+  if (!atticPerfHere()) return;
+  if (!atticPerfOn()) { notice = "HOLD FOR PERFORMANCE"; noticeDetail.clear(); noticeMs = 900; ++noticeSerial; revision++; return; }
+  auto &g = *attic;
+  g.picking = g.confirmRemove = g.moduleOpen = false;
+  if (page == Page::AtticPerf) page = atticPerfBack;
+  else { atticPerfBack = page; page = Page::AtticPerf; }
+  revision++;
+}
+void Editor::atticPerfEnd() {
+  if (!atticPerfOn()) return;
+  auto &p = *atticPerf;
+  if (attic && p.base) {   // (the machine as it was; PLAY as the performer left it)
+    atticPerfRestore(*attic, *p.base);
+    ++attic->revision;
+  }
+  p.on = false; p.base.reset(); p.mode = -1; p.held = 0; ++p.serial;
+  if (page == Page::AtticPerf) page = atticPerfBack;
+  forgetUndo();   // (no step back into what the performance did)
+}
+bool Editor::atticStickTurn(float turns) {
+  if (!atticStickHere() || !atticStickTo(attic->patch, attic->patch.stickTurn + turns)) return false;
+  ++attic->revision; revision++;
+  return true;
+}
+void Editor::atticStickClick() {
+  if (!atticStickHere()) return;
+  auto &g = *attic;
+  auto say = [&](const std::string &value) { notice = "STICK"; noticeDetail = value; noticeMs = 900; noticeDetailSerial = ++noticeSerial; revision++; };
+  if (atticDrawing) { notice = "DRAWING"; noticeDetail.clear(); noticeMs = 600; ++noticeSerial; return; }   // (what it draws keeps off the targets there are)
+  const bool clear = shift;
+  if (clear && g.patch.stick.empty()) { say("NO TARGETS"); return; }
+  uint32_t seed = project.seed ^ g.seed ^ uint32_t(g.revision * 0x9e3779b9u) ^ 0x5bd1e995u;
+  if (entropy) seed ^= randomNext(entropy);
+  ++undoDepth;   // (a step of the undo history, as a press)
+  recorded(Action::RandomizeColumn, [&] {
+    if (clear) { atticClearStick(g.patch); ++g.revision; say("CLEARED"); return; }
+    const int n = atticDrawStick(g.patch, seed ? seed : 1);
+    ++g.revision;
+    say(n ? std::to_string(n) + (n == 1 ? " TARGET" : " TARGETS") : "NOTHING FREE");
+  });
+  --undoDepth;
 }
 
 void Editor::openAttic() {
@@ -455,6 +595,43 @@ void Editor::atticAction(Action a) {
   if (a == Action::Mixer) { if (page == Page::AtticSettings) toChain(); else { page = Page::AtticSettings; g.settingsField = 0; } revision++; return; }
   if (a == Action::ColumnSettings) { page = page == Page::AtticMods ? Page::AtticChain : Page::AtticMods; revision++; return; }
 
+  // ---- PERFORMANCE's page: the channels (X mutes / unmutes one by hand), the MODE tiles (X starts one, again draws it
+  //      anew; OPEN stops it and clears the hand mutes), PACE (LEFT / RIGHT, FUNC coarse). UP / DOWN between the rows.
+  if (page == Page::AtticPerf) {
+    if (!atticPerfOn()) { page = atticPerfBack; revision++; return; }
+    auto &p = *atticPerf;
+    const int lanes = atticPerfLanes(p);
+    const int modeRows = (AtticPerfTiles + 2) / 3, paceRow = 1 + modeRows;
+    auto cols = [&](int row) { return row == 0 ? lanes : row == paceRow ? 1 : std::min(3, AtticPerfTiles - (row - 1) * 3); };
+    p.row = std::clamp(p.row, 0, paceRow);
+    p.col = std::clamp(p.col, 0, cols(p.row) - 1);
+    if (a == Action::Up || a == Action::Down) {
+      const int was = p.row;
+      p.row = std::clamp(p.row + (a == Action::Down ? 1 : -1), 0, paceRow);
+      if (was == 0 && p.row == 1) p.col = std::min(2, p.col * 3 / std::max(1, lanes));        // (about below it)
+      else if (was == 1 && p.row == 0) p.col = std::min(lanes - 1, (p.col * lanes + 1) / 3);
+      p.col = std::clamp(p.col, 0, cols(p.row) - 1);
+      revision++; return;
+    }
+    if (a == Action::Left || a == Action::Right) {
+      const int d = a == Action::Right ? 1 : -1;
+      if (p.row == paceRow) p.pace = std::clamp(p.pace + d * (shift2 ? .2f : .05f), 0.f, 1.f);
+      else p.col = (p.col + d + cols(p.row)) % cols(p.row);
+      revision++; return;
+    }
+    if (a == Action::RandomizerOptions || a == Action::RandomizeColumn || a == Action::Enter) {
+      if (p.row == 0) p.held ^= uint16_t(1u << p.col);
+      else if (p.row < paceRow) {
+        const int tile = (p.row - 1) * 3 + p.col;
+        if (tile >= AgmOpen) { p.mode = -1; p.held = 0; }
+        else { p.mode = tile; ++p.serial; }
+      }
+      revision++; return;
+    }
+    if (a == Action::Cancel) { page = atticPerfBack; revision++; return; }
+    return;
+  }
+
   // ---- the three X gestures (on the CHAIN and MODULATORS pages), and SHIFT + B held (LockParams) on CHAIN: the
   //      selected processor replaced by another kind
   // a draw on the worker thread (one at a time); its result lands in atticPoll
@@ -513,6 +690,7 @@ void Editor::atticAction(Action a) {
     if (atticDrawing) { plain("DRAWING", 600); return; }   // (one at a time)
     auto job = std::make_shared<AtticDrawJob>();
     job->patch = g.patch; job->recipe = g.recipe; job->born = g.born; job->budget = g.budget;
+    job->routing = g.routing; job->channels = g.routeChannels;   // (the routes and the units drawn for the speakers there are)
     if (shift && !shift2) { job->kind = AdNew; job->seed = fresh(0x6b43a9b5u); }   // SHIFT + X held: a whole new patch, any recipe
     else if (shift2 && !shift) { job->kind = page == Page::AtticMods ? AdModulators : AdVary; job->seed = fresh(0x7feb352du); }   // FUNC + X held: a variation (on MODULATORS: the modulators only)
     else if (page == Page::AtticMods) {
@@ -552,11 +730,24 @@ void Editor::atticAction(Action a) {
   }
   if (page == Page::AtticSettings) {
     if (a == Action::Cancel || a == Action::Enter) { toChain(); revision++; return; }
-    // Standalone: SESSION, REVERB and (an OUTBOX 8 streaming) OUTBOX, F1 / F2 between them. A seat: its TRACK only.
-    const int tabs = parliamentMode ? 1 : g.outboxPresent ? 3 : 2;
+    // Standalone: SESSION, MORPH, REVERB and SPEAKERS, F1 / F2 between them. A seat: its TRACK only (its MORPH times on it).
+    const int tabs = parliamentMode ? 1 : int(AtticSettingsTabs);
     if (g.settingsTab >= tabs) g.settingsTab = 0;
     if ((a == Action::PrevTrack || a == Action::NextTrack) && tabs > 1) { g.settingsTab = (g.settingsTab + (a == Action::NextTrack ? 1 : tabs - 1)) % tabs; revision++; return; }
-    if (g.settingsTab == 1) {   // REVERB: UP / DOWN a field, LEFT / RIGHT its value (SHIFT: by ten)
+    auto morphStep = [&](int what, int d) {
+      float &v = atticMorphTime(g, what);
+      v = atticMorphStep(v, d, shift || shift2);
+      changed(); say(parliamentMode ? (what == AmtRandom ? "RANDOM MORPH" : "SNAP MORPH") : atticMorphName(what), atticMorphText(v));
+    };
+    auto glideStep = [&](int d) { g.pitchGlide = d > 0; changed(); say("PITCH GLIDE", g.pitchGlide ? "ON" : "OFF"); };
+    if (g.settingsTab == AtbMorph) {   // MORPH: UP / DOWN what morphs, LEFT / RIGHT how long (SHIFT: further); PITCH GLIDE off / on
+      int &f = g.morphField;
+      f = std::clamp(f, 0, AtticMorphRows - 1);
+      if (a == Action::Up || a == Action::Down) { f = (f + (a == Action::Down ? 1 : AtticMorphRows - 1)) % AtticMorphRows; revision++; return; }
+      if (a == Action::Left || a == Action::Right) { const int d = a == Action::Right ? 1 : -1; if (f == AtticMorphGlideRow) glideStep(d); else morphStep(f, d); }
+      return;
+    }
+    if (g.settingsTab == AtbReverb) {   // REVERB: UP / DOWN a field, LEFT / RIGHT its value (SHIFT: by ten)
       int &f = g.reverbField;
       f = std::clamp(f, 0, AtticReverbFields - 1);
       if (a == Action::Up || a == Action::Down) { f = (f + (a == Action::Down ? 1 : AtticReverbFields - 1)) % AtticReverbFields; revision++; return; }
@@ -566,18 +757,7 @@ void Editor::atticAction(Action a) {
       changed(); say(atticReverbFieldName(f), std::to_string(v) + "%");
       return;
     }
-    if (g.settingsTab == 2) {   // OUTBOX: UP / DOWN an output, LEFT / RIGHT its speaker on or off (one stays on)
-      int &o = g.outboxField;
-      o = std::clamp(o, 0, 7);
-      if (a == Action::Up || a == Action::Down) { o = (o + (a == Action::Down ? 1 : 7)) % 8; revision++; return; }
-      if (a != Action::Left && a != Action::Right) return;
-      const uint8_t bit = uint8_t(1u << o), was = device.outboxSpeakers;
-      const uint8_t now = a == Action::Right ? uint8_t(was | bit) : uint8_t(was & ~bit);
-      if (!now) { plain("ONE SPEAKER AT LEAST", 900); return; }
-      if (now != was) { device.outboxSpeakers = now; revision++; }
-      say("OUT " + std::to_string(o + 1), now & bit ? "SPEAKER" : "OFF");
-      return;
-    }
+    if (g.settingsTab == AtbSpeakers) { bool moved = false; if (speakersAction(g.speakers, g.outboxField, a, moved) && moved) { revision++; } return; }   // SPEAKERS
     int fields[8];
     const int nf = atticSettingFields(parliamentMode, fields);   // (a PARLIAMENT seat: its track settings, no MODE)
     g.settingsField = std::clamp(g.settingsField, 0, nf - 1);
@@ -585,13 +765,10 @@ void Editor::atticAction(Action a) {
     const int d = a == Action::Right ? 1 : a == Action::Left ? -1 : 0;
     if (!d) return;
     const bool coarse = shift || shift2;
-    char b[32];
     switch (fields[g.settingsField]) {
-      case AsfMorph:
-        g.morph = atticMorphStep(g.morph, d, coarse);
-        std::snprintf(b, sizeof b, g.morph < 10 ? "%.2f S" : "%.1f S", double(g.morph));
-        changed(); say("MORPH", b);
-        break;
+      case AsfMorph: morphStep(AmtSnapshots, d); break;
+      case AsfRandomMorph: morphStep(AmtRandom, d); break;
+      case AsfPitchGlide: glideStep(d); break;
       case AsfOutput:
         g.level = std::clamp(std::round((g.level + float(d) * (coarse ? 0.1f : 0.01f)) * 100) / 100, 0.f, 1.f);
         changed(); say(parliamentMode ? "LEVEL" : "OUTPUT", std::to_string(int(std::lround(g.level * 100))) + "%");
@@ -619,7 +796,7 @@ void Editor::atticAction(Action a) {
     return;
   }
 
-  // ---- SNAPSHOTS: the whole machine, thirty-two times (eight a row)
+  // ---- SNAPSHOTS: the whole machine, sixty-four times (eight a row)
   if (page == Page::AtticSnapshots) {
     int &slot = g.snapSlot;
     slot = std::clamp(slot, 0, AtticSnapshots - 1);
@@ -630,24 +807,27 @@ void Editor::atticAction(Action a) {
     if (a == Action::Cancel) { toChain(); return; }
     if (a == Action::SavePattern) {   // hold: kept
       auto c = std::make_shared<AtticState>();
-      c->patch = g.patch; c->recipe = g.recipe; c->level = g.level; c->playing = g.playing; c->seed = g.seed; c->morph = g.morph;
+      c->patch = g.patch; c->recipe = g.recipe; c->level = g.level; c->playing = g.playing; c->seed = g.seed; c->morph = g.morph; c->randomMorph = g.randomMorph;
       c->routing = g.routing; c->routeChannels = g.routeChannels; c->reverb = g.reverb;
       g.snap[size_t(slot)] = c; g.activeSnap = slot;
       changed(); say("SNAPSHOT " + std::to_string(slot + 1), "STORED");
       return;
     }
-    if (a == Action::LoadPattern || a == Action::Enter) {   // tap: recalled with MORPH
+    if (a == Action::LoadPattern || a == Action::Enter) {   // tap: recalled over MORPH's SNAPSHOTS time (this session's, not the one stored)
       const auto sn = g.snap[size_t(slot)];
       if (!sn) { plain("EMPTY SNAPSHOT", 800); return; }
-      const bool same = atticSameShape(g.patch, sn->patch);
+      const bool wasPlaying = g.playing;
       g.patch = sn->patch; g.recipe = sn->recipe; g.level = sn->level; g.playing = sn->playing;
       g.reverb = sn->reverb;
       g.routing = sn->routing; g.routeChannels = sn->routeChannels;   // (another count of speakers: the main loop draws the routes again)
-      if (same) ++g.morphSerial;   // (another shape: the audio crossfades to it)
+      atticMorphTo(g, AmtSnapshots);   // (other modules: the audio crossfades to them as long)
       g.selected = std::clamp(g.selected, 0, std::max(0, int(g.patch.chain.size()) - 1));
       g.modSelected = std::clamp(g.modSelected, 0, std::max(0, int(g.patch.mods.size()) - 1));
+      g.morphFromSnap = g.activeSnap; g.morphToSnap = slot;
       g.row = std::min(g.row, 0); g.activeSnap = slot;
-      changed(); say("SNAPSHOT " + std::to_string(slot + 1), same && g.morph > 0 ? "MORPH" : "RECALLED");
+      changed();
+      if (g.morph > 0 && wasPlaying) notice.clear();   // (SNAPSHOTS' overlay shows it going there, where the notice would be)
+      else say("SNAPSHOT " + std::to_string(slot + 1), "RECALLED");
       return;
     }
     revision++;
@@ -711,11 +891,23 @@ void Editor::atticAction(Action a) {
     const char *word = "";
     const int pi = atticModuleSetting(q.kind, &word);
     if (a == Action::TrackSettings || a == Action::Enter || a == Action::Cancel || pi < 0) { g.moduleOpen = false; revision++; return; }
-    const int si = atticModuleSend(q.kind);   // (a source: LEVEL and SEND, UP / DOWN between them)
-    if (si < 0) g.moduleRow = 0;
-    if ((a == Action::Up || a == Action::Down) && si >= 0) { g.moduleRow = 1 - std::clamp(g.moduleRow, 0, 1); revision++; return; }
+    const int si = atticModuleSend(q.kind);   // (a source: LEVEL and SEND, UP / DOWN between them; PLAY: SAMPLE too)
+    const int rows = si < 0 ? 1 : q.kind == AkPlay && atticSounds && !atticSounds->empty() ? 3 : 2;
+    g.moduleRow = std::clamp(g.moduleRow, 0, rows - 1);
+    if ((a == Action::Up || a == Action::Down) && rows > 1) { g.moduleRow = (g.moduleRow + (a == Action::Down ? 1 : rows - 1)) % rows; revision++; return; }
     const int d = a == Action::Right ? 1 : a == Action::Left ? -1 : 0;
     if (!d) return;
+    if (g.moduleRow == 2) {   // SAMPLE: the next or previous sound of the library (FUNC: ten at a time), heard at once
+      const auto &list = *atticSounds;
+      const int n = int(list.size());
+      int at = -1;
+      for (int k = 0; k < n; ++k) if (list[size_t(k)].path == q.source) { at = k; break; }
+      const int step = shift2 ? 10 : 1;
+      at = at < 0 ? (d > 0 ? 0 : n - 1) : ((at + d * step) % n + n) % n;
+      q.source = list[size_t(at)].path;
+      changed();   // (the panel shows its name and shape: no popup over it)
+      return;
+    }
     const auto &def = atticKind(q.kind);
     const int p = g.moduleRow == 1 && si >= 0 ? si : pi;
     float &v = q.v[size_t(atticSlot(def, p))];
@@ -740,6 +932,7 @@ void Editor::atticAction(Action a) {
   }
   if (a == Action::TrackSettings && !shift && !shift2 && g.selected < procs && procs) {
     g.moduleOpen = true; g.moduleRow = 0; revision++;
+    if (g.patch.chain[size_t(g.selected)].kind == AkPlay) atticSounds = std::make_shared<const std::vector<AtticSoundEntry>>(atticSoundList());   // (SAMPLE: the card as it is now)
     return;
   }
   if (a == Action::Cancel) { if (g.row >= 0) { g.row = -1; revision++; } return; }

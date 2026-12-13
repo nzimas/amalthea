@@ -58,9 +58,9 @@ public:
   bool auditioning() const { return auditionOn.load(std::memory_order_relaxed); }
   // Copies the playheads, the live parameter values, recent grains and levels into the state.
   void report(GranolaState &);
-  // Audio thread: the whole mix, limited. out8 (OUTBOX 8 connected, else null): the eight outputs
-  // as the session routes them (docs/OUTBOX8.md), interleaved.
-  void render(float *out, int frames, float *out8 = nullptr);
+  // Audio thread: the whole mix, limited. chans (SPEAKERS, else null): when a track plays off 1-2, every
+  // channel as the tracks' OUTs place them (speakers.hpp), and true.
+  bool render(float *out, int frames, float *chans = nullptr);
   // LIFEBLOOD on (the FxAudio rendering the network over tracks()) or off (nullptr). render() then
   // runs the network itself, and the master DELAY and REVERB follow it.
   void setLifeblood(FxAudio *);
@@ -70,6 +70,7 @@ public:
   void setRecorder(StudioRecorder *);
   // Audio thread (LIFEBLOOD): each track's stereo lane, level and pan applied.
   void tracks(float (*lanes)[512], int frames) override;
+  void sendLevels(float *delay, float *reverb) override;
   void sends(float *delay, float *reverb, int frames) override;
   void hold(uint32_t mask) override;
   void trim(const float *gain) override;
