@@ -33,9 +33,15 @@ The manual names the Brick's buttons by what they do.
 
 The Brick has one USB-C port, so the computer and the FM-1 take turns.
 
-1. Open FX RACK with the computer, if there is one, still connected. The screen says USB: UNPLUG LAPTOP.
-2. Unplug the computer. After three seconds the port switches to host mode and powers the FM-1.
-3. Connect the FM-1 (after five seconds).
+The port only becomes a host when **USB AUDIO** is ON, and it is off by default. With it on, the port looked for
+USB gear every minute, and each look made the Bluetooth speakers drop sound. Off, the port stays a computer
+connection and the header stays at USB: WAITING, whatever is plugged in. So switch it on when you use USB gear.
+
+1. On the home screen, press Bank briefly to open SETTINGS. F1 / F2 move to the USB tab, where Enter (or right)
+   switches USB AUDIO ON.
+2. Open FX RACK with the computer, if there is one, still connected. The header says USB: COMPUTER LINK.
+3. Unplug the computer. After three seconds the port switches to host mode and powers the FM-1.
+4. Connect the FM-1 (after five seconds).
 
 To connect a computer again, leave FX RACK first. FX RACK does not open while the RECORDER's USB DRIVE is on (the
 home screen says USB DRIVE IS ON), because the port is then the computer's.
@@ -43,6 +49,10 @@ home screen says USB DRIVE IS ON), because the port is then the computer's.
 Each FM-1 firmware gives its own strips. Bigorna, Tonitor and Lilliput send six mono tracks, Norilsk three, and a
 firmware in stereo mode gives one stereo strip (separate tracks cannot be recovered from a stereo mix). The header
 names the firmware and its tracks.
+
+The 12-STEP and SMC MIXER firmwares that [LIFEBLOOD](lifeblood.html) takes connect here too. FX RACK keeps its six
+strips, however, so of the SMC MIXER's eight tracks it plays the first six. Both firmwares send stereo today, which
+gives one stereo strip.
 
 MIDI clock from the FM-1 (Bigorna sends it) drives the tempo and the transport, and the header shows `EXT` and the
 FM-1's tempo. Without clock for 750 ms, the session's tempo and Play are used (`INT`).

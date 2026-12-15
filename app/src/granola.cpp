@@ -175,6 +175,16 @@ int granolaSettingRows(const GranolaTrackState &t, std::array<int, GranolaSettin
       rows[size_t(n++)] = s;
     return n;
   }
+  if (t.audrey) {   // AUDREY: its RECIPE (in SAMPLE's place), its INPUT (INPUT A's row), the sample when it reads it, TUNE, the filter, the mix, the fades
+    for (int s : {int(GsSource), int(GsSample), int(GsInputA), int(GsTape), int(GsTune), int(GsFine), int(GsFilter), int(GsCutoff), int(GsResonance), int(GsLevel), int(GsPan), int(GsWidth), int(GsDelay), int(GsReverb), int(GsOut), int(GsFadeIn), int(GsFadeOut)})
+      if (s != GsTape || t.audIn == TinSample) rows[size_t(n++)] = s;
+    return n;
+  }
+  if (t.garden) {   // GARDEN: its RECIPE (in SAMPLE's place), its INPUT (INPUT A's row), the sample when it reads it, TUNE, the filter, the mix, the fades
+    for (int s : {int(GsSource), int(GsSample), int(GsInputA), int(GsTape), int(GsTune), int(GsFine), int(GsFilter), int(GsCutoff), int(GsResonance), int(GsLevel), int(GsPan), int(GsWidth), int(GsDelay), int(GsReverb), int(GsOut), int(GsFadeIn), int(GsFadeOut)})
+      if (s != GsTape || t.gdnIn == TinSample) rows[size_t(n++)] = s;
+    return n;
+  }
   if (t.testy || t.circuits) {   // TESTY and CIRCUITS: the RECIPE (in SAMPLE's place), its inputs, the sample when one of them reads it, TUNE, the filter, the mix, the fades
     for (int s : {int(GsSource), int(GsSample), int(GsInputA), int(GsInputB), int(GsTape), int(GsTune), int(GsFine), int(GsFilter), int(GsCutoff), int(GsResonance), int(GsLevel), int(GsPan), int(GsWidth), int(GsDelay), int(GsReverb), int(GsOut), int(GsFadeIn), int(GsFadeOut)})
       if (s != GsTape || (t.circuits ? t.crcA == TinSample || t.crcB == TinSample : t.tstA == TinSample || t.tstB == TinSample)) rows[size_t(n++)] = s;
@@ -587,6 +597,10 @@ const char *granolaDestName(int d, int play) {
   static_assert(GranolaTestyDests == GdTone + 1, "TESTY's macros are the first nine destinations");
   static_assert(GranolaCircuitsDests == GdTone + 1, "CIRCUITS's macros are the first nine destinations");
   if (play == PlayCircuits && d >= 0 && d <= GdTone) return circuitsMacroName(d);
+  static_assert(GranolaGardenDests == GdTone + 1, "GARDEN's macros are the first nine destinations");
+  if (play == PlayGarden && d >= 0 && d <= GdTone) return gardenMacroName(d);
+  static_assert(GranolaAudreyDests == GdTone + 1, "AUDREY's macros are the first nine destinations");
+  if (play == PlayAudrey && d >= 0 && d <= GdTone) return audreyMacroName(d);
   if (play == PlayTesty && d >= 0 && d <= GdTone) return testyMacroName(d);
   if (play == PlayChown && d >= 0 && d <= GdTone) return chownMacroName(d);
   if (play != PlayGrains && d >= 0 && d <= GdTone) return granolaParamName(granolaParamOfDest(d, play));

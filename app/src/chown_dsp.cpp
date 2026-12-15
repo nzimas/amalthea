@@ -485,7 +485,7 @@ struct ChownVoiceImpl {
       const auto &r = chownRange(L.value);
       e[size_t(L.value)] = r.lo + (L.lo + (L.hi - L.lo) * u) * (r.hi - r.lo);
     }
-    static const int dest[ChownMacros] = {CvPad1X, CvPad2X, CvPad2Y, CvRate1, CvLength1, CvSpread1, CvIndex1, CvMorph1, CvXFade};
+    static const int dest[ChownMacros] = {CvPad1X, CvVoices, CvStep, CvRate1, CvLength1, CvSpread1, CvIndex1, CvMorph1, CvRelease1};
     for (int m = 0; m < ChownMacros; ++m) {
       const float o = ctx.macro[size_t(m)];
       if (o == 0) continue;

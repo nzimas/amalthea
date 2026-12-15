@@ -72,9 +72,7 @@ void granolaAtomMake(GranolaTrackState &t, const GranolaState &g, int what, int 
   for (const auto &o : g.track) if (&o != &t && o.atom && o.atmSeed) others[count++] = &o.atm;
   if (what & 1) atomMakeSequence(t.atm, mode, seed, others, count);
   if (what & 2) {
-    atomMakeTone(t.atm, mode, seed ^ 0x68e31da4u, granolaAtomTempo(g));
-    t.delay = atomDelaySend(t.atm);
-    if (mode != AmMinimal) t.reverb = atomReverbSend(t.atm);
+    atomMakeTone(t.atm, mode, seed ^ 0x68e31da4u, granolaAtomTempo(g));   // (the sends stay the performer's)
   }
   t.atmSeed = seed ? seed : 1;
   t.name = granolaAtomName(t);
@@ -82,13 +80,11 @@ void granolaAtomMake(GranolaTrackState &t, const GranolaState &g, int what, int 
 void granolaAtomRecipe(GranolaTrackState &t, int recipe) {
   atomRecipe(t.atm, (recipe % atomRecipes() + atomRecipes()) % atomRecipes());
   t.atmSeed = t.atmSeed ? t.atmSeed : 1;
-  t.delay = atomDelaySend(t.atm); t.reverb = atomReverbSend(t.atm);
   t.name = granolaAtomName(t);
 }
 void granolaAtomDraw(GranolaTrackState &t, int family, uint32_t seed) {
   atomDraw(t.atm, family, seed, .06f);   // (a little moved: always one of the recipes, as it plays)
   t.atmSeed = seed ? seed : 1;
-  t.delay = atomDelaySend(t.atm); t.reverb = atomReverbSend(t.atm);
   t.name = granolaAtomName(t);
 }
 void granolaAtomPart(GranolaTrackState &t, int parts, uint32_t seed) {

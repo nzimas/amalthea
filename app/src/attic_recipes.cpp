@@ -1570,6 +1570,13 @@ constexpr float RandomAmount = 0.15f;
 bool atticLevel(AtticPatch &p, float *heard = nullptr);
 // SPACE drawn by chance only where its engine fits the budget with room for a source (not a PARLIAMENT seat's 0.15).
 bool spaceFits(const AtticBudget &b) { return atticSpaceAvailable() && b.cost >= 0.3f; }
+// GONG likewise: one Gong Amp with one microphone takes about 0.33, more than a PARLIAMENT seat's whole share.
+bool gongFits(const AtticBudget &b) { return b.cost >= 0.4f; }
+static bool recipeFits(int k, const AtticBudget &b) {
+  if (k == ArSpace || k == ArSpaceSample) return spaceFits(b);
+  if (k == ArGong || k == ArGongSample || k == ArGongFactory) return gongFits(b);
+  return true;
+}
 // Over budget: units switched off from the end of the costliest processor (never below one each) until it fits.
 static int gongMics(const AtticProcessor &q) { return int(get(q, "mono_on") > 0) + int(get(q, "stereo_on") > 0) + int(get(q, "resonate_on") > 0); }
 void fitBudget(AtticPatch &p, AtticBudget b = {}) {
@@ -1803,21 +1810,27 @@ AtticPatch atticDrawPatch(int &recipe, uint32_t seed, AtticBudget b) {
   Rng r(seed);
   if (recipe < 0 || recipe >= AtticRecipes || !atticRecipeReady(recipe)) {
     int ready[AtticRecipes], n = 0;
-    for (int k = 0; k < AtticRecipes; ++k)   // (by chance: SPACE only where it fits, never in a PARLIAMENT seat)
-      if (atticRecipeReady(k) && ((k != ArSpace && k != ArSpaceSample) || spaceFits(b))) ready[n++] = k;
+    for (int k = 0; k < AtticRecipes; ++k)   // (by chance: SPACE and GONG only where they fit, never in a PARLIAMENT seat)
+      if (atticRecipeReady(k) && recipeFits(k, b)) ready[n++] = k;
     recipe = ready[r.pick(n)];
   }
-  AtticPatch best;
-  for (int attempt = 0; attempt < 6; ++attempt) {   // within the CPU budget, and heard: not silent, not running away
+  AtticPatch best, cheapest;float cheapestCost = 1e9f;bool fits = false;
+  for (int attempt = 0; attempt < 12; ++attempt) {   // within the CPU budget, and heard: not silent, not running away
     AtticPatch p;
     Draw d{p, r, recipe};
     drawRecipe(d);
     connectSources(p, r);
     coverSpeakers(p, b.speakers, r.next(), -1);
     fitBudget(p, b);
+    const float cost = atticCost(p, b.channels);
+    if (cost > b.cost * 1.001f) {   // (a module that cannot be trimmed below the budget, a GONG in a seat: drawn again)
+      if (cost < cheapestCost) { cheapestCost = cost;cheapest = p; }
+      continue;
+    }
     if (atticLevel(p)) return p;
-    best = p;
+    best = p;fits = true;
   }
+  if (!fits) best = cheapest;
   // none settled: the last one with its loops halved (TIME, PITCH and GAIN feedback, COMB decays)
   for (auto &q : best.chain) {
     if (q.kind == AkTime || q.kind == AkPitch) set(q, "feedback", get(q, "feedback") * 0.5f);
@@ -1962,7 +1975,7 @@ bool atticReplaceProcessor(AtticPatch &p, int recipe, int index, uint32_t seed, 
     const bool source = was == AkGen || was == AkPlay;
     if (source) { for (int k : {AkGen, AkPlay}) if (k != was && (k != AkPlay || atticSoundsAvailable())) kinds.push_back(k); }
     else for (int k : {AkComb, AkBand, AkPitch, AkTime, AkGain, AkHole, AkClone, AkPhase, AkSpace, AkDist, AkCrush, AkFilter, AkShift, AkFreeze, AkRings, AkWarps, AkXr, AkMelt, AkMince, AkVibra, Ak914, AkGong})
-      if (k != was && (k != AkSpace || spaceFits(b))) kinds.push_back(k);
+      if (k != was && (k != AkSpace || spaceFits(b)) && (k != AkGong || gongFits(b))) kinds.push_back(k);
   }
   if (kinds.empty()) return false;
   Rng pick(seed ^ 0x51ed270bu);
@@ -2224,8 +2237,8 @@ AtticPatch atticDrawPatchKinds(int &recipe, uint32_t seed, const std::vector<int
   Rng r(seed);
   if (recipe < 0 || recipe >= AtticRecipes || !atticRecipeReady(recipe)) {
     int ready[AtticRecipes], n = 0;
-    for (int k = 0; k < AtticRecipes; ++k)   // (by chance: SPACE only where it fits, never in a PARLIAMENT seat)
-      if (atticRecipeReady(k) && ((k != ArSpace && k != ArSpaceSample) || spaceFits(b))) ready[n++] = k;
+    for (int k = 0; k < AtticRecipes; ++k)   // (by chance: SPACE and GONG only where they fit, never in a PARLIAMENT seat)
+      if (atticRecipeReady(k) && recipeFits(k, b)) ready[n++] = k;
     recipe = ready[r.pick(n)];
   }
   AtticPatch best;

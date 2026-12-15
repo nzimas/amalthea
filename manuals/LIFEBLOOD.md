@@ -1,6 +1,7 @@
 # LIFEBLOOD
 
-LIFEBLOOD passes the audio of an M-VAVE FM-1 through a generated network of effects. The network is drawn as a
+LIFEBLOOD passes the audio of an M-VAVE FM-1, or of the 12-STEP and SMC MIXER firmwares, through a generated
+network of effects. The network is drawn as a
 field: circular nodes, vessels between them, and corpuscles travelling along each vessel in the direction of the
 flow. X grows a new network from a recipe, and angiogenesis can keep changing it while it plays.
 
@@ -35,9 +36,17 @@ The manual names the Brick's buttons by what they do.
 LIFEBLOOD takes the FM-1's audio over USB in the same way as the FX RACK. The Brick has one USB-C port, so the
 computer and the FM-1 take turns.
 
-1. Open LIFEBLOOD with the computer, if there is one, still connected.
-2. Unplug the computer. After three seconds the port switches to host mode and powers the FM-1.
-3. Connect the FM-1 (after five seconds).
+The port only becomes a host when **USB AUDIO** is ON, and it is off by default. With it on, the port looked for
+USB gear every minute, and each look made the Bluetooth speakers drop sound. Off, the port stays a computer
+connection and LIFEBLOOD's header stays at USB: WAITING, whatever is plugged in.
+
+1. On the home screen, press Bank briefly to open SETTINGS. F1 / F2 move to the USB tab, where Enter (or right)
+   switches USB AUDIO ON.
+2. Open LIFEBLOOD with the computer, if there is one, still connected.
+3. Unplug the computer. After three seconds the port switches to host mode and powers the FM-1.
+4. Connect the FM-1 (after five seconds).
+
+So switch it on when you use USB gear.
 
 To connect a computer again, leave LIFEBLOOD first. LIFEBLOOD does not open while the RECORDER's USB DRIVE is on
 (the home screen says USB DRIVE IS ON).
@@ -88,16 +97,16 @@ effects. Vessels fade in and out over 120 ms; a node that redraws dips to dry ov
 
 ## Inputs
 
-A firmware that sends a stereo mix gives one IN. A firmware that sends separate tracks (six, or three for Norilsk)
-gives one input per track, numbered down the left edge; the output is always one stereo OUT.
+A firmware that sends a stereo mix gives one IN. A firmware that sends separate tracks (six, three for Norilsk,
+up to eight over USB) gives one input per track, numbered down the left edge; the output is always one stereo OUT.
 
 - **Heard tracks.** A track counts as heard after any sound above −70 dBFS in the last 30 seconds; silent tracks
   are dimmed. X and A route only heard tracks: each vessel drinks from one to three of them, and about a third pass
   straight to OUT, so only some of the FM-1's tracks are processed at a time. A track that starts sounding later
   joins straight to OUT.
 - **Pan.** Each track sits where the FM-1 pans it, through the network or straight to OUT. The FM-1 sends its
-  tracks before its pan, so LIFEBLOOD reads the pans from CC 10 on MIDI channels 1–6 (Bigorna from build 121, in
-  USB TRACKS mode). A track whose pan has not arrived is centred.
+  tracks before its pan, so LIFEBLOOD reads the pans from CC 10 on MIDI channels 1–8, one channel a track (Bigorna
+  from build 121 sends them, in USB TRACKS mode). A track whose pan has not arrived is centred.
 - **The FM-1's own effects.** With Bigorna from build 122, LIFEBLOOD runs the FM-1's own CHORUS, DELAY, REVERB,
   master compressor and ceiling after the network, following the state Bigorna sends, and the header shows `+ FX`.
   The FM-1's USB tracks are taken before its sends, which is why this is needed. Bypassed, LIFEBLOOD is then the
@@ -105,6 +114,26 @@ gives one input per track, numbered down the left edge; the output is always one
 
 Bypassed with Play, LIFEBLOOD passes the input as it arrives. The input is read through a 32-tap windowed-sinc
 interpolator, flat to 18 kHz, and the output limiter looks 1.5 ms ahead and acts only above −0.2 dBFS.
+
+## 12-STEP and SMC MIXER
+
+Besides the FM-1, LIFEBLOOD takes two M-VAVE firmwares on the bottom USB-C port: the 12-STEP program and the SMC
+MIXER firmware for the SMC Pocket Pod. They connect as the FM-1 does, with USB AUDIO on. Each is known by its USB
+name, and the header shows it: 12-STEP or SMC MIXER, then STEREO or the number of tracks.
+
+What the channels carry is read from their count:
+
+- Two channels are the stereo mix, one IN.
+- The firmware's own track count (six for the 12-STEP, eight for the SMC MIXER) is one mono track a channel, one
+  input each.
+- Two more than that is the mix pair first, then the tracks.
+- Any other layout shows USB: FORMAT UNSUPPORTED, rather than a guess.
+
+Both run at 24 kHz. The capture asks for 44.1 kHz, then 48 kHz, then the device's own rate, and the same
+interpolator converts it to 44.1 kHz. The input keeps the same time in hand at 24 kHz, so the latency does not
+change.
+
+Both firmwares send stereo today, so each gives one IN. Separate tracks would need changes in the firmwares.
 
 ## Session settings
 

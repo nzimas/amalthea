@@ -52,7 +52,7 @@ const char *const Names[ChownValues] = {
   "CARRIER MIN", "CARRIER MAX", "MOD MIN", "MOD MAX", "RATIOS",
   "GRID", "FUNDAMENTAL", "RATIO", "FUNDAMENTAL", "INHARMONIC", "HARMONICS", "FUNDAMENTAL", "FIRST", "MINIMUM", "MAXIMUM",
   "PARTIALS", "BASE NOTE",
-  "X-FADE", "CH1 HOLD", "CH2 HOLD", "POLYPHONY", "Y MOVES",
+  "X-FADE", "HOLD", "CH2 HOLD", "POLYPHONY", "Y MOVES",
   "DOPPLER", "SPEED",
   "CHOPPER", "AMOUNT L", "AMOUNT R", "SPEED L", "SPEED R",
   "OUT OF RANGE", "THRESHOLD", "RANDOM", "DRY / WET",
@@ -62,8 +62,9 @@ const char *const Names[ChownValues] = {
   "DYNAMICS", "THRESHOLD", "LOW KNEE", "HIGH KNEE", "COMP / EXP", "ATTACK", "RELEASE",
 };
 // Y MOVES: what PAD 1's Y writes as it moves (Stria's Scrub Y; LENGTH at its INIT)
-const int YTargets[9] = {-1, CvLength1, CvRate1, CvSpread1, CvIndex1, CvMorph1, CvVoices, CvStep, CvXFade};
-const char *const YTargetNames[9] = {"NOTHING", "LENGTH", "RATE", "SPREAD", "FM INDEX", "MORPH", "VOICES", "STEP", "X-FADE"};
+// (Stria's ninth, X-FADE, is RELEASE here: CHOWN plays one channel, so there is no balance to move)
+const int YTargets[9] = {-1, CvLength1, CvRate1, CvSpread1, CvIndex1, CvMorph1, CvVoices, CvStep, CvRelease1};
+const char *const YTargetNames[9] = {"NOTHING", "LENGTH", "RATE", "SPREAD", "FM INDEX", "MORPH", "VOICES", "STEP", "RELEASE"};
 std::string fmt(const char *f, double x) { char b[32]; std::snprintf(b, sizeof b, f, x); return b; }
 const char *const NoteNames[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
 } // namespace
@@ -249,12 +250,20 @@ void chownRecipe(ChownPatch &p, int k, bool balanced) {
   k = (k % RecipeCount + RecipeCount) % RecipeCount;
   const auto &f = ChownRecipeDefs[k];
   for (int i = 0; i < ChownValues; ++i) p.v[size_t(i)] = f.v[i];
-  if (balanced) { p.v[CvVolume1] = ChownRecipeLevels[k][0]; p.v[CvVolume2] = ChownRecipeLevels[k][1]; }
+  if (balanced) p.v[CvVolume1] = ChownRecipeLevels[k][0];
   p.lfo = {};
   for (int l = 0; l < f.lfos && l < ChownLfos; ++l)
     p.lfo[size_t(l)] = ChownLfo{int8_t(f.lfo[l][0]), uint8_t(f.lfo[l][1]), f.lfo[l][2], f.lfo[l][3], f.lfo[l][4]};
   p.recipe = int16_t(k);
   chownCheck(p);
+  chownSingle(p);
+}
+namespace {
+bool secondChannel(int k) { return (k >= CvPad2X && k <= CvAutoY) || k == CvXFade || k == CvHold2; }
+} // namespace
+void chownSingle(ChownPatch &p) {
+  p.v[CvHold2] = 0; p.v[CvXFade] = 0;   // (Stria's X-FADE 0: PAD 1 alone, at its full level)
+  for (auto &l : p.lfo) if (l.value >= 0 && secondChannel(l.value)) l = ChownLfo{};
 }
 std::string chownRecipeName(int k) {
   if (k < 0 || k >= RecipeCount) return "CHOWN";
@@ -280,7 +289,52 @@ bool movable(int k) {
   }
 }
 } // namespace
-void chownDraw(ChownPatch &p, int family, uint32_t seed, float move) {
+namespace {
+// What another recipe lends a draw, in blocks that belong together.
+constexpr int GridKeys[] = {CvGrid, CvGeoFund, CvGeoRatio, CvHarmFund, CvHarmInharm, CvHarmNum, CvFibFund, CvFibFirst, CvScalMin, CvScalMax, CvScalNum, CvTempBase};
+constexpr int MixtureKeys[] = {CvFmWs, CvShape, CvIntFloat, CvCarMin, CvCarMax, CvModMin, CvModMax};
+constexpr int EffectBlocks[4][5] = {{CvDoppler, CvDopSpeed, -1, -1, -1}, {CvChopper, CvChopAmtL, CvChopAmtR, CvChopSpdL, CvChopSpdR},
+                                    {CvSync, CvSyncDur, CvSyncOver, CvSyncPitch, -1}, {CvArp, CvArpLfo, CvArpRange, CvArpDepth, -1}};
+template <size_t N> void lend(ChownPatch &p, const ChownPatch &from, const int (&keys)[N]) { for (int k : keys) if (k >= 0) p.v[size_t(k)] = from.v[size_t(k)]; }
+float within(int k, float x) { return std::clamp(x, Ranges[k].lo, Ranges[k].hi); }
+// The tone moved, `wild` (0 .. 1) how far: the grid (another recipe's, or this one's in another register), the
+// mixture (its FM ratios, the waves, the partials' shape), how many partials and how far apart, MORPH, the FM index,
+// now and then another recipe's movement and one of its colouring effects. What sets the level stays: VOLUME,
+// POLYPHONY, OUT OF RANGE, REVERB, DYNAMICS.
+void mutate(ChownPatch &p, Rng &g, float wild) {
+  if (wild <= 0) return;
+  auto chance = [&](float x) { return g.r() < x * wild; };
+  auto donor = [&] { ChownPatch d;chownRecipe(d, int(g.next() % uint32_t(RecipeCount)), false);return d; };
+  auto &v = p.v;
+  if (chance(.55f)) lend(p, donor(), GridKeys);
+  {   // the register: up to an octave and a half either way
+    const float oct = (2 * g.r() - 1) * 1.5f * wild, m = std::pow(2.f, oct);
+    switch (int(v[CvGrid])) {
+    case CgGeometric: v[CvGeoFund] = within(CvGeoFund, v[CvGeoFund] * m); v[CvGeoRatio] = within(CvGeoRatio, v[CvGeoRatio] + (2 * g.r() - 1) * .25f * wild); break;
+    case CgHarmonic: v[CvHarmFund] = std::clamp(v[CvHarmFund] * m, 25.f, 400.f); v[CvHarmInharm] = within(CvHarmInharm, v[CvHarmInharm] + (2 * g.r() - 1) * .008f * wild); break;
+    case CgFibonacci: v[CvFibFund] = within(CvFibFund, v[CvFibFund] * m); break;
+    case CgScalar: v[CvScalMin] = std::clamp(v[CvScalMin] * m, 30.f, 9000.f); v[CvScalMax] = std::clamp(v[CvScalMax] * m, v[CvScalMin] * 1.5f, 18000.f); break;
+    default: v[CvTempBase] = std::clamp(std::round(v[CvTempBase] + 12 * oct), 24.f, 100.f); break;
+    }
+  }
+  if (chance(.5f)) lend(p, donor(), MixtureKeys);
+  else {
+    if (chance(.5f)) { v[CvCarMin] = 1 + std::floor(g.r() * 3); v[CvCarMax] = within(CvCarMax, v[CvCarMin] + std::floor(g.r() * 4)); }
+    if (chance(.5f)) { v[CvModMin] = .5f + g.r() * 4; v[CvModMax] = within(CvModMax, v[CvModMin] + g.r() * 6); }
+    if (chance(.3f)) v[CvIntFloat] = 1 - v[CvIntFloat];
+    if (chance(.35f)) v[CvShape] = std::floor(g.r() * ChownShapes);
+    if (chance(.2f)) v[CvFmWs] = 1 - v[CvFmWs];
+  }
+  if (chance(.6f)) v[CvMorph1] = 1 + 7 * g.r();
+  if (chance(.5f)) v[CvIndex1] = 4 * std::pow(g.r(), 1.4f);
+  if (chance(.35f)) v[CvVoices] = 1 + std::floor(g.r() * 8);
+  if (chance(.35f)) v[CvStep] = 1 + std::floor(g.r() * 6);
+  if (chance(.3f)) v[CvSpread1] = within(CvSpread1, .1f * std::pow(1000.f, g.r()));
+  if (chance(.3f)) p.lfo = donor().lfo;
+  if (chance(.3f)) lend(p, donor(), EffectBlocks[g.next() % 4]);
+}
+} // namespace
+void chownDraw(ChownPatch &p, int family, uint32_t seed, float move, float wild) {
   Rng g(seed);
   if (family < 0 || family >= RecipeFamilyCount || chownFamilySize(family) == 0) {
     do family = int(g.next() % uint32_t(RecipeFamilyCount)); while (chownFamilySize(family) == 0);
@@ -290,31 +344,32 @@ void chownDraw(ChownPatch &p, int family, uint32_t seed, float move) {
     const auto &r = Ranges[k];
     p.v[size_t(k)] = std::clamp(p.v[size_t(k)] + (2 * g.r() - 1) * move * (r.hi - r.lo), r.lo, r.hi);
   }
+  mutate(p, g, wild);
   chownCheck(p);
+  chownSingle(p);
 }
 void chownVary(ChownPatch &p, uint32_t seed, float amount) {
   amount = std::clamp(amount, 0.f, 1.f);
   if (amount <= 0) return;
   Rng g(seed ^ 0x5bd1e995u);
   ChownPatch d = p;
-  chownDraw(d, chownFamilyOf(p), seed, .15f);
+  chownDraw(d, chownFamilyOf(p), seed, .2f, .5f + .5f * amount);   // (a draw of the family, its tone moved)
   for (int k = 0; k < ChownValues; ++k) {
     if (k == CvHold1 || k == CvHold2 || k == CvPolyphony || k == CvYTarget || k == CvVolume1 || k == CvVolume2) continue;
     float &v = p.v[size_t(k)];
-    if (Ranges[k].steps > 0) { if (g.r() < amount * .5f) v = d.v[size_t(k)]; }
+    if (Ranges[k].steps > 0) { if (g.r() < amount) v = d.v[size_t(k)]; }
     else v += amount * (d.v[size_t(k)] - v);
   }
   if (g.r() < amount) p.lfo = d.lfo;
   if (chownFamilyOf(p) < 0) p.recipe = d.recipe;
   chownCheck(p);
+  chownSingle(p);
 }
 void chownPlacePads(ChownPatch &p, uint32_t seed) {
   Rng g(seed ^ 0x27d4eb2du);
-  // PAD 1's X anywhere short of a grid's silent top; Y anywhere. PAD 2 across its span.
+  // X anywhere short of a grid's silent top; Y anywhere.
   p.v[CvPad1X] = .04f + .9f * g.r();
   p.v[CvPad1Y] = g.r();
-  p.v[CvPad2X] = .05f + .9f * g.r();
-  p.v[CvPad2Y] = .15f + .85f * g.r();
   chownScrubY(p);
   chownCheck(p);
 }
@@ -332,8 +387,33 @@ float chownTrim(const ChownPatch &p) {
   const float db = std::clamp(std::min(-20.f - l[2], -3.f - l[3]), -30.f, 40.f);
   return std::pow(10.f, db / 20);
 }
+void ChownLeveller::reset(float trim) {
+  g = std::clamp(trim, .0316f, 100.f); guard = 1;
+  env = .01 / double(g) / double(g);   // (the power that trim brings to -20 dB)
+}
+void ChownLeveller::process(float *io, int n, bool follow) {
+  if (n <= 0) return;
+  const float from = g;
+  if (follow) {
+    double pw = 0;
+    for (int i = 0; i < 2 * n; ++i) pw += double(io[i]) * io[i];
+    pw /= 2 * n;
+    if (pw > 1e-7) env += (pw - env) * (1 - std::exp(-n / (3.0 * ChownRate)));
+    const float want = std::clamp(float(std::sqrt(.01 / std::max(env, 1e-12))), .0316f, 100.f);
+    g += (want - g) * float(1 - std::exp(-n / ((want < g ? .25 : 2.0) * ChownRate)));
+  }
+  const float rel = 1 - std::exp(-1.f / (.15f * ChownRate)), ceiling = .891f;   // (-1 dB)
+  for (int f = 0; f < n; ++f) {
+    const float k = from + (g - from) * float(f + 1) / float(n);
+    float &l = io[2 * f], &r = io[2 * f + 1];
+    l *= k; r *= k;
+    const float a = std::max(std::fabs(l), std::fabs(r));
+    if (a * guard > ceiling) guard = ceiling / a; else guard += (1 - guard) * rel;
+    l *= guard; r *= guard;
+  }
+}
 const char *chownMacroName(int m) {
-  static const char *n[ChownMacros] = {"CH1 X", "CH2 X", "CH2 Y", "RATE", "LENGTH", "SPREAD", "FM INDEX", "MORPH", "X-FADE"};
+  static const char *n[ChownMacros] = {"X", "VOICES", "STEP", "RATE", "LENGTH", "SPREAD", "FM INDEX", "MORPH", "RELEASE"};
   return n[std::clamp(m, 0, ChownMacros - 1)];
 }
 } // namespace amalthea

@@ -209,6 +209,38 @@ void writeCircuits(std::ostream &o, const GranolaTrackState &t) {   // likewise
   for (auto v : t.crc.v) o << ' ' << v;
   o.precision(precision);
 }
+void writeGarden(std::ostream &o, const GranolaTrackState &t) {   // likewise
+  const auto precision = o.precision(9);
+  o << ' ' << int(t.gdnIn) << ' ' << t.gdn.recipe << ' ' << int(GardenValues);
+  for (auto v : t.gdn.v) o << ' ' << v;
+  o.precision(precision);
+}
+void writeAudrey(std::ostream &o, const GranolaTrackState &t) {   // likewise
+  const auto precision = o.precision(9);
+  o << ' ' << int(t.audIn) << ' ' << t.aud.recipe << ' ' << int(AudreyValues);
+  for (auto v : t.aud.v) o << ' ' << v;
+  o.precision(precision);
+}
+bool readAudrey(std::istream &l, GranolaTrackState &t, int track) {
+  int a = 0, r = -1, n = 0;
+  if (!(l >> a >> r >> n) || n < 1 || n > 256) return false;
+  AudreyPatch p;audreyDefaults(p);
+  for (int i = 0; i < n; ++i) { float v = 0;if (!(l >> v)) return false;if (i < AudreyValues) p.v[size_t(i)] = v; }
+  p.recipe = int16_t(r >= 0 && r < audreyRecipes() ? r : -1);
+  audreyCheck(p);
+  t.aud = p; t.audIn = uint8_t(a < 0 || a >= GranolaTestyInputs || a == TinTrack + track ? TinOff : a);
+  return true;
+}
+bool readGarden(std::istream &l, GranolaTrackState &t, int track) {
+  int a = 0, r = -1, n = 0;
+  if (!(l >> a >> r >> n) || n < 1 || n > 256) return false;
+  GardenPatch p;gardenDefaults(p);
+  for (int i = 0; i < n; ++i) { float v = 0;if (!(l >> v)) return false;if (i < GardenValues) p.v[size_t(i)] = v; }
+  p.recipe = int16_t(r >= 0 && r < gardenRecipes() ? r : -1);
+  gardenCheck(p);
+  t.gdn = p; t.gdnIn = uint8_t(a < 0 || a >= GranolaTestyInputs || a == TinTrack + track ? TinOff : a);
+  return true;
+}
 bool readCircuits(std::istream &l, GranolaTrackState &t, int track) {
   int a = 0, b = 0, r = -1, n = 0;
   if (!(l >> a >> b >> r >> n) || n < 1 || n > 256) return false;
@@ -239,6 +271,7 @@ bool readChown(std::istream &l, ChownPatch &out) {
     f.hz = std::isfinite(hz) ? hz : 1.f; f.lo = std::isfinite(lo) ? lo : 0.f; f.hi = std::isfinite(hi) ? hi : 1.f;
   }
   chownCheck(p);
+  chownSingle(p);   // (a session from before CHOWN played one channel: its CH1 alone)
   out = p;
   return true;
 }
@@ -320,6 +353,8 @@ void applySnapshot(GranolaState &g, const GranolaSnapshot &n, LifebloodSession *
       t.chown = s.chown; t.chw = s.chw; t.chwSeed = s.chwSeed;   // CHOWN (likewise)
       t.testy = s.testy; t.tst = s.tst; t.tstSeed = s.tstSeed; t.tstA = s.tstA; t.tstB = s.tstB;   // TESTY, its inputs too
       t.circuits = s.circuits; t.crc = s.crc; t.crcSeed = s.crcSeed; t.crcA = s.crcA; t.crcB = s.crcB;   // CIRCUITS (likewise)
+      t.garden = s.garden; t.gdn = s.gdn; t.gdnSeed = s.gdnSeed; t.gdnIn = s.gdnIn;   // GARDEN (likewise)
+      t.audrey = s.audrey; t.aud = s.aud; t.audSeed = s.audSeed; t.audIn = s.audIn;   // AUDREY (likewise)
       if (render) ++t.synthSerial;
       if (load) ++g.reload[size_t(k)];
     }
@@ -412,6 +447,8 @@ bool saveGranola(const GranolaState &g, const LifebloodSession &network, const s
       if (tr.chwSeed) { o << "chown " << t << ' ' << int(tr.chown) << ' ' << tr.chwSeed;writeChown(o, tr.chw);o << '\n'; }   // CHOWN (likewise; build 189)
       if (tr.tstSeed) { o << "testy " << t << ' ' << int(tr.testy) << ' ' << tr.tstSeed;writeTesty(o, tr);o << '\n'; }   // TESTY (likewise; build 195)
       if (tr.crcSeed) { o << "circuits " << t << ' ' << int(tr.circuits) << ' ' << tr.crcSeed;writeCircuits(o, tr);o << '\n'; }   // CIRCUITS (likewise; build 197)
+      if (tr.gdnSeed) { o << "garden " << t << ' ' << int(tr.garden) << ' ' << tr.gdnSeed;writeGarden(o, tr);o << '\n'; }   // GARDEN (likewise; build 206)
+      if (tr.audSeed) { o << "audrey " << t << ' ' << int(tr.audrey) << ' ' << tr.audSeed;writeAudrey(o, tr);o << '\n'; }   // AUDREY (likewise; build 207)
       if (tr.octave) o << "octave " << t << ' ' << tr.octave << '\n';   // (older builds pass the line over)
       if (tr.minLoop != GranolaMinLoopDefault) o << "minloop " << t << ' ' << tr.minLoop << '\n';   // MANGLER's MIN LOOP (older builds pass the line over)
       if (tr.fadeIn || tr.fadeOut) o << "fade " << t << ' ' << tr.fadeIn << ' ' << tr.fadeOut << '\n';   // FADE IN / OUT (older builds pass the line over)
@@ -440,6 +477,8 @@ bool saveGranola(const GranolaState &g, const LifebloodSession &network, const s
         if (tr.chwSeed) { o << "snapchown " << k << ' ' << t << ' ' << int(tr.chown) << ' ' << tr.chwSeed;writeChown(o, tr.chw);o << '\n'; }
         if (tr.tstSeed) { o << "snaptesty " << k << ' ' << t << ' ' << int(tr.testy) << ' ' << tr.tstSeed;writeTesty(o, tr);o << '\n'; }
         if (tr.crcSeed) { o << "snapcircuits " << k << ' ' << t << ' ' << int(tr.circuits) << ' ' << tr.crcSeed;writeCircuits(o, tr);o << '\n'; }
+        if (tr.gdnSeed) { o << "snapgarden " << k << ' ' << t << ' ' << int(tr.garden) << ' ' << tr.gdnSeed;writeGarden(o, tr);o << '\n'; }
+        if (tr.audSeed) { o << "snapaudrey " << k << ' ' << t << ' ' << int(tr.audrey) << ' ' << tr.audSeed;writeAudrey(o, tr);o << '\n'; }
         o << "snapsample " << k << ' ' << t << ' ' << tr.path << '\n';
       }
       o << "snapplay " << k;for (const auto &tr : n.track) o << ' ' << int(tr.playing);o << '\n';   // (build 131)
@@ -498,6 +537,20 @@ bool loadGranola(GranolaState &g, LifebloodSession &network, const std::string &
       auto &tr = r.track[size_t(t)];
       if (!readTesty(l, tr, t)) { error = "DAMAGED SESSION"; return false; }
       tr.tstSeed = seed; tr.testy = on && seed;
+    }
+    else if (word == "audrey") {
+      int t = -1, on = 0; uint32_t seed = 0; l >> t >> on >> seed;
+      if (t < 0 || t >= GranolaTracks) { error = "DAMAGED SESSION"; return false; }
+      auto &tr = r.track[size_t(t)];
+      if (!readAudrey(l, tr, t)) { error = "DAMAGED SESSION"; return false; }
+      tr.audSeed = seed; tr.audrey = on && seed;
+    }
+    else if (word == "garden") {
+      int t = -1, on = 0; uint32_t seed = 0; l >> t >> on >> seed;
+      if (t < 0 || t >= GranolaTracks) { error = "DAMAGED SESSION"; return false; }
+      auto &tr = r.track[size_t(t)];
+      if (!readGarden(l, tr, t)) { error = "DAMAGED SESSION"; return false; }
+      tr.gdnSeed = seed; tr.garden = on && seed;
     }
     else if (word == "circuits") {
       int t = -1, on = 0; uint32_t seed = 0; l >> t >> on >> seed;
@@ -581,6 +634,12 @@ bool loadGranola(GranolaState &g, LifebloodSession &network, const std::string &
       else if (word == "snaptesty") { auto *tr = track(); int on = 0; uint32_t seed = 0; l >> on >> seed;
         if (!tr || !readTesty(l, *tr, int(tr - n.track.data()))) { error = "DAMAGED SESSION"; return false; }
         tr->tstSeed = seed; tr->testy = on && seed; }
+      else if (word == "snapaudrey") { auto *tr = track(); int on = 0; uint32_t seed = 0; l >> on >> seed;
+        if (!tr || !readAudrey(l, *tr, int(tr - n.track.data()))) { error = "DAMAGED SESSION"; return false; }
+        tr->audSeed = seed; tr->audrey = on && seed; }
+      else if (word == "snapgarden") { auto *tr = track(); int on = 0; uint32_t seed = 0; l >> on >> seed;
+        if (!tr || !readGarden(l, *tr, int(tr - n.track.data()))) { error = "DAMAGED SESSION"; return false; }
+        tr->gdnSeed = seed; tr->garden = on && seed; }
       else if (word == "snapcircuits") { auto *tr = track(); int on = 0; uint32_t seed = 0; l >> on >> seed;
         if (!tr || !readCircuits(l, *tr, int(tr - n.track.data()))) { error = "DAMAGED SESSION"; return false; }
         tr->crcSeed = seed; tr->circuits = on && seed; }
@@ -594,14 +653,16 @@ bool loadGranola(GranolaState &g, LifebloodSession &network, const std::string &
   }
   if (!ended) { error = "DAMAGED SESSION"; return false; }
   for (int k = 0; k < GranolaSnapshots; ++k) if (r.snapshots.has(size_t(k))) for (auto &tr : r.snapshots[size_t(k)].track) {
+    tr.audrey = tr.audrey && !tr.lilliput && !tr.weasel && !tr.holos && !tr.atom && !tr.chown && !tr.testy && !tr.circuits && !tr.garden;
+    tr.garden = tr.garden && !tr.lilliput && !tr.weasel && !tr.holos && !tr.atom && !tr.chown && !tr.testy && !tr.circuits;
     tr.circuits = tr.circuits && !tr.lilliput && !tr.weasel && !tr.holos && !tr.atom && !tr.chown && !tr.testy;
     tr.testy = tr.testy && !tr.lilliput && !tr.weasel && !tr.holos && !tr.atom && !tr.chown;
     tr.chown = tr.chown && !tr.lilliput && !tr.weasel && !tr.holos && !tr.atom;
     tr.atom = tr.atom && !tr.lilliput && !tr.weasel && !tr.holos;
     tr.holos = tr.holos && !tr.lilliput && !tr.weasel;
     tr.weasel = tr.weasel && !tr.lilliput;
-    tr.synth = tr.synth && tr.syn.seed && !tr.lilliput && !tr.weasel && !tr.holos && !tr.atom && !tr.chown && !tr.testy && !tr.circuits;
-    tr.name = tr.circuits ? granolaCircuitsName(tr) : tr.testy ? granolaTestyName(tr) : tr.chown ? granolaChownName(tr) : tr.atom ? granolaAtomName(tr) : tr.holos ? holosRecipeName(tr.hol.recipe) : tr.weasel ? wsl_family_name(tr.wsl.family) : tr.lilliput ? lil_family_name(tr.lil.family) : tr.synth ? granolaSynthRecipeName(tr.syn) : tr.path.empty() ? std::string() : sampleName(tr.path);
+    tr.synth = tr.synth && tr.syn.seed && !tr.lilliput && !tr.weasel && !tr.holos && !tr.atom && !tr.chown && !tr.testy && !tr.circuits && !tr.garden && !tr.audrey;
+    tr.name = tr.audrey ? granolaAudreyName(tr) : tr.garden ? granolaGardenName(tr) : tr.circuits ? granolaCircuitsName(tr) : tr.testy ? granolaTestyName(tr) : tr.chown ? granolaChownName(tr) : tr.atom ? granolaAtomName(tr) : tr.holos ? holosRecipeName(tr.hol.recipe) : tr.weasel ? wsl_family_name(tr.wsl.family) : tr.lilliput ? lil_family_name(tr.lil.family) : tr.synth ? granolaSynthRecipeName(tr.syn) : tr.path.empty() ? std::string() : sampleName(tr.path);
   }
   // MUTE and SOLO (the MIXER's, up to build 196) have no control any more: what they silenced is heard.
   for (int k = 0; k < GranolaSnapshots; ++k) if (r.snapshots.has(size_t(k))) for (auto &tr : r.snapshots[size_t(k)].track) tr.mute = tr.solo = false;
@@ -611,6 +672,8 @@ bool loadGranola(GranolaState &g, LifebloodSession &network, const std::string &
   for (auto &tr : r.track) if (tr.holos) { tr.synth = false; tr.atom = false; tr.chown = false; tr.name = holosRecipeName(tr.hol.recipe); }
   for (auto &tr : r.track) if (tr.atom) { tr.synth = false; tr.chown = false; tr.name = granolaAtomName(tr); }
   for (auto &tr : r.track) if (tr.testy) { tr.testy = !tr.lilliput && !tr.weasel && !tr.holos && !tr.atom && !tr.chown; if (tr.testy) { tr.synth = false; tr.name = granolaTestyName(tr); } }
+  for (auto &tr : r.track) if (tr.garden) { tr.garden = !tr.lilliput && !tr.weasel && !tr.holos && !tr.atom && !tr.chown && !tr.testy && !tr.circuits; if (tr.garden) { tr.synth = false; tr.name = granolaGardenName(tr); } }
+  for (auto &tr : r.track) if (tr.audrey) { tr.audrey = !tr.lilliput && !tr.weasel && !tr.holos && !tr.atom && !tr.chown && !tr.testy && !tr.circuits && !tr.garden; if (tr.audrey) { tr.synth = false; tr.name = granolaAudreyName(tr); } }
   for (auto &tr : r.track) if (tr.circuits) { tr.circuits = !tr.lilliput && !tr.weasel && !tr.holos && !tr.atom && !tr.chown && !tr.testy; if (tr.circuits) { tr.synth = false; tr.name = granolaCircuitsName(tr); } }
   for (auto &tr : r.track) if (tr.chown) { tr.synth = false; tr.name = granolaChownName(tr); }
   LifebloodSession net;

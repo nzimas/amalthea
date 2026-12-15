@@ -1,6 +1,6 @@
 # Amalthea manual
 
-Build 202. The TRIMUI Brick and Brick Pro under Amalthea: the buttons, the home screen, the card, Bluetooth, Wi-Fi and updating. Each appliance has its own manual, on the [appliances page](appliances.html). To install, see [the installation guide](README.md#installing).
+Build 214. The TRIMUI Brick and Brick Pro under Amalthea: the buttons, the home screen, the card, Bluetooth, Wi-Fi and updating. Each appliance has its own manual, on the [appliances page](appliances.html). To install, see [the installation guide](README.md#installing).
 
 ## The Brick under Amalthea
 
@@ -22,7 +22,7 @@ Amalthea names the Brick's buttons by what they do. The same names are used thro
 | X | X | Draw at random: tap for options, hold 0.8 s to draw |
 | Y, A, B | Y, A, B | Page shortcuts; in DRUMATIC's PERFORMANCE they are played (below) |
 | Shift, then FUNC, held | Undo | F1 undoes, F2 redoes (both lit green); see [Undo and redo](#undo-and-redo) |
-| Power | Power | Held 0.8 s and released: the power-off prompt |
+| Power | Power | Held about a second and released: the power menu |
 | Volume keys | Volume | Headphone/speaker volume, with an on-screen bar |
 
 "Hold" means 0.8 s unless stated otherwise. A held button acts once; letting it go does not act again.
@@ -33,16 +33,7 @@ Power on: after the boot logo, the home screen, **AMALTHEA STUDIO**, shows the a
 rows of three: **TRACKER**, **FX RACK** and **LIFEBLOOD**, then **RECORDER**, **HARVESTER** and **GRANOLA**. Below
 them, on the second page, are **DRUMATIC**, **ARSONIST**, **PARLIAMENT** and **ATTIC**: press down from the bottom row to reach them. Left / right move within a
 row, up / down between the rows (down from the last row returns to the first); **Enter** opens the selected one. The battery charge is shown top right (red at 15 % or less, a bolt while
-charging). A short press of **Bank** opens the general settings (BRIGHTNESS, SCREEN OFF, POWER OFF, BLUETOOTH,
-WI-FI, FIND UPDATE, and the installed build with its release date); Back, Home or Cancel return to the home screen.
-
-**SCREEN OFF and POWER OFF** save the battery. Both count the minutes since the last button pressed. SCREEN OFF (5
-to 60 minutes; 5 to begin with) turns the screen dark; the next press wakes it and does nothing else. POWER OFF (30
-to 60 minutes) shuts the Brick down. Left / right change them five minutes at a time. SCREEN OFF can never be
-longer than POWER OFF: raising it raises POWER OFF with it. The screen always comes on when Amalthea starts,
-even if the last run ended while SCREEN OFF had it dark.
-
-<img src="assets/screens/device-settings-power.png" width="1024" height="768" alt="DEVICE SETTINGS: BRIGHTNESS, SCREEN OFF, POWER OFF, BLUETOOTH, WI-FI and FIND UPDATE" loading="lazy">
+charging).
 
 With Wi-Fi joined, the home screen looks for a newer build once a start. If there is one, a dialog shows the
 build you have and the new one, with its release date: **YES** downloads it and restarts Amalthea (your sessions
@@ -62,11 +53,55 @@ touched. While the cursor is on +, the save and load gestures do nothing.
 
 To **leave an appliance**, hold **FUNC** first, then also hold **Shift**. (The reverse order does nothing.) A
 prompt asks CANCEL / OK; OK asks SAVE BEFORE EXIT?, NO / YES. YES saves to the loaded session slot (or the
-selected one) and returns home; NO discards the workspace and returns home.
+selected one) and returns home; NO discards the workspace and returns home. The home screen comes back with the
+appliance you left chosen, so **Enter** opens it again.
 
-To **switch off**, hold **Power** about a second and release it. POWER OFF? starts on NO; left/up selects YES,
-right/down NO; a short press of Power confirms. The prompt warns when there are unsaved changes. A save already in
-progress finishes before the Brick shuts down.
+To **switch off**, hold **Power** about a second and release it. The power menu offers CANCEL, SHUT DOWN and
+REBOOT, and opens on CANCEL. Left / right choose; a short press of **Power** does it. **Back** closes the menu and
+leaves you where it opened. The menu warns when there are unsaved changes. A save already in progress finishes
+before the Brick shuts down or restarts.
+
+### Settings
+
+A short press of **Bank** on the home screen opens SETTINGS. In the TRACKER it is also under **Dashboard (Shift +
+Back) > DEVICE**. SETTINGS has four tabs across the top, and **F1 / F2** move between them:
+
+| Tab | What is on it |
+| --- | --- |
+| SCREEN | BRIGHTNESS, SCREEN OFF and POWER OFF |
+| BLUETOOTH | The radio, MIDI and the speakers (see [Bluetooth MIDI](#bluetooth-midi) and [Bluetooth speakers and headphones](#bluetooth-speakers-and-headphones)) |
+| USB | USB AUDIO (see [USB AUDIO](#usb-audio)) |
+| WI-FI | The WI-FI switch, then FIND UPDATE with the installed build, then the networks (see [Wi-Fi](#wi-fi)) |
+
+**Back**, **Home**, Cancel or **Bank** leave SETTINGS from any tab: to the home screen if it was opened there, to
+the Dashboard otherwise.
+
+<img src="assets/screens/device-settings-usb.png" width="1024" height="768" alt="SETTINGS, USB tab: USB AUDIO" loading="lazy">
+
+**SCREEN OFF and POWER OFF** save the battery. Both count the minutes since the last button pressed, and only while
+the Brick runs on its battery. On a charger or on a computer's power the screen stays lit and the Brick stays on,
+because there is no battery to save. Plugging in or out starts the count again, and plugging in lights a dark
+screen.
+
+SCREEN OFF (5 to 60 minutes; 5 to begin with) turns the screen dark; the next press wakes it and does nothing else.
+POWER OFF (30 to 60 minutes) shuts the Brick down. Left / right change them five minutes at a time. SCREEN OFF can never be
+longer than POWER OFF: raising it raises POWER OFF with it. The screen always comes on when Amalthea starts,
+even if the last run ended while SCREEN OFF had it dark.
+
+<img src="assets/screens/device-settings-power.png" width="1024" height="768" alt="SETTINGS, SCREEN tab: BRIGHTNESS, SCREEN OFF and POWER OFF" loading="lazy">
+
+### USB AUDIO
+
+USB AUDIO, the one row of the USB tab, decides whether the USB-C port may become a host for USB gear. It is OFF to
+begin with, and the setting is kept across restarts. **Enter** flips it; Left is OFF, Right is ON.
+
+- **Off**, the port never turns host. This means no FM-1 for FX RACK or LIFEBLOOD, no USB DIRECT in the RECORDER, no
+  OUTBOX 8, and no LIFEBLOOD 12-STEP or SMC MIXER. The port stays a computer connection, so
+  [USB audio out](#volume-and-output) to a computer still works on the Brick.
+- **On**, the port looks for USB gear as before. The tab then shows NOTHING CONNECTED, or OUTBOX 8 and its status.
+
+It is off because of Bluetooth. With nothing plugged in, the port turned host for a few seconds every minute to look
+for gear, and each time the Bluetooth speakers fell behind together. So switch it on only when you use USB gear.
 
 ### Undo and redo
 
@@ -98,11 +133,11 @@ headphone jack and the speaker as on the stock system, or to a Bluetooth speaker
 [Bluetooth speakers and headphones](#bluetooth-speakers-and-headphones)), or to several outputs at once. The
 [SPEAKERS](#speakers) tab decides which output plays what. The volume keys set the Bluetooth level too.
 
-**USB audio out.** While the USB-C port is not hosting a USB device (that is, outside FX RACK, LIFEBLOOD's capture
-and the RECORDER's USB DIRECT),
-the Brick presents itself to a connected computer or phone as a class-compliant audio input, *Amalthea Audio*
+**USB audio out.** While the USB-C port is not hosting a USB device, the Brick presents itself to a connected computer or phone as a class-compliant audio input, *Amalthea Audio*
 (stereo, 44.1 kHz, 16-bit): record the instrument's mix with any audio software, no driver needed. It carries
-the mix before the volume keys, like a line output.
+the mix before the volume keys, like a line output. With [USB AUDIO](#usb-audio) off, which is how it starts, the
+port never hosts, so this always works. With it on, the port hosts for FX RACK, LIFEBLOOD's capture, the RECORDER's
+USB DIRECT and the OUTBOX 8 as before.
 
 ## The Brick Pro
 
@@ -113,12 +148,11 @@ recognises which of the two it is talking to and writes that machine's own syste
 The differences:
 
 - **The two sticks.** The left stick is a DJ filter (below). The right stick moves values of the patch in ATTIC and
-  GRANOLA (below). On a GRANOLA CHOWN track the two sticks play its two channels instead, and the DJ filter steps
-  aside there.
+  GRANOLA (below). On a GRANOLA CHOWN track they do the same, and **Shift** + the left stick plays the pad.
 - **The side button**, below the volume keys, works ATTIC's PERFORMANCE (below).
 - **F1 and F2** are the buttons below the screen, as on the Brick.
 - **USB audio out** is not available on the Pro yet, because its gadget driver is built for the Brick's kernel. Bluetooth
-  audio and the OUTBOX work.
+  audio and the OUTBOX work, the OUTBOX with [USB AUDIO](#usb-audio) on.
 
 ### The DJ filter
 
@@ -184,7 +218,7 @@ Each appliance has its own manual. The [appliances page](appliances.html) says w
 | [LIFEBLOOD](lifeblood.html) | A generated network of effects |
 | [RECORDER](recorder.html) | Records, masters and exports takes |
 | [HARVESTER](harvester.html) | Finds sounds on the internet for the sample archive |
-| [GRANOLA](granola.html) | A six-track granular instrument; a track can also take its sound from eight other SOURCEs, CHOWN, TESTY and CIRCUITS among them |
+| [GRANOLA](granola.html) | A six-track granular instrument; a track can also take its sound from ten other SOURCEs, CHOWN, GARDEN and AUDREY among them |
 | [DRUMATIC](drumatic.html) | An industrial drum machine of up to eight rows, in six engines, MEKANOS among them |
 | [ARSONIST](arsonist.html) | A generative band of eight members |
 | [ATTIC](attic.html) | A chain of modules (MELT, MINCE, VIBRA and 914 among them) moved by modulators, morphing between snapshots |
@@ -195,9 +229,9 @@ Each appliance has its own manual. The [appliances page](appliances.html) says w
 The Brick does MIDI over Bluetooth LE (BLE-MIDI) both ways, and in both roles at once: a phone, tablet or computer
 can connect to it, and it can connect to BLE-MIDI controllers.
 
-Open it from the home screen (a short press of **Bank**, then BLUETOOTH) or from the Tracker: **Dashboard
-(Shift + Back) > DEVICE > BLUETOOTH**. The page has four switches (Enter
-flips one; Left is OFF, Right is ON) and, below them, the devices:
+It is the BLUETOOTH tab of [SETTINGS](#settings): a short press of **Bank** on the home screen, or **Dashboard
+(Shift + Back) > DEVICE** in the Tracker, then **F2**. The tab has four switches (Enter flips one; Left is OFF,
+Right is ON), then SEARCH, then the devices:
 
 | Switch | What it does |
 | --- | --- |
@@ -210,10 +244,12 @@ flips one; Left is OFF, Right is ON) and, below them, the devices:
   Bluetooth (the Bluetooth icon), then Connect. On iOS: the Bluetooth MIDI page of your app. Once linked it is
   listed on the page as LINKED, with its name; Enter on it disconnects it. The Brick keeps the same address, so a
   host sees one Brick across restarts.
-- **Connecting to a controller.** With the page open, the Brick searches; BLE-MIDI devices it finds are listed.
-  Enter connects (a yellow square while linking, green and LINKED once connected). The Brick remembers that
-  controller and reconnects to it whenever it is switched on nearby. Enter on a linked controller disconnects and
-  forgets it.
+- **Connecting to a controller.** Press **Enter** on SEARCH; BLE-MIDI devices the search hears are listed (see
+  [Bluetooth speakers and headphones](#bluetooth-speakers-and-headphones) for why searching is on demand). Enter connects (a yellow square while linking, green and
+  LINKED once connected). The Brick remembers that controller and lists it as PAIRED from then on, there or not.
+  Nothing connects by itself, so after a restart choose it from the list, or press SEARCH: a search that hears it
+  connects it again. Enter on a linked controller disconnects
+  and forgets it.
 - **Playing in.** Notes from any linked device play the selected track's instrument, with velocity; a note off
   releases it. All Notes Off and All Sound Off release every held note. Incoming notes are never sent back out.
 - **Pairing.** None to do in most cases. A controller that asks for encryption pairs by itself (no code); one that
@@ -224,22 +260,37 @@ flips one; Left is OFF, Right is ON) and, below them, the devices:
 The Brick plays to a Bluetooth speaker or pair of headphones, or to two at once (A2DP, SBC at up to 328 kbit/s
 each). Each speaker plays two channels, chosen in the [SPEAKERS](#speakers) tab. Nothing comes back.
 
-- **Choosing one.** The BLUETOOTH page (above) lists the speakers and headphones it finds nearby, a cone beside the
-  name, along with the MIDI devices. Put the speaker in pairing mode; Enter on it pairs, plays to it and remembers
-  it. Its line then says PLAYING. Enter again lets it go and forgets it.
-- **The paired list.** Speakers and the MIDI controller paired before are listed first, marked PAIRED, by the name
-  they were last heard by, whether they are in range or not. Because of this you don't wait for a search to find a
-  speaker you already know.
+- **Searching.** Nothing is looked for unless you press **Enter** on SEARCH, the row under FOLLOW CLOCK. The search
+  lasts 20 s, and only while the BLUETOOTH tab is open: it stops when you leave. This is because a search takes radio
+  time from the speakers playing, and with the tab open a pair could lose up to two thirds of its packets.
+- **Choosing one.** Put the speaker in pairing mode and press SEARCH. Speakers and headphones it hears are listed
+  with a cone beside the name, along with the MIDI devices. Enter on one pairs it and plays to it; its line then
+  says PLAYING. Enter again lets it go.
+- **The paired list.** Every speaker and controller paired before is listed as PAIRED, by the name it was last
+  heard by, whether it is in range or not. So a speaker you already know needs no search: Enter on it connects it.
+- **Nothing reconnects by itself**, at start or after a speaker goes. You choose each speaker, and the order you
+  choose them in is the order they play in: the first connected is speaker 1, the next speaker 2.
+- **Two of one name.** Two speakers that call themselves the same are numbered, SOUNDMATE 1 and SOUNDMATE 2, by
+  their addresses. This means a pair keeps its number from one day to the next.
 - **Two speakers.** Enter on a second speaker plays to it as well, at the same quality as one. A lone speaker plays
   channels 1 and 2, the Brick's own mix. With two, each takes channels of its own: the first 3 and 4, the second 5
   and 6. This means they are silent until something plays there (ATTIC spreads over them by itself): set both to 1
   and 2 in the SPEAKERS tab to hear the whole mix on both, or send tracks to them with each track's OUT. A third
-  waits (TWO SPEAKERS PLAY ALREADY) until you let one go. The two can sound a few tens of
-  milliseconds apart, as each speaker buffers on its own. While the BLUETOOTH page is open with one speaker playing,
-  the Brick looks for others, which can break the sound up for a moment.
-- **Coming back.** The remembered speakers are reconnected whenever Bluetooth is on and they can be reached.
-  A paired speaker that a search hears is connected at once. The Brick keeps one address, so a speaker paired once
+  is refused (TWO SPEAKERS PLAY ALREADY) until you let one go, on the Brick and the Brick Pro alike. A speaker chosen
+  earlier that is now off or out of reach doesn't count, so a new one takes its place. The two can sound a few tens
+  of milliseconds apart, as each speaker buffers on its own. The Brick keeps one address, so a speaker paired once
   knows it again.
+- **The Brick leads the timing.** A TWS pair (two speakers that play as one) asks to lead its link, because it keeps
+  time with its other half. Two pairs leading made the Brick follow two schedules at once, and it lost packets even
+  with the speakers beside it. So the Brick leads each link from the start. A speaker that won't connect that way
+  twice in a row is let lead as before.
+- **Stalls.** The Brick keeps about 300 ms of sound queued for the radio. A stall of the radio shorter than that is
+  caught up instead of heard as a gap. After one, the speakers can play up to 0.2 s later until the radio catches up.
+- **A link that falls behind.** With two pairs, a link can at times carry fewer packets than the music makes, and no
+  queue is long enough for that. So when a speaker's queue fills past half, the Brick lowers its SBC bitpool by 4, a
+  second apart, down to 24: shorter frames, fewer packets, a little less detail. After 30 s of calm it gives 2 back,
+  up to where it started. A step back up that falls behind doubles the wait before the next, up to 5 minutes, so a
+  speaker that can't hold more is asked less often. A speaker that connects again starts at its last bitpool.
 - **The Brick's own speaker** and the headphone jack go quiet while a Bluetooth speaker plays one of their channels,
   so the same sound isn't heard twice, 0.2 s apart. They come back when it stops. With ALIGN on (see
   [SPEAKERS](#speakers)) they play on, delayed to meet the speaker.
@@ -261,7 +312,8 @@ SESSION and SPEAKERS.
 There are 16 channels. The outputs are:
 
 - **BRICK L and R:** the jack, or the speaker when nothing is plugged in. They are always listed.
-- **OUTBOX 1 to 8:** the eight outputs of an Elektron Outbox 8 on the USB-C port, listed while it streams.
+- **OUTBOX 1 to 8:** the eight outputs of an Elektron Outbox 8 on the USB-C port, listed while it streams. The
+  port only looks for it with [USB AUDIO](#usb-audio) on.
 - **Bluetooth:** a left and a right output for each speaker, listed by its name while it plays.
 
 In the tab, UP / DOWN choose an output, then ALIGN at the bottom. LEFT / RIGHT change the output's channel: OFF, then
@@ -301,8 +353,10 @@ cost.
 
 ## Wi-Fi
 
-DEVICE SETTINGS > WI-FI joins one wireless network (WPA / WPA2 personal, or open). Switch WI-FI on: the networks
-in range are listed under it, strongest first, with their signal; secured ones carry a padlock. Enter on a
+The WI-FI tab of [SETTINGS](#settings) joins one wireless network (WPA / WPA2 personal, or open). Its rows are the
+WI-FI switch, then FIND UPDATE, then the networks. FIND UPDATE shows the installed build; **Enter** on it looks for a
+newer one now (LOOKING, then UP TO DATE, NO WI-FI or NOT REACHED, or the update dialog). Switch WI-FI on: the networks
+in range are listed under FIND UPDATE, strongest first, with their signal; secured ones carry a padlock. Enter on a
 network opens a keyboard for its password (the D-pad moves, Enter types; the wide keys switch to capitals or
 symbols, add a space, delete, and OK). The card at the top shows the network, its signal and the Brick's
 address. The network is remembered and rejoined at every start while Wi-Fi is on; Enter on it again forgets it.

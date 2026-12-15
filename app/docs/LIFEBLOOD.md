@@ -216,6 +216,53 @@ at any moment. A track that starts sounding later joins straight to OUT, and
 angiogenesis never routes a silent track. When the firmware's layout changes (stereo,
 six or three tracks), the network moves onto the new inputs without being rebuilt.
 
+## 12-STEP and SMC MIXER over USB
+
+LIFEBLOOD takes the 12-step program (Pocket Drums on the M-Vave SMC Pad) and the SMC MIXER
+firmware (the drone on the M-Vave SMC-Mixer; the name is provisional) the way it takes an FM1:
+connect it to the bottom port while LIFEBLOOD runs and its channels are found and routed.
+
+- Each is known by its USB product name: "Pocket Drums" (or 12-step) is 12-STEP, "SMC-Mixer"
+  is SMC MIXER. When the mixer firmware gets its final name, that name goes into
+  `fm1Firmware` (src/fx_rack.cpp), next to the current one.
+- What its channels carry, from their count: 2 is the stereo mix, one IN. The firmware's own
+  track count (12-STEP 6, SMC MIXER 8) is one mono track per channel, one input each. Two more
+  than that (8, 10) is the mix pair first, then the tracks, as TONITOR's eight-channel layout.
+  Any other count shows USB: FORMAT UNSUPPORTED rather than a guess.
+- Both run at 24 kHz. The capture opens at 44.1 kHz, else 48 kHz, else the device's own rate,
+  and the same sinc converter brings it to 44.1 kHz. The input buffer keeps the same time in
+  hand at 24 kHz (about 40 ms), not the same number of frames.
+- Up to eight USB tracks: the SMC MIXER's eight strips each get an input. FX RACK still has
+  six strips and plays the first six.
+- Pans: CC 10 on MIDI channels 1 to 8 is the pan of track 1 to 8, as with the FM1. Neither
+  firmware sends it today, so separate tracks start centred.
+
+### Audio first in the USB configuration
+
+On the Brick (Linux 4.9) the Pocket Drums shows as a card with MIDI only: USB: NO AUDIO INPUT.
+Both firmwares list MIDI's own Audio Control interface before the audio one, and this kernel
+looks for every stream's clock and terminals in the first Audio Control interface it meets.
+The FM1 firmwares list audio first. The fix is in the firmwares: audio interfaces first.
+
+### What the firmwares send today (2026-12-14)
+
+Both send one 24 kHz, 16-bit stereo stream over USB Audio Class 2: one stereo IN in LIFEBLOOD.
+Separate tracks are possible on the hardware. TONITOR already sends six tracks at 44.1 kHz,
+552 bytes a packet, through the same kind of JieLi USB controller; six tracks at 24 kHz need
+288 bytes a packet and eight need 384. JieLi's own SDK sets up isochronous packets of that size
+too (its 192 kHz microphone mode). The firmware changes it would take, not made here:
+
+- the descriptor's channel count (6 or 8) and channel config 0 (no speaker positions) in
+  `usb_descriptors.c` and `tusb_config.h`;
+- a transmit buffer as large as the packet: `EP_TX_BUF_SIZE` in `dcd_br25.c` is 128 bytes;
+- each track's own signal in the USB block, with the stereo mix kept for Bluetooth. In the
+  12-step program the master spring, the soft knee and the limiter are on the mix, so stems
+  would be dry, or would need the spring per track. In the drone each strip's output is there
+  before the stereo bus;
+- optionally a second alternate setting, so stereo and tracks are both on offer (LIFEBLOOD
+  takes the larger), or a STEREO / TRACKS choice as TONITOR's GLOBAL SETUP has;
+- optionally CC 10 per track for the pans.
+
 ## CPU on the Brick (build 29)
 
 `tools/benchmark_lifeblood` measures each insert over 20 random Lifeblood draws,

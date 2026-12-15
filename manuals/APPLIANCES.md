@@ -21,8 +21,9 @@ master chain. Everything can be written by hand or drawn at random with X, alway
 **[GRANOLA](granola.html).** Six tracks of granular sound. A track plays a cloud of grains from a sample on the card,
 through a body of strings tuned to the session's key. A track can take its sound from a synthesiser instead: SYNTH,
 LILLIPUT (a no-input mixer), WEASEL (a West Coast voice), HOLOS (a synthesiser drawn as a rack of modules),
-ATOMSMASH (a glitch sequencer), CHOWN (granular FM in two channels), TESTY (two signals joined by arithmetic, bent
-and filtered) or CIRCUITS (two preamplifier circuits fed back into each other, played by touch). On the Brick Pro the
+ATOMSMASH (a glitch sequencer), CHOWN (granular FM on one pad), TESTY (two signals joined by arithmetic, bent
+and filtered), CIRCUITS (two preamplifier circuits fed back into each other, played by touch), GARDEN (strings on
+contact microphones, played by two hands) or AUDREY (the Audrey II feedback drone). On the Brick Pro the
 right stick moves a track's values by hand.
 
 **[DRUMATIC](drumatic.html).** An industrial drum machine of up to eight rows. Each row is a whole drum voice with its

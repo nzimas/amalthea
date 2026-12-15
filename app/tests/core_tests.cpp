@@ -18,10 +18,11 @@ static void check(bool ok, const char *msg) {
 int main() {
   for(auto page:{Page::Pattern,Page::Session,Page::Master,Page::Track,Page::Randomizer,Page::Sessions,Page::Column,Page::Macro,Page::Patterns,Page::PatternSettings,Page::Mixer}){
     Editor home;home.project=blankProject();home.track=7;home.row=3;home.column=2;
-    home.page=page;home.playing=true;home.editing=home.mixer=home.powerPrompt=true;
+    home.page=page;home.playing=true;home.editing=home.mixer=true;
     home.trackBanner=home.effectBanner=home.volumeBanner=true;home.notice="OLD OVERLAY";
     home.pending.note=76;auto before=encodeProject(home.project);home.action(Action::Home);
-    check(home.page==Page::Pattern&&!home.editing&&!home.mixer&&!home.powerPrompt,"Home returns directly from every page and modal");
+    check(home.page==Page::Pattern&&!home.editing&&!home.mixer,"Home returns directly from every page and modal");
+    { Editor menu;menu.page=page;menu.powerPrompt=true;menu.action(Action::Home);check(menu.page==page&&!menu.powerPrompt,"Home on the power menu closes it where it opened"); }
     check(home.track==7&&home.row==3&&home.column==2&&home.playing,"Home preserves current track, cursor and playback");
     check(encodeProject(home.project)==before&&!home.trackBanner&&!home.effectBanner&&!home.volumeBanner&&home.notice.empty(),"Home neither commits pending edits nor leaves overlays");
   }

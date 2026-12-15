@@ -120,7 +120,7 @@ static void drawUpdate(Canvas &c,const Editor &e){
 }
 static void drawScreen(Canvas &c, const Editor &e, const AudioStats &audio, bool help) {
   if((e.splash||e.page==Page::Appliances)&&!e.powerPrompt&&!e.poweringOff){drawSystemUI(c,e);if(!e.splash&&e.update.state!=Editor::UpdateOffer::None)drawUpdate(c,e);return;}
-  if(e.page==Page::Device&&e.updateDialog()&&!e.poweringOff){drawUpdate(c,e);return;}
+  if((e.page==Page::Device||e.page==Page::Wifi)&&e.updateDialog()&&!e.poweringOff){drawUpdate(c,e);return;}
   // (The TRACKER's LIFEBLOOD pages are drawn as LIFEBLOOD's.)
   // (PARLIAMENT's TRACKER seat is drawn as the TRACKER, below.)
   if((e.inAppliance()||e.inLifeblood())&&!e.parliamentTracker()&&e.exitStage==Editor::ExitStage::None&&!e.powerPrompt){if(e.inLifeblood())drawLifebloodUI(c,e,audio);else if(e.inStudio())drawStudioUI(c,e);else if(e.inHarvest())drawHarvestUI(c,e);else if(e.inParliament()&&!e.inGranola()&&!e.inDrumatic()&&!e.inArsonist()&&!e.inAttic())drawParliamentUI(c,e);else if(e.inGranola())drawGranolaUI(c,e);else if(e.inDrumatic())drawDrumaticUI(c,e);else if(e.inArsonist())drawArsonistUI(c,e);else if(e.inAttic())drawAtticUI(c,e);else drawFxUI(c,e,audio);
@@ -163,18 +163,18 @@ static void drawScreen(Canvas &c, const Editor &e, const AudioStats &audio, bool
   };
   if(e.powerPrompt || e.poweringOff) {
     rect(52,176,920,432,0x101010);rect(52,176,920,6,0xffff00);
-    fit(100,214,824,e.poweringOff?"POWERING OFF...":"POWER OFF?",64,0xffff00);
+    fit(100,214,824,e.poweringOff?(e.rebooting?"REBOOTING...":"POWERING OFF..."):"POWER",64,0xffff00);
     if(e.poweringOff) {
       fit(100,374,824,"PLEASE WAIT",36,FG);
     } else {
-      for(int choice=0;choice<2;choice++) {
-        bool selected=(choice==0)==e.powerYes;
-        int x=100+choice*440;
-        rect(x,334,384,112,selected?trackColor(e.track):0x303030);
-        txt(x+92,354,choice==0?"YES":"NO",56,selected?BG:FG);
+      static const char *names[3]={"CANCEL","SHUT DOWN","REBOOT"};
+      for(int choice=0;choice<3;choice++) {
+        bool selected=choice==e.powerChoice;
+        int x=100+choice*284;
+        rect(x,334,256,112,selected?trackColor(e.track):0x303030);
+        fit(x+18,366,220,names[choice],44,selected?BG:FG);
       }
-      fit(100,476,824,"CROSS: YES / NO",32,FG);
-      fit(100,526,824,"SHORT PRESS POWER TO CONFIRM",30,FG);
+      fit(100,500,824,"SHORT PRESS POWER",32,FG);
       if(e.dirty || e.editing)fit(76,628,872,"UNSAVED CHANGES WILL BE LOST",28,0xffff00);
     }
     return;
@@ -218,6 +218,15 @@ static void drawScreen(Canvas &c, const Editor &e, const AudioStats &audio, bool
   const bool bankPage=e.page==Page::Sessions||e.page==Page::Session||e.page==Page::Patterns||e.page==Page::PatternSettings;
   const bool globalPage=e.page==Page::Dashboard||e.page==Page::GlobalInserts||e.page==Page::Device||e.page==Page::Bluetooth||e.page==Page::Wifi||e.page==Page::WifiPassword;
   const auto accent = globalPage?0xc4d3eb:bankPage?0x739fff:trackColor(e.track);
+  // SETTINGS: its four tabs across the top (F1 / F2 move between them)
+  auto settingsTabs=[&]{
+    static const char *names[SettingsTabs]={"SCREEN","BLUETOOTH","USB","WI-FI"};
+    for(int t=0;t<SettingsTabs;t++){
+      const bool on=t==e.deviceTab;const int x=24+t*244;
+      rect(x+2,124,240,56,on?accent:LINE);
+      const int w=int(std::strlen(names[t]))*21;txt(x+(244-w)/2,136,names[t],32,on?BG:FG);
+    }
+  };
   if (e.trackBanner && e.hostSeat() < 0) {   // (a seat shows its own track alone: no track numbers)
     txt(332, 180, "TRACK", 72, 0xffff00);
     char number[16];
@@ -292,64 +301,70 @@ static void drawScreen(Canvas &c, const Editor &e, const AudioStats &audio, bool
         txt(858,y+6,on?"ON":"OFF",36,ink);
       }
       rect(996,198,4,538,LINE);rect(996,198+first*538/GlobalInsertCount,4,538*8/GlobalInsertCount,accent);
+    }else if(e.page==Page::Device&&e.deviceTab==SettingsUsb){
+      settingsTabs();
+      // USB AUDIO, and what the port found
+      rect(24,196,976,86,accent);txt(48,220,"USB AUDIO",40,BG);txt(840,212,e.device.usbAudio?"ON":"OFF",56,BG);
+      if(e.device.usbAudio){
+        const auto &o=e.speakerMap.outboxStatus;
+        fit(48,330,928,o.empty()?"NOTHING CONNECTED":"OUTBOX 8",64,o.empty()?DIM:MINT);
+        if(!o.empty())fit(48,414,928,o,40,DIM);
+      }
     }else if(e.page==Page::Device){
-      txt(32,132,"DEVICE SETTINGS",42,FG);
-      fit(560,140,416,amaltheaBuildText(),30,DIM);   // BUILD n, its release date
+      settingsTabs();
       bool bright=e.deviceItem==0;auto ink=bright?BG:FG;
       if(bright)rect(24,180,976,118,accent);
       txt(48,190,"BRIGHTNESS",40,ink);txt(780,182,std::to_string(e.device.brightness)+"%",56,ink);
       rect(48,246,928,36,bright?0x7d8ba3:LINE);rect(48,246,928*e.device.brightness/100,36,bright?BG:accent);
-      // SCREEN OFF and POWER OFF (minutes, with a bar), then BLUETOOTH, WI-FI and FIND UPDATE: a row each, the state in big type
-      for(int row=0;row<5;row++){
+      // SCREEN OFF and POWER OFF (minutes, with a bar)
+      for(int row=0;row<2;row++){
         bool selected=e.deviceItem==row+1;int y=306+row*92;ink=selected?BG:FG;
         if(selected)rect(24,y,976,86,accent);
-        static const char *names[]={"SCREEN OFF","POWER OFF","BLUETOOTH","WI-FI","FIND UPDATE"};
-        txt(48,y+24,names[row],40,ink);
-        if(row<2){
-          int minutes=row?e.device.powerMinutes:e.device.screenMinutes;
-          rect(380,y+34,300,18,selected?0x7d8ba3:LINE);rect(380,y+34,300*minutes/60,18,selected?BG:accent);
-          txt(720,y+14,std::to_string(minutes)+" MIN",52,ink);continue;
-        }
-        std::string state;
-        if(row==4){using F=Editor::UpdateOffer;const auto f=e.update.find;
-          state=f==F::Looking?"LOOKING":f==F::UpToDate?"UP TO DATE":f==F::NoWifi?"NO WI-FI":f==F::NotFound?"NOT REACHED":"";}
-        else state=row==3?wifiName(wifiSummary(e)):bluetoothSummary(e);
-        fit(560,y+14,416,state,row==3&&e.wifiView.link==WifiView::Connected?44:52,e.update.find==Editor::UpdateOffer::NoWifi&&row==4&&!selected?0xff8060:ink);
+        txt(48,y+24,row?"POWER OFF":"SCREEN OFF",40,ink);
+        int minutes=row?e.device.powerMinutes:e.device.screenMinutes;
+        rect(380,y+34,300,18,selected?0x7d8ba3:LINE);rect(380,y+34,300*minutes/60,18,selected?BG:accent);
+        txt(720,y+14,std::to_string(minutes)+" MIN",52,ink);
       }
     }else if(e.page==Page::Wifi){
       const auto &v=e.wifiView;
       // The network card: its name, the signal as bars, and the state (the address once joined).
+      settingsTabs();
       const bool joined=!e.wifi.ssid.empty()&&e.wifi.enabled;
-      rect(24,128,976,190,joined&&v.link==WifiView::Connected?MINT:LINE);rect(28,132,968,182,BG);
-      if(!e.wifi.enabled)txt(56,184,"WI-FI OFF",60,DIM);
-      else if(v.power==WifiView::Failed)fit(56,190,912,v.failure.empty()?"WI-FI FAILED":v.failure,44,0xff8060);
-      else if(v.power!=WifiView::On)txt(56,184,"STARTING",60,DIM);
-      else if(!joined)txt(56,184,"PICK A NETWORK",56,DIM);
+      rect(24,188,976,136,joined&&v.link==WifiView::Connected?MINT:LINE);rect(28,192,968,128,BG);
+      if(!e.wifi.enabled)txt(56,226,"WI-FI OFF",60,DIM);
+      else if(v.power==WifiView::Failed)fit(56,232,912,v.failure.empty()?"WI-FI FAILED":v.failure,44,0xff8060);
+      else if(v.power!=WifiView::On)txt(56,226,"STARTING",60,DIM);
+      else if(!joined)txt(56,226,"PICK A NETWORK",56,DIM);
       else {
-        fit(56,148,760,wifiName(e.wifi.ssid),60,FG);
+        fit(56,200,760,wifiName(e.wifi.ssid),56,FG);
         const char *state=v.link==WifiView::Connected?"":v.link==WifiView::Address?"GETTING AN ADDRESS":v.link==WifiView::WrongPassword?"WRONG PASSWORD":v.link==WifiView::NotFound?"NOT IN RANGE":"JOINING";
-        if(v.link==WifiView::Connected)fit(56,236,760,v.address,56,MINT);
-        else fit(56,244,760,state,40,v.link==WifiView::WrongPassword||v.link==WifiView::NotFound?0xff8060:0xffd060);
+        if(v.link==WifiView::Connected)fit(56,262,760,v.address,48,MINT);
+        else fit(56,266,760,state,40,v.link==WifiView::WrongPassword||v.link==WifiView::NotFound?0xff8060:0xffd060);
         if(v.link==WifiView::Connected||v.link==WifiView::Address){
           int bars=v.signal>=-55?4:v.signal>=-65?3:v.signal>=-75?2:1;
-          for(int b=0;b<4;b++){int h=24+b*22;rect(850+b*34,290-h,24,h,b<bars?MINT:LINE);}
+          for(int b=0;b<4;b++){int h=20+b*20;rect(850+b*34,310-h,24,h,b<bars?MINT:LINE);}
         }
       }
-      // WI-FI on / off, then the networks in range (strongest first; the one in use marked).
-      const int networks=e.wifi.enabled?int(v.networks.size()):0,total=1+networks,visible=6;
+      // WI-FI on / off, FIND UPDATE, then the networks in range (strongest first; the one in use marked).
+      const int networks=e.wifi.enabled?int(v.networks.size()):0,total=WifiRows+networks,visible=6;
       const int first=std::clamp(e.wifiItem-visible+1,0,std::max(0,total-visible));
       for(int item=first;item<std::min(total,first+visible);item++){
         int y=336+(item-first)*70;bool selected=item==e.wifiItem;auto ink=selected?BG:FG;
         if(selected)rect(24,y,976,64,accent);
         if(item==0){txt(48,y+12,"WI-FI",36,ink);txt(860,y+8,e.wifi.enabled?"ON":"OFF",42,selected?BG:e.wifi.enabled?MINT:DIM);continue;}
-        const auto &n=v.networks[size_t(item-1)];const bool used=n.ssid==e.wifi.ssid;
+        if(item==WifiFindItem){
+          using F=Editor::UpdateOffer;const auto f=e.update.find;
+          const std::string state=f==F::Looking?"LOOKING":f==F::UpToDate?"UP TO DATE":f==F::NoWifi?"NO WI-FI":f==F::NotFound?"NOT REACHED":amaltheaBuildText();
+          txt(48,y+12,"FIND UPDATE",36,ink);fit(440,y+14,540,state,32,f==F::NoWifi&&!selected?0xff8060:f==F::None&&!selected?DIM:ink);continue;
+        }
+        const auto &n=v.networks[size_t(item-WifiRows)];const bool used=n.ssid==e.wifi.ssid;
         int bars=n.signal>=-55?4:n.signal>=-65?3:n.signal>=-75?2:1;
         for(int b=0;b<4;b++){int h=10+b*9;rect(48+b*14,y+48-h,10,h,b<bars?(selected?BG:used?MINT:FG):(selected?0x7d8ba3:LINE));}
         fit(124,y+12,640,wifiName(n.ssid),36,!n.supported&&!selected?DIM:ink);
         if(used)txt(830,y+12,"IN USE",32,selected?BG:MINT);
         else if(n.secured){int lx=930,ly=y+14;uint32_t col=selected?BG:DIM;rect(lx+5,ly,18,18,col);rect(lx+9,ly+4,10,14,selected?accent:BG);rect(lx,ly+14,28,22,col);}   // a padlock
       }
-      if(e.wifi.enabled&&v.power==WifiView::On&&!networks)txt(48,336+70+16,"SEARCHING",32,DIM);
+      if(e.wifi.enabled&&v.power==WifiView::On&&!networks&&total-first<visible)txt(48,336+(total-first)*70+16,"SEARCHING",32,DIM);
       if(total>visible){rect(996,336,4,visible*70,LINE);rect(996,336+first*visible*70/total,4,visible*visible*70/total,accent);}
     }else if(e.page==Page::WifiPassword){
       const auto &k=e.wifiKeyboard;
@@ -376,22 +391,25 @@ static void drawScreen(Canvas &c, const Editor &e, const AudioStats &audio, bool
         int w=int(std::strlen(wide[i]))*26;txt(x+(244-w)/2,y+18,wide[i],40,selected?BG:i==WifiKeyOk?MINT:FG);
       }
     }else if(e.page==Page::Bluetooth){
-      txt(32,132,"BLUETOOTH",42,FG);
+      settingsTabs();
       const auto &v=e.bluetoothView;
       std::string power=!e.bluetooth.enabled?"":v.power==BluetoothView::Failed?v.failure:v.power==BluetoothView::Starting?"STARTING":v.power==BluetoothView::On?v.audioFailure:"";
-      fit(560,142,440,power,28,v.power==BluetoothView::Failed?0xff8060:DIM);
       const char *names[BluetoothToggles]={"BLUETOOTH","CLOCK OUT","NOTES OUT","FOLLOW CLOCK"};
       const bool flags[BluetoothToggles]={e.bluetooth.enabled,e.bluetooth.clockOut,e.bluetooth.notesOut,e.bluetooth.followClock};
-      const int devices=e.bluetooth.enabled?int(v.devices.size()):0,total=BluetoothToggles+devices,visible=7;
+      const int devices=e.bluetooth.enabled?int(v.devices.size()):0,total=e.bluetooth.enabled?BluetoothRows+devices:BluetoothToggles,visible=7;
       const int first=std::clamp(e.bluetoothItem-visible+1,0,std::max(0,total-visible));
       for(int item=first;item<std::min(total,first+visible);item++){
         int y=196+(item-first)*76;bool selected=item==e.bluetoothItem;auto ink=selected?BG:FG;
         if(selected)rect(24,y,976,70,accent);
         if(item<BluetoothToggles){
           txt(48,y+14,names[item],36,ink);
+          if(item==0&&!power.empty())fit(340,y+20,480,power,28,selected?BG:v.power==BluetoothView::Failed?0xff8060:DIM);   // its state beside it
           txt(860,y+10,flags[item]?"ON":"OFF",42,selected?BG:flags[item]?MINT:DIM);
+        }else if(item==BluetoothSearchItem){
+          txt(48,y+14,v.searching?"SEARCHING":"SEARCH",36,selected?BG:v.searching?0xffd060:ink);
+          if(v.searching)for(int q=0;q<3;q++)rect(900+q*28,y+28,14,14,selected?BG:0xffd060);
         }else{
-          const auto &d=v.devices[size_t(item-BluetoothToggles)];
+          const auto &d=v.devices[size_t(item-BluetoothRows)];
           const uint32_t lamp=selected?BG:d.connected||d.host?MINT:d.connecting?0xffd060:LINE;   // linked, linking, or found
           if(d.audio){   // a speaker: its cone (and, playing, the waves leaving it)
             rect(46,y+26,10,18,lamp);
@@ -405,7 +423,6 @@ static void drawScreen(Canvas &c, const Editor &e, const AudioStats &audio, bool
           else if(d.known)txt(820,y+14,"PAIRED",36,selected?BG:DIM);
         }
       }
-      if(e.bluetooth.enabled&&v.power==BluetoothView::On&&!devices)txt(48,196+BluetoothToggles*76+20,"SEARCHING",32,DIM);
       if(total>visible){rect(996,196,4,visible*76,LINE);rect(996,196+first*visible*76/total,4,visible*visible*76/total,accent);}
     }else if(e.page==Page::Column){
       const auto &t=e.project.tracks[e.track];const auto &cfg=t.columns[e.column];

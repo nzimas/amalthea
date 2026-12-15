@@ -11,6 +11,7 @@
 #include <cstring>
 #include <fcntl.h>
 #include <filesystem>
+#include <map>
 #include <fstream>
 #include <sstream>
 #include <unistd.h>
@@ -874,11 +875,14 @@ void Editor::leaveAppliance(){
   // update offer (its accept counter), the battery, and the serials the main loop compares.
   auto net=wifi;auto netView=wifiView;auto joins=wifiJoins;auto offer=update;int charge=battery;bool plugged=charging;
   auto auditions=auditionSerial;const bool asyncDraws=atticAsyncDraws;auto speakersNow=speakerMap;
+  // the home screen comes back on the appliance left (and with the appliances installed), not on TRACKER
+  const int homeItem=applianceItem;const uint32_t shown=appliancesShown;
   *this=Editor{};speakerMap=speakersNow;atticAsyncDraws=asyncDraws;project=blankProject();device=preferences;volume=output;visibleRows=rows;studio=studioState;harvest=harvestState;
   bluetooth=radio;bluetoothView=radioView;bluetoothCommand=radioCommand;externalBpm=clockBpm;
   wifi=net;wifiView=netView;wifiJoins=joins;update=offer;battery=charge;charging=plugged;auditionSerial=auditions;
   entropy=noise;if(entropy){project.seed^=randomNext(entropy);if(!project.seed)project.seed=1;randomizeBlankPatches();}
   for(int t=0;t<Tracks;t++)project.trackReset[t]=resets[t]+1;
+  applianceItem=homeItem;appliancesShown=shown;
   revision=serial+1;page=Page::Appliances;
 }
 void Editor::randomizeEventParameter(bool wholeColumn){
@@ -1019,6 +1023,8 @@ std::vector<int> Editor::homeList()const{
   return list;
 }
 void Editor::actionInner(Action a) {
+  // The power menu: BACK (or HOME) closes it where it opened, before any appliance hears it.
+  if(powerPrompt&&!poweringOff&&(a==Action::Back||a==Action::Home||a==Action::Dashboard||a==Action::Cancel)){powerPrompt=false;powerChoice=0;return;}
   // PARLIAMENT: after every action the session is written into the appliances it hosts again.
   if(parliamentMode&&!parliamentActing){parliamentActing=true;actionInner(a);parliamentActing=false;if(parliamentMode)parliamentAfterAction();return;}
   if(a==Action::Back&&recipeMenu){recipeMenu=false;return;}
@@ -1052,6 +1058,17 @@ void Editor::actionInner(Action a) {
   if(before.page==Page::Appliances||after.page==Page::Appliances||wasFx!=inFx()||wasLifeblood!=inLifeblood()||wasStudio!=inStudio()||wasHarvest!=inHarvest()||splash){history.clear();return;}
   history.push_back(before);if(history.size()>32)history.erase(history.begin());
 }
+void Editor::settingsTab(int tab){
+  deviceTab=tab;deviceItem=bluetoothItem=wifiItem=0;
+  page=tab==SettingsBluetooth?Page::Bluetooth:tab==SettingsWifi?Page::Wifi:Page::Device;
+}
+void Editor::leaveSettings(){
+  // the tabs leave no steps behind them; from the home screen, home; else the DASHBOARD that opened them
+  while(!history.empty()&&(history.back().page==Page::Device||history.back().page==Page::Bluetooth||history.back().page==Page::Wifi))history.pop_back();
+  if(homeSettings){page=Page::Appliances;homeSettings=false;history.clear();return;}
+  if(!history.empty()&&history.back().page==Page::Dashboard)history.pop_back();
+  page=Page::Dashboard;
+}
 void Editor::back() {
   if(powerPrompt||poweringOff||exitStage!=ExitStage::None||page==Page::Appliances||splash)return;
   // Leave an in-place edit mode first; otherwise step back one page.
@@ -1059,7 +1076,8 @@ void Editor::back() {
   // (The Brick has no CANCEL: BACK does its work.) An open edit ends unwritten, as CANCEL ends it; ERASE ends.
   if(editing){editing=false;if(page==Page::Pattern&&!mixer)status="EDIT CANCELLED";return;}
   if(erasing){erasing=false;status="ERASE MODE OFF";return;}
-  if(history.empty()){if(homeSettings&&page==Page::Device){page=Page::Appliances;homeSettings=false;}return;}
+  if(inSettings()){leaveSettings();return;}   // (the tabs are one place: BACK leaves them all)
+  if(history.empty())return;
   auto to=history.back();history.pop_back();
   page=to.page;mixer=to.mixer;editing=fxLevelEdit=false;
   trackBanner=effectBanner=volumeBanner=false;notice.clear();
@@ -1086,7 +1104,7 @@ void Editor::dispatch(Action a) {
       if(a==Action::ShiftUp)shift=false;if(a==Action::Shift2Up)shift2=false;
 
       // Bank (a short press): the general settings.
-      if(a==Action::Patterns){page=Page::Device;deviceItem=0;homeSettings=true;splash=false;return;}
+      if(a==Action::Patterns){homeSettings=true;splash=false;settingsTab(SettingsScreen);return;}
       // The appliances, six to a page (two rows of three): TRACKER, FX RACK, LIFEBLOOD, RECORDER, HARVESTER, GRANOLA;
       // below them DRUMATIC and ARSONIST. Left / right within a row; up / down to the row above or below (past the last row of a
       // page, the next page's first).
@@ -1133,6 +1151,8 @@ void Editor::dispatch(Action a) {
     }
     return;
   }
+  // SETTINGS opened from the home screen: its own button (the one that opened it) closes it, as BACK and HOME do.
+  if((a==Action::Home||a==Action::Dashboard||a==Action::Patterns)&&homeSettings){page=Page::Appliances;homeSettings=false;return;}
   if((a==Action::Home||a==Action::Dashboard)&&parliamentMode&&parliamentAction(Action::Home))return;
   if((a==Action::Home||a==Action::Dashboard)&&granolaMode){granolaAction(Action::Home);return;}
   if((a==Action::Home||a==Action::Dashboard)&&drumaticMode){drumaticAction(Action::Home);return;}
@@ -1144,29 +1164,28 @@ void Editor::dispatch(Action a) {
   if((a==Action::Home||a==Action::Dashboard)&&inHarvest()){harvestAction(Action::Home);return;}
   if(a==Action::Home&&inFx()){fxAction(a);return;}
   if(a==Action::Dashboard&&inFx()){fxAction(Action::Home);return;}
-  if((a==Action::Home||a==Action::Dashboard)&&homeSettings){page=Page::Appliances;homeSettings=false;return;}
   if(a==Action::Home){
-    page=Page::Pattern;editing=mixer=powerPrompt=powerYes=false;
+    page=Page::Pattern;editing=mixer=powerPrompt=false;powerChoice=0;
     trackBanner=effectBanner=volumeBanner=false;notice.clear();return;
   }
   if(a==Action::Dashboard){
     page=page==Page::Dashboard?Page::Pattern:Page::Dashboard;
-    editing=mixer=powerPrompt=powerYes=trackBanner=effectBanner=volumeBanner=false;notice.clear();return;
+    editing=mixer=powerPrompt=trackBanner=effectBanner=volumeBanner=false;powerChoice=0;notice.clear();return;
   }
   if(a==Action::PowerPrompt) {
-    if(!powerPrompt){powerPrompt=true;powerYes=false;trackBanner=false;}
+    if(!powerPrompt){powerPrompt=true;powerChoice=0;trackBanner=false;}
     return;
   }
   if(a==Action::PowerConfirm) {
     if(powerPrompt) {
-      if(powerYes){poweringOff=true;playing=false;}
+      if(powerChoice>0){poweringOff=true;rebooting=powerChoice==2;playing=false;}
       else powerPrompt=false;
     }
     return;
   }
   if(powerPrompt) {
-    if(a==Action::Left || a==Action::Up)powerYes=true;
-    if(a==Action::Right || a==Action::Down)powerYes=false;
+    if(a==Action::Left || a==Action::Up)powerChoice=std::max(0,powerChoice-1);
+    if(a==Action::Right || a==Action::Down)powerChoice=std::min(2,powerChoice+1);
     if(a==Action::ShiftUp)shift=false;
     if(a==Action::Shift2Up)shift2=false;
     return;
@@ -1278,7 +1297,7 @@ void Editor::dispatch(Action a) {
     if(a==Action::Up||a==Action::Down){int target=dashboardItem+(dashboardItem<3?3:-3);if(target<5)dashboardItem=target;}
     if(a==Action::Enter){
       const Page targets[]={Page::Pattern,Page::Mixer,Page::Master,Page::GlobalInserts,Page::Device};
-      page=targets[dashboardItem];editing=false;mixer=page==Page::Mixer;
+      page=targets[dashboardItem];editing=false;mixer=page==Page::Mixer;if(page==Page::Device)settingsTab(SettingsScreen);
       if(mixer)mixerPage=mixerTrack/6;
     }return;
   }
@@ -1291,12 +1310,18 @@ void Editor::dispatch(Action a) {
     if(a==Action::Right)device.disabledInserts.reset(bit);
     return;
   }
+  if(inSettings()){
+    if(a==Action::Cancel){leaveSettings();return;}
+    if(a==Action::PrevTrack||a==Action::NextTrack){settingsTab((deviceTab+(a==Action::NextTrack?1:SettingsTabs-1))%SettingsTabs);return;}
+  }
+  if(page==Page::Device&&deviceTab==SettingsUsb){   // USB AUDIO, the tab's one row
+    if(a==Action::Enter)device.usbAudio=!device.usbAudio;
+    if(a==Action::Left)device.usbAudio=false;
+    if(a==Action::Right)device.usbAudio=true;
+    return;
+  }
   if(page==Page::Device){
-    if(a==Action::Cancel){if(homeSettings){page=Page::Appliances;homeSettings=false;}else page=Page::Dashboard;return;}
-    if(a==Action::Up||a==Action::Down){deviceItem=(deviceItem+(a==Action::Down?1:5))%6;return;}   // BRIGHTNESS, SCREEN OFF, POWER OFF, BLUETOOTH, WI-FI, FIND UPDATE
-    if(deviceItem==5){if(a==Action::Enter&&update.find!=UpdateOffer::Looking){update.find=UpdateOffer::Looking;++update.finds;}return;}
-    if(deviceItem==3){if(a==Action::Enter||a==Action::Right){page=Page::Bluetooth;bluetoothItem=0;}return;}
-    if(deviceItem==4){if(a==Action::Enter||a==Action::Right){page=Page::Wifi;wifiItem=0;}return;}
+    if(a==Action::Up||a==Action::Down){deviceItem=(deviceItem+(a==Action::Down?1:2))%3;return;}   // BRIGHTNESS, SCREEN OFF, POWER OFF
     if(deviceItem==1||deviceItem==2){   // minutes in fives; the screen goes dark first, so POWER OFF follows SCREEN OFF up
       if(a!=Action::Left&&a!=Action::Right)return;int d=(a==Action::Right?1:-1)*IdleStep*(shift?2:1);
       if(deviceItem==1)device.screenMinutes=uint8_t(std::clamp(int(device.screenMinutes)+d,ScreenOffMin,ScreenOffMax));
@@ -1306,8 +1331,7 @@ void Editor::dispatch(Action a) {
     if(a==Action::Left||a==Action::Right){int d=a==Action::Right?1:-1;device.brightness=std::clamp(int(device.brightness)+d*(shift?10:5),0,100);}return;
   }
   if(page==Page::Wifi){
-    if(a==Action::Cancel){page=Page::Device;deviceItem=4;return;}
-    const int count=1+(wifi.enabled?int(wifiView.networks.size()):0);
+    const int count=WifiRows+(wifi.enabled?int(wifiView.networks.size()):0);
     if(a==Action::Up||a==Action::Down){wifiItem=(wifiItem+(a==Action::Down?1:count-1))%count;return;}
     wifiItem=std::min(wifiItem,count-1);
     if(wifiItem==0){
@@ -1316,8 +1340,9 @@ void Editor::dispatch(Action a) {
       if(a==Action::Right)wifi.enabled=true;
       return;
     }
+    if(wifiItem==WifiFindItem){if(a==Action::Enter&&update.find!=UpdateOffer::Looking){update.find=UpdateOffer::Looking;++update.finds;}return;}
     if(a!=Action::Enter)return;
-    const auto n=wifiView.networks[size_t(wifiItem-1)];
+    const auto n=wifiView.networks[size_t(wifiItem-WifiRows)];
     if(n.ssid==wifi.ssid){   // the network in use: leave and forget it
       wifi.ssid.clear();wifi.passphrase.clear();++wifiJoins;
       say("WI-FI: "+n.ssid+" FORGOTTEN");noticeMs=1400;++noticeSerial;return;
@@ -1351,8 +1376,7 @@ void Editor::dispatch(Action a) {
     }
   }
   if(page==Page::Bluetooth){
-    if(a==Action::Cancel){page=Page::Device;deviceItem=3;return;}
-    const int count=BluetoothToggles+(bluetooth.enabled?int(bluetoothView.devices.size()):0);
+    const int count=(bluetooth.enabled?BluetoothRows+int(bluetoothView.devices.size()):BluetoothToggles);
     if(a==Action::Up||a==Action::Down){bluetoothItem=(bluetoothItem+(a==Action::Down?1:count-1))%count;return;}
     bluetoothItem=std::min(bluetoothItem,count-1);
     if(bluetoothItem<BluetoothToggles){
@@ -1362,8 +1386,9 @@ void Editor::dispatch(Action a) {
       if(a==Action::Right)*flag[bluetoothItem]=true;
       return;
     }
+    if(bluetoothItem==BluetoothSearchItem){if(a==Action::Enter)++bluetoothSearch;return;}   // SEARCH: look for a while
     if(a==Action::Enter){
-      const auto &d=bluetoothView.devices[size_t(bluetoothItem-BluetoothToggles)];
+      const auto &d=bluetoothView.devices[size_t(bluetoothItem-BluetoothRows)];
       bluetoothCommand.serial++;bluetoothCommand.address=d.address;bluetoothCommand.type=d.type;
       bluetoothCommand.connect=!(d.connected||d.connecting);
       if(d.audio){   // a speaker: the stereo output goes there (and comes back to it whenever it is on); again: not any more
@@ -1372,6 +1397,9 @@ void Editor::dispatch(Action a) {
         auto &sp=bluetooth.speakers;
         if(bluetoothCommand.connect){
           if(std::find(sp.begin(),sp.end(),d.address)==sp.end()){
+            // only the speakers there count: one chosen earlier but off or out of reach gives up its place
+            auto there=[&](const std::string &a){for(auto &v:bluetoothView.devices)if(v.address==a&&(v.connected||v.connecting))return true;return false;};
+            for(size_t k=sp.size();k-->0&&sp.size()>=2;)if(!there(sp[k]))sp.erase(sp.begin()+long(k));
             if(sp.size()>=2){bluetoothCommand.serial--;notice="TWO SPEAKERS PLAY ALREADY";noticeMs=1600;++noticeSerial;return;}
             sp.push_back(d.address);
           }
@@ -2313,5 +2341,14 @@ bool Editor::speakersAction(SpeakerSettings &s,int &field,Action a,bool &changed
   else{const auto &o=m.outputs[size_t(field)];name=o.device+" "+o.side;const int c=s.find(o.key);value=c>0?"CHANNEL "+std::to_string(c):"OFF";}
   notice=name;noticeDetail=value;noticeMs=900;noticeDetailSerial=++noticeSerial;
   return true;
+}
+void numberTwins(std::vector<BluetoothView::Device> &d){
+  std::map<std::string,std::vector<size_t>> of;
+  for(size_t i=0;i<d.size();i++)if(!d[i].name.empty())of[d[i].name].push_back(i);
+  for(auto &[name,at]:of){
+    if(at.size()<2)continue;
+    std::sort(at.begin(),at.end(),[&](size_t a,size_t b){return d[a].address<d[b].address;});
+    for(size_t k=0;k<at.size();k++)d[at[k]].name=name+" "+std::to_string(k+1);
+  }
 }
 } // namespace amalthea

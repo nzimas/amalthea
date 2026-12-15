@@ -67,6 +67,7 @@
 <a href="#controls">Controls</a>
 <a href="#how-a-network-grows">How a network grows</a>
 <a href="#inputs">Inputs</a>
+<a href="#12-step-and-smc-mixer">12-STEP and SMC MIXER</a>
 <a href="#session-settings">Session settings</a>
 <a href="#general" class="sub">GENERAL</a>
 <a href="#mastering-eq-and-comp" class="sub">Mastering: EQ and COMP</a>
@@ -77,7 +78,7 @@
 <a href="#as-a-plug-in">As a plug-in</a>
 <a href="#leaving">Leaving</a>
 </nav>
-<p>LIFEBLOOD passes the audio of an M-VAVE FM-1 through a generated network of effects. The network is drawn as a field: circular nodes, vessels between them, and corpuscles travelling along each vessel in the direction of the flow. X grows a new network from a recipe, and angiogenesis can keep changing it while it plays.</p>
+<p>LIFEBLOOD passes the audio of an M-VAVE FM-1, or of the 12-STEP and SMC MIXER firmwares, through a generated network of effects. The network is drawn as a field: circular nodes, vessels between them, and corpuscles travelling along each vessel in the direction of the flow. X grows a new network from a recipe, and angiogenesis can keep changing it while it plays.</p>
 <p>It is the third appliance on the home screen. It starts blank and stopped, with IN joined straight to OUT, so the FM-1 passes dry until you grow a network. Nothing is recalled until you load a session.</p>
 <p>LIFEBLOOD also works as a plug-in inside the <a href="tracker.html">TRACKER</a>, <a href="granola.html">GRANOLA</a>, <a href="drumatic.html">DRUMATIC</a> and <a href="parliament.html">PARLIAMENT</a>, over their tracks instead of the FM-1's (see <a href="#as-a-plug-in">As a plug-in</a>).</p>
 <img src="assets/screens/lifeblood.png" width="1024" height="768" alt="The field: six FM-1 tracks enter on the left, and vessels carry them through five effects to OUT" loading="lazy">
@@ -97,11 +98,14 @@
 <p>"Hold" means 0.8 s. A held button acts once, and letting it go does not act again.</p>
 <h2 id="connecting-the-fm-1">Connecting the FM-1</h2>
 <p>LIFEBLOOD takes the FM-1's audio over USB in the same way as the FX RACK. The Brick has one USB-C port, so the computer and the FM-1 take turns.</p>
+<p>The port only becomes a host when <b>USB AUDIO</b> is ON, and it is off by default. With it on, the port looked for USB gear every minute, and each look made the Bluetooth speakers drop sound. Off, the port stays a computer connection and LIFEBLOOD's header stays at USB: WAITING, whatever is plugged in.</p>
 <ol>
+<li>On the home screen, press Bank briefly to open SETTINGS. F1 / F2 move to the USB tab, where Enter (or right) switches USB AUDIO ON.</li>
 <li>Open LIFEBLOOD with the computer, if there is one, still connected.</li>
 <li>Unplug the computer. After three seconds the port switches to host mode and powers the FM-1.</li>
 <li>Connect the FM-1 (after five seconds).</li>
 </ol>
+<p>So switch it on when you use USB gear.</p>
 <p>To connect a computer again, leave LIFEBLOOD first. LIFEBLOOD does not open while the RECORDER's USB DRIVE is on (the home screen says USB DRIVE IS ON).</p>
 <h2 id="controls">Controls</h2>
 <table>
@@ -127,13 +131,24 @@
 <p><b>Rewire (A)</b> gives the nodes a new flow order (reverbs last), hangs each from IN or an earlier node (some drink from two), and drains every loose end into OUT. The nodes and their parameters stay, so nothing is rebuilt, and the vessels crossfade over 120 ms. With several inputs, A also redraws which tracks feed which vessels.</p>
 <p><b>Angiogenesis (B)</b> sets the network moving. The nodes drift and bounce off the field's walls, and at the GROWTH rate one mutation happens at a time: a vessel is cut or sprouts, a node buds from another or is absorbed, or a node redraws its parameters. Every node always lies on a path from IN to OUT, and the network never shrinks below two effects. Vessels fade in and out over 120 ms; a node that redraws dips to dry over 25 ms and returns over 120 ms.</p>
 <h2 id="inputs">Inputs</h2>
-<p>A firmware that sends a stereo mix gives one IN. A firmware that sends separate tracks (six, or three for Norilsk) gives one input per track, numbered down the left edge; the output is always one stereo OUT.</p>
+<p>A firmware that sends a stereo mix gives one IN. A firmware that sends separate tracks (six, three for Norilsk, up to eight over USB) gives one input per track, numbered down the left edge; the output is always one stereo OUT.</p>
 <ul>
 <li><b>Heard tracks.</b> A track counts as heard after any sound above −70 dBFS in the last 30 seconds; silent tracks are dimmed. X and A route only heard tracks: each vessel drinks from one to three of them, and about a third pass straight to OUT, so only some of the FM-1's tracks are processed at a time. A track that starts sounding later joins straight to OUT.</li>
-<li><b>Pan.</b> Each track sits where the FM-1 pans it, through the network or straight to OUT. The FM-1 sends its tracks before its pan, so LIFEBLOOD reads the pans from CC 10 on MIDI channels 1–6 (Bigorna from build 121, in USB TRACKS mode). A track whose pan has not arrived is centred.</li>
+<li><b>Pan.</b> Each track sits where the FM-1 pans it, through the network or straight to OUT. The FM-1 sends its tracks before its pan, so LIFEBLOOD reads the pans from CC 10 on MIDI channels 1–8, one channel a track (Bigorna from build 121 sends them, in USB TRACKS mode). A track whose pan has not arrived is centred.</li>
 <li><b>The FM-1's own effects.</b> With Bigorna from build 122, LIFEBLOOD runs the FM-1's own CHORUS, DELAY, REVERB, master compressor and ceiling after the network, following the state Bigorna sends, and the header shows <code>+ FX</code>. The FM-1's USB tracks are taken before its sends, which is why this is needed. Bypassed, LIFEBLOOD is then the FM-1's own mix. Other firmwares give the dry mix.</li>
 </ul>
 <p>Bypassed with Play, LIFEBLOOD passes the input as it arrives. The input is read through a 32-tap windowed-sinc interpolator, flat to 18 kHz, and the output limiter looks 1.5 ms ahead and acts only above −0.2 dBFS.</p>
+<h2 id="12-step-and-smc-mixer">12-STEP and SMC MIXER</h2>
+<p>Besides the FM-1, LIFEBLOOD takes two M-VAVE firmwares on the bottom USB-C port: the 12-STEP program and the SMC MIXER firmware for the SMC Pocket Pod. They connect as the FM-1 does, with USB AUDIO on. Each is known by its USB name, and the header shows it: 12-STEP or SMC MIXER, then STEREO or the number of tracks.</p>
+<p>What the channels carry is read from their count:</p>
+<ul>
+<li>Two channels are the stereo mix, one IN.</li>
+<li>The firmware's own track count (six for the 12-STEP, eight for the SMC MIXER) is one mono track a channel, one input each.</li>
+<li>Two more than that is the mix pair first, then the tracks.</li>
+<li>Any other layout shows USB: FORMAT UNSUPPORTED, rather than a guess.</li>
+</ul>
+<p>Both run at 24 kHz. The capture asks for 44.1 kHz, then 48 kHz, then the device's own rate, and the same interpolator converts it to 44.1 kHz. The input keeps the same time in hand at 24 kHz, so the latency does not change.</p>
+<p>Both firmwares send stereo today, so each gives one IN. Separate tracks would need changes in the firmwares.</p>
 <h2 id="session-settings">Session settings</h2>
 <p>Enter on a snapshot or a session slot opens the session settings. They have three tabs, two shown at a time: GENERAL, COMP and EQ. F1 / F2 move between the tabs, up / down choose a row and left / right change it (Shift: coarse steps). Enter or A returns to the field.</p>
 <img src="assets/screens/lifeblood-character.png" width="1024" height="768" alt="Session settings, GENERAL: PATH and CHARACTER" loading="lazy">
@@ -209,7 +224,7 @@
 <p>Hold <b>FUNC</b>, then also hold <b>Shift</b> (the other order is undo). A prompt asks CANCEL / OK, then SAVE BEFORE EXIT? NO / YES. YES saves into the loaded session slot (or the one selected); either answer returns to the home screen.</p></div>
     </main>
     <footer>
-      <p>Amalthea build 202. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
+      <p>Amalthea build 214. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
         <a href="https://github.com/nzimas/amalthea/blob/main/LICENSE">GNU GPL v3</a>. Not affiliated with TRIMUI.</p>
       <form class="donate donate-foot" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_top">
         <input type="hidden" name="cmd" value="_xclick">

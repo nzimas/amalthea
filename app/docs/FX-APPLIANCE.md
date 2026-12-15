@@ -91,6 +91,8 @@ Source firmware inspection:
 | Tonitor (mvave-fm1) | Six mono tracks | No emitted MIDI clock |
 | Lilliput (mvave-liliput) | Six mono tracks | No emitted MIDI clock |
 | Norilsk (molecular) | Three mono synth tracks | No emitted MIDI clock |
+| 12-step program (Pocket Drums, SMC Pad) | 24 kHz stereo; six mono tracks or mix + six accepted | No emitted MIDI clock |
+| SMC MIXER (drone, SMC-Mixer) | 24 kHz stereo; eight mono tracks or mix + eight accepted | No emitted MIDI clock |
 
 A firmware advertising its stereo mode produces one stereo strip; software cannot
 recover separate tracks from a stereo mix. A legacy eight-channel descriptor maps

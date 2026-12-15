@@ -80,8 +80,11 @@ struct DeviceSettings {
   // OUTBOX 8: the outputs with speakers (bit 0: OUT 1; never none). ATTIC plays as many channels as there are, and
   // routes to these only. The room's, not a session's: kept here.
   uint8_t outboxSpeakers=0xff;
+  // USB AUDIO: the bottom port looks for USB gear (OUTBOX 8, LIFEBLOOD 12-STEP, SMC MIXER). Off: it stays a plain
+  // computer connection, and never turns host (the 5 V it gives as host disturbed Bluetooth speakers playing).
+  bool usbAudio=false;
   bool insertEnabled(FxType type)const{return !disabledInserts[int(type)];}
-  bool operator==(const DeviceSettings&o)const{return brightness==o.brightness&&screenMinutes==o.screenMinutes&&powerMinutes==o.powerMinutes&&disabledInserts==o.disabledInserts&&outboxSpeakers==o.outboxSpeakers;}
+  bool operator==(const DeviceSettings&o)const{return brightness==o.brightness&&screenMinutes==o.screenMinutes&&powerMinutes==o.powerMinutes&&disabledInserts==o.disabledInserts&&outboxSpeakers==o.outboxSpeakers&&usbAudio==o.usbAudio;}
   bool operator!=(const DeviceSettings&o)const{return !(*this==o);}
 };
 // A folder for a file about to be written. On the Brick /data/amalthea is a symlink to
@@ -110,8 +113,16 @@ struct BluetoothView {
   struct Device { std::string name,address; uint8_t type=1; bool connected=false,connecting=false,host=false,audio=false,streaming=false,known=false; };   // known: paired before (listed first)
   std::vector<Device> devices;   // controllers and speakers found (or connected), then computers and phones connected to the Brick
   std::string audioFailure;      // why the speaker did not take the sound
+  bool searching=false;          // SEARCH pressed and still looking
 };
-constexpr int BluetoothToggles=4;   // BLUETOOTH, CLOCK OUT, NOTES OUT, FOLLOW CLOCK; then the devices
+// Devices of one name (two pairs of the same speakers): each its number after the name, by its address, so a pair keeps
+// its number from one listing to the next.
+void numberTwins(std::vector<BluetoothView::Device> &);
+constexpr int BluetoothToggles=4;   // BLUETOOTH, CLOCK OUT, NOTES OUT, FOLLOW CLOCK; then SEARCH; then the devices
+constexpr int BluetoothSearchItem=BluetoothToggles,BluetoothRows=BluetoothToggles+1;
+constexpr int SettingsTabs=4,SettingsScreen=0,SettingsBluetooth=1,SettingsUsb=2,SettingsWifi=3;
+constexpr int WifiFindItem=1,WifiRows=2;   // the WI-FI tab: WI-FI, FIND UPDATE, then the networks
+constexpr int BluetoothSearchSeconds=20;   // one press of SEARCH looks this long (nothing is scanned for otherwise)
 // Wi-Fi, device-wide (wifi.amalthea beside the device settings, readable by root only; never in a
 // session): on or off, and the one network the Brick joins whenever it is on.
 struct WifiSettings {
@@ -476,7 +487,13 @@ struct Editor {
   DeviceSettings device{};
   BluetoothSettings bluetooth{};
   BluetoothView bluetoothView{};
-  int deviceItem=0;      // DEVICE SETTINGS: 0 BRIGHTNESS, 1 SCREEN OFF, 2 POWER OFF, 3 BLUETOOTH, 4 WI-FI, 5 FIND UPDATE
+  // SETTINGS, in tabs (F1 / F2): SCREEN (deviceItem 0 BRIGHTNESS, 1 SCREEN OFF, 2 POWER OFF), BLUETOOTH (its page),
+  // USB (USB AUDIO) and WI-FI (its page: WI-FI, FIND UPDATE, the networks).
+  int deviceItem=0;
+  int deviceTab=0;
+  void settingsTab(int tab);   // to that tab, on its first row
+  void leaveSettings();        // BACK from any tab: home, or the DASHBOARD it was opened from
+  bool inSettings()const{return page==Page::Device||page==Page::Bluetooth||page==Page::Wifi;}
   bool homeSettings=false;
   // RECIPE (Shift + Right on the INST column): the family X draws the track instrument's sounds from.
   // Empty: ANY. Kept for the engine it was chosen on; an instrument now on another engine draws from any.
@@ -484,7 +501,8 @@ struct Editor {
   std::array<std::array<RecipeChoice,Instruments>,Tracks> recipeChoice{};
   bool recipeMenu=false;int recipeItem=0;   // the overlay, and its cursor (0: ANY, then the families)
   std::string recipeFamily(int track,int slot) const;   // DEVICE SETTINGS opened from the home screen (Bank): leaving returns home
-  int bluetoothItem=0;   // BLUETOOTH page: the toggles, then the devices
+  int bluetoothItem=0;   // BLUETOOTH page: the toggles, SEARCH, then the devices
+  uint64_t bluetoothSearch=0;   // presses of SEARCH
   // A connect (or disconnect) the main loop carries out, once per serial.
   struct BluetoothCommand { uint64_t serial=0; std::string address; uint8_t type=1; bool connect=true; } bluetoothCommand;
   // WI-FI: the settings, the radio's view, the page's cursor (0: WI-FI on / off, then the networks),
@@ -506,7 +524,7 @@ struct Editor {
     uint64_t finds=0;
   } update;
   // The update dialog shows over the home screen and over DEVICE SETTINGS (after FIND UPDATE).
-  bool updateDialog()const{return update.state!=UpdateOffer::None&&!splash&&!powerPrompt&&(page==Page::Appliances||page==Page::Device);}
+  bool updateDialog()const{return update.state!=UpdateOffer::None&&!splash&&!powerPrompt&&(page==Page::Appliances||page==Page::Device||page==Page::Wifi);}
   int externalBpm=0;     // an incoming MIDI clock's tempo while the tracker follows it, else 0
   int dashboardItem=0,globalInsertItem=0;
   int applianceItem=0;
@@ -590,12 +608,13 @@ struct Editor {
   bool inGranola()const{return granolaMode;}
   void granolaAction(Action);
   void openGranola();
-  // The Brick Pro's sticks on a CHOWN track page (granola_editor.cpp): whether they move its cursors here (the DJ filter
-  // steps aside then); the sticks as they are (left x, y, right x, y; -1 .. 1, y up) for dt seconds (each pushed
-  // past its dead zone moves its cursor, faster the further, and plays its pad); a stick's click (0 left, 1 right)
-  // HOLDs its pad. Returns true when something moved.
-  bool granolaSticksHere()const;
-  // The Brick Pro's right stick in GRANOLA (not on a CHOWN track page, whose pads it plays), granola_editor.cpp:
+  // The Brick Pro's left stick on a CHOWN track page with SHIFT held (granola_editor.cpp): it plays CHOWN's pad (the
+  // DJ filter steps aside while SHIFT is held). granolaSticks: the sticks as they are (left x, y, right x, y; -1 .. 1,
+  // y up) for dt seconds (the left pushed past its dead zone moves the cursor, faster the further, and plays the pad);
+  // granolaStickClick(0): SHIFT + the left click HOLDs it. Returns true when something moved.
+  bool granolaPadHere()const;     // a CHOWN track page
+  bool granolaSticksHere()const;  // ... and SHIFT held: the left stick plays its pad
+  // The Brick Pro's right stick in GRANOLA (every SOURCE, CHOWN too), granola_editor.cpp:
   // turned like a knob (`turns` since the last call, clockwise positive, 1 = from the middle to an end) it moves the
   // selected track's targets; its click draws 3 to 10 anew, SHIFT + click lets them go. True when something changed.
   bool granolaStickHere()const;
@@ -721,7 +740,8 @@ struct Editor {
   bool rowSelected(int r) const {return hasSelection()&&r>=selectionFirst()&&r<=selectionLast();}
   Step editOrigin{};
   void applyToSelection();
-  bool powerPrompt = false, powerYes = false, poweringOff = false;
+  // The power menu (a long press of POWER): CANCEL, SHUT DOWN, REBOOT (powerChoice 0 .. 2); a short press does the one chosen.
+  bool powerPrompt = false, poweringOff = false, rebooting = false;int powerChoice = 0;
   bool shift = false, shift2 = false, trackBanner = false;
   Page page = Page::Pattern;
   // Randomizer settings follow the active pattern, independently per track/column.
@@ -942,11 +962,14 @@ struct PerfButton {
 // Confirmation requires a separate short press/release.
 // Idle time since the last button (any press, release or D-pad move). A press that wakes the dark
 // screen only wakes it: it does nothing else.
+// On outside power (a charger, a computer) neither comes: the counts only run on the battery, and
+// plugging in or out starts them again (plugging in also lights a dark screen).
 struct IdleWatch {
-  uint64_t last=0; bool dark=false;
+  uint64_t last=0; bool dark=false, powered=false;
   bool touch(uint64_t now){last=now;if(!dark)return false;dark=false;return true;}   // true: it woke the screen
-  bool screenDue(uint64_t now,const DeviceSettings&d)const{return !dark&&now-last>=uint64_t(d.screenMinutes)*60000u;}
-  bool powerDue(uint64_t now,const DeviceSettings&d)const{return now-last>=uint64_t(d.powerMinutes)*60000u;}
+  bool plugged(uint64_t now,bool on){if(on==powered)return false;powered=on;last=now;if(!on||!dark)return false;dark=false;return true;}   // true: it woke the screen
+  bool screenDue(uint64_t now,const DeviceSettings&d)const{return !powered&&!dark&&now-last>=uint64_t(d.screenMinutes)*60000u;}
+  bool powerDue(uint64_t now,const DeviceSettings&d)const{return !powered&&now-last>=uint64_t(d.powerMinutes)*60000u;}
 };
 struct PowerButton {
   bool down=false, fired=false;

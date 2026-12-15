@@ -20,13 +20,13 @@ bool wav(const std::string&path,const float*data,size_t frames,int channels,int 
  bool ok=!ferror(f);if(fclose(f))ok=false;if(ok)ok=rename((path+".next").c_str(),path.c_str())==0;return ok;
 }
 }
-AudioProbe::AudioProbe(std::string destination):root(std::move(destination)),raw(MaxFrames*6),processed(44100*Seconds*2){
+AudioProbe::AudioProbe(std::string destination):root(std::move(destination)),raw(MaxFrames*8),processed(44100*Seconds*2){
  writer=std::thread([this]{while(alive.load()){if(inputReady.load(std::memory_order_acquire)&&outputReady.load(std::memory_order_acquire)){save();return;}std::this_thread::sleep_for(std::chrono::milliseconds(50));}
   if(inputReady.load(std::memory_order_acquire)&&outputReady.load(std::memory_order_acquire))save();});
 }
 AudioProbe::~AudioProbe(){alive=false;if(writer.joinable())writer.join();}
 void AudioProbe::capture(const float*data,int frames,int lanes,int sampleRate){
- if(inputReady.load(std::memory_order_relaxed)||lanes<1||lanes>6||sampleRate<8000||sampleRate>48000)return;
+ if(inputReady.load(std::memory_order_relaxed)||lanes<1||lanes>8||sampleRate<8000||sampleRate>48000)return;
  if(!started.load(std::memory_order_relaxed)){
   skipped+=frames;if(skipped<size_t(sampleRate))return;
   bool signal=false;for(int i=0;i<frames*lanes*2;i++)if(std::abs(data[i])>.0001f){signal=true;break;}if(!signal)return;

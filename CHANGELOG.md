@@ -1,3 +1,153 @@
+## Build 214 — SETTINGS in tabs; USB AUDIO only when you switch it on
+
+- **SETTINGS has four tabs, F1 and F2 between them:** SCREEN (BRIGHTNESS, SCREEN OFF, POWER OFF), BLUETOOTH, USB and
+  WI-FI (WI-FI, FIND UPDATE with the build number, then the networks). BACK, HOME or the settings button leave from
+  any tab.
+- **Leaving an appliance, the home screen shows it chosen**, not TRACKER.
+- **USB AUDIO, on the USB tab, starts OFF.** Off, the USB-C port never looks for the OUTBOX 8, the LIFEBLOOD 12-STEP or
+  the SMC MIXER: it stays a plain computer connection. On, it looks as before. With it on and nothing plugged, the
+  port turned host for a few seconds every minute, and each time the Bluetooth speakers fell behind together: all
+  the drops in a long session with two SoundMate pairs came at those moments.
+- **Bluetooth: a speaker that cannot hold a higher bitpool is asked less often.** A step back up that falls behind
+  doubles the wait for the next (30 s, up to 5 minutes). A speaker that connects again starts where its link last
+  settled, not at the top.
+
+## Build 213 — Bluetooth: a speaker that falls behind gets less to carry; REBOOT
+
+- **A speaker's link that falls behind is sent a lighter stream.** With two SoundMate pairs a link at times carries
+  about 42 packets a second where the music makes 49. No queue is long enough for that: it fills, then drops, and a
+  longer one only adds delay first. Now, when a speaker's queue is half full, the Brick lowers its bitpool by 4, a
+  second apart, down to 24 (from 39 on a SoundMate): shorter frames, fewer packets. After 30 s with the queue near
+  empty it gives 2 back, up to where it started. Each SBC frame carries its bitpool, so the speaker follows without a
+  new connection. The log says when a speaker falls behind and when it keeps up again.
+- **The power menu has three choices: CANCEL, SHUT DOWN and REBOOT.** It opens on CANCEL. LEFT and RIGHT choose,
+  a short press of POWER does it. BACK closes the menu where it opened. It used to drop you in the TRACKER.
+- **SETTINGS opened from the home screen closes with its own button too**, back to the home screen, as BACK does. It
+  used to open the PATTERNS page.
+- **GRANOLA: ENTER on a TRACK SETTINGS row that only chooses (SOURCE, MODE, ENGINE, OUT and the values) returns to
+  the track**, as BACK does. It used to step to the next choice.
+
+## Build 212 — Bluetooth: you connect the speakers; the Brick leads them
+
+- **Nothing is scanned for unless you press SEARCH**, a new row on the BLUETOOTH page under FOLLOW CLOCK. It looks for
+  20 seconds, on that page only. A search takes the radio from the speakers playing: with the page open, a pair lost
+  up to two thirds of its packets.
+- **Speakers connect when you choose them, and only then.** Every paired speaker is listed as PAIRED, there or not.
+  ENTER connects it. The first one connected is speaker 1, the next speaker 2. Nothing reconnects by itself, at start or
+  after a speaker goes. A paired MIDI controller connects the same way: chosen from the list.
+- **Two speakers of one name are numbered**, SOUNDMATE 1 and SOUNDMATE 2, by their addresses, so a pair keeps its
+  number.
+- **The Brick leads the speakers' timing.** A TWS pair asks to lead its link (it keeps time with its other half). Two
+  pairs leading made the Brick follow two schedules at once, and it lost packets even with the speakers beside it. Now
+  the Brick leads from the start. A speaker that will not connect that way twice in a row leads as before.
+
+## Build 211 — Bluetooth speakers without the stutter
+
+- **The Brick keeps about 300 ms of sound waiting for the radio, not 120 ms.** When the radio stalled longer than that,
+  the Brick dropped what it could not send, and each dropped packet was a gap of 20 ms. With two SoundMate pairs, 5 to
+  25 % of the packets went in bursts. A stall is now caught up instead of heard. After one, the speakers can play up
+  to 0.2 s later than before until the radio catches up.
+
+## Build 210 — the Brick stays visible to the computer; a speaker that waits is started
+
+- **A speaker that connects to the Brick by itself now plays.** It opened its channel and waited for the Brick to
+  start it, and the Brick waited for the speaker: one SoundMate pair stayed silent while it showed as connected. The
+  Brick now starts every speaker once its channel is open.
+- **The Brick no longer disappears from the computer until a reboot.** After 3 seconds without a USB link, the Brick
+  becomes a host that only gives power, so an OUTBOX 8 with its own power can connect. A computer behind a powered hub
+  gives power too, so the Brick never saw it and stayed a host. Any short break (the computer asleep, the hub
+  renegotiating its power) left it there. Now, hosting with nothing connected for 6 seconds, it gives the port back
+  for 8 seconds, then hosts again. A computer takes the port in that time; an OUTBOX 8 still connects.
+- Each try that finds nothing waits longer before the next: 8 seconds, then 16, 32, and a minute after that. As a
+  host the Brick gives 5 V, which also goes into a powered hub's port, and a hub may shut itself down for it. A computer
+  or an OUTBOX 8 connecting starts the waits again from 8 seconds.
+
+## Build 209 — Bluetooth: a speaker that is not there gives up its place
+
+- **Two speakers means two that play.** A speaker chosen earlier but now off or out of reach no longer counts. Choosing a
+  new one while only one plays now connects it, in place of the absent one, instead of saying TWO SPEAKERS PLAY
+  ALREADY.
+
+## Build 208 — GRANOLA: GARDEN's knobs heard; SCREEN OFF and POWER OFF on the battery only
+
+- **GARDEN's panel knobs now change the sound.** Measured against the garden's own drift, about half of them moved it
+  less than one take differs from the next. Each now reaches further:
+  - BODY goes from the bare strings to mostly the panel and the box.
+  - SYMPATHY lets the strings almost sustain each other at the top.
+  - MIC GAIN breaks up past the middle.
+  - FORCE is louder, sharper, and a hard pull bends the string sharp for a moment.
+  - PLACE has a meaning on every gesture: on a knock, where on the box; on a scrape, how close the winding sits.
+  - A processor's LEVEL is its input alone: past the middle it drives the processor into clipping.
+  - SIFT darkens what the delays give out, and damps the plate's and the shimmer's tails.
+  - FOLLOW's DEPTH reaches across its knob, and its cell is dimmed while FOLLOW is OFF.
+- The recipes keep their names and settings; most sound a little different where they used these knobs.
+- **SCREEN OFF and POWER OFF only count on the battery.** While the Brick is on a charger or a computer, the screen
+  stays lit and the Brick stays on, as a laptop does. Plugging in or out starts the count again, and plugging in
+  lights a dark screen.
+
+## Build 207 — GRANOLA: AUDREY
+
+- **GRANOLA has an eleventh SOURCE, AUDREY**, the Audrey II feedback drone by Infrasonic Audio and Synthux Academy,
+  ported from its open firmware. A string is fed a noise too quiet to hear, and its output goes through a soft
+  clipper, two filters, a reverb and a short delay back into it. Turn FEEDBACK past unity and the loop wakes and holds
+  itself. After it, a tape echo whose REPEATS also go past unity, and the panel's !! switch, which halves the echo's
+  time and warps its pitch on the way. See docs/AUDREY.md.
+- **Its track page is the instrument's panel**, the knobs where its maker put them, turning as the patch, the macros
+  and the stick turn them. The spiral round FEEDBACK lights with the loop.
+- **INPUT** sums the track's SAMPLE or another track into the loop, as the instrument's stereo input modification
+  does. With the loop asleep, AUDREY is a resonant processor.
+- **133 recipes in twelve families**, each brought to the same level.
+- **On the Brick Pro, SHIFT + the left stick bends FREQUENCY and FEEDBACK**, and springs back when let go. Its click
+  flips !!.
+- PARLIAMENT's GRANOLA seats can draw AUDREY too.
+- **GARDEN: the processors sit against the right edge**, so the sprouts have more of the width.
+
+## Build 206 — GRANOLA: GARDEN
+
+- **GRANOLA has a tenth SOURCE, GARDEN.** Twenty strings on four sprouts, a contact microphone under each, three
+  processors after them. Two hands pluck, strum, tap, rub, bow, scrape and knock, each on its own cycle, and lift before
+  they land elsewhere. The processors have seven programs each, three knobs, MIX and their own CLOCK, in four routings,
+  with each one's loudness able to move the next. See docs/GARDEN.md.
+- **INPUT** feeds GARDEN's processors the track's SAMPLE or another track, beside the strings.
+- **157 recipes in fourteen families**, three of them after the original maker's settings sheets, the rest well past
+  anything in the demonstrations.
+- **On the Brick Pro, SHIFT + the left stick is a third hand**: across the strings to pluck, up to bow, down to damp
+  with a palm, the click to knock.
+- PARLIAMENT's GRANOLA seats can draw GARDEN too.
+- **PARLIAMENT: an ATTIC seat stays within its share of the CPU.** About one draw in twelve took a GONG, which
+  costs twice a seat's share by itself, so the seat could not keep up. A seat no longer draws GONG, and a draw that is
+  still over its share after trimming is drawn again.
+
+## Build 205 — LIFEBLOOD: 12-STEP and SMC MIXER over USB
+
+- **LIFEBLOOD finds the 12-step program and the SMC MIXER firmware on the bottom port.** Each is known by its USB
+  name. Two channels are its stereo mix, one IN. Its own track count (six, eight) is one mono track a channel, one
+  input each. Two more than that is the mix pair first, then the tracks. Any other layout shows FORMAT UNSUPPORTED.
+- **24 kHz devices open.** The capture asks for 44.1 kHz, then 48 kHz, then the device's own rate, and converts it
+  to 44.1 kHz with the same latency in hand.
+- **Up to eight USB tracks** in LIFEBLOOD, pans from CC 10 on channels 1 to 8. FX RACK keeps its six strips.
+- Both firmwares send stereo today; docs/LIFEBLOOD.md says what separate tracks would take in them.
+
+## Build 204 — GRANOLA: the sends are yours
+
+- **GRANOLA: no draw sets a send.** A track starts with its DELAY and REVERB sends at 0, and a new patch or a
+  variation from any SOURCE leaves them where you put them. HOLOS, LILLIPUT, WEASEL and ATOMSMASH used to set them
+  from their recipes. A new patch has reverb only when its engine has its own.
+
+## Build 203 — GRANOLA: CHOWN with one pad, wider draws
+
+- **GRANOLA: CHOWN plays one pad.** The left one stays; CH2, the X-FADE and the CH1 name are gone, and the pad
+  fills the top of the track page. Its panels: NOTES, GRID, MOTION, PLAY, CHOP, SYNC, REVERB, DYNAMICS. Every
+  recipe was made over for it. The MOD MATRIX's CHOWN destinations that moved CH2 or the X-FADE now move VOICES,
+  STEP and RELEASE.
+- **GRANOLA: CHOWN and the sticks** (Brick Pro). On a CHOWN track the left stick is the DJ filter and the right
+  stick the manual modulator, as on every track. SHIFT + the left stick moves the pad's cursor and plays it;
+  SHIFT + its click turns HOLD on and off.
+- **GRANOLA: CHOWN's draws go much further.** A new patch takes a recipe and moves its tone: another recipe's grid
+  or FM settings, another register, MORPH, the FM index, the notes' number and spacing, now and then another
+  recipe's movement or one of its effects. FUNC + X is never only a nudge. CHOWN keeps its own level steady so a far
+  draw is neither buried nor too loud.
+
 ## Build 202 — ATTIC: PERFORMANCE, PLAY's SAMPLE, the big stick knob
 
 - **ATTIC: PERFORMANCE** (Brick Pro). The side button below the volume keys, held, turns it on and off. While it is

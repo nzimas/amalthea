@@ -94,7 +94,6 @@ void granolaLilDraw(GranolaTrackState &t, uint32_t seed, int fam) {
   t.lilSeed = seed ? seed : 1;
   ++t.lilTrim;
   t.name = lil_family_name(t.lil.family);
-  t.reverb = std::clamp(t.lil.space / 1000.f, 0.f, 1.f);   // the recipe's SPACE: GRANOLA's REVERB
 }
 void granolaLilDrawChannel(GranolaTrackState &t, int channel, uint32_t seed) {
   lil_draw_channel(&t.lil, std::clamp(channel, 0, LIL_NCH - 1), seed);

@@ -1,5 +1,6 @@
 #include "usb_role.hpp"
 #include "usb_audio_out.hpp"
+#include <algorithm>
 #include <fstream>
 #include <cstdio>
 #include <cerrno>
@@ -99,16 +100,25 @@ void BrickUsbRole::poll(bool active,double now){
  if(action==UsbRoleAction::Device){restore();state=error.empty()?0:4;return;}
  // SOURCE-only hosting: a computer plugged in now becomes our sink but never
  // enumerates (it won't be a USB device). Hand the port back so it can host us.
+ // A computer behind a powered hub is a SOURCE too: as SOURCE only we never see it, and would host for ever
+ // (the Brick gone from the computer until a reboot). Nothing enumerated for a while: the port back for a moment.
  if(sourceOnly&&policy.owned&&role=="usb_host"){
-  if(ccState()==6&&!deviceEnumerated()){
-   if(sinkSince<0)sinkSince=now;
-   else if(now-sinkSince>=4){
-    fprintf(stderr,"USB-C: a sink attached but nothing enumerated; returning to device mode for a computer\n");
-    sinkSince=-1;restore();holdUntil=now+30;policy.detachedSince=-1;state=error.empty()?0:4;return;
+  if(deviceEnumerated()){sinkSince=emptySince=-1;cycling=false;holdFor=8;}
+  else{
+   if(emptySince<0)emptySince=now;
+   if(ccState()==6){if(sinkSince<0)sinkSince=now;}else sinkSince=-1;
+   const bool sink=sinkSince>=0&&now-sinkSince>=4;
+   if(sink||now-emptySince>=6){
+    if(sink)fprintf(stderr,"USB-C: a sink attached but nothing enumerated; returning to device mode for a computer\n");
+    else if(!cycling)fprintf(stderr,"USB-C: nothing enumerated while hosting; device mode now and then, for a computer\n");
+    // each empty attempt waits longer for the next (8, 16, 32, then 60 s): the 5 V the Brick gives as host goes into a
+    // powered hub's port too, and a hub may shut itself down for it
+    cycling=!sink;sinkSince=emptySince=-1;restore();holdUntil=now+(sink?30:holdFor);if(!sink)holdFor=std::min(holdFor*2,60.);
+    policy.detachedSince=-1;state=error.empty()?0:4;return;
    }
-  }else sinkSince=-1;
- }
- if(link!="not attached"&&!link.empty())holdUntil=0;
+  }
+ }else emptySince=-1;
+ if(link!="not attached"&&!link.empty()){holdUntil=0;cycling=false;holdFor=8;}
  if(action==UsbRoleAction::Host&&now<holdUntil)action=UsbRoleAction::None;
  if(action==UsbRoleAction::Host){
   auto power=readLine(Power);previousPower=power=="1";

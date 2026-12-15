@@ -49,17 +49,17 @@ tracks with PITCH (and TUNE and FINE in TRACK SETTINGS). X never changes them.
 | F1 / F2 | Previous / next track |
 | PLAY | Start / stop this track (a triangle on its tab while it plays) |
 | SHIFT + PLAY | Every track: stops them all if any plays, else starts them all |
-| X held | A new cloud for this track (LEVEL, TUNE and FINE kept); on a MANGLER track, a new mangle; on a BALLSY track, a new box (and the balls thrown again); on a FUGITIVE track, a new fugue (the heads start the subject again); on a LILLIPUT track, the selected channel drawn anew; on a WEASEL track, the chosen module (in its PATCH, the pins); on a HOLOS track, the chosen module's values; on an ATOMSMASH track, the panel's part from its family's recipes (on MAKE: Glitchscaper's GUIDED make); on a CHOWN track, the channels' cursors placed anew; on a TESTY or CIRCUITS track, the panel's part from its family's recipes |
-| SHIFT + X held | (SYNTH) A new sound, from any recipe, and a new line; the cloud kept. (LILLIPUT, WEASEL) A whole new patch, from any recipe. (HOLOS) A whole new synthesizer. (ATOMSMASH) A whole new channel, from any recipe. (CHOWN, TESTY, CIRCUITS) A whole new patch, from any recipe |
+| X held | A new cloud for this track (LEVEL, TUNE and FINE kept); on a MANGLER track, a new mangle; on a BALLSY track, a new box (and the balls thrown again); on a FUGITIVE track, a new fugue (the heads start the subject again); on a LILLIPUT track, the selected channel drawn anew; on a WEASEL track, the chosen module (in its PATCH, the pins); on a HOLOS track, the chosen module's values; on an ATOMSMASH track, the panel's part from its family's recipes (on MAKE: Glitchscaper's GUIDED make); on a CHOWN track, the cursor placed anew; on a TESTY, CIRCUITS, GARDEN or AUDREY track, the panel's part from its family's recipes |
+| SHIFT + X held | (SYNTH) A new sound, from any recipe, and a new line; the cloud kept. (LILLIPUT, WEASEL) A whole new patch, from any recipe. (HOLOS) A whole new synthesizer. (ATOMSMASH) A whole new channel, from any recipe. (CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY) A whole new patch, from any recipe |
 | FUNC + X held | (FUNC: the rear right button.) A variation inside the recipe, on any track, whatever its MODE: HOLOS, WEASEL and LILLIPUT a new patch of the same recipe; the SYNTH (in GRAINS, BALLSY or FUGITIVE) its sound and line (the box or the fugue kept); a SAMPLE track its cloud or, MANGLER, its mangle. Each time it goes a different way and a different distance (on HOLOS always a sharp one); the popup names the recipe and says VARIATION. Also in TRACK SETTINGS. See Variations below |
 | A | The LFO page (A again returns): LFOS and MATRIX tabs (F1 / F2), the die top right. On the page, X held draws only the tab shown (NEW LFOS, or NEW MATRIX, routed from the LFOs there); the die draws both |
 | A held | The LFOs and their routes off, kept as they are; held again, on as they were (only the die replaces them). The LFO page shows OFF and draws them still |
-| B | TRACK SETTINGS, in four tabs (SHIFT + F1 / F2 between them; F1 / F2 alone still choose the track). SOURCE: SOURCE (SAMPLE / SYNTH / LILLIPUT / WEASEL / HOLOS / ATOMSMASH / CHOWN / TESTY / CIRCUITS), ENGINE (a SYNTH track), SAMPLE (the picker) or SYNTH (the recipe), MODE (GRAINS / MANGLER on a SAMPLE track, GRAINS / BALLSY / FUGITIVE on a SYNTH track), MIN LOOP (MANGLER), INPUT A and INPUT B (TESTY, CIRCUITS). TONE: TUNE, FINE, RING (not MANGLER), FILTER (OFF, LOW PASS, HIGH PASS, BAND PASS, NOTCH), CUTOFF (20 Hz to 20 kHz), RESONANCE. MIX: LEVEL, PAN, WIDTH, DELAY and REVERB sends. FADE: FADE IN and FADE OUT |
+| B | TRACK SETTINGS, in four tabs (SHIFT + F1 / F2 between them; F1 / F2 alone still choose the track). SOURCE: SOURCE (SAMPLE / SYNTH / LILLIPUT / WEASEL / HOLOS / ATOMSMASH / CHOWN / TESTY / CIRCUITS / GARDEN / AUDREY), ENGINE (a SYNTH track), SAMPLE (the picker) or SYNTH (the recipe), MODE (GRAINS / MANGLER on a SAMPLE track, GRAINS / BALLSY / FUGITIVE on a SYNTH track), MIN LOOP (MANGLER), INPUT A and INPUT B (TESTY, CIRCUITS), INPUT (GARDEN, AUDREY). TONE: TUNE, FINE, RING (not MANGLER), FILTER (OFF, LOW PASS, HIGH PASS, BAND PASS, NOTCH), CUTOFF (20 Hz to 20 kHz), RESONANCE. MIX: LEVEL, PAN, WIDTH, DELAY and REVERB sends. FADE: FADE IN and FADE OUT |
 | B held | PERFORMANCE on / off (on the track page, in TRACK SETTINGS or on the LFO page; see below) |
 | Y | LIFEBLOOD over the six tracks |
 | Bottom-middle | SNAPSHOTS: the cross picks a slot, a tap loads, a hold stores |
 | SHIFT + bottom-middle | SESSIONS: a tap loads, a hold saves; ENTER opens the SESSION SETTINGS. The + above the slots (UP from the top row), ENTER: a new, blank session, as after a restart. Leaving GRANOLA and coming back also starts blank |
-| SHIFT + the cross | (LILLIPUT) Choose a channel: UP / DOWN within its rack, LEFT / RIGHT the other rack, the same row (see LILLIPUT). (WEASEL) Choose a module (see WEASEL). (HOLOS) Move along the rack, LEFT / RIGHT along a row, UP / DOWN the other row (see HOLOS). (ATOMSMASH, CHOWN, TESTY, CIRCUITS) LEFT / RIGHT: the panel |
+| SHIFT + the cross | (LILLIPUT) Choose a channel: UP / DOWN within its rack, LEFT / RIGHT the other rack, the same row (see LILLIPUT). (WEASEL) Choose a module (see WEASEL). (HOLOS) Move along the rack, LEFT / RIGHT along a row, UP / DOWN the other row (see HOLOS). (ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY) LEFT / RIGHT: the panel |
 | SHIFT + UP / DOWN | OCTAVE (not on a LILLIPUT, WEASEL or HOLOS track): the track an octave up or down (−3 .. +3), whatever it plays (SAMPLE, MANGLER, SYNTH: the whole line), at once. A large overlay shows the arrow and the octave; the track's tab keeps a small badge (+1, −2) while it is moved. Sessions and snapshots keep it. |
 | FUNC + bottom-middle | MIXER: a fader per track, opened on the track last shown. LEFT / RIGHT choose the track, UP / DOWN move its LEVEL (SHIFT ten times further); CANCEL, BACK or the gesture again returns. No MUTE, no SOLO, no edit. TRACK SETTINGS' MIX tab has the same LEVEL. Sessions saved with a track muted or soloed (up to build 196) load with every track heard |
 | SHIFT + A | The STUDIO recorder, armed / disarmed, as in the TRACKER (see below) |
@@ -367,8 +367,8 @@ whose returns come back on RETURN 1 and RETURN 2. Slot 9 is the output's insert.
 by itself: two LFOs and eight routes, drawn with the patch, never shown (Lilliput's motion).
 
 What stays on the FM-1: its RHYTHM and DRUMS, its COMPRESSOR (GRANOLA's master COMP is there), its output
-equaliser (the track's FILTER), SPACE (the master REVERB: a recipe's SPACE becomes the track's REVERB
-send when a whole patch is drawn), USB and its screens.
+equaliser (the track's FILTER), SPACE (the master REVERB; until build 203 a recipe's SPACE became the track's
+REVERB send, now no draw writes a send), USB and its screens.
 
 **The track page.** The picture is the mixer: channels 1 to 4 in a rack on the left, 5 to 8 on the right,
 each a module with a permanent frame in its colour (the chosen one thick, in the accent; grey when out of
@@ -524,7 +524,7 @@ always fires, a chance envelope fires at least about once a second and a half, a
 every three seconds or so, a SELF tape that is heard records. A module drawn alone (X held) or the pins
 (X held in the PATCH) are drawn in the recipe's manner and pass the same check. TRACK SETTINGS' RECIPE row:
 LEFT / RIGHT a patch of the next / previous recipe, ENTER another of the same. Turning a track to WEASEL the
-first time draws one (from any recipe). A recipe's SPACE becomes the track's REVERB send.
+first time draws one (from any recipe). A draw leaves the track's REVERB send as it is.
 
 **The level.** A patch just drawn, loaded or recalled is played into: its first pulse fires at once, its
 first chance is taken, and its output is heard for 1.2 seconds (again, up to four times, while it is
@@ -605,7 +605,7 @@ likely a space is, its tempo and register, how many modulators and of which kind
 leans. A last pass makes every draw playable: the gate opens, the voice is heard, a feedback loop is held
 below runaway, and the native effects are bounded in cost (at most one destructive one). TRACK SETTINGS'
 RECIPE row: LEFT / RIGHT a synthesizer of the next / previous recipe, ENTER another of the same. Turning a
-track to HOLOS the first time draws one (from any recipe). A recipe's space becomes the track's REVERB send.
+track to HOLOS the first time draws one (from any recipe). A draw leaves the track's REVERB send as it is.
 
 **Structure and values.** Changing what the rack is made of (a swap, a new draw, a layout, an ENGINE's
 recipe, a SEQ's line) builds a new rack off the audio thread; it takes over with a short crossfade. Turning
@@ -631,7 +631,8 @@ into anew. Older builds pass the new lines over.
 ## ATOMSMASH
 
 SOURCE's sixth choice (build 179): our recreation of one channel of Glitchscaper, a Euclidean glitch generator in
-two layers, without its echo and reverb (the track's DELAY and REVERB sends take their place). It plays at the
+two layers, without its echo and reverb (the track's DELAY and REVERB sends can take their place; a draw
+leaves them as they are). It plays at the
 session's TEMPO (SESSION SETTINGS, KEY tab, 10–300 BPM; PARLIAMENT's in a seat), every ATOMSMASH track on one clock.
 The whole of it (the rings and envelopes on top, four panels of cells, MAKE, the 207 factory channels as RECIPES,
 the macros the MOD MATRIX reaches, what was measured against the original): docs/ATOMSMASH.md. Its 199 recipes
@@ -678,8 +679,8 @@ the DELAY and REVERB sends.
   turns every track by the same amount. The popup has a row for each track: its bar and its targets.
 - It works with the LFOs switched off. An LFO given a route later, by hand or by a draw, takes that destination
   from the stick.
-- It works on the track pages (not on a CHOWN track page, whose pads the sticks play), TRACK SETTINGS, the LFO and
-  MATRIX pages and the MIXER; not in LIFEBLOOD.
+- It works on the track pages (CHOWN's too, after build 202), TRACK SETTINGS, the LFO and MATRIX pages and the
+  MIXER; not in LIFEBLOOD.
 - The MATRIX page shows its depths in a fifth column, S, in white, with the turn on top. A track page marks a
   value the stick moves with a small white square.
 - A click is a step of the undo history; turning is not. Snapshots and sessions hold the targets and the turn. In
@@ -733,7 +734,9 @@ one after another; a sample no longer on the card leaves its track empty and say
 ## DELAY and REVERB
 
 The TRACKER's master delay and TAL reverb (`EffectBuses`). Each track sends to them after LEVEL and
-PAN (DELAY 0 %, REVERB 25 % to start). The returns join the mix after LIFEBLOOD, so the network
+PAN. The sends are the performer's alone (after build 203): a track starts with both at 0 %, and no draw or seed
+of any SOURCE writes them, so a new patch has reverb only when its engine has its own. Until build 203 a track
+started with REVERB at 25 %, and HOLOS, LILLIPUT, WEASEL and ATOMSMASH draws set the sends from their recipes. The returns join the mix after LIFEBLOOD, so the network
 processes the dry clouds and the spaces stay clean.
 
 The picker (SAMPLE, ENTER) has two levels (build 116), the HARVESTER's own:
@@ -809,9 +812,10 @@ LIFEBLOOD's OUT becomes six lanes that follow the tracks' OUTs. See docs/SPEAKER
 
 ## CHOWN
 
-Our recreation of Stria: two channels, CH1 and CH2, of short FM notes over a pitch grid and the session's key, with
-Stria's effects. 203 recipes of its own in eight families, both channels playing in each. On the Brick Pro the
-sticks move the channels' cursors. See docs/CHOWN.md.
+Our recreation of Stria: one pad of short FM notes over a pitch grid, with Stria's effects (after build 202; it had
+two channels, CH1 and CH2, before). 203 recipes of its own in eight families; draws and variations move their tone a
+long way. On the Brick Pro the left stick stays the DJ filter and the right the modulator, as on every track; SHIFT +
+the left stick plays the pad. See docs/CHOWN.md.
 
 ## TESTY
 
@@ -824,3 +828,18 @@ can be turned down to nothing and still feed it. 86 recipes in nine families, ma
 Two preamplifier circuits played by touch: six fingers join their inner points through the skin, and they feed back into
 themselves. With nothing fed it sings, pulses and crackles by itself; INPUT A and INPUT B (TRACK SETTINGS) feed it the
 track's SAMPLE or other tracks, as on a TESTY track, and the same touch becomes a processor. See docs/CIRCUITS.md.
+
+## GARDEN
+
+Twenty strings on four sprouts, played by two hands (PLUCK, STRUM, TAP, RUB, BOW, SCRAPE, KNOCK), heard through a contact
+microphone under each sprout and three processors with seven programs each and their own clocks. INPUT (TRACK SETTINGS)
+feeds the processors the track's SAMPLE or another track as well. On the Brick Pro, SHIFT + the left stick is a third
+hand. 157 recipes in fourteen families. See docs/GARDEN.md.
+
+## AUDREY
+
+The Audrey II feedback drone, ported from its firmware: a string fed an inaudible noise, through a soft clipper, a low
+pass, a high pass, a reverb and a short delay back into itself. Past unity round the loop it wakes and holds a drone;
+after it a tape echo whose REPEATS go past unity too. The track page draws the instrument's panel. INPUT (TRACK SETTINGS)
+sums the track's SAMPLE or another track into the loop. On the Brick Pro, SHIFT + the left stick bends FREQUENCY and
+FEEDBACK, and its click flips the !! switch. 133 recipes in twelve families. See docs/AUDREY.md.

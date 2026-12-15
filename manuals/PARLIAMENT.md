@@ -31,8 +31,8 @@ What a new seat gets:
 - **TRACKER:** the track's instrument drawn anew, then its notes.
 - **DRUMATIC:** a random drum machine (HOLOS, BDSM, GLEETCH, NEURAL, BYTEME or MEKANOS) and a whole row from its
   recipes.
-- **GRANOLA:** a source that needs no sample (SYNTH, LILLIPUT, WEASEL, HOLOS, ATOMSMASH, CHOWN, TESTY or CIRCUITS)
-  and a whole patch. A TESTY or CIRCUITS seat is drawn to play by itself, with nothing fed in. SOURCE can still be set
+- **GRANOLA:** a source that needs no sample (SYNTH, LILLIPUT, WEASEL, HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS,
+  GARDEN or AUDREY) and a whole patch. A TESTY or CIRCUITS seat is drawn to play by itself, with nothing fed in. SOURCE can still be set
   to SAMPLE on the track's settings.
 - **ARSONIST:** a member with a random instrument, its sound and a part, in any genre and style.
 - **ATTIC:** a whole patch from any recipe.
@@ -67,7 +67,8 @@ SHIFT + hold A and SHIFT + hold X split a part into its sequence and its sound, 
 - **DRUMATIC:** the row's rhythm in its engine, or its sound varied sharply.
 - **GRANOLA:** SYNTH its line or its sound; HOLOS its SEQ or the rest of its rack; WEASEL its SEQUENCER or its other
   modules; ATOMSMASH its sequence, or its sound and glitch; CHOWN its cursors placed anew, or its sound varied in its
-  recipe; TESTY its GENERATOR, or its sound; CIRCUITS its fingers' motion, or its sound. LILLIPUT has no sequence: SHIFT + hold A says NO
+  recipe; TESTY its GENERATOR, or its sound; CIRCUITS its fingers' motion, or its sound; GARDEN its two hands, or its sound varied sharply; AUDREY its echo, or its sound varied
+  sharply. LILLIPUT has no sequence: SHIFT + hold A says NO
   SEQUENCE, and SHIFT + hold X draws a new patch.
 - **ARSONIST:** the member's part, or its sound.
 - **ATTIC:** no sequence (NO SEQUENCE). SHIFT + hold X is a variation in its recipe; hold X a whole new patch.
@@ -110,7 +111,9 @@ An ATTIC seat opens on its CHAIN page, with the MODULATORS page on A and every A
 - It plays in stereo: its ROUTING draws over two channels, and the seat's OUT (see MIXER, below) says where they
   go.
 - Its draws are kept within 0.15 of the Brick's audio time, where ATTIC on its own may take about half. Four ATTIC
-  seats together take at most 0.6. The patches are therefore smaller: fewer units, lighter modules.
+  seats together take at most 0.6. The patches are therefore smaller: fewer units, lighter modules. A draw that is
+  still over its share after trimming is thrown away and drawn again, so a seat never takes more than it can keep up
+  with.
 - Every pitch is in PARLIAMENT's key and scale. GEN notes and the pitches of COMB, BAND, DIST, FILTER and RINGS snap
   to the nearest note of the scale. PITCH and PLAY shifts, TIME's transposition, FREEZE's shift and HOLE's speeds and
   grain pitch snap to its intervals.

@@ -21,6 +21,8 @@ int main(){
  auto dir=std::filesystem::temp_directory_path()/("amalthea-device-test-"+std::to_string(getpid()));std::filesystem::create_directories(dir);auto file=(dir/"prefs").string();std::string error;
  check(saveDeviceSettings(e.device,file,error),"write synthetic device preferences");DeviceSettings loaded;check(loadDeviceSettings(loaded,file,error)&&loaded==e.device,"brightness and all insert switches roundtrip");
  {DeviceSettings m=e.device;m.screenMinutes=20;m.powerMinutes=45;DeviceSettings back;check(saveDeviceSettings(m,file+"m",error)&&loadDeviceSettings(back,file+"m",error)&&back==m,"SCREEN OFF and POWER OFF minutes roundtrip");
+  m.usbAudio=true;check(saveDeviceSettings(m,file+"m",error)&&loadDeviceSettings(back,file+"m",error)&&back.usbAudio,"USB AUDIO roundtrips");
+  check(!DeviceSettings{}.usbAudio,"USB AUDIO starts off");
   m.powerMinutes=15;check(!saveDeviceSettings(m,file+"m",error),"power off before the screen goes dark is refused");
   // An AMDV3 file (before the minutes) loads with the defaults.
   std::array<uint8_t,26>v3{{'A','M','D','V',3,40}};uint32_t c=~0u;for(int n=0;n<22;n++){c^=v3[n];for(int j=0;j<8;j++)c=(c>>1)^(0xedb88320u&-(c&1));}c=~c;for(int n=0;n<4;n++)v3[22+n]=(c>>(8*n))&255;

@@ -85,17 +85,36 @@ const char *chownFamilyName(int family);
 int chownFamilyOf(const ChownPatch &);  // -1: none
 int chownFamilySize(int family);
 int chownFamilyMember(int family, int i);
-// A whole patch from a recipe of `family` (-1: any), its continuous values moved by up to `move` (0 .. 1) of their range.
-void chownDraw(ChownPatch &, int family, uint32_t seed, float move);
-// FUNC + X: a draw of the same family, the patch moved part of the way towards it.
+// A whole patch from a recipe of `family` (-1: any), its continuous values moved by up to `move` (0 .. 1) of their range,
+// its tone moved by `wild` (0 .. 1): another recipe's grid or mixture, another register, MORPH, index, partials, now and
+// then another recipe's movement or one colouring effect. The level's settings stay the recipe's.
+void chownDraw(ChownPatch &, int family, uint32_t seed, float move, float wild = 0);
+// CHOWN on a GRANOLA track plays one channel (PAD 1, called CH1 nowhere now): PAD 2's HOLD off, X-FADE at PAD 1, no LFO
+// on PAD 2's values. Recipes, draws, variations and sessions read go through it; Stria's factory presets do not.
+void chownSingle(ChownPatch &);
+// FUNC + X: a draw of the same family, its tone moved, the patch moved part of the way towards it.
 void chownVary(ChownPatch &, uint32_t seed, float amount);
-// X held: the pads' cursors placed anew (each pad that sounds), in the reach of the recipe; PAD 1's Y scrubs.
+// X held: the cursor placed anew, in the reach of the recipe; its Y scrubs.
 void chownPlacePads(ChownPatch &, uint32_t seed);
 // PAD 1's Y moved (a stick, a placing): Stria's SCRUB Y writes the value Y MOVES names across its range (top: its
 // top). Nothing when Y MOVES is NOTHING.
 void chownScrubY(ChownPatch &);
 // The gain that brings a recipe near -20 dB RMS as it plays (measured: chown_levels.inc); 1 for a patch made here.
 float chownTrim(const ChownPatch &);
+
+// CHOWN's level into a GRANOLA lane. Draws and variations move the tone far from the recipe a trim was measured on,
+// so the level follows what plays: the power of the output (above -70 dB; silence leaves it) over about three
+// seconds, the gain towards -20 dB RMS (down in a quarter second, up in two; -30 .. +40 dB), and a guard that holds
+// the peaks under -1 dB at once and lets go over 150 ms. It starts at the recipe's trim.
+class ChownLeveller {
+public:
+  void reset(float trim);
+  // n stereo frames, interleaved, in place; follow: false while stopped (the tails keep the gain they had)
+  void process(float *io, int n, bool follow);
+  float gain() const { return g; }
+private:
+  double env = 0;float g = 1, guard = 1;
+};
 
 // What the screen draws: the grid, where each cursor is, the notes sounding.
 struct ChownView {

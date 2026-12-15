@@ -14,7 +14,9 @@
 #include <bitset>
 #include <string>
 namespace amalthea {
-constexpr int LifebloodMaxNodes=7,LifebloodTracks=12,LifebloodLanes=6,LifebloodFm1Tracks=6,LifebloodTrackBase=2+LifebloodMaxNodes,LifebloodVertices=LifebloodTrackBase+LifebloodTracks;
+constexpr int LifebloodMaxNodes=7,LifebloodTracks=12,LifebloodLanes=6,LifebloodFm1Tracks=6,LifebloodUsbTracks=8,LifebloodTrackBase=2+LifebloodMaxNodes,LifebloodVertices=LifebloodTrackBase+LifebloodTracks;
+// LifebloodUsbTracks: the most separate tracks a USB device sends (the SMC MIXER firmware's eight strips);
+// LifebloodFm1Tracks: the FM1 firmwares' six, whose pans and effects state LIFEBLOOD mirrors.
 constexpr int LifebloodSnapshots=64,LifebloodSessionSlots=64;
 constexpr int LifebloodIn=0,LifebloodOut=1,LifebloodFloor=2;
 constexpr bool lifebloodNodeVertex(int v){return v>=2&&v<LifebloodTrackBase;}

@@ -110,26 +110,22 @@ int main() {
       CHECK(fin && peak < 16 && p.recipe == -1, ("factory preset plays sane: " + std::to_string(r)).c_str());
     }
   }
-  // ---- every recipe: both channels held and each sounding on its own, no AUTO, a trim, in one family, a name of its own
+  // ---- every recipe: its one channel held and sounding (PAD 2 off), no AUTO, a trim, in one family, a name of its own
   {
     std::vector<std::string> names;
     for (int r = 0; r < chownRecipes(); ++r) {
       ChownPatch p;chownRecipe(p, r);
       const std::string name = chownRecipeName(r);
-      CHECK(p.v[CvHold1] == 1 && p.v[CvHold2] == 1 && p.v[CvAutoGen] == 0 && p.recipe == r, ("both channels held, no AUTO: " + name).c_str());
+      CHECK(p.v[CvHold1] == 1 && p.v[CvHold2] == 0 && p.v[CvXFade] == 0 && p.v[CvAutoGen] == 0 && p.recipe == r, ("one channel held, no AUTO: " + name).c_str());
+      bool second = false;for (const auto &l : p.lfo) second |= (l.value >= CvPad2X && l.value <= CvAutoY) || l.value == CvXFade;
+      CHECK(!second, ("no LFO on the channel it no longer has: " + name).c_str());
       CHECK(chownFamilyOf(p) >= 0 && chownFamilyOf(p) < chownFamilies() && name.find(chownFamilyName(chownFamilyOf(p))) == 0, ("in its family: " + name).c_str());
       const float trim = chownTrim(p);
       CHECK(trim > .03f && trim < 101, ("a trim: " + name).c_str());
-      double lv[2];
-      for (int ch = 0; ch < 2; ++ch) {
-        ChownPatch q = p;q.v[size_t(ch ? CvHold1 : CvHold2)] = 0;
-        const auto out = play(q, 6, 1);
-        bool fin = true;for (float x : out) fin &= std::isfinite(x);
-        CHECK(fin, ("numbers only: " + name).c_str());
-        lv[ch] = 20 * std::log10(rms(out, ChownRate * 2) + 1e-12);
-      }
-      CHECK(lv[0] > -75 && lv[1] > -75, ("CH1 and CH2 each sound: " + name).c_str());
-      CHECK(std::fabs(lv[0] - lv[1]) < 12, ("neither channel buried: " + name).c_str());
+      const auto out = play(p, 6, 1);
+      bool fin = true;for (float x : out) fin &= std::isfinite(x);
+      CHECK(fin, ("numbers only: " + name).c_str());
+      CHECK(20 * std::log10(rms(out, ChownRate * 2) + 1e-12) > -75, ("it sounds: " + name).c_str());
       for (const auto &n : names) CHECK(n.substr(n.find(" / ")) != name.substr(name.find(" / ")), ("a name once: " + name).c_str());
       names.push_back(name);
     }
@@ -138,14 +134,35 @@ int main() {
     CHECK(all == chownRecipes(), "every recipe in one family");
     ChownPatch a;chownDefaults(a);a.v[CvAutoGen] = 1;chownCheck(a);CHECK(a.v[CvAutoGen] == 0, "AUTO never on");
   }
-  // ---- draws: from a recipe, a little moved, kept in range; a variation stays in the family; placing scrubs Y
+  // ---- draws: from a recipe, its tone moved, kept in range, one channel; a variation stays in the family; placing scrubs Y
   {
-    ChownPatch a, b;chownDraw(a, 3, 11, .04f);chownDraw(b, 3, 11, .04f);
-    CHECK(a == b && chownFamilyOf(a) == 3, "a draw: the same for a seed, from the family asked for");
-    ChownPatch c = a;chownVary(c, 5, .6f);CHECK(c != a && chownFamilyOf(c) == 3 && c.v[CvHold1] == a.v[CvHold1], "a variation: in the family, the HOLDs kept");
+    ChownPatch a, b;chownDraw(a, 3, 11, .1f, .7f);chownDraw(b, 3, 11, .1f, .7f);
+    CHECK(a == b && chownFamilyOf(a) == 3 && a.v[CvHold2] == 0 && a.v[CvXFade] == 0, "a draw: the same for a seed, from the family asked for, one channel");
+    ChownPatch c = a;chownVary(c, 5, .6f);CHECK(c != a && chownFamilyOf(c) == 3 && c.v[CvHold1] == a.v[CvHold1] && c.v[CvHold2] == 0, "a variation: in the family, HOLD kept");
+    { // two draws of one recipe differ in tone, not only in a little of each value
+      int apart = 0;
+      for (uint32_t s = 1; s <= 40; ++s) {
+        ChownPatch x, y;chownDraw(x, 0, s * 977, .1f, .7f);chownDraw(y, 0, s * 977 + 1, .1f, .7f);
+        apart += x.v[CvGrid] != y.v[CvGrid] || std::fabs(x.v[CvMorph1] - y.v[CvMorph1]) > 1 || x.v[CvShape] != y.v[CvShape] || x.v[CvCarMax] != y.v[CvCarMax];
+      }
+      CHECK(apart >= 30, "draws far apart in tone");
+    }
+    { // the leveller: a draw near -20 dB RMS whatever its tone, its peaks under 0 dB
+      int off = 0;
+      for (uint32_t s = 1; s <= 12; ++s) {
+        ChownPatch x;chownDraw(x, -1, s * 7919, .1f, .7f);
+        ChownVoice v;v.reset(1);ChownLeveller lv;lv.reset(chownTrim(x));ChownCtx ctx;ctx.running = true;
+        float buf[512];double sum = 0;long n = 0;float top = 0;
+        for (int f = 0; f < 10 * ChownRate; f += 256) { v.render(x, ctx, buf, 256);lv.process(buf, 256, true);
+          if (f >= 5 * ChownRate) for (float y : buf) { sum += double(y) * y; ++n; top = std::max(top, std::fabs(y)); } }
+        const double db = 10 * std::log10(sum / double(n) + 1e-20);
+        off += db < -32 || db > -14 || top >= 1;
+      }
+      CHECK(off <= 1, "drawn patches levelled near -20 dB, peaks held");
+    }
     ChownPatch d = a;d.v[CvYTarget] = 1;chownPlacePads(d, 9);
     const auto &r = chownRange(CvLength1);
-    CHECK(std::fabs(d.v[CvLength1] - (r.lo + d.v[CvPad1Y] * (r.hi - r.lo))) < 1e-4f, "placing CH1 scrubs Y MOVES (LENGTH)");
+    CHECK(std::fabs(d.v[CvLength1] - (r.lo + d.v[CvPad1Y] * (r.hi - r.lo))) < 1e-4f, "placing the cursor scrubs Y MOVES (LENGTH)");
     ChownPatch e = a;e.v[CvRate1] = 1e6f;e.v[CvGrid] = 99;chownCheck(e);
     CHECK(e.v[CvRate1] <= chownRange(CvRate1).hi && e.v[CvGrid] < ChownGrids, "values kept in range, choices whole");
   }

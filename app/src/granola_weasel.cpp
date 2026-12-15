@@ -48,7 +48,6 @@ void granolaWslDraw(GranolaTrackState &t, uint32_t seed, int fam) {
   t.wslSeed = seed ? seed : 1;
   ++t.wslTrim;
   t.name = wsl_family_name(t.wsl.family);
-  t.reverb = std::clamp(t.wsl.space / 1000.f, 0.f, 1.f);   // the recipe's SPACE: GRANOLA's REVERB
 }
 // (a module or the pins drawn anew is a new patch too: its level is found again)
 void granolaWslDrawModule(GranolaTrackState &t, int module, uint32_t seed) {

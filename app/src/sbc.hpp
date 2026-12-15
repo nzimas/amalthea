@@ -23,6 +23,8 @@ public:
   // One frame from 128 interleaved stereo samples (-1 .. 1); returns its length (frameBytes()).
   int encode(const float *stereo, uint8_t *out);
   const SbcSettings &settings() const { return s; }
+  // A new bitpool from the next frame on (each frame names its own, so a sink follows); the filter keeps its history.
+  void setBitpool(int bitpool);
 private:
   SbcSettings s;
   std::array<std::array<float, 80>, 2> x{};   // each channel's last 80 samples (newest first)

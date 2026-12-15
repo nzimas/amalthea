@@ -21,7 +21,7 @@ struct UsbRolePolicy {
 };
 class BrickUsbRole {
  UsbRolePolicy policy;double next=0;int previousPower=0;std::string error;
- double sinkSince=-1,holdUntil=0; // computer detection while hosting SOURCE-only
+ double sinkSince=-1,emptySince=-1,holdUntil=0,holdFor=8; bool cycling=false; // computer detection while hosting SOURCE-only
  int typeC=-1; // applied AXP2202 CC mode; -2 when this board has none
  bool restore();
  void applyTypeC(TypeCMode mode);

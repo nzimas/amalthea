@@ -20,7 +20,9 @@
 #include <signal.h>
 #include <sys/mount.h>
 #include <sys/prctl.h>
+#include <sys/ioctl.h>
 #include <sys/socket.h>
+#include <sys/time.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -97,6 +99,14 @@ constexpr int AfBluetooth=31,ProtoL2cap=0,ProtoHci=1,SolBluetooth=274,BtSecurity
 struct L2capOpts { uint16_t omtu, imtu, flushTo; uint8_t mode, fcs, maxTx; uint16_t txwin; };
 constexpr uint16_t HciDevNone=0xffff,HciChannelControl=3,CidAtt=4;
 struct SockaddrHci { uint16_t family, device, channel; };
+// The link's timing (who is master): the raw HCI channel for the radio's own commands, and the kernel's link mode.
+constexpr uint16_t HciChannelRaw=0;
+struct HciDevReq { uint16_t dev; uint32_t opt; };
+struct HciConnInfo { uint16_t handle; uint8_t address[6]; uint8_t type, out; uint16_t state; uint32_t mode; };
+struct HciConnList { uint16_t dev, count; HciConnInfo c[10]; };
+constexpr unsigned long HciSetLinkMode=_IOW('H',226,int),HciGetConnList=_IOR('H',212,int);
+constexpr uint32_t HciLmAccept=0x8000,HciLmMaster=0x0001;
+constexpr uint16_t HciLpRoleSwitch=0x0001;
 struct SockaddrL2 { uint16_t family, psm; uint8_t address[6]; uint16_t cid; uint8_t addressType; };
 struct BtSecurityLevel { uint8_t level, keySize; };
 namespace mgmt { enum : uint16_t { ReadIndexList=0x0003,SetPowered=0x0005,SetConnectable=0x0007,SetBondable=0x0009,SetSsp=0x000b,SetLe=0x000d,SetLocalName=0x000f,
@@ -190,7 +200,49 @@ struct Bluetooth::Impl {
     int sig=-1,media=-1;bool sigConnecting=false,mediaConnecting=false;double deadline=0;
     a2dp::Source src;std::unique_ptr<SbcEncoder> enc;a2dp::Rtp rtp;int mtu=672,fpp=5;std::vector<uint8_t> frames,packet;
     uint32_t dropped=0,sent=0,droppedShown=0;double shownAt=0;
+    bool led=false;   // connected with the Brick leading the timing (master)
+    int sndbuf=0;     // what the media channel queues, in the kernel's bytes
+    int poolTop=0,poolLow=0;double cutAt=0,calmSince=0;   // the bitpool's range as the link allows it (see pace)
+    double calmWait=30,raisedAt=-1;                        // the wait before giving bitpool back, and when it last was
   };
+  // ---- the timing of the speakers' links. Two speakers that each lead (a TWS pair asks to) make the Brick follow
+  // two schedules at once, and its radio drops packets. So the Brick leads: no role switch, master from the start. A
+  // speaker that does not come that way twice in a row is let lead, as before, from then on.
+  std::map<std::string,int> leadFails;int leading=-1;uint16_t basePolicy=0;bool policyRead=false;
+  int hciRaw(){
+    int fd=socket(AfBluetooth,SOCK_RAW|SOCK_CLOEXEC,ProtoHci);if(fd<0)return -1;
+    SockaddrHci a{AfBluetooth,index,HciChannelRaw};
+    struct { uint32_t types; uint32_t events[2]; uint16_t opcode; } f{};f.types=1u<<4;f.events[0]=1u<<0x0E;   // command complete only
+    timeval tv{1,0};setsockopt(fd,SOL_SOCKET,SO_RCVTIMEO,&tv,sizeof tv);
+    if(bind(fd,reinterpret_cast<sockaddr*>(&a),sizeof a)||setsockopt(fd,0,2,&f,sizeof f)){close(fd);return -1;}
+    return fd;
+  }
+  // one radio command and its completion (its parameters after the status), or -1
+  int hciCommand(uint16_t opcode,const std::vector<uint8_t> &params,std::vector<uint8_t> *reply){
+    int fd=hciRaw();if(fd<0)return -1;
+    std::vector<uint8_t> p{1,uint8_t(opcode),uint8_t(opcode>>8),uint8_t(params.size())};p.insert(p.end(),params.begin(),params.end());
+    int status=-1;
+    if(::write(fd,p.data(),p.size())==ssize_t(p.size()))for(int k=0;k<8;k++){
+      uint8_t e[260];ssize_t n=::read(fd,e,sizeof e);if(n<=0)break;
+      if(n>=7&&e[0]==4&&e[1]==0x0E&&(e[4]|e[5]<<8)==opcode){status=e[6];if(reply)reply->assign(e+7,e+n);break;}
+    }
+    close(fd);return status;
+  }
+  void lead(bool on){
+    if(leading==int(on))return;
+    if(!policyRead){std::vector<uint8_t> r;if(hciCommand(0x080E,{},&r)==0&&r.size()>=2){basePolicy=uint16_t(r[0]|r[1]<<8);policyRead=true;}else basePolicy=0x0005;}
+    const uint16_t pol=on?uint16_t(basePolicy&~HciLpRoleSwitch):uint16_t(basePolicy|HciLpRoleSwitch);
+    const int ps=hciCommand(0x080F,{uint8_t(pol),uint8_t(pol>>8)},nullptr);
+    int fd=hciRaw();HciDevReq r{index,HciLmAccept|(on?HciLmMaster:0)};const int ms=fd>=0?ioctl(fd,HciSetLinkMode,&r):-1;if(fd>=0)close(fd);
+    leading=int(on);
+    std::fprintf(stderr,"Bluetooth: the Brick %s the speakers' timing (policy %d, mode %d)\n",on?"leads":"lets a speaker lead",ps,ms);
+  }
+  const char *roleOf(const uint8_t peer[6]){
+    int fd=hciRaw();if(fd<0)return "?";
+    HciConnList l{};l.dev=index;l.count=10;const char *role="?";
+    if(ioctl(fd,HciGetConnList,&l)==0)for(int i=0;i<l.count;i++)if(!std::memcmp(l.c[i].address,peer,6)&&l.c[i].type==1)role=l.c[i].mode&HciLmMaster?"the Brick leads":"the speaker leads";
+    close(fd);return role;
+  }
   std::vector<std::unique_ptr<Speaker>> spks;std::map<std::string,double> speakerRetryAt;std::string audioFailure;
   Speaker *speakerAt(const std::string &a){for(auto &x:spks)if(x->address==a)return x.get();return nullptr;}
   bool held(const Speaker *sp)const{for(auto &x:spks)if(x.get()==sp)return true;return false;}
@@ -466,6 +518,7 @@ struct Bluetooth::Impl {
     if(power!=BluetoothStatus::Power::On||speakerAt(address)||int(spks.size())>=BluetoothSpeakers)return;
     if(discovering){command(mgmt::StopDiscovery,{discoveryType},nullptr,1);discovering=false;discoveryAt=now()+3;}
     Speaker *sp=newSpeaker(address);if(!sp)return;
+    sp->led=leadFails[address]<2;lead(sp->led);
     learnName(address,sp->name);   // (chosen from the list: its name kept from now on)
     audioFailure.clear();
     sp->sig=l2connect(sp->peer,a2dp::PsmAvdtp,true);
@@ -477,6 +530,7 @@ struct Bluetooth::Impl {
     if(!held(sp))return;
     bluetoothAudio().take(false,sp->reader);
     if(sp->dropped)std::fprintf(stderr,"Bluetooth: %u of %u packets dropped on the way to %s\n",sp->dropped,sp->sent+sp->dropped,sp->address.c_str());
+    if(sp->led&&!sp->enc&&++leadFails[sp->address]==2)std::fprintf(stderr,"Bluetooth: %s does not come with the Brick leading: it leads from now on\n",sp->address.c_str());
     if(sp->media>=0)close(sp->media);
     if(sp->sig>=0)close(sp->sig);
     speakerRetryAt[sp->address]=now()+retryIn;
@@ -497,7 +551,10 @@ struct Bluetooth::Impl {
   void mediaUp(Speaker *sp){
     L2capOpts o{};socklen_t len=sizeof o;
     if(getsockopt(sp->media,SolL2cap,L2capOptions,&o,&len)==0&&o.omtu>=64)sp->mtu=o.omtu;
-    int buf=sp->mtu*6;setsockopt(sp->media,SOL_SOCKET,SO_SNDBUF,&buf,sizeof buf);   // little queued: late packets are dropped, not delayed
+    // about 300 ms queued for the radio (15 packets of 7 frames): a stall shorter than that is caught up, not heard.
+    // (6 packets, 120 ms, dropped 5 to 25 % in bursts with SoundMate pairs.) Later still, packets are dropped.
+    int buf=sp->mtu*15;setsockopt(sp->media,SOL_SOCKET,SO_SNDBUF,&buf,sizeof buf);
+    socklen_t bl=sizeof sp->sndbuf;if(getsockopt(sp->media,SOL_SOCKET,SO_SNDBUF,&sp->sndbuf,&bl))sp->sndbuf=0;
     sp->src.transportReady();
     std::fprintf(stderr,"Bluetooth: the speaker %s: media channel open (MTU %d)\n",sp->address.c_str(),sp->mtu);
     tendSpeaker(sp);
@@ -514,14 +571,51 @@ struct Bluetooth::Impl {
     if(s.streaming()&&!sp->enc){
       SbcSettings c;c.bitpool=s.sbc.bitpool();c.joint=s.sbc.mode==0x01;c.loudness=s.sbc.alloc==0x01;
       sp->enc=std::make_unique<SbcEncoder>(c);
-      sp->fpp=a2dp::framesPerPacket(sp->mtu,sp->enc->frameBytes());
-      sp->frames.resize(size_t(sp->fpp*sp->enc->frameBytes()));sp->packet.resize(13+sp->frames.size());
-      std::fprintf(stderr,"Bluetooth: playing to %s (speaker %d of %d): SBC %s, bitpool %d, %d frames a packet\n",sp->address.c_str(),sp->reader+1,int(spks.size()),
-                   c.joint?"joint stereo":"stereo",c.bitpool,sp->fpp);
+      sp->poolTop=c.bitpool;sp->poolLow=std::max(s.sbc.minBitpool,std::min(c.bitpool,PoolFloor));sp->cutAt=sp->calmSince=now();
+      // a speaker back again starts where its link last settled (not at the top, dropping its way down)
+      {auto at=poolSettled.find(sp->address);if(at!=poolSettled.end())sp->enc->setBitpool(std::clamp(at->second,sp->poolLow,sp->poolTop));}
+      framePackets(sp);
+      if(sp->led)leadFails[sp->address]=0;
+      std::fprintf(stderr,"Bluetooth: playing to %s (speaker %d of %d): SBC %s, bitpool %d, %d frames a packet; %s\n",sp->address.c_str(),sp->reader+1,int(spks.size()),
+                   c.joint?"joint stereo":"stereo",c.bitpool,sp->fpp,roleOf(sp->peer));
     }
     bluetoothAudio().take(s.streaming(),sp->reader);
     if(!s.streaming()&&sp->enc)sp->enc->reset();
     if(s.streaming())audioFailure.clear();
+  }
+  // ---- the pace of a link. A TWS pair's link at times carries less than the stream (measured with two SoundMate
+  // pairs: about 42 packets a second where the music makes 49), and no queue is long enough for that: it fills, then
+  // drops. So a speaker whose queue fills past half (or that dropped a packet) gets a lower bitpool, 4 at a time,
+  // a second apart, down to PoolFloor: fewer, shorter frames. After 30 s with its queue near empty it gets 2 back,
+  // up to what was agreed (a step it cannot hold makes the next wait longer). Every SBC frame names its bitpool, so the speaker follows without being asked.
+  static constexpr int PoolFloor=24;   // 168 kbit/s in joint stereo at 44.1 kHz
+  // A step back up that the link could not hold doubles the wait for the next (30 s, up to 5 minutes); one held for
+  // its wait brings it back to 30 s. Each speaker's last bitpool is kept for when it comes back.
+  std::map<std::string,int> poolSettled;
+  void framePackets(Speaker *sp){
+    sp->fpp=a2dp::framesPerPacket(sp->mtu,sp->enc->frameBytes());
+    sp->frames.resize(size_t(sp->fpp*sp->enc->frameBytes()));sp->packet.resize(13+sp->frames.size());
+  }
+  void pace(Speaker *sp,bool dropped){
+    int room=-1;
+    if(sp->sndbuf<=0||ioctl(sp->media,TIOCOUTQ,&room)<0)room=-1;
+    const double fill=room<0?0.:1.-double(room)/double(sp->sndbuf),t=now();
+    const int pool=sp->enc->settings().bitpool;
+    if(dropped||fill>0.5){
+      sp->calmSince=t;
+      if(sp->raisedAt>=0&&t-sp->raisedAt<sp->calmWait)sp->calmWait=std::min(sp->calmWait*2,300.);
+      sp->raisedAt=-1;
+      if(pool>sp->poolLow&&t>=sp->cutAt){
+        sp->enc->setBitpool(std::max(sp->poolLow,pool-4));framePackets(sp);sp->cutAt=t+1;poolSettled[sp->address]=sp->enc->settings().bitpool;
+        std::fprintf(stderr,"Bluetooth: speaker %d (%s) falls behind: bitpool %d, %d frames a packet\n",sp->reader+1,sp->address.c_str(),
+                     sp->enc->settings().bitpool,sp->fpp);
+      }
+    }else if(fill>0.15)sp->calmSince=t;
+    else if(pool<sp->poolTop&&t-sp->calmSince>=sp->calmWait){
+      if(sp->raisedAt>=0)sp->calmWait=30;   // the last step up held
+      sp->enc->setBitpool(std::min(sp->poolTop,pool+2));framePackets(sp);sp->calmSince=sp->raisedAt=t;poolSettled[sp->address]=sp->enc->settings().bitpool;
+      std::fprintf(stderr,"Bluetooth: speaker %d (%s) keeps up: bitpool %d\n",sp->reader+1,sp->address.c_str(),sp->enc->settings().bitpool);
+    }
   }
   // The output on its way to every speaker playing: whole packets as they fill (never more than a quarter second
   // behind). Packets the radio cannot take at once are dropped, not delayed; every 30 s a speaker that lost some says so.
@@ -534,7 +628,7 @@ struct Bluetooth::Impl {
       if(a.available(rd)>BluetoothAudio::Rate/4)a.skip(a.available(rd)-BluetoothAudio::Rate/20,rd);
       const int need=sp->fpp*SbcSamples,fb=sp->enc->frameBytes();
       float pcm[15*SbcSamples*2];
-      bool gone=false;
+      bool gone=false;const uint32_t droppedBefore=sp->dropped;
       while(!gone&&a.available(rd)>=need){
         a.pop(pcm,need,rd);
         for(int f=0;f<sp->fpp;f++)sp->enc->encode(pcm+f*SbcSamples*2,sp->frames.data()+f*fb);
@@ -545,6 +639,7 @@ struct Bluetooth::Impl {
         }else sp->sent++;
       }
       if(gone)continue;
+      pace(sp,sp->dropped!=droppedBefore);
       const double t=now();
       if(t>=sp->shownAt){
         if(sp->dropped!=sp->droppedShown)std::fprintf(stderr,"Bluetooth: speaker %d (%s): %u of %u packets dropped so far (%d playing)\n",sp->reader+1,sp->address.c_str(),
@@ -693,6 +788,7 @@ struct Bluetooth::Impl {
       d.audio=d.audio||audio;d.known=true;add(d);
     };
     for(auto &a:wantedNow)pairedOne(a,0,true);
+    {auto k=readKeys();for(size_t at=0;at+25<=k.size();at+=25)pairedOne(addressText(k.data()+at),0,true);}   // every speaker paired, chosen or not
     pairedOne(controller,controllerType,false);
     for(auto &x:seen)if(!listed(x.device.address))add(x.device);
     for(auto &sp:spks)if(!listed(sp->address)){BleDevice d;d.address=sp->address;d.addressType=0;add(d);}
@@ -728,24 +824,10 @@ struct Bluetooth::Impl {
         if(loader>0){int st;if(waitpid(loader,&st,WNOHANG)==loader){loader=-1;fail("BLUETOOTH STOPPED");continue;}}
         for(auto &a:toDrop){if(auto c=find(a))drop(c);if(auto sp=speakerAt(a))dropSpeaker(sp,0);}
         for(auto &[a,type]:toConnect){if(type==0)connectSpeaker(a);else connectTo(a,type);}
-        // the chosen speakers: each tried again now and then while it is not there (it may be off); one at a time
-        // (paging one while another is being reached would only slow both)
+        // the speakers connect when chosen (ENTER on the page), never by themselves: a chosen one is called once
         for(size_t k=0;k<spks.size();)if(std::find(speakers.begin(),speakers.end(),spks[k]->address)==speakers.end())dropSpeaker(spks[k].get(),0);else k++;
-        const bool reaching=std::any_of(spks.begin(),spks.end(),[](const std::unique_ptr<Speaker> &x){return x->sigConnecting||x->mediaConnecting||x->src.state<a2dp::Source::State::Open;});
-        // A paired speaker the search just heard: at once. Otherwise none while the page searches for speakers (a page
-        // stops the search, and a speaker that is off would keep cutting it short before it hears anything or learns
-        // any name): the tries come between searches, and less often while the page is shown.
-        if(!pageNow.empty()){
-          const std::string a=pageNow;pageNow.clear();
-          if(!reaching&&!speakerAt(a)&&std::find(speakers.begin(),speakers.end(),a)!=speakers.end()){speakerRetryAt[a]=0;connectSpeaker(a);}
-        }
-        const bool searching=discovering&&discoveryType==DiscoverAll;
-        for(auto &a:speakers){
-          if(reaching||searching||speakerAt(a)||int(spks.size())>=BluetoothSpeakers)break;
-          double &at=speakerRetryAt[a];if(t<at+(scanWanted?15:0))continue;
-          connectSpeaker(a);if(!speakerAt(a))at=t+15;
-          break;
-        }
+        pageNow.clear();
+        const bool searching=discovering&&discoveryType==DiscoverAll;(void)searching;
         for(size_t k=0;k<spks.size();){
           Speaker *sp=spks[k].get();
           if(!sp->src.streaming()&&sp->src.state<a2dp::Source::State::Open&&t>sp->deadline){
@@ -753,7 +835,7 @@ struct Bluetooth::Impl {
           }else k++;
         }
         bool rememberedHere=!again.empty()&&find(again);
-        bool wanted=scanWanted||(!again.empty()&&!rememberedHere);
+        bool wanted=scanWanted;   // only SEARCH looks: nothing is scanned for by itself (the remembered controller included)
         const bool paging=std::any_of(spks.begin(),spks.end(),[](const std::unique_ptr<Speaker> &x){return x->sigConnecting||x->mediaConnecting||(x->src.state>a2dp::Source::State::Idle&&x->src.state<a2dp::Source::State::Open);});
         if(wanted&&!discovering&&t>=discoveryAt&&!paging&&std::none_of(conns.begin(),conns.end(),[](const std::unique_ptr<Conn> &c){return c->connecting;})){
           // the page shown: speakers too (BR/EDR inquiry), unless every speaker there can be plays already (an inquiry

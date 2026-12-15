@@ -60,7 +60,9 @@ void Source::askNext() {
 void Source::transportReady() {
   transport = true;
   if (state == State::Open && startWanted) { state = State::Streaming; startWanted = false; }   // the speaker started it already
-  else if (state == State::Open && opener) { state = State::Starting; command(Start, {uint8_t(remoteSeid << 2)}); }
+  // the Brick starts it, whoever connected: a speaker that connected to the Brick may wait for the source (one
+  // SoundMate pair opened its media channel and stayed silent for ever)
+  else if (state == State::Open) { state = State::Starting; command(Start, {uint8_t(remoteSeid << 2)}); }
 }
 void Source::transportLost() { transport = false; if (state == State::Streaming || state == State::Starting) state = State::Open; }
 
@@ -98,7 +100,7 @@ void Source::receive(const uint8_t *p, size_t n) {
     case GetConfiguration: reply(lbl, signal, Accept, capabilities(true)); return;
     case Open: if (state == State::Configured) { state = State::Open; reply(lbl, signal, Accept); } else reply(lbl, signal, Reject, {0x31}); return;   // BAD_STATE
     case Start:
-      if (state == State::Open || state == State::Streaming) { reply(lbl, signal, Accept, {}); if (transport) state = State::Streaming; else startWanted = true; }
+      if (state == State::Open || state == State::Starting || state == State::Streaming) { reply(lbl, signal, Accept, {}); if (transport) state = State::Streaming; else startWanted = true; }
       else reply(lbl, signal, Reject, {uint8_t(LocalSeid << 2), 0x31});
       return;
     case Suspend: reply(lbl, signal, Accept); if (state == State::Streaming || state == State::Starting) state = State::Open; startWanted = false; return;
@@ -110,6 +112,7 @@ void Source::receive(const uint8_t *p, size_t n) {
   if (type == GeneralReject || type == Reject) {
     if (signal == GetCapabilities && state == State::Asking) { askNext(); return; }
     if (signal == Start && state == State::Starting) { state = State::Open; return; }   // (it may start later)
+    if (signal == Start && state == State::Streaming) return;   // (the speaker started it meanwhile)
     fail("THE SPEAKER REFUSED");
     return;
   }

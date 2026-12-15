@@ -17,6 +17,8 @@
 #include "chown.hpp"
 #include "testy.hpp"
 #include "circuits.hpp"
+#include "garden.hpp"
+#include "audrey.hpp"
 namespace amalthea {
 
 constexpr int GranolaTracks = 6;
@@ -66,7 +68,7 @@ uint32_t granolaFugitiveColour(int head);
 // A track's play mode: the cloud, MANGLER (a SAMPLE track's), BALLSY or FUGITIVE (a SYNTH track's), LILLIPUT, WEASEL, HOLOS or
 // ATOMSMASH (their own SOURCEs).
 // (A bool `mangler` passed where a mode is asked for reads as GRAINS or MANGLER.)
-enum GranolaPlay : int { PlayGrains, PlayMangler, PlayBallsy, PlayLilliput, PlayWeasel, PlayFugitive, PlayHolos, PlayAtom, PlayChown, PlayTesty, PlayCircuits };
+enum GranolaPlay : int { PlayGrains, PlayMangler, PlayBallsy, PlayLilliput, PlayWeasel, PlayFugitive, PlayHolos, PlayAtom, PlayChown, PlayTesty, PlayCircuits, PlayGarden, PlayAudrey };
 constexpr int BallsyMaxBalls = 8, BallsyWallShapes = 7, BallsyRanges = 4;   // WALLS: 3 .. 8 sides, then a circle
 constexpr int granolaBallsyBalls(float v) { return 1 + int(v * (BallsyMaxBalls - 1) + .5f); }
 constexpr int granolaBallsySides(float v) { return 3 + int(v * (BallsyWallShapes - 1) + .5f); }   // 9: the circle
@@ -186,7 +188,7 @@ constexpr int granolaDestOfParam(int p) {
   return -1;
 }
 constexpr int granolaParamOfDest(int d, int play) {
-  return d >= 0 && d <= GdTone && play != PlayLilliput && play != PlayWeasel && play != PlayHolos && play != PlayAtom && play != PlayChown && play != PlayTesty && play != PlayCircuits
+  return d >= 0 && d <= GdTone && play != PlayLilliput && play != PlayWeasel && play != PlayHolos && play != PlayAtom && play != PlayChown && play != PlayTesty && play != PlayCircuits && play != PlayGarden && play != PlayAudrey
        ? (play == PlayFugitive ? granolaFugitiveDest(d) : play == PlayBallsy ? BySpeed + d : play == PlayMangler ? MgPosition + d : d) : -1;
 }
 // Each cell: how far an LFO moves a destination, -100 .. 100 (% of half its travel, each way).
@@ -259,14 +261,14 @@ constexpr int GranolaTempoMin = 10, GranolaTempoMax = 300;   // (the TRACKER's r
 // What ATOMSMASH plays at: PARLIAMENT's tempo when it hosts GRANOLA, else the session's TEMPO.
 int granolaAtomTempo(const struct GranolaState &);
 
-// ---- the CHOWN source (granola_chown.cpp; the engine: chown.hpp): our recreation of Stria's engine, two pads of grains.
-// Its track page: the two pads on top (PAD 1 over its pitch grid, PAD 2 over the key; a cursor on each), the panel's
-// cells beneath (SHIFT + LEFT / RIGHT a panel; UP / DOWN a cell, LEFT / RIGHT change it). X held: the cursors placed
-// anew; SHIFT + X held: a whole new patch from any recipe; FUNC + X held: a variation in its recipe. RECIPE (TRACK
-// SETTINGS): a factory preset of Stria's, LEFT / RIGHT another family, ENTER another of the same. On the Brick Pro
-// the sticks move the cursors (left PAD 1, right PAD 2; a pad plays while its stick is pushed), a stick's click
-// HOLDs its pad. On a CHOWN track the MOD MATRIX's first nine are its macros.
-enum GranolaChownPanel : int { CpnPad1, CpnPad2, CpnGrid, CpnMotion, CpnPlay, CpnChop, CpnSync, CpnReverb, CpnDyn, GranolaChownPanels };
+// ---- the CHOWN source (granola_chown.cpp; the engine: chown.hpp): our recreation of Stria's engine, one pad of grains
+// (Stria's PAD 1). Its track page: the pad on top over its pitch grid (its cursor), the panel's cells beneath (SHIFT +
+// LEFT / RIGHT a panel; UP / DOWN a cell, LEFT / RIGHT change it). X held: the cursor placed anew; SHIFT + X held: a
+// whole new patch from any recipe; FUNC + X held: a variation in its recipe. RECIPE (TRACK SETTINGS): LEFT / RIGHT
+// another family, ENTER another of the same. On the Brick Pro the left stick is the DJ filter and the right the
+// modulator, as on every track; SHIFT + the left stick moves the cursor (the pad plays while it is pushed), SHIFT +
+// its click HOLDs the pad. On a CHOWN track the MOD MATRIX's first nine are its macros.
+enum GranolaChownPanel : int { CpnPad1, CpnGrid, CpnMotion, CpnPlay, CpnChop, CpnSync, CpnReverb, CpnDyn, GranolaChownPanels };
 constexpr int GranolaChownShown = -9;   // the value popup's: the panel's cell
 constexpr int GranolaChownDests = ChownMacros;
 const char *granolaChownPanelName(int panel);
@@ -304,6 +306,28 @@ int granolaCircuitsCells(int panel, int *list);   // the panel's values, in orde
 int granolaCircuitsDestOfValue(int value);        // the MOD MATRIX destination that moves it (-1: none)
 bool granolaCircuitsFed(const struct GranolaTrackState &);
 std::string granolaCircuitsInputName(const Editor &, int input, bool b);   // "OFF", "AS A", "SAMPLE", "TRACK 3"
+
+// ---- the GARDEN source (granola_garden.cpp; the engine: garden.hpp): twenty strings on four sprouts, two hands playing
+// them, three processors after the microphones. INPUT (TRACK SETTINGS, INPUT A's row) feeds the processors beside the
+// strings. Its track page: the sprouts, the hands on them, the processors; the panel's cells beneath (SHIFT + LEFT / RIGHT a
+// panel). X held: the panel drawn anew; SHIFT + X held: a whole new garden; FUNC + X held: a variation. The MOD MATRIX's
+// first nine are its macros. On the Brick Pro, SHIFT + the left stick is a third hand (garden.hpp's GardenStick).
+constexpr int GranolaGardenShown = -12;   // the value popup's: the panel's cell
+constexpr int GranolaGardenDests = GardenMacros;
+const char *granolaGardenPanelName(int panel);
+int granolaGardenCells(int panel, int *list);     // the panel's values, in order (at most eight)
+int granolaGardenDestOfValue(int value);          // the MOD MATRIX destination that moves it (-1: none)
+bool granolaGardenFed(const struct GranolaTrackState &);
+
+// ---- the AUDREY source (granola_audrey.cpp; the engine: audrey.hpp): the Audrey II feedback drone. INPUT (TRACK
+// SETTINGS, INPUT A's row) is summed into its loop, as the firmware's inputs are. Its track page: the panel's knobs as
+// the instrument has them; the panel's cells beneath (SHIFT + LEFT / RIGHT a panel). X held: the panel drawn anew;
+// SHIFT + X held: a whole new drone; FUNC + X held: a variation. The MOD MATRIX's first nine are its macros. On the
+// Brick Pro, SHIFT + the left stick bends FREQUENCY and FEEDBACK (audrey.hpp's AudreyStick).
+constexpr int GranolaAudreyShown = -13;   // the value popup's: the panel's cell
+constexpr int GranolaAudreyDests = AudreyMacros;
+int granolaAudreyDestOfValue(int value);          // the MOD MATRIX destination that moves it (-1: none)
+bool granolaAudreyFed(const struct GranolaTrackState &);
 
 // ---- the SYNTH source (granola_line.cpp, granola_synth.cpp; the engine: granola_synth.h)
 // Its line: VASCULAR's melody controller. Ticks: 24 a beat, four beats a bar, one to four bars.
@@ -379,8 +403,8 @@ struct GranolaSound {
   float ring = 0.55f;    // BODY decay
   int filter = GfOff;    // the multimode filter: mode, cutoff and resonance (0 .. 1)
   float cutoff = 0.7f, resonance = 0.3f;
-  float delay = 0;        // sends to the master DELAY and REVERB (post LEVEL and PAN)
-  float reverb = 0.25f;
+  float delay = 0;        // sends to the master DELAY and REVERB (post LEVEL and PAN). The performer's alone: a track
+  float reverb = 0;       // starts with none, and no draw writes them (owner, build 204)
   std::array<GranolaLfo, GranolaLfos> lfo{};
   GranolaMatrix mod{};
   bool lfoOff = false;   // A held: the LFOs and the MATRIX switched off, kept as they are (the die replaces them)
@@ -407,7 +431,7 @@ struct GranolaTrackState : GranolaSound {
   std::string path, name; // the sample (empty: none); name: the recipe's in SYNTH
   bool synth = false;     // SOURCE: the SYNTH (its line rendered by the hybrid, then granulated)
   bool mangler = false;   // MODE: the sample through MANGLER instead of the cloud (a SAMPLE track only)
-  bool mangling() const { return mangler && !synth && !lilliput && !weasel && !holos && !atom && !chown && !testy && !circuits; }
+  bool mangling() const { return mangler && !synth && !lilliput && !weasel && !holos && !atom && !chown && !testy && !circuits && !garden && !audrey; }
   bool ballsy = false;    // MODE on a SYNTH track: BALLSY, the SYNTH played live by the balls instead of granulated
   bool bouncing() const { return ballsy && synth && !fugitive; }
   bool fugitive = false;  // MODE on a SYNTH track: FUGITIVE, the SYNTH played live by the fugue's heads (never with `ballsy`)
@@ -436,19 +460,27 @@ struct GranolaTrackState : GranolaSound {
   uint32_t tstSeed = 0;   // the last draw's (0: never drawn)
   uint8_t tstA = 0, tstB = 0;   // INPUT A and INPUT B (GranolaTestyInput): no recipe changes them
   bool circuits = false;  // SOURCE: CIRCUITS, two open preamplifiers joined by fingers (never with the others)
-  // it has something to play: a sample, the SYNTH or one of the engines (FUNC + the right stick moves these)
-  bool sourced() const { return synth || lilliput || weasel || holos || atom || chown || testy || circuits || !path.empty(); }
   CircuitsPatch crc{};    // its patch (empty until first drawn)
   uint32_t crcSeed = 0;   // the last draw's (0: never drawn)
   uint8_t crcA = 0, crcB = 0;   // INPUT A and INPUT B (GranolaTestyInput; B's TinOff: as A): no recipe changes them
-  int play() const { return circuits ? PlayCircuits : testy ? PlayTesty : chown ? PlayChown : atom ? PlayAtom : holos ? PlayHolos : weasel ? PlayWeasel : lilliput ? PlayLilliput : fleeing() ? PlayFugitive : bouncing() ? PlayBallsy : mangling() ? PlayMangler : PlayGrains; }
+  bool garden = false;    // SOURCE: GARDEN, strings played by hands into three processors (never with the others)
+  GardenPatch gdn{};      // its patch (empty until first drawn)
+  uint32_t gdnSeed = 0;   // the last draw's (0: never drawn)
+  uint8_t gdnIn = 0;      // INPUT (GranolaTestyInput): no recipe changes it
+  bool audrey = false;    // SOURCE: AUDREY, the Audrey II feedback drone (never with the others)
+  AudreyPatch aud{};      // its patch (empty until first drawn)
+  uint32_t audSeed = 0;   // the last draw's (0: never drawn)
+  uint8_t audIn = 0;      // INPUT (GranolaTestyInput): no recipe changes it
+  // it has something to play: a sample, the SYNTH or one of the engines (FUNC + the right stick moves these)
+  bool sourced() const { return synth || lilliput || weasel || holos || atom || chown || testy || circuits || garden || audrey || !path.empty(); }
+  int play() const { return audrey ? PlayAudrey : garden ? PlayGarden : circuits ? PlayCircuits : testy ? PlayTesty : chown ? PlayChown : atom ? PlayAtom : holos ? PlayHolos : weasel ? PlayWeasel : lilliput ? PlayLilliput : fleeing() ? PlayFugitive : bouncing() ? PlayBallsy : mangling() ? PlayMangler : PlayGrains; }
   int octave = 0;   // OCTAVE, -3 .. 3
   int minLoop = GranolaMinLoopDefault;   // MANGLER's MIN LOOP (a step of granolaMinLoopSeconds)
   int fadeIn = 0, fadeOut = 0;   // FADE IN and FADE OUT (steps of granolaFadeSeconds)
   GranolaSynth syn;
   uint64_t synthSerial = 0;   // the SYNTH changed: render it again
   std::vector<GranolaNote> steps;int stepTicks = 0;   // the rendered line, for the screen
-  bool filled() const { return synth || lilliput || weasel || holos || atom || chown || testy || circuits || !path.empty(); }
+  bool filled() const { return synth || lilliput || weasel || holos || atom || chown || testy || circuits || garden || audrey || !path.empty(); }
   bool playing = false;   // PLAY starts and stops this track; SHIFT + PLAY every track
   bool mute = false, solo = false;   // PARLIAMENT's (its seats' silence): GRANOLA has no control for them, and its sessions load without
   uint8_t out = 0;   // OUT: the channels it plays on (speakers.hpp's trackOut: 0 is 1-2)
@@ -620,6 +652,15 @@ struct GranolaState {
   // CIRCUITS: the panel shown and its cell (per track and panel); what each voice reports (the fingers, the levels).
   std::array<uint8_t, GranolaTracks> crcPanel{};std::array<std::array<uint8_t, GranolaCircuitsPanels>, GranolaTracks> crcCell{};
   std::array<CircuitsView, GranolaTracks> crc{};
+  // GARDEN: the panel shown and its cell (per track and panel); what each voice reports (the strings, the hands); the
+  // player's hand on the Brick Pro's left stick (SHIFT held: never saved, never in a snapshot).
+  std::array<uint8_t, GranolaTracks> gdnPanel{};std::array<std::array<uint8_t, GardenPanels>, GranolaTracks> gdnCell{};
+  std::array<GardenView, GranolaTracks> gdn{};
+  std::array<GardenStick, GranolaTracks> gdnStick{};
+  // AUDREY: likewise (the panel, its cell, what each voice reports, the stick's hands on the two big knobs).
+  std::array<uint8_t, GranolaTracks> audPanel{};std::array<std::array<uint8_t, AudreyPanels>, GranolaTracks> audCell{};
+  std::array<AudreyView, GranolaTracks> audView{};
+  std::array<AudreyStick, GranolaTracks> audStick{};
   std::array<std::array<float, GranolaLfos>, GranolaTracks> lfoNow{};   // each LFO's value now, -1 .. 1
   struct Grain { float at = 0, age = 0; };   // position 0 .. 1, age 0 (new) .. 1 (gone)
   std::array<std::array<Grain, 24>, GranolaTracks> grains{};
@@ -696,7 +737,15 @@ std::string granolaTestyName(const GranolaTrackState &);
 void granolaCircuitsDraw(GranolaTrackState &, int family, uint32_t seed);
 void granolaCircuitsPart(GranolaTrackState &, int panel, uint32_t seed);
 std::string granolaCircuitsName(const GranolaTrackState &);
-// FUNC + X held (granola_vary.cpp): what the track plays varied inside its recipe -- CIRCUITS, TESTY, CHOWN, ATOMSMASH, HOLOS, WEASEL, LILLIPUT, the
+// GARDEN's: likewise (a whole garden from a recipe of `family`, -1: any, a little moved; X held: the panel's part alone).
+void granolaGardenDraw(GranolaTrackState &, int family, uint32_t seed);
+void granolaGardenPart(GranolaTrackState &, int panel, uint32_t seed);
+std::string granolaGardenName(const GranolaTrackState &);
+// AUDREY's: likewise.
+void granolaAudreyDraw(GranolaTrackState &, int family, uint32_t seed);
+void granolaAudreyPart(GranolaTrackState &, int panel, uint32_t seed);
+std::string granolaAudreyName(const GranolaTrackState &);
+// FUNC + X held (granola_vary.cpp): what the track plays varied inside its recipe -- AUDREY, GARDEN, CIRCUITS, TESTY, CHOWN, ATOMSMASH, HOLOS, WEASEL, LILLIPUT, the
 // SYNTH (in any MODE), or a SAMPLE track's cloud or mangle. Returns how far it went (0 .. 1): on HOLOS always
 // sharp; elsewhere mostly a nudge, sometimes a turn, now and then nearly a new draw.
 float granolaVary(GranolaTrackState &, uint32_t seed, int tempo = 120);   // (tempo: ATOMSMASH's, granolaAtomTempo)

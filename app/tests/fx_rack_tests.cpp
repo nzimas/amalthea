@@ -28,7 +28,22 @@ int main(int argc,char**argv){
  port.owned=false;check(port.update(false,"usb_host","not attached",1002)==UsbRoleAction::None,"unrelated host configuration not taken over");
  check(port.update(false,"usb_device","not attached",1003)==UsbRoleAction::None,"dashboard never auto switches USB role");
  for(auto name:{"FM-1 Bigorna","FM-1 Tonitor","FM-1 Norilsk","FM-1 Lilliput"})check(fm1Firmware(name)>0,"all four product identities recognized");
- check(fm1Mapping(1,6).count==6&&fm1Mapping(3,3).count==3&&fm1Mapping(2,8).offset==2,"descriptor-based track routing");check(fm1Mapping(3,2).stereo&&fm1Mapping(3,2).count==1,"stereo mix never falsely split into separate tracks");
+ check(fm1Mapping(1,6).count==6&&fm1Mapping(3,3).count==3&&fm1Mapping(2,8).offset==2,"descriptor-based track routing");
+ {// The M-Vave pad and mixer firmwares: known by their USB names, stereo or one channel a track.
+  check(fm1Firmware("Pocket Drums open_smc_pad Pocket Drums at usb-sunxi-ehci-1, full speed")==UsbTwelveStep&&fm1Firmware("12-step program")==UsbTwelveStep,"the 12-step program, by its USB name");
+  check(fm1Firmware("SMC-Mixer Drone open_smc_pad SMC-Mixer Drone at usb-1, full speed")==UsbSmcMixer,"the SMC MIXER firmware, by its USB name");
+  check(fm1Firmware("FM-1 Tonitor")==2&&fm1Firmware("Some Other Card")==0,"the FM1 names unchanged, an unknown card is no firmware");
+  check(std::string(fm1Name(UsbTwelveStep))=="12-STEP"&&std::string(fm1Name(UsbSmcMixer))=="SMC MIXER","shown names");
+  for(int f:{UsbTwelveStep,UsbSmcMixer}){auto m=fm1Mapping(f,2);check(m.stereo&&m.count==1,"either one's stereo mix is one stereo input");}
+  auto a=fm1Mapping(UsbTwelveStep,6),b=fm1Mapping(UsbTwelveStep,8);check(a.count==6&&!a.offset&&!a.stereo&&b.count==6&&b.offset==2,"12-STEP: six tracks, or the mix pair then six");
+  auto c=fm1Mapping(UsbSmcMixer,8),d=fm1Mapping(UsbSmcMixer,10);check(c.count==8&&!c.offset&&!c.stereo&&d.count==8&&d.offset==2,"SMC MIXER: eight tracks, or the mix pair then eight");
+  check(!fm1Mapping(UsbSmcMixer,6).count&&!fm1Mapping(UsbTwelveStep,3).count,"a layout that is neither is not guessed at");
+  check(c.count<=LifebloodUsbTracks,"eight tracks fit LIFEBLOOD's USB input");
+  auto r=usbCaptureRates(24000,24000);check(r.size()==1&&r[0]==24000,"a 24 kHz device is opened at 24 kHz");
+  r=usbCaptureRates(44100,48000);check(r.size()==2&&r[0]==44100&&r[1]==48000,"44.1 kHz first, as before");
+  r=usbCaptureRates(8000,96000);check(r[0]==44100&&r[1]==48000&&r.size()==2,"a wide range: 44.1 kHz");
+  r=usbCaptureRates(0,0);check(r.size()==2&&r[0]==44100,"nothing advertised: ask as before");
+  MidiTrackPan p;for(uint8_t b:{0xB7,10,0})p.byte(b);check(p.pan[7]==0,"an eighth track's pan from CC 10 on channel 8");}check(fm1Mapping(3,2).stereo&&fm1Mapping(3,2).count==1,"stereo mix never falsely split into separate tracks");
  MidiClock clock;clock.byte(0xfa,1);for(int n=1;n<=96;n++)clock.byte(0xf8,1+n*60./120/24);check(clock.locked&&clock.running&&std::abs(clock.bpm-120)<.01,"MIDI24ppqn clock locks to120");clock.byte(0xfc,3.1);check(!clock.running,"external Stop respected");clock.expire(5);check(!clock.locked,"missing clock expires for internal fallback");
  {// USB delivers pulses in bursts (several at one timestamp): the tempo is still exact, and whole.
   // Each pulse is stamped when the host next reads the port (every 2 ms), not when it was sent.

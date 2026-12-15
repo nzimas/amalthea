@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cctype>
+#include <initializer_list>
 #include <filesystem>
 #include <fstream>
 #include <cstdio>
@@ -140,7 +141,7 @@ bool MidiTrackPan::byte(uint8_t b){
  if(!second){data=b;second=true;return false;}
  second=false;   // running status: the next data byte starts a new message
  int channel=status&15;
- if(kind!=0xb||data!=10||channel>=6)return false;
+ if(kind!=0xb||data!=10||channel>=8)return false;
  if(pan[channel]==int8_t(b))return false;
  pan[channel]=int8_t(b);return true;
 }
@@ -162,9 +163,26 @@ bool MidiFxMirror::byte(uint8_t b){
  else return false;
  msg=m;return true;
 }
-const char*fm1Name(int f){static const char*n[]={"FM1","BIGORNA","TONITOR","NORILSK","LILLIPUT"};return n[std::clamp(f,0,4)];}
-int fm1Firmware(const std::string&s){std::string v=s;for(auto&c:v)c=std::tolower(static_cast<unsigned char>(c));if(v.find("bigorna")!=v.npos)return 1;if(v.find("tonitor")!=v.npos)return 2;if(v.find("norilsk")!=v.npos)return 3;if(v.find("lilliput")!=v.npos||v.find("liliput")!=v.npos)return 4;return 0;}
-UsbMapping fm1Mapping(int firmware,int channels){if(channels==2)return {1,0,true};if(channels==3)return {3,0,false};if(channels==6)return {6,0,false};if(channels==8&&(firmware==1||firmware==2||firmware==4))return {6,2,false};return {};}
+const char*fm1Name(int f){static const char*n[]={"FM1","BIGORNA","TONITOR","NORILSK","LILLIPUT","12-STEP","SMC MIXER"};return n[std::clamp(f,0,UsbSources-1)];}
+int fm1Firmware(const std::string&s){std::string v=s;for(auto&c:v)c=std::tolower(static_cast<unsigned char>(c));
+ auto has=[&](std::initializer_list<const char*> names){for(auto*n:names)if(v.find(n)!=v.npos)return true;return false;};
+ if(has({"bigorna"}))return 1;if(has({"tonitor"}))return 2;if(has({"norilsk"}))return 3;if(has({"lilliput","liliput"}))return 4;
+ // The 12-step program calls itself Pocket Drums on USB. The SMC MIXER firmware's name is not final:
+ // when it changes, add its USB product name here.
+ if(has({"pocket drums","12-step","12step","twelve step"}))return UsbTwelveStep;
+ if(has({"smc-mixer","smc mixer","smcmixer"}))return UsbSmcMixer;
+ return 0;}
+UsbMapping fm1Mapping(int firmware,int channels){
+ if(channels==2)return {1,0,true};
+ int tracks=firmware==UsbSmcMixer?8:6;   // (the FM1 firmwares and the 12-step program: six)
+ if(firmware>=UsbTwelveStep){if(channels==tracks)return {tracks,0,false};if(channels==tracks+2)return {tracks,2,false};return {};}
+ if(channels==3)return {3,0,false};if(channels==6)return {6,0,false};if(channels==8&&(firmware==1||firmware==2||firmware==4))return {6,2,false};return {};}
+std::vector<int> usbCaptureRates(unsigned min,unsigned max){
+ std::vector<int> r;for(int k:{44100,48000})if(unsigned(k)>=min&&unsigned(k)<=max)r.push_back(k);
+ // The device's own rate: its highest up to 48 kHz (a fixed clock advertises one).
+ unsigned own=std::min(max,48000u);if(own>=8000&&own>=min&&std::find(r.begin(),r.end(),int(own))==r.end())r.push_back(int(own));
+ if(r.empty())r={44100,48000};   // (nothing advertised: ask as before)
+ return r;}
 void Editor::fxAction(Action a){
  if(!fxRack)fxRack=std::make_shared<FxRack>();if(!fxBank)fxBank=std::make_shared<FxBank>();auto&r=*fxRack;
  if(a==Action::Home){page=Page::FxAppliance;fxLevelEdit=false;return;}

@@ -35,6 +35,9 @@ int main() {
     // the CRC over a known bit string: the A2DP spec's example (header 0x9c 0xbd 0x35, all scale factors 0)
     uint8_t bits[11]{0xbd, 0x35};
     check(sbcCrc(bits, 88) == f[3], "the CRC covers the header, the join bits and the scale factors");
+    e.setBitpool(29);
+    check(e.frameBytes() == 4 + 8 + (8 + 16 * 29 + 7) / 8 && e.encode(zero.data(), f.data()) == e.frameBytes() && f[2] == 29,
+          "a new bitpool from the next frame: shorter frames that name it");
   }
   // ---- the sound, decoded by ffmpeg's own decoder
   const char *ffmpeg = nullptr;

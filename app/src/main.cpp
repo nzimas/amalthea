@@ -576,10 +576,13 @@ int main(int argc, char **argv) {
   Bluetooth bluetooth(midiPort,"/mnt/UDISK/amalthea-linux/app/bluetooth");
   bluetooth.keys((std::filesystem::path(projectPath).parent_path()/"bluetooth-keys.amalthea").string());   // the speakers' pairings
   bluetooth.names((std::filesystem::path(projectPath).parent_path()/"bluetooth-names.amalthea").string());   // and their names
+  // No speaker connects by itself: each is chosen on the BLUETOOTH page, in the order it should be speaker 1, 2 (the
+  // paired ones are listed from their pairings)
+  editor.bluetooth.speakers.clear();
   BluetoothSettings bluetoothApplied=editor.bluetooth,bluetoothSaved=editor.bluetooth;
-  if(!editor.bluetooth.speakers.empty())bluetooth.rememberSpeakers(editor.bluetooth.speakers);
   bluetooth.enable(editor.bluetooth.enabled);
   if(!editor.bluetooth.remembered.empty())bluetooth.remember(editor.bluetooth.remembered,editor.bluetooth.rememberedType);
+  uint64_t bluetoothSearched=editor.bluetoothSearch;auto searchUntil=std::chrono::steady_clock::now();
   uint64_t bluetoothShown=~0ull,bluetoothDone=editor.bluetoothCommand.serial;uint32_t midiStarts=0,midiStops=0;
   auto bluetoothAt=std::chrono::steady_clock::now();
   // Wi-Fi: its settings beside the others (root only); on at start when it was on, joining its network.
@@ -1222,7 +1225,7 @@ int main(int argc, char **argv) {
   auto granolaKeep=[&](std::shared_ptr<const GranolaSample> s,int track){
     auto&g=*editor.granola;auto&t=g.track[size_t(track)];
     if(t.synth||t.holos||t.chown){t.path=s->path;return;}   // (switched to SYNTH, HOLOS or CHOWN while it loaded: kept for SAMPLE)
-    granolaSamples[size_t(track)]=s;t.path=s->path;if(!t.weasel&&!t.atom&&!t.testy&&!t.circuits)t.name=s->name;t.seconds=s->seconds();t.peaks=s->peaks;   // (WEASEL, ATOMSMASH, TESTY and CIRCUITS keep their recipe's name: the sample is their TAPE)
+    granolaSamples[size_t(track)]=s;t.path=s->path;if(!t.weasel&&!t.atom&&!t.testy&&!t.circuits&&!t.garden&&!t.audrey)t.name=s->name;t.seconds=s->seconds();t.peaks=s->peaks;   // (WEASEL, ATOMSMASH, TESTY and CIRCUITS keep their recipe's name: the sample is their TAPE)
     g.heads[size_t(track)]++;
     ++g.revision;uiDirty=true;
   };
@@ -1300,7 +1303,9 @@ int main(int argc, char **argv) {
       :!editor.inAppliance()?&editor.trackerSpeakers:&none;
     // Every appliance offers the OUTBOX 8 (the bottom port turns host once no computer is attached; FX RACK and
     // LIFEBLOOD take the host role themselves).
-    outboxDevice.want(editor.inGranola()||editor.inDrumatic()||editor.inArsonist()||editor.inAttic()||editor.inParliament()||!editor.inAppliance());
+    // (USB AUDIO off: never, and the port stays a computer's.)
+    effects.allowUsb(editor.device.usbAudio);
+    outboxDevice.want(editor.device.usbAudio&&(editor.inGranola()||editor.inDrumatic()||editor.inArsonist()||editor.inAttic()||editor.inParliament()||!editor.inAppliance()));
     const uint8_t playing=bluetoothAudio().playing();
     const auto now=std::chrono::steady_clock::now();
     if(playing!=btSeen||now>=btNamesAt){   // the speakers' addresses and names (each second, and as one comes or goes)
@@ -2064,11 +2069,31 @@ int main(int argc, char **argv) {
   };
   pollBattery();
   auto batteryAt=std::chrono::steady_clock::now()+std::chrono::seconds(20);
+  // Outside power: any USB or mains supply the PMIC reports online (a charger, a computer). Without
+  // such a file, the battery charging stands in. SCREEN OFF / POWER OFF count only without it.
+  auto outsidePower=[&]{
+    bool any=false;std::error_code ec;
+    for(auto&e:std::filesystem::directory_iterator("/sys/class/power_supply",ec)){
+      char type[32]{};int online=0;
+      if(FILE*f=fopen((e.path()/"type").c_str(),"r")){if(fscanf(f,"%31s",type)!=1)type[0]=0;fclose(f);}
+      if(strcmp(type,"USB")&&strcmp(type,"Mains"))continue;
+      FILE*f=fopen((e.path()/"online").c_str(),"r");if(!f)continue;
+      any=true;if(fscanf(f,"%d",&online)!=1)online=0;fclose(f);
+      if(online)return true;
+    }
+    return !any&&editor.charging;
+  };
+  idle.plugged(millis(),outsidePower());
+  auto powerAt=std::chrono::steady_clock::now()+std::chrono::seconds(2);
 #endif
   while (running) {
     auto now = std::chrono::steady_clock::now();
 #ifdef AMALTHEA_BRICK
     if(now>=batteryAt){pollBattery();batteryAt=now+std::chrono::seconds(20);}
+    if(now>=powerAt){
+      powerAt=now+std::chrono::seconds(2);
+      if(idle.plugged(millis(),outsidePower())){brick.setDark(false,editor.device.brightness);uiDirty=true;}
+    }
 #endif
     if(editor.inFx()){
       int count=audio.stats.usbChannels.load();if(count<1||count>6)count=6;
@@ -2095,7 +2120,7 @@ int main(int argc, char **argv) {
 #endif
       uiDirty=true;
     }
-    if(idle.powerDue(millis(),editor.device)&&!editor.poweringOff){editor.poweringOff=true;editor.powerPrompt=false;shutdownAt=now;}
+    if(idle.powerDue(millis(),editor.device)&&!editor.poweringOff){editor.poweringOff=true;editor.rebooting=editor.powerPrompt=false;shutdownAt=now;}
     if(auto gesture=perfButton.tick(millis());gesture!=Action::Reserved)apply(gesture);
     if(!editor.notice.empty() && now>=noticeUntil && !savePending) {editor.notice.clear();uiDirty=true;}
     if (editor.effectBanner && now >= effectUntil) { editor.effectBanner=false;uiDirty=true; }
@@ -2130,7 +2155,7 @@ int main(int argc, char **argv) {
       }
       volumePoll=now+std::chrono::milliseconds(80);
     }
-    if(brickPro()){   // CHOWN's cursors move while their sticks are pushed (its pads play while touched), 50 times a second
+    if(brickPro()){   // CHOWN's cursor moves while SHIFT + the left stick push it (its pad plays while touched), 50 times a second
       const auto at=std::chrono::steady_clock::now();const double dt=std::chrono::duration<double>(at-sticksAt).count();
       if(dt>=.02){sticksAt=at;if(editor.granolaSticks(sticks,std::min(dt,.1)))uiDirty=true;}
     }
@@ -2138,12 +2163,13 @@ int main(int argc, char **argv) {
       // The Brick Pro's sticks: the left one turned like a knob is the DJ filter, its click locks the filter to
       // the part chosen (and unlocks it). In ATTIC the right one turns its random
       // targets (attic_editor.cpp: its click draws them, SHIFT + click lets them go); in GRANOLA the selected track's,
-      // MATRIX destinations no LFO moves (granola_editor.cpp, the same gestures); elsewhere it does nothing. On a
-      // CHOWN track page both move its pads' cursors instead (left PAD 1, right PAD 2; the loop below moves them while pushed), each click HOLDs its pad.
+      // MATRIX destinations no LFO moves (granola_editor.cpp, the same gestures, CHOWN too); elsewhere it does nothing. On a
+      // CHOWN track page with SHIFT held the left one plays CHOWN's pad instead (the loop below moves its cursor while
+      // pushed) and its click HOLDs it.
       if(brickPro()&&ev.type==EV_ABS&&(ev.code==ABS_X||ev.code==ABS_Y||ev.code==ABS_RX||ev.code==ABS_RY)){
         const float axis=std::clamp(float(ev.value)/32767.f,-1.f,1.f);
         sticks[size_t(ev.code==ABS_X?0:ev.code==ABS_Y?1:ev.code==ABS_RX?2:3)]=ev.code==ABS_Y||ev.code==ABS_RY?-axis:axis;
-        if(editor.granolaSticksHere()){granolaKnob.valid=false;if(idle.touch(millis()))wake();continue;}
+        if((ev.code==ABS_X||ev.code==ABS_Y)&&editor.granolaSticksHere()){djKnob.valid=false;if(idle.touch(millis()))wake();continue;}
         if(ev.code==ABS_X||ev.code==ABS_Y){
           if(djKnob.move(ev.code==ABS_X?axis:djKnob.x,ev.code==ABS_Y?-axis:djKnob.y)){
             djFilter().value.store(djKnob.value(),std::memory_order_relaxed);uiDirty=true;
@@ -2165,7 +2191,7 @@ int main(int argc, char **argv) {
         continue;
       }
       if(brickPro()&&ev.type==EV_KEY&&(ev.code==BTN_THUMBL||ev.code==BTN_THUMBR)){
-        if(editor.granolaSticksHere()){if(ev.value==1){editor.granolaStickClick(ev.code==BTN_THUMBR);noticeUntil=std::chrono::steady_clock::now()+std::chrono::milliseconds(editor.noticeMs);editor.noticeMs=1200;uiDirty=true;}if(idle.touch(millis()))wake();continue;}
+        if(ev.code==BTN_THUMBL&&editor.granolaSticksHere()){if(ev.value==1){editor.granolaStickClick(0);noticeUntil=std::chrono::steady_clock::now()+std::chrono::milliseconds(editor.noticeMs);editor.noticeMs=1200;uiDirty=true;}if(idle.touch(millis()))wake();continue;}
         if(ev.code==BTN_THUMBL&&ev.value==1){
           auto &dj=djFilter();
           if(dj.locked())dj.unlock();
@@ -2392,7 +2418,7 @@ int main(int argc, char **argv) {
         }
         if(st.state!=S::Checking)std::fprintf(stderr,"Update: state %d build %d %s\n",int(st.state),st.info.build,st.failure.c_str());
       }
-      if(u.state==Editor::UpdateOffer::Downloading&&(editor.page==Page::Appliances||editor.page==Page::Device))uiDirty=true;
+      if(u.state==Editor::UpdateOffer::Downloading&&(editor.page==Page::Appliances||editor.page==Page::Device||editor.page==Page::Wifi))uiDirty=true;
       // The new binary is in place: the supervisor starts it, blank and stopped (never --load).
       if(u.state==Editor::UpdateOffer::Restarting&&now>=updateRestartAt)running=0;
     }
@@ -2408,7 +2434,10 @@ int main(int argc, char **argv) {
         bluetoothDone=editor.bluetoothCommand.serial;const auto &c=editor.bluetoothCommand;
         if(c.connect)bluetooth.connect(c.address,c.type);else bluetooth.disconnect(c.address);
       }
-      bluetooth.scan(b.enabled&&editor.page==Page::Bluetooth);
+      // SEARCH pressed: look for a while, on this page only (nothing is scanned for otherwise)
+      if(editor.bluetoothSearch!=bluetoothSearched){bluetoothSearched=editor.bluetoothSearch;searchUntil=now+std::chrono::seconds(BluetoothSearchSeconds);}
+      if(editor.page!=Page::Bluetooth)searchUntil=now;
+      {const bool looking=b.enabled&&now<searchUntil;bluetooth.scan(looking);if(editor.bluetoothView.searching!=looking){editor.bluetoothView.searching=looking;uiDirty=true;}}
       if(now>=bluetoothAt){
         bluetoothAt=now+std::chrono::milliseconds(100);
         auto st=bluetooth.status();
@@ -2417,6 +2446,7 @@ int main(int argc, char **argv) {
           v.power=BluetoothView::Power(int(st.power));v.failure=st.failure;v.audioFailure=st.audioFailure;v.devices.clear();
           for(auto &d:st.found)v.devices.push_back({d.name,d.address,d.addressType,d.connected,d.connecting,false,d.audio,d.streaming,d.known});
           for(auto &l:st.links)if(!l.central)v.devices.push_back({l.name,l.address,1,true,false,true});
+          numberTwins(v.devices);
           if(editor.page==Page::Bluetooth||editor.page==Page::Device)uiDirty=true;
         }
       }
@@ -2445,10 +2475,10 @@ int main(int argc, char **argv) {
     const bool parliamentNet=editor.inParliament()&&editor.parliament&&editor.parliament->lifeblood;
     const bool networkShown=editor.inLifeblood()||trackerNet||parliamentNet||(editor.inGranola()&&editor.granola&&editor.granola->lifeblood)||(editor.inDrumatic()&&editor.drumatic&&editor.drumatic->lifeblood);
     if(networkShown){
-      // FM1 inputs: a stereo firmware is one IN; separate tracks (6, or 3) are track inputs.
+      // USB inputs: a stereo firmware is one IN; separate tracks (3, 6, or the SMC MIXER's 8) are track inputs.
       // In GRANOLA the inputs are its six tracks, in the TRACKER its twelve (at the tracker's tempo).
       int usb=audio.stats.usbState.load(),channels=audio.stats.usbChannels.load();
-      editor.lbInputs=trackerNet?Tracks:editor.inParliament()?ParliamentSeats:editor.inGranola()?GranolaTracks:editor.inDrumatic()?DrumaticRows:usb==4||(usb==1&&channels==1)?0:usb==1?std::min(channels,LifebloodFm1Tracks):-1;
+      editor.lbInputs=trackerNet?Tracks:editor.inParliament()?ParliamentSeats:editor.inGranola()?GranolaTracks:editor.inDrumatic()?DrumaticRows:usb==4||(usb==1&&channels==1)?0:usb==1?std::min(channels,LifebloodUsbTracks):-1;
       editor.lbHeard=audio.stats.lifebloodHeard.load();
       editor.lbClockBpm=trackerNet?(editor.externalBpm>0?editor.externalBpm:int(editor.project.bpm)):editor.inParliament()&&editor.parliament?editor.parliament->tempo:editor.inGranola()||editor.inDrumatic()?0:audio.stats.usbClock.load()?int(audio.stats.usbBpm.load()+.5f):0;
       // Animation and angiogenesis run on the UI thread; the audio only sees networks.
@@ -2546,11 +2576,11 @@ int main(int argc, char **argv) {
       shutdownLaunched=true;
 #ifdef AMALTHEA_BRICK
       sync();
-      char command[]="/sbin/poweroff";char *args[]={command,nullptr};
+      char off[]="/sbin/poweroff",again[]="/sbin/reboot";char *command=editor.rebooting?again:off;char *args[]={command,nullptr};
       int result=posix_spawn(&shutdownChild,command,nullptr,nullptr,args,environ);
       if(result) {
-        editor.poweringOff=editor.powerPrompt=false;
-        editor.say("POWER OFF FAILED");noticeUntil=now+std::chrono::seconds(3);uiDirty=true;
+        editor.say(editor.rebooting?"REBOOT FAILED":"POWER OFF FAILED");editor.poweringOff=editor.powerPrompt=editor.rebooting=false;
+        noticeUntil=now+std::chrono::seconds(3);uiDirty=true;
         shutdownLaunched=false;shutdownChild=-1;
       }
 #else
@@ -2563,8 +2593,8 @@ int main(int argc, char **argv) {
       if(waitpid(shutdownChild,&status,WNOHANG)==shutdownChild) {
         shutdownChild=-1;
         if(!WIFEXITED(status) || WEXITSTATUS(status)!=0) {
-          editor.poweringOff=editor.powerPrompt=false;shutdownLaunched=false;
-          editor.say("POWER OFF FAILED");noticeUntil=now+std::chrono::seconds(3);uiDirty=true;
+          editor.say(editor.rebooting?"REBOOT FAILED":"POWER OFF FAILED");
+          editor.poweringOff=editor.powerPrompt=editor.rebooting=false;shutdownLaunched=false;noticeUntil=now+std::chrono::seconds(3);uiDirty=true;
         }
       }
     }

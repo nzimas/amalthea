@@ -1,4 +1,5 @@
 #pragma once
+#include <vector>
 #include "core.hpp"
 #include "snapshot_bank.hpp"
 #include "walk.h"
@@ -58,7 +59,7 @@ struct MidiClock {
 // the FM1's pan, so LIFEBLOOD places each one where the FM1 does. -1: not heard yet.
 struct MidiTrackPan {
  uint8_t status=0,data=0;bool second=false,sysex=false;
- std::array<int8_t,6> pan{{-1,-1,-1,-1,-1,-1}};
+ std::array<int8_t,8> pan{{-1,-1,-1,-1,-1,-1,-1,-1}};   // CC 10 on channels 1 .. 8 (the FM1 sends six)
  bool byte(uint8_t);   // true when a pan changed
 };
 // A received CC 10 value as a stereo position 0 (left) .. 1 (right); 64 is the centre.
@@ -81,7 +82,16 @@ struct MidiFxMirror {
  bool byte(uint8_t);   // true when msg holds a complete message
 };
 struct UsbMapping {int count=0,offset=0;bool stereo=false;};
+// The USB sources LIFEBLOOD knows by name (fm1Name): the FM1 firmwares 1..4, then the M-Vave pads
+// and mixer: 5 12-STEP (12-step program, "Pocket Drums" on USB, six tracks), 6 SMC MIXER (eight
+// strips; a provisional name, its USB names in fm1Firmware). 0: another class-compliant source.
+constexpr int UsbTwelveStep=5,UsbSmcMixer=6,UsbSources=7;
+// What a device's capture channels carry: 2 is always one stereo mix; the firmware's own track
+// count is that many mono tracks; two more than it is the mix pair, then the tracks.
 UsbMapping fm1Mapping(int firmware,int channels);
+// The rates to ask a capture device for, in order: 44.1 kHz (the Brick's own), 48 kHz, then the
+// device's own (the BR25 firmwares run at 24 kHz). min / max: what the device advertises.
+std::vector<int> usbCaptureRates(unsigned min,unsigned max);
 const char* fm1Name(int firmware);
 int fm1Firmware(const std::string&);
 // bank: the session's snapshots (null: none written, none read).

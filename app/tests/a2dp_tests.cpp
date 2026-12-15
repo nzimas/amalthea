@@ -85,8 +85,14 @@ int main() {
     const std::vector<uint8_t> set{0x30, SetConfiguration, uint8_t(Source::LocalSeid << 2), uint8_t(5 << 2), 0x01, 0x00, 0x07, 0x06, 0x00, 0x00, 0x21, 0x15, 2, 51};
     s.receive(set.data(), set.size());
     check((seen.back()[0] & 3) == Accept && s.state == Source::State::Configured && s.remoteSeid == 5 && s.sbc.maxBitpool == 51, "SET CONFIGURATION from the speaker: accepted");
+    const std::vector<uint8_t> start0{0x90, Start, uint8_t(Source::LocalSeid << 2)};
     const std::vector<uint8_t> open{0x40, Open, uint8_t(Source::LocalSeid << 2)};s.receive(open.data(), open.size());
     check(s.state == Source::State::Open && !s.wantsTransport(), "OPEN: the speaker opens the media channel itself");
+    {Source q=s;std::vector<std::vector<uint8_t>> qs;q.send=[&](const std::vector<uint8_t> &p){qs.push_back(p);};q.transportReady();
+     check(q.state == Source::State::Starting && !qs.empty() && qs.back()[1] == Start, "the media channel open and no START from the speaker: the Brick starts it");
+     const std::vector<uint8_t> acc{uint8_t((qs.back()[0] & 0xf0) | Accept), Start};q.receive(acc.data(), acc.size());check(q.streaming(), "and streams once the speaker accepts");
+     Source r=s;r.send=[](const std::vector<uint8_t>&){};r.transportReady();r.receive(start0.data(), start0.size());
+     check(r.streaming(), "both start it at once: it streams");}
     const std::vector<uint8_t> start{0x50, Start, uint8_t(Source::LocalSeid << 2)};s.receive(start.data(), start.size());
     check(!s.streaming(), "START before the media channel: waits");
     s.transportReady();check(s.streaming(), "and streams once it is open");

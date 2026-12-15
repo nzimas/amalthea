@@ -3,12 +3,12 @@
 
 Two kinds, in our own families with our own names:
 - recipes begun from one of Stria's factory presets (src/chown_presets.inc), regrouped by how they sound
-  (measured: brightness, low end, motion, effects), renamed; a preset with no second pad gets a CH2 made in
-  the character of its CH1;
+  (measured: brightness, low end, motion, effects), renamed;
 - recipes made here, value by value, from what the engine does.
-Every recipe holds both channels (HOLD on each), the X-FADE centred, and no AUTO (CHOWN has none). CH1's Y sits where
-Y MOVES' value is, so the first move of the cursor does not jump. The channels' VOLUMEs and each recipe's level are
-measured afterwards by `chown_render --balance` (src/chown_levels.inc).
+CHOWN plays one channel, Stria's PAD 1: every recipe holds it (HOLD on), PAD 2 off (its HOLD off, the X-FADE all PAD 1,
+no LFO on its values), no AUTO (CHOWN has none). Its Y sits where Y MOVES' value is, so the first move of the cursor
+does not jump; a Y MOVES on the X-FADE becomes LENGTH. Each recipe's level is measured afterwards by
+`chown_render --balance` (src/chown_levels.inc).
 
 Usage: tools/chown_recipes.py > src/chown_recipes.inc
        tools/chown_recipes.py --placeholder-levels > src/chown_levels.inc
@@ -37,7 +37,7 @@ INIT = dict(Pad1X=0, Pad1Y=.5, Volume1=.5, Rate1=4, Length1=1, Spread1=10, Index
 assert set(INIT) == set(VALUES)
 # Y MOVES' values and their ranges (chown.cpp's YTargets and Ranges)
 YTARGET = {1: ("Length1", .1, 4), 2: ("Rate1", .25, 10), 3: ("Spread1", .001, 100), 4: ("Index1", 0, 4), 5: ("Morph1", 1, 8),
-           6: ("Voices", 1, 8.99), 7: ("Step", 1, 9.99), 8: ("XFade", 0, 1)}
+           6: ("Voices", 1, 8.99), 7: ("Step", 1, 9.99), 8: ("Release1", .05, .5)}
 GRIDS = dict(GEO=0, HARM=1, FIB=2, SCAL=3, TEMP=4)
 SHAPES = dict(FLAT=0, FALLING=1, RISING=2, LOGFALL=3, LOGRISE=4, EXPFALL=5, EXPRISE=6, VALLEY=7, PEAK=8)
 LFO_SHAPES = dict(sine=0, square=1, tri=2, up=3, down=4, random=5, smooth=6)
@@ -321,27 +321,31 @@ def presets():
     return out
 
 
-def companion(v):
-    """A CH2 for a preset with no second pad: its CH1's motion and colour, one FM pair a note, in a register by its own."""
-    lo = v["Grid"] == 4 and v["TempBase"] < 40 or v["Grid"] == 1 and v["HarmFund"] < 70
-    v.update(Rate2=min(10, max(.25, v["Rate1"] * .6)), Length2=min(4, max(.1, v["Length1"] * 1.3)),
-             Index2=max(.2, v["Index1"]), Morph2=v["Morph1"], Spread2=v["Spread1"], Attack2=v["Attack1"],
-             Release2=v["Release1"], Jitter2=v["Jitter1"], JitterDelta2=v["JitterDelta1"], JitterHz2=v["JitterHz1"],
-             Octaves=2, Base=36 if lo else 55, Pad2X=.45, Pad2Y=.55)
+def from_pad2(v, lfos):
+    """A preset that plays PAD 2 alone: its PAD 2 moved onto PAD 1 (one partial a note on a tempered grid from its BASE,
+    X over the same octaves), its LFOs with it."""
+    import math
+    for k in ("Rate", "Length", "Spread", "Index", "Morph", "Attack", "Release", "Jitter", "JitterDelta", "JitterHz"):
+        v[k + "1"] = v[k + "2"]
+    top = int(12 * math.log2(22050 / (440 * 2 ** ((v["Base"] - 69) / 12)))) + 1
+    v.update(Grid=4, TempBase=v["Base"], Voices=1, Step=1, Shape=0, FmWs=0,
+             Pad1X=min(.95, v["Pad2X"] * 12 * v["Octaves"] / top), Pad1Y=v["Pad2Y"])
+    move = {INDEX[k + "2"]: INDEX[k + "1"] for k in ("Rate", "Length", "Spread", "Index", "Morph", "Attack", "Release")}
+    move[INDEX["Pad2X"]] = INDEX["Pad1X"]
+    return [(move.get(int(l[0]), l[0]),) + tuple(l[1:]) for l in lfos]
+
+
+SECOND = set(VALUES[VALUES.index("Pad2X"):VALUES.index("AutoY") + 1]) | {"XFade", "Hold2"}
 
 
 def finish(v, lfos):
-    v.update(Hold1=1, Hold2=1, AutoGen=0, XFade=.5)
+    v.update(Hold1=1, Hold2=0, AutoGen=0, XFade=0)
+    if int(round(v["YTarget"])) == 8: v["YTarget"] = 1   # (no X-FADE to move: LENGTH)
     t = int(round(v["YTarget"]))
     if t in YTARGET:   # CH1's Y where Y MOVES' value is
         k, lo, hi = YTARGET[t]
         v["Pad1Y"] = min(1, max(0, (v[k] - lo) / (hi - lo)))
-    out = []
-    for l in lfos:   # an LFO on the X-FADE never takes a channel all the way out
-        l = list(l)
-        if int(l[0]) == INDEX["XFade"]:
-            l[3], l[4] = max(.2, min(.8, l[3])), max(.2, min(.8, l[4]))
-        out.append(l)
+    out = [list(l) for l in lfos if VALUES[int(l[0])] not in SECOND]   # (PAD 2 plays nothing: no LFO on it)
     return v, out
 
 
@@ -390,8 +394,7 @@ def recipes():
         for raw, f, name, over in DERIVED:
             if f != fam: continue
             v, lfos = dict(pre[raw][0]), pre[raw][1]
-            if v["Rate2"] == 4 and v["Length2"] == 1 and v["XFade"] == 0 and v["Hold2"] == 0:
-                companion(v)
+            if v["Hold1"] < .5: lfos = from_pad2(v, lfos)
             v.update(over)
             out.append((fam, name) + finish(v, lfos))
     names = [f"{f} / {n}" for f, n, _, _ in out]
@@ -405,7 +408,7 @@ def main():
     if "--placeholder-levels" in sys.argv:
         print("// Placeholder (tools/chown_recipes.py --placeholder-levels): replace with `chown_render --balance`.")
         print("static const float ChownRecipeLevels[][4] = {")
-        for _, _, v, _ in rs: print("  {%s, %s, -20.0f, -14.0f}," % (lit(v["Volume1"]), lit(v["Volume2"])))
+        for _, _, v, _ in rs: print("  {%s, 0.0f, -20.0f, -14.0f}," % lit(v["Volume1"]))
         print("};")
         return
     out = ["// Generated by tools/chown_recipes.py: CHOWN's recipes, ours (some begun from Stria's factory presets). Do not",

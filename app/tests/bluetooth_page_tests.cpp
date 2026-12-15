@@ -22,14 +22,17 @@ int main(){
   e.action(Action::Left);check(e.device.powerMinutes==60,"POWER OFF cannot go below SCREEN OFF");
   e.action(Action::Up);for(int i=0;i<9;i++)e.action(Action::Left);check(e.device.screenMinutes==15&&e.device.powerMinutes==60,"lowering SCREEN OFF leaves POWER OFF");
   e.action(Action::Down);for(int i=0;i<9;i++)e.action(Action::Left);check(e.device.powerMinutes==30,"30 minutes is the shortest POWER OFF");
+  e.action(Action::Down);check(e.deviceItem==0,"the SCREEN tab wraps: three rows");
   {IdleWatch w;DeviceSettings d;d.screenMinutes=5;d.powerMinutes=30;w.touch(1000);
    check(!w.screenDue(1000+5*60000-1,d)&&w.screenDue(1000+5*60000,d),"the screen goes dark 5 minutes after the last button");
    w.dark=true;check(!w.screenDue(1000+6*60000,d)&&!w.powerDue(1000+29*60000,d)&&w.powerDue(1000+30*60000,d),"and the Brick powers off at 30");
    check(w.touch(2000)&&!w.dark,"a button wakes the dark screen (and only wakes it)");check(!w.touch(2100),"the next one acts");
-   check(!w.powerDue(2000+29*60000,d),"every button starts the count again");}
-  e.action(Action::Down);check(e.deviceItem==3,"down reaches BLUETOOTH");
-  e.action(Action::Left);check(e.device.brightness==95,"and leaves the brightness alone");
-  e.action(Action::Enter);check(e.page==Page::Bluetooth&&e.bluetoothItem==0,"enter opens the BLUETOOTH page");
+   check(!w.powerDue(2000+29*60000,d),"every button starts the count again");
+   check(!w.plugged(3000,false),"staying on the battery changes nothing");
+   w.dark=true;check(w.plugged(4000,true)&&!w.dark,"plugging in lights a dark screen");
+   check(!w.screenDue(4000+90*60000,d)&&!w.powerDue(4000+90*60000,d),"on outside power neither count comes");
+   check(!w.plugged(5000,false)&&!w.screenDue(5000+5*60000-1,d)&&w.screenDue(5000+5*60000,d),"unplugged, the count starts again from then");}
+  e.action(Action::NextTrack);check(e.page==Page::Bluetooth&&e.deviceTab==SettingsBluetooth&&e.bluetoothItem==0,"F2: the BLUETOOTH tab");
   check(!e.bluetooth.enabled,"Bluetooth starts off");
   e.action(Action::Enter);check(e.bluetooth.enabled,"enter switches it on");
   e.action(Action::Down);e.action(Action::Down);e.action(Action::Down);e.action(Action::Left);
@@ -37,7 +40,11 @@ int main(){
   e.action(Action::Right);check(e.bluetooth.followClock,"right switches it on");
   e.bluetoothView.power=BluetoothView::On;
   e.bluetoothView.devices={{"MICROKEY AIR","C0:11:22:33:44:55",2,false,false,false},{"","4A:00:00:00:00:01",1,true,false,true}};
-  e.action(Action::Down);check(e.bluetoothItem==4,"the devices follow the switches");
+  {std::vector<BluetoothView::Device> t{{"SOUNDMATE","41:42:DA:4C:90:EA"},{"EDIFIER","00:11:00:00:00:01"},{"SOUNDMATE","41:42:80:20:B1:F2"}};numberTwins(t);
+   check(t[2].name=="SOUNDMATE 1"&&t[0].name=="SOUNDMATE 2"&&t[1].name=="EDIFIER","two pairs of one name: numbered by their addresses, the others as they are");}
+  e.action(Action::Down);check(e.bluetoothItem==BluetoothSearchItem,"SEARCH follows the switches");
+  e.action(Action::Enter);check(e.bluetoothSearch==1&&e.bluetoothCommand.serial==0,"enter on SEARCH looks (and connects nothing)");
+  e.action(Action::Down);check(e.bluetoothItem==BluetoothRows,"the devices follow SEARCH");
   e.action(Action::Enter);
   check(e.bluetoothCommand.serial==1&&e.bluetoothCommand.connect&&e.bluetoothCommand.address=="C0:11:22:33:44:55"&&e.bluetoothCommand.type==2,"enter connects to a controller");
   check(e.bluetooth.remembered=="C0:11:22:33:44:55"&&e.bluetooth.rememberedType==2,"and remembers it");
@@ -54,15 +61,25 @@ int main(){
   e.bluetoothView.devices.push_back({"PILL","00:1A:7D:DA:71:15",0,false,false,false,true,false});
   e.action(Action::Down);e.action(Action::Enter);
   check(e.bluetoothCommand.serial==5&&e.bluetoothCommand.connect&&e.bluetooth.speakers.size()==2&&e.bluetooth.speakers[1]=="00:1A:7D:DA:71:14","enter on a second speaker: both play");
+  e.bluetoothView.devices[2].connected=e.bluetoothView.devices[2].streaming=true;e.bluetoothView.devices[3].connecting=true;
   e.action(Action::Down);e.action(Action::Enter);
   check(e.bluetoothCommand.serial==5&&e.bluetooth.speakers.size()==2&&e.notice=="TWO SPEAKERS PLAY ALREADY","a third speaker waits: two at most");
+  {Editor f=e;f.bluetoothView.devices[3].connecting=false;f.notice.clear();f.action(Action::Enter);   // the second one off, out of reach
+   check(f.bluetoothCommand.serial==6&&f.bluetoothCommand.connect&&f.bluetooth.speakers==std::vector<std::string>{"00:1A:7D:DA:71:13","00:1A:7D:DA:71:15"}&&f.notice.empty(),
+         "a chosen speaker that is not there gives its place to the new one");}
   e.action(Action::Up);e.action(Action::Up);
-  e.bluetoothView.devices[2].connected=e.bluetoothView.devices[2].streaming=true;e.action(Action::Enter);
+  e.action(Action::Enter);
   check(e.bluetoothCommand.serial==6&&!e.bluetoothCommand.connect&&e.bluetoothCommand.type==0&&e.bluetooth.speakers==std::vector<std::string>{"00:1A:7D:DA:71:14"},"enter on a playing speaker lets it go; the other plays on");
   e.bluetoothView.devices.resize(3);
   e.action(Action::Down);check(e.bluetoothItem==0,"the list wraps");
   e.bluetooth.enabled=false;e.action(Action::Up);check(e.bluetoothItem==BluetoothToggles-1,"switched off, only the switches are listed");
-  e.action(Action::Cancel);check(e.page==Page::Device&&e.deviceItem==3,"back returns to DEVICE SETTINGS");
+  e.action(Action::NextTrack);check(e.page==Page::Device&&e.deviceTab==SettingsUsb,"F2: the USB tab");
+  check(!e.device.usbAudio,"USB AUDIO starts off");e.action(Action::Enter);check(e.device.usbAudio,"ENTER switches it on");
+  e.action(Action::Left);check(!e.device.usbAudio,"LEFT off");e.action(Action::Up);check(!e.device.usbAudio&&e.deviceTab==SettingsUsb,"UP leaves it");
+  e.action(Action::NextTrack);check(e.page==Page::Wifi&&e.deviceTab==SettingsWifi,"F2: the WI-FI tab");
+  e.action(Action::NextTrack);check(e.page==Page::Device&&e.deviceTab==SettingsScreen,"F2 wraps to SCREEN");
+  e.action(Action::PrevTrack);check(e.page==Page::Wifi,"F1 goes back round");
+  e.action(Action::Cancel);check(e.page==Page::Dashboard,"CANCEL leaves the settings (from the tracker: its dashboard)");
   // Leaving an appliance keeps the radio's settings and the commands already counted.
   e.bluetooth.enabled=true;e.externalBpm=128;auto kept=e.bluetooth;e.leaveAppliance();
   check(e.bluetooth==kept&&e.bluetoothCommand.serial==6&&e.externalBpm==128,"settings survive leaving an appliance");
@@ -103,7 +120,7 @@ int main(){
     Editor v;v.bluetooth.enabled=view!=0;v.bluetoothView.power=view==1?BluetoothView::Starting:view==4?BluetoothView::Failed:BluetoothView::On;
     v.bluetoothView.failure="BLUETOOTH DID NOT START";
     if(view>=2)v.bluetoothView.devices={{"BLE KEYS","C0:11:22:33:44:55",2,true,false,false},{"BOOMBOX","00:1A:7D:DA:71:13",0,true,false,false,true,true},{"BLE PADS","D1:22:33:44:55:66",2,false,true,false},{"STUDIO MAC","4A:00:00:00:00:01",1,true,false,true},{"HEADPHONES","00:1B:66:00:00:01",0,false,false,false,true,false}};
-    v.page=view==3?Page::Device:Page::Bluetooth;v.deviceItem=3;v.bluetoothItem=view==2?6:0;v.externalBpm=view==2?124:0;
+    v.page=view==3?Page::Device:Page::Bluetooth;v.deviceTab=view==3?SettingsUsb:SettingsBluetooth;v.device.usbAudio=true;v.bluetoothItem=view==2?6:0;v.externalBpm=view==2?124:0;
     Canvas c(width,width*3/4);drawUI(c,v,stats);
     for(auto pixel:c.pixels)check((pixel>>24)==255,"the BLUETOOTH screens render opaque");
     if(shots&&width==1024)writePPM(c,std::string(shots)+"/bluetooth-"+std::to_string(view)+".ppm");
@@ -113,9 +130,11 @@ int main(){
     Editor h;h.page=Page::Appliances;h.splash=false;
     h.action(Action::Patterns);check(h.page==Page::Device&&h.homeSettings&&h.deviceItem==0,"Bank on the home screen opens the settings");
     h.action(Action::Back);check(h.page==Page::Appliances&&!h.homeSettings,"Back returns home");
-    h.action(Action::Patterns);for(int i=0;i<3;i++)h.action(Action::Down);h.action(Action::Enter);check(h.page==Page::Bluetooth,"BLUETOOTH from there");
-    h.action(Action::Back);check(h.page==Page::Device,"Back steps to DEVICE SETTINGS");
-    h.action(Action::Back);check(h.page==Page::Appliances,"and then home");
+    h.action(Action::Patterns);h.action(Action::Patterns);check(h.page==Page::Appliances&&!h.homeSettings,"Bank again returns home (not to the PATTERNS page)");
+    h.action(Action::Patterns);h.action(Action::NextTrack);check(h.page==Page::Bluetooth,"BLUETOOTH from there");
+    h.action(Action::NextTrack);h.action(Action::NextTrack);check(h.page==Page::Wifi,"on to WI-FI");
+    h.action(Action::Back);check(h.page==Page::Appliances&&!h.homeSettings,"Back from any tab: home");
+    h.action(Action::Patterns);h.action(Action::NextTrack);h.action(Action::Patterns);check(h.page==Page::Appliances,"Bank from any tab: home");
     h.action(Action::Patterns);h.action(Action::Home);check(h.page==Page::Appliances&&!h.homeSettings,"Home returns home");
     h.action(Action::Patterns);h.action(Action::Cancel);check(h.page==Page::Appliances,"Cancel returns home");
     h.action(Action::Enter);check(h.page==Page::Pattern&&!h.homeSettings,"the tracker still opens with Enter");
@@ -123,20 +142,20 @@ int main(){
     Editor v;v.page=Page::Appliances;v.splash=false;v.action(Action::Patterns);Canvas c(1024,768);drawUI(c,v,stats);
     if(shots)writePPM(c,std::string(shots)+"/home-settings.ppm");
   }
-  // FIND UPDATE: the fourth row; ENTER asks for a check (once at a time), a found build opens the dialog here.
+  // FIND UPDATE: the WI-FI tab's second row; ENTER asks for a check (once at a time), a found build opens the dialog here.
   {
     Editor f;f.page=Page::Appliances;f.splash=false;f.action(Action::Patterns);
-    for(int i=0;i<5;i++)f.action(Action::Down);
-    check(f.deviceItem==5,"down five times reaches FIND UPDATE");
+    f.action(Action::PrevTrack);check(f.page==Page::Wifi,"F1 from SCREEN: WI-FI");f.action(Action::Down);
+    check(f.wifiItem==WifiFindItem,"down reaches FIND UPDATE");
     f.action(Action::Enter);check(f.update.find==Editor::UpdateOffer::Looking&&f.update.finds==1,"ENTER looks for an update");
     f.action(Action::Enter);check(f.update.finds==1,"not twice at once");
-    f.action(Action::Down);check(f.deviceItem==0,"and down wraps to BRIGHTNESS");
-    f.update.find=Editor::UpdateOffer::UpToDate;f.deviceItem=5;Canvas c(1024,768);drawUI(c,f,stats);
+    f.action(Action::Down);check(f.wifiItem==0,"and down wraps to WI-FI (off: no networks)");
+    f.update.find=Editor::UpdateOffer::UpToDate;f.wifiItem=WifiFindItem;Canvas c(1024,768);drawUI(c,f,stats);
     if(shots)writePPM(c,std::string(shots)+"/find-update.ppm");
     f.update.state=Editor::UpdateOffer::Offered;f.update.available=AMALTHEA_BUILD+1;f.update.yes=true;
-    check(f.updateDialog(),"a found build is offered on DEVICE SETTINGS");
+    check(f.updateDialog(),"a found build is offered on the WI-FI tab");
     f.action(Action::Right);check(!f.update.yes,"the dialog takes the cursor");
-    f.action(Action::Enter);check(f.update.state==Editor::UpdateOffer::None&&f.page==Page::Device,"NO closes it, back on the settings");
+    f.action(Action::Enter);check(f.update.state==Editor::UpdateOffer::None&&f.page==Page::Wifi,"NO closes it, back on the settings");
   }
   puts("bluetooth page ok");
 }

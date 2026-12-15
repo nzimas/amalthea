@@ -29,7 +29,6 @@ void granolaHolDraw(GranolaTrackState &t, uint32_t seed, int recipe) {
   t.holSeed = seed ? seed : 1;
   ++t.holTrim; ++t.holBuild;
   t.name = holosRecipeName(t.hol.recipe);
-  t.reverb = std::clamp(t.hol.space / 1000.f, 0.f, 1.f);   // the recipe's space: GRANOLA's REVERB
 }
 void granolaHolDrawValues(GranolaTrackState &t, int unit, uint32_t seed) {
   const HolosPatch was = t.hol;

@@ -44,6 +44,7 @@ uint8_t sbcCrc(const uint8_t *bits, int count) {
 }
 
 SbcEncoder::SbcEncoder(const SbcSettings &settings) : s(settings) { s.bitpool = std::clamp(s.bitpool, 2, 250); }
+void SbcEncoder::setBitpool(int bitpool) { s.bitpool = std::clamp(bitpool, 2, 250); }
 void SbcEncoder::reset() { for (auto &c : x) c.fill(0); }
 int SbcEncoder::frameBytes() const { return 4 + (4 * M * 2) / 8 + (((s.joint ? M : 0) + B * s.bitpool) + 7) / 8; }
 
