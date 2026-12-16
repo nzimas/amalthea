@@ -1082,6 +1082,187 @@ void drawAudrey(Canvas &c, const Editor &e, const GranolaState &g, int sel, int 
   // what goes in
   if (t.audIn != TinOff) text(float(wx) + 22, float(wy) + 8, 300, "IN  " + granolaTestyInputName(e, t.audIn, false), 22, bright);
 }
+// LYRA's colours: the hands' (the first warm, the second cold, the stick's white, as GARDEN's), the panels'.
+uint32_t lyraHandColour(int hand) { return hand == 0 ? 0xff8f5a : hand == 1 ? 0x5fc8e8 : 0xf6f1e7; }
+uint32_t lyraPanelColour(int panel) {
+  static const uint32_t c[LyraPanels] = {0xff8f5a, 0x5fc8e8, 0xd8b878, 0xc89a5a, 0x9fd06c, 0x6fb08c, 0x7fd8a0, 0xd8a6e0, 0x8fb0ff};
+  return c[std::clamp(panel, 0, LyraPanels - 1)];
+}
+// LYRA's top: the LYRA-8's face as SOMA draws it, in its black finish, on its 32 mm grid (the columns kept, the rows pressed together:
+// the screen is wider than the instrument is tall). Along the top the HYPER LFO, MOD DELAY and DISTORTION boxes with
+// their black tabs and big black knobs; below them the two HOLDs, TOTAL FB and VIBRATO, the logo with the recipe's name
+// beneath; the FM source switches with their lines down to the MODs they feed, the PITCHes, the 34>56 78>12 switch; the
+// four pair boxes with MOD and SHARP on their starbursts, the silver TUNE dials and FAST; along the bottom the eight
+// sensors, each a black tab with two discs. A finger lies across a sensor's discs as wide as the skin on it, in its
+// hand's colour (the stick's white); a sensor glows as its voice's envelope opens. The panel shown has its controls
+// haloed in its colour, the cell chosen ringed.
+void drawLyra(Canvas &c, const Editor &e, const GranolaState &g, int sel, int wx, int wy, int ww, int wh) {
+  const float S = c.w / 1024.f;
+  auto X = [&](float n) { return int(n * S); };
+  auto box = [&](float x, float y, float w, float h, uint32_t col) { c.rect(X(x), X(y), std::max(1, X(w)), std::max(1, X(h)), col); };
+  auto text = [&](float x, float y, float w, const std::string &t, int size, uint32_t col) { c.textFit(X(x), X(y), X(w), t, X(float(size)), col); };
+  auto label = [&](float cx, float y, const std::string &t, int size, uint32_t col) {   // centred on cx (the font: about .73 of its size a letter)
+    const float w = float(t.size()) * .73f * float(size) + 4;text(cx - w / 2, y, w, t, size, col);
+  };
+  auto stroke = [&](float x0, float y0, float x1, float y1, float t, uint32_t col) { thick(c, x0 * S, y0 * S, x1 * S, y1 * S, std::max(1.f, t * S), col); };
+  auto dot = [&](float x, float y, float r, uint32_t col) { disc(c, X(x), X(y), std::max(1, X(r)), col); };
+  auto at = [&](float cx, float cy, float r, float a, float &x, float &y) { x = cx + r * std::sin(a);y = cy - r * std::cos(a); };   // (0 up, clockwise)
+  constexpr uint32_t face = 0x121212, ink = 0xe8e6e0, pad = 0x262626, bright = 0xf6f1e7, dim = 0x8c8577, accent = GranolaAccent;
+  const auto &t = g.track[size_t(sel)];
+  const auto &v = g.lyrView[size_t(sel)];
+  const bool live = v.serial != 0;
+  const auto &p = t.lyr;
+  // the face: the grid's 254 mm across the width the corners leave (PLAY at the left, LB at the right)
+  const float pl = float(wx) + 66, s = (float(ww) - 202) / 254;
+  auto mx = [&](float mm) { return pl + mm * s; };
+  auto my = [&](float y) { return float(wy) + y; };
+  box(pl - 4, float(wy) + 2, 254 * s + 8, float(wh) - 4, 0x4a4a48);   // (the case's edge)
+  box(pl, float(wy) + 4, 254 * s, float(wh) - 8, face);
+  const int pn = std::clamp(int(g.lyrPanel[size_t(sel)]), 0, LyraPanels - 1);
+  int list[LyraMaxCells];const int count = lyraPanelCells(pn, list);
+  const int chosen = list[std::clamp(int(g.lyrCell[size_t(sel)][size_t(pn)]), 0, count - 1)];
+  auto value = [&](int k) { return live ? v.knob[size_t(k)] : p.v[size_t(k)]; };
+  auto mark = [&](int k, float cx, float cy, float r) {   // the panel shown: a halo; the cell chosen: a ring
+    if (lyraPanelOf(k) == pn) dot(cx, cy, r + 8, mix(face, lyraPanelColour(pn), .7f));
+    if (k == chosen) ring(c, X(cx), X(cy), X(r + 11), X(r + 7), accent);
+  };
+  // the knobs: the boxes' big glossy black ones; the starburst ones (a black skirt, a grey cap); the TUNE dials
+  auto bigKnob = [&](int k, float cx, float cy, float r) {
+    mark(k, cx, cy, r);
+    dot(cx, cy, r + 1.5f, 0x6a6a66);dot(cx, cy, r, 0x0a0a0a);dot(cx - r * .3f, cy - r * .35f, r * .32f, 0x3a3a3a);
+    const float a = -2.618f + 5.236f * value(k);float x0, y0, x1, y1;at(cx, cy, r * .3f, a, x0, y0);at(cx, cy, r * .95f, a, x1, y1);
+    stroke(x0, y0, x1, y1, 3, 0xf4f4f4);
+  };
+  auto starKnob = [&](int k, float cx, float cy, float r) {
+    mark(k, cx, cy, r);
+    for (int i = 0; i < 7; ++i) { float x0, y0, x1, y1;const float a = -2.618f + 5.236f * float(i) / 6;at(cx, cy, r + 1, a, x0, y0);at(cx, cy, r + 6, a, x1, y1);stroke(x0, y0, x1, y1, 1.5f, ink);dot(x1, y1, 1.8f, ink); }
+    dot(cx, cy, r + 1, 0x5a5a56);dot(cx, cy, r, 0x0a0a0a);dot(cx, cy, r * .66f, 0xd4d6d2);
+    const float a = -2.618f + 5.236f * value(k);float x0, y0, x1, y1;at(cx, cy, r * .1f, a, x0, y0);at(cx, cy, r * .62f, a, x1, y1);
+    stroke(x0, y0, x1, y1, 2.5f, 0x111111);
+  };
+  auto tuneKnob = [&](int k, float cx, float cy, float r) {
+    mark(k, cx, cy, r);
+    dot(cx, cy, r + 1, 0x5a5a56);dot(cx, cy, r, 0x0a0a0a);   // the numbered skirt
+    for (int i = 0; i < 10; ++i) { float x, y;at(cx, cy, r - 2.5f, -2.618f + 5.236f * float(i) / 9, x, y);dot(x, y, 1, 0xc8c8c8); }
+    dot(cx, cy, r * .74f, 0x8a8c8e);   // knurled, brushed
+    for (int i = 0; i < 24; ++i) { float x, y;at(cx, cy, r * .74f, float(i) * .2618f, x, y);dot(x, y, 1, 0x5a5c5e); }
+    dot(cx, cy, r * .62f, 0xc4c6c8);dot(cx - r * .15f, cy - r * .2f, r * .3f, 0xdcdedf);
+    float x, y;at(cx, cy, r * .42f, -2.618f + 5.236f * value(k), x, y);dot(x, y, std::max(1.5f, r * .12f), 0x111111);
+  };
+  // a chrome toggle: up, centre (its bat towards us) or down
+  auto toggle = [&](int k, float cx, float cy, int pos) {
+    mark(k, cx, cy, 7);
+    dot(cx, cy, 7, 0x8a8a8a);dot(cx, cy, 5, 0xb8b8b8);dot(cx, cy, 3, 0x4a4a4a);
+    if (pos == 0) { dot(cx, cy, 4, 0xe4e4e4);return; }
+    const float ty = cy + float(pos) * 13;
+    stroke(cx, cy, cx, ty, 4, 0xa8a8a8);dot(cx, ty, 3.5f, 0xececec);
+  };
+  // ---- the top boxes, their black tabs on their bottom lines
+  auto frame = [&](float x0, float x1, float y0, float y1) { stroke(x0, y0, x1, y0, 2, ink);stroke(x0, y1, x1, y1, 2, ink);stroke(x0, y0, x0, y1, 2, ink);stroke(x1, y0, x1, y1, 2, ink); };
+  auto tab = [&](float x0, float x1, float y, const char *name, bool lit) {
+    const float w = float(std::string(name).size()) * .73f * 13 + 16;const float x = std::clamp((x0 + x1 - w) / 2, x0, x1 - w);
+    box(x, y - 8, w, 17, lit ? mix(ink, lyraPanelColour(pn), .5f) : ink);label(x + w / 2, y - 7, name, 13, 0x111111);
+  };
+  const float bt = 6, bb = 74, ky = 36;
+  frame(mx(1.5f), mx(62.5f), my(bt), my(bb));frame(mx(62.5f), mx(190.6f), my(bt), my(bb));frame(mx(190.6f), mx(252.5f), my(bt), my(bb));
+  {  // HYPER LFO: AND/OR, FREQ A, the LED, FREQ B, LINK (its arrow from A towards B)
+    toggle(LvAndOr, mx(8), my(ky), p.choice(LvAndOr) ? -1 : 1);label(mx(8), my(ky - 24), "AND", 10, ink);label(mx(8), my(ky + 16), "OR", 10, ink);
+    bigKnob(LvFreqA, mx(21.5f), my(ky), 15);label(mx(21.5f), my(ky + 19), "FREQ A", 10, ink);
+    const float lfo = live ? std::clamp(v.lfo, 0.f, 1.f) : 0.f;
+    dot(mx(31.5f), my(ky - 12), 4, mix(0x203a20, 0x5aff6a, lfo));
+    if (p.choice(LvLink)) { stroke(mx(26), my(ky - 2), mx(36.5f), my(ky - 2), 1.5f, ink); }
+    bigKnob(LvFreqB, mx(41.5f), my(ky), 15);label(mx(41.5f), my(ky + 19), "FREQ B", 10, ink);
+    toggle(LvLink, mx(55), my(ky), p.choice(LvLink) ? -1 : 1);label(mx(55), my(ky - 24), "LINK", 10, ink);
+  }
+  {  // MOD DELAY: TIME 1 and its MOD, TIME 2 and its MOD, SELF/LFO, the wave, FB, MIX
+    const float xs[] = {77, 92, 108, 123, 139, 155, 168.5f, 182};
+    const int ks[] = {LvTime1, LvMod1, LvTime2, LvMod2};
+    const char *ns[] = {"TIME 1", "MOD", "TIME 2", "MOD"};
+    for (int i = 0; i < 4; ++i) { bigKnob(ks[i], mx(xs[i]), my(ky), i % 2 ? 12.f : 15.f);label(mx(xs[i]), my(ky + 19), ns[i], 10, ink); }
+    toggle(LvSelf, mx(xs[4]), my(ky), p.choice(LvSelf) ? -1 : 1);label(mx(xs[4]), my(ky - 24), "SELF", 10, ink);label(mx(xs[4]), my(ky + 16), "LFO", 10, ink);
+    toggle(LvWave, mx(xs[5]), my(ky), p.choice(LvWave) ? -1 : 1);
+    for (int i = 0; i < 2; ++i) {   // its two marks: the square above, the triangles below
+      const float x = mx(xs[5]) - 8, y = my(ky - 22);
+      if (i == 0) { stroke(x, y + 6, x + 4, y + 6, 1.2f, ink);stroke(x + 4, y + 6, x + 4, y, 1.2f, ink);stroke(x + 4, y, x + 10, y, 1.2f, ink);stroke(x + 10, y, x + 10, y + 6, 1.2f, ink);stroke(x + 10, y + 6, x + 16, y + 6, 1.2f, ink); }
+      else for (int k = 0; k < 2; ++k) { stroke(x + 8 * float(k), my(ky + 24), x + 4 + 8 * float(k), my(ky + 17), 1.2f, ink);stroke(x + 4 + 8 * float(k), my(ky + 17), x + 8 + 8 * float(k), my(ky + 24), 1.2f, ink); }
+    }
+    bigKnob(LvFeedback, mx(xs[6]), my(ky), 15);label(mx(xs[6]), my(ky + 19), "FB", 10, ink);
+    bigKnob(LvDelayMix, mx(xs[7]), my(ky), 15);label(mx(xs[7]), my(ky + 19), "MIX", 10, ink);
+  }
+  {  // DISTORTION: DRIVE, MIX, VOLUME, the LED lit by what comes out
+    bigKnob(LvDrive, mx(202), my(ky), 15);label(mx(202), my(ky + 19), "DRIVE", 10, ink);
+    bigKnob(LvDistMix, mx(219), my(ky), 15);label(mx(219), my(ky + 19), "MIX", 10, ink);
+    bigKnob(LvVolume, mx(236), my(ky), 15);label(mx(236), my(ky + 19), "VOLUME", 10, ink);
+    dot(mx(248), my(ky - 12), 3.5f, mix(0x3a3418, 0xffd84a, live ? v.out : 0.f));
+  }
+  tab(mx(1.5f), mx(62.5f), my(bb), "HYPER LFO", pn == LyLfo);tab(mx(62.5f), mx(190.6f), my(bb), "MOD DELAY", pn == LyDelay);tab(mx(190.6f), mx(252.5f), my(bb), "DISTORTION", pn == LyOut);
+  // ---- HOLD, TOTAL FB and VIBRATO, the logo with the recipe beneath
+  const float hy = 106;
+  for (int side = 0; side < 2; ++side) { const float x = mx(side ? 190.6f : 62.5f);starKnob(LvHold + side, x, my(hy), 12);label(x + (side ? -34.f : 34.f), my(hy - 6), "HOLD", 10, ink); }   // (the right one's at its left, clear of the logo)
+  toggle(LvTotalFb, mx(110.6f), my(hy + 2), p.choice(LvTotalFb) ? -1 : 1);label(mx(110.6f), my(hy - 24), "TOTAL FB", 10, ink);
+  toggle(LvVibrato, mx(142.6f), my(hy + 2), p.choice(LvVibrato) ? -1 : 1);label(mx(142.6f), my(hy - 24), "VIBRATO", 10, ink);
+  {
+    const size_t cut = t.name.find(" / ");
+    const std::string family = cut == std::string::npos ? std::string("ORGANISMIC") : t.name.substr(0, cut), name = cut == std::string::npos ? t.name : t.name.substr(cut + 3);
+    text(mx(206), my(82), mx(253) - mx(206), "LYRA", 24, ink);
+    text(mx(206), my(104), mx(253) - mx(206), family, 11, ink);text(mx(206), my(115), mx(253) - mx(206), name, 11, ink);
+  }
+  // ---- the FM source switches (the pair above, LFO CV below; their lines down to the MOD each feeds), PITCH, the structure
+  const float sy = 150, my2 = 194, ty = 234;
+  static const float pairX[LyraPairs] = {30.5f, 94.6f, 158.6f, 222.6f}, modX[LyraPairs] = {14.5f, 110.6f, 142.6f, 238.6f}, sharpX[LyraPairs] = {46.5f, 78.6f, 174.6f, 206.6f};
+  static const int partner[2][LyraPairs] = {{1, 0, 3, 2}, {3, 0, 1, 2}};
+  static const char *pairName[LyraPairs] = {"12", "34", "56", "78"};
+  const int structure = p.choice(LvStructure);
+  for (int q = 0; q < LyraPairs; ++q) {
+    const float x = mx(pairX[q]), tx = mx(modX[q]);
+    stroke(x, my(sy), tx, my(sy), 1.5f, ink);stroke(tx, my(sy), tx, my(my2 - 20), 1.5f, ink);
+    stroke(tx - 4, my(my2 - 25), tx, my(my2 - 19), 1.5f, ink);stroke(tx + 4, my(my2 - 25), tx, my(my2 - 19), 1.5f, ink);
+    const int src = p.choice(lyraPair(q, LpSource));
+    toggle(lyraPair(q, LpSource), x, my(sy), src == LsVoices ? -1 : src == LsOff ? 0 : 1);
+    label(x, my(sy - 26), pairName[partner[structure][q]], 10, ink);label(x, my(sy + 15), p.choice(LvTotalFb) ? "FB CV" : "LFO CV", 9, ink);
+  }
+  for (int side = 0; side < 2; ++side) { const float x = mx(side ? 190.6f : 62.5f);starKnob(LvPitch + side, x, my(sy), 12);label(x, my(sy + 16), "PITCH", 10, ink); }
+  toggle(LvStructure, mx(126.6f), my(sy + 4), structure ? -1 : 1);
+  label(mx(126.6f), my(sy - 30), "34>56", 9, ink);label(mx(126.6f), my(sy - 20), "78>12", 9, ink);
+  // ---- the pairs: MOD and SHARP above each box, the TUNE dials and FAST inside it
+  for (int q = 0; q < LyraPairs; ++q) {
+    const float x0 = mx(pairX[q] - 30), x1 = mx(pairX[q] + 30), y1 = my(ty + 40);
+    stroke(x0, my(my2), x0, y1, 1.5f, ink);stroke(x1, my(my2), x1, y1, 1.5f, ink);stroke(x0, y1, x1, y1, 1.5f, ink);
+    starKnob(lyraPair(q, LpMod), mx(modX[q]), my(my2), 12);label(mx(modX[q]), my(my2 + 15), "MOD", 10, ink);
+    starKnob(lyraPair(q, LpSharp), mx(sharpX[q]), my(my2), 12);label(mx(sharpX[q]), my(my2 + 15), "SHARP", 10, ink);
+    toggle(lyraPair(q, LpFast), mx(pairX[q]), my(ty + 22), p.choice(lyraPair(q, LpFast)) ? 1 : -1);
+    label(mx(pairX[q]) + 26, my(ty + 26), "FAST", 9, ink);
+  }
+  for (int k = 0; k < LyraVoices; ++k) { const float x = mx(14.5f + 32.02f * float(k));tuneKnob(LvTune + k, x, my(ty), 14);label(x, my(ty + 15), "TUNE", 9, ink); }
+  if (p.choice(LvKey)) label(mx(126.6f), my(ty - 6), "IN KEY", 9, pn == LyLfo ? accent : ink);
+  // ---- the sensors: who covers which (a hand its reach from its first plate; the stick where it presses)
+  int whose[LyraVoices];std::fill(std::begin(whose), std::end(whose), -1);
+  for (int h = 0; h < LyraHands; ++h) {
+    if (p.plate(h) < 0) continue;
+    const int reach = p.choice(lyraHand(h, LhReach)) + 1, first = std::clamp(p.plate(h), 0, LyraVoices - reach);
+    for (int k = first; k < first + reach; ++k) whose[k] = h;
+  }
+  if (live && v.at[LyraHands] >= 0) { const int k = std::clamp(int(v.at[LyraHands] + .5f), 0, LyraVoices - 1);whose[k] = LyraHands; }
+  const float py0 = 280, py1 = float(wh) - 4;
+  for (int k = 0; k < LyraVoices; ++k) {
+    const float x = mx(14.5f + 32.02f * float(k)), w = 22 * s, env = live ? v.env[size_t(k)] : 0.f;
+    const bool hers = pn <= LyHand2 && whose[k] == pn;
+    if (env > .01f) box(x - w / 2 - 5, my(py0) - 5, w + 10, py1 - py0 + 5, mix(face, 0xffa53a, .25f + .75f * env));   // (its voice sounding)
+    if (hers) box(x - w / 2 - 3, my(py0) - 3, w + 6, py1 - py0 + 3, accent);
+    box(x - w / 2 - 1.5f, my(py0) - 1.5f, w + 3, py1 - py0 + 1.5f, 0x5a5a56);box(x - w / 2, my(py0), w, py1 - py0, pad);
+    label(x, my(py0 + 1), std::to_string(k + 1), 11, bright);
+    const float d0 = my(py0 + 24), d1 = my(py0 + 46);
+    for (float dy : {d0, d1}) { dot(x, dy, 10, 0x6a6a6a);dot(x, dy, 9, 0xb4b4b4);dot(x - 2, dy - 2, 5, 0xd6d6d6); }
+    const float skin = live ? v.skin[size_t(k)] : whose[k] >= 0 && whose[k] < LyraHands ? p.v[size_t(lyraHand(whose[k], LhPressure))] * .5f : 0.f;
+    if (skin > .02f && whose[k] >= 0) {   // the finger across both discs, as wide as the skin on them
+      const float r = 4 + 10 * std::min(1.f, skin);
+      box(x - r, (d0 + d1) / 2 - 12, 2 * r, 24, lyraHandColour(whose[k]));dot(x, d0 + 4, r, lyraHandColour(whose[k]));dot(x, d1 - 4, r, lyraHandColour(whose[k]));
+    }
+  }
+  // what goes in, at the right beside the face
+  if (t.lyrIn != TinOff) text(mx(254) + 8, float(wy) + 8, float(wx + ww) - mx(254) - 12, "IN  " + granolaTestyInputName(e, t.lyrIn, false), 18, bright);
+  (void)dim;
+}
 // CHOWN's colours: its pad cyan, apart from GRANOLA's amber (which marks what is selected); the other panels in quieter
 // tints of what they shape.
 constexpr uint32_t ChownPad = 0x2fc6ff;
@@ -1466,21 +1647,21 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
       const bool filterOff = (r == GsCutoff || r == GsResonance) && t.filter == GfOff;
       box(24, y, 976, 90, on ? 0x2a2214 : panel);
       if (on) frame(24, y, 976, 90, 5, accent);
-      text(52, y + 22, 300, r == GsSample && (t.lilliput || t.weasel || t.holos || t.atom || t.chown || t.testy || t.circuits || t.garden || t.audrey) ? "RECIPE" : r == GsTape && (t.testy || t.circuits || t.garden || t.audrey) ? "SAMPLE" : r == GsInputA && (t.garden || t.audrey) ? "INPUT" : r == GsSample && t.synth ? "SYNTH" : granolaSettingName(r), 40, on ? accent : filterOff ? line : dim);
+      text(52, y + 22, 300, r == GsSample && (t.lilliput || t.weasel || t.holos || t.atom || t.chown || t.testy || t.circuits || t.garden || t.audrey || t.lyra) ? "RECIPE" : r == GsTape && (t.testy || t.circuits || t.garden || t.audrey || t.lyra) ? "SAMPLE" : r == GsInputA && (t.garden || t.audrey || t.lyra) ? "INPUT" : r == GsSample && t.synth ? "SYNTH" : granolaSettingName(r), 40, on ? accent : filterOff ? line : dim);
       std::string value;
       switch (r) {
-      case GsSource: value = t.audrey ? "AUDREY" : t.garden ? "GARDEN" : t.circuits ? "CIRCUITS" : t.testy ? "TESTY" : t.chown ? "CHOWN" : t.atom ? "ATOMSMASH" : t.holos ? "HOLOS" : t.weasel ? "WEASEL" : t.lilliput ? "LILLIPUT" : t.synth ? "SYNTH" : "SAMPLE"; break;
+      case GsSource: value = t.lyra ? "LYRA" : t.audrey ? "AUDREY" : t.garden ? "GARDEN" : t.circuits ? "CIRCUITS" : t.testy ? "TESTY" : t.chown ? "CHOWN" : t.atom ? "ATOMSMASH" : t.holos ? "HOLOS" : t.weasel ? "WEASEL" : t.lilliput ? "LILLIPUT" : t.synth ? "SYNTH" : "SAMPLE"; break;
       case GsTape: {   // the sample WEASEL's REELS read (its name from the file's)
         auto n = t.path.substr(t.path.find_last_of('/') + 1);n = n.substr(0, n.find_last_of('.'));
         for (auto &ch : n) ch = char(std::toupper((unsigned char)ch));
         value = t.path.empty() ? "NONE" : n;
         break;
       }
-      case GsInputA: value = t.audrey ? granolaTestyInputName(e, t.audIn, false) : t.garden ? granolaTestyInputName(e, t.gdnIn, false) : t.circuits ? granolaCircuitsInputName(e, t.crcA, false) : granolaTestyInputName(e, t.tstA, false); break;
+      case GsInputA: value = t.lyra ? granolaTestyInputName(e, t.lyrIn, false) : t.audrey ? granolaTestyInputName(e, t.audIn, false) : t.garden ? granolaTestyInputName(e, t.gdnIn, false) : t.circuits ? granolaCircuitsInputName(e, t.crcA, false) : granolaTestyInputName(e, t.tstA, false); break;
       case GsInputB: value = t.circuits ? granolaCircuitsInputName(e, t.crcB, true) : granolaTestyInputName(e, t.tstB, true); break;
       case GsMode: value = t.fleeing() ? "FUGITIVE" : t.bouncing() ? "BALLSY" : t.mangling() ? "MANGLER" : "GRAINS"; break;
       case GsEngine: value = granolaSynthEngineName(t.syn.engine); break;
-      case GsSample: value = t.lilliput || t.weasel || t.holos || t.atom || t.chown || t.testy || t.circuits || t.garden || t.audrey ? t.name : t.synth ? granolaSynthRecipeName(t.syn) : t.name.empty() ? "EMPTY" : t.name; break;
+      case GsSample: value = t.lilliput || t.weasel || t.holos || t.atom || t.chown || t.testy || t.circuits || t.garden || t.audrey || t.lyra ? t.name : t.synth ? granolaSynthRecipeName(t.syn) : t.name.empty() ? "EMPTY" : t.name; break;
       case GsTune: value = (t.tune > 0 ? "+" : "") + std::to_string(t.tune); break;
       case GsFine: value = (t.fine > 0 ? "+" : "") + std::to_string(t.fine); break;
       case GsLevel: value = granolaParamValue(GLevel, t.value[GLevel]); break;
@@ -1533,6 +1714,7 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
     const float head = g.head[size_t(sel)];
     if (t.fleeing()) drawFugitive(c, g, sel, wx, wy, ww, wh);
     else if (t.bouncing()) drawBallsy(c, g, sel, wx, wy, ww, wh);
+    else if (t.lyra) drawLyra(c, e, g, sel, wx, wy, ww, wh);   // (its recipe's name beneath the logo)
     else if (t.audrey) {
       drawAudrey(c, e, g, sel, wx, wy, ww, wh);
       centre(wx + 80, wy + wh - 42, ww - 360, t.name, 30, dim);   // (the recipe's name, between PLAY and LB)
@@ -1654,7 +1836,7 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
     // Playing: a triangle; stopped: a square (bottom-left of the waveform).
     if (t.playing) for (int r = 0; r < 36; ++r) box(wx + 18, wy + wh - 54 + r, 2 + (r < 18 ? r : 36 - r) * 1.3f, 1, accent);
     else box(wx + 18, wy + wh - 52, 30, 30, dim);
-    if (!t.lilliput && !t.weasel && !t.holos && !t.atom && !t.chown && !t.testy && !t.circuits && !t.garden && !t.audrey) {   // (LILLIPUT plays in no key; WEASEL's tiles, HOLOS's rack and ATOMSMASH's rings fill the top)
+    if (!t.lilliput && !t.weasel && !t.holos && !t.atom && !t.chown && !t.testy && !t.circuits && !t.garden && !t.audrey && !t.lyra) {   // (LILLIPUT plays in no key; WEASEL's tiles, HOLOS's rack and ATOMSMASH's rings fill the top)
       const std::string key = std::string(granolaRootName(g.root)) + " " + scaleName(g.scale);
       text(wx + ww - 16 - int(key.size()) * 28 * 24 / 32, wy + 10, 420, key, 28, g.keySet ? dim : line);
     }
@@ -1869,6 +2051,32 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
       const int mw = 976 / GranolaCircuitsPanels;
       for (int k = 0; k < GranolaCircuitsPanels; ++k) box(24 + k * mw, 752, mw - 10, 8, k == pn ? circuitsPanelColour(k) : line);
     }
+    // ---- LYRA: the panel's cells (its colour along their tops; the panels as marks along the bottom edge)
+    if (!popup && t.lyra) {
+      const int pn = std::clamp(int(g.lyrPanel[size_t(sel)]), 0, LyraPanels - 1);
+      int list[LyraMaxCells];const int count = lyraPanelCells(pn, list);
+      const int at = std::clamp(int(g.lyrCell[size_t(sel)][size_t(pn)]), 0, count - 1), perRow = std::max(2, (count + 1) / 2);
+      const int cw = (976 - (perRow - 1) * 10) / perRow;
+      const bool lifted = pn <= LyHand2 && t.lyr.plate(pn) < 0;   // (a lifted hand: its other cells wait, dimmed)
+      for (int i = 0; i < count; ++i) {
+        const int ce = list[i];
+        const int x = 24 + (i % perRow) * (cw + 10), y = 462 + (i / perRow) * 148, w = cw, h = 138;
+        const bool here = at == i, off = lifted && i > 0;
+        box(x, y, w, h, here ? 0x2a2214 : panel);
+        box(x, y, w, 6, lyraPanelColour(pn));
+        if (here) frame(x, y, w, h, 5, accent);
+        text(x + 12, y + 12, w - 24, lyraValueName(ce), 28, here ? accent : dim);
+        if (t.modulates(granolaLyraDestOfValue(ce))) for (int k = 0; k < 28; ++k) box(x + w - 46 + k, y + 28 + 7 * std::sin(k * .45f), 2, 3, bright); if (granolaStickMoves(t, granolaLyraDestOfValue(ce))) box(x + w - 62, y + 24, 9, 9, 0xe8e8e8);   // (the right stick: a white mark)
+        const std::string value = lyraValueText(t.lyr, ce);
+        if (lyraSteps(ce)) { text(x + 12, y + 56, w - 24, value, 40, off ? line : here ? bright : 0xc8b48a); continue; }
+        const int bx = x + 12, by = y + 64, bw = w - 24, bh = 22;
+        box(bx, by, bw, bh, line);
+        box(bx, by, std::max(4.f, lyraBar(t.lyr, ce) * bw), bh, off ? 0x3a3428 : here ? accent : 0x9a8a6a);
+        text(x + 12, y + 96, w - 24, value, 28, off ? line : here ? bright : dim);
+      }
+      const int mw = 976 / LyraPanels;
+      for (int k = 0; k < LyraPanels; ++k) box(24 + k * mw, 752, mw - 10, 8, k == pn ? lyraPanelColour(k) : line);
+    }
     // ---- AUDREY: the panel's knobs as cells (its colour along their tops; the panels as marks along the bottom edge)
     if (!popup && t.audrey) {
       const int pn = std::clamp(int(g.audPanel[size_t(sel)]), 0, AudreyPanels - 1);
@@ -1974,7 +2182,7 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
       const int mw = 976 / GranolaChownPanels;
       for (int k = 0; k < GranolaChownPanels; ++k) box(24 + k * mw, 752, mw - 10, 8, k == pn ? chownPanelColour(k) : line);
     }
-    if (!popup && !t.lilliput && !t.weasel && !t.holos && !t.atom && !t.chown && !t.testy && !t.circuits && !t.garden && !t.audrey)
+    if (!popup && !t.lilliput && !t.weasel && !t.holos && !t.atom && !t.chown && !t.testy && !t.circuits && !t.garden && !t.audrey && !t.lyra)
       for (int cell = 0; cell < GranolaCells; ++cell) {
         const int own = granolaCellParam(cell, t.play());
         const int x = 24 + (cell % 5) * 198, y = 462 + (cell / 5) * 148, w = 188, h = 138;
@@ -2170,6 +2378,18 @@ popups:
         else box(bx, by, std::max(6.f, vv * bw), bh, accent);
       }
     }
+    else if (bar && g.shown == GranolaLyraShown && t.lyra) {   // a LYRA cell: its bar or its choices
+      const int bx = 60, by = y + 210, bw = 904, bh = 34;
+      const int pn = std::clamp(int(g.lyrPanel[size_t(sel)]), 0, LyraPanels - 1);
+      int list[LyraMaxCells];const int count = lyraPanelCells(pn, list);
+      const int at = std::clamp(int(g.lyrCell[size_t(sel)][size_t(pn)]), 0, count - 1), ce = list[at], steps = lyraSteps(ce);
+      text(60, y + 24, 900, e.notice, 40, lyraPanelColour(pn));
+      text(60, y + 74, 900, e.noticeDetail, 96, bright);
+      box(bx, by, bw, bh, line);
+      if (steps && steps <= 16) { for (int k = 0; k < steps; ++k) box(bx + k * bw / steps + 2, by, bw / steps - 4, bh, k == t.lyr.choice(ce) ? accent : 0x3a3428); }
+      else if (steps) box(bx + t.lyr.choice(ce) * bw / steps, by, bw / steps, bh, accent);
+      else box(bx, by, std::max(6.f, lyraBar(t.lyr, ce) * bw), bh, accent);
+    }
     else if (bar && g.shown == GranolaAudreyShown && t.audrey) {   // an AUDREY knob: its bar or its switch
       const int bx = 60, by = y + 210, bw = 904, bh = 34;
       const int pn = std::clamp(int(g.audPanel[size_t(sel)]), 0, AudreyPanels - 1);
@@ -2256,7 +2476,7 @@ popups:
       else if (atomCentred(ce)) { box(bx + bw / 2 + std::min(0.f, (vv - .5f) * bw), by, std::max(6.f, std::fabs(vv - .5f) * bw), bh, accent); box(bx + bw / 2 - 2, by - 8, 4, bh + 16, dim); }
       else box(bx, by, std::max(6.f, vv * bw), bh, accent);
     }
-    else if (bar && g.shown != GranolaLilShown && g.shown != GranolaWslShown && g.shown != GranolaHolosShown && g.shown != GranolaAtomShown && g.shown != GranolaChownShown && g.shown != GranolaTestyShown && g.shown != GranolaCircuitsShown && g.shown != GranolaGardenShown && g.shown != GranolaAudreyShown) {
+    else if (bar && g.shown != GranolaLilShown && g.shown != GranolaWslShown && g.shown != GranolaHolosShown && g.shown != GranolaAtomShown && g.shown != GranolaChownShown && g.shown != GranolaTestyShown && g.shown != GranolaCircuitsShown && g.shown != GranolaGardenShown && g.shown != GranolaAudreyShown && g.shown != GranolaLyraShown) {
       const int p = g.shown;
       const float v = p == GranolaPanCell ? (t.pan + 1) / 2 : p == GranolaWidthCell ? t.width : t.at(p);
       const bool centred = p == GranolaPanCell || p == GTone || p == GScan || p == GPitch || p == MgTravel || p == BySpin;

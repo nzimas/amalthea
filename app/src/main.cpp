@@ -1225,7 +1225,7 @@ int main(int argc, char **argv) {
   auto granolaKeep=[&](std::shared_ptr<const GranolaSample> s,int track){
     auto&g=*editor.granola;auto&t=g.track[size_t(track)];
     if(t.synth||t.holos||t.chown){t.path=s->path;return;}   // (switched to SYNTH, HOLOS or CHOWN while it loaded: kept for SAMPLE)
-    granolaSamples[size_t(track)]=s;t.path=s->path;if(!t.weasel&&!t.atom&&!t.testy&&!t.circuits&&!t.garden&&!t.audrey)t.name=s->name;t.seconds=s->seconds();t.peaks=s->peaks;   // (WEASEL, ATOMSMASH, TESTY and CIRCUITS keep their recipe's name: the sample is their TAPE)
+    granolaSamples[size_t(track)]=s;t.path=s->path;if(!t.weasel&&!t.atom&&!t.testy&&!t.circuits&&!t.garden&&!t.audrey&&!t.lyra)t.name=s->name;t.seconds=s->seconds();t.peaks=s->peaks;   // (WEASEL, ATOMSMASH, TESTY and CIRCUITS keep their recipe's name: the sample is their TAPE)
     g.heads[size_t(track)]++;
     ++g.revision;uiDirty=true;
   };

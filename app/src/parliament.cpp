@@ -83,7 +83,7 @@ std::string parliamentSeatName(const Editor &e, int k) {
                       return patchFamily(trackPatch(e.project, i, slot)); }
     case PkDrumatic: return p.drumatic ? drumaticRowName(p.drumatic->row[size_t(i)]) : "";
     case PkGranola: { if (!p.granola) return "";const auto &t = p.granola->track[size_t(i)];
-                      return !t.name.empty() ? t.name : t.audrey ? "AUDREY" : t.garden ? "GARDEN" : t.circuits ? "CIRCUITS" : t.testy ? "TESTY" : t.chown ? "CHOWN" : t.atom ? "ATOMSMASH" : t.holos ? "HOLOS" : t.weasel ? "WEASEL" : t.lilliput ? "LILLIPUT" : t.synth ? "SYNTH" : "SAMPLE"; }
+                      return !t.name.empty() ? t.name : t.lyra ? "LYRA" : t.audrey ? "AUDREY" : t.garden ? "GARDEN" : t.circuits ? "CIRCUITS" : t.testy ? "TESTY" : t.chown ? "CHOWN" : t.atom ? "ATOMSMASH" : t.holos ? "HOLOS" : t.weasel ? "WEASEL" : t.lilliput ? "LILLIPUT" : t.synth ? "SYNTH" : "SAMPLE"; }
     case PkArsonist: return p.arsonist ? arsonistEngineName(p.arsonist->track[size_t(i)].engine) : "";
     case PkAttic: return p.attic[size_t(i)] ? atticRecipeName(p.attic[size_t(i)]->recipe) : "";
     default: return "";
@@ -97,7 +97,7 @@ std::string parliamentSeatDetail(const Editor &e, int k) {
                       return instrumentName(trackPatch(e.project, i, slot).engine); }
     case PkDrumatic: return p.drumatic ? drumaticEngineName(p.drumatic->row[size_t(i)].engine) : "";
     case PkGranola: { if (!p.granola) return "";const auto &t = p.granola->track[size_t(i)];
-                      return t.audrey ? "AUDREY" : t.garden ? "GARDEN" : t.circuits ? "CIRCUITS" : t.testy ? "TESTY" : t.chown ? "CHOWN" : t.atom ? "ATOMSMASH" : t.holos ? "HOLOS" : t.weasel ? "WEASEL" : t.lilliput ? "LILLIPUT" : t.synth ? "SYNTH" : t.mangling() ? "MANGLER" : "SAMPLE"; }
+                      return t.lyra ? "LYRA" : t.audrey ? "AUDREY" : t.garden ? "GARDEN" : t.circuits ? "CIRCUITS" : t.testy ? "TESTY" : t.chown ? "CHOWN" : t.atom ? "ATOMSMASH" : t.holos ? "HOLOS" : t.weasel ? "WEASEL" : t.lilliput ? "LILLIPUT" : t.synth ? "SYNTH" : t.mangling() ? "MANGLER" : "SAMPLE"; }
     case PkArsonist: return p.arsonist ? arsonistStyleName(arsTrackStyle(*p.arsonist, i)) : "";
     case PkAttic: {   // its chain: GEN > COMB > TIME
       if (!p.attic[size_t(i)]) return "";
@@ -156,12 +156,13 @@ void parliamentDrawSeat(Editor &e, int k, uint32_t seed) {
       ++d.revision;
       break;
     }
-    case PkGranola: {   // a source that needs no sample (SYNTH, LILLIPUT, WEASEL, HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY), a whole new patch (SHIFT + X)
+    case PkGranola: {   // a source that needs no sample (SYNTH, LILLIPUT, WEASEL, HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA), a whole new patch (SHIFT + X)
       auto &g = *p.granola;auto &t = g.track[size_t(i)];
-      const int source = 1 + int(seed % 10u);
-      t.synth = source == 1;t.lilliput = source == 2;t.weasel = source == 3;t.holos = source == 4;t.atom = source == 5;t.chown = source == 6;t.testy = source == 7;t.circuits = source == 8;t.garden = source == 9;t.audrey = source == 10;
+      const int source = 1 + int(seed % 11u);
+      t.synth = source == 1;t.lilliput = source == 2;t.weasel = source == 3;t.holos = source == 4;t.atom = source == 5;t.chown = source == 6;t.testy = source == 7;t.circuits = source == 8;t.garden = source == 9;t.audrey = source == 10;t.lyra = source == 11;
       t.steps.clear();t.stepTicks = 0;
-      if (t.audrey) granolaAudreyDraw(t, -1, mixSeed(seed, 19));   // (likewise)
+      if (t.lyra) granolaLyraDraw(t, -1, mixSeed(seed, 20));   // (likewise)
+      else if (t.audrey) granolaAudreyDraw(t, -1, mixSeed(seed, 19));   // (likewise)
       else if (t.garden) granolaGardenDraw(t, -1, mixSeed(seed, 18));   // (likewise)
       else if (t.circuits) granolaCircuitsDraw(t, -1, mixSeed(seed, 17));   // (likewise)
       else if (t.testy) granolaTestyDraw(t, -1, mixSeed(seed, 16), p.root, p.scale);   // (with nothing fed: one that plays by itself)
@@ -228,6 +229,9 @@ bool parliamentDrawSeatPart(Editor &e, int k, bool sound, uint32_t seed) {
         if (sound) { granolaDrawSynthSound(t.syn, -1, mixSeed(seed, 1));t.name = granolaSynthRecipeName(t.syn); }
         else granolaDrawSynthLine(t.syn, mixSeed(seed, 2));
         ++t.synthSerial;
+      } else if (t.lyra) {   // its hands, or a sharp variation
+        if (sound) { lyraVary(t.lyr, mixSeed(seed, 43u), .75f); t.name = granolaLyraName(t); }
+        else granolaLyraPart(t, LyHand1 + int(seed % 2u), mixSeed(seed, 44u));
       } else if (t.audrey) {   // its delay, or a sharp variation
         if (sound) { audreyVary(t.aud, mixSeed(seed, 41u), .75f); t.name = granolaAudreyName(t); }
         else granolaAudreyPart(t, ApDelay, mixSeed(seed, 42u));

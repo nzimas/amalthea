@@ -338,7 +338,7 @@ void Editor::granolaAction(Action a) {
   if (a == Action::RandomizeColumn && shift2 && !shift && (page == Page::GranolaTrack || page == Page::GranolaSettings)) {
     granolaVary(t, fresh(0x7feb352du), granolaAtomTempo(g));
     changed();
-    say(t.audrey || t.garden || t.circuits || t.testy || t.chown || t.atom || t.holos || t.weasel || t.lilliput || t.synth ? t.name : t.mangling() ? "MANGLE" : "CLOUD", "VARIATION");
+    say(t.lyra || t.audrey || t.garden || t.circuits || t.testy || t.chown || t.atom || t.holos || t.weasel || t.lilliput || t.synth ? t.name : t.mangling() ? "MANGLE" : "CLOUD", "VARIATION");
     return;
   }
   // ---- SHIFT + X held, anywhere on a SYNTH track: a new sound (any recipe) and a new line
@@ -361,6 +361,13 @@ void Editor::granolaAction(Action a) {
     granolaWslDraw(t, fresh(0x3c6ef372u), -1);
     changed();
     say("WEASEL", t.name);
+    return;
+  }
+  // ---- SHIFT + X held on a LYRA track: a whole new patch, from any recipe
+  if (a == Action::RandomizeColumn && shift && t.lyra && (page == Page::GranolaTrack || page == Page::GranolaSettings)) {
+    granolaLyraDraw(t, -1, fresh(0x1b873593u));
+    changed();
+    say("LYRA", t.name);
     return;
   }
   // ---- SHIFT + X held on an AUDREY track: a whole new drone, from any recipe
@@ -465,10 +472,10 @@ void Editor::granolaAction(Action a) {
       say(granolaSynthEngineName(t.syn.engine), granolaSynthRecipeName(t.syn));
       return;
     }
-    if (g.setting == GsSource) {   // SAMPLE, SYNTH, LILLIPUT, WEASEL, HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN or AUDREY (one never drawn is drawn now)
+    if (g.setting == GsSource) {   // SAMPLE, SYNTH, LILLIPUT, WEASEL, HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY or LYRA (one never drawn is drawn now)
       if (a == Action::Enter) { toTrack(); return; }   // (chosen already: ENTER returns to the track, as BACK does)
       if (a != Action::Left && a != Action::Right) return;
-      const int to = ((t.audrey ? 10 : t.garden ? 9 : t.circuits ? 8 : t.testy ? 7 : t.chown ? 6 : t.atom ? 5 : t.holos ? 4 : t.weasel ? 3 : t.lilliput ? 2 : t.synth ? 1 : 0) + (a == Action::Left ? 10 : 1)) % 11;
+      const int to = ((t.lyra ? 11 : t.audrey ? 10 : t.garden ? 9 : t.circuits ? 8 : t.testy ? 7 : t.chown ? 6 : t.atom ? 5 : t.holos ? 4 : t.weasel ? 3 : t.lilliput ? 2 : t.synth ? 1 : 0) + (a == Action::Left ? 11 : 1)) % 12;
       t.synth = to == 1;
       t.lilliput = to == 2;
       t.weasel = to == 3;
@@ -479,7 +486,13 @@ void Editor::granolaAction(Action a) {
       t.circuits = to == 8;
       t.garden = to == 9;
       t.audrey = to == 10;
-      if (t.audrey) {
+      t.lyra = to == 11;
+      if (t.lyra) {
+        if (!t.lyrSeed) granolaLyraDraw(t, -1, fresh(0x1b873593u));
+        else t.name = granolaLyraName(t);
+        t.steps.clear(); t.stepTicks = 0;
+        changed();
+      } else if (t.audrey) {
         if (!t.audSeed) granolaAudreyDraw(t, -1, fresh(0x41d3e7a9u));
         else t.name = granolaAudreyName(t);
         t.steps.clear(); t.stepTicks = 0;
@@ -533,7 +546,15 @@ void Editor::granolaAction(Action a) {
         t.steps.clear(); t.stepTicks = 0;
         changed();
       }
-      say("SOURCE", t.audrey ? "AUDREY" : t.garden ? "GARDEN" : t.circuits ? "CIRCUITS" : t.testy ? "TESTY" : t.chown ? "CHOWN" : t.atom ? "ATOMSMASH" : t.holos ? "HOLOS" : t.weasel ? "WEASEL" : t.lilliput ? "LILLIPUT" : t.synth ? "SYNTH" : "SAMPLE");
+      say("SOURCE", t.lyra ? "LYRA" : t.audrey ? "AUDREY" : t.garden ? "GARDEN" : t.circuits ? "CIRCUITS" : t.testy ? "TESTY" : t.chown ? "CHOWN" : t.atom ? "ATOMSMASH" : t.holos ? "HOLOS" : t.weasel ? "WEASEL" : t.lilliput ? "LILLIPUT" : t.synth ? "SYNTH" : "SAMPLE");
+      return;
+    }
+    if (g.setting == GsInputA && t.lyra) {   // LYRA's INPUT: likewise
+      if (a == Action::Enter && t.lyrIn == TinSample) { g.setting = GsTape; granolaAction(a); g.setting = GsInputA; return; }
+      if (a != Action::Left && a != Action::Right && a != Action::Enter) return;
+      t.lyrIn = uint8_t(granolaTestyInputStep(*this, g.selected, t.lyrIn, a == Action::Left ? -1 : 1));
+      changed();
+      say("INPUT", granolaTestyInputName(*this, t.lyrIn, false)); noticeMs = 1600;
       return;
     }
     if (g.setting == GsInputA && t.audrey) {   // AUDREY's INPUT: likewise
@@ -579,6 +600,15 @@ void Editor::granolaAction(Action a) {
       if (bool(now) != bool(was) && (now ? t.tst.choice(TvArgument) == TaB : t.tst.recipe >= 0 && !testyAlone(t.tst.recipe))) granolaTestyDraw(t, -1, fresh(0x1b873593u), g.root, g.scale);
       changed();
       say(b ? "INPUT B" : "INPUT A", granolaTestyInputName(*this, in, b)); noticeMs = 1600;
+      return;
+    }
+    if (g.setting == GsSample && t.lyra) {   // RECIPE: LEFT / RIGHT one of the next / previous family, ENTER another of this one
+      const int f = lyraFamilyOf(t.lyr);
+      if (a == Action::Left || a == Action::Right) granolaLyraDraw(t, lyraFamilyNext(f < 0 ? (a == Action::Right ? -1 : 0) : f, a == Action::Right ? 1 : -1), fresh(0x27d4eb2fu));
+      else if (a == Action::Enter) granolaLyraDraw(t, f, fresh(0x27d4eb2fu));
+      else return;
+      changed();
+      say("RECIPE", t.name);
       return;
     }
     if (g.setting == GsSample && t.audrey) {   // RECIPE: LEFT / RIGHT one of the next / previous family, ENTER another of this one
@@ -768,6 +798,39 @@ void Editor::granolaAction(Action a) {
       changed();
       say(holosParamName(mod, p), granolaHolosValue(t.hol, unit, p));
       g.shown = GranolaHolosShown; g.shownSerial = noticeSerial;
+    }
+    return;
+  }
+  // ---- the TRACK page of a LYRA track: the panels (SHIFT + LEFT / RIGHT), the panel's cells; X held draws the panel anew
+  if (t.lyra) {
+    auto &panel = g.lyrPanel[size_t(g.selected)];
+    if (panel >= LyraPanels) panel = 0;
+    int list[LyraMaxCells];const int count = lyraPanelCells(panel, list);
+    auto &cell = g.lyrCell[size_t(g.selected)][panel];
+    if (cell >= count) cell = 0;
+    const int c = list[cell];
+    const int d = a == Action::Right ? 1 : a == Action::Left ? -1 : 0;
+    if (a == Action::RandomizeColumn) {
+      granolaLyraPart(t, panel, fresh(0x6b43a9b5u));
+      changed();
+      say(lyraPanelName(panel), "ANEW"); noticeMs = 1600;
+      return;
+    }
+    if (shift && d) { panel = uint8_t(std::clamp(int(panel) + d, 0, LyraPanels - 1)); plain(lyraPanelName(panel), 600); revision++; return; }
+    if (shift && (a == Action::Up || a == Action::Down)) {   // OCTAVE, as on every track
+      const int to = std::clamp(t.octave + (a == Action::Up ? 1 : -1), -GranolaOctaves, GranolaOctaves);
+      g.octaveMove = to == t.octave ? 0 : to - t.octave;
+      if (to != t.octave) { t.octave = to; changed(); }
+      say("OCTAVE", t.octave ? (t.octave > 0 ? "+" : "") + std::to_string(t.octave) : "0");
+      g.shown = GranolaOctaveCell; g.shownSerial = noticeSerial;
+      return;
+    }
+    if (a == Action::Up || a == Action::Down) { cell = uint8_t((cell + (a == Action::Down ? 1 : count - 1)) % count); revision++; return; }
+    if (d || (a == Action::Enter && lyraSteps(c))) {   // (a switch: ENTER flips it too)
+      lyraStep(t.lyr, c, d ? d : 1, shift);
+      changed();
+      say(lyraValueName(c), lyraValueText(t.lyr, c)); if (lyraSteps(c)) noticeMs = 1600;
+      g.shown = GranolaLyraShown; g.shownSerial = noticeSerial;
     }
     return;
   }
@@ -1237,7 +1300,7 @@ void Editor::granolaStickClick() {
 // ---- the Brick Pro's sticks on a CHOWN track page: SHIFT held, the left stick plays CHOWN's pad (the DJ filter steps
 // aside while SHIFT is held); the right stick stays the modulator it is on every track.
 bool Editor::granolaPadHere() const {
-  return granola && page == Page::GranolaTrack && (granola->track[size_t(granola->selected)].chown || granola->track[size_t(granola->selected)].garden || granola->track[size_t(granola->selected)].audrey);
+  return granola && page == Page::GranolaTrack && (granola->track[size_t(granola->selected)].chown || granola->track[size_t(granola->selected)].garden || granola->track[size_t(granola->selected)].audrey || granola->track[size_t(granola->selected)].lyra);
 }
 bool Editor::granolaSticksHere() const { return shift && granolaPadHere(); }
 bool Editor::granolaSticks(const std::array<float, 4> &stick, double dt) {
@@ -1250,6 +1313,11 @@ bool Editor::granolaSticks(const std::array<float, 4> &stick, double dt) {
     GardenStick hand = g.gdnStick[size_t(k)];hand.on = here && k == g.selected && g.track[size_t(k)].garden;
     if (hand.on) { hand.x = std::clamp(stick[0], -1.f, 1.f);hand.y = std::clamp(-stick[1], -1.f, 1.f); } else hand.x = hand.y = 0;
     if (hand != g.gdnStick[size_t(k)]) { g.gdnStick[size_t(k)] = hand; moved = true; }
+    // LYRA: the stick is the player's finger over the eight plates (lyra.hpp's LyraStick): across, the plate (between two,
+    // a little of each); pushed up, how much skin presses on it; down or let go, it lifts. The latch stays as it was.
+    LyraStick finger = g.lyrStick[size_t(k)];finger.on = here && k == g.selected && g.track[size_t(k)].lyra;
+    if (finger.on) { finger.x = std::clamp(stick[0], -1.f, 1.f);finger.y = std::clamp(-stick[1], -1.f, 1.f); } else finger.x = finger.y = 0;
+    if (finger != g.lyrStick[size_t(k)]) { g.lyrStick[size_t(k)] = finger; moved = true; }
     // AUDREY: the stick's hands on FREQUENCY and FEEDBACK, past a small dead zone (audrey.hpp's AudreyStick)
     AudreyStick bend = g.audStick[size_t(k)];bend.on = here && k == g.selected && g.track[size_t(k)].audrey;
     if (bend.on) {
@@ -1272,12 +1340,19 @@ bool Editor::granolaSticks(const std::array<float, 4> &stick, double dt) {
   if (moved) { ++g.revision; revision++; }
   return moved;
 }
-// SHIFT + the left stick's click: HOLD on and off (GARDEN: a knock on the box; AUDREY: the !! switch)
+// SHIFT + the left stick's click: HOLD on and off (GARDEN: a knock on the box; AUDREY: the !! switch; LYRA: the finger latched)
 void Editor::granolaStickClick(int stick) {
   if (!granolaSticksHere() || stick) return;
   auto &g = *granola;
   auto &t = g.track[size_t(g.selected)];
   if (t.garden) { ++g.gdnStick[size_t(g.selected)].knocks; ++g.revision; revision++; return; }
+  if (t.lyra) {   // LYRA: the finger left where it is, pressing as it presses (a weight on the plate), or lifted again
+    auto &f = g.lyrStick[size_t(g.selected)];
+    ++f.latches;
+    ++g.revision; revision++;
+    notice = "LATCH"; noticeDetail = f.latches & 1 ? "HELD" : "LIFTED"; noticeMs = 1600; noticeDetailSerial = ++noticeSerial;
+    return;
+  }
   if (t.audrey) {
     audreyStep(t.aud, AvHalf, 1, false);
     ++g.revision; revision++;

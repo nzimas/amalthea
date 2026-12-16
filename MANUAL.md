@@ -218,7 +218,7 @@ Each appliance has its own manual. The [appliances page](appliances.html) says w
 | [LIFEBLOOD](lifeblood.html) | A generated network of effects |
 | [RECORDER](recorder.html) | Records, masters and exports takes |
 | [HARVESTER](harvester.html) | Finds sounds on the internet for the sample archive |
-| [GRANOLA](granola.html) | A six-track granular instrument; a track can also take its sound from ten other SOURCEs, CHOWN, GARDEN and AUDREY among them |
+| [GRANOLA](granola.html) | A six-track granular instrument; a track can also take its sound from eleven other SOURCEs, CHOWN, GARDEN, AUDREY and LYRA among them |
 | [DRUMATIC](drumatic.html) | An industrial drum machine of up to eight rows, in six engines, MEKANOS among them |
 | [ARSONIST](arsonist.html) | A generative band of eight members |
 | [ATTIC](attic.html) | A chain of modules (MELT, MINCE, VIBRA and 914 among them) moved by modulators, morphing between snapshots |

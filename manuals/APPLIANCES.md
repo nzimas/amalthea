@@ -23,7 +23,8 @@ through a body of strings tuned to the session's key. A track can take its sound
 LILLIPUT (a no-input mixer), WEASEL (a West Coast voice), HOLOS (a synthesiser drawn as a rack of modules),
 ATOMSMASH (a glitch sequencer), CHOWN (granular FM on one pad), TESTY (two signals joined by arithmetic, bent
 and filtered), CIRCUITS (two preamplifier circuits fed back into each other, played by touch), GARDEN (strings on
-contact microphones, played by two hands) or AUDREY (the Audrey II feedback drone). On the Brick Pro the
+contact microphones, played by two hands), AUDREY (the Audrey II feedback drone) or LYRA (SOMA's LYRA-8, played
+by touching its sensors). On the Brick Pro the
 right stick moves a track's values by hand.
 
 **[DRUMATIC](drumatic.html).** An industrial drum machine of up to eight rows. Each row is a whole drum voice with its

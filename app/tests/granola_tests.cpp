@@ -1017,7 +1017,7 @@ int main(int argc, char **argv) {
       check(std::memcmp(&t.lil.ch[3], &mine, sizeof mine) && !std::memcmp(&t.lil.ch[2], &others, sizeof others), "X held: the channel alone drawn anew");
       const uint32_t was = t.lilSeed;e.action(Action::ShiftDown);e.action(Action::RandomizeColumn);e.action(Action::ShiftUp);
       check(t.lilSeed != was, "SHIFT + X held: a whole patch");
-      e.action(Action::TrackSettings);g.setting = GsSource;for (int i = 0; i < 9; ++i) e.action(Action::Right);check(!t.lilliput && !t.synth && !t.weasel && !t.holos && !t.atom && !t.chown && !t.testy && !t.circuits && !t.garden && !t.audrey && t.lilSeed, "on (past WEASEL, HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN and AUDREY) to SAMPLE: LILLIPUT kept for later"); }
+      e.action(Action::TrackSettings);g.setting = GsSource;for (int i = 0; i < 10; ++i) e.action(Action::Right);check(!t.lilliput && !t.synth && !t.weasel && !t.holos && !t.atom && !t.chown && !t.testy && !t.circuits && !t.garden && !t.audrey && !t.lyra && t.lilSeed, "on (past WEASEL, HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY and LYRA) to SAMPLE: LILLIPUT kept for later"); }
   }
   // ---- WEASEL: the West Coast voice, eight modules and a pin matrix in one track
   {
@@ -1129,8 +1129,8 @@ int main(int argc, char **argv) {
       e.action(Action::Enter);e.action(Action::Enter);check(!g.wslPatch, "and ENTER");
       const uint32_t was = t.wslSeed;e.action(Action::ShiftDown);e.action(Action::RandomizeColumn);e.action(Action::ShiftUp);
       check(t.wslSeed != was, "SHIFT + X held: a whole patch");
-      e.action(Action::TrackSettings);g.setting = GsSource;for (int i = 0; i < 8; ++i) e.action(Action::Right);check(!t.weasel && !t.synth && !t.lilliput && !t.holos && !t.atom && !t.chown && !t.testy && !t.circuits && !t.garden && !t.audrey && t.wslSeed, "on (past HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN and AUDREY) to SAMPLE: WEASEL kept for later");
-      for (int i = 0; i < 8; ++i) e.action(Action::Left);check(t.weasel && t.name == wsl_family_name(t.wsl.family), "and back to it, as it was"); }
+      e.action(Action::TrackSettings);g.setting = GsSource;for (int i = 0; i < 9; ++i) e.action(Action::Right);check(!t.weasel && !t.synth && !t.lilliput && !t.holos && !t.atom && !t.chown && !t.testy && !t.circuits && !t.garden && !t.audrey && !t.lyra && t.wslSeed, "on (past HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY and LYRA) to SAMPLE: WEASEL kept for later");
+      for (int i = 0; i < 9; ++i) e.action(Action::Left);check(t.weasel && t.name == wsl_family_name(t.wsl.family), "and back to it, as it was"); }
   }
   // ---- HOLOS: a whole synthesizer drawn from every engine's pieces, as a two-row rack
   {
@@ -1232,8 +1232,8 @@ int main(int argc, char **argv) {
         const uint64_t b0 = t.holBuild;e.action(Action::Enter);check(t.holBuild != b0 && holosKindRole(t.hol.unit[size_t(u)].kind) == holosKindRole(kind), "ENTER: another module of its kind"); }
       const uint32_t was = t.holSeed;e.action(Action::ShiftDown);e.action(Action::RandomizeColumn);e.action(Action::ShiftUp);
       check(t.holSeed != was, "SHIFT + X held: a whole new synthesizer");
-      e.action(Action::TrackSettings);g.setting = GsSource;for (int i = 0; i < 7; ++i) e.action(Action::Right);check(!t.holos && !t.weasel && !t.atom && !t.chown && !t.testy && !t.circuits && !t.garden && !t.audrey && t.holSeed, "on (past ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN and AUDREY) to SAMPLE: HOLOS kept for later");
-      for (int i = 0; i < 7; ++i) e.action(Action::Left);check(t.holos && t.name == holosRecipeName(t.hol.recipe), "and back to it, as it was"); }
+      e.action(Action::TrackSettings);g.setting = GsSource;for (int i = 0; i < 8; ++i) e.action(Action::Right);check(!t.holos && !t.weasel && !t.atom && !t.chown && !t.testy && !t.circuits && !t.garden && !t.audrey && !t.lyra && t.holSeed, "on (past ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY and LYRA) to SAMPLE: HOLOS kept for later");
+      for (int i = 0; i < 8; ++i) e.action(Action::Left);check(t.holos && t.name == holosRecipeName(t.hol.recipe), "and back to it, as it was"); }
   }
   // ---- the sends are the performer's: a track starts with none, and no draw of any SOURCE writes them (owner)
   {
@@ -1465,7 +1465,7 @@ int main(int argc, char **argv) {
     Editor e;e.openGranola();auto &g = *e.granola;auto &t = g.track[0];
     e.action(Action::TrackSettings);g.setting = GsSource;for (int i = 0; i < 10; ++i) e.action(Action::Right);
     check(t.audrey && !t.garden && t.audSeed && t.aud.recipe >= 0 && t.name == granolaAudreyName(t) && t.play() == PlayAudrey, "SOURCE: AUDREY, a recipe drawn");
-    e.action(Action::Right);check(!t.audrey && !t.garden && !t.synth && t.audSeed && e.notice == "SOURCE" && e.noticeDetail == "SAMPLE", "on to SAMPLE: AUDREY kept for later");
+    e.action(Action::Right);check(!t.audrey && t.lyra && t.audSeed && e.notice == "SOURCE" && e.noticeDetail == "LYRA", "on to LYRA: AUDREY kept for later");
     e.action(Action::Left);check(t.audrey && t.name == granolaAudreyName(t), "and back to it, as it was");
     auto has = [&](int row) { std::array<int, GranolaSettings> rows{};const int n = granolaSettingRows(t, rows);for (int i = 0; i < n; ++i) if (rows[size_t(i)] == row) return true;return false; };
     check(has(GsInputA) && !has(GsInputB) && !has(GsTape) && !has(GsMode), "its rows: INPUT, no INPUT B, no SAMPLE until it reads one");
@@ -1529,6 +1529,80 @@ int main(int argc, char **argv) {
       for (int k = 0; k < AudreyPanels; ++k) { g.audPanel[0] = uint8_t(k);g.audCell[0][size_t(k)] = 0;shot((std::string("audrey-") + audreyPanelName(k)).c_str()); }
       g.audPanel[0] = ApLoop;g.audCell[0][ApLoop] = 0;e.action(Action::Right);shot("audrey-popup");e.notice.clear();
       e.page = Page::GranolaSettings;g.setting = GsInputA;shot("audrey-settings");e.page = Page::GranolaTrack;t.playing = false; }
+  }
+  // ---- LYRA: the LYRA-8 (tests/lyra_tests.cpp tests its engine; here, the track that plays it)
+  {
+    Editor e;e.openGranola();auto &g = *e.granola;auto &t = g.track[0];
+    e.action(Action::TrackSettings);g.setting = GsSource;for (int i = 0; i < 11; ++i) e.action(Action::Right);
+    check(t.lyra && !t.audrey && t.lyrSeed && t.lyr.recipe >= 0 && t.name == granolaLyraName(t) && t.play() == PlayLyra, "SOURCE: LYRA, a recipe drawn");
+    e.action(Action::Right);check(!t.lyra && !t.audrey && !t.synth && t.lyrSeed && e.notice == "SOURCE" && e.noticeDetail == "SAMPLE", "on to SAMPLE: LYRA kept for later");
+    e.action(Action::Left);check(t.lyra && t.name == granolaLyraName(t), "and back to it, as it was");
+    e.action(Action::Left);check(!t.lyra && t.audrey, "LEFT: AUDREY before it");e.action(Action::Right);check(t.lyra, "RIGHT: LYRA again");
+    auto has = [&](int row) { std::array<int, GranolaSettings> rows{};const int n = granolaSettingRows(t, rows);for (int i = 0; i < n; ++i) if (rows[size_t(i)] == row) return true;return false; };
+    check(has(GsInputA) && !has(GsInputB) && !has(GsTape) && !has(GsMode), "its rows: INPUT, no INPUT B, no SAMPLE until it reads one");
+    { g.setting = GsInputA;check(!granolaLyraFed(t), "nothing fed");
+      e.action(Action::Right);check(t.lyrIn == TinSample && has(GsTape) && granolaLyraFed(t) && t.audIn == TinOff, "RIGHT: SAMPLE, its row; AUDREY's input apart");
+      e.action(Action::Right);check(t.lyrIn == TinTrack + 1, "then TRACK 2: never itself"); }
+    const uint8_t fed = t.lyrIn;
+    { g.setting = GsSample;const int f = lyraFamilyOf(t.lyr);e.action(Action::Right);
+      check(lyraFamilyOf(t.lyr) == lyraFamilyNext(f, 1) && e.notice == "RECIPE" && t.lyrIn == fed, "RECIPE: RIGHT the next family, INPUT kept");
+      const int f2 = lyraFamilyOf(t.lyr);e.action(Action::Enter);check(lyraFamilyOf(t.lyr) == f2, "ENTER: another of the same family"); }
+    e.page = Page::GranolaTrack;
+    for (int pn = 0; pn < LyraPanels; ++pn) { g.lyrPanel[0] = uint8_t(pn);const int f = lyraFamilyOf(t.lyr);e.action(Action::RandomizeColumn);
+      check(lyraFamilyOf(t.lyr) == f && t.lyrIn == fed, "X held: the panel anew, in its family, INPUT kept"); }
+    { e.action(Action::ShiftDown);const LyraPatch was = t.lyr;e.action(Action::RandomizeColumn);e.action(Action::ShiftUp);
+      check(t.lyr != was && t.lyrIn == fed, "SHIFT + X held: a whole new patch, INPUT kept"); }
+    { e.action(Action::Shift2Down);const LyraPatch was = t.lyr;e.action(Action::RandomizeColumn);e.action(Action::Shift2Up);
+      check(t.lyr != was && lyraFamilyOf(t.lyr) == lyraFamilyOf(was) && t.lyrIn == fed, "FUNC + X held: a variation in its family"); }
+    { bool every[LyraValues] = {};
+      for (int pn = 0; pn < LyraPanels; ++pn) { int list[LyraMaxCells];const int n = lyraPanelCells(pn, list);check(n >= 2 && n <= LyraMaxCells, "every panel: two to eight cells");for (int i = 0; i < n; ++i) every[list[i]] = true; }
+      check(std::all_of(every, every + LyraValues, [](bool x) { return x; }), "every knob, switch and hand of the engine has its cell");
+      g.lyrPanel[0] = LyDelay;g.lyrCell[0][LyDelay] = 0;t.lyr.v[LvTime1] = .5f;e.action(Action::Right);
+      check(t.lyr.v[LvTime1] > .5f && g.shown == GranolaLyraShown, "RIGHT on TIME 1: up, its popup");
+      g.lyrPanel[0] = LyLfo;g.lyrCell[0][LyLfo] = 2;const int andOr = t.lyr.choice(LvAndOr);e.action(Action::Enter);
+      check(t.lyr.choice(LvAndOr) == 1 - andOr, "ENTER on AND/OR: flipped"); }
+    { int dest = 0;for (int v = 0; v < LyraValues; ++v) dest += granolaLyraDestOfValue(v) >= 0;check(dest >= LyraMacros, "the macros reach the panel");
+      check(granolaDestName(GdPosition, PlayLyra) == std::string(lyraMacroName(0)), "the MOD MATRIX names LYRA's macros"); }
+    { // LYRA plays, another track fed through it, and it stops ringing
+      GranolaAudio a;a.activate(true);
+      GranolaState st;auto &x = st.track[0];x.lyra = true;x.lyrSeed = 1;lyraRecipe(x.lyr, 5);x.playing = true;x.reverb = x.delay = 0;
+      std::array<std::shared_ptr<const GranolaSample>, GranolaTracks> samples{};
+      a.submit(st, samples);auto out = run(a, 4);
+      const double r = rms(out, 44100 * 2);if (!(r > .02 && r < .5)) printf("  lyra: %.4f\n", r);
+      check(r > .02 && r < .5, "a LYRA track sounds");
+      bool fin = true;for (float v : out) fin &= std::isfinite(v);check(fin, "and every sample is a number");
+      GranolaState shown;a.report(shown);check(shown.lyrView[0].serial > 0, "its voice reports what the screen draws");
+      st.track[1] = x;st.track[1].lyrIn = TinTrack + 0;st.track[0].lyrIn = TinTrack + 1;a.submit(st, samples);out = run(a, 2);
+      fin = true;for (float v : out) fin &= std::isfinite(v) && std::fabs(v) < 16;check(fin, "two feeding each other: bounded");
+      for (auto &k : st.track) k.playing = false;
+      a.submit(st, samples);run(a, 60);check(rms(run(a, 1)) < 3e-3, "stopped, it rings out and falls to its noise"); }
+    { const LyraPatch kept = t.lyr;granolaStoreSnapshot(g, 4, nullptr);auto undo = granolaUndoTake(g, nullptr);
+      t.lyr.v[LvFeedback] = .11f;t.lyrIn = TinOff;t.lyra = false;
+      granolaRecallSnapshot(g, 4, nullptr);check(t.lyra && t.lyr == kept && t.lyrIn == fed, "a snapshot holds LYRA and its INPUT");
+      t.lyr.v[LvFeedback] = .12f;t.lyrIn = TinOff;granolaUndoPut(g, undo.get(), false);check(t.lyr == kept && t.lyrIn == fed, "undo too"); }
+    { auto dir = std::filesystem::temp_directory_path() / "granola-lyra-test";std::filesystem::remove_all(dir);
+      std::string error;LifebloodSession net;check(saveGranola(g, net, dir.string(), 0, error), "a session with LYRA saves");
+      GranolaState back;LifebloodSession nb;check(loadGranola(back, nb, dir.string(), 0, error), "and loads");
+      check(back.track[0].lyra && back.track[0].lyr == t.lyr && back.track[0].lyrIn == fed && back.track[0].name == t.name, "the patch and its INPUT come back");
+      check(back.stored[4] && back.snapshots[4].track[0].lyra && back.snapshots[4].track[0].lyrIn == fed, "and its snapshot's");
+      std::filesystem::remove_all(dir); }
+    { // the Brick Pro's left stick, SHIFT held: a finger on the plates; its click latches the finger, the next lifts it
+      e.page = Page::GranolaTrack;e.action(Action::ShiftDown);
+      check(e.granolaSticksHere(), "SHIFT on a LYRA track: the left stick is a finger");
+      e.granolaSticks({.6f, -.4f, 0, 0}, .02);check(g.lyrStick[0].on && g.lyrStick[0].x > .5f && g.lyrStick[0].y > .3f, "it lies where the stick is (up: pressing)");
+      e.granolaStickClick(0);check(g.lyrStick[0].latches == 1 && e.notice == "LATCH" && e.noticeDetail == "HELD", "the click: latched");
+      e.granolaStickClick(0);check(g.lyrStick[0].latches == 2 && e.noticeDetail == "LIFTED", "again: lifted");
+      e.action(Action::ShiftUp);e.granolaSticks({.6f, -.4f, 0, 0}, .02);check(!g.lyrStick[0].on && g.lyrStick[0].x == 0, "SHIFT let go: the finger lifts"); }
+    { Canvas c(1024, 768);AudioStats as;const char *dir = getenv("GRANOLA_SCREENSHOTS");
+      lyraRecipe(t.lyr, 23);t.name = granolaLyraName(t);t.playing = true;
+      auto &v = g.lyrView[0];v.serial = 1;v.knob = t.lyr.v;v.lfo = 1;v.out = .6f;v.delay = .4f;
+      for (int k = 0; k < LyraVoices; ++k) { v.env[size_t(k)] = k < 3 ? .9f - .3f * float(k) : 0.f;v.skin[size_t(k)] = k < 3 ? .8f - .25f * float(k) : 0.f; }
+      v.at = {1, -1, 6};v.skin[6] = .7f;v.env[6] = .5f;
+      auto shot = [&](const char *name) { drawUI(c, e, as);if (dir) writePPM(c, std::string(dir) + "/" + name + ".ppm"); };
+      e.page = Page::GranolaTrack;e.notice.clear();
+      for (int k = 0; k < LyraPanels; ++k) { g.lyrPanel[0] = uint8_t(k);g.lyrCell[0][size_t(k)] = 0;shot((std::string("lyra-") + lyraPanelName(k)).c_str()); }
+      g.lyrPanel[0] = LyDelay;g.lyrCell[0][LyDelay] = 0;e.action(Action::Right);shot("lyra-popup");e.notice.clear();
+      e.page = Page::GranolaSettings;g.setting = GsInputA;shot("lyra-settings");e.page = Page::GranolaTrack;t.playing = false; }
   }
   // ---- GARDEN: strings, hands and three processors (tests/garden_tests.cpp tests its engine; here, the track that plays it)
   {
@@ -1762,8 +1836,8 @@ int main(int argc, char **argv) {
         g.atomPanel[0] = ApnSound;e.action(Action::Enter);shot("atom-popup");e.notice.clear();
         e.action(Action::Session);e.action(Action::Enter);shot("atom-key");
         e.page = Page::GranolaTrack;e.notice.clear();t.playing = false; }
-      e.action(Action::TrackSettings);g.setting = GsSource;for (int i = 0; i < 6; ++i) e.action(Action::Right);check(!t.atom && !t.chown && !t.testy && !t.circuits && !t.garden && !t.audrey && t.atmSeed, "on (past CHOWN, TESTY, CIRCUITS, GARDEN and AUDREY) to SAMPLE: ATOMSMASH kept for later");
-      for (int i = 0; i < 6; ++i) e.action(Action::Left);check(t.atom && t.name == granolaAtomName(t), "and back (past them) to it, as it was"); }
+      e.action(Action::TrackSettings);g.setting = GsSource;for (int i = 0; i < 7; ++i) e.action(Action::Right);check(!t.atom && !t.chown && !t.testy && !t.circuits && !t.garden && !t.audrey && !t.lyra && t.atmSeed, "on (past CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY and LYRA) to SAMPLE: ATOMSMASH kept for later");
+      for (int i = 0; i < 7; ++i) e.action(Action::Left);check(t.atom && t.name == granolaAtomName(t), "and back (past them) to it, as it was"); }
   }
   // ---- FUNC + X held: a variation inside the recipe, on every kind of track
   {

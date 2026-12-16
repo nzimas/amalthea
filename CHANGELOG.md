@@ -1,3 +1,22 @@
+## Build 215 — GRANOLA: LYRA, the LYRA-8 as a twelfth SOURCE
+
+- **LYRA is SOMA's LYRA-8, built from SOMA's manual, panel drawings and board notes.** Eight voices in four pairs,
+  each a Schmitt oscillator whose envelope is charged through the skin on its sensor. A light touch opens a voice
+  slowly and only partly, a firm one at once. A finger on an upper contact alone sounds only while another finger
+  touches a lower one, as all fingers belong to one body. SLOW lets a note ring about ten seconds; FAST lets it go and
+  asks for a firmer touch. HOLD drones its four voices.
+- **The pairs modulate one another by current into the capacitor**, so the wave bends with its pitch and low voices
+  move further. Two loops or one (34>56 78>12), or the HYPER LFO, or the whole output (TOTAL FB). Driven to its end a
+  chain stutters slowly and never sticks silent.
+- **The MOD DELAY** has two lines feeding each other, singing on their own just over the middle of FB, their TIMEs
+  gliding and darker the longer they are. Then the DISTORTION.
+- **Two hands play the sensors** with eight gestures (REST, STROKE, TAP, ROLL, SWELL, SLIDE, CHORD, GRAZE), each with
+  PRESSURE, PLACE (upper contact, across, lower contact), RATE or SYNC, and CHANCE. On the Brick Pro, SHIFT + the left
+  stick is your own finger; its click latches it on the sensor, the next lifts it.
+- **The track page draws the instrument's face in black**, fingers on the sensors as wide as the skin on them, each
+  sensor glowing as its voice opens. 161 recipes in sixteen families; X held, SHIFT + X held and FUNC + X held as on
+  the other sources. INPUT feeds the delay and the distortion. See docs/LYRA.md.
+
 ## Build 214 — SETTINGS in tabs; USB AUDIO only when you switch it on
 
 - **SETTINGS has four tabs, F1 and F2 between them:** SCREEN (BRIGHTNESS, SCREEN OFF, POWER OFF), BLUETOOTH, USB and
