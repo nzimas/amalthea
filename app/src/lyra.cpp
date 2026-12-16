@@ -150,10 +150,27 @@ std::string lyraValueText(const LyraPatch &p, int value) {
   }
 }
 float lyraBar(const LyraPatch &p, int value) { const int n = lyraSteps(value);return n > 1 ? float(p.choice(value)) / float(n - 1) : p.v[size_t(value)]; }
+// A hand that taps, strokes, rolls, slides, plays chords or grazes plays its pairs FAST, as a player switches them: on
+// SLOW a voice rings ten seconds after the finger leaves, and every such touch runs into one long note. A hand resting
+// or swelling leaves its pairs as they are. (Only when the hand is played otherwise: SWITCHES can put them back.)
+namespace {
+bool rhythmic(int g) { return g != LgRest && g != LgSwell; }
+float handHold(const LyraPatch &p, int plate) { return p.v[size_t(LvHold + (plate >= 4))]; }
+void fastUnder(LyraPatch &p, int h) {
+  const int plate = p.plate(h), reach = p.choice(lyraHand(h, LhReach)) + 1;
+  if (plate < 0 || !rhythmic(p.choice(lyraHand(h, LhGesture)))) return;
+  const int first = std::clamp(plate, 0, LyraVoices - reach);
+  for (int q = first / 2; q <= (first + reach - 1) / 2; ++q) p.v[size_t(lyraPair(q, LpFast))] = 1;
+}
+}
 void lyraStep(LyraPatch &p, int value, int dir, bool coarse) {
   if (value < 0 || value >= LyraValues) return;
   float &v = p.v[size_t(value)];
-  if (const int n = lyraSteps(value)) { v = float((p.choice(value) + dir + n) % n);return; }
+  if (const int n = lyraSteps(value)) {
+    v = float((p.choice(value) + dir + n) % n);
+    if (const int h = handOf(value); h >= 0) { const int k = (value - LvHand) % LyraHandValues;if (k == LhGesture || k == LhPlate || k == LhReach) fastUnder(p, h); }
+    return;
+  }
   if (const int h = handOf(value); h >= 0 && (value - LvHand) % LyraHandValues == LhRate && p.choice(lyraHand(h, LhSync))) {
     v = (float(std::clamp(syncStep(v) + dir, 0, LyraSyncs - 1)) + .5f) / LyraSyncs;return;
   }
@@ -215,7 +232,7 @@ void lyraDefaults(LyraPatch &p) {
   p.v[LvPitch] = p.v[LvPitch + 1] = .85f;
   p.v[LvFreqA] = .35f;p.v[LvFreqB] = .45f;
   p.v[LvTime1] = .55f;p.v[LvTime2] = .68f;p.v[LvFeedback] = .3f;p.v[LvDelayMix] = .4f;
-  p.v[LvDrive] = .3f;p.v[LvVolume] = .8f;p.v[LvSkin] = .5f;p.v[LvInput] = .5f;
+  p.v[LvDrive] = .3f;p.v[LvVolume] = .4f;p.v[LvSkin] = .5f;p.v[LvInput] = .5f;
 }
 void lyraCheck(LyraPatch &p) {
   LyraPatch d;lyraDefaults(d);
@@ -272,7 +289,12 @@ void lyraVary(LyraPatch &p, uint32_t seed, float amount) {
   else if (r.u() < amount * .7f) lyraDraw(p, lyraFamilyOf(p), seed, LyraMove);
   else {
     const float u = r.u();
-    if (u < .35f) lyraDrawPart(p, r.pick(2), seed);                          // a hand plays otherwise
+    if (u < .35f) {                                                           // a hand plays as another of the family's (a lifted one too)
+      const int h = r.pick(2);LyraPatch to = p;lyraDraw(to, lyraFamilyOf(p), seed, LyraMove);
+      const int from = r.pick(LyraHands);
+      for (int k = 0; k < LyraHandValues; ++k) p.v[size_t(lyraHand(h, k))] = to.v[size_t(lyraHand(from, k))];
+      if (p.plate(0) < 0 && p.plate(1) < 0 && p.v[LvHold] < .4f && p.v[LvHold + 1] < .4f) p.v[size_t(lyraHand(h, LhPlate))] = float(1 + r.pick(LyraVoices));
+    }
     else if (u < .55f) lyraDrawPart(p, r.pick(2) ? LyVoicesR : LyVoicesL, seed);   // a side retuned
     else if (u < .7f) lyraDrawPart(p, LyDelay, seed);                       // the delay another way
     nudge(p, r, .02f + .1f * amount);
@@ -280,15 +302,66 @@ void lyraVary(LyraPatch &p, uint32_t seed, float amount) {
   p.v[LvInput] = input;
   lyraCheck(p);
 }
+// X held on a hand: it plays otherwise, as clearly as a player's hand moving to other sensors and another way of
+// touching them. The hands of the family's other recipes are its candidates (a lifted one is never taken: a hand that
+// lands on nothing changes nothing), then one of its own from the family's gestures; the one furthest from how the hand
+// plays now is kept, away from a side HOLD already drones. The pairs under it are switched as its gesture needs: a
+// rhythmic touch on a SLOW pair rings into one long note (its release is ten seconds), so those go FAST, as a player
+// would switch them; resting and swelling hands are left as the recipe had them.
 void lyraDrawPart(LyraPatch &p, int panel, uint32_t seed) {
   Rng r(seed ^ 0x7f4a7c15u);
-  LyraPatch to = p;lyraDraw(to, lyraFamilyOf(p), seed, LyraMove);
-  if (panel == LyHand1 || panel == LyHand2) {   // that hand as another recipe of the family plays it, from either of its hands
-    const int from = r.pick(LyraHands);
-    for (int k = 0; k < LyraHandValues; ++k) p.v[size_t(lyraHand(panel, k))] = to.v[size_t(lyraHand(from, k))];
-    // (one hand plays at least, or HOLD sounds)
-    if (p.plate(panel) < 0 && p.plate(1 - panel) < 0 && p.v[LvHold] < .4f && p.v[LvHold + 1] < .4f) p.v[size_t(lyraHand(panel, LhPlate))] = float(1 + r.pick(LyraVoices));
+  if (panel == LyHand1 || panel == LyHand2) {
+    const int h = panel;
+    float was[LyraHandValues];for (int k = 0; k < LyraHandValues; ++k) was[k] = p.v[size_t(lyraHand(h, k))];
+    const int family = lyraFamilyOf(p);
+    struct Cand { float v[LyraHandValues];float score; };
+    Cand best{};best.score = -1e9f;
+    // the family's gestures (those its recipes play), to make a hand of its own from
+    bool seen[LyraGestures]{};
+    for (const auto &rc : recipes) if (family < 0 || rc.family == family)
+      for (int g = 0; g < LyraHands; ++g) if (rc.v[lyraHand(g, LhPlate)] >= .5f) seen[std::clamp(int(rc.v[lyraHand(g, LhGesture)] + .5f), 0, LyraGestures - 1)] = true;
+    int gestures[LyraGestures], ng = 0;for (int g = 0; g < LyraGestures; ++g) if (seen[g]) gestures[ng++] = g;
+    if (ng < 3) { ng = 0;for (int g = 0; g < LyraGestures; ++g) gestures[ng++] = g; }
+    auto consider = [&](const float *v) {
+      Cand c{};std::copy(v, v + LyraHandValues, c.v);
+      const int plate = int(c.v[LhPlate] + .5f) - 1, wasPlate = int(was[LhPlate] + .5f) - 1;
+      if (plate < 0) return;
+      const int g = int(c.v[LhGesture] + .5f), wg = int(was[LhGesture] + .5f);
+      float score = wasPlate < 0 ? 2.f : std::fabs(float(plate - wasPlate)) * .45f;
+      score += g != wg ? 1.2f : 0.f;
+      score += std::fabs(c.v[LhReach] - was[LhReach]) * .3f + std::fabs(c.v[LhPressure] - was[LhPressure]) * 1.2f;
+      score += c.v[LhSync] != was[LhSync] ? .2f : std::fabs(c.v[LhRate] - was[LhRate]) * 2.f;
+      score -= std::max(0.f, handHold(p, plate) - .45f) * 4;   // (under a high HOLD a touch adds little)
+      if (const int o = p.plate(1 - h); o >= 0) {   // (nor on sensors the other hand already plays)
+        const int oreach = p.choice(lyraHand(1 - h, LhReach)) + 1, ofirst = std::clamp(o, 0, LyraVoices - oreach);
+        const int reach = int(c.v[LhReach] + .5f) + 1, first = std::clamp(plate, 0, LyraVoices - reach);
+        score -= .6f * float(std::max(0, std::min(first + reach, ofirst + oreach) - std::max(first, ofirst)));
+      }
+      score += r.u() * .4f;
+      c.score = score;if (score > best.score) best = c;
+    };
+    for (int i = 0; i < 6; ++i) {
+      LyraPatch to = p;lyraDraw(to, family, seed + uint32_t(i) * 0x9e3779b9u, LyraMove);
+      for (int g = 0; g < LyraHands; ++g) { float v[LyraHandValues];for (int k = 0; k < LyraHandValues; ++k) v[k] = to.v[size_t(lyraHand(g, k))];consider(v); }
+    }
+    for (int i = 0; i < 4; ++i) {   // hands of its own, from the family's gestures
+      float v[LyraHandValues];
+      const int reach = 1 + r.pick(4);
+      v[LhPlate] = float(1 + r.pick(LyraVoices - reach + 1));v[LhReach] = float(reach - 1);
+      v[LhGesture] = float(gestures[r.pick(ng)]);
+      v[LhPressure] = .55f + .4f * r.u();v[LhPlace] = .3f + .4f * r.u();
+      v[LhRate] = .2f + .45f * r.u();v[LhSync] = 0;v[LhChance] = .6f + .35f * r.u();
+      consider(v);
+    }
+    if (best.score > -1e8f) {
+      for (int k = 0; k < LyraHandValues; ++k) p.v[size_t(lyraHand(h, k))] = best.v[k];
+      fastUnder(p, h);
+      // a HOLD droning the side it lands on is turned down, so the touch is heard (a player does it, hand on the sensors)
+      float &hold = p.v[size_t(LvHold + (p.plate(h) >= 4))];
+      if (hold > .55f) hold = .25f + .1f * r.u();
+    }
   } else {
+    LyraPatch to = p;lyraDraw(to, lyraFamilyOf(p), seed, LyraMove);
     int list[LyraMaxCells];const int n = lyraPanelCells(panel, list);
     for (int i = 0; i < n; ++i) if (list[i] != LvInput && list[i] != LvVolume) p.v[size_t(list[i])] = to.v[size_t(list[i])];
   }

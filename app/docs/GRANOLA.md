@@ -4,6 +4,12 @@ The sixth appliance: six granular tracks with a tuned BODY, adapted (not ported)
 Granola synthesizer (macOS, Ableton Move and MPC One versions). Code: `src/granola*.{hpp,cpp}`,
 tests: `tests/granola_tests.cpp`, CPU: `tools/benchmark_granola.cpp`.
 
+A blank session shows one track, as DRUMATIC shows one row. The **+** after the last track's tab adds the next
+(F1 / F2 reach it on the TRACK page and in TRACK SETTINGS; ENTER adds the track, empty, and selects it), up to six,
+after which the + is gone. The tracks not shown yet are empty and never play; SHIFT + PLAY starts only those shown,
+and the MIXER has a fader for each of them. Snapshots, undo and sessions hold how many are shown. A session or a
+snapshot saved before build 217 shows every track with a sound.
+
 ## Why a new engine
 
 Every earlier Granola uses SuperCollider's `GrainBuf` in one topology (`granola/Scripts/synthdefs.scd`).
@@ -46,7 +52,8 @@ tracks with PITCH (and TUNE and FINE in TRACK SETTINGS). X never changes them.
 | UP / DOWN | Choose a parameter |
 | LEFT / RIGHT | Change it (SHIFT: x10). POSITION moves the playhead itself. |
 | SHIFT on SPRAY / BODY / LEVEL | The cell becomes WIDTH / TONE / PAN (its name changes); LEFT / RIGHT change that |
-| F1 / F2 | Previous / next track |
+| F1 / F2 | Previous / next track; past the last, the + |
+| ENTER on the + | One track more (up to six) |
 | PLAY | Start / stop this track (a triangle on its tab while it plays) |
 | SHIFT + PLAY | Every track: stops them all if any plays, else starts them all |
 | X held | A new cloud for this track (LEVEL, TUNE and FINE kept); on a MANGLER track, a new mangle; on a BALLSY track, a new box (and the balls thrown again); on a FUGITIVE track, a new fugue (the heads start the subject again); on a LILLIPUT track, the selected channel drawn anew; on a WEASEL track, the chosen module (in its PATCH, the pins); on a HOLOS track, the chosen module's values; on an ATOMSMASH track, the panel's part from its family's recipes (on MAKE: Glitchscaper's GUIDED make); on a CHOWN track, the cursor placed anew; on a TESTY, CIRCUITS, GARDEN, AUDREY or LYRA track, the panel's part from its family's recipes |

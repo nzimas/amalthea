@@ -124,12 +124,12 @@
 <a href="#the-left-stick" class="sub">The left stick</a>
 <a href="#the-right-stick" class="sub">The right stick</a>
 </nav>
-<p>GRANOLA is a six-track granular instrument. Each track plays a cloud of grains drawn from a sample on the SD card, through a BODY of strings tuned to the session's key. The waveform is the main picture: it shows the playhead, each grain as it starts, and the lit stretch where grains may start.</p>
+<p>GRANOLA is a granular instrument of up to six tracks. Each track plays a cloud of grains drawn from a sample on the SD card, through a BODY of strings tuned to the session's key. The waveform is the main picture: it shows the playhead, each grain as it starts, and the lit stretch where grains may start.</p>
 <p>A track can also take its sound from a synthesizer instead of a sample. There are twelve sources in all: SAMPLE, SYNTH, LILLIPUT (a no-input mixer), WEASEL (a West Coast voice), HOLOS (a whole synthesizer drawn as a rack of modules), ATOMSMASH (a glitch sequencer), CHOWN (clouds of short FM notes), TESTY (two signals joined by arithmetic), CIRCUITS (two feedback circuits played by touch), GARDEN (strings, contact microphones and processors), AUDREY (the Audrey II feedback drone, by Infrasonic Audio and Synthux Academy, ported from its open firmware) and LYRA (SOMA's LYRA-8, played by touching its sensors). TESTY, CIRCUITS, GARDEN, AUDREY and LYRA can also process the track's sample or other tracks. A SAMPLE track can also be played by MANGLER instead of grains, and a SYNTH track by BALLSY or FUGITIVE. Each has its own section below.</p>
 <img src="assets/screens/granola.png" width="1024" height="768" alt="GRANOLA: a sample's waveform with its playhead and grains, and ten parameters as bars" loading="lazy">
 <h2 id="opening-and-leaving">Opening and leaving</h2>
 <p>GRANOLA is on the first home page, the third icon of the bottom row. Select it and press <b>Enter</b>.</p>
-<p>It always opens blank and stopped: six empty tracks, no session loaded, LIFEBLOOD blank. A blank session gets a random root and scale, and a random TEMPO between 10 and 300 BPM (the tempo only matters to ATOMSMASH tracks and to what is synced on TESTY, CIRCUITS and GARDEN). Nothing of a previous visit is kept, and nothing is saved unless you save it.</p>
+<p>It always opens blank and stopped: one empty track, no session loaded, LIFEBLOOD blank. A blank session gets a random root and scale, and a random TEMPO between 10 and 300 BPM (the tempo only matters to ATOMSMASH tracks and to what is synced on TESTY, CIRCUITS and GARDEN). Nothing of a previous visit is kept, and nothing is saved unless you save it.</p>
 <p>To leave, hold <b>FUNC</b> first, then also hold <b>Shift</b>. The reverse order is undo, described at the end. A prompt asks CANCEL / OK; OK then asks SAVE BEFORE EXIT?, NO / YES. YES saves into the loaded session slot (or the selected one) and returns home; NO discards the workspace.</p>
 <h2 id="buttons">Buttons</h2>
 <p>This manual names the Brick's buttons by what they do.</p>
@@ -143,12 +143,14 @@
 <tr><td>R1</td><td>FUNC</td><td>Hold for variations and the mixer</td></tr>
 <tr><td>L2</td><td>Back</td><td>Return to the track page</td></tr>
 <tr><td>R2</td><td>Home</td><td>Return to the track page</td></tr>
-<tr><td>F1 / F2</td><td>F1 / F2</td><td>Previous / next track</td></tr>
+<tr><td>F1 / F2</td><td>F1 / F2</td><td>Previous / next track, or the + after the last</td></tr>
 <tr><td>X, Y, A, B</td><td>X, Y, A, B</td><td>Random draws, LIFEBLOOD, the LFO page, TRACK SETTINGS</td></tr>
 </table>
 <p>"Hold" means 0.8 s unless stated otherwise. A held button acts once, and letting it go does not act again.</p>
 <h2 id="the-track-page">The track page</h2>
 <p>Each track has ten cells. <b>Up / down</b> choose a cell, <b>left / right</b> change it, and Shift with left / right moves ten times further. <b>F1 / F2</b> change track. Each change shows its value and its bar as a large popup; SHAPE also draws the grain's envelope as it changes.</p>
+<p>A blank session shows one track, as DRUMATIC shows one row. The <b>+</b> after the last track's tab adds the next: F2 past the last track (or F1 from the first) reaches it, and Enter adds the track, empty, and selects it. Tracks can be added up to six, after which the + is gone. The + is on the track page and in TRACK SETTINGS. A track not added yet never plays. Snapshots, sessions and undo keep how many tracks are shown, and a session or snapshot saved before build 217 shows every track that has a sound.</p>
+<img src="assets/screens/granola-tracks-one.png" width="1024" height="768" alt="A blank GRANOLA session: track 1 and the + to add the next" loading="lazy">
 <p>Three cells hold a second parameter. Hold <b>Shift</b> and SPRAY becomes WIDTH, BODY becomes TONE, and LEVEL becomes PAN; the cell's name changes while Shift is held, and left / right then set the second parameter.</p>
 <table>
 <tr><th>Cell</th><th>What it does</th></tr>
@@ -166,7 +168,7 @@
 <tr><td>LEVEL</td><td>The track's level</td></tr>
 <tr><td>PAN (Shift on LEVEL)</td><td>The track's place from left to right</td></tr>
 </table>
-<p><b>Play</b> starts and stops the track you are on; its tab at the top shows a triangle while it plays. <b>Shift + Play</b> starts every track, or stops them all if any is playing.</p>
+<p><b>Play</b> starts and stops the track you are on; its tab at the top shows a triangle while it plays. <b>Shift + Play</b> starts every track shown, or stops them all if any is playing.</p>
 <h3 id="octave">Octave</h3>
 <p><b>Shift + up / down</b> moves the track an octave up or down, three octaves at most either way. It works on a sample, a MANGLER track, a SYNTH track (the whole melody moves), ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN (every string moves), AUDREY (FREQUENCY moves) and LYRA (every voice moves), and it is heard at once. It does not apply to LILLIPUT, WEASEL or HOLOS, where Shift and the cross choose a module instead. A large overlay shows the arrow and the octave for a moment, and the track's tab keeps a small +1 or −2 while it is moved. Sessions and snapshots keep it.</p>
 <img src="assets/screens/granola-octave.png" width="1024" height="768" alt="The OCTAVE overlay: an arrow up and +1, the track's tab marked +1" loading="lazy">
@@ -577,7 +579,7 @@
 <li><b>SLIDE:</b> one finger moving from sensor to sensor, the next touched before the last is left.</li>
 <li><b>GRAZE:</b> barely touching.</li>
 </ul>
-<p>A hand lifts all its fingers before it lands on other sensors or changes its gesture.</p>
+<p>A hand lifts all its fingers before it lands on other sensors or changes its gesture. On SLOW a voice would ring on long after each tap, so a rhythmic gesture (TAP, STROKE, ROLL, SLIDE, CHORD or GRAZE) turns the pairs under the hand to FAST, as a player would. REST and SWELL leave them as they are.</p>
 <h3 id="the-track-page">The track page</h3>
 <p>The track page is the LYRA-8's face in its black finish. The columns are where SOMA put them; the rows are pressed together, because the screen is wider than the instrument is tall. Along the top are the HYPER LFO, MOD DELAY and DISTORTION boxes, then the two HOLDs, TOTAL FB and VIBRATO, the logo with the recipe beneath it, the source switches with lines to the MODs they feed, the four pair boxes and, along the bottom, the eight sensors. A finger is drawn lying across a sensor as wide as the skin on it, the first hand warm, the second cold, and a sensor glows as its voice opens.</p>
 <p>The cells are in nine panels. <b>Shift + left / right</b> choose the panel, up / down a cell and left / right the value (Shift: further). TUNE steps a quarter tone (Shift: a fifth), or a semitone with IN KEY (Shift: an octave). Enter flips a switch.</p>
@@ -596,7 +598,7 @@
 <h3 id="recipes-and-draws">Recipes and draws</h3>
 <p>There are 161 recipes in sixteen families: ORGAN, DRONE, TWO LOOPS, ONE LOOP, FERAL, PULSE, SWARM, RESONANCE, SELF, CHORUS, GRIT, RAGA, BELLS, INSECTS, TIDE and MACHINE. The first, THE ORGAN, is the first step of SOMA's manual: no modulation, the voices tuned as an organ. The families after it follow the manual's other steps and what players do past them. Each recipe is brought to the same level by its VOLUME knob. A draw takes a recipe and moves its knobs a little.</p>
 <ul>
-<li><b>Hold X:</b> the panel shown, as another recipe of the family has it.</li>
+<li><b>Hold X:</b> the panel shown, as another recipe of the family has it. On a hand it never draws a lifted hand: of the hands the family offers, it takes the one that plays most differently from this one.</li>
 <li><b>Shift + hold X:</b> a whole new patch from any recipe.</li>
 <li><b>FUNC + hold X:</b> a variation inside the family.</li>
 <li><b>RECIPE</b> in TRACK SETTINGS: left / right give a recipe of the next or previous family, Enter another of the same one.</li>
@@ -636,7 +638,7 @@
 <p>A fading track keeps playing until it is silent, and Play pressed in the middle of a fade turns it round without a jump. At OFF a track starts and stops at once. Sessions and snapshots keep both settings.</p>
 <img src="assets/screens/granola-settings-fade.png" width="1024" height="768" alt="TRACK SETTINGS' FADE tab: FADE IN and FADE OUT, each drawn as a ramp" loading="lazy">
 <h2 id="mixer-func-bank">Mixer (FUNC + Bank)</h2>
-<p><b>FUNC + Bank</b> opens the mixer: six faders, one per track, each with a meter. It opens on the track you were on. Left / right choose the track, and up / down move its fader at once (Shift: ten times further). FUNC + Bank again, Back, A or B return to the track.</p>
+<p><b>FUNC + Bank</b> opens the mixer: a fader for each track shown, each with a meter. It opens on the track you were on. Left / right choose the track, and up / down move its fader at once (Shift: ten times further). FUNC + Bank again, Back, A or B return to the track.</p>
 <p>The fader is the track's LEVEL, the same as the track page's LEVEL and the LEVEL row in TRACK SETTINGS, so snapshots keep it. A mark sits at 75 %.</p>
 <p>The mixer has faders only: there is no MUTE, no SOLO and no edit mode. Sessions saved with a track muted or soloed load with every track heard. To silence a track, turn its fader down. To hear a track only through a TESTY, CIRCUITS, GARDEN, AUDREY or LYRA track it feeds, turn its LEVEL to 0, because those inputs take the track before its LEVEL.</p>
 <h2 id="snapshots-bank">Snapshots (Bank)</h2>
@@ -732,7 +734,7 @@
 </ul></div>
     </main>
     <footer>
-      <p>Amalthea build 215. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
+      <p>Amalthea build 217. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
         <a href="https://github.com/nzimas/amalthea/blob/main/LICENSE">GNU GPL v3</a>. Not affiliated with TRIMUI.</p>
       <form class="donate donate-foot" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_top">
         <input type="hidden" name="cmd" value="_xclick">

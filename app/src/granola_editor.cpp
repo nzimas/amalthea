@@ -1,6 +1,7 @@
 // GRANOLA's controls (docs/GRANOLA.md).
 //   TRACK page   UP / DOWN choose a parameter, LEFT / RIGHT change it (SHIFT: ten times further).
-//                F1 / F2 change track. PLAY starts and stops this track; SHIFT + PLAY every track.
+//                F1 / F2 change track; past the last, the + (ENTER: one track more, up to six; a blank session
+//                shows one, as DRUMATIC's rows). PLAY starts and stops this track; SHIFT + PLAY every track.
 //   SHIFT + UP / DOWN  the track an octave up or down (-3 .. +3), any mode, at once.
 //   X held       new values for the track's cloud.
 //   A            the LFO page: LFOS (four LFOs: SHAPE, RATE, PHASE) and MATRIX (destinations x LFOs),
@@ -52,6 +53,7 @@ void Editor::openGranola() {
     if (!s) s = 1;
     granola->root = int(randomNext(s) % 12u); granola->scale = int(randomNext(s) % uint32_t(Scales)); granola->keySet = true;
     granola->tempo = std::clamp(blankTempo(s), GranolaTempoMin, GranolaTempoMax);
+    granola->tracks = 1;   // one track; the + after it adds the next (as DRUMATIC's rows)
   }
   if (!granolaLifeblood) {
     granolaLifeblood = std::make_shared<LifebloodSession>();
@@ -103,6 +105,7 @@ void Editor::granolaAction(Action a) {
   // SHIFT also turns BODY into TONE and LEVEL into PAN on the track page: the cell's name changes.
   if (a == Action::ShiftDown || a == Action::ShiftUp) { shift = a == Action::ShiftDown; revision++; return; }
   if (a == Action::Shift2Down || a == Action::Shift2Up) { shift2 = a == Action::Shift2Down; return; }
+  if (g.plus && a != Action::PrevTrack && a != Action::NextTrack && a != Action::Enter) { g.plus = false; revision++; }   // (the + is left)
   // ---- leaving LIFEBLOOD (and the other pages) for the track
   if (a == Action::Back || a == Action::Home) {
     if (page == Page::GranolaTrack && t.weasel && g.wslPatch) { g.wslPatch = false; revision++; return; }   // (WEASEL's PATCH closes first)
@@ -149,11 +152,24 @@ void Editor::granolaAction(Action a) {
   }
   if ((a == Action::PrevTrack || a == Action::NextTrack) && page != Page::GranolaSessionSettings && page != Page::GranolaLfo) {
     if (page == Page::GranolaPicker || page == Page::GranolaSnapshots || page == Page::GranolaSessions) return;
-    g.selected = (g.selected + (a == Action::NextTrack ? 1 : GranolaTracks - 1)) % GranolaTracks;
+    // the tracks shown, then the + (while there are fewer than six; on the pages that show the tracks' tabs)
+    const bool plusHere = g.tracks < GranolaTracks && hostSeat() < 0 && (page == Page::GranolaTrack || page == Page::GranolaSettings);
+    const int stops = g.tracks + (plusHere ? 1 : 0), at = g.plus && plusHere ? g.tracks : std::min(g.selected, g.tracks - 1);
+    const int next = (at + (a == Action::NextTrack ? 1 : stops - 1)) % stops;
+    g.plus = next >= g.tracks;
+    if (g.plus) { notice.clear(); revision++; return; }
+    g.selected = next;
     say("TRACK " + std::to_string(g.selected + 1), g.track[size_t(g.selected)].name.empty() ? "EMPTY" : g.track[size_t(g.selected)].name);
     revision++;
     return;
   }
+  // the + : ENTER adds the next track (empty), selected
+  if (g.plus && a == Action::Enter) {
+    if (granolaAddTrack(g)) { changed(); say("TRACK " + std::to_string(g.selected + 1), "EMPTY"); }
+    g.plus = false;
+    return;
+  }
+
   // ---- SNAPSHOTS (bottom-middle) and SESSIONS (SHIFT + bottom-middle)
   if (a == Action::Patterns) { if (page == Page::GranolaSnapshots) toTrack(); else { toTrack(); page = Page::GranolaSnapshots; } return; }
   if (a == Action::Session) { if (page == Page::GranolaSessions) toTrack(); else { toTrack(); page = Page::GranolaSessions; ++g.browse; } return; }
@@ -209,7 +225,7 @@ void Editor::granolaAction(Action a) {
         auto &v = t.value[GLevel];
         v = std::clamp(std::round((v + (a == Action::Up ? 1 : -1) * (shift ? .1f : .01f)) * 100) / 100, 0.f, 1.f);
         changed();
-      } else if (a == Action::Left || a == Action::Right) g.selected = (g.selected + (a == Action::Right ? 1 : GranolaTracks - 1)) % GranolaTracks;
+      } else if (a == Action::Left || a == Action::Right) g.selected = (std::min(g.selected, g.tracks - 1) + (a == Action::Right ? 1 : g.tracks - 1)) % g.tracks;
       revision++;
       return;
     }

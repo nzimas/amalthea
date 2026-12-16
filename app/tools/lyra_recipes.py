@@ -325,6 +325,22 @@ WORDS = {
 }
 
 
+def fast_hands(v, r):
+    """A rhythmic hand on a SLOW pair rings into one long note (its release is ten seconds): a player switches the pairs
+    under a tapping, rolling or stroking hand to FAST, and plays it fast enough to be heard as a rhythm. Resting and
+    swelling hands keep the pairs as drawn."""
+    for h in (1, 2):
+        plate, reach = int(v[f"H{h}_PLATE"]), int(v[f"H{h}_REACH"]) + 1
+        if plate < 1 or v[f"H{h}_GESTURE"] in (REST, SWELL):
+            continue
+        if r.random() < .8:
+            first = min(plate, 9 - reach)
+            for q in range((first - 1) // 2, (first + reach - 2) // 2 + 1):
+                v[f"P{PAIRS[q]}_FAST"] = 1
+            if not v[f"H{h}_SYNC"]:   # (and a rhythm heard as one: a chord every eighteen seconds is not)
+                v[f"H{h}_RATE"] = max(v[f"H{h}_RATE"], rate(.35))
+
+
 def fmt(x):
     if float(x).is_integer() and abs(x) >= 1:
         return "%d" % x
@@ -348,6 +364,7 @@ def main():
                 if nm not in used and nm.split()[0] != nm.split()[1]:
                     break
             used.add(nm)
+            fast_hands(v, random.Random(0x5A57 + 131 * fi + i))   # (its own draw: the names and the rest stay as they were)
             rows.append((fi, nm, v))
     for i, (_, _, v) in enumerate(rows):
         if i < len(volumes):

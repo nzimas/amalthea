@@ -67,12 +67,14 @@ int main() {
     CHECK(reach(firm, 0, .3f) < reach(light, 0, .3f), "a light touch: slower");
     CHECK(rms(firm.s, Second, Second * 3) > .02, "touched: heard");
     CHECK(env(firm, 4, 0) > .3f, "SLOW: still sounding a second after the lift");
-    // FAST: quick to go, and the light touch hardly opens it
+    // FAST: quick to go; a little slower to open and asking for more pressure (SOMA's manual), yet open under a firm finger
     LyraPatch f = p;f.v[size_t(lyraPair(0, LpFast))] = 1;
     const Run ff = play(f, Second * 5, nullptr, 1, -1, 0, {}, finger(0, 1), Second * 3), fl = play(f, Second * 5, nullptr, 1, -1, 0, {}, finger(0, .25f), Second * 3);
-    CHECK(env(ff, 3.8, 0) < .05f, "FAST: gone soon after the lift");
-    CHECK(env(fl, 2.9, 0) < env(light, 2.9, 0) * .5f, "FAST: less sensitive");
-    CHECK(env(ff, 2.9, 0) < env(firm, 2.9, 0), "FAST: lower at the same touch"); }
+    std::printf("LYRA: FAST firm %.2f, light %.2f\n", env(ff, 2.9, 0), env(fl, 2.9, 0));
+    CHECK(env(ff, 4.5, 0) < .05f, "FAST: gone soon after the lift");
+    CHECK(env(fl, 2.9, 0) < env(light, 2.9, 0), "FAST: less sensitive");
+    CHECK(reach(ff, 0, .3f) > reach(firm, 0, .3f), "FAST: a little slower to open");
+    CHECK(env(ff, 2.9, 0) > .7f, "FAST: a firm finger still opens it (its release waits for the lift)"); }
   // ---- HOLD: a floor its voices never fall under, untouched; FAST asks for more of it
   { LyraPatch h = p;h.v[LvHold] = .8f;
     const Run r = play(h, Second * 4);
@@ -166,6 +168,34 @@ int main() {
     for (int f = 0; f < lyraFamilies(); ++f) { lyraDraw(q, f, uint32_t(f * 77 + 1), LyraMove);CHECK(lyraFamilyOf(q) == f && q.v[LvInput] == .31f, "a draw: its family, INPUT kept"); }
     const LyraPatch was = q;lyraDrawPart(q, LyDelay, 5);
     bool kept = true;for (int v = 0; v < LyraValues; ++v) if (lyraPanelOf(v) != LyDelay) kept &= q.v[size_t(v)] == was.v[size_t(v)];CHECK(kept, "a part: the rest kept");
+    // X held on a hand: it plays clearly otherwise, never lifted; a rhythmic hand's pairs FAST, a HOLD under it down
+    int moved = 0, lifted = 0, slow = 0, held = 0;
+    for (int k = 0; k < lyraRecipes(); ++k) for (int h = 0; h < LyraHands; ++h) {
+      LyraPatch a;lyraRecipe(a, k);LyraPatch b = a;lyraDrawPart(b, h, uint32_t(k * 31 + h + 1));
+      lifted += b.plate(h) < 0;
+      moved += b.plate(h) != a.plate(h) || b.choice(lyraHand(h, LhGesture)) != a.choice(lyraHand(h, LhGesture));
+      bool kept = true;for (int v = 0; v < LyraValues; ++v) if (lyraPanelOf(v) != h && lyraPanelOf(v) != LyPairsL && lyraPanelOf(v) != LyPairsR) kept &= a.v[size_t(v)] == b.v[size_t(v)];
+      CHECK(kept, "X on a hand: the rest kept");
+      const int g = b.choice(lyraHand(h, LhGesture)), first = std::clamp(b.plate(h), 0, LyraVoices - (b.choice(lyraHand(h, LhReach)) + 1));
+      if (b.plate(h) >= 0 && g != LgRest && g != LgSwell) slow += !b.choice(lyraPair(first / 2, LpFast));
+      if (b.plate(h) >= 0) held += b.v[size_t(LvHold + (b.plate(h) >= 4))] > .55f;
+    }
+    std::printf("LYRA: X on a hand moved it in %d of %d\n", moved, lyraRecipes() * 2);
+    CHECK(!lifted, "X on a hand: never lifted");
+    CHECK(moved > lyraRecipes() * 2 * 9 / 10, "X on a hand: to other sensors or another gesture");
+    CHECK(!slow, "X on a hand: a rhythmic hand on FAST pairs");
+    CHECK(!held, "X on a hand: no HOLD droning under it");
+    // the GESTURE cell: a rhythmic gesture switches the hand's pairs FAST, resting leaves them
+    { LyraPatch c = bare();c.v[size_t(lyraHand(0, LhPlate))] = 3;c.v[size_t(lyraHand(0, LhReach))] = 1;c.v[size_t(lyraHand(0, LhGesture))] = LgRest;
+      LyraPatch d = c;lyraStep(d, lyraHand(0, LhGesture), 1, false);
+      CHECK(d.choice(lyraHand(0, LhGesture)) == LgStroke && d.choice(lyraPair(1, LpFast)) && !d.choice(lyraPair(0, LpFast)) && !d.choice(lyraPair(2, LpFast)), "STROKE: its pair FAST, the others not"); }
+    // a hand's gesture is heard: TAP on FAST pairs comes and goes, REST holds
+    { LyraPatch c = bare();c.v[size_t(lyraHand(0, LhPlate))] = 1;c.v[size_t(lyraHand(0, LhReach))] = 0;c.v[size_t(lyraHand(0, LhPressure))] = .85f;
+      c.v[size_t(lyraHand(0, LhRate))] = .3f;c.v[size_t(lyraHand(0, LhChance))] = 1;c.v[size_t(lyraPair(0, LpFast))] = 1;
+      c.v[size_t(lyraHand(0, LhGesture))] = LgTap;const Run t = play(c, Second * 10);
+      float hi = 0, lo = 1;for (size_t i = size_t(Second * 3 / 256); i < t.views.size(); ++i) { hi = std::max(hi, t.views[i].env[0]);lo = std::min(lo, t.views[i].env[0]); }
+      std::printf("LYRA: FAST TAP between %.2f and %.2f\n", lo, hi);
+      CHECK(hi > .35f && lo < .05f, "TAP on FAST: each tap heard, silence between"); }
     q = was;lyraVary(q, 9, .3f);CHECK(lyraFamilyOf(q) == lyraFamilyOf(was) && q != was, "a variation: in its family");
     int names = 0;for (int k = 0; k < lyraRecipes(); ++k) for (int j = 0; j < k; ++j) names += lyraRecipeName(k) == lyraRecipeName(j);CHECK(!names, "every recipe its own name"); }
   // ---- what it costs

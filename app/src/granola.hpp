@@ -550,6 +550,7 @@ struct GranolaSnapshot {
   bool play = true;   // the tracks' PLAY was taken (false: saved before build 131; recalling leaves PLAY alone)
   int root = 0, scale = 2;bool keySet = false;
   int tempo = 0;   // ATOMSMASH's TEMPO (0: taken before build 179; recalling leaves it alone)
+  int tracks = 0;  // the tracks shown (0: taken before build 217; recalling shows every track with a sound)
   GranolaFx fx;
   bool lifeblood = false;
   std::shared_ptr<const LifebloodState> network;   // LIFEBLOOD's (null: none was taken)
@@ -568,7 +569,13 @@ struct GranolaState {
   int root = 0, scale = 2;    // the session's key (scale numbers as the TRACKER's: 2 MINOR, 3 MAJOR)
   bool keySet = false;        // the key was chosen (by hand; samples are tuned to it with PITCH)
   int tempo = 120;            // TEMPO (SESSION SETTINGS' KEY): what the ATOMSMASH tracks' sequences run at
-  void playAll(bool on) { for (auto &t : track) t.playing = on; }
+  // The tracks shown (build 217, as DRUMATIC's rows): a blank session shows one (the editor's openGranola); the + after
+  // the last adds the next, up to six. The tracks past them are empty and never play. (A session saved before build
+  // 217 shows every track with a sound.)
+  int tracks = GranolaTracks;
+  bool plus = false;   // F1 / F2 rest on the + (ENTER: one track more)
+  bool visible(int k) const { return k >= 0 && k < tracks; }
+  void playAll(bool on) { for (int k = 0; k < GranolaTracks; ++k) track[size_t(k)].playing = on && k < tracks; }
   bool anyPlaying() const { for (auto &t : track) if (t.playing) return true; return false; }
   bool anySolo() const { for (auto &t : track) if (t.solo) return true; return false; }
   // Heard: not muted and, while any track is soloed, soloed itself (the TRACKER's rule).
@@ -701,6 +708,11 @@ struct GranolaState {
 // the samples that differ and the SYNTH renders the change needs.
 void granolaStoreSnapshot(GranolaState &, int slot, const LifebloodSession *network);
 void granolaRecallSnapshot(GranolaState &, int slot, LifebloodSession *network);
+// The + : one track more (empty, selected). False at six.
+bool granolaAddTrack(GranolaState &);
+// The tracks shown set to `tracks` (0: enough for every track with a sound, never fewer than one); the selection and
+// PLAY kept within them.
+void granolaShowTracks(GranolaState &, int tracks);
 // UNDO (undo.cpp): the machine as a snapshot holds it (LIFEBLOOD's network is LIFEBLOOD's own), with the SNAPSHOTS bank
 // (shared with `previous` while no snapshot was stored); put back as a snapshot is recalled, PLAY left as it is.
 std::shared_ptr<const void> granolaUndoTake(const GranolaState &, const std::shared_ptr<const void> &previous);

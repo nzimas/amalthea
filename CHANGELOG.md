@@ -1,3 +1,27 @@
+## Build 217 — GRANOLA: one track to begin with
+
+- **A blank GRANOLA shows one track, as DRUMATIC shows one row.** The + after the last track's tab adds the next: F1 / F2
+  past the last track reach it, ENTER adds the track, empty, and selects it. Up to six, then the + is gone. The tracks
+  not added yet never play: SHIFT + PLAY starts only those shown, and the MIXER has a fader for each of them.
+- **Snapshots, undo and sessions hold how many tracks are shown.** A session or snapshot saved before this build shows
+  every track that has a sound.
+
+## Build 216 — LYRA: the hands are heard
+
+- **X held on a hand now changes it.** It used to copy a hand from another recipe of the family, and many recipes leave
+  a hand lifted, so X often drew a lifted hand and nothing changed at all. Now it never lands on nothing: it takes the
+  candidate furthest from how the hand plays (other sensors, another gesture, reach, pressure and rate), away from the
+  other hand's sensors and from a side HOLD drones. Measured over the recipes, the sound moves about twice as far.
+- **A rhythmic hand plays FAST pairs, as a player switches them.** On SLOW a voice rings ten seconds after the finger
+  leaves, so TAP, STROKE, ROLL, SLIDE, CHORD and GRAZE all ran into one long drone and the hand's cells seemed to do
+  nothing. Changing GESTURE, PLATE or REACH to a rhythmic hand now flips the pairs under it to FAST on the face; REST and
+  SWELL leave them. The recipes do the same and play their rhythmic hands at .35 Hz at least.
+- **FAST opens fully under a firm finger.** The release drained the envelope even while the finger was on the sensor, so a
+  FAST voice never opened past half and a tap hardly sounded. It now drains only towards the sensor's input, as on the
+  instrument: FAST is a fast release and a sensor that wants more pressure, as SOMA's manual says.
+- **A light touch is quieter than a firm one.** The voice's output stage saturated so early that pressure made little
+  difference. It is gentler now. Every recipe was levelled again (-24 to -16 dB).
+
 ## Build 215 — GRANOLA: LYRA, the LYRA-8 as a twelfth SOURCE
 
 - **LYRA is SOMA's LYRA-8, built from SOMA's manual, panel drawings and board notes.** Eight voices in four pairs,

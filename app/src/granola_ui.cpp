@@ -1351,9 +1351,9 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
       if (const int o = t.octave) text(x + w - 80, y + 18, 72, (o > 0 ? "+" : "") + std::to_string(o), 36, accent);
       return;
     }
-    for (int k = 0; k < GranolaTracks; ++k) {
+    for (int k = 0; k < g.tracks; ++k) {
       const int x = 24 + k * 164, w = 156;
-      const bool on = k == sel, filled = g.track[size_t(k)].filled();
+      const bool on = k == sel && !g.plus, filled = g.track[size_t(k)].filled();
       box(x, y, w, 78, on ? accent : panel);
       centre(x, y + 8, w, std::to_string(k + 1), 48, on ? ink : filled ? bright : dim);
       // Playing: a small triangle in the corner.
@@ -1362,6 +1362,16 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
       if (m > .01f) box(x + 8, y + 68, (w - 16) * m, 5, on ? ink : accent);
       // OCTAVE moved: a small badge in the corner.
       if (const int o = g.track[size_t(k)].octave) text(x + w - 46, y + 8, 42, (o > 0 ? "+" : "") + std::to_string(o), 26, on ? ink : accent);
+    }
+    // the + after the last track shown: one track more (while there are fewer than six)
+    if (g.tracks < GranolaTracks) {
+      const int x = 24 + g.tracks * 164, w = 156;
+      const bool on = g.plus;
+      box(x, y, w, 78, on ? accent : panel);
+      if (!on) frame(x, y, w, 78, 3, line);
+      const int cx = x + w / 2, cy = y + 39;
+      box(cx - 24, cy - 5, 48, 10, on ? ink : bright);
+      box(cx - 5, cy - 24, 10, 48, on ? ink : bright);
     }
   };
 
@@ -1395,7 +1405,7 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
   // ================= MIXER: a strip per track (a fader and its meter), the selected one framed
   if (e.page == Page::GranolaMixer) {
     text(24, 24, 700, "MIXER", 52, accent);
-    for (int k = 0; k < GranolaTracks; ++k) {
+    for (int k = 0; k < g.tracks; ++k) {
       const auto &tr = g.track[size_t(k)];
       const int x = 24 + k * 164, w = 156;
       const bool on = k == sel;
@@ -2304,7 +2314,7 @@ popups:
       if (!g.stickAll) {
         bipolar(60, y + 110, 904, 84, t.stickTurn, true);
         for (int i = 0; i < t.stickTargets(); ++i) box(60 + i * 40, y + 226, 28, 28, stickInk);
-      } else for (int k = 0; k < GranolaTracks; ++k) {
+      } else for (int k = 0; k < g.tracks; ++k) {
         const auto &u = g.track[size_t(k)];const int ry = y + 80 + k * 32, n = u.sourced() ? u.stickTargets() : 0;
         text(60, ry - 2, 40, std::to_string(k + 1), 28, u.sourced() ? bright : line);
         bipolar(110, ry + 2, 700, 22, u.stickTurn, n > 0);

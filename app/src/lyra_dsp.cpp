@@ -9,8 +9,9 @@
 // A sensor is two contacts; a finger across them is a resistance of skin (lower the harder it presses and the moister
 // it is). Every finger touching the instrument is joined through the body: a lower contact feeds the body from the
 // control voltage, an upper contact draws from it into its voice's envelope. The envelope is a 2.2 uF capacitor charged
-// through the skin and a 750k resistor and drained by 3M (FAST: 330k besides); HOLD charges it through a diode to its own
-// level. Its voltage opens the voice through a saturating stage with a threshold, bends its pitch up a few cents and
+// through the skin and a 750k resistor and drained by 3M (FAST: 330k besides) towards the sensor's input, so a finger
+// holding the input up keeps it from draining, and FAST's resistor loads that input: a fast release, and a sensor that
+// asks for more pressure, as SOMA's manual has it. HOLD charges it through a diode to its own level. Its voltage opens the voice through a saturating stage with a threshold, bends its pitch up a few cents and
 // sharpens its wave. Nothing closes after it: silent voices are heard faintly beneath, and so is the noise.
 //
 // Two hands play the sensors (as GARDEN's hands play its strings), a finger of the player's with the stick.
@@ -67,7 +68,7 @@ constexpr float Gin = .33f;                // an upper contact's input to ground
 constexpr float Beta = 10;                 // the input transistor's gain on the skin's current
 constexpr float Threshold = .08f;          // where the output stage starts to conduct
 // what the output stage makes of the envelope: nothing under its threshold, then a level that saturates early
-float opening(float e) { const float x = std::max(0.f, (e - Threshold) / (1 - Threshold));return (1 - std::exp(-5 * x)) / (1 - std::exp(-5.f)); }
+float opening(float e) { const float x = std::max(0.f, (e - Threshold) / (1 - Threshold));return (1 - std::exp(-2.5f * x)) / (1 - std::exp(-2.5f)); }
 
 // ---- a voice
 struct Osc {
@@ -152,11 +153,11 @@ void LyraVoice::Impl::hands(const LyraPatch &p, const LyraCtx &ctx, float dt, st
     const float place = clamp01(p.v[size_t(lyraHand(h, LhPlace))] + .05f * hd.drift[1]);
     const float chanceOf = p.v[size_t(lyraHand(h, LhChance))];
     const float rate = moved(lyraHand(h, LhRate), 1);
-    double cycle;
+    double cycle;float hz;
     if (p.choice(lyraHand(h, LhSync))) {
       const double bars = syncBars[std::clamp(int(rate * (LyraSyncs - .001f)), 0, LyraSyncs - 1)];
-      cycle = ctx.seconds * ctx.tempo / (240 * bars);
-    } else { hd.phase += double(lyraRateHz(rate) * (1 + .03f * hd.drift[0])) * dt;cycle = hd.phase; }
+      cycle = ctx.seconds * ctx.tempo / (240 * bars);hz = float(ctx.tempo / (240 * bars));
+    } else { hz = lyraRateHz(rate);hd.phase += double(hz * (1 + .03f * hd.drift[0])) * dt;cycle = hd.phase; }
     const int64_t step = int64_t(std::floor(cycle));const float at = float(cycle - double(step));
     const bool newStep = step != hd.step;hd.step = step;
     // it lifts every finger before it lands elsewhere or plays otherwise
@@ -182,9 +183,9 @@ void LyraVoice::Impl::hands(const LyraPatch &p, const LyraCtx &ctx, float dt, st
           target[size_t(f)] = ph < .3f && played(f, 2) ? pressure * .55f : 0.f;
         }
         break;
-      case LgTap: {   // one finger a cycle, pressed briefly
+      case LgTap: {   // one finger a cycle, pressed briefly: long enough (about half a second, at most half the cycle) to open its voice
         const int f = int(unitOf(step, h, 3) * float(n)) % n;
-        if (at < .16f && played(0, 4)) target[size_t(f)] = pressure;
+        if (at < std::clamp(.55f * hz, .16f, .5f) && played(0, 4)) target[size_t(f)] = pressure;
         break;
       }
       case LgRoll: {   // across the plates and back by turns, each a little over its share
@@ -254,7 +255,7 @@ void LyraVoice::Impl::sensors(const LyraPatch &p, const std::vector<Finger> &fin
   for (int k = 0; k < LyraVoices; ++k) { sl += gl[k];load += gu[k] * Gin / (gu[k] + Gin); }
   const float body = sl > 0 ? sl / (sl + load + .01f) : 0.f;
   for (int k = 0; k < LyraVoices; ++k) {
-    const float fast = p.choice(lyraPair(k / 2, LpFast)) ? 2.f : 1.f;   // (FAST: an input less sensitive, its own load larger)
+    const float fast = p.choice(lyraPair(k / 2, LpFast)) ? 2.f : 1.f;   // (FAST: an input less sensitive, so it asks for more pressure)
     plateV[k] = gu[k] > 0 ? body * gu[k] / (gu[k] + Gin * fast) : 0.f;
     plateY[k] = gu[k] > 0 ? 1 / (Ratt + 1 / (Beta * gu[k])) : 0.f;
     plateSkin[k] = clamp01((gu[k] + gl[k]) / (2 * skinK * 9.96f) * 1.4f);
@@ -416,8 +417,8 @@ void LyraVoice::render(const LyraPatch &p, const LyraCtx &ctx, float *out, int n
           auto &o = m.osc[size_t(k)];
           // the envelope (once a sample is enough: its fastest time is tens of milliseconds)
           if (s == 0) {
-            float d = -o.e * grel[k];
-            if (m.plateV[k] > o.e) d += m.plateY[k] * (m.plateV[k] - o.e);
+            // the release drains it towards the sensor's input (nothing while a finger holds that up), the touch charges it
+            float d = m.plateV[k] < o.e ? -(o.e - m.plateV[k]) * grel[k] : m.plateY[k] * (m.plateV[k] - o.e);
             const float hv = m.holdLevel[k / 4];
             if (hv > o.e) d += (hv - o.e) / Rhold;
             o.e = std::clamp(o.e + d / (Cenv * Rate), 0.f, 1.f);
@@ -484,7 +485,7 @@ void LyraVoice::render(const LyraPatch &p, const LyraCtx &ctx, float *out, int n
       const float o = z * (1 - distMix) + dz * distMix;
       m.total = std::clamp(o * 2.5f, -1.5f, 1.5f);   // (TOTAL FB: the output before VOLUME)
       // ---- the output: the bass lifted a little, the top softened, balanced
-      float y = m.highShelf.run(m.lowShelf.run(m.dcBlock.run(o))) * volume * 1.9f;
+      float y = m.highShelf.run(m.lowShelf.run(m.dcBlock.run(o))) * volume * 7.6f;
       y = softclip(y * .8f) / .8f;
       out[f * 2] = out[f * 2 + 1] = y;
       m.levelDelay += (std::fabs(wet) - m.levelDelay) * .0015f;

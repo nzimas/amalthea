@@ -48,6 +48,18 @@
   <div class="content">
     <main>
 <h1>Changelog</h1>
+<h2 id="build-217-granola-one-track-to-begin-with">Build 217 — GRANOLA: one track to begin with</h2>
+<ul>
+<li><b>A blank GRANOLA shows one track, as DRUMATIC shows one row.</b> The + after the last track's tab adds the next: F1 / F2 past the last track reach it, ENTER adds the track, empty, and selects it. Up to six, then the + is gone. The tracks not added yet never play: SHIFT + PLAY starts only those shown, and the MIXER has a fader for each of them.</li>
+<li><b>Snapshots, undo and sessions hold how many tracks are shown.</b> A session or snapshot saved before this build shows every track that has a sound.</li>
+</ul>
+<h2 id="build-216-lyra-the-hands-are-heard">Build 216 — LYRA: the hands are heard</h2>
+<ul>
+<li><b>X held on a hand now changes it.</b> It used to copy a hand from another recipe of the family, and many recipes leave a hand lifted, so X often drew a lifted hand and nothing changed at all. Now it never lands on nothing: it takes the candidate furthest from how the hand plays (other sensors, another gesture, reach, pressure and rate), away from the other hand's sensors and from a side HOLD drones. Measured over the recipes, the sound moves about twice as far.</li>
+<li><b>A rhythmic hand plays FAST pairs, as a player switches them.</b> On SLOW a voice rings ten seconds after the finger leaves, so TAP, STROKE, ROLL, SLIDE, CHORD and GRAZE all ran into one long drone and the hand's cells seemed to do nothing. Changing GESTURE, PLATE or REACH to a rhythmic hand now flips the pairs under it to FAST on the face; REST and SWELL leave them. The recipes do the same and play their rhythmic hands at .35 Hz at least.</li>
+<li><b>FAST opens fully under a firm finger.</b> The release drained the envelope even while the finger was on the sensor, so a FAST voice never opened past half and a tap hardly sounded. It now drains only towards the sensor's input, as on the instrument: FAST is a fast release and a sensor that wants more pressure, as SOMA's manual says.</li>
+<li><b>A light touch is quieter than a firm one.</b> The voice's output stage saturated so early that pressure made little difference. It is gentler now. Every recipe was levelled again (-24 to -16 dB).</li>
+</ul>
 <h2 id="build-215-granola-lyra-the-lyra-8-as-a-twelfth-source">Build 215 — GRANOLA: LYRA, the LYRA-8 as a twelfth SOURCE</h2>
 <ul>
 <li><b>LYRA is SOMA's LYRA-8, built from SOMA's manual, panel drawings and board notes.</b> Eight voices in four pairs, each a Schmitt oscillator whose envelope is charged through the skin on its sensor. A light touch opens a voice slowly and only partly, a firm one at once. A finger on an upper contact alone sounds only while another finger touches a lower one, as all fingers belong to one body. SLOW lets a note ring about ten seconds; FAST lets it go and asks for a firmer touch. HOLD drones its four voices.</li>
@@ -1659,7 +1671,7 @@
 </ul>
     </main>
     <footer>
-      <p>Amalthea build 215. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
+      <p>Amalthea build 217. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
         <a href="https://github.com/nzimas/amalthea/blob/main/LICENSE">GNU GPL v3</a>. Not affiliated with TRIMUI.</p>
       <form class="donate donate-foot" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_top">
         <input type="hidden" name="cmd" value="_xclick">
