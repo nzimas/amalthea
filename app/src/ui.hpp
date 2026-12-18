@@ -51,6 +51,9 @@ void drawArsonistMark(Canvas &,int x,int y,int size,uint32_t accent);
 constexpr uint32_t AtticAccent=0xe07a9e;   // a dusty rose
 void drawAtticUI(Canvas &,const Editor &);
 void drawAtticMark(Canvas &,int x,int y,int size,uint32_t accent);
+// PLEXUS (plexus_ui.cpp): its colour is PlexusAccent (plexus.hpp), its mark a loop crossed by its own return.
+void drawPlexusUI(Canvas &,const Editor &);
+void drawPlexusMark(Canvas &,int x,int y,int size,uint32_t accent);
 // The recorder's state (ARMED / REC / TAIL) over every appliance page.
 void drawRecordBadge(Canvas &,const Editor &);
 uint32_t trackColor(int track);

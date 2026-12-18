@@ -58,6 +58,7 @@ static void coverSpeakers(AtticPatch &p, int speakers, uint32_t seed, int only);
 namespace {
 std::function<std::string(uint32_t)> soundPicker;
 std::function<std::vector<AtticSoundEntry>()> soundLister;
+std::function<std::vector<AtticShelf>()> shelfLister;
 std::function<std::shared_ptr<const AtticSample>(const std::string &)> soundLoader;
 double drawRate = 44100;
 
@@ -1743,6 +1744,8 @@ void atticSetSoundPicker(std::function<std::string(uint32_t)> f) { soundPicker =
 bool atticSoundsAvailable() { return soundPicker && !soundPicker(0).empty(); }
 void atticSetSoundLister(std::function<std::vector<AtticSoundEntry>()> f) { soundLister = std::move(f); }
 std::vector<AtticSoundEntry> atticSoundList() { return soundLister ? soundLister() : std::vector<AtticSoundEntry>{}; }
+void atticSetShelfLister(std::function<std::vector<AtticShelf>()> f) { shelfLister = std::move(f); }
+std::vector<AtticShelf> atticShelfList() { return shelfLister ? shelfLister() : std::vector<AtticShelf>{}; }
 void atticSetSoundLoader(std::function<std::shared_ptr<const AtticSample>(const std::string &)> f) { soundLoader = std::move(f); }
 void atticSetDrawRate(double r) { drawRate = r; }
 std::shared_ptr<const AtticSample> atticSound(const std::string &path) {
@@ -2269,6 +2272,44 @@ AtticModulator drawModulator(int kind, Rng &r, int recipe) {
   switch (kind) {
     case AmPeak: fresh = d.peak(0.05f, 3, r.uni(0.3f, 1), r.range(1, 6), true); break;
     case AmControl: fresh = d.control(r.uni(-1, 1), r.logUni(0.05f, 4), r.chance(0.3f) ? r.uni(0.3f, 0.9f) : 0); break;
+    // (Attic for iOS's own: drawn only when one is added by hand, or drawn anew; the recipes keep to Atelier's three)
+    case AmLfo: {
+      fresh = d.mod(AmLfo); auto &m = d.M(fresh);
+      setMod(m, "rate", r.logUni(0.03f, r.chance(0.2f) ? 12.f : 2.f));
+      setMod(m, "wave", float(r.range(0, 4)));
+      setMod(m, "amp", r.uni(0.5f, 1));
+      setMod(m, "phase", r.uni(0, 1));
+      setMod(m, "spread", r.chance(0.5f) ? r.uni(0.2f, 1) : 0.f);
+      break;
+    }
+    case AmFollow: {
+      fresh = d.mod(AmFollow); auto &m = d.M(fresh);
+      setMod(m, "amp", r.chance(0.3f) ? -r.uni(0.4f, 1) : r.uni(0.4f, 1));
+      setMod(m, "floor", r.uni(-60, -30));
+      setMod(m, "attack", r.logUni(0.003f, 0.2f));
+      setMod(m, "release", r.logUni(0.05f, 1.5f));
+      break;
+    }
+    case AmSteps: {
+      fresh = d.mod(AmSteps); auto &m = d.M(fresh);
+      setMod(m, "rate", r.logUni(0.2f, 8));
+      setMod(m, "count", float(r.range(3, 8)));
+      setMod(m, "glide", r.chance(0.5f) ? 0.f : r.uni(0.1f, 0.7f));
+      setMod(m, "amp", r.uni(0.5f, 1));
+      const bool levels = r.chance(0.4f);   // (now and then a few levels only: a figure rather than a scatter)
+      for (int k = 1; k <= 8; ++k) {
+        const std::string id = "step_" + std::to_string(k);
+        setMod(m, id.c_str(), levels ? float(r.range(-2, 2)) / 2 : r.uni(-1, 1));
+      }
+      break;
+    }
+    case AmChaos: {
+      fresh = d.mod(AmChaos); auto &m = d.M(fresh);
+      setMod(m, "speed", r.logUni(0.05f, 3));
+      setMod(m, "amp", r.uni(0.4f, 1));
+      setMod(m, "chaos", r.uni(0, 1));
+      break;
+    }
     default: fresh = d.agitation(0.02f, r.chance(0.2f) ? 60.f : 3.f); break;
   }
   return scratch.mods[size_t(fresh)];

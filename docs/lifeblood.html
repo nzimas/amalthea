@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Oxanium:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/site.css?v=12b109fcbc">
+<link rel="stylesheet" href="css/site.css?v=957e399673">
 </head>
 <body>
 <div class="layout">
@@ -58,6 +58,7 @@
 <a href="drumatic.html">DRUMATIC</a>
 <a href="arsonist.html">ARSONIST</a>
 <a href="attic.html">ATTIC</a>
+<a href="plexus.html">PLEXUS</a>
 <a href="parliament.html">PARLIAMENT</a>
 </nav>
 <h1>LIFEBLOOD</h1>
@@ -67,7 +68,7 @@
 <a href="#controls">Controls</a>
 <a href="#how-a-network-grows">How a network grows</a>
 <a href="#inputs">Inputs</a>
-<a href="#12-step-and-smc-mixer">12-STEP and SMC MIXER</a>
+<a href="#12-step-and-dueler">12-STEP and DUELER</a>
 <a href="#session-settings">Session settings</a>
 <a href="#general" class="sub">GENERAL</a>
 <a href="#mastering-eq-and-comp" class="sub">Mastering: EQ and COMP</a>
@@ -78,7 +79,7 @@
 <a href="#as-a-plug-in">As a plug-in</a>
 <a href="#leaving">Leaving</a>
 </nav>
-<p>LIFEBLOOD passes the audio of an M-VAVE FM-1, or of the 12-STEP and SMC MIXER firmwares, through a generated network of effects. The network is drawn as a field: circular nodes, vessels between them, and corpuscles travelling along each vessel in the direction of the flow. X grows a new network from a recipe, and angiogenesis can keep changing it while it plays.</p>
+<p>LIFEBLOOD passes the audio of an M-VAVE FM-1, or of the 12-STEP and DUELER firmwares, through a generated network of effects. The network is drawn as a field: circular nodes, vessels between them, and corpuscles travelling along each vessel in the direction of the flow. X grows a new network from a recipe, and angiogenesis can keep changing it while it plays.</p>
 <p>It is the third appliance on the home screen. It starts blank and stopped, with IN joined straight to OUT, so the FM-1 passes dry until you grow a network. Nothing is recalled until you load a session.</p>
 <p>LIFEBLOOD also works as a plug-in inside the <a href="tracker.html">TRACKER</a>, <a href="granola.html">GRANOLA</a>, <a href="drumatic.html">DRUMATIC</a> and <a href="parliament.html">PARLIAMENT</a>, over their tracks instead of the FM-1's (see <a href="#as-a-plug-in">As a plug-in</a>).</p>
 <img src="assets/screens/lifeblood.png" width="1024" height="768" alt="The field: six FM-1 tracks enter on the left, and vessels carry them through five effects to OUT" loading="lazy">
@@ -98,7 +99,7 @@
 <p>"Hold" means 0.8 s. A held button acts once, and letting it go does not act again.</p>
 <h2 id="connecting-the-fm-1">Connecting the FM-1</h2>
 <p>LIFEBLOOD takes the FM-1's audio over USB in the same way as the FX RACK. The Brick has one USB-C port, so the computer and the FM-1 take turns.</p>
-<p>The port only becomes a host when <b>USB AUDIO</b> is ON, and it is off by default. With it on, the port looked for USB gear every minute, and each look made the Bluetooth speakers drop sound. Off, the port stays a computer connection and LIFEBLOOD's header stays at USB: WAITING, whatever is plugged in.</p>
+<p>The port only becomes a host when <b>USB AUDIO</b> is ON, and it is off by default. With it on, the port looked for USB gear every minute, and each look made the Bluetooth speakers drop sound. Off, the port stays a computer connection and LIFEBLOOD's screen says USB AUDIO IS OFF.</p>
 <ol>
 <li>On the home screen, press Bank briefly to open SETTINGS. F1 / F2 move to the USB tab, where Enter (or right) switches USB AUDIO ON.</li>
 <li>Open LIFEBLOOD with the computer, if there is one, still connected.</li>
@@ -138,12 +139,12 @@
 <li><b>The FM-1's own effects.</b> With Bigorna from build 122, LIFEBLOOD runs the FM-1's own CHORUS, DELAY, REVERB, master compressor and ceiling after the network, following the state Bigorna sends, and the header shows <code>+ FX</code>. The FM-1's USB tracks are taken before its sends, which is why this is needed. Bypassed, LIFEBLOOD is then the FM-1's own mix. Other firmwares give the dry mix.</li>
 </ul>
 <p>Bypassed with Play, LIFEBLOOD passes the input as it arrives. The input is read through a 32-tap windowed-sinc interpolator, flat to 18 kHz, and the output limiter looks 1.5 ms ahead and acts only above −0.2 dBFS.</p>
-<h2 id="12-step-and-smc-mixer">12-STEP and SMC MIXER</h2>
-<p>Besides the FM-1, LIFEBLOOD takes two M-VAVE firmwares on the bottom USB-C port: the 12-STEP program and the SMC MIXER firmware for the SMC Pocket Pod. They connect as the FM-1 does, with USB AUDIO on. Each is known by its USB name, and the header shows it: 12-STEP or SMC MIXER, then STEREO or the number of tracks.</p>
+<h2 id="12-step-and-dueler">12-STEP and DUELER</h2>
+<p>Besides the FM-1, LIFEBLOOD takes two more M-VAVE machines on the bottom USB-C port: the 12-STEP program, and the SMC-Mixer running <a href="https://nzimas.github.io/dueler/">DUELER</a>. DUELER needs its build 18 or later, because older ones list their USB interfaces in an order the Brick can't take audio from. They connect as the FM-1 does, with USB AUDIO on. Each is known by its USB name, and the header shows it: 12-STEP or DUELER, then STEREO or the number of tracks.</p>
 <p>What the channels carry is read from their count:</p>
 <ul>
 <li>Two channels are the stereo mix, one IN.</li>
-<li>The firmware's own track count (six for the 12-STEP, eight for the SMC MIXER) is one mono track a channel, one input each.</li>
+<li>The firmware's own track count (six for the 12-STEP, eight for DUELER) is one mono track a channel, one input each.</li>
 <li>Two more than that is the mix pair first, then the tracks.</li>
 <li>Any other layout shows USB: FORMAT UNSUPPORTED, rather than a guess.</li>
 </ul>
@@ -224,7 +225,7 @@
 <p>Hold <b>FUNC</b>, then also hold <b>Shift</b> (the other order is undo). A prompt asks CANCEL / OK, then SAVE BEFORE EXIT? NO / YES. YES saves into the loaded session slot (or the one selected); either answer returns to the home screen.</p></div>
     </main>
     <footer>
-      <p>Amalthea build 217. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
+      <p>Amalthea build 227. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
         <a href="https://github.com/nzimas/amalthea/blob/main/LICENSE">GNU GPL v3</a>. Not affiliated with TRIMUI.</p>
       <form class="donate donate-foot" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_top">
         <input type="hidden" name="cmd" value="_xclick">
@@ -237,6 +238,6 @@
     </footer>
   </div>
 </div>
-<script src="js/menu.js?v=12b109fcbc"></script>
+<script src="js/menu.js?v=957e399673"></script>
 </body>
 </html>

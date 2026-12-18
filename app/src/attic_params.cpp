@@ -362,6 +362,25 @@ const AtticParamDef controlParams[] = {
   {"loop", 0, 1, 0, 1, 0}, {"run", 0, 1, 1, 1, B}, {"polyadic", 0, 1, 1, 1, B},
 };
 
+// Attic for iOS's own (attic_mod.cpp): LFO, FOLLOW, STEPS, CHAOS
+const AtticParamDef lfoParams[] = {
+  {"rate", 0.01f, 40, 0.5f, 0.3f, ApfHz}, {"wave", 0, 4, 0, 1, ApfInt}, {"amp", 0, 1, 1, 1, 0}, {"phase", 0, 1, 0, 1, 0},
+  {"spread", 0, 1, 0, 1, 0}, {"polyadic", 0, 1, 1, 1, B},
+};
+const AtticParamDef followParams[] = {
+  {"amp", -1, 1, 1, 1, 0}, {"floor", -72, -6, -48, 1, 0}, {"attack", 0.001f, 2, 0.01f, 0.3f, ApfSec},
+  {"release", 0.01f, 5, 0.3f, 0.3f, ApfSec}, {"polyadic", 0, 1, 0, 1, B},
+};
+const AtticParamDef stepsParams[] = {
+  {"rate", 0.05f, 20, 2, 0.3f, ApfHz}, {"count", 2, 8, 8, 1, ApfInt}, {"glide", 0, 1, 0, 1, 0}, {"amp", 0, 1, 1, 1, 0},
+  {"step_1", -1, 1, 0, 1, 0}, {"step_2", -1, 1, 0, 1, 0}, {"step_3", -1, 1, 0, 1, 0}, {"step_4", -1, 1, 0, 1, 0},
+  {"step_5", -1, 1, 0, 1, 0}, {"step_6", -1, 1, 0, 1, 0}, {"step_7", -1, 1, 0, 1, 0}, {"step_8", -1, 1, 0, 1, 0},
+  {"polyadic", 0, 1, 0, 1, B},
+};
+const AtticParamDef chaosParams[] = {
+  {"speed", 0.01f, 10, 0.5f, 0.4f, 0}, {"amp", 0, 1, 1, 1, 0}, {"chaos", 0, 1, 0.5f, 1, 0}, {"polyadic", 0, 1, 1, 1, B},
+};
+
 AtticKindDef make(const AtticParamDef *p, int n, int units) {
   int slots = 0;
   for (int i = 0; i < n; ++i) slots += (p[i].flags & ApfUnit) ? units : 1;
@@ -398,7 +417,12 @@ const AtticKindDef &atticKind(int kind) {
 const AtticKindDef &atticModKindDef(int kind) {
   static const AtticKindDef defs[AtticModKinds] = {make(agitationParams, int(std::size(agitationParams)), 0),
                                                    make(peakParams, int(std::size(peakParams)), 0),
-                                                   make(controlParams, int(std::size(controlParams)), 0)};
+                                                   make(controlParams, int(std::size(controlParams)), 0),
+                                                   make(lfoParams, int(std::size(lfoParams)), 0),
+                                                   make(followParams, int(std::size(followParams)), 0),
+                                                   make(stepsParams, int(std::size(stepsParams)), 0),
+                                                   make(chaosParams, int(std::size(chaosParams)), 0),
+  };
   return defs[std::clamp(kind, 0, AtticModKinds - 1)];
 }
 
@@ -415,11 +439,11 @@ const char *atticKindTag(int k) {
   return n[std::clamp(k, 0, AtticKinds - 1)];
 }
 const char *atticModName(int k) {
-  static const char *n[] = {"AGITATION", "PEAK", "CONTROL"};
+  static const char *n[] = {"DRIFT", "STRIKE", "MACRO", "LFO", "FOLLOW", "STEPS", "CHAOS"};   // (AGITATION, PEAK, CONTROL by Attic for iOS's plainer names; then its own)
   return n[std::clamp(k, 0, AtticModKinds - 1)];
 }
 const char *atticModTag(int k) {
-  static const char *n[] = {"GRMAgitation", "GRMPeak", "GRMControl"};
+  static const char *n[] = {"GRMAgitation", "GRMPeak", "GRMControl", "AtticLfo", "AtticFollow", "AtticSteps", "AtticChaos"};
   return n[std::clamp(k, 0, AtticModKinds - 1)];
 }
 

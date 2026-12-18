@@ -1,6 +1,6 @@
 # LIFEBLOOD
 
-LIFEBLOOD passes the audio of an M-VAVE FM-1, or of the 12-STEP and SMC MIXER firmwares, through a generated
+LIFEBLOOD passes the audio of an M-VAVE FM-1, or of the 12-STEP and DUELER firmwares, through a generated
 network of effects. The network is drawn as a
 field: circular nodes, vessels between them, and corpuscles travelling along each vessel in the direction of the
 flow. X grows a new network from a recipe, and angiogenesis can keep changing it while it plays.
@@ -38,7 +38,7 @@ computer and the FM-1 take turns.
 
 The port only becomes a host when **USB AUDIO** is ON, and it is off by default. With it on, the port looked for
 USB gear every minute, and each look made the Bluetooth speakers drop sound. Off, the port stays a computer
-connection and LIFEBLOOD's header stays at USB: WAITING, whatever is plugged in.
+connection and LIFEBLOOD's screen says USB AUDIO IS OFF.
 
 1. On the home screen, press Bank briefly to open SETTINGS. F1 / F2 move to the USB tab, where Enter (or right)
    switches USB AUDIO ON.
@@ -115,16 +115,17 @@ up to eight over USB) gives one input per track, numbered down the left edge; th
 Bypassed with Play, LIFEBLOOD passes the input as it arrives. The input is read through a 32-tap windowed-sinc
 interpolator, flat to 18 kHz, and the output limiter looks 1.5 ms ahead and acts only above −0.2 dBFS.
 
-## 12-STEP and SMC MIXER
+## 12-STEP and DUELER
 
-Besides the FM-1, LIFEBLOOD takes two M-VAVE firmwares on the bottom USB-C port: the 12-STEP program and the SMC
-MIXER firmware for the SMC Pocket Pod. They connect as the FM-1 does, with USB AUDIO on. Each is known by its USB
-name, and the header shows it: 12-STEP or SMC MIXER, then STEREO or the number of tracks.
+Besides the FM-1, LIFEBLOOD takes two more M-VAVE machines on the bottom USB-C port: the 12-STEP program, and the SMC-Mixer
+running [DUELER](https://nzimas.github.io/dueler/). DUELER needs its build 18 or later, because older ones list their USB
+interfaces in an order the Brick can't take audio from. They connect as the FM-1 does, with USB AUDIO on. Each is known by its USB
+name, and the header shows it: 12-STEP or DUELER, then STEREO or the number of tracks.
 
 What the channels carry is read from their count:
 
 - Two channels are the stereo mix, one IN.
-- The firmware's own track count (six for the 12-STEP, eight for the SMC MIXER) is one mono track a channel, one
+- The firmware's own track count (six for the 12-STEP, eight for DUELER) is one mono track a channel, one
   input each.
 - Two more than that is the mix pair first, then the tracks.
 - Any other layout shows USB: FORMAT UNSUPPORTED, rather than a guess.

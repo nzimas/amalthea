@@ -165,13 +165,18 @@ std::string granolaParamValue(int p, float v) {
   }
 }
 const char *granolaSettingName(int s) {
-  static const char *names[] = {"SOURCE", "SAMPLE", "MODE", "TUNE", "FINE", "PAN", "WIDTH", "RING", "FILTER", "CUTOFF", "RESONANCE", "DELAY", "REVERB", "MIN LOOP", "ENGINE", "FADE IN", "FADE OUT", "TAPE", "OUT", "INPUT A", "INPUT B", "LEVEL"};
+  static const char *names[] = {"SOURCE", "SAMPLE", "MODE", "TUNE", "FINE", "PAN", "WIDTH", "RING", "FILTER", "CUTOFF", "RESONANCE", "DELAY", "REVERB", "MIN LOOP", "ENGINE", "FADE IN", "FADE OUT", "TAPE", "OUT", "INPUT A", "INPUT B", "LEVEL", "SAMPLE 2"};
   return s >= 0 && s < GranolaSettings ? names[s] : "";
 }
 int granolaSettingRows(const GranolaTrackState &t, std::array<int, GranolaSettings> &rows) {
   int n = 0;
   if (t.holos) {   // HOLOS: its RECIPE (in SAMPLE's place), TUNE, the filter, the mix, the fades
     for (int s : {int(GsSource), int(GsSample), int(GsTune), int(GsFilter), int(GsCutoff), int(GsResonance), int(GsLevel), int(GsPan), int(GsWidth), int(GsDelay), int(GsReverb), int(GsOut), int(GsFadeIn), int(GsFadeOut)})
+      rows[size_t(n++)] = s;
+    return n;
+  }
+  if (t.humus) {   // HUMUS: its RECIPE (in SAMPLE's place), its two INPUTs, the two loopers' SAMPLEs, TUNE (both speeds), the filter, the mix, the fades
+    for (int s : {int(GsSource), int(GsSample), int(GsInputA), int(GsInputB), int(GsTape), int(GsTape2), int(GsTune), int(GsFine), int(GsFilter), int(GsCutoff), int(GsResonance), int(GsLevel), int(GsPan), int(GsWidth), int(GsDelay), int(GsReverb), int(GsOut), int(GsFadeIn), int(GsFadeOut)})
       rows[size_t(n++)] = s;
     return n;
   }
@@ -233,7 +238,7 @@ int granolaSettingRows(const GranolaTrackState &t, int tab, std::array<int, Gran
 }
 int granolaSettingTab(int s) {
   switch (s) {
-  case GsSource: case GsEngine: case GsSample: case GsMode: case GsMinLoop: case GsTape: case GsInputA: case GsInputB: return TtSource;
+  case GsSource: case GsEngine: case GsSample: case GsMode: case GsMinLoop: case GsTape: case GsTape2: case GsInputA: case GsInputB: return TtSource;
   case GsTune: case GsFine: case GsRing: case GsFilter: case GsCutoff: case GsResonance: return TtTone;
   case GsLevel: case GsPan: case GsWidth: case GsDelay: case GsReverb: case GsOut: return TtMix;
   default: return TtFade;
@@ -608,6 +613,8 @@ const char *granolaDestName(int d, int play) {
   if (play == PlayAudrey && d >= 0 && d <= GdTone) return audreyMacroName(d);
   static_assert(GranolaLyraDests == GdTone + 1, "LYRA's macros are the first nine destinations");
   if (play == PlayLyra && d >= 0 && d <= GdTone) return lyraMacroName(d);
+  static_assert(GranolaHumusDests == GdTone + 1, "HUMUS's macros are the first nine destinations");
+  if (play == PlayHumus && d >= 0 && d <= GdTone) return humusMacroName(d);
   if (play == PlayTesty && d >= 0 && d <= GdTone) return testyMacroName(d);
   if (play == PlayChown && d >= 0 && d <= GdTone) return chownMacroName(d);
   if (play != PlayGrains && d >= 0 && d <= GdTone) return granolaParamName(granolaParamOfDest(d, play));

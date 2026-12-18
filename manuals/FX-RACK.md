@@ -35,7 +35,7 @@ The Brick has one USB-C port, so the computer and the FM-1 take turns.
 
 The port only becomes a host when **USB AUDIO** is ON, and it is off by default. With it on, the port looked for
 USB gear every minute, and each look made the Bluetooth speakers drop sound. Off, the port stays a computer
-connection and the header stays at USB: WAITING, whatever is plugged in. So switch it on when you use USB gear.
+connection and the screen says USB AUDIO IS OFF. So switch it on when you use USB gear.
 
 1. On the home screen, press Bank briefly to open SETTINGS. F1 / F2 move to the USB tab, where Enter (or right)
    switches USB AUDIO ON.
@@ -50,8 +50,8 @@ Each FM-1 firmware gives its own strips. Bigorna, Tonitor and Lilliput send six 
 firmware in stereo mode gives one stereo strip (separate tracks cannot be recovered from a stereo mix). The header
 names the firmware and its tracks.
 
-The 12-STEP and SMC MIXER firmwares that [LIFEBLOOD](lifeblood.html) takes connect here too. FX RACK keeps its six
-strips, however, so of the SMC MIXER's eight tracks it plays the first six. Both firmwares send stereo today, which
+The 12-STEP and DUELER firmwares that [LIFEBLOOD](lifeblood.html) takes connect here too. FX RACK keeps its six
+strips, however, so of DUELER's eight tracks it plays the first six. Both firmwares send stereo today, which
 gives one stereo strip.
 
 MIDI clock from the FM-1 (Bigorna sends it) drives the tempo and the transport, and the header shows `EXT` and the

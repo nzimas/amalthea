@@ -1,7 +1,9 @@
 #include "outbox.hpp"
 #include "usb_audio_out.hpp"
 #include "usb_role.hpp"
+#include "fx_rack.hpp"
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstring>
 #include <mutex>
@@ -11,6 +13,8 @@
 #include <chrono>
 #include <cstdio>
 #include <fstream>
+#include <dirent.h>
+#include <iterator>
 #include <pthread.h>
 #include <thread>
 #include <unistd.h>
@@ -139,6 +143,21 @@ std::string outboxProfileProblem(const OutboxProfile &p) {
   return "";
 }
 
+int usbCaptureChannels(const std::string &s) {
+  auto at = s.find("Capture:");
+  if (at == std::string::npos) return 0;
+  const auto end = std::min(s.size(), s.find("Playback:", at));
+  int most = 0;
+  while ((at = s.find("Channels:", at)) != std::string::npos && at < end) {
+    at += 9;
+    int n = 0;
+    while (at < end && s[at] == ' ') ++at;
+    while (at < end && s[at] >= '0' && s[at] <= '9' && n < 1000) n = n * 10 + (s[at++] - '0');
+    most = std::max(most, n);
+  }
+  return most;
+}
+
 #ifdef AMALTHEA_USB_HOST
 namespace {
 double seconds() { return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
@@ -160,10 +179,41 @@ int findCard() {
 }
 } // namespace
 
+// The first device on the bus that is not a hub: its name, and what its sound card takes in.
+static OutboxOut::Found findDevice() {
+  OutboxOut::Found r;
+  DIR *d = opendir("/sys/bus/usb/devices");
+  if (!d) return r;
+  while (auto *e = readdir(d)) {
+    const std::string id = e->d_name, dir = "/sys/bus/usb/devices/" + id;
+    if (id.empty() || id[0] < '0' || id[0] > '9' || id.find('-') == std::string::npos || id.find(':') != std::string::npos) continue;
+    if (readLine(dir + "/bDeviceClass") == "09") continue;
+    const std::string usb = readLine(dir + "/idVendor") + ":" + readLine(dir + "/idProduct");
+    std::string product = readLine(dir + "/product"), words = product;
+    int channels = 0; bool card = false;
+    for (int k = 0; k < 16; ++k) {
+      const std::string at = "/proc/asound/card" + std::to_string(k);
+      if (readLine(at + "/usbid") != usb) continue;
+      card = true;
+      words += " " + readLine("/sys/class/sound/card" + std::to_string(k) + "/device/interface");   // (another Brick's name)
+      std::ifstream f(at + "/stream0");
+      channels = std::max(channels, usbCaptureChannels(std::string(std::istreambuf_iterator<char>(f), {})));
+    }
+    const int firmware = fm1Firmware(words);
+    r.name = firmware ? fm1Name(firmware) : product.empty() ? "USB " + usb : product;
+    for (auto &c : r.name) c = char(std::toupper(static_cast<unsigned char>(c)));
+    r.detail = channels == 2 ? "STEREO" : channels == 1 ? "MONO" : channels ? std::to_string(channels) + " CHANNELS" : card ? "NO AUDIO INPUT" : "NOT AN AUDIO DEVICE";
+    break;
+  }
+  closedir(d);
+  return r;
+}
+
 struct OutboxOut::Impl {
   // 44.1 kHz in, 48 kHz out: 2048 input frames (46 ms) of fill, read through the sinc.
   DriftBridge bridge{OutboxOutputs, 16384, 2048, 44100.0 / OutboxRate, true};
-  std::atomic<bool> alive{true}, wanted{false}, open{false};
+  std::atomic<bool> alive{true}, wanted{false}, open{false}, looking{false};
+  Found onPort;   // (under textMutex)
   std::atomic<int> current{int(OutboxState::Absent)}, portState{0};
   std::mutex textMutex;std::string text;
   std::thread worker;
@@ -232,7 +282,7 @@ struct OutboxOut::Impl {
     role.sourceOnly = true;
     snd_pcm_t *pcm = nullptr;
     snd_pcm_format_t format = SND_PCM_FORMAT_S32_LE;int channels = OutboxOutputs, bytes = 4;
-    double nextScan = 0, nextAlive = 0;
+    double nextScan = 0, nextAlive = 0, nextLook = 0;
     snd_pcm_uframes_t period = 256;
     std::vector<float> frames, dcIn(OutboxOutputs), dcOut(OutboxOutputs);
     std::vector<uint8_t> samples;
@@ -243,7 +293,15 @@ struct OutboxOut::Impl {
     };
     while (alive) {
       double now = seconds();
+      const bool look = looking.load(std::memory_order_relaxed);
+      role.hold = look;
       role.poll(wanted.load(std::memory_order_relaxed), now);
+      if (now >= nextLook) {
+        nextLook = now + .5;
+        Found f;
+        if (look) f = findDevice();
+        std::lock_guard<std::mutex> lock(textMutex); onPort = std::move(f);
+      }
       portState = role.state;
       if (!pcm) {
         if (now < nextScan) { usleep(40000); continue; }
@@ -317,6 +375,8 @@ bool OutboxOut::present() const { return impl->open.load(std::memory_order_relax
 OutboxState OutboxOut::state() const { return OutboxState(impl->current.load(std::memory_order_relaxed)); }
 std::string OutboxOut::status() const { std::lock_guard<std::mutex> lock(impl->textMutex); return impl->text; }
 int OutboxOut::port() const { return impl->portState.load(std::memory_order_relaxed); }
+void OutboxOut::look(bool on) { impl->looking.store(on, std::memory_order_relaxed); }
+OutboxOut::Found OutboxOut::found() const { std::lock_guard<std::mutex> lock(impl->textMutex); return impl->onPort; }
 #else
 struct OutboxOut::Impl {};
 OutboxOut::OutboxOut() {}
@@ -327,5 +387,7 @@ bool OutboxOut::present() const { return false; }
 OutboxState OutboxOut::state() const { return OutboxState::Absent; }
 std::string OutboxOut::status() const { return ""; }
 int OutboxOut::port() const { return 0; }
+void OutboxOut::look(bool) {}
+OutboxOut::Found OutboxOut::found() const { return {}; }
 #endif
 } // namespace amalthea

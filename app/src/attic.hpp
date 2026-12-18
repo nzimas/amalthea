@@ -8,6 +8,7 @@
 #include "attic_recipes.hpp"
 #include <atomic>
 #include <thread>
+#include <utility>
 #include <vector>
 #include <array>
 #include <cstdint>
@@ -111,6 +112,18 @@ struct AtticState {
   int pickItem = 0;
   // the - tiles: the processor or modulator they remove (the one the cursor last stood on)
   int removeTarget = 0, modRemoveTarget = 0;
+  // PLAY's LOAD (GLOBAL PLAY's place in the strip; ENTER, LEFT or RIGHT on it): the card's samples, as GRANOLA's picker
+  // shows them (the folders by group, then a folder's samples), NONE first. The sample under the cursor is heard in the
+  // module at once; that is an audition (`audition` changes, not `revision`), so it is no step of the undo history.
+  // ENTER keeps it (one step), BACK puts back the one it had.
+  bool loading = false, loadFolder = true;
+  int loadIndex = 0, loadShelf = 0, loadEntry = 0;
+  std::string loadWas;
+  uint64_t audition = 0;
+  // PLAY's RECORD (build 219): ENTER (or LEFT / RIGHT) on it starts a take of what reaches the module, again ends it; the
+  // main loop writes it to the card (AMALTHEA/SAMPLES/ATTIC) and the module plays it. One PLAY records at a time.
+  int takeIndex = 0;
+  uint64_t takeAsk = 0;   // (a take asked for: the main loop arms it)
   int sessionSlot = 0, activeSession = -1, sessionRequest = 0;   // the main loop does the file work (1 load, 2 save)
   bool sessionNew = false;
   std::array<uint8_t, AtticSessionSlots> sessionState{};
@@ -129,6 +142,10 @@ struct AtticState {
 };
 
 const char *atticMorphName(int what);          // SNAPSHOTS, RANDOMIZATION
+std::string atticSoundShown(const std::string &path);
+void atticLoadCancel(AtticState &);   // LOAD closed without ENTER: the module has its sample again   // PLAY's sample as LOAD names it (NO SAMPLE: none)
+// LOAD's groups: each one's name and its first shelf, in shelf order (shelves of one group lie together).
+std::vector<std::pair<std::string, int>> atticShelfGroups(const std::vector<AtticShelf> &);
 float &atticMorphTime(AtticState &, int what);
 // The patch just put in the state is to be reached over that MORPH (the caller bumps the revision).
 void atticMorphTo(AtticState &, int what);

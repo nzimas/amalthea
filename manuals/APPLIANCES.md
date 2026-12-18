@@ -23,8 +23,8 @@ through a body of strings tuned to the session's key. A track can take its sound
 LILLIPUT (a no-input mixer), WEASEL (a West Coast voice), HOLOS (a synthesiser drawn as a rack of modules),
 ATOMSMASH (a glitch sequencer), CHOWN (granular FM on one pad), TESTY (two signals joined by arithmetic, bent
 and filtered), CIRCUITS (two preamplifier circuits fed back into each other, played by touch), GARDEN (strings on
-contact microphones, played by two hands), AUDREY (the Audrey II feedback drone) or LYRA (SOMA's LYRA-8, played
-by touching its sensors). On the Brick Pro the
+contact microphones, played by two hands), AUDREY (the Audrey II feedback drone), LYRA (SOMA's LYRA-8, played
+by touching its sensors) or HUMUS (a dual looper fed by the other tracks). On the Brick Pro the
 right stick moves a track's values by hand.
 
 **[DRUMATIC](drumatic.html).** An industrial drum machine of up to eight rows. Each row is a whole drum voice with its
@@ -43,11 +43,15 @@ resonators) and 914 (a fixed filter bank). MORPH glides from one snapshot or dra
 spreads its sound over up to eight channels. On the Brick Pro the right stick moves the patch by hand, and the side
 button works PERFORMANCE: change anything, then go back to where you started.
 
+**[PLEXUS](plexus.html).** A performance looper recreated from the manual of the Glou-Glou Loupe. It loops what is played
+into it over USB, or by the other seats in PARLIAMENT, for up to 300 seconds. Its earlier takes can be scrolled back to, and
+its functions and effects are set by ninety-nine Games. AUTO works the pedal while you play.
+
 ## The host
 
 **[PARLIAMENT](parliament.html)** is not an instrument. It has no sound of its own: it runs other appliances inside
 it. It has eight seats, and each seat holds one part of another appliance: a TRACKER track, a GRANOLA track, a
-DRUMATIC row, an ARSONIST member or a whole ATTIC. Each seat runs on its own appliance's engine and is played with
+DRUMATIC row, an ARSONIST member, a whole ATTIC or a PLEXUS. Each seat runs on its own appliance's engine and is played with
 that appliance's own pages and gestures.
 
 What PARLIAMENT adds is what goes around them: one tempo and one key for every seat, a mixer, shared master effects,

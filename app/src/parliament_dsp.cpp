@@ -40,6 +40,7 @@ float ParliamentAudio::engineGain(int kind) {
     case PkGranola: return .7f;
     case PkArsonist: return .58f;
     case PkAttic: return 1.f;   // (each ATTIC levelled by its draw, -20 dB RMS, its own limiter)
+    case PkPlexus: return 1.f;  // (a loop as loud as what was played into it)
     default: return 0.f;
   }
 }
@@ -90,6 +91,21 @@ struct ParliamentAudio::Impl {
       float trim[32];std::fill(trim, trim + 32, 1.f);
       for (const auto &s : patch.seat) if (s.kind == kind && s.index >= 0 && s.index < 32) trim[s.index] = s.level / .8f;
       e->trim(trim);
+      // PLEXUS, the last engine: each of its seats hears the seats it was given, as they sound in the chamber
+      for (int t = 0; t < (kind == PkPlexus ? parliamentCapacity(kind) : 0); ++t) {
+        const uint32_t want = e->listens(t);
+        float sum[512]{}; bool any = false;
+        for (int k = 0; k < ParliamentSeats; ++k) {
+          const auto &s = patch.seat[size_t(k)];
+          if (!(want >> k & 1) || s.kind <= PkEmpty || s.kind >= ParliamentKinds || s.index < 0 || s.index >= parliamentCapacity(s.kind)) continue;
+          if (s.kind == kind) { if (s.index != t) { e->late(s.index, gain[size_t(k)] * engineGain(kind), sum, n); any = true; } continue; }
+          const float a = engineGain(s.kind) * gain[size_t(k)]; const float *x = lanes[s.kind][s.index] + at * 2;
+          if (a > 0) for (int i = 0; i < n * 2; ++i) sum[i] += x[i] * a;
+          any = true;
+        }
+        e->hear(t, any ? sum : nullptr, n);
+      }
+      if (kind == PkPlexus) { const double barFrames = 4 * 60.0 * Rate / std::max(1, patch.tempo); e->clock(running ? barFrames : 0, (beat / 4 - std::floor(beat / 4)) * barFrames + at); }
       float part[12][512];
       e->tracks(at ? part : lanes[kind], n);
       if (at) for (int t = 0; t < parliamentCapacity(kind); ++t) std::copy(part[t], part[t] + n * 2, lanes[kind][t] + at * 2);
@@ -177,8 +193,8 @@ struct ParliamentAudio::Impl {
   }
 };
 
-ParliamentAudio::ParliamentAudio(FxTrackSource &tracker, FxTrackSource &drumatic, FxTrackSource &granola, FxTrackSource &arsonist, FxTrackSource *attic) : impl(std::make_unique<Impl>()) {
-  impl->engine[PkTracker] = &tracker;impl->engine[PkDrumatic] = &drumatic;impl->engine[PkGranola] = &granola;impl->engine[PkArsonist] = &arsonist;impl->engine[PkAttic] = attic;
+ParliamentAudio::ParliamentAudio(FxTrackSource &tracker, FxTrackSource &drumatic, FxTrackSource &granola, FxTrackSource &arsonist, FxTrackSource *attic, FxTrackSource *plexus) : impl(std::make_unique<Impl>()) {
+  impl->engine[PkTracker] = &tracker;impl->engine[PkDrumatic] = &drumatic;impl->engine[PkGranola] = &granola;impl->engine[PkArsonist] = &arsonist;impl->engine[PkAttic] = attic;impl->engine[PkPlexus] = plexus;
 }
 ParliamentAudio::~ParliamentAudio() = default;
 void ParliamentAudio::activate(bool on) { enabled.store(on, std::memory_order_release); }

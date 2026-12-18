@@ -14,14 +14,14 @@
 #include <memory>
 #include <string>
 namespace amalthea {
-struct LifebloodState;struct LifebloodSession;struct DrumaticState;struct ArsonistState;struct AtticState;struct Editor;
+struct LifebloodState;struct LifebloodSession;struct DrumaticState;struct ArsonistState;struct AtticState;struct PlexusState;struct Editor;
 
 constexpr int ParliamentSeats = 8, ParliamentSnapshots = 64, ParliamentSessionSlots = 64;
 constexpr int ParliamentTempoMin = 40, ParliamentTempoMax = 290;   // (ARSONIST's parts play from 40 to 290)
 // What a seat holds. (Saved by number: append only.)
-enum ParliamentKind : int { PkEmpty, PkTracker, PkDrumatic, PkGranola, PkArsonist, PkAttic, ParliamentKinds };
+enum ParliamentKind : int { PkEmpty, PkTracker, PkDrumatic, PkGranola, PkArsonist, PkAttic, PkPlexus, ParliamentKinds };
 const char *parliamentKindName(int kind);
-int parliamentCapacity(int kind);   // the tracks each appliance offers: 12, 8, 6, 8, 4
+int parliamentCapacity(int kind);   // the tracks each appliance offers: 12, 8, 6, 8, 4, 2
 uint32_t parliamentKindAccent(int kind);
 
 struct ParliamentSeat {
@@ -51,7 +51,7 @@ struct ParliamentState {
   bool lifeblood = false;   // Y was pressed: the seats play through LIFEBLOOD
   // The chamber: the seat chosen; the seat whose appliance's pages are open (-1: PARLIAMENT's own pages).
   int selected = 0, focus = -1;
-  // ENTER on an empty seat: the appliances to choose from (chooseItem: TRACKER, DRUMATIC, GRANOLA, ARSONIST, ATTIC).
+  // ENTER on an empty seat: the appliances to choose from (chooseItem: TRACKER, DRUMATIC, GRANOLA, ARSONIST, ATTIC, PLEXUS).
   bool choosing = false;int chooseItem = 0;
   // SHIFT + ENTER on a seat: EMPTY it? (KEEP / EMPTY)
   bool emptyAsk = false, emptyYes = false;
@@ -71,6 +71,8 @@ struct ParliamentState {
   std::shared_ptr<ArsonistState> arsonist;
   // ATTIC: a rack of whole ATTICs (AtticRackTracks), one a seat; each keeps PARLIAMENT's snapshots in its own.
   std::array<std::shared_ptr<AtticState>, 4> attic{};
+  // PLEXUS: two loopers; each hears the seats its INPUT names.
+  std::array<std::shared_ptr<PlexusState>, 2> plexus{};
   // The transport: running while any seat plays (every engine's clock runs from the same moment).
   bool running = false;
   uint32_t starts = 0;      // changed each time the transport starts (the audio's bar count begins again)

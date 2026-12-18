@@ -1,6 +1,7 @@
 #include "usb_role.hpp"
 #include "usb_audio_out.hpp"
 #include <algorithm>
+#include <atomic>
 #include <fstream>
 #include <cstdio>
 #include <cerrno>
@@ -22,11 +23,14 @@ constexpr auto Power="/sys/devices/platform/soc/usbc0/axp_5v";
 constexpr auto Host="/sys/devices/platform/soc/usbc0/usb_host";
 constexpr auto Device="/sys/devices/platform/soc/usbc0/usb_device";
 constexpr auto Owner="/tmp/amalthea-usb-role-owner";
+std::atomic<int> claims{0};   // the parts that want the port as a host now
 std::string readLine(const char*path){std::ifstream f(path);std::string s;std::getline(f,s);return s;}
 bool writeValue(const char*path,int value){FILE*f=fopen(path,"w");if(!f)return false;bool ok=fprintf(f,"%d\n",value)>0;if(fclose(f))ok=false;return ok;}
 // Vendor ABI: reading these two files executes the mode change. Never probe them.
 bool trigger(const char*path){FILE*f=fopen(path,"r");if(!f)return false;char result[128];while(fread(result,1,sizeof result,f)>0){}bool ok=!ferror(f);if(fclose(f))ok=false;return ok;}
 #ifdef AMALTHEA_USB_HOST
+// Shared by every BrickUsbRole: the CC mode last applied (-1 none yet, -2 no such PMIC on this board).
+std::atomic<int> appliedTypeC{-1};
 // AXP2202 on i2c-6 at 0x34 owns the USB-C CC pins (AXP717 layout: 0xE3 mode).
 // Returns 1 applied, 0 failed, -1 no such PMIC on this board.
 int setTypeC(TypeCMode mode){
@@ -65,7 +69,9 @@ BrickUsbRole::BrickUsbRole(){
  }
 #endif
 }
+void BrickUsbRole::claim(bool active){if(active!=claimed){claimed=active;claims+=active?1:-1;}}
 BrickUsbRole::~BrickUsbRole(){
+ claim(false);
  if(policy.owned)restore();
  // The USB-C mode is deliberately left as is: the next app instance wants the
  // same mode, restoring here would force two USB renegotiations per restart,
@@ -73,8 +79,8 @@ BrickUsbRole::~BrickUsbRole(){
 }
 void BrickUsbRole::applyTypeC(TypeCMode want){
 #ifdef AMALTHEA_USB_HOST
- if(typeC==-2||typeC==int(want))return;
- int r=setTypeC(want);typeC=r==1?int(want):r<0?-2:typeC;
+ if(appliedTypeC==-2||appliedTypeC==int(want))return;
+ int r=setTypeC(want);if(r)appliedTypeC=r==1?int(want):-2;
 #else
  (void)want;
 #endif
@@ -86,10 +92,13 @@ bool BrickUsbRole::restore(){
 }
 void BrickUsbRole::poll(bool active,double now){
 #ifdef AMALTHEA_USB_HOST
+ claim(active);
  if(now<next)return;next=now+.25;
  // A phone only hosts a pure sink; FX hosting the FM1 needs dual-role; a powered
  // Outbox needs the Brick to be SOURCE only once it hosts, or both ends stay hosts.
- applyTypeC(policy.owned&&sourceOnly&&active?TypeCMode::Source:active||policy.owned?TypeCMode::Drp:TypeCMode::Sink);
+ // One that no longer wants the port leaves the mode to one that does.
+ if(active||!claims)applyTypeC(policy.owned&&sourceOnly&&active&&!(hold&&dualTry)?TypeCMode::Source:active||policy.owned?TypeCMode::Drp:TypeCMode::Sink);
+ if(!hold)dualTry=false;
  auto role=readLine(Role);if(role.empty()){state=0;return;}
  auto link=readLine(Link);auto action=policy.update(active,role,link,now);
  if(policy.owned&&role=="usb_device"&&!active){
@@ -108,7 +117,8 @@ void BrickUsbRole::poll(bool active,double now){
    if(emptySince<0)emptySince=now;
    if(ccState()==6){if(sinkSince<0)sinkSince=now;}else sinkSince=-1;
    const bool sink=sinkSince>=0&&now-sinkSince>=4;
-   if(sink||now-emptySince>=6){
+   if(hold){if(now-emptySince>=6){dualTry=!dualTry;emptySince=now;}sinkSince=-1;}
+   else if(sink||now-emptySince>=6){
     if(sink)fprintf(stderr,"USB-C: a sink attached but nothing enumerated; returning to device mode for a computer\n");
     else if(!cycling)fprintf(stderr,"USB-C: nothing enumerated while hosting; device mode now and then, for a computer\n");
     // each empty attempt waits longer for the next (8, 16, 32, then 60 s): the 5 V the Brick gives as host goes into a
@@ -118,7 +128,7 @@ void BrickUsbRole::poll(bool active,double now){
    }
   }
  }else emptySince=-1;
- if(link!="not attached"&&!link.empty()){holdUntil=0;cycling=false;holdFor=8;}
+ if(hold||(link!="not attached"&&!link.empty())){holdUntil=0;cycling=false;holdFor=8;}
  if(action==UsbRoleAction::Host&&now<holdUntil)action=UsbRoleAction::None;
  if(action==UsbRoleAction::Host){
   auto power=readLine(Power);previousPower=power=="1";

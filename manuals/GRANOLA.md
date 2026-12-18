@@ -2,7 +2,7 @@
 
 GRANOLA is a granular instrument of up to six tracks. Each track plays a cloud of grains drawn from a sample on the SD card, through a BODY of strings tuned to the session's key. The waveform is the main picture: it shows the playhead, each grain as it starts, and the lit stretch where grains may start.
 
-A track can also take its sound from a synthesizer instead of a sample. There are twelve sources in all: SAMPLE, SYNTH, LILLIPUT (a no-input mixer), WEASEL (a West Coast voice), HOLOS (a whole synthesizer drawn as a rack of modules), ATOMSMASH (a glitch sequencer), CHOWN (clouds of short FM notes), TESTY (two signals joined by arithmetic), CIRCUITS (two feedback circuits played by touch), GARDEN (strings, contact microphones and processors), AUDREY (the Audrey II feedback drone, by Infrasonic Audio and Synthux Academy, ported from its open firmware) and LYRA (SOMA's LYRA-8, played by touching its sensors). TESTY, CIRCUITS, GARDEN, AUDREY and LYRA can also process the track's sample or other tracks. A SAMPLE track can also be played by MANGLER instead of grains, and a SYNTH track by BALLSY or FUGITIVE. Each has its own section below.
+A track can also take its sound from a synthesizer instead of a sample. There are thirteen sources in all: SAMPLE, SYNTH, LILLIPUT (a no-input mixer), WEASEL (a West Coast voice), HOLOS (a whole synthesizer drawn as a rack of modules), ATOMSMASH (a glitch sequencer), CHOWN (clouds of short FM notes), TESTY (two signals joined by arithmetic), CIRCUITS (two feedback circuits played by touch), GARDEN (strings, contact microphones and processors), AUDREY (the Audrey II feedback drone, by Infrasonic Audio and Synthux Academy, ported from its open firmware), LYRA (SOMA's LYRA-8, played by touching its sensors) and HUMUS (a dual looper, after drolo FX's Kanopi). TESTY, CIRCUITS, GARDEN, AUDREY and LYRA can also process the track's sample or other tracks, and HUMUS plays only what it is given. A SAMPLE track can also be played by MANGLER instead of grains, and a SYNTH track by BALLSY or FUGITIVE. Each has its own section below.
 
 <img src="assets/screens/granola.png" width="1024" height="768" alt="GRANOLA: a sample's waveform with its playhead and grains, and ten parameters as bars" loading="lazy">
 
@@ -63,7 +63,7 @@ Three cells hold a second parameter. Hold **Shift** and SPRAY becomes WIDTH, BOD
 
 ### Octave
 
-**Shift + up / down** moves the track an octave up or down, three octaves at most either way. It works on a sample, a MANGLER track, a SYNTH track (the whole melody moves), ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN (every string moves), AUDREY (FREQUENCY moves) and LYRA (every voice moves), and it is heard at once. It does not apply to LILLIPUT, WEASEL or HOLOS, where Shift and the cross choose a module instead. A large overlay shows the arrow and the octave for a moment, and the track's tab keeps a small +1 or −2 while it is moved. Sessions and snapshots keep it.
+**Shift + up / down** moves the track an octave up or down, three octaves at most either way. It works on a sample, a MANGLER track, a SYNTH track (the whole melody moves), ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN (every string moves), AUDREY (FREQUENCY moves) LYRA (every voice moves) and HUMUS (both loopers' speed moves), and it is heard at once. It does not apply to LILLIPUT, WEASEL or HOLOS, where Shift and the cross choose a module instead. A large overlay shows the arrow and the octave for a moment, and the track's tab keeps a small +1 or −2 while it is moved. Sessions and snapshots keep it.
 
 <img src="assets/screens/granola-octave.png" width="1024" height="768" alt="The OCTAVE overlay: an arrow up and +1, the track's tab marked +1" loading="lazy">
 
@@ -71,15 +71,15 @@ Three cells hold a second parameter. Hold **Shift** and SPRAY becomes WIDTH, BOD
 
 X has three gestures. Each one draws from the track's recipes, never at random over every value.
 
-- **Hold X:** a new cloud for the track (LEVEL, TUNE and FINE are kept). On a MANGLER track it draws a new mangle, on BALLSY a new box, on FUGITIVE a new fugue, on LILLIPUT the selected channel, on WEASEL and HOLOS the chosen module, on ATOMSMASH, TESTY, CIRCUITS, GARDEN, AUDREY and LYRA the part on the panel shown, and on CHOWN the pad's cursor.
-- **Shift + hold X:** a whole new patch from any recipe. On a SYNTH track that is a new sound and a new line; on LILLIPUT, WEASEL, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY and LYRA a new patch; on HOLOS a new synthesizer. On a SAMPLE track it acts as hold X.
+- **Hold X:** a new cloud for the track (LEVEL, TUNE and FINE are kept). On a MANGLER track it draws a new mangle, on BALLSY a new box, on FUGITIVE a new fugue, on LILLIPUT the selected channel, on WEASEL and HOLOS the chosen module, on ATOMSMASH, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA and HUMUS the part on the panel shown, and on CHOWN the pad's cursor.
+- **Shift + hold X:** a whole new patch from any recipe. On a SYNTH track that is a new sound and a new line; on LILLIPUT, WEASEL, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA and HUMUS a new patch; on HOLOS a new synthesizer. On a SAMPLE track it acts as hold X.
 - **FUNC + hold X:** a variation inside the track's recipe, on any source (see Variations below).
 
 ## TRACK SETTINGS (B)
 
 **B** opens TRACK SETTINGS for the selected track; B again returns. The settings are in four tabs. **Shift + F1 / F2** move between the tabs, while F1 / F2 alone still change the track. Up / down choose a row, left / right change it (Shift: ten times further).
 
-- **SOURCE:** SOURCE (SAMPLE, SYNTH, LILLIPUT, WEASEL, HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY or LYRA), then what the source needs: ENGINE on a SYNTH track; SAMPLE, SYNTH or RECIPE; TAPE on WEASEL and ATOMSMASH; INPUT A, INPUT B and, when an input reads it, SAMPLE on TESTY and CIRCUITS; INPUT and, when it reads it, SAMPLE on GARDEN, AUDREY and LYRA; MODE (GRAINS or MANGLER on a SAMPLE track, GRAINS, BALLSY or FUGITIVE on a SYNTH track); MIN LOOP on a MANGLER track.
+- **SOURCE:** SOURCE (SAMPLE, SYNTH, LILLIPUT, WEASEL, HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA or HUMUS), then what the source needs: ENGINE on a SYNTH track; SAMPLE, SYNTH or RECIPE; TAPE on WEASEL and ATOMSMASH; INPUT A, INPUT B and, when an input reads it, SAMPLE on TESTY and CIRCUITS; INPUT and, when it reads it, SAMPLE on GARDEN, AUDREY and LYRA; INPUT 1, INPUT 2, SAMPLE 1 and SAMPLE 2 on HUMUS; MODE (GRAINS or MANGLER on a SAMPLE track, GRAINS, BALLSY or FUGITIVE on a SYNTH track); MIN LOOP on a MANGLER track.
 - **TONE:** TUNE (semitones, −24 to +24; Shift moves an octave), FINE (cents, −50 to +50), RING (how long the strings ring), and FILTER (OFF, LOW PASS, HIGH PASS, BAND PASS, NOTCH) with its CUTOFF and RESONANCE.
 - **MIX:** LEVEL, PAN, WIDTH, the DELAY and REVERB sends, and OUT, the channels the track plays on (see Speakers and outputs below). LEVEL is the same as the track page's LEVEL and the mixer's fader.
 - **FADE:** FADE IN and FADE OUT (see below).
@@ -636,6 +636,47 @@ On the Brick Pro, **Shift + the left stick** is your own finger. Across chooses 
 
 On the LFO page the first nine destinations are PRESSURE and RATE (both hands at once), MOD and SHARP (all pairs), PITCH, HOLD, TIME (both lines), FB and DRIVE. Stop lifts the hands and lets HOLD go: the voices fall at their own pace and the delay rings out with them. FB past its middle would ring for ever, so GRANOLA fades it out over the last two of twenty seconds, as it does every source's tail. In TRACK SETTINGS a LYRA track has SOURCE, RECIPE, INPUT, TUNE, FINE, the filter, the mix and the fades. Snapshots, sessions and undo keep the whole patch.
 
+## HUMUS
+
+Set a track's SOURCE to HUMUS and it becomes drolo FX's Kanopi, a dual granular looper pedal, built from drolo's manual and product page. It has two loopers of up to a minute of stereo each, with their own speed, slice and effect. It makes no sound of its own: it plays what other tracks feed it, or a sample.
+
+<img src="assets/screens/granola-humus.png" width="1024" height="768" alt="HUMUS: looper 1 playing a loop and looper 2 recording, LOOPER 1's controls below" loading="lazy">
+
+### What feeds it
+
+These are in TRACK SETTINGS (B):
+
+- **INPUT 1** is what looper 1 hears: OFF or another track.
+- **INPUT 2** is what looper 2 hears: AS INPUT 1, or a track of its own.
+- **SAMPLE 1** and **SAMPLE 2** give a looper a sample to play as its loop instead of a recording. Right or Enter opens the picker, Left takes the sample away.
+
+### Recording and playing
+
+Nothing is recorded until you press LOOP. On the track page the buttons are the footswitches of the looper whose panel is shown (looper 1 on ROUTING and SETUP):
+
+- **Enter** is LOOP. On an empty looper it starts recording; pressed again it closes the loop and plays it. From then on each press starts or ends an overdub. On a stopped looper it plays from the start.
+- **Shift + Enter** is STOP.
+- **FUNC + Enter** is CLEAR.
+
+Undo and snapshots leave these presses alone, and the recorded loops are never saved. A session keeps the patch, the inputs and the samples, so after loading one the loopers are empty except for their samples.
+
+### The panels
+
+**Shift + left / right** chooses the panel, up / down its cell, left / right change it.
+
+| Panel | What is on it |
+| --- | --- |
+| LOOPER 1 / 2 | FADE (what each overdub keeps of the loop under it), DIRECT (the input heard through the looper), LOOP (its level), SPEED in eight steps from -4X to 4X, and SLICE with LENGTH and START, the part of the loop that plays |
+| EFFECT 1 / 2 | One of STRETCH, FILTER, LOFI, REVERB and PITCH, with its two values, on the loop, the input or both |
+| ROUTING | Either looper recording what the other plays, and each one's side: BOTH, OUT 1 (left) or OUT 2 (right) |
+| SETUP | LINK (looper 1's presses, controls or both work looper 2 too), WAIT (a press waits for the loop to come round), SYNC (recordings close on whole beats of the session's tempo), SPREAD (the effects in stereo) and TAILS (a reverb rings on after its effect is switched off) |
+
+### Recipes and draws
+
+There are 74 recipes in fourteen families: MIRROR, BACKWARDS, SLOW, STUTTER, STRETCH, HAZE, SWEEP, DUST, ROOM, PRISM, RESAMPLE, DECAY, TAPE and STILL. Hold X draws the panel shown from the same family, Shift + hold X a whole new patch, and FUNC + hold X a variation. No draw changes LINK, WAIT, SYNC, the inputs, the samples or the loops.
+
+On the LFO page the first nine destinations are START, LENGTH and the effect's two values for each looper, and FADE.
+
 ## The LFO page (A)
 
 **A** opens the track's LFO page; A again returns to the track. Its two tabs, LFOS and MATRIX, are chosen with **F1 / F2**.
@@ -658,7 +699,7 @@ Hold **FUNC** and hold **X** for a variation: a new patch inside the track's rec
 - HOLOS, WEASEL and LILLIPUT vary their patch.
 - A SYNTH track varies its sound and line; in BALLSY and FUGITIVE the box or the fugue stays.
 - ATOMSMASH moves towards another recipe of its family.
-- CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY and LYRA vary their patch inside the recipe's family. A CHOWN variation always goes some way, never only a nudge.
+- CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA and HUMUS vary their patch inside the recipe's family. A CHOWN variation always goes some way, never only a nudge.
 - A SAMPLE track varies its cloud or, in MANGLER, its mangle.
 
 A variation keeps the recipe, the track's settings, its LFOs and its matrix.
@@ -693,7 +734,7 @@ A fading track keeps playing until it is silent, and Play pressed in the middle 
 
 The fader is the track's LEVEL, the same as the track page's LEVEL and the LEVEL row in TRACK SETTINGS, so snapshots keep it. A mark sits at 75 %.
 
-The mixer has faders only: there is no MUTE, no SOLO and no edit mode. Sessions saved with a track muted or soloed load with every track heard. To silence a track, turn its fader down. To hear a track only through a TESTY, CIRCUITS, GARDEN, AUDREY or LYRA track it feeds, turn its LEVEL to 0, because those inputs take the track before its LEVEL.
+The mixer has faders only: there is no MUTE, no SOLO and no edit mode. Sessions saved with a track muted or soloed load with every track heard. To silence a track, turn its fader down. To hear a track only through a TESTY, CIRCUITS, GARDEN, AUDREY, LYRA or HUMUS track it feeds, turn its LEVEL to 0, because those inputs take the track before its LEVEL.
 
 ## Snapshots (Bank)
 
@@ -701,7 +742,7 @@ The mixer has faders only: there is no MUTE, no SOLO and no edit mode. Sessions 
 
 A snapshot holds the whole machine as it was when stored:
 
-- every track: its sound and level, its sample or SYNTH with engine, recipe and melody, its LILLIPUT, WEASEL, HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY or LYRA patch, the TESTY, CIRCUITS, GARDEN, AUDREY and LYRA inputs, MODE, MIN LOOP, octave, OUT, the right stick's targets and turn, and whether it plays;
+- every track: its sound and level, its sample or SYNTH with engine, recipe and melody, its LILLIPUT, WEASEL, HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA or HUMUS patch, the TESTY, CIRCUITS, GARDEN, AUDREY, LYRA and HUMUS inputs (but not HUMUS's recorded loops), MODE, MIN LOOP, octave, OUT, the right stick's targets and turn, and whether it plays;
 - the key and the TEMPO;
 - the delay, reverb and compressor;
 - whether LIFEBLOOD is on, and LIFEBLOOD's network with its settings.

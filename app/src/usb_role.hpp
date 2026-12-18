@@ -22,13 +22,18 @@ struct UsbRolePolicy {
 class BrickUsbRole {
  UsbRolePolicy policy;double next=0;int previousPower=0;std::string error;
  double sinkSince=-1,emptySince=-1,holdUntil=0,holdFor=8; bool cycling=false; // computer detection while hosting SOURCE-only
- int typeC=-1; // applied AXP2202 CC mode; -2 when this board has none
+ // The port is one and several parts take turns at it (FX RACK / LIFEBLOOD / PLEXUS, the OUTBOX 8): who wants it now.
+ bool claimed=false,dualTry=false;
+ void claim(bool active);
  bool restore();
  void applyTypeC(TypeCMode mode);
 public:
  int state=0; // 0 idle/unsupported, 1 device link present, 2 settling before host, 3 host, 4 error
  // Host as SOURCE only: for a device with its own power that would otherwise take the host role.
  bool sourceOnly=false;
+ // SETTINGS > USB is shown: hosting stays on with nothing found (no breaks for a computer), as SOURCE and as dual-role
+ // by turns, so whatever is plugged in is met.
+ bool hold=false;
  BrickUsbRole();~BrickUsbRole();
  void poll(bool active,double now);
  const std::string&failure()const{return error;}

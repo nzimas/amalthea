@@ -163,18 +163,19 @@ bool MidiFxMirror::byte(uint8_t b){
  else return false;
  msg=m;return true;
 }
-const char*fm1Name(int f){static const char*n[]={"FM1","BIGORNA","TONITOR","NORILSK","LILLIPUT","12-STEP","SMC MIXER"};return n[std::clamp(f,0,UsbSources-1)];}
+const char*fm1Name(int f){static const char*n[]={"FM1","BIGORNA","TONITOR","NORILSK","LILLIPUT","12-STEP","DUELER","BRICK"};return n[std::clamp(f,0,UsbSources-1)];}
 int fm1Firmware(const std::string&s){std::string v=s;for(auto&c:v)c=std::tolower(static_cast<unsigned char>(c));
  auto has=[&](std::initializer_list<const char*> names){for(auto*n:names)if(v.find(n)!=v.npos)return true;return false;};
  if(has({"bigorna"}))return 1;if(has({"tonitor"}))return 2;if(has({"norilsk"}))return 3;if(has({"lilliput","liliput"}))return 4;
- // The 12-step program calls itself Pocket Drums on USB. The SMC MIXER firmware's name is not final:
- // when it changes, add its USB product name here.
+ // The 12-step program calls itself Pocket Drums on USB, and DUELER (the SMC-Mixer's firmware) SMC-Mixer Drone.
  if(has({"pocket drums","12-step","12step","twelve step"}))return UsbTwelveStep;
- if(has({"smc-mixer","smc mixer","smcmixer"}))return UsbSmcMixer;
+ if(has({"dueler","smc-mixer","smc mixer","smcmixer"}))return UsbSmcMixer;
+ if(has({"amalthea audio"}))return UsbBrick;
  return 0;}
 UsbMapping fm1Mapping(int firmware,int channels){
  if(channels==2)return {1,0,true};
  int tracks=firmware==UsbSmcMixer?8:6;   // (the FM1 firmwares and the 12-step program: six)
+ if(firmware==UsbBrick)return {};
  if(firmware>=UsbTwelveStep){if(channels==tracks)return {tracks,0,false};if(channels==tracks+2)return {tracks,2,false};return {};}
  if(channels==3)return {3,0,false};if(channels==6)return {6,0,false};if(channels==8&&(firmware==1||firmware==2||firmware==4))return {6,2,false};return {};}
 std::vector<int> usbCaptureRates(unsigned min,unsigned max){

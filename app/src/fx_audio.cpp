@@ -425,6 +425,7 @@ struct FxAudio::Impl {
      char ctlName[32];snprintf(ctlName,sizeof ctlName,"hw:%d",card);snd_ctl_t*ctl=nullptr;if(snd_ctl_open(&ctl,ctlName,SND_CTL_NONBLOCK)<0)continue;
      if(snd_ctl_card_info(ctl,info)<0){snd_ctl_close(ctl);continue;}
      std::string description=std::string(snd_ctl_card_info_get_name(info))+" "+snd_ctl_card_info_get_longname(info);int firmware=fm1Firmware(description);
+     if(!firmware){std::ifstream face("/sys/class/sound/card"+std::to_string(card)+"/device/interface");std::string words;std::getline(face,words);firmware=fm1Firmware(words);}   // (another Brick: "Amalthea Audio" is its interface's name)
      std::ifstream idFile("/proc/asound/card"+std::to_string(card)+"/usbid");std::string usbid;idFile>>usbid;
      if(!firmware&&usbid.rfind("1209:",0)!=0){snd_ctl_close(ctl);continue;}
      candidate=true;failure="FM1 ALSA card detected but no capture PCM: "+description+" ["+usbid+"]";deviceNumber=-1;
@@ -434,7 +435,7 @@ struct FxAudio::Impl {
       unsigned max=0;
       if(snd_pcm_hw_params_any(pcm,hw)<0||snd_pcm_hw_params_get_channels_max(hw,&max)<0||max>16){failure=std::string(name)+" unsupported capture channel range (max "+std::to_string(max)+")";stats.usbState=2;snd_pcm_close(pcm);pcm=nullptr;continue;}
       channels=max;mapping=fm1Mapping(firmware,channels);if(!mapping.count){failure=std::string(name)+" unsupported mapping for "+std::to_string(channels)+" channels";snd_pcm_close(pcm);pcm=nullptr;stats.usbState=2;continue;}
-      // 44.1 kHz, else 48 kHz, else the device's own rate (12-STEP and SMC MIXER: 24 kHz), converted after.
+      // 44.1 kHz, else 48 kHz, else the device's own rate (12-STEP and DUELER: 24 kHz), converted after.
       unsigned rateMin=0,rateMax=0;int dir=0;snd_pcm_hw_params_get_rate_min(hw,&rateMin,&dir);snd_pcm_hw_params_get_rate_max(hw,&rateMax,&dir);
       int err=-EINVAL;for(int r:usbCaptureRates(rateMin,rateMax)){err=snd_pcm_set_params(pcm,SND_PCM_FORMAT_S16_LE,SND_PCM_ACCESS_RW_INTERLEAVED,channels,r,0,64000);rate=r;if(err>=0)break;}
       if(err<0){failure=std::string(name)+" audio parameters: "+snd_strerror(err);snd_pcm_close(pcm);pcm=nullptr;stats.usbState=3;continue;}
@@ -497,6 +498,58 @@ struct FxAudio::Impl {
    t++;tail.store(t,std::memory_order_release);completed.store(t,std::memory_order_release);
   }
  }
+ // The USB input's next `frames` frames, each track its stereo lane, at 44.1 kHz on this machine's clock.
+ void readInput(float (*lanes)[512],int frames,int count,uint64_t available,double ratio){
+  for(int i=0;i<frames;i++){
+   readAt[i]=uint64_t(read);
+   if(primed&&uint64_t(read)+SincHalf<available){auto index=uint64_t(read);float h[SincTaps];sinc.taps(read-double(index),h);
+    inputGain=std::min(1.f,inputGain+1.f/128);
+    uint64_t first=index-(SincHalf-1);bool clean=index>=validFrom+(SincHalf-1);
+    for(int c=0;c<count;c++)for(int ch=0;ch<2;ch++){
+     int k=c*2+ch;float v=0;
+     if(clean)for(int t=0;t<SincTaps;t++)v+=h[t]*ring[(first+t)%Ring][k];
+     else for(int t=0;t<SincTaps;t++){int64_t at=int64_t(index)-(SincHalf-1)+t;if(at>=int64_t(validFrom))v+=h[t]*ring[uint64_t(at)%Ring][k];}
+     lastInput[k]=v;lanes[c][i*2+ch]=v*inputGain;
+    }read+=ratio;
+   }else {
+    if(primed){primed=false;read=available;stats.usbUnderruns++;}
+    inputGain=std::max(0.f,inputGain-1.f/128);
+    for(int c=0;c<count;c++)for(int ch=0;ch<2;ch++)lanes[c][i*2+ch]=lastInput[c*2+ch]*inputGain;
+   }
+  }
+ }
+ // PLEXUS: the USB input alone, no effects: each track a stereo lane, placed as LIFEBLOOD places it. Returns the tracks.
+ int capture(float (*lanes)[512],int frames){
+  freshStart=false;
+  if(resetRequested.exchange(false)){read=written.load();consumed.store(uint64_t(read));validFrom=uint64_t(read);primed=false;inputGain=0;lastInput.fill(0);drift=0;}
+  const int count=std::clamp(inputChannels.load(),1,LifebloodUsbTracks);
+  const double depth=std::min(1.0,inputRate.load()/44100.0);const uint64_t prime=uint64_t(PrimeFrames*depth);const double target=TargetFrames*depth;
+  const auto available=written.load(std::memory_order_acquire);
+  if(!primed&&available-consumed.load()>=prime){read=consumed.load();primed=true;}
+  const double fill=double(available)-read;stats.usbFill=std::max(0,int(fill));
+  if(primed)drift+=(std::clamp((fill-target)*.000002,-.002,.002)-drift)*.005;
+  const double ratio=double(inputRate.load())/44100*(1+drift);const int rate=inputRate.load();sinc.build(rate>44100?44100.0/rate*.96:1.0);
+  readInput(lanes,frames,count,available,ratio);
+  consumed.store(uint64_t(read),std::memory_order_release);
+  mirrorDrain(readAt[frames-1]);mirrorOn=false;stats.lifebloodMirror.store(false,std::memory_order_relaxed);
+  const int state=stats.usbState.load(std::memory_order_relaxed);
+  if(state==1)for(int c=0;c<count;c++){   // (the tracks apart: each where its machine pans it)
+   const int v=stats.usbPan[c].load(std::memory_order_relaxed);const float to=v<0?.5f:midiPanPosition(v),from=panNow[c];
+   panNow[c]=to>from?std::min(to,from+frames/2205.f):std::max(to,from-frames/2205.f);
+   const float l0=std::cos(from*1.5707963f),r0=std::sin(from*1.5707963f),l1=std::cos(panNow[c]*1.5707963f),r1=std::sin(panNow[c]*1.5707963f);
+   for(int i=0;i<frames;i++){const float k=float(i+1)/frames,x=lanes[c][i*2];lanes[c][i*2]=x*(l0+(l1-l0)*k);lanes[c][i*2+1]=x*(r0+(r1-r0)*k);}
+  }
+  return state==1||state==4?count:0;
+ }
+ // The connected machine's bar while its clock runs: its length in frames, and how far into it this moment is.
+ void hostBar(double&bar,double&at){
+  bar=at=0;
+  const float bpm=stats.usbBpm.load();
+  if(!stats.usbClock.load()||!stats.usbRunning.load()||bpm<30||bpm>300)return;
+  const auto epoch=clockEpoch.load();if(epoch!=barEpoch){barEpoch=epoch;barTicks=clockTicks.load();}
+  bar=44100.0*240/bpm;at=double((clockTicks.load()-barTicks)%96)/96*bar;
+ }
+ uint64_t barEpoch=0,barTicks=0;
  void render(float*out,int frames){
   if(freshStart.exchange(false)){skipFade=true;mastering.reset();}
   configure();if(resetRequested.exchange(false)){read=written.load();consumed.store(uint64_t(read));validFrom=uint64_t(read);primed=false;inputGain=0;lastInput.fill(0);drift=0;limiter.reset();}int count=std::clamp(inputChannels.load(),1,LifebloodUsbTracks);
@@ -515,23 +568,7 @@ struct FxAudio::Impl {
   int rate=inputRate.load();sinc.build(rate>44100?44100.0/rate*.96:1.0);
   auto*local=source.load(std::memory_order_acquire);
   if(local){local->tracks(lanes,frames);count=std::clamp(local->inputs(),1,LifebloodTracks);read=double(available);primed=false;for(int i=0;i<frames;i++)readAt[i]=uint64_t(read);}
-  else for(int i=0;i<frames;i++){
-   readAt[i]=uint64_t(read);
-   if(primed&&uint64_t(read)+SincHalf<available){auto index=uint64_t(read);float h[SincTaps];sinc.taps(read-double(index),h);
-    inputGain=std::min(1.f,inputGain+1.f/128);
-    uint64_t first=index-(SincHalf-1);bool clean=index>=validFrom+(SincHalf-1);
-    for(int c=0;c<count;c++)for(int ch=0;ch<2;ch++){
-     int k=c*2+ch;float v=0;
-     if(clean)for(int t=0;t<SincTaps;t++)v+=h[t]*ring[(first+t)%Ring][k];
-     else for(int t=0;t<SincTaps;t++){int64_t at=int64_t(index)-(SincHalf-1)+t;if(at>=int64_t(validFrom))v+=h[t]*ring[uint64_t(at)%Ring][k];}
-     lastInput[k]=v;lanes[c][i*2+ch]=v*inputGain;
-    }read+=ratio;
-   }else {
-    if(primed){primed=false;read=available;stats.usbUnderruns++;}
-    inputGain=std::max(0.f,inputGain-1.f/128);
-    for(int c=0;c<count;c++)for(int ch=0;ch<2;ch++)lanes[c][i*2+ch]=lastInput[c*2+ch]*inputGain;
-   }
-  }
+  else readInput(lanes,frames,count,available,ratio);
   lastRunning=running;
   if(networkMode){renderNetwork(lanes,count,out,frames,external?int(bpm):netTempo);}
   else {
@@ -570,6 +607,8 @@ FxAudio::FxAudio(AudioStats&s):impl(std::make_unique<Impl>(s)){}
 FxAudio::~FxAudio()=default;
 void FxAudio::activate(bool v){if(v&&!impl->enabled.load()){impl->resetRequested=true;impl->freshStart=true;}impl->enabled=v;}
 bool FxAudio::active()const{return impl->enabled;}
+int FxAudio::capture(float (*lanes)[512],int frames){return impl->capture(lanes,std::min(frames,256));}
+void FxAudio::hostBar(double&bar,double&at){impl->hostBar(bar,at);}
 void FxAudio::allowUsb(bool v){impl->usbAllowed=v;}
 bool FxAudio::submit(const FxRack&r,const DeviceSettings&device){auto&p=*impl;auto h=p.head.load(),t=p.tail.load(std::memory_order_acquire);if(h-t>=Queue)return false;
  auto done=p.completed.load(std::memory_order_acquire);auto settled=p.settledEpoch.load(std::memory_order_acquire);p.retired.erase(std::remove_if(p.retired.begin(),p.retired.end(),[&](const auto&v){return done>v.after&&settled>=v.epoch;}),p.retired.end());

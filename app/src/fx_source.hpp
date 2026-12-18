@@ -21,5 +21,13 @@ struct FxTrackSource {
   // PARLIAMENT, audio thread, before tracks(): each track's seat LEVEL (gain[track], 1: as in its own appliance),
   // applied with the track's own LEVEL, so it moves the track's sends as well as its lane.
   virtual void trim(const float *gain) { (void)gain; }
+  // PARLIAMENT, audio thread, before tracks(): an appliance that plays what it hears (PLEXUS). listens: the seats track
+  // `track` hears (a bit a seat); hear: their sum (stereo, interleaved, null: nothing), `frames` frames; late: what its
+  // own track played a moment ago, added to `to`, for another of its tracks to hear; clock: PARLIAMENT's bar (frames, 0
+  // while it is stopped) and where in it this block begins.
+  virtual uint32_t listens(int track) const { (void)track; return 0; }
+  virtual void hear(int track, const float *in, int frames) { (void)track; (void)in; (void)frames; }
+  virtual void late(int track, float gain, float *to, int frames) { (void)track; (void)gain; (void)to; (void)frames; }
+  virtual void clock(double barFrames, double at) { (void)barFrames; (void)at; }
 };
 }

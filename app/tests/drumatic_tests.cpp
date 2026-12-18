@@ -1205,7 +1205,8 @@ int main() {
           mekanosSet(p, MpModel, m);mekanosSet(p, MpDecay, 600);mekanosSet(p, MpLevel, 800);mekanosSet(p, MpBits, 0);mekanosSet(p, MpRate, 0);mekanosSet(p, MpAttack, 0);
           p.v[MpLfoA] = p.v[MpLfoB] = 0;for (auto &st : p.step) { st.model = -1; st.sound = 0; }
           MekanosCtx c;c.trigger = 0;float buf[512];v.render(p, c, buf, 256);c.trigger = 1;
-          float pk = 0;bool fin = true;for (int b = 0; b < 40; ++b) { v.render(p, c, buf, 512);for (int i = 0; i < 512; ++i) { fin &= std::isfinite(buf[i]);pk = std::max(pk, std::fabs(buf[i])); } }
+          // (PARTICLE's grains come at random, now and then none in half a second: it is listened to for longer)
+          float pk = 0;bool fin = true;for (int b = 0; b < 40 || (b < 2000 && pk < .005f); ++b) { if (b && b % 40 == 0) { c.trigger = 0;v.render(p, c, buf, 256);c.trigger = 1; } v.render(p, c, buf, 512);for (int i = 0; i < 512; ++i) { fin &= std::isfinite(buf[i]);pk = std::max(pk, std::fabs(buf[i])); } }
           if (!fin || pk < .005f) { all = false; quiet += std::string(" ") + mekanosModelName(m); }
         }
         check(all, "every MEKANOS model sounds when struck:" + quiet);
@@ -1302,7 +1303,7 @@ int main() {
   }
   // ---- (build 158) only the appliances installed: appliances.amalthea names them
   {
-    check(parseAppliances("tracker\n  GRANOLA \r\narsonist\nnonsense\n") == (1u | 1u << 5 | 1u << 7 | 1u << 8 | 1u << 9), "appliances.amalthea: the names, any case (PARLIAMENT and ATTIC, newer than the file, too)");
+    check(parseAppliances("tracker\n  GRANOLA \r\narsonist\nnonsense\n") == (1u | 1u << 5 | 1u << 7 | 1u << 8 | 1u << 9 | 1u << 10), "appliances.amalthea: the names, any case (PARLIAMENT, ATTIC and PLEXUS, newer than the file, too)");
     check(parseAppliances("") == (1u << HomeAppliances) - 1 && parseAppliances("x\n") == (1u << HomeAppliances) - 1, "none named: all of them");
     Editor e;e.page = Page::Appliances;e.appliancesShown = parseAppliances("granola\narsonist\nlifeblood\nharvester\n");e.applianceItem = 0;
     e.action(Action::Right);check(e.applianceItem == 4, "TRACKER not installed: RIGHT from the first shown lands on the second (HARVESTER)");

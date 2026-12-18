@@ -5,7 +5,67 @@
 // (a sound at another rate is read at (position + 1) * fileRate / hostRate frames), so passes end and loop on the
 // same sample as Atelier's; the 4-point read sits one host sample past the position.
 #include "attic_internal.hpp"
+#include <atomic>
+#include <thread>
 namespace amalthea {
+// ---- RECORD's take (attic_engine.hpp): one at a time, whichever ATTIC. The main thread makes the buffer and arms it;
+// the first PLAY with RECORD on to write claims it and fills it, stereo, until it is disarmed or full.
+namespace {
+struct Take {
+  std::vector<float> buf;
+  std::atomic<bool> armed{false};
+  std::atomic<int> writing{0}, frames{0};
+  std::atomic<const void *> owner{nullptr};
+  std::atomic<float> rate{44100};   // (the writer's)
+};
+Take &take() { static Take t; return t; }
+} // namespace
+void atticTakeArm(double seconds) {
+  auto &t = take();
+  if (t.armed.load(std::memory_order_acquire)) return;
+  while (t.writing.load(std::memory_order_acquire)) std::this_thread::yield();
+  t.buf.assign(size_t(std::max(1.0, seconds * 48000)) * 2, 0.f);   // (room for a minute at any rate ATTIC runs at)
+  t.frames.store(0, std::memory_order_relaxed);
+  t.owner.store(nullptr, std::memory_order_relaxed);
+  t.armed.store(true, std::memory_order_release);
+}
+bool atticTakeArmed() { return take().armed.load(std::memory_order_acquire); }
+bool atticTakeFull() { auto &t = take(); return t.armed.load(std::memory_order_acquire) && size_t(t.frames.load(std::memory_order_acquire)) * 2 >= t.buf.size(); }
+float atticTakeSeconds() { auto &t = take(); return float(t.frames.load(std::memory_order_acquire)) / t.rate.load(std::memory_order_relaxed); }
+std::vector<float> atticTakeCollect(int &rate) {
+  auto &t = take();
+  rate = int(std::lround(t.rate.load(std::memory_order_relaxed)));
+  t.armed.store(false, std::memory_order_release);
+  while (t.writing.load(std::memory_order_acquire)) std::this_thread::yield();   // (a block being written finishes)
+  std::vector<float> out(t.buf.begin(), t.buf.begin() + std::ptrdiff_t(std::min(t.buf.size(), size_t(t.frames.load(std::memory_order_acquire)) * 2)));
+  std::vector<float>().swap(t.buf);
+  t.frames.store(0, std::memory_order_relaxed);
+  t.owner.store(nullptr, std::memory_order_relaxed);
+  return out;
+}
+namespace {
+// Audio thread: what reaches a PLAY whose RECORD is on, folded to stereo (even channels left, odd right).
+void takeWrite(const void *who, float (*ch)[attic::Block], int C, int n, float sr) {
+  auto &t = take();
+  t.writing.fetch_add(1, std::memory_order_acq_rel);
+  if (t.armed.load(std::memory_order_acquire)) {
+    const void *none = nullptr;
+    if (t.owner.load(std::memory_order_relaxed) == who || t.owner.compare_exchange_strong(none, who)) {
+      t.rate.store(sr, std::memory_order_relaxed);
+      const int f = t.frames.load(std::memory_order_relaxed), cap = int(t.buf.size() / 2), m = std::min(n, cap - f);
+      const int halfL = (C + 1) / 2, halfR = C / 2;
+      for (int i = 0; i < m; ++i) {
+        float l = 0, r = 0;
+        for (int c = 0; c < C; ++c) (c % 2 ? r : l) += ch[c][i];
+        l /= float(halfL); r = halfR ? r / float(halfR) : l;
+        t.buf[size_t(f + i) * 2] = l; t.buf[size_t(f + i) * 2 + 1] = r;
+      }
+      if (m > 0) t.frames.store(f + m, std::memory_order_release);
+    }
+  }
+  t.writing.fetch_sub(1, std::memory_order_acq_rel);
+}
+} // namespace
 namespace attic {
 namespace {
 enum PlayParam { PActive, PPlay, PStart, PPitch, PGain, PGlobalPlay, PLoop, PRecord, PRate, PGlobalGain, PPosition,
@@ -120,6 +180,7 @@ public:
     auto slot = [&](int p, int u = 0) { return atticSlot(def, p, u); };
     float dry[MaxChannels][Block], wet[MaxChannels][Block] = {};
     for (int c = 0; c < C; ++c) std::copy(io.ch[c], io.ch[c] + n, dry[c]);
+    if (P.on(slot(PRecord), 0)) takeWrite(this, dry, C, n, sr);   // RECORD: what reaches it, into the take
     const AtticSample *smp = P.sample();
     if (smp && smp->frames > 8) render(P, *smp, slot, wet, n);
     float dryBuf[MaxChannels][Block];

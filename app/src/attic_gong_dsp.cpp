@@ -90,7 +90,7 @@ public:
       for (int m = 0; m < GongMics; ++m) { q.mic[m] = v(GMono + m, u); q.micEnabled[m] = want[m]; }
       q.howl = v(GHowl, u) > 0.5f; q.chain1 = v(GChain1, u) > 0.5f; q.chain2 = v(GChain2, u) > 0.5f;
       q.trip = v(GTrip, u) > 0.5f; q.tripSync = v(GTripSync, u) > 0.5f; q.tripSpeed = v(GTripSpeed, u); q.tripSpread = v(GTripSpread, u);
-      x.dsp.prepare(x.lanes, seed + 7919 * uint64_t(u), q, frames);
+      x.dsp.prepare(x.lanes, seed + 7919 * uint64_t(u), q, frames, k);
     }
     dry.set(gongGain(std::clamp(v(GDry), 0.f, 1.f)), 0);
     ready = loopSet = false;

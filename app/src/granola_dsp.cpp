@@ -34,6 +34,7 @@ constexpr float TestyGain = .62f;   // TESTY's output into its lane (its recipes
 constexpr float CircuitsGain = .62f;   // CIRCUITS's, likewise (each recipe's trim, circuitsTrim, brings it to .16 RMS)
 constexpr float GardenGain = .85f;   // GARDEN's (its leveller holds it near .12 RMS)
 constexpr float AudreyGain = .72f;   // AUDREY's (its recipes play at -17 dB RMS, about .14)
+constexpr float HumusGain = 1.f;     // HUMUS's (its loops are what it was fed, at unity with LOOP at noon)
 constexpr float LyraGain = .72f;     // LYRA's (its recipes play near -17 dB RMS, about .14)
 constexpr float TapGain = 1.6f;     // another track's lane into TESTY or CIRCUITS (near a sample's level: its operators bend by level)
 constexpr float ChownGain = 1.f;    // CHOWN's output into its lane (its leveller, from the recipe's trim, holds it near -20 dB RMS)
@@ -252,6 +253,8 @@ struct Patch {
     bool garden = false;GardenPatch gdn{};GardenStick hand{};   // GARDEN: its patch, the player's hand (its input: inA)
     bool audrey = false;AudreyPatch aud{};AudreyStick bend{};   // AUDREY: likewise
     bool lyra = false;LyraPatch lyr{};LyraStick finger{};      // LYRA: likewise
+    bool humus = false;HumusPatch hum{};HumusFeet feet{};HumusTape *humTape = nullptr;   // HUMUS: its patch, the footswitches, the loops' memory
+    const GranolaSample *sample2 = nullptr;   // (its second looper's SAMPLE; its inputs: inA and inB, B off as A)
     int tune = 0, fine = 0, octave = 0; float pan = 0, width = .6f, ring = .55f, delay = 0, reverb = 0;
     int filter = GfOff; float cutoff = .7f, resonance = .3f;
     std::array<GranolaLfo, GranolaLfos> lfo{};
@@ -288,6 +291,7 @@ struct Report {
   std::array<GardenView, GranolaTracks> gdn{};
   std::array<AudreyView, GranolaTracks> aud{};
   std::array<LyraView, GranolaTracks> lyr{};
+  std::array<HumusView, GranolaTracks> hum{};
   std::array<std::array<float, GranolaLfos>, GranolaTracks> lfo{};
   std::array<std::array<GranolaState::Grain, 24>, GranolaTracks> grains{};
   float audition = -1;
@@ -299,7 +303,9 @@ struct GranolaAudio::Impl {
   std::mutex pendingMutex;Patch pending;bool fresh = false;uint64_t submitted = 0;
   std::array<std::shared_ptr<const GranolaSample>, GranolaTracks> held{};
   std::shared_ptr<const GranolaSample> auditionHeld;
-  struct Retired { std::shared_ptr<const GranolaSample> sample; std::chrono::steady_clock::time_point at; uint64_t serial; std::shared_ptr<GranolaInstrument> instrument; std::shared_ptr<HolosRack> rack; };
+  struct Retired { std::shared_ptr<const GranolaSample> sample; std::chrono::steady_clock::time_point at; uint64_t serial; std::shared_ptr<GranolaInstrument> instrument; std::shared_ptr<HolosRack> rack; std::shared_ptr<HumusTape> tape; };
+  std::array<std::shared_ptr<const GranolaSample>, GranolaTracks> held2{};   // HUMUS's SAMPLE 2s
+  std::array<std::shared_ptr<HumusTape>, GranolaTracks> tapes{};             // HUMUS's loops, made here (never on the audio thread)
   std::array<std::shared_ptr<GranolaInstrument>, GranolaTracks> instruments{};
   std::array<std::shared_ptr<HolosRack>, GranolaTracks> racks{};
   std::deque<Retired> retired;
@@ -338,7 +344,7 @@ struct GranolaAudio::Impl {
         quiet = peak < 3e-5f ? quiet + float(dt) : 0.f; stopped += float(dt);
         if (quiet > 4 || stopped >= 20) ringing = false;
       }
-    } lilTail, wslTail, atomTail, chownTail, testyTail, circuitsTail, gardenTail, audreyTail, lyraTail;
+    } lilTail, wslTail, atomTail, chownTail, testyTail, circuitsTail, gardenTail, audreyTail, lyraTail, humusTail;
     AtomVoice *atomVoice = nullptr;bool atomOn = false;   // ATOMSMASH: its own voice (made with the audio)
     ChownVoice *chownVoice = nullptr;bool chownOn = false;   // CHOWN: likewise
     ChownLeveller chownLevel;int chownRecipe = -2;           // (its level, from the recipe's trim when the recipe changes)
@@ -347,6 +353,7 @@ struct GranolaAudio::Impl {
     GardenVoice gardenVoice;bool gardenOn = false;   // GARDEN: likewise (`tape` and `feed` too)
     AudreyVoice audreyVoice;bool audreyOn = false;   // AUDREY: likewise
     LyraVoice lyraVoice;bool lyraOn = false;         // LYRA: likewise
+    HumusVoice humusVoice;bool humusOn = false;      // HUMUS: likewise (`feed` too)
     float tap[512]{}, tapWas[512]{};   // the lane before LEVEL and MUTE, for a TESTY or CIRCUITS track to read: this block's, and the last 256 frames before it
     HolosRack *rack = nullptr, *oldRack = nullptr;int oldFade = 0;   // HOLOS: the rack playing, and the one it replaced (faded out)
     float lane[512]{};
@@ -384,7 +391,7 @@ struct GranolaAudio::Impl {
   void share(int n) { for (int k; (k = nextTrack.fetch_add(1, std::memory_order_relaxed)) < passCount;) renderTrack(pass[size_t(k)], n); }
   // The tracks of this pass. A TESTY or CIRCUITS track that reads another is rendered after the rest (the second pass).
   std::array<int, GranolaTracks> pass{};int passCount = 0;
-  static bool reads(const Patch::Track &p) { return ((p.testy || p.circuits) && (p.inA >= TinTrack || p.inB >= TinTrack)) || ((p.garden || p.audrey || p.lyra) && p.inA >= TinTrack); }
+  static bool reads(const Patch::Track &p) { return ((p.testy || p.circuits) && (p.inA >= TinTrack || p.inB >= TinTrack)) || ((p.garden || p.audrey || p.lyra) && p.inA >= TinTrack) || (p.humus && (p.inA >= TinTrack || p.inB >= TinTrack)); }
   static void realtime() {
 #ifdef __linux__
     sched_param priority{};priority.sched_priority = 11;pthread_setschedparam(pthread_self(), SCHED_FIFO, &priority);
@@ -533,7 +540,7 @@ struct GranolaAudio::Impl {
     // ---- new grains (only while playing)
     const float size = granolaSizeSeconds(v[GSize]), density = granolaDensityHz(v[GDensity]);
     const float overlap = size * density, norm = 1.15f / std::sqrt(std::max(1.f, overlap));
-    if (running && s && !tr.swapping && !p.mangler && !p.ballsy && !p.fugitive && !p.weasel && !p.holos && !p.atom && !p.chown && !p.testy && !p.circuits && !p.garden && !p.audrey && !p.lyra) {
+    if (running && s && !tr.swapping && !p.mangler && !p.ballsy && !p.fugitive && !p.weasel && !p.holos && !p.atom && !p.chown && !p.testy && !p.circuits && !p.garden && !p.audrey && !p.lyra && !p.humus) {
       const double interval = GranolaRate / density;
       const float spray = granolaSpraySeconds(v[GSpray]) * GranolaRate;
       const float shape = v[GShape];
@@ -938,8 +945,45 @@ struct GranolaAudio::Impl {
         out[f * 2] += (mid + sd) * LyraGain; out[f * 2 + 1] += (mid - sd) * LyraGain;
       }
     }
+    // ---- HUMUS: its two loopers, on the tape made for the track (a new tape: the loopers empty). INPUT 1 into the first,
+    // INPUT 2 (or INPUT 1) into the second; the SAMPLEs read as they are (TUNE, FINE and OCTAVE move both speeds); the MOD
+    // MATRIX's first nine on its knobs, WIDTH on its sides. Stopped, the loopers wait where they are and a reverb rings out.
+    if (p.humus != tr.humusOn) { tr.humusOn = p.humus; if (p.humus) tr.feed = 0; }
+    if (p.humus && tr.humusVoice.tape() != p.humTape) tr.humusVoice.reset(p.humTape);
+    if (p.humus && running) tr.humusTail.playing();
+    if (p.humus && (running || tr.humusTail.ringing)) {
+      HumusCtx ctx;
+      float inA[512], inB[512], buf[512];
+      const float f0 = tr.feed, f1 = std::clamp(running ? f0 + n / 220.f : f0 - n / 220.f, 0.f, 1.f);   // (5 ms)
+      tr.feed = f1;
+      auto fetch = [&](int input, float *dst) -> const float * {   // another track's lane, before its LEVEL
+        if (input < TinTrack) return nullptr;
+        const int o = input - TinTrack;
+        if (o == k || o >= GranolaTracks) return nullptr;
+        const float *src = reads(patch.track[size_t(o)]) ? t[size_t(o)].tapWas + (256 - n) * 2 : t[size_t(o)].tap;
+        for (int f = 0; f < n; ++f) { const float g = f0 + (f1 - f0) * float(f + 1) / float(n); dst[f * 2] = src[f * 2] * g; dst[f * 2 + 1] = src[f * 2 + 1] * g; }
+        return dst;
+      };
+      ctx.in[0] = fetch(p.inA, inA);
+      ctx.in[1] = p.inB == TinOff ? ctx.in[0] : fetch(p.inB, inB);
+      const GranolaSample *samples[HumusLoopers] = {p.sample, p.sample2};
+      for (int l = 0; l < HumusLoopers; ++l)
+        if (const auto *smp = samples[l]; smp && smp->frames > 64 && !smp->level[0].empty()) { ctx.sample[size_t(l)] = smp->level[0].data(); ctx.sampleFrames[size_t(l)] = int(smp->level[0].size() / 2); }
+      ctx.running = running;
+      ctx.tempo = patch.atomTempo;
+      ctx.ratio = float(std::pow(2., (p.tune + 12 * p.octave + p.fine * .01) / 12));
+      for (int m = 0; m < HumusMacros; ++m) ctx.macro[size_t(m)] = std::clamp(off[size_t(GdPosition + m)], -1.f, 1.f);
+      ctx.feet = p.feet;
+      tr.humusVoice.render(p.hum, ctx, buf, n);
+      if (!running) { const float g = tr.humusTail.gain(); for (int i = 0; i < n * 2; ++i) buf[i] *= g; tr.humusTail.after(buf, n, dt); }
+      const float side = widthNow * 2;
+      for (int f = 0; f < n; ++f) {
+        const float mid = (buf[f * 2] + buf[f * 2 + 1]) * .5f, sd = (buf[f * 2] - buf[f * 2 + 1]) * .5f * side;
+        out[f * 2] += (mid + sd) * HumusGain; out[f * 2 + 1] += (mid - sd) * HumusGain;
+      }
+    }
     // ---- BODY
-    const float mix = p.mangler || p.ballsy || p.fugitive || p.lilliput || p.weasel || p.holos || p.atom || p.chown || p.testy || p.circuits || p.garden || p.audrey || p.lyra ? 0.f : v[GBody];   // BODY and TONE are the cloud's
+    const float mix = p.mangler || p.ballsy || p.fugitive || p.lilliput || p.weasel || p.holos || p.atom || p.chown || p.testy || p.circuits || p.garden || p.audrey || p.lyra || p.humus ? 0.f : v[GBody];   // BODY and TONE are the cloud's
     const float lpCoef = .535f;   // the strings' loop low-pass (their brightness), fixed
     if (mix > .001f || tr.bodyMix > .001f) {
       tr.body.tune(granolaBodyNotes(patch.root, patch.scale), p.ring, lpCoef);
@@ -949,7 +993,7 @@ struct GranolaAudio::Impl {
     // ---- TONE
     {
       // The square root makes the first steps either side of the centre already audible.
-      float d = p.mangler || p.ballsy || p.fugitive || p.lilliput || p.weasel || p.holos || p.atom || p.chown || p.testy || p.circuits || p.garden || p.audrey || p.lyra ? 0.f : (v[GTone] - .5f) * 2, a = std::fabs(d), s = std::sqrt(a);
+      float d = p.mangler || p.ballsy || p.fugitive || p.lilliput || p.weasel || p.holos || p.atom || p.chown || p.testy || p.circuits || p.garden || p.audrey || p.lyra || p.humus ? 0.f : (v[GTone] - .5f) * 2, a = std::fabs(d), s = std::sqrt(a);
       float lpTarget = d < 0 ? 16000.f * std::pow(150.f / 16000.f, s) : 20000.f;
       float hpTarget = d > 0 ? 60.f * std::pow(6000.f / 60.f, s) : 20.f;
       tr.lpHz += (lpTarget - tr.lpHz) * .35f; tr.hpHz += (hpTarget - tr.hpHz) * .35f;
@@ -1023,6 +1067,7 @@ struct GranolaAudio::Impl {
       report.gdn[size_t(k)] = tr.gardenOn ? tr.gardenVoice.view() : GardenView{};
       report.aud[size_t(k)] = tr.audreyOn ? tr.audreyVoice.view() : AudreyView{};
       report.lyr[size_t(k)] = tr.lyraOn ? tr.lyraVoice.view() : LyraView{};
+      report.hum[size_t(k)] = tr.humusOn ? tr.humusVoice.view() : HumusView{};
       report.tst[size_t(k)] = tr.testyOn ? tr.testyVoice.view() : TestyView{};
       report.meter[size_t(k)] = tr.meter;
       report.live[size_t(k)] = tr.live;report.lfo[size_t(k)] = tr.lfoNow;
@@ -1103,7 +1148,8 @@ void GranolaAudio::activate(bool on) { enabled.store(on, std::memory_order_relea
 
 void GranolaAudio::submit(const GranolaState &st, const std::array<std::shared_ptr<const GranolaSample>, GranolaTracks> &samples,
                           const std::array<std::shared_ptr<GranolaInstrument>, GranolaTracks> &instruments,
-                          const std::array<std::shared_ptr<HolosRack>, GranolaTracks> &racks) {
+                          const std::array<std::shared_ptr<HolosRack>, GranolaTracks> &racks,
+                          const std::array<std::shared_ptr<const GranolaSample>, GranolaTracks> &samples2) {
   auto &m = *impl;
   const auto now = std::chrono::steady_clock::now();
   const uint64_t serial = ++m.submitted;
@@ -1131,6 +1177,14 @@ void GranolaAudio::submit(const GranolaState &st, const std::array<std::shared_p
     if (d.audrey) { d.inA = s.audIn; d.inB = TinOff; }
     d.lyra = s.lyra && !s.audrey && !s.garden && !s.circuits && !s.testy && !s.chown && !s.atom && !s.weasel && !s.lilliput && !s.synth && !s.holos; d.lyr = s.lyr; d.finger = st.lyrStick[size_t(k)];
     if (d.lyra) { d.inA = s.lyrIn; d.inB = TinOff; }
+    d.humus = s.humus && !s.lyra && !s.audrey && !s.garden && !s.circuits && !s.testy && !s.chown && !s.atom && !s.weasel && !s.lilliput && !s.synth && !s.holos; d.hum = s.hum; d.feet = st.humFeet[size_t(k)];
+    if (d.humus) {
+      d.inA = s.humA; d.inB = s.humB;
+      if (!m.tapes[size_t(k)]) m.tapes[size_t(k)] = std::make_shared<HumusTape>();   // (its memory taken as it is written)
+      d.humTape = m.tapes[size_t(k)].get();
+      d.sample2 = samples2[size_t(k)].get();
+    } else if (m.tapes[size_t(k)]) { m.retired.push_back({nullptr, now, serial, nullptr, nullptr, m.tapes[size_t(k)]}); m.tapes[size_t(k)].reset(); }
+    if (m.held2[size_t(k)] != samples2[size_t(k)]) { if (m.held2[size_t(k)]) m.retired.push_back({m.held2[size_t(k)], now, serial}); m.held2[size_t(k)] = samples2[size_t(k)]; }
     d.balls = s.balls; d.ballsySeed = s.ballsySeed ? s.ballsySeed : 1; d.ballsy = s.bouncing();
     d.fugHead = s.fugHead; d.fugSubject = s.fugSubject; d.fugitiveSeed = s.fugitiveSeed ? s.fugitiveSeed : 1; d.fugitive = s.fleeing();
     d.instrument = s.synth ? instruments[size_t(k)].get() : nullptr;
@@ -1162,7 +1216,7 @@ void GranolaAudio::audition(std::shared_ptr<const GranolaSample> s) {
 void GranolaAudio::report(GranolaState &st) {
   auto &m = *impl;
   std::lock_guard<std::mutex> lock(m.reportMutex);
-  st.ballsy = m.report.ballsy;st.fugitive = m.report.fugitive;st.lil = m.report.lil;st.wsl = m.report.wsl;st.hol = m.report.hol;st.atom = m.report.atom;st.chw = m.report.chw;st.tst = m.report.tst;st.crc = m.report.crc;st.gdn = m.report.gdn;st.audView = m.report.aud;st.lyrView = m.report.lyr;
+  st.ballsy = m.report.ballsy;st.fugitive = m.report.fugitive;st.lil = m.report.lil;st.wsl = m.report.wsl;st.hol = m.report.hol;st.atom = m.report.atom;st.chw = m.report.chw;st.tst = m.report.tst;st.crc = m.report.crc;st.gdn = m.report.gdn;st.audView = m.report.aud;st.lyrView = m.report.lyr;st.humView = m.report.hum;
   st.head = m.report.head; st.live = m.report.live; st.lfoNow = m.report.lfo; st.grains = m.report.grains; st.mangle = m.report.mangle; st.meter = m.report.meter;
   if (m.report.audition < 0 && auditionOn.load() && m.auditionHeld) auditionOn.store(false);
 }
@@ -1253,7 +1307,7 @@ bool GranolaAudio::render(float *out, int frames, float *chans) {
       bool running = false;
       for (const auto &tr : m.patch.track) running |= tr.playing;
       const float *stems[StudioStemSlots]{};
-      if (rec->armed()) for (int k = 0; k < GranolaTracks; ++k) if (m.patch.track[size_t(k)].sample || m.patch.track[size_t(k)].lilliput || m.patch.track[size_t(k)].weasel || m.patch.track[size_t(k)].holos || m.patch.track[size_t(k)].atom || m.patch.track[size_t(k)].chown || m.patch.track[size_t(k)].testy || m.patch.track[size_t(k)].circuits || m.patch.track[size_t(k)].garden || m.patch.track[size_t(k)].audrey || m.patch.track[size_t(k)].lyra) stems[k] = m.stem[k];   // (tracks with a sample, a synth, LILLIPUT or WEASEL)
+      if (rec->armed()) for (int k = 0; k < GranolaTracks; ++k) if (m.patch.track[size_t(k)].sample || m.patch.track[size_t(k)].lilliput || m.patch.track[size_t(k)].weasel || m.patch.track[size_t(k)].holos || m.patch.track[size_t(k)].atom || m.patch.track[size_t(k)].chown || m.patch.track[size_t(k)].testy || m.patch.track[size_t(k)].circuits || m.patch.track[size_t(k)].garden || m.patch.track[size_t(k)].audrey || m.patch.track[size_t(k)].lyra || m.patch.track[size_t(k)].humus) stems[k] = m.stem[k];   // (tracks with a sample, a synth, LILLIPUT or WEASEL)
       rec->block(o, n, stems, running);
     }
     // SPEAKERS: each track on its OUT with its share of the DELAY and REVERB (speakers.hpp), the COMPRESSOR's

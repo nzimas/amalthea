@@ -22,6 +22,10 @@ public:
  // (stereo, before the mastering and the limiter; they sum to the network's mix). At most 256
  // frames. False when no network rendered them.
  bool render(float*,int frames,float (*lanes)[512]);
+ // PLEXUS, on the audio thread in place of render(): what comes in over USB, each track a stereo lane (at most 256
+ // frames; the tracks there are, 0: nothing connected), and the bar of its clock (frames; 0: none runs).
+ int capture(float (*lanes)[512],int frames);
+ void hostBar(double&bar,double&at);
  // Synthetic transport entry point, also used by USB capture: packed stereo lanes.
  void feed(const float*,int frames,int channels,int rate);
  // Drop stale ingress and re-prime after a recovered capture discontinuity.

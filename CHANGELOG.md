@@ -1,3 +1,95 @@
+## Build 227 — PLEXUS: the name in the middle of the panel
+
+- **The PLEXUS name** has the free space in the middle of the panel: large with no loop, above the waveform with one. PAN, RESAMPLE and AUTO are evenly spaced.
+
+## Build 226 — PLEXUS: AUTO plays the whole pedal, PAN, RESAMPLE
+
+- **PLEXUS: AUTO uses the whole pedal.** It loads the pedal's Games and your own, draws new ones, plays and bends all kinds
+  of effects, and works with two hands.
+- **Your buttons work during AUTO.** B overdubs in and out whenever you like, and the others do what the panel says,
+  whatever Game AUTO has loaded.
+- **PAN in PLEXUS.** Every layer is recorded in its own place in the stereo image, and every take you scroll to can have
+  its own too. AUTO spreads them left and right as they pile up.
+- **Hold X during AUTO** and it drops what it's doing and does something else.
+- **AUTO records only when there's a signal.** No signal, no recording, so no gaps of silence in the loop.
+- **RESAMPLE in PLEXUS.** A switch on the panel that feeds the loop its own layers: whatever you or AUTO record takes in
+  one or several of them, picked at random, beside what you play.
+- **AUTO PACE** in PLEXUS's SESSION SETTINGS: how often it does something.
+
+## Build 224 — PLEXUS: AUTO, 300-second loops
+
+- **PLEXUS: AUTO.** The pedal plays itself while you play: it records, layers, multiplies, scrolls through the takes, puts
+  effects on and changes the Game, half deliberate and half by chance. Hold A, or use the AUTO switch on the panel. Off, it
+  leaves what is playing as it is.
+- **PLEXUS: loops up to 300 seconds.** They stopped at 43, as the pedal's do. Behind the loop there are up to 760 seconds
+  for UNDO and SCROLL, which had 95.
+- **PLEXUS: no more sample loading.** It loops what is played into it: the connected machine, or PARLIAMENT's seats.
+
+## Build 223 — PLEXUS: SCROLL as a knob, drawn Games
+
+- **PLEXUS: SCROLL works as the knobs do.** ENTER takes hold of it and LEFT / RIGHT go through the loop's takes. The figure
+  beside it shows how many takes back, the display how many there are, or Nothing earlier. ENTER keeps the take heard and
+  L2 goes back to now. ENTER used to clear the newer takes at once when SCROLL had been turned with F1 / F2.
+- **PLEXUS: a drawn Game no longer says it is Game 1.** The figure shows -- and the display the recipe's name.
+
+## Build 222 — any USB device named, DUELER
+
+- **SETTINGS > USB names whatever is plugged in**: an FM-1 firmware, the 12-STEP, DUELER, another Brick, with what it
+  sends (STEREO, 6 CHANNELS, NO AUDIO INPUT). It only knew the OUTBOX 8 and said NOTHING CONNECTED for the rest.
+- While that tab is open the port keeps looking. It used to stop for 8 to 60 seconds between six-second tries.
+- Going from the home page to LIFEBLOOD, FX RACK or PLEXUS no longer leaves the USB-C port in the wrong mode.
+- **DUELER is shown by its name** when the SMC-Mixer is plugged in (it was SMC MIXER). It needs DUELER build 18 or later: build
+  15 lists its USB interfaces in an order the Brick's Linux cannot take audio from.
+- **FX RACK and LIFEBLOOD say USB AUDIO IS OFF** when the setting is what keeps a device from being heard.
+
+## Build 221 — PLEXUS in black
+
+- **PLEXUS's panel is black**, with white lettering and dark steel switches. It was white like the pedal.
+
+## Build 220 — PLEXUS, a performance looper
+
+- **PLEXUS is the eleventh appliance, recreated from the manual of the Glou-Glou Loupe.** Its panel is the first page:
+  the two encoders, the display and its lamps, the knobs, four small switches and five footswitches. ENTER presses the
+  switch under the cursor for as long as it is held. A, B and Y are RECORD, OVERDUB and MULTIPLY.
+- **All the pedal's functions, ReadFX and Games.** Nineteen functions that can start at once, on the bar, on the quant
+  clock or rounded. ReadFX with pitch, glide, reverse, stutter, drift, redux and an LFO of a hundred shapes. Ninety-nine
+  Games, forty-nine of them yours.
+- **It loops what is plugged in over USB**: the FM-1 firmwares, the 12-STEP, the SMC MIXER, or another Brick running
+  Amalthea. It can also load a sample from the HARVESTER library as its loop.
+- **PARLIAMENT seats two PLEXUSes.** Each hears the seats chosen on its INPUT page.
+- **Thirty recipes and the three draws.** X held draws what the cursor is on, SHIFT + X held a whole new Game, FUNC + X
+  held a variation. No draw touches the loop. Snapshots and sessions hold the loop with the rest.
+
+## Build 219 — ATTIC: PLAY's LOAD, seven modulators, a lighter GONG
+
+- **PLAY's first value is LOAD.** It opens the card's samples as GRANOLA's picker shows them, by group and folder, and
+  the sample under the cursor is heard in the module. ENTER keeps it as one undo step, and BACK puts the old one back.
+  NONE leaves PLAY with no sample. A PLAY drawn or added still gets one at random.
+- **PLAY's RECORD works now, as a button.** It used to be a switch the engine read and ignored. ENTER on it records
+  what reaches PLAY from the modules before it, for up to a minute, and ENTER again stops. The take goes to the card in
+  AMALTHEA/SAMPLES/ATTIC and PLAY plays it straight away.
+- **The modulators have Attic for iOS's names and its new kinds.** AGITATION, PEAK and CONTROL are now DRIFT, STRIKE
+  and MACRO. LFO, FOLLOW (the patch's own loudness), STEPS and CHAOS are new: add one with + on MODULATORS, or draw one
+  anew with X held. The recipes keep to the first three. Older sessions load as they were.
+- **GONG with RESONATE on costs about half what it did.** Its convolution works in even slices instead of bunching its
+  work into a few blocks, which is where the stutter came from. The sound is unchanged within rounding. The switches
+  now read MONO, STEREO and RESONATE.
+
+## Build 218 — GRANOLA: HUMUS, a dual looper as a thirteenth SOURCE
+
+- **HUMUS is drolo FX's Kanopi, built from its manual.** Two loopers of up to a minute of stereo each. INPUT 1 feeds
+  looper 1 from another track, INPUT 2 feeds looper 2 from the same track or one of its own, and SAMPLE 1 and SAMPLE 2
+  give a looper a sample to play as its loop instead. Nothing is recorded until LOOP is pressed.
+- **ENTER on the track page is the shown looper's LOOP footswitch.** It records, closes the loop, overdubs and plays
+  again. SHIFT + ENTER is STOP, FUNC + ENTER is CLEAR. Undo and snapshots leave the presses alone, and the loops are
+  never saved: sessions keep the patch, the inputs and the samples.
+- **Each looper has the pedal's controls.** FADE, DIRECT, LOOP, SPEED in eight steps (backwards too), a SLICE with its
+  LENGTH and START, and one of five effects: STRETCH, FILTER, LOFI, REVERB and PITCH, on the loop, the input or both.
+  ROUTING lets a looper record the other and sends each to either side. SETUP has LINK, WAIT (presses wait for the
+  loop to come round), SYNC (recordings close on whole beats), SPREAD and TAILS.
+- **74 recipes in fourteen families, and the three draws.** X held draws the shown panel from the family, SHIFT + X
+  held a whole new patch, FUNC + X held a variation. No draw touches LINK, WAIT, SYNC, the inputs or the loops.
+
 ## Build 217 — GRANOLA: one track to begin with
 
 - **A blank GRANOLA shows one track, as DRUMATIC shows one row.** The + after the last track's tab adds the next: F1 / F2

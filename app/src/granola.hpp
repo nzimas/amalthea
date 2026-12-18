@@ -20,6 +20,7 @@
 #include "garden.hpp"
 #include "audrey.hpp"
 #include "lyra.hpp"
+#include "humus.hpp"
 namespace amalthea {
 
 constexpr int GranolaTracks = 6;
@@ -69,7 +70,7 @@ uint32_t granolaFugitiveColour(int head);
 // A track's play mode: the cloud, MANGLER (a SAMPLE track's), BALLSY or FUGITIVE (a SYNTH track's), LILLIPUT, WEASEL, HOLOS or
 // ATOMSMASH (their own SOURCEs).
 // (A bool `mangler` passed where a mode is asked for reads as GRAINS or MANGLER.)
-enum GranolaPlay : int { PlayGrains, PlayMangler, PlayBallsy, PlayLilliput, PlayWeasel, PlayFugitive, PlayHolos, PlayAtom, PlayChown, PlayTesty, PlayCircuits, PlayGarden, PlayAudrey, PlayLyra };
+enum GranolaPlay : int { PlayGrains, PlayMangler, PlayBallsy, PlayLilliput, PlayWeasel, PlayFugitive, PlayHolos, PlayAtom, PlayChown, PlayTesty, PlayCircuits, PlayGarden, PlayAudrey, PlayLyra, PlayHumus };
 constexpr int BallsyMaxBalls = 8, BallsyWallShapes = 7, BallsyRanges = 4;   // WALLS: 3 .. 8 sides, then a circle
 constexpr int granolaBallsyBalls(float v) { return 1 + int(v * (BallsyMaxBalls - 1) + .5f); }
 constexpr int granolaBallsySides(float v) { return 3 + int(v * (BallsyWallShapes - 1) + .5f); }   // 9: the circle
@@ -138,7 +139,7 @@ float granolaMinLoopSeconds(int step);
 // the sample: 0 for none) and its pieces (SPLICE's, never shorter than MIN LOOP).
 double granolaMangleLoopSeconds(float length, float minLoop, double sampleSeconds);
 int granolaManglePiecesFit(float splice, float length, float minLoop, double sampleSeconds);
-enum GranolaSetting : int { GsSource, GsSample, GsMode, GsTune, GsFine, GsPan, GsWidth, GsRing, GsFilter, GsCutoff, GsResonance, GsDelay, GsReverb, GsMinLoop, GsEngine, GsFadeIn, GsFadeOut, GsTape, GsOut, GsInputA, GsInputB, GsLevel, GranolaSettings };
+enum GranolaSetting : int { GsSource, GsSample, GsMode, GsTune, GsFine, GsPan, GsWidth, GsRing, GsFilter, GsCutoff, GsResonance, GsDelay, GsReverb, GsMinLoop, GsEngine, GsFadeIn, GsFadeOut, GsTape, GsOut, GsInputA, GsInputB, GsLevel, GsTape2, GranolaSettings };   // (GsTape2: a HUMUS track's SAMPLE 2)
 // TRACK SETTINGS' tabs (SHIFT + F1 / F2): SOURCE (SOURCE, ENGINE, SAMPLE or SYNTH, MODE, MIN LOOP), TONE
 // (TUNE, FINE, RING, the filter), MIX (PAN, WIDTH, the sends, OUT), FADE (FADE IN, FADE OUT).
 enum GranolaTrackTab : int { TtSource, TtTone, TtMix, TtFade, GranolaTrackTabs };
@@ -189,7 +190,7 @@ constexpr int granolaDestOfParam(int p) {
   return -1;
 }
 constexpr int granolaParamOfDest(int d, int play) {
-  return d >= 0 && d <= GdTone && play != PlayLilliput && play != PlayWeasel && play != PlayHolos && play != PlayAtom && play != PlayChown && play != PlayTesty && play != PlayCircuits && play != PlayGarden && play != PlayAudrey && play != PlayLyra
+  return d >= 0 && d <= GdTone && play != PlayLilliput && play != PlayWeasel && play != PlayHolos && play != PlayAtom && play != PlayChown && play != PlayTesty && play != PlayCircuits && play != PlayGarden && play != PlayAudrey && play != PlayLyra && play != PlayHumus
        ? (play == PlayFugitive ? granolaFugitiveDest(d) : play == PlayBallsy ? BySpeed + d : play == PlayMangler ? MgPosition + d : d) : -1;
 }
 // Each cell: how far an LFO moves a destination, -100 .. 100 (% of half its travel, each way).
@@ -341,6 +342,20 @@ constexpr int GranolaLyraDests = LyraMacros;
 int granolaLyraDestOfValue(int value);            // the MOD MATRIX destination that moves it (-1: none)
 bool granolaLyraFed(const struct GranolaTrackState &);
 
+// ---- the HUMUS source (granola_humus.cpp; the engine: humus.hpp): drolo FX's Kanopi dual granular looper. Two loopers,
+// each recording what its INPUT plays (TRACK SETTINGS: INPUT 1, another track; INPUT 2, another or AS 1) or holding a
+// SAMPLE (SAMPLE 1 is the track's own, SAMPLE 2 the second looper's). Its track page: the two loops with their heads and
+// slices, the pedal's controls; the panel's cells beneath (SHIFT + LEFT / RIGHT a panel). ENTER is the LOOP footswitch
+// of the panel's looper (record, close, overdub, play), SHIFT + ENTER its STOP, FUNC + ENTER clears it. X held: the
+// panel drawn anew; SHIFT + X held: a whole new patch; FUNC + X held: a variation. The MOD MATRIX's first nine are its
+// macros. Its loops live on the audio side and are never saved: sessions and snapshots keep the patch and the samples.
+constexpr int GranolaHumusShown = -15;   // the value popup's: the panel's cell
+constexpr int GranolaHumusDests = HumusMacros;
+int granolaHumusDestOfValue(int value);           // the MOD MATRIX destination that moves it (-1: none)
+bool granolaHumusFed(const struct GranolaTrackState &);
+int granolaHumusInputStep(const Editor &, int track, int input, int dir);   // OFF (INPUT 2: AS 1) or another track
+std::string granolaHumusInputName(const Editor &, int input, bool second);
+
 // ---- the SYNTH source (granola_line.cpp, granola_synth.cpp; the engine: granola_synth.h)
 // Its line: VASCULAR's melody controller. Ticks: 24 a beat, four beats a bar, one to four bars.
 constexpr int GranolaTicksPerBeat = 24, GranolaTicksPerBar = 96;
@@ -443,7 +458,7 @@ struct GranolaTrackState : GranolaSound {
   std::string path, name; // the sample (empty: none); name: the recipe's in SYNTH
   bool synth = false;     // SOURCE: the SYNTH (its line rendered by the hybrid, then granulated)
   bool mangler = false;   // MODE: the sample through MANGLER instead of the cloud (a SAMPLE track only)
-  bool mangling() const { return mangler && !synth && !lilliput && !weasel && !holos && !atom && !chown && !testy && !circuits && !garden && !audrey && !lyra; }
+  bool mangling() const { return mangler && !synth && !lilliput && !weasel && !holos && !atom && !chown && !testy && !circuits && !garden && !audrey && !lyra && !humus; }
   bool ballsy = false;    // MODE on a SYNTH track: BALLSY, the SYNTH played live by the balls instead of granulated
   bool bouncing() const { return ballsy && synth && !fugitive; }
   bool fugitive = false;  // MODE on a SYNTH track: FUGITIVE, the SYNTH played live by the fugue's heads (never with `ballsy`)
@@ -487,16 +502,21 @@ struct GranolaTrackState : GranolaSound {
   LyraPatch lyr{};        // its patch (empty until first drawn)
   uint32_t lyrSeed = 0;   // the last draw's (0: never drawn)
   uint8_t lyrIn = 0;      // INPUT (GranolaTestyInput): no recipe changes it
+  bool humus = false;     // SOURCE: HUMUS, the two loopers (never with the others)
+  HumusPatch hum{};       // its patch (empty until first drawn)
+  uint32_t humSeed = 0;   // the last draw's (0: never drawn)
+  uint8_t humA = 0, humB = 0;   // INPUT 1 and INPUT 2 (TinOff or TinTrack + k; INPUT 2's TinOff: as INPUT 1): no recipe changes them
+  std::string path2;      // SAMPLE 2: the second looper's (SAMPLE 1 is `path`)
   // it has something to play: a sample, the SYNTH or one of the engines (FUNC + the right stick moves these)
-  bool sourced() const { return synth || lilliput || weasel || holos || atom || chown || testy || circuits || garden || audrey || lyra || !path.empty(); }
-  int play() const { return lyra ? PlayLyra : audrey ? PlayAudrey : garden ? PlayGarden : circuits ? PlayCircuits : testy ? PlayTesty : chown ? PlayChown : atom ? PlayAtom : holos ? PlayHolos : weasel ? PlayWeasel : lilliput ? PlayLilliput : fleeing() ? PlayFugitive : bouncing() ? PlayBallsy : mangling() ? PlayMangler : PlayGrains; }
+  bool sourced() const { return synth || lilliput || weasel || holos || atom || chown || testy || circuits || garden || audrey || lyra || humus || !path.empty(); }
+  int play() const { return humus ? PlayHumus : lyra ? PlayLyra : audrey ? PlayAudrey : garden ? PlayGarden : circuits ? PlayCircuits : testy ? PlayTesty : chown ? PlayChown : atom ? PlayAtom : holos ? PlayHolos : weasel ? PlayWeasel : lilliput ? PlayLilliput : fleeing() ? PlayFugitive : bouncing() ? PlayBallsy : mangling() ? PlayMangler : PlayGrains; }
   int octave = 0;   // OCTAVE, -3 .. 3
   int minLoop = GranolaMinLoopDefault;   // MANGLER's MIN LOOP (a step of granolaMinLoopSeconds)
   int fadeIn = 0, fadeOut = 0;   // FADE IN and FADE OUT (steps of granolaFadeSeconds)
   GranolaSynth syn;
   uint64_t synthSerial = 0;   // the SYNTH changed: render it again
   std::vector<GranolaNote> steps;int stepTicks = 0;   // the rendered line, for the screen
-  bool filled() const { return synth || lilliput || weasel || holos || atom || chown || testy || circuits || garden || audrey || lyra || !path.empty(); }
+  bool filled() const { return synth || lilliput || weasel || holos || atom || chown || testy || circuits || garden || audrey || lyra || humus || !path.empty(); }
   bool playing = false;   // PLAY starts and stops this track; SHIFT + PLAY every track
   bool mute = false, solo = false;   // PARLIAMENT's (its seats' silence): GRANOLA has no control for them, and its sessions load without
   uint8_t out = 0;   // OUT: the channels it plays on (speakers.hpp's trackOut: 0 is 1-2)
@@ -688,6 +708,10 @@ struct GranolaState {
   std::array<uint8_t, GranolaTracks> lyrPanel{};std::array<std::array<uint8_t, LyraPanels>, GranolaTracks> lyrCell{};
   std::array<LyraView, GranolaTracks> lyrView{};
   std::array<LyraStick, GranolaTracks> lyrStick{};
+  // HUMUS: likewise (the panel, its cell, what the loopers report, the footswitches pressed: never in a snapshot or undo).
+  std::array<uint8_t, GranolaTracks> humPanel{};std::array<std::array<uint8_t, HumusPanels>, GranolaTracks> humCell{};
+  std::array<HumusView, GranolaTracks> humView{};
+  std::array<HumusFeet, GranolaTracks> humFeet{};
   std::array<std::array<float, GranolaLfos>, GranolaTracks> lfoNow{};   // each LFO's value now, -1 .. 1
   struct Grain { float at = 0, age = 0; };   // position 0 .. 1, age 0 (new) .. 1 (gone)
   std::array<std::array<Grain, 24>, GranolaTracks> grains{};
@@ -698,7 +722,8 @@ struct GranolaState {
   uint64_t audition = 0;      // play the highlighted entry (or stop: auditionPath empty)
   std::string auditionPath;
   uint64_t load = 0;          // load `loadPath` into track `loadTrack`
-  std::string loadPath;int loadTrack = 0;
+  bool pickSecond = false;    // the picker chooses a HUMUS track's SAMPLE 2
+  std::string loadPath;int loadTrack = 0;   // (loadTrack + GranolaTracks: the track's SAMPLE 2, a HUMUS track's second looper)
   bool loading = false;       // a load is in progress (the main loop sets and clears it)
   std::array<uint64_t, GranolaTracks> heads{};   // POSITION set by hand (the playhead jumps there)
   std::array<uint64_t, GranolaTracks> reload{};  // a snapshot set the track's sample: load `path` (or none)
@@ -781,7 +806,11 @@ std::string granolaAudreyName(const GranolaTrackState &);
 void granolaLyraDraw(GranolaTrackState &, int family, uint32_t seed);
 void granolaLyraPart(GranolaTrackState &, int panel, uint32_t seed);
 std::string granolaLyraName(const GranolaTrackState &);
-// FUNC + X held (granola_vary.cpp): what the track plays varied inside its recipe -- LYRA, AUDREY, GARDEN, CIRCUITS, TESTY, CHOWN, ATOMSMASH, HOLOS, WEASEL, LILLIPUT, the
+// HUMUS's: likewise.
+void granolaHumusDraw(GranolaTrackState &, int family, uint32_t seed);
+void granolaHumusPart(GranolaTrackState &, int panel, uint32_t seed);
+std::string granolaHumusName(const GranolaTrackState &);
+// FUNC + X held (granola_vary.cpp): what the track plays varied inside its recipe -- HUMUS, LYRA, AUDREY, GARDEN, CIRCUITS, TESTY, CHOWN, ATOMSMASH, HOLOS, WEASEL, LILLIPUT, the
 // SYNTH (in any MODE), or a SAMPLE track's cloud or mangle. Returns how far it went (0 .. 1): on HOLOS always
 // sharp; elsewhere mostly a nudge, sometimes a turn, now and then nearly a new draw.
 float granolaVary(GranolaTrackState &, uint32_t seed, int tempo = 120);   // (tempo: ATOMSMASH's, granolaAtomTempo)

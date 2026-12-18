@@ -8,9 +8,11 @@
 //   0, spread x 0.5 and x 0.75; sync from the division table at 0x327d08), Low's 1.5 stage gain and the 0.98 trim, Wet.
 // The convolution is the handoff's (64 direct taps, then partitions of 64, 256 and 1024 worked at their block's end),
 // with its single long partition of 4096 replaced by three (4096, 16384 and 65536 samples, each starting at twice its
-// size): their input transform, products and inverse transforms are worked out a slice a sample over the next block,
-// so a long tail costs little more than a short one and no block carries a whole transform. The microphones of a lane
-// share its input transforms; the lanes share the responses (the bank's, read-only).
+// size): their input transform, products and inverse transforms are worked out a slice every 64 samples over the next
+// block, so a long tail costs little more than a short one and no block carries a whole transform. The 256 and 1024
+// partitions work their older products over the block before, and the lanes end those blocks at different samples.
+// The microphones of a lane share its input transforms and read its spectra once; the lanes share the responses (the
+// bank's, read-only). The transforms are RealFft's, two stages at a time: the results differ only by rounding.
 // The bank reads the responses from the card on a thread of its own and keeps them while modules use them.
 #include "attic_gong.hpp"
 #include "attic_fft.hpp"
@@ -176,14 +178,22 @@ struct DelayControl {
 };
 
 // ---- the transforms
+// A real transform's tables: RealFft's, and its complex twiddles laid out stage by stage (stage s, half = 2^s: entry j
+// is cw[j M / 2^(s+1)], the value RealFft reads there), so a stage reads them in order.
 struct Tables {
   int N = 0, M = 0, stages = 0;
   const float *cw = nullptr, *sw = nullptr, *rc = nullptr, *rs = nullptr;
   const int *rev = nullptr;
+  std::vector<float> twr, twi;   // (stage s from 2^s - 1)
   template <int L> void from(const RealFft<L> &f) {
     N = L; M = L / 2; stages = 0;
     while ((1 << stages) < M) ++stages;
     cw = f.cw.data(); sw = f.sw.data(); rc = f.rc.data(); rs = f.rs.data(); rev = f.rev.data();
+    twr.assign(size_t(std::max(1, M - 1)), 0.f); twi.assign(twr.size(), 0.f);
+    for (int st = 0; st < stages; ++st) {
+      const int half = 1 << st, step = M / (2 * half);
+      for (int j = 0; j < half; ++j) { twr[size_t(half - 1 + j)] = cw[size_t(j * step)]; twi[size_t(half - 1 + j)] = sw[size_t(j * step)]; }
+    }
   }
 };
 struct Plans {
@@ -193,12 +203,11 @@ struct Plans {
   RealFft<8192> d;
   RealFft<32768> e;
   RealFft<131072> f;
-  Tables td, te, tf;
+  Tables t[GongLevels];
   Plans() {
     a.init(); b.init(); c.init(); d.init(); e.init(); f.init();
-    td.from(d); te.from(e); tf.from(f);
+    t[0].from(a); t[1].from(b); t[2].from(c); t[3].from(d); t[4].from(e); t[5].from(f);
   }
-  const Tables &sliced(int level) const { return level == 3 ? td : level == 4 ? te : tf; }
   // (a partition of `level` into its spectrum: x 2P reals, X P + 1 bins, z 2P scratch)
   void forward(int level, const float *x, float *X, float *z) const {
     switch (level) {
@@ -226,6 +235,88 @@ struct SlicedFft {
     t = &tb; inverse = inv; src = s; dst = d; z = scratch; pass = 0; stage = 0; at = 0;
   }
   bool done() const { return pass >= 4; }
+  // the whole of it now (RealFft's forward or inverse)
+  void all(const Tables &tb, bool inv, const float *s, float *d, float *scratch) {
+    start(tb, inv, s, d, scratch);
+    run(1L << 40);
+  }
+  // butterflies [from, to) of stage `st` (i: group i >> st, j = i & (half - 1)), RealFft's arithmetic
+  static void butterflies(float *z, const Tables &tb, int st, bool inv, int from, int to) {
+    const int half = 1 << st, len = 2 * half;
+    const float *twr = tb.twr.data() + (half - 1), *twi = tb.twi.data() + (half - 1);
+    const float sg = inv ? -1.f : 1.f;
+    if (half <= 2) {   // (the first two stages: a group at a time)
+      for (int i = from; i < to; ++i) {
+        const int j = i & (half - 1);
+        float *a = z + 2 * ((i >> st) * len + j), *b = a + 2 * half;
+        const float wr = twr[j], wi = sg * twi[j];
+        const float br = b[0], bi = b[1];
+        const float tr = br * wr - bi * wi, ti = br * wi + bi * wr;
+        b[0] = a[0] - tr; b[1] = a[1] - ti;
+        a[0] += tr; a[1] += ti;
+      }
+      return;
+    }
+    int i = from;
+    while (i < to) {
+      const int j0 = i & (half - 1), n = std::min(to - i, half - j0);
+      float *a = z + 2 * ((i >> st) * len + j0), *b = a + 2 * half;
+      const float *cr = twr + j0, *ci = twi + j0;
+      for (int k = 0; k < n; ++k) {
+        const float wr = cr[k], wi = sg * ci[k];
+        const float br = b[2 * k], bi = b[2 * k + 1];
+        const float tr = br * wr - bi * wi, ti = br * wi + bi * wr;
+        b[2 * k] = a[2 * k] - tr; b[2 * k + 1] = a[2 * k + 1] - ti;
+        a[2 * k] += tr; a[2 * k + 1] += ti;
+      }
+      i += n;
+    }
+  }
+  // stages st and st + 1 at once, item i: j = i & (half - 1) of the group of 4 half; the two butterflies of stage st
+  // then the two of st + 1 on the same four values, as RealFft works them stage after stage (the same results)
+  static void quads(float *z, const Tables &tb, int st, bool inv, int from, int to) {
+    const int half = 1 << st, len = 4 * half;
+    const float *w1r = tb.twr.data() + (half - 1), *w1i = tb.twi.data() + (half - 1);
+    const float *w2r = tb.twr.data() + (2 * half - 1), *w2i = tb.twi.data() + (2 * half - 1);
+    const float sg = inv ? -1.f : 1.f;
+    const auto fly = [](float &ar, float &ai, float &br, float &bi, float wr, float wi) {
+      const float tr = br * wr - bi * wi, ti = br * wi + bi * wr;
+      br = ar - tr; bi = ai - ti;
+      ar += tr; ai += ti;
+    };
+    if (half == 1) {   // (stages 0 and 1: four values in a row, the same twiddles for each)
+      const float wr = w1r[0], wi = sg * w1i[0], vr = w2r[0], vi = sg * w2i[0], ur = w2r[1], ui = sg * w2i[1];
+      for (int i = from; i < to; ++i) {
+        float *p = z + 8 * i;
+        float a0r = p[0], a0i = p[1], a1r = p[2], a1i = p[3], a2r = p[4], a2i = p[5], a3r = p[6], a3i = p[7];
+        fly(a0r, a0i, a1r, a1i, wr, wi);
+        fly(a2r, a2i, a3r, a3i, wr, wi);
+        fly(a0r, a0i, a2r, a2i, vr, vi);
+        fly(a1r, a1i, a3r, a3i, ur, ui);
+        p[0] = a0r; p[1] = a0i; p[2] = a1r; p[3] = a1i; p[4] = a2r; p[5] = a2i; p[6] = a3r; p[7] = a3i;
+      }
+      return;
+    }
+    int i = from;
+    while (i < to) {
+      const int j0 = i & (half - 1), n = std::min(to - i, half - j0);
+      float *__restrict p0 = z + 2 * ((i >> st) * len + j0), *__restrict p1 = p0 + 2 * half, *__restrict p2 = p0 + 4 * half,
+                        *__restrict p3 = p0 + 6 * half;
+      for (int k = 0; k < n; ++k) {
+        const int j = j0 + k;
+        float a0r = p0[2 * k], a0i = p0[2 * k + 1], a1r = p1[2 * k], a1i = p1[2 * k + 1];
+        float a2r = p2[2 * k], a2i = p2[2 * k + 1], a3r = p3[2 * k], a3i = p3[2 * k + 1];
+        const float wr = w1r[j], wi = sg * w1i[j];
+        fly(a0r, a0i, a1r, a1i, wr, wi);
+        fly(a2r, a2i, a3r, a3i, wr, wi);
+        fly(a0r, a0i, a2r, a2i, w2r[j], sg * w2i[j]);
+        fly(a1r, a1i, a3r, a3i, w2r[j + half], sg * w2i[j + half]);
+        p0[2 * k] = a0r; p0[2 * k + 1] = a0i; p1[2 * k] = a1r; p1[2 * k + 1] = a1i;
+        p2[2 * k] = a2r; p2[2 * k + 1] = a2i; p3[2 * k] = a3r; p3[2 * k + 1] = a3i;
+      }
+      i += n;
+    }
+  }
   long run(long budget) {
     long did = 0;
     const int N = t->N, M = t->M;
@@ -257,25 +348,21 @@ struct SlicedFft {
         }
         budget -= end - at; did += end - at; at = end;
         if (at == M) { pass = t->stages > 0 ? 2 : 3; at = 0; stage = 0; }
+      } else if (pass == 2 && stage + 1 < t->stages) {   // two stages' butterflies (an item: four, of the M / 2 a stage)
+        const int end = int(std::min<long>(M / 4, at + std::max<long>(1, budget / 4)));
+        quads(z, *t, stage, inverse, at, end);
+        budget -= 4L * (end - at); did += 4L * (end - at); at = end;
+        if (at == M / 4) { at = 0; stage += 2; if (stage == t->stages) pass = 3; }
       } else if (pass == 2) {   // a stage's butterflies
-        const int len = 2 << stage, half = len / 2, step = M / len;
-        const float sg = inverse ? -1.f : 1.f;
         const int end = int(std::min<long>(M / 2, at + budget));
-        for (int i = at; i < end; ++i) {
-          const int s = (i / half) * len, j = i % half;
-          const float wr = t->cw[j * step], wi = sg * t->sw[j * step];
-          float *a = z + 2 * (s + j), *b = z + 2 * (s + j + half);
-          const float tr = b[0] * wr - b[1] * wi, ti = b[0] * wi + b[1] * wr;
-          b[0] = a[0] - tr; b[1] = a[1] - ti;
-          a[0] += tr; a[1] += ti;
-        }
+        butterflies(z, *t, stage, inverse, at, end);
         budget -= end - at; did += end - at; at = end;
         if (at == M / 2) { at = 0; if (++stage == t->stages) pass = 3; }
       } else if (!inverse) {   // the split: P + 1 bins
         const int end = int(std::min<long>(M + 1, at + budget));
         float *X = dst;
         for (int k = at; k < end; ++k) {
-          const int a = k % M, b = (M - k) % M;
+          const int a = k == M ? 0 : k, b = k == 0 ? 0 : M - k;   // (k % M, (M - k) % M)
           const float zr = z[2 * a], zi = z[2 * a + 1], yr = z[2 * b], yi = -z[2 * b + 1];
           const float er = 0.5f * (zr + yr), ei = 0.5f * (zi + yi);
           const float dr = 0.5f * (zr - yr), di = 0.5f * (zi - yi);
@@ -299,11 +386,11 @@ struct SlicedFft {
 
 // The products of a block's spectrum history with a microphone's partitions, bins [start, end): the handoff's sum,
 // partition by partition from the newest spectrum (the same order of sums).
-void accumulate(float *sum, const float *past, int ring, int newest, int S, const float *kernels, int parts, int start, int end) {
+void accumulate(float *__restrict sum, const float *past, int ring, int newest, int S, const float *kernels, int parts, int start, int end) {
   std::fill(sum + 2 * start, sum + 2 * end, 0.f);
   int h = newest;
   for (int j = 0; j < parts; ++j) {
-    const float *spectrum = past + size_t(h) * size_t(S), *kernel = kernels + size_t(j) * size_t(S);
+    const float *__restrict spectrum = past + size_t(h) * size_t(S), *__restrict kernel = kernels + size_t(j) * size_t(S);
     for (int k = start; k < end; ++k) {
       const int a = 2 * k;
       const float xr = spectrum[a], xi = spectrum[a + 1], hr = kernel[a], hi = kernel[a + 1];
@@ -314,67 +401,135 @@ void accumulate(float *sum, const float *past, int ring, int newest, int S, cons
   }
 }
 
-// Partitions of P worked at their block's end (the handoff's), one input history a lane for every microphone.
+// The same for several microphones at once: each its own sums, in accumulate's order; the spectra read once for all.
+struct MicProducts {
+  float *sum = nullptr;
+  const float *kernels = nullptr;
+  int parts = 0;
+};
+void accumulate(const MicProducts *mic, int mics, const float *past, int ring, int newest, int S, int start, int end) {
+  int most = 0;
+  for (int c = 0; c < mics; ++c) { std::fill(mic[c].sum + 2 * start, mic[c].sum + 2 * end, 0.f); most = std::max(most, mic[c].parts); }
+  int h = newest;
+  for (int j = 0; j < most; ++j) {
+    const float *__restrict spectrum = past + size_t(h) * size_t(S);
+    for (int c = 0; c < mics; ++c) {
+      if (j >= mic[c].parts) continue;
+      const float *__restrict kernel = mic[c].kernels + size_t(j) * size_t(S);
+      float *__restrict sum = mic[c].sum;
+      for (int k = start; k < end; ++k) {
+        const int a = 2 * k;
+        const float xr = spectrum[a], xi = spectrum[a + 1], hr = kernel[a], hi = kernel[a + 1];
+        sum[a] += xr * hr - xi * hi;
+        sum[a + 1] += xr * hi + xi * hr;
+      }
+    }
+    h = h == 0 ? ring - 1 : h - 1;
+  }
+}
+
+// Partitions of P worked at their block's end (the handoff's), one input history a lane for every microphone. From
+// P 256 the products with the older spectra (every partition but the first) are worked out over the block before, a
+// slice every 64 samples, so the block's end carries only the newest spectrum's products and the transforms.
 template <int P> struct DirectLevel {
   static constexpr int S = 2 * (P + 1);
-  const RealFft<2 * P> *fft = nullptr;
+  static constexpr bool Ahead = P >= 256;
+  const Tables *tb = nullptr;
   int ring = 0, current = 0, count = 0;
   std::vector<float> past;
   std::array<float, 2 * P> input{}, scratch{};
+  SlicedFft fft;
   struct Out {
     const float *kernels = nullptr;
     int parts = 0;
     bool armed = false, live = false;
-    std::array<float, S> sum{};
+    std::array<float, S> sum{}, ahead{};
     std::array<float, 2 * P> output{};
     std::array<float, P> overlap{};
   };
   Out out[GongMics];
-  void prepare(const RealFft<2 * P> &plan, const int (&parts)[GongMics]) {
-    fft = &plan;
+  MicProducts ahead[GongMics];   // (the microphones whose older products are being worked out, their partitions after the first)
+  int aheadMics = 0, aheadBin = P + 1, aheadWeight = 0;
+  long aheadTotal = 0, aheadDone = 0;
+  // phase: where in its first block the lane starts (lanes stagger their block ends; the sums are the same)
+  void prepare(const Tables &t, const int (&parts)[GongMics], int phase) {
+    tb = &t;
     ring = 0;
     for (int m = 0; m < GongMics; ++m) ring = std::max(ring, parts[m]);
     past.assign(size_t(ring) * S, 0.f);
+    count = phase & (P - 1) & ~63;
   }
   void attach(int m, const float *kernels, int parts) {
     if (!ring || parts <= 0) return;
     out[m].kernels = kernels; out[m].parts = std::min(parts, ring); out[m].armed = true;
   }
+  // the older products: n bin-partitions more, every microphone's bins at once
+  void work(long n) {
+    const int newest = current == 0 ? ring - 1 : current - 1;   // (the block before's spectrum: the second partition's)
+    const int end = std::min(P + 1, aheadBin + int(std::max<long>(1, n / aheadWeight)));
+    accumulate(ahead, aheadMics, past.data(), ring, newest, S, aheadBin, end);
+    aheadDone += long(end - aheadBin) * aheadWeight;
+    aheadBin = end;
+  }
   void tick(float x, float (&y)[GongMics]) {
     if (!ring) return;
     for (int m = 0; m < GongMics; ++m) if (out[m].live) y[m] += out[m].output[size_t(count)] + out[m].overlap[size_t(count)];
     input[size_t(count)] = x;
-    if (++count < P) return;
+    ++count;
+    if (Ahead && aheadDone < aheadTotal && (count & 63) == 0) {
+      const long want = aheadTotal * count / P;
+      if (want > aheadDone) work(want - aheadDone);
+    }
+    if (count < P) return;
     count = 0;
     const int at = current;
     current = current + 1 == ring ? 0 : current + 1;
-    fft->forward(input.data(), past.data() + size_t(at) * S, scratch.data());
+    fft.all(*tb, false, input.data(), past.data() + size_t(at) * S, scratch.data());
     for (auto &o : out) {
       if (!o.live) continue;
-      accumulate(o.sum.data(), past.data(), ring, at, S, o.kernels, o.parts, 0, P + 1);
+      if (Ahead && o.parts > 1) {   // the older products, done, and the newest spectrum's
+        const float *__restrict spectrum = past.data() + size_t(at) * S, *__restrict kernel = o.kernels;
+        const float *__restrict before = o.ahead.data();
+        float *__restrict sum = o.sum.data();
+        for (int k = 0; k <= P; ++k) {
+          const int a = 2 * k;
+          const float xr = spectrum[a], xi = spectrum[a + 1], hr = kernel[a], hi = kernel[a + 1];
+          sum[a] = before[a] + (xr * hr - xi * hi);
+          sum[a + 1] = before[a + 1] + (xr * hi + xi * hr);
+        }
+      } else {
+        accumulate(o.sum.data(), past.data(), ring, at, S, o.kernels, o.parts, 0, P + 1);
+      }
       for (int k = 0; k < P; ++k) o.overlap[size_t(k)] = o.output[size_t(P + k)];
-      fft->inverse(o.sum.data(), o.output.data(), scratch.data());
+      fft.all(*tb, true, o.sum.data(), o.output.data(), scratch.data());
     }
     for (auto &o : out) if (o.armed) { o.armed = false; o.live = true; }
+    if (!Ahead) return;
+    aheadTotal = aheadDone = 0;   // (the next block's older products)
+    aheadMics = aheadWeight = 0; aheadBin = 0;
+    for (auto &o : out)
+      if (o.live && o.parts > 1) { ahead[aheadMics++] = {o.ahead.data(), o.kernels + S, o.parts - 1}; aheadWeight += o.parts - 1; }
+    aheadTotal = long(aheadWeight) * (P + 1);
   }
 };
 
-// Partitions of P starting at 2P: the block just ended is transformed, multiplied and transformed back a slice a sample
-// over the next block, all of it by that block's end. Each microphone's results in three buffers: the newest (its first
+// Partitions of P starting at 2P: the block just ended is transformed, multiplied and transformed back a slice every 64
+// samples over the next block, all of it by that block's end. Each microphone's results in three buffers: the newest (its first
 // half heard now), the one before (its second half, the overlap), the one being made.
 struct SlicedLevel {
   int P = 0, S = 0, ring = 0, count = 0, current = 0, newest = 0;
   const Tables *tb = nullptr;
-  std::vector<float> fill, work, past, z, sum;
+  std::vector<float> fill, work, past, z;
   struct Out {
     const float *kernels = nullptr;
     int parts = 0, k = 0;
     bool armed = false, live = false;
-    std::vector<float> buf[3];
+    std::vector<float> buf[3], sum;
   };
   Out out[GongMics];
   SlicedFft fft;
-  int order[GongMics] = {}, steps = 0, step = 0, bin = 0;
+  MicProducts products[GongMics];
+  int order[GongMics] = {}, mics = 0, weight = 0, steps = 0, step = 0, bin = 0;
   long total = 0, done = 0;
   void prepare(const Tables &t, const int (&parts)[GongMics]) {
     tb = &t;
@@ -384,34 +539,34 @@ struct SlicedLevel {
     if (!ring) return;
     fill.assign(size_t(2 * P), 0.f); work.assign(size_t(2 * P), 0.f);
     past.assign(size_t(ring) * size_t(S), 0.f);
-    z.assign(size_t(2 * P), 0.f); sum.assign(size_t(S), 0.f);
+    z.assign(size_t(2 * P), 0.f);
     for (int m = 0; m < GongMics; ++m)
-      if (parts[m] > 0) for (auto &b : out[m].buf) b.assign(size_t(2 * P), 0.f);
+      if (parts[m] > 0) { for (auto &b : out[m].buf) b.assign(size_t(2 * P), 0.f); out[m].sum.assign(size_t(S), 0.f); }
   }
   void attach(int m, const float *kernels, int parts) {
     if (!ring || parts <= 0 || out[m].buf[0].empty()) return;
     out[m].kernels = kernels; out[m].parts = std::min(parts, ring); out[m].armed = true;
   }
+  // step 0 the input's transform, 1 every microphone's products (a few bins over every partition), then each one's
+  // inverse transform
+  void startInverse(int i) {
+    Out &o = out[order[i]];
+    fft.start(*tb, true, o.sum.data(), o.buf[(o.k + 1) % 3].data(), z.data());
+  }
   void advance(long n) {
     while (n > 0 && step < steps) {
-      if (step == 0) {
-        const long d = fft.run(n);
-        n -= d; done += d;
-        if (fft.done()) { step = 1; bin = 0; }
+      if (step == 1) {
+        const int end = std::min(P + 1, bin + int(std::max<long>(1, n / weight)));
+        accumulate(products, mics, past.data(), ring, newest, S, bin, end);
+        const long d = long(end - bin) * weight;
+        n -= d; done += d; bin = end;
+        if (bin == P + 1) { ++step; startInverse(0); }
         continue;
       }
-      Out &o = out[order[(step - 1) / 2]];
-      if ((step - 1) % 2 == 0) {   // the products, a few bins over every partition
-        const int chunk = int(std::max<long>(1, n / o.parts)), end = std::min(P + 1, bin + chunk);
-        accumulate(sum.data(), past.data(), ring, newest, S, o.kernels, o.parts, bin, end);
-        const long d = long(end - bin) * o.parts;
-        n -= d; done += d; bin = end;
-        if (bin == P + 1) { ++step; fft.start(*tb, true, sum.data(), o.buf[(o.k + 1) % 3].data(), z.data()); }
-      } else {
-        const long d = fft.run(n);
-        n -= d; done += d;
-        if (fft.done()) { ++step; bin = 0; }
-      }
+      const long d = fft.run(n);
+      n -= d; done += d;
+      if (!fft.done()) continue;
+      if (++step > 1 && step < steps) startInverse(step - 2);
     }
   }
   void tick(float x, float (&y)[GongMics]) {
@@ -422,7 +577,7 @@ struct SlicedLevel {
     }
     fill[size_t(count)] = x;
     ++count;
-    if (done < total) { const long want = long((long long)total * count / P); if (want > done) advance(want - done); }
+    if (done < total && (count & 63) == 0) { const long want = long((long long)total * count / P); if (want > done) advance(want - done); }
     if (count < P) return;
     count = 0;
     if (done < total) advance(total - done);   // (never: the slices add up to it)
@@ -433,32 +588,43 @@ struct SlicedLevel {
     newest = current;
     current = current + 1 == ring ? 0 : current + 1;
     fft.start(*tb, false, work.data(), past.data() + size_t(newest) * size_t(S), z.data());
-    steps = 1; step = 0; bin = 0; done = 0;
+    step = 0; bin = 0; done = 0; mics = weight = 0;
     total = SlicedFft::size(*tb, false);
     for (int m = 0; m < GongMics; ++m)
-      if (out[m].live) { order[(steps - 1) / 2] = m; steps += 2; total += long(out[m].parts) * (P + 1) + SlicedFft::size(*tb, true); }
+      if (out[m].live) {
+        order[mics] = m;
+        products[mics++] = {out[m].sum.data(), out[m].kernels, out[m].parts};
+        weight += out[m].parts;
+        total += long(out[m].parts) * (P + 1) + SlicedFft::size(*tb, true);
+      }
+    steps = mics ? 2 + mics : 1;
   }
 };
 
-// One lane's convolution: the direct taps and the six partition sizes, every microphone on the same input.
+// One lane's convolution: the direct taps and the six partition sizes, every microphone on the same input. The taps
+// run on a doubled history (the newest 64 inputs in order from `current + 1`) against each response's taps reversed.
 struct Convolver {
-  std::array<float, GongHead> ring{};
+  std::array<float, 2 * GongHead> ring{};
   unsigned current = 0;
-  const float *head[GongMics] = {};
+  bool tapped[GongMics] = {};
+  alignas(16) float taps[GongMics][GongHead] = {};   // (reversed: taps[m][i] is the response's tap 63 - i)
   DirectLevel<64> a;
   DirectLevel<256> b;
   DirectLevel<1024> c;
   SlicedLevel d, e, f;
-  void prepare(const int (&frames)[GongMics]) {
+  // stagger: the lane's place among its unit's and the other units' (the 256 and 1024 partitions end their blocks
+  // at different samples on different lanes, so no block carries two lanes' transforms of them)
+  void prepare(const int (&frames)[GongMics], int stagger) {
     const Plans &pl = plans();
     int parts[GongLevels][GongMics] = {};
     for (int l = 0; l < GongLevels; ++l)
       for (int m = 0; m < GongMics; ++m) parts[l][m] = frames[m] > 0 ? gongPartitions(l, frames[m]) : 0;
-    a.prepare(pl.a, parts[0]); b.prepare(pl.b, parts[1]); c.prepare(pl.c, parts[2]);
-    d.prepare(pl.td, parts[3]); e.prepare(pl.te, parts[4]); f.prepare(pl.tf, parts[5]);
+    a.prepare(pl.t[0], parts[0], 0); b.prepare(pl.t[1], parts[1], 64 * stagger); c.prepare(pl.t[2], parts[2], 256 * stagger);
+    d.prepare(pl.t[3], parts[3]); e.prepare(pl.t[4], parts[4]); f.prepare(pl.t[5], parts[5]);
   }
   void attach(int m, const GongResponse &r, int channel) {
-    head[m] = r.head[channel];
+    for (int i = 0; i < GongHead; ++i) taps[m][i] = r.head[channel][GongHead - 1 - i];
+    tapped[m] = true;
     a.attach(m, r.spectra[channel][0].data(), r.count[0]);
     b.attach(m, r.spectra[channel][1].data(), r.count[1]);
     c.attach(m, r.spectra[channel][2].data(), r.count[2]);
@@ -468,11 +634,15 @@ struct Convolver {
   }
   void tick(float x, float (&y)[GongMics]) {
     ring[current] = x;
+    ring[current + GongHead] = x;
+    const float *__restrict h = ring.data() + current + 1;   // (oldest first, the newest last)
     for (int m = 0; m < GongMics; ++m) {
-      float s = 0.f;
-      if (head[m])
-        for (unsigned i = 0; i < GongHead; ++i) s += head[m][i] * ring[(current - i) & 63u];
-      y[m] = s;
+      if (!tapped[m]) { y[m] = 0.f; continue; }
+      const float *__restrict t = taps[m];
+      float s[8] = {};
+      for (int i = 0; i < GongHead; i += 8)
+        for (int l = 0; l < 8; ++l) s[l] += t[i + l] * h[i + l];
+      y[m] = ((s[0] + s[4]) + (s[1] + s[5])) + ((s[2] + s[6]) + (s[3] + s[7]));
     }
     current = (current + 1) & 63u;
     a.tick(x, y); b.tick(x, y); c.tick(x, y); d.tick(x, y); e.tick(x, y); f.tick(x, y);
@@ -557,11 +727,11 @@ struct GongUnit::Impl {
 GongUnit::GongUnit() = default;
 GongUnit::~GongUnit() = default;
 
-void GongUnit::prepare(int lanes, uint64_t seed, const GongPatch &patch, const int (&frames)[GongMics]) {
+void GongUnit::prepare(int lanes, uint64_t seed, const GongPatch &patch, const int (&frames)[GongMics], int place) {
   auto next = std::make_unique<Impl>();
   next->lanes = std::clamp(lanes, 1, 2);
   next->patch.pitch = patch.pitch; next->patch.pillow = patch.pillow; next->patch.dynamicHigh = patch.dynamicHigh;
-  for (int c = 0; c < next->lanes; ++c) next->lane[c].conv.prepare(frames);
+  for (int c = 0; c < next->lanes; ++c) next->lane[c].conv.prepare(frames, 2 * place + c);
   next->excitation.prepare(seed + 31, GongLoopFrames, patch.dynamicHigh, patch.pillow);
   next->preDelay.init(seed);
   next->postDelay.init(seed + 1);

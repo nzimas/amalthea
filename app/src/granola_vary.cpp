@@ -17,6 +17,11 @@ float granolaVary(GranolaTrackState &t, uint32_t seed, int tempo) {
   // HOLOS: always sharp (the owner's: a variation of a rack is a real turn); the others: from a nudge to sharp
   const float a = t.holos ? .75f + .25f * granolaVariationAmount(seed ^ 0x2545f491u) : granolaVariationAmount(seed);
   uint32_t s = seed ^ 0x85ebca6bu;if (!s) s = 1;
+  if (t.humus) {   // HUMUS: likewise (its INPUTs, SAMPLEs, LINK, WAIT and SYNC stay)
+    humusVary(t.hum, s, a);
+    t.name = granolaHumusName(t);
+    return a;
+  }
   if (t.lyra) {   // LYRA: likewise (its INPUT stays)
     lyraVary(t.lyr, s, a);
     t.name = granolaLyraName(t);

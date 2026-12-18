@@ -282,7 +282,7 @@ void Editor::granolaAction(Action a) {
     if (a == Action::Up || a == Action::Down) { g.entry = std::clamp(g.entry + (a == Action::Down ? 1 : -1) * (shift ? 5 : 1), 0, n - 1); audition(); return; }
     if (a == Action::Play) { audition(); return; }
     if (a == Action::Enter) {
-      g.loadPath = g.shelves[size_t(g.shelf)].entries[size_t(g.entry)].path; g.loadTrack = g.selected; ++g.load;
+      g.loadPath = g.shelves[size_t(g.shelf)].entries[size_t(g.entry)].path; g.loadTrack = g.selected + (g.pickSecond && t.humus ? GranolaTracks : 0); ++g.load;
       page = Page::GranolaTrack;
       return;
     }
@@ -354,7 +354,7 @@ void Editor::granolaAction(Action a) {
   if (a == Action::RandomizeColumn && shift2 && !shift && (page == Page::GranolaTrack || page == Page::GranolaSettings)) {
     granolaVary(t, fresh(0x7feb352du), granolaAtomTempo(g));
     changed();
-    say(t.lyra || t.audrey || t.garden || t.circuits || t.testy || t.chown || t.atom || t.holos || t.weasel || t.lilliput || t.synth ? t.name : t.mangling() ? "MANGLE" : "CLOUD", "VARIATION");
+    say(t.humus || t.lyra || t.audrey || t.garden || t.circuits || t.testy || t.chown || t.atom || t.holos || t.weasel || t.lilliput || t.synth ? t.name : t.mangling() ? "MANGLE" : "CLOUD", "VARIATION");
     return;
   }
   // ---- SHIFT + X held, anywhere on a SYNTH track: a new sound (any recipe) and a new line
@@ -377,6 +377,13 @@ void Editor::granolaAction(Action a) {
     granolaWslDraw(t, fresh(0x3c6ef372u), -1);
     changed();
     say("WEASEL", t.name);
+    return;
+  }
+  // ---- SHIFT + X held on a HUMUS track: a whole new patch, from any recipe (its loops and inputs kept)
+  if (a == Action::RandomizeColumn && shift && t.humus && (page == Page::GranolaTrack || page == Page::GranolaSettings)) {
+    granolaHumusDraw(t, -1, fresh(0x2d1b5a73u));
+    changed();
+    say("HUMUS", t.name);
     return;
   }
   // ---- SHIFT + X held on a LYRA track: a whole new patch, from any recipe
@@ -488,10 +495,10 @@ void Editor::granolaAction(Action a) {
       say(granolaSynthEngineName(t.syn.engine), granolaSynthRecipeName(t.syn));
       return;
     }
-    if (g.setting == GsSource) {   // SAMPLE, SYNTH, LILLIPUT, WEASEL, HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY or LYRA (one never drawn is drawn now)
+    if (g.setting == GsSource) {   // SAMPLE, SYNTH, LILLIPUT, WEASEL, HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA or HUMUS (one never drawn is drawn now)
       if (a == Action::Enter) { toTrack(); return; }   // (chosen already: ENTER returns to the track, as BACK does)
       if (a != Action::Left && a != Action::Right) return;
-      const int to = ((t.lyra ? 11 : t.audrey ? 10 : t.garden ? 9 : t.circuits ? 8 : t.testy ? 7 : t.chown ? 6 : t.atom ? 5 : t.holos ? 4 : t.weasel ? 3 : t.lilliput ? 2 : t.synth ? 1 : 0) + (a == Action::Left ? 11 : 1)) % 12;
+      const int to = ((t.humus ? 12 : t.lyra ? 11 : t.audrey ? 10 : t.garden ? 9 : t.circuits ? 8 : t.testy ? 7 : t.chown ? 6 : t.atom ? 5 : t.holos ? 4 : t.weasel ? 3 : t.lilliput ? 2 : t.synth ? 1 : 0) + (a == Action::Left ? 12 : 1)) % 13;
       t.synth = to == 1;
       t.lilliput = to == 2;
       t.weasel = to == 3;
@@ -503,7 +510,13 @@ void Editor::granolaAction(Action a) {
       t.garden = to == 9;
       t.audrey = to == 10;
       t.lyra = to == 11;
-      if (t.lyra) {
+      t.humus = to == 12;
+      if (t.humus) {
+        if (!t.humSeed) granolaHumusDraw(t, -1, fresh(0x2d1b5a73u));
+        else t.name = granolaHumusName(t);
+        t.steps.clear(); t.stepTicks = 0;
+        changed();
+      } else if (t.lyra) {
         if (!t.lyrSeed) granolaLyraDraw(t, -1, fresh(0x1b873593u));
         else t.name = granolaLyraName(t);
         t.steps.clear(); t.stepTicks = 0;
@@ -562,7 +575,46 @@ void Editor::granolaAction(Action a) {
         t.steps.clear(); t.stepTicks = 0;
         changed();
       }
-      say("SOURCE", t.lyra ? "LYRA" : t.audrey ? "AUDREY" : t.garden ? "GARDEN" : t.circuits ? "CIRCUITS" : t.testy ? "TESTY" : t.chown ? "CHOWN" : t.atom ? "ATOMSMASH" : t.holos ? "HOLOS" : t.weasel ? "WEASEL" : t.lilliput ? "LILLIPUT" : t.synth ? "SYNTH" : "SAMPLE");
+      say("SOURCE", t.humus ? "HUMUS" : t.lyra ? "LYRA" : t.audrey ? "AUDREY" : t.garden ? "GARDEN" : t.circuits ? "CIRCUITS" : t.testy ? "TESTY" : t.chown ? "CHOWN" : t.atom ? "ATOMSMASH" : t.holos ? "HOLOS" : t.weasel ? "WEASEL" : t.lilliput ? "LILLIPUT" : t.synth ? "SYNTH" : "SAMPLE");
+      return;
+    }
+    if ((g.setting == GsInputA || g.setting == GsInputB) && t.humus) {   // HUMUS's inputs: OFF (INPUT 2: AS INPUT 1) or another track
+      const bool b = g.setting == GsInputB;
+      uint8_t &in = b ? t.humB : t.humA;
+      if (a == Action::Enter) { toTrack(); return; }
+      if (a != Action::Left && a != Action::Right) return;
+      in = uint8_t(granolaHumusInputStep(*this, g.selected, in, a == Action::Left ? -1 : 1));
+      changed();
+      say(b ? "INPUT 2" : "INPUT 1", granolaHumusInputName(*this, in, b)); noticeMs = 1600;
+      return;
+    }
+    if ((g.setting == GsTape || g.setting == GsTape2) && t.humus) {   // a looper's SAMPLE: RIGHT or ENTER the picker, LEFT none
+      const bool second = g.setting == GsTape2;
+      std::string &path = second ? t.path2 : t.path;
+      if (a == Action::Left) {
+        if (path.empty()) return;
+        path.clear();
+        if (!second) { ++g.reload[size_t(g.selected)]; t.peaks.clear(); t.seconds = 0; }
+        changed();
+        say(second ? "SAMPLE 2" : "SAMPLE 1", "NONE");
+        return;
+      }
+      if (a != Action::Enter && a != Action::Right) return;
+      page = Page::GranolaPicker; ++g.browse; g.pickSecond = second;
+      g.pickFolder = true;
+      for (int sh = 0; sh < int(g.shelves.size()); ++sh)
+        for (int e = 0; e < int(g.shelves[size_t(sh)].entries.size()); ++e)
+          if (!path.empty() && g.shelves[size_t(sh)].entries[size_t(e)].path == path) { g.shelf = sh; g.entry = e; g.pickFolder = false; }
+      g.auditionPath.clear(); ++g.audition;
+      return;
+    }
+    if (g.setting == GsSample && t.humus) {   // RECIPE: LEFT / RIGHT one of the next / previous family, ENTER another of this one
+      const int f = humusFamilyOf(t.hum);
+      if (a == Action::Left || a == Action::Right) granolaHumusDraw(t, humusFamilyNext(f < 0 ? (a == Action::Right ? -1 : 0) : f, a == Action::Right ? 1 : -1), fresh(0x63d83595u));
+      else if (a == Action::Enter) granolaHumusDraw(t, f, fresh(0x63d83595u));
+      else return;
+      changed();
+      say("RECIPE", t.name);
       return;
     }
     if (g.setting == GsInputA && t.lyra) {   // LYRA's INPUT: likewise
@@ -718,7 +770,7 @@ void Editor::granolaAction(Action a) {
     }
     if (g.setting == GsSample || g.setting == GsTape) {   // the picker (WEASEL's TAPE: the sample its REELS read)
       if (a == Action::Enter || a == Action::Right) {
-        page = Page::GranolaPicker; ++g.browse;
+        page = Page::GranolaPicker; ++g.browse; g.pickSecond = false;
         // Start in the folder of the track's own sample, on it, when it has one; else on the folders.
         g.pickFolder = true;
         for (int s = 0; s < int(g.shelves.size()); ++s)
@@ -814,6 +866,58 @@ void Editor::granolaAction(Action a) {
       changed();
       say(holosParamName(mod, p), granolaHolosValue(t.hol, unit, p));
       g.shown = GranolaHolosShown; g.shownSerial = noticeSerial;
+    }
+    return;
+  }
+  // ---- the TRACK page of a HUMUS track: the panels (SHIFT + LEFT / RIGHT), the panel's cells; ENTER the panel's
+  // looper's LOOP footswitch, SHIFT + ENTER its STOP, FUNC + ENTER clears it; X held draws the panel anew
+  if (t.humus) {
+    auto &panel = g.humPanel[size_t(g.selected)];
+    if (panel >= HumusPanels) panel = 0;
+    int list[HumusMaxCells];const int count = humusPanelCells(panel, list);
+    auto &cell = g.humCell[size_t(g.selected)][panel];
+    if (cell >= count) cell = 0;
+    const int c = list[cell];
+    const int d = a == Action::Right ? 1 : a == Action::Left ? -1 : 0;
+    if (a == Action::Enter) {   // the footswitches (never undone, never in a snapshot: what the loopers hold is played, not set)
+      const int l = humusPanelLooper(panel);
+      auto &feet = g.humFeet[size_t(g.selected)];
+      const auto &lv = g.humView[size_t(g.selected)].looper[size_t(l)];
+      std::string what;
+      if (shift2 && !shift) { ++feet.clear[size_t(l)]; what = "CLEAR"; }
+      else if (shift) { ++feet.stop[size_t(l)]; what = "STOP"; }
+      else {
+        ++feet.loop[size_t(l)];
+        const bool fed = l == 0 ? t.humA != TinOff : (t.humB != TinOff || t.humA != TinOff);
+        const bool has = !(l == 0 ? t.path : t.path2).empty();
+        what = lv.state == KsEmpty ? (has ? "PLAY SAMPLE" : fed || t.hum.choice(humusLooper(l, KlOther)) ? "RECORD" : "NO INPUT")
+             : lv.state == KsRecording ? "PLAY" : lv.state == KsPlaying ? "OVERDUB" : "PLAY";
+      }
+      ++g.revision; revision++;
+      say("LOOPER " + std::to_string(l + 1), what); noticeMs = 900;
+      return;
+    }
+    if (a == Action::RandomizeColumn) {
+      granolaHumusPart(t, panel, fresh(0x4f1bbcdcu));
+      changed();
+      say(humusPanelName(panel), "ANEW"); noticeMs = 1600;
+      return;
+    }
+    if (shift && d) { panel = uint8_t(std::clamp(int(panel) + d, 0, HumusPanels - 1)); plain(humusPanelName(panel), 600); revision++; return; }
+    if (shift && (a == Action::Up || a == Action::Down)) {   // OCTAVE, as on every track (both loopers' speed)
+      const int to = std::clamp(t.octave + (a == Action::Up ? 1 : -1), -GranolaOctaves, GranolaOctaves);
+      g.octaveMove = to == t.octave ? 0 : to - t.octave;
+      if (to != t.octave) { t.octave = to; changed(); }
+      say("OCTAVE", t.octave ? (t.octave > 0 ? "+" : "") + std::to_string(t.octave) : "0");
+      g.shown = GranolaOctaveCell; g.shownSerial = noticeSerial;
+      return;
+    }
+    if (a == Action::Up || a == Action::Down) { cell = uint8_t((cell + (a == Action::Down ? 1 : count - 1)) % count); revision++; return; }
+    if (d) {
+      humusStep(t.hum, c, d, shift);
+      changed();
+      say(humusValueName(t.hum, c), humusValueText(t.hum, c)); if (humusSteps(c)) noticeMs = 1600;
+      g.shown = GranolaHumusShown; g.shownSerial = noticeSerial;
     }
     return;
   }

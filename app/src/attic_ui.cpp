@@ -10,6 +10,9 @@
 #include "smooth.hpp"
 #include <algorithm>
 #include <cctype>
+#include <chrono>
+#include <cstdio>
+#include <cstring>
 #include <cmath>
 namespace amalthea {
 namespace {
@@ -167,6 +170,28 @@ void drawAtticUI(Canvas &c, const Editor &e) {
       const float v = values[atticSlot(def, params[i], unit)], q = atticToNorm(p, v);
       const float x = 24 + k * (w + 8);
       const bool on = i == focus;
+      if (&def == &atticKind(AkPlay) && std::strcmp(p.id, "global_play") == 0 && procs) {   // LOAD in GLOBAL PLAY's place: a tray, an arrow into it, the sample's name
+        field(x, y, w, h, on, col);
+        text(x + 14, y + 38, w - 24, "LOAD", Small, on ? col : Ash);
+        const uint32_t ink = on ? Bone : Pale;
+        const float ix = x + 14, iy = y + 58;
+        box(ix + 13, iy, 6, 22, ink, 2);
+        smoothShape(c, {{(ix + 4) * S, (iy + 18) * S}, {(ix + 28) * S, (iy + 18) * S}, {(ix + 16) * S, (iy + 32) * S}}, ink);
+        box(ix, iy + 36, 32, 5, ink, 2); box(ix, iy + 26, 5, 15, ink, 2); box(ix + 27, iy + 26, 5, 15, ink, 2);
+        const std::string &src = g.patch.chain[size_t(sel)].source;
+        text(x + 56, y + 96, w - 66, shortName(atticSoundShown(src), Row * S, (w - 66) * S), Row, src.empty() ? Ash : on ? Bone : Pale);
+        bar(x + 14, y + h - 38, w - 28, 12, src.empty() ? .01f : 1.f, on ? col : dimmed(col, .5f));
+        continue;
+      }
+      if (&def == &atticKind(AkPlay) && std::strcmp(p.id, "record") == 0) {   // RECORD: a button, a red disc while it records, and how long
+        const bool rec = v > 0.5f;
+        field(x, y, w, h, on, rec ? Danger : col);
+        text(x + 14, y + 38, w - 24, "RECORD", Small, rec ? Danger : on ? col : Ash);
+        if (rec) D(x + 40, y + 84, 20, Danger); else R(x + 40, y + 84, 18, 4, on ? Bone : Ash);
+        if (rec && atticTakeArmed()) { char t[16]; std::snprintf(t, sizeof t, "%.1f s", double(atticTakeSeconds())); text(x + 74, y + 96, w - 84, t, Row, Bone); }
+        else text(x + 74, y + 96, w - 84, rec ? "REC" : "OFF", Row, rec ? Bone : Pale);
+        continue;
+      }
       field(x, y, w, h, on, col);
       text(x + 14, y + 38, w - 24, shortName(atticParamName(p), Small * S, (w - 24) * S), Small, on ? col : Ash);
       text(x + 14, y + 96, w - 24, shownValue(atticValueText(p, v)), Value, on ? Bone : Pale);
@@ -719,6 +744,57 @@ popups:
           bar(72, y + 150, 880, 20, n, on ? kc : dimmed(kc, .5f));
         }
       }
+    }
+  }
+  if (g.loading && e.page == Page::AtticChain && e.atticShelves && !e.atticShelves->empty()) {   // PLAY's LOAD: the folders, then a folder's samples
+    const auto &shelves = *e.atticShelves;
+    const int ns = int(shelves.size()), cur = std::clamp(g.loadShelf, 0, ns - 1);
+    const uint32_t kc = KindColour[AkPlay];
+    box(0, 0, 1024, 768, Ink, 0);
+    // rows: seven around the cursor, a scroll bar when there are more
+    auto rowsOf = [&](int count, int cursor, auto &&draw) {
+      const int rows = 7, first = std::clamp(cursor - rows / 2, 0, std::max(0, count - rows));
+      for (int i = first; i < count && i < first + rows; ++i) {
+        const float y = 112 + (i - first) * 92;
+        const bool on = i == cursor;
+        field(24, y, 976, 82, on, kc);
+        draw(i, y, on);
+      }
+      if (count > rows) { const float h = 640.f * rows / float(count), at = 112 + 640.f * float(first) / float(count); box(1008, at, 6, h, Ash, 3); }
+    };
+    if (g.loadFolder) {
+      const auto groups = atticShelfGroups(shelves);
+      int gi = 0;
+      while (gi + 1 < int(groups.size()) && groups[size_t(gi + 1)].second <= cur) ++gi;
+      const int firstTab = std::clamp(gi - 3, 0, std::max(0, int(groups.size()) - 4));   // (the groups as tabs, four at a time)
+      for (int k = firstTab; k < int(groups.size()) && k < firstTab + 4; ++k) {
+        const float x = 24 + (k - firstTab) * 246;
+        const bool on = k == gi;
+        field(x, 14, 238, 78, on, kc);
+        centre(x, 66, 238, groups[size_t(k)].first, Name, on ? Bone : Ash);
+      }
+      const int first = groups[size_t(gi)].second, end = gi + 1 < int(groups.size()) ? groups[size_t(gi + 1)].second : ns;
+      rowsOf(end - first, cur - first, [&](int i, float y, bool on) {
+        const auto &shelf = shelves[size_t(first + i)];
+        const uint32_t ink = on ? kc : dimmed(kc, .5f);
+        if (shelf.entries.empty()) { R(74, y + 41, 20, 4, ink); T(60, y + 55, 88, y + 27, 4, ink); }   // (NONE: a circle struck through)
+        else { box(48, y + 24, 22, 8, ink, 2); box(48, y + 30, 52, 34, ink, 3); }   // (a folder)
+        text(124, y + 56, 700, shelf.name, Name, on ? Bone : Ash);
+        if (!shelf.entries.empty()) ending(984, y + 54, 160, std::to_string(shelf.entries.size()), Row, on ? Bone : Ash);
+      });
+    } else {
+      const auto &shelf = shelves[size_t(cur)];   // the folder's name between the arrows to the folders before and after
+      field(24, 14, 976, 78, true, kc);
+      T(60, 53, 76, 37, 5, Ash); T(60, 53, 76, 69, 5, Ash); T(964, 53, 948, 37, 5, Ash); T(964, 53, 948, 69, 5, Ash);
+      centre(100, 66, 824, shelf.name, Name, Bone);
+      const int n = int(shelf.entries.size());
+      if (n) rowsOf(n, std::clamp(g.loadEntry, 0, n - 1), [&](int i, float y, bool on) {
+        text(56, y + 56, 820, shelf.entries[size_t(i)].name, Name, on ? Bone : Ash);
+        if (on && g.playing) {   // heard: three bars
+          const float now = float(std::fmod(std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(), 10.0));
+          for (int b = 0; b < 3; ++b) { const float hh = 18 + 22 * (.5f + .5f * std::sin(now * 9 + b * 1.7f)); box(920 + b * 22, y + 41 - hh / 2, 14, hh, kc, 3); }
+        }
+      });
     }
   }
   if (g.confirmRemove && e.page == Page::AtticChain && g.selected < procs) {   // FUNC + DOWN: remove this module?

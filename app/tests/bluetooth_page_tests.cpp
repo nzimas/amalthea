@@ -121,6 +121,7 @@ int main(){
     v.bluetoothView.failure="BLUETOOTH DID NOT START";
     if(view>=2)v.bluetoothView.devices={{"BLE KEYS","C0:11:22:33:44:55",2,true,false,false},{"BOOMBOX","00:1A:7D:DA:71:13",0,true,false,false,true,true},{"BLE PADS","D1:22:33:44:55:66",2,false,true,false},{"STUDIO MAC","4A:00:00:00:00:01",1,true,false,true},{"HEADPHONES","00:1B:66:00:00:01",0,false,false,false,true,false}};
     v.page=view==3?Page::Device:Page::Bluetooth;v.deviceTab=view==3?SettingsUsb:SettingsBluetooth;v.device.usbAudio=true;v.bluetoothItem=view==2?6:0;v.externalBpm=view==2?124:0;
+    if(view==3){v.usbName="LILLIPUT";v.usbDetail="6 CHANNELS";}
     Canvas c(width,width*3/4);drawUI(c,v,stats);
     for(auto pixel:c.pixels)check((pixel>>24)==255,"the BLUETOOTH screens render opaque");
     if(shots&&width==1024)writePPM(c,std::string(shots)+"/bluetooth-"+std::to_string(view)+".ppm");

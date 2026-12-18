@@ -50,6 +50,9 @@ bool outboxParseProfile(const std::vector<uint8_t> &payload, OutboxProfile &);
 // What would keep the Brick's channels from their outputs ("" when output k plays channel k).
 std::string outboxProfileProblem(const OutboxProfile &);
 
+// The capture channels in /proc/asound/cardN/stream0 (the most any of its settings has; 0: none).
+int usbCaptureChannels(const std::string &stream);
+
 enum class OutboxState { Absent, Streaming, Error };
 
 class OutboxOut {
@@ -71,5 +74,10 @@ public:
   std::string status() const;
   // The bottom port, as BrickUsbRole reports it: 1 computer attached, 2 settling, 3 host, 4 error.
   int port() const;
+  // SETTINGS > USB is shown: the port keeps looking without its breaks, and what is plugged in is named.
+  void look(bool);
+  // What is on the port, whatever it is, while looked at: its name ("" none) and what it sends ("STEREO", "6 TRACKS").
+  struct Found { std::string name, detail; };
+  Found found() const;
 };
 } // namespace amalthea

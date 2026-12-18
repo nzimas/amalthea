@@ -51,10 +51,10 @@ int main() {
   // ---- home: the tenth appliance, below the first page; the installer's id and its "no"
   {
     Editor e;
-    check(e.homeList().size() == HomeAppliances && e.homeList().back() == 9, "ATTIC: the tenth appliance");
-    check(parseAppliances("tracker\nattic\n") == ((1u << 0) | (1u << 8) | (1u << 9)), "the installer's id");
-    check(parseAppliances("tracker\ngranola\n") == ((1u << 0) | (1u << 5) | (1u << 8) | (1u << 9)), "a file from before ATTIC: it shows");
-    check(parseAppliances("tracker\n!attic\n!parliament\n") == (1u << 0), "declined: hidden");
+    check(e.homeList().size() == HomeAppliances && e.homeList()[9] == 9, "ATTIC: the tenth appliance");
+    check(parseAppliances("tracker\nattic\n") == ((1u << 0) | (1u << 8) | (1u << 9) | (1u << 10)), "the installer's id");
+    check(parseAppliances("tracker\ngranola\n") == ((1u << 0) | (1u << 5) | (1u << 8) | (1u << 9) | (1u << 10)), "a file from before ATTIC: it shows");
+    check(parseAppliances("tracker\n!attic\n!parliament\n!plexus\n") == (1u << 0), "declined: hidden");
   }
   // ---- a blank state draws a patch; entered again, blank again
   {
@@ -1077,7 +1077,8 @@ int main() {
       check(f.x == atticParamIndex(d, "drive_") && f.y == atticParamIndex(d, "wet_") && f.active == atticParamIndex(d, "active_"), "GONG: across DRIVE, up WET");
       check(atticValueText(pd(AkGong, "pitch"), 0) == "LOW" && atticValueText(pd(AkGong, "pitch"), 2) == "HIGH" && atticValueText(pd(AkGong, "dynamic"), 1) == "HI"
             && atticValueText(pd(AkGong, "wet_"), 0.5f) == "+0.0 DB" && atticValueText(pd(AkGong, "dry"), 0) == "-INF" && atticValueText(pd(AkGong, "tail"), 64) == "FULL"
-            && atticParamName(pd(AkGong, "chain1_")) == "CHAIN 1", "GONG: its values and names on screen");
+            && atticParamName(pd(AkGong, "chain1_")) == "CHAIN 1" && atticParamName(pd(AkGong, "mono_on")) == "MONO"
+            && atticParamName(pd(AkGong, "stereo_on")) == "STEREO" && atticParamName(pd(AkGong, "resonate_on")) == "RESONATE", "GONG: its values and names on screen");
       { int pk[64]; const int np = atticPickerKinds(false, pk); bool has = false; for (int k = 0; k < np; ++k) has |= pk[k] == AkGong; check(has, "GONG: in the picker"); }
       { AtticProcessor a = one, b = one; at(b, "drive_") = 0.7f; at(b, "wet_") = 0.3f;
         AtticProcessor c = one; at(c, "pitch") = 0; AtticProcessor m = one; at(m, "stereo_on") = 1; AtticProcessor u = one; at(u, "active_", 2) = 1;
@@ -1388,6 +1389,93 @@ int main() {
     e.action(Action::Down); e.action(Action::Down); e.action(Action::Down); e.action(Action::Down); e.action(Action::Down);
     check(e.attic->reverbField == 5, "REVERB: LEVEL, the sixth"); e.action(Action::Down); check(e.attic->reverbField == 0, "REVERB: round");
     check(std::string(atticReverbFieldName(1)) == "PREDELAY" && std::string(atticReverbFieldName(5)) == "LEVEL", "REVERB: its names");
+  }
+  // ---- the modulators by Attic for iOS's names, its own four, and PLAY's LOAD
+  {
+    check(AtticModKinds == 7 && std::string(atticModName(AmAgitation)) == "DRIFT" && std::string(atticModName(AmPeak)) == "STRIKE" &&
+          std::string(atticModName(AmControl)) == "MACRO" && std::string(atticModName(AmLfo)) == "LFO" && std::string(atticModName(AmFollow)) == "FOLLOW" &&
+          std::string(atticModName(AmSteps)) == "STEPS" && std::string(atticModName(AmChaos)) == "CHAOS", "the modulators: DRIFT, STRIKE, MACRO, LFO, FOLLOW, STEPS, CHAOS");
+    check(std::string(atticModTag(AmAgitation)) == "GRMAgitation", "the old ones saved as before");
+    int list[AtticKinds + AtticModKinds];
+    check(atticPickerKinds(true, list) == AtticModKinds, "the picker offers all seven");
+    for (int k : {int(AmLfo), int(AmFollow), int(AmSteps), int(AmChaos)}) {   // each added by hand, threads and all, plays finite
+      AtticPatch p; p.chain.push_back(atticDefaultProcessor(AkGen));
+      check(atticAddModulator(p, 0, k, 0, uint32_t(77 + k)) && p.mods.size() == 1 && p.mods[0].kind == k, std::string(atticModName(k)) + ": added");
+      AtticEngine en; en.prepare(44100, 2); en.setPatch(p);
+      std::vector<float> L(256), R(256); float *io[2] = {L.data(), R.data()};
+      bool finite = true;
+      for (int b = 0; b < 200; ++b) { std::fill(L.begin(), L.end(), 0.f); std::fill(R.begin(), R.end(), 0.f); en.process(io, 256); for (int i = 0; i < 256; ++i) finite = finite && std::isfinite(L[size_t(i)]) && std::isfinite(R[size_t(i)]); }
+      check(finite, std::string(atticModName(k)) + ": plays finite");
+    }
+    atticSetShelfLister([] {
+      std::vector<AtticShelf> v;
+      v.push_back({"RAIN", "FIELD", {{"/x/FIELD/RAIN/a.wav", "A", {}}, {"/x/FIELD/RAIN/b.wav", "B", {}}}});
+      v.push_back({"WIND", "FIELD", {{"/x/FIELD/WIND/c.wav", "C", {}}}});
+      return v;
+    });
+    Editor e; e.entropy = 0x10adu; e.openAttic();
+    auto &g = *e.attic;
+    e.action(Action::Play); e.action(Action::Play);   // (an action: the undo history knows this ATTIC)
+    g.patch = AtticPatch{}; { auto q = atticDefaultProcessor(AkPlay); q.source = "/x/FIELD/RAIN/b.wav"; g.patch.chain.push_back(q); } ++g.revision;
+    g.selected = 0; g.row = 0; g.focus = 0;
+    int params[64];
+    const int n = atticGlobalParams(AkPlay, params, &g.patch.chain[0]);
+    check(n > 0 && std::string(atticKind(AkPlay).params[params[0]].id) == "global_play", "LOAD in GLOBAL PLAY's place, PLAY's first value");
+    e.action(Action::Enter);
+    check(g.loading && !g.loadFolder && g.loadShelf == 1 && g.loadEntry == 1, "LOAD opens on the module's own sample");
+    { AudioStats st; Canvas c(1024, 768); drawUI(c, e, st); g.loadFolder = true; drawUI(c, e, st); g.loadFolder = false; }
+    const uint64_t rev = g.revision, heard = g.audition;
+    e.action(Action::Up);
+    check(g.patch.chain[0].source == "/x/FIELD/RAIN/a.wav" && g.revision == rev && g.audition != heard, "the sample under the cursor heard, no step of the undo history");
+    e.action(Action::Home);
+    check(g.loading && g.loadFolder && g.patch.chain[0].source == "/x/FIELD/RAIN/b.wav", "R2: the folders, its own sample again");
+    e.action(Action::Left);
+    check(g.loadShelf == 0, "LEFT: the group before, NONE");
+    e.action(Action::Enter);
+    check(!g.loading && g.patch.chain[0].source.empty() && g.revision != rev && e.noticeDetail == "NO SAMPLE", "NONE: no sample, kept");
+    undo(e);
+    check(g.patch.chain[0].source == "/x/FIELD/RAIN/b.wav", "undo: the sample back");
+    g.row = 0; g.focus = 0;
+    e.action(Action::Enter); e.action(Action::Right);
+    check(g.loading && g.patch.chain[0].source == "/x/FIELD/WIND/c.wav", "RIGHT among the samples: the next folder's first");
+    e.action(Action::RandomizeColumn);
+    check(g.loading && !e.atticDrawing, "X held while LOAD is open: nothing drawn");
+    e.action(Action::Back);
+    check(!g.loading && g.patch.chain[0].source == "/x/FIELD/RAIN/b.wav", "L2 closes LOAD: the sample it had");
+    e.action(Action::Enter); e.action(Action::Down); e.action(Action::Enter);
+    check(!g.loading && g.patch.chain[0].source == "/x/FIELD/RAIN/b.wav", "ENTER on the last: kept");
+    atticSetShelfLister(nullptr);
+    // RECORD: a button (ENTER on and off), one PLAY at a time; the take what reaches PLAY
+    {
+      const auto &pd = atticKind(AkPlay);
+      const int ri = atticParamIndex(pd, "record"), rs = atticSlot(pd, ri);
+      g.patch.chain.push_back(atticDefaultProcessor(AkPlay)); ++g.revision;
+      int f = -1;
+      { int ps[64]; const int pn = atticGlobalParams(AkPlay, ps, &g.patch.chain[0]); for (int k = 0; k < pn; ++k) if (ps[k] == ri) f = k; }
+      check(f >= 0, "RECORD in PLAY's strip");
+      g.patch.chain[1].v[size_t(rs)] = 1;
+      g.selected = 0; g.row = 0; g.focus = f;
+      const uint64_t asked = g.takeAsk;
+      e.action(Action::Enter);
+      check(g.patch.chain[0].v[size_t(rs)] > 0.5f && g.patch.chain[1].v[size_t(rs)] < 0.5f && g.takeAsk == asked + 1 && g.takeIndex == 0 && e.noticeDetail == "RECORDING", "ENTER on RECORD: a take, the other PLAY's ended");
+      { AudioStats st; Canvas c(1024, 768); drawUI(c, e, st); }
+      e.action(Action::Enter);
+      check(g.patch.chain[0].v[size_t(rs)] < 0.5f && g.takeAsk == asked + 1 && e.noticeDetail == "STOPPED", "again: stopped");
+      AtticPatch p; p.chain.push_back(atticDefaultProcessor(AkGen)); p.chain.push_back(atticDefaultProcessor(AkPlay));
+      p.chain[1].v[size_t(rs)] = 1;
+      AtticEngine en; en.prepare(44100, 2); en.setPatch(p);
+      atticTakeArm(1);
+      check(atticTakeArmed() && !atticTakeFull(), "a take armed");
+      std::vector<float> L(256), R(256); float *io[2] = {L.data(), R.data()};
+      for (int b = 0; b < 60; ++b) { std::fill(L.begin(), L.end(), 0.f); std::fill(R.begin(), R.end(), 0.f); en.process(io, 256); }
+      check(atticTakeSeconds() > 0.3f, "PLAY with RECORD on writes the take");
+      for (int b = 0; b < 400; ++b) en.process(io, 256);
+      check(atticTakeFull(), "a take stops when it is full");
+      int rate = 0; const auto take = atticTakeCollect(rate);
+      check(rate == 44100 && take.size() % 2 == 0 && take.size() >= size_t(44100) * 2 && !atticTakeArmed(), "collected: stereo, at the engine's rate, the take disarmed");
+      bool finite = true; for (float x : take) finite = finite && std::isfinite(x);
+      check(finite, "the take is finite");
+    }
   }
   // ---- every page draws
   {

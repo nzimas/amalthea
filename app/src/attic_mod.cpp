@@ -13,7 +13,19 @@ inline float unit01(uint32_t x) { return float(x) * 2.3283064e-10f; }
 enum AgP { AgFreq, AgAmp, AgEase, AgPeriodicity, AgSlant, AgJitter, AgRun, AgPolyadic };
 enum PkP { PkTrigger, PkTime, PkSlant, PkAmplitude, PkDelay, PkRepeats, PkEase, PkHold, PkChance, PkInfRepeat, PkPolyadic };
 enum CtP { CtAmp, CtDelay, CtSmooth, CtSkew, CtLoop, CtRun, CtPolyadic };
-int polyadicSlot(int kind) { return kind == AmAgitation ? AgPolyadic : kind == AmPeak ? PkPolyadic : CtPolyadic; }
+enum LfP { LfRate, LfWave, LfAmp, LfPhase, LfSpread, LfPolyadic };
+enum FoP { FoAmp, FoFloor, FoAttack, FoRelease, FoPolyadic };
+enum StP { StRate, StCount, StGlide, StAmp, StStep1, StPolyadic = StStep1 + 8 };
+enum ChP { ChSpeed, ChAmp, ChChaos, ChPolyadic };
+int polyadicSlot(int kind) {
+  switch (kind) {
+    case AmLfo: return LfPolyadic;
+    case AmFollow: return FoPolyadic;
+    case AmSteps: return StPolyadic;
+    case AmChaos: return ChPolyadic;
+    default: return kind == AmAgitation ? AgPolyadic : kind == AmPeak ? PkPolyadic : CtPolyadic;
+  }
+}
 
 // PEAK's curve (§3.5): a cubic Bezier whose inner points move through five anchors as ease goes from -1 to 1.
 float peakShape(float u, float e) {
@@ -57,10 +69,12 @@ void ModSystem::Inst::take(Inst &o, const std::vector<int> &wireFrom) {
   phase = o.phase; dir = o.dir; running = o.running; jit = o.jit; from = o.from; to = o.to;
   prevTrig = o.prevTrig; ok = o.ok; lastAmp = o.lastAmp; y = o.y; dc = o.dc; stage = o.stage; idx = o.idx;
   std::swap(buf, o.buf); w = o.w; v = o.v; d = o.d; y1 = o.y1; y2 = o.y2;
+  ph = o.ph; env = o.env; si = o.si; sy = o.sy; cx = o.cx; cy = o.cy; cz = o.cz;
   for (size_t k = 0; k < views.size() && k < o.views.size(); ++k) views[k].take(o.views[k], wireFrom);
 }
 void ModSystem::inherit(ModSystem &o, const std::vector<int> &modFrom, const std::vector<int> &wireFrom) {
   block = o.block;
+  level = o.level;
   for (size_t m = 0; m < shared.size(); ++m) {
     const int j = modFrom[m];
     if (j < 0) continue;
@@ -110,6 +124,14 @@ void ModSystem::Inst::init() {   // the starting state, from the base values (no
     const int n = int(std::ceil(sys.fs * 0.3125)) + 2;
     buf.assign(size_t(n), 0.f);
     w = n - 1;
+  }
+  else if (m.kind == AmLfo) {   // where it starts: its PHASE, each instance apart by up to SPREAD of a cycle
+    rng = lcg(rng);
+    ph = std::fmod(double(m.v[LfPhase]) + double(m.v[LfSpread]) * unit01(rng), 1.0);
+  } else if (m.kind == AmChaos) {   // somewhere on the attractor's way in, a little apart each instance
+    rng = lcg(rng); cx = 0.1 + 8 * unit01(rng);
+    rng = lcg(rng); cy = 8 * unit01(rng) - 4;
+    rng = lcg(rng); cz = 15 + 15 * unit01(rng);
   }
 }
 
@@ -240,6 +262,53 @@ float ModSystem::Inst::step() {
       y1 += (d - y1) * (d - y1 > 0 ? cU : cD);
       y2 += (y1 - y2) * (y1 - y2 > 0 ? cU : cD);
       return y2;
+    }
+    case AmLfo: {   // a steady wave: SINE, TRIANGLE, SQUARE, SAW UP, SAW DOWN; bipolar, as AGITATION
+      const float rate = param(LfRate), amp = param(LfAmp);
+      const int wave = std::clamp(int(std::lround(param(LfWave))), 0, 4);
+      ph += double(rate) / double(x);
+      ph -= std::floor(ph);
+      const float u = float(ph);
+      float s;
+      switch (wave) {
+        case 1: s = 1 - 4 * std::fabs(u - 0.5f); break;
+        case 2: s = u < 0.5f ? 1.f : -1.f; break;
+        case 3: s = 2 * u - 1; break;
+        case 4: s = 1 - 2 * u; break;
+        default: s = std::sin(6.2831853f * u); break;
+      }
+      return s * amp * 0.5f;
+    }
+    case AmFollow: {   // the patch's own loudness, above FLOOR: up at ATTACK, down at RELEASE; unipolar, as PEAK
+      const float amp = param(FoAmp), floor = std::min(param(FoFloor), -1.f), attack = param(FoAttack), release = param(FoRelease);
+      const float db = 20 * std::log10(std::max(sys.level, 1e-6f));
+      const float e = std::clamp((db - floor) / -floor, 0.f, 1.f);
+      const float t = e > env ? attack : release;
+      const float c = t > 0 ? 1 - std::exp(-1 / (t * x)) : 1.f;
+      env += (e - env) * c;
+      return env * amp;
+    }
+    case AmSteps: {   // COUNT values in turn at RATE, a GLIDE between them (of a step's time); bipolar
+      const float rate = param(StRate), glide = param(StGlide), amp = param(StAmp);
+      const int count = std::clamp(int(std::lround(param(StCount))), 2, 8);
+      ph += double(rate) / double(x);
+      if (ph >= 1) { ph -= std::floor(ph); si = (si + 1) % count; }
+      if (si >= count) si = 0;
+      const float to = param(StStep1 + si) * amp * 0.5f;
+      const float t = glide / std::max(rate, 1e-3f);
+      const float c = t > 0 ? 1 - std::exp(-1 / (t * x)) : 1.f;
+      sy += (to - sy) * c;
+      return sy;
+    }
+    case AmChaos: {   // Lorenz's attractor at SPEED; CHAOS from a steady swing (rho 24) to a wild one (rho 60); bipolar
+      const float speed = param(ChSpeed), amp = param(ChAmp), chaos = param(ChChaos);
+      const double rho = 24 + 36 * double(chaos), h = double(speed) / double(x) / 4;
+      for (int k = 0; k < 4; ++k) {
+        const double dx = 10 * (cy - cx), dy = cx * (rho - cz) - cy, dz = cx * cy - 8.0 / 3.0 * cz;
+        cx += h * dx; cy += h * dy; cz += h * dz;
+      }
+      if (!std::isfinite(cx) || !std::isfinite(cy) || !std::isfinite(cz) || std::fabs(cx) > 1e3) { cx = 0.1; cy = 0; cz = 20; }
+      return std::clamp(float(cx / (8 + 0.25 * rho)), -1.f, 1.f) * amp * 0.5f;
     }
   }
   return 0;

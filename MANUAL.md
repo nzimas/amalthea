@@ -1,6 +1,6 @@
 # Amalthea manual
 
-Build 214. The TRIMUI Brick and Brick Pro under Amalthea: the buttons, the home screen, the card, Bluetooth, Wi-Fi and updating. Each appliance has its own manual, on the [appliances page](appliances.html). To install, see [the installation guide](README.md#installing).
+Build 227. The TRIMUI Brick and Brick Pro under Amalthea: the buttons, the home screen, the card, Bluetooth, Wi-Fi and updating. Each appliance has its own manual, on the [appliances page](appliances.html). To install, see [the installation guide](README.md#installing).
 
 ## The Brick under Amalthea
 
@@ -31,7 +31,7 @@ Amalthea names the Brick's buttons by what they do. The same names are used thro
 
 Power on: after the boot logo, the home screen, **AMALTHEA STUDIO**, shows the appliances, six to a page in two
 rows of three: **TRACKER**, **FX RACK** and **LIFEBLOOD**, then **RECORDER**, **HARVESTER** and **GRANOLA**. Below
-them, on the second page, are **DRUMATIC**, **ARSONIST**, **PARLIAMENT** and **ATTIC**: press down from the bottom row to reach them. Left / right move within a
+them, on the second page, are **DRUMATIC**, **ARSONIST**, **PARLIAMENT**, **ATTIC** and **PLEXUS**: press down from the bottom row to reach them. Left / right move within a
 row, up / down between the rows (down from the last row returns to the first); **Enter** opens the selected one. The battery charge is shown top right (red at 15 % or less, a bolt while
 charging).
 
@@ -41,12 +41,12 @@ stay as they are), **NO** asks again at the next start. A build that needs a new
 installer instead.
 
 Every appliance **starts blank and stopped**. Nothing is recalled automatically and nothing is saved behind your
-back: you load and save sessions yourself, from the bank pages. Leaving the TRACKER, GRANOLA, DRUMATIC, ARSONIST or PARLIAMENT
+back: you load and save sessions yourself, from the bank pages. Leaving the TRACKER, GRANOLA, DRUMATIC, ARSONIST, ATTIC, PLEXUS or PARLIAMENT
 and entering it again also starts blank: nothing of the last visit is kept. A blank TRACKER or DRUMATIC session starts
 at a random tempo between 10 and 300 BPM, in a random root and scale; a blank GRANOLA session gets a random root and
 scale (it has no tempo of its own); a blank ARSONIST session is one INTRO in a random style and key.
 
-For a blank slate without leaving, the SESSIONS page of the TRACKER, GRANOLA, DRUMATIC, ARSONIST and PARLIAMENT has a **+** above the
+For a blank slate without leaving, the SESSIONS page of the TRACKER, GRANOLA, DRUMATIC, ARSONIST, ATTIC, PLEXUS and PARLIAMENT has a **+** above the
 slots. Up from the top row of slots reaches it; down, left or right goes back to the slots. **Enter** on + clears
 the appliance to how it is after a restart: nothing playing, no session loaded, LIFEBLOOD blank. No session is
 touched. While the cursor is on +, the save and load gestures do nothing.
@@ -95,10 +95,12 @@ even if the last run ended while SCREEN OFF had it dark.
 USB AUDIO, the one row of the USB tab, decides whether the USB-C port may become a host for USB gear. It is OFF to
 begin with, and the setting is kept across restarts. **Enter** flips it; Left is OFF, Right is ON.
 
-- **Off**, the port never turns host. This means no FM-1 for FX RACK or LIFEBLOOD, no USB DIRECT in the RECORDER, no
-  OUTBOX 8, and no LIFEBLOOD 12-STEP or SMC MIXER. The port stays a computer connection, so
+- **Off**, the port never turns host. This means no FM-1 for FX RACK or LIFEBLOOD, nothing for PLEXUS to loop on its own, no USB DIRECT in the RECORDER, no
+  OUTBOX 8, and no 12-STEP or DUELER. The port stays a computer connection, so
   [USB audio out](#volume-and-output) to a computer still works on the Brick.
-- **On**, the port looks for USB gear as before. The tab then shows NOTHING CONNECTED, or OUTBOX 8 and its status.
+- **On**, the port looks for USB gear as before. The tab then names what is plugged in and
+  what it sends (STEREO, 6 CHANNELS, NO AUDIO INPUT), or says NOTHING CONNECTED. An OUTBOX 8 shows its status. While the
+  tab is open the port keeps looking.
 
 It is off because of Bluetooth. With nothing plugged in, the port turned host for a few seconds every minute to look
 for gear, and each time the Bluetooth speakers fell behind together. So switch it on only when you use USB gear.
@@ -136,7 +138,7 @@ headphone jack and the speaker as on the stock system, or to a Bluetooth speaker
 **USB audio out.** While the USB-C port is not hosting a USB device, the Brick presents itself to a connected computer or phone as a class-compliant audio input, *Amalthea Audio*
 (stereo, 44.1 kHz, 16-bit): record the instrument's mix with any audio software, no driver needed. It carries
 the mix before the volume keys, like a line output. With [USB AUDIO](#usb-audio) off, which is how it starts, the
-port never hosts, so this always works. With it on, the port hosts for FX RACK, LIFEBLOOD's capture, the RECORDER's
+port never hosts, so this always works. With it on, the port hosts for FX RACK, LIFEBLOOD's and PLEXUS's capture, the RECORDER's
 USB DIRECT and the OUTBOX 8 as before.
 
 ## The Brick Pro
@@ -195,6 +197,9 @@ them go where they are.
   far it is turned.
 - Unlike the DJ filter, the targets and the turn are part of the sound: snapshots, sessions and undo keep them.
 
+- **PLEXUS:** it is a pedal instead. Up is the expression pedal, left and right a step of SCROLL, and the click keeps the
+  take heard.
+
 The other appliances don't use it yet. The [ATTIC](attic.html) and [GRANOLA](granola.html) manuals have the details.
 
 ### The side button
@@ -218,10 +223,11 @@ Each appliance has its own manual. The [appliances page](appliances.html) says w
 | [LIFEBLOOD](lifeblood.html) | A generated network of effects |
 | [RECORDER](recorder.html) | Records, masters and exports takes |
 | [HARVESTER](harvester.html) | Finds sounds on the internet for the sample archive |
-| [GRANOLA](granola.html) | A six-track granular instrument; a track can also take its sound from eleven other SOURCEs, CHOWN, GARDEN, AUDREY and LYRA among them |
+| [GRANOLA](granola.html) | A six-track granular instrument; a track can also take its sound from twelve other SOURCEs, CHOWN, GARDEN, AUDREY, LYRA and HUMUS among them |
 | [DRUMATIC](drumatic.html) | An industrial drum machine of up to eight rows, in six engines, MEKANOS among them |
 | [ARSONIST](arsonist.html) | A generative band of eight members |
 | [ATTIC](attic.html) | A chain of modules (MELT, MINCE, VIBRA and 914 among them) moved by modulators, morphing between snapshots |
+| [PLEXUS](plexus.html) | A performance looper for what is played into it, with a second player, AUTO |
 | [PARLIAMENT](parliament.html) | A host: eight seats, each a part of another appliance |
 
 ## Bluetooth MIDI
@@ -394,8 +400,8 @@ and adaptations: [native effects](app/docs/NATIVE-EFFECTS.md), [ported inserts](
   Install again with other ticks to change the choice (the Brick keeps it in `appliances.amalthea`). Ticking
   ARSONIST installs its sounds on the SD card (see [The sample packs](arsonist.html#the-sample-packs)).
 - **Sessions on the computer:** they live on the Brick in `/mnt/UDISK/tracker-linux` (`session-slots/`,
-  `fx-session-slots/`, `lifeblood-session-slots/`, and `studio-session-slots/` for RECORDER). The installer
-  copies all four (and the device and Bluetooth settings) on every update; you can also
+  `fx-session-slots/`, `lifeblood-session-slots/`, and `studio-session-slots/` for RECORDER). The other appliances have folders of their own,
+  named the same way. The installer copies them all (and the device and Bluetooth settings) on every update; you can also
   `adb pull /mnt/UDISK/tracker-linux` at any time.
 - **Takes:** RECORDER's takes, masters and exports are on the SD card, under `AMALTHEA/RECORDER/`, never in the
   internal memory. Copy them with USB DRIVE (RECORDER, Shift + Bank) or by reading the card in a computer.

@@ -31,12 +31,14 @@ int main(int argc,char**argv){
  check(fm1Mapping(1,6).count==6&&fm1Mapping(3,3).count==3&&fm1Mapping(2,8).offset==2,"descriptor-based track routing");
  {// The M-Vave pad and mixer firmwares: known by their USB names, stereo or one channel a track.
   check(fm1Firmware("Pocket Drums open_smc_pad Pocket Drums at usb-sunxi-ehci-1, full speed")==UsbTwelveStep&&fm1Firmware("12-step program")==UsbTwelveStep,"the 12-step program, by its USB name");
-  check(fm1Firmware("SMC-Mixer Drone open_smc_pad SMC-Mixer Drone at usb-1, full speed")==UsbSmcMixer,"the SMC MIXER firmware, by its USB name");
+  check(fm1Firmware("Dueler")==UsbSmcMixer,"DUELER, by its own name");
+  check(fm1Firmware("SMC-Mixer Drone open_smc_pad SMC-Mixer Drone at usb-1, full speed")==UsbSmcMixer,"the DUELER firmware, by its USB name");
+  check(fm1Firmware("Amalthea Audio")==UsbBrick,"another Brick, by its interface's name");
   check(fm1Firmware("FM-1 Tonitor")==2&&fm1Firmware("Some Other Card")==0,"the FM1 names unchanged, an unknown card is no firmware");
-  check(std::string(fm1Name(UsbTwelveStep))=="12-STEP"&&std::string(fm1Name(UsbSmcMixer))=="SMC MIXER","shown names");
+  check(std::string(fm1Name(UsbTwelveStep))=="12-STEP"&&std::string(fm1Name(UsbSmcMixer))=="DUELER","shown names");
   for(int f:{UsbTwelveStep,UsbSmcMixer}){auto m=fm1Mapping(f,2);check(m.stereo&&m.count==1,"either one's stereo mix is one stereo input");}
   auto a=fm1Mapping(UsbTwelveStep,6),b=fm1Mapping(UsbTwelveStep,8);check(a.count==6&&!a.offset&&!a.stereo&&b.count==6&&b.offset==2,"12-STEP: six tracks, or the mix pair then six");
-  auto c=fm1Mapping(UsbSmcMixer,8),d=fm1Mapping(UsbSmcMixer,10);check(c.count==8&&!c.offset&&!c.stereo&&d.count==8&&d.offset==2,"SMC MIXER: eight tracks, or the mix pair then eight");
+  auto c=fm1Mapping(UsbSmcMixer,8),d=fm1Mapping(UsbSmcMixer,10);check(c.count==8&&!c.offset&&!c.stereo&&d.count==8&&d.offset==2,"DUELER: eight tracks, or the mix pair then eight");
   check(!fm1Mapping(UsbSmcMixer,6).count&&!fm1Mapping(UsbTwelveStep,3).count,"a layout that is neither is not guessed at");
   check(c.count<=LifebloodUsbTracks,"eight tracks fit LIFEBLOOD's USB input");
   auto r=usbCaptureRates(24000,24000);check(r.size()==1&&r[0]==24000,"a 24 kHz device is opened at 24 kHz");

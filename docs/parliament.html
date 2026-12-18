@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Oxanium:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/site.css?v=12b109fcbc">
+<link rel="stylesheet" href="css/site.css?v=957e399673">
 </head>
 <body>
 <div class="layout">
@@ -58,6 +58,7 @@
 <a href="drumatic.html">DRUMATIC</a>
 <a href="arsonist.html">ARSONIST</a>
 <a href="attic.html">ATTIC</a>
+<a href="plexus.html">PLEXUS</a>
 <a href="parliament.html" aria-current="page">PARLIAMENT</a>
 </nav>
 <h1>PARLIAMENT</h1>
@@ -68,6 +69,7 @@
 <a href="#a-seat-open">A seat open</a>
 <a href="#arsonist-seats" class="sub">ARSONIST seats</a>
 <a href="#attic-seats" class="sub">ATTIC seats</a>
+<a href="#plexus-seats" class="sub">PLEXUS seats</a>
 <a href="#one-tempo-one-key-one-master">One tempo, one key, one master</a>
 <a href="#lifeblood-y">LIFEBLOOD (Y)</a>
 <a href="#mixer-func-bank">MIXER (FUNC + Bank)</a>
@@ -76,7 +78,7 @@
 <a href="#recording-and-leaving">Recording and leaving</a>
 <a href="#on-the-brick-pro">On the Brick Pro</a>
 </nav>
-<p>PARLIAMENT runs other appliances inside it. It has eight <b>seats</b>, and each seat holds one part of another appliance: a TRACKER track, a DRUMATIC row, a GRANOLA track, an ARSONIST member or a whole ATTIC. Each runs on its own appliance's engine and is played with that appliance's own pages and gestures. PARLIAMENT provides what is around them: the chamber where the seats sit, one tempo and key for all of them, the mixer, the shared master effects, LIFEBLOOD, the snapshots and the sessions.</p>
+<p>PARLIAMENT runs other appliances inside it. It has eight <b>seats</b>, and each seat holds one part of another appliance: a TRACKER track, a DRUMATIC row, a GRANOLA track, an ARSONIST member, a whole ATTIC or a PLEXUS. Each runs on its own appliance's engine and is played with that appliance's own pages and gestures. PARLIAMENT provides what is around them: the chamber where the seats sit, one tempo and key for all of them, the mixer, the shared master effects, LIFEBLOOD, the snapshots and the sessions.</p>
 <p>In other words, PARLIAMENT has no sound of its own. It is a way to play a GRANOLA cloud, a DRUMATIC row, an ARSONIST guitarist and an ATTIC patch together, in time and in one key, and to store and recall them as one machine. It is on the home screen's second page, after ARSONIST. Like every appliance it starts blank: eight empty seats, at a random tempo and key.</p>
 <img src="assets/screens/parliament-chamber.png" width="1024" height="768" alt="PARLIAMENT's chamber: the tempo, the key and the beat above eight seats, five of them taken" loading="lazy">
 <h2 id="the-seats">The seats</h2>
@@ -87,6 +89,7 @@
 <tr><td>GRANOLA</td><td>One track</td><td>6</td><td><a href="granola.html">GRANOLA</a></td></tr>
 <tr><td>ARSONIST</td><td>One member of the band, looping one part</td><td>8</td><td><a href="arsonist.html">ARSONIST</a></td></tr>
 <tr><td>ATTIC</td><td>A whole ATTIC: its chain, modulators and settings</td><td>4</td><td><a href="attic.html">ATTIC</a></td></tr>
+<tr><td>PLEXUS</td><td>A whole PLEXUS, looping the other seats</td><td>2</td><td><a href="plexus.html">PLEXUS</a></td></tr>
 </table>
 <p>The limits are the appliances' own: the TRACKER has twelve tracks, GRANOLA six, and so on. PARLIAMENT hosts four ATTICs, each a separate engine. Any mix of appliances can fill the eight seats.</p>
 <p>What a new seat gets:</p>
@@ -96,6 +99,7 @@
 <li><b>GRANOLA:</b> a source that needs no sample (SYNTH, LILLIPUT, WEASEL, HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY or LYRA) and a whole patch. A TESTY or CIRCUITS seat is drawn to play by itself, with nothing fed in. SOURCE can still be set to SAMPLE on the track's settings.</li>
 <li><b>ARSONIST:</b> a member with a random instrument, its sound and a part, in any genre and style.</li>
 <li><b>ATTIC:</b> a whole patch from any recipe.</li>
+<li><b>PLEXUS:</b> an empty looper that hears every other seat. Nothing is recorded until you press RECORD or switch AUTO on.</li>
 </ul>
 <h2 id="the-chamber">The chamber</h2>
 <p>Eight seats in two rows of four. A seat shows its appliance's mark and colour, its sound's name and kind (for an ATTIC, its recipe and its chain), a play lamp and a level meter. The tempo, the key and four beat lamps are at the top.</p>
@@ -114,7 +118,7 @@
 <tr><td>Arm / disarm the recorder: PARLIAMENT's mix and a stem per seat</td><td>SHIFT + A</td></tr>
 </table>
 <p>The appliance cards are laid out as on the home screen, three across: the cross chooses, Enter takes, Back closes. Each card shows how many of that appliance's parts are seated out of how many it has. A full one says so when chosen.</p>
-<img src="assets/screens/parliament-choose-attic.png" width="1024" height="768" alt="Choosing the appliance for a seat: TRACKER, DRUMATIC, GRANOLA, ARSONIST and ATTIC cards, each with its seats taken" loading="lazy">
+<img src="assets/screens/parliament-choose-attic.png" width="1024" height="768" alt="Choosing the appliance for a seat: TRACKER, DRUMATIC, GRANOLA, ARSONIST, ATTIC and PLEXUS cards, each with its seats taken" loading="lazy">
 <p>SHIFT + hold A and SHIFT + hold X split a part into its sequence and its sound, each appliance in its own way:</p>
 <ul>
 <li><b>TRACKER:</b> the note column, or the instrument.</li>
@@ -122,6 +126,7 @@
 <li><b>GRANOLA:</b> SYNTH its line or its sound; HOLOS its SEQ or the rest of its rack; WEASEL its SEQUENCER or its other modules; ATOMSMASH its sequence, or its sound and glitch; CHOWN its cursors placed anew, or its sound varied in its recipe; TESTY its GENERATOR, or its sound; CIRCUITS its fingers' motion, or its sound; GARDEN its two hands, or its sound varied sharply; AUDREY its echo, or its sound varied sharply; LYRA one of its hands, or its sound varied sharply. LILLIPUT has no sequence: SHIFT + hold A says NO SEQUENCE, and SHIFT + hold X draws a new patch.</li>
 <li><b>ARSONIST:</b> the member's part, or its sound.</li>
 <li><b>ATTIC:</b> no sequence (NO SEQUENCE). SHIFT + hold X is a variation in its recipe; hold X a whole new patch.</li>
+<li><b>PLEXUS:</b> no sequence either. SHIFT + hold X varies its Game and hold X draws a new one; its loop goes on.</li>
 </ul>
 <h2 id="each-seat-plays-alone">Each seat plays alone</h2>
 <ul>
@@ -156,6 +161,8 @@
 </ul>
 <p><b>B</b> on an ATTIC seat in the chamber opens its <b>TRACK</b> page: LEVEL, PAN, DELAY and REVERB (its sends into PARLIAMENT's master effects), MORPH and ROUTING. UP / DOWN choose, LEFT / RIGHT change (SHIFT or FUNC: ten times further).</p>
 <img src="assets/screens/parliament-attic-track.png" width="1024" height="768" alt="An ATTIC seat's TRACK page: LEVEL, PAN, DELAY, REVERB, MORPH and ROUTING" loading="lazy">
+<h3 id="plexus-seats">PLEXUS seats</h3>
+<p>A PLEXUS seat loops the other seats. Enter on AUDIO IN chooses which ones; a new seat hears them all, and never itself. Two PLEXUS seats can hear each other. The functions that start on the bar start on PARLIAMENT's bar. Y is LIFEBLOOD, so MULTIPLY is worked on the panel with Enter.</p>
 <h2 id="one-tempo-one-key-one-master">One tempo, one key, one master</h2>
 <p>PARLIAMENT's TEMPO (40 to 290 BPM), ROOT and SCALE are written into every appliance seated. A new key moves the TRACKER's notes, renders GRANOLA's SYNTH lines again, moves DRUMATIC and ARSONIST with it, and the ATTICs' pitches. GRANOLA's ATOMSMASH tracks and ATTIC's CLONE follow the tempo.</p>
 <p>The master DELAY, REVERB and COMPRESSOR are PARLIAMENT's, with GRANOLA's curves, fed by every seat's DELAY and REVERB sends. The mix ends in a limiter at -1 dBFS.</p>
@@ -189,7 +196,7 @@
 <p>In an ATTIC seat the right stick works as in ATTIC: its click draws values of the patch and turning moves them. The side button's PERFORMANCE belongs to ATTIC on its own and does nothing in a seat.</p></div>
     </main>
     <footer>
-      <p>Amalthea build 217. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
+      <p>Amalthea build 227. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
         <a href="https://github.com/nzimas/amalthea/blob/main/LICENSE">GNU GPL v3</a>. Not affiliated with TRIMUI.</p>
       <form class="donate donate-foot" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_top">
         <input type="hidden" name="cmd" value="_xclick">
@@ -202,6 +209,6 @@
     </footer>
   </div>
 </div>
-<script src="js/menu.js?v=12b109fcbc"></script>
+<script src="js/menu.js?v=957e399673"></script>
 </body>
 </html>

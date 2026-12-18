@@ -87,6 +87,11 @@ void atticSetSoundPicker(std::function<std::string(uint32_t seed)>);
 struct AtticSoundEntry { std::string path, name; std::array<uint8_t, 48> peaks{}; };
 void atticSetSoundLister(std::function<std::vector<AtticSoundEntry>()>);
 std::vector<AtticSoundEntry> atticSoundList();
+// PLAY's LOAD (the strip's first value, in GLOBAL PLAY's place): the card's samples as GRANOLA's picker shelves them, a
+// folder a shelf (the HARVESTER's characters and topics under AMALTHEA/SAMPLES), grouped by the top folder they sit in.
+struct AtticShelf { std::string name, group; std::vector<AtticSoundEntry> entries; };
+void atticSetShelfLister(std::function<std::vector<AtticShelf>()>);
+std::vector<AtticShelf> atticShelfList();
 // How PLAY's sounds are loaded for the level check every draw makes (the appliance's loader).
 void atticSetSoundLoader(std::function<std::shared_ptr<const AtticSample>(const std::string &path)>);
 // A sound by path through that loader, kept (the last few) so engines built again share it.

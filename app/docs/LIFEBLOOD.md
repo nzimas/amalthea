@@ -216,23 +216,23 @@ at any moment. A track that starts sounding later joins straight to OUT, and
 angiogenesis never routes a silent track. When the firmware's layout changes (stereo,
 six or three tracks), the network moves onto the new inputs without being rebuilt.
 
-## 12-STEP and SMC MIXER over USB
+## 12-STEP and DUELER over USB
 
-LIFEBLOOD takes the 12-step program (Pocket Drums on the M-Vave SMC Pad) and the SMC MIXER
-firmware (the drone on the M-Vave SMC-Mixer; the name is provisional) the way it takes an FM1:
+LIFEBLOOD takes the 12-step program (Pocket Drums on the M-Vave SMC Pad) and DUELER
+(the firmware of the M-Vave SMC-Mixer) the way it takes an FM1:
 connect it to the bottom port while LIFEBLOOD runs and its channels are found and routed.
 
-- Each is known by its USB product name: "Pocket Drums" (or 12-step) is 12-STEP, "SMC-Mixer"
-  is SMC MIXER. When the mixer firmware gets its final name, that name goes into
-  `fm1Firmware` (src/fx_rack.cpp), next to the current one.
+- Each is known by its USB product name: "Pocket Drums" (or 12-step) is 12-STEP, "SMC-Mixer
+  Drone" (or Dueler) is DUELER. `fm1Firmware` (src/fx_rack.cpp) holds the names. SETTINGS > USB >
+  USB AUDIO has to be on; it stays on once set. That tab names what is on the port and what it sends.
 - What its channels carry, from their count: 2 is the stereo mix, one IN. The firmware's own
-  track count (12-STEP 6, SMC MIXER 8) is one mono track per channel, one input each. Two more
+  track count (12-STEP 6, DUELER 8) is one mono track per channel, one input each. Two more
   than that (8, 10) is the mix pair first, then the tracks, as TONITOR's eight-channel layout.
   Any other count shows USB: FORMAT UNSUPPORTED rather than a guess.
 - Both run at 24 kHz. The capture opens at 44.1 kHz, else 48 kHz, else the device's own rate,
   and the same sinc converter brings it to 44.1 kHz. The input buffer keeps the same time in
   hand at 24 kHz (about 40 ms), not the same number of frames.
-- Up to eight USB tracks: the SMC MIXER's eight strips each get an input. FX RACK still has
+- Up to eight USB tracks: the DUELER's eight strips each get an input. FX RACK still has
   six strips and plays the first six.
 - Pans: CC 10 on MIDI channels 1 to 8 is the pan of track 1 to 8, as with the FM1. Neither
   firmware sends it today, so separate tracks start centred.
@@ -242,7 +242,8 @@ connect it to the bottom port while LIFEBLOOD runs and its channels are found an
 On the Brick (Linux 4.9) the Pocket Drums shows as a card with MIDI only: USB: NO AUDIO INPUT.
 Both firmwares list MIDI's own Audio Control interface before the audio one, and this kernel
 looks for every stream's clock and terminals in the first Audio Control interface it meets.
-The FM1 firmwares list audio first. The fix is in the firmwares: audio interfaces first.
+The FM1 firmwares list audio first. The fix is in the firmwares: audio interfaces first. The 12-step program has it
+and works. DUELER has it from build 16; build 15, the first public one, shows NO AUDIO INPUT.
 
 ### What the firmwares send today (2026-12-14)
 

@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Oxanium:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/site.css?v=12b109fcbc">
+<link rel="stylesheet" href="css/site.css?v=957e399673">
 </head>
 <body>
 <div class="layout">
@@ -58,6 +58,7 @@
 <a href="drumatic.html">DRUMATIC</a>
 <a href="arsonist.html">ARSONIST</a>
 <a href="attic.html">ATTIC</a>
+<a href="plexus.html">PLEXUS</a>
 <a href="parliament.html">PARLIAMENT</a>
 </nav>
 <h1>FX RACK</h1>
@@ -99,7 +100,7 @@
 <p>"Hold" means 0.8 s. A held button acts once, and letting it go does not act again.</p>
 <h2 id="connecting-the-fm-1">Connecting the FM-1</h2>
 <p>The Brick has one USB-C port, so the computer and the FM-1 take turns.</p>
-<p>The port only becomes a host when <b>USB AUDIO</b> is ON, and it is off by default. With it on, the port looked for USB gear every minute, and each look made the Bluetooth speakers drop sound. Off, the port stays a computer connection and the header stays at USB: WAITING, whatever is plugged in. So switch it on when you use USB gear.</p>
+<p>The port only becomes a host when <b>USB AUDIO</b> is ON, and it is off by default. With it on, the port looked for USB gear every minute, and each look made the Bluetooth speakers drop sound. Off, the port stays a computer connection and the screen says USB AUDIO IS OFF. So switch it on when you use USB gear.</p>
 <ol>
 <li>On the home screen, press Bank briefly to open SETTINGS. F1 / F2 move to the USB tab, where Enter (or right) switches USB AUDIO ON.</li>
 <li>Open FX RACK with the computer, if there is one, still connected. The header says USB: COMPUTER LINK.</li>
@@ -108,7 +109,7 @@
 </ol>
 <p>To connect a computer again, leave FX RACK first. FX RACK does not open while the RECORDER's USB DRIVE is on (the home screen says USB DRIVE IS ON), because the port is then the computer's.</p>
 <p>Each FM-1 firmware gives its own strips. Bigorna, Tonitor and Lilliput send six mono tracks, Norilsk three, and a firmware in stereo mode gives one stereo strip (separate tracks cannot be recovered from a stereo mix). The header names the firmware and its tracks.</p>
-<p>The 12-STEP and SMC MIXER firmwares that <a href="lifeblood.html">LIFEBLOOD</a> takes connect here too. FX RACK keeps its six strips, however, so of the SMC MIXER's eight tracks it plays the first six. Both firmwares send stereo today, which gives one stereo strip.</p>
+<p>The 12-STEP and DUELER firmwares that <a href="lifeblood.html">LIFEBLOOD</a> takes connect here too. FX RACK keeps its six strips, however, so of DUELER's eight tracks it plays the first six. Both firmwares send stereo today, which gives one stereo strip.</p>
 <p>MIDI clock from the FM-1 (Bigorna sends it) drives the tempo and the transport, and the header shows <code>EXT</code> and the FM-1's tempo. Without clock for 750 ms, the session's tempo and Play are used (<code>INT</code>).</p>
 <p>The FM-1's audio is read through a 32-tap windowed-sinc interpolator, flat to 18 kHz while it follows the FM-1's clock. The output limiter looks 1.5 ms ahead and acts only above −0.2 dBFS, so below that the output is untouched.</p>
 <h2 id="the-rack">The rack</h2>
@@ -206,7 +207,7 @@
 <p>Hold <b>FUNC</b>, then also hold <b>Shift</b> (the other order is undo). A prompt asks CANCEL / OK, then SAVE BEFORE EXIT? NO / YES. YES saves into the loaded session slot (or the one selected); either answer returns to the home screen, and the port goes back to device mode so a computer can be connected. Home (R2) only returns to the rack.</p></div>
     </main>
     <footer>
-      <p>Amalthea build 217. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
+      <p>Amalthea build 227. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
         <a href="https://github.com/nzimas/amalthea/blob/main/LICENSE">GNU GPL v3</a>. Not affiliated with TRIMUI.</p>
       <form class="donate donate-foot" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_top">
         <input type="hidden" name="cmd" value="_xclick">
@@ -219,6 +220,6 @@
     </footer>
   </div>
 </div>
-<script src="js/menu.js?v=12b109fcbc"></script>
+<script src="js/menu.js?v=957e399673"></script>
 </body>
 </html>

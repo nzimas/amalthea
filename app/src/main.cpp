@@ -24,11 +24,14 @@
 #include "attic_dsp.hpp"
 #include "attic_perf.hpp"
 #include "attic_recipes.hpp"
+#include "plexus.hpp"
+#include "plexus_dsp.hpp"
 #include "parliament.hpp"
 #include "parliament_dsp.hpp"
 #include "outbox.hpp"
 #include "speakers.hpp"
 #include "harvest_net.hpp"
+#include <ctime>
 #include <SDL.h>
 #include <algorithm>
 #include <cctype>
@@ -63,7 +66,7 @@ using namespace amalthea;
 static volatile sig_atomic_t running = 1;
 static void stop(int) { running = 0; }
 // (The TRACKER with LIFEBLOOD on runs the network itself: it comes before the FX appliance.)
-struct AudioRouter {Audio&tracker;FxAudio&fx;StudioPlayer&player;GranolaAudio&granola;DrumaticAudio&drumatic;ArsonistAudio&arsonist;ParliamentAudio&parliament;AtticAudio&attic;void render(float*out,int n){if(player.active())player.render(out,n);else if(parliament.active())parliament.render(out,n);else if(granola.active())granola.render(out,n);else if(drumatic.active())drumatic.render(out,n);else if(arsonist.active()){for(int at=0;at<n;at+=256)arsonist.render(out+at*2,std::min(256,n-at));}else if(attic.active())attic.render(out,n);else if(tracker.lifebloodOn())tracker.render(out,n);else if(fx.active())fx.render(out,n);else tracker.render(out,n);}};
+struct AudioRouter {Audio&tracker;FxAudio&fx;StudioPlayer&player;GranolaAudio&granola;DrumaticAudio&drumatic;ArsonistAudio&arsonist;ParliamentAudio&parliament;AtticAudio&attic;PlexusAudio&plexus;void render(float*out,int n){if(player.active())player.render(out,n);else if(parliament.active())parliament.render(out,n);else if(granola.active())granola.render(out,n);else if(drumatic.active())drumatic.render(out,n);else if(arsonist.active()){for(int at=0;at<n;at+=256)arsonist.render(out+at*2,std::min(256,n-at));}else if(attic.active())attic.render(out,n);else if(plexus.active())plexus.render(out,n);else if(tracker.lifebloodOn())tracker.render(out,n);else if(fx.active())fx.render(out,n);else tracker.render(out,n);}};
 static void callback(void *p, Uint8 *stream, int len) {static_cast<AudioRouter*>(p)->render(reinterpret_cast<float*>(stream),len/8);}
 struct Button {
   int x, y, w, h;
@@ -218,6 +221,7 @@ struct Brick {
   ArsonistAudio *arsonist=nullptr;   // ARSONIST, likewise
   ParliamentAudio *parliament=nullptr;   // PARLIAMENT: before them all (it plays them)
   AtticAudio *attic=nullptr;   // ATTIC: its eight channels go to an OUTBOX 8 as they are
+  PlexusAudio *plexus=nullptr;   // PLEXUS: the loop and what is played into it
   std::thread thread;
   static constexpr const char *governorPath="/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor";
   std::string previousGovernor;
@@ -354,7 +358,7 @@ struct Brick {
         // 1-2 (routed); else its stereo mix is channels 1 and 2.
         float *ch=chans;
         static_assert(SpeakerBluetooth==BluetoothSpeakers,"a speaker's two lanes each");
-        if(player&&player->active())player->render(data,256);else if(parliament&&parliament->active())routed=parliament->render(data,256,ch);else if(granola&&granola->active())routed=granola->render(data,256,ch);else if(drumatic&&drumatic->active())routed=drumatic->render(data,256,ch);else if(arsonist&&arsonist->active())routed=arsonist->render(data,256,ch);else if(attic&&attic->active())routed=attic->render(data,256,ch);else if(audio.lifebloodOn())audio.render(data,256);else if(effects.active())effects.render(data,256);else routed=audio.render(data,256,ch);
+        if(player&&player->active())player->render(data,256);else if(parliament&&parliament->active())routed=parliament->render(data,256,ch);else if(granola&&granola->active())routed=granola->render(data,256,ch);else if(drumatic&&drumatic->active())routed=drumatic->render(data,256,ch);else if(arsonist&&arsonist->active())routed=arsonist->render(data,256,ch);else if(attic&&attic->active())routed=attic->render(data,256,ch);else if(plexus&&plexus->active())routed=plexus->render(data,256,ch);else if(audio.lifebloodOn())audio.render(data,256);else if(effects.active())effects.render(data,256);else routed=audio.render(data,256,ch);
         // The Brick Pro's DJ filter, unlocked: on the whole output (and on each channel when the appliance
         // plays onto them). Locked to a part, it works inside the appliance; here it eases back to neutral.
         {static DjFilter djMix,djChans;auto &dj=djFilter();const float v=dj.locked()?0.f:dj.value.load(std::memory_order_relaxed);
@@ -476,6 +480,49 @@ static DjLock djLockHere(const Editor &e) {
   }
 }
 
+// The card's samples as GRANOLA's picker shelves them (ATTIC's LOAD too): a shelf for each folder under AMALTHEA/SAMPLES
+// that holds samples and for each folder within it, the loose files last.
+static std::vector<GranolaShelf> cardShelves(const std::string&card){
+  std::vector<GranolaShelf> out;
+  namespace fs=std::filesystem;std::error_code ec;
+  // The HARVESTER's older samples into their characters' folders first (as its LIBRARY does), so the
+  // folders here are the HARVESTER's whether or not it was opened since.
+  harvestSortArchive(card);
+  fs::path root=fs::path(card)/"AMALTHEA"/"SAMPLES";
+  auto wav=[](const fs::path&p){auto e=p.extension().string();for(auto&ch:e)ch=char(std::toupper((unsigned char)ch));return e==".WAV";};
+  auto upper=[](std::string n){for(auto&ch:n)ch=char(std::toupper((unsigned char)ch));return n;};
+  // A shelf for each folder that holds samples: the folder's own loose files under its name, then a
+  // shelf for each folder within (the HARVESTER's characters and topics), named for it.
+  auto shelfOf=[&](const fs::path&dir,const std::string&name){
+    std::map<std::string,GranolaShelf> inner;GranolaShelf own;own.name=name;own.group=name;
+    for(fs::recursive_directory_iterator it(dir,fs::directory_options::skip_permission_denied,ec),end;it!=end&&!ec;it.increment(ec)){
+      const auto file=it->path().filename().string();
+      if(it->is_directory(ec)&&file[0]=='.'){it.disable_recursion_pending();continue;}
+      if(!it->is_regular_file(ec)||!wav(it->path())||file[0]=='.')continue;
+      GranolaEntry entry{it->path().string(),upper(it->path().stem().string())};
+      const auto parent=it->path().parent_path();
+      if(parent==dir){own.entries.push_back(entry);continue;}
+      auto rel=parent.lexically_relative(dir).generic_string();
+      auto&shelf=inner[rel];if(shelf.name.empty()){shelf.name=upper(rel);shelf.group=name;}
+      shelf.entries.push_back(entry);
+    }
+    auto byName=[](const GranolaEntry&a,const GranolaEntry&b){return a.name<b.name;};
+    std::sort(own.entries.begin(),own.entries.end(),byName);
+    if(!own.entries.empty())out.push_back(std::move(own));
+    for(auto&[rel,shelf]:inner){std::sort(shelf.entries.begin(),shelf.entries.end(),byName);out.push_back(std::move(shelf));}
+  };
+  std::vector<fs::path> dirs;GranolaShelf loose;loose.name=loose.group="SAMPLES";
+  for(fs::directory_iterator it(root,ec),end;it!=end&&!ec;it.increment(ec)){
+    if(it->is_directory(ec))dirs.push_back(it->path());
+    else if(it->is_regular_file(ec)&&wav(it->path()))loose.entries.push_back({it->path().string(),upper(it->path().stem().string())});
+  }
+  std::sort(dirs.begin(),dirs.end());
+  for(auto&d:dirs)shelfOf(d,upper(d.filename().string()));
+  std::sort(loose.entries.begin(),loose.entries.end(),[](const GranolaEntry&a,const GranolaEntry&b){return a.name<b.name;});
+  if(!loose.entries.empty())out.push_back(std::move(loose));
+  return out;
+}
+
 int main(int argc, char **argv) {
   std::string screenshot, render, projectPath = "session.amalthea";
 #ifndef AMALTHEA_BRICK
@@ -562,11 +609,12 @@ int main(int argc, char **argv) {
     for (auto &t : editor.project.tracks)
       t.mute = false;
   // STUDIO: declared before the audio, so they outlive the audio thread.
-  StudioRecorder recorder;StudioPlayer player;GranolaAudio granola;DrumaticAudio drumatic;ArsonistAudio arsonist;AtticAudio attic;AtticRackAudio atticRack;
-  Audio audio(budget);FxAudio effects(audio.stats);ParliamentAudio parliament(audio,drumatic,granola,arsonist,&atticRack);AudioRouter router{audio,effects,player,granola,drumatic,arsonist,parliament,attic};
-  audio.setRecorder(&recorder);effects.setRecorder(&recorder);granola.setRecorder(&recorder);drumatic.setRecorder(&recorder);arsonist.setRecorder(&recorder);parliament.setRecorder(&recorder);attic.setRecorder(&recorder);
+  StudioRecorder recorder;StudioPlayer player;GranolaAudio granola;DrumaticAudio drumatic;ArsonistAudio arsonist;AtticAudio attic;AtticRackAudio atticRack;PlexusAudio plexus;PlexusRackAudio plexusRack;
+  Audio audio(budget);FxAudio effects(audio.stats);ParliamentAudio parliament(audio,drumatic,granola,arsonist,&atticRack,&plexusRack);AudioRouter router{audio,effects,player,granola,drumatic,arsonist,parliament,attic,plexus};
+  audio.setRecorder(&recorder);effects.setRecorder(&recorder);granola.setRecorder(&recorder);drumatic.setRecorder(&recorder);arsonist.setRecorder(&recorder);parliament.setRecorder(&recorder);attic.setRecorder(&recorder);plexus.setRecorder(&recorder);
+  plexus.setInput(&effects);   // (PLEXUS hears what is plugged into the USB port)
   // Bluetooth MIDI: the radio's thread and the audio meet in the port.
-  MidiPort midiPort;audio.setMidi(&midiPort);
+  MidiPort midiPort;audio.setMidi(&midiPort);plexus.setMidiPort(&midiPort);
   {   // (build 158) the appliances the installer put on the home screen
     std::ifstream in(std::filesystem::path(projectPath).parent_path()/"appliances.amalthea");
     if(in){std::stringstream text;text<<in.rdbuf();editor.appliancesShown=parseAppliances(text.str());editor.applianceItem=editor.homeList().front();}
@@ -630,7 +678,7 @@ int main(int argc, char **argv) {
   SDL_Texture *texture = nullptr;
   SDL_AudioDeviceID device = 0;
 #ifdef AMALTHEA_BRICK
-  Brick brick;brick.player=&player;brick.granola=&granola;brick.drumatic=&drumatic;brick.arsonist=&arsonist;brick.parliament=&parliament;brick.attic=&attic;
+  Brick brick;brick.player=&player;brick.granola=&granola;brick.drumatic=&drumatic;brick.arsonist=&arsonist;brick.parliament=&parliament;brick.attic=&attic;brick.plexus=&plexus;
   if (!brick.init(audio,effects, editor.device.brightness)) {
     fprintf(stderr, "Brick initialization failed\n");
     return 1;
@@ -746,6 +794,12 @@ int main(int argc, char **argv) {
     for(const auto&h:harvestLibrary(card,false))out.push_back({h.path,h.name(),h.peaks});
     return out;
   });
+  atticSetShelfLister([studioLocalCard]{   // (PLAY's LOAD: the card's samples by folder, as GRANOLA's picker has them)
+    std::vector<AtticShelf> out;std::string status;const auto card=studioCardRoot(studioLocalCard,status);
+    if(card.empty())return out;
+    for(auto&s:cardShelves(card)){AtticShelf a;a.name=s.name;a.group=s.group;for(auto&en:s.entries)a.entries.push_back({en.path,en.name,{}});out.push_back(std::move(a));}
+    return out;
+  });
   atticSetSoundLoader([](const std::string&path)->std::shared_ptr<const AtticSample>{
     std::vector<float> st;int rate=0;std::string err;
     if(!harvest::readWav(path,st,rate,err)||rate<=0||st.size()<2)return nullptr;
@@ -762,6 +816,7 @@ int main(int argc, char **argv) {
   bool savingPattern=false,exitAfterSave=false,savingFx=false,savingLifeblood=false;
   bool arsonistExitSave=false;  // ARSONIST: likewise (arsonistWork)
   bool atticExitSave=false;     // ATTIC: likewise (atticWork)
+  bool plexusExitSave=false;    // PLEXUS: likewise (plexusWork)
   bool drumaticExitSave=false;  // DRUMATIC: likewise (drumaticWork)
   bool granolaExitSave=false;   // GRANOLA: leave after saving (its file work is in granolaWork)
   bool parliamentExitSave=false;   // PARLIAMENT: likewise (parliamentWork)
@@ -838,6 +893,7 @@ int main(int argc, char **argv) {
       if(editor.exitSaveRequested&&editor.inDrumatic()){editor.exitSaveRequested=false;drumaticExitSave=true;}
       if(editor.exitSaveRequested&&editor.inArsonist()){editor.exitSaveRequested=false;arsonistExitSave=true;}
       if(editor.exitSaveRequested&&editor.inAttic()){editor.exitSaveRequested=false;atticExitSave=true;}
+      if(editor.exitSaveRequested&&editor.inPlexus()){editor.exitSaveRequested=false;plexusExitSave=true;}
       if(editor.exitSaveRequested){editor.exitSaveRequested=false;exitAfterSave=savePending=true;savingFx=editor.inFx();savingLifeblood=editor.inLifeblood()&&!editor.trackerNetwork;savingStudio=editor.inStudio();
         saveSlot=savingStudio?(editor.studio&&editor.studio->activeSession>=0?editor.studio->activeSession:editor.studio?editor.studio->sessionSlot:0):savingLifeblood?(editor.lbActiveSession>=0?editor.lbActiveSession:editor.lbSessionSlot):savingFx?(editor.fxActiveSession>=0?editor.fxActiveSession:editor.fxSessionSlot):(editor.activeSession>=0?editor.activeSession:editor.sessionSlot);
         saveAt=std::chrono::steady_clock::now()+std::chrono::milliseconds(180);}
@@ -897,6 +953,16 @@ int main(int argc, char **argv) {
       if(a==Action::Load)a=snaps?Action::LoadPattern:Action::LoadSession;
       auto before=editor.noticeSerial;
       if(snaps||editor.page==Page::AtticSessions)editor.action(a);
+      if(editor.noticeSerial!=before){noticeUntil=std::chrono::steady_clock::now()+std::chrono::milliseconds(editor.noticeMs);editor.noticeMs=1200;}
+      syncNeeded=true;return;
+    }
+    // PLEXUS's banks: SNAPSHOTS (the editor) and SESSIONS (plexusWork does the files, and reads the loops).
+    if(editor.inPlexus()&&(a==Action::Save||a==Action::Load||a==Action::SaveSession||a==Action::LoadSession||a==Action::SavePattern||a==Action::LoadPattern)){
+      bool snaps=editor.page==Page::PlexusSnapshots;
+      if(a==Action::Save)a=snaps?Action::SavePattern:Action::SaveSession;
+      if(a==Action::Load)a=snaps?Action::LoadPattern:Action::LoadSession;
+      auto before=editor.noticeSerial;
+      if(snaps||editor.page==Page::PlexusSessions)editor.action(a);
       if(editor.noticeSerial!=before){noticeUntil=std::chrono::steady_clock::now()+std::chrono::milliseconds(editor.noticeMs);editor.noticeMs=1200;}
       syncNeeded=true;return;
     }
@@ -969,6 +1035,7 @@ int main(int argc, char **argv) {
       if(editor.exitSaveRequested&&editor.inDrumatic()){editor.exitSaveRequested=false;drumaticExitSave=true;}
       if(editor.exitSaveRequested&&editor.inArsonist()){editor.exitSaveRequested=false;arsonistExitSave=true;}
       if(editor.exitSaveRequested&&editor.inAttic()){editor.exitSaveRequested=false;atticExitSave=true;}
+      if(editor.exitSaveRequested&&editor.inPlexus()){editor.exitSaveRequested=false;plexusExitSave=true;}
     if(editor.exitSaveRequested){
       editor.exitSaveRequested=false;exitAfterSave=true;savePending=true;savingFx=editor.inFx();savingLifeblood=editor.inLifeblood()&&!editor.trackerNetwork;savingStudio=editor.inStudio();
       saveSlot=savingStudio?(editor.studio&&editor.studio->activeSession>=0?editor.studio->activeSession:editor.studio?editor.studio->sessionSlot:0):savingLifeblood?(editor.lbActiveSession>=0?editor.lbActiveSession:editor.lbSessionSlot):savingFx?(editor.fxActiveSession>=0?editor.fxActiveSession:editor.fxSessionSlot):(editor.activeSession>=0?editor.activeSession:editor.sessionSlot);
@@ -1019,12 +1086,28 @@ int main(int argc, char **argv) {
   // recorder, FUNC + B still turns PERF off). A pad's release always reaches it, PERF on or not.
   auto drumaticPerfOn=[&]{return editor.inDrumatic()&&!editor.inLifeblood()&&editor.drumatic&&editor.drumatic->perf;};
   std::array<int,DrumaticPads> padHeld{-1,-1,-1,-1};   // the key holding each pad
+  // PLEXUS: A, B and Y are footswitches, pressed and let go (with FUNC and SHIFT the others), and ENTER holds the switch
+  // under the cursor. A release always reaches the looper that took the press, whatever is shown by then.
+  // (SHIFT + A stays the STUDIO recorder; Y alone in a PARLIAMENT seat stays LIFEBLOOD.)
+  std::array<std::shared_ptr<PlexusState>,DrumaticPads> padLooper;std::shared_ptr<PlexusState> enterLooper;
+  auto plexusPad=[&](int pad){
+    if(pad==DpX||!editor.inPlexus()||!editor.plexus||editor.inLifeblood()||editor.exitStage!=Editor::ExitStage::None||editor.powerPrompt||editor.poweringOff||savePending)return false;
+    if(editor.plexus->saving||(editor.shift&&editor.shift2))return false;
+    if(pad==DpY)return !editor.inParliament()||editor.shift||editor.shift2;
+    return !editor.shift;
+  };
+  auto plexusLift=[&](std::shared_ptr<PlexusState>&looper,Action up){
+    auto shown=editor.plexus;editor.plexus=looper;editor.plexusAction(up);editor.plexus=shown;looper.reset();uiDirty=true;
+  };
+  auto enterPressed=[&]{if(editor.inPlexus()&&editor.plexus&&editor.plexus->enterSwitch>=0)enterLooper=editor.plexus;};   // (after ENTER was acted on)
+  auto enterLifted=[&]{if(enterLooper)plexusLift(enterLooper,Action::EnterUp);};
   auto padKey=[&](Action a,int code,bool down)->bool{
     const int pad=a==Action::RandomizeColumn?DpX:a==Action::ColumnSettings?DpA:a==Action::TrackSettings?DpB:a==Action::Master?DpY:-1;
     if(pad<0)return false;
-    if(!down){if(padHeld[size_t(pad)]!=code)return false;padHeld[size_t(pad)]=-1;apply(Action(int(Action::PerfXUp)+pad*2));return true;}
-    if(!drumaticPerfOn()||(pad==DpB&&editor.shift2)||(pad==DpA&&editor.shift))return false;
-    if(padHeld[size_t(pad)]<0){padHeld[size_t(pad)]=code;apply(Action(int(Action::PerfXDown)+pad*2));}
+    if(!down){if(padHeld[size_t(pad)]!=code)return false;padHeld[size_t(pad)]=-1;if(padLooper[size_t(pad)])plexusLift(padLooper[size_t(pad)],Action(int(Action::PerfXUp)+pad*2));else apply(Action(int(Action::PerfXUp)+pad*2));return true;}
+    const bool looper=plexusPad(pad);
+    if(!looper&&(!drumaticPerfOn()||(pad==DpB&&editor.shift2)||(pad==DpA&&editor.shift)))return false;
+    if(padHeld[size_t(pad)]<0){padHeld[size_t(pad)]=code;if(looper)padLooper[size_t(pad)]=editor.plexus;apply(Action(int(Action::PerfXDown)+pad*2));}
     return true;
   };
   uint64_t auditionSeen=editor.auditionSerial;
@@ -1138,6 +1221,8 @@ int main(int argc, char **argv) {
   // ---- GRANOLA: the samples (loaded off the UI thread), the picker's shelves and audition, the
   // audio's state and LIFEBLOOD over the six tracks (docs/GRANOLA.md).
   std::array<std::shared_ptr<const GranolaSample>,GranolaTracks> granolaSamples{};
+  // HUMUS tracks: their SAMPLE 2 (the second looper's), loaded as the first is (a load's track + GranolaTracks).
+  std::array<std::shared_ptr<const GranolaSample>,GranolaTracks> granolaSamples2{};std::array<std::string,GranolaTracks> granolaFailed2{};
   std::array<std::shared_ptr<GranolaInstrument>,GranolaTracks> granolaInstruments{};   // the SYNTH tracks' engines, played live by BALLSY
   // HOLOS tracks: their racks, made on a thread (one at a time) whenever a track's structure or the key changes.
   std::array<std::shared_ptr<HolosRack>,GranolaTracks> granolaRacks{};
@@ -1166,41 +1251,7 @@ int main(int argc, char **argv) {
     std::string card=studioCardRoot(studioLocalCard,status);
     if(card.empty()){g.problem="NO SD CARD";return;}
     namespace fs=std::filesystem;std::error_code ec;
-    // The HARVESTER's older samples into their characters' folders first (as its LIBRARY does), so the
-    // folders here are the HARVESTER's whether or not it was opened since.
-    harvestSortArchive(card);
-    fs::path root=fs::path(card)/"AMALTHEA"/"SAMPLES";
-    auto wav=[](const fs::path&p){auto e=p.extension().string();for(auto&ch:e)ch=char(std::toupper((unsigned char)ch));return e==".WAV";};
-    auto upper=[](std::string n){for(auto&ch:n)ch=char(std::toupper((unsigned char)ch));return n;};
-    // A shelf for each folder that holds samples: the folder's own loose files under its name, then a
-    // shelf for each folder within (the HARVESTER's characters and topics), named for it.
-    auto shelfOf=[&](const fs::path&dir,const std::string&name){
-      std::map<std::string,GranolaShelf> inner;GranolaShelf own;own.name=name;own.group=name;
-      for(fs::recursive_directory_iterator it(dir,fs::directory_options::skip_permission_denied,ec),end;it!=end&&!ec;it.increment(ec)){
-        const auto file=it->path().filename().string();
-        if(it->is_directory(ec)&&file[0]=='.'){it.disable_recursion_pending();continue;}
-        if(!it->is_regular_file(ec)||!wav(it->path())||file[0]=='.')continue;
-        GranolaEntry entry{it->path().string(),upper(it->path().stem().string())};
-        const auto parent=it->path().parent_path();
-        if(parent==dir){own.entries.push_back(entry);continue;}
-        auto rel=parent.lexically_relative(dir).generic_string();
-        auto&shelf=inner[rel];if(shelf.name.empty()){shelf.name=upper(rel);shelf.group=name;}
-        shelf.entries.push_back(entry);
-      }
-      auto byName=[](const GranolaEntry&a,const GranolaEntry&b){return a.name<b.name;};
-      std::sort(own.entries.begin(),own.entries.end(),byName);
-      if(!own.entries.empty())g.shelves.push_back(std::move(own));
-      for(auto&[rel,shelf]:inner){std::sort(shelf.entries.begin(),shelf.entries.end(),byName);g.shelves.push_back(std::move(shelf));}
-    };
-    std::vector<fs::path> dirs;GranolaShelf loose;loose.name=loose.group="SAMPLES";
-    for(fs::directory_iterator it(root,ec),end;it!=end&&!ec;it.increment(ec)){
-      if(it->is_directory(ec))dirs.push_back(it->path());
-      else if(it->is_regular_file(ec)&&wav(it->path()))loose.entries.push_back({it->path().string(),upper(it->path().stem().string())});
-    }
-    std::sort(dirs.begin(),dirs.end());
-    for(auto&d:dirs)shelfOf(d,upper(d.filename().string()));
-    std::sort(loose.entries.begin(),loose.entries.end(),[](const GranolaEntry&a,const GranolaEntry&b){return a.name<b.name;});
-    if(!loose.entries.empty())g.shelves.push_back(std::move(loose));
+    g.shelves=cardShelves(card);
     if(g.shelves.empty())g.problem="NO SAMPLES";
     // A track's sample the sort just moved: its new place (by file name). The picker opens in the
     // selected track's folder, on its sample, when it has one.
@@ -1211,7 +1262,7 @@ int main(int argc, char **argv) {
       moved:;
     }
     if(editor.page==Page::GranolaPicker){
-      const auto&own=g.track[size_t(g.selected)].path;
+      const auto&own=g.pickSecond?g.track[size_t(g.selected)].path2:g.track[size_t(g.selected)].path;
       for(int s=0;s<int(g.shelves.size());++s)for(int k=0;k<int(g.shelves[size_t(s)].entries.size());++k)
         if(!own.empty()&&g.shelves[size_t(s)].entries[size_t(k)].path==own){g.shelf=s;g.entry=k;g.pickFolder=false;}
     }
@@ -1219,13 +1270,15 @@ int main(int argc, char **argv) {
     g.entry=g.shelves.empty()?0:std::clamp(g.entry,0,std::max(0,int(g.shelves[size_t(g.shelf)].entries.size())-1));
   };
   auto granolaStartJob=[&](const std::string&path,bool keep,int track){
-    granolaJob=std::make_unique<GranolaJob>();auto*job=granolaJob.get();job->path=path;job->keep=keep;job->track=track;job->reload=editor.granola->reload[size_t(track)];
+    granolaJob=std::make_unique<GranolaJob>();auto*job=granolaJob.get();job->path=path;job->keep=keep;job->track=track;job->reload=editor.granola->reload[size_t(track%GranolaTracks)];
     job->thread=std::thread([job]{job->sample=granolaLoad(job->path,job->error);job->done=true;});
   };
   auto granolaKeep=[&](std::shared_ptr<const GranolaSample> s,int track){
-    auto&g=*editor.granola;auto&t=g.track[size_t(track)];
+    auto&g=*editor.granola;
+    if(track>=GranolaTracks){auto&t=g.track[size_t(track-GranolaTracks)];granolaSamples2[size_t(track-GranolaTracks)]=s;t.path2=s->path;++g.revision;uiDirty=true;return;}   // (SAMPLE 2)
+    auto&t=g.track[size_t(track)];
     if(t.synth||t.holos||t.chown){t.path=s->path;return;}   // (switched to SYNTH, HOLOS or CHOWN while it loaded: kept for SAMPLE)
-    granolaSamples[size_t(track)]=s;t.path=s->path;if(!t.weasel&&!t.atom&&!t.testy&&!t.circuits&&!t.garden&&!t.audrey&&!t.lyra)t.name=s->name;t.seconds=s->seconds();t.peaks=s->peaks;   // (WEASEL, ATOMSMASH, TESTY and CIRCUITS keep their recipe's name: the sample is their TAPE)
+    granolaSamples[size_t(track)]=s;t.path=s->path;if(!t.weasel&&!t.atom&&!t.testy&&!t.circuits&&!t.garden&&!t.audrey&&!t.lyra&&!t.humus)t.name=s->name;t.seconds=s->seconds();t.peaks=s->peaks;   // (WEASEL, ATOMSMASH, TESTY and CIRCUITS keep their recipe's name: the sample is their TAPE)
     g.heads[size_t(track)]++;
     ++g.revision;uiDirty=true;
   };
@@ -1264,11 +1317,11 @@ int main(int argc, char **argv) {
     auto&g=*editor.granola;
     granolaPerfDrop(g);   // (a session loaded is the new state: PERF ends with nothing to restore)
     {std::map<std::string,std::string> index;bool indexed=false;
-     for(auto&tr:g.track)granolaFind(tr.path,index,indexed);
+     for(auto&tr:g.track){granolaFind(tr.path,index,indexed);granolaFind(tr.path2,index,indexed);}
      for(int k=0;k<GranolaSnapshots;k++)if(g.stored[size_t(k)])for(auto&tr:g.snapshots[size_t(k)].track)granolaFind(tr.path,index,indexed);}
     granolaQueue.clear();granolaPicked.reset();granola.audition(nullptr);
     for(int t=0;t<GranolaTracks;t++){
-      granolaSamples[size_t(t)].reset();g.heads[size_t(t)]++;
+      granolaSamples[size_t(t)].reset();granolaSamples2[size_t(t)].reset();granolaFailed2[size_t(t)].clear();g.heads[size_t(t)]++;
       auto&tr=g.track[size_t(t)];granolaWasSynth[size_t(t)]=tr.synth;granolaSynthWanted[size_t(t)]=granolaSynthDone[size_t(t)]=~0ull;
       tr.steps.clear();tr.stepTicks=0;
       granolaWasLil[size_t(t)]=tr.lilliput;
@@ -1300,12 +1353,22 @@ int main(int argc, char **argv) {
     const SpeakerSettings *s=editor.inParliament()&&editor.parliament?&editor.parliament->speakers
       :editor.inGranola()&&editor.granola?&editor.granola->speakers:editor.inDrumatic()&&editor.drumatic?&editor.drumatic->speakers
       :editor.inArsonist()&&editor.arsonist?&editor.arsonist->speakers:editor.inAttic()&&editor.attic?&editor.attic->speakers
+      :editor.inPlexus()&&editor.plexus?&editor.plexus->speakers
       :!editor.inAppliance()?&editor.trackerSpeakers:&none;
     // Every appliance offers the OUTBOX 8 (the bottom port turns host once no computer is attached; FX RACK and
-    // LIFEBLOOD take the host role themselves).
+    // LIFEBLOOD take the host role themselves, and so does PLEXUS: what it loops comes in there).
     // (USB AUDIO off: never, and the port stays a computer's.)
     effects.allowUsb(editor.device.usbAudio);
     outboxDevice.want(editor.device.usbAudio&&(editor.inGranola()||editor.inDrumatic()||editor.inArsonist()||editor.inAttic()||editor.inParliament()||!editor.inAppliance()));
+    {   // SETTINGS > USB: whatever is on the port, by its name (an FM1 firmware, the 12-STEP, DUELER, another Brick)
+      const bool shown=editor.page==Page::Device&&editor.deviceTab==SettingsUsb&&editor.device.usbAudio;
+      outboxDevice.look(shown);
+      if(shown){
+        const auto f=outboxDevice.found();const bool computer=f.name.empty()&&outboxDevice.port()==1;
+        const std::string name=computer?"COMPUTER":f.name,detail=computer?"":f.detail;
+        if(name!=editor.usbName||detail!=editor.usbDetail){editor.usbName=name;editor.usbDetail=detail;uiDirty=true;}
+      }else{editor.usbName.clear();editor.usbDetail.clear();}
+    }
     const uint8_t playing=bluetoothAudio().playing();
     const auto now=std::chrono::steady_clock::now();
     if(playing!=btSeen||now>=btNamesAt){   // the speakers' addresses and names (each second, and as one comes or goes)
@@ -1333,7 +1396,7 @@ int main(int argc, char **argv) {
   uint64_t granolaBorn=0;
   auto granolaForget=[&]{
     granolaJob.reset();granolaSynthJob.reset();granolaRackJob.reset();granolaQueue.clear();granolaPicked.reset();
-    granolaSamples={};granolaInstruments={};granolaRacks={};granolaRackBuilt={};
+    granolaSamples={};granolaSamples2={};granolaFailed2={};granolaInstruments={};granolaRacks={};granolaRackBuilt={};
     granolaSynthWanted={};granolaSynthDone={};granolaWasSynth={};granolaWasLil={};granolaAuditionDue=false;
   };
   auto granolaWork=[&]{
@@ -1344,7 +1407,7 @@ int main(int argc, char **argv) {
       if(granolaActive){
         granolaActive=false;granola.audition(nullptr);granolaPicked.reset();granolaQueue.clear();
         granola.setLifeblood(nullptr);if(!editor.inParliament()){effects.setSource(nullptr);effects.activate(false);}granola.activate(false);
-        GranolaState stopped;if(editor.granola){stopped=*editor.granola;stopped.playAll(false);}granola.submit(stopped,granolaSamples,granolaInstruments,granolaRacks);
+        GranolaState stopped;if(editor.granola){stopped=*editor.granola;stopped.playAll(false);}granola.submit(stopped,granolaSamples,granolaInstruments,granolaRacks,granolaSamples2);
         if(!editor.granola)granolaForget();   // (left: nothing of it is kept, so it comes back blank)
       }
       return;
@@ -1392,9 +1455,11 @@ int main(int argc, char **argv) {
     if(granolaJob&&granolaJob->done){
       granolaJob->thread.join();auto job=std::move(granolaJob);
       if(!job->sample){
-        if(job->keep){auto&t=g.track[size_t(job->track)];t.peaks.clear();t.seconds=0;granolaSamples[size_t(job->track)].reset();++g.revision;}
-        tell((job->keep?"TRACK "+std::to_string(job->track+1)+": ":std::string())+job->error,1800);
+        if(job->keep&&job->track>=GranolaTracks){granolaFailed2[size_t(job->track-GranolaTracks)]=job->path;granolaSamples2[size_t(job->track-GranolaTracks)].reset();++g.revision;}   // (SAMPLE 2: not asked for again)
+        else if(job->keep){auto&t=g.track[size_t(job->track)];t.peaks.clear();t.seconds=0;granolaSamples[size_t(job->track)].reset();++g.revision;}
+        tell((job->keep?"TRACK "+std::to_string(job->track%GranolaTracks+1)+": ":std::string())+job->error,1800);
       }
+      else if(job->keep&&job->track>=GranolaTracks){if(job->path==g.track[size_t(job->track-GranolaTracks)].path2)granolaKeep(job->sample,job->track);}   // (SAMPLE 2, still wanted)
       // (a snapshot recalled since, with another sample on the track: this one is no longer wanted)
       else if(job->keep&&job->reload!=g.reload[size_t(job->track)]&&job->path!=g.track[size_t(job->track)].path){}
       else if(job->keep)granolaKeep(job->sample,job->track);
@@ -1406,6 +1471,17 @@ int main(int argc, char **argv) {
       granolaSeenReload[i]=g.reload[i];auto&tr=g.track[i];if(tr.synth||tr.lilliput)continue;
       if(tr.path.empty()){granolaSamples[i].reset();tr.peaks.clear();tr.seconds=0;++g.revision;uiDirty=true;}
       else if(!granolaSamples[i]||granolaSamples[i]->path!=tr.path)granolaWant(tr.path,true,k);
+    }
+    // HUMUS: each track's SAMPLE 2 as it names it (a session, a snapshot or undo may change it); none, or not HUMUS: let go.
+    for(int k=0;k<GranolaTracks;k++){
+      const size_t i=size_t(k);const auto&tr=g.track[i];const std::string want=tr.humus?tr.path2:std::string();
+      if(want.empty()){if(granolaSamples2[i]){granolaSamples2[i].reset();++g.revision;}continue;}
+      if(granolaSamples2[i]&&granolaSamples2[i]->path==want)continue;
+      if(granolaSamples2[i]){granolaSamples2[i].reset();++g.revision;}
+      if(granolaFailed2[i]==want)continue;
+      const int slot=k+GranolaTracks;
+      const bool asked=(granolaJob&&granolaJob->keep&&granolaJob->track==slot&&granolaJob->path==want)||std::any_of(granolaQueue.begin(),granolaQueue.end(),[&](const GranolaWant&w){return w.keep&&w.track==slot&&w.path==want;});
+      if(!asked)granolaWant(want,true,slot);
     }
     if(!granolaJob&&!granolaQueue.empty()){auto w=granolaQueue.front();granolaQueue.pop_front();granolaStartJob(w.path,w.keep,w.track);}
     // SOURCE: SAMPLE <-> SYNTH, and the SYNTH tracks' renders.
@@ -1452,7 +1528,7 @@ int main(int argc, char **argv) {
     g.rendering=granolaSynthJob!=nullptr;
     g.loading=(granolaJob&&granolaJob->keep)||std::any_of(granolaQueue.begin(),granolaQueue.end(),[](const GranolaWant&w){return w.keep;});
     if(editor.page!=Page::GranolaPicker&&granola.auditioning()&&g.auditionPath.empty())granola.audition(nullptr);
-    if(g.revision!=granolaSeenRevision||g.heads!=granolaSeenHeads){granolaSeenRevision=g.revision;granolaSeenHeads=g.heads;granola.submit(g,granolaSamples,granolaInstruments,granolaRacks);}
+    if(g.revision!=granolaSeenRevision||g.heads!=granolaSeenHeads){granolaSeenRevision=g.revision;granolaSeenHeads=g.heads;granola.submit(g,granolaSamples,granolaInstruments,granolaRacks,granolaSamples2);}
     granola.report(g);
   };
   // DRUMATIC: a rack for each row (built off the audio thread), the session files, LIFEBLOOD over the rows.
@@ -1588,6 +1664,8 @@ int main(int argc, char **argv) {
   // ATTIC: the session files, the patch sent to the audio (an engine built here when its shape changes), PLAY, the
   // field's live values back. Eight channels while an OUTBOX 8 streams, else two.
   bool atticActive=false;uint64_t atticSeenRevision=~0ull,atticBorn=0;uint32_t atticSeenMorph=0;int atticChannels=2;
+  // LOAD's audition: the sample under its cursor, sent once the cursor has rested a moment (a sample is read whole)
+  uint64_t atticSeenAudition=0,atticAuditionLast=0;auto atticAuditionSince=std::chrono::steady_clock::now();
   const auto atticBankRoot=(std::filesystem::path(projectPath).parent_path()/"attic-session-slots").string();
   auto atticSave=[&](int slot,std::string&why)->bool{
     auto&s=*editor.attic;
@@ -1612,6 +1690,48 @@ int main(int argc, char **argv) {
     tell("ATTIC SESSION "+std::to_string(slot+1)+" LOADED");
   };
   editor.atticAsyncDraws=true;   // (ATTIC's draws on a worker thread: atticPoll lands them)
+  // PLAY's RECORD: a take armed when the editor asks for one (takeAsk); when that PLAY's RECORD goes off, or the minute
+  // is full, the take is written to the card (AMALTHEA/SAMPLES/ATTIC) and the module plays it, a step of the undo
+  // history. A RECORD left on another way (a snapshot, a session, undo) is switched off: only a press starts a take.
+  const AtticState*takeState=nullptr,*takeSeenFor=nullptr;int takeIndex=-1;std::string takeSource;uint64_t takeSeenAsk=0;
+  auto atticTakeWork=[&](AtticState&s){
+    const auto&pd=atticKind(AkPlay);const int rs=atticSlot(pd,atticParamIndex(pd,"record"));
+    auto recording=[&](int k){return k>=0&&k<int(s.patch.chain.size())&&s.patch.chain[size_t(k)].kind==AkPlay&&s.patch.chain[size_t(k)].v[size_t(rs)]>0.5f;};
+    auto finish=[&]{
+      int rate=0;const auto st=atticTakeCollect(rate);
+      const bool mine=takeState==&s;const int at=takeIndex;const std::string src=takeSource;
+      takeState=nullptr;takeIndex=-1;
+      if(rate<=0||st.size()<size_t(rate/4)*2){tell("TAKE TOO SHORT");return;}   // (under a quarter of a second)
+      std::string status;const auto card=studioCardRoot(studioLocalCard,status);
+      if(card.empty()){tell("NO SD CARD");return;}
+      if(rate!=harvest::OutputRate){tell("TAKE NOT SAVED");return;}
+      namespace fs=std::filesystem;std::error_code ec;
+      const fs::path dir=fs::path(card)/"AMALTHEA"/"SAMPLES"/"ATTIC";fs::create_directories(dir,ec);
+      char name[64];const std::time_t now=std::time(nullptr);std::tm tm{};localtime_r(&now,&tm);
+      std::strftime(name,sizeof name,"TAKE %Y-%m-%d %H-%M-%S.wav",&tm);
+      const std::string path=(dir/name).string();std::string why;
+      if(!harvest::writeWav24(path,st,why)){tell(why);return;}
+      tell("TAKE SAVED");
+      if(mine&&at<int(s.patch.chain.size())&&s.patch.chain[size_t(at)].kind==AkPlay&&s.patch.chain[size_t(at)].source==src){
+        auto give=[&]{auto&q=s.patch.chain[size_t(at)];q.source=path;q.v[size_t(rs)]=0;++s.revision;};
+        if(editor.attic.get()==&s){++editor.undoDepth;editor.recorded(Action::Enter,give);--editor.undoDepth;}else give();
+      }
+      uiDirty=true;
+    };
+    if(takeSeenFor!=&s){takeSeenFor=&s;takeSeenAsk=s.takeAsk;}
+    if(s.takeAsk!=takeSeenAsk){
+      const bool asked=s.takeAsk>takeSeenAsk;takeSeenAsk=s.takeAsk;   // (a session loaded brings its own count: no press)
+      if(asked&&recording(s.takeIndex)){
+        if(atticTakeArmed())finish();
+        atticTakeArm(60);takeState=&s;takeIndex=s.takeIndex;takeSource=s.patch.chain[size_t(takeIndex)].source;
+      }
+    }
+    if(takeState==&s&&(!recording(takeIndex)||atticTakeFull()))finish();
+    bool strays=false;
+    for(int k=0;k<int(s.patch.chain.size());++k)if(recording(k)&&!(takeState==&s&&k==takeIndex)){s.patch.chain[size_t(k)].v[size_t(rs)]=0;strays=true;}
+    if(strays){++s.revision;uiDirty=true;}
+    if(takeState==&s&&editor.page==Page::AtticChain)uiDirty=true;   // (the seconds counted on RECORD's button)
+  };
   auto atticWork=[&]{
     if(editor.atticPoll())uiDirty=true;
     if(!editor.inAttic()||!editor.attic||editor.inParliament()){   // (a seated ATTIC: atticRackWork)
@@ -1631,6 +1751,7 @@ int main(int argc, char **argv) {
       if(request==1)atticLoad(s.sessionSlot);
       else if(atticSave(s.sessionSlot,why))tell("ATTIC SESSION "+std::to_string(s.sessionSlot+1)+" SAVED");else tell(why);
     }
+    atticTakeWork(s);
     // SPEAKERS: a channel for each one some output plays (the session's SPEAKERS tab), up to ATTIC's eight: the lowest.
     uint16_t lanes=0;int channels=0;
     for(int c=0;c<SpeakerChannels&&channels<8;c++)if(editor.speakerMap.present>>c&1){lanes|=uint16_t(1u<<c);channels++;}
@@ -1651,9 +1772,11 @@ int main(int argc, char **argv) {
       atticCoverSpeakers(s.patch,channels,s.seed^uint32_t(channels*0x9e3779b1u),s.budget);
       atticDrawRoutes(s.patch,s.routing,channels,s.seed^uint32_t(channels*0x27d4eb2du));++s.revision;
     }
-    if(s.revision!=atticSeenRevision||s.morphSerial!=atticSeenMorph||channels!=atticChannels){
+    if(s.audition!=atticAuditionLast){atticAuditionLast=s.audition;atticAuditionSince=std::chrono::steady_clock::now();}
+    const bool auditionDue=s.audition!=atticSeenAudition&&std::chrono::steady_clock::now()-atticAuditionSince>=std::chrono::milliseconds(s.loading?220:0);
+    if(s.revision!=atticSeenRevision||s.morphSerial!=atticSeenMorph||channels!=atticChannels||auditionDue){
       const bool morph=s.morphSerial!=atticSeenMorph;
-      atticSeenRevision=s.revision;atticSeenMorph=s.morphSerial;atticChannels=channels;
+      atticSeenRevision=s.revision;atticSeenMorph=s.morphSerial;atticChannels=channels;atticSeenAudition=s.audition;
       attic.submit(s,channels,morph);
     }
     attic.transport(s.playing,s.level);
@@ -1662,7 +1785,7 @@ int main(int argc, char **argv) {
   // PARLIAMENT's ATTICs: each its patch and PLAY to its engine in the rack (PARLIAMENT's gate holds it to the bar);
   // the one open shows its live values. Two channels each.
   bool atticRackActive=false;uint64_t atticRackBorn=0;
-  std::array<uint64_t,AtticRackTracks> rackSeenRevision{};std::array<uint32_t,AtticRackTracks> rackSeenMorph{};
+  std::array<uint64_t,AtticRackTracks> rackSeenRevision{},rackSeenAudition{};std::array<uint32_t,AtticRackTracks> rackSeenMorph{};
   auto atticRackWork=[&]{
     if(!editor.inParliament()||!editor.parliament){
       if(atticRackActive){atticRackActive=false;for(int t=0;t<AtticRackTracks;++t)atticRack.track(t).transport(false,0);atticRack.activate(false);}
@@ -1681,15 +1804,117 @@ int main(int argc, char **argv) {
       auto&au=atticRack.track(t);
       au.setKey(p.root,scaleMask(p.scale));   // (in PARLIAMENT's key and scale, with the other seats)
       au.setTempo(float(p.tempo));   // (CLONE on PARLIAMENT's tempo)
+      if(a.get()==editor.attic.get())atticTakeWork(*a);   // (the seat being edited: its RECORD)
       if(a->routeChannels!=2){a->routeChannels=2;atticDrawRoutes(a->patch,a->routing,2,a->seed^0x27d4eb2du);++a->revision;}   // (a seat plays two)
-      if(a->revision!=rackSeenRevision[size_t(t)]||a->morphSerial!=rackSeenMorph[size_t(t)]){
+      if(a->revision!=rackSeenRevision[size_t(t)]||a->morphSerial!=rackSeenMorph[size_t(t)]||a->audition!=rackSeenAudition[size_t(t)]){   // (LOAD's audition too)
         const bool morph=a->morphSerial!=rackSeenMorph[size_t(t)];
-        rackSeenRevision[size_t(t)]=a->revision;rackSeenMorph[size_t(t)]=a->morphSerial;
+        rackSeenRevision[size_t(t)]=a->revision;rackSeenMorph[size_t(t)]=a->morphSerial;rackSeenAudition[size_t(t)]=a->audition;
         au.submit(*a,2,morph);
       }
       atticRack.mix(t,a->pan,a->delaySend,a->reverbSend);   // (after the patch: they go with its MORPH)
       au.transport(a->playing&&!a->patch.chain.empty(),a->level);
       au.report(*a);
+    }
+  };
+  // PLEXUS: the loop read out of the memory for a snapshot or a session.
+  // The loop as it is (null: none). False: still to be read; asked again on the next turn.
+  auto plexusLoopOf=[&](PlexusState&s,PlexusUnit&u,std::shared_ptr<const PlexusLoop>&out){
+    if(!s.commands.empty())return false;
+    if(auto has=plexusKept(s,s.report.loopId)){out=has;return true;}
+    u.ask();return u.given(out);
+  };
+  auto plexusStores=[&](PlexusState&s,PlexusUnit&u,bool seat){   // the snapshots asked for, each with its loop
+    while(!s.store.empty()){
+      std::shared_ptr<const PlexusLoop> loop;if(!plexusLoopOf(s,u,loop))return;
+      const int slot=s.store.front();s.store.erase(s.store.begin());
+      int64_t unwritten=s.report.unwritten;   // (both of PARLIAMENT's loopers may still fill their memory)
+      if(seat&&editor.parliament)for(auto&a:editor.parliament->plexus)if(a&&a.get()!=&s)unwritten+=a->report.unwritten;
+      const bool room=!loop||plexusKept(s,loop->id)||plexusRoomFor(unwritten);
+      if(!room||!plexusStore(s,slot,loop))tell("MEMORY FULL",1800);else if(!seat)tell("SNAPSHOT "+std::to_string(slot+1)+" STORED",1200);
+      uiDirty=true;
+    }
+  };
+  // Each seated PLEXUS's loop in its state, for PARLIAMENT's session (parliamentSave lets them go).
+  std::array<bool,PlexusRackTracks> plexusSeatRead{};
+  auto plexusSeatsReady=[&]{
+    auto&p=*editor.parliament;bool all=true;
+    for(int t=0;t<PlexusRackTracks;++t){
+      auto&a=p.plexus[size_t(t)];if(!a||p.seatOf(PkPlexus,t)<0||plexusSeatRead[size_t(t)])continue;
+      std::shared_ptr<const PlexusLoop> loop;
+      if(!a->store.empty()||!plexusLoopOf(*a,plexusRack.unit(t),loop)){all=false;continue;}
+      a->now.loop=loop;plexusSeatRead[size_t(t)]=true;
+    }
+    if(all)plexusSeatRead.fill(false);
+    return all;
+  };
+  // The appliance: its session files, the setup and the presses sent to the audio, the panel's report back.
+  bool plexusActive=false;uint64_t plexusBorn=0;
+  const auto plexusBankRoot=(std::filesystem::path(projectPath).parent_path()/"plexus-session-slots").string();
+  auto plexusSave=[&](int slot,std::shared_ptr<const PlexusLoop> loop,std::string&why){
+    auto&s=*editor.plexus;s.now.loop=std::move(loop);
+    const bool ok=savePlexus(s,plexusBankRoot,slot,why);s.now.loop=nullptr;
+    if(ok)s.activeSession=slot;
+    s.sessionState=scanPlexus(plexusBankRoot);
+    return ok;
+  };
+  // (the time since the last turn of the main loop, for AUTO)
+  auto plexusClock=[]{return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();};
+  double plexusTurn=0,plexusTurnAt=plexusClock();
+  auto plexusWork=[&]{
+    if(!editor.inPlexus()||!editor.plexus||editor.inParliament()){   // (a seated PLEXUS: plexusRackWork)
+      if(plexusActive){plexusActive=false;plexus.activate(false);if(!editor.inParliament())effects.activate(false);syncNeeded=true;}
+      return;
+    }
+    const auto keep=editor.plexus;auto&s=*keep;auto&u=plexus.unit();
+    if(s.born!=plexusBorn){plexusBorn=s.born;plexusActive=false;u.restart();}   // (a new PLEXUS: entered, or + on SESSIONS)
+    if(!plexusActive){plexusActive=true;s.sessionState=scanPlexus(plexusBankRoot);plexus.activate(true);}
+    // The port: a computer keeps the card while USB DRIVE is on
+    const bool hears=editor.device.usbAudio&&!(editor.studio&&editor.studio->drive);
+    if(effects.active()!=hears)effects.activate(hears);
+    plexus.listen(s.now);
+    u.submit(s);u.report(s);
+    if(editor.plexusHold(plexusClock())|plexusAutoTick(s,plexusTurn))uiDirty=true;
+    plexusStores(s,u,false);
+    if(plexusExitSave||s.sessionRequest>1){
+      std::shared_ptr<const PlexusLoop> loop;std::string why;
+      if(s.store.empty()&&plexusLoopOf(s,u,loop)){
+        const bool leave=plexusExitSave;const int slot=leave&&s.activeSession>=0?s.activeSession:s.sessionSlot;
+        plexusExitSave=false;s.sessionRequest=0;
+        const bool ok=plexusSave(slot,loop,why);
+        if(ok)tell("PLEXUS SESSION "+std::to_string(slot+1)+" SAVED");else tell(why);
+        if(leave){if(ok){editor.leaveAppliance();uiDirty=syncNeeded=true;return;}editor.exitStage=Editor::ExitStage::None;}
+      }
+    }else if(s.sessionRequest==1){
+      s.sessionRequest=0;std::string why;const int slot=s.sessionSlot;
+      if(loadPlexus(s,plexusBankRoot,slot,why)){editor.forgetUndo();s.activeSession=slot;tell("PLEXUS SESSION "+std::to_string(slot+1)+" LOADED");}
+      else tell(why);
+    }
+    // what is plugged in, for INPUT
+    const int state=hears?audio.stats.usbState.load():0,count=state==1||state==4?std::clamp(audio.stats.usbChannels.load(),1,16):0;
+    const bool one=state==4||count==1;const int tracks=one&&count?1:count;
+    const std::string name=tracks?fm1Name(audio.stats.usbFirmware):"";
+    if(tracks!=s.inputTracks||name!=s.inputName||one!=s.inputStereo){
+      if(tracks&&(!s.inputTracks||name!=s.inputName))tell(name+" CONNECTED",1400);else if(!tracks&&s.inputTracks)tell(s.inputName+" DISCONNECTED",1400);
+      s.inputTracks=tracks;s.inputName=name;s.inputStereo=one;
+      for(int k=0;k<16;k++)s.inputNames[size_t(k)]="TRACK "+std::to_string(k+1);
+    }
+    plexus.meters(s.inputMeter);
+  };
+  // PARLIAMENT's PLEXUSes: each its setup and its presses to its looper in the rack; the gate holds PLAY to the bar.
+  bool plexusRackActive=false;uint64_t plexusRackBorn=0;
+  auto plexusRackWork=[&]{
+    if(!editor.inParliament()||!editor.parliament){if(plexusRackActive){plexusRackActive=false;plexusSeatRead.fill(false);plexusRack.activate(false);}return;}
+    auto&p=*editor.parliament;
+    if(p.born!=plexusRackBorn){plexusRackBorn=p.born;plexusRackActive=false;}
+    if(!plexusRackActive){plexusRackActive=true;for(int t=0;t<PlexusRackTracks;++t)plexusRack.unit(t).restart();plexusRack.activate(true);}
+    for(int t=0;t<PlexusRackTracks;++t){
+      auto&a=p.plexus[size_t(t)];if(!a)continue;
+      auto&u=plexusRack.unit(t);
+      if(a->stick!=0&&a.get()!=editor.plexus.get()){a->stick=0;++a->moves;}   // (the stick is the open seat's pedal only)
+      plexusRack.mix(t,a->now);u.submit(*a);u.report(*a);
+      if(a.get()==editor.plexus.get()&&editor.plexusHold(plexusClock()))uiDirty=true;
+      if(plexusAutoTick(*a,plexusTurn)&&a.get()==editor.plexus.get())uiDirty=true;
+      plexusStores(*a,u,true);
     }
   };
   // PARLIAMENT: the engines it hosts work in their own lambdas above (hosted); here its audio, LIFEBLOOD over the
@@ -1700,6 +1925,7 @@ int main(int argc, char **argv) {
     auto&p=*editor.parliament;
     bool ok=saveParliament(editor,parliamentBankRoot,slot,why);
     if(ok)p.activeSession=slot;
+    for(auto&a:p.plexus)if(a)a->now.loop=nullptr;   // (read out for the file)
     p.sessionState=scanParliament(parliamentBankRoot);
     return ok;
   };
@@ -1712,14 +1938,14 @@ int main(int argc, char **argv) {
       return;
     }
     auto&p=*editor.parliament;
-    if(parliamentExitSave){
+    if(parliamentExitSave&&plexusSeatsReady()){
       parliamentExitSave=false;std::string why;int slot=p.activeSession>=0?p.activeSession:p.sessionSlot;
       if(parliamentSave(slot,why)){tell("PARLIAMENT SESSION "+std::to_string(slot+1)+" SAVED");editor.leaveAppliance();uiDirty=syncNeeded=true;return;}
       editor.exitStage=Editor::ExitStage::None;tell(why);
     }
     if(p.born!=parliamentBorn){parliamentBorn=p.born;parliamentActive=false;}   // (a new PARLIAMENT: entered, or + on SESSIONS)
     if(!parliamentActive){parliamentActive=true;parliamentSeenRevision=~0ull;p.sessionState=scanParliament(parliamentBankRoot);parliament.activate(true);syncNeeded=true;}
-    if(p.sessionRequest){
+    if(p.sessionRequest&&(p.sessionRequest==1||plexusSeatsReady())){
       int request=p.sessionRequest;p.sessionRequest=0;std::string why;const int slot=p.sessionSlot;
       if(request==1){
         if(loadParliament(editor,parliamentBankRoot,slot,why)){editor.forgetUndo();
@@ -2175,6 +2401,10 @@ int main(int argc, char **argv) {
             djFilter().value.store(djKnob.value(),std::memory_order_relaxed);uiDirty=true;
           }
           if(idle.touch(millis()))wake();
+        }else if(editor.plexusStickHere()){   // PLEXUS: pushed up the EXP pedal, left and right SCROLL
+          atticKnob.valid=granolaKnob.valid=false;
+          editor.plexusStick(sticks[2],-sticks[3]);uiDirty=true;
+          if(std::max(std::fabs(sticks[2]),std::fabs(sticks[3]))>.2f&&idle.touch(millis()))wake();
         }else if(editor.atticStickHere()){
           atticKnob.acc=0;granolaKnob.valid=false;
           if(atticKnob.move(ev.code==ABS_RX?axis:atticKnob.x,ev.code==ABS_RY?-axis:atticKnob.y)){
@@ -2201,7 +2431,8 @@ int main(int argc, char **argv) {
           uiDirty=true;
         }
         if(idle.touch(millis())){wake();continue;}   // (a dark screen: the press only lights it)
-        if(ev.code==BTN_THUMBR&&ev.value==1&&editor.atticStickHere()){
+        if(ev.code==BTN_THUMBR&&ev.value==1&&editor.plexusStickHere()){editor.plexusStickClick();uiDirty=true;}
+        else if(ev.code==BTN_THUMBR&&ev.value==1&&editor.atticStickHere()){
           editor.atticStickClick();noticeUntil=std::chrono::steady_clock::now()+std::chrono::milliseconds(editor.noticeMs);editor.noticeMs=1200;uiDirty=true;
         }else if(ev.code==BTN_THUMBR&&ev.value==1&&editor.granolaStickHere()){
           editor.granolaStickClick();noticeUntil=std::chrono::steady_clock::now()+std::chrono::milliseconds(editor.noticeMs);editor.noticeMs=1200;uiDirty=true;
@@ -2251,9 +2482,12 @@ int main(int argc, char **argv) {
       }
       if (ev.type == EV_KEY && ev.value == 1) {
         fprintf(stderr, "input key %d\n", ev.code);
-        if (physical.count(ev.code))
+        if (physical.count(ev.code)) {
           apply(physical[ev.code]);
+          if(physical[ev.code]==Action::Enter)enterPressed();
+        }
       }
+      if(ev.type==EV_KEY&&ev.value==0&&physical.count(ev.code)&&physical[ev.code]==Action::Enter)enterLifted();
       if (ev.type == EV_ABS && (ev.code == ABS_Z || ev.code == ABS_RZ)) {
         int index = ev.code == ABS_Z ? 0 : 1;
         bool pressed = ev.value > 127;
@@ -2289,7 +2523,10 @@ int main(int argc, char **argv) {
       if((ev.type==SDL_KEYDOWN||ev.type==SDL_KEYUP)&&!ev.key.repeat){
         auto pa=key(ev.key.keysym.sym);
         if(pa&&padKey(*pa,int(ev.key.keysym.sym),ev.type==SDL_KEYDOWN))continue;
+        if(pa&&*pa==Action::Enter&&ev.type==SDL_KEYUP)enterLifted();
       }
+      if(ev.type==SDL_KEYDOWN&&ev.key.repeat&&editor.inPlexus())   // (a switch held is one press)
+        if(auto pa=key(ev.key.keysym.sym);pa&&(*pa==Action::Enter||*pa==Action::TrackSettings||*pa==Action::Master))continue;
       if (ev.type == SDL_KEYUP && (ev.key.keysym.sym == SDLK_LSHIFT ||
                                    ev.key.keysym.sym == SDLK_RSHIFT))
         apply(ev.key.keysym.sym == SDLK_LSHIFT ? Action::ShiftUp
@@ -2303,6 +2540,7 @@ int main(int argc, char **argv) {
       if(ev.type==SDL_KEYUP && ev.key.keysym.sym==SDLK_p) {auto gesture=sessionButton.release(millis());if(gesture!=Action::Reserved)apply(gesture);}
       if(ev.type==SDL_WINDOWEVENT && ev.window.event==SDL_WINDOWEVENT_FOCUS_LOST){for(int pd=0;pd<DrumaticPads;++pd)if(padHeld[size_t(pd)]>=0){padHeld[size_t(pd)]=-1;apply(Action(int(Action::PerfXUp)+pd*2));}perfButton.down=false;sessionButton.down=false;powerButton.down=false;randomizerButton.down=false;}
       if (ev.type == SDL_MOUSEBUTTONUP) {
+        enterLifted();
         auto randomGesture=randomizerButton.release(millis());if(randomGesture!=Action::Reserved)apply(randomGesture);
         auto perfGesture=perfButton.release(millis(),-2);if(perfGesture!=Action::Reserved&&perfOrGranola())apply(perfGesture);
         auto gesture=sessionButton.release(millis());if(gesture!=Action::Reserved)apply(gesture);
@@ -2333,8 +2571,10 @@ int main(int argc, char **argv) {
         } else if (k == SDLK_h) {
           help = !help;
           uiDirty = true;
-        } else if (auto a = key(k))
+        } else if (auto a = key(k)) {
           apply(*a);
+          if(*a==Action::Enter)enterPressed();
+        }
       }
       if (ev.type == SDL_MOUSEBUTTONDOWN) {
         int ww, hh;
@@ -2344,7 +2584,7 @@ int main(int argc, char **argv) {
             my = int((ev.button.y - (hh - h * sc) / 2) / sc);
         for (auto b : buttons(w, h))
           if (mx >= b.x && mx < b.x + b.w && my >= b.y && my < b.y + b.h)
-            {if(b.action==Action::Session)sessionButton.press(millis(),editor);else if(b.action==Action::RandomizeColumn)randomizerButton.press(millis());else if(perfKey(b.action))perfButton.press(millis(),b.action,-2);else apply(b.action);}
+            {if(b.action==Action::Session)sessionButton.press(millis(),editor);else if(b.action==Action::RandomizeColumn)randomizerButton.press(millis());else if(perfKey(b.action))perfButton.press(millis(),b.action,-2);else{apply(b.action);if(b.action==Action::Enter)enterPressed();}}
       }
     }
 #endif
@@ -2356,7 +2596,10 @@ int main(int argc, char **argv) {
     arsonistWork();
     atticWork();
     atticRackWork();
+    {const double at=plexusClock();plexusTurn=at-plexusTurnAt;plexusTurnAt=at;}
+    plexusRackWork();
     parliamentWork();
+    plexusWork();
     // ---- Wi-Fi
     {
       const auto &s=editor.wifi;
@@ -2475,7 +2718,7 @@ int main(int argc, char **argv) {
     const bool parliamentNet=editor.inParliament()&&editor.parliament&&editor.parliament->lifeblood;
     const bool networkShown=editor.inLifeblood()||trackerNet||parliamentNet||(editor.inGranola()&&editor.granola&&editor.granola->lifeblood)||(editor.inDrumatic()&&editor.drumatic&&editor.drumatic->lifeblood);
     if(networkShown){
-      // USB inputs: a stereo firmware is one IN; separate tracks (3, 6, or the SMC MIXER's 8) are track inputs.
+      // USB inputs: a stereo firmware is one IN; separate tracks (3, 6, or the DUELER's 8) are track inputs.
       // In GRANOLA the inputs are its six tracks, in the TRACKER its twelve (at the tracker's tempo).
       int usb=audio.stats.usbState.load(),channels=audio.stats.usbChannels.load();
       editor.lbInputs=trackerNet?Tracks:editor.inParliament()?ParliamentSeats:editor.inGranola()?GranolaTracks:editor.inDrumatic()?DrumaticRows:usb==4||(usb==1&&channels==1)?0:usb==1?std::min(channels,LifebloodUsbTracks):-1;

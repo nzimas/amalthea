@@ -83,9 +83,9 @@ struct MidiFxMirror {
 };
 struct UsbMapping {int count=0,offset=0;bool stereo=false;};
 // The USB sources LIFEBLOOD knows by name (fm1Name): the FM1 firmwares 1..4, then the M-Vave pads
-// and mixer: 5 12-STEP (12-step program, "Pocket Drums" on USB, six tracks), 6 SMC MIXER (eight
+// and mixer: 5 12-STEP (12-step program, "Pocket Drums" on USB, six tracks), 6 DUELER (eight
 // strips; a provisional name, its USB names in fm1Firmware). 0: another class-compliant source.
-constexpr int UsbTwelveStep=5,UsbSmcMixer=6,UsbSources=7;
+constexpr int UsbTwelveStep=5,UsbSmcMixer=6,UsbBrick=7,UsbSources=8;   // (7: another Brick running Amalthea, its USB audio out)
 // What a device's capture channels carry: 2 is always one stereo mix; the firmware's own track
 // count is that many mono tracks; two more than it is the mix pair, then the tracks.
 UsbMapping fm1Mapping(int firmware,int channels);

@@ -420,6 +420,11 @@ void AtticEngine::process(float *const *io, int frames, float *const *send) {
         I.startFade = f;
       }
     }
+    {   // FOLLOW's ear: the block as it leaves, every channel
+      float s = 0;
+      for (int c = 0; c < I.C; ++c) for (int i = 0; i < n; ++i) s += bus.ch[c][i] * bus.ch[c][i];
+      I.mods.level = std::sqrt(s / float(std::max(1, n * I.C)));
+    }
   }
 }
 

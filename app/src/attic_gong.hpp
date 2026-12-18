@@ -90,7 +90,7 @@ private:
 // ---- the responses
 // The partitions (non-uniform; begin = 2 P for the sliced ones): direct taps 0..64, then P 64 (64..256), 256 (..1024),
 // 1024 (..8192), worked at their block's end as the handoff does; then 4096 (..32768), 16384 (..131072) and 65536 (the
-// rest), whose transforms and products are worked out a slice a sample over the block after.
+// rest), whose transforms and products are worked out a slice every 64 samples over the block after.
 constexpr int GongHead = 64, GongLevels = 6;
 constexpr int GongLevelP[GongLevels] = {64, 256, 1024, 4096, 16384, 65536};
 constexpr int GongLevelFrom[GongLevels] = {64, 256, 1024, 8192, 32768, 131072};
@@ -138,8 +138,9 @@ public:
   GongUnit();
   ~GongUnit();
   // Off the audio thread: its state for `lanes` (1, 2), its seed, the patch it starts from, and partition memory for
-  // responses of up to frames[m] (0: that microphone unused).
-  void prepare(int lanes, uint64_t seed, const GongPatch &, const int (&frames)[GongMics]);
+  // responses of up to frames[m] (0: that microphone unused). place: the unit's among the module's (0..3), so the
+  // units' lanes work their block-end transforms at different samples.
+  void prepare(int lanes, uint64_t seed, const GongPatch &, const int (&frames)[GongMics], int place = 0);
   // Audio thread: a microphone's response, ready; heard from each partition's next block. Chain 1's loop.
   void attach(int mic, const GongResponse *);
   void setLoop(const std::vector<float> *);

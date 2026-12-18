@@ -12,7 +12,10 @@ namespace amalthea {
 
 // The processors (saved by number: append only) and the modulators.
 enum AtticKind : int { AkGen, AkComb, AkBand, AkPitch, AkTime, AkPlay, AkGain, AkHole, AkClone, AkPhase, AkSpace, AkDist, AkCrush, AkFilter, AkShift, AkFreeze, AkRings, AkWarps, AkXr, AkMelt, AkMince, AkVibra, Ak914, AkGong, AtticKinds };   // AkHole: HOLE (docs/HOLE.md); AkDist: DIST (docs/DIST.md); AkCrush: CRUSH (docs/CRUSH.md); FILTER, SHIFT, FREEZE, RINGS, WARPS, XR, MELT, MINCE, VIBRA, 914, GONG: docs/<NAME>.md
-enum AtticModKind : int { AmAgitation, AmPeak, AmControl, AtticModKinds };
+// After Atelier's three (DRIFT, STRIKE, MACRO: AGITATION, PEAK, CONTROL by plainer names), Attic for iOS's own: LFO,
+// FOLLOW, STEPS, CHAOS (attic_mod.cpp). Saved by number: append only. (Attic for iOS's TILT, eighth there, needs a device
+// that leans.)
+enum AtticModKind : int { AmAgitation, AmPeak, AmControl, AmLfo, AmFollow, AmSteps, AmChaos, AtticModKinds };
 // 914 (docs/914.md): its bands are its units, each in its place: a low pass, twelve band passes, a high pass.
 constexpr int Atti914Bands = 14;
 float atti914Hz(int band);                // 80, 125, 175 ... 5600, 8000
@@ -24,8 +27,16 @@ const char *atticGongStatus();
 void atticGongQuiet(bool);                // (this thread's engines ask for no response, using only those made: the level checks)
 int atticGongFrames(int pitch, bool pillow, bool high, int mic);   // a shipped response's length (GONG's cost)
 const char *atticKindTag(int kind);       // GRMGen, GRMComb ... (Atelier's element names)
-const char *atticModName(int kind);       // AGITATION, PEAK, CONTROL
+const char *atticModName(int kind);       // DRIFT, STRIKE, MACRO, LFO, FOLLOW, STEPS, CHAOS
 const char *atticModTag(int kind);        // GRMAgitation ...
+// PLAY's RECORD (build 219): one take at a time, whichever ATTIC. The main thread arms it (making the buffer, a minute);
+// the PLAY whose RECORD is on writes what reaches it into it, stereo, until it is collected or full. Collected: the
+// take (stereo interleaved, at `rate`), the buffer freed.
+void atticTakeArm(double seconds);
+bool atticTakeArmed();
+bool atticTakeFull();
+float atticTakeSeconds();
+std::vector<float> atticTakeCollect(int &rate);
 
 // A parameter: Atelier's id, its range (value = min + (max - min) * p^(1/skew) for the normalised p in 0..1:
 // juce's NormalisableRange with no interval) and whether there is one a unit (its id then ends in _<unit>).

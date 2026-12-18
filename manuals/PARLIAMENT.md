@@ -1,7 +1,7 @@
 # PARLIAMENT
 
 PARLIAMENT runs other appliances inside it. It has eight **seats**, and each seat holds one part of another
-appliance: a TRACKER track, a DRUMATIC row, a GRANOLA track, an ARSONIST member or a whole ATTIC. Each runs on its own
+appliance: a TRACKER track, a DRUMATIC row, a GRANOLA track, an ARSONIST member, a whole ATTIC or a PLEXUS. Each runs on its own
 appliance's engine and is played with that appliance's own pages and gestures. PARLIAMENT provides what is around
 them: the chamber where the seats sit, one tempo and key for all of them, the mixer, the shared master effects,
 LIFEBLOOD, the snapshots and the sessions.
@@ -22,6 +22,7 @@ tempo and key.
 | GRANOLA | One track | 6 | [GRANOLA](granola.html) |
 | ARSONIST | One member of the band, looping one part | 8 | [ARSONIST](arsonist.html) |
 | ATTIC | A whole ATTIC: its chain, modulators and settings | 4 | [ATTIC](attic.html) |
+| PLEXUS | A whole PLEXUS, looping the other seats | 2 | [PLEXUS](plexus.html) |
 
 The limits are the appliances' own: the TRACKER has twelve tracks, GRANOLA six, and so on. PARLIAMENT hosts four ATTICs,
 each a separate engine. Any mix of appliances can fill the eight seats.
@@ -36,6 +37,7 @@ What a new seat gets:
   to SAMPLE on the track's settings.
 - **ARSONIST:** a member with a random instrument, its sound and a part, in any genre and style.
 - **ATTIC:** a whole patch from any recipe.
+- **PLEXUS:** an empty looper that hears every other seat. Nothing is recorded until you press RECORD or switch AUTO on.
 
 ## The chamber
 
@@ -59,7 +61,7 @@ its recipe and its chain), a play lamp and a level meter. The tempo, the key and
 The appliance cards are laid out as on the home screen, three across: the cross chooses, Enter takes, Back closes.
 Each card shows how many of that appliance's parts are seated out of how many it has. A full one says so when chosen.
 
-<img src="assets/screens/parliament-choose-attic.png" width="1024" height="768" alt="Choosing the appliance for a seat: TRACKER, DRUMATIC, GRANOLA, ARSONIST and ATTIC cards, each with its seats taken" loading="lazy">
+<img src="assets/screens/parliament-choose-attic.png" width="1024" height="768" alt="Choosing the appliance for a seat: TRACKER, DRUMATIC, GRANOLA, ARSONIST, ATTIC and PLEXUS cards, each with its seats taken" loading="lazy">
 
 SHIFT + hold A and SHIFT + hold X split a part into its sequence and its sound, each appliance in its own way:
 
@@ -72,6 +74,7 @@ SHIFT + hold A and SHIFT + hold X split a part into its sequence and its sound, 
   SEQUENCE, and SHIFT + hold X draws a new patch.
 - **ARSONIST:** the member's part, or its sound.
 - **ATTIC:** no sequence (NO SEQUENCE). SHIFT + hold X is a variation in its recipe; hold X a whole new patch.
+- **PLEXUS:** no sequence either. SHIFT + hold X varies its Game and hold X draws a new one; its loop goes on.
 
 ## Each seat plays alone
 
@@ -127,6 +130,12 @@ PARLIAMENT's master effects), MORPH and ROUTING. UP / DOWN choose, LEFT / RIGHT 
 further).
 
 <img src="assets/screens/parliament-attic-track.png" width="1024" height="768" alt="An ATTIC seat's TRACK page: LEVEL, PAN, DELAY, REVERB, MORPH and ROUTING" loading="lazy">
+
+### PLEXUS seats
+
+A PLEXUS seat loops the other seats. Enter on AUDIO IN chooses which ones; a new seat hears them all, and never itself. Two
+PLEXUS seats can hear each other. The functions that start on the bar start on PARLIAMENT's bar. Y is LIFEBLOOD, so MULTIPLY is
+worked on the panel with Enter.
 
 ## One tempo, one key, one master
 

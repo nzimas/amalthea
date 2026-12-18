@@ -36,6 +36,14 @@ namespace amalthea {
 namespace {
 bool startsWith(const char *s, const char *p) { return std::strncmp(s, p, std::strlen(p)) == 0; }
 } // namespace
+// PLAY's sample as LOAD names it: the file's name without its folder or extension, in capitals (NO SAMPLE: none)
+std::string atticSoundShown(const std::string &path) {
+  if (path.empty()) return "NO SAMPLE";
+  const size_t slash = path.find_last_of('/'), from = slash == std::string::npos ? 0 : slash + 1, dot = path.rfind('.');
+  std::string s = path.substr(from, dot != std::string::npos && dot > from ? dot - from : std::string::npos);
+  for (auto &c : s) c = char(std::toupper(static_cast<unsigned char>(c)));
+  return s;
+}
 
 AtticFieldParams atticFieldParams(int kind) {
   AtticFieldParams f;
@@ -160,12 +168,17 @@ std::string atticParamName(const AtticParamDef &p) {
   if (s == "AMP" && (p.flags & ApfUnit)) s = "AMPLITUDE";
   if (s == "LOFI") s = "LO-FI";   // (XR, as AuDelay names it)
   if (s == "CHAIN1" || s == "CHAIN2") s = std::string("CHAIN ") + s.back();   // (GONG's, as Gong Amp names them)
+  if (s == "MONO ON" || s == "STEREO ON" || s == "RESONATE ON") s.resize(s.size() - 3);   // (GONG's microphone switches: ON or OFF is the value)
   return s;
 }
 std::string atticValueText(const AtticParamDef &p, float v) {
   char b[48];
   const char *id = p.id;
   if (p.flags & ApfBool) return v > 0.5f ? "ON" : "OFF";
+  // (the modulators from Attic for iOS: LFO's WAVE, FOLLOW's FLOOR, CHAOS's SPEED)
+  if (std::strcmp(id, "wave") == 0) { static const char *n[] = {"SINE", "TRIANGLE", "SQUARE", "SAW UP", "SAW DOWN"}; return n[std::clamp(int(std::lround(v)), 0, 4)]; }
+  if (std::strcmp(id, "floor") == 0) { std::snprintf(b, sizeof b, "%.0f DB", double(v)); return b; }
+  if (std::strcmp(id, "speed") == 0) { std::snprintf(b, sizeof b, "X%.2f", double(v)); return b; }
   if (std::strcmp(id, "algorithm") == 0) {   // HOLE's, as ODC names them
     static const char *n[] = {"SHORES", "MECCA", "CACTUS", "THERMAL", "MIRAGE", "SKY VALLEY"};
     return n[std::clamp(int(std::lround(v)), 0, 5)];
@@ -348,10 +361,26 @@ int atticModuleSetting(int kind, const char **name) {
 
 int atticModuleSend(int kind) { return kind == AkGen || kind == AkPlay ? atticParamIndex(atticKind(kind), "send") : -1; }
 
+void atticLoadCancel(AtticState &g) {
+  if (!g.loading) return;
+  g.loading = false;
+  if (g.loadIndex < int(g.patch.chain.size())) {
+    auto &q = g.patch.chain[size_t(g.loadIndex)];
+    if (q.kind == AkPlay && q.source != g.loadWas) { q.source = g.loadWas; ++g.audition; }
+  }
+}
+std::vector<std::pair<std::string, int>> atticShelfGroups(const std::vector<AtticShelf> &shelves) {
+  std::vector<std::pair<std::string, int>> groups;
+  for (int k = 0; k < int(shelves.size()); ++k)
+    if (groups.empty() || groups.back().first != shelves[size_t(k)].group) groups.push_back({shelves[size_t(k)].group, k});
+  return groups;
+}
+
 int atticPickerKinds(bool mods, int *kinds) {
   int n = 0;
-  for (int k = 0; k < (mods ? int(AtticModKinds) : int(AtticKinds)); ++k)
+  for (int k = 0; k < (mods ? int(AtticModKinds) : int(AtticKinds)); ++k) {
     if (mods || k != AkSpace || atticSpaceAvailable()) kinds[n++] = k;
+  }
   return n;
 }
 
@@ -478,6 +507,7 @@ void Editor::atticPerfHold() {
   auto &g = *attic;
   g.picking = g.confirmRemove = g.moduleOpen = false;
   if (!atticPerf->on) {
+    atticLoadCancel(g);   // (PERF keeps the machine as it was, not a sample being auditioned)
     atticPerfStart(*atticPerf, g);
     atticPerfBack = page == Page::AtticPerf ? Page::AtticChain : page;
     page = Page::AtticPerf;
@@ -493,6 +523,7 @@ void Editor::atticPerfTap() {
   if (!atticPerfOn()) { notice = "HOLD FOR PERFORMANCE"; noticeDetail.clear(); noticeMs = 900; ++noticeSerial; revision++; return; }
   auto &g = *attic;
   g.picking = g.confirmRemove = g.moduleOpen = false;
+  atticLoadCancel(g);
   if (page == Page::AtticPerf) page = atticPerfBack;
   else { atticPerfBack = page; page = Page::AtticPerf; }
   revision++;
@@ -573,6 +604,66 @@ void Editor::atticAction(Action a) {
 
   if (a == Action::ShiftDown || a == Action::ShiftUp) { shift = a == Action::ShiftDown; revision++; return; }
   if (a == Action::Shift2Down || a == Action::Shift2Up) { shift2 = a == Action::Shift2Down; return; }
+  // ---- PLAY's LOAD: the folders (the groups LEFT / RIGHT, their folders UP / DOWN, ENTER opens one; NONE: no sample),
+  //      then a folder's samples (UP / DOWN, SHIFT by five; LEFT / RIGHT the folder before or after), each heard in the
+  //      module as the cursor reaches it. ENTER keeps it; R2 (or B) goes back up to the folders, then closes; L2 closes.
+  //      Closed without ENTER, the module has its sample again. PLAY still starts and stops; nothing else is taken.
+  if (g.loading) {
+    const auto &shelves = atticShelves ? *atticShelves : std::vector<AtticShelf>{};
+    const int ns = int(shelves.size());
+    if (page != Page::AtticChain || g.loadIndex >= procs || g.patch.chain[size_t(g.loadIndex)].kind != AkPlay || !ns) {
+      atticLoadCancel(g); atticShelves.reset(); revision++;   // (left by another way: its sample again, if it is still there)
+    } else if (a != Action::Play) {
+      auto &q = g.patch.chain[size_t(g.loadIndex)];
+      auto hear = [&](const std::string &path) { if (q.source != path) { q.source = path; ++g.audition; } };
+      auto entryAt = [&] { const auto &e = shelves[size_t(g.loadShelf)].entries; return g.loadEntry < int(e.size()) ? e[size_t(g.loadEntry)].path : std::string(); };
+      auto close = [&](bool keep) {
+        if (!keep) hear(g.loadWas);
+        else {
+          if (q.source != g.loadWas) { g.activeSnap = -1; changed(); }   // (one step of the undo history: the sample it had before LOAD)
+          say(std::string(atticKindName(AkPlay)) + " " + std::to_string(g.loadIndex + 1), atticSoundShown(q.source));
+        }
+        g.loading = false; atticShelves.reset(); revision++;
+      };
+      g.loadShelf = std::clamp(g.loadShelf, 0, ns - 1);
+      if (a == Action::Back) { close(false); return; }
+      if (a == Action::Home || a == Action::Cancel || a == Action::TrackSettings) {
+        if (!g.loadFolder) { g.loadFolder = true; hear(g.loadWas); revision++; }
+        else close(false);
+        return;
+      }
+      if (g.loadFolder) {
+        const auto groups = atticShelfGroups(shelves);
+        int gi = 0;
+        while (gi + 1 < int(groups.size()) && groups[size_t(gi + 1)].second <= g.loadShelf) ++gi;
+        const int first = groups[size_t(gi)].second, end = gi + 1 < int(groups.size()) ? groups[size_t(gi + 1)].second : ns;
+        if (a == Action::Left || a == Action::Right) {
+          const int n = int(groups.size());
+          gi = (gi + (a == Action::Right ? 1 : n - 1)) % n;
+          g.loadShelf = groups[size_t(gi)].second; revision++; return;
+        }
+        if (a == Action::Up || a == Action::Down) { g.loadShelf = std::clamp(g.loadShelf + (a == Action::Down ? 1 : -1) * (shift ? 5 : 1), first, end - 1); revision++; return; }
+        if (a == Action::Enter) {
+          if (shelves[size_t(g.loadShelf)].entries.empty()) { if (g.loadShelf == 0) { hear(""); close(true); } return; }   // (NONE: no sample)
+          g.loadFolder = false; g.loadEntry = 0; hear(entryAt()); revision++;
+        }
+        return;
+      }
+      const int n = int(shelves[size_t(g.loadShelf)].entries.size());
+      if (a == Action::Left || a == Action::Right) {   // the folder before or after (never NONE)
+        for (int k = 0; k < ns; ++k) {
+          g.loadShelf = (g.loadShelf + (a == Action::Right ? 1 : ns - 1)) % ns;
+          if (!shelves[size_t(g.loadShelf)].entries.empty()) break;
+        }
+        g.loadEntry = 0; hear(entryAt()); revision++; return;
+      }
+      if (!n) return;
+      g.loadEntry = std::clamp(g.loadEntry, 0, n - 1);
+      if (a == Action::Up || a == Action::Down) { g.loadEntry = std::clamp(g.loadEntry + (a == Action::Down ? 1 : -1) * (shift ? 5 : 1), 0, n - 1); hear(entryAt()); revision++; return; }
+      if (a == Action::Enter) { hear(entryAt()); close(true); }
+      return;
+    }
+  }
   // L2 (beside SHIFT, Action::Back): the CHAIN view, whatever is open. R2 (beside FUNC, Action::Home): one step back:
   // a question, the picker, the module's panel, another page, then the strip's rows back up to the chain.
   if (a == Action::Back) {
@@ -844,6 +935,7 @@ void Editor::atticAction(Action a) {
       const int step = a == Action::TrackSettings ? (shift ? -1 : 1) : d;
       focus = (focus + step + n) % n;
       const auto &p = def.params[params[focus]];
+      if (&def == &atticKind(AkPlay) && std::strcmp(p.id, "global_play") == 0 && g.selected < procs) { say(who + " LOAD", atticSoundShown(g.patch.chain[size_t(g.selected)].source)); return true; }   // (LOAD, in its place)
       say(who + " " + atticParamName(p), atticValueText(p, values[atticSlot(def, params[focus], unit)]));
       return true;
     }
@@ -1011,6 +1103,37 @@ void Editor::atticAction(Action a) {
   }
   int params[64];
   const int n = g.row > 0 ? atticUnitParams(p.kind, params, &p) : atticGlobalParams(p.kind, params, &p);
+  // PLAY's RECORD: a button. ENTER, LEFT or RIGHT starts a take (any other PLAY's ends), again ends it.
+  if (g.row == 0 && p.kind == AkPlay && n > 0 && !shift && !shift2 && (a == Action::Enter || a == Action::Left || a == Action::Right)) {
+    const int f = std::clamp(g.focus, 0, n - 1);
+    if (std::strcmp(def.params[params[f]].id, "record") == 0) {
+      const int rs = atticSlot(def, params[f]);
+      const bool on = p.v[size_t(rs)] <= 0.5f;
+      for (auto &q : g.patch.chain) if (q.kind == AkPlay) q.v[size_t(rs)] = 0;
+      p.v[size_t(rs)] = on ? 1.f : 0.f;
+      if (on) { g.takeIndex = g.selected; ++g.takeAsk; }
+      g.activeSnap = -1;
+      changed(); say(who + " RECORD", on ? "RECORDING" : "STOPPED");
+      return;
+    }
+  }
+  // PLAY's first value is LOAD, in GLOBAL PLAY's place (GLOBAL PLAY stays as drawn): ENTER, LEFT or RIGHT opens it
+  if (g.row == 0 && p.kind == AkPlay && n > 0 && !shift && !shift2 && (a == Action::Enter || a == Action::Left || a == Action::Right)) {
+    const int f = std::clamp(g.focus, 0, n - 1);
+    if (std::strcmp(def.params[params[f]].id, "global_play") == 0) {
+      auto shelves = std::make_shared<std::vector<AtticShelf>>();
+      shelves->push_back({"NO SAMPLE", "NONE", {}});
+      for (auto &s : atticShelfList()) shelves->push_back(std::move(s));
+      g.loading = true; g.loadIndex = g.selected; g.loadWas = p.source; g.loadFolder = true; g.loadShelf = 0; g.loadEntry = 0;
+      for (int s = 1; s < int(shelves->size()) && !p.source.empty(); ++s)   // (it opens on the module's own sample)
+        for (int k = 0; k < int((*shelves)[size_t(s)].entries.size()); ++k)
+          if ((*shelves)[size_t(s)].entries[size_t(k)].path == p.source) { g.loadShelf = s; g.loadEntry = k; g.loadFolder = false; }
+      if (g.loadFolder && !p.source.empty() && shelves->size() > 1) g.loadShelf = 1;
+      atticShelves = shelves;
+      revision++;
+      return;
+    }
+  }
   strip(def, params, n, std::max(0, g.row - 1), p.v.data(), who);
 }
 } // namespace amalthea

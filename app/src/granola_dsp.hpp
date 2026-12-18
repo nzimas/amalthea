@@ -52,7 +52,8 @@ public:
   // BALLSY's tracks: their SYNTH played live (`instruments`; the audio plays them, nothing else touches them).
   void submit(const GranolaState &, const std::array<std::shared_ptr<const GranolaSample>, GranolaTracks> &,
               const std::array<std::shared_ptr<GranolaInstrument>, GranolaTracks> &instruments = {},
-              const std::array<std::shared_ptr<HolosRack>, GranolaTracks> &racks = {});
+              const std::array<std::shared_ptr<HolosRack>, GranolaTracks> &racks = {},
+              const std::array<std::shared_ptr<const GranolaSample>, GranolaTracks> &samples2 = {});   // (HUMUS's SAMPLE 2)
   // The picker's audition (nullptr stops it).
   void audition(std::shared_ptr<const GranolaSample>);
   bool auditioning() const { return auditionOn.load(std::memory_order_relaxed); }

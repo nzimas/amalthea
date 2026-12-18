@@ -1082,6 +1082,100 @@ void drawAudrey(Canvas &c, const Editor &e, const GranolaState &g, int sel, int 
   // what goes in
   if (t.audIn != TinOff) text(float(wx) + 22, float(wy) + 8, 300, "IN  " + granolaTestyInputName(e, t.audIn, false), 22, bright);
 }
+// HUMUS's colours: each looper's (the first moss, the second loam), the panels'.
+uint32_t humusLooperColour(int l) { return l == 0 ? 0x9fc46a : 0xd89a5a; }
+uint32_t humusPanelColour(int panel) {
+  static const uint32_t c[HumusPanels] = {0x9fc46a, 0x6fae7c, 0xd89a5a, 0xc0785a, 0x8fb0d8, 0xc8b48a};
+  return c[std::clamp(panel, 0, HumusPanels - 1)];
+}
+// HUMUS's top: the two loopers as lanes on dark soil, the first above. Each lane: its number and its light (red
+// recording or overdubbing, green playing, orange stopped, blinking while a press waits for the loop to come round), the
+// loop's picture with the slice lit and the head across it, and what it does (SPEED, its effect, its SAMPLE or INPUT).
+// A recording grows across its lane. At the right, LINK, WAIT, SYNC and SPREAD as lights; the recipe above.
+void drawHumus(Canvas &c, const Editor &e, const GranolaState &g, int sel, int wx, int wy, int ww, int wh) {
+  const float S = c.w / 1024.f;
+  auto X = [&](float n) { return int(n * S); };
+  auto box = [&](float x, float y, float w, float h, uint32_t col) { c.rect(X(x), X(y), std::max(1, X(w)), std::max(1, X(h)), col); };
+  auto text = [&](float x, float y, float w, const std::string &t, int size, uint32_t col) { c.textFit(X(x), X(y), X(w), t, X(float(size)), col); };
+  auto dot = [&](float x, float y, float r, uint32_t col) { disc(c, X(x), X(y), std::max(1, X(r)), col); };
+  constexpr uint32_t soil = 0x17120c, ink = 0xe8e0cc, dim = 0x8c8070, bright = 0xf6f1e7, accent = GranolaAccent;
+  const auto &t = g.track[size_t(sel)];
+  const auto &v = g.humView[size_t(sel)];
+  const auto &p = t.hum;
+  const bool live = v.serial != 0;
+  const float x0 = float(wx) + 66, x1 = float(wx + ww) - 150;
+  box(x0 - 4, float(wy) + 2, float(wx + ww) - x0 - 8, float(wh) - 4, 0x3a3024);
+  box(x0, float(wy) + 4, float(wx + ww) - x0 - 16, float(wh) - 8, soil);
+  {  // the recipe: family above, name beside
+    const size_t cut = t.name.find(" / ");
+    const std::string family = cut == std::string::npos ? std::string("HUMUS") : t.name.substr(0, cut), name = cut == std::string::npos ? t.name : t.name.substr(cut + 3);
+    text(x0 + 14, float(wy) + 10, 200, "HUMUS", 26, ink);
+    text(x0 + 150, float(wy) + 14, x1 - x0 - 160, family + "  " + name, 22, dim);
+  }
+  const int pn = std::clamp(int(g.humPanel[size_t(sel)]), 0, HumusPanels - 1);
+  const int link = p.choice(KvLink);
+  const float laneH = (float(wh) - 64) / 2;
+  const bool blink = std::fmod(std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(), .5) < .25;
+  for (int l = 0; l < HumusLoopers; ++l) {
+    const auto &lv = v.looper[size_t(l)];
+    const float y0 = float(wy) + 48 + float(l) * laneH, y1 = y0 + laneH - 8;
+    const bool shown = humusPanelLooper(pn) == l && pn <= KpEffect2;
+    const uint32_t col = humusLooperColour(l);
+    if (shown) box(x0 + 6, y0 - 2, x1 - x0 - 2, y1 - y0 + 4, mix(soil, col, .18f));
+    // its number and its light
+    text(x0 + 14, y0 + 6, 40, std::to_string(l + 1), 44, shown ? col : dim);
+    uint32_t light = 0x3a3024;
+    if (live) switch (lv.state) {
+      case KsRecording: case KsOverdub: light = 0xff4a3a; break;
+      case KsPlaying: light = 0x5aff6a; break;
+      case KsStopped: light = 0xffa53a; break;
+      default: break;
+    }
+    if (live && lv.pending && blink) light = mix(light, soil, .7f);
+    dot(x0 + 30, y1 - 22, 14, 0x5a4a3a);dot(x0 + 30, y1 - 22, 11, light);
+    // the loop
+    const float lx = x0 + 64, lw = x1 - lx - 10, mid = (y0 + y1) / 2 - 8, half = (y1 - y0) / 2 - 26;
+    box(lx, y0 + 4, lw, y1 - y0 - 40, 0x221a12);
+    if (live && lv.state == KsRecording) {   // a recording: a red bar growing across the lane, a second a step
+      const float share = std::min(1.f, lv.seconds / HumusSeconds);
+      box(lx, mid - 3, lw * share, 6, 0xff4a3a);
+      for (int s = 0; s <= HumusSeconds; s += 5) box(lx + lw * float(s) / HumusSeconds, mid + 8, 1, 8, dim);
+    } else if (live && lv.seconds > 0) {
+      if (lv.slice < .999f) {   // the slice lit (it may wrap past the end)
+        const float a = lv.start, b = lv.start + lv.slice;
+        box(lx + lw * a, y0 + 4, lw * (std::min(b, 1.f) - a), y1 - y0 - 40, mix(0x221a12, col, .22f));
+        if (b > 1) box(lx, y0 + 4, lw * (b - 1), y1 - y0 - 40, mix(0x221a12, col, .22f));
+      }
+      const float cw = lw / HumusPeaks;
+      for (int k = 0; k < HumusPeaks; ++k) {
+        const float h = std::max(1.f, std::min(1.f, lv.peaks[size_t(k)] * 1.4f) * half);
+        box(lx + float(k) * cw + 1, mid - h, std::max(1.f, cw - 2), 2 * h, lv.state == KsStopped ? mix(col, soil, .5f) : col);
+      }
+      box(lx + lw * lv.at - 2, y0 + 4, 4, y1 - y0 - 40, lv.state == KsOverdub ? 0xff4a3a : bright);   // the head
+    } else text(lx + 16, mid - 16, lw - 32, t.humA == TinOff && t.humB == TinOff && (l == 0 ? t.path : t.path2).empty() ? "NOTHING TO LOOP: INPUT OR SAMPLE IN TRACK SETTINGS" : "EMPTY: ENTER RECORDS", 22, dim);
+    // what it does: its time, SPEED, the effect, where the sound comes from
+    std::string line = live && lv.seconds > 0 ? std::to_string(int(lv.seconds * 10) / 10) + "." + std::to_string(int(lv.seconds * 10) % 10) + " S" : "";
+    const int ls = link == KkControls || link == KkBoth ? 0 : l;   // (LINK CONTROLS: looper 1's speed and effect)
+    if (p.choice(humusLooper(ls, KlSpeedOn))) line += (line.empty() ? "" : "   ") + humusValueText(p, humusLooper(ls, KlSpeed));
+    if (p.choice(humusLooper(ls, KlFxOn))) line += (line.empty() ? "" : "   ") + std::string(humusEffectName(p.choice(humusLooper(ls, KlEffect))));
+    if (p.choice(humusLooper(l, KlOther))) line += l == 0 ? "   RECORDS 2" : "   RECORDS 1";
+    const std::string &path = l == 0 ? t.path : t.path2;
+    std::string from = !path.empty() ? "SAMPLE " + [&] { auto n = path.substr(path.find_last_of('/') + 1);n = n.substr(0, n.find_last_of('.'));for (auto &ch : n) ch = char(std::toupper((unsigned char)ch));return n; }()
+                     : granolaHumusInputName(e, l == 0 ? t.humA : t.humB, l == 1);
+    if (l == 1 && path.empty() && t.humB == TinOff) from = t.humA == TinOff ? "OFF" : granolaHumusInputName(e, t.humA, false);
+    text(lx, y1 - 32, lw * .6f, line, 22, shown ? ink : dim);
+    text(lx + lw * .6f, y1 - 32, lw * .4f, from, 22, path.empty() ? dim : col);
+  }
+  // the global lights
+  const float gx = x1 + 14;
+  auto lamp = [&](float y, const char *name, bool on, uint32_t col) { dot(gx + 10, y + 12, 9, on ? col : 0x3a3024);text(gx + 26, y, float(wx + ww) - gx - 46, name, 20, on ? ink : dim); };
+  static const char *links[HumusLinks] = {"LINK", "LINK FEET", "LINK KNOBS", "LINK ALL"};
+  lamp(float(wy) + 60, links[std::clamp(link, 0, HumusLinks - 1)], link != KkOff, 0x8fb0ff);
+  lamp(float(wy) + 96, "WAIT", p.choice(KvWait), accent);
+  lamp(float(wy) + 132, "SYNC", p.choice(KvSync), 0xffffff);
+  lamp(float(wy) + 168, "SPREAD", p.choice(KvSpread), 0x6fd0c0);
+  lamp(float(wy) + 204, "TAILS", p.choice(KvTails), 0xc8a6e0);
+}
 // LYRA's colours: the hands' (the first warm, the second cold, the stick's white, as GARDEN's), the panels'.
 uint32_t lyraHandColour(int hand) { return hand == 0 ? 0xff8f5a : hand == 1 ? 0x5fc8e8 : 0xf6f1e7; }
 uint32_t lyraPanelColour(int panel) {
@@ -1657,21 +1751,22 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
       const bool filterOff = (r == GsCutoff || r == GsResonance) && t.filter == GfOff;
       box(24, y, 976, 90, on ? 0x2a2214 : panel);
       if (on) frame(24, y, 976, 90, 5, accent);
-      text(52, y + 22, 300, r == GsSample && (t.lilliput || t.weasel || t.holos || t.atom || t.chown || t.testy || t.circuits || t.garden || t.audrey || t.lyra) ? "RECIPE" : r == GsTape && (t.testy || t.circuits || t.garden || t.audrey || t.lyra) ? "SAMPLE" : r == GsInputA && (t.garden || t.audrey || t.lyra) ? "INPUT" : r == GsSample && t.synth ? "SYNTH" : granolaSettingName(r), 40, on ? accent : filterOff ? line : dim);
+      text(52, y + 22, 300, t.humus && r == GsTape ? "SAMPLE 1" : t.humus && r == GsInputA ? "INPUT 1" : t.humus && r == GsInputB ? "INPUT 2" : r == GsSample && (t.humus || t.lilliput || t.weasel || t.holos || t.atom || t.chown || t.testy || t.circuits || t.garden || t.audrey || t.lyra) ? "RECIPE" : r == GsTape && (t.testy || t.circuits || t.garden || t.audrey || t.lyra) ? "SAMPLE" : r == GsInputA && (t.garden || t.audrey || t.lyra) ? "INPUT" : r == GsSample && t.synth ? "SYNTH" : granolaSettingName(r), 40, on ? accent : filterOff ? line : dim);
       std::string value;
       switch (r) {
-      case GsSource: value = t.lyra ? "LYRA" : t.audrey ? "AUDREY" : t.garden ? "GARDEN" : t.circuits ? "CIRCUITS" : t.testy ? "TESTY" : t.chown ? "CHOWN" : t.atom ? "ATOMSMASH" : t.holos ? "HOLOS" : t.weasel ? "WEASEL" : t.lilliput ? "LILLIPUT" : t.synth ? "SYNTH" : "SAMPLE"; break;
-      case GsTape: {   // the sample WEASEL's REELS read (its name from the file's)
-        auto n = t.path.substr(t.path.find_last_of('/') + 1);n = n.substr(0, n.find_last_of('.'));
+      case GsSource: value = t.humus ? "HUMUS" : t.lyra ? "LYRA" : t.audrey ? "AUDREY" : t.garden ? "GARDEN" : t.circuits ? "CIRCUITS" : t.testy ? "TESTY" : t.chown ? "CHOWN" : t.atom ? "ATOMSMASH" : t.holos ? "HOLOS" : t.weasel ? "WEASEL" : t.lilliput ? "LILLIPUT" : t.synth ? "SYNTH" : "SAMPLE"; break;
+      case GsTape: case GsTape2: {   // the sample WEASEL's REELS read (its name from the file's); HUMUS's loopers' two
+        const std::string &path = r == GsTape2 ? t.path2 : t.path;
+        auto n = path.substr(path.find_last_of('/') + 1);n = n.substr(0, n.find_last_of('.'));
         for (auto &ch : n) ch = char(std::toupper((unsigned char)ch));
-        value = t.path.empty() ? "NONE" : n;
+        value = path.empty() ? "NONE" : n;
         break;
       }
-      case GsInputA: value = t.lyra ? granolaTestyInputName(e, t.lyrIn, false) : t.audrey ? granolaTestyInputName(e, t.audIn, false) : t.garden ? granolaTestyInputName(e, t.gdnIn, false) : t.circuits ? granolaCircuitsInputName(e, t.crcA, false) : granolaTestyInputName(e, t.tstA, false); break;
-      case GsInputB: value = t.circuits ? granolaCircuitsInputName(e, t.crcB, true) : granolaTestyInputName(e, t.tstB, true); break;
+      case GsInputA: value = t.humus ? granolaHumusInputName(e, t.humA, false) : t.lyra ? granolaTestyInputName(e, t.lyrIn, false) : t.audrey ? granolaTestyInputName(e, t.audIn, false) : t.garden ? granolaTestyInputName(e, t.gdnIn, false) : t.circuits ? granolaCircuitsInputName(e, t.crcA, false) : granolaTestyInputName(e, t.tstA, false); break;
+      case GsInputB: value = t.humus ? granolaHumusInputName(e, t.humB, true) : t.circuits ? granolaCircuitsInputName(e, t.crcB, true) : granolaTestyInputName(e, t.tstB, true); break;
       case GsMode: value = t.fleeing() ? "FUGITIVE" : t.bouncing() ? "BALLSY" : t.mangling() ? "MANGLER" : "GRAINS"; break;
       case GsEngine: value = granolaSynthEngineName(t.syn.engine); break;
-      case GsSample: value = t.lilliput || t.weasel || t.holos || t.atom || t.chown || t.testy || t.circuits || t.garden || t.audrey || t.lyra ? t.name : t.synth ? granolaSynthRecipeName(t.syn) : t.name.empty() ? "EMPTY" : t.name; break;
+      case GsSample: value = t.humus || t.lilliput || t.weasel || t.holos || t.atom || t.chown || t.testy || t.circuits || t.garden || t.audrey || t.lyra ? t.name : t.synth ? granolaSynthRecipeName(t.syn) : t.name.empty() ? "EMPTY" : t.name; break;
       case GsTune: value = (t.tune > 0 ? "+" : "") + std::to_string(t.tune); break;
       case GsFine: value = (t.fine > 0 ? "+" : "") + std::to_string(t.fine); break;
       case GsLevel: value = granolaParamValue(GLevel, t.value[GLevel]); break;
@@ -1689,7 +1784,7 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
       case GsOut: value = trackOutName(t.out); break;
       }
       if (r == GsOut) { drawTrackOut(c, t.out, e.speakerMap.present, 360, y + 16, 58); continue; }   // OUT: its channels in their colours
-      if (r == GsSource || r == GsEngine || r == GsSample || r == GsTape || r == GsInputA || r == GsInputB || r == GsMode || r == GsTune || r == GsFine || r == GsFilter) text(360, y + 18, 620, value, 48, on ? bright : filterOff ? line : dim);
+      if (r == GsSource || r == GsEngine || r == GsSample || r == GsTape || r == GsTape2 || r == GsInputA || r == GsInputB || r == GsMode || r == GsTune || r == GsFine || r == GsFilter) text(360, y + 18, 620, value, 48, on ? bright : filterOff ? line : dim);
       else {   // a bar, and its number
         const float v = r == GsLevel ? t.value[GLevel] : r == GsPan ? (t.pan + 1) / 2 : r == GsWidth ? t.width : r == GsRing ? t.ring : r == GsCutoff ? t.cutoff : r == GsResonance ? t.resonance : r == GsDelay ? t.delay : r == GsMinLoop ? float(t.minLoop) / (GranolaMinLoopSteps - 1)
                       : r == GsFadeIn ? float(t.fadeIn) / (GranolaFadeSteps - 1) : r == GsFadeOut ? float(t.fadeOut) / (GranolaFadeSteps - 1) : t.reverb;
@@ -1724,6 +1819,7 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
     const float head = g.head[size_t(sel)];
     if (t.fleeing()) drawFugitive(c, g, sel, wx, wy, ww, wh);
     else if (t.bouncing()) drawBallsy(c, g, sel, wx, wy, ww, wh);
+    else if (t.humus) drawHumus(c, e, g, sel, wx, wy, ww, wh);   // (its recipe's name in its title)
     else if (t.lyra) drawLyra(c, e, g, sel, wx, wy, ww, wh);   // (its recipe's name beneath the logo)
     else if (t.audrey) {
       drawAudrey(c, e, g, sel, wx, wy, ww, wh);
@@ -1846,7 +1942,7 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
     // Playing: a triangle; stopped: a square (bottom-left of the waveform).
     if (t.playing) for (int r = 0; r < 36; ++r) box(wx + 18, wy + wh - 54 + r, 2 + (r < 18 ? r : 36 - r) * 1.3f, 1, accent);
     else box(wx + 18, wy + wh - 52, 30, 30, dim);
-    if (!t.lilliput && !t.weasel && !t.holos && !t.atom && !t.chown && !t.testy && !t.circuits && !t.garden && !t.audrey && !t.lyra) {   // (LILLIPUT plays in no key; WEASEL's tiles, HOLOS's rack and ATOMSMASH's rings fill the top)
+    if (!t.lilliput && !t.weasel && !t.holos && !t.atom && !t.chown && !t.testy && !t.circuits && !t.garden && !t.audrey && !t.lyra && !t.humus) {   // (LILLIPUT plays in no key; WEASEL's tiles, HOLOS's rack and ATOMSMASH's rings fill the top)
       const std::string key = std::string(granolaRootName(g.root)) + " " + scaleName(g.scale);
       text(wx + ww - 16 - int(key.size()) * 28 * 24 / 32, wy + 10, 420, key, 28, g.keySet ? dim : line);
     }
@@ -2062,6 +2158,37 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
       for (int k = 0; k < GranolaCircuitsPanels; ++k) box(24 + k * mw, 752, mw - 10, 8, k == pn ? circuitsPanelColour(k) : line);
     }
     // ---- LYRA: the panel's cells (its colour along their tops; the panels as marks along the bottom edge)
+    // ---- HUMUS: the panel's cells (its colour along their tops; the panels as marks along the bottom edge)
+    if (!popup && t.humus) {
+      const int pn = std::clamp(int(g.humPanel[size_t(sel)]), 0, HumusPanels - 1);
+      int list[HumusMaxCells];const int count = humusPanelCells(pn, list);
+      const int at = std::clamp(int(g.humCell[size_t(sel)][size_t(pn)]), 0, count - 1), perRow = std::max(2, (count + 1) / 2);
+      const int cw = (976 - (perRow - 1) * 10) / perRow;
+      for (int i = 0; i < count; ++i) {
+        const int ce = list[i], role = humusRole(ce), l = humusLooperOf(ce);
+        const int x = 24 + (i % perRow) * (cw + 10), y = 462 + (i / perRow) * 148, w = cw, h = 138;
+        // a control its button leaves out waits, dimmed (SPEED with SPEED off, the slice with SLICE off, the effect's with it off)
+        const bool off = l >= 0 && ((role == KlSpeed && !t.hum.choice(humusLooper(l, KlSpeedOn))) || ((role == KlLength || role == KlStart) && !t.hum.choice(humusLooper(l, KlSliceOn)))
+                                    || (role >= KlEffect && role <= KlDryStretch && !t.hum.choice(humusLooper(l, KlFxOn))) || (role == KlDryStretch && t.hum.choice(humusLooper(l, KlEffect)) != KeStretch));
+        const bool here = at == i;
+        box(x, y, w, h, here ? 0x2a2214 : panel);
+        box(x, y, w, 6, humusPanelColour(pn));
+        if (here) frame(x, y, w, h, 5, accent);
+        text(x + 12, y + 12, w - 24, humusValueName(t.hum, ce), 28, here ? accent : dim);
+        if (t.modulates(granolaHumusDestOfValue(ce))) for (int k = 0; k < 28; ++k) box(x + w - 46 + k, y + 28 + 7 * std::sin(k * .45f), 2, 3, bright); if (granolaStickMoves(t, granolaHumusDestOfValue(ce))) box(x + w - 62, y + 24, 9, 9, 0xe8e8e8);   // (the right stick: a white mark)
+        const std::string value = humusValueText(t.hum, ce);
+        if (humusSteps(ce)) { text(x + 12, y + 56, w - 24, value, 40, off ? line : here ? bright : 0xc8b48a); continue; }
+        const int bx = x + 12, by = y + 64, bw = w - 24, bh = 22;
+        box(bx, by, bw, bh, line);
+        const bool centred = (role == KlFx2 && (t.hum.choice(humusLooper(l, KlEffect)) == KeStretch || t.hum.choice(humusLooper(l, KlEffect)) == KeFilter)) || role == KlDirect || role == KlLoop;
+        const float bv = humusBar(t.hum, ce);
+        if (centred) { box(bx + bw / 2 + std::min(0, int((bv - .5f) * bw)), by, std::max(4, int(std::fabs(bv - .5f) * bw)), bh, off ? 0x3a3428 : here ? accent : 0x9a8a6a); box(bx + bw / 2 - 2, by - 6, 4, bh + 12, dim); }
+        else box(bx, by, std::max(4.f, bv * bw), bh, off ? 0x3a3428 : here ? accent : 0x9a8a6a);
+        text(x + 12, y + 96, w - 24, value, 28, off ? line : here ? bright : dim);
+      }
+      const int mw = 976 / HumusPanels;
+      for (int k = 0; k < HumusPanels; ++k) box(24 + k * mw, 752, mw - 10, 8, k == pn ? humusPanelColour(k) : line);
+    }
     if (!popup && t.lyra) {
       const int pn = std::clamp(int(g.lyrPanel[size_t(sel)]), 0, LyraPanels - 1);
       int list[LyraMaxCells];const int count = lyraPanelCells(pn, list);
@@ -2192,7 +2319,7 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
       const int mw = 976 / GranolaChownPanels;
       for (int k = 0; k < GranolaChownPanels; ++k) box(24 + k * mw, 752, mw - 10, 8, k == pn ? chownPanelColour(k) : line);
     }
-    if (!popup && !t.lilliput && !t.weasel && !t.holos && !t.atom && !t.chown && !t.testy && !t.circuits && !t.garden && !t.audrey && !t.lyra)
+    if (!popup && !t.lilliput && !t.weasel && !t.holos && !t.atom && !t.chown && !t.testy && !t.circuits && !t.garden && !t.audrey && !t.lyra && !t.humus)
       for (int cell = 0; cell < GranolaCells; ++cell) {
         const int own = granolaCellParam(cell, t.play());
         const int x = 24 + (cell % 5) * 198, y = 462 + (cell / 5) * 148, w = 188, h = 138;
@@ -2388,6 +2515,17 @@ popups:
         else box(bx, by, std::max(6.f, vv * bw), bh, accent);
       }
     }
+    else if (bar && g.shown == GranolaHumusShown && t.humus) {   // a HUMUS cell: its bar or its choices
+      const int bx = 60, by = y + 210, bw = 904, bh = 34;
+      const int pn = std::clamp(int(g.humPanel[size_t(sel)]), 0, HumusPanels - 1);
+      int list[HumusMaxCells];const int count = humusPanelCells(pn, list);
+      const int at = std::clamp(int(g.humCell[size_t(sel)][size_t(pn)]), 0, count - 1), ce = list[at], steps = humusSteps(ce);
+      text(60, y + 24, 900, e.notice, 40, humusPanelColour(pn));
+      text(60, y + 74, 900, e.noticeDetail, 96, bright);
+      box(bx, by, bw, bh, line);
+      if (steps) { for (int k = 0; k < steps; ++k) box(bx + k * bw / steps + 2, by, bw / steps - 4, bh, k == t.hum.choice(ce) ? accent : 0x3a3428); }
+      else box(bx, by, std::max(6.f, humusBar(t.hum, ce) * bw), bh, accent);
+    }
     else if (bar && g.shown == GranolaLyraShown && t.lyra) {   // a LYRA cell: its bar or its choices
       const int bx = 60, by = y + 210, bw = 904, bh = 34;
       const int pn = std::clamp(int(g.lyrPanel[size_t(sel)]), 0, LyraPanels - 1);
@@ -2486,7 +2624,7 @@ popups:
       else if (atomCentred(ce)) { box(bx + bw / 2 + std::min(0.f, (vv - .5f) * bw), by, std::max(6.f, std::fabs(vv - .5f) * bw), bh, accent); box(bx + bw / 2 - 2, by - 8, 4, bh + 16, dim); }
       else box(bx, by, std::max(6.f, vv * bw), bh, accent);
     }
-    else if (bar && g.shown != GranolaLilShown && g.shown != GranolaWslShown && g.shown != GranolaHolosShown && g.shown != GranolaAtomShown && g.shown != GranolaChownShown && g.shown != GranolaTestyShown && g.shown != GranolaCircuitsShown && g.shown != GranolaGardenShown && g.shown != GranolaAudreyShown && g.shown != GranolaLyraShown) {
+    else if (bar && g.shown != GranolaLilShown && g.shown != GranolaWslShown && g.shown != GranolaHolosShown && g.shown != GranolaAtomShown && g.shown != GranolaChownShown && g.shown != GranolaTestyShown && g.shown != GranolaCircuitsShown && g.shown != GranolaGardenShown && g.shown != GranolaAudreyShown && g.shown != GranolaLyraShown && g.shown != GranolaHumusShown) {
       const int p = g.shown;
       const float v = p == GranolaPanCell ? (t.pan + 1) / 2 : p == GranolaWidthCell ? t.width : t.at(p);
       const bool centred = p == GranolaPanCell || p == GTone || p == GScan || p == GPitch || p == MgTravel || p == BySpin;

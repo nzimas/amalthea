@@ -20,7 +20,7 @@ New instruments arrive with new builds.
 
 **Website, manual and installation guide: <https://nzimas.github.io/amalthea/>**
 
-State: **build 73**. Each build is described in [CHANGELOG.md](CHANGELOG.md).
+State: **build 227**. Each build is described in [CHANGELOG.md](CHANGELOG.md).
 
 ## A platform for instruments
 
@@ -59,6 +59,15 @@ The platform is AMALTHEA STUDIO; each instrument has a card on its home screen:
 - **RECORDER** — records what the other instruments play (Shift + A from TRACKER, FX RACK or LIFEBLOOD), the mix
   and each track's stem, to the SD card; measures each take and masters it from that evidence; mixes and exports
   stems. The card opens on a computer as a USB drive. See [app/docs/STUDIO.md](app/docs/STUDIO.md).
+- **HARVESTER**: finds sound on the open internet, cuts out the parts worth having and keeps them on the card.
+- **GRANOLA**: up to six granular tracks; a track can also take its sound from twelve other sources.
+- **DRUMATIC**: an industrial drum machine of up to eight rows, in six engines.
+- **ARSONIST**: a generative band of eight members.
+- **ATTIC**: a chain of modules that make and transform sound, moved by modulators.
+- **PLEXUS**: a performance looper recreated from the manual of the Glou-Glou Loupe, with a second player, AUTO.
+- **PARLIAMENT**: a host with eight seats, each a part of another appliance.
+
+Each one has its own manual on [the website](https://nzimas.github.io/amalthea/appliances.html).
 
 While its USB port is not hosting an FM-1, the Brick is also a class-compliant USB audio input: plug it into a
 computer or phone and record its stereo output without drivers.

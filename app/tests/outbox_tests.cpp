@@ -32,6 +32,11 @@ struct Tones : FxTrackSource {
 };
 
 int main() {
+  // SETTINGS > USB: what a sound card takes in, from its stream0
+  check(usbCaptureChannels("SMC at usb, full speed : USB Audio\n\nCapture:\n  Status: Stop\n  Interface 1\n    Altset 1\n    Format: S16_LE\n    Channels: 2\n") == 2, "a stereo firmware");
+  check(usbCaptureChannels("Playback:\n    Channels: 8\n\nCapture:\n    Channels: 2\n    Channels: 6\n") == 6, "its largest capture setting, not its playback");
+  check(usbCaptureChannels("Playback:\n    Channels: 8\n") == 0 && usbCaptureChannels("") == 0, "no capture");
+
   // ---- the destinations
   check(outboxDestinationName(0) == "OFF" && outboxDestinationName(3) == "3" && outboxDestinationName(12) == "7-8", "destination names");
   check(outboxDestinationMask(1) == 1 && outboxDestinationMask(8) == 0x80 && outboxDestinationMask(9) == 3 && outboxDestinationMask(12) == 0xc0, "destination masks");

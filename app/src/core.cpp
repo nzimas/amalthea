@@ -998,9 +998,9 @@ bool Editor::focusedSetting(std::string &name,std::string &value) const {
   return false;
 }
 uint32_t parseAppliances(const std::string &text){
-  static const char*const ids[]={"tracker","fx-rack","lifeblood","recorder","harvester","granola","drumatic","arsonist","parliament","attic"};
+  static const char*const ids[]={"tracker","fx-rack","lifeblood","recorder","harvester","granola","drumatic","arsonist","parliament","attic","plexus"};
   static_assert(sizeof ids/sizeof*ids==HomeAppliances,"an id for every appliance");
-  uint32_t mask=0;bool declined=false,atticDeclined=false;std::istringstream in(text);std::string line;
+  uint32_t mask=0;bool declined=false,atticDeclined=false,plexusDeclined=false;std::istringstream in(text);std::string line;
   while(std::getline(in,line)){
     while(!line.empty()&&std::isspace((unsigned char)line.back()))line.pop_back();
     size_t b=0;while(b<line.size()&&std::isspace((unsigned char)line[b]))b++;line=line.substr(b);
@@ -1008,6 +1008,7 @@ uint32_t parseAppliances(const std::string &text){
     for(int k=0;k<HomeAppliances;k++)if(line==ids[k])mask|=1u<<k;
     if(line=="!parliament")declined=true;
     if(line=="!attic")atticDeclined=true;
+    if(line=="!plexus")plexusDeclined=true;
   }
   if(!mask)return (1u<<HomeAppliances)-1;
   // PARLIAMENT (build 159) came after the installer's choice (build 158): a file that does not name it was written
@@ -1015,6 +1016,8 @@ uint32_t parseAppliances(const std::string &text){
   if(!declined)mask|=1u<<8;
   // ATTIC (item 9) likewise: shown unless the installer wrote "!attic".
   if(!atticDeclined)mask|=1u<<9;
+  // PLEXUS (item 10) likewise: shown unless it wrote "!plexus".
+  if(!plexusDeclined)mask|=1u<<10;
   return mask;
 }
 std::vector<int> Editor::homeList()const{
@@ -1035,6 +1038,7 @@ void Editor::actionInner(Action a) {
   if(a==Action::Back&&drumaticMode){drumaticAction(a);return;}
   if(a==Action::Back&&arsonistMode){arsonistAction(a);return;}
   if(a==Action::Back&&atticMode){atticAction(a);return;}
+  if(a==Action::Back&&plexusMode){plexusAction(a);return;}
   // The TRACKER's LIFEBLOOD: its inner pages return to the field, the field to the pattern.
   if(a==Action::Back&&trackerNetwork&&inLifeblood()){page=page==Page::LifebloodField?Page::Pattern:Page::LifebloodField;mixer=false;history.clear();return;}
   if(a==Action::Back){back();return;}
@@ -1123,7 +1127,8 @@ void Editor::dispatch(Action a) {
       // USB DRIVE: FX RACK and LIFEBLOOD turn the bottom port into a USB host; the card stays the computer's.
       if(a==Action::Enter&&(applianceItem==1||applianceItem==2)&&studio&&studio->drive){notice="USB DRIVE IS ON";noticeMs=1600;++noticeSerial;return;}
       if(a==Action::Enter){
-        if(applianceItem==9)openAttic();
+        if(applianceItem==10)openPlexus();
+        else if(applianceItem==9)openAttic();
         else if(applianceItem==8)openParliament();
         else if(applianceItem==7)openArsonist();
         else if(applianceItem==6)openDrumatic();
@@ -1158,6 +1163,7 @@ void Editor::dispatch(Action a) {
   if((a==Action::Home||a==Action::Dashboard)&&drumaticMode){drumaticAction(Action::Home);return;}
   if((a==Action::Home||a==Action::Dashboard)&&arsonistMode){arsonistAction(Action::Home);return;}
   if((a==Action::Home||a==Action::Dashboard)&&atticMode){atticAction(a==Action::Dashboard?Action::Back:Action::Home);return;}   // (SHIFT + L2 as L2: the CHAIN)
+  if((a==Action::Home||a==Action::Dashboard)&&plexusMode){plexusAction(a==Action::Dashboard?Action::Back:Action::Home);return;}
   if((a==Action::Home||a==Action::Dashboard)&&trackerNetwork&&inLifeblood()){page=page==Page::LifebloodField?Page::Pattern:Page::LifebloodField;mixer=false;return;}
   if((a==Action::Home||a==Action::Dashboard)&&inLifeblood()){lifebloodAction(Action::Home);return;}
   if((a==Action::Home||a==Action::Dashboard)&&inStudio()){studioAction(Action::Home);return;}
@@ -1234,6 +1240,7 @@ void Editor::dispatch(Action a) {
   if(drumaticMode&&(!inLifeblood()||a==Action::Mixer)){drumaticAction(a);return;}
   if(arsonistMode){arsonistAction(a);return;}
   if(atticMode){atticAction(a);return;}
+  if(plexusMode){plexusAction(a);return;}
   // The TRACKER's LIFEBLOOD: FUNC + bottom-middle opens the tracker's MIXER (BACK from it, the pattern).
   if(trackerNetwork&&inLifeblood()&&a==Action::Mixer){page=Page::Mixer;mixer=true;editing=trackBanner=effectBanner=false;mixerPage=mixerTrack/6;history.clear();return;}
   if(inLifeblood()){lifebloodAction(a);return;}

@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Oxanium:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/site.css?v=12b109fcbc">
+<link rel="stylesheet" href="css/site.css?v=957e399673">
 </head>
 <body>
 <div class="layout">
@@ -58,6 +58,7 @@
 <a href="drumatic.html">DRUMATIC</a>
 <a href="arsonist.html">ARSONIST</a>
 <a href="attic.html" aria-current="page">ATTIC</a>
+<a href="plexus.html">PLEXUS</a>
 <a href="parliament.html">PARLIAMENT</a>
 </nav>
 <h1>ATTIC</h1>
@@ -68,7 +69,7 @@
 <a href="#level-mix-send-and-sample-b" class="sub">LEVEL, MIX, SEND and SAMPLE (B)</a>
 <a href="#the-kind-picker" class="sub">The kind picker</a>
 <a href="#the-modulators-page-a">The MODULATORS page (A)</a>
-<a href="#the-three-kinds" class="sub">The three kinds</a>
+<a href="#the-seven-kinds" class="sub">The seven kinds</a>
 <a href="#drawing">Drawing</a>
 <a href="#recipes" class="sub">Recipes</a>
 <a href="#modules">Modules</a>
@@ -115,7 +116,7 @@
 <ul>
 <li><b>Sources</b> make sound: <b>GEN</b> (oscillators) and <b>PLAY</b> (a sound from the card). A source further down the chain is never fully wet: it is drawn to layer over what reaches it, ride it (its oscillators follow or duck the sound coming in) or lead with the chain under it.</li>
 <li><b>Processors</b> transform sound: COMB, BAND, PITCH, TIME, GAIN, HOLE, CLONE, PHASE, DIST, CRUSH, FILTER, SHIFT, FREEZE, RINGS, WARPS, XR, MELT, MINCE, VIBRA and 914 (see <a href="#modules">Modules</a>).</li>
-<li><b>Modulators</b> make control signals: AGITATION, PEAK and CONTROL, up to twelve in a patch. Their wires reach values of the modules and of other modulators.</li>
+<li><b>Modulators</b> make control signals: DRIFT, STRIKE, MACRO, LFO, FOLLOW, STEPS and CHAOS, up to twelve in a patch. Their wires reach values of the modules and of other modulators.</li>
 </ul>
 <p>The chain holds up to six modules. What they may cost together is limited too (see <a href="#cpu">CPU</a>).</p>
 <h2 id="units-and-channels">Units and channels</h2>
@@ -177,22 +178,27 @@
 <li>UP / DOWN (or F1 / F2) choose a modulator; past the last one are - and +.</li>
 <li>LEFT / RIGHT change the value chosen (FUNC: ten times further). SHIFT + LEFT / RIGHT, B or SHIFT + B choose another value.</li>
 <li><b>-</b> removes the modulator the cursor was on last (its row is framed in red), with its wires.</li>
-<li><b>+</b> opens a picker of AGITATION, PEAK and CONTROL. The new modulator's threads go into the module selected on the CHAIN page.</li>
+<li><b>+</b> opens a picker of the seven kinds. The new modulator's threads go into the module selected on the CHAIN page.</li>
 <li><b>Hold X</b> draws the chosen modulator anew, its values and its threads: its old wires go, and new ones go into one module, on one to all of its units.</li>
 <li><b>FUNC + hold X</b> here varies only the modulators and their wire depths; the modules stay as they are.</li>
 <li>A or Back returns to the CHAIN.</li>
 </ul>
-<img src="assets/screens/attic-modulators.png" width="1024" height="768" alt="The MODULATORS page: a PEAK with its trace and its destination GEN1 GAIN, and its values below" loading="lazy">
-<h3 id="the-three-kinds">The three kinds</h3>
+<img src="assets/screens/attic-modulators.png" width="1024" height="768" alt="The MODULATORS page: a STRIKE with its trace and its destination GEN1 GAIN, and its values below" loading="lazy">
+<h3 id="the-seven-kinds">The seven kinds</h3>
 <table>
 <tr><th>Modulator</th><th>What it makes</th><th>Its values</th></tr>
-<tr><td>AGITATION</td><td>Random steps joined by shaped ramps, bipolar</td><td>FREQ (0 to 200 Hz), AMP, EASE (smooth to jumping; negative holds, then jumps), PERIODICITY (random to strictly rising and falling), SLANT (rise against fall), JITTER (the timing of the steps), RUN, POLYADIC</td></tr>
-<tr><td>PEAK</td><td>An envelope, struck</td><td>TRIGGER, TIME (to 60 s), SLANT, AMPLITUDE, DELAY (to 30 s), REPEATS (1 to 16, inside TIME), EASE, HOLD, CHANCE, INF REPEAT (repeats for ever: an LFO), POLYADIC</td></tr>
-<tr><td>CONTROL</td><td>A macro with a memory</td><td>AMP (the value), DELAY (to 20 s), SMOOTH (to 60 s), SKEW (rise against fall), LOOP (echoes its past movements; at the top, for ever), RUN, POLYADIC</td></tr>
+<tr><td>DRIFT</td><td>Random steps joined by shaped ramps, bipolar</td><td>FREQ (0 to 200 Hz), AMP, EASE (smooth to jumping; negative holds, then jumps), PERIODICITY (random to strictly rising and falling), SLANT (rise against fall), JITTER (the timing of the steps), RUN, POLYADIC</td></tr>
+<tr><td>STRIKE</td><td>An envelope, struck</td><td>TRIGGER, TIME (to 60 s), SLANT, AMPLITUDE, DELAY (to 30 s), REPEATS (1 to 16, inside TIME), EASE, HOLD, CHANCE, INF REPEAT (repeats for ever: an LFO), POLYADIC</td></tr>
+<tr><td>MACRO</td><td>A macro with a memory</td><td>AMP (the value), DELAY (to 20 s), SMOOTH (to 60 s), SKEW (rise against fall), LOOP (echoes its past movements; at the top, for ever), RUN, POLYADIC</td></tr>
+<tr><td>LFO</td><td>A steady wave, bipolar</td><td>RATE, WAVE (SINE, TRIANGLE, SQUARE, SAW UP, SAW DOWN), AMP, PHASE, SPREAD (how far apart the copies of a POLYADIC one start), POLYADIC</td></tr>
+<tr><td>FOLLOW</td><td>The patch's own loudness</td><td>AMP (negative: louder turns it down), FLOOR (what counts as silence), ATTACK, RELEASE, POLYADIC</td></tr>
+<tr><td>STEPS</td><td>Up to eight values in turn</td><td>RATE, COUNT (2 to 8), GLIDE, AMP, STEP 1 to 8, POLYADIC</td></tr>
+<tr><td>CHAOS</td><td>A swing that never repeats itself (Lorenz's attractor)</td><td>SPEED, AMP, CHAOS (a steady swing to a wild one), POLYADIC</td></tr>
 </table>
-<p><b>POLYADIC</b> is what makes ATTIC's patches swarm rather than pulse together. With it on, a modulator wired to several destinations runs a separate copy for each: one AGITATION on the levels of six oscillators gives six different movements, sharing only its rate and shape. With it off, every destination moves as one.</p>
+<p>DRIFT, STRIKE and MACRO were called AGITATION, PEAK and CONTROL before build 219. The recipes draw only those three. The other four come in when you add one with +, or when you draw a modulator anew with X held.</p>
+<p><b>POLYADIC</b> is what makes ATTIC's patches swarm rather than pulse together. With it on, a modulator wired to several destinations runs a separate copy for each: one DRIFT on the levels of six oscillators gives six different movements, sharing only its rate and shape. With it off, every destination moves as one.</p>
 <p>Each wire has its own depth, from -200 % to +200 %. Several wires into one value add up, and the sum is kept within the value's range. The wires are not edited by hand: they come from the draws, and FUNC + hold X on this page draws their depths again.</p>
-<p>Modulation is worked out once every 64 samples, about 690 times a second. This is why a fast AGITATION (tens of Hz and up) on a level gives grit rather than a tremolo: it moves in small steps, as Atelier's does.</p>
+<p>Modulation is worked out once every 64 samples, about 690 times a second. This is why a fast DRIFT (tens of Hz and up) on a level gives grit rather than a tremolo: it moves in small steps, as Atelier's does.</p>
 <h2 id="drawing">Drawing</h2>
 <p>Every draw is played for a few seconds in the background before you hear it, and levelled to a common loudness. A draw that comes out silent, runs away or is still growing is drawn again. While one is being worked out the screen says DRAWING; one draw at a time.</p>
 <table>
@@ -209,11 +215,11 @@
 <p>A recipe sets the chain, how many units each module has, the ranges of their values, and which modulators wire to which values at which depths. They are drawn the way Atelier's own factory patches are made. The recipe of the patch is named on the chain row's strip.</p>
 <table>
 <tr><th>Recipe</th><th>What it draws</th></tr>
-<tr><td>SWARM</td><td>GEN alone: many oscillators, polyadic AGITATIONs on nearly everything</td></tr>
+<tr><td>SWARM</td><td>GEN alone: many oscillators, polyadic DRIFTs on nearly everything</td></tr>
 <tr><td>CASCADE</td><td>GEN after GEN, the later oscillators following or ducking the earlier ones, then COMB or BAND</td></tr>
 <tr><td>STRIKE</td><td>An impulse train or a gated GEN, at a distance through GAIN, striking COMB resonators</td></tr>
 <tr><td>CLOUD</td><td>A few voices through PITCH's granular clouds and a tape</td></tr>
-<tr><td>SEQUENCE</td><td>PEAKs with CHANCE and REPEATS playing gated oscillators, a tape behind them</td></tr>
+<tr><td>SEQUENCE</td><td>STRIKEs with CHANCE and REPEATS playing gated oscillators, a tape behind them</td></tr>
 <tr><td>TAPE</td><td>A sparse source in tape spaces</td></tr>
 <tr><td>RESONANT SAMPLE</td><td>PLAY's heads over a sound from the card, through COMB or BAND</td></tr>
 <tr><td>HOLE, HOLE DRONE, HOLE HITS, HOLE PAIR, HOLE SAMPLE</td><td>A sparse source, a held chord, strikes, two HOLEs in a row, or a sound, into HOLE</td></tr>
@@ -222,7 +228,7 @@
 <tr><td>MELT, MINCE</td><td>Material into MELT's lines (bands echoing at different delays, tilted sweeps, pitches smeared over time, the whole band in canon) or into MINCE's holds (both halves held, the pitches or the amplitudes held, very short frames, a second sound crossed in)</td></tr>
 <tr><td>VIBRA</td><td>Strikes or a chord into one to six resonators on the patch's notes, the models one for all, a family or each its own</td></tr>
 <tr><td>914</td><td>Noise, a chord or strikes through a bank drawn as a contour, a few formants, a comb, bands shared out over the speakers, or a few narrow enough to ring</td></tr>
-<tr><td>914 CHASE</td><td>The bank closed, a PEAK opening each band in its own time, mostly on a speaker each</td></tr>
+<tr><td>914 CHASE</td><td>The bank closed, a STRIKE opening each band in its own time, mostly on a speaker each</td></tr>
 <tr><td>PHASE SAMPLE, DIST SAMPLE … 914 SAMPLE</td><td>The same with a sound from the card</td></tr>
 </table>
 <p>A space, in these recipes, is a TIME, a HOLE or an XR closing the chain. Where CASCADE, CLOUD, TAPE, RESONANT SAMPLE and the HOLE recipes end in a BAND, about a third draw a 914 there instead, and DIST, CRUSH, PHASE, VIBRA and FREEZE SAMPLE now and then get a 914 before their module. The recipes that need a sound (RESONANT SAMPLE and every SAMPLE recipe) are drawn only when there are HARVESTER sounds on the card.</p>
@@ -240,6 +246,8 @@
 <ul>
 <li>Units: PLAY, START, PITCH, GAIN.</li>
 <li>Field: START across, GAIN up.</li>
+<li><b>LOAD</b>, the first value in the strip, opens the card's samples by group and folder, as GRANOLA's picker does. Left / right change group or folder, up / down choose, Enter opens a folder. The sample under the cursor is heard in the module while ATTIC plays. <b>Enter</b> keeps it, and <b>Back</b> closes the picker and puts the old sample back. NONE leaves PLAY with no sample.</li>
+<li><b>RECORD</b> is a button. Enter on it records what reaches PLAY from the modules before it, and Enter again stops. A take lasts up to a minute. It goes to the card, in <code>AMALTHEA/SAMPLES/ATTIC</code>, and PLAY plays it at once. A PLAY that is first in the chain has nothing before it, so it records silence.</li>
 <li>B: LEVEL, SEND and SAMPLE (the sound played, see <a href="#level-mix-send-and-sample-b">LEVEL, MIX, SEND and SAMPLE</a>).</li>
 </ul>
 <h3 id="comb">COMB</h3>
@@ -330,7 +338,7 @@
 <li>B: MIX.</li>
 </ul>
 <h3 id="freeze">FREEZE</h3>
-<p>A spectral freeze and smear. A unit lags every partial by <b>SMEAR</b> (to 30 s): a spectral sustain. <b>FREEZE</b> holds the spectrum as it is for as long as it is on (a PEAK wired to it catches moments), <b>SHIFT</b> moves the held spectrum in semitones, <b>DRIFT</b> scatters its phases into a wash. <b>LOW</b> and <b>HIGH</b> set the band held. FREEZE delays the sound by one frame, 46 ms, the dry with it.</p>
+<p>A spectral freeze and smear. A unit lags every partial by <b>SMEAR</b> (to 30 s): a spectral sustain. <b>FREEZE</b> holds the spectrum as it is for as long as it is on (a STRIKE wired to it catches moments), <b>SHIFT</b> moves the held spectrum in semitones, <b>DRIFT</b> scatters its phases into a wash. <b>LOW</b> and <b>HIGH</b> set the band held. FREEZE delays the sound by one frame, 46 ms, the dry with it.</p>
 <ul>
 <li>Units: up to 8: SMEAR, FREEZE, SHIFT, DRIFT, GAIN, SPREAD.</li>
 <li>Field: SHIFT across, GAIN up, SMEAR as the size, SPREAD as the halo.</li>
@@ -371,7 +379,7 @@
 <h3 id="mince">MINCE</h3>
 <p>GRM Tools' Grinder, recreated. MINCE takes the sound apart into the amplitude and the frequency of every bin, and holds the two separately.</p>
 <p><b>AMPLITUDE</b> and <b>FREQUENCY</b> set how long each half is held: at 0 it follows the sound at once, at the top it stays as it is for ever. Holding the frequencies alone puts the sound's movement on fixed pitches. Holding the amplitudes alone leaves a wash that the pitches run through. With both at 0 the sound comes back as it was.</p>
-<p><b>SIZE</b> is the frame, 4 to 8192 samples. The shortest grind the sound into noise, the longest smear it. <b>SAMPLE</b>, while on, lets a new spectrum in whatever the holds say, so a PEAK wired to it catches moments.</p>
+<p><b>SIZE</b> is the frame, 4 to 8192 samples. The shortest grind the sound into noise, the longest smear it. <b>SAMPLE</b>, while on, lets a new spectrum in whatever the holds say, so a STRIKE wired to it catches moments.</p>
 <p><b>AUX</b> crosses in a second sound, taken apart the same way: OFF, SOUND (one from the card, played by the module's SOUND, LOOP, BEGIN, END and RESTART values) or CHANNEL (the channel <b>NEXT</b> places along). <b>DEPTH</b> is how much of it, <b>AUX GAIN</b> its level, and <b>BALANCE</b> what it gives: at 0 its pitches, at the top its amplitudes.</p>
 <ul>
 <li>Units: up to 4, each on a pair of channels: AMPLITUDE, FREQUENCY, SIZE, SAMPLE, GAIN, AUX, NEXT, BALANCE, DEPTH, AUX GAIN.</li>
@@ -388,7 +396,7 @@
 </ul>
 <p><b>DECAY</b> (50 ms to 20 s) is the time to fall by 60 dB. <b>DAMPING</b> is how much sooner the treble goes, so with high DAMPING a string falls sooner than DECAY says. <b>BRIGHTNESS</b> balances the low and high partials. Every loop saturates softly, so a tone that lands on a resonance is held. A change of MODEL fades the old resonator out and starts the new one empty.</p>
 <p>For the whole module: <b>STIFFNESS</b> stretches a STRING's partials upward and <b>POSITION</b> is where it is picked up; both show only while a unit is a STRING. <b>BANDWIDTH</b> (4 to 400 Hz) is the width of a body's partials, shown only while a unit is a body; narrow ones speak slowly. <b>DIFFUSION</b> smears the strike, <b>INPUT</b> drives the resonators (high, the loops saturate), and <b>TRANSPOSE</b> moves every pitch.</p>
-<p>VIBRA has no motion engines of its own. ATTIC's modulators do that work: a PEAK on the units' GAIN lets them through one by one.</p>
+<p>VIBRA has no motion engines of its own. ATTIC's modulators do that work: a STRIKE on the units' GAIN lets them through one by one.</p>
 <ul>
 <li>Units: up to 8: PITCH, MODEL, DECAY, DAMPING, BRIGHTNESS, GAIN, SPREAD.</li>
 <li>Field: PITCH across, GAIN up, DECAY as the size, SPREAD as the halo.</li>
@@ -469,7 +477,7 @@
 <li><b>Turn</b> it to move them. A turn and a half goes from the middle to either end. Each target has its own distance and its own direction, so some go up while others go down. Back in the middle they are where they were.</li>
 <li>With fewer than five values free it takes those there are. With none it says NOTHING FREE.</li>
 </ul>
-<p>The stick and the modulators never share a value. The click draws only from values no AGITATION, PEAK or CONTROL moves at that moment. Every draw that makes threads afterwards (hold X, FUNC + hold X, a modulator, a unit or a module added) leaves the stick's targets alone, and a modulator whose module is all held goes to another module.</p>
+<p>The stick and the modulators never share a value. The click draws only from values no modulator moves at that moment. Every draw that makes threads afterwards (hold X, FUNC + hold X, a modulator, a unit or a module added) leaves the stick's targets alone, and a modulator whose module is all held goes to another module.</p>
 <p>It can move what the modulators move, further than they do, and other continuous values of the modules (damping, position, mix and so on). It never takes a switch, a stepped value, a module's LEVEL (GAIN's own GAIN it does), the reverb SEND or a feedback. Bypassed modules and units that are off are left out.</p>
 <p>On the CHAIN page a knob above the modulators shows the turn. White threads run to what it moves in the module shown, and a white dot marks each module it moves something in. While you turn it, the knob is also drawn big in the middle of the screen, on every ATTIC page, and goes back to its place 0.7 s after the last turn.</p>
 <p>A value it holds can still be edited or drawn anew: the stick goes on from the new value. A module moved along the chain keeps its targets; one removed or replaced by another kind loses them. SHIFT + hold X draws a new patch, so it starts with none.</p>
@@ -506,7 +514,7 @@
 <p>The right stick works on the gate page as on ATTIC's others. Gates and hand mutes are never saved, in a session or in a snapshot.</p></div>
     </main>
     <footer>
-      <p>Amalthea build 217. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
+      <p>Amalthea build 227. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
         <a href="https://github.com/nzimas/amalthea/blob/main/LICENSE">GNU GPL v3</a>. Not affiliated with TRIMUI.</p>
       <form class="donate donate-foot" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_top">
         <input type="hidden" name="cmd" value="_xclick">
@@ -519,6 +527,6 @@
     </footer>
   </div>
 </div>
-<script src="js/menu.js?v=12b109fcbc"></script>
+<script src="js/menu.js?v=957e399673"></script>
 </body>
 </html>
