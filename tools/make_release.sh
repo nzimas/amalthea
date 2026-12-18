@@ -7,7 +7,8 @@
 #   SYS        ../amalthea-linux                 images/amalthea-boot.img, images/amalthea-rootfs.img, build/busybox,
 #                                                donor/usr/bin/hciattach, donor/lib/firmware/fw_xr829_bt.bin (Bluetooth)
 #   BOARD      tg3040 (TRIMUI Brick, default) or tg4040 (Brick Pro): images-tg4040/ and donor-tg4040/, its own
-#              vendor files; no USB audio module (it is built against the TG3040's kernel). payload/BOARD names it.
+#              vendor files. The USB audio module is the same for both (app/tools/uac2_gadget/kernel_compare.py).
+#              payload/BOARD names it.
 set -eu
 HERE=$(cd "$(dirname "$0")/.." && pwd)
 APP_BUILD=${APP_BUILD:-$HERE/../amalthea/build}
@@ -36,7 +37,7 @@ gzip -9 -n -c "$SYS/$IMAGES/amalthea-rootfs.img" > "$P/amalthea-rootfs.img.gz"
 echo "$(shasum -a 256 "$SYS/$IMAGES/amalthea-rootfs.img" | cut -d ' ' -f 1)  rootfs.img" > "$P/rootfs.sha256"
 echo "$(shasum -a 256 "$P/amalthea-boot.img" | cut -d ' ' -f 1)  boot.img" > "$P/boot.sha256"
 cp "$APP_BUILD/brick/amalthea" "$P/amalthea"
-if test "$BOARD" = tg3040; then cp "$APP_BUILD/uac2_gadget/uac2mod/usb_f_uac2.ko" "$P/usb_f_uac2.ko"; fi
+cp "$APP_BUILD/uac2_gadget/uac2mod/usb_f_uac2.ko" "$P/usb_f_uac2.ko"
 echo "$BOARD" | tr a-z A-Z > "$P/BOARD"
 # Bluetooth MIDI: the stock XR829 firmware loader and its firmware (vendor files, unmodified).
 cp "$SYS/$DONOR/usr/bin/hciattach" "$P/bt-hciattach"

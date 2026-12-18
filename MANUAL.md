@@ -31,7 +31,7 @@ Amalthea names the Brick's buttons by what they do. The same names are used thro
 
 Power on: after the boot logo, the home screen, **AMALTHEA STUDIO**, shows the appliances, six to a page in two
 rows of three: **TRACKER**, **FX RACK** and **LIFEBLOOD**, then **RECORDER**, **HARVESTER** and **GRANOLA**. Below
-them, on the second page, are **DRUMATIC**, **ARSONIST**, **PARLIAMENT**, **ATTIC** and **PLEXUS**: press down from the bottom row to reach them. Left / right move within a
+them, on the second page, are **DRUMATIC**, **ARSONIST**, **PARLIAMENT**, **ATTIC**, **PLEXUS** and **UNIVERSE**: press down from the bottom row to reach them. Left / right move within a
 row, up / down between the rows (down from the last row returns to the first); **Enter** opens the selected one. The battery charge is shown top right (red at 15 % or less, a bolt while
 charging).
 
@@ -41,12 +41,12 @@ stay as they are), **NO** asks again at the next start. A build that needs a new
 installer instead.
 
 Every appliance **starts blank and stopped**. Nothing is recalled automatically and nothing is saved behind your
-back: you load and save sessions yourself, from the bank pages. Leaving the TRACKER, GRANOLA, DRUMATIC, ARSONIST, ATTIC, PLEXUS or PARLIAMENT
+back: you load and save sessions yourself, from the bank pages. Leaving the TRACKER, GRANOLA, DRUMATIC, ARSONIST, ATTIC, PLEXUS, UNIVERSE or PARLIAMENT
 and entering it again also starts blank: nothing of the last visit is kept. A blank TRACKER or DRUMATIC session starts
 at a random tempo between 10 and 300 BPM, in a random root and scale; a blank GRANOLA session gets a random root and
-scale (it has no tempo of its own); a blank ARSONIST session is one INTRO in a random style and key.
+scale (it has no tempo of its own); a blank ARSONIST session is one INTRO in a random style and key; a blank UNIVERSE has a patch drawn, stopped.
 
-For a blank slate without leaving, the SESSIONS page of the TRACKER, GRANOLA, DRUMATIC, ARSONIST, ATTIC, PLEXUS and PARLIAMENT has a **+** above the
+For a blank slate without leaving, the SESSIONS page of the TRACKER, GRANOLA, DRUMATIC, ARSONIST, ATTIC, PLEXUS, UNIVERSE and PARLIAMENT has a **+** above the
 slots. Up from the top row of slots reaches it; down, left or right goes back to the slots. **Enter** on + clears
 the appliance to how it is after a restart: nothing playing, no session loaded, LIFEBLOOD blank. No session is
 touched. While the cursor is on +, the save and load gestures do nothing.
@@ -70,13 +70,13 @@ Back) > DEVICE**. SETTINGS has four tabs across the top, and **F1 / F2** move be
 | --- | --- |
 | SCREEN | BRIGHTNESS, SCREEN OFF and POWER OFF |
 | BLUETOOTH | The radio, MIDI and the speakers (see [Bluetooth MIDI](#bluetooth-midi) and [Bluetooth speakers and headphones](#bluetooth-speakers-and-headphones)) |
-| USB | USB AUDIO (see [USB AUDIO](#usb-audio)) |
+| USB | USB AUDIO IN (see [USB AUDIO IN](#usb-audio-in)) |
 | WI-FI | The WI-FI switch, then FIND UPDATE with the installed build, then the networks (see [Wi-Fi](#wi-fi)) |
 
 **Back**, **Home**, Cancel or **Bank** leave SETTINGS from any tab: to the home screen if it was opened there, to
 the Dashboard otherwise.
 
-<img src="assets/screens/device-settings-usb.png" width="1024" height="768" alt="SETTINGS, USB tab: USB AUDIO" loading="lazy">
+<img src="assets/screens/device-settings-usb.png" width="1024" height="768" alt="SETTINGS, USB tab: USB AUDIO IN" loading="lazy">
 
 **SCREEN OFF and POWER OFF** save the battery. Both count the minutes since the last button pressed, and only while
 the Brick runs on its battery. On a charger or on a computer's power the screen stays lit and the Brick stays on,
@@ -90,20 +90,23 @@ even if the last run ended while SCREEN OFF had it dark.
 
 <img src="assets/screens/device-settings-power.png" width="1024" height="768" alt="SETTINGS, SCREEN tab: BRIGHTNESS, SCREEN OFF and POWER OFF" loading="lazy">
 
-### USB AUDIO
+### USB AUDIO IN
 
-USB AUDIO, the one row of the USB tab, decides whether the USB-C port may become a host for USB gear. It is OFF to
+USB AUDIO IN, the one row of the USB tab, decides whether the USB-C port may become a host for USB gear. It is OFF to
 begin with, and the setting is kept across restarts. **Enter** flips it; Left is OFF, Right is ON.
 
 - **Off**, the port never turns host. This means no FM-1 for FX RACK or LIFEBLOOD, nothing for PLEXUS to loop on its own, no USB DIRECT in the RECORDER, no
-  OUTBOX 8, and no 12-STEP or DUELER. The port stays a computer connection, so
-  [USB audio out](#volume-and-output) to a computer still works on the Brick.
+  OUTBOX 8, and no 12-STEP or DUELER. The port stays a connection to a computer or a
+  phone, and [USB audio out](#volume-and-output) works.
 - **On**, the port looks for USB gear as before. The tab then names what is plugged in and
   what it sends (STEREO, 6 CHANNELS, NO AUDIO INPUT), or says NOTHING CONNECTED. An OUTBOX 8 shows its status. While the
   tab is open the port keeps looking.
 
 It is off because of Bluetooth. With nothing plugged in, the port turned host for a few seconds every minute to look
 for gear, and each time the Bluetooth speakers fell behind together. So switch it on only when you use USB gear.
+
+The setting has nothing to do with the sound that goes out to a computer or a phone, which needs no switch. The one exception
+to its name is the OUTBOX 8: it is an output, but the Brick has to host it, so it needs USB AUDIO IN on.
 
 ### Undo and redo
 
@@ -123,6 +126,8 @@ and F2 light green. **F1** undoes the last change, **F2** redoes it. Keep both h
   rebuilt.
 - The history belongs to the appliance you are in. Entering an appliance, loading a session or starting a blank
   one begins a new history. Saving and loading are not steps.
+- In **ATTIC** and **UNIVERSE**, F1 and F2 alone undo and redo, and the history is thirty steps. They are dimly lit to say so. In
+  SETTINGS they still change the tab, and in a PARLIAMENT seat they change the seat.
 - The order matters: **Shift first, then FUNC** is undo. FUNC first, then Shift, is still the way out of the
   appliance.
 
@@ -137,8 +142,9 @@ headphone jack and the speaker as on the stock system, or to a Bluetooth speaker
 
 **USB audio out.** While the USB-C port is not hosting a USB device, the Brick presents itself to a connected computer or phone as a class-compliant audio input, *Amalthea Audio*
 (stereo, 44.1 kHz, 16-bit): record the instrument's mix with any audio software, no driver needed. It carries
-the mix before the volume keys, like a line output. With [USB AUDIO](#usb-audio) off, which is how it starts, the
-port never hosts, so this always works. With it on, the port hosts for FX RACK, LIFEBLOOD's and PLEXUS's capture, the RECORDER's
+the mix before the volume keys, like a line output. With [USB AUDIO IN](#usb-audio-in) off, which is how it starts, the
+port never hosts, so this always works. With it on, a computer or a phone is still given the port when the Brick recognises
+one, which takes a few seconds. If a phone doesn't see the Brick, switch it off. With it on, the port hosts for FX RACK, LIFEBLOOD's and PLEXUS's capture, the RECORDER's
 USB DIRECT and the OUTBOX 8 as before.
 
 ## The Brick Pro
@@ -149,12 +155,12 @@ recognises which of the two it is talking to and writes that machine's own syste
 
 The differences:
 
-- **The two sticks.** The left stick is a DJ filter (below). The right stick moves values of the patch in ATTIC and
-  GRANOLA (below). On a GRANOLA CHOWN track they do the same, and **Shift** + the left stick plays the pad.
+- **The two sticks.** The left stick is a DJ filter (below). The right stick moves values of the patch in ATTIC,
+  GRANOLA and UNIVERSE (below). On a GRANOLA CHOWN track they do the same, and **Shift** + the left stick plays the pad.
 - **The side button**, below the volume keys, works ATTIC's PERFORMANCE (below).
 - **F1 and F2** are the buttons below the screen, as on the Brick.
-- **USB audio out** is not available on the Pro yet, because its gadget driver is built for the Brick's kernel. Bluetooth
-  audio and the OUTBOX work, the OUTBOX with [USB AUDIO](#usb-audio) on.
+- **USB audio out** works as on the Brick from build 233. Its driver comes with the installer and not with an update over
+  Wi-Fi, so a Pro installed before that needs the [install page](install.html) once. Your sessions stay.
 
 ### The DJ filter
 
@@ -186,7 +192,7 @@ The filter is played, not stored: sessions and snapshots do not keep it.
 
 ### The right stick
 
-In ATTIC and GRANOLA the right stick is a modulator turned by hand. Click it to draw its targets, values of the patch
+In ATTIC, GRANOLA and UNIVERSE the right stick is a modulator turned by hand. Click it to draw its targets, values of the patch
 that no modulator moves. Turn it like a knob and they all move together, some up and some down. SHIFT + click lets
 them go where they are.
 
@@ -195,6 +201,7 @@ them go where they are.
 - **GRANOLA:** 3 to 10 of the selected track's MOD MATRIX destinations that no LFO moves, so it reaches every
   SOURCE. With FUNC held it works on every track with a SOURCE at once, each with targets of its own. A bar shows how
   far it is turned.
+- **UNIVERSE:** 5 to 20 knobs anywhere in the rack that no cable moves, each marked with a white ring.
 - Unlike the DJ filter, the targets and the turn are part of the sound: snapshots, sessions and undo keep them.
 
 - **PLEXUS:** it is a pedal instead. Up is the expression pedal, left and right a step of SCROLL, and the click keeps the
@@ -228,6 +235,7 @@ Each appliance has its own manual. The [appliances page](appliances.html) says w
 | [ARSONIST](arsonist.html) | A generative band of eight members |
 | [ATTIC](attic.html) | A chain of modules (MELT, MINCE, VIBRA and 914 among them) moved by modulators, morphing between snapshots |
 | [PLEXUS](plexus.html) | A performance looper for what is played into it, with a second player, AUTO |
+| [UNIVERSE](universe.html) | A modular system put together on the spot, which plays itself |
 | [PARLIAMENT](parliament.html) | A host: eight seats, each a part of another appliance |
 
 ## Bluetooth MIDI
@@ -319,7 +327,7 @@ There are 16 channels. The outputs are:
 
 - **BRICK L and R:** the jack, or the speaker when nothing is plugged in. They are always listed.
 - **OUTBOX 1 to 8:** the eight outputs of an Elektron Outbox 8 on the USB-C port, listed while it streams. The
-  port only looks for it with [USB AUDIO](#usb-audio) on.
+  port only looks for it with [USB AUDIO IN](#usb-audio-in) on.
 - **Bluetooth:** a left and a right output for each speaker, listed by its name while it plays.
 
 In the tab, UP / DOWN choose an output, then ALIGN at the bottom. LEFT / RIGHT change the output's channel: OFF, then

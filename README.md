@@ -65,6 +65,7 @@ The platform is AMALTHEA STUDIO; each instrument has a card on its home screen:
 - **ARSONIST**: a generative band of eight members.
 - **ATTIC**: a chain of modules that make and transform sound, moved by modulators.
 - **PLEXUS**: a performance looper recreated from the manual of the Glou-Glou Loupe, with a second player, AUTO.
+- **UNIVERSE**: a modular system put together on the spot, from 578 recipes, which plays itself.
 - **PARLIAMENT**: a host with eight seats, each a part of another appliance.
 
 Each one has its own manual on [the website](https://nzimas.github.io/amalthea/appliances.html).

@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Oxanium:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/site.css?v=957e399673">
+<link rel="stylesheet" href="css/site.css?v=2b983351b5">
 </head>
 <body>
 <div class="layout">
@@ -59,6 +59,7 @@
 <a href="arsonist.html">ARSONIST</a>
 <a href="attic.html">ATTIC</a>
 <a href="plexus.html">PLEXUS</a>
+<a href="universe.html">UNIVERSE</a>
 <a href="parliament.html">PARLIAMENT</a>
 </nav>
 <h1>LIFEBLOOD</h1>
@@ -99,9 +100,9 @@
 <p>"Hold" means 0.8 s. A held button acts once, and letting it go does not act again.</p>
 <h2 id="connecting-the-fm-1">Connecting the FM-1</h2>
 <p>LIFEBLOOD takes the FM-1's audio over USB in the same way as the FX RACK. The Brick has one USB-C port, so the computer and the FM-1 take turns.</p>
-<p>The port only becomes a host when <b>USB AUDIO</b> is ON, and it is off by default. With it on, the port looked for USB gear every minute, and each look made the Bluetooth speakers drop sound. Off, the port stays a computer connection and LIFEBLOOD's screen says USB AUDIO IS OFF.</p>
+<p>The port only becomes a host when <b>USB AUDIO IN</b> is ON, and it is off by default. With it on, the port looked for USB gear every minute, and each look made the Bluetooth speakers drop sound. Off, the port stays a computer connection and LIFEBLOOD's screen says USB AUDIO IN IS OFF.</p>
 <ol>
-<li>On the home screen, press Bank briefly to open SETTINGS. F1 / F2 move to the USB tab, where Enter (or right) switches USB AUDIO ON.</li>
+<li>On the home screen, press Bank briefly to open SETTINGS. F1 / F2 move to the USB tab, where Enter (or right) switches USB AUDIO IN ON.</li>
 <li>Open LIFEBLOOD with the computer, if there is one, still connected.</li>
 <li>Unplug the computer. After three seconds the port switches to host mode and powers the FM-1.</li>
 <li>Connect the FM-1 (after five seconds).</li>
@@ -140,7 +141,7 @@
 </ul>
 <p>Bypassed with Play, LIFEBLOOD passes the input as it arrives. The input is read through a 32-tap windowed-sinc interpolator, flat to 18 kHz, and the output limiter looks 1.5 ms ahead and acts only above −0.2 dBFS.</p>
 <h2 id="12-step-and-dueler">12-STEP and DUELER</h2>
-<p>Besides the FM-1, LIFEBLOOD takes two more M-VAVE machines on the bottom USB-C port: the 12-STEP program, and the SMC-Mixer running <a href="https://nzimas.github.io/dueler/">DUELER</a>. DUELER needs its build 18 or later, because older ones list their USB interfaces in an order the Brick can't take audio from. They connect as the FM-1 does, with USB AUDIO on. Each is known by its USB name, and the header shows it: 12-STEP or DUELER, then STEREO or the number of tracks.</p>
+<p>Besides the FM-1, LIFEBLOOD takes two more M-VAVE machines on the bottom USB-C port: the 12-STEP program, and the SMC-Mixer running <a href="https://nzimas.github.io/dueler/">DUELER</a>. DUELER needs its build 18 or later, because older ones list their USB interfaces in an order the Brick can't take audio from. They connect as the FM-1 does, with USB AUDIO IN on. Each is known by its USB name, and the header shows it: 12-STEP or DUELER, then STEREO or the number of tracks.</p>
 <p>What the channels carry is read from their count:</p>
 <ul>
 <li>Two channels are the stereo mix, one IN.</li>
@@ -225,7 +226,7 @@
 <p>Hold <b>FUNC</b>, then also hold <b>Shift</b> (the other order is undo). A prompt asks CANCEL / OK, then SAVE BEFORE EXIT? NO / YES. YES saves into the loaded session slot (or the one selected); either answer returns to the home screen.</p></div>
     </main>
     <footer>
-      <p>Amalthea build 227. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
+      <p>Amalthea build 233. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
         <a href="https://github.com/nzimas/amalthea/blob/main/LICENSE">GNU GPL v3</a>. Not affiliated with TRIMUI.</p>
       <form class="donate donate-foot" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_top">
         <input type="hidden" name="cmd" value="_xclick">
@@ -238,6 +239,6 @@
     </footer>
   </div>
 </div>
-<script src="js/menu.js?v=957e399673"></script>
+<script src="js/menu.js?v=2b983351b5"></script>
 </body>
 </html>

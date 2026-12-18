@@ -33,12 +33,12 @@ The manual names the Brick's buttons by what they do.
 
 The Brick has one USB-C port, so the computer and the FM-1 take turns.
 
-The port only becomes a host when **USB AUDIO** is ON, and it is off by default. With it on, the port looked for
+The port only becomes a host when **USB AUDIO IN** is ON, and it is off by default. With it on, the port looked for
 USB gear every minute, and each look made the Bluetooth speakers drop sound. Off, the port stays a computer
-connection and the screen says USB AUDIO IS OFF. So switch it on when you use USB gear.
+connection and the screen says USB AUDIO IN IS OFF. So switch it on when you use USB gear.
 
 1. On the home screen, press Bank briefly to open SETTINGS. F1 / F2 move to the USB tab, where Enter (or right)
-   switches USB AUDIO ON.
+   switches USB AUDIO IN ON.
 2. Open FX RACK with the computer, if there is one, still connected. The header says USB: COMPUTER LINK.
 3. Unplug the computer. After three seconds the port switches to host mode and powers the FM-1.
 4. Connect the FM-1 (after five seconds).

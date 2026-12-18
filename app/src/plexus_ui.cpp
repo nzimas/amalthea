@@ -231,7 +231,7 @@ void drawPlexusUI(Canvas &c, const Editor &e) {
     }
     if (tab == PstInput) {
       const int lanes = hosted ? 8 : std::clamp(g.inputTracks, 0, 16);
-      const std::string from = hosted ? "SEATS" : lanes ? g.inputName : !e.device.usbAudio ? "USB AUDIO IS OFF" : "NOTHING CONNECTED";
+      const std::string from = hosted ? "SEATS" : lanes ? g.inputName : !e.device.usbAudio ? "USB AUDIO IN IS OFF" : "NOTHING CONNECTED";
       text(40, 152, 940, from, Name, lanes ? Bone : Ash);
       const bool row = g.inputRow == PirTracks;
       const int rows = std::max(1, (lanes + 3) / 4);

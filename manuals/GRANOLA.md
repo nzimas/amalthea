@@ -826,7 +826,7 @@ Sessions saved before build 189 had an OUTBOX tab in its place. Its routing is n
 
 ### Connecting an Outbox 8
 
-Switch USB AUDIO on first, in SETTINGS on the USB tab (F1 / F2 move between the tabs). Off, the USB-C port never looks for an Outbox and stays a plain computer connection. It is off by default, because while the port looked, even with nothing plugged in, it turned host for a few seconds every minute and the Bluetooth speakers dropped sound each time.
+Switch USB AUDIO IN on first, in SETTINGS on the USB tab (F1 / F2 move between the tabs). Off, the USB-C port never looks for an Outbox and stays a plain computer connection. It is off by default, because while the port looked, even with nothing plugged in, it turned host for a few seconds every minute and the Bluetooth speakers dropped sound each time.
 
 1. Power the Outbox from its USB POWER port, with a charger or a computer.
 2. Open GRANOLA with nothing plugged into the Brick's USB-C port. After three seconds the port turns into a host.

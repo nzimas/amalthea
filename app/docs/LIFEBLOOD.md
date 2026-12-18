@@ -224,7 +224,7 @@ connect it to the bottom port while LIFEBLOOD runs and its channels are found an
 
 - Each is known by its USB product name: "Pocket Drums" (or 12-step) is 12-STEP, "SMC-Mixer
   Drone" (or Dueler) is DUELER. `fm1Firmware` (src/fx_rack.cpp) holds the names. SETTINGS > USB >
-  USB AUDIO has to be on; it stays on once set. That tab names what is on the port and what it sends.
+  USB AUDIO IN has to be on; it stays on once set. That tab names what is on the port and what it sends.
 - What its channels carry, from their count: 2 is the stereo mix, one IN. The firmware's own
   track count (12-STEP 6, DUELER 8) is one mono track per channel, one input each. Two more
   than that (8, 10) is the mix pair first, then the tracks, as TONITOR's eight-channel layout.

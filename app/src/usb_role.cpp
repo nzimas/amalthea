@@ -4,6 +4,8 @@
 #include <atomic>
 #include <fstream>
 #include <cstdio>
+#include <cstdlib>
+#include <vector>
 #include <cerrno>
 #include <cstring>
 #include <unistd.h>
@@ -59,6 +61,18 @@ bool deviceEnumerated(){
  while(auto*e=readdir(d)){const char*n=e->d_name;if(n[0]>='0'&&n[0]<='9'&&strchr(n,'-')&&!strchr(n,':')){found=true;break;}}
  closedir(d);return found;
 }
+// What is on the port, as UsbRolePolicy::phone asks.
+bool phoneEnumerated(std::string&what){
+ DIR*d=opendir("/sys/bus/usb/devices");if(!d)return false;std::vector<int> classes;bool elektron=false;what.clear();
+ while(auto*e=readdir(d)){
+  const std::string n=e->d_name,at="/sys/bus/usb/devices/"+n;if(n[0]<'0'||n[0]>'9')continue;
+  if(n.find(':')==std::string::npos){elektron|=readLine((at+"/idVendor").c_str())=="1935";continue;}
+  if(n.find("-0:")!=std::string::npos)continue;   // (the port's own hub)
+  const auto c=readLine((at+"/bInterfaceClass").c_str());if(c.empty())continue;
+  classes.push_back(int(strtol(c.c_str(),nullptr,16)));what+=" "+c;
+ }
+ closedir(d);return UsbRolePolicy::phone(classes,elektron);
+}
 #endif
 }
 BrickUsbRole::BrickUsbRole(){
@@ -97,7 +111,7 @@ void BrickUsbRole::poll(bool active,double now){
  // A phone only hosts a pure sink; FX hosting the FM1 needs dual-role; a powered
  // Outbox needs the Brick to be SOURCE only once it hosts, or both ends stay hosts.
  // One that no longer wants the port leaves the mode to one that does.
- if(active||!claims)applyTypeC(policy.owned&&sourceOnly&&active&&!(hold&&dualTry)?TypeCMode::Source:active||policy.owned?TypeCMode::Drp:TypeCMode::Sink);
+ if(active||!claims)applyTypeC(UsbRolePolicy::typeC(active,policy.owned,sourceOnly,hold&&dualTry,yielded));
  if(!hold)dualTry=false;
  auto role=readLine(Role);if(role.empty()){state=0;return;}
  auto link=readLine(Link);auto action=policy.update(active,role,link,now);
@@ -106,30 +120,54 @@ void BrickUsbRole::poll(bool active,double now){
   else {error="Cannot restore USB port power";state=4;}
   return;
  }
+ if(sourceOnly){   // (the OUTBOX's part looks after it: one of the two is enough, and it always runs)
+  if(!UsbRolePolicy::stray(role,policy.owned,access(Owner,F_OK)==0,role=="usb_host"&&deviceEnumerated()))straySince=-1;
+  else if(straySince<0)straySince=now;
+  else if(now-straySince>=1){
+   straySince=-1;fprintf(stderr,"USB-C: the system turned the port host; device mode again\n");
+   writeValue(Power,0);trigger(Device);policy.detachedSince=-1;state=0;next=now+1;return;
+  }
+ }
  if(action==UsbRoleAction::Device){restore();state=error.empty()?0:4;return;}
- // SOURCE-only hosting: a computer plugged in now becomes our sink but never
- // enumerates (it won't be a USB device). Hand the port back so it can host us.
+ // A computer or a phone plugged in while we host becomes our sink (it charges) but never
+ // enumerates (it won't be a USB device). Hand the port back, as a sink, so it can host us.
  // A computer behind a powered hub is a SOURCE too: as SOURCE only we never see it, and would host for ever
  // (the Brick gone from the computer until a reboot). Nothing enumerated for a while: the port back for a moment.
- if(sourceOnly&&policy.owned&&role=="usb_host"){
-  if(deviceEnumerated()){sinkSince=emptySince=-1;cycling=false;holdFor=8;}
-  else{
-   if(emptySince<0)emptySince=now;
-   if(ccState()==6){if(sinkSince<0)sinkSince=now;}else sinkSince=-1;
-   const bool sink=sinkSince>=0&&now-sinkSince>=4;
-   if(hold){if(now-emptySince>=6){dualTry=!dualTry;emptySince=now;}sinkSince=-1;}
-   else if(sink||now-emptySince>=6){
-    if(sink)fprintf(stderr,"USB-C: a sink attached but nothing enumerated; returning to device mode for a computer\n");
-    else if(!cycling)fprintf(stderr,"USB-C: nothing enumerated while hosting; device mode now and then, for a computer\n");
-    // each empty attempt waits longer for the next (8, 16, 32, then 60 s): the 5 V the Brick gives as host goes into a
-    // powered hub's port too, and a hub may shut itself down for it
-    cycling=!sink;sinkSince=emptySince=-1;restore();holdUntil=now+(sink?30:holdFor);if(!sink)holdFor=std::min(holdFor*2,60.);
+ if(policy.owned&&role=="usb_host"){
+  std::string what;
+  if(deviceEnumerated()){
+   sinkSince=emptySince=-1;cycling=false;holdFor=8;
+   if(!phoneEnumerated(what))phoneSince=-1;
+   else if(phoneSince<0)phoneSince=now;
+   else if(now-phoneSince>=1.5){   // (SETTINGS > USB too: there is nothing more to look for)
+    fprintf(stderr,"USB-C: a phone is on the port (interfaces%s); device mode, so that it hosts us\n",what.c_str());
+    phoneSince=-1;previousPower=0;restore();yielded=toPhone=true;apartSince=-1;holdUntil=now+30;
     policy.detachedSince=-1;state=error.empty()?0:4;return;
    }
   }
- }else emptySince=-1;
- if(hold||(link!="not attached"&&!link.empty())){holdUntil=0;cycling=false;holdFor=8;}
- if(action==UsbRoleAction::Host&&now<holdUntil)action=UsbRoleAction::None;
+  else{
+   if(emptySince<0)emptySince=now;
+   if(ccState()==6){if(sinkSince<0)sinkSince=now;}else sinkSince=-1;
+   const bool sink=sinkSince>=0&&now-sinkSince>=UsbRolePolicy::yieldAfter(sourceOnly);
+   if(hold){if(now-emptySince>=6){dualTry=!dualTry;emptySince=now;}sinkSince=-1;}
+   else if(sink||(sourceOnly&&now-emptySince>=6)){
+    if(sink)fprintf(stderr,"USB-C: a sink attached but nothing enumerated; returning to device mode for a computer or a phone\n");
+    else if(!cycling)fprintf(stderr,"USB-C: nothing enumerated while hosting; device mode now and then, for a computer\n");
+    // each empty attempt waits longer for the next (8, 16, 32, then 60 s): the 5 V the Brick gives as host goes into a
+    // powered hub's port too, and a hub may shut itself down for it
+    cycling=!sink;sinkSince=emptySince=-1;if(sink)previousPower=0;
+    restore();yielded=true;holdUntil=now+(sink?30:holdFor);if(!sink)holdFor=std::min(holdFor*2,60.);
+    policy.detachedSince=-1;state=error.empty()?0:4;return;
+   }
+  }
+ }else emptySince=phoneSince=-1;
+ const bool linked=link!="not attached"&&!link.empty(),looks=hold&&!toPhone;
+ if(looks||linked){holdUntil=0;cycling=false;holdFor=8;}
+ // (the link drops for a moment as the gadget is bound again: that is no unplugging)
+ if(linked)apartSince=-1;else if(apartSince<0)apartSince=now;
+ // (the pause is over and nobody took the port: ours again)
+ if(yielded&&(looks||(now>=holdUntil&&!linked&&now-apartSince>=3)))yielded=toPhone=false;
+ if(action==UsbRoleAction::Host&&(now<holdUntil||yielded))action=UsbRoleAction::None;
  if(action==UsbRoleAction::Host){
   auto power=readLine(Power);previousPower=power=="1";
   // Save ownership before a mode change, so supervisor restart can recover it.

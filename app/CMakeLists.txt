@@ -74,6 +74,9 @@ target_sources(amalthea_core PRIVATE ${ATTIC_SOURCES})
 # PLEXUS (docs/PLEXUS.md): the looper, its engine and Games, and the appliance around them.
 file(GLOB PLEXUS_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/plexus*.cpp)
 target_sources(amalthea_core PRIVATE ${PLEXUS_SOURCES})
+# UNIVERSE (docs/UNIVERSE.md): the modular, its modules, recipes and rack.
+file(GLOB UNIVERSE_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/universe*.cpp)
+target_sources(amalthea_core PRIVATE ${UNIVERSE_SOURCES})
 # XR (docs/XR.md): AuDelay's arithmetic written out, fused where the plug-in fuses (std::fma): no fusing of its own.
 set_source_files_properties(src/attic_xr_dsp.cpp PROPERTIES COMPILE_OPTIONS "-ffp-contract=off;-fno-fast-math")
 # SPACE's engine (docs/SPACE.md): our reconstruction of SpaceFields' modules; their arithmetic is written out, fused
@@ -425,6 +428,11 @@ add_test(NAME parliament COMMAND parliament_tests)
 add_executable(attic_tests tests/attic_tests.cpp src/ui.cpp)
 target_link_libraries(attic_tests PRIVATE amalthea_core)
 add_test(NAME attic COMMAND attic_tests)
+add_executable(universe_render tools/universe_render.cpp src/ui.cpp)
+target_link_libraries(universe_render PRIVATE amalthea_core)
+add_executable(universe_tests tests/universe_tests.cpp src/ui.cpp)
+target_link_libraries(universe_tests PRIVATE amalthea_core)
+add_test(NAME universe COMMAND universe_tests)
 add_executable(plexus_tests tests/plexus_tests.cpp src/ui.cpp)
 target_link_libraries(plexus_tests PRIVATE amalthea_core)
 add_test(NAME plexus COMMAND plexus_tests)

@@ -382,7 +382,8 @@ enum class Page { Pattern, Session, Master, Track, Randomizer, Sessions, Column,
   ParliamentChamber, ParliamentSnapshots, ParliamentSessions, ParliamentSettings, ParliamentMixer,
   AtticChain, AtticMods, AtticSnapshots, AtticSessions, AtticSettings,
   FxSnapshots, AtticPerf,
-  PlexusPanel, PlexusGame, PlexusFx, PlexusSnapshots, PlexusSessions, PlexusSettings };
+  PlexusPanel, PlexusGame, PlexusFx, PlexusSnapshots, PlexusSessions, PlexusSettings,
+  UniverseRack, UniverseSnapshots, UniverseSessions, UniverseSettings };
 struct Project {
   uint32_t seed = 0x414d414c;
   uint16_t bpm = 120, length = PatternRows;
@@ -482,9 +483,10 @@ struct ArsonistState;
 struct ParliamentState;
 struct AtticState;
 struct PlexusState;
-constexpr int HomeAppliances=11;   // the home screen's appliances, six to a page
+struct UniverseState;
+constexpr int HomeAppliances=12;   // the home screen's appliances, six to a page
 // appliances.amalthea (build 158, written by the installer): the ids installed, one a line (tracker, fx-rack,
-// lifeblood, recorder, harvester, granola, drumatic, arsonist, parliament, attic, plexus); the mask of HomeAppliances' bits, all when none is named.
+// lifeblood, recorder, harvester, granola, drumatic, arsonist, parliament, attic, plexus, universe); the mask of HomeAppliances' bits, all when none is named.
 uint32_t parseAppliances(const std::string &text);
 struct Editor {
   Project project{};
@@ -597,8 +599,8 @@ struct Editor {
   bool studioPlaying=false;double studioPosition=0,studioLength=0;
   // The appliance a Shift + A records: 0 TRACKER, 1 FX RACK, 2 LIFEBLOOD, 3 USB DIRECT (in STUDIO); -1 none (home).
   // (The TRACKER's LIFEBLOOD pages are the tracker's.)
-  int recordSource()const{return page==Page::Appliances||inHarvest()?-1:parliamentMode?7:plexusMode?9:atticMode?8:arsonistMode?6:drumaticMode?5:granolaMode?4:inStudio()?3:inFx()?1:inLifeblood()&&!trackerNetwork?2:0;}   // (StudioSource)
-  bool inAppliance()const{return inFx()||(inLifeblood()&&!trackerNetwork)||inStudio()||inHarvest()||granolaMode||drumaticMode||arsonistMode||parliamentMode||atticMode||plexusMode;}
+  int recordSource()const{return page==Page::Appliances||inHarvest()?-1:parliamentMode?7:universeMode?10:plexusMode?9:atticMode?8:arsonistMode?6:drumaticMode?5:granolaMode?4:inStudio()?3:inFx()?1:inLifeblood()&&!trackerNetwork?2:0;}   // (StudioSource)
+  bool inAppliance()const{return inFx()||(inLifeblood()&&!trackerNetwork)||inStudio()||inHarvest()||granolaMode||drumaticMode||arsonistMode||parliamentMode||atticMode||plexusMode||universeMode;}
   // HARVESTER appliance (harvest_editor.cpp): the state survives leaving it, like STUDIO's; the
   // main loop owns the engine, the card and the player (docs/HARVESTER.md).
   std::shared_ptr<HarvestState> harvest;
@@ -687,6 +689,19 @@ struct Editor {
   void plexusStickClick();
   bool plexusHold(double now);         // A held long enough: PLEXUS's AUTO on or off (the main loop, every turn)
   void plexusSetAuto(bool on);
+  // UNIVERSE appliance (universe_editor.cpp): a modular drawn on the spot that plays itself. Not kept: entered again, it
+  // starts with a new patch, stopped.
+  std::shared_ptr<UniverseState> universe;
+  bool universeMode=false;
+  bool inUniverse()const{return universeMode;}
+  void universeAction(Action);
+  void openUniverse();
+  bool atticKeysLit()const;            // ATTIC: likewise, but for SETTINGS, where they are its tabs
+  bool universeStickHere()const;       // the Brick Pro's right stick, as ATTIC's: its targets, its click
+  bool universeStickTurn(float turns);
+  void universeStickClick();
+  bool universeStickBig=false;
+  bool universeKeysLit()const;         // F1 / F2 are its undo and redo
   // PARLIAMENT appliance (parliament_editor.cpp): eight SEATS, each a track of the TRACKER, DRUMATIC, GRANOLA or
   // ARSONIST, worked with that appliance's own pages. While a seat is open its appliance's mode is set too (the
   // TRACKER's is the editor's own pages) and the hosted states below are the appliances'; PARLIAMENT's controls
@@ -936,8 +951,8 @@ struct SessionButton {
   void press(uint64_t now) { if(!down) {down=true;fired=false;pressedAt=now;} }
   void press(uint64_t now,const Editor &e) {
     if(down)return;
-    bool pattern=e.page==Page::Patterns||e.page==Page::PatternSettings||e.page==Page::FxSnapshots||e.page==Page::LifebloodSnapshots||e.page==Page::GranolaSnapshots||e.page==Page::DrumaticSnapshots||e.page==Page::ArsonistSnapshots||e.page==Page::ParliamentSnapshots||e.page==Page::AtticSnapshots||e.page==Page::PlexusSnapshots;
-    bool session=e.page==Page::Sessions||e.page==Page::Session||e.page==Page::FxSessions||e.page==Page::FxSessionSettings||e.page==Page::LifebloodSessions||e.page==Page::StudioSessions||e.page==Page::GranolaSessions||e.page==Page::DrumaticSessions||e.page==Page::ArsonistSessions||e.page==Page::ParliamentSessions||e.page==Page::AtticSessions||e.page==Page::PlexusSessions;
+    bool pattern=e.page==Page::Patterns||e.page==Page::PatternSettings||e.page==Page::FxSnapshots||e.page==Page::LifebloodSnapshots||e.page==Page::GranolaSnapshots||e.page==Page::DrumaticSnapshots||e.page==Page::ArsonistSnapshots||e.page==Page::ParliamentSnapshots||e.page==Page::AtticSnapshots||e.page==Page::PlexusSnapshots||e.page==Page::UniverseSnapshots;
+    bool session=e.page==Page::Sessions||e.page==Page::Session||e.page==Page::FxSessions||e.page==Page::FxSessionSettings||e.page==Page::LifebloodSessions||e.page==Page::StudioSessions||e.page==Page::GranolaSessions||e.page==Page::DrumaticSessions||e.page==Page::ArsonistSessions||e.page==Page::ParliamentSessions||e.page==Page::AtticSessions||e.page==Page::PlexusSessions||e.page==Page::UniverseSessions;
     tap=e.shift2?Action::Mixer:e.shift?Action::Session:pattern?Action::LoadPattern:session?Action::LoadSession:Action::Patterns;
     hold=e.shift2||e.shift?Action::Reserved:pattern?Action::SavePattern:session?Action::SaveSession:Action::Reserved;
     press(now);

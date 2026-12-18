@@ -1,7 +1,7 @@
 # PARLIAMENT
 
 PARLIAMENT runs other appliances inside it. It has eight **seats**, and each seat holds one part of another
-appliance: a TRACKER track, a DRUMATIC row, a GRANOLA track, an ARSONIST member, a whole ATTIC or a PLEXUS. Each runs on its own
+appliance: a TRACKER track, a DRUMATIC row, a GRANOLA track, an ARSONIST member, a whole ATTIC, a PLEXUS or a UNIVERSE. Each runs on its own
 appliance's engine and is played with that appliance's own pages and gestures. PARLIAMENT provides what is around
 them: the chamber where the seats sit, one tempo and key for all of them, the mixer, the shared master effects,
 LIFEBLOOD, the snapshots and the sessions.
@@ -23,6 +23,7 @@ tempo and key.
 | ARSONIST | One member of the band, looping one part | 8 | [ARSONIST](arsonist.html) |
 | ATTIC | A whole ATTIC: its chain, modulators and settings | 4 | [ATTIC](attic.html) |
 | PLEXUS | A whole PLEXUS, looping the other seats | 2 | [PLEXUS](plexus.html) |
+| UNIVERSE | A whole UNIVERSE: its rack and its cables | 2 | [UNIVERSE](universe.html) |
 
 The limits are the appliances' own: the TRACKER has twelve tracks, GRANOLA six, and so on. PARLIAMENT hosts four ATTICs,
 each a separate engine. Any mix of appliances can fill the eight seats.
@@ -38,6 +39,7 @@ What a new seat gets:
 - **ARSONIST:** a member with a random instrument, its sound and a part, in any genre and style.
 - **ATTIC:** a whole patch from any recipe.
 - **PLEXUS:** an empty looper that hears every other seat. Nothing is recorded until you press RECORD or switch AUTO on.
+- **UNIVERSE:** a whole system from any recipe, kept to about a quarter of a processor core.
 
 ## The chamber
 
@@ -58,7 +60,8 @@ its recipe and its chain), a play lamp and a level meter. The tempo, the key and
 | Start every seat, or stop them all if any plays | SHIFT + Play |
 | Arm / disarm the recorder: PARLIAMENT's mix and a stem per seat | SHIFT + A |
 
-The appliance cards are laid out as on the home screen, three across: the cross chooses, Enter takes, Back closes.
+The appliance cards are laid out as on the home screen, three across: the cross chooses, Enter takes, Back closes. UNIVERSE is on
+their second page, below.
 Each card shows how many of that appliance's parts are seated out of how many it has. A full one says so when chosen.
 
 <img src="assets/screens/parliament-choose-attic.png" width="1024" height="768" alt="Choosing the appliance for a seat: TRACKER, DRUMATIC, GRANOLA, ARSONIST, ATTIC and PLEXUS cards, each with its seats taken" loading="lazy">
@@ -75,6 +78,7 @@ SHIFT + hold A and SHIFT + hold X split a part into its sequence and its sound, 
 - **ARSONIST:** the member's part, or its sound.
 - **ATTIC:** no sequence (NO SEQUENCE). SHIFT + hold X is a variation in its recipe; hold X a whole new patch.
 - **PLEXUS:** no sequence either. SHIFT + hold X varies its Game and hold X draws a new one; its loop goes on.
+- **UNIVERSE:** no sequence either. SHIFT + hold X is a variation in its recipe, hold X a whole new system.
 
 ## Each seat plays alone
 

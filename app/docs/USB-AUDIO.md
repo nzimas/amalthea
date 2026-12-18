@@ -192,3 +192,31 @@ recorded the playing tracker sequence over USB (configured 419–487 s). FX RACK
 switched the port to host (513 s), hosted the FM1 at full speed (524–560 s),
 and returned to device mode on exit (568 s); the Mac reattached at 584 s. The
 owner confirmed both scenarios work as intended. No kernel errors.
+
+## Brick Pro, and a phone with USB AUDIO on — build 231, 18 December 2026
+
+The owner's phone saw nothing and was being charged. Two causes:
+
+- The Pro had no `usb_f_uac2.ko`: it was built against the Brick's kernel #804 and kept off the Pro's #913. Compared from the
+  two images (`tools/uac2_gadget/kernel_compare.py`): the same compiler, the same configuration but for
+  `CONFIG_SUNXI_AUDIO_DEBUG`, and none of the 43 kernel functions the module imports differs. The same module serves both;
+  `deploy_brick.py` installs it on these two kernels only.
+- With USB AUDIO on, every appliance hosts the port. A phone then attaches as a sink and charges. After
+  4 s the port went back to device mode, but as dual-role, which a phone does not host. It now goes back as a pure sink
+  (`UsbRolePolicy::typeC`) and stays so until unplugged. FX RACK, LIFEBLOOD and PLEXUS do it too, after 10 s.
+
+The Pro lost USB right after the module's first load (build 231). Its log, kept on the device through the restart: no kernel
+fault; the Mac configured the composite device 2.6 s after the first connection and not within 3 s after the next, and at
+3 s the vendor's role scanner put the port in host mode, where it stayed. Since build 232 a host role that the app did not ask
+for, with no device on it, goes back to device mode after 1 s (`UsbRolePolicy::stray`).
+
+### A phone that enumerates — build 233, 18 December 2026
+
+With 231 and 232 the owner's Poco X7 Pro still saw nothing: the handover above expects a phone that never becomes a USB device.
+This one does (SETTINGS > USB named it), so the port was never given back. What is on the port is now looked at: interfaces
+that are neither audio or MIDI, nor only a keyboard, a drive or a hub, mean a phone (`UsbRolePolicy::phone`), and after 1.5 s
+the port goes to it, SETTINGS > USB included. It stays so until the link has been down for 3 s.
+
+USB AUDIO IN (called USB AUDIO up to build 232) is for gear heard by the Brick, and for the OUTBOX 8, which needs the
+Brick as host. The sound to a phone or a computer does not need it: with it OFF the port is a pure
+sink from the start, as in build 8, and a phone connects at once.

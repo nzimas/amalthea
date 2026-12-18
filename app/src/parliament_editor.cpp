@@ -22,6 +22,7 @@
 #include "drumatic.hpp"
 #include "lifeblood.hpp"
 #include "plexus.hpp"
+#include "universe.hpp"
 #include <chrono>
 #include <algorithm>
 #include <cmath>
@@ -29,8 +30,8 @@ namespace amalthea {
 namespace {
 bool parliamentPage(Page p) { return p == Page::ParliamentChamber || p == Page::ParliamentSnapshots || p == Page::ParliamentSessions || p == Page::ParliamentSettings || p == Page::ParliamentMixer; }
 // The page a seat opens on (its appliance's main page), and its settings page.
-Page basePage(int kind) { return kind == PkTracker ? Page::Pattern : kind == PkDrumatic ? Page::DrumaticRow : kind == PkGranola ? Page::GranolaTrack : kind == PkAttic ? Page::AtticChain : kind == PkPlexus ? Page::PlexusPanel : Page::ArsonistTrack; }
-Page settingsPage(int kind) { return kind == PkTracker ? Page::Track : kind == PkDrumatic ? Page::DrumaticSettings : kind == PkGranola ? Page::GranolaSettings : kind == PkAttic ? Page::AtticSettings : kind == PkPlexus ? Page::PlexusSettings : Page::ArsonistSettings; }
+Page basePage(int kind) { return kind == PkTracker ? Page::Pattern : kind == PkDrumatic ? Page::DrumaticRow : kind == PkGranola ? Page::GranolaTrack : kind == PkAttic ? Page::AtticChain : kind == PkPlexus ? Page::PlexusPanel : kind == PkUniverse ? Page::UniverseRack : Page::ArsonistTrack; }
+Page settingsPage(int kind) { return kind == PkTracker ? Page::Track : kind == PkDrumatic ? Page::DrumaticSettings : kind == PkGranola ? Page::GranolaSettings : kind == PkAttic ? Page::AtticSettings : kind == PkPlexus ? Page::PlexusSettings : kind == PkUniverse ? Page::UniverseSettings : Page::ArsonistSettings; }
 }
 
 int Editor::parliamentFocusKind() const {
@@ -65,6 +66,10 @@ void Editor::openParliament() {
       p.attic[size_t(t)]->born = (uint64_t(1) << 41) + p.born * 8 + uint64_t(t);
       p.attic[size_t(t)]->budget = atticSeatBudget;
     }
+    for (int t = 0; t < UniRackTracks; ++t) {   // the UNIVERSEs: empty until seated
+      p.universe[size_t(t)] = std::make_shared<UniverseState>();
+      p.universe[size_t(t)]->born = (uint64_t(1) << 43) + p.born * 8 + uint64_t(t);p.universe[size_t(t)]->limits = uniSeatLimits;
+    }
     for (int t = 0; t < PlexusRackTracks; ++t) {   // the PLEXUSes: blank
       p.plexus[size_t(t)] = std::make_shared<PlexusState>();
       p.plexus[size_t(t)]->born = (uint64_t(1) << 42) + p.born * 8 + uint64_t(t);
@@ -95,7 +100,7 @@ void Editor::openParliament() {
 void Editor::parliamentFocus(int k) {
   if (!parliament) return;
   auto &p = *parliament;
-  granolaMode = drumaticMode = arsonistMode = atticMode = plexusMode = false;trackerNetwork = false;
+  granolaMode = drumaticMode = arsonistMode = atticMode = plexusMode = universeMode = false;trackerNetwork = false;
   mixer = editing = recipeMenu = erasing = false;selectAnchor = -1;trackBanner = false;
   history.clear();
   if (k < 0 || k >= ParliamentSeats || p.seat[size_t(k)].kind == PkEmpty) { p.focus = -1;page = Page::ParliamentChamber;revision++;return; }
@@ -107,6 +112,7 @@ void Editor::parliamentFocus(int k) {
     case PkDrumatic: drumaticMode = true;p.drumatic->selected = s.index;p.drumatic->plus = false;break;
     case PkArsonist: arsonistMode = true;p.arsonist->selected = s.index;break;
     case PkAttic: atticMode = true;attic = p.attic[size_t(s.index)];attic->row = std::min(attic->row, 0);break;
+    case PkUniverse: universeMode = true;universe = p.universe[size_t(s.index)];break;
     case PkPlexus: plexusMode = true;plexus = p.plexus[size_t(s.index)];break;
     default: break;
   }
@@ -288,7 +294,7 @@ bool Editor::parliamentAction(Action a) {
     revision++;
     return true;
   }
-  if (p.choosing) {   // the appliances: TRACKER, DRUMATIC, GRANOLA, ARSONIST, ATTIC, PLEXUS
+  if (p.choosing) {   // the appliances: TRACKER, DRUMATIC, GRANOLA, ARSONIST, ATTIC, PLEXUS, UNIVERSE
     constexpr int Choices = ParliamentKinds - 1;
     // the grid: LEFT / RIGHT along (wrapping), UP / DOWN a row (three across; across pages of two rows)
     if (a == Action::Left) p.chooseItem = (p.chooseItem + Choices - 1) % Choices;
@@ -353,6 +359,7 @@ void Editor::parliamentAfterAction() {
     switch (parliamentFocusKind()) {
       case PkArsonist: if (page != Page::ArsonistTrack && page != Page::ArsonistSettings && page != Page::ArsonistLfo) page = Page::ArsonistTrack;break;
       case PkAttic: if (page != Page::AtticChain && page != Page::AtticMods && page != Page::AtticSettings) page = Page::AtticChain;break;   // (its snapshots and sessions are PARLIAMENT's)
+      case PkUniverse: if (page != Page::UniverseRack && page != Page::UniverseSettings) page = Page::UniverseRack;break;
       case PkPlexus: if (page != Page::PlexusPanel && page != Page::PlexusGame && page != Page::PlexusFx && page != Page::PlexusSettings) page = Page::PlexusPanel;break;
       case PkGranola: if (page == Page::GranolaSnapshots || page == Page::GranolaSessions || page == Page::GranolaSessionSettings || page == Page::GranolaMixer) page = Page::GranolaTrack;break;
       case PkDrumatic: if (page == Page::DrumaticSnapshots || page == Page::DrumaticSessions || page == Page::DrumaticSessionSettings || page == Page::DrumaticMixer) page = Page::DrumaticRow;

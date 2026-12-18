@@ -9,6 +9,7 @@
 #include "drumatic.hpp"
 #include "lifeblood.hpp"
 #include "plexus.hpp"
+#include "universe.hpp"
 #include "sessions.hpp"
 #include <algorithm>
 #include <cmath>
@@ -81,6 +82,9 @@ bool saveParliament(const Editor &e, const std::string &root, int slot, std::str
   if (p.arsonist && !saveArsonist(*p.arsonist, file(dir, "arsonist"), 0, error)) return false;
   for (size_t t = 0; t < p.attic.size(); ++t)   // the ATTICs: attic/slot-0N.attic, each with its snapshots
     if (p.attic[t] && !p.attic[t]->patch.chain.empty() && !saveAttic(*p.attic[t], file(dir, "attic"), int(t), error)) return false;
+  for (int t = 0; t < UniRackTracks; ++t)   // the UNIVERSEs seated: universe/slot-0N.universe, each with its snapshots
+    if (p.universe[size_t(t)] && !p.universe[size_t(t)]->patch.mod.empty()) { if (!saveUniverse(*p.universe[size_t(t)], file(dir, "universe"), t, error)) return false; }
+    else std::filesystem::remove(universeSessionPath(file(dir, "universe"), t), ec);
   for (int t = 0; t < PlexusRackTracks; ++t)   // the PLEXUSes seated: plexus/slot-0N, each with its loops
     if (p.plexus[size_t(t)] && p.seatOf(PkPlexus, t) >= 0) { if (!savePlexus(*p.plexus[size_t(t)], file(dir, "plexus"), t, error)) return false; }
     else std::filesystem::remove_all(plexusSessionPath(file(dir, "plexus"), t), ec);
@@ -170,6 +174,8 @@ bool loadParliament(Editor &e, const std::string &root, int slot, std::string &e
     loaded.playing = false;loaded.selected = std::clamp(loaded.selected, 0, std::max(0, int(loaded.patch.chain.size()) - 1));
     *a = loaded;
   }
+  for (int t = 0; t < UniRackTracks; ++t)
+    if (auto &a = p.universe[size_t(t)]) { std::string why;const auto path = file(dir, "universe");if (!loadUniverse(*a, path, t, why)) { a->patch = UniPatch{};a->snap = {};a->playing = false;++a->revision; } }
   for (int t = 0; t < PlexusRackTracks; ++t)
     if (auto &a = p.plexus[size_t(t)]) { std::string why;plexusBlank(*a, 1);loadPlexus(*a, file(dir, "plexus"), t, why); }
   {

@@ -1,3 +1,88 @@
+## Build 233 — UNIVERSE: twelve new modules, 578 recipes; USB: a phone hears the Brick with USB AUDIO IN on
+
+### UNIVERSE
+
+- **Twelve new modules:** WAVESETS, DUFFING, FRICTION, BREAKPOINTS, THROAT, SEPARATOR, TRANSMISSION, SPIRAL, MEMORY, CHAMBER,
+  FIELD and FORM. What each does is in `docs/UNIVERSE.md`.
+- **63 new recipes around them**, 578 in all, most of them in the families that had fewest.
+- PLATE has a BEND knob, from a plate to bent metal.
+- TAPE could stop on a silent stretch of a recording and loop it for good. It now moves on to where there is sound.
+
+### USB
+
+- With USB AUDIO IN on, the Brick hosted some phones as if they were gear: it named them in SETTINGS > USB, charged them, and
+  the phone saw no audio input. It now recognises a phone and gives it the port, SETTINGS > USB included.
+- The setting USB AUDIO is now called USB AUDIO IN. It is for gear the Brick listens to, and for the OUTBOX 8. The sound out
+  to a phone or a computer has nothing to switch on or off.
+
+## Build 232 — UNIVERSE: MUTATE and VARIATION; USB: the port comes back by itself
+
+### UNIVERSE
+
+- **515 recipes, up from 210.** A new family, IDM, and 94 in COSMOS. 40 come from techniques of the GRM, 40 more from what
+  authors on Patchstorage say their patches do, and the families that had few now have 31 or more.
+- **FUNC + X held is now called MUTATE.** It works as before.
+- **FUNC + A held is VARIATION**, a gentler one: a few knobs on some of the modules move a little. The modules, the cables,
+  the switches and the sounds stay. F1 undoes it.
+- **The right stick moves 5 to 20 knobs at once** (Brick Pro), as in ATTIC: its click draws them, each with its own distance
+  and direction, SHIFT + click lets them go. Only knobs no cable moves.
+- In CABLE BY CABLE, IMPULSES with nothing in HIT could wait seven seconds for the first tick. It now ticks from the start.
+
+### USB
+
+- When a computer took more than 3 seconds to accept the Brick, the system turned the port to host and left it there: the
+  Brick was gone from the computer until a restart. The app now turns it back, as often as it takes.
+
+## Build 231 — UNIVERSE: no cable silences the patch, OUTPUT follows the speakers; ATTIC: undo on F1 and F2; USB audio on the Pro, and to a phone
+
+- **FUNC + RIGHT never mutes what you hear.** A trigger from something that never fires, a level pulled down to nothing, a
+  tape slowed to a stop: before a cable goes in, UNIVERSE works out which voices go on sounding, and takes another cable if
+  one would be lost. Variations (FUNC + X) and a module's knobs (X) follow the same rule.
+- The first module of an empty rack is always one that sounds without stopping.
+- **EVOLVE** no longer sends away the only voice there is.
+- HARMONICS could fall silent for good with its partials stretched high. Fixed.
+- **OUTPUT follows the speakers.** With more than two, it shows a meter and a jack for each, numbered as in SETTINGS >
+  SPEAKERS, and they come and go with the speakers. LEFT and RIGHT still go to all of them; a cable into a number is heard
+  in that speaker only. New patches, variations and FUNC + RIGHT use them.
+
+### ATTIC
+
+- **F1 and F2 are undo and redo**, thirty steps, dimly lit, as in UNIVERSE. LEFT and RIGHT on the chain still go from
+  module to module, SHIFT + F1 / F2 still move one along it, and in SETTINGS F1 and F2 are still its tabs.
+
+### USB
+
+- **The Brick Pro has USB audio out**, as the Brick does: a computer or a phone sees "Amalthea Audio", the stereo mix.
+- **A phone can take the port with USB AUDIO on.** The Brick used to keep it as host and charge the phone. Now, when what
+  is plugged in draws power but is no USB device, the port becomes a sink after 4 seconds (10 in FX RACK, LIFEBLOOD and
+  PLEXUS), and stays one until it is unplugged.
+
+## Build 230 — UNIVERSE: a variation changes the cables too
+
+- **FUNC + X on a rack you built or changed by hand** keeps its modules, moves the knobs, and about every other time takes
+  some of the cables somewhere else. Before, it either moved the knobs alone or drew the recipe again over your work.
+
+## Build 229 — UNIVERSE: cables and modules apart, SHIFT + B
+
+- **FUNC + LEFT / RIGHT are cables, FUNC + UP / DOWN are modules**, and neither does the other's work any more. A new
+  module comes with nothing patched into it; taking a cable out leaves every module where it is. Taking a module out
+  takes its own cables with it.
+- **SHIFT + B empties the rack**, down to OUTPUT, to build a patch from scratch. F1 brings it back.
+- **CABLE BY CABLE** in SETTINGS now starts with the modules of a recipe in the rack and not one cable between them.
+
+## Build 228 — UNIVERSE
+
+- **UNIVERSE, the twelfth appliance.** A modular system put together on the spot, every time a different one: modules from a
+  library of seventy-five kinds, patched with cables you can see, in two rows you scroll through. Press PLAY and it plays itself, and it changes as it goes.
+- **210 recipes**: dark rooms, drones, tape and razor work, Cologne, laboratories, rituals, machines, weather. 80 of
+  them start from the shape of patches people have shared on Patchstorage for VCV Rack.
+- **The three randomizers.** Hold X for the module under the cursor, SHIFT + X for a whole new system from any recipe,
+  FUNC + X for a variation in the recipe.
+- **CABLE BY CABLE.** FUNC + RIGHT adds a cable, FUNC + LEFT takes one out, always at random and always somewhere it makes
+  sense. In SETTINGS you can start from an empty rack and build the whole thing that way.
+- **F1 and F2 are undo and redo** in UNIVERSE, thirty steps, and they glow dimly to say so.
+- **UNIVERSE in PARLIAMENT**: two seats at most.
+
 ## Build 227 — PLEXUS: the name in the middle of the panel
 
 - **The PLEXUS name** has the free space in the middle of the panel: large with no loop, above the waveform with one. PAN, RESAMPLE and AUTO are evenly spaced.

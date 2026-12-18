@@ -14,12 +14,12 @@
 #include <memory>
 #include <string>
 namespace amalthea {
-struct LifebloodState;struct LifebloodSession;struct DrumaticState;struct ArsonistState;struct AtticState;struct PlexusState;struct Editor;
+struct LifebloodState;struct LifebloodSession;struct DrumaticState;struct ArsonistState;struct AtticState;struct PlexusState;struct UniverseState;struct Editor;
 
 constexpr int ParliamentSeats = 8, ParliamentSnapshots = 64, ParliamentSessionSlots = 64;
 constexpr int ParliamentTempoMin = 40, ParliamentTempoMax = 290;   // (ARSONIST's parts play from 40 to 290)
 // What a seat holds. (Saved by number: append only.)
-enum ParliamentKind : int { PkEmpty, PkTracker, PkDrumatic, PkGranola, PkArsonist, PkAttic, PkPlexus, ParliamentKinds };
+enum ParliamentKind : int { PkEmpty, PkTracker, PkDrumatic, PkGranola, PkArsonist, PkAttic, PkPlexus, PkUniverse, ParliamentKinds };
 const char *parliamentKindName(int kind);
 int parliamentCapacity(int kind);   // the tracks each appliance offers: 12, 8, 6, 8, 4, 2
 uint32_t parliamentKindAccent(int kind);
@@ -73,6 +73,8 @@ struct ParliamentState {
   std::array<std::shared_ptr<AtticState>, 4> attic{};
   // PLEXUS: two loopers; each hears the seats its INPUT names.
   std::array<std::shared_ptr<PlexusState>, 2> plexus{};
+  // UNIVERSE: two systems at most (the owner's), each with its own share of the CPU; each keeps PARLIAMENT's snapshots.
+  std::array<std::shared_ptr<UniverseState>, 2> universe{};
   // The transport: running while any seat plays (every engine's clock runs from the same moment).
   bool running = false;
   uint32_t starts = 0;      // changed each time the transport starts (the audio's bar count begins again)

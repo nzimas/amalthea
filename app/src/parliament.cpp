@@ -10,6 +10,7 @@
 #include "holos.hpp"
 #include "lifeblood.hpp"
 #include "plexus.hpp"
+#include "universe.hpp"
 #include "ui.hpp"
 #include <utility>
 #include <algorithm>
@@ -17,7 +18,7 @@
 namespace amalthea {
 
 const char *parliamentKindName(int kind) {
-  static const char *n[] = {"EMPTY", "TRACKER", "DRUMATIC", "GRANOLA", "ARSONIST", "ATTIC", "PLEXUS"};
+  static const char *n[] = {"EMPTY", "TRACKER", "DRUMATIC", "GRANOLA", "ARSONIST", "ATTIC", "PLEXUS", "UNIVERSE"};
   static_assert(sizeof n / sizeof *n == ParliamentKinds, "a name for every kind");
   return n[std::clamp(kind, 0, ParliamentKinds - 1)];
 }
@@ -29,6 +30,7 @@ int parliamentCapacity(int kind) {
     case PkArsonist: return ArsonistTracks;
     case PkAttic: return AtticRackTracks;
     case PkPlexus: return PlexusRackTracks;
+    case PkUniverse: return UniRackTracks;
     default: return 0;
   }
 }
@@ -40,6 +42,7 @@ uint32_t parliamentKindAccent(int kind) {
     case PkArsonist: return ArsonistAccent;
     case PkAttic: return AtticAccent;
     case PkPlexus: return PlexusAccent;
+    case PkUniverse: return UniverseAccent;
     default: return 0x3a4650;
   }
 }
@@ -90,6 +93,7 @@ std::string parliamentSeatName(const Editor &e, int k) {
     case PkArsonist: return p.arsonist ? arsonistEngineName(p.arsonist->track[size_t(i)].engine) : "";
     case PkAttic: return p.attic[size_t(i)] ? atticRecipeName(p.attic[size_t(i)]->recipe) : "";
     case PkPlexus: return p.plexus[size_t(i)] ? p.plexus[size_t(i)]->now.game.name : "";
+    case PkUniverse: return p.universe[size_t(i)] ? uniRecipeName(p.universe[size_t(i)]->patch.recipe) : "";
     default: return "";
   }
 }
@@ -103,6 +107,7 @@ std::string parliamentSeatDetail(const Editor &e, int k) {
     case PkGranola: { if (!p.granola) return "";const auto &t = p.granola->track[size_t(i)];
                       return t.humus ? "HUMUS" : t.lyra ? "LYRA" : t.audrey ? "AUDREY" : t.garden ? "GARDEN" : t.circuits ? "CIRCUITS" : t.testy ? "TESTY" : t.chown ? "CHOWN" : t.atom ? "ATOMSMASH" : t.holos ? "HOLOS" : t.weasel ? "WEASEL" : t.lilliput ? "LILLIPUT" : t.synth ? "SYNTH" : t.mangling() ? "MANGLER" : "SAMPLE"; }
     case PkArsonist: return p.arsonist ? arsonistStyleName(arsTrackStyle(*p.arsonist, i)) : "";
+    case PkUniverse: return p.universe[size_t(i)] ? uniFamilyName(uniRecipeFamily(p.universe[size_t(i)]->patch.recipe)) : "";
     case PkPlexus: {   // what it hears: SEATS 1 2 5
       if (!p.plexus[size_t(i)]) return "";
       std::string d;
@@ -199,6 +204,11 @@ void parliamentDrawSeat(Editor &e, int k, uint32_t seed) {
       ++a.revision;
       break;
     }
+    case PkUniverse: {  // a whole new system from any recipe (UNIVERSE's SHIFT + X), within a seat's share of the CPU
+      auto &a = p.universe[size_t(i)]; if (!a) break;
+      int r = -1; a->seed = mixSeed(seed, 51) | 1u; a->patch = uniDraw(r, a->seed, uniSeatLimits); a->building = false; a->selected = a->knob = 0; a->scroll = -1; uniNumber(*a); ++a->revision;
+      break;
+    }
     case PkPlexus: {    // a whole new Game from any recipe (PLEXUS's SHIFT + X): the loop goes on
       auto &a = p.plexus[size_t(i)];
       if (!a) break;
@@ -292,6 +302,11 @@ bool parliamentDrawSeatPart(Editor &e, int k, bool sound, uint32_t seed) {
       ++a.revision;
       break;
     }
+    case PkUniverse: {  // no sequence of its own to draw; its sound: a variation in its recipe (UNIVERSE's FUNC + X)
+      if (!sound || !p.universe[size_t(i)]) return false;
+      auto &a = *p.universe[size_t(i)]; a.patch = uniVary(a.patch, mixSeed(seed, 52), uniSeatLimits); uniNumber(a); ++a.revision;
+      break;
+    }
     case PkPlexus: {    // no sequence; its Game varied (PLEXUS's FUNC + X)
       if (!sound || !p.plexus[size_t(i)]) return false;
       auto &a = *p.plexus[size_t(i)];
@@ -340,6 +355,7 @@ void parliamentEmptySeat(Editor &e, int k) {
     case PkArsonist: { auto &a = *p.arsonist;a.track[size_t(i)].engine = AeOff;for (auto &rf : a.riff) rf.lineup &= ~uint32_t(1u << i);++a.revision;break; }
     case PkAttic: if (auto &a = p.attic[size_t(i)]) { a->patch = AtticPatch{};a->playing = false;a->pan = a->delaySend = a->reverbSend = 0;a->level = 0.8f;++a->revision; } break;
     case PkPlexus: if (auto &a = p.plexus[size_t(i)]) plexusBlank(*a, a->seed);break;
+    case PkUniverse: if (auto &a = p.universe[size_t(i)]) { a->patch = UniPatch{};a->playing = a->building = false;a->pan = a->delaySend = a->reverbSend = 0;a->level = .8f;++a->revision; } break;
     default: break;
   }
   s = ParliamentSeat{};
@@ -441,6 +457,8 @@ bool parliamentSync(Editor &e) {
     const bool playing = k >= 0 && p.sounding(k);
     if (a->playing != playing) a->playing = playing;   // (the main loop sends PLAY: no new patch)
   }
+  // ---- UNIVERSE: each seated system plays while its seat sounds (the audio's gate keeps it to the bar)
+  for (int i = 0; i < UniRackTracks; ++i) if (auto &a = p.universe[size_t(i)]) { const int k = p.seatOf(PkUniverse, i); a->playing = k >= 0 && p.sounding(k); }
   // ---- PLEXUS: each seated looper plays while its seat sounds
   for (int i = 0; i < PlexusRackTracks; ++i) {
     auto &a = p.plexus[size_t(i)];
@@ -485,6 +503,7 @@ void parliamentStoreSnapshot(Editor &e, int slot) {
       c->pan = a->pan;c->delaySend = a->delaySend;c->reverbSend = a->reverbSend;
       a->snap[size_t(slot)] = c;
     }
+  for (auto &a : p.universe) if (a) a->snap[size_t(slot)] = a->patch.mod.empty() ? nullptr : uniKeep(*a);   // each UNIVERSE likewise
   for (int i = 0; i < PlexusRackTracks; ++i)   // each seated PLEXUS, with its loop (the main loop reads it from the memory)
     if (auto &a = p.plexus[size_t(i)]; a && p.seatOf(PkPlexus, i) >= 0) a->store.push_back(slot);
 }
@@ -527,6 +546,7 @@ bool parliamentRecallSnapshot(Editor &e, int slot, double leaveBar) {
       atticMorphTo(*a, AmtSnapshots);
       ++a->revision;
     }
+  for (auto &a : p.universe) if (a && a->snap[size_t(slot)]) { const auto keep = a->snap[size_t(slot)];uniTake(*a, *keep);a->activeSnap = slot;++a->revision; }
   for (int i = 0; i < PlexusRackTracks; ++i)   // each PLEXUS seated in it, its loop on the bar
     if (auto &a = p.plexus[size_t(i)]; a && p.seatOf(PkPlexus, i) >= 0) { if (a->stored[size_t(slot)]) plexusRecall(*a, slot, leaveBar >= 0); }
   if (p.focus >= 0 && p.seat[size_t(p.focus)].kind == PkEmpty) p.focus = -1;

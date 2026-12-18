@@ -1,7 +1,7 @@
 # PARLIAMENT (build 159; ATTIC seats build 170)
 
 PARLIAMENT hosts the other appliances. It has eight **seats**. Each seat holds one track of the TRACKER, DRUMATIC,
-GRANOLA or ARSONIST, or a whole ATTIC or PLEXUS, worked with that appliance's own pages and gestures. PARLIAMENT owns the session around them:
+GRANOLA or ARSONIST, or a whole ATTIC, PLEXUS or UNIVERSE, worked with that appliance's own pages and gestures. PARLIAMENT owns the session around them:
 tempo, key, master effects, LIFEBLOOD, snapshots and sessions. It is the ninth appliance, on the home screen's second
 page, after DRUMATIC and ARSONIST.
 
@@ -13,7 +13,7 @@ page, after DRUMATIC and ARSONIST.
 - **ENTER on an empty seat** offers the appliances as big cards laid out like the home screen: three across, two rows
   a page, more pages as appliances are added (LEFT / RIGHT along, UP / DOWN a row, ENTER). A new track is drawn in
   the one chosen. Each card shows how many of that appliance's tracks are seated, out of how many it has (TRACKER 12,
-  DRUMATIC 8, GRANOLA 6, ARSONIST 8, ATTIC 4, PLEXUS 2). A full appliance says so.
+  DRUMATIC 8, GRANOLA 6, ARSONIST 8, ATTIC 4, PLEXUS 2, UNIVERSE 2). A full appliance says so.
 - **ENTER on a seated seat** opens its track in its own appliance.
 - **B** opens the seat's settings page in its appliance.
 - **X held** draws the seat's track anew.
@@ -26,6 +26,7 @@ page, after DRUMATIC and ARSONIST.
   - ARSONIST: the member's part in the part playing, or its sound.
   - ATTIC: no sequence (SHIFT + A held says NO SEQUENCE); SHIFT + X held is a variation in its recipe. X held is a
     whole new patch.
+  - UNIVERSE: X held is a whole new system, SHIFT + X held a variation in its recipe. Smaller systems than standing alone.
   - PLEXUS: no sequence either; X held is a whole new Game, SHIFT + X held a variation. Its loop goes on.
 - A SHIFT + A tap still records (STUDIO).
 - The MIXER's LEVEL is the seat's track's: it is applied in its engine with the track's own level, so it moves the

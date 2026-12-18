@@ -66,7 +66,7 @@ void drawLifebloodUI(Canvas&c,const Editor&e,const AudioStats&audio){
  drawLifebloodMark(c,X(24),X(14),X(76),Accent);text(120,25,600,e.inGranola()?"GRANOLA / LIFEBLOOD":e.inDrumatic()?"DRUMATIC / LIFEBLOOD":e.trackerNetwork?"TRACKER / LIFEBLOOD":"AMALTHEA STUDIO / LIFEBLOOD",38);
  drawBattery(c,X(868),X(32),X(24),e.battery,e.charging,Dim);
  int state=audio.usbState.load(),channels=audio.usbChannels.load();
- std::string input=state==0?(!e.device.usbAudio?"USB AUDIO IS OFF":audio.usbPort==1?"USB: COMPUTER LINK":audio.usbPort==2?"USB: STARTING HOST":audio.usbPort==3?"USB HOST: WAITING":audio.usbPort==4?"USB: PORT ERROR":"USB: WAITING"):state==1?std::string(fm1Name(audio.usbFirmware))+" / "+std::to_string(channels)+" TRACKS"+(audio.lifebloodMirror?" + FX":""):state==4?std::string(fm1Name(audio.usbFirmware))+" / STEREO":state==2?"USB: FORMAT UNSUPPORTED":state==5?"USB: NO AUDIO INPUT":"USB: OPEN FAILED";
+ std::string input=state==0?(!e.device.usbAudio?"USB AUDIO IN IS OFF":audio.usbPort==1?"USB: COMPUTER LINK":audio.usbPort==2?"USB: STARTING HOST":audio.usbPort==3?"USB HOST: WAITING":audio.usbPort==4?"USB: PORT ERROR":"USB: WAITING"):state==1?std::string(fm1Name(audio.usbFirmware))+" / "+std::to_string(channels)+" TRACKS"+(audio.lifebloodMirror?" + FX":""):state==4?std::string(fm1Name(audio.usbFirmware))+" / STEREO":state==2?"USB: FORMAT UNSUPPORTED":state==5?"USB: NO AUDIO INPUT":"USB: OPEN FAILED";
  if(e.inGranola())input="SIX GRANOLA TRACKS";
  if(e.inDrumatic())input="EIGHT DRUMATIC ROWS";   // a plug-in: no USB at all
  else if(e.trackerNetwork)input="TWELVE TRACKS";

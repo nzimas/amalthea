@@ -12,7 +12,7 @@ It has no sound of its own. It loops what is played into it: an instrument on th
 ## What goes in
 
 - **On its own**, PLEXUS takes the sound of what is plugged into the USB-C port: an FM-1 (the stereo mix, or the tracks where
-  its firmware sends them), the 12-STEP, DUELER on the SMC-Mixer, or another Brick running Amalthea. [USB AUDIO](manual.html#usb-audio) has to be
+  its firmware sends them), the 12-STEP, DUELER on the SMC-Mixer, or another Brick running Amalthea. [USB AUDIO IN](manual.html#usb-audio-in) has to be
   ON, and it is off to begin with. The OUTBOX 8 isn't offered, because it would need the same port.
 - **In PARLIAMENT** it takes the seats chosen on its INPUT page. A new PLEXUS seat hears every other seat and never itself.
 

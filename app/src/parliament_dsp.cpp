@@ -40,6 +40,7 @@ float ParliamentAudio::engineGain(int kind) {
     case PkGranola: return .7f;
     case PkArsonist: return .58f;
     case PkAttic: return 1.f;   // (each ATTIC levelled by its draw, -20 dB RMS, its own limiter)
+    case PkUniverse: return 1.f;  // (levelled by itself, -19 dB RMS, its own limiter)
     case PkPlexus: return 1.f;  // (a loop as loud as what was played into it)
     default: return 0.f;
   }
@@ -84,7 +85,9 @@ struct ParliamentAudio::Impl {
 
   // Every engine over [at, at + n) of the block, held as `held` says; the sends into the buses.
   void engines(int at, int n, const std::array<uint32_t, ParliamentKinds> &held) {
-    for (int kind = PkTracker; kind < ParliamentKinds; ++kind) {
+    static constexpr int order[] = {PkTracker, PkDrumatic, PkGranola, PkArsonist, PkAttic, PkUniverse, PkPlexus};   // (PLEXUS last: it hears the others)
+    static_assert(sizeof order / sizeof *order == ParliamentKinds - 1, "every engine");
+    for (int kind : order) {
       auto *e = engine[size_t(kind)];
       if (!e) continue;
       e->hold(held[size_t(kind)]);
@@ -193,8 +196,8 @@ struct ParliamentAudio::Impl {
   }
 };
 
-ParliamentAudio::ParliamentAudio(FxTrackSource &tracker, FxTrackSource &drumatic, FxTrackSource &granola, FxTrackSource &arsonist, FxTrackSource *attic, FxTrackSource *plexus) : impl(std::make_unique<Impl>()) {
-  impl->engine[PkTracker] = &tracker;impl->engine[PkDrumatic] = &drumatic;impl->engine[PkGranola] = &granola;impl->engine[PkArsonist] = &arsonist;impl->engine[PkAttic] = attic;impl->engine[PkPlexus] = plexus;
+ParliamentAudio::ParliamentAudio(FxTrackSource &tracker, FxTrackSource &drumatic, FxTrackSource &granola, FxTrackSource &arsonist, FxTrackSource *attic, FxTrackSource *plexus, FxTrackSource *universe) : impl(std::make_unique<Impl>()) {
+  impl->engine[PkTracker] = &tracker;impl->engine[PkDrumatic] = &drumatic;impl->engine[PkGranola] = &granola;impl->engine[PkArsonist] = &arsonist;impl->engine[PkAttic] = attic;impl->engine[PkPlexus] = plexus;impl->engine[PkUniverse] = universe;
 }
 ParliamentAudio::~ParliamentAudio() = default;
 void ParliamentAudio::activate(bool on) { enabled.store(on, std::memory_order_release); }

@@ -47,11 +47,15 @@ button works PERFORMANCE: change anything, then go back to where you started.
 into it over USB, or by the other seats in PARLIAMENT, for up to 300 seconds. Its earlier takes can be scrolled back to, and
 its functions and effects are set by ninety-nine Games. AUTO works the pedal while you play.
 
+**[UNIVERSE](universe.html).** A modular synthesizer put together on the spot, a different one every time, which plays itself. The
+modules, the knobs and the cables are drawn from one of 578 recipes. You can draw again, vary it, or add and take out cables
+and modules one at a time, and a new cable never silences what you hear.
+
 ## The host
 
 **[PARLIAMENT](parliament.html)** is not an instrument. It has no sound of its own: it runs other appliances inside
 it. It has eight seats, and each seat holds one part of another appliance: a TRACKER track, a GRANOLA track, a
-DRUMATIC row, an ARSONIST member, a whole ATTIC or a PLEXUS. Each seat runs on its own appliance's engine and is played with
+DRUMATIC row, an ARSONIST member, a whole ATTIC, a PLEXUS or a UNIVERSE. Each seat runs on its own appliance's engine and is played with
 that appliance's own pages and gestures.
 
 What PARLIAMENT adds is what goes around them: one tempo and one key for every seat, a mixer, shared master effects,

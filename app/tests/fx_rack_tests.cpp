@@ -23,6 +23,13 @@ int main(int argc,char**argv){
  check(port.update(true,"usb_device","not attached",3.9)==UsbRoleAction::None,"host waits three seconds");
  check(port.update(true,"usb_device","configured",4)==UsbRoleAction::None,"reconnection cancels pending host switch");
  check(port.update(true,"usb_device","not attached",5)==UsbRoleAction::None&&port.update(true,"usb_device","not attached",8)==UsbRoleAction::Host,"FX automatically enters host after stable detach");
+ check(UsbRolePolicy::typeC(false,false,true,false,false)==TypeCMode::Sink,"nothing to host: a pure sink, for a computer or a phone");
+ check(UsbRolePolicy::typeC(true,true,true,false,false)==TypeCMode::Source&&UsbRolePolicy::typeC(true,true,false,false,false)==TypeCMode::Drp,"hosting: source for the OUTBOX, dual-role for the FM1");
+ check(UsbRolePolicy::typeC(true,false,true,false,true)==TypeCMode::Sink&&UsbRolePolicy::typeC(true,false,false,false,true)==TypeCMode::Sink,"given back to a phone: a pure sink, though an appliance still wants to host");
+ check(UsbRolePolicy::typeC(true,false,true,false,false)==TypeCMode::Drp&&UsbRolePolicy::yieldAfter(false)>UsbRolePolicy::yieldAfter(true),"waiting to host: dual-role, and slow starters get longer");
+ check(UsbRolePolicy::stray("usb_host",false,false,false)&&!UsbRolePolicy::stray("usb_host",true,false,false)&&!UsbRolePolicy::stray("usb_host",false,true,false)&&!UsbRolePolicy::stray("usb_host",false,false,true)&&!UsbRolePolicy::stray("usb_device",false,false,false),"a host role the system took by itself goes back, never one in use");
+ check(UsbRolePolicy::phone({0xff,0xff},false)&&UsbRolePolicy::phone({0x06},false)&&UsbRolePolicy::phone({0x08,0xff},false),"a phone that enumerated (files, ADB) gets the port");
+ check(!UsbRolePolicy::phone({},false)&&!UsbRolePolicy::phone({0x01,0x01,0xff},false)&&!UsbRolePolicy::phone({0xff},true)&&!UsbRolePolicy::phone({0x03},false)&&!UsbRolePolicy::phone({0x08},false)&&!UsbRolePolicy::phone({0x09,0xfe},false),"instruments, the OUTBOX, keyboards, drives and hubs stay hosted");
  port.owned=true;check(port.update(true,"usb_host","not attached",1000)==UsbRoleAction::None,"host stays active without trial timeout");
  check(port.update(false,"usb_host","not attached",1001)==UsbRoleAction::Device,"leaving FX restores owned device mode");
  port.owned=false;check(port.update(false,"usb_host","not attached",1002)==UsbRoleAction::None,"unrelated host configuration not taken over");

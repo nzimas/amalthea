@@ -44,9 +44,9 @@ int main() {
   {
     Editor e;
     check(e.homeList().size() == HomeAppliances && e.homeList()[8] == 8, "PARLIAMENT: the ninth appliance");
-    check(parseAppliances("tracker\nparliament\n!attic\n!plexus\n") == ((1u << 0) | (1u << 8)), "the installer's id");
-    check(parseAppliances("tracker\ngranola\n!attic\n!plexus\n") == ((1u << 0) | (1u << 5) | (1u << 8)), "a file from before PARLIAMENT: it shows");
-    check(parseAppliances("tracker\n!parliament\n!attic\n!plexus\n") == (1u << 0), "declined: hidden");
+    check(parseAppliances("tracker\nparliament\n!attic\n!plexus\n!universe\n") == ((1u << 0) | (1u << 8)), "the installer's id");
+    check(parseAppliances("tracker\ngranola\n!attic\n!plexus\n!universe\n") == ((1u << 0) | (1u << 5) | (1u << 8)), "a file from before PARLIAMENT: it shows");
+    check(parseAppliances("tracker\n!parliament\n!attic\n!plexus\n!universe\n") == (1u << 0), "declined: hidden");
   }
   Editor e;
   e.entropy = 0x1234567u;
@@ -451,7 +451,8 @@ int main() {
     a.action(Action::Down);check(q.chooseItem == 3, "DOWN: the row below (ARSONIST)");
     a.action(Action::Right);check(q.chooseItem == 4, "RIGHT: ATTIC");
     a.action(Action::Up);check(q.chooseItem == 1, "UP: the row above");
-    a.action(Action::Down);a.action(Action::Down);check(q.chooseItem == 4, "DOWN stays in the last row");
+    a.action(Action::Down);a.action(Action::Down);check(q.chooseItem == 6, "DOWN: UNIVERSE, alone on the second page");
+    a.action(Action::Down);check(q.chooseItem == 6, "DOWN stays in the last row");a.action(Action::Up);a.action(Action::Right);
     a.action(Action::Cancel);check(!q.choosing, "CANCEL: closed");a.notice.clear();
     seat(a, 0, 4);seat(a, 1, 4);
     check(q.seat[0].kind == PkAttic && q.seat[1].kind == PkAttic && q.seat[0].index != q.seat[1].index, "two ATTIC seats, two ATTICs");

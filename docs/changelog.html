@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Oxanium:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/site.css?v=957e399673">
+<link rel="stylesheet" href="css/site.css?v=2b983351b5">
 </head>
 <body>
 <div class="layout">
@@ -48,6 +48,68 @@
   <div class="content">
     <main>
 <h1>Changelog</h1>
+<h2 id="build-233-universe-twelve-new-modules-578-recipes-usb-a-phone-hears-the-brick-with-usb-audio-in-on">Build 233 — UNIVERSE: twelve new modules, 578 recipes; USB: a phone hears the Brick with USB AUDIO IN on</h2>
+<h3 id="universe">UNIVERSE</h3>
+<ul>
+<li><b>Twelve new modules:</b> WAVESETS, DUFFING, FRICTION, BREAKPOINTS, THROAT, SEPARATOR, TRANSMISSION, SPIRAL, MEMORY, CHAMBER, FIELD and FORM. What each does is in <code>docs/UNIVERSE.md</code>.</li>
+<li><b>63 new recipes around them</b>, 578 in all, most of them in the families that had fewest.</li>
+<li>PLATE has a BEND knob, from a plate to bent metal.</li>
+<li>TAPE could stop on a silent stretch of a recording and loop it for good. It now moves on to where there is sound.</li>
+</ul>
+<h3 id="usb">USB</h3>
+<ul>
+<li>With USB AUDIO IN on, the Brick hosted some phones as if they were gear: it named them in SETTINGS &gt; USB, charged them, and the phone saw no audio input. It now recognises a phone and gives it the port, SETTINGS &gt; USB included.</li>
+<li>The setting USB AUDIO is now called USB AUDIO IN. It is for gear the Brick listens to, and for the OUTBOX 8. The sound out to a phone or a computer has nothing to switch on or off.</li>
+</ul>
+<h2 id="build-232-universe-mutate-and-variation-usb-the-port-comes-back-by-itself">Build 232 — UNIVERSE: MUTATE and VARIATION; USB: the port comes back by itself</h2>
+<h3 id="universe">UNIVERSE</h3>
+<ul>
+<li><b>515 recipes, up from 210.</b> A new family, IDM, and 94 in COSMOS. 40 come from techniques of the GRM, 40 more from what authors on Patchstorage say their patches do, and the families that had few now have 31 or more.</li>
+<li><b>FUNC + X held is now called MUTATE.</b> It works as before.</li>
+<li><b>FUNC + A held is VARIATION</b>, a gentler one: a few knobs on some of the modules move a little. The modules, the cables, the switches and the sounds stay. F1 undoes it.</li>
+<li><b>The right stick moves 5 to 20 knobs at once</b> (Brick Pro), as in ATTIC: its click draws them, each with its own distance and direction, SHIFT + click lets them go. Only knobs no cable moves.</li>
+<li>In CABLE BY CABLE, IMPULSES with nothing in HIT could wait seven seconds for the first tick. It now ticks from the start.</li>
+</ul>
+<h3 id="usb">USB</h3>
+<ul>
+<li>When a computer took more than 3 seconds to accept the Brick, the system turned the port to host and left it there: the Brick was gone from the computer until a restart. The app now turns it back, as often as it takes.</li>
+</ul>
+<h2 id="build-231-universe-no-cable-silences-the-patch-output-follows-the-speakers-attic-undo-on-f1-and-f2-usb-audio-on-the-pro-and-to-a-phone">Build 231 — UNIVERSE: no cable silences the patch, OUTPUT follows the speakers; ATTIC: undo on F1 and F2; USB audio on the Pro, and to a phone</h2>
+<ul>
+<li><b>FUNC + RIGHT never mutes what you hear.</b> A trigger from something that never fires, a level pulled down to nothing, a tape slowed to a stop: before a cable goes in, UNIVERSE works out which voices go on sounding, and takes another cable if one would be lost. Variations (FUNC + X) and a module's knobs (X) follow the same rule.</li>
+<li>The first module of an empty rack is always one that sounds without stopping.</li>
+<li><b>EVOLVE</b> no longer sends away the only voice there is.</li>
+<li>HARMONICS could fall silent for good with its partials stretched high. Fixed.</li>
+<li><b>OUTPUT follows the speakers.</b> With more than two, it shows a meter and a jack for each, numbered as in SETTINGS &gt; SPEAKERS, and they come and go with the speakers. LEFT and RIGHT still go to all of them; a cable into a number is heard in that speaker only. New patches, variations and FUNC + RIGHT use them.</li>
+</ul>
+<h3 id="attic">ATTIC</h3>
+<ul>
+<li><b>F1 and F2 are undo and redo</b>, thirty steps, dimly lit, as in UNIVERSE. LEFT and RIGHT on the chain still go from module to module, SHIFT + F1 / F2 still move one along it, and in SETTINGS F1 and F2 are still its tabs.</li>
+</ul>
+<h3 id="usb">USB</h3>
+<ul>
+<li><b>The Brick Pro has USB audio out</b>, as the Brick does: a computer or a phone sees "Amalthea Audio", the stereo mix.</li>
+<li><b>A phone can take the port with USB AUDIO on.</b> The Brick used to keep it as host and charge the phone. Now, when what is plugged in draws power but is no USB device, the port becomes a sink after 4 seconds (10 in FX RACK, LIFEBLOOD and PLEXUS), and stays one until it is unplugged.</li>
+</ul>
+<h2 id="build-230-universe-a-variation-changes-the-cables-too">Build 230 — UNIVERSE: a variation changes the cables too</h2>
+<ul>
+<li><b>FUNC + X on a rack you built or changed by hand</b> keeps its modules, moves the knobs, and about every other time takes some of the cables somewhere else. Before, it either moved the knobs alone or drew the recipe again over your work.</li>
+</ul>
+<h2 id="build-229-universe-cables-and-modules-apart-shift-b">Build 229 — UNIVERSE: cables and modules apart, SHIFT + B</h2>
+<ul>
+<li><b>FUNC + LEFT / RIGHT are cables, FUNC + UP / DOWN are modules</b>, and neither does the other's work any more. A new module comes with nothing patched into it; taking a cable out leaves every module where it is. Taking a module out takes its own cables with it.</li>
+<li><b>SHIFT + B empties the rack</b>, down to OUTPUT, to build a patch from scratch. F1 brings it back.</li>
+<li><b>CABLE BY CABLE</b> in SETTINGS now starts with the modules of a recipe in the rack and not one cable between them.</li>
+</ul>
+<h2 id="build-228-universe">Build 228 — UNIVERSE</h2>
+<ul>
+<li><b>UNIVERSE, the twelfth appliance.</b> A modular system put together on the spot, every time a different one: modules from a library of seventy-five kinds, patched with cables you can see, in two rows you scroll through. Press PLAY and it plays itself, and it changes as it goes.</li>
+<li><b>210 recipes</b>: dark rooms, drones, tape and razor work, Cologne, laboratories, rituals, machines, weather. 80 of them start from the shape of patches people have shared on Patchstorage for VCV Rack.</li>
+<li><b>The three randomizers.</b> Hold X for the module under the cursor, SHIFT + X for a whole new system from any recipe, FUNC + X for a variation in the recipe.</li>
+<li><b>CABLE BY CABLE.</b> FUNC + RIGHT adds a cable, FUNC + LEFT takes one out, always at random and always somewhere it makes sense. In SETTINGS you can start from an empty rack and build the whole thing that way.</li>
+<li><b>F1 and F2 are undo and redo</b> in UNIVERSE, thirty steps, and they glow dimly to say so.</li>
+<li><b>UNIVERSE in PARLIAMENT</b>: two seats at most.</li>
+</ul>
 <h2 id="build-227-plexus-the-name-in-the-middle-of-the-panel">Build 227 — PLEXUS: the name in the middle of the panel</h2>
 <ul>
 <li><b>The PLEXUS name</b> has the free space in the middle of the panel: large with no loop, above the waveform with one. PAN, RESAMPLE and AUTO are evenly spaced.</li>
@@ -1730,7 +1792,7 @@
 </ul>
     </main>
     <footer>
-      <p>Amalthea build 227. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
+      <p>Amalthea build 233. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
         <a href="https://github.com/nzimas/amalthea/blob/main/LICENSE">GNU GPL v3</a>. Not affiliated with TRIMUI.</p>
       <form class="donate donate-foot" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_top">
         <input type="hidden" name="cmd" value="_xclick">
@@ -1743,6 +1805,6 @@
     </footer>
   </div>
 </div>
-<script src="js/menu.js?v=957e399673"></script>
+<script src="js/menu.js?v=2b983351b5"></script>
 </body>
 </html>

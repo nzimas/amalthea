@@ -68,7 +68,7 @@ The mix is the appliance's stereo mix. A track sent to other channels with its O
 
 In the RECORDER itself, **Shift + A** records an external USB audio device as it is, with no appliance in front of it. The bottom USB-C port becomes a USB host, as it does for FX RACK. The header first says UNPLUG THE COMPUTER, THEN CONNECT THE DEVICE, then names the device and its channels.
 
-The port only becomes a host when **USB AUDIO** is ON, and it is off by default. With it on, the port looked for USB gear every minute, and each look made the Bluetooth speakers drop sound. Off, the port stays a computer connection and the header stays at WAITING FOR THE USB DEVICE. So switch it on when you use USB gear: on the home screen, press Bank briefly to open SETTINGS, move to the USB tab with F1 / F2, and switch USB AUDIO ON with Enter (or right).
+The port only becomes a host when **USB AUDIO IN** is ON, and it is off by default. With it on, the port looked for USB gear every minute, and each look made the Bluetooth speakers drop sound. Off, the port stays a computer connection and the header stays at WAITING FOR THE USB DEVICE. So switch it on when you use USB gear: on the home screen, press Bank briefly to open SETTINGS, move to the USB tab with F1 / F2, and switch USB AUDIO IN ON with Enter (or right).
 
 The take follows the device's MIDI transport while it sends clock; otherwise it starts on arming, and Shift + A ends it. USB DIRECT is refused while USB DRIVE is on, because the port can't be a drive and a host at once.
 

@@ -54,6 +54,9 @@ void drawAtticMark(Canvas &,int x,int y,int size,uint32_t accent);
 // PLEXUS (plexus_ui.cpp): its colour is PlexusAccent (plexus.hpp), its mark a loop crossed by its own return.
 void drawPlexusUI(Canvas &,const Editor &);
 void drawPlexusMark(Canvas &,int x,int y,int size,uint32_t accent);
+// UNIVERSE (universe_ui.cpp): its colour is UniverseAccent (universe.hpp), its mark two sockets and the cable between.
+void drawUniverseUI(Canvas &,const Editor &);
+void drawUniverseMark(Canvas &,int x,int y,int size,uint32_t accent);
 // The recorder's state (ARMED / REC / TAIL) over every appliance page.
 void drawRecordBadge(Canvas &,const Editor &);
 uint32_t trackColor(int track);

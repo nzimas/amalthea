@@ -64,7 +64,7 @@ disc sized by its GAIN. On the Brick Pro the right stick's knob sits above the m
 
 UP / DOWN move between three kinds of row:
 
-1. **The chain.** LEFT / RIGHT (or F1 / F2) choose a module; the strip names it, its recipe and how many units are on.
+1. **The chain.** LEFT / RIGHT choose a module; the strip names it, its recipe and how many units are on.
    Enter goes down to its global values.
 2. **GLOBAL.** The module's own values.
 3. **The units**, one row each, the unit ringed on the field. Only the units switched on are visited; hold SHIFT
@@ -79,7 +79,7 @@ On a GLOBAL or unit row the strip shows the values as big bars, five at a time, 
 | Choose another value in the strip | SHIFT + LEFT / RIGHT |
 | Choose the previous value in the strip | SHIFT + B |
 | Switch a unit on or off | Enter on its row |
-| Choose a module from any row | F1 / F2 |
+| Undo, redo | F1, F2 |
 | Bypass the module, or bring it back (its tile dims and is crossed) | Y |
 | The module's LEVEL or MIX (and a source's SEND, and PLAY's SAMPLE) | B |
 | Move the module one place along the chain; its wires go with it | SHIFT + F1 / F2 |
@@ -135,7 +135,7 @@ One row per modulator: its name, a trace of its last moments of output, and its 
 its number and the value it moves, with X2, X3 and so on when it moves that value on several units). The chosen
 modulator's values are in the strip below. **-** and **+** sit at the top right.
 
-- UP / DOWN (or F1 / F2) choose a modulator; past the last one are - and +.
+- UP / DOWN choose a modulator; past the last one are - and +.
 - LEFT / RIGHT change the value chosen (FUNC: ten times further). SHIFT + LEFT / RIGHT, B or SHIFT + B choose
   another value.
 - **-** removes the modulator the cursor was on last (its row is framed in red), with its wires.
@@ -651,7 +651,8 @@ left no snapshot).
 recipe and stopped. Enter opens SETTINGS. A session holds the patch, its settings, the MORPH times, the SPEAKERS tab
 and its 64 snapshots.
 
-**Undo and redo** work as everywhere (SHIFT, then FUNC held; F1 undoes, F2 redoes), 20 steps back. Every draw, value,
+**Undo and redo** are F1 and F2, dimly lit, 30 steps back. SHIFT, then FUNC, held with them works too, as everywhere, and is the
+way to do it in a PARLIAMENT seat, where F1 and F2 change seat. Every draw, value,
 unit, module and modulator added, replaced or removed, and every snapshot recalled, is a step. Storing a snapshot is
 not, so undo never takes a stored snapshot away.
 

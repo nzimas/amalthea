@@ -36,12 +36,12 @@ The manual names the Brick's buttons by what they do.
 LIFEBLOOD takes the FM-1's audio over USB in the same way as the FX RACK. The Brick has one USB-C port, so the
 computer and the FM-1 take turns.
 
-The port only becomes a host when **USB AUDIO** is ON, and it is off by default. With it on, the port looked for
+The port only becomes a host when **USB AUDIO IN** is ON, and it is off by default. With it on, the port looked for
 USB gear every minute, and each look made the Bluetooth speakers drop sound. Off, the port stays a computer
-connection and LIFEBLOOD's screen says USB AUDIO IS OFF.
+connection and LIFEBLOOD's screen says USB AUDIO IN IS OFF.
 
 1. On the home screen, press Bank briefly to open SETTINGS. F1 / F2 move to the USB tab, where Enter (or right)
-   switches USB AUDIO ON.
+   switches USB AUDIO IN ON.
 2. Open LIFEBLOOD with the computer, if there is one, still connected.
 3. Unplug the computer. After three seconds the port switches to host mode and powers the FM-1.
 4. Connect the FM-1 (after five seconds).
@@ -119,7 +119,7 @@ interpolator, flat to 18 kHz, and the output limiter looks 1.5 ms ahead and acts
 
 Besides the FM-1, LIFEBLOOD takes two more M-VAVE machines on the bottom USB-C port: the 12-STEP program, and the SMC-Mixer
 running [DUELER](https://nzimas.github.io/dueler/). DUELER needs its build 18 or later, because older ones list their USB
-interfaces in an order the Brick can't take audio from. They connect as the FM-1 does, with USB AUDIO on. Each is known by its USB
+interfaces in an order the Brick can't take audio from. They connect as the FM-1 does, with USB AUDIO IN on. Each is known by its USB
 name, and the header shows it: 12-STEP or DUELER, then STEREO or the number of tracks.
 
 What the channels carry is read from their count:
