@@ -7,20 +7,12 @@
 
 **Turn your TrimUI Brick into multiple instruments.**
 
-Amalthea is not an app, a launcher or an overlay on the stock firmware. It **replaces the Brick's operating
-system**. The installer writes a new boot partition and a new root filesystem: Amalthea Linux, a minimal
-distribution built for one purpose: a platform for musical instruments, running them with the lowest latency
-and the steadiest audio the hardware allows. The gaming frontend, the emulators, the service stack and everything else the Brick
-shipped with are gone (until you put them back with the restore script).
-
-Amalthea nursed Zeus; in the tradition where she is the goat herself, one of her horns became the cornucopia,
-the horn of plenty. Amalthea is also Jupiter's red moon. The platform offers plenty: synthesis engines, more
-than seventy effects, generators and a master chain, shared by every instrument and used by each in its own way.
-New instruments arrive with new builds.
+Amalthea replaces the Brick's operating system with Amalthea Linux, a minimal distribution built for one purpose:
+a platform for musical appliances, running them with the lowest latency and the steadiest audio the hardware allows.
 
 **Website, manual and installation guide: <https://nzimas.github.io/amalthea/>**
 
-State: **build 227**. Each build is described in [CHANGELOG.md](CHANGELOG.md).
+State: **build 236**. Each build is described in [CHANGELOG.md](CHANGELOG.md).
 
 ## A platform for instruments
 
