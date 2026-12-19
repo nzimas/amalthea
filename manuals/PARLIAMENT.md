@@ -34,7 +34,7 @@ What a new seat gets:
 - **DRUMATIC:** a random drum machine (HOLOS, BDSM, GLEETCH, NEURAL, BYTEME or MEKANOS) and a whole row from its
   recipes.
 - **GRANOLA:** a source that needs no sample (SYNTH, LILLIPUT, WEASEL, HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS,
-  GARDEN, AUDREY or LYRA) and a whole patch. A TESTY or CIRCUITS seat is drawn to play by itself, with nothing fed in. SOURCE can still be set
+  GARDEN, AUDREY, LYRA or KNOSSOS) and a whole patch. A TESTY or CIRCUITS seat is drawn to play by itself, with nothing fed in. SOURCE can still be set
   to SAMPLE on the track's settings.
 - **ARSONIST:** a member with a random instrument, its sound and a part, in any genre and style.
 - **ATTIC:** a whole patch from any recipe.
@@ -73,7 +73,7 @@ SHIFT + hold A and SHIFT + hold X split a part into its sequence and its sound, 
 - **GRANOLA:** SYNTH its line or its sound; HOLOS its SEQ or the rest of its rack; WEASEL its SEQUENCER or its other
   modules; ATOMSMASH its sequence, or its sound and glitch; CHOWN its cursors placed anew, or its sound varied in its
   recipe; TESTY its GENERATOR, or its sound; CIRCUITS its fingers' motion, or its sound; GARDEN its two hands, or its sound varied sharply; AUDREY its echo, or its sound varied
-  sharply; LYRA one of its hands, or its sound varied sharply. LILLIPUT has no sequence: SHIFT + hold A says NO
+  sharply; LYRA one of its hands, or its sound varied sharply; KNOSSOS its two sequencers, or its sound varied sharply. LILLIPUT has no sequence: SHIFT + hold A says NO
   SEQUENCE, and SHIFT + hold X draws a new patch.
 - **ARSONIST:** the member's part, or its sound.
 - **ATTIC:** no sequence (NO SEQUENCE). SHIFT + hold X is a variation in its recipe; hold X a whole new patch.

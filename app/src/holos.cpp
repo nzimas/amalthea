@@ -155,6 +155,11 @@ const NativeInfo *native(int sub) { return sub >= 0 && sub < NativeCount ? &nati
 int nativeRole(const NativeInfo &i) {
   switch (i.family) { case 0: return HrSpace; case 3: case 4: return HrColour; default: return HrMotion; }
 }
+// The natives that repeat what goes in, as TAPE does.
+bool echoing(int sub) {
+  for (FxType t : {FxType::Transverb, FxType::Softcut, FxType::Beads, FxType::FreqShifter}) if (nativeIndex(t) == sub) return true;
+  return false;
+}
 constexpr int NativeShown = 9;   // a native's first nine parameters on its knobs (the rest keep their drawn values); MIX last
 constexpr int NativeMix = 11;
 
@@ -317,6 +322,7 @@ struct Recipe {
   uint8_t modsLo, modsHi;uint32_t mods;       // how many modulators, which kinds (M())
   uint8_t reverbLo, reverbHi;                 // the REVERB send, %
   int8_t dark;                                // -2 .. 2: filters closed .. open
+  bool echo = true;                           // whether a processor may be a delay (DRUMATIC: seldom)
 };
 const Recipe recipes[] = {
   {"OBSIDIAN", {4, 1, 4, 1}, V(HkNoInput) | V(HkRumore) | V(HkSwarm) | V(HkEngine), V(HkSwarm) | V(HkNoInput), EA | EU, {9, 1, 1, 0, 0}, GsyDrone,
@@ -522,6 +528,9 @@ void drawValuesOf(HolosModule &m, Rng &r, float distance, const Recipe &rc) {
   if (m.kind == HkString || m.kind == HkModal) m.v[m.kind == HkString ? 2 : 3] = int16_t(std::clamp(m.v[m.kind == HkString ? 2 : 3] + shift, 80, 1000));
 }
 
+// DRUMATIC: how many of its patches may hold a delay of their own. The rest leave it to the row's DELAY send.
+constexpr float DrumEcho = .15f;
+
 // One processor of a role: an own module or a native effect, within the recipe's harshness and the patch's budget.
 HolosModule drawStage(Rng &r, const Recipe &rc, int role, int &nativeCost, bool &destructive) {
   HolosModule m;
@@ -532,6 +541,7 @@ HolosModule drawStage(Rng &r, const Recipe &rc, int role, int &nativeCost, bool 
       const int idx = nativeIndex(t);
       if (idx < 0) continue;
       const auto &i = nativeInfo(idx);
+      if (!rc.echo && echoing(idx)) continue;
       if (i.harshness > rc.harsh || (destructive && i.harshness >= 2) || nativeCost + i.cost > 6) continue;
       if (nativeRole(i) != role && !(role == HrMotion && nativeRole(i) == HrColour && r.chance(.25f))) continue;
       pool[n++] = idx;
@@ -544,6 +554,7 @@ HolosModule drawStage(Rng &r, const Recipe &rc, int role, int &nativeCost, bool 
   }
   uint32_t mask = 0;
   for (int k = HkLpg; k <= HkEnsemble; ++k) if (kinds[k].role == role) mask |= C(k);
+  if (!rc.echo) mask &= ~C(HkTape);
   uint32_t mine = (rc.colour | rc.motion) & mask;
   if (destructive) mine &= ~(C(HkFolder) | C(HkDecimate));
   if (!mine) mine = mask & ~(C(HkFolder) | C(HkDecimate));
@@ -802,6 +813,10 @@ int holosDrumRecipeOfRole(int role, uint32_t seed) {
   for (int k = 0; k < DrumCount; ++k) if (drums[k].role == role) pool[n++] = k;
   return n ? pool[r.below(n)] : r.below(DrumCount);
 }
+bool holosEchoes(const HolosPatch &h) {
+  for (int u = HuStageA; u <= HuStageC; ++u) { const auto &m = h.unit[size_t(u)];if (m.kind == HkTape || (m.kind == HkNative && echoing(m.sub))) return true; }
+  return false;
+}
 const char *holosNameOf(const HolosPatch &h) { return h.family == 1 ? holosDrumRecipeName(h.recipe) : holosRecipeName(h.recipe); }
 float holosDrumHz(int kind, float t) {
   t = std::clamp(t, 0.f, 1.f);
@@ -894,7 +909,8 @@ void holosDrawDrum(HolosPatch &h, uint32_t seed, int recipe, int row) {
   h.family = 1;
   h.recipe = int16_t(recipe >= 0 && recipe < DrumCount ? recipe : r.below(DrumCount));
   const auto &d = drums[h.recipe];
-  const Recipe rc = asRecipe(d);
+  Recipe rc = asRecipe(d);
+  rc.echo = r.chance(DrumEcho);
   const float distance = d.distance / 100.f;
   int layout = r.weighted(d.layout);
   const int vk = pickDrumVoice(r, d.voices);
@@ -915,6 +931,16 @@ void holosDrawDrum(HolosPatch &h, uint32_t seed, int recipe, int row) {
   case HlCrossed: roles[nr++] = HrColour; if (r.chance(.5f)) roles[nr++] = HrMotion; break;
   case HlFeedback: roles[nr++] = HrMotion; roles[nr++] = HrColour; break;
   default: roles[nr++] = HrColour; roles[nr++] = HrMotion; break;
+  }
+  if (!rc.echo) {   // the place a delay would take: another colour, a chorus, or nothing (the loop of a FEEDBACK needs its smear)
+    int kept = 0;
+    for (int i = 0; i < nr; ++i) {
+      if (roles[i] != HrMotion || layout == HlFeedback) { roles[kept++] = roles[i]; continue; }
+      const float x = r.unit();
+      if (x < .25f) roles[kept++] = HrMotion;
+      else if (x < .7f || layout == HlSplit) roles[kept++] = HrColour;
+    }
+    nr = kept;
   }
   if (nr < 3 && r.below(100) < d.space) roles[nr++] = HrSpace;
   int cost = 0;bool destructive = false;
@@ -1022,6 +1048,7 @@ void holosFixRows(HolosPatch &h, int row) {
 void holosDrawValues(HolosPatch &h, int unit, uint32_t seed) {
   if (unit < 0 || unit >= HolosUnits || h.unit[size_t(unit)].kind == HkNone) return;
   Rng r(seed ^ 0x7a1u);
+  const int density = h.unit[HuSeq].v[3];
   const auto &rc = recipeOf(h);
   auto &m = h.unit[size_t(unit)];
   const int target = m.v[HolosTargetParam], tempo = m.v[0], octave = m.v[1];
@@ -1031,15 +1058,17 @@ void holosDrawValues(HolosPatch &h, int unit, uint32_t seed) {
   if (unit >= HuMod1 && m.kind == HkLink) m.v[0] = int16_t(tempo);   // (a LINK keeps the row it listens to)
   if (unit >= HuMod1) m.v[HolosTargetParam] = int16_t(r.chance(.5f) ? target : drawTarget(h, unit, r));
   settle(h, r);
+  if (h.family == 1 && unit != HuSeq) h.unit[HuSeq].v[3] = int16_t(density);   // (DRUMATIC: settle's least DENSITY is for a new rhythm, never the one playing)
 }
 
 void holosSwap(HolosPatch &h, int unit, uint32_t seed) {
   if (unit < 0 || unit >= HolosUnits) return;
   Rng r(seed ^ 0x5a9u);
+  const int density = h.unit[HuSeq].v[3];
   const auto &rc = recipeOf(h);
   auto &m = h.unit[size_t(unit)];
   const HolosModule was = m;
-  if (unit == HuVca || unit == HuOut) { drawValuesOf(m, r, rc.distance / 100.f, rc); settle(h, r); return; }
+  if (unit == HuVca || unit == HuOut) { drawValuesOf(m, r, rc.distance / 100.f, rc); settle(h, r); if (h.family == 1) h.unit[HuSeq].v[3] = int16_t(density); return; }
   for (int tries = 0; tries < 12; ++tries) {
     if (unit == HuSeq && h.family == 1) {   // DRUMATIC: a PATTERN for a FOLLOW, a FOLLOW for a PATTERN
       m = HolosModule{};m.kind = int16_t(was.kind == HkPattern ? HkFollow : HkPattern); m.seed = r.next() | 1;
@@ -1065,6 +1094,7 @@ void holosSwap(HolosPatch &h, int unit, uint32_t seed) {
       int cost = 0;bool destructive = false;
       for (int u = HuStageA; u <= HuStageC; ++u) if (u != unit && h.unit[size_t(u)].kind == HkNative) cost += nativeInfo(h.unit[size_t(u)].sub).cost;
       Recipe any = rc;any.nativeChance = 45;any.harsh = 2;any.colour = any.motion = 0xffffffffu;
+      if (h.family == 1) any.echo = r.chance(DrumEcho);
       m = drawStage(r, any, role, cost, destructive); m.seed = r.next() | 1;
     } else {
       m.kind = int16_t(h.family == 1 && r.chance(.3f) ? HkLink : HkLfo + r.below(ModKinds)); m.seed = r.next() | 1;
@@ -1086,6 +1116,7 @@ void holosSwap(HolosPatch &h, int unit, uint32_t seed) {
   }
   for (int u = HuMod1; u <= HuMod4; ++u) if (h.unit[size_t(u)].kind != HkNone && h.unit[size_t(u)].v[HolosTargetParam] / 16 == unit && r.chance(.5f)) h.unit[size_t(u)].v[HolosTargetParam] = int16_t(drawTarget(h, u, r));
   settle(h, r);
+  if (h.family == 1 && unit != HuSeq) h.unit[HuSeq].v[3] = int16_t(density);   // (DRUMATIC: settle's least DENSITY is for a new rhythm, never the one playing)
 }
 
 void holosVary(HolosPatch &h, uint32_t seed, float amount) {

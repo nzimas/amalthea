@@ -1,3 +1,27 @@
+## Build 235 — KNOSSOS and AUDREY on the panel; fewer delays in DRUMATIC
+
+- **KNOSSOS and AUDREY: the panel is the page.** The rows of cells beneath are gone. The instrument takes the screen, and every
+  knob, switch, button, light and jack is chosen on it, as in UNIVERSE: UP / DOWN the next control, LEFT / RIGHT turns it
+  (held, it goes faster), SHIFT + the cross the section that way. KNOSSOS's panel slides to the section in hand.
+- A strip along the bottom says the chosen control's name and where it stands.
+- On these two, SHIFT + UP / DOWN no longer moves the OCTAVE. TUNE in TRACK SETTINGS reaches two octaves either way.
+- **PLEXUS: the name on the panel** is much smaller, in a dull metal grey, and looks engraved in the plate.
+- **DRUMATIC, HOLOS:** redrawing or swapping one module no longer makes a sparse rhythm busier.
+- **DRUMATIC, HOLOS: few patches have a delay of their own.** It was about two in three; now it is at most one in seven. Another
+  processor, a chorus or nothing takes its place. The row's DELAY send (ROW SETTINGS, MIX) is where delay is added. Modules
+  swapped in follow the same rule. Saved patches, and HOLOS in GRANOLA, are unchanged.
+
+## Build 234 — GRANOLA: KNOSSOS, after the Moog Labyrinth
+
+- **KNOSSOS, GRANOLA's fourteenth SOURCE.** Two oscillators with through-zero FM, a wavefolder and a filter in parallel or in
+  either order, and the whole patch bay.
+- **Its two generative sequencers** work as on the instrument: BITS, LENGTH, CORRUPT, BIT SHIFT, BIT FLIP, CHAIN, the write head,
+  BUFFER and RESET. What CORRUPT has made of a pattern is held by snapshots and sessions.
+- It plays in the session's key. The instrument's sixteen quantizers can be chosen by hand.
+- It is mono like the instrument; SPREAD, which is ours, sends the folder to one side and the filter to the other.
+- **125 recipes in fifteen families.** X held draws a panel anew, SHIFT + X a new patch, FUNC + X a variation.
+- PARLIAMENT's GRANOLA seats draw it too.
+
 ## Build 233 — UNIVERSE: twelve new modules, 578 recipes; USB: a phone hears the Brick with USB AUDIO IN on
 
 ### UNIVERSE

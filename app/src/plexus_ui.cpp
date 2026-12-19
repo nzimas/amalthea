@@ -375,10 +375,18 @@ void drawPlexusUI(Canvas &c, const Editor &e) {
       }
       cursor(spot, x - 76, y - (spot == SpDecay ? 100.f : 72.f), spot == SpDecay ? 162 : 152, spot == SpDecay ? 182 : 160);
     }
-    // the name, large while there is no loop; then above the loop
-    if (rep.length <= 0) centre(204, 376, 616, "PLEXUS", 120, Print);
+    // the name, engraved in the plate: the cut's upper wall in shadow, its lower edge catching the light, the metal between.
+    // In the middle while there is no loop; then smaller, above the loop.
+    auto engraved = [&](float middle, float base, const std::string &s, float size) {
+      constexpr float track = .12f;
+      const float px = size * S, x = middle * S - smoothWidth(s, px, track) / 2;
+      smoothText(c, x + 1, base * S + 1, s, px, 0x969ea7, track);
+      smoothText(c, x - 1, base * S - 1, s, px, 0x24282d, track);
+      smoothText(c, x, base * S, s, px, 0x5c636c, track);
+    };
+    if (rep.length <= 0) engraved(512, 349, "PLEXUS", 44);
     else {
-      centre(204, 303, 616, "PLEXUS", 46, Print);
+      engraved(512, 299, "PLEXUS", 30);
       box(204, 316, 616, 98, 0x0d0f12, 10);
       loopView(224, 326, 576, 78, 0xc3c9d1, Red, Blue, Orange);
     }

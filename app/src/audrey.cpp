@@ -70,9 +70,15 @@ void audreyStep(AudreyPatch &p, int value, int dir, bool coarse) {
   v = std::clamp(std::round((v + float(dir) * (coarse ? .1f : .01f)) * 100) / 100, 0.f, 1.f);
 }
 const char *audreyPanelName(int panel) { static const char *n[AudreyPanels] = {"LOOP", "REVERB", "DELAY", "OUT"};return n[std::clamp(panel, 0, AudreyPanels - 1)]; }
+int audreyPanelBeside(int panel, int dx, int dy) {
+  static const int8_t to[AudreyPanels][4] = {{-1, ApReverb, ApReverb, -1}, {ApLoop, ApDelay, -1, ApLoop}, {ApReverb, -1, ApOut, -1}, {ApReverb, -1, -1, ApDelay}};   // left, right, up, down
+  panel = std::clamp(panel, 0, AudreyPanels - 1);
+  const int k = dx ? to[panel][dx > 0] : dy ? to[panel][dy > 0 ? 3 : 2] : -1;
+  return k < 0 ? panel : k;
+}
 int audreyPanelCells(int panel, int *list) {
-  static const int loop[] = {AvFrequency, AvFeedback, AvBody, AvLowpass, AvHighpass, AvKey}, reverb[] = {AvDryWet, AvDecay},
-                   delay[] = {AvMix, AvTime, AvRepeats, AvHalf}, out[] = {AvVolume, AvInput};
+  static const int loop[] = {AvFeedback, AvKey, AvFrequency, AvLowpass, AvBody, AvHighpass}, reverb[] = {AvDryWet, AvDecay},
+                   delay[] = {AvRepeats, AvMix, AvTime, AvHalf}, out[] = {AvVolume, AvInput};
   const int *from = loop;int n = 6;
   switch (panel) { case ApReverb: from = reverb;n = 2;break;case ApDelay: from = delay;n = 4;break;case ApOut: from = out;n = 2;break;default: break; }
   std::copy(from, from + n, list);

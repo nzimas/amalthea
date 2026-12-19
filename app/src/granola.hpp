@@ -21,6 +21,7 @@
 #include "audrey.hpp"
 #include "lyra.hpp"
 #include "humus.hpp"
+#include "knossos.hpp"
 namespace amalthea {
 
 constexpr int GranolaTracks = 6;
@@ -70,7 +71,7 @@ uint32_t granolaFugitiveColour(int head);
 // A track's play mode: the cloud, MANGLER (a SAMPLE track's), BALLSY or FUGITIVE (a SYNTH track's), LILLIPUT, WEASEL, HOLOS or
 // ATOMSMASH (their own SOURCEs).
 // (A bool `mangler` passed where a mode is asked for reads as GRAINS or MANGLER.)
-enum GranolaPlay : int { PlayGrains, PlayMangler, PlayBallsy, PlayLilliput, PlayWeasel, PlayFugitive, PlayHolos, PlayAtom, PlayChown, PlayTesty, PlayCircuits, PlayGarden, PlayAudrey, PlayLyra, PlayHumus };
+enum GranolaPlay : int { PlayGrains, PlayMangler, PlayBallsy, PlayLilliput, PlayWeasel, PlayFugitive, PlayHolos, PlayAtom, PlayChown, PlayTesty, PlayCircuits, PlayGarden, PlayAudrey, PlayLyra, PlayHumus, PlayKnossos };
 constexpr int BallsyMaxBalls = 8, BallsyWallShapes = 7, BallsyRanges = 4;   // WALLS: 3 .. 8 sides, then a circle
 constexpr int granolaBallsyBalls(float v) { return 1 + int(v * (BallsyMaxBalls - 1) + .5f); }
 constexpr int granolaBallsySides(float v) { return 3 + int(v * (BallsyWallShapes - 1) + .5f); }   // 9: the circle
@@ -190,7 +191,7 @@ constexpr int granolaDestOfParam(int p) {
   return -1;
 }
 constexpr int granolaParamOfDest(int d, int play) {
-  return d >= 0 && d <= GdTone && play != PlayLilliput && play != PlayWeasel && play != PlayHolos && play != PlayAtom && play != PlayChown && play != PlayTesty && play != PlayCircuits && play != PlayGarden && play != PlayAudrey && play != PlayLyra && play != PlayHumus
+  return d >= 0 && d <= GdTone && play != PlayLilliput && play != PlayWeasel && play != PlayHolos && play != PlayAtom && play != PlayChown && play != PlayTesty && play != PlayCircuits && play != PlayGarden && play != PlayAudrey && play != PlayLyra && play != PlayHumus && play != PlayKnossos
        ? (play == PlayFugitive ? granolaFugitiveDest(d) : play == PlayBallsy ? BySpeed + d : play == PlayMangler ? MgPosition + d : d) : -1;
 }
 // Each cell: how far an LFO moves a destination, -100 .. 100 (% of half its travel, each way).
@@ -331,6 +332,11 @@ constexpr int GranolaAudreyDests = AudreyMacros;
 int granolaAudreyDestOfValue(int value);          // the MOD MATRIX destination that moves it (-1: none)
 bool granolaAudreyFed(const struct GranolaTrackState &);
 
+// ---- the KNOSSOS source (granola_knossos.cpp; the engine: knossos.hpp): Moog's Labyrinth, its two generative
+// sequencers, its voice and its patch bay. The TRACK page shows its panel and, beneath, a panel's cells.
+constexpr int GranolaKnossosShown = -16;   // the value popup's: the panel's cell
+constexpr int GranolaKnossosDests = KnossosMacros;
+int granolaKnossosDestOfValue(int cell);         // the MOD MATRIX destination that moves it (-1: none)
 // ---- the LYRA source (granola_lyra.cpp; the engine: lyra.hpp): SOMA's LYRA-8 organismic synthesizer, eight voices in
 // four pairs on two sides played through their touch sensors. INPUT (TRACK SETTINGS, INPUT A's row) goes into the delay
 // and the distortion, as the instrument's input does. Its track page: the panel as the instrument has it, the eight
@@ -458,7 +464,7 @@ struct GranolaTrackState : GranolaSound {
   std::string path, name; // the sample (empty: none); name: the recipe's in SYNTH
   bool synth = false;     // SOURCE: the SYNTH (its line rendered by the hybrid, then granulated)
   bool mangler = false;   // MODE: the sample through MANGLER instead of the cloud (a SAMPLE track only)
-  bool mangling() const { return mangler && !synth && !lilliput && !weasel && !holos && !atom && !chown && !testy && !circuits && !garden && !audrey && !lyra && !humus; }
+  bool mangling() const { return mangler && !synth && !lilliput && !weasel && !holos && !atom && !chown && !testy && !circuits && !garden && !audrey && !lyra && !humus && !knossos; }
   bool ballsy = false;    // MODE on a SYNTH track: BALLSY, the SYNTH played live by the balls instead of granulated
   bool bouncing() const { return ballsy && synth && !fugitive; }
   bool fugitive = false;  // MODE on a SYNTH track: FUGITIVE, the SYNTH played live by the fugue's heads (never with `ballsy`)
@@ -498,6 +504,9 @@ struct GranolaTrackState : GranolaSound {
   AudreyPatch aud{};      // its patch (empty until first drawn)
   uint32_t audSeed = 0;   // the last draw's (0: never drawn)
   uint8_t audIn = 0;      // INPUT (GranolaTestyInput): no recipe changes it
+  bool knossos = false;   // SOURCE: KNOSSOS, the Labyrinth (never with the others)
+  KnossosPatch kno{};     // its patch and its sequencers as they are now (the voice's CORRUPT comes back into them)
+  uint32_t knoSeed = 0;   // the last draw's (0: never drawn)
   bool lyra = false;      // SOURCE: LYRA, the LYRA-8 (never with the others)
   LyraPatch lyr{};        // its patch (empty until first drawn)
   uint32_t lyrSeed = 0;   // the last draw's (0: never drawn)
@@ -508,15 +517,15 @@ struct GranolaTrackState : GranolaSound {
   uint8_t humA = 0, humB = 0;   // INPUT 1 and INPUT 2 (TinOff or TinTrack + k; INPUT 2's TinOff: as INPUT 1): no recipe changes them
   std::string path2;      // SAMPLE 2: the second looper's (SAMPLE 1 is `path`)
   // it has something to play: a sample, the SYNTH or one of the engines (FUNC + the right stick moves these)
-  bool sourced() const { return synth || lilliput || weasel || holos || atom || chown || testy || circuits || garden || audrey || lyra || humus || !path.empty(); }
-  int play() const { return humus ? PlayHumus : lyra ? PlayLyra : audrey ? PlayAudrey : garden ? PlayGarden : circuits ? PlayCircuits : testy ? PlayTesty : chown ? PlayChown : atom ? PlayAtom : holos ? PlayHolos : weasel ? PlayWeasel : lilliput ? PlayLilliput : fleeing() ? PlayFugitive : bouncing() ? PlayBallsy : mangling() ? PlayMangler : PlayGrains; }
+  bool sourced() const { return synth || lilliput || weasel || holos || atom || chown || testy || circuits || garden || audrey || lyra || humus || knossos || !path.empty(); }
+  int play() const { return knossos ? PlayKnossos : humus ? PlayHumus : lyra ? PlayLyra : audrey ? PlayAudrey : garden ? PlayGarden : circuits ? PlayCircuits : testy ? PlayTesty : chown ? PlayChown : atom ? PlayAtom : holos ? PlayHolos : weasel ? PlayWeasel : lilliput ? PlayLilliput : fleeing() ? PlayFugitive : bouncing() ? PlayBallsy : mangling() ? PlayMangler : PlayGrains; }
   int octave = 0;   // OCTAVE, -3 .. 3
   int minLoop = GranolaMinLoopDefault;   // MANGLER's MIN LOOP (a step of granolaMinLoopSeconds)
   int fadeIn = 0, fadeOut = 0;   // FADE IN and FADE OUT (steps of granolaFadeSeconds)
   GranolaSynth syn;
   uint64_t synthSerial = 0;   // the SYNTH changed: render it again
   std::vector<GranolaNote> steps;int stepTicks = 0;   // the rendered line, for the screen
-  bool filled() const { return synth || lilliput || weasel || holos || atom || chown || testy || circuits || garden || audrey || lyra || humus || !path.empty(); }
+  bool filled() const { return synth || lilliput || weasel || holos || atom || chown || testy || circuits || garden || audrey || lyra || humus || knossos || !path.empty(); }
   bool playing = false;   // PLAY starts and stops this track; SHIFT + PLAY every track
   bool mute = false, solo = false;   // PARLIAMENT's (its seats' silence): GRANOLA has no control for them, and its sessions load without
   uint8_t out = 0;   // OUT: the channels it plays on (speakers.hpp's trackOut: 0 is 1-2)
@@ -705,6 +714,12 @@ struct GranolaState {
   std::array<AudreyView, GranolaTracks> audView{};
   std::array<AudreyStick, GranolaTracks> audStick{};
   // LYRA: likewise (the panel, its cell, what each voice reports, the player's finger on the stick).
+  std::array<uint8_t, GranolaTracks> knoPanel{};std::array<std::array<uint8_t, KnossosPanels>, GranolaTracks> knoCell{};
+  std::array<KnossosView, GranolaTracks> knoView{};
+  std::array<KnossosStick, GranolaTracks> knoStick{};
+  std::array<KnossosPress, GranolaTracks> knoPress{};   // TRIGGER and RESET by hand
+  float knoScroll = -1;int knoScrolled = -1;            // where its panel stands on the screen, and whose it is
+  int turned = 0, turns = 0;double turnedAt = 0;        // KNOSSOS, AUDREY: a knob held turning goes faster
   std::array<uint8_t, GranolaTracks> lyrPanel{};std::array<std::array<uint8_t, LyraPanels>, GranolaTracks> lyrCell{};
   std::array<LyraView, GranolaTracks> lyrView{};
   std::array<LyraStick, GranolaTracks> lyrStick{};
@@ -803,6 +818,9 @@ void granolaAudreyDraw(GranolaTrackState &, int family, uint32_t seed);
 void granolaAudreyPart(GranolaTrackState &, int panel, uint32_t seed);
 std::string granolaAudreyName(const GranolaTrackState &);
 // LYRA's: likewise.
+void granolaKnossosDraw(GranolaTrackState &, int family, uint32_t seed);
+void granolaKnossosPart(GranolaTrackState &, int panel, uint32_t seed);
+std::string granolaKnossosName(const GranolaTrackState &);
 void granolaLyraDraw(GranolaTrackState &, int family, uint32_t seed);
 void granolaLyraPart(GranolaTrackState &, int panel, uint32_t seed);
 std::string granolaLyraName(const GranolaTrackState &);

@@ -216,7 +216,7 @@ The sounds go to the steps by the order the steps play in. The strongest steps o
 - **SOUND:** ENGINE, RECIPE, TUNE (−24 to +24 semitones), FILTER, CUTOFF, RESONANCE. Left / right on RECIPE give a row of the next or previous recipe; Enter draws the same recipe again.
 - **ENGINE:** only on a MEKANOS row; see [The ENGINE tab](#the-engine-tab).
 - **RHYTHM:** the TRACKER's timing. CLOCK (1/8 to 4X the session tempo), DIRECTION (the TRACKER's 19 ways through a pattern; FORWARD to begin with), LENGTH (3 to 32 steps), SHIFT (rotates the pattern) and SWING (SESSION, or the row's own). LENGTH and SHIFT apply to a PATTERN; a FOLLOW row shows the row it answers instead. Then the three FEEL rows, below.
-- **MIX:** LEVEL, PAN, WIDTH, the DELAY and REVERB sends, and OUT. Each row's REVERB send starts at 0, and a new draw keeps what you set. OUT is described under [Speakers](#speakers).
+- **MIX:** LEVEL, PAN, WIDTH, the DELAY and REVERB sends, and OUT. Each row's DELAY and REVERB sends start at 0, and a new draw keeps what you set. A HOLOS row seldom has a delay of its own, so the DELAY send is the place to add one. OUT is described under [Speakers](#speakers).
 
 Some engines rename the RHYTHM rows for their own sequencer:
 

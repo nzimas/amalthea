@@ -66,7 +66,7 @@ int main() {
   bool notes = false;for (auto &st : e.project.tracks[0].steps) notes |= st.note >= 0;
   check(notes, "its notes drawn");
   seat(e, 2, 2);check(p.seat[2].kind == PkGranola && p.seat[2].index == 0, "seat 3: GRANOLA track 1");
-  check(p.granola->track[0].synth || p.granola->track[0].lilliput || p.granola->track[0].weasel || p.granola->track[0].holos || p.granola->track[0].atom || p.granola->track[0].chown || p.granola->track[0].testy || p.granola->track[0].circuits || p.granola->track[0].garden || p.granola->track[0].audrey || p.granola->track[0].lyra, "a source that needs no sample");
+  check(p.granola->track[0].synth || p.granola->track[0].knossos || p.granola->track[0].lilliput || p.granola->track[0].weasel || p.granola->track[0].holos || p.granola->track[0].atom || p.granola->track[0].chown || p.granola->track[0].testy || p.granola->track[0].circuits || p.granola->track[0].garden || p.granola->track[0].audrey || p.granola->track[0].lyra, "a source that needs no sample");
   { // ATOMSMASH in a seat: drawn among the others, its sequence and its tone drawn apart, at PARLIAMENT's tempo
     bool atom = false;for (uint32_t k = 0; k < 40 && !atom; ++k) { parliamentDrawSeat(e, 2, 1000 + k);atom = p.granola->track[0].atom; }
     check(atom && p.granola->track[0].atmSeed && parliamentSeatName(e, 2) == p.granola->track[0].name, "SHIFT + X held in a GRANOLA seat: ATOMSMASH among them");
@@ -101,6 +101,13 @@ int main() {
     check(audrey && t.audSeed && parliamentSeatName(e, 2) == t.name, "SHIFT + X held in a GRANOLA seat: AUDREY among them");
     const int f = audreyFamilyOf(t.aud);
     check(parliamentDrawSeatPart(e, 2, false, 87) && parliamentDrawSeatPart(e, 2, true, 88) && t.audrey && audreyFamilyOf(t.aud) == f, "X held its delay, FUNC + X held its sound"); }
+  { bool kno = false;for (uint32_t k = 0; k < 200 && !kno; ++k) { parliamentDrawSeat(e, 2, 12500 + k);kno = p.granola->track[0].knossos; }
+    auto &t = p.granola->track[0];
+    check(kno && t.knoSeed && parliamentSeatName(e, 2) == t.name, "SHIFT + X held in a GRANOLA seat: KNOSSOS among them");
+    const auto was = t.kno;
+    check(parliamentDrawSeatPart(e, 2, false, 89) && !(t.kno.seq == was.seq) && t.kno.v[KnVco] == was.v[KnVco], "X held: its sequencers, the sound kept");
+    const auto then = t.kno;
+    check(parliamentDrawSeatPart(e, 2, true, 90) && t.kno.seq == then.seq && t.kno.v != then.v, "FUNC + X held: its sound, the pattern kept"); }
   { bool lyra = false;for (uint32_t k = 0; k < 160 && !lyra; ++k) { parliamentDrawSeat(e, 2, 9500 + k);lyra = p.granola->track[0].lyra; }
     const auto &t = p.granola->track[0];
     check(lyra && t.lyrSeed && parliamentSeatName(e, 2) == t.name, "SHIFT + X held in a GRANOLA seat: LYRA among them");
@@ -293,7 +300,7 @@ int main() {
     check(q.seat[0].kind == PkArsonist && q.seat[0].index == 0, "the seat kept");
     // GRANOLA: a SYNTH line anew, its sound kept
     auto &g = q.granola->track[0];
-    g.synth = true;g.lilliput = g.weasel = g.holos = g.atom = g.chown = g.testy = g.circuits = g.garden = g.audrey = g.lyra = g.humus = false;
+    g.synth = true;g.lilliput = g.weasel = g.holos = g.atom = g.chown = g.testy = g.circuits = g.garden = g.audrey = g.lyra = g.humus = g.knossos = false;
     q.selected = 1;
     const auto synWas = g.syn;const int serial = g.synthSerial;
     a.action(Action::ShiftDown);a.action(Action::LockFxLfos);a.action(Action::ShiftUp);

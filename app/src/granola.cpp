@@ -200,9 +200,9 @@ int granolaSettingRows(const GranolaTrackState &t, std::array<int, GranolaSettin
       if (s != GsTape || (t.circuits ? t.crcA == TinSample || t.crcB == TinSample : t.tstA == TinSample || t.tstB == TinSample)) rows[size_t(n++)] = s;
     return n;
   }
-  if (t.chown) {   // CHOWN: its RECIPE (in SAMPLE's place), TUNE, the filter, the mix, the fades
+  if (t.chown || t.knossos) {   // CHOWN, KNOSSOS: the RECIPE (in SAMPLE's place), TUNE, the filter, the mix, the fades
     for (int s : {int(GsSource), int(GsSample), int(GsTune), int(GsFilter), int(GsCutoff), int(GsResonance), int(GsLevel), int(GsPan), int(GsWidth), int(GsDelay), int(GsReverb), int(GsOut), int(GsFadeIn), int(GsFadeOut)})
-      rows[size_t(n++)] = s;
+      { rows[size_t(n++)] = s;if (s == GsTune && t.knossos) rows[size_t(n++)] = GsFine; }
     return n;
   }
   if (t.atom) {   // ATOMSMASH: its RECIPE (in SAMPLE's place), the TAPE LOOP and STREAM read, TUNE, the filter, the mix, the fades
@@ -611,6 +611,8 @@ const char *granolaDestName(int d, int play) {
   if (play == PlayGarden && d >= 0 && d <= GdTone) return gardenMacroName(d);
   static_assert(GranolaAudreyDests == GdTone + 1, "AUDREY's macros are the first nine destinations");
   if (play == PlayAudrey && d >= 0 && d <= GdTone) return audreyMacroName(d);
+  static_assert(GranolaKnossosDests == GdTone + 1, "KNOSSOS's macros are the first nine destinations");
+  if (play == PlayKnossos && d >= 0 && d <= GdTone) return knossosMacroName(d);
   static_assert(GranolaLyraDests == GdTone + 1, "LYRA's macros are the first nine destinations");
   if (play == PlayLyra && d >= 0 && d <= GdTone) return lyraMacroName(d);
   static_assert(GranolaHumusDests == GdTone + 1, "HUMUS's macros are the first nine destinations");

@@ -123,6 +123,7 @@ void holosApplyFeel(HolosPatch &, const HolosFeel &);
 int holosDensityFor(const HolosModule &seq, float share);
 void holosDrawRhythm(HolosPatch &, uint32_t seed, int row = -1, const HolosFeel *feel = nullptr);  // the SEQ alone anew: a new rhythmic structure
 void holosFixRows(HolosPatch &, int row);                         // no FOLLOW or LINK listening to its own row
+bool holosEchoes(const HolosPatch &);                             // a delay among its processors (TAPE, or a native that repeats)
 const char *holosNameOf(const HolosPatch &);                      // its recipe's name, whichever family
 // A drum voice's TUNE (0 .. 1) in Hz; a pattern's DIVISION in sixteenths (1/4 = 4).
 float holosDrumHz(int kind, float tune);

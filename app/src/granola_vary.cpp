@@ -22,6 +22,11 @@ float granolaVary(GranolaTrackState &t, uint32_t seed, int tempo) {
     t.name = granolaHumusName(t);
     return a;
   }
+  if (t.knossos) {   // KNOSSOS: likewise, its sequencers too
+    knossosVary(t.kno, s, a);
+    t.name = granolaKnossosName(t);
+    return a;
+  }
   if (t.lyra) {   // LYRA: likewise (its INPUT stays)
     lyraVary(t.lyr, s, a);
     t.name = granolaLyraName(t);

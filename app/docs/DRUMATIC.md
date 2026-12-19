@@ -33,6 +33,10 @@ In HOLOS each row is a whole HOLOS rack:
 - a drum VOICE (KICK, SNARE, HATS, CLAP, or a HOLOS voice played as a drum);
 - processors and modulators, as in GRANOLA's HOLOS.
 
+A delay inside a patch (TAPE, or a native effect that repeats) is the exception: at most about one drawn patch in
+seven has one. The row's DELAY send (ROW SETTINGS, MIX) is the usual place for it, and it starts at 0. Patches already
+saved keep what they hold.
+
 DRUMATIC is the seventh appliance. It is the first icon on the second home page: press DOWN from the bottom row of page one.
 
 ## Rows and recipes

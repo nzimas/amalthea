@@ -1050,7 +1050,7 @@ int main(int argc, char **argv) {
       check(std::memcmp(&t.lil.ch[3], &mine, sizeof mine) && !std::memcmp(&t.lil.ch[2], &others, sizeof others), "X held: the channel alone drawn anew");
       const uint32_t was = t.lilSeed;e.action(Action::ShiftDown);e.action(Action::RandomizeColumn);e.action(Action::ShiftUp);
       check(t.lilSeed != was, "SHIFT + X held: a whole patch");
-      e.action(Action::TrackSettings);g.setting = GsSource;for (int i = 0; i < 11; ++i) e.action(Action::Right);check(!t.lilliput && !t.synth && !t.weasel && !t.holos && !t.atom && !t.chown && !t.testy && !t.circuits && !t.garden && !t.audrey && !t.lyra && !t.humus && t.lilSeed, "on (past WEASEL, HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA and HUMUS) to SAMPLE: LILLIPUT kept for later"); }
+      e.action(Action::TrackSettings);g.setting = GsSource;for (int i = 0; i < 12; ++i) e.action(Action::Right);check(!t.lilliput && !t.synth && !t.weasel && !t.holos && !t.atom && !t.chown && !t.testy && !t.circuits && !t.garden && !t.audrey && !t.lyra && !t.humus && !t.knossos && t.lilSeed, "on (past WEASEL, HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA and HUMUS) to SAMPLE: LILLIPUT kept for later"); }
   }
   // ---- WEASEL: the West Coast voice, eight modules and a pin matrix in one track
   {
@@ -1162,8 +1162,8 @@ int main(int argc, char **argv) {
       e.action(Action::Enter);e.action(Action::Enter);check(!g.wslPatch, "and ENTER");
       const uint32_t was = t.wslSeed;e.action(Action::ShiftDown);e.action(Action::RandomizeColumn);e.action(Action::ShiftUp);
       check(t.wslSeed != was, "SHIFT + X held: a whole patch");
-      e.action(Action::TrackSettings);g.setting = GsSource;for (int i = 0; i < 10; ++i) e.action(Action::Right);check(!t.weasel && !t.synth && !t.lilliput && !t.holos && !t.atom && !t.chown && !t.testy && !t.circuits && !t.garden && !t.audrey && !t.lyra && !t.humus && t.wslSeed, "on (past HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA and HUMUS) to SAMPLE: WEASEL kept for later");
-      for (int i = 0; i < 10; ++i) e.action(Action::Left);check(t.weasel && t.name == wsl_family_name(t.wsl.family), "and back to it, as it was"); }
+      e.action(Action::TrackSettings);g.setting = GsSource;for (int i = 0; i < 11; ++i) e.action(Action::Right);check(!t.weasel && !t.synth && !t.lilliput && !t.holos && !t.atom && !t.chown && !t.testy && !t.circuits && !t.garden && !t.audrey && !t.lyra && !t.humus && !t.knossos && t.wslSeed, "on (past HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA and HUMUS) to SAMPLE: WEASEL kept for later");
+      for (int i = 0; i < 11; ++i) e.action(Action::Left);check(t.weasel && t.name == wsl_family_name(t.wsl.family), "and back to it, as it was"); }
   }
   // ---- HOLOS: a whole synthesizer drawn from every engine's pieces, as a two-row rack
   {
@@ -1265,8 +1265,8 @@ int main(int argc, char **argv) {
         const uint64_t b0 = t.holBuild;e.action(Action::Enter);check(t.holBuild != b0 && holosKindRole(t.hol.unit[size_t(u)].kind) == holosKindRole(kind), "ENTER: another module of its kind"); }
       const uint32_t was = t.holSeed;e.action(Action::ShiftDown);e.action(Action::RandomizeColumn);e.action(Action::ShiftUp);
       check(t.holSeed != was, "SHIFT + X held: a whole new synthesizer");
-      e.action(Action::TrackSettings);g.setting = GsSource;for (int i = 0; i < 9; ++i) e.action(Action::Right);check(!t.holos && !t.weasel && !t.atom && !t.chown && !t.testy && !t.circuits && !t.garden && !t.audrey && !t.lyra && !t.humus && t.holSeed, "on (past ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA and HUMUS) to SAMPLE: HOLOS kept for later");
-      for (int i = 0; i < 9; ++i) e.action(Action::Left);check(t.holos && t.name == holosRecipeName(t.hol.recipe), "and back to it, as it was"); }
+      e.action(Action::TrackSettings);g.setting = GsSource;for (int i = 0; i < 10; ++i) e.action(Action::Right);check(!t.holos && !t.weasel && !t.atom && !t.chown && !t.testy && !t.circuits && !t.garden && !t.audrey && !t.lyra && !t.humus && !t.knossos && t.holSeed, "on (past ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA and HUMUS) to SAMPLE: HOLOS kept for later");
+      for (int i = 0; i < 10; ++i) e.action(Action::Left);check(t.holos && t.name == holosRecipeName(t.hol.recipe), "and back to it, as it was"); }
   }
   // ---- the sends are the performer's: a track starts with none, and no draw of any SOURCE writes them (owner)
   {
@@ -1519,10 +1519,14 @@ int main(int argc, char **argv) {
     { bool every[AudreyValues] = {};
       for (int pn = 0; pn < AudreyPanels; ++pn) { int list[8];const int n = audreyPanelCells(pn, list);check(n >= 2 && n <= 6, "every panel: two to six cells");for (int i = 0; i < n; ++i) every[list[i]] = true; }
       check(std::all_of(every, every + AudreyValues, [](bool x) { return x; }), "every knob of the engine has its cell");
-      g.audPanel[0] = ApLoop;g.audCell[0][ApLoop] = 1;t.aud.v[AvFeedback] = .5f;e.action(Action::Right);
+      g.audPanel[0] = ApLoop;g.audCell[0][ApLoop] = 0;t.aud.v[AvFeedback] = .5f;e.action(Action::Right);
       check(std::fabs(t.aud.v[AvFeedback] - .51f) < 1e-4f && g.shown == GranolaAudreyShown, "RIGHT on FEEDBACK: up, its popup");
       g.audPanel[0] = ApDelay;g.audCell[0][ApDelay] = 3;const int half = t.aud.choice(AvHalf);e.action(Action::Enter);
-      check(t.aud.choice(AvHalf) == 1 - half, "ENTER on !!: flipped"); }
+      check(t.aud.choice(AvHalf) == 1 - half, "ENTER on !!: flipped");
+      g.audPanel[0] = ApLoop;g.audCell[0][ApLoop] = 0;e.action(Action::Down);check(g.audCell[0][ApLoop] == 1, "DOWN: the next control");e.action(Action::Up);check(g.audCell[0][ApLoop] == 0, "UP: back");
+      const int oct = t.octave;e.action(Action::ShiftDown);e.action(Action::Right);check(g.audPanel[0] == ApReverb, "SHIFT + RIGHT: the section at the right");
+      e.action(Action::Right);e.action(Action::Up);check(g.audPanel[0] == ApOut, "then DELAY, and OUT above it");e.action(Action::ShiftUp);check(t.octave == oct, "the OCTAVE left alone");
+      g.audPanel[0] = ApLoop;t.aud.v[AvFeedback] = .2f;for (int i = 0; i < 12; ++i) e.action(Action::Right);check(t.aud.v[AvFeedback] > .33f, "held, it turns faster"); }
     { int dest = 0;for (int v = 0; v < AudreyValues; ++v) dest += granolaAudreyDestOfValue(v) >= 0;check(dest == AudreyMacros, "the macros move nine knobs");
       check(granolaDestName(GdPosition, PlayAudrey) == std::string(audreyMacroName(0)), "the MOD MATRIX names AUDREY's macros"); }
     { // AUDREY plays, another track fed through it, and it stops ringing
@@ -1642,7 +1646,7 @@ int main(int argc, char **argv) {
     Editor e;e.openGranola();auto &g = *e.granola;g.tracks = GranolaTracks;auto &t = g.track[0];
     e.action(Action::TrackSettings);g.setting = GsSource;for (int i = 0; i < 12; ++i) e.action(Action::Right);
     check(t.humus && !t.lyra && t.humSeed && t.hum.recipe >= 0 && t.name == granolaHumusName(t) && t.play() == PlayHumus, "SOURCE: HUMUS, a recipe drawn");
-    e.action(Action::Right);check(!t.humus && !t.lyra && !t.synth && t.humSeed && e.notice == "SOURCE" && e.noticeDetail == "SAMPLE", "on to SAMPLE: HUMUS kept for later");
+    e.action(Action::Right);check(!t.humus && !t.lyra && !t.synth && t.humSeed && e.notice == "SOURCE" && e.noticeDetail == "KNOSSOS" && t.knossos, "on to KNOSSOS: HUMUS kept for later");
     e.action(Action::Left);check(t.humus && t.name == granolaHumusName(t), "and back to it, as it was");
     e.action(Action::Left);check(!t.humus && t.lyra, "LEFT: LYRA before it");e.action(Action::Right);check(t.humus, "RIGHT: HUMUS again");
     auto has = [&](int row) { std::array<int, GranolaSettings> rows{};const int n = granolaSettingRows(t, rows);for (int i = 0; i < n; ++i) if (rows[size_t(i)] == row) return true;return false; };
@@ -1711,6 +1715,69 @@ int main(int argc, char **argv) {
       for (int k = 0; k < HumusPanels; ++k) { g.humPanel[0] = uint8_t(k);g.humCell[0][size_t(k)] = 0;shot((std::string("humus-") + humusPanelName(k)).c_str()); }
       g.humPanel[0] = KpLooper1;g.humCell[0][KpLooper1] = 0;e.action(Action::Right);shot("humus-popup");e.notice.clear();
       e.page = Page::GranolaSettings;g.setting = GsInputA;shot("humus-settings");e.page = Page::GranolaTrack;t.playing = false; }
+  }
+  // ---- KNOSSOS: the Labyrinth (tests/knossos_tests.cpp tests its engine; here, the track that plays it)
+  {
+    Editor e;e.openGranola();auto &g = *e.granola;g.tracks = GranolaTracks;auto &t = g.track[0];
+    e.action(Action::TrackSettings);g.setting = GsSource;for (int i = 0; i < 13; ++i) e.action(Action::Right);
+    check(t.knossos && !t.humus && t.knoSeed && t.kno.recipe >= 0 && t.name == granolaKnossosName(t) && t.play() == PlayKnossos && !t.mangling(), "SOURCE: KNOSSOS, a recipe drawn");
+    e.action(Action::Right);check(!t.knossos && !t.humus && !t.synth && e.noticeDetail == "SAMPLE" && t.knoSeed, "on to SAMPLE: KNOSSOS kept for later");
+    e.action(Action::Left);check(t.knossos && t.name == granolaKnossosName(t), "and back to it, as it was");
+    auto has = [&](int row) { std::array<int, GranolaSettings> rows{};const int n = granolaSettingRows(t, rows);for (int i = 0; i < n; ++i) if (rows[size_t(i)] == row) return true;return false; };
+    check(has(GsSample) && has(GsTune) && has(GsFine) && !has(GsInputA) && !has(GsTape) && !has(GsMode), "its rows: RECIPE and TUNE, no INPUT, no SAMPLE");
+    { g.setting = GsSample;const int f = knossosFamilyOf(t.kno);e.action(Action::Right);check(knossosFamilyOf(t.kno) == knossosFamilyNext(f, 1) && e.notice == "RECIPE", "RECIPE: RIGHT the next family");
+      const int f2 = knossosFamilyOf(t.kno);e.action(Action::Enter);check(knossosFamilyOf(t.kno) == f2, "ENTER: another of the same family"); }
+    e.page = Page::GranolaTrack;
+    const float sends[2] = {t.delay, t.reverb};
+    for (int pn = 0; pn < KnossosPanels; ++pn) { g.knoPanel[0] = uint8_t(pn);const int f = knossosFamilyOf(t.kno);e.action(Action::RandomizeColumn);check(knossosFamilyOf(t.kno) == f, "X held: the panel anew, in its recipe"); }
+    { const KnossosPatch was = t.kno;e.action(Action::ShiftDown);e.action(Action::RandomizeColumn);e.action(Action::ShiftUp);check(t.kno != was && e.notice == "KNOSSOS", "SHIFT + X held: a new patch");
+      const KnossosPatch then = t.kno;e.action(Action::Shift2Down);e.action(Action::RandomizeColumn);e.action(Action::Shift2Up);check(t.kno != then && knossosFamilyOf(t.kno) == knossosFamilyOf(then), "FUNC + X held: a variation in its recipe");
+      check(t.delay == sends[0] && t.reverb == sends[1], "no draw touches the sends"); }
+    { // BITS: the cross walks the lights, ENTER flips; the buttons
+      g.knoPanel[0] = KpBits;g.knoCell[0][KpBits] = 0;e.action(Action::Right);e.action(Action::Right);e.action(Action::Down);check(g.knoCell[0][KpBits] == 10, "BITS: RIGHT twice and DOWN, SEQ2's third light");
+      const bool was = t.kno.seq.on(1, 2);const uint32_t st = t.kno.stamp;e.action(Action::Enter);check(t.kno.seq.on(1, 2) != was && t.kno.stamp != st, "ENTER flips it");
+      g.knoPanel[0] = KpButtons;auto cell = [&](int c) { int list[16];const int n = knossosPanelCells(KpButtons, list);for (int i = 0; i < n; ++i) if (list[i] == c) g.knoCell[0][KpButtons] = uint8_t(i); };
+      cell(KnossosCellButton + KbBuffer);e.action(Action::ShiftDown);e.action(Action::Enter);e.action(Action::ShiftUp);check(t.kno.buffer.used && e.noticeDetail == "SAVED", "BUFFER: SHIFT + ENTER saves");
+      const auto kept = t.kno.seq;knossosFlip(t.kno, 0, 0, 3);e.action(Action::Enter);check(t.kno.seq == kept && e.noticeDetail == "RECALLED", "ENTER recalls");
+      cell(KnossosCellButton + KbShift1);t.kno.seq.bits[0] = 1;e.action(Action::Right);check(t.kno.seq.bits[0] == 2 || t.kno.length(0) == 1, "BIT SHIFT, RIGHT: a step");
+      cell(KnossosCellButton + KbReset);e.action(Action::Enter);g.knoPanel[0] = KpClock;g.knoCell[0][KpClock] = 0;e.action(Action::Enter);check(g.knoPress[0].trigger == 1 && g.knoPress[0].reset == 1, "TRIGGER and RESET pressed");
+      const int oct = t.octave;g.knoPanel[0] = KpOsc;g.knoCell[0][KpOsc] = 0;e.action(Action::Down);check(g.knoCell[0][KpOsc] == 1, "DOWN: the next control");
+      e.action(Action::ShiftDown);e.action(Action::Right);check(g.knoPanel[0] == KpMixer, "SHIFT + RIGHT: the section at the right");e.action(Action::Down);check(g.knoPanel[0] == KpButtons, "SHIFT + DOWN: the one beneath");e.action(Action::ShiftUp);check(t.octave == oct, "the OCTAVE left alone"); }
+    { bool m[GdTone + 1] = {};for (int c = 0; c < KnossosValues; ++c) { const int d = granolaKnossosDestOfValue(c);if (d >= 0 && d <= GdTone) m[d] = true; }
+      for (bool x : m) check(x, "every macro moves a cell");check(granolaDestName(GdPosition, PlayKnossos) == std::string(knossosMacroName(0)), "the MOD MATRIX names them"); }
+    { // it plays, its CORRUPTed pattern comes back to the track, and it stops ringing
+      GranolaAudio a;a.activate(true);
+      GranolaState st;auto &x = st.track[0];x.knossos = true;x.knoSeed = 1;knossosRecipe(x.kno, 0, 4);x.kno.v[KnCorrupt1] = 1;x.playing = true;x.reverb = x.delay = 0;
+      std::array<std::shared_ptr<const GranolaSample>, GranolaTracks> samples{};
+      a.submit(st, samples);const auto was = x.kno;auto out = run(a, 6);const double r = rms(out, 44100 * 2);if (!(r > .02 && r < .5)) printf("  knossos: %.4f\n", r);
+      check(r > .02 && r < .5, "a KNOSSOS track sounds");
+      a.report(st);check(st.knoView[0].serial > 0 && !(x.kno.seq == was.seq) && x.kno.stamp == was.stamp, "CORRUPT's pattern comes back into the track");
+      granolaStoreSnapshot(st, 2, nullptr);const auto held = x.kno.seq;a.submit(st, samples);run(a, 4);a.report(st);check(!(x.kno.seq == held), "it goes on changing");
+      granolaRecallSnapshot(st, 2, nullptr);check(x.kno.seq == held, "a snapshot holds the pattern as it was caught");
+      x.kno.v[KnCorrupt1] = x.kno.v[KnCorrupt2] = 0;for (int i : {KiFlip1, KiFlip2}) x.kno.cable[size_t(i)] = -1;a.submit(st, samples);run(a, 1);a.report(st);check(x.kno.seq == held, "and the voice takes it up");
+      for (auto &k : st.track) k.playing = false;a.submit(st, samples);run(a, 40);check(rms(run(a, 1)) < 1e-3, "stopped, it rings out"); }
+    { const KnossosPatch kept = t.kno;granolaStoreSnapshot(g, 4, nullptr);auto undo = granolaUndoTake(g, nullptr);
+      t.kno.seq.bits[0] ^= 5;t.kno.cable[KiCut] = KjNoise;t.knossos = false;granolaRecallSnapshot(g, 4, nullptr);check(t.knossos && t.kno == kept, "a snapshot holds KNOSSOS, its cables and its sequencers");
+      const uint32_t st = t.kno.stamp;t.kno.seq.bits[1] ^= 9;granolaUndoPut(g, undo.get(), false);check(t.kno == kept && t.kno.stamp != st, "undo too"); }
+    { auto dir = std::filesystem::temp_directory_path() / "granola-knossos-test";std::filesystem::remove_all(dir);
+      std::string error;LifebloodSession net;check(saveGranola(g, net, dir.string(), 0, error), "a session with KNOSSOS saves");
+      GranolaState back;LifebloodSession nb;check(loadGranola(back, nb, dir.string(), 0, error), "and loads");
+      check(back.track[0].knossos && back.track[0].kno == t.kno && back.track[0].name == t.name, "the whole patch comes back, BUFFER too");
+      check(back.stored[4] && back.snapshots[4].track[0].knossos && back.snapshots[4].track[0].kno == t.kno, "and its snapshot's");
+      std::filesystem::remove_all(dir); }
+    { e.action(Action::ShiftDown);check(e.granolaSticksHere(), "SHIFT on a KNOSSOS track: the left stick is its own");
+      e.granolaSticks({.6f, -.5f, 0, 0}, .02);check(g.knoStick[0].on && g.knoStick[0].x > .5f && g.knoStick[0].y > .4f, "across BLEND, up FOLD and CUTOFF");
+      e.granolaStickClick(0);check(e.notice == "BUFFER", "its click: BUFFER");
+      e.action(Action::ShiftUp);e.granolaSticks({.6f, -.5f, 0, 0}, .02);check(!g.knoStick[0].on && g.knoStick[0].x == 0, "SHIFT let go: back to the patch"); }
+    { Canvas c(1024, 768);AudioStats as;const char *dir = getenv("GRANOLA_SCREENSHOTS");
+      knossosRecipe(t.kno, 8, 7);t.name = granolaKnossosName(t);t.playing = true;
+      t.kno.v[KnLength2] = 5;
+      auto &v = g.knoView[0];v.serial = 1;v.stamp = t.kno.stamp;v.seq = t.kno.seq;for (int k = 0; k < KnossosKnobs; ++k) v.knob[size_t(k)] = t.kno.v[size_t(k)];v.play = {{2, 4}};v.write = {{2, 1}};v.eg = {{.5f, .8f}};
+      auto shot = [&](const char *name) { drawUI(c, e, as);if (dir) writePPM(c, std::string(dir) + "/" + name + ".ppm"); };
+      e.page = Page::GranolaTrack;e.notice.clear();
+      for (int k = 0; k < KnossosPanels; ++k) { g.knoPanel[0] = uint8_t(k);g.knoCell[0][size_t(k)] = 1;std::string n = std::string("knossos-") + knossosPanelName(k);for (auto &ch : n) if (ch == ' ') ch = '_';shot(n.c_str()); }
+      g.knoPanel[0] = KpPatch1;e.action(Action::Right);shot("knossos-popup");e.notice.clear();
+      e.page = Page::GranolaSettings;g.setting = GsSource;shot("knossos-settings");e.page = Page::GranolaTrack;t.playing = false; }
   }
   // ---- GARDEN: strings, hands and three processors (tests/garden_tests.cpp tests its engine; here, the track that plays it)
   {
@@ -1944,8 +2011,8 @@ int main(int argc, char **argv) {
         g.atomPanel[0] = ApnSound;e.action(Action::Enter);shot("atom-popup");e.notice.clear();
         e.action(Action::Session);e.action(Action::Enter);shot("atom-key");
         e.page = Page::GranolaTrack;e.notice.clear();t.playing = false; }
-      e.action(Action::TrackSettings);g.setting = GsSource;for (int i = 0; i < 8; ++i) e.action(Action::Right);check(!t.atom && !t.chown && !t.testy && !t.circuits && !t.garden && !t.audrey && !t.lyra && !t.humus && t.atmSeed, "on (past CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA and HUMUS) to SAMPLE: ATOMSMASH kept for later");
-      for (int i = 0; i < 8; ++i) e.action(Action::Left);check(t.atom && t.name == granolaAtomName(t), "and back (past them) to it, as it was"); }
+      e.action(Action::TrackSettings);g.setting = GsSource;for (int i = 0; i < 9; ++i) e.action(Action::Right);check(!t.atom && !t.chown && !t.testy && !t.circuits && !t.garden && !t.audrey && !t.lyra && !t.humus && !t.knossos && t.atmSeed, "on (past CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA and HUMUS) to SAMPLE: ATOMSMASH kept for later");
+      for (int i = 0; i < 9; ++i) e.action(Action::Left);check(t.atom && t.name == granolaAtomName(t), "and back (past them) to it, as it was"); }
   }
   // ---- FUNC + X held: a variation inside the recipe, on every kind of track
   {

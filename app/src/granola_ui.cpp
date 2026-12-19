@@ -987,16 +987,19 @@ int audreyPanelOf(int value) {
   for (int p = 0; p < AudreyPanels; ++p) { int list[8];const int n = audreyPanelCells(p, list);for (int i = 0; i < n; ++i) if (list[i] == value) return p; }
   return 0;
 }
-// AUDREY's top: the instrument's face as its maker drew it, black between two wooden cheeks. FEEDBACK the big knob in
-// its spiral, FREQUENCY below it, the loop's LOWPASS, BODY and HIGHPASS along the bottom, the reverb's DRY/WET and DECAY
-// above BODY, the delay's REPEATS, MIX and TIME at the right with the !! switch, VOLUME at the top right by the jacks.
-// White knobs turning as the patch (and its macros and the stick) turn them, each with its sweep around it; the spiral
-// lit by the loop, TIME's arcs by the echoes, VOLUME's by what comes out.
+// AUDREY's page: the instrument's face as its maker drew it, black between two wooden cheeks, as tall as the screen leaves
+// it. FEEDBACK the big knob in its spiral, FREQUENCY below it with its key, the loop's LOWPASS, BODY and HIGHPASS along the
+// bottom, the reverb's DRY/WET and DECAY above BODY, the delay's REPEATS, MIX and TIME at the right with the !! switch,
+// VOLUME at the top right by the jacks, how loud what is fed comes in around the lower one. White knobs turning as the patch
+// (and its macros and the sticks) turn them, each with its sweep around it; the spiral lit by the loop, TIME's arcs by the
+// echoes, VOLUME's by what comes out. The section shown in its colour, the control chosen ringed; a white ring is the right
+// stick's, a dot where a knob is set while something moves it.
 void drawAudrey(Canvas &c, const Editor &e, const GranolaState &g, int sel, int wx, int wy, int ww, int wh) {
   const float S = c.w / 1024.f;
   auto X = [&](float n) { return int(n * S); };
   auto box = [&](float x, float y, float w, float h, uint32_t col) { c.rect(X(x), X(y), std::max(1, X(w)), std::max(1, X(h)), col); };
   auto text = [&](float x, float y, float w, const std::string &t, int size, uint32_t col) { c.textFit(X(x), X(y), X(w), t, X(float(size)), col); };
+  auto label = [&](float cx, float y, const std::string &t, int size, uint32_t col) { const float w = float(int(t.size()) * (size * 24 / 32));text(cx - w / 2, y, w + 4, t, size, col); };
   auto stroke = [&](float x0, float y0, float x1, float y1, float t, uint32_t col) { thick(c, x0 * S, y0 * S, x1 * S, y1 * S, std::max(1.f, t * S), col); };
   constexpr uint32_t face = 0x0c0c0d, white = 0xf0ede6, art = 0x8a867e, dark = 0x2a2724, bright = 0xf6f1e7, dim = 0x8c8577, accent = GranolaAccent;
   const auto &t = g.track[size_t(sel)];
@@ -1008,11 +1011,11 @@ void drawAudrey(Canvas &c, const Editor &e, const GranolaState &g, int sel, int 
     const float x = side ? float(wx + ww) - 14 : float(wx);
     box(x, float(wy), 14, float(wh), 0x7a4e26);box(x + (side ? 2 : 9), float(wy), 3, float(wh), 0x9a6a3a);
   }
-  // the panel's drawing: across, in its own pixels (1200 wide); down, the rows placed by hand in the face's height (the
-  // instrument is taller than the screen leaves it), the recipe's name beneath
+  // the panel's drawing: across, in its own pixels (1200 wide); down, its rows (222 the lowest), the recipe's name beneath
+  constexpr float V = 2.05f, R = 1.55f;
   const float sx = (float(ww) - 28) / 1200;
   auto px = [&](float x) { return float(wx) + 14 + x * sx; };
-  auto py = [&](float y) { return float(wy) + y; };
+  auto py = [&](float y) { return float(wy) + y * V; };
   auto arc = [&](float cx, float cy, float r, float a0, float a1, float w, uint32_t col) {   // angles in radians, 0 up, clockwise
     const int n = std::max(3, int(std::fabs(a1 - a0) * r / 7));
     float x0 = cx + r * std::sin(a0), y0 = cy - r * std::cos(a0);
@@ -1028,59 +1031,74 @@ void drawAudrey(Canvas &c, const Editor &e, const GranolaState &g, int sel, int 
     {AvTime, 990, 222, 30}, {AvVolume, 996, 44, 17}};
   // the spiral around FEEDBACK, lit by the loop
   for (int k = 0; k < 13; ++k) {
-    const float r = 40 + 3.4f * float(k), w = k % 3 == 0 ? 2.f : 1.f;
-    arc(px(272) + .7f * float(k % 4), py(122) - .5f * float(k % 3), r, 0, 6.2832f, w, mix(0x4a4740, white, (.25f + .75f * loop) * (1 - float(k) / 20)));
+    const float r = 54 + 4.6f * float(k), w = k % 3 == 0 ? 2.f : 1.f;
+    arc(px(272) + .9f * float(k % 4), py(122) - .7f * float(k % 3), r, 0, 6.2832f, w, mix(0x4a4740, white, (.25f + .75f * loop) * (1 - float(k) / 20)));
   }
   // BODY's arcs below it, TIME's at its lower right, VOLUME's quarter at its upper right
-  for (int k = 0; k < 4; ++k) arc(px(565), py(222), 40 + 6 * float(k), 1.9f, 4.4f, 1, mix(0x3a3732, art, .4f + .6f * loop));
-  for (int k = 0; k < 5; ++k) arc(px(990), py(222), 40 + 6 * float(k), 1.3f + .12f * float(k), 3.0f, 1, mix(0x3a3732, white, .3f + .7f * echo));
-  for (int k = 0; k < 5; ++k) arc(px(996), py(44), 24 + 4 * float(k), 0, 1.5708f, 1, mix(0x3a3732, white, .3f + .7f * out));
+  for (int k = 0; k < 4; ++k) arc(px(565), py(222), 62 + 9 * float(k), 1.9f, 4.4f, 1, mix(0x3a3732, art, .4f + .6f * loop));
+  for (int k = 0; k < 5; ++k) arc(px(990), py(222), 62 + 7 * float(k), 1.3f + .12f * float(k), 3.0f, 1, mix(0x3a3732, white, .3f + .7f * echo));
+  for (int k = 0; k < 5; ++k) arc(px(996), py(44), 38 + 5 * float(k), 0, 1.5708f, 1, mix(0x3a3732, white, .3f + .7f * out));
   // the panel's lines: from BODY back round to FREQUENCY (the loop closing), the reverb's ladder and triangle, the delay's path
   stroke(px(470), py(262), px(300), py(262), 1, art);stroke(px(300), py(262), px(290), py(208), 1, art);
-  for (int k = 0; k < 7; ++k) stroke(px(470 + 5 * float(k)), py(40 + 4 * float(k)), px(470 + 5 * float(k)), py(200), 1, 0x5a5650);
-  for (int k = 0; k < 5; ++k) { const float y = 88 + 4 * float(k), hw = 5 + 4 * float(k); stroke(px(565) - hw, py(y), px(565) + hw, py(y), 1, mix(art, white, verbLit(t, v, live))); }
+  for (int k = 0; k < 7; ++k) stroke(px(470 + 5 * float(k)), py(40 + 4 * float(k)), px(470 + 5 * float(k)), py(190), 1, 0x5a5650);
+  for (int k = 0; k < 5; ++k) { const float y = 88 + 4 * float(k), hw = 8 + 6 * float(k); stroke(px(565) - hw, py(y), px(565) + hw, py(y), 1, mix(art, white, verbLit(t, v, live))); }
   stroke(px(850), py(214), px(850), py(248), 1, art);stroke(px(850), py(248), px(905), py(248), 1, art);
   stroke(px(880), py(160), px(950), py(140), 1, art);
-  // the jacks: the output, and the input the stereo mod adds (lit when fed)
-  for (int j = 0; j < 2; ++j) {
-    const float cx = px(1112), cy = py(36 + 34 * float(j));
-    const bool on = j == 0 ? out > .02f : t.audIn != TinOff;
-    ring(c, X(cx), X(cy), X(14), X(11), mix(0x4a4740, white, on ? .9f : .3f));
-    ring(c, X(cx), X(cy), X(9), X(7), 0x5a5650);disc(c, X(cx), X(cy), X(4), 0x050505);
-  }
   // the knobs
   const int pn = std::clamp(int(g.audPanel[size_t(sel)]), 0, AudreyPanels - 1);
   int list[8];const int count = audreyPanelCells(pn, list);
   const int at = list[std::clamp(int(g.audCell[size_t(sel)][size_t(pn)]), 0, count - 1)];
+  auto sweep = [&](int value, float cx, float cy, float r) {   // how far it is turned, around it, and what moves it
+    const float val = live ? v.knob[size_t(value)] : t.aud.v[size_t(value)], set = t.aud.v[size_t(value)];
+    const bool here = value == at;const uint32_t lit = audreyPanelOf(value) == pn ? audreyPanelColour(pn) : 0x6a665e;
+    arc(cx, cy, r + 9, -2.356f, 2.356f, 3, 0x34312c);
+    if (val > .005f) arc(cx, cy, r + 9, -2.356f, -2.356f + 4.712f * val, 5, here ? accent : lit);
+    const int d = granolaAudreyDestOfValue(value);const bool stick = d >= 0 && granolaStickMoves(t, d);
+    if (stick) ring(c, X(cx), X(cy), X(r + 5), X(r + 3), 0xe8e8e8);
+    if (live && d >= 0 && (stick || t.modulates(d)) && std::fabs(val - set) > .015f) { const float a = -2.356f + 4.712f * set;disc(c, X(cx + (r + 9) * std::sin(a)), X(cy - (r + 9) * std::cos(a)), X(6), bright); }
+    if (here) ring(c, X(cx), X(cy), X(r + 21), X(r + 15), accent);
+    return val;
+  };
   for (const auto &k : knobs) {
-    const float cx = px(k.x), cy = py(k.y), r = k.r;
-    const float val = live ? v.knob[size_t(k.value)] : t.aud.v[size_t(k.value)];
+    const float cx = px(k.x), cy = py(k.y), r = k.r * R;
     const bool mine = audreyPanelOf(k.value) == pn, here = k.value == at;
-    const uint32_t lit = mine ? audreyPanelColour(pn) : 0x6a665e;
-    arc(cx, cy, r + 6, -2.356f, 2.356f, 2, 0x34312c);   // its sweep, and how far it is turned
-    if (val > .005f) arc(cx, cy, r + 6, -2.356f, -2.356f + 4.712f * val, 3, here ? accent : lit);
-    if (here) ring(c, X(cx), X(cy), X(r + 13), X(r + 10), accent);
-    disc(c, X(cx), X(cy + 3), X(r), 0x000000);   // (its shadow)
+    const float a = -2.356f + 4.712f * sweep(k.value, cx, cy, r);
+    disc(c, X(cx), X(cy + 4), X(r), 0x000000);   // (its shadow)
     disc(c, X(cx), X(cy), X(r), white);
-    const float a = -2.356f + 4.712f * val;
-    stroke(cx + r * .3f * std::sin(a), cy - r * .3f * std::cos(a), cx + r * .92f * std::sin(a), cy - r * .92f * std::cos(a), std::max(3.f, r * .14f), dark);
+    stroke(cx + r * .3f * std::sin(a), cy - r * .3f * std::cos(a), cx + r * .92f * std::sin(a), cy - r * .92f * std::cos(a), std::max(4.f, r * .14f), dark);
     if (k.value == AvFeedback) continue;   // (the panel leaves the big knob unnamed)
     std::string name = audreyValueName(k.value);for (auto &ch : name) ch = char(std::tolower((unsigned char)ch));
-    const float w = float(name.size()) * 12 + 8;
-    text(cx - w / 2, cy + r + 8, w, name, 18, here ? accent : mine ? bright : dim);
+    label(cx, cy + r + 14, name, 21, here ? accent : mine ? bright : dim);
   }
-  // FREQUENCY's ends, and its key when it keeps one
-  text(px(137) - 28 - 22, py(222) + 14, 16, "0", 14, dim);text(px(137) + 28 + 10, py(222) + 14, 28, "8K", 14, dim);
-  if (t.aud.choice(AvKey)) text(px(137) - 30, py(222) - 56, 70, "IN KEY", 16, pn == ApLoop ? audreyPanelColour(ApLoop) : dim);
+  // the jacks: the output, and the input the stereo mod adds (lit when fed), its level around it
+  for (int j = 0; j < 2; ++j) {
+    const float cx = px(1112), cy = py(j ? 82.f : 30.f);
+    const bool on = j == 0 ? out > .02f : t.audIn != TinOff;
+    if (j) { sweep(AvInput, cx, cy, 22);label(cx, cy + 46, "in", 21, at == AvInput ? accent : pn == ApOut ? bright : dim); }
+    ring(c, X(cx), X(cy), X(21), X(16), mix(0x4a4740, white, on ? .9f : .3f));
+    ring(c, X(cx), X(cy), X(14), X(10), 0x5a5650);disc(c, X(cx), X(cy), X(6), 0x050505);
+  }
+  // FREQUENCY's ends; above it, whether it keeps GRANOLA's key
+  text(px(137) - 70, py(222) + 24, 16, "0", 20, dim);text(px(137) + 54, py(222) + 24, 34, "8K", 20, dim);
+  {
+    const float cx = px(137), y = py(222) - 104;const bool key = t.aud.choice(AvKey), here = at == AvKey;
+    if (here) { box(cx - 62, y - 6, 124, 3, accent);box(cx - 62, y + 35, 124, 3, accent);box(cx - 62, y - 6, 3, 44, accent);box(cx + 59, y - 6, 3, 44, accent); }
+    label(cx, y, key ? "IN KEY" : "FREE", 23, here ? accent : pn == ApLoop ? audreyPanelColour(ApLoop) : key ? bright : dim);
+  }
   // the !! switch: its lever up when the delay runs at half its time
   {
-    const float cx = px(1112), cy = py(170);const bool half = t.aud.choice(AvHalf);
-    ring(c, X(cx), X(cy), X(13), X(9), 0x9a968e);disc(c, X(cx), X(cy), X(8), 0x5a5650);
-    stroke(cx, cy, cx + 10, cy + (half ? -20.f : 20.f), 6, at == AvHalf ? accent : 0xd8d4cc);
-    text(cx - 10, cy + 26, 26, "!!", 18, at == AvHalf ? accent : half ? bright : dim);
+    const float cx = px(1112), cy = py(170);const bool half = t.aud.choice(AvHalf), here = at == AvHalf;
+    if (here) ring(c, X(cx), X(cy), X(42), X(36), accent);
+    ring(c, X(cx), X(cy), X(20), X(14), 0x9a968e);disc(c, X(cx), X(cy), X(12), 0x5a5650);
+    stroke(cx, cy, cx + 14, cy + (half ? -30.f : 30.f), 9, here ? accent : 0xd8d4cc);
+    label(cx, cy + 46, "!!", 24, here ? accent : half || pn == ApDelay ? bright : dim);
   }
-  // what goes in
-  if (t.audIn != TinOff) text(float(wx) + 22, float(wy) + 8, 300, "IN  " + granolaTestyInputName(e, t.audIn, false), 22, bright);
+  // what goes in; the recipe's name
+  if (t.audIn != TinOff) text(float(wx) + 22, float(wy) + 8, 300, "IN  " + granolaTestyInputName(e, t.audIn, false), 24, bright);
+  {
+    const int size = std::min(28, int(700 * 32 / (24 * std::max<size_t>(1, t.name.size()))));
+    label(float(wx) + float(ww) / 2, float(wy + wh) - 42, t.name, size, dim);
+  }
 }
 // HUMUS's colours: each looper's (the first moss, the second loam), the panels'.
 uint32_t humusLooperColour(int l) { return l == 0 ? 0x9fc46a : 0xd89a5a; }
@@ -1175,6 +1193,218 @@ void drawHumus(Canvas &c, const Editor &e, const GranolaState &g, int sel, int w
   lamp(float(wy) + 132, "SYNC", p.choice(KvSync), 0xffffff);
   lamp(float(wy) + 168, "SPREAD", p.choice(KvSpread), 0x6fd0c0);
   lamp(float(wy) + 204, "TAILS", p.choice(KvTails), 0xc8a6e0);
+}
+// KNOSSOS's colours: the panels'.
+uint32_t knossosPanelColour(int panel) {
+  static const uint32_t c[KnossosPanels] = {0xe8c080, 0xc8ccd0, 0xff9f5a, 0x6fc0f0, 0x9fd06c, 0xe0a0a0, 0x4ad0a0, 0xff5a4a, 0xff3a30, 0xd8d070, 0xd88ae0, 0xd88ae0, 0xd88ae0};
+  return c[std::clamp(panel, 0, KnossosPanels - 1)];
+}
+// The control chosen on KNOSSOS's and AUDREY's panels, and whether it lies in the lower half of the screen.
+int knossosChosen(const GranolaState &g, int sel) {
+  const int pn = std::clamp(int(g.knoPanel[size_t(sel)]), 0, KnossosPanels - 1);
+  int list[16];const int count = knossosPanelCells(pn, list);
+  return list[std::clamp(int(g.knoCell[size_t(sel)][size_t(pn)]), 0, count - 1)];
+}
+bool knossosLow(const GranolaState &g, int sel) {
+  const int pn = std::clamp(int(g.knoPanel[size_t(sel)]), 0, KnossosPanels - 1);
+  return pn == KpClock || pn == KpButtons || pn == KpSeq || pn == KpBits || pn == KpEnv || pn == KpPatch3;
+}
+int audreyChosen(const GranolaState &g, int sel) {
+  const int pn = std::clamp(int(g.audPanel[size_t(sel)]), 0, AudreyPanels - 1);
+  int list[8];const int count = audreyPanelCells(pn, list);
+  return list[std::clamp(int(g.audCell[size_t(sel)][size_t(pn)]), 0, count - 1)];
+}
+bool audreyLow(const GranolaState &g, int sel) {
+  const int c = audreyChosen(g, sel);
+  return c != AvFeedback && c != AvDryWet && c != AvDecay && c != AvMix && c != AvVolume && c != AvInput;
+}
+// KNOSSOS's page: the Labyrinth's panel with everything where Moog put it, to scale: brushed black between walnut cheeks,
+// the big knobs with their spun silver caps, the little trimmers, the ORDER toggle, the coloured buttons, the two rows of
+// eight lights, the thirty-two jacks with what is patched hanging between them. Knobs stand where the sound has them (the
+// MOD MATRIX and the sticks turn them); the lights are the sequencers as they play: red on, grey off, green where the
+// head is, orange a sounding step under it, a white tick where CORRUPT writes. The section shown has its
+// controls haloed in its colour, the one chosen ringed; a white ring is the right stick's, a dot where a knob stands that
+// something moves. SPREAD (ours) sits beside ORDER, SYNC under TEMPO, WRITE under each row, QTZ along the bottom.
+// It is as tall as the screen leaves it and wider than the screen: it slides to the section shown, as UNIVERSE's rack.
+void drawKnossos(Canvas &c, GranolaState &g, int sel, int top0, int high0) {
+  constexpr float Tall = 340, Wide = 782.3f;   // the panel in its own units
+  const float S = c.w / 1024.f * float(high0) / Tall, down = float(top0) * c.w / 1024.f;
+  {
+    static const float middle[KnossosPanels] = {234, 371, 559, 599, 760, 200, 348, 553, 553, 780, 941, 941, 941};   // each section's, in the manual's points
+    const float want = std::clamp((16 + (middle[std::clamp(int(g.knoPanel[size_t(sel)]), 0, KnossosPanels - 1)] - 117) * .82f) * S - float(c.w) / 2, 0.f, std::max(0.f, Wide * S - float(c.w)));
+    if (g.knoScrolled != sel || g.knoScroll < 0) g.knoScroll = want;
+    g.knoScrolled = sel;g.knoScroll += (want - g.knoScroll) * .4f;if (std::fabs(want - g.knoScroll) < 1.5f) g.knoScroll = want;
+  }
+  const float side0 = std::round(g.knoScroll);
+  auto X = [&](float n) { return int(n * S); };
+  auto PX = [&](float x) { return int(std::floor(x * S - side0)); };
+  auto PY = [&](float y) { return int(y * S + down); };
+  auto box = [&](float x, float y, float w, float h, uint32_t col) { c.rect(PX(x), PY(y), std::max(1, X(w)), std::max(1, X(h)), col); };
+  auto text = [&](float x, float y, float w, const std::string &t, int size, uint32_t col) { c.textFit(PX(x), PY(y), X(w), t, X(float(size)), col); };
+  auto label = [&](float cx, float y, const std::string &t, int size, uint32_t col) { const float w = float(t.size()) * .73f * float(size) + 4;text(cx - w / 2, y, w, t, size, col); };
+  auto stroke = [&](float x0, float y0, float x1, float y1, float t, uint32_t col) { thick(c, x0 * S - side0, y0 * S + down, x1 * S - side0, y1 * S + down, std::max(1.f, t * S), col); };
+  auto dot = [&](float x, float y, float r, uint32_t col) { disc(c, PX(x), PY(y), std::max(1, X(r)), col); };
+  auto hoop = [&](float x, float y, float r, float inner, uint32_t col) { ring(c, PX(x), PY(y), X(r), X(inner), col); };
+  auto at = [&](float cx, float cy, float r, float a, float &x, float &y) { x = cx + r * std::sin(a);y = cy - r * std::cos(a); };
+  constexpr uint32_t face = 0x131314, ink = 0xe4e4e0, accent = GranolaAccent;
+  const auto &t = g.track[size_t(sel)];const auto &v = g.knoView[size_t(sel)];const auto &p = t.kno;
+  const bool live = v.serial != 0;
+  // the manual's drawing of the panel (915 x 385 of its points)
+  const float pl = 16, s = .82f;
+  auto mx = [&](float x) { return pl + (x - 117) * s; };
+  auto my = [&](float y) { return 4 + (y - 152) * s * 1.025f; };
+  const float top = 4, high = Tall - 8, x0 = mx(117), x1 = mx(1032);
+  for (int side = 0; side < 2; ++side) {   // the walnut
+    const float x = side ? x1 + 2 : x0 - 14;
+    box(x, top, 12, high, 0x7a4a30);
+    for (int k = 0; k < 4; ++k) box(x + 1 + 3 * float(k), top, 1, high, k % 2 ? 0x5e3622 : 0x8d5a3c);
+  }
+  box(x0 - 2, top, x1 - x0 + 4, high, 0x2c2c2e);box(x0, top + 2, x1 - x0, high - 4, face);
+  for (int k = 0; k < int(high) - 6; k += 3) box(x0, top + 3 + float(k), x1 - x0, 1, 0x18181a);   // brushed
+  for (float sx : {154.f, 431.f, 720.f, 993.f}) for (float sy : {168.f, 537.f}) { dot(mx(sx), my(sy), 4, 0x3a3a3c);dot(mx(sx), my(sy), 2, 0x0a0a0a); }
+  const int pn = std::clamp(int(g.knoPanel[size_t(sel)]), 0, KnossosPanels - 1);
+  int list[16];const int count = knossosPanelCells(pn, list);
+  const int chosen = list[std::clamp(int(g.knoCell[size_t(sel)][size_t(pn)]), 0, count - 1)];
+  auto shows = [&](int k) { return std::find(list, list + count, k) != list + count; };
+  auto value = [&](int k) { return live ? v.knob[size_t(k)] : p.v[size_t(k)]; };
+  auto mark = [&](int k, float cx, float cy, float r) {
+    if (shows(k) && k < KnossosCellBit) dot(cx, cy, r + 3, mix(face, knossosPanelColour(pn), .75f));   // (the lights stay what they say)
+    if (k == chosen) hoop(cx, cy, r + 8, r + 4.5f, accent);
+  };
+  // what a knob carries besides: the right stick's ring, a dot at what it is set to while something moves it
+  auto moved = [&](int k, float cx, float cy, float r) {
+    const int d = granolaKnossosDestOfValue(k);if (d < 0) return;
+    const bool stick = granolaStickMoves(t, d);
+    if (stick) hoop(cx, cy, r + 4.4f, r + 3, 0xe8e8e8);
+    if (live && (stick || t.modulates(d)) && std::fabs(v.knob[size_t(k)] - p.v[size_t(k)]) > .015f) { float x, y;at(cx, cy, r + 3, -2.618f + 5.236f * p.v[size_t(k)], x, y);dot(x, y, 2.4f, k == chosen ? accent : knossosPanelColour(knossosPanelOf(k))); }
+  };
+  // a choice the panel only tells in words: framed when it is the one chosen
+  auto plate = [&](int k, float x, float y, float w, const std::string &t, int size) {
+    const float h = float(size) * 1.375f;
+    if (k == chosen) { box(x - 4, y - 3, w + 8, 2, accent);box(x - 4, y + h + 1, w + 8, 2, accent);box(x - 4, y - 3, 2, h + 6, accent);box(x + w + 2, y - 3, 2, h + 6, accent); }
+    text(x, y, w, t, size, shows(k) ? knossosPanelColour(pn) : ink);
+  };
+  auto bigKnob = [&](int k, float hx, float hy, const char *name, bool framed) {
+    const float cx = mx(hx), cy = my(hy), r = 21;
+    if (framed) { hoop(cx, cy, r + 6, r + 5, 0xb8b8b4); }
+    else for (int i = 0; i <= 20; ++i) { float a0, b0, a1, b1;const float a = -2.618f + 5.236f * float(i) / 20;at(cx, cy, r + 2, a, a0, b0);at(cx, cy, r + (i % 5 ? 5.f : 8.f), a, a1, b1);stroke(a0, b0, a1, b1, 1, 0xb8b8b4); }
+    mark(k, cx, cy, r);
+    dot(cx, cy, r + 1, 0x38383a);dot(cx, cy, r, 0x070707);
+    const float a = -2.618f + 5.236f * value(k);
+    for (int i = 0; i < 6; ++i) { float x, y;at(cx, cy, r - 2, a + .524f + 1.047f * float(i), x, y);dot(x, y, 2, 0x2a2a2c); }   // the lobes' shine
+    dot(cx, cy, r * .6f, 0x9a9c9e);dot(cx, cy, r * .53f, 0xc8cacc);
+    stroke(cx - r * .3f, cy - r * .3f, cx + r * .3f, cy + r * .3f, 4, 0xf0f2f2);   // (spun)
+    float x, y;at(cx, cy, r * .82f, a, x, y);dot(x, y, 2.8f, 0xffffff);
+    moved(k, cx, cy, r);
+    label(cx, my(hy) - r - 21, name, name[0] == 'R' ? 10 : 11, ink);
+  };
+  auto trim = [&](int k, float hx, float hy, const char *name) {
+    const float cx = mx(hx), cy = my(hy), r = 8;
+    mark(k, cx, cy, r);
+    dot(cx, cy, r + 1, 0x5a5a5c);dot(cx, cy, r, 0x0a0a0a);
+    float a0, b0;at(cx, cy, r, -2.618f + 5.236f * value(k), a0, b0);stroke(cx, cy, a0, b0, 2.5f, 0xffffff);
+    moved(k, cx, cy, r);
+    if (*name) label(cx, cy - r - 13, name, 9, ink);
+  };
+  // ---- the oscillators, the mixer between them
+  for (float y : {231.f, 345.f}) for (float x : {214.f, 504.f}) {   // the arrows from the amounts
+    const float a = mx(x), b = mx(x + (x < 400 ? 82.f : 81.f));
+    stroke(a, my(y), b, my(y), 1, ink);stroke(a, my(y), a + 4, my(y) - 3, 1, ink);stroke(a, my(y), a + 4, my(y) + 3, 1, ink);
+  }
+  bigKnob(KnVco, 171, 231, "VCO FREQUENCY", true);trim(KnVcoEg, 243, 231, "EG1");trim(KnVcoSeq, 296, 231, "SEQ1");
+  bigKnob(KnMod, 171, 345, "MOD VCO FREQ", true);trim(KnModEg, 243, 345, "EG1");trim(KnModSeq, 296, 345, "SEQ2");
+  label(mx(312), my(241), "QTZ", 8, value(KnVcoSeq) > .99f ? accent : ink);label(mx(312), my(355), "QTZ", 8, value(KnModSeq) > .99f ? accent : ink);
+  trim(KnFm, 269, 290, "MOD-VCO FM");
+  trim(KnVcoLvl, 350, 212, "VCO LVL");trim(KnNoiseLvl, 392, 252, "NOISE");trim(KnRingLvl, 350, 290, "RING");trim(KnTone, 392, 325, "TONE");trim(KnModLvl, 350, 362, "MOD LVL");
+  // ---- the wavefolder, the filter, ORDER, what comes out
+  bigKnob(KnFold, 461, 231, "VCW FOLD", false);trim(KnFoldEg, 533, 231, "EG1/CV");trim(KnFoldSeq, 585, 231, "SEQ1");
+  bigKnob(KnCut, 461, 345, "VCF CUTOFF", false);trim(KnCutEg, 533, 345, "EG1/CV");trim(KnCutSeq, 585, 345, "SEQ2");
+  bigKnob(KnBias, 657, 231, "VCW BIAS", false);bigKnob(KnBlend, 739, 231, "BLEND", false);bigKnob(KnVolume, 822, 231, "VOLUME", false);
+  bigKnob(KnRes, 657, 345, "RESONANCE", false);bigKnob(KnMode, 739, 345, "MODE", false);bigKnob(KnUmix, 822, 345, "U MIX 1", false);
+  label(mx(739) - 22, my(231) + 21, "W", 8, ink);label(mx(739) + 22, my(231) + 21, "F", 8, ink);
+  label(mx(739) - 22, my(345) + 21, "LP", 8, ink);label(mx(739) + 22, my(345) + 21, "BP", 8, ink);
+  {
+    const float cx = mx(540), cy = my(290);const int o = p.choice(KnOrder);
+    mark(KnOrder, cx, cy, 8);
+    dot(cx, cy, 8, 0xb0a898);dot(cx, cy, 5, 0x4a4640);
+    const float ty = cy + (o == KoParallel ? 0.f : o == KoVcwVcf ? -9.f : 9.f);
+    stroke(cx, cy, cx, ty, 4, 0xa8a8a8);dot(cx, ty, 4, 0xf0f0f0);
+    text(cx + 14, cy - 14, 60, "VCW-VCF", 8, o == KoVcwVcf ? accent : ink);text(cx + 14, cy - 4, 60, "PARALLEL", 8, o == KoParallel ? accent : ink);text(cx + 14, cy + 6, 60, "VCF-VCW", 8, o == KoVcfVcw ? accent : ink);
+  }
+  trim(KnSpread, 698, 290, "");text(mx(698) + 13, my(290) - 5, 60, "SPREAD", 9, ink);
+  // ---- TRIGGER, RUN / STOP (the light above it: the track playing), TEMPO
+  auto push = [&](int cell, float hx, float hy, float r, uint32_t col, const char *name) {
+    const float cx = mx(hx), cy = my(hy);
+    if (cell >= 0) mark(cell, cx, cy, r);
+    dot(cx, cy, r + 1.5f, 0x050505);dot(cx, cy, r, col);dot(cx - r * .25f, cy - r * .3f, r * .35f, mix(col, 0xffffff, .3f));
+    if (*name) label(cx, cy - r - 12, name, 8, ink);
+  };
+  push(KnossosCellButton + KbTrigger, 165, 430, 11, mix(0x8a8c90, 0xffffff, live ? std::min(1.f, v.eg[1]) * .8f : 0.f), "TRIGGER");
+  push(-1, 165, 494, 11, 0xd83a34, "RUN/STOP");dot(mx(137), my(494), 3.5f, t.playing ? 0xff4a3a : 0x6a6a6c);
+  bigKnob(KnTempo, 234, 462, "TEMPO", true);
+  plate(KnSync, mx(234) - 15, my(501), 31, p.choice(KnSync) ? "SYNC" : "FREE", 10);
+  // ---- the buttons
+  constexpr uint32_t blue = 0x3aa8e8, red = 0xf0563a, green = 0x3ab894, black = 0x3a3a3e;
+  push(KnossosCellButton + KbBuffer, 294, 430, 5, p.buffer.used ? 0xe8e8e8 : black, "BUF");push(KnLength1, 330, 430, 5, blue, "LEN");push(KnossosCellButton + KbShift1, 366, 430, 5, red, "SHIFT");push(KnossosCellButton + KbFlip1, 402, 430, 5, green, "FLIP");
+  push(KnossosCellButton + KbReset, 294, 462, 5, black, "RST");push(KnChain, 330, 462, 5, p.choice(KnChain) ? 0xffd040 : black, "CHAIN");push(-1, 366, 462, 4, p.choice(KnQtz) ? 0xffd040 : 0x6a6a6c, "");
+  push(-1, 294, 494, 5, black, "ADV");push(KnLength2, 330, 494, 5, blue, "LEN");push(KnossosCellButton + KbShift2, 366, 494, 5, red, "SHIFT");push(KnossosCellButton + KbFlip2, 402, 494, 5, green, "FLIP");
+  // ---- CORRUPT, the lights, CV RANGE
+  trim(KnCorrupt1, 446, 430, "");trim(KnCorrupt2, 446, 494, "");for (float y : {430.f, 494.f}) text(mx(446) - 14, my(y) - 21, 60, "CORRUPT", 8, ink);trim(KnRange1, 660, 430, "CV RANGE");trim(KnRange2, 660, 494, "CV RANGE");
+  const auto &q = live && v.stamp == p.stamp ? v.seq : p.seq;
+  for (int r = 0; r < 2; ++r) {
+    const float y = r ? 494.f : 430.f;
+    text(mx(464), my(y) - 4, 20, r ? "2" : "1", 9, ink);
+    for (int b = 0; b < KnossosBits; ++b) {
+      const int step = r * KnossosBits + b;const bool chain = p.choice(KnChain), in = b < p.length(r), on = q.on(r, b);
+      const bool here = live && (chain ? v.play[0] == step || v.play[1] == step : v.play[size_t(r)] == b), write = live && (chain ? v.write[0] == step : v.write[size_t(r)] == b);
+      const float x = mx(488 + 18.2f * float(b)), cy = my(y);
+      mark(KnossosCellBit + step, x, cy, 4.5f);
+      if (here) dot(x, cy, 8, on ? 0x7a3a08 : 0x1c5a10);
+      dot(x, cy, 5.5f, here ? (on ? 0xffa020 : 0x7cf038) : on ? (in ? 0xff3a32 : 0x6a2420) : in ? 0x8a8a8c : 0x38383a);
+      if (write) box(x - 4, cy + 10, 8, 2, 0xffffff);
+      if (!r) label(x, my(462) - 3, std::to_string(b + 1), 8, ink);
+    }
+    plate(KnWrite1 + r, mx(488) - 5, my(y) + 13, 46, "WRITE +" + std::to_string(p.choice(KnWrite1 + r)), 7);
+  }
+  bigKnob(KnTrig, 739, 462, "TRIG MIX", false);label(mx(739) - 26, my(462) + 21, "S1", 8, ink);label(mx(739) + 26, my(462) + 21, "S2", 8, ink);
+  trim(KnEg1, 822, 430, "EG1 DECAY");trim(KnEg2, 822, 494, "EG2 DECAY");
+  // ---- the name, and at the right how it is clocked and what it is tuned to
+  {
+    const size_t cut = t.name.find(" / ");
+    const std::string family = cut == std::string::npos ? std::string("GENERATIVE") : t.name.substr(0, cut), name = cut == std::string::npos ? t.name : t.name.substr(cut + 3);
+    text(mx(170), my(522), 96, "KNOSSOS", 17, ink);box(mx(170) + 100, my(521), 1, 18, ink);
+    text(mx(170) + 108, my(520), 190, family, 10, ink);text(mx(170) + 108, my(520) + 11, 190, name, 10, ink);
+    plate(KnQtz, mx(512), my(522), 160, std::string("QTZ ") + knossosQuantizerName(p.choice(KnQtz)), 12);
+  }
+  // ---- the patch bay: what goes in by its name, what comes out by its name on white; the cables hang over it
+  struct Jack { bool out;int id;const char *name; };
+  static const Jack bay[8][4] = {{{false, KiVco, "VCO"}, {false, KiSync, "SYNC"}, {false, KiMod, "MOD"}, {true, KjVca, "VCA"}},
+    {{false, KiBlend, "BLND"}, {true, KjMod, "MOD"}, {true, KjNoise, "NOIS"}, {true, KjMixer, "MIX"}}, {{false, KiVcw, "VCW"}, {false, KiFold, "FOLD"}, {false, KiVcwVca, "WVCA"}, {true, KjEg1, "EG1"}},
+    {{false, KiVcf, "VCF"}, {false, KiCut, "CUT"}, {false, KiVcfVca, "FVCA"}, {true, KjEg2, "EG2"}}, {{false, KiUmix1, "UM1"}, {false, KiUmix2, "UM2"}, {true, KjUmix, "UMIX"}, {false, KiEg2, "TRG2"}},
+    {{false, KiClock1, "CLK1"}, {false, KiFlip1, "FLP1"}, {true, KjCv1, "CV1"}, {true, KjTrig1, "TR1"}}, {{false, KiClock2, "CLK2"}, {false, KiFlip2, "FLP2"}, {true, KjCv2, "CV2"}, {true, KjTrig2, "TR2"}},
+    {{false, -1, "MIDI"}, {false, KiTrigger, "TRIG"}, {false, KiReset, "RSET"}, {true, KjClock, "CLK"}}};
+  float ix[KnossosIns] = {}, iy[KnossosIns] = {}, ox[KnossosOuts] = {}, oy[KnossosOuts] = {};
+  for (int r = 0; r < 8; ++r) for (int k = 0; k < 4; ++k) {
+    const auto &j = bay[r][k];const float cx = mx(880 + 40.5f * float(k)), cy = my(204 + 42.6f * float(r));
+    if (j.out) { ox[j.id] = cx;oy[j.id] = cy; } else if (j.id >= 0) { ix[j.id] = cx;iy[j.id] = cy;mark(KnossosCellIn + j.id, cx, cy, 8); }
+    dot(cx, cy, 9, 0xb8b09c);dot(cx, cy, 7, 0xe0d8c4);dot(cx, cy, 4.5f, 0x080808);
+    const float w = float(std::string(j.name).size()) * 6.4f + 3;
+    if (j.out) { box(cx - w / 2 - 1, cy - 20, w + 2, 10, ink);text(cx - w / 2 + 1, cy - 19, w + 4, j.name, 8, 0x0a0a0a); }
+    else text(cx - w / 2 + 1, cy - 19, w + 4, j.name, 8, ink);
+  }
+  label(mx(940), my(164), "IN / OUT", 9, ink);
+  static const uint32_t wire[] = {0xff5a4a, 0x4ab0ff, 0xffd040, 0x5ad890, 0xd88ae0, 0xff9a3a, 0xe8e8e8};
+  for (int pass = 0; pass < 2; ++pass) for (int i = 0; i < KnossosIns; ++i) {
+    const int o = p.cable[size_t(i)];if (o < 0 || (KnossosCellIn + i == chosen) != bool(pass)) continue;   // (the one chosen over the others)
+    const uint32_t col = wire[size_t(o) % 7];
+    const float ax = ox[o], ay = oy[o], bx = ix[i], by = iy[i], sag = 12 + std::hypot(bx - ax, by - ay) * .16f;
+    float lx = ax, ly = ay;
+    for (int k = 1; k <= 14; ++k) {
+      const float u = float(k) / 14, x = ax + (bx - ax) * u, y = std::min(top + high - 4, ay + (by - ay) * u + sag * 4 * u * (1 - u));
+      stroke(lx, ly + 1.5f, x, y + 1.5f, 3, 0x0a0a0a);stroke(lx, ly, x, y, pass ? 4 : 3, col);lx = x;ly = y;
+    }
+    for (int e = 0; e < 2; ++e) { const float x = e ? bx : ax, y = e ? by : ay;dot(x, y, 6, mix(col, 0, .4f));dot(x, y, 4.5f, col); }
+  }
 }
 // LYRA's colours: the hands' (the first warm, the second cold, the stick's white, as GARDEN's), the panels'.
 uint32_t lyraHandColour(int hand) { return hand == 0 ? 0xff8f5a : hand == 1 ? 0x5fc8e8 : 0xf6f1e7; }
@@ -1751,10 +1981,10 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
       const bool filterOff = (r == GsCutoff || r == GsResonance) && t.filter == GfOff;
       box(24, y, 976, 90, on ? 0x2a2214 : panel);
       if (on) frame(24, y, 976, 90, 5, accent);
-      text(52, y + 22, 300, t.humus && r == GsTape ? "SAMPLE 1" : t.humus && r == GsInputA ? "INPUT 1" : t.humus && r == GsInputB ? "INPUT 2" : r == GsSample && (t.humus || t.lilliput || t.weasel || t.holos || t.atom || t.chown || t.testy || t.circuits || t.garden || t.audrey || t.lyra) ? "RECIPE" : r == GsTape && (t.testy || t.circuits || t.garden || t.audrey || t.lyra) ? "SAMPLE" : r == GsInputA && (t.garden || t.audrey || t.lyra) ? "INPUT" : r == GsSample && t.synth ? "SYNTH" : granolaSettingName(r), 40, on ? accent : filterOff ? line : dim);
+      text(52, y + 22, 300, t.humus && r == GsTape ? "SAMPLE 1" : t.humus && r == GsInputA ? "INPUT 1" : t.humus && r == GsInputB ? "INPUT 2" : r == GsSample && (t.humus || t.lilliput || t.weasel || t.holos || t.atom || t.chown || t.testy || t.circuits || t.garden || t.audrey || t.lyra || t.knossos) ? "RECIPE" : r == GsTape && (t.testy || t.circuits || t.garden || t.audrey || t.lyra) ? "SAMPLE" : r == GsInputA && (t.garden || t.audrey || t.lyra) ? "INPUT" : r == GsSample && t.synth ? "SYNTH" : granolaSettingName(r), 40, on ? accent : filterOff ? line : dim);
       std::string value;
       switch (r) {
-      case GsSource: value = t.humus ? "HUMUS" : t.lyra ? "LYRA" : t.audrey ? "AUDREY" : t.garden ? "GARDEN" : t.circuits ? "CIRCUITS" : t.testy ? "TESTY" : t.chown ? "CHOWN" : t.atom ? "ATOMSMASH" : t.holos ? "HOLOS" : t.weasel ? "WEASEL" : t.lilliput ? "LILLIPUT" : t.synth ? "SYNTH" : "SAMPLE"; break;
+      case GsSource: value = t.knossos ? "KNOSSOS" : t.humus ? "HUMUS" : t.lyra ? "LYRA" : t.audrey ? "AUDREY" : t.garden ? "GARDEN" : t.circuits ? "CIRCUITS" : t.testy ? "TESTY" : t.chown ? "CHOWN" : t.atom ? "ATOMSMASH" : t.holos ? "HOLOS" : t.weasel ? "WEASEL" : t.lilliput ? "LILLIPUT" : t.synth ? "SYNTH" : "SAMPLE"; break;
       case GsTape: case GsTape2: {   // the sample WEASEL's REELS read (its name from the file's); HUMUS's loopers' two
         const std::string &path = r == GsTape2 ? t.path2 : t.path;
         auto n = path.substr(path.find_last_of('/') + 1);n = n.substr(0, n.find_last_of('.'));
@@ -1766,7 +1996,7 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
       case GsInputB: value = t.humus ? granolaHumusInputName(e, t.humB, true) : t.circuits ? granolaCircuitsInputName(e, t.crcB, true) : granolaTestyInputName(e, t.tstB, true); break;
       case GsMode: value = t.fleeing() ? "FUGITIVE" : t.bouncing() ? "BALLSY" : t.mangling() ? "MANGLER" : "GRAINS"; break;
       case GsEngine: value = granolaSynthEngineName(t.syn.engine); break;
-      case GsSample: value = t.humus || t.lilliput || t.weasel || t.holos || t.atom || t.chown || t.testy || t.circuits || t.garden || t.audrey || t.lyra ? t.name : t.synth ? granolaSynthRecipeName(t.syn) : t.name.empty() ? "EMPTY" : t.name; break;
+      case GsSample: value = t.knossos || t.humus || t.lilliput || t.weasel || t.holos || t.atom || t.chown || t.testy || t.circuits || t.garden || t.audrey || t.lyra ? t.name : t.synth ? granolaSynthRecipeName(t.syn) : t.name.empty() ? "EMPTY" : t.name; break;
       case GsTune: value = (t.tune > 0 ? "+" : "") + std::to_string(t.tune); break;
       case GsFine: value = (t.fine > 0 ? "+" : "") + std::to_string(t.fine); break;
       case GsLevel: value = granolaParamValue(GLevel, t.value[GLevel]); break;
@@ -1813,18 +2043,19 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
   {
     tabs(14);
     // ---- the waveform
-    const int wx = 24, wy = 104, ww = 976, wh = 340;
+    // (KNOSSOS, AUDREY: the instrument's panel is the page, Face high and the screen wide; the strip beneath tells the control chosen)
+    constexpr int Face = 596;
+    const bool whole = t.knossos || t.audrey;
+    const int wx = 24, wy = 104, ww = 976, wh = whole ? 660 : 340;
     box(wx, wy, ww, wh, panel);
     const auto &live = g.live[size_t(sel)];
     const float head = g.head[size_t(sel)];
     if (t.fleeing()) drawFugitive(c, g, sel, wx, wy, ww, wh);
     else if (t.bouncing()) drawBallsy(c, g, sel, wx, wy, ww, wh);
     else if (t.humus) drawHumus(c, e, g, sel, wx, wy, ww, wh);   // (its recipe's name in its title)
+    else if (t.knossos) drawKnossos(c, *e.granola, sel, wy, Face);   // (its recipe's name along the bottom)
     else if (t.lyra) drawLyra(c, e, g, sel, wx, wy, ww, wh);   // (its recipe's name beneath the logo)
-    else if (t.audrey) {
-      drawAudrey(c, e, g, sel, wx, wy, ww, wh);
-      centre(wx + 80, wy + wh - 42, ww - 360, t.name, 30, dim);   // (the recipe's name, between PLAY and LB)
-    }
+    else if (t.audrey) drawAudrey(c, e, g, sel, 0, wy, 1024, Face);   // (likewise)
     else if (t.garden) {
       drawGarden(c, e, g, sel, wx, wy, ww, wh);
       centre(wx + 80, wy + wh - 42, ww - 360, t.name, 30, dim);   // (the recipe's name, between PLAY and LB)
@@ -1939,10 +2170,23 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
       text(wx + 16, wy + 10, 600, t.name, 28, dim);
     }
     if ((t.bouncing() || t.fleeing()) && g.rendering && t.peaks.empty()) centre(wx + 400, wy + wh / 2 - 30, ww - 400, "RENDERING", 48, accent);
+    if (whole) {   // the strip: the control chosen, where it stands, a wave where an LFO moves it
+      const int ce = t.knossos ? knossosChosen(g, sel) : audreyChosen(g, sel), dest = t.knossos ? granolaKnossosDestOfValue(ce) : granolaAudreyDestOfValue(ce);
+      const bool knob = t.knossos ? ce < KnossosKnobs : audreySteps(ce) == 0;
+      text(84, 714, 260, t.knossos ? knossosCellName(ce) : audreyValueName(ce), 32, accent);
+      if (dest >= 0 && t.modulates(dest)) for (int k = 0; k < 28; ++k) box(350 + k, 732 + 7 * std::sin(k * .45f), 2, 3, bright);
+      text(392, knob ? 708 : 714, 336, t.knossos ? knossosCellText(t.kno, ce) : audreyValueText(t.aud, ce), 34, bright);
+      if (knob) {
+        const float bv = t.knossos ? knossosBar(t.kno, ce) : audreyBar(t.aud, ce);
+        box(392, 754, 336, 6, line);
+        if (t.knossos && knossosCentred(ce)) { box(392 + 168 + std::min(0.f, (bv - .5f) * 336), 754, std::max(4.f, std::fabs(bv - .5f) * 336), 6, accent);box(392 + 167, 752, 2, 10, dim); }
+        else box(392, 754, std::max(4.f, bv * 336), 6, accent);
+      }
+    }
     // Playing: a triangle; stopped: a square (bottom-left of the waveform).
     if (t.playing) for (int r = 0; r < 36; ++r) box(wx + 18, wy + wh - 54 + r, 2 + (r < 18 ? r : 36 - r) * 1.3f, 1, accent);
     else box(wx + 18, wy + wh - 52, 30, 30, dim);
-    if (!t.lilliput && !t.weasel && !t.holos && !t.atom && !t.chown && !t.testy && !t.circuits && !t.garden && !t.audrey && !t.lyra && !t.humus) {   // (LILLIPUT plays in no key; WEASEL's tiles, HOLOS's rack and ATOMSMASH's rings fill the top)
+    if (!t.lilliput && !t.weasel && !t.holos && !t.atom && !t.chown && !t.testy && !t.circuits && !t.garden && !t.audrey && !t.lyra && !t.humus && !t.knossos) {   // (LILLIPUT plays in no key; WEASEL's tiles, HOLOS's rack and ATOMSMASH's rings fill the top)
       const std::string key = std::string(granolaRootName(g.root)) + " " + scaleName(g.scale);
       text(wx + ww - 16 - int(key.size()) * 28 * 24 / 32, wy + 10, 420, key, 28, g.keySet ? dim : line);
     }
@@ -2214,31 +2458,6 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
       const int mw = 976 / LyraPanels;
       for (int k = 0; k < LyraPanels; ++k) box(24 + k * mw, 752, mw - 10, 8, k == pn ? lyraPanelColour(k) : line);
     }
-    // ---- AUDREY: the panel's knobs as cells (its colour along their tops; the panels as marks along the bottom edge)
-    if (!popup && t.audrey) {
-      const int pn = std::clamp(int(g.audPanel[size_t(sel)]), 0, AudreyPanels - 1);
-      int list[8];const int count = audreyPanelCells(pn, list);
-      const int at = std::clamp(int(g.audCell[size_t(sel)][size_t(pn)]), 0, count - 1), perRow = std::max(2, (count + 1) / 2);
-      const int cw = (976 - (perRow - 1) * 10) / perRow;
-      for (int i = 0; i < count; ++i) {
-        const int ce = list[i];
-        const int x = 24 + (i % perRow) * (cw + 10), y = 462 + (i / perRow) * 148, w = cw, h = 138;
-        const bool here = at == i;
-        box(x, y, w, h, here ? 0x2a2214 : panel);
-        box(x, y, w, 6, audreyPanelColour(pn));
-        if (here) frame(x, y, w, h, 5, accent);
-        text(x + 12, y + 12, w - 24, audreyValueName(ce), 28, here ? accent : dim);
-        if (t.modulates(granolaAudreyDestOfValue(ce))) for (int k = 0; k < 28; ++k) box(x + w - 46 + k, y + 28 + 7 * std::sin(k * .45f), 2, 3, bright); if (granolaStickMoves(t, granolaAudreyDestOfValue(ce))) box(x + w - 62, y + 24, 9, 9, 0xe8e8e8);   // (the right stick: a white mark)
-        const std::string value = audreyValueText(t.aud, ce);
-        if (audreySteps(ce)) { text(x + 12, y + 56, w - 24, value, 40, here ? bright : 0xc8b48a); continue; }
-        const int bx = x + 12, by = y + 64, bw = w - 24, bh = 22;
-        box(bx, by, bw, bh, line);
-        box(bx, by, std::max(4.f, audreyBar(t.aud, ce) * bw), bh, here ? accent : 0x9a8a6a);
-        text(x + 12, y + 96, w - 24, value, 28, here ? bright : dim);
-      }
-      const int mw = 976 / AudreyPanels;
-      for (int k = 0; k < AudreyPanels; ++k) box(24 + k * mw, 752, mw - 10, 8, k == pn ? audreyPanelColour(k) : line);
-    }
     // ---- GARDEN: the panel's cells (its colour along their tops; the panels as marks along the bottom edge)
     if (!popup && t.garden) {
       const int pn = std::clamp(int(g.gdnPanel[size_t(sel)]), 0, GardenPanels - 1);
@@ -2319,7 +2538,7 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
       const int mw = 976 / GranolaChownPanels;
       for (int k = 0; k < GranolaChownPanels; ++k) box(24 + k * mw, 752, mw - 10, 8, k == pn ? chownPanelColour(k) : line);
     }
-    if (!popup && !t.lilliput && !t.weasel && !t.holos && !t.atom && !t.chown && !t.testy && !t.circuits && !t.garden && !t.audrey && !t.lyra && !t.humus)
+    if (!popup && !t.lilliput && !t.weasel && !t.holos && !t.atom && !t.chown && !t.testy && !t.circuits && !t.garden && !t.audrey && !t.lyra && !t.humus && !t.knossos)
       for (int cell = 0; cell < GranolaCells; ++cell) {
         const int own = granolaCellParam(cell, t.play());
         const int x = 24 + (cell % 5) * 198, y = 462 + (cell / 5) * 148, w = 188, h = 138;
@@ -2422,7 +2641,9 @@ popups:
   // Value popups sit over the parameters, never over the waveform: the name, then the value large.
   if (popup) {
     const bool detail = e.noticeDetailSerial == e.noticeSerial && !e.noticeDetail.empty();
-    const int y = e.page == Page::GranolaTrack ? 462 : 470, h = e.page == Page::GranolaTrack ? 286 : 280;
+    // (KNOSSOS, AUDREY: over the half of the panel the hand is not on, as in UNIVERSE)
+    const bool above = e.page == Page::GranolaTrack && ((t.knossos && knossosLow(g, sel)) || (t.audrey && audreyLow(g, sel)));
+    const int y = above ? 112 : e.page == Page::GranolaTrack ? 462 : 470, h = e.page == Page::GranolaTrack ? 286 : 280;
     box(24, y, 976, h, accent);
     box(30, y + 6, 964, h - 12, 0x14110c);
     // A parameter's popup also carries its bar, so a change can be seen as well as read.
@@ -2526,6 +2747,22 @@ popups:
       if (steps) { for (int k = 0; k < steps; ++k) box(bx + k * bw / steps + 2, by, bw / steps - 4, bh, k == t.hum.choice(ce) ? accent : 0x3a3428); }
       else box(bx, by, std::max(6.f, humusBar(t.hum, ce) * bw), bh, accent);
     }
+    else if (bar && g.shown == GranolaKnossosShown && t.knossos) {   // a KNOSSOS cell: its bar or its choices
+      const int bx = 60, by = y + 210, bw = 904, bh = 34;
+      const int pn = std::clamp(int(g.knoPanel[size_t(sel)]), 0, KnossosPanels - 1);
+      int list[16];const int count = knossosPanelCells(pn, list);
+      const int at = std::clamp(int(g.knoCell[size_t(sel)][size_t(pn)]), 0, count - 1), ce = list[at], steps = knossosSteps(ce);
+      text(60, y + 24, 900, e.notice, 40, knossosPanelColour(pn));
+      text(60, y + 74, 900, e.noticeDetail, 96, bright);
+      const float bv = knossosBar(t.kno, ce);
+      const bool input = ce >= KnossosCellIn && ce < KnossosCellButton;
+      const int now = input ? t.kno.cable[size_t(ce - KnossosCellIn)] + 1 : ce < KnossosValues && steps ? t.kno.choice(ce) : 0;
+      if (ce < KnossosCellButton) box(bx, by, bw, bh, line);
+      if (ce >= KnossosCellButton) {}
+      else if (steps) box(bx + now * bw / steps + 2, by, bw / steps - 4, bh, accent);
+      else if (knossosCentred(ce)) { box(bx + bw / 2 + std::min(0.f, (bv - .5f) * bw), by, std::max(6.f, std::fabs(bv - .5f) * bw), bh, accent);box(bx + bw / 2 - 2, by - 8, 4, bh + 16, dim); }
+      else box(bx, by, std::max(6.f, bv * bw), bh, accent);
+    }
     else if (bar && g.shown == GranolaLyraShown && t.lyra) {   // a LYRA cell: its bar or its choices
       const int bx = 60, by = y + 210, bw = 904, bh = 34;
       const int pn = std::clamp(int(g.lyrPanel[size_t(sel)]), 0, LyraPanels - 1);
@@ -2624,7 +2861,7 @@ popups:
       else if (atomCentred(ce)) { box(bx + bw / 2 + std::min(0.f, (vv - .5f) * bw), by, std::max(6.f, std::fabs(vv - .5f) * bw), bh, accent); box(bx + bw / 2 - 2, by - 8, 4, bh + 16, dim); }
       else box(bx, by, std::max(6.f, vv * bw), bh, accent);
     }
-    else if (bar && g.shown != GranolaLilShown && g.shown != GranolaWslShown && g.shown != GranolaHolosShown && g.shown != GranolaAtomShown && g.shown != GranolaChownShown && g.shown != GranolaTestyShown && g.shown != GranolaCircuitsShown && g.shown != GranolaGardenShown && g.shown != GranolaAudreyShown && g.shown != GranolaLyraShown && g.shown != GranolaHumusShown) {
+    else if (bar && g.shown != GranolaLilShown && g.shown != GranolaWslShown && g.shown != GranolaHolosShown && g.shown != GranolaAtomShown && g.shown != GranolaChownShown && g.shown != GranolaTestyShown && g.shown != GranolaCircuitsShown && g.shown != GranolaGardenShown && g.shown != GranolaAudreyShown && g.shown != GranolaLyraShown && g.shown != GranolaKnossosShown && g.shown != GranolaHumusShown) {
       const int p = g.shown;
       const float v = p == GranolaPanCell ? (t.pan + 1) / 2 : p == GranolaWidthCell ? t.width : t.at(p);
       const bool centred = p == GranolaPanCell || p == GTone || p == GScan || p == GPitch || p == MgTravel || p == BySpin;

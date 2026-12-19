@@ -36,6 +36,7 @@ std::string audreyValueText(const AudreyPatch &, int value);
 float audreyBar(const AudreyPatch &, int value);   // 0 .. 1
 void audreyStep(AudreyPatch &, int value, int dir, bool coarse);
 const char *audreyPanelName(int panel);   // LOOP, REVERB, DELAY, OUT
+int audreyPanelBeside(int panel, int dx, int dy);   // the one that way on the face (itself at an edge)
 int audreyPanelCells(int panel, int *list);   // its values, in order (at most six)
 
 // The firmware's mappings, from a knob's place (0 .. 1) to what the engine is set to.
