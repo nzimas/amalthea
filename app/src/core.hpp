@@ -696,7 +696,7 @@ struct Editor {
   bool inUniverse()const{return universeMode;}
   void universeAction(Action);
   void openUniverse();
-  bool atticKeysLit()const;            // ATTIC: likewise, but for SETTINGS, where they are its tabs
+  bool atticKeysLit()const;            // ATTIC: FUNC held, where FUNC + F1 / F2 undo and redo
   bool universeStickHere()const;       // the Brick Pro's right stick, as ATTIC's: its targets, its click
   bool universeStickTurn(float turns);
   void universeStickClick();

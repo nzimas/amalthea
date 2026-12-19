@@ -2397,7 +2397,7 @@ int main(int argc, char **argv) {
     }
     if(editor.splash&&now-start>=std::chrono::milliseconds(1400)){editor.splash=false;uiDirty=true;}
 #ifdef AMALTHEA_BRICK
-    brick.lightKeys(idle.dark||editor.splash?Brick::Keys::Off:editor.undoKeysLit()?Brick::Keys::Undo:editor.universeKeysLit()||editor.atticKeysLit()?Brick::Keys::Universe:editor.granolaMode&&editor.page==Page::LifebloodField?Brick::Keys::Back:
+    brick.lightKeys(idle.dark||editor.splash?Brick::Keys::Off:editor.undoKeysLit()||editor.atticKeysLit()?Brick::Keys::Undo:editor.universeKeysLit()?Brick::Keys::Universe:editor.granolaMode&&editor.page==Page::LifebloodField?Brick::Keys::Back:
                     editor.page!=Page::Appliances&&!editor.inAppliance()?Brick::Keys::Tracker:Brick::Keys::Off);
 #endif
     if(auto gesture=powerButton.tick(millis());gesture!=Action::Reserved)apply(gesture);

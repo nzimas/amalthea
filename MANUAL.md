@@ -126,8 +126,8 @@ and F2 light green. **F1** undoes the last change, **F2** redoes it. Keep both h
   rebuilt.
 - The history belongs to the appliance you are in. Entering an appliance, loading a session or starting a blank
   one begins a new history. Saving and loading are not steps.
-- In **ATTIC** and **UNIVERSE**, F1 and F2 alone undo and redo, and the history is thirty steps. They are dimly lit to say so. In
-  SETTINGS they still change the tab, and in a PARLIAMENT seat they change the seat.
+- In **ATTIC**, FUNC + F1 and FUNC + F2 undo and redo as well. In **UNIVERSE**, F1 and F2 alone do, and are dimly lit to say so. Both have a history of thirty steps. In
+  SETTINGS, F1 and F2 change the tab, and in a PARLIAMENT seat they change the seat.
 - The order matters: **Shift first, then FUNC** is undo. FUNC first, then Shift, is still the way out of the
   appliance.
 

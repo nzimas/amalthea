@@ -79,7 +79,8 @@ On a GLOBAL or unit row the strip shows the values as big bars, five at a time, 
 | Choose another value in the strip | SHIFT + LEFT / RIGHT |
 | Choose the previous value in the strip | SHIFT + B |
 | Switch a unit on or off | Enter on its row |
-| Undo, redo | F1, F2 |
+| The previous, next module (on MODULATORS, modulator) | F1, F2 |
+| Undo, redo | FUNC + F1, FUNC + F2 |
 | Bypass the module, or bring it back (its tile dims and is crossed) | Y |
 | The module's LEVEL or MIX (and a source's SEND, and PLAY's SAMPLE) | B |
 | Move the module one place along the chain; its wires go with it | SHIFT + F1 / F2 |
@@ -651,7 +652,7 @@ left no snapshot).
 recipe and stopped. Enter opens SETTINGS. A session holds the patch, its settings, the MORPH times, the SPEAKERS tab
 and its 64 snapshots.
 
-**Undo and redo** are F1 and F2, dimly lit, 30 steps back. SHIFT, then FUNC, held with them works too, as everywhere, and is the
+**Undo and redo** are FUNC + F1 and FUNC + F2, 30 steps back. Both keys light green while FUNC is held. SHIFT, then FUNC, held with them works too, as everywhere, and is the
 way to do it in a PARLIAMENT seat, where F1 and F2 change seat. Every draw, value,
 unit, module and modulator added, replaced or removed, and every snapshot recalled, is a step. Storing a snapshot is
 not, so undo never takes a stored snapshot away.

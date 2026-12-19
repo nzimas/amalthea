@@ -1,3 +1,9 @@
+## Build 236 — ATTIC: F1 and F2 choose the module; KNOSSOS: clear labels
+
+- **ATTIC: F1 / F2 go from module to module again.** Undo and redo are FUNC + F1 / F2, still thirty steps. Both keys light green
+  while FUNC is held.
+- **KNOSSOS:** labels no longer run over the wooden side, a screw or each other.
+
 ## Build 235 — KNOSSOS and AUDREY on the panel; fewer delays in DRUMATIC
 
 - **KNOSSOS and AUDREY: the panel is the page.** The rows of cells beneath are gone. The instrument takes the screen, and every

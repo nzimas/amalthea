@@ -371,8 +371,8 @@ void Editor::action(Action a) {
   ++undoDepth;
   struct Leave { int &d; ~Leave() { --d; } } leave{undoDepth};
   // the gesture: SHIFT and FUNC held, F1 undoes and F2 redoes (the keyboard's UNDO / REDO keys as well)
-  // (UNIVERSE: F1 and F2 by themselves, its own keys there)
-  const bool gesture = ((shift && shift2) || ((universeKeysLit() || (atticKeysLit() && !shift)) && exitStage == ExitStage::None && !powerPrompt)) && (a == Action::PrevTrack || a == Action::NextTrack);
+  // (UNIVERSE: F1 and F2 by themselves, its own keys there; ATTIC: with FUNC alone)
+  const bool gesture = ((shift && shift2) || ((universeKeysLit() || atticKeysLit()) && exitStage == ExitStage::None && !powerPrompt)) && (a == Action::PrevTrack || a == Action::NextTrack);
   if (gesture || a == Action::Undo || a == Action::Redo) {
     const bool redo = a == Action::NextTrack || a == Action::Redo;
     if (!redo && atticMode && atticDrawing && !atticDrawing->dropped) {   // (ATTIC still drawing what was asked for last: that is what is undone)

@@ -579,9 +579,9 @@ void Editor::openAttic() {
   ++attic->revision;
 }
 
-// F1 / F2 alone are undo and redo everywhere in ATTIC but in SETTINGS (its tabs), on PERFORMANCE's page and while a sound
-// is being chosen; SHIFT + F1 / F2 still move the module along the chain.
-bool Editor::atticKeysLit() const { return atticMode && attic && !parliamentMode && !inLifeblood() && !attic->loading && (page == Page::AtticChain || page == Page::AtticMods || page == Page::AtticSnapshots || page == Page::AtticSessions); }
+// FUNC + F1 / F2 are undo and redo in ATTIC, but in SETTINGS, on PERFORMANCE's page and while a sound is being chosen.
+// F1 / F2 alone go from module to module (modulators on their page); SHIFT + F1 / F2 move the module along the chain.
+bool Editor::atticKeysLit() const { return shift2 && !shift && atticMode && attic && !parliamentMode && !inLifeblood() && !attic->loading && (page == Page::AtticChain || page == Page::AtticMods || page == Page::AtticSnapshots || page == Page::AtticSessions); }
 void Editor::atticAction(Action a) {
   if (!attic) openAttic();
   auto &g = *attic;

@@ -1296,7 +1296,8 @@ void drawKnossos(Canvas &c, GranolaState &g, int sel, int top0, int high0) {
     stroke(cx - r * .3f, cy - r * .3f, cx + r * .3f, cy + r * .3f, 4, 0xf0f2f2);   // (spun)
     float x, y;at(cx, cy, r * .82f, a, x, y);dot(x, y, 2.8f, 0xffffff);
     moved(k, cx, cy, r);
-    label(cx, my(hy) - r - 21, name, name[0] == 'R' ? 10 : 11, ink);
+    const int size = name[0] == 'R' ? 10 : 11;
+    label(std::max(cx, x0 + 4 + (float(std::string(name).size()) * .73f * float(size) + 4) / 2), my(hy) - r - 21, name, size, ink);   // (never over the walnut)
   };
   auto trim = [&](int k, float hx, float hy, const char *name) {
     const float cx = mx(hx), cy = my(hy), r = 8;
@@ -1331,7 +1332,7 @@ void drawKnossos(Canvas &c, GranolaState &g, int sel, int top0, int high0) {
     stroke(cx, cy, cx, ty, 4, 0xa8a8a8);dot(cx, ty, 4, 0xf0f0f0);
     text(cx + 14, cy - 14, 60, "VCW-VCF", 8, o == KoVcwVcf ? accent : ink);text(cx + 14, cy - 4, 60, "PARALLEL", 8, o == KoParallel ? accent : ink);text(cx + 14, cy + 6, 60, "VCF-VCW", 8, o == KoVcfVcw ? accent : ink);
   }
-  trim(KnSpread, 698, 290, "");text(mx(698) + 13, my(290) - 5, 60, "SPREAD", 9, ink);
+  trim(KnSpread, 698, 282, "");text(mx(698) + 13, my(282) - 5, 60, "SPREAD", 9, ink);   // (clear of RESONANCE below)
   // ---- TRIGGER, RUN / STOP (the light above it: the track playing), TEMPO
   auto push = [&](int cell, float hx, float hy, float r, uint32_t col, const char *name) {
     const float cx = mx(hx), cy = my(hy);
@@ -1362,7 +1363,7 @@ void drawKnossos(Canvas &c, GranolaState &g, int sel, int top0, int high0) {
       if (here) dot(x, cy, 8, on ? 0x7a3a08 : 0x1c5a10);
       dot(x, cy, 5.5f, here ? (on ? 0xffa020 : 0x7cf038) : on ? (in ? 0xff3a32 : 0x6a2420) : in ? 0x8a8a8c : 0x38383a);
       if (write) box(x - 4, cy + 10, 8, 2, 0xffffff);
-      if (!r) label(x, my(462) - 3, std::to_string(b + 1), 8, ink);
+      if (!r) label(x, my(462), std::to_string(b + 1), 8, ink);
     }
     plate(KnWrite1 + r, mx(488) - 5, my(y) + 13, 46, "WRITE +" + std::to_string(p.choice(KnWrite1 + r)), 7);
   }
@@ -1373,7 +1374,7 @@ void drawKnossos(Canvas &c, GranolaState &g, int sel, int top0, int high0) {
     const size_t cut = t.name.find(" / ");
     const std::string family = cut == std::string::npos ? std::string("GENERATIVE") : t.name.substr(0, cut), name = cut == std::string::npos ? t.name : t.name.substr(cut + 3);
     text(mx(170), my(522), 96, "KNOSSOS", 17, ink);box(mx(170) + 100, my(521), 1, 18, ink);
-    text(mx(170) + 108, my(520), 190, family, 10, ink);text(mx(170) + 108, my(520) + 11, 190, name, 10, ink);
+    text(mx(170) + 108, my(520), 190, family, 10, ink);text(mx(170) + 108, my(520) + 11, 100, name, 10, ink);   // (up to the screw)
     plate(KnQtz, mx(512), my(522), 160, std::string("QTZ ") + knossosQuantizerName(p.choice(KnQtz)), 12);
   }
   // ---- the patch bay: what goes in by its name, what comes out by its name on white; the cables hang over it

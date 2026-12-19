@@ -143,7 +143,8 @@
 <tr><td>Choose another value in the strip</td><td>SHIFT + LEFT / RIGHT</td></tr>
 <tr><td>Choose the previous value in the strip</td><td>SHIFT + B</td></tr>
 <tr><td>Switch a unit on or off</td><td>Enter on its row</td></tr>
-<tr><td>Undo, redo</td><td>F1, F2</td></tr>
+<tr><td>The previous, next module (on MODULATORS, modulator)</td><td>F1, F2</td></tr>
+<tr><td>Undo, redo</td><td>FUNC + F1, FUNC + F2</td></tr>
 <tr><td>Bypass the module, or bring it back (its tile dims and is crossed)</td><td>Y</td></tr>
 <tr><td>The module's LEVEL or MIX (and a source's SEND, and PLAY's SAMPLE)</td><td>B</td></tr>
 <tr><td>Move the module one place along the chain; its wires go with it</td><td>SHIFT + F1 / F2</td></tr>
@@ -462,7 +463,7 @@
 <p><b>Bank: SNAPSHOTS</b> (64, eight rows of eight). Hold stores, tap (or Enter) recalls. A snapshot is the whole machine: the chain, the modulators and wires, the recipe, OUTPUT, ROUTING, the master REVERB, the right stick's targets, and whether ATTIC was playing, so recalling it also starts or stops ATTIC as it was. A stored tile shows its chain as coloured bars and its modulators as dots, and a bar along its foot if it was stored playing.</p>
 <p>Every recall morphs, over the SNAPSHOTS time on the MORPH tab (see <a href="#the-morph-tab">The MORPH tab</a>). While it morphs, a bar at the foot of the SNAPSHOTS page shows the slot it left, how far it has got and the slot it goes to (LIVE when it left no snapshot).</p>
 <p><b>SHIFT + Bank: SESSIONS</b> (64). Tap loads, hold saves; the + above the slots gives a new session, drawn from any recipe and stopped. Enter opens SETTINGS. A session holds the patch, its settings, the MORPH times, the SPEAKERS tab and its 64 snapshots.</p>
-<p><b>Undo and redo</b> are F1 and F2, dimly lit, 30 steps back. SHIFT, then FUNC, held with them works too, as everywhere, and is the way to do it in a PARLIAMENT seat, where F1 and F2 change seat. Every draw, value, unit, module and modulator added, replaced or removed, and every snapshot recalled, is a step. Storing a snapshot is not, so undo never takes a stored snapshot away.</p>
+<p><b>Undo and redo</b> are FUNC + F1 and FUNC + F2, 30 steps back. Both keys light green while FUNC is held. SHIFT, then FUNC, held with them works too, as everywhere, and is the way to do it in a PARLIAMENT seat, where F1 and F2 change seat. Every draw, value, unit, module and modulator added, replaced or removed, and every snapshot recalled, is a step. Storing a snapshot is not, so undo never takes a stored snapshot away.</p>
 <p>To leave, hold FUNC, then SHIFT: EXIT ATTIC? and then SAVE BEFORE EXIT?, as in every appliance. The installer asks whether to install ATTIC.</p>
 <h2 id="cpu">CPU</h2>
 <p>Every module costs a measured share of the Brick's processor, per unit and per channel. Every draw (a new patch, a variation, hold X, a module added or replaced) is kept within about half of the Brick's audio time, counted at eight channels whatever the speakers, with the master REVERB's share taken off first. Where a draw would go over, units are switched off until it fits. A 914 is first shared out over the channels, and loses bands only after that.</p>
@@ -515,7 +516,7 @@
 <p>The right stick works on the gate page as on ATTIC's others. Gates and hand mutes are never saved, in a session or in a snapshot.</p></div>
     </main>
     <footer>
-      <p>Amalthea build 235. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
+      <p>Amalthea build 236. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
         <a href="https://github.com/nzimas/amalthea/blob/main/LICENSE">GNU GPL v3</a>. Not affiliated with TRIMUI.</p>
       <form class="donate donate-foot" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_top">
         <input type="hidden" name="cmd" value="_xclick">

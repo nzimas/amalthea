@@ -134,12 +134,16 @@ int main() {
     check(wiresNow == wiresInto, "its wires followed it");
     e.action(Action::ShiftDown);e.action(Action::PrevTrack);e.action(Action::PrevTrack);e.action(Action::ShiftUp);
     check(g.selected == 0 && g.patch.chain[0].v == first.v && e.notice == "FIRST", "SHIFT + F1: back, and no further than the first");
-    check(e.atticKeysLit(), "F1 and F2 glow: undo and redo");
-    e.action(Action::PrevTrack);check(g.patch.chain[1].v == first.v, "F1 alone: undo, back one move");
-    e.action(Action::NextTrack);check(g.patch.chain[0].v == first.v, "F2 alone: redo");
+    check(!e.atticKeysLit(), "F1 and F2 stay dark");
+    e.action(Action::NextTrack);check(g.selected == 1 && g.patch.chain[0].v == first.v, "F2 alone: the next module, nothing undone");
+    e.action(Action::PrevTrack);check(g.selected == 0 && g.patch.chain[0].v == first.v, "F1 alone: the module before");
+    e.action(Action::Shift2Down);check(e.atticKeysLit(), "FUNC held: F1 and F2 light, undo and redo");
+    e.action(Action::PrevTrack);check(g.patch.chain[1].v == first.v, "FUNC + F1: undo, back one move");
+    e.action(Action::NextTrack);check(g.patch.chain[0].v == first.v, "FUNC + F2: redo");
+    e.action(Action::Shift2Up);
     undo(e);check(g.patch.chain[1].v == first.v, "SHIFT + FUNC + F1 as before");
-    e.page = Page::AtticSettings;check(!e.atticKeysLit(), "SETTINGS: they are its tabs");e.page = Page::AtticChain;
-    g.loading = true;check(!e.atticKeysLit(), "not while a sound is chosen");g.loading = false;
+    e.shift2 = true;e.page = Page::AtticSettings;check(!e.atticKeysLit(), "SETTINGS: they are its tabs");e.page = Page::AtticChain;
+    g.loading = true;check(!e.atticKeysLit(), "not while a sound is chosen");g.loading = false;e.shift2 = false;
   }
   // ---- X held on a modulator: its values and its threads drawn anew (between one and every node of a module)
   {
