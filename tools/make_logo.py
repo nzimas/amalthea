@@ -5,6 +5,7 @@
 # Oxanium SemiBold (app/assets/Oxanium.ttf, SIL OFL), set as outlines.
 #   docs/assets/logo-dark.svg   cream wordmark, for dark backgrounds (the site, GitHub dark)
 #   docs/assets/logo-light.svg  ink wordmark, for light backgrounds (GitHub light)
+# STUDIO stands below AMALTHEA, smaller and in a quieter tone of the same colour.
 #   docs/assets/mark.svg        the mark on a dark tile (favicon)
 # Needs fontTools (pip install fonttools).
 import re
@@ -37,19 +38,20 @@ def word(text, x0, baseline, cap_px, tracking):
     return pen.getCommands(), x - tracking
 
 
-def logo(fill, name):
-    d, w = word("AMALTHEA", 104, 60, 40, 9)
+def logo(fill, soft, name):
+    d, w = word("AMALTHEA", 104, 45, 40, 9)
+    d2, _ = word("STUDIO", 104, 76, 19, 8)
     width = int(104 + w + 4)
     body = "".join(polys).replace('fill="#f2ede2"', f'fill="{fill}"')
     (OUT / name).write_text(
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} 80" width="{width}" height="80">'
-        f'<title>Amalthea</title><g transform="translate(0 0) scale(0.625)">{body}</g>'
-        f'<path fill="{fill}" d="{d}"/></svg>\n')
+        f'<title>Amalthea Studio</title><g transform="translate(0 0) scale(0.625)">{body}</g>'
+        f'<path fill="{fill}" d="{d}"/><path fill="{soft}" d="{d2}"/></svg>\n')
     return width
 
 
-w = logo("#f2ede2", "logo-dark.svg")
-logo("#0a0f13", "logo-light.svg")
+w = logo("#f2ede2", "#b0a795", "logo-dark.svg")
+logo("#0a0f13", "#5d656b", "logo-light.svg")
 (OUT / "mark.svg").write_text(
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><rect width="128" height="128" rx="22" fill="#0a0f13"/>'
     f'<g transform="translate(6 6) scale(0.906)">{"".join(polys)}</g></svg>\n')

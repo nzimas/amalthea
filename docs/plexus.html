@@ -6,11 +6,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
 <title>Amalthea: PLEXUS</title>
-<meta name="description" content="The manual of PLEXUS, an appliance of Amalthea on the TRIMUI Brick.">
+<meta name="description" content="Manual of PLEXUS, appliance of Amalthea on TRIMUI Brick.">
 <meta property="og:title" content="Amalthea: PLEXUS">
-<meta property="og:description" content="The manual of PLEXUS, an appliance of Amalthea on the TRIMUI Brick.">
+<meta property="og:description" content="Manual of PLEXUS, appliance of Amalthea on TRIMUI Brick.">
 <meta property="og:image" content="https://nzimas.github.io/amalthea/assets/screens/home.png">
-<link rel="icon" href="assets/mark.svg?v=c5518fa3a0" type="image/svg+xml">
+<link rel="icon" href="assets/mark.svg?v=65fb72a9c0" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Oxanium:wght@500;600&display=swap" rel="stylesheet">
@@ -20,11 +20,11 @@
 <div class="layout">
   <aside class="side">
     <div class="top">
-      <a class="brand" href="./"><img src="assets/logo-dark.svg?v=c5518fa3a0" alt="Amalthea" width="477" height="80"></a>
+      <a class="brand" href="./"><img src="assets/logo-dark.svg?v=65fb72a9c0" alt="Amalthea Studio" width="477" height="80"></a>
       <button class="menu-btn" type="button" aria-label="Menu" aria-controls="site-nav" aria-expanded="false"><span></span><span></span><span></span></button>
     </div>
     <nav id="site-nav" aria-label="Site">
-      <button class="menu-close" type="button" aria-label="Close the menu">&times;</button>
+      <button class="menu-close" type="button" aria-label="Close menu">&times;</button>
       <a href="./">Home</a>
       <a href="screens.html">Screens</a>
       <a href="install.html">Install</a>
@@ -65,8 +65,8 @@
 <h1>PLEXUS</h1>
 <nav class="toc" aria-label="Contents">
 <a href="#what-goes-in">What goes in</a>
-<a href="#the-first-loop">The first loop</a>
-<a href="#the-panel">The panel</a>
+<a href="#first-loop">First loop</a>
+<a href="#panel">Panel</a>
 <a href="#scroll">SCROLL</a>
 <a href="#auto">AUTO</a>
 <a href="#pan">PAN</a>
@@ -76,58 +76,58 @@
 <a href="#read-fx">READ FX</a>
 <a href="#settings-snapshots-and-sessions">Settings, snapshots and sessions</a>
 <a href="#plexus-in-parliament">PLEXUS in PARLIAMENT</a>
-<a href="#on-the-brick-pro">On the Brick Pro</a>
+<a href="#on-brick-pro">On Brick Pro</a>
 </nav>
 <p>PLEXUS is a performance looper, recreated from the manual of the Glou-Glou Loupe. It records all the time into one long memory, and a loop is a list of pieces of that memory. A function therefore never overwrites what was there, and UNDO always has something to go back to. The longest loop is 300 seconds.</p>
 <p>It has no sound of its own. It loops what is played into it: an instrument on the USB-C port or, inside <a href="parliament.html">PARLIAMENT</a>, the other seats. You work the pedal yourself, or AUTO works it while you play.</p>
-<img src="assets/screens/plexus-panel.png" width="1024" height="768" alt="PLEXUS's panel: the display, the knobs, the loop as a waveform and the footswitches, AUTO switched on" loading="lazy">
+<img src="assets/screens/plexus-panel.png" width="1024" height="768" alt="PLEXUS's panel: display, knobs, loop as waveform and footswitches, AUTO switched on" loading="lazy">
 <h2 id="what-goes-in">What goes in</h2>
 <ul>
-<li><b>On its own</b>, PLEXUS takes the sound of what is plugged into the USB-C port: an FM-1 (the stereo mix, or the tracks where its firmware sends them), the 12-STEP, DUELER on the SMC-Mixer, or another Brick running Amalthea. <a href="manual.html#usb-audio-in">USB AUDIO IN</a> has to be ON, and it is off to begin with. The OUTBOX 8 isn't offered, because it would need the same port.</li>
+<li><b>On its own</b>, PLEXUS takes the sound of what is plugged into the USB-C port: an FM-1 (stereo mix, or the tracks where its firmware sends them), 12-STEP, DUELER on the SMC-Mixer, or another Brick running Amalthea. <a href="manual.html#usb-audio-in">USB AUDIO IN</a> has to be ON, and it is off to begin with. OUTBOX 8 isn't offered, because it would need the same port.</li>
 <li><b>In PARLIAMENT</b> it takes the seats chosen on its INPUT page. A new PLEXUS seat hears every other seat and never itself.</li>
 </ul>
 <p><b>Enter</b> on AUDIO IN opens INPUT: which tracks or seats are heard, GAIN and MONO. While there is no loop yet, the connected machine's clock gives the functions that start on the bar their bar. In PARLIAMENT it is PARLIAMENT's bar.</p>
-<img src="assets/screens/plexus-input.png" width="1024" height="768" alt="The INPUT page: eight tracks of a connected instrument, GAIN and MONO" loading="lazy">
-<h2 id="the-first-loop">The first loop</h2>
+<img src="assets/screens/plexus-input.png" width="1024" height="768" alt="INPUT page: eight tracks of connected instrument, GAIN and MONO" loading="lazy">
+<h2 id="first-loop">First loop</h2>
 <ol>
-<li>Connect the instrument, open PLEXUS and press <b>A</b> to record.</li>
+<li>Connect instrument, open PLEXUS and press <b>A</b> to record.</li>
 <li>Press <b>A</b> again where the loop should close. It plays at once.</li>
 <li>Press <b>B</b> to overdub, and B again to stop overdubbing.</li>
 <li>Tap <b>X</b> to undo. Hold FUNC and tap X for RESET, which clears the loop.</li>
 </ol>
 <p>A still records from the moment it was pressed, although holding it does something else (AUTO): the last 1.5 seconds played in are kept for that.</p>
-<h2 id="the-panel">The panel</h2>
+<h2 id="panel">Panel</h2>
 <table>
 <tr><th>To</th><th>Do this</th></tr>
-<tr><td>Move over the controls</td><td>Cross</td></tr>
-<tr><td>Press a switch, for as long as Enter is held</td><td>Enter on it</td></tr>
-<tr><td>Take hold of a knob: left / right turn it finely, up / down coarsely</td><td>Enter on it; Enter lets go</td></tr>
+<tr><td>Move over controls</td><td>Cross</td></tr>
+<tr><td>Press switch, for as long as Enter is held</td><td>Enter on it</td></tr>
+<tr><td>Take hold of knob: left / right turn it finely, up / down coarsely</td><td>Enter on it; Enter lets go</td></tr>
 <tr><td>RECORD, OVERDUB, MULTIPLY</td><td>A, B, Y</td></tr>
 <tr><td>REPLACE, INSERT, MUTRIG</td><td>FUNC + A, B, Y</td></tr>
 <tr><td>READ FX</td><td>SHIFT + Y</td></tr>
-<tr><td>UNDO the last layer</td><td>Tap X</td></tr>
-<tr><td>RESET: clear the loop</td><td>FUNC + tap X</td></tr>
+<tr><td>UNDO last layer</td><td>Tap X</td></tr>
+<tr><td>RESET: clear loop</td><td>FUNC + tap X</td></tr>
 <tr><td>AUTO on or off</td><td>Hold A, or its switch</td></tr>
-<tr><td>Start from the trig point, and stop</td><td>Play</td></tr>
-<tr><td>Turn the knob under the cursor</td><td>F1 / F2</td></tr>
+<tr><td>Start from trig point, and stop</td><td>Play</td></tr>
+<tr><td>Turn knob under cursor</td><td>F1 / F2</td></tr>
 <tr><td>SNAPSHOTS, SESSIONS, SETTINGS</td><td>Bank, SHIFT + Bank, FUNC + Bank</td></tr>
 </table>
-<p>The switches do what the Game says (see <a href="#games">Games</a>), so after loading another Game a button can do something else; its function is then printed under its name. With no loop the panel shows PLEXUS in large letters. With one, it shows the loop's waveform: the playing head in red, the effect's head in blue, the trig point in orange and a line at each bar.</p>
+<p>The switches do what the Game says (see <a href="#games">Games</a>), so after loading another Game a button can do something else; its function is then printed under its name. With no loop the panel shows PLEXUS in large letters. With one, it shows the loop's waveform: playing head in red, effect's head in blue, trig point in orange and line at each bar.</p>
 <p><b>DRY / LOOP</b> balances what you play against the loop. <b>DECAY</b> at its end keeps the loop for ever; turned down, every pass is a little quieter than the one before.</p>
 <h2 id="scroll">SCROLL</h2>
-<p>SCROLL goes back through the loop's earlier takes, each as it was a pass ago. Take hold of it with Enter, then left / right go back and forward. The red figure beside it counts the takes back (0 is now), and the display shows how many there are.</p>
+<p>SCROLL goes back through the loop's earlier takes, each as it was a pass ago. Take hold of it with Enter, then left / right go back and forward. The red figure beside it counts takes back (0 is now), and the display shows how many there are.</p>
 <ul>
 <li><b>Enter</b> keeps the take you hear. What came after it is cleared, and so is UNDO.</li>
 <li><b>L2</b> or <b>R2</b> goes back to now.</li>
 <li>A loop recorded once has nothing earlier. Only writing to the loop (OVERDUB, REPLACE, or DECAY below its end) makes takes.</li>
 </ul>
-<img src="assets/screens/plexus-scroll.png" width="1024" height="768" alt="SCROLL taken hold of: Scroll 2 / 5 on the display, a line showing where in the takes it is" loading="lazy">
+<img src="assets/screens/plexus-scroll.png" width="1024" height="768" alt="SCROLL taken hold of: Scroll 2 / 5 on display, line showing where in takes it is" loading="lazy">
 <h2 id="auto">AUTO</h2>
-<p>AUTO is a second player at the pedal. It listens to what you play and works the pedal in time with the loop: it records, overdubs, multiplies, inserts, plays backwards, overwrites, scrolls through the takes, undoes, bends the effects and changes the Game. Part of it is judgement (what it hears, how full the loop is, what it did last) and part is chance.</p>
+<p>AUTO is a second player at the pedal. It listens to what you play and works the pedal in time with the loop: it records, overdubs, multiplies, inserts, plays backwards, overwrites, scrolls through takes, undoes, bends effects and changes the Game. Part of it is judgement (what it hears, how full the loop is, what it did last) and part is chance.</p>
 <ul>
 <li>With no loop, it waits for a note and records from it.</li>
 <li>It records only when there is a signal. Steady faint hum isn't one, and neither is a single knock. The display says NO SIGNAL while it waits, and it goes on working with the loop it has.</li>
-<li>It loads the numbered Games, your own included, and draws new ones.</li>
+<li>It loads numbered Games, your own included, and draws new ones.</li>
 <li>Switched off, it leaves the loop and everything else as they are.</li>
 </ul>
 <p><b>Your own hands come first.</b> While AUTO is on the buttons do what the panel prints, whatever Game it has loaded. B goes in and out of overdub at once, for example. AUTO can't end what you began or undo what you added. The display says YOU meanwhile.</p>
@@ -138,31 +138,31 @@
 <p>While SCROLL stands in the past the knob reads TAKE, and sets the place of the take heard. AUTO gives each layer, and most of the takes it scrolls to, a place of its own.</p>
 <h2 id="resample">RESAMPLE</h2>
 <p>RESAMPLE feeds the loop its own layers. While something records, one to three earlier overdubs, picked at random, are recorded along with what you play. Each is taken by itself and not from the mix. It starts at a moment of its own on the grid, and now and then it plays an octave up, an octave down or backwards.</p>
-<p>Under the switch are two figures: the layers playing, and the layers there are. Snapshots and sessions keep the loop but not its separate layers, so a loop recalled counts as one layer.</p>
-<img src="assets/screens/plexus-resample.png" width="1024" height="768" alt="RESAMPLE and AUTO on: two of five layers feeding the loop" loading="lazy">
+<p>Under the switch are two figures: layers playing, and layers there are. Snapshots and sessions keep the loop but not its separate layers, so a loop recalled counts as one layer.</p>
+<img src="assets/screens/plexus-resample.png" width="1024" height="768" alt="RESAMPLE and AUTO on: two of five layers feeding loop" loading="lazy">
 <h2 id="games">Games</h2>
-<p>A Game is what the nine switches do, with their effects, and the settings around them. Games 1 to 50 come with PLEXUS and 51 to 99 are yours. The pedal's manual doesn't print every value of its Games, so these are equivalents and not the pedal's own data.</p>
-<p><b>GAME EDIT</b> has two tabs. SWCH gives each switch its function, when it begins (at once, on the bar, on the quant clock or rounded to a multiple of the loop) and whether it is pressed or held. PARAM has the rest: mix, feedback, filters, tempo, the expression pedal and so on. Leaving it after a change asks which number to keep the Game as.</p>
+<p>A Game is what the nine switches do, with their effects, and settings around them. Games 1 to 50 come with PLEXUS and 51 to 99 are yours. Pedal's manual doesn't print every value of its Games, so these are equivalents and not the pedal's own data.</p>
+<p><b>GAME EDIT</b> has two tabs. SWCH gives each switch its function, when it begins (at once, on the bar, on the quant clock or rounded to a multiple of the loop) and whether it is pressed or held. PARAM has the rest: mix, feedback, filters, tempo, expression pedal and so on. Leaving it after a change asks which number to keep the Game as.</p>
 <img src="assets/screens/plexus-game.png" width="1024" height="768" alt="GAME EDIT, SWCH tab: nine switches, each with its function, its timing and how it is pressed" loading="lazy">
-<p>The functions are RECORD, OVERDUB, HALFDUB, REPLACE, SUBSTITUTE, INSERT, INSTUT, REVINS, MULTIPLY, STACK, MUTE, PAUSE, MUTRIG, UNDO, TRIG, START, RESET and READ FX.</p>
+<p>Functions are RECORD, OVERDUB, HALFDUB, REPLACE, SUBSTITUTE, INSERT, INSTUT, REVINS, MULTIPLY, STACK, MUTE, PAUSE, MUTRIG, UNDO, TRIG, START, RESET and READ FX.</p>
 <h3 id="drawing-games">Drawing Games</h3>
 <ul>
-<li><b>Hold X</b> draws what the cursor is on: a switch, a Game, an effect or a knob. (With AUTO on, it makes AUTO do something else.)</li>
+<li><b>Hold X</b> draws what the cursor is on: switch, Game, effect or knob. (With AUTO on, it makes AUTO do something else.)</li>
 <li><b>SHIFT + hold X</b> draws a whole new Game from one of thirty recipes.</li>
 <li><b>FUNC + hold X</b> varies the Game there is.</li>
 </ul>
-<p>No draw touches the loop. A drawn Game has no number until you save it, so the figure beside GAME shows --.</p>
+<p>No draw touches the loop. A drawn Game has no number until you save it, so figure beside GAME shows --.</p>
 <h2 id="read-fx">READ FX</h2>
 <p>A second head reads the same memory beside the first, and the effects are what that head does: PITCH, GLIDE, REVERSE, STUTTER, DRIFT, jumps back into the memory (HABIT, RABIT), REDUX, and an LFO of a hundred shapes on its position. One READ FX can use all of them at once. <b>FX EDIT</b> opens them, and SHIFT + Enter there plays the effect while you edit it.</p>
-<img src="assets/screens/plexus-fx.png" width="1024" height="768" alt="FX EDIT: fifteen values of a READ FX, PITCH at +12" loading="lazy">
+<img src="assets/screens/plexus-fx.png" width="1024" height="768" alt="FX EDIT: fifteen values of READ FX, PITCH at +12" loading="lazy">
 <h2 id="settings-snapshots-and-sessions">Settings, snapshots and sessions</h2>
-<p><b>SETTINGS</b> has three tabs. SETUP has LEVEL, PAN, AUTO PACE, and LOOP OUT and DRY OUT, the channels the loop and the dry sound play on. INPUT is the page AUDIO IN opens. SPKR is the <a href="manual.html#speakers">SPEAKERS</a> tab.</p>
-<p>There are 64 <b>snapshots</b> and 64 <b>sessions</b>: hold Bank stores, tap recalls. Both hold the whole machine with its loop. The snapshots of a session share 160 MB of loops, and each loop counts once; when there is no room left PLEXUS says MEMORY FULL.</p>
-<p><a href="manual.html#undo-and-redo">Undo and redo</a> cover the Games, the knobs and the settings. The loop has the pedal's own UNDO, on X.</p>
+<p><b>SETTINGS</b> has three tabs. SETUP has LEVEL, PAN, AUTO PACE, and LOOP OUT and DRY OUT, channels the loop and the dry sound play on. INPUT is the page AUDIO IN opens. SPKR is <a href="manual.html#speakers">SPEAKERS</a> tab.</p>
+<p>There are 64 <b>snapshots</b> and 64 <b>sessions</b>: hold Bank stores, tap recalls. Both hold whole machine with its loop. Snapshots of a session share 160 MB of loops, and each loop counts once; when there is no room left PLEXUS says MEMORY FULL.</p>
+<p><a href="manual.html#undo-and-redo">Undo and redo</a> cover Games, knobs and settings. The loop has the pedal's own UNDO, on X.</p>
 <h2 id="plexus-in-parliament">PLEXUS in PARLIAMENT</h2>
-<p>PARLIAMENT seats two. A seat's loop is PLEXUS's own, and its bar is PARLIAMENT's. Two things differ: Y alone is LIFEBLOOD, so MULTIPLY is worked on the panel, and F1 / F2 change seat.</p>
-<h2 id="on-the-brick-pro">On the Brick Pro</h2>
-<p>The right stick is a pedal. Pushed up it is the expression pedal (EXP, which a Game sets to FEEDBACK, SWELL or TAILS), and left or right is a step of SCROLL. Its click keeps the take heard. The left stick is the <a href="manual.html#the-dj-filter">DJ filter</a>.</p></div>
+<p>PARLIAMENT seats two. A seat's loop is PLEXUS's own, and its bar is PARLIAMENT's. Two things differ: Y alone is LIFEBLOOD, so MULTIPLY is worked on panel, and F1 / F2 change seat.</p>
+<h2 id="on-brick-pro">On Brick Pro</h2>
+<p>The right stick is a pedal. Pushed up it is the expression pedal (EXP, which a Game sets to FEEDBACK, SWELL or TAILS), and left or right is a step of SCROLL. Its click keeps the take heard. The left stick is the <a href="manual.html#dj-filter">DJ filter</a>.</p></div>
     </main>
     <footer>
       <p>Amalthea build 236. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the

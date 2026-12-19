@@ -177,11 +177,11 @@ def page(title, current, body, desc, head=""):
 <div class="layout">
   <aside class="side">
     <div class="top">
-      <a class="brand" href="./"><img src="assets/logo-dark.svg?v={LOGO_V}" alt="Amalthea" width="477" height="80"></a>
+      <a class="brand" href="./"><img src="assets/logo-dark.svg?v={LOGO_V}" alt="Amalthea Studio" width="477" height="80"></a>
       <button class="menu-btn" type="button" aria-label="Menu" aria-controls="site-nav" aria-expanded="false"><span></span><span></span><span></span></button>
     </div>
     <nav id="site-nav" aria-label="Site">
-      <button class="menu-close" type="button" aria-label="Close the menu">&times;</button>
+      <button class="menu-close" type="button" aria-label="Close menu">&times;</button>
       {links}
     </nav>
     <div class="menu-shade" hidden></div>
@@ -207,19 +207,19 @@ def page(title, current, body, desc, head=""):
 def fragments():
     src = ROOT / "site"
     pages = [
-        ("index.html", "home.html", "Amalthea — a custom Linux distribution for the TRIMUI Brick", "Home",
-         "Amalthea: a custom Linux distribution that replaces the TRIMUI Brick's firmware with a platform for "
+        ("index.html", "home.html", "Amalthea Studio: Linux distribution for TRIMUI Brick", "Home",
+         "Amalthea Studio replaces the TRIMUI Brick's operating system: platform for "
          "musical instruments: shared engines, effects and generators, and new instruments with every build."),
         ("screens.html", "screens.html", "Amalthea on the Brick's screen", "Screens",
-         "Amalthea on the TRIMUI Brick's screen: the Tracker, the FX rack and LIFEBLOOD."),
+         "Amalthea on the TRIMUI Brick's screen: Tracker, FX rack and LIFEBLOOD."),
         ("install.html", "install.html", "Install Amalthea", "Install",
-         "Install or update Amalthea on a TRIMUI Brick from Chrome or Edge over USB."),
+         "Install or update Amalthea on TRIMUI Brick from Chrome or Edge over USB."),
         ("projects.html", "projects.html", "Other projects by Nuno Zimas", "Other projects",
-         "Firmware and instruments by Nuno Zimas for the M-VAVE FM-1, SMK-37 Pro, SMC-PAD Pocket and SMC-Mixer, the Sonicake "
-        "Pocket Master, the Novation Circuit Rhythm, the Elektron Model:Cycles and Digitone II, the TrimUI Brick, the "
+         "Firmware and instruments by Nuno Zimas for M-VAVE FM-1, SMK-37 Pro, SMC-PAD Pocket and SMC-Mixer, Sonicake "
+        "Pocket Master, Novation Circuit Rhythm, Elektron Model:Cycles and Digitone II, TrimUI Brick, "
         "Ableton Move and macOS."),
         ("apps.html", "apps.html", "Apps by Nuno Zimas", "Apps",
-         "Music apps by Nuno Zimas for phones and tablets: Vascular, a touch instrument for iOS and Android."),
+         "Music apps by Nuno Zimas for phones and tablets: Vascular, touch instrument for iOS and Android."),
     ]
     js_v = hashlib.sha256((DOCS / "js/web-install.js").read_bytes() + (DOCS / "js/vendor/webadb.js").read_bytes()).hexdigest()[:10]
     for out, frag, title, cur, desc in pages:
@@ -240,7 +240,7 @@ def manual():
     t = "\n".join(f'<a href="#{s}"' + (' class="sub"' if lv == 3 else "") + f">{html.escape(n)}</a>" for lv, s, n in toc)
     intro = (f'<h1>Manual</h1>\n<nav class="toc" aria-label="Contents">\n{t}\n</nav>')
     (DOCS / "manual.html").write_text(page("Amalthea manual", "Manual", '<div class="manual">' + intro + "\n" + body + "</div>",
-                                           "The Amalthea manual: every control of the Tracker, FX and LIFEBLOOD on the TRIMUI Brick."))
+                                           "Amalthea manual: every control, on TRIMUI Brick and Brick Pro."))
 
 
 # The appliances: manuals/APPLIANCES.md is the section's first page, every other manuals/NAME.md an appliance's manual,
@@ -261,7 +261,7 @@ def appliances():
     body = f"<h1>{html.escape(title)}</h1>\n" + to_html(md.split("\n", 1)[1], [])
     (DOCS / "appliances.html").write_text(page("Amalthea appliances", "Appliances",
         '<div class="manual">' + sub_nav("All appliances") + "\n" + body + "</div>",
-        "The appliances of Amalthea on the TRIMUI Brick, each with its own manual."))
+        "Appliances of Amalthea on TRIMUI Brick, each with its own manual."))
     for name in APPLIANCES:
         md = (src / f"{name}.md").read_text()
         head, rest = md.split("\n", 1)
@@ -272,7 +272,7 @@ def appliances():
         intro = f'<h1>{html.escape(title)}</h1>\n<nav class="toc" aria-label="Contents">\n{t}\n</nav>'
         (DOCS / f"{name.lower()}.html").write_text(page(f"Amalthea: {title}", "Appliances",
             '<div class="manual">' + sub_nav(name.replace("-", " ")) + "\n" + intro + "\n" + body + "</div>",
-            f"The manual of {title}, an appliance of Amalthea on the TRIMUI Brick."))
+            f"Manual of {title}, appliance of Amalthea on TRIMUI Brick."))
 
 
 def changelog():
