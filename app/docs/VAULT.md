@@ -1,10 +1,11 @@
 # VAULT
 
 VAULT holds classic synthesizers, recreated, each playable from a sequencer over MIDI. It is the thirteenth appliance, and
-PARLIAMENT seats four of them. First on its shelf is Yamaha's CS-80. Since build 239.
+PARLIAMENT seats four of them. On its shelf: Yamaha's CS-80, since build 239, and ARP's 2600.
 
 A session holds one synthesizer. Enter VAULT and the shelf opens: LEFT / RIGHT a machine, ENTER takes it. It arrives with a
-recipe and a sequence drawn, stopped, dry, with the key filter off.
+recipe and a sequence drawn, stopped, dry, with the key filter off. In PARLIAMENT, SETUP begins with SYNTH: it changes which synthesizer sits
+there, and each is found again as it was left.
 
 ## Hands
 
@@ -12,7 +13,7 @@ recipe and a sequence drawn, stopped, dry, with the key filter off.
 | --- | --- |
 | LEFT / RIGHT | next control on panel |
 | UP / DOWN | moves its cap, held it goes faster |
-| ENTER | a switch's next place |
+| ENTER | a switch's next place. On a jack (ARP 2600): a cable in hand, see there |
 | SHIFT + UP / DOWN | OCTAVE, -3 to +3: everything it plays from the next note on, MIDI and sequence alike. Also in SETTINGS, SEQ |
 | SHIFT + LEFT / RIGHT | next section |
 | FUNC + UP / DOWN | row above or below |
@@ -24,7 +25,7 @@ recipe and a sequence drawn, stopped, dry, with the key filter off.
 | SHIFT + B held | new sequence: pitch, rhythm and modulation at once |
 | X | this control, drawn anew. Held: its section. SHIFT + X held: new tone. FUNC + X held: variation |
 | A | MIDI LEARN for this control. FUNC + A lets go of its CC |
-| B | SETTINGS: SETUP, SEQ, MIDI, CC, VERB, SPKR; F1 / F2 change the tab, in a seat too |
+| B | SETTINGS: SETUP, SEQ, MIDI, CC, FX, SPKR; F1 / F2 change the tab, in a seat too |
 | Bottom middle | SNAPSHOTS, with SHIFT SESSIONS |
 | Right stick (Brick Pro) | turned, 5 to 20 controls at once; its click draws them, SHIFT + click lets them go |
 
@@ -33,14 +34,17 @@ with those of others, of its family and from elsewhere, then moves them. VOLUME 
 recipe it began from, and a tone that comes out silent is made again. It is named by family and number. Recipes themselves are in
 SETUP, RECIPE.
 
-REVERB's MIX goes from dry alone (0%) to wet alone (100%); at 50% both are whole. With REVERB at 0% it does nothing.
+FX holds REVERB and DELAY; SHIFT + F1 / F2 goes from one to the other. DELAY is the master delay of GRANOLA and PARLIAMENT, crossed from
+side to side: MIX, TIME (20 ms to 2 s), FEEDBACK, TONE (dark, flat, bright). It comes before REVERB. A MIX goes from dry alone (0%) to wet
+alone (100%); at 50% both are whole. REVERB does nothing with LEVEL at 0%. Both are off in a new session, and SETUP has the amount of each. A seat
+has PARLIAMENT's instead.
 
-Draws start from recipes set by hand and never from chance alone. LEVEL, VOLUME, REVERB, the foot switches and MIDI are the
+Draws start from recipes set by hand and never from chance alone. LEVEL, VOLUME, REVERB, DELAY, the foot switches and MIDI are the
 performer's: no draw moves them, save VOLUME, which comes with a recipe so that recipes are equally loud. Snapshots hold the
-whole machine with its sequence, PLAY, SCALE, ROOT, OCTAVE, LEVEL, REVERB and LIFEBLOOD with its BYPASS. MIDI settings stay with the session, so a sequencer keeps its grip when
+whole machine with its sequence, PLAY, SCALE, ROOT, OCTAVE, LEVEL, REVERB, DELAY and LIFEBLOOD with its BYPASS. MIDI settings stay with the session, so a sequencer keeps its grip when
 the sound is another.
 
-LIFEBLOOD comes after LEVEL and before REVERB, and follows VAULT's TEMPO. Once opened, the synthesizer plays through it until VAULT is
+LIFEBLOOD comes after LEVEL and before DELAY, and follows VAULT's TEMPO. Once opened, the synthesizer plays through it until VAULT is
 left; PLAY on its pages is BYPASS. Its network and snapshots are saved beside the session, `slot-NN.lifeblood`.
 
 ## The right stick (Brick Pro)
@@ -120,7 +124,8 @@ meaning of their own are not given away: 1 wheel (vibrato), 6 and 38 data, 7 vol
 sostenuto, 96 to 101. OXI One sends 105 to 107 as transport, so nothing sits there. Notes land where they fell inside the
 audio block, one block later, so sixteenths keep their spacing.
 
-`reference/VAULT-CS-80.oxiindef` names every lane on OXI One. `vault_render cc FILE` writes it.
+`reference/VAULT-CS-80.oxiindef` and `reference/VAULT-ARP-2600.oxiindef` name every lane on OXI One. `vault_render cc FILE` and
+`vault_render arp2600 cc FILE` write them.
 
 ## CS-80
 
@@ -267,6 +272,188 @@ charts for CS-10 and CS-30 and descriptions of published banks were starting poi
 | KEYBOARD CONTROL | LEVEL HIGH | 118 | 16, 91 | |
 | KEYBOARD CONTROL | VOLUME | 25 | 16, 92 | |
 
+## ARP 2600
+
+One voice, or two notes with UPPER VOICE. The panel follows ARP's drawing, on black: every slider, jack and module box at its place, with the
+keyboard's controls where the left speaker was. 124 controls in sixteen sections, forty-nine of them jacks, thirty-seven outputs to
+plug in, 258 recipes in seventeen families. Our own code throughout.
+
+### Cables
+
+It is wired behind its panel, as ARP's is: the box under each jack says what arrives there. A cable plugged into the jack takes the place
+of that wire. Any output goes to any jack, to as many as you like, sound and control alike.
+
+| On a jack | |
+| --- | --- |
+| ENTER | takes a cable in hand. The arrows take it from output to output, ENTER plugs it in. ENTER on the output already there pulls it out, and the wire behind the panel is back. BACK puts it down |
+| UP / DOWN | next output, without the trip |
+| X | a cable some recipe has there, or any |
+
+OPEN is a plug with nothing on its other end: it silences the wire. Cables hang over the panel in the colour of the module they come from.
+Recipes, draws, variations, snapshots and sessions hold them like any other control. Jacks have no CC until LEARN gives one; each has
+its NRPN.
+
+### What it is made of
+
+Everything runs at twice the sample rate, in step, in volts. So an oscillator bends another, or the filter, at the speed of sound, and a patch
+may feed itself: a loop closes one sample late.
+
+| | Law here | Source |
+| --- | --- | --- |
+| VCOs | one volt an octave; 10 Hz to 10 kHz, at L F 0.03 to 30 Hz, where keyboard CV is cut off. VCO 1: saw, square. VCO 2: triangle, sine, pulse. VCO 3: saw, pulse. VCO 2 has a saw besides, as later copies do | owner's manual |
+| FM sliders | audio taper, through 100K, 220K and 470K: the first is strongest | service manual |
+| VCF | two, on a switch. 4012: transistor ladder. 4072: four alike in a row, closing at 12 kHz, as ARP shipped from 1976. Both 24 dB an octave, 10 Hz to 10 kHz, sing from about half of RESONANCE on and then follow the keys | module schematics; US patent 4,011,466 |
+| VCA | INITIAL GAIN, LINEAR and EXPONENTIAL add up; EXPONENTIAL is 10 dB a volt, so decays there are short | owner's manual |
+| Envelopes | ADSR and AR, 10 V. Gate from the keyboard, or from the S/H clock | owner's manual |
+| Ring modulator | A times B over five volts. AUDIO blocks what stands still, D C lets it through | owner's manual |
+| Sample & hold | its noise comes filtered, its clock drives the electronic switch too | owner's manual |
+| Reverberator | two springs, one a side, where low sounds run ahead of high ones | by ear |
+| Keyboard | that of the 3620: duophonic, LFO with delayed vibrato, repeat, single or multiple triggers | 3620 service manual |
+
+A patch that plays by itself plays while a key is down or PLAY is on, and stops after them.
+
+Not on the original: KEY PRIORITY, velocity to filter and amplifier (VEL F, VEL A), velocity and pressure as outputs, the OPEN plug.
+There is no oscillator sync: the original has none.
+
+### What is inferred
+
+Where the filters and the amplifier begin to bend, how far RESONANCE goes past singing, shape of the envelopes' curves, size of the
+springs, drift. Constants stand at the top of `src/vault_arp2600_dsp.cpp`, laws of the sliders in `src/vault_arp2600.hpp`. On the Mac its voice
+costs about 1% of a core; on the Brick it is not measured yet.
+
+Sources: [owner's manual](https://archive.org/details/ETC1424), [service
+manual](https://archive.org/details/arp-2600-service-manual), [module schematics](https://till.com/arptech/modmain.htm). Techniques of
+the owner's manual and of published patch books were starting points for recipes; settings and names are our own.
+
+### Chart
+
+| Section | Control | CC | NRPN | Places |
+| --- | --- | --- | --- | --- |
+| PREAMPLIFIER | PREAMP GAIN | 12 | 16, 0 |  |
+| PREAMPLIFIER | PREAMP RANGE | 13 | 16, 1 | 3 |
+| PREAMPLIFIER | PREAMP IN | learn | 16, 2 | jack |
+| ENVELOPE FOLLOWER | ENVELOPE FOLLOWER LEVEL | 14 | 16, 3 |  |
+| ENVELOPE FOLLOWER | ENVELOPE FOLLOWER IN | learn | 16, 4 | jack |
+| RING MODULATOR | RING MODULATOR INPUT | 15 | 16, 5 | 2 |
+| RING MODULATOR | RING MODULATOR VCO 1 | 16 | 16, 6 |  |
+| RING MODULATOR | RING MODULATOR VCO 2 | 17 | 16, 7 |  |
+| RING MODULATOR | RING MODULATOR IN 1 | learn | 16, 8 | jack |
+| RING MODULATOR | RING MODULATOR IN 2 | learn | 16, 9 | jack |
+| VCO 1 | VCO 1 FREQUENCY | 18 | 16, 10 |  |
+| VCO 1 | VCO 1 FINE TUNE | 19 | 16, 11 |  |
+| VCO 1 | VCO 1 RANGE | 20 | 16, 12 | 2 |
+| VCO 1 | VCO 1 FM, S/H | 21 | 16, 13 |  |
+| VCO 1 | VCO 1 FM, ADSR | 22 | 16, 14 |  |
+| VCO 1 | VCO 1 FM, VCO 2 | 23 | 16, 15 |  |
+| VCO 1 | VCO 1 KBD CV IN | learn | 16, 16 | jack |
+| VCO 1 | VCO 1 FM IN 1 | learn | 16, 17 | jack |
+| VCO 1 | VCO 1 FM IN 2 | learn | 16, 18 | jack |
+| VCO 1 | VCO 1 FM IN 3 | learn | 16, 19 | jack |
+| VCO 2 | VCO 2 FREQUENCY | 24 | 16, 20 |  |
+| VCO 2 | VCO 2 FINE TUNE | 26 | 16, 21 |  |
+| VCO 2 | VCO 2 PULSE WIDTH | 27 | 16, 22 |  |
+| VCO 2 | VCO 2 RANGE | 28 | 16, 23 | 2 |
+| VCO 2 | VCO 2 FM, S/H | 29 | 16, 24 |  |
+| VCO 2 | VCO 2 FM, ADSR | 30 | 16, 25 |  |
+| VCO 2 | VCO 2 FM, VCO 1 | 31 | 16, 26 |  |
+| VCO 2 | VCO 2 PULSE WIDTH MODULATION | 33 | 16, 27 |  |
+| VCO 2 | VCO 2 KBD CV IN | learn | 16, 28 | jack |
+| VCO 2 | VCO 2 FM IN 1 | learn | 16, 29 | jack |
+| VCO 2 | VCO 2 FM IN 2 | learn | 16, 30 | jack |
+| VCO 2 | VCO 2 FM IN 3 | learn | 16, 31 | jack |
+| VCO 2 | VCO 2 PULSE WIDTH IN | learn | 16, 32 | jack |
+| VCO 3 | VCO 3 FREQUENCY | 34 | 16, 33 |  |
+| VCO 3 | VCO 3 FINE TUNE | 35 | 16, 34 |  |
+| VCO 3 | VCO 3 PULSE WIDTH | 36 | 16, 35 |  |
+| VCO 3 | VCO 3 RANGE | 37 | 16, 36 | 2 |
+| VCO 3 | VCO 3 FM, NOISE | 39 | 16, 37 |  |
+| VCO 3 | VCO 3 FM, ADSR | 40 | 16, 38 |  |
+| VCO 3 | VCO 3 FM, VCO 2 | 41 | 16, 39 |  |
+| VCO 3 | VCO 3 KBD CV IN | learn | 16, 40 | jack |
+| VCO 3 | VCO 3 FM IN 1 | learn | 16, 41 | jack |
+| VCO 3 | VCO 3 FM IN 2 | learn | 16, 42 | jack |
+| VCO 3 | VCO 3 FM IN 3 | learn | 16, 43 | jack |
+| VCF | VCF FREQUENCY | 74 | 16, 44 |  |
+| VCF | VCF FINE TUNE | 42 | 16, 45 |  |
+| VCF | VCF RESONANCE | 71 | 16, 46 |  |
+| VCF | VCF TYPE | 43 | 16, 47 | 2 |
+| VCF | VCF IN, RING MOD | 44 | 16, 48 |  |
+| VCF | VCF IN, VCO 1 | 45 | 16, 49 |  |
+| VCF | VCF IN, VCO 2 | 46 | 16, 50 |  |
+| VCF | VCF IN, VCO 3 | 47 | 16, 51 |  |
+| VCF | VCF IN, NOISE | 48 | 16, 52 |  |
+| VCF | VCF FROM ADSR | 49 | 16, 53 |  |
+| VCF | VCF FROM VCO 2 | 50 | 16, 54 |  |
+| VCF | VCF AUDIO IN 1 | learn | 16, 55 | jack |
+| VCF | VCF AUDIO IN 2 | learn | 16, 56 | jack |
+| VCF | VCF AUDIO IN 3 | learn | 16, 57 | jack |
+| VCF | VCF AUDIO IN 4 | learn | 16, 58 | jack |
+| VCF | VCF AUDIO IN 5 | learn | 16, 59 | jack |
+| VCF | VCF KBD CV IN | learn | 16, 60 | jack |
+| VCF | VCF CONTROL IN 1 | learn | 16, 61 | jack |
+| VCF | VCF CONTROL IN 2 | learn | 16, 62 | jack |
+| ENVELOPES | ATTACK | 73 | 16, 63 |  |
+| ENVELOPES | DECAY | 75 | 16, 64 |  |
+| ENVELOPES | SUSTAIN | 79 | 16, 65 |  |
+| ENVELOPES | RELEASE | 72 | 16, 66 |  |
+| ENVELOPES | AR ATTACK | 51 | 16, 67 |  |
+| ENVELOPES | AR RELEASE | 52 | 16, 68 |  |
+| ENVELOPES | GATE FROM | 53 | 16, 69 | 2 |
+| ENVELOPES | MANUAL START | 54 | 16, 70 | 2 |
+| ENVELOPES | S/H GATE IN | learn | 16, 71 | jack |
+| VCA | VCA INITIAL GAIN | 55 | 16, 72 |  |
+| VCA | VCA IN, VCF | 56 | 16, 73 |  |
+| VCA | VCA IN, RING MOD | 57 | 16, 74 |  |
+| VCA | VCA FROM AR | 58 | 16, 75 |  |
+| VCA | VCA FROM ADSR | 59 | 16, 76 |  |
+| VCA | VCA AUDIO IN 1 | learn | 16, 77 | jack |
+| VCA | VCA AUDIO IN 2 | learn | 16, 78 | jack |
+| VCA | VCA LINEAR IN | learn | 16, 79 | jack |
+| VCA | VCA EXP IN | learn | 16, 80 | jack |
+| MIXER, REVERB | PAN | 10 | 16, 81 |  |
+| MIXER, REVERB | MIXER, VCF | 60 | 16, 82 |  |
+| MIXER, REVERB | MIXER, VCA | 61 | 16, 83 |  |
+| MIXER, REVERB | SPRING LEFT | 62 | 16, 84 |  |
+| MIXER, REVERB | SPRING RIGHT | 63 | 16, 85 |  |
+| MIXER, REVERB | LEFT IN | learn | 16, 86 | jack |
+| MIXER, REVERB | PAN IN | learn | 16, 87 | jack |
+| MIXER, REVERB | RIGHT IN | learn | 16, 88 | jack |
+| MIXER, REVERB | MIXER IN 1 | learn | 16, 89 | jack |
+| MIXER, REVERB | MIXER IN 2 | learn | 16, 90 | jack |
+| MIXER, REVERB | SPRING IN | learn | 16, 91 | jack |
+| KEYBOARD | PORTAMENTO | 5 | 16, 92 |  |
+| KEYBOARD | TRIGGER | 67 | 16, 93 | 2 |
+| KEYBOARD | REPEAT | 68 | 16, 94 | 3 |
+| KEYBOARD | LFO SPEED | 69 | 16, 95 |  |
+| KEYBOARD | VIBRATO DELAY | 70 | 16, 96 |  |
+| KEYBOARD | VIBRATO DEPTH | 76 | 16, 97 |  |
+| KEYBOARD | VELOCITY TO VCF | 77 | 16, 98 |  |
+| KEYBOARD | VELOCITY TO VCA | 78 | 16, 99 |  |
+| KEYBOARD | KEY PRIORITY | 80 | 16, 100 | 3 |
+| KEYBOARD | TUNING | 81 | 16, 101 |  |
+| KEYBOARD | VIBRATO IN | learn | 16, 102 | jack |
+| NOISE | NOISE COLOUR | 82 | 16, 103 |  |
+| NOISE | NOISE LEVEL | 83 | 16, 104 |  |
+| VOLTAGE PROCESSORS | PROCESSOR 2, -10 V | 84 | 16, 105 |  |
+| VOLTAGE PROCESSORS | PROCESSOR 4, KBD CV | 85 | 16, 106 |  |
+| VOLTAGE PROCESSORS | PROCESSOR 6, +10 V | 86 | 16, 107 |  |
+| VOLTAGE PROCESSORS | LAG TIME | 87 | 16, 108 |  |
+| VOLTAGE PROCESSORS | PROCESSOR IN 1 | learn | 16, 109 | jack |
+| VOLTAGE PROCESSORS | PROCESSOR IN 2 | learn | 16, 110 | jack |
+| VOLTAGE PROCESSORS | PROCESSOR IN 3 | learn | 16, 111 | jack |
+| VOLTAGE PROCESSORS | PROCESSOR IN 4 | learn | 16, 112 | jack |
+| VOLTAGE PROCESSORS | PROCESSOR IN 5 | learn | 16, 113 | jack |
+| VOLTAGE PROCESSORS | PROCESSOR IN 6 | learn | 16, 114 | jack |
+| VOLTAGE PROCESSORS | LAG IN | learn | 16, 115 | jack |
+| SAMPLE & HOLD | S/H LEVEL | 88 | 16, 116 |  |
+| SAMPLE & HOLD | CLOCK RATE | 89 | 16, 117 |  |
+| SAMPLE & HOLD | S/H IN | learn | 16, 118 | jack |
+| SAMPLE & HOLD | EXT CLOCK IN | learn | 16, 119 | jack |
+| ELECTRONIC SWITCH | SWITCH IN A | learn | 16, 120 | jack |
+| ELECTRONIC SWITCH | SWITCH IN B | learn | 16, 121 | jack |
+| ELECTRONIC SWITCH | SWITCH IN C | learn | 16, 122 | jack |
+| VOLUME | VOLUME | 25 | 16, 123 |  |
+
 ## For the next machine
 
 A machine is a table of controls, its recipes, a panel and an engine (`VaultMachine` in `src/vault.hpp`, `VaultEngine` in
@@ -274,4 +461,6 @@ A machine is a table of controls, its recipes, a panel and an engine (`VaultMach
 name controls by their ids: ids never change, recipes are only ever added.
 
 `vault_render` (Mac) measures every recipe (`check`), renders one (`wav`), plays a sound by its levers (`patch`), draws the pages
-(`screens`). After a change of sound or recipes, run `tools/vault_loudness.py` with its path.
+(`screens`). `arp2600` before any of these means that one.
+`pitch` says which note each recipe gives. `check` and `loud` take a first recipe and a step, so parts run at once. After a change of sound or
+recipes, run `tools/vault_loudness.py` with its path, and `arp2600` for that one.

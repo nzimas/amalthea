@@ -4,7 +4,7 @@
 #include "core.hpp"
 #include "fx_audio.hpp"
 #include "studio_recorder.hpp"
-#include "tal_reverb.hpp"
+#include "effects.hpp"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -22,7 +22,8 @@ struct Set { uint8_t param; bool now; float v; };
 struct Keys { VaultMidi midi; int scale = -1, root = 0; };
 struct Tune { VaultSeq seq; int scale = 1, root = 0; };
 } // namespace
-std::unique_ptr<VaultEngine> vaultEngine(int machine) { switch (machine) { case VmCs80: return vaultCs80Engine(); default: return nullptr; } }
+std::unique_ptr<VaultEngine> vaultEngine(int machine) { switch (machine) { case VmCs80: return vaultCs80Engine(); case VmArp2600: return vaultArp2600Engine(); default: return nullptr; } }
+const VaultPhrase &vaultPhrase(int machine, int recipe) { return machine == VmArp2600 ? vaultArp2600Phrase(recipe) : vaultCs80Phrase(recipe); }
 
 struct VaultAudio::Impl {
   // main thread
@@ -33,14 +34,14 @@ struct VaultAudio::Impl {
   SpscRing<Set, 1024> sets; SpscRing<VaultEar::Move, 512> came; std::atomic<int> learned{-1}, program{-1};
   std::mutex keysMutex; Keys keysNext; std::atomic<bool> keysFresh{false}, clear{false}; std::mutex tuneMutex; Tune tuneNext; std::atomic<bool> tuneFresh{false};
   std::mutex viewMutex; VaultState::View view; std::atomic<bool> viewFresh{false};
-  std::unique_ptr<TalReverbBus> verb; std::atomic<TalReverbBus *> verbReady{nullptr}; std::atomic<uint64_t> verbWant{0};
+  std::unique_ptr<EffectBuses> buses; std::atomic<EffectBuses *> busesReady{nullptr}; std::atomic<uint64_t> verbWant{0}; std::atomic<uint32_t> echoWant{0};   // (FX: the master DELAY and REVERB the other appliances have)
   // audio thread
   std::unique_ptr<VaultEngine> engine; VaultEar ear; VaultInbox own; int playedMachine = -1;
   std::array<MidiEvent, 320> queue{}; std::array<int, 320> due{}; int queued = 0;
   bool running = false; double step = 0; int phraseAt = -1; float yield = 0; std::array<int16_t, 24> ring{}; std::array<int, 24> ringLeft{}; std::array<uint8_t, 24> lean{}; std::array<int, 24> leanIn{}; int rings = 0;
   Tune tune; VaultSeqPart part; int64_t partOf = -1; bool seqRuns = false; double seqStep = 0;   // (the sequence: the cycle worked out, and where it is, in steps since PLAY)
   std::array<VaultSeqLane, VaultSeqLanesMax> sways{}; int lanes = 0, laneWait = 0; int64_t laneEpoch = -1; std::array<float, VaultParamsMax> laid{}; std::array<bool, VaultParamsMax> swayed{};   // (what MODULATION has laid over the panel)
-  float bufL[VaultBlock]{}, bufR[VaultBlock]{}; int left = 0, since = 0; float lv = 0, lim = 1, dry = 1, wet = 0, pkL = 0, pkR = 0; bool wetting = false; uint64_t verbSeen = ~0ull; std::array<float, SpeakerChannels> cg{};
+  float bufL[VaultBlock]{}, bufR[VaultBlock]{}; int left = 0, since = 0; float lv = 0, lim = 1, dry = 1, wet = 0, pkL = 0, pkR = 0; bool wetting = false, echoing = false; uint64_t verbSeen = ~0ull; uint32_t echoSeen = ~0u; float dryE = 1, wetE = 0; std::array<float, SpeakerChannels> cg{};
 
   // LIFEBLOOD's input: the synthesizer alone, at its LEVEL
   struct Alone : FxTrackSource { Impl &I; explicit Alone(Impl &i) : I(i) {} void tracks(float (*lanes)[512], int frames) override { I.alone(lanes[0], frames); std::copy(lanes[0], lanes[0] + frames * 2, I.stem); } int inputs() const override { return 1; } } lane{*this};
@@ -120,8 +121,9 @@ void VaultAudio::restart() { impl->known.fill(false); impl->keysKnown = impl->tu
 void VaultAudio::submit(const VaultState &s, int scale, int root, int keyScale, int keyRoot) {
   auto &I = *impl; delete I.spent.exchange(nullptr, std::memory_order_acq_rel); level.store(s.level, std::memory_order_relaxed); I.octave.store(s.octave, std::memory_order_relaxed); if (!hosted) tempo.store(float(s.tempo), std::memory_order_relaxed);
   if (!hosted) {
-    if (!I.verb) { I.verb = std::make_unique<TalReverbBus>(); I.verbReady.store(I.verb.get(), std::memory_order_release); }
+    if (!I.buses) { I.buses = std::make_unique<EffectBuses>(); I.busesReady.store(I.buses.get(), std::memory_order_release); }
     VaultReverb r = s.reverb; uint64_t w = 0; for (int f = 0; f < VaultReverbFields; ++f) w |= uint64_t(std::clamp(vaultReverbField(r, f), 0, 100)) << (8 * f); I.verbWant.store(w, std::memory_order_relaxed);
+    VaultDelay d = s.delay; uint32_t e = 0; for (int f = 0; f < VaultDelayFields; ++f) e |= uint32_t(std::clamp(vaultDelayField(d, f), 0, 100)) << (8 * f); I.echoWant.store(e, std::memory_order_relaxed);
   }
   if (s.patch.machine != I.machine) {
     if (s.patch.machine < 0) { if (I.known[0]) { I.known.fill(false); I.clear.store(true, std::memory_order_release); } I.machine = -1; return; }
@@ -144,18 +146,20 @@ bool VaultAudio::render(float *o, int frames, float *chans) {
   FlushDenormals ftz; auto &I = *impl; if (!hosted) { I.own.gather(port.load(std::memory_order_acquire), frames); hear(I.own.event.data(), I.own.at.data(), I.own.n); }
   const bool on = playingWant.load(std::memory_order_relaxed) && gateOpen.load(std::memory_order_relaxed) && active(); const float bpm = tempo.load(std::memory_order_relaxed), want = level.load(std::memory_order_relaxed);
   const uint16_t present = hosted ? 3 : speakerPresent(); const bool many = chans && (present & ~3); int all = 0; for (int c = 0; c < SpeakerChannels; ++c) all += present >> c & 1; const float a = 1.35f / std::sqrt(float(std::max(2, all)) * .5f);
-  TalReverbBus *const verb = hosted ? nullptr : I.verbReady.load(std::memory_order_acquire); const uint64_t vw = I.verbWant.load(std::memory_order_relaxed); const float wetLevel = float(vw & 255) * .01f, mixAt = float(vw >> (8 * VrMix) & 255) * .01f, wetTo = wetLevel * std::min(1.f, mixAt * 2), dryTo = 1 - std::max(0.f, mixAt * 2 - 1) * std::min(1.f, wetLevel * 20);   // (REVERB at 0 is off, whatever MIX says)
-  if (verb && vw >> 16 != I.verbSeen) { I.verbSeen = vw >> 16; auto f = [&](int k) { return uint8_t(vw >> (8 * k) & 255); }; MasterSettings ms; ms.extra[9] = {{f(VrDecay), f(VrLow), f(VrHigh)}}; ms.reverbSpace = {{f(VrPredelay), f(VrWidth), 20, 75}}; verb->configure(ms); }
+  EffectBuses *const buses = hosted ? nullptr : I.busesReady.load(std::memory_order_acquire); const uint32_t ew = I.echoWant.load(std::memory_order_relaxed); const float echoAt = float(ew & 255) * .01f, wetEcho = std::min(1.f, echoAt * 2) * 1.54f, dryEcho = std::min(1.f, 2 - echoAt * 2); const uint64_t vw = I.verbWant.load(std::memory_order_relaxed); const float wetLevel = float(vw & 255) * .01f, mixAt = float(vw >> (8 * VrMix) & 255) * .01f, wetTo = wetLevel * std::min(1.f, mixAt * 2), dryTo = 1 - std::max(0.f, mixAt * 2 - 1) * std::min(1.f, wetLevel * 20);   // (REVERB at 0 is off, whatever MIX says)
+  if (buses && (vw >> 16 != I.verbSeen || ew >> 8 != I.echoSeen)) { I.verbSeen = vw >> 16; I.echoSeen = ew >> 8; auto e = [&](int k) { return uint8_t(ew >> (8 * k) & 255); }; auto f = [&](int k) { return uint8_t(vw >> (8 * k) & 255); }; MasterSettings ms; ms.extra[8] = {{e(VdTime), e(VdFeedback), 100}}; ms.extra[9] = {{f(VrDecay), f(VrLow), f(VrHigh)}}; ms.reverbSpace = {{f(VrPredelay), f(VrWidth), 20, 75}}; buses->configureMaster(ms); buses->setDelayColor(e(VdTone)); }
   I.onNow = on; I.bpmNow = bpm; I.wantNow = want; I.seat = hosted; auto *rec = hosted ? nullptr : recorder.load(std::memory_order_acquire);
   for (int from = 0; from < frames; from += 256) {
     const int n = std::min(256, frames - from); float *x = o + from * 2; I.base = from; FxAudio *const net = hosted ? nullptr : I.network.load(std::memory_order_acquire);
     if (net) net->render(x, n); else I.alone(x, n);   // (LIFEBLOOD asks for the synthesizer itself: Alone)
     for (int i = 0; i < n; ++i) {
       float l = x[2 * i], r = x[2 * i + 1]; if (!std::isfinite(l)) l = 0; if (!std::isfinite(r)) r = 0;
-      if (verb) {
+      if (buses) {
+        I.dryE += std::clamp(dryEcho - I.dryE, -1.f / 2048, 1.f / 2048); I.wetE += std::clamp(wetEcho - I.wetE, -1.f / 2048, 1.f / 2048);
+        if (I.wetE > 0) { I.echoing = true; float u = 0, v = 0; buses->delay(l, r, u, v); l = l * I.dryE + u * I.wetE; r = r * I.dryE + v * I.wetE; } else if (I.echoing) { I.echoing = false; buses->clearDelay(); }
         I.dry += std::clamp(dryTo - I.dry, -1.f / 2048, 1.f / 2048); I.wet += std::clamp(wetTo - I.wet, -1.f / 2048, 1.f / 2048);
-        if (I.wet > 0) { I.wetting = true; float u = 0, v = 0; verb->process(l * .7f, r * .7f, u, v); l = l * I.dry + (std::isfinite(u) ? u * I.wet : 0); r = r * I.dry + (std::isfinite(v) ? v * I.wet : 0); }
-        else if (I.wetting) { I.wetting = false; verb->clear(); }
+        if (I.wet > 0) { I.wetting = true; float u = 0, v = 0; buses->reverb(l * .7f, r * .7f, u, v); l = l * I.dry + (std::isfinite(u) ? u * I.wet : 0); r = r * I.dry + (std::isfinite(v) ? v * I.wet : 0); }
+        else if (I.wetting) { I.wetting = false; buses->clearReverb(); }
       }
       const float pk = std::max(std::fabs(l), std::fabs(r)), need = pk * I.lim > .89f ? .89f / pk : 1.f; if (need < I.lim) I.lim = need; else I.lim += (1 - I.lim) * .0002f;
       l = std::clamp(l * I.lim, -.98f, .98f); r = std::clamp(r * I.lim, -.98f, .98f); x[2 * i] = l; x[2 * i + 1] = r; I.pkL = std::max(I.pkL, std::fabs(l)); I.pkR = std::max(I.pkR, std::fabs(r));

@@ -300,8 +300,11 @@ void EffectBuses::configureMaster(const MasterSettings &s) {
   space.configure(s);
 }
 void EffectBuses::clear() {
-  std::fill(echo.begin(), echo.end(), 0);
+  clearDelay();
   space.clear();
+}
+void EffectBuses::clearDelay() {
+  std::fill(echo.begin(), echo.end(), 0);
   echoLow={};colorLp={};colorHp={};
   echoPos = 0;
 }

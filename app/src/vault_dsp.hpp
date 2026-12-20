@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // VAULT's audio (docs/VAULT.md). A machine's ENGINE makes the sound, 32 frames at a time; VaultAudio is all around it:
 // MIDI from Bluetooth and USB, placed in the block when it came (no jitter of a whole block), the key filter, the sequence
-// (vault_seq.hpp) or the phrase PLAY is heard with, the controls on their way from the panel and from the CCs, the master REVERB, the limiter.
+// (vault_seq.hpp) or the phrase PLAY is heard with, the controls on their way from the panel and from the CCs, the master DELAY and REVERB, the limiter.
 #include "fx_source.hpp"
 #include "midi_port.hpp"
 #include "vault.hpp"
@@ -11,7 +11,7 @@
 #include <memory>
 #include <mutex>
 namespace amalthea {
-class StudioRecorder; class TalReverbBus;
+class StudioRecorder;
 constexpr int VaultBlock = 32;
 constexpr float VaultRate = 44100.f, VaultControlRate = VaultRate / VaultBlock;
 
@@ -37,11 +37,14 @@ struct VaultEngine {
 };
 std::unique_ptr<VaultEngine> vaultEngine(int machine);
 std::unique_ptr<VaultEngine> vaultCs80Engine();
+std::unique_ptr<VaultEngine> vaultArp2600Engine();
 
 // The phrase a recipe is heard with: notes in a pattern of steps, sixteenths, round and round.
 struct VaultPhraseNote { int16_t at, length; int8_t note; uint8_t velocity; uint8_t press; };   // (press: how hard it is leant on once down)
 struct VaultPhrase { const VaultPhraseNote *note = nullptr; int notes = 0, length = 64; };
 const VaultPhrase &vaultPhrase(int machine, int recipe);
+const VaultPhrase &vaultCs80Phrase(int recipe);
+const VaultPhrase &vaultArp2600Phrase(int recipe);
 
 // MIDI as a synthesizer of its own hears it: channels, RPN, NRPN (14 bits), MPE, the key filter. With every channel heard
 // a channel's bend and pressure are its own notes' alone: a sequencer that gives each note a channel (OXI One MkII's CHANNEL

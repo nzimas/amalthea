@@ -176,7 +176,7 @@ const char *cs80ToneName(int row, int p) { return (row ? wTone2 : wTone1)[std::c
 int cs80Cents(int param, float x) {   // a little still in the middle, as a centre detent
   float u = (x - .5f) * 2; const float a = std::fabs(u); u = a < .02f ? 0 : std::copysign((a - .02f) / .98f, u); return int(std::lround(param == CsPitch ? u * (u < 0 ? 500 : 700) : param == CsFine ? u * 30 : std::copysign(u * u, u) * 100));
 }
-const VaultPhrase &vaultPhrase(int machine, int recipe) { (void)machine; const int n = int(sizeof Recipes / sizeof *Recipes); return PhraseTable[Recipes[std::clamp(recipe, 0, n - 1)].phrase]; }
+const VaultPhrase &vaultCs80Phrase(int recipe) { const int n = int(sizeof Recipes / sizeof *Recipes); return PhraseTable[Recipes[std::clamp(recipe, 0, n - 1)].phrase]; }
 // What the SEQUENCER may move, how readily and how far (levers are laws already: a filter's tenth is nearly an octave). Feet go
 // by octaves alone, since a footage of a fifth leaves the key; TONE sets a whole row and stays out of it.
 static VaultSway sway(int p) {

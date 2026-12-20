@@ -1,10 +1,11 @@
 # VAULT
 
 VAULT holds classic synthesizers, recreated. Each session is one of them, played over MIDI from a hardware sequencer or
-keyboard, or by VAULT's own sequence generator. Yamaha's CS-80, of 1977, is the first on its shelf.
+keyboard, or by VAULT's own sequence generator. There are two on its shelf: Yamaha's [CS-80](#cs-80), of 1977, and ARP's
+[2600](#arp-2600), of 1971, with its patch cables.
 
-The engine is our own code. Its filters, envelopes, touch and levels follow figures in Yamaha's service manual, and its panel is all
-that stands above the CS-80's keys.
+The engines are our own code. Filters, envelopes and levels follow figures in makers' manuals and schematics, and each panel is laid out
+as on the instrument.
 
 <img src="assets/screens/vault-panel.png" width="1024" height="768" alt="CS-80's panel: levers of VCO, VCF and VCA in two rows, sub oscillator, feet and tone selector below" loading="lazy">
 
@@ -18,7 +19,7 @@ that stands above the CS-80's keys.
 
 To play it from a sequencer, see [MIDI](#midi).
 
-<img src="assets/screens/vault-shelf.png" width="1024" height="768" alt="VAULT's shelf: CS-80, Yamaha 1977, 8 voices" loading="lazy">
+<img src="assets/screens/vault-shelf.png" width="1024" height="768" alt="VAULT's shelf: ARP 2600, ARP 1971, 1 voice, second of two" loading="lazy">
 
 ## Panel
 
@@ -30,6 +31,7 @@ Performance levers rest at the top and are pulled down for more, as on the instr
 | Next control | Left / right |
 | Move it (faster when held) | Up / down |
 | Next place of a switch | Enter |
+| Take a cable in hand, on a jack of ARP 2600 | Enter (see [patch cables](#patch-cables)) |
 | Next section | SHIFT + left / right, or F1 / F2 |
 | Row above or below | FUNC + up / down |
 | Shift octave, three either way | SHIFT + up / down |
@@ -57,12 +59,12 @@ A new tone starts from a recipe and crosses its rows, oscillators, filters, enve
 those of others, then moves them. VAULT listens to the result, sets VOLUME so that it is as loud as the recipe it began
 from, and makes it again if it comes out silent. The tone is named by its family and a number, such as BRASS 4821.
 
-LEVEL, REVERB, foot switches and MIDI settings are yours: no draw moves them.
+LEVEL, REVERB, DELAY, foot switches and MIDI settings are yours: no draw moves them.
 
 ## Recipes
 
-There are 309 recipes in eighteen families, from brass, strings, keys and basses to drum sounds, drones and effects. SHIFT + Y opens
-them:
+CS-80 has 309 recipes in eighteen families, from brass, strings, keys and basses to drum sounds, drones and effects. ARP 2600 has 258
+of its own in seventeen. SHIFT + Y opens them:
 
 - Left / right, or F1 / F2, change the family. Up / down choose the recipe, five at a time with SHIFT.
 - Each is heard as you reach it, with **Play** on or over MIDI.
@@ -70,7 +72,7 @@ them:
 
 <img src="assets/screens/vault-recipes.png" width="1024" height="768" alt="RECIPES: families on the left with how many each has, recipes of ORGANS on the right" loading="lazy">
 
-The twenty-two factory tones are on the panel, on TONE SELECTOR.
+CS-80's twenty-two factory tones are on its panel, on TONE SELECTOR.
 
 ## Sequence generator
 
@@ -127,9 +129,10 @@ alone, such as SEQ12, needs a USB MIDI interface or a Bluetooth MIDI adapter.
 
 SCALE and ROOT, in SETTINGS, SETUP, hold incoming notes to a key, nearest note first. They are OFF to begin with.
 
-Each of the 93 controls has a CC from the start and an NRPN of fourteen bits. The CC tab lists them from A to Z, and SHIFT + up / down go to
-the next letter. The [chart](app/docs/VAULT.md#chart) has all of them, and there is an
-[instrument definition for OXI One](app/docs/reference/VAULT-CS-80.oxiindef).
+Each control has a CC from the start and an NRPN of fourteen bits. ARP 2600's jacks have their NRPN, and a CC once you give
+them one with A. The CC tab lists controls from A to Z, and SHIFT + up / down go to the next letter. Charts of
+[CS-80](app/docs/VAULT.md#chart) and [ARP 2600](app/docs/VAULT.md#chart-1) have all of them, and there are instrument definitions for
+OXI One: [CS-80](app/docs/reference/VAULT-CS-80.oxiindef), [ARP 2600](app/docs/reference/VAULT-ARP-2600.oxiindef).
 
 While MIDI comes in, the Brick does not power off by itself.
 
@@ -145,24 +148,79 @@ We worked from the owner's and service manuals, adjustment procedure and schemat
 in those documents, such as depth of vibrato and how the filters distort, and we set them by inference.
 [VAULT's technical page](app/docs/VAULT.md#cs-80) lists which are documented and which are not.
 
-## LIFEBLOOD and reverb
+## ARP 2600
+
+One voice: three oscillators, noise and ring modulator into a filter and an amplifier, with two envelopes, sample & hold, voltage
+processors, envelope follower and spring reverb. UPPER VOICE, an output of the keyboard, gives a second note to whatever it is plugged
+into.
+
+<img src="assets/screens/vault-arp2600.png" width="1024" height="768" alt="ARP 2600's panel: three VCOs and filter above, keyboard, noise and voltage processors below, one yellow cable" loading="lazy">
+
+The panel follows ARP's drawing, on black: 124 controls in sixteen sections, forty-nine of them jacks. The keyboard's controls are where the
+left speaker was.
+
+### Patch cables
+
+It makes sound with no cable in it, because it is wired behind the panel. The box under each jack says what arrives there. A cable
+takes the place of that wire. Any of thirty-seven outputs goes to any jack, sound and control alike, and one output can feed as many
+jacks as you like.
+
+| On a jack | It does |
+| --- | --- |
+| Enter | Takes a cable in hand. Left / right, up / down carry it from output to output, Enter plugs it in, Back puts it down |
+| Enter on the output already there | Pulls it out, and the wire behind the panel is back |
+| Up / down | Next output, without the trip |
+| X | Draws a cable |
+
+Cables have the colour of the module they come from. OPEN is a plug with nothing on its other end, which silences the
+wire. Recipes, draws, snapshots and sessions hold cables like any other control.
+
+<img src="assets/screens/vault-cable.png" width="1024" height="768" alt="A cable in hand: from VCO 2's sine to VCO 3's third FM input" loading="lazy">
+
+### How it behaves
+
+- It runs at twice the sample rate, so an oscillator can bend another, or the filter, at the speed of sound. A patch may feed
+  itself.
+- Both of ARP's filters are there, on a switch: 4012 and the later 4072. From about half of RESONANCE on they sing, and then follow the
+  keys.
+- A VCO switched to L F leaves the keyboard and goes from 0.03 to 30 Hz.
+- Patches that play by themselves do so while a key is down or **Play** is on.
+- Velocity and pressure are outputs too. VEL F and VEL A send velocity to filter and amplifier. The original has neither, nor KEY
+  PRIORITY or the OPEN plug.
+- It has no oscillator sync, because the original has none.
+
+We worked from the owner's manual, service manual, schematics and patent, not from an instrument. How filters and amplifier begin to bend,
+curves of the envelopes and size of the springs are inferred.
+[VAULT's technical page](app/docs/VAULT.md#arp-2600) lists them.
+
+<img src="assets/screens/vault-arp2600-recipes.png" width="1024" height="768" alt="RECIPES of ARP 2600: RING MODULATION chosen, a small panel with its cables beside each name" loading="lazy">
+
+## LIFEBLOOD, reverb and delay
 
 **Y** opens [LIFEBLOOD](lifeblood.html) over the synthesizer, at VAULT's tempo. Back or F1 return to the panel. Play on its pages is
 BYPASS.
 
-REVERB starts at 0% in every session. Its VERB tab has MIX, from dry alone (0%) to wet alone (100%), with both whole at 50%, then DECAY,
-PREDELAY, WIDTH, LOW and HIGH. SPKR is the [SPEAKERS](manual.html#speakers) tab.
+The FX tab has REVERB and DELAY; SHIFT + F1 / F2 go from one to the other. Both start at 0% in every session.
+
+- **REVERB:** LEVEL, MIX, DECAY, PREDELAY, WIDTH, LOW and HIGH. With LEVEL at 0% the others do nothing.
+- **DELAY:** MIX, TIME (20 ms to 2 s), FEEDBACK and TONE. It is the master delay of GRANOLA and PARLIAMENT, crossed from side to side,
+  and it comes before REVERB.
+
+Either MIX goes from dry alone (0%) to wet alone (100%), with both whole at 50%. SPKR is the [SPEAKERS](manual.html#speakers) tab.
+
+<img src="assets/screens/vault-fx.png" width="1024" height="768" alt="FX tab: REVERB left, DELAY right" loading="lazy">
 
 ## Snapshots and sessions
 
 There are 64 **snapshots** and 64 **sessions**: hold Bank stores, tap recalls. Both hold the whole machine: every control, its
-sequence, octave, LIFEBLOOD, reverb and whether it was playing. MIDI settings belong to the session, so a snapshot leaves your
+cables, sequence, octave, LIFEBLOOD, reverb, delay and whether it was playing. MIDI settings belong to the session, so a snapshot leaves your
 sequencer's setup alone. [RECORDER](recorder.html) takes VAULT as source.
 
 ## VAULT in PARLIAMENT
 
 [PARLIAMENT](parliament.html) seats four VAULTs, on MIDI channels 1 to 4. Tempo, key and LIFEBLOOD are PARLIAMENT's there. SHIFT + hold A
-in its chamber draws a new sequence for the seat chosen. F1 / F2 change the tab in a seat's SETTINGS.
+in its chamber draws a new sequence for the seat chosen. F1 / F2 change the tab in a seat's SETTINGS. SETUP begins there with SYNTH, which
+changes the synthesizer sitting in that seat. Each is found again as you left it. Reverb and delay are PARLIAMENT's too.
 
 ## On Brick Pro
 

@@ -3,7 +3,8 @@
 # Assemble the installer archive for a GitHub release:
 #   build/amalthea-<build>-installer.zip   (payload/ for docs/install.html, with README, licence and vendor notes)
 # Inputs (built in the development trees; see app/README.md and system/README.md):
-#   APP_BUILD  ../amalthea/build                 brick/amalthea, uac2_gadget/uac2mod/usb_f_uac2.ko
+#   APP_BUILD  ../amalthea/build                 brick/amalthea, uac2_gadget/uac2mod/usb_f_uac2.ko,
+#                                                uac2_gadget/i2cmod/i2c_guard.ko (Brick Pro)
 #   SYS        ../amalthea-linux                 images/amalthea-boot.img, images/amalthea-rootfs.img, build/busybox,
 #                                                donor/usr/bin/hciattach, donor/lib/firmware/fw_xr829_bt.bin (Bluetooth)
 #   BOARD      tg3040 (TRIMUI Brick, default) or tg4040 (Brick Pro): images-tg4040/ and donor-tg4040/, its own
@@ -38,6 +39,8 @@ echo "$(shasum -a 256 "$SYS/$IMAGES/amalthea-rootfs.img" | cut -d ' ' -f 1)  roo
 echo "$(shasum -a 256 "$P/amalthea-boot.img" | cut -d ' ' -f 1)  boot.img" > "$P/boot.sha256"
 cp "$APP_BUILD/brick/amalthea" "$P/amalthea"
 cp "$APP_BUILD/uac2_gadget/uac2mod/usb_f_uac2.ko" "$P/usb_f_uac2.ko"
+# Brick Pro: the guard for a fault of the vendor's I2C driver (app/tools/i2c_guard), for its kernel alone.
+if [ "$BOARD" = tg4040 ]; then cp "$APP_BUILD/uac2_gadget/i2cmod/i2c_guard.ko" "$P/i2c_guard.ko"; fi
 echo "$BOARD" | tr a-z A-Z > "$P/BOARD"
 # Bluetooth MIDI: the stock XR829 firmware loader and its firmware (vendor files, unmodified).
 cp "$SYS/$DONOR/usr/bin/hciattach" "$P/bt-hciattach"

@@ -13,6 +13,10 @@ void drawVaultMark(Canvas &c, int x, int y, int size, uint32_t accent) {   // a 
   const float u = float(size) / 128, X = float(x), Y = float(y); smoothRing(c, X + 64 * u, Y + 64 * u, 58 * u, 10 * u, accent);
   for (int k = 0; k < 3; ++k) { const float lx = X + (40 + 24 * float(k)) * u, cap = Y + (k == 0 ? 50.f : k == 1 ? 78.f : 60.f) * u; smoothBox(c, lx - 2.5f * u, Y + 36 * u, 5 * u, 56 * u, 2 * u, dimmed(accent, .5f)); smoothBox(c, lx - 9 * u, cap - 7 * u, 18 * u, 14 * u, 3 * u, k == 1 ? accent : Bone); }
 }
+namespace { const VaultLook &look(int machine) { return machine == VmArp2600 ? vaultArp2600Look : vaultCs80Look; } }
+void vaultPanel(Canvas &c, const Editor &e, VaultState &g) { look(g.patch.machine).panel(c, e, g); }
+void vaultPortrait(Canvas &c, int machine, float x, float y, float w, float h) { look(machine).portrait(c, x, y, w, h); }
+void vaultThumb(Canvas &c, const VaultPatch &p, float x, float y, float w, float h) { look(p.machine).thumb(c, p, x, y, w, h); }
 namespace {
 void drawShelf(Canvas &c, const VaultState &g) {
   const auto &m = vaultMachine(g.shelf); text(c, 40, 78, 500, "VAULT", 46, VaultAccent); if (VaultMachines > 1) ending(c, 984, 78, 300, std::to_string(g.shelf + 1) + " / " + std::to_string(int(VaultMachines)), 40, Ash);
@@ -75,8 +79,8 @@ void drawSequence(Canvas &c, const Editor &e, const VaultState &g, bool hosted) 
   }
 }
 void drawSettings(Canvas &c, const Editor &e, const VaultState &g) {
-  const uint32_t accent = VaultAccent; const bool hosted = e.inParliament(); const int tabs = hosted ? 4 : int(VaultSettingsTabs), tab = std::clamp(g.settingsTab, 0, tabs - 1); static const char *const titles[] = {"SETTINGS", "SEQUENCE", "MIDI", "CONTROLS", "REVERB", "SPEAKERS"}; text(c, 24, 78, hosted ? 460.f : 250.f, titles[tab], 44, accent);
-  for (int t = 0; t < tabs; ++t) { const float w = 112, x = 1000 - float(tabs - t) * (w + 8) + 8; static const char *const n[] = {"SETUP", "SEQ", "MIDI", "CC", "VERB", "SPKR"}; smoothBox(c, x, 34, w, 56, 6, t == tab ? accent : Panel); centre(c, x + w / 2, 71, w - 10, n[t], 26, t == tab ? 0x0b0d11 : Ash); }
+  const uint32_t accent = VaultAccent; const bool hosted = e.inParliament(); const int tabs = hosted ? 4 : int(VaultSettingsTabs), tab = std::clamp(g.settingsTab, 0, tabs - 1); static const char *const titles[] = {"SETTINGS", "SEQUENCE", "MIDI", "CONTROLS", "FX", "SPEAKERS"}; text(c, 24, 78, hosted ? 460.f : 250.f, titles[tab], 44, accent);
+  for (int t = 0; t < tabs; ++t) { const float w = 112, x = 1000 - float(tabs - t) * (w + 8) + 8; static const char *const n[] = {"SETUP", "SEQ", "MIDI", "CC", "FX", "SPKR"}; smoothBox(c, x, 34, w, 56, 6, t == tab ? accent : Panel); centre(c, x + w / 2, 71, w - 10, n[t], 26, t == tab ? 0x0b0d11 : Ash); }
   if (tab == VtSeq) { drawSequence(c, e, g, hosted); return; }
   if (tab == VtSpeakers) { float meters[SpeakerOutputs]; for (int k = 0; k < SpeakerOutputs; ++k) meters[k] = speakerMeters()[size_t(k)].load(std::memory_order_relaxed); drawSpeakersTab(c, e.speakerMap, g.outboxField, accent, meters, 112, true); return; }
   if (tab == VtCc) {   // eight controls at a time, the chosen one in the middle
@@ -99,12 +103,23 @@ void drawSettings(Canvas &c, const Editor &e, const VaultState &g) {
     }
     return;
   }
-  const bool verb = tab == VtReverb; int f[12]{}; const int n = verb ? VaultReverbFields : vaultSettingFields(hosted, f); const float h = (636 - 12 * float(n - 1)) / float(n); static const char *const names[] = {"RECIPE", "LEVEL", "SCALE", "ROOT", "TEMPO", "REVERB", "PAN", "DELAY", "REVERB"};
+  if (tab == VtFx) {   // REVERB on the left, DELAY on the right
+    for (int side = 0; side < 2; ++side) {
+      const int first = side ? VaultReverbFields : 0, n = side ? VaultDelayFields : VaultReverbFields; const float x = side ? 520 : 24, w = 480, h = 78; const bool here = (g.fxField >= VaultReverbFields) == (side == 1), live = side ? g.delay.mix > 0 : g.reverb.level > 0 && g.reverb.mix > 0;
+      text(c, x + 8, 148, 300, side ? "DELAY" : "REVERB", 38, here ? accent : Ash); smoothDisc(c, x + w - 20, 135, 9, live ? accent : Line);
+      for (int k = 0; k < n; ++k) {
+        const int field = first + k; const bool on = field == std::clamp(g.fxField, 0, VaultFxFields - 1); const float y = 166 + float(k) * (h + 6), q = float(vaultFxField(const_cast<VaultState &>(g), field)) * .01f; smoothBox(c, x, y, w, h, 6, on ? Lit : Panel); if (on) smoothFrame(c, x, y, w, h, 6, 3, accent);
+        text(c, x + 22, y + 44, 210, side || k ? vaultFxName(field) : "LEVEL", 31, on ? accent : Ash); ending(c, x + w - 22, y + 45, 230, vaultFxText(g, field), 36, on ? Bone : Pale); const uint32_t col = on ? accent : dimmed(accent, .5f); const float bx = x + 22, bw = w - 44; smoothBox(c, bx, y + 58, bw, 9, 4, Line);
+        if (side && k == VdTone) { const float mid = bx + bw / 2, to = bx + bw * q; if (std::fabs(to - mid) > 2) smoothBox(c, std::min(mid, to), y + 58, std::fabs(to - mid), 9, 4, col); c.rect(int(mid) - 1, int(y + 54), 3, 17, Bone); } else if (q > 0) smoothBox(c, bx, y + 58, std::max(9.f, bw * q), 9, 4, col);
+      }
+    }
+    return;
+  }
+  int f[12]{}; const int n = vaultSettingFields(hosted, f); const float h = (636 - 12 * float(n - 1)) / float(n); static const char *const names[] = {"RECIPE", "LEVEL", "SCALE", "ROOT", "TEMPO", "REVERB", "PAN", "DELAY", "REVERB", "DELAY", "SYNTH"};
   for (int k = 0; k < n; ++k) {
-    const bool on = k == std::clamp(verb ? g.reverbField : g.settingsField, 0, n - 1); const float y = 120 + float(k) * (h + 12), b = y + h / 2 + 13; std::string v; float q = -9; bool bi = false;
-    if (verb) { VaultReverb r = g.reverb; q = float(vaultReverbField(r, k)) * .01f; }
-    else switch (f[k]) { case VsRecipe: v = vaultRecipeName(g.patch); break; case VsLevel: q = g.level; break; case VsScale: v = g.scale < 0 ? "OFF" : hosted ? "PARLIAMENT'S" : scaleName(g.scale); break; case VsRoot: v = g.scale < 0 ? "" : noteName(60 + g.root).substr(0, 2); break; case VsTempo: v = std::to_string(g.tempo); break; case VsReverb: q = float(g.reverb.level) * .01f; break; case VsPan: q = g.pan; bi = true; break; case VsDelay: q = g.delaySend; break; default: q = g.reverbSend; }
-    const std::string name = verb ? vaultReverbName(k) : names[f[k]]; if (q < -5) { row(c, y, h, on, name, v, 42); continue; } row(c, y, h, on, name, "", 42);
+    const bool on = k == std::clamp(g.settingsField, 0, n - 1); const float y = 120 + float(k) * (h + 12), b = y + h / 2 + 13; std::string v; float q = -9; bool bi = false;
+    switch (f[k]) { case VsSynth: v = vaultMachineName(g.patch.machine); break; case VsRecipe: v = vaultRecipeName(g.patch); break; case VsLevel: q = g.level; break; case VsScale: v = g.scale < 0 ? "OFF" : hosted ? "PARLIAMENT'S" : scaleName(g.scale); break; case VsRoot: v = g.scale < 0 ? "" : noteName(60 + g.root).substr(0, 2); break; case VsTempo: v = std::to_string(g.tempo); break; case VsReverb: q = float(g.reverb.level) * .01f; break; case VsEcho: q = float(g.delay.mix) * .01f; break; case VsPan: q = g.pan; bi = true; break; case VsDelay: q = g.delaySend; break; default: q = g.reverbSend; }
+    const std::string name = names[f[k]]; if (q < -5) { row(c, y, h, on, name, v, 42); continue; } row(c, y, h, on, name, "", 42);
     const int z = int(std::lround(q * 100)); ending(c, 540, b + 3, 150, bi ? z == 0 ? "CENTRE" : (z < 0 ? "L " : "R ") + std::to_string(std::abs(z)) : std::to_string(z) + "%", 42, on ? Bone : Pale); const uint32_t col = on ? accent : dimmed(accent, .5f); smoothBox(c, 570, y + h / 2 - 9, 400, 18, 9, Line); if (bi) { const float mid = 770, to = mid + 200 * q; if (std::fabs(q) > .01f) smoothBox(c, std::min(mid, to), y + h / 2 - 9, std::fabs(to - mid), 18, 4, col); c.rect(769, int(y + h / 2 - 13), 3, 26, Bone); } else if (q > 0) smoothBox(c, 570, y + h / 2 - 9, std::max(18.f, 400 * q), 18, 9, col);
   }
 }
@@ -123,7 +138,7 @@ void drawStrip(Canvas &c, const VaultState &g) {   // what plays, the recipe; th
   const auto &m = vaultMachine(g.patch.machine); c.rect(0, 0, Wide, 46, 0x000000); if (g.playing) smoothShape(c, {{14, 10}, {14, 36}, {38, 23}}, VaultAccent); else smoothBox(c, 14, 12, 22, 22, 3, Ash);
   text(c, 52, 33, 400, vaultRecipeName(g.patch), 28, Bone); const auto &q = m.param[std::clamp(g.at, 0, std::max(0, m.params - 1))];
   if (g.learning) { smoothBox(c, 470, 4, 544, 38, 6, VaultAccent); centre(c, 742, 34, 520, std::string("LEARN  ") + q.name, 29, 0x0b0d11); return; }
-  const std::string v = vaultValueText(g.patch, g.at); const float w = std::min(230.f, smoothWidth(v, 31)); ending(c, 1010, 34, 230, v, 31, Bone); ending(c, 1010 - w - 18, 33, 520 - w - 18, q.name, 27, VaultAccent);
+  const std::string v = g.cable >= 0 && g.cableAt < m.sources ? m.source[g.cableAt].name : vaultValueText(g.patch, g.at); const float w = std::min(230.f, smoothWidth(v, 31)); ending(c, 1010, 34, 230, v, 31, Bone); ending(c, 1010 - w - 18, 33, 520 - w - 18, q.name, 27, VaultAccent);
 }
 } // namespace
 

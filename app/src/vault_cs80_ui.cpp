@@ -80,9 +80,8 @@ void frame(Canvas &c, int k, float sx) {   // the cursor
   if (q.control == VcButton) { smoothFrame(c, ToneX - sx - 4, ToneY + (k == CsTone2 ? ToneH : 0) - 3, ToneW * 12 + 8, ToneH + 6, 7, 4, VaultAccent); return; }
   const float base = k >= CsPitch ? 702.f : t.end + 44; smoothFrame(c, x - sx - 34, t.top - 22, 68, base - t.top + 22, 8, 4, VaultAccent);
 }
-} // namespace
 
-void vaultPanel(Canvas &c, const Editor &e, VaultState &g) {
+void panel(Canvas &c, const Editor &e, VaultState &g) {
   (void)e; const auto &face = still(); static float scroll = -1; static uint64_t whose = 0; float x, y; vaultCs80().place(g.at, x, y); const float want = std::clamp(x - Wide / 2, 0.f, float(Length - Wide)); if (scroll < 0 || whose != g.born) { scroll = want; whose = g.born; }
   scroll += (want - scroll) * .45f; if (std::fabs(want - scroll) < 1.5f) scroll = want; const int sx = int(std::lround(scroll));
   for (int r = 0; r < High; ++r) std::memcpy(&c.pixels[size_t(r) * Wide], &face.pixels[size_t(r) * Length + size_t(sx)], Wide * 4);
@@ -95,14 +94,16 @@ void vaultPanel(Canvas &c, const Editor &e, VaultState &g) {
   smoothBox(c, 660, 737, 346, 16, 8, 0x050505); const float bend = std::clamp(v.bend, -1.f, 1.f); smoothLine(c, 833, 733, 833, 757, 2, Edge); if (std::fabs(bend) > .004f) smoothBox(c, std::min(833.f, 833 + bend * 166), 739, std::fabs(bend * 166), 12, 4, VaultAccent); smoothDisc(c, 833 + bend * 166, 745, 9, Bone);
   const float press = v.touch; smoothBox(c, 1012, 728, 8, 34, 3, 0x050505); if (press > .01f) smoothBox(c, 1012, 728 + 34 * (1 - press), 8, 34 * press, 3, VaultAccent);
 }
-void vaultPortrait(Canvas &c, int machine, float x, float y, float w, float h) {   // the whole panel with a recipe on it, drawn once, made small
+void portrait(Canvas &c, float x, float y, float w, float h) {   // the whole panel with a recipe on it, drawn once, made small
   static Canvas small(1, 1); if (small.w != int(w)) {
-    VaultPatch p; vaultRecall(p, machine, 0); Canvas all = still(); centre(all, float(Length) / 2, 757, 300, "CS-80", 36, Mark); for (int k = 0; k < Cs80Params; ++k) { Canvas *a = &all; const auto &m = vaultCs80(); float px, py; m.place(k, px, py); Canvas part(Wide, High); const int sx = std::clamp(int(px) - Wide / 2, 0, Length - Wide); if (m.param[k].control == VcButton || px < 1e9f) { for (int r = 0; r < High; ++r) std::memcpy(&part.pixels[size_t(r) * Wide], &a->pixels[size_t(r) * Length + size_t(sx)], Wide * 4); live(part, p, k, float(sx), 0); for (int r = 0; r < High; ++r) std::memcpy(&a->pixels[size_t(r) * Length + size_t(sx)], &part.pixels[size_t(r) * Wide], Wide * 4); } }
+    VaultPatch p; vaultRecall(p, VmCs80, 0); Canvas all = still(); centre(all, float(Length) / 2, 757, 300, "CS-80", 36, Mark); for (int k = 0; k < Cs80Params; ++k) { Canvas *a = &all; const auto &m = vaultCs80(); float px, py; m.place(k, px, py); Canvas part(Wide, High); const int sx = std::clamp(int(px) - Wide / 2, 0, Length - Wide); if (m.param[k].control == VcButton || px < 1e9f) { for (int r = 0; r < High; ++r) std::memcpy(&part.pixels[size_t(r) * Wide], &a->pixels[size_t(r) * Length + size_t(sx)], Wide * 4); live(part, p, k, float(sx), 0); for (int r = 0; r < High; ++r) std::memcpy(&a->pixels[size_t(r) * Length + size_t(sx)], &part.pixels[size_t(r) * Wide], Wide * 4); } }
     small = Canvas(int(w), int(h)); const float ux = float(Length) / w, uy = float(High - Top) / h; for (int j = 0; j < int(h); ++j) for (int i = 0; i < int(w); ++i) { float s[3]{}, n = 0; for (float v = 0; v < uy; v += 1) for (float u = 0; u < ux; u += 1) { const uint32_t q = all.pixels[std::min(size_t(High - 1), size_t(Top + (float(j) * uy + v))) * Length + std::min(size_t(Length - 1), size_t(float(i) * ux + u))]; for (int b = 0; b < 3; ++b) s[b] += float(q >> (8 * b) & 255); n += 1; } small.pixels[size_t(j) * size_t(small.w) + size_t(i)] = 0xff000000u | uint32_t(s[2] / n) << 16 | uint32_t(s[1] / n) << 8 | uint32_t(s[0] / n); }
   }
   for (int j = 0; j < small.h; ++j) std::memcpy(&c.pixels[size_t(int(y) + j) * Wide + size_t(x)], &small.pixels[size_t(j) * size_t(small.w)], size_t(small.w) * 4);
 }
-void vaultThumb(Canvas &c, const VaultPatch &p, float x, float y, float w, float h) {   // the two rows' levers
+void thumb(Canvas &c, const VaultPatch &p, float x, float y, float w, float h) {   // the two rows' levers
   const auto &m = vaultCs80(); const float s = w / Cs80Rows; for (int r = 0; r < 2; ++r) for (int k = 0; k < Cs80Rows; ++k) { const int q = (r ? CsRow2 : CsRow1) + k; const float v = p.v[size_t(q)], t = h / 2 - 2; const uint32_t col = m.param[q].colour; c.rect(int(x + float(k) * s), int(y + float(r) * (h / 2) + t * (1 - v)), std::max(2, int(s) - 1), 3, col == 0x23262a ? 0x707880 : col); }
 }
+} // namespace
+const VaultLook vaultCs80Look = {panel, portrait, thumb};
 } // namespace amalthea

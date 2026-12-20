@@ -23,7 +23,7 @@ int vaultCcSet(VaultMidi &m, int machine, int param, int cc) {
   if (cc >= 0 && m.touchCc == cc) m.touchCc = -1;
   m.cc[size_t(param)] = int8_t(cc); return had;
 }
-int vaultNrpn(int param) { return 0x10 << 7 | (param & 127); }
+int vaultNrpn(int param) { return (0x10 << 7) + param; }
 
 void VaultEar::setup(const VaultMidi &n, int s, int r) {
   m = n; scale = s; root = r; mpe = m.mpe; who.fill(-1); for (int p = 0; p < params; ++p) if (m.cc[size_t(p)] >= 0) who[size_t(m.cc[size_t(p)])] = int16_t(p);
@@ -50,7 +50,7 @@ void VaultEar::press(int channel, float v, VaultEngine &e) {
 }
 void VaultEar::data(int c, int v, VaultEngine &e) {   // DATA ENTRY, 14 bits
   (void)e; const size_t k = size_t(c);
-  if (byNrpn[k]) { const int n = nrpn[k]; if (n >> 7 == 0x10) move(n & 127, float(v) / 16383.f, true); return; }
+  if (byNrpn[k]) { const int n = nrpn[k]; if (n >= 0x10 << 7) move(n - (0x10 << 7), float(v) / 16383.f, true); return; }
   if (rpn[k] == 0) range[k] = std::clamp(v >> 7, 0, 96);               // PITCH BEND SENSITIVITY
   else if (rpn[k] == 6 && c == 0) { mpe = (v >> 7) > 0; range.fill(-1); }   // MPE CONFIGURATION, the lower zone
 }
@@ -70,7 +70,7 @@ void VaultEar::control(int c, int cc, int v, VaultEngine &e) {
     case 64: e.sustain(v >= 64); break;
     case 65: e.portamento(v >= 64); break;
     case 66: e.sostenuto(v >= 64); break;
-    case 96: case 97: if (byNrpn[k] && nrpn[k] >> 7 == 0x10) { const int p = nrpn[k] & 127; if (p < params) move(p, std::clamp(value[size_t(p)] + (cc == 96 ? 1.f : -1.f) / 127.f, 0.f, 1.f), true); } break;
+    case 96: case 97: if (byNrpn[k] && nrpn[k] >= 0x10 << 7) { const int p = nrpn[k] - (0x10 << 7); if (p < params) move(p, std::clamp(value[size_t(p)] + (cc == 96 ? 1.f : -1.f) / 127.f, 0.f, 1.f), true); } break;
     case 98: nrpn[k] = (nrpn[k] & 0x3f80) | v; byNrpn[k] = true; break;
     case 99: nrpn[k] = (nrpn[k] & 0x7f) | v << 7; byNrpn[k] = true; break;
     case 100: rpn[k] = (rpn[k] & 0x3f80) | v; byNrpn[k] = false; break;

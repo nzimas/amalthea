@@ -1,6 +1,6 @@
 # Amalthea manual
 
-Build 244. TRIMUI Brick and Brick Pro under Amalthea: buttons, home screen, card, Bluetooth, Wi-Fi and updating. Each appliance has its own manual, on the [appliances page](appliances.html). To install, see [installation guide](README.md#installing).
+Build 246. TRIMUI Brick and Brick Pro under Amalthea: buttons, home screen, card, Bluetooth, Wi-Fi and updating. Each appliance has its own manual, on the [appliances page](appliances.html). To install, see [installation guide](README.md#installing).
 
 ## Brick under Amalthea
 
@@ -163,6 +163,9 @@ Differences:
 - **F1 and F2** are buttons below screen, as on the Brick.
 - **USB audio out** works as on the Brick from build 233. Its driver comes with the installer and not with an update over
   Wi-Fi, so a Pro installed before that needs the [install page](install.html) once. Your sessions stay.
+- **Guard against a system crash**, from build 246. The driver behind the power chip, part of the stock system, could freeze and
+  restart the Pro when a late reply arrived. The guard dismisses such replies. It too comes with the installer alone, so
+  after updating over Wi-Fi, use the [install page](install.html) once.
 
 ### DJ filter
 
@@ -239,7 +242,7 @@ Each appliance has its own manual. [Appliances page](appliances.html) says what 
 | [ATTIC](attic.html) | Chain of modules (MELT, MINCE, VIBRA and 914 among them) moved by modulators, morphing between snapshots |
 | [PLEXUS](plexus.html) | Performance looper for what is played into it, with second player, AUTO |
 | [UNIVERSE](universe.html) | Modular system put together on the spot, which plays itself |
-| [VAULT](vault.html) | Classic synthesizers, played over MIDI or by their own sequence generator; CS-80 first |
+| [VAULT](vault.html) | Classic synthesizers, played over MIDI or by their own sequence generator: CS-80 and ARP 2600 |
 | [PARLIAMENT](parliament.html) | Host: eight seats, each a part of another appliance |
 
 ## Bluetooth MIDI

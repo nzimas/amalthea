@@ -12,7 +12,7 @@ platform for musical appliances, running them with lowest latency and steadiest 
 
 **Website, manual and installation guide: <https://nzimas.github.io/amalthea/>**
 
-State: **build 244**. Each build is described in [CHANGELOG.md](CHANGELOG.md).
+State: **build 246**. Each build is described in [CHANGELOG.md](CHANGELOG.md).
 
 ## Platform for instruments
 
@@ -58,7 +58,7 @@ The platform is AMALTHEA STUDIO; each instrument has a card on its home screen:
 - **ATTIC**: chain of modules that make and transform sound, moved by modulators.
 - **PLEXUS**: performance looper recreated from the manual of the Glou-Glou Loupe, with a second player, AUTO.
 - **UNIVERSE**: modular system put together on the spot, from 646 recipes, which plays itself.
-- **VAULT**: classic synthesizers recreated, played over MIDI or by their own sequence generator. Yamaha's CS-80 is first.
+- **VAULT**: classic synthesizers recreated, played over MIDI or by their own sequence generator. Yamaha's CS-80 and ARP 2600, with its patch cables.
 - **PARLIAMENT**: host with eight seats, each a part of another appliance.
 
 Each one has its own manual on [the website](https://nzimas.github.io/amalthea/appliances.html).

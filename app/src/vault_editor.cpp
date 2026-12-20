@@ -2,10 +2,11 @@
 // VAULT's controls (docs/VAULT.md).
 //   SHELF   LEFT / RIGHT a synthesizer, ENTER takes it.
 //   PANEL   LEFT / RIGHT  a control.    UP / DOWN  moves it (held, it goes faster).    ENTER  a switch's next place.
+//           ENTER on a jack  a cable in hand: the arrows take it to an output, ENTER plugs it in (there already: out), BACK puts it down.
 //           SHIFT + UP / DOWN  OCTAVE: all it plays, up or down (in SETTINGS, SEQ as well).
 //           SHIFT + LEFT / RIGHT  the next section.    FUNC + UP / DOWN  the row above or below.    F1 / F2  a section back, a section on.
 //           A  MIDI LEARN: the next control change is this control's (A again, or BACK: not after all). FUNC + A lets go of it.
-//           B  SETTINGS: SETUP, SEQ, MIDI, CC, VERB, SPKR; F1 / F2 between them.    SHIFT + B held  a new sequence.
+//           B  SETTINGS: SETUP, SEQ, MIDI, CC, FX, SPKR; F1 / F2 between them.    SHIFT + B held  a new sequence.
 //           X  this control anew; held, its section; SHIFT + X held, a new recipe; FUNC + X held, a variation.
 //           FUNC + F1 / F2  undo and redo.    PLAY  the sequence (or the recipe's phrase).
 //   SEQ     LEFT / RIGHT on the top line (or SHIFT + F1 / F2)  PITCH, RHYTHM, MODULATION.    ENTER on the die, or X  rolls that side.
@@ -95,10 +96,10 @@ void Editor::vaultAction(Action a) {
   if (a == Action::ShiftDown || a == Action::ShiftUp) { shift = a == Action::ShiftDown; revision++; return; }
   if (a == Action::Shift2Down || a == Action::Shift2Up) { shift2 = a == Action::Shift2Down; revision++; return; }
   if (parliamentMode && g.patch.machine < 0) { vaultBlank(g, 0, fresh(0x71u), parliament && parliament->focus >= 0 ? parliament->seat[size_t(parliament->focus)].index + 1 : 1); page = Page::VaultPanel; }
-  const bool has = g.patch.machine >= 0; auto home = [&] { page = has ? Page::VaultPanel : Page::VaultShelf; g.sessionNew = g.learning = false; };
+  const bool has = g.patch.machine >= 0; auto home = [&] { page = has ? Page::VaultPanel : Page::VaultShelf; g.sessionNew = g.learning = false; g.cable = -1; };
   if (a == Action::Play) { if (!has) return; g.playing = !g.playing; ++g.revision; plain(g.playing ? "PLAY" : "STOP", 600); revision++; return; }
   if ((a == Action::Back || a == Action::Home) && inLifeblood()) { if (page == Page::LifebloodField) home(); else page = Page::LifebloodField; revision++; return; }
-  if (a == Action::Back) { if (g.learning) g.learning = false; else if (page == Page::VaultPanel && !parliamentMode) { page = Page::VaultShelf; g.shelf = g.patch.machine; } else home(); revision++; return; }
+  if (a == Action::Back) { if (g.cable >= 0) g.cable = -1; else if (g.learning) g.learning = false; else if (page == Page::VaultPanel && !parliamentMode) { page = Page::VaultShelf; g.shelf = g.patch.machine; } else home(); revision++; return; }
   if (a == Action::Home) { home(); revision++; return; }
   if (a == Action::Session) { const bool in = page == Page::VaultSessions; home(); if (!in) page = Page::VaultSessions; revision++; return; }
   if (page != Page::VaultSessions && !has) page = Page::VaultShelf;
@@ -164,6 +165,7 @@ void Editor::vaultAction(Action a) {
   if (page == Page::VaultSettings) {
     const int tabs = parliamentMode ? 4 : int(VaultSettingsTabs); g.settingsTab = std::clamp(g.settingsTab, 0, tabs - 1); if (dx || dy || wheel || a == Action::Cancel || a == Action::TrackSettings) { if (g.learning) { g.learning = false; revision++; if (a == Action::Cancel) return; } }
     if (wheel && shift && g.settingsTab == VtSeq) { g.seqSide = (g.seqSide + wheel + VaultSeqSides) % VaultSeqSides; revision++; return; }
+    if (wheel && shift && g.settingsTab == VtFx) { g.fxField = g.fxField < VaultReverbFields ? VaultReverbFields : 0; revision++; return; }
     if (wheel) { g.settingsTab = (g.settingsTab + wheel + tabs) % tabs; revision++; return; }
     if (a == Action::Cancel || a == Action::TrackSettings) { home(); revision++; return; }
     if (g.settingsTab == VtSpeakers) { if (a == Action::Enter) { home(); revision++; return; } bool moved = false; if (speakersAction(g.speakers, g.outboxField, a, moved) && moved) revision++; return; }
@@ -173,10 +175,10 @@ void Editor::vaultAction(Action a) {
       if (f[at] == VfDie) { if (a == Action::Enter) roll(1 << g.seqSide); return; }
       if (dx) { vaultSeqTurn(g, f[at], dx, shift || shift2, fresh(0x7a31u)); changed(); } return;
     }
-    if (g.settingsTab == VtReverb) {   // UP / DOWN a field, LEFT / RIGHT its value (SHIFT or FUNC: by ten)
-      int &f = g.reverbField; f = std::clamp(f, 0, VaultReverbFields - 1); if (dy) { f = (f + dy + VaultReverbFields) % VaultReverbFields; revision++; return; }
+    if (g.settingsTab == VtFx) {   // REVERB, then DELAY: UP / DOWN a field, LEFT / RIGHT its value (SHIFT or FUNC: by ten)
+      int &f = g.fxField; f = std::clamp(f, 0, VaultFxFields - 1); if (dy) { f = (f + dy + VaultFxFields) % VaultFxFields; revision++; return; }
       if (a == Action::Enter) { home(); revision++; return; } if (!dx) return;
-      int &v = vaultReverbField(g.reverb, f); v = std::clamp(v + dx * (shift || shift2 ? 10 : 1), 0, 100); say(vaultReverbName(f), std::to_string(v) + "%"); changed(); return;
+      int &v = vaultFxField(g, f); v = std::clamp(v + dx * (shift || shift2 ? 10 : 1), 0, 100); changed(); return;
     }
     if (g.settingsTab == VtCc) {   // a control a line, A to Z: LEFT / RIGHT its number, ENTER learns it, SHIFT + UP / DOWN the next letter
       int &at = g.ccField; at = std::clamp(at, 0, k.params - 1); const auto &order = vaultListOrder(p.machine);
@@ -205,16 +207,18 @@ void Editor::vaultAction(Action a) {
     }
     int f[12]; const int nf = vaultSettingFields(parliamentMode, f); g.settingsField = std::clamp(g.settingsField, 0, nf - 1); const int at = f[g.settingsField];
     if (dy) { g.settingsField = (g.settingsField + dy + nf) % nf; revision++; return; }
-    if (a == Action::Enter && at != VsScale) { home(); revision++; return; }
+    if (a == Action::Enter && at != VsScale && at != VsSynth) { home(); revision++; return; }
     if (!dx && a != Action::Enter) return;
     const float by = float(dx) * (shift || shift2 ? .1f : .01f); auto to = [&](float &v, float lo, float hi) { v = std::clamp(std::round((v + by) * 100) / 100, lo, hi); };
     switch (at) {
+      case VsSynth: vaultSwap(g, (p.machine + (dx ? dx : 1) + VaultMachines) % VaultMachines, fresh(0x2f19u)); g.settingsField = 0; say(vaultMachineName(p.machine), vaultRecipeName(p)); break;
       case VsRecipe: {   // (SHIFT or FUNC: the next family)
         const int r = vaultRecipeNext(p.machine, p.recipe, dx, shift || shift2); vaultRecall(p, p.machine, r); say(vaultRecipeFamily(p.machine, r), vaultRecipeName(p)); break; }
       case VsLevel: to(g.level, 0, 1); say("LEVEL", percent(g.level)); break;
       case VsScale: if (parliamentMode) { g.scale = g.scale < 0 ? 0 : -1; say("SCALE", g.scale < 0 ? "OFF" : "PARLIAMENT'S"); } else { g.scale = dx ? (g.scale + 1 + dx + Scales + 1) % (Scales + 1) - 1 : g.scale < 0 ? 1 : -1; say("SCALE", g.scale < 0 ? "OFF" : scaleName(g.scale)); } break;
       case VsRoot: g.root = (g.root + dx + 12) % 12; say("ROOT", noteName(60 + g.root).substr(0, 2)); break;
       case VsTempo: g.tempo = std::clamp(g.tempo + dx * (shift || shift2 ? 10 : 1), 20, 300); say("TEMPO", std::to_string(g.tempo)); break;
+      case VsEcho: g.delay.mix = std::clamp(g.delay.mix + dx * (shift || shift2 ? 10 : 1), 0, 100); say("DELAY", std::to_string(g.delay.mix) + "%"); break;
       case VsReverb: g.reverb.level = std::clamp(g.reverb.level + dx * (shift || shift2 ? 10 : 1), 0, 100); say("REVERB", std::to_string(g.reverb.level) + "%"); break;
       case VsPan: { to(g.pan, -1, 1); const int q = int(std::lround(g.pan * 100)); say("PAN", q == 0 ? "CENTRE" : (q < 0 ? "L " : "R ") + std::to_string(std::abs(q))); break; }
       case VsDelay: to(g.delaySend, 0, 1); say("DELAY", percent(g.delaySend)); break;
@@ -223,7 +227,17 @@ void Editor::vaultAction(Action a) {
     changed(); return;
   }
 
-  // ---- the panel
+  // ---- the panel. A cable in hand (a machine with jacks): the arrows take it over the outputs, ENTER plugs it in, or pulls out
+  // the one that was there; BACK or B puts it down
+  if (g.cable >= 0) {
+    if (g.cable >= k.params || k.param[g.cable].control != VcJack) { g.cable = -1; return; } const auto &j = k.param[g.cable];
+    if (a == Action::Cancel || a == Action::TrackSettings) { g.cable = -1; revision++; return; }
+    if (a == Action::Enter) { float &v = p.v[size_t(g.cable)]; const int to = g.cableAt + 1; v = vaultAt(j, vaultPlace(j, v) == to ? 0 : to); g.at = g.cable; g.cable = -1; vaultMoved(p, g.at); ++g.touched; changed(); say(j.name, vaultValueText(p, g.at)); return; }
+    const int sx = dx ? dx : wheel; if (!sx && !dy) return; const auto &o = k.source[g.cableAt]; int best = -1; float near = 1e9f;
+    for (int q = 0; q < k.sources; ++q) { const float x = k.source[q].x - o.x, y = k.source[q].y - o.y, along = sx ? x * float(sx) : y * float(dy), off = std::fabs(sx ? y : x); if (along < 4 || (dy && off > 420)) continue; const float far = along + off * (sx ? 1.6f : 2.2f); if (far < near) { near = far; best = q; } }
+    if (best < 0 && sx) for (int q = 0; q < k.sources; ++q) { const float far = k.source[q].x * float(sx) + std::fabs(k.source[q].y - o.y) * .2f; if (far < near) { near = far; best = q; } }   // (round to the other side)
+    if (best >= 0) { g.cableAt = best; revision++; say(j.name, k.source[best].name); } return;
+  }
   if (a == Action::ColumnSettings) {
     if (shift2) { g.learning = false; const bool had = g.midi.cc[size_t(g.at)] >= 0; g.midi.cc[size_t(g.at)] = -1; if (had) changed(); say(k.param[g.at].name, "NO CC"); return; }
     learn(g.at); return;
@@ -238,6 +252,7 @@ void Editor::vaultAction(Action a) {
   }
   if (dx) { go((g.at + dx + k.params) % k.params); return; }
   const auto &q = k.param[g.at]; float &v = p.v[size_t(g.at)];
+  if (a == Action::Enter && q.control == VcJack && k.sources) { int s = vaultPlace(q, v) - 1; if (s < 0) { float x, y, near = 1e9f; k.place(g.at, x, y); for (int o = 0; o < k.sources; ++o) { const float far = std::hypot(k.source[o].x - x, k.source[o].y - y); if (far < near) { near = far; s = o; } } } g.learning = false; g.cable = g.at; g.cableAt = s; revision++; say(q.name, k.source[s].name); return; }   // (the cable there, or one at the nearest output)
   if (a == Action::Enter && q.steps) { v = vaultAt(q, (vaultPlace(q, v) + 1) % q.steps); vaultMoved(p, g.at); ++g.touched; changed(); say(q.name, vaultValueText(p, g.at)); return; }
   if (dy) {
     const double now = clockNow(); g.turns = g.turned == dy && now - g.turnedAt < .22 ? g.turns + 1 : 0; g.turned = dy; g.turnedAt = now; v = vaultStep(q, v, q.down ? dy : -dy, g.turns > 6); vaultMoved(p, g.at); ++g.touched; changed(); say(q.name, vaultValueText(p, g.at));

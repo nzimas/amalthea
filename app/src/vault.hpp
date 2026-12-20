@@ -18,12 +18,12 @@
 #include <vector>
 namespace amalthea {
 struct LifebloodState; struct LifebloodSession;
-constexpr int VaultParamsMax = 128, VaultSnapshots = 64, VaultSessionSlots = 64, VaultRackTracks = 4;   // (PARLIAMENT seats four)
+constexpr int VaultParamsMax = 192, VaultSnapshots = 64, VaultSessionSlots = 64, VaultRackTracks = 4;   // (PARLIAMENT seats four)
 constexpr int VaultOctaves = 3;
 constexpr uint32_t VaultAccent = 0x9cc4e4;   // steel
 
-enum VaultMachineId : int { VmCs80, VaultMachines };   // (saved by name: vaultMachineName)
-enum VaultControl : uint8_t { VcLever, VcSwitch, VcButton, VcKnob, VcPaddle };
+enum VaultMachineId : int { VmCs80, VmArp2600, VaultMachines };   // (saved by name: vaultMachineName)
+enum VaultControl : uint8_t { VcLever, VcSwitch, VcButton, VcKnob, VcPaddle, VcJack };   // (a JACK is an input: its places are what is plugged into it, 0 nothing, else one more than the SOURCE)
 enum VaultUnit : uint8_t { VuPercent, VuBipolar, VuHz, VuSeconds, VuCents, VuWords, VuSemis };
 struct VaultParam {
   const char *id = "";            // in sessions, and never changed
@@ -38,6 +38,7 @@ struct VaultParam {
   int16_t cc = -1;                // the control change it has at first (-1: none)
   const char *const *words = nullptr;
   float roam = 1;                 // how freely the draws move it (0: the performer's alone)
+  uint8_t notches = 0;            // a lever that goes by so many equal steps (an oscillator's, by semitones)
 };
 struct VaultSection { const char *name = ""; int first = 0, count = 0; };
 // What the Brick Pro's right stick moves, as in ATTIC and UNIVERSE: a control, where it stands with the stick in the middle, how
@@ -62,6 +63,8 @@ struct VaultRecipe {               // a sound: what differs from the table's `de
 // How a control takes to being moved by the SEQUENCER: how often it is chosen (0: never), how far it goes each way, and for a
 // switch the places it may take (a bit each, 0: any).
 struct VaultSway { float weight = 0, depth = 0; uint32_t places = 0; };
+// An output a cable may come from, on a machine with jacks.
+struct VaultSource { const char *name = ""; float x = 0, y = 0; uint32_t colour = 0xc8ccd0; };
 struct VaultMachine {
   const char *name = "", *maker = "", *years = "", *voices = "";
   const VaultParam *param = nullptr; int params = 0;
@@ -76,9 +79,12 @@ struct VaultMachine {
   bool (*idle)(const float *v, int param) = nullptr;              // moving it would not be heard (null: none is)
   void (*cross)(float *v, const VaultParents &) = nullptr;        // a new tone out of several: what belongs together stays together
   uint32_t (*scopes)(int recipe) = nullptr;                       // the SCOPES a recipe is made for, a bit each (null: all)
+  bool (*fixed)(const float *v, int param) = nullptr;             // it would go out of tune: a draw takes it from a recipe or leaves it
+  const VaultSource *source = nullptr; int sources = 0;           // its outputs, for cables
 };
 const VaultMachine &vaultMachine(int machine);            // (out of range: one with nothing in it)
 const VaultMachine &vaultCs80();
+const VaultMachine &vaultArp2600();
 const char *vaultMachineName(int machine);
 int vaultParamOf(int machine, const std::string &id);       // -1: none
 int vaultSectionOf(int machine, int param);
@@ -124,7 +130,7 @@ struct VaultMidi {
 bool vaultCcFree(int cc);                                 // a control change a control may have (not one that has a meaning of its own)
 void vaultCcDefaults(VaultMidi &, int machine);
 int vaultCcSet(VaultMidi &, int machine, int param, int cc);   // the control that had it and has it no more (-1: none)
-int vaultNrpn(int param);                                 // a control's NRPN: MSB 0x10 | LSB its place in the table, 14 bits
+int vaultNrpn(int param);                                 // a control's NRPN, 14 bits: MSB 16, LSB its place in the table; from the 128th on MSB 17
 std::string vaultCcName(int cc);                          // "CC 74", "NONE"
 
 struct VaultReverb { int level = 0, decay = 45, predelay = 15, width = 100, low = 80, high = 65, mix = 50; };   // LEVEL and MIX are the performer's alone. MIX: 0 dry alone, 50 both whole, 100 wet alone
@@ -132,6 +138,11 @@ constexpr int VaultReverbFields = 7;
 enum VaultReverbPlace : int { VrLevel, VrMix, VrDecay, VrPredelay, VrWidth, VrLow, VrHigh };
 const char *vaultReverbName(int field);
 int &vaultReverbField(VaultReverb &, int field);
+struct VaultDelay { int mix = 0, time = 55, feedback = 40, tone = 40; };   // the shared master DELAY (EffectBuses). MIX, the performer's alone: 0 off, 50 both whole, 100 echoes alone. TONE: 0 dark, 50 flat, 100 thin
+constexpr int VaultDelayFields = 4, VaultFxFields = VaultReverbFields + VaultDelayFields;   // the FX tab: REVERB's, then DELAY's
+enum VaultDelayPlace : int { VdMix, VdTime, VdFeedback, VdTone };
+const char *vaultFxName(int field);
+int &vaultDelayField(VaultDelay &, int field);
 
 struct VaultState {
   VaultPatch patch;
@@ -140,6 +151,7 @@ struct VaultState {
   float level = .8f;
   float pan = 0, delaySend = 0, reverbSend = 0;   // a PARLIAMENT seat's
   VaultReverb reverb;                             // the master REVERB (standalone)
+  VaultDelay delay;                               // and the master DELAY, before it
   int root = 0, scale = -1;                       // the key the notes coming in are held to (-1 OFF; a seat: ON is PARLIAMENT's)
   int octave = 0;                                 // all it plays, octaves up or down: what comes over MIDI, the sequence, the phrase
   int tempo = 100;                                // the sequence's (a seat's is PARLIAMENT's)
@@ -154,7 +166,9 @@ struct VaultState {
   int shelf = 0;                                  // the machine shown on the SHELF
   int at = 0;                                     // the control under the cursor
   int browseFamily = 0, browseAt = 0; std::shared_ptr<VaultPatch> hear;   // RECIPES: where the hand is, and what is heard there (null: `patch`)
-  int settingsTab = 0, settingsField = 0, midiField = 0, ccField = 0 /* its place in vaultListOrder */, seqSide = 0, seqField = 1, reverbField = 0, outboxField = 0;
+  int settingsTab = 0, settingsField = 0, midiField = 0, ccField = 0 /* its place in vaultListOrder */, seqSide = 0, seqField = 1, fxField = 0, outboxField = 0;
+  int cable = -1, cableAt = 0;                    // a cable in hand: the jack it goes to, the source it is over
+  std::array<std::shared_ptr<const VaultState>, 4> aside{};   // a seat: the synthesizers it had before this one, as they were left
   bool learning = false;                          // LEARN: the next control change is this control's
   int learnFor = -1;                              // (VaultParamsMax: the touch's)
   std::array<float, VaultParamsMax> lit{};        // a control a CC just moved, glowing on the panel, 1 .. 0
@@ -177,10 +191,12 @@ struct VaultState {
     double step = -1;                             // where the sequence is, in its steps since it began (-1: stopped)
   } view;
 };
-enum VaultSetting : int { VsRecipe, VsLevel, VsScale, VsRoot, VsTempo, VsReverb, VsPan, VsDelay, VsSend };
+enum VaultSetting : int { VsRecipe, VsLevel, VsScale, VsRoot, VsTempo, VsReverb, VsPan, VsDelay, VsSend, VsEcho, VsSynth };
 enum VaultMidiSetting : int { VmChannel, VmBend, VmPressure, VmTouch, VmProgram, VmMpe, VmPickup, VmUsb, VmKeep, VaultMidiSettings };
-enum VaultSettingsTab : int { VtSetup, VtSeq, VtMidi, VtCc, VtReverb, VtSpeakers, VaultSettingsTabs };
+enum VaultSettingsTab : int { VtSetup, VtSeq, VtMidi, VtCc, VtFx, VtSpeakers, VaultSettingsTabs };
 int vaultSettingFields(bool hosted, int *fields);
+int &vaultFxField(VaultState &, int field);
+std::string vaultFxText(const VaultState &, int field);
 // SETTINGS, SEQ: three sides, each its die and its settings (0 is the choice of side, 1 the die).
 enum VaultSeqSide : int { VsPitch, VsRhythm, VsModulation, VaultSeqSides };
 enum VaultSeqField : int { VfSide, VfDie, VfScope, VfLine, VfHarmony, VfChange, VfKey, VfScale, VfOctave, VfRange, VfHow, VfPitchVary, VfPitchEvery, VfTempo, VfRhythm, VfLength, VfClock, VfDensity, VfSwing, VfGate, VfAccent, VfRhythmVary, VfRhythmEvery, VfMotion, VfTargets, VfDepth, VfPace, VfSmooth, VfModVary, VfModEvery };
@@ -193,6 +209,7 @@ bool vaultStickTo(VaultPatch &, float turn);                                 // 
 void vaultStickTidy(VaultState &);                                           // lets go what MODULATION has taken since
 void vaultSeqRoll(VaultState &, int aspects, uint32_t seed);                  // the dice
 void vaultBlank(VaultState &, int machine, uint32_t seed, int channel = 0);   // a machine fresh from the shelf, a recipe drawn, nothing playing
+void vaultSwap(VaultState &, int machine, uint32_t seed);  // another synthesizer in the same seat, as it was left there, or fresh
 void vaultTake(VaultState &, const VaultState &);         // the machine of one into the other (MIDI, cursors, banks stay)
 std::shared_ptr<const VaultState> vaultKeep(const VaultState &);              // a copy of the machine alone
 std::string vaultSessionPath(const std::string &root, int slot);

@@ -41,7 +41,7 @@ What a new seat gets:
 - **ATTIC:** whole patch from any recipe.
 - **PLEXUS:** empty looper that hears every other seat. Nothing is recorded until you press RECORD or switch AUTO on.
 - **UNIVERSE:** whole system from any recipe, kept to about a quarter of a processor core.
-- **VAULT:** CS-80 with a recipe and a sequence drawn, on MIDI channel 1 to 4 by seat.
+- **VAULT:** synthesizer with a recipe and a sequence drawn, on MIDI channel 1 to 4 by seat.
 
 ## Chamber
 
@@ -147,7 +147,7 @@ worked on the panel with Enter.
 ### VAULT seats
 
 Four VAULT seats listen on MIDI channels 1 to 4, so a sequencer plays each one by itself. Tempo, key and LIFEBLOOD are
-PARLIAMENT's. F1 / F2 in SETTINGS change the tab, not the seat.
+PARLIAMENT's. F1 / F2 in SETTINGS change the tab, not the seat. SETUP begins with SYNTH: CS-80 or ARP 2600. Each is found again as you left it.
 
 ## One tempo, one key, one master
 

@@ -52,8 +52,8 @@ its functions and effects are set by ninety-nine Games. AUTO works the pedal whi
 Modules, knobs and cables are drawn from one of 646 recipes. You can draw again, vary it, or add and take out cables
 and modules one at a time, and a new cable never silences what you hear.
 
-**[VAULT](vault.html).** Classic synthesizers recreated, one a session. CS-80, Yamaha's of 1977, is the first: its whole panel,
-93 controls and 309 recipes. Play it over MIDI from a hardware sequencer or keyboard, or by its own sequence
+**[VAULT](vault.html).** Classic synthesizers recreated, one a session. There are two: Yamaha's CS-80,
+with 309 recipes, and ARP 2600, with patch cables and 258. Play them over MIDI from a hardware sequencer or keyboard, or by VAULT's own sequence
 generator, which draws pitch, rhythm and modulation.
 
 ## Host

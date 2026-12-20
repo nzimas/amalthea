@@ -14,7 +14,7 @@
 #include <filesystem>
 #include <set>
 using namespace amalthea;
-static int failures = 0;
+static int failures = 0, From = 0, Every = 1;
 static void check(bool b, const std::string &m) { if (!b) { std::printf("FAIL %s\n", m.c_str()); ++failures; } }
 static const VaultMachine &M = vaultCs80();
 static VaultPatch bare() {   // row I alone, open, a steady tone; nothing wired yet
@@ -59,7 +59,7 @@ static void sound() {
   p = bare(); p.v[CsRow1 + CrSine] = 1; p.v[CsRingMod] = 1; p.v[CsRingDepth] = 0; p.v[CsRingSpeed] = 1; x = play({{0, 2, 69, 1}}, 2); check(tone(x, 440, .5, 1.9) < sine * .1, "MODULATION all the way: the product alone");
 }
 static void recipes() {   // every one heard, whole, not too loud, silent in the end; the same again each time
-  for (int r = 0; r < M.recipes; ++r) {
+  for (int r = From; r < M.recipes; r += Every) {
     VaultState s; vaultBlank(s, 0, 1); vaultRecall(s.patch, 0, r); VaultAudio a; a.activate(true); a.submit(s, -1, 0); a.transport(true); std::vector<float> b(512); double sum = 0, peak = 0, late = 0; bool whole = true;
     for (int k = 0; k < 1300; ++k) { if (k == 1000) a.transport(false); a.render(b.data(), 256); for (float v : b) { whole &= std::isfinite(v); sum += v * v; peak = std::max(peak, double(std::fabs(v))); } } std::vector<MidiEvent> none; a.submit(s, -1, 0); for (int k = 0; k < 4200; ++k) { a.render(b.data(), 256); if (k > 4100) for (float v : b) late = std::max(late, double(std::fabs(v))); }
     const std::string n = M.recipe[r].name; check(whole && std::sqrt(sum / (1300 * 512)) > .008 && peak < .99, n + ": heard, and whole"); check(late < .002, n + ": silent in the end (" + std::to_string(late) + ")");
@@ -189,6 +189,13 @@ static void fresh() {   // SHIFT + X held: tones of their own, not the catalogue
   auto heard = [&](int level, int mix) { VaultState t; vaultBlank(t, 0, 3); vaultRecall(t.patch, 0, 3); t.seq.targets = 0; t.reverb.level = level; t.reverb.mix = mix; VaultAudio au; au.activate(true); au.submit(t, -1, 0); au.transport(true); std::vector<float> b(512), x; for (int k = 0; k < 500; ++k) { au.render(b.data(), 256); if (k >= 100) x.insert(x.end(), b.begin(), b.end()); } return x; }; auto off = [](const std::vector<float> &a, const std::vector<float> &b) { double d = 0, e = 0; for (size_t i = 0; i < a.size(); ++i) { d += (a[i] - b[i]) * (a[i] - b[i]); e += a[i] * a[i]; } return d / e; };
   const auto dry = heard(0, 50), none = heard(0, 100), zero = heard(60, 0), both = heard(60, 50), wet = heard(60, 100); check(off(dry, none) < 1e-6, "REVERB 0: off"); check(off(dry, zero) < 1e-4, "MIX 0: dry"); check(off(dry, both) > .001, "MIX 50: both"); double far = 0, loud = 0, dot = 0, e0 = 0; for (size_t i = 0; i < dry.size(); ++i) { far += std::fabs(both[i] - dry[i] - wet[i]); loud += std::fabs(wet[i]); dot += dry[i] * wet[i]; e0 += dry[i] * dry[i]; } check(loud > 1 && far < loud * .25, "MIX 100: the wet alone, " + std::to_string(far / loud)); (void)dot; (void)e0;
 }
+static void fx() {   // the FX tab's DELAY: the shared master delay, MIX as REVERB's, before it
+  auto heard = [&](int mix, int reverb = 0) { VaultState t; vaultBlank(t, 0, 3); check(t.delay.mix == 0, "DELAY begins off"); vaultRecall(t.patch, 0, 3); t.seq.targets = 0; t.delay = {mix, 50, 60, 50}; t.reverb.level = reverb; VaultAudio au; au.activate(true); au.submit(t, -1, 0); au.transport(true); std::vector<float> b(512), x; for (int k = 0; k < 700; ++k) { if (k == 400) au.transport(false); au.render(b.data(), 256); x.insert(x.end(), b.begin(), b.end()); } return x; };
+  const auto dry = heard(0), both = heard(50), wet = heard(100), all = heard(50, 60); double e = 0, far = 0, loud = 0, space = 0; for (size_t i = 51200; i < dry.size(); ++i) { e += std::fabs(dry[i]); far += std::fabs(both[i] - dry[i] - wet[i]); loud += std::fabs(wet[i]); space += std::fabs(all[i] - both[i]); } check(loud > e * .2 && far < loud * .25, "DELAY, MIX 50: both whole; 100: echoes alone, " + std::to_string(far / loud)); check(space > e * .02, "REVERB takes the echoes too"); check(rms(wet, 2.6, 3.2) > rms(dry, 2.6, 3.2), "STOP: echoes ring out");
+  Editor d; d.splash = false; d.entropy = 5; d.page = Page::Appliances; d.openVault(); d.action(Action::Enter); d.action(Action::Mixer); auto &g = *d.vault; g.settingsTab = VtFx; g.fxField = VaultReverbFields; for (int k = 0; k < VaultDelayFields; ++k) { const int was = vaultFxField(g, g.fxField); d.action(Action::Right); check(vaultFxField(g, g.fxField) == was + 1 && !vaultFxText(g, g.fxField).empty(), vaultFxName(g.fxField)); d.action(Action::Down); } check(g.fxField == 0, "round to REVERB"); d.shift = true; d.action(Action::NextTrack); check(g.fxField == VaultReverbFields && g.settingsTab == VtFx, "SHIFT + F2: the other effect"); d.action(Action::Right); d.shift = false; check(g.delay.mix == 11, "SHIFT: by ten"); d.action(Action::Undo); check(g.delay.mix == 1, "undone"); d.action(Action::Redo);
+  const auto kept = g.delay; d.action(Action::Patterns); d.action(Action::SavePattern); g.delay = {}; const std::string root = (std::filesystem::temp_directory_path() / "amalthea-vault-fx-test").string(); std::string err; std::filesystem::remove_all(root); VaultState o; check(saveVault(g, root, 0, err) && loadVault(o, root, 0, err) && o.delay.mix == 0 && o.snap[size_t(g.snapSlot)]->delay.mix == kept.mix && o.snap[size_t(g.snapSlot)]->delay.tone == kept.tone, "a session keeps it"); std::filesystem::remove_all(root); d.action(Action::LoadPattern); check(g.delay.mix == 11 && g.delay.time == kept.time, "a snapshot brings DELAY back");
+  d.shift = true; d.action(Action::RandomizeColumn); d.shift = false; check(g.delay.mix == 11, "no draw moves it");
+}
 static void stick() {   // the Brick Pro's right stick
   Editor e; e.splash = false; e.entropy = 0x41u; e.page = Page::Appliances; e.openVault(); check(!e.vaultStickHere(), "not on the shelf"); e.action(Action::Enter); auto &g = *e.vault; g.seq.on = true; g.seq.modVary = 60; g.seq.targets = 12; check(!e.vaultStickTurn(.2f), "nothing to turn at first");
   std::set<int> chosen; int least = 99, most = 0; bool free = true, ways = true, loud = true, back = true; for (int t = 0; t < 30; ++t) {
@@ -221,4 +228,7 @@ static void novelty() {   // SEQ: a name is a frame, every seed its own rhythm a
 static void cost() {
   VaultPatch p; vaultRecall(p, 0, 12); std::vector<VaultPlayed> n; for (int k = 0; k < 8; ++k) n.push_back({0, 5, 40 + k * 5, 1}); double cpu = 0; vaultRenderOffline(p, n, 5, &cpu); std::printf("eight notes held: %.2f%% of a core\n", cpu * 100); check(cpu < .06, "its cost");
 }
-int main() { table(); draws(); sound(); recipes(); midi(); played(); editor(); parliament(); sequencer(); lifeblood(); fresh(); novelty(); stick(); browser(); cost(); std::printf("%d failures\n", failures); return failures != 0; }
+int main(int argc, char **argv) {   // a part by its name, to run several at once; "recipes FROM EVERY"
+  const std::string only = argc > 1 ? argv[1] : ""; if (argc > 3) { From = std::atoi(argv[2]); Every = std::max(1, std::atoi(argv[3])); } const std::pair<const char *, void (*)()> part[] = {{"table", table}, {"draws", draws}, {"sound", sound}, {"recipes", recipes}, {"midi", midi}, {"played", played}, {"editor", editor}, {"parliament", parliament}, {"sequencer", sequencer}, {"lifeblood", lifeblood}, {"fresh", fresh}, {"fx", fx}, {"novelty", novelty}, {"stick", stick}, {"browser", browser}, {"cost", cost}};
+  bool any = false; for (auto &[n, f] : part) if (only.empty() || only == n) { f(); any = true; } if (!any) { std::printf("no such part\n"); return 2; } std::printf("%d failures\n", failures); return failures != 0;
+}

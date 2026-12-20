@@ -16,13 +16,13 @@ float real(std::istream &l, float lo, float hi, float or_) { float v; return l >
 int whole(std::istream &l, long long lo, long long hi, long long or_) { long long v; return int(l >> v ? std::clamp(v, lo, hi) : or_); }
 void write(std::ostream &o, const VaultState &s) {
   o << "machine " << vaultMachineName(s.patch.machine) << "\nrecipe " << vaultRecipeNameOf(s.patch.machine, s.patch.recipe) << "\nmade " << s.patch.made << "\nstate " << s.seed << ' ' << s.level << ' ' << s.root << ' ' << s.scale << ' ' << s.tempo << ' ' << int(s.playing) << "\nmix " << s.pan << ' ' << s.delaySend << ' ' << s.reverbSend << "\noctave " << s.octave << "\nlifeblood " << int(s.lifeblood) << ' ' << int(s.bypass) << '\n'; if (s.network) o << "network " << lifebloodStateText(*s.network) << '\n';
-  o << "reverb " << s.reverb.level << ' ' << s.reverb.decay << ' ' << s.reverb.predelay << ' ' << s.reverb.width << ' ' << s.reverb.low << ' ' << s.reverb.high << "\nreverbmix " << s.reverb.mix << '\n';
+  o << "reverb " << s.reverb.level << ' ' << s.reverb.decay << ' ' << s.reverb.predelay << ' ' << s.reverb.width << ' ' << s.reverb.low << ' ' << s.reverb.high << "\nreverbmix " << s.reverb.mix << "\necho " << s.delay.mix << ' ' << s.delay.time << ' ' << s.delay.feedback << ' ' << s.delay.tone << '\n';
   const auto &q = s.seq; o << "seq " << int(q.on) << ' ' << int(q.want) << ' ' << int(q.scope) << ' ' << int(q.scale) << ' ' << int(q.root) << '\n';   // (a line and a rhythm by name: there may be more of them one day)
   o << "seqline " << vaultSeqLineName(q.line) << "\nseqrhythm " << vaultSeqRhythmName(q.rhythm) << "\nseqharmony " << vaultSeqHarmonyName(q.harmony) << '\n';
   o << "seqpitch " << int(q.change) << ' ' << int(q.octave) << ' ' << int(q.range) << ' ' << int(q.how) << ' ' << int(q.pitchVary) << ' ' << int(q.pitchEvery) << ' ' << q.pitchSeed << '\n';
   o << "seqsteps " << int(q.length) << ' ' << int(q.clock) << ' ' << int(q.density) << ' ' << int(q.swing) << ' ' << int(q.gate) << ' ' << int(q.accent) << ' ' << int(q.rhythmVary) << ' ' << int(q.rhythmEvery) << ' ' << q.rhythmSeed << '\n';
   o << "seqmotion " << int(q.motion) << ' ' << int(q.targets) << ' ' << int(q.depth) << ' ' << int(q.pace) << ' ' << int(q.smooth) << ' ' << int(q.modVary) << ' ' << int(q.modEvery) << ' ' << q.modSeed << '\n';
-  const auto &k = vaultMachine(s.patch.machine); for (int p = 0; p < k.params; ++p) o << "set " << k.param[p].id << ' ' << s.patch.v[size_t(p)] << '\n';
+  const auto &k = vaultMachine(s.patch.machine); for (int p = 0; p < k.params; ++p) if (k.param[p].control == VcJack) o << "cable " << k.param[p].id << ' ' << vaultPlace(k.param[p], s.patch.v[size_t(p)]) << '\n'; else o << "set " << k.param[p].id << ' ' << s.patch.v[size_t(p)] << '\n';   // (a cable by its output's number: outputs may be added)
   if (!s.patch.stick.empty()) o << "stick " << s.patch.stickTurn << '\n'; for (auto &t : s.patch.stick) o << "hold " << k.param[t.param].id << ' ' << t.base << ' ' << t.depth << ' ' << t.last << '\n';
 }
 void writeMidi(std::ostream &o, const VaultMidi &m, int machine) {
@@ -41,6 +41,7 @@ void readLine(const std::string &word, std::istream &l, VaultState &s) {
   else if (word == "recipe") { const auto n = rest(l); for (int r = 0; r < vaultMachine(m).recipes; ++r) if (n == vaultRecipeNameOf(m, r)) s.patch.recipe = r; }
   else if (word == "made") s.patch.made = uint32_t(whole(l, 0, 9999, 0));
   else if (word == "set") { std::string id; l >> id; const int p = vaultParamOf(m, id); if (p >= 0) s.patch.v[size_t(p)] = real(l, 0, 1, s.patch.v[size_t(p)]); }
+  else if (word == "cable") { std::string id; l >> id; const int p = vaultParamOf(m, id); if (p >= 0 && vaultMachine(m).param[p].control == VcJack) { const auto &q = vaultMachine(m).param[p]; s.patch.v[size_t(p)] = vaultAt(q, whole(l, 0, q.steps - 1, 0)); } }
   else if (word == "state") { uint32_t n; s.seed = l >> n ? n : 1; s.level = real(l, 0, 1, .8f); s.root = whole(l, 0, 11, 0); s.scale = whole(l, -1, 127, -1); s.tempo = whole(l, 20, 300, 100); s.playing = whole(l, 0, 1, 0); }
   else if (word == "seq") { auto &q = s.seq; q.on = whole(l, 0, 1, 0); q.want = uint8_t(whole(l, 0, 255, 0)); q.scope = uint8_t(whole(l, 0, 255, 0)); q.scale = uint8_t(whole(l, 0, 255, 1)); q.root = uint8_t(whole(l, 0, 11, 0)); vaultSeqCheck(q, m); }
   else if (word == "seqline") { const auto n = rest(l); for (int k = 0; k < vaultSeqLines(); ++k) if (n == vaultSeqLineName(k) && vaultSeqLineScope(k) == s.seq.scope) s.seq.line = uint8_t(k); }
@@ -58,6 +59,7 @@ void readLine(const std::string &word, std::istream &l, VaultState &s) {
   else if (word == "mix") { s.pan = real(l, -1, 1, 0); s.delaySend = real(l, 0, 1, 0); s.reverbSend = real(l, 0, 1, 0); }
   else if (word == "reverb") { VaultReverb b; for (int f : {VrLevel, VrDecay, VrPredelay, VrWidth, VrLow, VrHigh}) vaultReverbField(s.reverb, f) = whole(l, 0, 100, vaultReverbField(b, f)); }
   else if (word == "reverbmix") s.reverb.mix = whole(l, 0, 100, 50);
+  else if (word == "echo") { VaultDelay b; for (int f = 0; f < VaultDelayFields; ++f) vaultDelayField(s.delay, f) = whole(l, 0, 100, vaultDelayField(b, f)); }
 }
 bool put(const std::string &path, const std::string &text) {   // whole or not at all
   const auto temp = path + ".next"; bool ok; { std::ofstream f(temp, std::ios::trunc | std::ios::binary); f << text; f.flush(); ok = bool(f); }
@@ -80,7 +82,7 @@ bool loadVault(VaultState &s, const std::string &root, int slot, std::string &er
     std::istringstream l(line); std::string word; l >> word; if (word == "end") { ended = true; break; }
     if (word == "speakers" && !shot) speakerSettingsParse(rest(l), r.speakers);
     else if (word == "snapshot") { shot = std::make_shared<VaultState>(); at = whole(l, 0, 999, 999); }
-    else if (word == "done") { if (shot && shot->patch.machine == r.patch.machine && at >= 0 && at < VaultSnapshots) r.snap[size_t(at)] = shot; shot.reset(); }
+    else if (word == "done") { if (shot && shot->patch.machine >= 0 && at >= 0 && at < VaultSnapshots) r.snap[size_t(at)] = shot; shot.reset(); }
     else if (shot) readLine(word, l, *shot);
     else if (word == "midi" || word == "cc") readMidi(word, l, r.midi, r.patch.machine);
     else readLine(word, l, r);

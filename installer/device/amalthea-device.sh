@@ -154,6 +154,13 @@ cmd_stage() {
   else
     rm -f "$BASE/app/usb_f_uac2.ko"
   fi
+  # The guard for the vendor's I2C driver: in the Brick Pro's payload alone. The app loads it at start.
+  if test -f "$ST/i2c_guard.ko"; then
+    cp "$ST/i2c_guard.ko" "$BASE/app/i2c_guard.ko.next" && mv "$BASE/app/i2c_guard.ko.next" "$BASE/app/i2c_guard.ko"
+    test "$(hash_of "$BASE/app/i2c_guard.ko")" = "$(hash_of "$ST/i2c_guard.ko")" || fail "I2C guard copy mismatch"
+  else
+    rm -f "$BASE/app/i2c_guard.ko"
+  fi
   # Bluetooth MIDI: the app runs the stock firmware loader with this firmware (older payloads lack them).
   if test -f "$ST/bt-hciattach" && test -f "$ST/fw_xr829_bt.bin"; then
     mkdir -p "$BASE/app/bluetooth/firmware"

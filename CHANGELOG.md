@@ -1,3 +1,21 @@
+## Build 246 — Brick Pro: guard against a system crash
+
+- **Brick Pro: a fault in its system could freeze and restart it,** in any appliance. The driver behind the power chip stopped the
+  whole system when a late reply arrived. A small guard, loaded at start, now dismisses such replies.
+
+## Build 245 — VAULT: ARP 2600, FX tab
+
+- **VAULT has a second synthesizer, ARP's 2600.** One voice, or two notes with UPPER VOICE. Its panel follows ARP's drawing, on black:
+  124 controls in sixteen sections, forty-nine of them jacks.
+- **Patch cables.** It is wired behind its panel, and the box under each jack says what arrives there. ENTER on a jack takes a cable in
+  hand, arrows carry it from output to output, ENTER plugs it in. Any of thirty-seven outputs goes to any jack, sound and control alike.
+  Recipes, draws, snapshots and sessions hold cables.
+- **258 recipes in seventeen families,** made for it. Both filters are there, 4012 and 4072, on a switch.
+- **It runs at twice the sample rate,** so oscillators bend each other, and the filter, at the speed of sound.
+- **VAULT, SETTINGS: FX tab** takes the place of VERB. It holds REVERB and DELAY, the master delay of GRANOLA and PARLIAMENT. Both are off
+  in a new session, and no draw moves them.
+- **PARLIAMENT: a VAULT seat's SETUP begins with SYNTH,** which changes the synthesizer sitting there. Each is found again as it was left.
+
 ## Build 244 — VAULT: KEY and SCALE apart in the sequencer
 
 - **VAULT, SEQ, PITCH: KEY and SCALE are two settings.** They shared one field, with the root note behind SHIFT.

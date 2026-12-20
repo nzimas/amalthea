@@ -81,6 +81,8 @@ public:
   void process(float delayL, float delayR, float reverbL, float reverbR,
                float &outL, float &outR);
   void clear();
+  void clearDelay();
+  void clearReverb() { space.clear(); }
   void delay(float l,float r,float &ol,float &orr);
   // GRANOLA's DELAY TONE: the colour of the repeats against the source, 0 .. 100, 50 flat. Below 50
   // a low-pass, above it a low cut, both inside the loop: the first echo is coloured once, each

@@ -3,6 +3,7 @@
 #include "fx_audio.hpp"
 #include "lifeblood.hpp"
 #include "usb_audio_out.hpp"
+#include "i2c_guard.hpp"
 #include "core.hpp"
 #include "sessions.hpp"
 #include "ui.hpp"
@@ -686,6 +687,7 @@ int main(int argc, char **argv) {
   SDL_Texture *texture = nullptr;
   SDL_AudioDeviceID device = 0;
 #ifdef AMALTHEA_BRICK
+  loadI2cGuard();
   Brick brick;brick.player=&player;brick.granola=&granola;brick.drumatic=&drumatic;brick.arsonist=&arsonist;brick.parliament=&parliament;brick.attic=&attic;brick.plexus=&plexus;brick.universe=&universe;brick.vault=&vault;
   if (!brick.init(audio,effects, editor.device.brightness)) {
     fprintf(stderr, "Brick initialization failed\n");
