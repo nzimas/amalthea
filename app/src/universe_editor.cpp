@@ -8,7 +8,8 @@
 //   X held           the module's knobs anew; SHIFT + X a whole new patch; FUNC + X MUTATE.
 //   FUNC + A held    VARIATION: some knobs of some modules, a little; the modules and the cables stay.
 //   Right stick (Brick Pro)   turned, 5 to 20 knobs at once, each its own way; its click draws them, SHIFT + click lets go.
-//   A                the cables: all, the module's, none.    B  SETTINGS.
+//   A                the cables: all, the module's, none.    B  SETTINGS: SETUP (the master REVERB's amount on it), VERB (its
+//                    character), SPKR; F1 / F2 between them.
 //   Bottom-middle    SNAPSHOTS, with SHIFT SESSIONS, with FUNC SETTINGS. L2 and R2 back to the rack.
 #include "core.hpp"
 #include "universe.hpp"
@@ -97,6 +98,11 @@ void Editor::universeAction(Action a) {
     if (wheel) { g.settingsTab = (g.settingsTab + wheel + tabs) % tabs; revision++; return; }
     if (a == Action::Cancel || a == Action::TrackSettings) { toRack(); revision++; return; }
     if (g.settingsTab == UstSpeakers) { if (a == Action::Enter) { toRack(); revision++; return; } bool moved = false; if (speakersAction(g.speakers, g.outboxField, a, moved) && moved) revision++; return; }
+    if (g.settingsTab == UstReverb) {   // UP / DOWN a field, LEFT / RIGHT its value (SHIFT or FUNC: by ten)
+      int &f = g.reverbField; f = std::clamp(f, 0, UniReverbFields - 1); if (dy) { f = (f + dy + UniReverbFields) % UniReverbFields; revision++; return; }
+      if (a == Action::Enter) { toRack(); revision++; return; } if (!dx) return;
+      int &v = uniReverbField(g.reverb, f); v = std::clamp(v + dx * (shift || shift2 ? 10 : 1), 0, 100); say(uniReverbName(f), std::to_string(v) + "%"); changed(); return;
+    }
     int f[8]; const int nf = uniSettingFields(parliamentMode, f); g.settingsField = std::clamp(g.settingsField, 0, nf - 1); const int at = f[g.settingsField];
     if (dy) { g.settingsField = (g.settingsField + dy + nf) % nf; revision++; return; }
     if (a == Action::Enter && at != UsfBuild) { toRack(); revision++; return; }
@@ -111,6 +117,7 @@ void Editor::universeAction(Action a) {
       case UsfScale: g.scale = (g.scale + dx + Scales) % Scales; say("SCALE", scaleName(g.scale)); break;
       case UsfPan: { to(g.pan, -1, 1); const int q = int(std::lround(g.pan * 100)); say("PAN", q == 0 ? "CENTRE" : (q < 0 ? "L " : "R ") + std::to_string(std::abs(q))); break; }
       case UsfDelay: to(g.delaySend, 0, 1); say("DELAY", percent(g.delaySend)); break;
+      case UsfMaster: g.reverb.level = std::clamp(g.reverb.level + dx * (shift || shift2 ? 10 : 1), 0, 100); say("REVERB", std::to_string(g.reverb.level) + "%"); break;
       case UsfReverb: to(g.reverbSend, 0, 1); say("REVERB", percent(g.reverbSend)); break;
     }
     changed(); return;
@@ -129,7 +136,7 @@ void Editor::universeAction(Action a) {
   if (a == Action::TrackSettings) { page = Page::UniverseSettings; g.settingsTab = 0; revision++; return; }
   if (!n) return; const uint32_t uid = p.mod[size_t(g.selected)].uid;
   if (shift2 && dx) {   // CABLE BY CABLE
-    if (dx > 0) { UniCable c; if (!uniCableAdd(p, fresh(0x77e1u), g.limits, c)) { plain(int(p.cable.size()) >= UniCablesMax ? "NO MORE CABLES" : "NOTHING TO CONNECT", 900); return; } g.lastCable = c; ++g.cableSerial; g.cableGlow = 1; changed(); g.selected = c.to; g.knob = c.in >= UniKnob ? c.in - UniKnob : 0; say("CABLE " + std::to_string(p.cable.size()), uniCableName(p, c)); }
+    if (dx > 0) { UniCable c; if (!uniCableAdd(p, fresh(0x77e1u), g.limits, c, &g.movedCables)) { plain(int(p.cable.size()) >= UniCablesMax ? "NO MORE CABLES" : "NOTHING TO CONNECT", 900); return; } g.lastCable = c; ++g.cableSerial; g.cableGlow = 1; changed(); g.selected = c.to; g.knob = c.in >= UniKnob ? c.in - UniKnob : 0; say("CABLE " + std::to_string(p.cable.size()) + (g.movedCables.empty() ? "" : ", " + std::to_string(g.movedCables.size()) + " MOVED"), uniCableName(p, c)); }
     else { if (!uniCableRemove(p, fresh(0x19b3u))) { plain("NO CABLES", 800); return; } g.cableGlow = 0; changed(); follow(uid); g.knob = std::min(g.knob, std::max(0, uniKind(p.mod[size_t(g.selected)].kind).params - 1)); say("CABLES", std::to_string(p.cable.size())); }
     return;
   }

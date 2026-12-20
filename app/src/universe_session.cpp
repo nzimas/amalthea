@@ -10,9 +10,11 @@
 #include <sstream>
 namespace amalthea {
 int uniSettingFields(bool hosted, int *f) {
-  int n = 0; f[n++] = UsfBuild; f[n++] = UsfLevel; f[n++] = UsfEvolve; f[n++] = UsfFade;
+  int n = 0; f[n++] = UsfBuild; f[n++] = UsfLevel; if (!hosted) f[n++] = UsfMaster; f[n++] = UsfEvolve; f[n++] = UsfFade;
   if (hosted) { f[n++] = UsfPan; f[n++] = UsfDelay; f[n++] = UsfReverb; } else { f[n++] = UsfRoot; f[n++] = UsfScale; } return n;
 }
+const char *uniReverbName(int f) { static const char *const n[] = {"REVERB", "DECAY", "PREDELAY", "WIDTH", "LOW", "HIGH"}; return n[std::clamp(f, 0, UniReverbFields - 1)]; }
+int &uniReverbField(UniReverb &r, int f) { int *const v[] = {&r.level, &r.decay, &r.predelay, &r.width, &r.low, &r.high}; return *v[std::clamp(f, 0, UniReverbFields - 1)]; }
 void uniNumber(UniverseState &s) { for (auto &m : s.patch.mod) { s.nextUid = std::max(s.nextUid, m.uid + 1); } for (auto &m : s.patch.mod) if (!m.uid) m.uid = s.nextUid++; }
 void uniBlank(UniverseState &s, uint32_t seed, UniLimits limits) {
   const uint64_t born = s.born; const uint32_t uid = s.nextUid; const auto speakers = s.speakers; s = UniverseState(); s.born = born; s.nextUid = uid; s.speakers = speakers; s.limits = limits; s.seed = seed ? seed : 1;
@@ -20,7 +22,7 @@ void uniBlank(UniverseState &s, uint32_t seed, UniLimits limits) {
   int r = -1; s.patch = uniDraw(r, s.seed, limits); uniNumber(s); ++s.revision;
 }
 void uniTake(UniverseState &s, const UniverseState &o) {
-  s.patch = o.patch; s.seed = o.seed; s.level = o.level; s.fade = o.fade; s.pan = o.pan; s.delaySend = o.delaySend; s.reverbSend = o.reverbSend; s.root = o.root; s.scale = o.scale; s.playing = o.playing; s.building = o.building;
+  s.patch = o.patch; s.seed = o.seed; s.level = o.level; s.fade = o.fade; s.pan = o.pan; s.delaySend = o.delaySend; s.reverbSend = o.reverbSend; s.reverb = o.reverb; s.root = o.root; s.scale = o.scale; s.playing = o.playing; s.building = o.building;
   s.selected = std::clamp(s.selected, 0, std::max(0, int(s.patch.mod.size()) - 1)); s.confirmRemove = false; uniNumber(s);
 }
 std::shared_ptr<const UniverseState> uniKeep(const UniverseState &s) { auto k = std::make_shared<UniverseState>(); uniTake(*k, s); return k; }
@@ -29,6 +31,7 @@ namespace {
 constexpr const char *Magic = "AMALTHEA UNIVERSE 1";
 void write(std::ostream &o, const UniverseState &s) {
   o << "patch " << s.patch.recipe << ' ' << s.patch.plan << ' ' << s.patch.evolve << "\nrecipe " << uniRecipeName(s.patch.recipe) << "\nstate " << s.seed << ' ' << s.level << ' ' << s.fade << ' ' << s.root << ' ' << s.scale << ' ' << int(s.playing) << ' ' << int(s.building) << "\nmix " << s.pan << ' ' << s.delaySend << ' ' << s.reverbSend << '\n';
+  o << "reverb " << s.reverb.level << ' ' << s.reverb.decay << ' ' << s.reverb.predelay << ' ' << s.reverb.width << ' ' << s.reverb.low << ' ' << s.reverb.high << '\n';   // (build 238; older builds pass it over)
   for (auto &m : s.patch.mod) { o << "module " << m.kind << ' ' << int(m.row) << ' ' << m.uid << ' ' << m.seed << ' ' << int(m.part); for (float v : m.v) o << ' ' << v; o << '\n'; if (!m.source.empty()) o << "source " << m.source << '\n'; }
   for (auto &q : s.patch.cable) o << "cable " << int(q.from) << ' ' << int(q.out) << ' ' << int(q.to) << ' ' << int(q.in) << ' ' << q.depth << '\n';
   if (!s.patch.stick.empty()) o << "stick " << s.patch.stickTurn << '\n'; for (auto &t : s.patch.stick) o << "hold " << int(t.mod) << ' ' << int(t.knob) << ' ' << t.base << ' ' << t.depth << ' ' << t.last << '\n';   // (older builds pass these over)
@@ -41,6 +44,7 @@ void readLine(const std::string &word, std::istream &l, UniverseState &s) {
   else if (word == "recipe") { std::string n; std::getline(l, n); if (!n.empty() && n[0] == ' ') n.erase(0, 1); for (int k = 0; k < uniRecipes(); ++k) if (n == uniRecipeName(k)) s.patch.recipe = k; }   // (by its name: the list may have changed)
   else if (word == "state") { s.seed = number(l, 1); s.level = real(l, 0, 1, .8f); s.fade = real(l, 0, 60, 4); s.root = whole(l, 0, 11, 0); s.scale = whole(l, 0, 127, 2); s.playing = whole(l, 0, 1, 0); s.building = whole(l, 0, 1, 0); }
   else if (word == "mix") { s.pan = real(l, -1, 1, 0); s.delaySend = real(l, 0, 1, 0); s.reverbSend = real(l, 0, 1, 0); }
+  else if (word == "reverb") { const UniReverb blank; s.reverb.level = whole(l, 0, 100, blank.level); s.reverb.decay = whole(l, 0, 100, blank.decay); s.reverb.predelay = whole(l, 0, 100, blank.predelay); s.reverb.width = whole(l, 0, 100, blank.width); s.reverb.low = whole(l, 0, 100, blank.low); s.reverb.high = whole(l, 0, 100, blank.high); }
   else if (word == "module" && s.patch.mod.size() < size_t(UniModulesMax)) { UniModule m; m.kind = int16_t(whole(l, 0, 9999, 0)); m.row = uint8_t(whole(l, 0, 1, 0)); m.uid = number(l, 0); m.seed = number(l, 1); m.part = int8_t(whole(l, -1, 100, -1)); for (float &v : m.v) v = real(l, 0, 1, .5f); s.patch.mod.push_back(m); }
   else if (word == "source" && !s.patch.mod.empty()) { auto &p = s.patch.mod.back().source; std::getline(l, p); if (!p.empty() && p[0] == ' ') p.erase(0, 1); }
   else if (word == "cable" && s.patch.cable.size() < size_t(UniCablesMax)) { UniCable q; q.from = int8_t(whole(l, -1, 127, -1)); q.out = int8_t(whole(l, 0, 127, 0)); q.to = int8_t(whole(l, -1, 127, -1)); q.in = int8_t(whole(l, 0, 127, 0)); q.depth = real(l, -4, 4, 1); s.patch.cable.push_back(q); }

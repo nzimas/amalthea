@@ -1,6 +1,7 @@
 #include "ui.hpp"
 #include "plexus.hpp"
 #include "universe.hpp"
+#include "vault.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -230,11 +231,10 @@ void drawSystemUI(Canvas &c, const Editor &e) {
   auto box = [&](int x, int y, int w, int h, uint32_t color) { c.rect(X(x), X(y), X(w), X(h), color); };
   auto text = [&](int x, int y, const std::string &s, int size, uint32_t color) { c.text(X(x), X(y), s, X(size), color); };
   if (e.splash) {
-    drawAmaltheaMark(c, X(372), X(95), X(280), ember);
-    text(248, 400, "AMALTHEA", 88, ivory);
-    text(386, 530, "STUDIO", 56, ember);
-    text(294, 620, "MUSICAL INSTRUMENTS", 32, dim);
-    box(440, 700, 144, 3, ember);
+    drawAmaltheaMark(c, X(372), X(130), X(280), ember);
+    text(248, 435, "AMALTHEA", 88, ivory);
+    text(386, 565, "STUDIO", 56, ember);
+    box(440, 665, 144, 3, ember);
     return;
   }
   drawAmaltheaMark(c, X(40), X(28), X(96), ember);
@@ -242,9 +242,9 @@ void drawSystemUI(Canvas &c, const Editor &e) {
   drawBattery(c, X(848), X(60), X(26), e.battery, e.charging, dim);
   box(40, 157, 944, 2, 0x25323a);
   // The appliances, six to a page (two rows of three): TRACKER, FX RACK, LIFEBLOOD, RECORDER, HARVESTER, GRANOLA; the
-  // next page below holds DRUMATIC, ARSONIST, PARLIAMENT, ATTIC, PLEXUS and UNIVERSE. Each card is its mark and its name; a column of dots at the right edge, one per page.
-  static const char *names[] = {"TRACKER", "FX RACK", "LIFEBLOOD", "RECORDER", "HARVESTER", "GRANOLA", "DRUMATIC", "ARSONIST", "PARLIAMENT", "ATTIC", "PLEXUS", "UNIVERSE"};
-  const uint32_t accents[] = {cyan, violet, ember, StudioAccent, HarvestAccent, GranolaAccent, DrumaticAccent, ArsonistAccent, ParliamentAccent, AtticAccent, PlexusAccent, UniverseAccent};
+  // next page below holds DRUMATIC, ARSONIST, PARLIAMENT, ATTIC, PLEXUS and UNIVERSE, the third VAULT. Each card is its mark and its name; a column of dots at the right edge, one per page.
+  static const char *names[] = {"TRACKER", "FX RACK", "LIFEBLOOD", "RECORDER", "HARVESTER", "GRANOLA", "DRUMATIC", "ARSONIST", "PARLIAMENT", "ATTIC", "PLEXUS", "UNIVERSE", "VAULT"};
+  const uint32_t accents[] = {cyan, violet, ember, StudioAccent, HarvestAccent, GranolaAccent, DrumaticAccent, ArsonistAccent, ParliamentAccent, AtticAccent, PlexusAccent, UniverseAccent, VaultAccent};
   static_assert(sizeof names / sizeof *names == HomeAppliances, "a name for every appliance");
   constexpr int cardW = 301, cardH = 270, gap = 20, top = 196, mark = 150;
   // (build 158) only the appliances installed, in order
@@ -260,7 +260,8 @@ void drawSystemUI(Canvas &c, const Editor &e) {
     box(left, y, cardW, cardH, active ? accent : 0x25323a);
     box(left + 4, y + 4, cardW - 8, cardH - 8, active ? 0x101a20 : 0x080d11);
     int mx = left + (cardW - mark) / 2, my = y + 18;
-    if (tile == 11) drawUniverseMark(c, X(mx), X(my), X(mark), accent);
+    if (tile == 12) drawVaultMark(c, X(mx), X(my), X(mark), accent);
+    else if (tile == 11) drawUniverseMark(c, X(mx), X(my), X(mark), accent);
     else if (tile == 10) drawPlexusMark(c, X(mx), X(my), X(mark), accent);
     else if (tile == 9) drawAtticMark(c, X(mx), X(my), X(mark), accent);
     else if (tile == 8) drawParliamentMark(c, X(mx), X(my), X(mark), accent);

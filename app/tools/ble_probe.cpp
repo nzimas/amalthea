@@ -24,7 +24,7 @@ int main(int argc,char **argv){
   }
   MidiPort port;Bluetooth bt(port,assets,"AMALTHEA");
   bt.keys(keys);if(!speaker.empty()){std::vector<std::string> list;size_t at=0;while(at<=speaker.size()){size_t comma=speaker.find(',',at);list.push_back(speaker.substr(at,comma-at));if(comma==std::string::npos)break;at=comma+1;}bt.rememberSpeakers(list);}   // (--speaker A or A,B)
-  bt.enable(true);bt.scan(scan);
+  bt.enable(true);bt.scan(scan?Bluetooth::LookAll:Bluetooth::LookNowhere);
   // the test tone, fed as the audio thread would (256 frames every 5.8 ms)
   std::atomic<bool> toneRun{true};
   std::thread tone([&]{

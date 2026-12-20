@@ -78,7 +78,8 @@ public:
   Bluetooth(MidiPort &, std::string assets, std::string name = "AMALTHEA");
   ~Bluetooth();
   void enable(bool on);
-  void scan(bool on);                                           // look for controllers (while a page shows them)
+  enum Look : uint8_t { LookNowhere = 0, LookSpeakers = 1, LookMidi = 6, LookAll = 7 };   // (the kernel's discovery types: BR/EDR, LE, both)
+  void scan(uint8_t what);                                      // look for controllers or speakers (while a page shows them)
   void connect(const std::string &address, uint8_t type);       // and remember it
   void disconnect(const std::string &address);                  // and forget it
   void remember(const std::string &address, uint8_t type);      // reconnect whenever it is seen

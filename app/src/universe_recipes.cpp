@@ -21,6 +21,7 @@ const Recipe recipes[] = {
 #include "universe_more.inc"
 #include "universe_patches.inc"
 #include "universe_exotic.inc"
+#include "universe_dry.inc"
 };
 constexpr int Count = int(sizeof recipes / sizeof *recipes);
 std::function<std::string(uint32_t)> soundPicker;
@@ -42,7 +43,7 @@ UniModule make(int kind, Rand &r, const UniLimits &l) {
     if (kind != UkOut && kind != UkMixer && kind != UkMatrix && movable(d, k)) { if (q.unit == UuPitch) n = uniNorm(q, q.def + float(r.below(13) - 6) / 12); else if (std::strcmp(q.name, "FINE")) n = std::clamp(n + r.in(-.1f, .1f), 0.f, 1.f); }
     m.v[size_t(k)] = n;
   }
-  if (kind == UkVca) m.v[0] = 0; if (kind == UkLpg) m.v[0] = 0; if (kind == UkVco) m.v[4] = 0;
+  if (kind == UkVca) m.v[0] = 0; if (kind == UkLpg) m.v[0] = 0; if (kind == UkVco) m.v[4] = 0; if (kind == UkPlate) { m.v[0] = r.in(.2f, .65f); m.v[6] = r.in(.1f, .35f); }   // (a hall only where a recipe asks for one)
   if (playsSound(kind) && l.samples && soundPicker) m.source = soundPicker(m.seed);
   return m;
 }
@@ -164,14 +165,14 @@ void trim(UniPatch &p);
 void graft(UniPatch &p, int recipe, Rand &r, const UniLimits &l) {
   int other = r.below(Count); for (int t = 0; t < 40 && (other == recipe || (r.uni() < .6f && recipes[other].family != recipes[recipe].family)); ++t) other = r.below(Count);
   UniPatch q = grow(other, r, l, nullptr); trim(q); if (p.mod.size() + q.mod.size() > size_t(UniModulesMax - 1) || uniPatchCost(p) + uniPatchCost(q) > l.cost * .92f) return;
-  const int base = int(p.mod.size()); int out = -1, to = -1, theirs = -1; for (int k = 0; k < base; ++k) { if (p.mod[size_t(k)].kind == UkOut) out = k; else if (uniKind(p.mod[size_t(k)].kind).role == UrSpace && r.uni() < .5f) to = k; } for (int k = 0; k < int(q.mod.size()); ++k) if (q.mod[size_t(k)].kind == UkOut) theirs = k; if (out < 0 || theirs < 0) return; if (to < 0) to = out; const float g = r.in(.4f, .9f);
+  const int base = int(p.mod.size()); int out = -1, to = -1, theirs = -1; for (int k = 0; k < base; ++k) { if (p.mod[size_t(k)].kind == UkOut) out = k; else if (uniKind(p.mod[size_t(k)].kind).role == UrSpace && r.uni() < .15f) to = k; } for (int k = 0; k < int(q.mod.size()); ++k) if (q.mod[size_t(k)].kind == UkOut) theirs = k; if (out < 0 || theirs < 0) return; if (to < 0) to = out; const float g = r.in(.4f, .9f);
   for (auto &m : q.mod) p.mod.push_back(m); for (auto c : q.cable) { if (c.to == theirs) { if (c.in >= UniKnob) continue; const auto &d = uniKind(p.mod[size_t(to)].kind); const int rr = inNamed(d, "RIGHT"); join(p, base + c.from, c.out, to, c.in == 1 && rr >= 0 ? rr : firstIn(d, JtAudio), c.depth * g); } else join(p, base + c.from, c.out, base + c.to, c.in, c.depth); }
   erase(p, base + theirs);
 }
 int soundsIn(const UniPatch &p) { int n = 0; for (auto &m : p.mod) n += uniKind(m.kind).role == UrSource && m.kind != UkAttract; return n; }
 void fit(UniPatch &p, const UniLimits &l) {   // lighter until it fits: the dearest thing the sound can do without, then a source
   for (int go = 0; go < 16 && uniPatchCost(p) > l.cost; ++go) {
-    int worst = -1; float dear = 0; const int sounds = soundsIn(p); for (int k = 0; k < int(p.mod.size()); ++k) { const auto &d = uniKind(p.mod[size_t(k)].kind); float c = uniCost(p.mod[size_t(k)].kind); if (d.role == UrOut || (d.role == UrSource && sounds < 2)) continue; if (d.role == UrSource) c *= .6f; if (p.mod[size_t(k)].kind == UkPlate) c *= .5f; if (c > dear) { dear = c; worst = k; } }
+    int worst = -1; float dear = 0; const int sounds = soundsIn(p); for (int k = 0; k < int(p.mod.size()); ++k) { const auto &d = uniKind(p.mod[size_t(k)].kind); float c = uniCost(p.mod[size_t(k)].kind); if (d.role == UrOut || (d.role == UrSource && sounds < 2)) continue; if (d.role == UrSource) c *= .6f; if (c > dear) { dear = c; worst = k; } }
     if (worst < 0) break; uniRemove(p, worst);
   }
 }
@@ -190,17 +191,19 @@ std::string uniRecipeCheck(int k) { Rand r(1); std::string why; grow(k, r, UniLi
 
 namespace {
 // Something heard sent to one speaker as well: what has the fewest of its own so far, both sides of it to two.
+float bareOf(int kind);
 bool toSpeaker(UniPatch &p, int speaker, Rand &r) {
   const auto h = heard(p); int out = -1; for (int k = 0; k < int(p.mod.size()); ++k) if (p.mod[size_t(k)].kind == UkOut) out = k; if (out < 0) return false;
-  std::vector<int> can; int least = 99; for (int k = 0; k < int(p.mod.size()); ++k) { const int kd = p.mod[size_t(k)].kind, role = uniKind(kd).role; if (k == out || !h[size_t(k)] || kd == UkAttract || (role != UrSource && role != UrColour && role != UrSpace && kd != UkPan && kd != UkVca) || !uniKind(kd).outs || uniKind(kd).out[0].type != JtAudio) continue; int has = 0; bool fed = role == UrSource; for (auto &q : p.cable) { has += q.from == k && q.to == out && q.in >= 2 && q.in < UniKnob; fed |= q.to == k && q.in < UniKnob; } if (!fed) continue; if (has < least) { least = has; can.clear(); } if (has == least) can.push_back(k); }
+  bool shaped = false; for (int k = 0; k < int(p.mod.size()); ++k) { const int role = uniKind(p.mod[size_t(k)].kind).role; shaped |= h[size_t(k)] && (role == UrColour || role == UrSpace); }   // (a bare tone only where there is nothing else)
+  std::vector<int> can; int least = 99; for (int k = 0; k < int(p.mod.size()); ++k) { const int kd = p.mod[size_t(k)].kind, role = uniKind(kd).role; if (k == out || !h[size_t(k)] || kd == UkAttract || (shaped && bareOf(kd) > .5f) || (role != UrSource && role != UrColour && role != UrSpace && kd != UkPan && kd != UkVca) || !uniKind(kd).outs || uniKind(kd).out[0].type != JtAudio) continue; int has = 0; bool fed = role == UrSource; for (auto &q : p.cable) { has += q.from == k && q.to == out && q.in >= 2 && q.in < UniKnob; fed |= q.to == k && q.in < UniKnob; } if (!fed) continue; if (has < least) { least = has; can.clear(); } if (has == least) can.push_back(k); }
   if (can.empty()) return false; const int k = can[size_t(r.below(int(can.size())))]; return join(p, k, stereoOut(uniKind(p.mod[size_t(k)].kind)) && (speaker & 1) ? 1 : 0, out, 2 + speaker, r.in(.45f, .9f));
 }
 }
 UniPatch uniDraw(int &recipe, uint32_t seed, const UniLimits &l) {
   Rand r(seed); if (recipe < 0 || recipe >= Count) recipe = r.below(Count); UniPatch p = grow(recipe, r, l, nullptr); trim(p);
   bool space = false; for (auto &m : p.mod) space |= uniKind(m.kind).role == UrSpace;
-  if (!space && p.mod.size() < size_t(UniModulesMax) && r.uni() < .7f) {   // a room to stand in
-    const int out = int(p.mod.size()) - 1; std::vector<UniCable> was; for (auto &q : p.cable) if (q.to == out) was.push_back(q); p.cable.erase(std::remove_if(p.cable.begin(), p.cable.end(), [&](const UniCable &q) { return q.to == out && q.in < 2; }), p.cable.end()); p.mod.push_back(make(r.uni() < .75f ? UkPlate : UkEcho, r, l)); const int s = out + 1; for (auto q : was) join(p, q.from, q.out, s, q.in < 2 ? q.in : q.in & 1, q.in < 2 ? q.depth : q.depth * .6f);   /* (what has a loudspeaker of its own stays there, and feeds the room too) */ join(p, s, 0, out, 0, 1); join(p, s, 1, out, 1, 1);
+  if (!space && p.mod.size() < size_t(UniModulesMax) && r.uni() < .12f) {   // now and then a room to stand in, a small one
+    const int out = int(p.mod.size()) - 1; std::vector<UniCable> was; for (auto &q : p.cable) if (q.to == out) was.push_back(q); p.cable.erase(std::remove_if(p.cable.begin(), p.cable.end(), [&](const UniCable &q) { return q.to == out && q.in < 2; }), p.cable.end()); { static const int rooms[] = {UkChamber, UkSpring, UkEcho, UkPlate}; auto m = make(rooms[r.below(4)], r, l); const auto &d = uniKind(m.kind); for (int j = 0; j < d.params; ++j) { if (!std::strcmp(d.p[size_t(j)].name, "MIX")) m.v[size_t(j)] = r.in(.08f, .25f); if (!std::strcmp(d.p[size_t(j)].name, "DECAY")) m.v[size_t(j)] = r.in(.1f, .45f); if (m.kind == UkPlate && j == 1) m.v[size_t(j)] = r.in(.05f, .35f); } p.mod.push_back(std::move(m)); } const int s = out + 1; for (auto q : was) join(p, q.from, q.out, s, uniKind(p.mod[size_t(s)].kind).in[1].type == JtAudio && uniKind(p.mod[size_t(s)].kind).ins > 1 ? q.in & 1 : 0, q.in < 2 ? q.depth : q.depth * .6f);   /* (what has a loudspeaker of its own stays there, and feeds the room too) */ join(p, s, 0, out, 0, 1); join(p, s, 1, out, 1, 1);
   }
   fit(p, l); if (r.uni() < (l.cost > .4f ? .5f : .25f)) graft(p, recipe, r, l); int extra = 2 + r.below(2 + int(p.mod.size()) / 4); while (extra-- > 0 && freeCable(p, r, l, nullptr)) {} trim(p); calm(p); uniCheck(p); uniArrange(p); p.recipe = recipe; p.plan = seed; p.evolve = r.in(.4f, .8f);
   for (size_t k = 0; k < p.mod.size(); ++k) { p.mod[k].part = int8_t(k); p.mod[k].uid = 0; }
@@ -210,6 +213,7 @@ UniPatch uniDraw(int &recipe, uint32_t seed, const UniLimits &l) {
 namespace {
 // a VCA or a gate nothing opens any more stays open
 void openGates(UniPatch &p) { for (int j = 0; j < int(p.mod.size()); ++j) { auto &m = p.mod[size_t(j)]; if (m.kind != UkVca && m.kind != UkLpg) continue; bool cv = false; for (auto &q : p.cable) cv |= q.to == j && (m.kind == UkVca ? q.in == 1 || q.in == UniKnob : q.in >= 1); if (!cv && m.v[0] < .5f) m.v[0] = .7f; } }
+bool cableAdd(UniPatch &p, uint32_t seed, const UniLimits &l, UniCable &placed, bool light, std::vector<UniCable> *moved);
 // Some of the cables go elsewhere: as many as there were, the modules as they are, and what was heard is still heard.
 void recable(UniPatch &p, Rand &r, const UniLimits &l) {
   const UniPatch was = p; const int n = int(p.cable.size()); if (!n) return; const int most = std::clamp(n / 4, 1, 5); int left = 1 + r.below(most);
@@ -220,7 +224,7 @@ void recable(UniPatch &p, Rand &r, const UniLimits &l) {
     if (c.in >= UniKnob && r.uni() < .6f) {   // what moves a knob moves another one
       const auto h = heard(q); std::vector<std::pair<int, int>> to; for (auto &x : freeKnobs(q)) if (x.first != c.from && h[size_t(x.first)]) to.push_back(x);
       if (!to.empty()) { const auto x = to[size_t(r.below(int(to.size())))]; ok = join(q, c.from, c.out, x.first, UniKnob + x.second, depthFor(uniKind(q.mod[size_t(x.first)].kind).p[size_t(x.second)], r)); }
-    } else { UniCable placed; ok = uniCableAdd(q, r.next(), l, placed); }
+    } else { UniCable placed; ok = cableAdd(q, r.next(), l, placed, true, nullptr); }
     if (!ok || has(was, q.cable.back())) continue;
     openGates(q); if (sources(q) < sources(p) || uniVoices(q) < uniVoices(p)) continue; p = std::move(q); --left;
   }
@@ -383,6 +387,8 @@ bool wire(UniPatch &p, int k, Rand &r) {
 }
 }
 namespace {
+#include "universe_weave.inc"
+// Where the weighing has nothing to go by: the first sound, and what is left over.
 bool oneCable(UniPatch &p, Rand &r, const UniPatch &plan, const UniLimits &l, UniCable &placed) {
   const int n = int(p.mod.size()); std::vector<int> at(plan.mod.size(), -1); std::vector<bool> known(size_t(n), false); int out = 0;
   for (int k = 0; k < n; ++k) { const int q = p.mod[size_t(k)].part; if (p.mod[size_t(k)].kind == UkOut) { out = k; known[size_t(k)] = true; for (size_t j = 0; j < plan.mod.size(); ++j) if (plan.mod[j].kind == UkOut) at[j] = k; } else if (q >= 0 && q < int(plan.mod.size()) && plan.mod[size_t(q)].kind == p.mod[size_t(k)].kind && at[size_t(q)] < 0) { at[size_t(q)] = k; known[size_t(k)] = true; } }
@@ -417,15 +423,22 @@ bool oneCable(UniPatch &p, Rand &r, const UniPatch &plan, const UniLimits &l, Un
 }
 }
 // One cable more between the modules that are there; never a module, and never one that silences a voice: with nothing
-// to be heard yet, one that makes something heard if there is one.
-bool uniCableAdd(UniPatch &p, uint32_t seed, const UniLimits &l, UniCable &placed) {
+// to be heard yet, one that makes something heard if there is one. Cables that were there may go elsewhere for it (moved:
+// where to), as many as there were.
+namespace {
+bool cableAdd(UniPatch &p, uint32_t seed, const UniLimits &l, UniCable &placed, bool light, std::vector<UniCable> *moved) {
   if (int(p.cable.size()) >= UniCablesMax) return false; Rand r(seed); int recipe = p.recipe; const UniPatch plan = uniDraw(recipe, p.plan, l); const int was = uniVoices(p); UniPatch spare; UniCable at; bool any = false;
+  if (was > 0 && l.speakers > 2 && p.cable.size() > 2 && r.uni() < .22f) { int out = 0; for (int k = 0; k < int(p.mod.size()); ++k) if (p.mod[size_t(k)].kind == UkOut) out = k; std::vector<int> free; for (int k = 0; k < std::min(l.speakers, UniSpeakers); ++k) { bool taken = false; for (auto &q : p.cable) taken |= q.to == out && q.in == 2 + k; if (!taken) free.push_back(k); } if (!free.empty() && toSpeaker(p, free[size_t(r.below(int(free.size())))], r)) { placed = p.cable.back(); return true; } }   // (a speaker nothing goes to by itself yet)
+  if (r.uni() > .06f && weave(p, r, plan, light, placed, moved)) return true;   // (seldom: anything that fits)
   for (int go = 0; go < 40; ++go) {
     UniPatch q = p; UniCable c; if (!oneCable(q, r, plan, l, c)) continue; const int now = uniVoices(q); if (now < was) continue;
     if (was > 0 || now > 0) { p = std::move(q); placed = c; return true; } if (!any) { any = true; spare = std::move(q); at = c; }
   }
   if (any) { p = std::move(spare); placed = at; } return any;
 }
+}
+bool uniCableAdd(UniPatch &p, uint32_t seed, const UniLimits &l, UniCable &placed, std::vector<UniCable> *moved) { if (moved) moved->clear(); return cableAdd(p, seed, l, placed, false, moved); }
+float uniBareness(const UniPatch &p) { const Sight s(p); float x = 0; for (int k = 0; k < s.n; ++k) if (uniKind(p.mod[size_t(k)].kind).role == UrSource && (s.heard & bit(k)) && (s.onward(k, 1) & bit(s.out))) { const int kd = p.mod[size_t(k)].kind; bool struck = false; for (auto &q : p.cable) struck |= q.to == k && q.in < UniKnob && uniKind(kd).in[size_t(q.in)].type == JtGate && (s.tick & bit(q.from)); if (!(struck && struckItself(kd))) x += bareOf(kd); } return x; }
 // One cable out; the modules stay where they are.
 bool uniCableRemove(UniPatch &p, uint32_t seed) { if (p.cable.empty()) return false; Rand r(seed); p.cable.erase(p.cable.begin() + r.below(int(p.cable.size()))); openGates(p); return true; }
 std::string uniCableName(const UniPatch &p, const UniCable &q) { if (q.from < 0 || q.to < 0 || q.from >= int(p.mod.size()) || q.to >= int(p.mod.size())) return ""; const auto &a = uniKind(p.mod[size_t(q.from)].kind), &b = uniKind(p.mod[size_t(q.to)].kind); return std::string(a.name) + " > " + b.name + (q.in >= UniKnob ? std::string(" ") + b.p[size_t(q.in - UniKnob)].name : ""); }

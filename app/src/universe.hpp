@@ -122,23 +122,32 @@ bool uniSwap(UniPatch &, int module, uint32_t seed, const UniLimits &);       //
 bool uniAdd(UniPatch &, int near, uint32_t seed, const UniLimits &, int &placed);   // a module more, no cables
 bool uniPull(UniPatch &, int module);                                         // a module out, its cables with it
 bool uniRemove(UniPatch &, int module);                                       // what went through it goes on past it
-// CABLE BY CABLE (FUNC + RIGHT / LEFT): a cable more, a cable less, always drawn. One more is the recipe's own where it
-// has one left that belongs to what stands (its module coming with it), else one that makes sense. One less is any of
-// them; a module left without cables goes with it.
+// CABLE BY CABLE (FUNC + RIGHT / LEFT): a cable more, a cable less, always drawn; modules are left alone. For one more the
+// whole patch is weighed (universe_weave.inc), and cables that are there may go elsewhere for it (moved: where to). One
+// less is any of them.
 UniPatch uniEmpty(int &recipe, uint32_t seed, const UniLimits &);             // nothing but OUTPUT (SHIFT + B)
 UniPatch uniBare(int &recipe, uint32_t seed, const UniLimits &);              // a recipe's modules, not a cable between them
-bool uniCableAdd(UniPatch &, uint32_t seed, const UniLimits &, UniCable &placed);
+bool uniCableAdd(UniPatch &, uint32_t seed, const UniLimits &, UniCable &placed, std::vector<UniCable> *moved = nullptr);
+float uniBareness(const UniPatch &);                                          // the sources that never stop by themselves and go to OUTPUT past nothing that shapes them
 bool uniCableRemove(UniPatch &, uint32_t seed);
 std::string uniCableName(const UniPatch &, const UniCable &);                // "LFO > CUTOFF"
 std::string uniRecipeCheck(int recipe);                                       // (tests) what it names that is not there
 void uniSoundPicker(std::function<std::string(uint32_t)>);                               // a sample's path for a seed (none: what TAPE and GRAINS play is made up)
 
 // ---- the appliance
+// The master REVERB (SETTINGS; TAL's, as ATTIC's and GRANOLA's), on everything that goes to OUTPUT: 0 .. 100 each. LEVEL is
+// the performer's alone: 0 in every new session, and no draw touches it. At 0 it does not run. A PARLIAMENT seat has none:
+// its REVERB send goes to PARLIAMENT's.
+struct UniReverb { int level = 0, decay = 35, predelay = 10, width = 100, low = 80, high = 65; };
+constexpr int UniReverbFields = 6;
+const char *uniReverbName(int field);      // REVERB, DECAY, PREDELAY, WIDTH, LOW, HIGH
+int &uniReverbField(UniReverb &, int field);
 struct UniverseState {
   UniPatch patch;
   uint32_t seed = 1, nextUid = 1;
   float level = .8f, fade = 4.f;           // OUTPUT; CROSSFADE, the seconds from one patch to the next
   float pan = 0, delaySend = 0, reverbSend = 0;   // a PARLIAMENT seat's
+  UniReverb reverb;                        // the master REVERB (standalone)
   int root = 0, scale = 2;                 // KEY (standalone; a seat is in PARLIAMENT's)
   bool playing = false;
   bool building = false;                   // CABLE BY CABLE: a new patch begins with no cables
@@ -151,7 +160,8 @@ struct UniverseState {
   uint8_t cables = 0;                      // A: 0 every cable, 1 the chosen module's, 2 none
   bool confirmRemove = false;
   UniCable lastCable{}; uint64_t cableSerial = 0;   // the cable just patched, shown lit for a moment
-  int settingsTab = 0, settingsField = 0, outboxField = 0;
+  std::vector<UniCable> movedCables;                // and those that went elsewhere for it
+  int settingsTab = 0, settingsField = 0, reverbField = 0, outboxField = 0;
   int sessionSlot = 0, activeSession = -1, sessionRequest = 0;
   bool sessionNew = false;
   std::array<uint8_t, UniSessionSlots> sessionState{};
@@ -173,8 +183,8 @@ struct UniverseState {
     uint32_t section = 0;
   } view;
 };
-enum UniSetting : int { UsfBuild, UsfLevel, UsfEvolve, UsfFade, UsfRoot, UsfScale, UsfPan, UsfDelay, UsfReverb };
-enum UniSettingsTab : int { UstSetup, UstSpeakers, UniSettingsTabs };
+enum UniSetting : int { UsfBuild, UsfLevel, UsfEvolve, UsfFade, UsfRoot, UsfScale, UsfPan, UsfDelay, UsfReverb, UsfMaster };   // (UsfReverb: a seat's send; UsfMaster: the master REVERB's LEVEL)
+enum UniSettingsTab : int { UstSetup, UstReverb, UstSpeakers, UniSettingsTabs };
 int uniSettingFields(bool hosted, int *fields);
 void uniBlank(UniverseState &, uint32_t seed, UniLimits = {});   // a patch drawn from any recipe, nothing playing
 void uniTake(UniverseState &, const UniverseState &);              // the machine of one into the other (cursors, banks stay)

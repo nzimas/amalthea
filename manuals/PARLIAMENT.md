@@ -1,7 +1,7 @@
 # PARLIAMENT
 
 PARLIAMENT runs other appliances inside it. It has eight **seats**, and each seat holds one part of another
-appliance: TRACKER track, DRUMATIC row, GRANOLA track, ARSONIST member, whole ATTIC, PLEXUS or UNIVERSE. Each runs on its own
+appliance: TRACKER track, DRUMATIC row, GRANOLA track, ARSONIST member, whole ATTIC, PLEXUS, UNIVERSE or VAULT. Each runs on its own
 appliance's engine and is played with that appliance's own pages and gestures. PARLIAMENT provides what is around
 them: the chamber where seats sit, one tempo and key for all of them, mixer, shared master effects,
 LIFEBLOOD, snapshots and sessions.
@@ -24,6 +24,7 @@ tempo and key.
 | ATTIC | Whole ATTIC: its chain, modulators and settings | 4 | [ATTIC](attic.html) |
 | PLEXUS | Whole PLEXUS, looping the other seats | 2 | [PLEXUS](plexus.html) |
 | UNIVERSE | Whole UNIVERSE: its rack and its cables | 2 | [UNIVERSE](universe.html) |
+| VAULT | Whole VAULT: one synthesizer and its sequence | 4 | [VAULT](vault.html) |
 
 Limits are the appliances' own: TRACKER has twelve tracks, GRANOLA six, and so on. PARLIAMENT hosts four ATTICs,
 each a separate engine. Any mix of appliances can fill the eight seats.
@@ -34,12 +35,13 @@ What a new seat gets:
 - **DRUMATIC:** random drum machine (HOLOS, BDSM, GLEETCH, NEURAL, BYTEME or MEKANOS) and whole row from its
   recipes.
 - **GRANOLA:** source that needs no sample (SYNTH, LILLIPUT, WEASEL, HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS,
-  GARDEN, AUDREY, LYRA or KNOSSOS) and whole patch. A TESTY or CIRCUITS seat is drawn to play by itself, with nothing fed in. SOURCE can still be set
+  GARDEN, AUDREY, LYRA, KNOSSOS or METALBOX) and whole patch. A TESTY or CIRCUITS seat is drawn to play by itself, with nothing fed in. SOURCE can still be set
   to SAMPLE on track's settings.
 - **ARSONIST:** member with random instrument, its sound and part, in any genre and style.
 - **ATTIC:** whole patch from any recipe.
 - **PLEXUS:** empty looper that hears every other seat. Nothing is recorded until you press RECORD or switch AUTO on.
 - **UNIVERSE:** whole system from any recipe, kept to about a quarter of a processor core.
+- **VAULT:** CS-80 with a recipe and a sequence drawn, on MIDI channel 1 to 4 by seat.
 
 ## Chamber
 
@@ -60,7 +62,7 @@ its recipe and its chain), play lamp and level meter. Tempo, key and four beat l
 | Start every seat, or stop them all if any plays | SHIFT + Play |
 | Arm / disarm recorder: PARLIAMENT's mix and stem per seat | SHIFT + A |
 
-Appliance cards are laid out as on the home screen, three across: cross chooses, Enter takes, Back closes. UNIVERSE is on
+Appliance cards are laid out as on the home screen, three across: cross chooses, Enter takes, Back closes. UNIVERSE and VAULT are on
 their second page, below.
 Each card shows how many of that appliance's parts are seated out of how many it has. A full one says so when chosen.
 
@@ -70,7 +72,7 @@ SHIFT + hold A and SHIFT + hold X split a part into its sequence and its sound, 
 
 - **TRACKER:** note column, or instrument.
 - **DRUMATIC:** row's rhythm in its engine, or its sound varied sharply.
-- **GRANOLA:** SYNTH its line or its sound; HOLOS its SEQ or the rest of its rack; WEASEL its SEQUENCER or its other
+- **GRANOLA:** SYNTH and METALBOX their line or their sound; HOLOS its SEQ or the rest of its rack; WEASEL its SEQUENCER or its other
   modules; ATOMSMASH its sequence, or its sound and glitch; CHOWN its cursors placed anew, or its sound varied in its
   recipe; TESTY its GENERATOR, or its sound; CIRCUITS its fingers' motion, or its sound; GARDEN its two hands, or its sound varied sharply; AUDREY its echo, or its sound varied
   sharply; LYRA one of its hands, or its sound varied sharply; KNOSSOS its two sequencers, or its sound varied sharply. LILLIPUT has no sequence: SHIFT + hold A says NO
@@ -79,6 +81,7 @@ SHIFT + hold A and SHIFT + hold X split a part into its sequence and its sound, 
 - **ATTIC:** no sequence (NO SEQUENCE). SHIFT + hold X is a variation in its recipe; hold X a whole new patch.
 - **PLEXUS:** no sequence either. SHIFT + hold X varies its Game and hold X draws a new one; its loop goes on.
 - **UNIVERSE:** no sequence either. SHIFT + hold X is a variation in its recipe, hold X a whole new system.
+- **VAULT:** pitch, rhythm and modulation of its sequence at once, or a new tone.
 
 ## Each seat plays alone
 
@@ -140,6 +143,11 @@ further).
 A PLEXUS seat loops the other seats. Enter on AUDIO IN chooses which ones; a new seat hears them all, and never itself. Two
 PLEXUS seats can hear each other. The functions that start on the bar start on PARLIAMENT's bar. Y is LIFEBLOOD, so MULTIPLY is
 worked on the panel with Enter.
+
+### VAULT seats
+
+Four VAULT seats listen on MIDI channels 1 to 4, so a sequencer plays each one by itself. Tempo, key and LIFEBLOOD are
+PARLIAMENT's. F1 / F2 in SETTINGS change the tab, not the seat.
 
 ## One tempo, one key, one master
 

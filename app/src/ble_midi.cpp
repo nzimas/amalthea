@@ -51,6 +51,15 @@ void Parser::run(const uint8_t *p,size_t n,const std::function<void(const Messag
   }
 }
 
+bool Repeats::again(const Message &m){
+  if(m.bytes.empty())return false;
+  if(m.bytes[0]==0xf8){const bool same=tick==int(m.timestamp);tick=m.timestamp;return same;}
+  if(m.bytes!=last){last=m.bytes;stamp=m.timestamp;run=0;return false;}
+  const bool together=stamp==int(m.timestamp);stamp=m.timestamp;
+  if(!together)run=0;else if(++run>=3)repeats=true;
+  return together||repeats;
+}
+
 void Packer::add(const uint8_t *bytes,int n,uint32_t ms){
   if(n<=0)return;
   uint8_t high=uint8_t(0x80|((ms>>7)&0x3f)),low=uint8_t(0x80|(ms&0x7f));

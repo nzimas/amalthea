@@ -24,8 +24,8 @@ LILLIPUT (no-input mixer), WEASEL (West Coast voice), HOLOS (synthesiser drawn a
 ATOMSMASH (glitch sequencer), CHOWN (granular FM on one pad), TESTY (two signals joined by arithmetic, bent
 and filtered), CIRCUITS (two preamplifier circuits fed back into each other, played by touch), GARDEN (strings on
 contact microphones, played by two hands), AUDREY (Audrey II feedback drone), LYRA (SOMA's LYRA-8, played
-by touching its sensors), HUMUS (dual looper fed by the other tracks) or KNOSSOS (Moog's Labyrinth, two
-generative sequencers and patch bay). On the Brick Pro the
+by touching its sensors), HUMUS (dual looper fed by the other tracks), KNOSSOS (Moog's Labyrinth, two
+generative sequencers and patch bay) or METALBOX (tuned percussion, after Korg's phase8). On the Brick Pro the
 right stick moves a track's values by hand.
 
 **[DRUMATIC](drumatic.html).** Industrial drum machine of up to eight rows. Each row is a whole drum voice with its
@@ -49,14 +49,18 @@ into it over USB, or by the other seats in PARLIAMENT, for up to 300 seconds. It
 its functions and effects are set by ninety-nine Games. AUTO works the pedal while you play.
 
 **[UNIVERSE](universe.html).** Modular synthesizer put together on the spot, a different one every time, which plays itself.
-Modules, knobs and cables are drawn from one of 578 recipes. You can draw again, vary it, or add and take out cables
+Modules, knobs and cables are drawn from one of 646 recipes. You can draw again, vary it, or add and take out cables
 and modules one at a time, and a new cable never silences what you hear.
+
+**[VAULT](vault.html).** Classic synthesizers recreated, one a session. CS-80, Yamaha's of 1977, is the first: its whole panel,
+93 controls and 309 recipes. Play it over MIDI from a hardware sequencer or keyboard, or by its own sequence
+generator, which draws pitch, rhythm and modulation.
 
 ## Host
 
 **[PARLIAMENT](parliament.html)** is not an instrument. It has no sound of its own: it runs other appliances inside
 it. It has eight seats, and each seat holds one part of another appliance: TRACKER track, GRANOLA track,
-DRUMATIC row, ARSONIST member, whole ATTIC, PLEXUS or UNIVERSE. Each seat runs on its own appliance's engine and is played with
+DRUMATIC row, ARSONIST member, whole ATTIC, PLEXUS, UNIVERSE or VAULT. Each seat runs on its own appliance's engine and is played with
 that appliance's own pages and gestures.
 
 What PARLIAMENT adds is what goes around them: one tempo and one key for every seat, a mixer, shared master effects,

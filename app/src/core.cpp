@@ -998,9 +998,9 @@ bool Editor::focusedSetting(std::string &name,std::string &value) const {
   return false;
 }
 uint32_t parseAppliances(const std::string &text){
-  static const char*const ids[]={"tracker","fx-rack","lifeblood","recorder","harvester","granola","drumatic","arsonist","parliament","attic","plexus","universe"};
+  static const char*const ids[]={"tracker","fx-rack","lifeblood","recorder","harvester","granola","drumatic","arsonist","parliament","attic","plexus","universe","vault"};
   static_assert(sizeof ids/sizeof*ids==HomeAppliances,"an id for every appliance");
-  uint32_t mask=0;bool declined=false,atticDeclined=false,plexusDeclined=false,universeDeclined=false;std::istringstream in(text);std::string line;
+  uint32_t mask=0;bool declined=false,atticDeclined=false,plexusDeclined=false,universeDeclined=false,vaultDeclined=false;std::istringstream in(text);std::string line;
   while(std::getline(in,line)){
     while(!line.empty()&&std::isspace((unsigned char)line.back()))line.pop_back();
     size_t b=0;while(b<line.size()&&std::isspace((unsigned char)line[b]))b++;line=line.substr(b);
@@ -1010,6 +1010,7 @@ uint32_t parseAppliances(const std::string &text){
     if(line=="!attic")atticDeclined=true;
     if(line=="!plexus")plexusDeclined=true;
     if(line=="!universe")universeDeclined=true;
+    if(line=="!vault")vaultDeclined=true;
   }
   if(!mask)return (1u<<HomeAppliances)-1;
   // PARLIAMENT (build 159) came after the installer's choice (build 158): a file that does not name it was written
@@ -1021,6 +1022,8 @@ uint32_t parseAppliances(const std::string &text){
   if(!plexusDeclined)mask|=1u<<10;
   // UNIVERSE (item 11) likewise: shown unless it wrote "!universe".
   if(!universeDeclined)mask|=1u<<11;
+  // VAULT (item 12) likewise: shown unless it wrote "!vault".
+  if(!vaultDeclined)mask|=1u<<12;
   return mask;
 }
 std::vector<int> Editor::homeList()const{
@@ -1043,6 +1046,8 @@ void Editor::actionInner(Action a) {
   if(a==Action::Back&&atticMode){atticAction(a);return;}
   if(a==Action::Back&&plexusMode){plexusAction(a);return;}
   if(a==Action::Back&&universeMode){universeAction(a);return;}
+  if(a==Action::Back&&vaultMode){vaultAction(a);return;}
+  if(a==Action::PrevTrack&&vaultMode&&!parliamentMode&&page==Page::LifebloodField&&!shift&&!shift2){vaultAction(Action::Back);return;}   // (F1, as in GRANOLA)
   // The TRACKER's LIFEBLOOD: its inner pages return to the field, the field to the pattern.
   if(a==Action::Back&&trackerNetwork&&inLifeblood()){page=page==Page::LifebloodField?Page::Pattern:Page::LifebloodField;mixer=false;history.clear();return;}
   if(a==Action::Back){back();return;}
@@ -1131,7 +1136,8 @@ void Editor::dispatch(Action a) {
       // USB DRIVE: FX RACK and LIFEBLOOD turn the bottom port into a USB host; the card stays the computer's.
       if(a==Action::Enter&&(applianceItem==1||applianceItem==2)&&studio&&studio->drive){notice="USB DRIVE IS ON";noticeMs=1600;++noticeSerial;return;}
       if(a==Action::Enter){
-        if(applianceItem==11)openUniverse();
+        if(applianceItem==12)openVault();
+        else if(applianceItem==11)openUniverse();
         else if(applianceItem==10)openPlexus();
         else if(applianceItem==9)openAttic();
         else if(applianceItem==8)openParliament();
@@ -1168,6 +1174,7 @@ void Editor::dispatch(Action a) {
   if((a==Action::Home||a==Action::Dashboard)&&drumaticMode){drumaticAction(Action::Home);return;}
   if((a==Action::Home||a==Action::Dashboard)&&arsonistMode){arsonistAction(Action::Home);return;}
   if((a==Action::Home||a==Action::Dashboard)&&atticMode){atticAction(a==Action::Dashboard?Action::Back:Action::Home);return;}   // (SHIFT + L2 as L2: the CHAIN)
+  if((a==Action::Home||a==Action::Dashboard)&&vaultMode){vaultAction(a==Action::Dashboard?Action::Back:Action::Home);return;}
   if((a==Action::Home||a==Action::Dashboard)&&universeMode){universeAction(a==Action::Dashboard?Action::Back:Action::Home);return;}
   if((a==Action::Home||a==Action::Dashboard)&&plexusMode){plexusAction(a==Action::Dashboard?Action::Back:Action::Home);return;}
   if((a==Action::Home||a==Action::Dashboard)&&trackerNetwork&&inLifeblood()){page=page==Page::LifebloodField?Page::Pattern:Page::LifebloodField;mixer=false;return;}
@@ -1248,6 +1255,7 @@ void Editor::dispatch(Action a) {
   if(atticMode){atticAction(a);return;}
   if(plexusMode){plexusAction(a);return;}
   if(universeMode){universeAction(a);return;}
+  if(vaultMode&&(!inLifeblood()||a==Action::Mixer)){vaultAction(a);return;}   // (LIFEBLOOD's pages: LIFEBLOOD's controls)
   // The TRACKER's LIFEBLOOD: FUNC + bottom-middle opens the tracker's MIXER (BACK from it, the pattern).
   if(trackerNetwork&&inLifeblood()&&a==Action::Mixer){page=Page::Mixer;mixer=true;editing=trackBanner=effectBanner=false;mixerPage=mixerTrack/6;history.clear();return;}
   if(inLifeblood()){lifebloodAction(a);return;}
@@ -1390,19 +1398,28 @@ void Editor::dispatch(Action a) {
     }
   }
   if(page==Page::Bluetooth){
-    const int count=(bluetooth.enabled?BluetoothRows+int(bluetoothView.devices.size()):BluetoothToggles);
+    const int count=bluetoothCount(),step=a==Action::Right?1:a==Action::Left?-1:0;
     if(a==Action::Up||a==Action::Down){bluetoothItem=(bluetoothItem+(a==Action::Down?1:count-1))%count;return;}
     bluetoothItem=std::min(bluetoothItem,count-1);
-    if(bluetoothItem<BluetoothToggles){
-      bool *flag[]={&bluetooth.enabled,&bluetooth.clockOut,&bluetooth.notesOut,&bluetooth.followClock};
-      if(a==Action::Enter)*flag[bluetoothItem]=!*flag[bluetoothItem];
-      if(a==Action::Left)*flag[bluetoothItem]=false;
-      if(a==Action::Right)*flag[bluetoothItem]=true;
+    const auto listed=bluetoothListed();const int toggle=bluetoothItem-BluetoothRows-int(listed.size());
+    if(bluetoothItem==0||toggle>=0){
+      bool *flag[]={&bluetooth.clockOut,&bluetooth.notesOut,&bluetooth.followClock};bool &f=bluetoothItem==0?bluetooth.enabled:*flag[std::min(toggle,BluetoothToggles-1)];
+      if(a==Action::Enter)f=!f;else if(step)f=step>0;
       return;
     }
-    if(bluetoothItem==BluetoothSearchItem){if(a==Action::Enter)++bluetoothSearch;return;}   // SEARCH: look for a while
+    if(step||(a==Action::Enter&&bluetoothItem==BluetoothSideItem)){   // MIDI | AUDIO
+      const int side=step?(step>0?BluetoothSound:BluetoothMidi):1-bluetoothSide;
+      if(side!=bluetoothSide){bluetoothSide=side;bluetoothItem=std::min(bluetoothItem,BluetoothSearchItem);}
+      return;
+    }
+    if(bluetoothItem==BluetoothSearchItem){   // SEARCH: look for a while (not for speakers while two play: there is no room, and looking breaks their sound up)
+      if(a!=Action::Enter)return;
+      int there=0;for(auto &v:bluetoothView.devices)there+=v.audio&&v.connected;
+      if(bluetoothSide==BluetoothSound&&there>=2){notice="TWO SPEAKERS PLAY ALREADY";noticeMs=1600;++noticeSerial;return;}
+      ++bluetoothSearch;return;
+    }
     if(a==Action::Enter){
-      const auto &d=bluetoothView.devices[size_t(bluetoothItem-BluetoothRows)];
+      const auto &d=bluetoothView.devices[size_t(listed[size_t(bluetoothItem-BluetoothRows)])];
       bluetoothCommand.serial++;bluetoothCommand.address=d.address;bluetoothCommand.type=d.type;
       bluetoothCommand.connect=!(d.connected||d.connecting);
       if(d.audio){   // a speaker: the stereo output goes there (and comes back to it whenever it is on); again: not any more
@@ -2355,6 +2372,21 @@ bool Editor::speakersAction(SpeakerSettings &s,int &field,Action a,bool &changed
   else{const auto &o=m.outputs[size_t(field)];name=o.device+" "+o.side;const int c=s.find(o.key);value=c>0?"CHANNEL "+std::to_string(c):"OFF";}
   notice=name;noticeDetail=value;noticeMs=900;noticeDetailSerial=++noticeSerial;
   return true;
+}
+std::vector<int> Editor::bluetoothListed()const{
+  std::vector<int> r;for(size_t i=0;i<bluetoothView.devices.size();i++)if(bluetoothView.devices[i].audio==(bluetoothSide==BluetoothSound))r.push_back(int(i));return r;
+}
+void Editor::bluetoothFound(std::vector<BluetoothView::Device> found){
+  const auto before=bluetoothListed();const int at=bluetoothItem-BluetoothRows,past=at-int(before.size());
+  const std::string on=bluetooth.enabled&&at>=0&&past<0?bluetoothView.devices[size_t(before[size_t(at)])].address:"";
+  for(auto &was:bluetoothView.devices)if(was.connected&&!was.audio&&!was.host&&was.address==bluetooth.remembered&&bluetooth.enabled){   // a controller gone by itself: said, wherever the player is
+    if(std::any_of(found.begin(),found.end(),[&](const BluetoothView::Device &d){return d.address==was.address&&d.connected;}))continue;
+    notice=(was.name.empty()?was.address:was.name)+" LOST";noticeDetail.clear();noticeMs=2500;++noticeSerial;
+  }
+  bluetoothView.devices=std::move(found);const auto after=bluetoothListed();
+  if(!on.empty()){   // (gone from the list: SEARCH, never another device under the thumb)
+    bluetoothItem=BluetoothSearchItem;for(size_t i=0;i<after.size();i++)if(bluetoothView.devices[size_t(after[i])].address==on)bluetoothItem=BluetoothRows+int(i);
+  }else if(past>=0)bluetoothItem=BluetoothRows+int(after.size())+past;
 }
 void numberTwins(std::vector<BluetoothView::Device> &d){
   std::map<std::string,std::vector<size_t>> of;

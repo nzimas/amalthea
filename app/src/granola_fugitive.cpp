@@ -125,6 +125,7 @@ void Fugitive::stepVoice(int h, const FugitiveControls &c, double startTick, dou
 }
 
 void Fugitive::render(float *out, int n, const FugitiveControls &c, GranolaInstrument *instrument) {
+  if (instrument) instrument->tempo(c.tempo);
   count = std::max(1, granolaFugitiveSubject(c.chord, c.pattern, c.root, c.span, c.scaleSize, notes.data()));
   const int heads = std::clamp(c.heads, 1, FugitiveHeads);
   FugitiveControls k = c;k.heads = heads;

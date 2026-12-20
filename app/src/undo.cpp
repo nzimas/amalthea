@@ -21,6 +21,7 @@
 #include "parliament.hpp"
 #include "plexus.hpp"
 #include "universe.hpp"
+#include "vault.hpp"
 #include "studio.hpp"
 #include "studio_master.hpp"
 #include <chrono>
@@ -30,8 +31,8 @@
 
 namespace amalthea {
 
-enum UndoSubject : int { UsTracker, UsGranola, UsDrumatic, UsArsonist, UsParliament, UsLifeblood, UsFx, UsStudio, UsHarvest, UsAttic, UsAttic2, UsAttic3, UsAttic4, UsPlexus, UsPlexus2, UsUniverse, UsUniverse2, UndoSubjects };   // (UsAttic + k: PARLIAMENT's ATTIC k; UsPlexus likewise)
-constexpr size_t UndoLevels = 20, UniverseUndoLevels = 30;   // (UNIVERSE and ATTIC: thirty, the owner's)
+enum UndoSubject : int { UsTracker, UsGranola, UsDrumatic, UsArsonist, UsParliament, UsLifeblood, UsFx, UsStudio, UsHarvest, UsAttic, UsAttic2, UsAttic3, UsAttic4, UsPlexus, UsPlexus2, UsUniverse, UsUniverse2, UsVault, UsVault2, UsVault3, UsVault4, UndoSubjects };   // (UsAttic + k: PARLIAMENT's ATTIC k; UsPlexus likewise)
+constexpr size_t UndoLevels = 20, UniverseUndoLevels = 30;   // (UNIVERSE, ATTIC, DRUMATIC and VAULT: thirty, the owner's)
 constexpr double UndoRunSeconds = .4;   // a direction held (its repeats) on one value is one step
 
 struct UndoCopy { int subject = 0; std::shared_ptr<const void> data; };
@@ -62,12 +63,13 @@ struct UndoTarget {
   int appliance = -1;uint64_t scope = 0;
   bool tracker = false;
   GranolaState *granola = nullptr;DrumaticState *drumatic = nullptr;ArsonistState *arsonist = nullptr;ParliamentState *parliament = nullptr;
-  LifebloodSession *lifeblood = nullptr;FxRack *fx = nullptr;StudioState *studio = nullptr;HarvestState *harvest = nullptr;std::array<AtticState *, 4> attics{};std::array<PlexusState *, PlexusRackTracks> plexuses{};std::array<UniverseState *, UniRackTracks> universes{};
+  LifebloodSession *lifeblood = nullptr;FxRack *fx = nullptr;StudioState *studio = nullptr;HarvestState *harvest = nullptr;std::array<AtticState *, 4> attics{};std::array<PlexusState *, PlexusRackTracks> plexuses{};std::array<UniverseState *, UniRackTracks> universes{};std::array<VaultState *, VaultRackTracks> vaults{};
   bool has(int s) const {
     switch (s) {
       case UsAttic: case UsAttic2: case UsAttic3: case UsAttic4: return attics[size_t(s - UsAttic)];
       case UsPlexus: case UsPlexus2: return plexuses[size_t(s - UsPlexus)];
       case UsUniverse: case UsUniverse2: return universes[size_t(s - UsUniverse)];
+      case UsVault: case UsVault2: case UsVault3: case UsVault4: return vaults[size_t(s - UsVault)];
       case UsTracker: return tracker;case UsGranola: return granola;case UsDrumatic: return drumatic;case UsArsonist: return arsonist;
       case UsParliament: return parliament;case UsLifeblood: return lifeblood;case UsFx: return fx;case UsStudio: return studio;
       default: return harvest;
@@ -78,6 +80,7 @@ struct UndoTarget {
       case UsAttic: case UsAttic2: case UsAttic3: case UsAttic4: return attics[size_t(s - UsAttic)];
       case UsPlexus: case UsPlexus2: return plexuses[size_t(s - UsPlexus)];
       case UsUniverse: case UsUniverse2: return universes[size_t(s - UsUniverse)];
+      case UsVault: case UsVault2: case UsVault3: case UsVault4: return vaults[size_t(s - UsVault)];
       case UsTracker: return &e.project;case UsGranola: return granola;case UsDrumatic: return drumatic;case UsArsonist: return arsonist;
       case UsParliament: return parliament;case UsLifeblood: return lifeblood;case UsFx: return fx;case UsStudio: return studio;
       default: return harvest;
@@ -94,6 +97,8 @@ UndoTarget target(Editor &e) {
     for (size_t k = 0; k < t.attics.size(); ++k) t.attics[k] = p.attic[k].get();
     for (size_t k = 0; k < t.plexuses.size(); ++k) t.plexuses[k] = p.plexus[k].get();
     for (size_t k = 0; k < t.universes.size(); ++k) t.universes[k] = p.universe[k].get();
+    for (size_t k = 0; k < t.vaults.size(); ++k) t.vaults[k] = p.vault[k].get();
+  } else if (e.vaultMode && e.vault) { id(12, e.vault.get(), e.vault->born);t.vaults[0] = e.vault.get();t.lifeblood = e.vaultLifeblood.get();
   } else if (e.universeMode && e.universe) { id(11, e.universe.get(), e.universe->born);t.universes[0] = e.universe.get();
   } else if (e.plexusMode && e.plexus) { id(10, e.plexus.get(), e.plexus->born);t.plexuses[0] = e.plexus.get();
   } else if (e.atticMode && e.attic) { id(9, e.attic.get(), e.attic->born);t.attics[0] = e.attic.get(); }
@@ -138,6 +143,7 @@ uint64_t stampOf(const Editor &e, const UndoTarget &t, int s) {
     case UsAttic: case UsAttic2: case UsAttic3: case UsAttic4: return t.attics[size_t(s - UsAttic)]->revision;
     case UsPlexus: case UsPlexus2: return t.plexuses[size_t(s - UsPlexus)]->revision;
     case UsUniverse: case UsUniverse2: return t.universes[size_t(s - UsUniverse)]->revision;
+    case UsVault: case UsVault2: case UsVault3: case UsVault4: return t.vaults[size_t(s - UsVault)]->revision;
     case UsParliament: return mix(t.parliament->revision, uint64_t(int64_t(t.parliament->cuedSnapshot)));
     case UsLifeblood: return lifebloodStamp(*t.lifeblood);
     case UsFx: { FxRack r = *t.fx;r.reset = 0;return fnvOf(r); }   // (its snapshots are not in the history: undo never takes one away)
@@ -159,6 +165,7 @@ std::shared_ptr<const void> take(const Editor &e, const UndoTarget &t, int s, co
       return u;
     }
     case UsUniverse: case UsUniverse2: return uniKeep(*t.universes[size_t(s - UsUniverse)]);
+    case UsVault: case UsVault2: case UsVault3: case UsVault4: { const auto &a = *t.vaults[size_t(s - UsVault)];auto u = std::make_shared<VaultState>(*vaultKeep(a));u->midi = a.midi;return u; }   // (the machine and its MIDI)
     case UsPlexus: case UsPlexus2: {   // (the Games, the panel and the settings; the loop has its own UNDO, a hundred levels of it)
       const auto &a = *t.plexuses[size_t(s - UsPlexus)];auto u = std::make_shared<PlexusState>();
       u->now = plexusAutoScene(a);u->user = a.user;u->activeSnap = a.activeSnap;u->seed = a.seed;
@@ -195,6 +202,7 @@ uint64_t playMask(const Editor &e, const UndoTarget &t) {
   if (t.arsonist) h = mix(h, t.arsonist->playing);
   for (auto *a : t.attics) if (a) h = mix(h, a->playing);
   for (auto *a : t.universes) if (a) h = mix(h, a->playing);
+  for (auto *a : t.vaults) if (a) h = mix(h, a->playing);
   if (t.fx) h = mix(h, t.fx->running);
   if (t.parliament) for (auto &s : t.parliament->seat) h = mix(h, s.playing && s.kind != PkEmpty);
   (void)e;return h;
@@ -243,6 +251,12 @@ void put(Editor &e, const UndoTarget &t, int s, const void *data, bool play) {
       a.turnGame = 0;a.saving = a.grab = false;
       if (game) ++a.gameSerial;
       ++a.decayMoves;++a.revision;
+      break;
+    }
+    case UsVault: case UsVault2: case UsVault3: case UsVault4: {
+      const auto &u = *static_cast<const VaultState *>(data);auto &a = *t.vaults[size_t(s - UsVault)];
+      const bool playing = a.playing;vaultTake(a, u);a.midi = u.midi;if (!play || e.parliamentMode) a.playing = playing;
+      ++a.revision;
       break;
     }
     case UsUniverse: case UsUniverse2: {
@@ -330,6 +344,9 @@ std::string actionName(Action a) {
 }
 } // namespace
 
+// DRUMATIC: FUNC + F1 / F2 undo and redo, as in ATTIC (F1 / F2 alone are its rows and tabs; in PARLIAMENT, the seats).
+bool Editor::drumaticKeysLit() const { return shift2 && !shift && drumaticMode && drumatic && !parliamentMode && !inLifeblood() && exitStage == ExitStage::None && !powerPrompt; }
+
 bool Editor::undoKeysLit() const {
   if (!shift || !shift2) return false;
   return target(const_cast<Editor &>(*this)).appliance >= 0;
@@ -358,7 +375,7 @@ bool Editor::undoStep(bool redo) {
     if (!restored) h.current[size_t(s)] = take(*this, t, s, h.current[size_t(s)]);
   }
   to.push_back(std::move(back));
-  if (to.size() > (t.appliance == 11 || atticMode ? UniverseUndoLevels : UndoLevels)) to.erase(to.begin());
+  if (to.size() > (t.appliance == 12 || t.appliance == 11 || t.appliance == 6 || atticMode ? UniverseUndoLevels : UndoLevels)) to.erase(to.begin());
   // the overlay: what was undone, then UNDO (or REDO) large
   notice = step.what.empty() ? std::string("CHANGE") : step.what;noticeDetail = redo ? "REDO" : "UNDO";
   noticeMs = 1100;noticeDetailSerial = ++noticeSerial;
@@ -371,8 +388,8 @@ void Editor::action(Action a) {
   ++undoDepth;
   struct Leave { int &d; ~Leave() { --d; } } leave{undoDepth};
   // the gesture: SHIFT and FUNC held, F1 undoes and F2 redoes (the keyboard's UNDO / REDO keys as well)
-  // (UNIVERSE: F1 and F2 by themselves, its own keys there; ATTIC: with FUNC alone)
-  const bool gesture = ((shift && shift2) || ((universeKeysLit() || atticKeysLit()) && exitStage == ExitStage::None && !powerPrompt)) && (a == Action::PrevTrack || a == Action::NextTrack);
+  // (UNIVERSE: F1 and F2 by themselves, its own keys there; ATTIC and DRUMATIC: with FUNC alone)
+  const bool gesture = ((shift && shift2) || ((universeKeysLit() || atticKeysLit() || drumaticKeysLit() || vaultKeysLit()) && exitStage == ExitStage::None && !powerPrompt)) && (a == Action::PrevTrack || a == Action::NextTrack);
   if (gesture || a == Action::Undo || a == Action::Redo) {
     const bool redo = a == Action::NextTrack || a == Action::Redo;
     if (!redo && atticMode && atticDrawing && !atticDrawing->dropped) {   // (ATTIC still drawing what was asked for last: that is what is undone)
@@ -438,7 +455,7 @@ void Editor::recorded(Action a, const std::function<void()> &change) {
   UndoStep step;step.copies = copies;step.what = what;step.key = key;step.at = now;step.by = a;
   step.play = force || playMask(*this, t) != playedBefore;
   h.undo.push_back(std::move(step));
-  if (h.undo.size() > (t.appliance == 11 || atticMode ? UniverseUndoLevels : UndoLevels)) h.undo.erase(h.undo.begin());
+  if (h.undo.size() > (t.appliance == 12 || t.appliance == 11 || t.appliance == 6 || atticMode ? UniverseUndoLevels : UndoLevels)) h.undo.erase(h.undo.begin());
   h.redo.clear();
   refresh();
 }

@@ -576,7 +576,7 @@ struct Audio::Impl {
     blockMs=uint32_t(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());
     auto *port=midiPort.load(std::memory_order_acquire);if(!port)return;
     MidiEvent e;
-    while(port->in.pop(e)){
+    while(!port->vault.load(std::memory_order_relaxed)&&port->in.pop(e)){
       const uint8_t kind=e.bytes[0]&0xf0;const int t=port->liveTrack.load(std::memory_order_relaxed);
       if(t<0||t>=Tracks)continue;
       if(kind==0x90&&e.length==3&&e.bytes[2]>0){

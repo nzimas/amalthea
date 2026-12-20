@@ -1,6 +1,6 @@
 # Amalthea manual
 
-Build 227. TRIMUI Brick and Brick Pro under Amalthea: buttons, home screen, card, Bluetooth, Wi-Fi and updating. Each appliance has its own manual, on the [appliances page](appliances.html). To install, see [installation guide](README.md#installing).
+Build 244. TRIMUI Brick and Brick Pro under Amalthea: buttons, home screen, card, Bluetooth, Wi-Fi and updating. Each appliance has its own manual, on the [appliances page](appliances.html). To install, see [installation guide](README.md#installing).
 
 ## Brick under Amalthea
 
@@ -31,7 +31,8 @@ Amalthea names the Brick's buttons by what they do. The same names are used thro
 
 Power on: after boot logo, the home screen, **AMALTHEA STUDIO**, shows appliances, six to a page in two
 rows of three: **TRACKER**, **FX RACK** and **LIFEBLOOD**, then **RECORDER**, **HARVESTER** and **GRANOLA**. Below
-them, on the second page, are **DRUMATIC**, **ARSONIST**, **PARLIAMENT**, **ATTIC**, **PLEXUS** and **UNIVERSE**: press down from bottom row to reach them. Left / right move within a
+them, on the second page, are **DRUMATIC**, **ARSONIST**, **PARLIAMENT**, **ATTIC**, **PLEXUS** and **UNIVERSE**: press down from bottom row to reach them. **VAULT** is
+alone on the third. Left / right move within a
 row, up / down between rows (down from last row returns to the first); **Enter** opens the selected one. The battery charge is shown top right (red at 15 % or less, bolt while
 charging).
 
@@ -41,12 +42,13 @@ stay as they are), **NO** asks again at the next start. A build that needs a new
 installer instead.
 
 Every appliance **starts blank and stopped**. Nothing is recalled automatically and nothing is saved behind your
-back: you load and save sessions yourself, from bank pages. Leaving TRACKER, GRANOLA, DRUMATIC, ARSONIST, ATTIC, PLEXUS, UNIVERSE or PARLIAMENT
+back: you load and save sessions yourself, from bank pages. Leaving TRACKER, GRANOLA, DRUMATIC, ARSONIST, ATTIC, PLEXUS, UNIVERSE, VAULT or PARLIAMENT
 and entering it again also starts blank: nothing of the last visit is kept. A blank TRACKER or DRUMATIC session starts
 at a random tempo between 10 and 300 BPM, in random root and scale; a blank GRANOLA session gets random root and
-scale (it has no tempo of its own); a blank ARSONIST session is one INTRO in a random style and key; a blank UNIVERSE has a patch drawn, stopped.
+scale (it has no tempo of its own); a blank ARSONIST session is one INTRO in a random style and key; a blank UNIVERSE has a patch drawn, stopped;
+a blank VAULT opens on its shelf.
 
-For a blank slate without leaving, the SESSIONS page of TRACKER, GRANOLA, DRUMATIC, ARSONIST, ATTIC, PLEXUS, UNIVERSE and PARLIAMENT has a **+** above the
+For a blank slate without leaving, the SESSIONS page of TRACKER, GRANOLA, DRUMATIC, ARSONIST, ATTIC, PLEXUS, UNIVERSE, VAULT and PARLIAMENT has a **+** above the
 slots. Up from top row of slots reaches it; down, left or right goes back to slots. **Enter** on + clears
 the appliance to how it is after a restart: nothing playing, no session loaded, LIFEBLOOD blank. No session is
 touched. While cursor is on +, save and load gestures do nothing.
@@ -84,7 +86,7 @@ because there is no battery to save. Plugging in or out starts the count again, 
 screen.
 
 SCREEN OFF (5 to 60 minutes; 5 to begin with) turns the screen dark; the next press wakes it and does nothing else.
-POWER OFF (30 to 60 minutes) shuts the Brick down. Left / right change them five minutes at a time. SCREEN OFF can never be
+POWER OFF (30 to 60 minutes) shuts the Brick down. MIDI coming in counts as a button pressed for POWER OFF, so a sequencer playing VAULT keeps the Brick on. Left / right change them five minutes at a time. SCREEN OFF can never be
 longer than POWER OFF: raising it raises POWER OFF with it. Screen always comes on when Amalthea starts,
 even if the last run ended while SCREEN OFF had it dark.
 
@@ -126,7 +128,7 @@ and F2 light green. **F1** undoes last change, **F2** redoes it. Keep both held 
   rebuilt.
 - History belongs to the appliance you are in. Entering an appliance, loading a session or starting a blank
   one begins a new history. Saving and loading are not steps.
-- In **ATTIC**, FUNC + F1 and FUNC + F2 undo and redo as well. In **UNIVERSE**, F1 and F2 alone do, and are dimly lit to say so. Both have a history of thirty steps. In
+- In **ATTIC**, **DRUMATIC** and **VAULT**, FUNC + F1 and FUNC + F2 undo and redo as well. In **UNIVERSE**, F1 and F2 alone do, and are dimly lit to say so. All four have a history of thirty steps. In
   SETTINGS, F1 and F2 change the tab, and in a PARLIAMENT seat they change the seat.
 - Order matters: **Shift first, then FUNC** is undo. FUNC first, then Shift, is still the way out of the
   appliance.
@@ -156,7 +158,7 @@ recognises which of the two it is talking to and writes that machine's own syste
 Differences:
 
 - **Two sticks.** Left stick is a DJ filter (below). Right stick moves values of the patch in ATTIC,
-  GRANOLA and UNIVERSE (below). On a GRANOLA CHOWN track they do the same, and **Shift** + left stick plays the pad.
+  GRANOLA, UNIVERSE and VAULT (below). On a GRANOLA CHOWN track they do the same, and **Shift** + left stick plays the pad.
 - **Side button**, below volume keys, works ATTIC's PERFORMANCE (below).
 - **F1 and F2** are buttons below screen, as on the Brick.
 - **USB audio out** works as on the Brick from build 233. Its driver comes with the installer and not with an update over
@@ -192,7 +194,7 @@ The filter is played, not stored: sessions and snapshots do not keep it.
 
 ### Right stick
 
-In ATTIC, GRANOLA and UNIVERSE the right stick is a modulator turned by hand. Click it to draw its targets, values of the patch
+In ATTIC, GRANOLA, UNIVERSE and VAULT the right stick is a modulator turned by hand. Click it to draw its targets, values of the patch
 that no modulator moves. Turn it like a knob and they all move together, some up and some down. SHIFT + click lets
 them go where they are.
 
@@ -202,6 +204,7 @@ them go where they are.
   SOURCE. With FUNC held it works on every track with a SOURCE at once, each with targets of its own. A bar shows how
   far it is turned.
 - **UNIVERSE:** 5 to 20 knobs anywhere in the rack that no cable moves, each marked with a white ring.
+- **VAULT:** 5 to 20 controls of the panel that MODULATION leaves alone, each in a white frame.
 - Unlike DJ filter, targets and turn are part of the sound: snapshots, sessions and undo keep them.
 
 - **PLEXUS:** it is a pedal instead. Up is the expression pedal, left and right a step of SCROLL, and the click keeps the
@@ -230,12 +233,13 @@ Each appliance has its own manual. [Appliances page](appliances.html) says what 
 | [LIFEBLOOD](lifeblood.html) | Generated network of effects |
 | [RECORDER](recorder.html) | Records, masters and exports takes |
 | [HARVESTER](harvester.html) | Finds sounds on the internet for sample archive |
-| [GRANOLA](granola.html) | Six-track granular instrument; a track can also take its sound from thirteen other SOURCEs, CHOWN, GARDEN, AUDREY, LYRA, HUMUS and KNOSSOS among them |
+| [GRANOLA](granola.html) | Six-track granular instrument; a track can also take its sound from fourteen other SOURCEs, CHOWN, GARDEN, AUDREY, LYRA, HUMUS, KNOSSOS and METALBOX among them |
 | [DRUMATIC](drumatic.html) | Industrial drum machine of up to eight rows, in six engines, MEKANOS among them |
 | [ARSONIST](arsonist.html) | Generative band of eight members |
 | [ATTIC](attic.html) | Chain of modules (MELT, MINCE, VIBRA and 914 among them) moved by modulators, morphing between snapshots |
 | [PLEXUS](plexus.html) | Performance looper for what is played into it, with second player, AUTO |
 | [UNIVERSE](universe.html) | Modular system put together on the spot, which plays itself |
+| [VAULT](vault.html) | Classic synthesizers, played over MIDI or by their own sequence generator; CS-80 first |
 | [PARLIAMENT](parliament.html) | Host: eight seats, each a part of another appliance |
 
 ## Bluetooth MIDI
@@ -244,8 +248,9 @@ The Brick does MIDI over Bluetooth LE (BLE-MIDI) both ways, and in both roles at
 can connect to it, and it can connect to BLE-MIDI controllers.
 
 It is the BLUETOOTH tab of [SETTINGS](#settings): short press of **Bank** on the home screen, or **Dashboard
-(Shift + Back) > DEVICE** in Tracker, then **F2**. The tab has four switches (Enter flips one; Left is OFF,
-Right is ON), then SEARCH, then devices:
+(Shift + Back) > DEVICE** in Tracker, then **F2**. BLUETOOTH itself is at the top. Under it are two sides, **MIDI** and
+**AUDIO**: left / right on that line goes from one to the other. Each has its own SEARCH and lists its own devices. The MIDI
+side has SEARCH, devices, then three switches (Enter flips one; Left is OFF, Right is ON):
 
 | Switch | What it does |
 | --- | --- |
@@ -258,29 +263,32 @@ Right is ON), then SEARCH, then devices:
   Bluetooth (Bluetooth icon), then Connect. On iOS: Bluetooth MIDI page of your app. Once linked it is
   listed on the page as LINKED, with its name; Enter on it disconnects it. The Brick keeps the same address, so a
   host sees one Brick across restarts.
-- **Connecting to a controller.** Press **Enter** on SEARCH; BLE-MIDI devices the search hears are listed (see
+- **Connecting to a controller.** Press **Enter** on SEARCH, on the MIDI side; BLE-MIDI devices it hears are listed (see
   [Bluetooth speakers and headphones](#bluetooth-speakers-and-headphones) for why searching is on demand). Enter connects (yellow square while linking, green and
   LINKED once connected). The Brick remembers that controller and lists it as PAIRED from then on, there or not.
   Nothing connects by itself, so after a restart choose it from the list, or press SEARCH: a search that hears it
   connects it again. Enter on a linked controller disconnects
   and forgets it.
-- **Playing in.** Notes from any linked device play selected track's instrument, with velocity; a note off
+- **If it drops.** A device that goes by itself is announced on screen (OXI ONE BLE LOST), and its held notes end.
+- **Playing in.** Notes from any linked device play selected track's instrument, with velocity, or [VAULT](vault.html)'s synthesizer; a note off
   releases it. All Notes Off and All Sound Off release every held note. Incoming notes are never sent back out.
 - **Pairing.** None to do in most cases. A controller that asks for encryption pairs by itself (no code); one that
   asks for a passkey cannot be used, since the Brick has no keypad.
+
+<img src="assets/screens/bluetooth.png" width="1024" height="768" alt="BLUETOOTH tab, MIDI side: SEARCH, three devices, two of them LINKED, then CLOCK OUT" loading="lazy">
 
 ## Bluetooth speakers and headphones
 
 The Brick plays to a Bluetooth speaker or pair of headphones, or to two at once (A2DP, SBC at up to 328 kbit/s
 each). Each speaker plays two channels, chosen in [SPEAKERS](#speakers) tab. Nothing comes back.
 
-- **Searching.** Nothing is looked for unless you press **Enter** on SEARCH, the row under FOLLOW CLOCK. Search
+- **Searching.** Nothing is looked for unless you press **Enter** on SEARCH, on the AUDIO side. Search
   lasts 20 s, and only while BLUETOOTH tab is open: it stops when you leave. This is because a search takes radio
   time from speakers playing, and with the tab open a pair could lose up to two thirds of its packets.
 - **Choosing one.** Put the speaker in pairing mode and press SEARCH. Speakers and headphones it hears are listed
-  with a cone beside the name, along with MIDI devices. Enter on one pairs it and plays to it; its line then
+  with a cone beside the name. Enter on one pairs it and plays to it; its line then
   says PLAYING. Enter again lets it go.
-- **Paired list.** Every speaker and controller paired before is listed as PAIRED, by the name it was last
+- **Paired list.** Every speaker or controller paired before is listed on its side as PAIRED, by the name it was last
   heard by, whether it is in range or not. So a speaker you already know needs no search: Enter on it connects it.
 - **Nothing reconnects by itself**, at start or after a speaker goes. You choose each speaker, and the order you
   choose them in is the order they play in: the first connected is speaker 1, the next speaker 2.
@@ -314,7 +322,7 @@ each). Each speaker plays two channels, chosen in [SPEAKERS](#speakers) tab. Not
   listening, not for playing in time with the jack. ALIGN in SPEAKERS tab delays wired outputs by the same
   amount, so wired and Bluetooth speakers play together.
 
-<img src="assets/screens/bluetooth-speaker.png" width="1024" height="768" alt="BLUETOOTH page: switches, linked MIDI controller and speaker marked PLAYING" loading="lazy">
+<img src="assets/screens/bluetooth-speaker.png" width="1024" height="768" alt="BLUETOOTH tab, AUDIO side: SEARCH, speaker marked PLAYING and headphones" loading="lazy">
 
 ## Speakers
 

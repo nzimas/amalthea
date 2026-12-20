@@ -1,3 +1,114 @@
+## Build 244 — VAULT: KEY and SCALE apart in the sequencer
+
+- **VAULT, SEQ, PITCH: KEY and SCALE are two settings.** They shared one field, with the root note behind SHIFT.
+
+## Build 243 — VAULT: recipe browser, 309 CS-80 recipes, LIFEBLOOD, right stick
+
+- **VAULT: SHIFT + UP / DOWN shifts octave,** three up or down, for notes over MIDI and the sequence alike. Snapshots, sessions and
+  undo hold it. Moving to the row above or below on the panel is now FUNC + UP / DOWN.
+- **VAULT: Y opens LIFEBLOOD** over the synthesizer, at VAULT's tempo. BACK or F1 returns to the panel. Snapshots, sessions and undo hold
+  its network. In a seat, LIFEBLOOD stays PARLIAMENT's.
+- LIFEBLOOD names PARLIAMENT and its seats at the top, where it spoke of USB.
+- **VAULT: SHIFT + X held makes a new tone.** It used to land almost exactly on a recipe. It now crosses several recipes, moves well
+  away from all of them, sets VOLUME so it comes out as loud, and gives the tone its own name, such as BRASS 4821.
+- **VAULT: SHIFT + Y opens RECIPES,** sorted by family: brass, strings, pads, leads, bass, percussion and so on. LEFT / RIGHT changes
+  family, UP / DOWN recipe, and each is heard as you reach it. ENTER takes it, BACK leaves the sound as it was. FUNC + X held there
+  makes a variation straight away.
+- **CS-80 has 309 recipes,** up from 129. Every family grows: a drum kit, choirs and solo voices, acid, dub and picked basses,
+  shakuhachi, duduk and recorder, accordion and combo organ, string machine, vibraphone, risers and foghorns. POLY is new, for
+  chords played short. New ones use what the old ones left alone, such as SUSTAIN II, RESONANCE, KEYBOARD CONTROL and the sub
+  oscillator's other waves.
+- **VAULT, SEQ: rhythms and lines are frames now.** Every seed strikes its own bar in that rhythm's manner and makes its own cells,
+  loops, voicings and turns in that line's. HARMONY gains FREE, a progression of the seed's own, drawn about half the time. Sequences
+  saved with build 242 play other notes.
+- **VAULT: right stick (Brick Pro) as in ATTIC, UNIVERSE and GRANOLA.** Its click draws 5 to 20 controls that MODULATION leaves
+  alone, each with its own distance and direction. Turning it moves them all. SHIFT + click lets go. It no longer bends and presses.
+  Neither end of its travel leaves a sound silent or a mere click.
+- **VAULT, REVERB: MIX** goes from dry alone to wet alone. At 50% both are whole, as before.
+
+## Build 242 — VAULT: sequence generator for every synthesizer
+
+- **SETTINGS has a new tab, SEQ,** in VAULT and in PARLIAMENT's seats, with three sides: PITCH, RHYTHM and MODULATION.
+- **SHIFT + B held draws a new sequence,** all three sides at once. Each side has a die that rolls it alone (ENTER on it, or X).
+- **Eight scopes:** lead, bassline, chords, arpeggio, ostinato, percussion, drone, two hands. 63 kinds of line, 67 rhythms and 28
+  progressions, always in key. ANY picks a scope that suits the recipe.
+- **Sequences vary as they go round.** Notes drift, endings answer, lines move by degrees, turn or mirror, every so many cycles, and
+  home comes back. Rhythm varies on its own count.
+- **MODULATION moves any number of the panel's controls,** one to all of them, around the values set there. STOP gives the panel back.
+- Tempo, length, clock with triplets, density, swing, gate, accent. In a seat, tempo and key are PARLIAMENT's.
+- Snapshots, sessions and undo hold the sequence. FUNC + F1 / F2 undo works in VAULT's SETTINGS as well.
+- PLAY plays the sequence. SCOPE, PHRASE brings back the phrase a recipe came with.
+- PARLIAMENT: F1 / F2 in a VAULT seat's SETTINGS change the tab. They went to the next seat, so MIDI and CC were out of reach.
+
+## Build 241 — Bluetooth MIDI: OXI One stays linked
+
+- **OXI One no longer hangs up after twenty seconds.** It asks for an exchange every 7.5 to 15 ms, and the Brick refused. All
+  Bluetooth MIDI links now run at that pace, which also makes them quicker to play.
+- **A pad held on OXI One holds.** Over Bluetooth it repeats its latest message some 1500 times a second, so a held note was struck
+  over and over and could hang. Repeats are now passed over.
+- VAULT ends a key at its first note off, however often it was struck. A Bluetooth device that drops lets go of its notes.
+- A MIDI device that drops by itself is announced on screen: OXI ONE BLE LOST.
+
+## Build 240 — Bluetooth: MIDI and AUDIO apart; VAULT: controls from A to Z in the CC list
+
+- **SETTINGS, BLUETOOTH has two sides, MIDI and AUDIO.** LEFT / RIGHT switches between them. Each has its own SEARCH and lists its own
+  devices: sequencers, keyboards and computers under MIDI, with CLOCK OUT, NOTES OUT and FOLLOW CLOCK; speakers and headphones
+  under AUDIO. SEARCH under MIDI looks for MIDI alone, so it finds devices sooner.
+- **VAULT lists controls alphabetically in SETTINGS, CC.** Row I and II of one control stand together: LPF I, LPF II. SHIFT + UP / DOWN
+  goes to the next letter.
+- The filter envelope's INITIAL LEVEL and ATTACK LEVEL are now called FILTER INITIAL LEVEL and FILTER ATTACK LEVEL, so that no two
+  controls share a name.
+
+## Build 239 — VAULT, classic synthesizers, with Yamaha's CS-80; DRUMATIC: undo and redo on FUNC + F1 / F2
+
+- **VAULT, the thirteenth appliance.** Classic synthesizers recreated, one a session, played from a hardware sequencer, a keyboard
+  or PARLIAMENT. CS-80 is the first on its shelf.
+- **CS-80.** Eight notes, two channels each, with ring modulator, tremolo and chorus. Filters, envelopes, touch and levels follow
+  figures in Yamaha's service manual. The panel is all that stands above its keys, with every lever where Yamaha put it, and
+  twenty-two factory tones on its TONE SELECTOR.
+- **129 recipes in seventeen families:** brass, strings, keys, plucks, funk, bass, leads, winds, organs, voices, bells,
+  percussion, pads, drones, sequences, effects, blends. PLAY plays each with a phrase that fits it.
+- **X draws a control, held its section, SHIFT + X a new recipe, FUNC + X a variation.** FUNC + F1 / F2 undo and redo.
+- **MIDI for OXI One, SEQ12 or anything else,** over Bluetooth or USB. All 93 controls have a CC and a 14-bit NRPN. A learns another CC
+  for the control you are on. Polyphonic pressure, MPE, sustain, portamento and program changes work; a program change recalls a
+  snapshot. An instrument definition for OXI One is in docs/reference.
+- **SCALE and ROOT hold incoming notes to a key,** OFF by default.
+- **PARLIAMENT seats four VAULTs,** on MIDI channels 1 to 4.
+- **MIDI coming in keeps the Brick from powering off.**
+- **DRUMATIC undoes with FUNC + F1 and redoes with FUNC + F2,** as ATTIC does, thirty steps back. Both keys light green while FUNC is
+  held. F1 / F2 alone still go from row to row, or tab to tab.
+
+## Build 238 — GRANOLA: METALBOX, tuned percussion from the kalimba to the tubular bells, after Korg's phase8; UNIVERSE: a master REVERB
+
+- **METALBOX, GRANOLA's fifteenth SOURCE.** The tuned percussion of an orchestra, and the kalimba, with a synthesizer's hands:
+  kalimba, glockenspiel, celesta, vibraphone, xylophone, marimba, tubular bells, and everything between them. One model covers all:
+  a tine let go of its clamp is a glockenspiel's bar, undercut it is a vibraphone's, in rosewood a marimba's, rolled up a tubular
+  bell. Each is modelled as matter, with its bending and twisting overtones, a pickup that growls when the tine swings close, a
+  wavefolder, an envelope from a pluck to a drone, and AIR, the bare ring of all eight tines behind the notes.
+- **It looks and plays like the SYNTH.** It draws its own lines, in the session's key, under the cloud of grains. MODE turns it
+  to BALLSY or FUGITIVE, which play the tines live.
+- **Sounds that change while they ring.** Wood turns to steel, or steel to wood. A clang falls into a chord, or a chord comes apart.
+  Overtones arrive one by one, the note last. A fading note wakes another in tune with it.
+- **Tuned to measurements.** How long each overtone lasts, where a mallet lands and how it strikes follow published measurements of
+  glockenspiels, vibraphones, marimbas and tubular bells.
+- **151 recipes:** each of those instruments, and what lies between them (KALIMBASPIEL, VIBRALESTA, XYLOSPIEL, MARIMBALIMBA), then
+  further out to rattling bolts, folded basses, held drones, WOOD INTO STEEL, FALLS INTO PLACE and SLOW ALCHEMY. SHIFT + X held draws a new recipe and line, FUNC + X a variation, X a new cloud, box or fugue.
+- The SYNTH's own patch waits while METALBOX plays, and the other way round. Snapshots and sessions hold both.
+- PARLIAMENT's GRANOLA seats draw it too.
+- **UNIVERSE has a master REVERB.** Press B: REVERB is a row of SETTINGS, at 0% until you turn it up. No draw touches it, and at 0% it
+  does not run. The VERB tab (F1 / F2) has its DECAY, PREDELAY, WIDTH, LOW and HIGH. Snapshots, sessions and undo hold it.
+- **The splash says AMALTHEA STUDIO** and nothing else.
+
+## Build 237 — UNIVERSE: patches that rewire themselves, less reverb, 68 new recipes
+
+- **UNIVERSE: a patch built by hand is rewired as it grows.** FUNC + RIGHT reads the whole patch before it puts a cable in. A
+  module may go into the middle of a cable that is there, and older cables go elsewhere when it makes sense: an oscillator that
+  went straight to OUTPUT soon goes there through a filter, a gate, an effect. One cable more each time, nothing heard goes
+  silent, one step of F1. The notice says how many cables moved, and they light up. MUTATE's recabling uses it too.
+- **UNIVERSE: much less reverb.** 517 of 578 recipes had a PLATE, most of them deep. 423 are reworked: dry, in a small room,
+  with one voice only sent to it, or with something else in its place. Draws add a room less often, and a small one.
+- **UNIVERSE: 68 new recipes,** 646 in all: tones, textures and sequences, close and mostly dry.
+
 ## Build 236 — ATTIC: F1 and F2 choose the module; KNOSSOS: clear labels
 
 - **ATTIC: F1 / F2 go from module to module again.** Undo and redo are FUNC + F1 / F2, still thirty steps. Both keys light green

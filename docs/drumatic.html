@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Oxanium:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/site.css?v=2b983351b5">
+<link rel="stylesheet" href="css/site.css?v=cfd61b51cc">
 </head>
 <body>
 <div class="layout">
@@ -60,6 +60,7 @@
 <a href="attic.html">ATTIC</a>
 <a href="plexus.html">PLEXUS</a>
 <a href="universe.html">UNIVERSE</a>
+<a href="vault.html">VAULT</a>
 <a href="parliament.html">PARLIAMENT</a>
 </nav>
 <h1>DRUMATIC</h1>
@@ -329,7 +330,7 @@
 <p><b>Shift + A</b> arms <a href="recorder.html">RECORDER</a> without leaving DRUMATIC. Red frame surrounds the screen, dim while armed and solid while a take runs, with ARMED, REC and the time, or TAIL at the bottom.</p>
 <p>A take starts when a row starts playing and keeps the tail after the last one stops, until output stays below −90 dBFS for a second or RECORDER's TAIL limit is reached. Takes go into loaded RECORDER session, or into RECORDINGS when none is loaded. Each take records the mix as you hear it and, when the session is set to + STEMS, one stem per row. Shift + A again disarms recorder; leaving DRUMATIC disarms it too.</p>
 <h2 id="undo-and-redo">Undo and redo</h2>
-<p>DRUMATIC remembers its last twenty changes. Hold <b>Shift</b>, then also hold <b>FUNC</b>: F1 and F2 light green. <b>F1</b> undoes the last change and <b>F2</b> redoes it; keep both held to step further.</p>
+<p>DRUMATIC remembers its last thirty changes. <b>FUNC + F1</b> undoes the last one and <b>FUNC + F2</b> redoes it; both keys light green while FUNC is held. F1 and F2 alone still choose the row or the tab. Hold <b>Shift</b>, then also <b>FUNC</b>, and F1 / F2 do the same, as in every appliance: on LIFEBLOOD's page that is the only way.</p>
 <ul>
 <li>Every random draw is a step, as is a value changed, row added, snapshot recalled, or LIFEBLOOD network grown.</li>
 <li>Storing a snapshot is a save, not a step, so undo never takes a stored snapshot away. A direction held on one value counts as one step.</li>
@@ -341,7 +342,7 @@
 <p>A DRUMATIC row can also sit in a seat of <a href="parliament.html">PARLIAMENT</a>, which hosts several appliances at once and plays them at one tempo and in one key. Its drummer seats can draw MEKANOS too, and a seat keeps the house tempo rather than lifting it.</p></div>
     </main>
     <footer>
-      <p>Amalthea build 236. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
+      <p>Amalthea build 244. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
         <a href="https://github.com/nzimas/amalthea/blob/main/LICENSE">GNU GPL v3</a>. Not affiliated with TRIMUI.</p>
       <form class="donate donate-foot" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_top">
         <input type="hidden" name="cmd" value="_xclick">
@@ -354,6 +355,6 @@
     </footer>
   </div>
 </div>
-<script src="js/menu.js?v=2b983351b5"></script>
+<script src="js/menu.js?v=cfd61b51cc"></script>
 </body>
 </html>

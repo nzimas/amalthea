@@ -28,6 +28,8 @@
 #include "plexus_dsp.hpp"
 #include "universe.hpp"
 #include "universe_dsp.hpp"
+#include "vault.hpp"
+#include "vault_dsp.hpp"
 #include "parliament.hpp"
 #include "parliament_dsp.hpp"
 #include "outbox.hpp"
@@ -68,7 +70,7 @@ using namespace amalthea;
 static volatile sig_atomic_t running = 1;
 static void stop(int) { running = 0; }
 // (The TRACKER with LIFEBLOOD on runs the network itself: it comes before the FX appliance.)
-struct AudioRouter {Audio&tracker;FxAudio&fx;StudioPlayer&player;GranolaAudio&granola;DrumaticAudio&drumatic;ArsonistAudio&arsonist;ParliamentAudio&parliament;AtticAudio&attic;PlexusAudio&plexus;UniverseAudio&universe;void render(float*out,int n){if(player.active())player.render(out,n);else if(parliament.active())parliament.render(out,n);else if(granola.active())granola.render(out,n);else if(drumatic.active())drumatic.render(out,n);else if(arsonist.active()){for(int at=0;at<n;at+=256)arsonist.render(out+at*2,std::min(256,n-at));}else if(attic.active())attic.render(out,n);else if(plexus.active())plexus.render(out,n);else if(universe.active())universe.render(out,n);else if(tracker.lifebloodOn())tracker.render(out,n);else if(fx.active())fx.render(out,n);else tracker.render(out,n);}};
+struct AudioRouter {Audio&tracker;FxAudio&fx;StudioPlayer&player;GranolaAudio&granola;DrumaticAudio&drumatic;ArsonistAudio&arsonist;ParliamentAudio&parliament;AtticAudio&attic;PlexusAudio&plexus;UniverseAudio&universe;VaultAudio&vault;void render(float*out,int n){if(player.active())player.render(out,n);else if(parliament.active())parliament.render(out,n);else if(granola.active())granola.render(out,n);else if(drumatic.active())drumatic.render(out,n);else if(arsonist.active()){for(int at=0;at<n;at+=256)arsonist.render(out+at*2,std::min(256,n-at));}else if(attic.active())attic.render(out,n);else if(plexus.active())plexus.render(out,n);else if(universe.active())universe.render(out,n);else if(vault.active())vault.render(out,n);else if(tracker.lifebloodOn())tracker.render(out,n);else if(fx.active())fx.render(out,n);else tracker.render(out,n);}};
 static void callback(void *p, Uint8 *stream, int len) {static_cast<AudioRouter*>(p)->render(reinterpret_cast<float*>(stream),len/8);}
 struct Button {
   int x, y, w, h;
@@ -225,6 +227,7 @@ struct Brick {
   ParliamentAudio *parliament=nullptr;   // PARLIAMENT: before them all (it plays them)
   AtticAudio *attic=nullptr;   // ATTIC: its eight channels go to an OUTBOX 8 as they are
   UniverseAudio *universe=nullptr;
+  VaultAudio *vault=nullptr;
   PlexusAudio *plexus=nullptr;   // PLEXUS: the loop and what is played into it
   std::thread thread;
   static constexpr const char *governorPath="/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor";
@@ -362,7 +365,7 @@ struct Brick {
         // 1-2 (routed); else its stereo mix is channels 1 and 2.
         float *ch=chans;
         static_assert(SpeakerBluetooth==BluetoothSpeakers,"a speaker's two lanes each");
-        if(player&&player->active())player->render(data,256);else if(parliament&&parliament->active())routed=parliament->render(data,256,ch);else if(granola&&granola->active())routed=granola->render(data,256,ch);else if(drumatic&&drumatic->active())routed=drumatic->render(data,256,ch);else if(arsonist&&arsonist->active())routed=arsonist->render(data,256,ch);else if(attic&&attic->active())routed=attic->render(data,256,ch);else if(plexus&&plexus->active())routed=plexus->render(data,256,ch);else if(universe&&universe->active())routed=universe->render(data,256,ch);else if(audio.lifebloodOn())audio.render(data,256);else if(effects.active())effects.render(data,256);else routed=audio.render(data,256,ch);
+        if(player&&player->active())player->render(data,256);else if(parliament&&parliament->active())routed=parliament->render(data,256,ch);else if(granola&&granola->active())routed=granola->render(data,256,ch);else if(drumatic&&drumatic->active())routed=drumatic->render(data,256,ch);else if(arsonist&&arsonist->active())routed=arsonist->render(data,256,ch);else if(attic&&attic->active())routed=attic->render(data,256,ch);else if(plexus&&plexus->active())routed=plexus->render(data,256,ch);else if(universe&&universe->active())routed=universe->render(data,256,ch);else if(vault&&vault->active())routed=vault->render(data,256,ch);else if(audio.lifebloodOn())audio.render(data,256);else if(effects.active())effects.render(data,256);else routed=audio.render(data,256,ch);
         // The Brick Pro's DJ filter, unlocked: on the whole output (and on each channel when the appliance
         // plays onto them). Locked to a part, it works inside the appliance; here it eases back to neutral.
         {static DjFilter djMix,djChans;auto &dj=djFilter();const float v=dj.locked()?0.f:dj.value.load(std::memory_order_relaxed);
@@ -613,12 +616,13 @@ int main(int argc, char **argv) {
     for (auto &t : editor.project.tracks)
       t.mute = false;
   // STUDIO: declared before the audio, so they outlive the audio thread.
-  StudioRecorder recorder;StudioPlayer player;GranolaAudio granola;DrumaticAudio drumatic;ArsonistAudio arsonist;AtticAudio attic;AtticRackAudio atticRack;PlexusAudio plexus;PlexusRackAudio plexusRack;UniverseAudio universe;UniverseRackAudio universeRack;
-  Audio audio(budget);FxAudio effects(audio.stats);ParliamentAudio parliament(audio,drumatic,granola,arsonist,&atticRack,&plexusRack,&universeRack);AudioRouter router{audio,effects,player,granola,drumatic,arsonist,parliament,attic,plexus,universe};
-  audio.setRecorder(&recorder);effects.setRecorder(&recorder);granola.setRecorder(&recorder);drumatic.setRecorder(&recorder);arsonist.setRecorder(&recorder);parliament.setRecorder(&recorder);attic.setRecorder(&recorder);plexus.setRecorder(&recorder);universe.setRecorder(&recorder);
+  StudioRecorder recorder;StudioPlayer player;GranolaAudio granola;DrumaticAudio drumatic;ArsonistAudio arsonist;AtticAudio attic;AtticRackAudio atticRack;PlexusAudio plexus;PlexusRackAudio plexusRack;UniverseAudio universe;UniverseRackAudio universeRack;VaultAudio vault;VaultRackAudio vaultRack;
+  Audio audio(budget);FxAudio effects(audio.stats);ParliamentAudio parliament(audio,drumatic,granola,arsonist,&atticRack,&plexusRack,&universeRack,&vaultRack);AudioRouter router{audio,effects,player,granola,drumatic,arsonist,parliament,attic,plexus,universe,vault};
+  audio.setRecorder(&recorder);effects.setRecorder(&recorder);granola.setRecorder(&recorder);drumatic.setRecorder(&recorder);arsonist.setRecorder(&recorder);parliament.setRecorder(&recorder);attic.setRecorder(&recorder);plexus.setRecorder(&recorder);universe.setRecorder(&recorder);vault.setRecorder(&recorder);
   plexus.setInput(&effects);   // (PLEXUS hears what is plugged into the USB port)
   // Bluetooth MIDI: the radio's thread and the audio meet in the port.
-  MidiPort midiPort;audio.setMidi(&midiPort);plexus.setMidiPort(&midiPort);
+  MidiPort midiPort;audio.setMidi(&midiPort);plexus.setMidiPort(&midiPort);vault.setMidiPort(&midiPort);vaultRack.setMidiPort(&midiPort);
+  UsbMidi usbMidi(midiPort);   // sequencers and keyboards on the USB port (VAULT)
   {   // (build 158) the appliances the installer put on the home screen
     std::ifstream in(std::filesystem::path(projectPath).parent_path()/"appliances.amalthea");
     if(in){std::stringstream text;text<<in.rdbuf();editor.appliancesShown=parseAppliances(text.str());editor.applianceItem=editor.homeList().front();}
@@ -634,7 +638,7 @@ int main(int argc, char **argv) {
   BluetoothSettings bluetoothApplied=editor.bluetooth,bluetoothSaved=editor.bluetooth;
   bluetooth.enable(editor.bluetooth.enabled);
   if(!editor.bluetooth.remembered.empty())bluetooth.remember(editor.bluetooth.remembered,editor.bluetooth.rememberedType);
-  uint64_t bluetoothSearched=editor.bluetoothSearch;auto searchUntil=std::chrono::steady_clock::now();
+  uint64_t bluetoothSearched=editor.bluetoothSearch;auto searchUntil=std::chrono::steady_clock::now();int searchSide=BluetoothMidi;
   uint64_t bluetoothShown=~0ull,bluetoothDone=editor.bluetoothCommand.serial;uint32_t midiStarts=0,midiStops=0;
   auto bluetoothAt=std::chrono::steady_clock::now();
   // Wi-Fi: its settings beside the others (root only); on at start when it was on, joining its network.
@@ -682,7 +686,7 @@ int main(int argc, char **argv) {
   SDL_Texture *texture = nullptr;
   SDL_AudioDeviceID device = 0;
 #ifdef AMALTHEA_BRICK
-  Brick brick;brick.player=&player;brick.granola=&granola;brick.drumatic=&drumatic;brick.arsonist=&arsonist;brick.parliament=&parliament;brick.attic=&attic;brick.plexus=&plexus;brick.universe=&universe;
+  Brick brick;brick.player=&player;brick.granola=&granola;brick.drumatic=&drumatic;brick.arsonist=&arsonist;brick.parliament=&parliament;brick.attic=&attic;brick.plexus=&plexus;brick.universe=&universe;brick.vault=&vault;
   if (!brick.init(audio,effects, editor.device.brightness)) {
     fprintf(stderr, "Brick initialization failed\n");
     return 1;
@@ -830,6 +834,7 @@ int main(int argc, char **argv) {
   bool arsonistExitSave=false;  // ARSONIST: likewise (arsonistWork)
   bool atticExitSave=false;     // ATTIC: likewise (atticWork)
   bool universeExitSave=false;  // UNIVERSE: likewise (universeWork)
+  bool vaultExitSave=false;     // VAULT: likewise (vaultWork)
   bool plexusExitSave=false;    // PLEXUS: likewise (plexusWork)
   bool drumaticExitSave=false;  // DRUMATIC: likewise (drumaticWork)
   bool granolaExitSave=false;   // GRANOLA: leave after saving (its file work is in granolaWork)
@@ -856,12 +861,14 @@ int main(int argc, char **argv) {
   auto atticChainB=[&]{return editor.inAttic()&&!editor.inLifeblood()&&editor.page==Page::AtticChain;};
   // UNIVERSE: FUNC + A held, a gentle VARIATION (A alone stays a plain press: which cables are seen).
   auto universeVary=[&]{return editor.inUniverse()&&!editor.inLifeblood();};
-  auto perfKey=[&](Action a){return (perfPage()&&a==Action::ColumnSettings)||(granolaPerfPage()&&a==Action::TrackSettings)||(drumaticRowPage()&&editor.shift&&a==Action::TrackSettings)
+  // VAULT, alone or in its seat: SHIFT + B held draws a new sequence (a tap stays SETTINGS).
+  auto vaultSeqB=[&]{return editor.vaultMode&&editor.vault&&editor.vault->patch.machine>=0&&!editor.inLifeblood()&&(editor.page==Page::VaultPanel||editor.page==Page::VaultSettings||editor.page==Page::VaultSnapshots);};
+  auto perfKey=[&](Action a){return (vaultSeqB()&&editor.shift&&a==Action::TrackSettings)||(perfPage()&&a==Action::ColumnSettings)||(granolaPerfPage()&&a==Action::TrackSettings)||(drumaticRowPage()&&editor.shift&&a==Action::TrackSettings)
                                     ||(arsonistShiftB()&&editor.shift&&a==Action::TrackSettings)
                                     ||(atticChainB()&&editor.shift&&a==Action::TrackSettings)
                                     ||(parliamentSeats()&&editor.shift&&a==Action::ColumnSettings)
                                     ||(arsonistTrackPage()&&a==Action::ColumnSettings)||(universeVary()&&editor.shift2&&!editor.shift&&a==Action::ColumnSettings);};
-  auto perfOrGranola=[&]{return perfPage()||granolaPerfPage()||(drumaticRowPage()&&perfButton.tap==Action::TrackSettings)
+  auto perfOrGranola=[&]{return (vaultSeqB()&&perfButton.tap==Action::TrackSettings)||perfPage()||granolaPerfPage()||(drumaticRowPage()&&perfButton.tap==Action::TrackSettings)
                                 ||(arsonistShiftB()&&perfButton.tap==Action::TrackSettings)||(atticChainB()&&perfButton.tap==Action::TrackSettings)||(parliamentSeats()&&perfButton.tap==Action::ColumnSettings)
                                 ||(arsonistTrackPage()&&perfButton.tap==Action::ColumnSettings)||(universeVary()&&perfButton.tap==Action::ColumnSettings);};
   PowerButton powerButton;
@@ -911,6 +918,7 @@ int main(int argc, char **argv) {
       if(editor.exitSaveRequested&&editor.inAttic()){editor.exitSaveRequested=false;atticExitSave=true;}
       if(editor.exitSaveRequested&&editor.inPlexus()){editor.exitSaveRequested=false;plexusExitSave=true;}
       if(editor.exitSaveRequested&&editor.inUniverse()){editor.exitSaveRequested=false;universeExitSave=true;}
+      if(editor.exitSaveRequested&&editor.inVault()){editor.exitSaveRequested=false;vaultExitSave=true;}
       if(editor.exitSaveRequested){editor.exitSaveRequested=false;exitAfterSave=savePending=true;savingFx=editor.inFx();savingLifeblood=editor.inLifeblood()&&!editor.trackerNetwork;savingStudio=editor.inStudio();
         saveSlot=savingStudio?(editor.studio&&editor.studio->activeSession>=0?editor.studio->activeSession:editor.studio?editor.studio->sessionSlot:0):savingLifeblood?(editor.lbActiveSession>=0?editor.lbActiveSession:editor.lbSessionSlot):savingFx?(editor.fxActiveSession>=0?editor.fxActiveSession:editor.fxSessionSlot):(editor.activeSession>=0?editor.activeSession:editor.sessionSlot);
         saveAt=std::chrono::steady_clock::now()+std::chrono::milliseconds(180);}
@@ -980,6 +988,16 @@ int main(int argc, char **argv) {
       if(a==Action::Load)a=snaps?Action::LoadPattern:Action::LoadSession;
       auto before=editor.noticeSerial;
       if(snaps||editor.page==Page::PlexusSessions)editor.action(a);
+      if(editor.noticeSerial!=before){noticeUntil=std::chrono::steady_clock::now()+std::chrono::milliseconds(editor.noticeMs);editor.noticeMs=1200;}
+      syncNeeded=true;return;
+    }
+    // VAULT's banks: SNAPSHOTS (the editor) and SESSIONS (vaultWork does the files).
+    if(editor.inVault()&&!editor.inLifeblood()&&(a==Action::Save||a==Action::Load||a==Action::SaveSession||a==Action::LoadSession||a==Action::SavePattern||a==Action::LoadPattern)){
+      bool snaps=editor.page==Page::VaultSnapshots;
+      if(a==Action::Save)a=snaps?Action::SavePattern:Action::SaveSession;
+      if(a==Action::Load)a=snaps?Action::LoadPattern:Action::LoadSession;
+      auto before=editor.noticeSerial;
+      if(snaps||editor.page==Page::VaultSessions)editor.action(a);
       if(editor.noticeSerial!=before){noticeUntil=std::chrono::steady_clock::now()+std::chrono::milliseconds(editor.noticeMs);editor.noticeMs=1200;}
       syncNeeded=true;return;
     }
@@ -1064,6 +1082,7 @@ int main(int argc, char **argv) {
       if(editor.exitSaveRequested&&editor.inAttic()){editor.exitSaveRequested=false;atticExitSave=true;}
       if(editor.exitSaveRequested&&editor.inPlexus()){editor.exitSaveRequested=false;plexusExitSave=true;}
       if(editor.exitSaveRequested&&editor.inUniverse()){editor.exitSaveRequested=false;universeExitSave=true;}
+      if(editor.exitSaveRequested&&editor.inVault()){editor.exitSaveRequested=false;vaultExitSave=true;}
     if(editor.exitSaveRequested){
       editor.exitSaveRequested=false;exitAfterSave=true;savePending=true;savingFx=editor.inFx();savingLifeblood=editor.inLifeblood()&&!editor.trackerNetwork;savingStudio=editor.inStudio();
       saveSlot=savingStudio?(editor.studio&&editor.studio->activeSession>=0?editor.studio->activeSession:editor.studio?editor.studio->sessionSlot:0):savingLifeblood?(editor.lbActiveSession>=0?editor.lbActiveSession:editor.lbSessionSlot):savingFx?(editor.fxActiveSession>=0?editor.fxActiveSession:editor.fxSessionSlot):(editor.activeSession>=0?editor.activeSession:editor.sessionSlot);
@@ -1382,12 +1401,13 @@ int main(int argc, char **argv) {
       :editor.inGranola()&&editor.granola?&editor.granola->speakers:editor.inDrumatic()&&editor.drumatic?&editor.drumatic->speakers
       :editor.inArsonist()&&editor.arsonist?&editor.arsonist->speakers:editor.inAttic()&&editor.attic?&editor.attic->speakers
       :editor.inPlexus()&&editor.plexus?&editor.plexus->speakers:editor.inUniverse()&&editor.universe?&editor.universe->speakers
+      :editor.inVault()&&editor.vault?&editor.vault->speakers
       :!editor.inAppliance()?&editor.trackerSpeakers:&none;
     // Every appliance offers the OUTBOX 8 (the bottom port turns host once no computer is attached; FX RACK and
     // LIFEBLOOD take the host role themselves, and so does PLEXUS: what it loops comes in there).
     // (USB AUDIO off: never, and the port stays a computer's.)
     effects.allowUsb(editor.device.usbAudio);
-    outboxDevice.want(editor.device.usbAudio&&(editor.inGranola()||editor.inDrumatic()||editor.inArsonist()||editor.inAttic()||editor.inUniverse()||editor.inParliament()||!editor.inAppliance()));
+    outboxDevice.want(editor.device.usbAudio&&(editor.inGranola()||editor.inDrumatic()||editor.inArsonist()||editor.inAttic()||editor.inUniverse()||editor.inVault()||editor.inParliament()||!editor.inAppliance()));
     {   // SETTINGS > USB: whatever is on the port, by its name (an FM1 firmware, the 12-STEP, DUELER, another Brick)
       const bool shown=editor.page==Page::Device&&editor.deviceTab==SettingsUsb&&editor.device.usbAudio;
       outboxDevice.look(shown);
@@ -1971,6 +1991,55 @@ int main(int argc, char **argv) {
     if(s.revision!=universeSeen&&universe.submit(s))universeSeen=s.revision;   // (false: the last one is still on its way in; asked again)
     universe.transport(s.playing,s.level);universe.report(s);
   };
+  // VAULT: its knobs and switches to its synthesizer whenever they changed, PLAY, and what MIDI did back to the panel.
+  bool vaultActive=false;uint64_t vaultBorn=0;int vaultNetTempo=0;
+  const auto vaultBankRoot=(std::filesystem::path(projectPath).parent_path()/"vault-session-slots").string();
+  editor.vaultMidiPath=(std::filesystem::path(projectPath).parent_path()/"vault-midi.amalthea").string();
+  for(int m=0;m<VaultMachines;++m){VaultMidi k;if(loadVaultMidi(k,m,editor.vaultMidiPath))vaultMidiKept(m)=std::make_shared<VaultMidi>(k);}   // (KEEP: what new sessions start from)
+  const auto vaultMidiFile=editor.vaultMidiPath;
+  auto vaultWork=[&]{
+    editor.vaultMidiPath=vaultMidiFile;   // (an appliance left takes the editor's words with it)
+    const bool alone=editor.inVault()&&editor.vault&&!editor.inParliament(),seats=editor.inParliament()&&editor.parliament&&editor.parliament->count(PkVault)>0;
+    midiPort.vault=alone||seats;usbMidi.want((alone||seats)&&editor.device.usbAudio);   // (USB AUDIO IN off: the port stays a computer's)
+    {const auto name=usbMidi.name();if(name!=editor.vaultUsb){editor.vaultUsb=name;if((alone||seats)&&!name.empty())tell(name,1400);uiDirty=true;}}
+    if(!alone){if(vaultActive){vaultActive=false;vault.setLifeblood(nullptr);if(!editor.inParliament()){effects.setSource(nullptr);effects.activate(false);}vault.transport(false);vault.activate(false);}return;}
+    const auto keep=editor.vault;auto&s=*keep;
+    auto save=[&](int slot,std::string&why){const bool ok=(!editor.vaultLifeblood||saveVaultNetwork(*editor.vaultLifeblood,vaultBankRoot,slot,why))&&saveVault(s,vaultBankRoot,slot,why);if(ok)s.activeSession=slot;s.sessionState=scanVault(vaultBankRoot);return ok;};
+    if(vaultExitSave){
+      vaultExitSave=false;std::string why;const int slot=s.activeSession>=0?s.activeSession:s.sessionSlot;
+      if(save(slot,why)){tell("VAULT SESSION "+std::to_string(slot+1)+" SAVED");editor.leaveAppliance();uiDirty=syncNeeded=true;return;}
+      editor.exitStage=Editor::ExitStage::None;tell(why);
+    }
+    if(s.born!=vaultBorn){vaultBorn=s.born;vaultActive=false;}
+    if(!vaultActive){vaultActive=true;s.sessionState=scanVault(vaultBankRoot);vault.restart();vault.activate(true);}
+    if(s.sessionRequest){
+      const int request=s.sessionRequest,slot=s.sessionSlot;s.sessionRequest=0;std::string why;
+      if(request==1){LifebloodSession net;if(loadVaultNetwork(net,vaultBankRoot,slot,why)&&loadVault(s,vaultBankRoot,slot,why)){editor.forgetUndo();editor.vaultNetwork();*editor.vaultLifeblood=std::move(net);editor.vaultLifeblood->network.generation=++editor.lbGeneration;editor.lbBypass=false;editor.lbVertex=LifebloodIn;s.activeSession=slot;editor.page=Page::VaultPanel;tell("VAULT SESSION "+std::to_string(slot+1)+" LOADED");}else tell(why);}
+      else if(save(slot,why))tell("VAULT SESSION "+std::to_string(slot+1)+" SAVED");else tell(why);
+    }
+    {const auto heard=s.view.events;vault.report(s);if(s.view.events!=heard)idle.played=millis();}editor.vaultHeard();if(s.moved)uiDirty=true;
+    vault.submit(s,s.scale,s.root);vault.transport(s.playing);
+    // LIFEBLOOD (Y): a plug-in over the synthesizer, at VAULT's TEMPO, until VAULT is left.
+    if(s.lifeblood){effects.setSource(vault.source());if(!effects.active()||vaultNetTempo!=s.tempo)granolaNetworkDue=true;vaultNetTempo=s.tempo;vault.setLifeblood(effects.active()?&effects:nullptr);}
+    else{vault.setLifeblood(nullptr);if(effects.active())effects.activate(false);effects.setSource(nullptr);}
+  };
+  // PARLIAMENT's VAULTs: four synthesizers, each on its own MIDI channel; SCALE ON keeps a seat in PARLIAMENT's key.
+  bool vaultRackActive=false;uint64_t vaultRackBorn=0;
+  auto vaultRackWork=[&]{
+    if(!editor.inParliament()||!editor.parliament){
+      if(vaultRackActive){vaultRackActive=false;for(int t=0;t<VaultRackTracks;++t)vaultRack.track(t).transport(false);vaultRack.activate(false);}
+      return;
+    }
+    auto&p=*editor.parliament;if(p.born!=vaultRackBorn){vaultRackBorn=p.born;vaultRackActive=false;}
+    if(!vaultRackActive){vaultRackActive=true;for(int t=0;t<VaultRackTracks;++t)vaultRack.track(t).restart();vaultRack.activate(true);}
+    for(int t=0;t<VaultRackTracks;++t){
+      auto&a=p.vault[size_t(t)];if(!a)continue;auto&u=vaultRack.track(t);
+      u.setTempo(float(p.tempo));{const auto heard=a->view.events;u.report(*a);if(a->view.events!=heard)idle.played=millis();}
+      {const auto shown=editor.vault;const bool mode=editor.vaultMode;editor.vault=a;editor.vaultHeard();editor.vault=shown;editor.vaultMode=mode;}
+      if(a->moved&&a.get()==editor.vault.get())uiDirty=true;
+      u.submit(*a,a->scale>=0?p.scale:-1,p.root,p.scale,p.root);vaultRack.mix(t,a->pan,a->delaySend,a->reverbSend);u.transport(a->playing);
+    }
+  };
   // PARLIAMENT's UNIVERSEs: two systems at most, in PARLIAMENT's key and tempo.
   bool universeRackActive=false;uint64_t universeRackBorn=0;std::array<uint64_t,UniRackTracks> universeRackSeen{};
   auto universeRackWork=[&]{
@@ -2397,7 +2466,7 @@ int main(int argc, char **argv) {
     }
     if(editor.splash&&now-start>=std::chrono::milliseconds(1400)){editor.splash=false;uiDirty=true;}
 #ifdef AMALTHEA_BRICK
-    brick.lightKeys(idle.dark||editor.splash?Brick::Keys::Off:editor.undoKeysLit()||editor.atticKeysLit()?Brick::Keys::Undo:editor.universeKeysLit()?Brick::Keys::Universe:editor.granolaMode&&editor.page==Page::LifebloodField?Brick::Keys::Back:
+    brick.lightKeys(idle.dark||editor.splash?Brick::Keys::Off:editor.undoKeysLit()||editor.atticKeysLit()||editor.drumaticKeysLit()||editor.vaultKeysLit()?Brick::Keys::Undo:editor.universeKeysLit()?Brick::Keys::Universe:(editor.granolaMode||(editor.vaultMode&&!editor.parliamentMode))&&editor.page==Page::LifebloodField?Brick::Keys::Back:
                     editor.page!=Page::Appliances&&!editor.inAppliance()?Brick::Keys::Tracker:Brick::Keys::Off);
 #endif
     if(auto gesture=powerButton.tick(millis());gesture!=Action::Reserved)apply(gesture);
@@ -2420,7 +2489,7 @@ int main(int argc, char **argv) {
     if(auto gesture=perfButton.tick(millis());gesture!=Action::Reserved)apply(gesture);
     if(!editor.notice.empty() && now>=noticeUntil && !savePending) {editor.notice.clear();uiDirty=true;}
     if (editor.effectBanner && now >= effectUntil) { editor.effectBanner=false;uiDirty=true; }
-    if ((editor.atticStickBig||editor.universeStickBig) && now >= atticStickUntil) { editor.atticStickBig=editor.universeStickBig=false;uiDirty=true; }   // (the ATTIC knob back to its size)
+    if ((editor.atticStickBig||editor.universeStickBig||editor.vaultStickBig) && now >= atticStickUntil) { editor.atticStickBig=editor.universeStickBig=editor.vaultStickBig=false;uiDirty=true; }   // (the ATTIC knob back to its size)
     if (editor.volumeBanner && now >= volumeUntil) { editor.volumeBanner=false;uiDirty=true; }
     if (editor.trackBanner && now >= bannerUntil) {
       editor.trackBanner = false;
@@ -2475,10 +2544,10 @@ int main(int argc, char **argv) {
           atticKnob.valid=granolaKnob.valid=false;
           editor.plexusStick(sticks[2],-sticks[3]);uiDirty=true;
           if(std::max(std::fabs(sticks[2]),std::fabs(sticks[3]))>.2f&&idle.touch(millis()))wake();
-        }else if(editor.atticStickHere()||editor.universeStickHere()){
+        }else if(editor.atticStickHere()||editor.universeStickHere()||editor.vaultStickHere()){
           atticKnob.acc=0;granolaKnob.valid=false;
           if(atticKnob.move(ev.code==ABS_RX?axis:atticKnob.x,ev.code==ABS_RY?-axis:atticKnob.y)){
-            const bool uni=editor.universeStickHere();if(uni?editor.universeStickTurn(atticKnob.acc):editor.atticStickTurn(atticKnob.acc)){(uni?editor.universeStickBig:editor.atticStickBig)=true;atticStickUntil=std::chrono::steady_clock::now()+std::chrono::milliseconds(700);uiDirty=true;}
+            const bool uni=editor.universeStickHere(),vlt=editor.vaultStickHere();if(vlt?editor.vaultStickTurn(atticKnob.acc):uni?editor.universeStickTurn(atticKnob.acc):editor.atticStickTurn(atticKnob.acc)){(vlt?editor.vaultStickBig:uni?editor.universeStickBig:editor.atticStickBig)=true;atticStickUntil=std::chrono::steady_clock::now()+std::chrono::milliseconds(700);uiDirty=true;}
             if(idle.touch(millis()))wake();
           }
         }else if(editor.granolaStickHere()){
@@ -2502,8 +2571,8 @@ int main(int argc, char **argv) {
         }
         if(idle.touch(millis())){wake();continue;}   // (a dark screen: the press only lights it)
         if(ev.code==BTN_THUMBR&&ev.value==1&&editor.plexusStickHere()){editor.plexusStickClick();uiDirty=true;}
-        else if(ev.code==BTN_THUMBR&&ev.value==1&&(editor.atticStickHere()||editor.universeStickHere())){
-          if(editor.universeStickHere())editor.universeStickClick();else editor.atticStickClick();noticeUntil=std::chrono::steady_clock::now()+std::chrono::milliseconds(editor.noticeMs);editor.noticeMs=1200;uiDirty=true;
+        else if(ev.code==BTN_THUMBR&&ev.value==1&&(editor.atticStickHere()||editor.universeStickHere()||editor.vaultStickHere())){
+          if(editor.vaultStickHere())editor.vaultStickClick();else if(editor.universeStickHere())editor.universeStickClick();else editor.atticStickClick();noticeUntil=std::chrono::steady_clock::now()+std::chrono::milliseconds(editor.noticeMs);editor.noticeMs=1200;uiDirty=true;
         }else if(ev.code==BTN_THUMBR&&ev.value==1&&editor.granolaStickHere()){
           editor.granolaStickClick();noticeUntil=std::chrono::steady_clock::now()+std::chrono::milliseconds(editor.noticeMs);editor.noticeMs=1200;uiDirty=true;
         }
@@ -2671,9 +2740,11 @@ int main(int argc, char **argv) {
     {const double at=plexusClock();plexusTurn=at-plexusTurnAt;plexusTurnAt=at;}
     plexusRackWork();
     universeRackWork();
+    vaultRackWork();
     parliamentWork();
     plexusWork();
     universeWork();
+    vaultWork();
     // ---- Wi-Fi
     {
       const auto &s=editor.wifi;
@@ -2752,18 +2823,20 @@ int main(int argc, char **argv) {
         if(c.connect)bluetooth.connect(c.address,c.type);else bluetooth.disconnect(c.address);
       }
       // SEARCH pressed: look for a while, on this page only (nothing is scanned for otherwise)
-      if(editor.bluetoothSearch!=bluetoothSearched){bluetoothSearched=editor.bluetoothSearch;searchUntil=now+std::chrono::seconds(BluetoothSearchSeconds);}
-      if(editor.page!=Page::Bluetooth)searchUntil=now;
-      {const bool looking=b.enabled&&now<searchUntil;bluetooth.scan(looking);if(editor.bluetoothView.searching!=looking){editor.bluetoothView.searching=looking;uiDirty=true;}}
+      if(editor.bluetoothSearch!=bluetoothSearched){bluetoothSearched=editor.bluetoothSearch;searchUntil=now+std::chrono::seconds(BluetoothSearchSeconds);searchSide=editor.bluetoothSide;}
+      if(editor.page!=Page::Bluetooth||editor.bluetoothSide!=searchSide)searchUntil=now;
+      {const bool looking=b.enabled&&now<searchUntil;bluetooth.scan(!looking?Bluetooth::LookNowhere:searchSide==BluetoothMidi?Bluetooth::LookMidi:Bluetooth::LookSpeakers);if(editor.bluetoothView.searching!=looking){editor.bluetoothView.searching=looking;uiDirty=true;}}
       if(now>=bluetoothAt){
         bluetoothAt=now+std::chrono::milliseconds(100);
         auto st=bluetooth.status();
         if(st.serial!=bluetoothShown){
           bluetoothShown=st.serial;auto &v=editor.bluetoothView;
-          v.power=BluetoothView::Power(int(st.power));v.failure=st.failure;v.audioFailure=st.audioFailure;v.devices.clear();
-          for(auto &d:st.found)v.devices.push_back({d.name,d.address,d.addressType,d.connected,d.connecting,false,d.audio,d.streaming,d.known});
-          for(auto &l:st.links)if(!l.central)v.devices.push_back({l.name,l.address,1,true,false,true});
-          numberTwins(v.devices);
+          v.power=BluetoothView::Power(int(st.power));v.failure=st.failure;v.audioFailure=st.audioFailure;std::vector<BluetoothView::Device> found;
+          for(auto &d:st.found)found.push_back({d.name,d.address,d.addressType,d.connected,d.connecting,false,d.audio,d.streaming,d.known});
+          for(auto &l:st.links)if(!l.central)found.push_back({l.name,l.address,1,true,false,true});
+          numberTwins(found);
+          const auto said=editor.noticeSerial;editor.bluetoothFound(std::move(found));
+          if(editor.noticeSerial!=said){noticeUntil=now+std::chrono::milliseconds(editor.noticeMs);editor.noticeMs=1200;uiDirty=true;}
           if(editor.page==Page::Bluetooth||editor.page==Page::Device)uiDirty=true;
         }
       }
@@ -2790,14 +2863,14 @@ int main(int argc, char **argv) {
     if(trackerNet){effects.setSource(&audio);if(!effects.active())trackerNetworkDue=true;audio.setLifeblood(effects.active()?&effects:nullptr);trackerNetworkActive=true;}
     else if(trackerNetworkActive){trackerNetworkActive=false;audio.setLifeblood(nullptr);effects.setSource(nullptr);effects.activate(false);syncNeeded=true;}
     const bool parliamentNet=editor.inParliament()&&editor.parliament&&editor.parliament->lifeblood;
-    const bool networkShown=editor.inLifeblood()||trackerNet||parliamentNet||(editor.inGranola()&&editor.granola&&editor.granola->lifeblood)||(editor.inDrumatic()&&editor.drumatic&&editor.drumatic->lifeblood);
+    const bool networkShown=editor.inLifeblood()||trackerNet||parliamentNet||(editor.inGranola()&&editor.granola&&editor.granola->lifeblood)||(editor.inDrumatic()&&editor.drumatic&&editor.drumatic->lifeblood)||(editor.inVault()&&!editor.inParliament()&&editor.vault&&editor.vault->lifeblood);
     if(networkShown){
       // USB inputs: a stereo firmware is one IN; separate tracks (3, 6, or the DUELER's 8) are track inputs.
       // In GRANOLA the inputs are its six tracks, in the TRACKER its twelve (at the tracker's tempo).
       int usb=audio.stats.usbState.load(),channels=audio.stats.usbChannels.load();
-      editor.lbInputs=trackerNet?Tracks:editor.inParliament()?ParliamentSeats:editor.inGranola()?GranolaTracks:editor.inDrumatic()?DrumaticRows:usb==4||(usb==1&&channels==1)?0:usb==1?std::min(channels,LifebloodUsbTracks):-1;
+      editor.lbInputs=trackerNet?Tracks:editor.inParliament()?ParliamentSeats:editor.inGranola()?GranolaTracks:editor.inDrumatic()?DrumaticRows:editor.inVault()?0:usb==4||(usb==1&&channels==1)?0:usb==1?std::min(channels,LifebloodUsbTracks):-1;
       editor.lbHeard=audio.stats.lifebloodHeard.load();
-      editor.lbClockBpm=trackerNet?(editor.externalBpm>0?editor.externalBpm:int(editor.project.bpm)):editor.inParliament()&&editor.parliament?editor.parliament->tempo:editor.inGranola()||editor.inDrumatic()?0:audio.stats.usbClock.load()?int(audio.stats.usbBpm.load()+.5f):0;
+      editor.lbClockBpm=trackerNet?(editor.externalBpm>0?editor.externalBpm:int(editor.project.bpm)):editor.inParliament()&&editor.parliament?editor.parliament->tempo:editor.inVault()&&editor.vault?editor.vault->tempo:editor.inGranola()||editor.inDrumatic()?0:audio.stats.usbClock.load()?int(audio.stats.usbBpm.load()+.5f):0;
       // Animation and angiogenesis run on the UI thread; the audio only sees networks.
       static auto lastTick=now;float dt=std::chrono::duration<float>(now-lastTick).count();lastTick=now;
       // (In the TRACKER only the network changed: the pattern need not go to the audio again.)
@@ -2805,7 +2878,7 @@ int main(int argc, char **argv) {
     }
     if((syncNeeded||granolaNetworkDue||trackerNetworkDue)&&networkShown&&editor.lifeblood){
       granolaNetworkDue=false;
-      auto&s=*editor.lifeblood;const int tempo=(trackerNet||editor.inParliament())&&editor.lbClockBpm>0?editor.lbClockBpm:s.tempo;
+      auto&s=*editor.lifeblood;const int tempo=(trackerNet||editor.inParliament()||editor.inVault())&&editor.lbClockBpm>0?editor.lbClockBpm:s.tempo;
       // (In the TRACKER the pattern still has to reach the tracker's audio below.)
       if(effects.submit(s.network,tempo,s.mix,editor.lbBypass,editor.device,s.master)){effects.activate(true);trackerNetworkDue=false;if(!trackerNet&&!editor.inParliament())syncNeeded=false;}
     }

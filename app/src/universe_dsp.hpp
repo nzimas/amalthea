@@ -9,6 +9,8 @@
 //   back, the whole system changes its ground note. Every patch is also brought to one loudness, slowly, so its own
 //   swells stay.
 //   STOP: the sources and clocks stop, what rings goes on ringing (18 s at most).
+//   The master REVERB (SETTINGS, standalone): one TAL reverb over the whole mix, added to it before the limiter and the
+//   speakers. At 0 it does not run. STOP lets it ring.
 //   SPEAKERS: more than two channels are played as an acousmonium: left on the odd ones, right on the even, each at a
 //   level that wanders.
 #include "fx_source.hpp"

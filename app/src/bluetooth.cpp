@@ -115,7 +115,6 @@ namespace mgmt { enum : uint16_t { ReadIndexList=0x0003,SetPowered=0x0005,SetCon
   SetBredr=0x002a,SetStaticAddress=0x002b,AddAdvertising=0x003e,RemoveAdvertising=0x003f,
   EvCommandComplete=0x0001,EvCommandStatus=0x0002,EvNewLinkKey=0x0009,EvPinCodeRequest=0x000e,EvUserConfirmRequest=0x000f,EvUserPasskeyRequest=0x0010,
   EvDeviceConnected=0x000b,EvAuthFailed=0x0011,EvDeviceFound=0x0012,EvDiscovering=0x0013 }; }
-constexpr uint8_t DiscoverLe=0x06,DiscoverAll=0x07;   // LE (public and random); and BR/EDR (speakers) with it
 // A speaker or headphones: Class of Device "audio / video" (major 4), or the audio or rendering service bits.
 bool audioClass(const uint8_t *eir,size_t n){
   for(size_t at=0;at+1<n;){
@@ -168,7 +167,7 @@ void stopStrayLoaders(){
 struct Bluetooth::Impl {
   MidiPort &port;std::string assets,name;
   mutable std::mutex mutex;
-  bool wantOn=false,wantScan=false;uint64_t enableSerial=0;
+  bool wantOn=false;uint8_t wantScan=0;uint64_t enableSerial=0;
   std::vector<std::pair<std::string,uint8_t>> connects;std::vector<std::string> disconnects;
   std::string remembered;uint8_t rememberedType=1;
   std::vector<std::string> speakersWanted;std::string keysPath,namesPath;   // the speakers the Brick plays to (reconnected whenever they can be); their pairing keys; the paired devices' names
@@ -180,7 +179,7 @@ struct Bluetooth::Impl {
   struct Conn {
     int fd=-1;std::string address,name;uint8_t type=1;bool central=false,connecting=false,securityRaised=false;
     double deadline=0,securityAt=0;std::unique_ptr<ble::Link> link;ble::Parser parser;
-    int lastStamp=-1;double stamp=0;
+    int lastStamp=-1;double stamp=0;ble::Repeats repeats;bool played=false;
   };
   struct Seen { BleDevice device; double at=0; };
   int wake[2]{-1,-1};
@@ -191,7 +190,7 @@ struct Bluetooth::Impl {
   std::vector<Seen> seen;
   std::deque<double> ticks;const Conn *clockFrom=nullptr;double lastTick=0;
   uint64_t serial=0;std::string signature;
-  uint8_t discoveryType=DiscoverLe,lastLooked=0;int lastLookStatus=-2;std::vector<std::string> heard;
+  uint8_t discoveryType=Bluetooth::LookMidi,lastLooked=0;int lastLookStatus=-2;std::vector<std::string> heard;
   // ---- A2DP: the speakers (up to BluetoothSpeakers, build 158), each its signalling and media channels and its reader
   // of the output; the listeners (a speaker connecting back to the Brick, and SDP: what the Brick serves); the SDP
   // connections
@@ -367,7 +366,7 @@ struct Bluetooth::Impl {
       default:return;
     }
   }
-  bool wantScanNow(){std::lock_guard<std::mutex> l(mutex);return wantScan;}
+  bool wantScanNow(){std::lock_guard<std::mutex> l(mutex);return wantScan!=0;}
   // ---- power
   void fail(const std::string &why){failure=why;std::fprintf(stderr,"Bluetooth: %s\n",why.c_str());shutdown();power=BluetoothStatus::Power::Failed;}
   void powerUp(){
@@ -429,6 +428,7 @@ struct Bluetooth::Impl {
     std::memcpy(names.data()+249,name.data(),std::min<size_t>(name.size(),10));int named=command(mgmt::SetLocalName,names);
     std::fprintf(stderr,"Bluetooth setup: le %d bredr %d ssp %d static %s %d keys %d io %d bondable %d connectable %d name %d\n",le,bredr,ssp,addressText(address.data()).c_str(),fixed,keysLoaded,io,bond,connectable,named);
     if(command(mgmt::SetPowered,{1})!=0){fail("BLUETOOTH RADIO DID NOT POWER ON");return;}
+    midiPace();
     readvertise();
     if(advertised!=0)std::fprintf(stderr,"Bluetooth: advertising refused (%d)\n",advertised);
     listener=socket(AfBluetooth,SOCK_SEQPACKET|SOCK_CLOEXEC|SOCK_NONBLOCK,ProtoL2cap);
@@ -438,6 +438,18 @@ struct Bluetooth::Impl {
     if(avdtpListener<0||sdpListener<0)std::fprintf(stderr,"Bluetooth: speaker listeners %d %d (%d)\n",avdtpListener,sdpListener,errno);
     power=BluetoothStatus::Power::On;discovering=false;discoveryAt=0;
     std::fprintf(stderr,"Bluetooth on: hci%u, advertising %s\n",index,advertised==0?"MIDI":"refused");
+  }
+  // LE links at BLE-MIDI's pace, an exchange every 7.5 to 15 ms. The kernel's own 50 to 70 ms is slow to play by, and with it
+  // the kernel refuses a device that asks for less: OXI One asks twice, then hangs up after some 20 s (reason 0x3b).
+  void midiPace(){
+    const std::string at="/sys/kernel/debug/bluetooth/hci"+std::to_string(index)+"/";
+    if(access(at.c_str(),F_OK))mount("none","/sys/kernel/debug","debugfs",0,nullptr);
+    auto set=[&](const char *what,int v){   // (1.25 ms each; the kernel holds the lower one at or under the upper)
+      const int fd=open((at+what).c_str(),O_WRONLY|O_CLOEXEC);if(fd<0)return false;
+      const auto t=std::to_string(v);const bool ok=write(fd,t.data(),t.size())==ssize_t(t.size());close(fd);return ok;
+    };
+    const bool low=set("conn_min_interval",6),high=set("conn_max_interval",12);
+    std::fprintf(stderr,"Bluetooth: MIDI links every 7.5 to 15 ms: %s\n",low&&high?"set":"refused");
   }
   // The kernel stops advertising to make a connection; phones and computers keep finding the Brick.
   void readvertise(){
@@ -675,7 +687,7 @@ struct Bluetooth::Impl {
     sdpConns.clear();
     if(avdtpListener>=0){close(avdtpListener);avdtpListener=-1;}
     if(sdpListener>=0){close(sdpListener);sdpListener=-1;}
-    for(auto &c:conns)if(c->fd>=0)close(c->fd);
+    for(auto &c:conns){letGo(*c);if(c->fd>=0)close(c->fd);}
     conns.clear();
     if(listener>=0){close(listener);listener=-1;}
     if(control>=0){command(mgmt::RemoveAdvertising,{0},nullptr,1);command(mgmt::SetPowered,{0},nullptr,1);close(control);control=-1;}
@@ -711,7 +723,13 @@ struct Bluetooth::Impl {
     for(auto &s:seen)if(s.device.address==address)c->name=s.device.name;
     conns.push_back(std::move(c));
   }
+  void letGo(Conn &c){   // a device gone with keys or the pedal down: nothing of it stays held
+    if(!c.played)return;
+    c.played=false;
+    for(int k=0;k<16;k++)for(int cc:{64,123}){MidiEvent e;e.length=3;e.bytes[0]=uint8_t(0xb0|k);e.bytes[1]=uint8_t(cc);e.bytes[2]=0;e.milliseconds=nowMs();port.in.push(e);}
+  }
   void drop(Conn *c){
+    letGo(*c);
     if(clockFrom==c){clockFrom=nullptr;ticks.clear();port.clockBpm=0;}
     close(c->fd);conns.erase(std::remove_if(conns.begin(),conns.end(),[&](const std::unique_ptr<Conn> &x){return x.get()==c;}),conns.end());
   }
@@ -724,7 +742,7 @@ struct Bluetooth::Impl {
     std::fprintf(stderr,"Bluetooth: %s connected to the Brick\n",conns.back()->address.c_str());
   }
   void message(Conn &c,const ble::Message &m){
-    if(m.bytes.empty())return;
+    if(m.bytes.empty()||c.repeats.again(m))return;
     uint8_t s=m.bytes[0];
     if(c.lastStamp<0)c.stamp=0;else c.stamp+=double((m.timestamp-c.lastStamp)&0x1fff);
     c.lastStamp=m.timestamp;
@@ -739,7 +757,7 @@ struct Bluetooth::Impl {
     if(s==0xfa||s==0xfb){port.starts.fetch_add(1);return;}
     if(s==0xfc){port.stops.fetch_add(1);return;}
     if(s<0x80||s>=0xf0||m.bytes.size()>3)return;
-    MidiEvent e;e.length=uint8_t(m.bytes.size());std::memcpy(e.bytes,m.bytes.data(),e.length);e.milliseconds=nowMs();port.in.push(e);
+    MidiEvent e;e.length=uint8_t(m.bytes.size());std::memcpy(e.bytes,m.bytes.data(),e.length);e.milliseconds=nowMs();port.in.push(e);c.played=true;
   }
   void readable(Conn &c){
     uint8_t b[1024];
@@ -809,7 +827,7 @@ struct Bluetooth::Impl {
     if(pipe2(wake,O_CLOEXEC|O_NONBLOCK)){wake[0]=wake[1]=-1;}
     std::vector<ble::Packer> packers;
     while(alive){
-      bool on,scanWanted;uint64_t enabled;std::vector<std::pair<std::string,uint8_t>> toConnect;std::vector<std::string> toDrop;std::string again;std::vector<std::string> speakers;
+      bool on;uint8_t scanWanted;uint64_t enabled;std::vector<std::pair<std::string,uint8_t>> toConnect;std::vector<std::string> toDrop;std::string again;std::vector<std::string> speakers;
       {std::lock_guard<std::mutex> l(mutex);on=wantOn;scanWanted=wantScan;enabled=enableSerial;toConnect.swap(connects);toDrop.swap(disconnects);again=remembered;speakers=speakersWanted;}
       // A start that failed is tried again while Bluetooth is meant to be on (backing off to every
       // 30 s), and at once when it is switched off and on.
@@ -827,7 +845,6 @@ struct Bluetooth::Impl {
         // the speakers connect when chosen (ENTER on the page), never by themselves: a chosen one is called once
         for(size_t k=0;k<spks.size();)if(std::find(speakers.begin(),speakers.end(),spks[k]->address)==speakers.end())dropSpeaker(spks[k].get(),0);else k++;
         pageNow.clear();
-        const bool searching=discovering&&discoveryType==DiscoverAll;(void)searching;
         for(size_t k=0;k<spks.size();){
           Speaker *sp=spks[k].get();
           if(!sp->src.streaming()&&sp->src.state<a2dp::Source::State::Open&&t>sp->deadline){
@@ -835,17 +852,16 @@ struct Bluetooth::Impl {
           }else k++;
         }
         bool rememberedHere=!again.empty()&&find(again);
-        bool wanted=scanWanted;   // only SEARCH looks: nothing is scanned for by itself (the remembered controller included)
+        const bool wanted=scanWanted!=0;   // only SEARCH looks: nothing is scanned for by itself (the remembered controller included)
         const bool paging=std::any_of(spks.begin(),spks.end(),[](const std::unique_ptr<Speaker> &x){return x->sigConnecting||x->mediaConnecting||(x->src.state>a2dp::Source::State::Idle&&x->src.state<a2dp::Source::State::Open);});
         if(wanted&&!discovering&&t>=discoveryAt&&!paging&&std::none_of(conns.begin(),conns.end(),[](const std::unique_ptr<Conn> &c){return c->connecting;})){
-          // the page shown: speakers too (BR/EDR inquiry), unless every speaker there can be plays already (an inquiry
-          // breaks the sound up: with one playing and room for another, the page looks anyway, while it is shown)
-          discoveryType=scanWanted&&int(spks.size())<BluetoothSpeakers?DiscoverAll:DiscoverLe;
+          // MIDI alone (LE), or speakers alone (BR/EDR inquiry, which breaks up the sound of one playing): never more than asked
+          discoveryType=scanWanted;
           const int started=command(mgmt::StartDiscovery,{discoveryType},nullptr,1);
           if(started==0)discovering=true;else discoveryAt=t+2;
-          if(discoveryType!=lastLooked||started!=lastLookStatus){std::fprintf(stderr,"Bluetooth: looking for %s: %d\n",discoveryType==DiscoverAll?"speakers and MIDI":"MIDI",started);lastLooked=discoveryType;lastLookStatus=started;}
+          if(discoveryType!=lastLooked||started!=lastLookStatus){std::fprintf(stderr,"Bluetooth: looking for %s: %d\n",discoveryType==Bluetooth::LookMidi?"MIDI":discoveryType==Bluetooth::LookSpeakers?"speakers":"speakers and MIDI",started);lastLooked=discoveryType;lastLookStatus=started;}
         }
-        if(!wanted&&discovering){command(mgmt::StopDiscovery,{discoveryType},nullptr,1);discovering=false;}
+        if(discovering&&scanWanted!=discoveryType){command(mgmt::StopDiscovery,{discoveryType},nullptr,1);discovering=false;}
         // The remembered controller is seen: connect to it again.
         if(!again.empty()&&!rememberedHere)for(auto &s:seen)if(s.device.address==again&&t-s.at<10){connectTo(again,s.device.addressType);break;}
         seen.erase(std::remove_if(seen.begin(),seen.end(),[&](const Seen &s){return t-s.at>30&&!find(s.device.address);}),seen.end());
@@ -950,7 +966,7 @@ void Bluetooth::enable(bool on){
   {std::lock_guard<std::mutex> l(impl->mutex);if(on&&!impl->wantOn)impl->enableSerial++;impl->wantOn=on;}
   impl->poke();
 }
-void Bluetooth::scan(bool on){{std::lock_guard<std::mutex> l(impl->mutex);impl->wantScan=on;}impl->poke();}
+void Bluetooth::scan(uint8_t what){{std::lock_guard<std::mutex> l(impl->mutex);impl->wantScan=what;}impl->poke();}
 void Bluetooth::connect(const std::string &address,uint8_t type){
   {std::lock_guard<std::mutex> l(impl->mutex);impl->connects.push_back({address,type});
    if(type==0){auto &w=impl->speakersWanted;if(std::find(w.begin(),w.end(),address)==w.end()&&int(w.size())<BluetoothSpeakers)w.push_back(address);}

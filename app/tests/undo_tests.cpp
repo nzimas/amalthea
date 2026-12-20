@@ -99,6 +99,26 @@ int main() {
     Editor e;e.entropy = 0xd2u;e.openDrumatic();
     roundTrip(e, "DRUMATIC", [&] { e.action(Action::RandomizeColumn); });
   }
+  // FUNC + F1 / F2 by themselves, as in ATTIC, on every page but LIFEBLOOD's; thirty steps
+  {
+    Editor e;e.entropy = 0xd3u;e.openDrumatic();auto &g = *e.drumatic;
+    e.action(Action::ShiftDown);e.action(Action::ShiftUp);   // (an action: the history begins here)
+    const auto was = session(e);e.action(Action::RandomizeColumn);const auto drawn = session(e);check(was != drawn, "DRUMATIC: X held draws");
+    check(!e.drumaticKeysLit(), "DRUMATIC: F1 and F2 dark without FUNC");
+    e.action(Action::Shift2Down);check(e.drumaticKeysLit(), "FUNC held: they light");
+    e.action(Action::PrevTrack);check(session(e) == was && g.selected == 0 && e.noticeDetail == "UNDO", "FUNC + F1: undo, the row stays selected");
+    e.action(Action::NextTrack);check(session(e) == drawn && g.selected == 0 && e.noticeDetail == "REDO", "FUNC + F2: redo");
+    e.action(Action::Shift2Up);
+    e.action(Action::TrackSettings);e.action(Action::Shift2Down);e.action(Action::PrevTrack);check(session(e) == was && e.page == Page::DrumaticSettings, "in ROW SETTINGS too");
+    e.action(Action::NextTrack);e.action(Action::Shift2Up);e.action(Action::TrackSettings);
+    e.shift2 = true;e.shift = true;check(!e.drumaticKeysLit() && e.undoKeysLit(), "SHIFT and FUNC: as everywhere");e.shift = false;
+    e.page = Page::LifebloodField;check(!e.drumaticKeysLit(), "LIFEBLOOD keeps its own F1 and F2");e.page = Page::DrumaticRow;e.shift2 = false;
+    for (int i = 0; i < 40; ++i) e.action(Action::RandomizeColumn);
+    e.action(Action::Shift2Down);int back = 0;
+    for (; back < 60; ++back) { e.action(Action::PrevTrack);if (e.noticeDetail != "UNDO" || e.notice == "NOTHING TO UNDO") break; }
+    e.action(Action::Shift2Up);check(back == 30, "thirty steps, no more");
+    e.action(Action::NextTrack);check(g.plus || g.selected == 1, "F2 alone: the next row, or the +");
+  }
   // ---- ARSONIST: X held on the band
   {
     Editor e;e.entropy = 0xa25u;e.openArsonist();

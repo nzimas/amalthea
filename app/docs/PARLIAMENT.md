@@ -24,6 +24,7 @@ page, after DRUMATIC and ARSONIST.
   - GRANOLA: SYNTH its line or its sound; HOLOS its SEQ or the rest of its rack; WEASEL its SEQUENCER or its other
     modules. LILLIPUT has no sequence: SHIFT + A held says NO SEQUENCE, SHIFT + X held draws a new patch.
   - ARSONIST: the member's part in the part playing, or its sound.
+  - VAULT: SHIFT + A held draws pitch, rhythm and modulation at once, as SHIFT + B held does inside the seat.
   - ATTIC: no sequence (SHIFT + A held says NO SEQUENCE); SHIFT + X held is a variation in its recipe. X held is a
     whole new patch.
   - UNIVERSE: X held is a whole new system, SHIFT + X held a variation in its recipe. Smaller systems than standing alone.
@@ -66,7 +67,8 @@ What a new seat gets:
 
 The seat's appliance draws its own pages, with these exceptions:
 
-- **F1 / F2** (on the seat's main or settings page) move to the previous or next seated seat.
+- **F1 / F2** (on the seat's main or settings page) move to the previous or next seated seat. In PLEXUS's and
+  VAULT's SETTINGS they change the tab.
 - **BACK** (or HOME) on the main page returns to the chamber.
 - **PLAY** is the seat's.
 - **Y**, **FUNC + bottom-middle**, **bottom-middle** and **SHIFT + bottom-middle** are PARLIAMENT's: LIFEBLOOD, the

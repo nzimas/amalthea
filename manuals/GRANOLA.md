@@ -2,7 +2,7 @@
 
 GRANOLA is a granular instrument of up to six tracks. Each track plays a cloud of grains drawn from a sample on SD card, through a BODY of strings tuned to the session's key. The waveform is the main picture: it shows playhead, each grain as it starts, and lit stretch where grains may start.
 
-A track can also take its sound from a synthesizer instead of a sample. There are fourteen sources in all: SAMPLE, SYNTH, LILLIPUT (no-input mixer), WEASEL (West Coast voice), HOLOS (whole synthesizer drawn as rack of modules), ATOMSMASH (glitch sequencer), CHOWN (clouds of short FM notes), TESTY (two signals joined by arithmetic), CIRCUITS (two feedback circuits played by touch), GARDEN (strings, contact microphones and processors), AUDREY (Audrey II feedback drone, by Infrasonic Audio and Synthux Academy, ported from its open firmware), LYRA (SOMA's LYRA-8, played by touching its sensors), HUMUS (dual looper, after drolo FX's Kanopi) and KNOSSOS (Moog's Labyrinth, with its two generative sequencers). TESTY, CIRCUITS, GARDEN, AUDREY and LYRA can also process the track's sample or other tracks, and HUMUS plays only what it is given. A SAMPLE track can also be played by MANGLER instead of grains, and a SYNTH track by BALLSY or FUGITIVE. Each has its own section below.
+A track can also take its sound from a synthesizer instead of a sample. There are fifteen sources in all: SAMPLE, SYNTH, LILLIPUT (no-input mixer), WEASEL (West Coast voice), HOLOS (whole synthesizer drawn as rack of modules), ATOMSMASH (glitch sequencer), CHOWN (clouds of short FM notes), TESTY (two signals joined by arithmetic), CIRCUITS (two feedback circuits played by touch), GARDEN (strings, contact microphones and processors), AUDREY (Audrey II feedback drone, by Infrasonic Audio and Synthux Academy, ported from its open firmware), LYRA (SOMA's LYRA-8, played by touching its sensors), HUMUS (dual looper, after drolo FX's Kanopi), KNOSSOS (Moog's Labyrinth, with its two generative sequencers) and METALBOX (tuned percussion, after Korg's phase8). TESTY, CIRCUITS, GARDEN, AUDREY and LYRA can also process the track's sample or other tracks, and HUMUS plays only what it is given. A SAMPLE track can also be played by MANGLER instead of grains, and a SYNTH or METALBOX track by BALLSY or FUGITIVE. Each has its own section below.
 
 <img src="assets/screens/granola.png" width="1024" height="768" alt="GRANOLA: sample's waveform with its playhead and grains, and ten parameters as bars" loading="lazy">
 
@@ -63,7 +63,7 @@ Three cells hold a second parameter. Hold **Shift** and SPRAY becomes WIDTH, BOD
 
 ### Octave
 
-**Shift + up / down** moves the track an octave up or down, three octaves at most either way. It works on a sample, a MANGLER track, a SYNTH track (whole melody moves), ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN (every string moves), LYRA (every voice moves) and HUMUS (both loopers' speed moves), and it is heard at once. It does not apply to LILLIPUT, WEASEL, HOLOS, AUDREY or KNOSSOS, where Shift and the cross choose a module or a section instead. On AUDREY and KNOSSOS, TUNE in TRACK SETTINGS reaches two octaves either way. Large overlay shows arrow and octave for a moment, and the track's tab keeps a small +1 or −2 while it is moved. Sessions and snapshots keep it.
+**Shift + up / down** moves the track an octave up or down, three octaves at most either way. It works on a sample, a MANGLER track, a SYNTH or METALBOX track (whole melody moves), ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN (every string moves), LYRA (every voice moves) and HUMUS (both loopers' speed moves), and it is heard at once. It does not apply to LILLIPUT, WEASEL, HOLOS, AUDREY or KNOSSOS, where Shift and the cross choose a module or a section instead. On AUDREY and KNOSSOS, TUNE in TRACK SETTINGS reaches two octaves either way. Large overlay shows arrow and octave for a moment, and the track's tab keeps a small +1 or −2 while it is moved. Sessions and snapshots keep it.
 
 <img src="assets/screens/granola-octave.png" width="1024" height="768" alt="OCTAVE overlay: arrow up and +1, track's tab marked +1" loading="lazy">
 
@@ -72,14 +72,14 @@ Three cells hold a second parameter. Hold **Shift** and SPRAY becomes WIDTH, BOD
 X has three gestures. Each one draws from the track's recipes, never at random over every value.
 
 - **Hold X:** new cloud for the track (LEVEL, TUNE and FINE are kept). On MANGLER track it draws a new mangle, on BALLSY a new box, on FUGITIVE a new fugue, on LILLIPUT the selected channel, on WEASEL and HOLOS the chosen module, on ATOMSMASH, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS and KNOSSOS the part on the panel shown, and on CHOWN the pad's cursor.
-- **Shift + hold X:** whole new patch from any recipe. On a SYNTH track that is a new sound and a new line; on LILLIPUT, WEASEL, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS and KNOSSOS a new patch; on HOLOS a new synthesizer. On SAMPLE track it acts as hold X.
+- **Shift + hold X:** whole new patch from any recipe. On a SYNTH or METALBOX track that is a new sound and a new line; on LILLIPUT, WEASEL, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS and KNOSSOS a new patch; on HOLOS a new synthesizer. On SAMPLE track it acts as hold X.
 - **FUNC + hold X:** variation inside the track's recipe, on any source (see Variations below).
 
 ## TRACK SETTINGS (B)
 
 **B** opens TRACK SETTINGS for selected track; B again returns. The settings are in four tabs. **Shift + F1 / F2** move between tabs, while F1 / F2 alone still change track. Up / down choose row, left / right change it (Shift: ten times further).
 
-- **SOURCE:** SOURCE (SAMPLE, SYNTH, LILLIPUT, WEASEL, HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS or KNOSSOS), then what the source needs: ENGINE on SYNTH track; SAMPLE, SYNTH or RECIPE; TAPE on WEASEL and ATOMSMASH; INPUT A, INPUT B and, when an input reads it, SAMPLE on TESTY and CIRCUITS; INPUT and, when it reads it, SAMPLE on GARDEN, AUDREY and LYRA; INPUT 1, INPUT 2, SAMPLE 1 and SAMPLE 2 on HUMUS; MODE (GRAINS or MANGLER on SAMPLE track, GRAINS, BALLSY or FUGITIVE on SYNTH track); MIN LOOP on MANGLER track.
+- **SOURCE:** SOURCE (SAMPLE, SYNTH, LILLIPUT, WEASEL, HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS, KNOSSOS or METALBOX), then what the source needs: ENGINE on SYNTH track; SAMPLE, SYNTH or RECIPE; TAPE on WEASEL and ATOMSMASH; INPUT A, INPUT B and, when an input reads it, SAMPLE on TESTY and CIRCUITS; INPUT and, when it reads it, SAMPLE on GARDEN, AUDREY and LYRA; INPUT 1, INPUT 2, SAMPLE 1 and SAMPLE 2 on HUMUS; MODE (GRAINS or MANGLER on SAMPLE track, GRAINS, BALLSY or FUGITIVE on SYNTH and METALBOX tracks); MIN LOOP on MANGLER track.
 - **TONE:** TUNE (semitones, −24 to +24; Shift moves octave), FINE (cents, −50 to +50), RING (how long strings ring), and FILTER (OFF, LOW PASS, HIGH PASS, BAND PASS, NOTCH) with its CUTOFF and RESONANCE.
 - **MIX:** LEVEL, PAN, WIDTH, DELAY and REVERB sends, and OUT, channels the track plays on (see Speakers and outputs below). LEVEL is the same as track page's LEVEL and mixer's fader.
 - **FADE:** FADE IN and FADE OUT (see below).
@@ -742,6 +742,33 @@ On the Brick Pro, **Shift + left stick** plays the voice: across moves BLEND, up
 
 On LFO page the first nine destinations are MOD VCO, FM, FOLD, BIAS, CUTOFF, RESONANCE, BLEND, DECAY and CORRUPT. Stop leaves the last note ringing.
 
+## METALBOX
+
+METALBOX is tuned percussion, after Korg's phase8: kalimba, glockenspiel, celesta, vibraphone, xylophone, marimba, tubular
+bells and what lies between them. One model covers all of them. It starts as a tine held in a clamp. Let go of the clamp and
+it is a glockenspiel's bar, undercut it and it is a vibraphone's, make it of rosewood and it is a marimba's, roll it up and it
+is a tubular bell.
+
+It looks and plays as SYNTH does. It draws its own line in the session's key, shown as a piano roll under the cloud of grains.
+MODE turns it to BALLSY or FUGITIVE, which play the tines live.
+
+| To | Do this |
+| --- | --- |
+| Choose recipe | RECIPE in TRACK SETTINGS, left / right |
+| Same recipe drawn again, with new line | Enter on RECIPE |
+| New recipe and new line | SHIFT + hold X |
+| Variation in the recipe | FUNC + hold X |
+| New cloud, box or fugue | Hold X |
+
+Its values are drawn and not shown. There are 151 recipes: each of the instruments above, mixtures of two or three of them
+(KALIMBASPIEL, VIBRALESTA, MARIMBALIMBA), then rattling bolts, folded basses and drones held by the coil. Some
+change while they ring: wood turns to steel (WOOD INTO STEEL), or a clang settles into a chord (FALLS INTO PLACE).
+
+How long overtones last, and where a mallet lands, follow published measurements of real instruments, except for kalimba,
+xylophone and celesta decays. We found none of those and estimated them.
+
+A track keeps its SYNTH patch while METALBOX plays, and the other way round. Snapshots and sessions hold both.
+
 ## LFO page (A)
 
 **A** opens track's LFO page; A again returns to the track. Its two tabs, LFOS and MATRIX, are chosen with **F1 / F2**.
@@ -762,7 +789,7 @@ Destinations are the cloud's cells, TONE, PAN, WIDTH, CUTOFF, RESONANCE and the 
 Hold **FUNC** and hold **X** for a variation: new patch inside the track's recipe. It sits between hold X (one module, channel or cloud) and Shift + hold X (whole new patch from any recipe). Each variation goes a different distance: on HOLOS always a large one; elsewhere mostly a small move, sometimes a larger one, now and then nearly a new draw. Popup names the recipe and says VARIATION. It works on track page and in TRACK SETTINGS.
 
 - HOLOS, WEASEL and LILLIPUT vary their patch.
-- A SYNTH track varies its sound and line; in BALLSY and FUGITIVE the box or fugue stays.
+- A SYNTH or METALBOX track varies its sound and line; in BALLSY and FUGITIVE the box or fugue stays.
 - ATOMSMASH moves towards another recipe of its family.
 - CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS and KNOSSOS vary their patch inside the recipe's family. A CHOWN variation always goes some way, never only a nudge.
 - A SAMPLE track varies its cloud or, in MANGLER, its mangle.
@@ -909,7 +936,7 @@ With LIFEBLOOD playing (not bypassed), its OUT becomes six lanes, and lane 1 pla
 
 ## GRANOLA in PARLIAMENT
 
-A GRANOLA track can also sit in a seat of [PARLIAMENT](parliament.html), which hosts several appliances at once. A seat draws any source that needs no sample, ATOMSMASH, CHOWN, GARDEN, AUDREY, LYRA and KNOSSOS among them. ATOMSMASH, a synced TESTY LFO, a synced CIRCUITS MOTION, a synced GARDEN hand and KNOSSOS with SYNC on play at PARLIAMENT's tempo. With no sample chosen, an ATOMSMASH seat's LOOP and STREAM play NOISE. On a TESTY, CIRCUITS, GARDEN, AUDREY or LYRA seat, TRACK inputs are the other GRANOLA seats.
+A GRANOLA track can also sit in a seat of [PARLIAMENT](parliament.html), which hosts several appliances at once. A seat draws any source that needs no sample, ATOMSMASH, CHOWN, GARDEN, AUDREY, LYRA, KNOSSOS and METALBOX among them. ATOMSMASH, a synced TESTY LFO, a synced CIRCUITS MOTION, a synced GARDEN hand and KNOSSOS with SYNC on play at PARLIAMENT's tempo. With no sample chosen, an ATOMSMASH seat's LOOP and STREAM play NOISE. On a TESTY, CIRCUITS, GARDEN, AUDREY or LYRA seat, TRACK inputs are the other GRANOLA seats.
 
 ## On the Brick Pro
 

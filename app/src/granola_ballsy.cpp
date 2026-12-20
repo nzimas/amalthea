@@ -26,6 +26,9 @@ std::shared_ptr<GranolaInstrument> GranolaInstrument::make(const GranolaSynth &s
   constexpr int Capacity = 96;
   if (s.engine == GeHybrid) i->hybrid = granola_hybrid_new(s.recipe, s.seed ? s.seed : 1, s.value.data(), Capacity);
   else if (s.engine == GeRings) i->rings = granola_rings_new(s.recipe, s.seed ? s.seed : 1, root, Capacity);
+  else if (s.engine == GeMetalbox) {
+    i->tines = std::make_unique<Metalbox>(granolaMetalboxSound(s), s.seed ? s.seed : 1, root, granolaSynthTempo(s), Capacity * 2);
+  }
   else i->other = granola_engine_new(s.engine, s.recipe, s.seed ? s.seed : 1, Capacity);
   return i;
 }
@@ -39,6 +42,7 @@ bool GranolaInstrument::note(int delay, int length, int note, int velocity) {
   released = -1;
   if (hybrid) { auto *h = static_cast<granola_hybrid *>(hybrid); return granola_hybrid_note(h, granola_hybrid_clock(h) + delay, length, note, velocity); }
   if (rings) { auto *h = static_cast<granola_rings *>(rings); return granola_rings_note(h, granola_rings_clock(h) + delay, length, note, velocity); }
+  if (tines) return tines->note(delay, length, note, velocity);
   if (other) { auto *h = static_cast<granola_engine *>(other); return granola_engine_note(h, granola_engine_clock(h) + delay, length, note, velocity); }
   return false;
 }
@@ -56,6 +60,7 @@ void GranolaInstrument::render(float *out, int n) {
       granola_hybrid_block(static_cast<granola_hybrid *>(hybrid), m);
       for (int i = 0; i < Chunk; ++i) b[i * 2] = b[i * 2 + 1] = m[i];
     } else if (rings) granola_rings_chunk(static_cast<granola_rings *>(rings), b, Chunk);
+    else if (tines) tines->block(b);
     else if (other) granola_engine_block(static_cast<granola_engine *>(other), b);
     else return;
     for (int i = 0; i < Chunk * 2; ++i) out[at * 2 + i] += b[i] * gain * (from + (fade - from) * float(i / 2) / float(Chunk));
@@ -65,12 +70,14 @@ void GranolaInstrument::release() {
   if (released < 0) released = 0;
   if (hybrid) granola_hybrid_release(static_cast<granola_hybrid *>(hybrid));
   if (rings) granola_rings_release(static_cast<granola_rings *>(rings));
+  if (tines) tines->release();
   if (other) granola_engine_release(static_cast<granola_engine *>(other));
 }
 int GranolaInstrument::active() const {
   if (released >= 0 && fade <= 0) return 0;
   if (hybrid) return granola_hybrid_active(static_cast<const granola_hybrid *>(hybrid));
   if (rings) return granola_rings_active(static_cast<const granola_rings *>(rings));
+  if (tines) return tines->active();
   if (other) return granola_engine_active(static_cast<const granola_engine *>(other));
   return 0;
 }
@@ -252,6 +259,7 @@ void Ballsy::step(const BallsyControls &c, float dt, int64_t at) {
 }
 
 void Ballsy::render(float *out, int n, const BallsyControls &c, GranolaInstrument *instrument) {
+  if (instrument) instrument->tempo(c.tempo);
   const int balls = std::clamp(c.balls, 1, BallsyMaxBalls);
   BallsyControls k = c;k.balls = balls;
   if (thrown < balls) {   // (new balls, or all of them after a reset)

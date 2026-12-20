@@ -8,9 +8,10 @@
 // ratchets: ECHO (each repeat a step further along the key, Ableton's Note Echo with its pitch in the
 // feedback), HARMONY (a chord of the key, strummed) and SCATTER (a note thrown a step, two or an octave away).
 //
-// The SYNTH is played live by the six engines (GranolaInstrument), not rendered and granulated: BALLSY is
+// The SYNTH is played live by the track's engine (GranolaInstrument), not rendered and granulated: BALLSY is
 // what the balls play, as they play it.
 #include "granola_dsp.hpp"
+#include "metalbox.hpp"
 #include <array>
 #include <cstdint>
 #include <memory>
@@ -26,6 +27,7 @@ public:
   bool note(int delay, int length, int note, int velocity);
   void render(float *stereo, int n);   // adds n frames (a multiple of 32), stereo interleaved
   void release();                      // every note let go
+  void tempo(double bpm) { if (tines) tines->tempo(bpm); }   // METALBOX's SHIFT keeps to the beat
   int active() const;                  // voices sounding
   GranolaInstrument(const GranolaInstrument &) = delete;
   GranolaInstrument &operator=(const GranolaInstrument &) = delete;
@@ -35,6 +37,7 @@ private:
   int released = -1;   // frames since release() (-1: playing): it rings on, then fades (a drone would ring forever)
   float fade = 1;
   void *hybrid = nullptr, *rings = nullptr, *other = nullptr;
+  std::unique_ptr<Metalbox> tines;
 };
 
 struct BallsyControls {

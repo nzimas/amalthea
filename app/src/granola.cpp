@@ -222,7 +222,7 @@ int granolaSettingRows(const GranolaTrackState &t, std::array<int, GranolaSettin
   }
   for (int s : {int(GsSource), int(GsEngine), int(GsSample), int(GsMode), int(GsMinLoop), int(GsTune), int(GsFine), int(GsLevel), int(GsPan), int(GsWidth), int(GsRing),
                 int(GsFilter), int(GsCutoff), int(GsResonance), int(GsDelay), int(GsReverb), int(GsOut)}) {
-    if (s == GsEngine && !t.synth) continue;
+    if (s == GsEngine && (!t.synth || t.metalbox())) continue;   // (METALBOX is its own)
     if ((s == GsMinLoop) != t.mangling() && (s == GsMinLoop || s == GsRing)) continue;
     if (s == GsRing && (t.bouncing() || t.fleeing())) continue;   // (RING is the cloud's BODY)
     rows[size_t(n++)] = s;

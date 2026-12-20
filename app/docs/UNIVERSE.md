@@ -17,8 +17,8 @@ patch stops growing where the Brick would: half a core standing alone, about a q
 Press PLAY and it starts. EVOLVE (SETTINGS) is how much it changes by itself as it goes: knobs drift, sections come and
 go. STOP lets the tails ring. A new patch crossfades with the old one over CROSSFADE.
 
-There are 578 recipes in twelve families: COSMOS 94, ABYSS 65, IDM 53, LABORATORY 44, ACOUSMATIC and MACHINE 43, CONCRETE
-and DRONE 41, ELEKTRONIK 40, ORGANISM 39, RITUAL 38 and FIELD 37. They come from:
+There are 646 recipes in twelve families: COSMOS 97, ABYSS 67, IDM 58, MACHINE 53, LABORATORY 50, CONCRETE and ELEKTRONIK
+49, ACOUSMATIC 48, ORGANISM 46, DRONE 45, RITUAL 44 and FIELD 40. They come from:
 
 - Patchstorage: 80 from the shape of shared patches, only which kind of module goes into which (`tools/universe_seeds.py`),
   and 40 from what the authors say their patches do. The number beside each in `src/universe_seeds.inc` and
@@ -26,7 +26,12 @@ and DRONE 41, ELEKTRONIK 40, ORGANISM 39, RITUAL 38 and FIELD 37. They come from
 - The GRM and its archives: 40 from techniques described in analyses, theses, interviews and programme notes
   (`src/universe_grm.inc`). None is a piece made over.
 - 63 are written around the twelve modules below (`src/universe_exotic.inc`).
+- 68 are dry: single tones, textures and sequences (`src/universe_dry.inc`).
 - The rest are written here, among them the IDM and cosmic ones (`src/universe_idm.inc`, `src/universe_cosmic.inc`).
+
+Most patches stand close. A long PLATE is left in about 90 recipes, mainly ABYSS, COSMOS and DRONE. The others end dry,
+in a small room, with one voice only sent to PLATE, or in something else: PHASER, PANNER, SPRING, CHAMBER, TAPE ECHO,
+ENSEMBLE, SYMPATHY. One draw in eight that has no space of its own is given a small one.
 
 TAPE and GRAIN CLOUD play recordings from the card, HARVESTER's and the sample folders', and make their own material when
 there are none. TAPE does not loop a silence: it moves on to the next place in the recording where there is sound. A recipe may name a loudspeaker; with none there, that cable goes to LEFT or RIGHT.
@@ -70,7 +75,7 @@ moves that knob.
 | F1, F2 | undo, redo: thirty steps. Dimly lit |
 | Right stick (Brick Pro) | turned, 5 to 20 knobs at once; its click draws them, SHIFT + click lets them go |
 | A | cables: all, this module's, none |
-| B | SETTINGS |
+| B | SETTINGS: SETUP, VERB, SPKR (F1 / F2 between them) |
 | L2 / R2 | move along the rack |
 | Bottom middle button | SNAPSHOTS; with SHIFT, SESSIONS; with FUNC, SETTINGS |
 
@@ -97,15 +102,41 @@ Cables and modules are worked apart: FUNC + LEFT / RIGHT never touches a module,
 patched into it.
 
 SHIFT + B empties the rack down to OUTPUT, to start from scratch. The first FUNC + UP brings something that sounds by
-itself, the first FUNC + RIGHT takes it to OUTPUT, and it goes on from there. Where a cable goes is always drawn: from a
-recipe kept out of sight most of the time, anywhere that makes sense the rest, and most of the modules come from that
-recipe too. With nothing to connect it says so.
+itself, the first FUNC + RIGHT takes it to OUTPUT, and it goes on from there. Most of the modules come from a recipe kept
+out of sight. With nothing to connect it says so.
+
+**A patch is rewired as it grows** (`src/universe_weave.inc`). For every new cable the whole patch is read:
+
+- which sources go to OUTPUT bare, as a tone that never stops;
+- whether a VCA or LOW PASS GATE opens and closes, and whether a trigger gets to what opens it;
+- whether a line reaches a pitch, and whether something moves what is heard;
+- which modules are patched and not heard, or not patched at all;
+- one space inside another, one LFO on everything, one sound sent twice.
+
+About a hundred things that could be done are tried on a copy and weighed, and one of the better ones is taken, not always the
+best. It is a cable more, or a module put into the middle of a cable that is there. Then up to two older cables go
+elsewhere if the patch is the better for it: an oscillator that went straight to OUTPUT goes there through the filter. There
+is always one cable more than before. The notice says how many moved, they light up with the new one, and F1 takes all of
+it back in one step.
+
+Each patch has a manner of its own, from its seed and its family: how much it minds a bare tone, how many voices it wants,
+how much one sound bends another. DRONE and ABYSS let a tone stand if something moves it, IDM and MACHINE want it gated. One
+cable in sixteen goes anywhere that fits. A VCA that stood open closes when something begins to open it.
 
 A cable that would silence a voice is never chosen: a trigger that does not come, a level pulled down to nothing, a tape
 slowed to a stop. Taking a cable or a module out is another matter: that can silence the patch, and F1 brings it back.
 
 SETTINGS > CABLE BY CABLE starts with the modules of a recipe already in the rack and not a cable between them, and
 SHIFT + X, while it is on, brings the next ones. The gestures work on any patch, not only in this mode.
+
+## The master REVERB
+
+B, then REVERB: how much, from 0%. It starts at 0% in every new session and no draw ever touches it, so SHIFT + X and MUTATE
+leave it where the hand put it. At 0% it does not run and costs nothing. The VERB tab has the same value again and what it sounds
+like: DECAY, PREDELAY, WIDTH, LOW and HIGH. SHIFT or FUNC with LEFT / RIGHT goes by ten.
+
+It is TAL's reverb, the one GRANOLA and ATTIC have, over the whole mix, every speaker's, before the limiter. STOP lets it ring.
+Snapshots, sessions and undo hold it. In a PARLIAMENT seat the REVERB row is the send to PARLIAMENT's own.
 
 ## OUTPUT and the speakers
 

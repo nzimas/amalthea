@@ -44,9 +44,9 @@ int main() {
   {
     Editor e;
     check(e.homeList().size() == HomeAppliances && e.homeList()[8] == 8, "PARLIAMENT: the ninth appliance");
-    check(parseAppliances("tracker\nparliament\n!attic\n!plexus\n!universe\n") == ((1u << 0) | (1u << 8)), "the installer's id");
-    check(parseAppliances("tracker\ngranola\n!attic\n!plexus\n!universe\n") == ((1u << 0) | (1u << 5) | (1u << 8)), "a file from before PARLIAMENT: it shows");
-    check(parseAppliances("tracker\n!parliament\n!attic\n!plexus\n!universe\n") == (1u << 0), "declined: hidden");
+    check(parseAppliances("tracker\nparliament\n!attic\n!plexus\n!universe\n!vault\n") == ((1u << 0) | (1u << 8)), "the installer's id");
+    check(parseAppliances("tracker\ngranola\n!attic\n!plexus\n!universe\n!vault\n") == ((1u << 0) | (1u << 5) | (1u << 8)), "a file from before PARLIAMENT: it shows");
+    check(parseAppliances("tracker\n!parliament\n!attic\n!plexus\n!universe\n!vault\n") == (1u << 0), "declined: hidden");
   }
   Editor e;
   e.entropy = 0x1234567u;
@@ -108,6 +108,10 @@ int main() {
     check(parliamentDrawSeatPart(e, 2, false, 89) && !(t.kno.seq == was.seq) && t.kno.v[KnVco] == was.v[KnVco], "X held: its sequencers, the sound kept");
     const auto then = t.kno;
     check(parliamentDrawSeatPart(e, 2, true, 90) && t.kno.seq == then.seq && t.kno.v != then.v, "FUNC + X held: its sound, the pattern kept"); }
+  { bool lam = false;for (uint32_t k = 0; k < 200 && !lam; ++k) { parliamentDrawSeat(e, 2, 15000 + k);lam = p.granola->track[0].metalbox(); }
+    const auto &t = p.granola->track[0];
+    check(lam && t.syn.seed && parliamentSeatName(e, 2) == t.name && parliamentSeatDetail(e, 2) == "METALBOX", "SHIFT + X held in a GRANOLA seat: METALBOX among them");
+    check(parliamentDrawSeatPart(e, 2, false, 91) && parliamentDrawSeatPart(e, 2, true, 92) && t.metalbox(), "X held its line, FUNC + X held its sound"); }
   { bool lyra = false;for (uint32_t k = 0; k < 160 && !lyra; ++k) { parliamentDrawSeat(e, 2, 9500 + k);lyra = p.granola->track[0].lyra; }
     const auto &t = p.granola->track[0];
     check(lyra && t.lyrSeed && parliamentSeatName(e, 2) == t.name, "SHIFT + X held in a GRANOLA seat: LYRA among them");
@@ -458,8 +462,8 @@ int main() {
     a.action(Action::Down);check(q.chooseItem == 3, "DOWN: the row below (ARSONIST)");
     a.action(Action::Right);check(q.chooseItem == 4, "RIGHT: ATTIC");
     a.action(Action::Up);check(q.chooseItem == 1, "UP: the row above");
-    a.action(Action::Down);a.action(Action::Down);check(q.chooseItem == 6, "DOWN: UNIVERSE, alone on the second page");
-    a.action(Action::Down);check(q.chooseItem == 6, "DOWN stays in the last row");a.action(Action::Up);a.action(Action::Right);
+    a.action(Action::Down);a.action(Action::Down);check(q.chooseItem == 7, "DOWN: VAULT, beside UNIVERSE on the second page");
+    a.action(Action::Down);check(q.chooseItem == 7, "DOWN stays in the last row");a.action(Action::Up);a.action(Action::Right);
     a.action(Action::Cancel);check(!q.choosing, "CANCEL: closed");a.notice.clear();
     seat(a, 0, 4);seat(a, 1, 4);
     check(q.seat[0].kind == PkAttic && q.seat[1].kind == PkAttic && q.seat[0].index != q.seat[1].index, "two ATTIC seats, two ATTICs");

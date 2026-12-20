@@ -363,7 +363,7 @@ void Editor::granolaAction(Action a) {
     granolaDrawSynthSound(t.syn, -1, fresh(2654435761u));
     granolaDrawSynthLine(t.syn, fresh(40503u));
     resynth();
-    plain("NEW SYNTH", 900);
+    if (t.metalbox()) say("METALBOX", t.name); else plain("NEW SYNTH", 900);
     return;
   }
   // ---- SHIFT + X held on a LILLIPUT track: a whole new patch, from any recipe
@@ -498,16 +498,16 @@ void Editor::granolaAction(Action a) {
     if (g.setting == GsEngine) {   // the SYNTH's ENGINE: HYBRID or RINGS (a recipe of it drawn from the same seed)
       if (a == Action::Enter) { toTrack(); return; }   // (chosen already: ENTER returns to the track, as BACK does)
       if (a != Action::Left && a != Action::Right) return;
-      granolaSetSynthEngine(t.syn, (t.syn.engine + (a == Action::Left ? GranolaSynthEngines - 1 : 1)) % GranolaSynthEngines);
+      granolaSetSynthEngine(t.syn, (t.syn.engine + (a == Action::Left ? GranolaSynthChoices - 1 : 1)) % GranolaSynthChoices);
       resynth();
       say(granolaSynthEngineName(t.syn.engine), granolaSynthRecipeName(t.syn));
       return;
     }
-    if (g.setting == GsSource) {   // SAMPLE, SYNTH, LILLIPUT, WEASEL, HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS or KNOSSOS (one never drawn is drawn now)
+    if (g.setting == GsSource) {   // SAMPLE, SYNTH, LILLIPUT, WEASEL, HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS, KNOSSOS or METALBOX (one never drawn is drawn now)
       if (a == Action::Enter) { toTrack(); return; }   // (chosen already: ENTER returns to the track, as BACK does)
       if (a != Action::Left && a != Action::Right) return;
-      const int to = ((t.knossos ? 13 : t.humus ? 12 : t.lyra ? 11 : t.audrey ? 10 : t.garden ? 9 : t.circuits ? 8 : t.testy ? 7 : t.chown ? 6 : t.atom ? 5 : t.holos ? 4 : t.weasel ? 3 : t.lilliput ? 2 : t.synth ? 1 : 0) + (a == Action::Left ? 13 : 1)) % 14;
-      t.synth = to == 1;
+      const int to = ((t.metalbox() ? 14 : t.knossos ? 13 : t.humus ? 12 : t.lyra ? 11 : t.audrey ? 10 : t.garden ? 9 : t.circuits ? 8 : t.testy ? 7 : t.chown ? 6 : t.atom ? 5 : t.holos ? 4 : t.weasel ? 3 : t.lilliput ? 2 : t.synth ? 1 : 0) + (a == Action::Left ? 14 : 1)) % 15;
+      t.synth = to == 1 || to == 14;
       t.lilliput = to == 2;
       t.weasel = to == 3;
       t.holos = to == 4;
@@ -581,7 +581,7 @@ void Editor::granolaAction(Action a) {
         t.steps.clear(); t.stepTicks = 0;
         changed();
       } else if (t.synth) {
-        if (!t.syn.seed) { granolaDrawSynthSound(t.syn, -1, fresh(2654435761u)); granolaDrawSynthLine(t.syn, fresh(40503u)); }
+        if (granolaTakeSynth(t, to == 14)) { granolaDrawSynthSound(t.syn, -1, fresh(2654435761u)); granolaDrawSynthLine(t.syn, fresh(40503u)); }
         resynth();
       } else {
         t.name.clear();
@@ -589,7 +589,7 @@ void Editor::granolaAction(Action a) {
         t.steps.clear(); t.stepTicks = 0;
         changed();
       }
-      say("SOURCE", t.knossos ? "KNOSSOS" : t.humus ? "HUMUS" : t.lyra ? "LYRA" : t.audrey ? "AUDREY" : t.garden ? "GARDEN" : t.circuits ? "CIRCUITS" : t.testy ? "TESTY" : t.chown ? "CHOWN" : t.atom ? "ATOMSMASH" : t.holos ? "HOLOS" : t.weasel ? "WEASEL" : t.lilliput ? "LILLIPUT" : t.synth ? "SYNTH" : "SAMPLE");
+      say("SOURCE", t.metalbox() ? "METALBOX" : t.knossos ? "KNOSSOS" : t.humus ? "HUMUS" : t.lyra ? "LYRA" : t.audrey ? "AUDREY" : t.garden ? "GARDEN" : t.circuits ? "CIRCUITS" : t.testy ? "TESTY" : t.chown ? "CHOWN" : t.atom ? "ATOMSMASH" : t.holos ? "HOLOS" : t.weasel ? "WEASEL" : t.lilliput ? "LILLIPUT" : t.synth ? "SYNTH" : "SAMPLE");
       return;
     }
     if ((g.setting == GsInputA || g.setting == GsInputB) && t.humus) {   // HUMUS's inputs: OFF (INPUT 2: AS INPUT 1) or another track
@@ -788,7 +788,7 @@ void Editor::granolaAction(Action a) {
       else if (a == Action::Enter) { granolaDrawSynthSound(t.syn, t.syn.recipe, fresh(2654435761u)); granolaDrawSynthLine(t.syn, fresh(40503u)); }
       else return;
       resynth();
-      say("SYNTH", granolaSynthRecipeName(t.syn));
+      say(t.metalbox() ? "RECIPE" : "SYNTH", granolaSynthRecipeName(t.syn));
       return;
     }
     if (g.setting == GsSample || g.setting == GsTape) {   // the picker (WEASEL's TAPE: the sample its REELS read)

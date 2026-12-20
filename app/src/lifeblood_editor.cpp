@@ -121,7 +121,7 @@ void Editor::lifebloodAction(Action a){
    noticeMs=1000;noticeDetailSerial=++noticeSerial;revision++;return;
   }
   // The FM1's clock sets the tempo while it runs: the session's own value waits underneath.
-  if(lbSettingsField==0&&lbClockBpm>0){notice="TEMPO";noticeDetail=(trackerNetwork?"TRACKER ":"FM1 CLOCK ")+std::to_string(lbClockBpm)+" BPM";noticeMs=1200;noticeDetailSerial=++noticeSerial;return;}
+  if(lbSettingsField==0&&lbClockBpm>0){notice="TEMPO";noticeDetail=(trackerNetwork?"TRACKER ":parliamentMode?"PARLIAMENT ":vaultMode?"VAULT ":"FM1 CLOCK ")+std::to_string(lbClockBpm)+" BPM";noticeMs=1200;noticeDetailSerial=++noticeSerial;return;}
   if(lbSettingsField==0)s.tempo=uint16_t(std::clamp(int(s.tempo)+d*(shift?10:1),30,300));
   // PATH chooses the recipes; CHARACTER offers ANY and the PATH's own.
   if(lbSettingsField==1){s.path=uint8_t((s.path+d+LifebloodPaths)%LifebloodPaths);if(!lifebloodOnPath(s.character,s.path))s.character=CharacterAny;}
@@ -185,7 +185,7 @@ void Editor::lifebloodAction(Action a){
  if(a==Action::Enter){
   if(lifebloodNodeVertex(lbVertex)&&n.live(lbVertex)){page=Page::LifebloodNode;lbParameter=lbPage=0;}
   else if(lbVertex>=LifebloodTrackBase){int t=lbVertex-LifebloodTrackBase;announce((lbPlugin()?"TRACK ":"FM1 TRACK ")+std::to_string(t+1)+(n.source(lbVertex)&&(n.heard>>t&1)?" / HEARD":" / SILENT"),1200);}
-  else announce(lbVertex==LifebloodIn?"IN: FM1 USB AUDIO":granolaMode&&lbLanes?"OUT: SIX LANES TO THE TRACKS' OUTS":"OUT: HEADPHONES AND USB",1200);
+  else announce(lbVertex==LifebloodIn?(vaultMode?"IN: VAULT":"IN: FM1 USB AUDIO"):granolaMode&&lbLanes?"OUT: SIX LANES TO THE TRACKS' OUTS":"OUT: HEADPHONES AND USB",1200);
   return;
  }
  if(a==Action::PrevTrack||a==Action::NextTrack){

@@ -11,6 +11,15 @@ using Bytes=std::vector<uint8_t>;
 static std::vector<Message> parse(Parser &p,const Bytes &b){std::vector<Message> out;p.packet(b.data(),b.size(),[&](const Message &m){out.push_back(m);});return out;}
 
 int main(){
+  {   // OXI One: each packet full of its latest message, the same until there is another
+    auto m=[](Bytes b,int stamp){Message q;q.bytes=std::move(b);q.timestamp=uint16_t(stamp);return q;};
+    Repeats r;std::vector<Bytes> heard;auto hear=[&](Bytes b,int stamp){if(!r.again(m(b,stamp)))heard.push_back(b);};
+    const Bytes on{0x90,0x4d,0x4b},off{0x80,0x4d,0},tick{0xf8};
+    for(int p=0;p<40;p++){hear(tick,p*300+7);for(int k=0;k<45;k++)hear(on,p*300);}for(int p=40;p<60;p++)for(int k=0;k<45;k++)hear(off,p*30);hear(on,9000%8192);
+    int ons=0,offs=0,ticks=0;for(auto &b:heard){ons+=b==on;offs+=b==off;ticks+=b==tick;}
+    check(ons==2&&offs==1&&ticks==40,"a pad held for 12 s is struck once and let go once; the clock goes on");
+    Repeats d;int hits=0;for(int k=0;k<8;k++)hits+=!d.again(m(on,k*125));check(hits==8,"a device that does not repeat: eight strokes without a note off are eight");
+  }
   {
     Parser p;
     auto m=parse(p,{0x80,0x80,0x90,60,100});

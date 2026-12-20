@@ -1,0 +1,208 @@
+#pragma once
+// SPDX-License-Identifier: GPL-3.0-or-later
+// VAULT, the thirteenth appliance (docs/VAULT.md): classic synthesizers recreated, one a session, played over MIDI.
+//
+// The SHELF holds the MACHINES. A machine is its table of controls (VaultParam, in the order of its panel), its recipes,
+// its panel (a drawing) and its engine (vault_dsp.hpp). All the rest is shared by every machine there is and will be:
+// the values, MIDI and its CONTROL CHANGES, MIDI LEARN, the key filter, snapshots, sessions, undo, PARLIAMENT's seats.
+//
+// Every control is a number 0 .. 1 from its least to its most, as MIDI moves it; a switch takes one of `steps` places.
+#include "speakers.hpp"
+#include "vault_seq.hpp"
+#include <array>
+#include <atomic>
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <string>
+#include <vector>
+namespace amalthea {
+struct LifebloodState; struct LifebloodSession;
+constexpr int VaultParamsMax = 128, VaultSnapshots = 64, VaultSessionSlots = 64, VaultRackTracks = 4;   // (PARLIAMENT seats four)
+constexpr int VaultOctaves = 3;
+constexpr uint32_t VaultAccent = 0x9cc4e4;   // steel
+
+enum VaultMachineId : int { VmCs80, VaultMachines };   // (saved by name: vaultMachineName)
+enum VaultControl : uint8_t { VcLever, VcSwitch, VcButton, VcKnob, VcPaddle };
+enum VaultUnit : uint8_t { VuPercent, VuBipolar, VuHz, VuSeconds, VuCents, VuWords, VuSemis };
+struct VaultParam {
+  const char *id = "";            // in sessions, and never changed
+  const char *name = "";          // in full, as the notices and the MIDI list say it
+  const char *label = "";         // on the panel
+  uint8_t section = 0, control = VcLever;
+  bool down = false;              // its most is at the bottom (the CS-80's paddles): UP and DOWN move the cap, not the number
+  uint8_t steps = 0;              // a switch's places (0: a lever or knob, gliding)
+  uint8_t unit = VuPercent;
+  float def = 0;
+  uint32_t colour = 0xc8ccd0;     // its cap's
+  int16_t cc = -1;                // the control change it has at first (-1: none)
+  const char *const *words = nullptr;
+  float roam = 1;                 // how freely the draws move it (0: the performer's alone)
+};
+struct VaultSection { const char *name = ""; int first = 0, count = 0; };
+// What the Brick Pro's right stick moves, as in ATTIC and UNIVERSE: a control, where it stands with the stick in the middle, how
+// far and which way a whole turn takes it, and where the stick last left it (elsewhere since: on from there).
+struct VaultStick { int param = -1; float base = 0, depth = 0, last = 0; };
+constexpr int VaultStickLeast = 5, VaultStickMost = 20;
+struct VaultPatch {
+  int machine = -1;               // -1: none (the shelf; an empty seat)
+  int recipe = 0;
+  uint32_t seed = 1;
+  uint32_t made = 0;              // a tone of its own, put together from several recipes: its number (0: the recipe itself)
+  std::array<float, VaultParamsMax> v{};
+  std::vector<VaultStick> stick;  // never a control MODULATION moves
+  float stickTurn = 0;            // -1 .. 1
+};
+// What a new tone is put together from: other recipes' values, of its own family or of any, and chance.
+struct VaultParents { std::function<const float *(bool family)> other; std::function<float()> chance; };
+struct VaultRecipe {               // a sound: what differs from the table's `def`s, "id value, id value"
+  const char *name = "", *family = "", *values = "";
+  uint8_t phrase = 0;             // what it is heard with
+};
+// How a control takes to being moved by the SEQUENCER: how often it is chosen (0: never), how far it goes each way, and for a
+// switch the places it may take (a bit each, 0: any).
+struct VaultSway { float weight = 0, depth = 0; uint32_t places = 0; };
+struct VaultMachine {
+  const char *name = "", *maker = "", *years = "", *voices = "";
+  const VaultParam *param = nullptr; int params = 0;
+  const VaultSection *section = nullptr; int sections = 0;
+  const VaultRecipe *recipe = nullptr; int recipes = 0;
+  int start = 0;                  // where the cursor is put at first
+  void (*read)(int recipe, float *v) = nullptr;                   // a recipe's values in the machine's own shorthand (else `values`)
+  void (*moved)(VaultPatch &, int param) = nullptr;               // a control that sets others was moved (a tone selector)
+  void (*place)(int param, float &x, float &y) = nullptr;         // where it is on the panel (for SHIFT + UP / DOWN)
+  std::string (*text)(const VaultPatch &, int param) = nullptr;   // a value in its own measure ("" : as a percentage)
+  VaultSway (*sway)(int param) = nullptr;                         // (null: by the table's `roam`)
+  bool (*idle)(const float *v, int param) = nullptr;              // moving it would not be heard (null: none is)
+  void (*cross)(float *v, const VaultParents &) = nullptr;        // a new tone out of several: what belongs together stays together
+  uint32_t (*scopes)(int recipe) = nullptr;                       // the SCOPES a recipe is made for, a bit each (null: all)
+};
+const VaultMachine &vaultMachine(int machine);            // (out of range: one with nothing in it)
+const VaultMachine &vaultCs80();
+const char *vaultMachineName(int machine);
+int vaultParamOf(int machine, const std::string &id);       // -1: none
+int vaultSectionOf(int machine, int param);
+int vaultMachineOf(const std::string &name);              // -1: not on this shelf
+struct VaultFamily { std::string name; std::vector<int> recipe; };
+const std::vector<VaultFamily> &vaultFamilies(int machine);   // its recipes by what they are, wherever in the table they stand
+int vaultRecipeNext(int machine, int recipe, int d, bool family);   // the next one in that order, or the first of the next family
+std::string vaultValueText(const VaultPatch &, int param);
+std::string vaultListName(int machine, int param);         // as the CC list has it: "LPF I", a row's number last
+const std::vector<int> &vaultListOrder(int machine);      // the controls by that name, A to Z
+float vaultStep(const VaultParam &, float v, int d, bool coarse);
+void vaultMoved(VaultPatch &, int param);                 // after a hand, a CC or a draw has moved it
+int vaultPlace(const VaultParam &, float v);              // a switch's place
+float vaultAt(const VaultParam &, int place);             // and the value of one
+
+// ---- the draws (deterministic for a seed)
+const char *vaultRecipeNameOf(int machine, int recipe);
+const char *vaultRecipeFamily(int machine, int recipe);
+std::string vaultRecipeName(const VaultPatch &);
+void vaultDraw(VaultPatch &, int machine, int recipe, uint32_t seed);     // -1: a new tone, crossed from several recipes. Else that one, a little moved
+void vaultRecall(VaultPatch &, int machine, int recipe);                  // the recipe to the letter
+void vaultVary(VaultPatch &, uint32_t seed);                              // inside its recipe
+void vaultDrawSection(VaultPatch &, int section, uint32_t seed);
+void vaultDrawParam(VaultPatch &, int param, uint32_t seed);
+
+// ---- MIDI: what a session listens to. Kept with the session (and by VAULT, for the next one), not in snapshots: the
+// sequencer stays connected as it is while the sound is another.
+enum VaultProgram : uint8_t { VpOff, VpSnapshots, VpRecipes, VaultPrograms };
+enum VaultPressure : uint8_t { VrAll, VrLast, VrPoly, VaultPressures };   // polyphonic pressure is always each note's; a channel's goes to ALL its notes, to the LAST one, or nowhere
+struct VaultMidi {
+  uint8_t channel = 0;            // 0: every channel; 1 .. 16
+  bool mpe = false;               // MPE: channel 1 the zone's master, 2 .. 16 a note each, with their own bend and pressure
+  uint8_t bend = 2;               // semitones the pitch wheel goes each way (RPN 0 sets it too)
+  uint8_t mpeBend = 48;           // and a note's own in MPE
+  uint8_t pressure = VrAll;
+  int8_t touchCc = -1;            // a control change that is the touch (a sequencer with no aftertouch); -1 none
+  uint8_t program = VpSnapshots;  // what a PROGRAM CHANGE recalls
+  bool pickup = false;            // a CC takes hold of a control only where it stands
+  std::array<int8_t, VaultParamsMax> cc{};   // the control change of each control (-1: none); one control a number
+  VaultMidi() { cc.fill(-1); }
+  bool operator==(const VaultMidi &o) const { return channel == o.channel && mpe == o.mpe && bend == o.bend && mpeBend == o.mpeBend && pressure == o.pressure && touchCc == o.touchCc && program == o.program && pickup == o.pickup && cc == o.cc; }
+};
+bool vaultCcFree(int cc);                                 // a control change a control may have (not one that has a meaning of its own)
+void vaultCcDefaults(VaultMidi &, int machine);
+int vaultCcSet(VaultMidi &, int machine, int param, int cc);   // the control that had it and has it no more (-1: none)
+int vaultNrpn(int param);                                 // a control's NRPN: MSB 0x10 | LSB its place in the table, 14 bits
+std::string vaultCcName(int cc);                          // "CC 74", "NONE"
+
+struct VaultReverb { int level = 0, decay = 45, predelay = 15, width = 100, low = 80, high = 65, mix = 50; };   // LEVEL and MIX are the performer's alone. MIX: 0 dry alone, 50 both whole, 100 wet alone
+constexpr int VaultReverbFields = 7;
+enum VaultReverbPlace : int { VrLevel, VrMix, VrDecay, VrPredelay, VrWidth, VrLow, VrHigh };
+const char *vaultReverbName(int field);
+int &vaultReverbField(VaultReverb &, int field);
+
+struct VaultState {
+  VaultPatch patch;
+  VaultMidi midi;
+  uint32_t seed = 1;
+  float level = .8f;
+  float pan = 0, delaySend = 0, reverbSend = 0;   // a PARLIAMENT seat's
+  VaultReverb reverb;                             // the master REVERB (standalone)
+  int root = 0, scale = -1;                       // the key the notes coming in are held to (-1 OFF; a seat: ON is PARLIAMENT's)
+  int octave = 0;                                 // all it plays, octaves up or down: what comes over MIDI, the sequence, the phrase
+  int tempo = 100;                                // the sequence's (a seat's is PARLIAMENT's)
+  bool playing = false;                           // PLAY: the sequence, or the phrase the recipe is heard with
+  VaultSeq seq;                                   // the SEQUENCER
+  bool lifeblood = false;                         // standalone: Y was pressed, it plays through LIFEBLOOD (a seat has PARLIAMENT's)
+  bool bypass = false; std::shared_ptr<const LifebloodState> network;   // a SNAPSHOT's: LIFEBLOOD as it stood (live, it is Editor::vaultLifeblood)
+  uint64_t revision = 0, born = 0;
+  std::array<std::shared_ptr<const VaultState>, VaultSnapshots> snap{};
+  int snapSlot = 0, activeSnap = -1;
+  // the editor's. Not saved.
+  int shelf = 0;                                  // the machine shown on the SHELF
+  int at = 0;                                     // the control under the cursor
+  int browseFamily = 0, browseAt = 0; std::shared_ptr<VaultPatch> hear;   // RECIPES: where the hand is, and what is heard there (null: `patch`)
+  int settingsTab = 0, settingsField = 0, midiField = 0, ccField = 0 /* its place in vaultListOrder */, seqSide = 0, seqField = 1, reverbField = 0, outboxField = 0;
+  bool learning = false;                          // LEARN: the next control change is this control's
+  int learnFor = -1;                              // (VaultParamsMax: the touch's)
+  std::array<float, VaultParamsMax> lit{};        // a control a CC just moved, glowing on the panel, 1 .. 0
+  int sessionSlot = 0, activeSession = -1, sessionRequest = 0;
+  bool sessionNew = false;
+  std::array<uint8_t, VaultSessionSlots> sessionState{};
+  SpeakerSettings speakers;
+  int turned = 0; double turnedAt = 0; int turns = 0;
+  uint64_t touched = 0;                           // the controls moved by hand (shown large for a while)
+  // from the audio (VaultAudio::report)
+  std::vector<std::pair<uint8_t, float>> came;    // controls a CC or NRPN moved
+  int heardCc = -1, heardProgram = -1;            // for LEARN; a PROGRAM CHANGE
+  bool moved = false;                             // the panel has something new to show
+  struct View {
+    std::array<float, 16> voice{};                // how loud each voice is, and its note
+    std::array<int8_t, 16> note{};
+    float left = 0, right = 0, bend = 0, touch = 0;
+    uint32_t events = 0;                          // MIDI messages heard
+    int lastChannel = 0, lastNote = -1;
+    double step = -1;                             // where the sequence is, in its steps since it began (-1: stopped)
+  } view;
+};
+enum VaultSetting : int { VsRecipe, VsLevel, VsScale, VsRoot, VsTempo, VsReverb, VsPan, VsDelay, VsSend };
+enum VaultMidiSetting : int { VmChannel, VmBend, VmPressure, VmTouch, VmProgram, VmMpe, VmPickup, VmUsb, VmKeep, VaultMidiSettings };
+enum VaultSettingsTab : int { VtSetup, VtSeq, VtMidi, VtCc, VtReverb, VtSpeakers, VaultSettingsTabs };
+int vaultSettingFields(bool hosted, int *fields);
+// SETTINGS, SEQ: three sides, each its die and its settings (0 is the choice of side, 1 the die).
+enum VaultSeqSide : int { VsPitch, VsRhythm, VsModulation, VaultSeqSides };
+enum VaultSeqField : int { VfSide, VfDie, VfScope, VfLine, VfHarmony, VfChange, VfKey, VfScale, VfOctave, VfRange, VfHow, VfPitchVary, VfPitchEvery, VfTempo, VfRhythm, VfLength, VfClock, VfDensity, VfSwing, VfGate, VfAccent, VfRhythmVary, VfRhythmEvery, VfMotion, VfTargets, VfDepth, VfPace, VfSmooth, VfModVary, VfModEvery };
+int vaultSeqFields(int side, bool hosted, int *fields);
+const char *vaultSeqFieldName(int field);
+std::string vaultSeqFieldText(const VaultState &, int field);
+void vaultSeqTurn(VaultState &, int field, int d, bool far, uint32_t seed);   // LEFT / RIGHT on one
+int vaultStickDraw(VaultState &, uint32_t seed);                             // 5 to 20 controls MODULATION leaves alone, each its own way; how many
+bool vaultStickTo(VaultPatch &, float turn);                                 // -1 .. 1; false: nothing moved
+void vaultStickTidy(VaultState &);                                           // lets go what MODULATION has taken since
+void vaultSeqRoll(VaultState &, int aspects, uint32_t seed);                  // the dice
+void vaultBlank(VaultState &, int machine, uint32_t seed, int channel = 0);   // a machine fresh from the shelf, a recipe drawn, nothing playing
+void vaultTake(VaultState &, const VaultState &);         // the machine of one into the other (MIDI, cursors, banks stay)
+std::shared_ptr<const VaultState> vaultKeep(const VaultState &);              // a copy of the machine alone
+std::string vaultSessionPath(const std::string &root, int slot);
+bool saveVault(const VaultState &, const std::string &root, int slot, std::string &error);
+bool loadVault(VaultState &, const std::string &root, int slot, std::string &error);
+// LIFEBLOOD beside a session, slot-NN.lifeblood in its own format (none there: a blank one).
+bool saveVaultNetwork(const LifebloodSession &, const std::string &root, int slot, std::string &error);
+bool loadVaultNetwork(LifebloodSession &, const std::string &root, int slot, std::string &error);
+std::array<uint8_t, VaultSessionSlots> scanVault(const std::string &root);
+bool saveVaultMidi(const VaultMidi &, int machine, const std::string &path);  // KEEP: what the next sessions start from
+bool loadVaultMidi(VaultMidi &, int machine, const std::string &path);
+std::shared_ptr<const VaultMidi> &vaultMidiKept(int machine);   // the setup KEPT, in hand (null: the machine's own); the main thread's
+} // namespace amalthea

@@ -33,6 +33,17 @@ private:
   uint16_t high=0,stamp=0;
 };
 
+// OXI One fills every packet with its latest message, over and over (some 1500 times a second), until it has another: one pad
+// held arrives as hundreds of note ons. Whether a message only says the last one again. Under one timestamp it always does; and
+// once a device has shown that it repeats (three times under one timestamp, which nothing played can do), it does however long
+// after, so a note held for a minute is struck once. Clock ticks: under one timestamp only.
+class Repeats {
+public:
+  bool again(const Message &m);
+private:
+  std::vector<uint8_t> last;int stamp=-1,tick=-1,run=0;bool repeats=false;
+};
+
 // Bytes of a channel or system message (1..3), 0 if the status byte is not one.
 int messageLength(uint8_t status);
 

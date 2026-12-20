@@ -28,6 +28,9 @@ private:
 struct MidiPort {
   // In: channel messages from every connected device (Bluetooth thread -> audio thread).
   SpscRing<MidiEvent,512> in;
+  // In: the same from a USB device (the USB MIDI thread -> audio thread), for VAULT.
+  SpscRing<MidiEvent,1024> usb;
+  std::atomic<bool> vault{false};          // VAULT is played: what comes in is its own, the tracker leaves it
   // Out: the tracker's notes, clock and transport (audio thread -> Bluetooth thread).
   SpscRing<MidiEvent,1024> out;
   std::atomic<bool> connected{false};      // something can take MIDI out

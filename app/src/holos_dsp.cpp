@@ -1051,7 +1051,7 @@ std::shared_ptr<HolosRack> HolosRack::make(const HolosPatch &patch, int root, in
   if (h.unit[HuVoice].kind == HkEngine) {
     GranolaSynth s;
     s.engine = h.unit[HuVoice].sub; s.recipe = h.unit[HuVoice].sub2;
-    if (s.engine == GeHybrid) granolaDrawSynthSound(s, s.recipe, h.unit[HuVoice].seed);
+    if (s.engine == GeHybrid || s.engine == GeMetalbox) granolaDrawSynthSound(s, s.recipe, h.unit[HuVoice].seed);
     s.seed = h.unit[HuVoice].seed ? h.unit[HuVoice].seed : 1;
     m.engine = GranolaInstrument::make(s, m.root, 1.f);
     m.voice.engine = m.engine.get();

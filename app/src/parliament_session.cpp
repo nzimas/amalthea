@@ -10,6 +10,7 @@
 #include "lifeblood.hpp"
 #include "plexus.hpp"
 #include "universe.hpp"
+#include "vault.hpp"
 #include "sessions.hpp"
 #include <algorithm>
 #include <cmath>
@@ -82,6 +83,9 @@ bool saveParliament(const Editor &e, const std::string &root, int slot, std::str
   if (p.arsonist && !saveArsonist(*p.arsonist, file(dir, "arsonist"), 0, error)) return false;
   for (size_t t = 0; t < p.attic.size(); ++t)   // the ATTICs: attic/slot-0N.attic, each with its snapshots
     if (p.attic[t] && !p.attic[t]->patch.chain.empty() && !saveAttic(*p.attic[t], file(dir, "attic"), int(t), error)) return false;
+  for (int t = 0; t < VaultRackTracks; ++t)   // the VAULTs seated: vault/slot-0N.vault, each with its snapshots and its MIDI
+    if (p.vault[size_t(t)] && p.vault[size_t(t)]->patch.machine >= 0) { if (!saveVault(*p.vault[size_t(t)], file(dir, "vault"), t, error)) return false; }
+    else std::filesystem::remove(vaultSessionPath(file(dir, "vault"), t), ec);
   for (int t = 0; t < UniRackTracks; ++t)   // the UNIVERSEs seated: universe/slot-0N.universe, each with its snapshots
     if (p.universe[size_t(t)] && !p.universe[size_t(t)]->patch.mod.empty()) { if (!saveUniverse(*p.universe[size_t(t)], file(dir, "universe"), t, error)) return false; }
     else std::filesystem::remove(universeSessionPath(file(dir, "universe"), t), ec);
@@ -176,6 +180,8 @@ bool loadParliament(Editor &e, const std::string &root, int slot, std::string &e
   }
   for (int t = 0; t < UniRackTracks; ++t)
     if (auto &a = p.universe[size_t(t)]) { std::string why;const auto path = file(dir, "universe");if (!loadUniverse(*a, path, t, why)) { a->patch = UniPatch{};a->snap = {};a->playing = false;++a->revision; } }
+  for (int t = 0; t < VaultRackTracks; ++t)
+    if (auto &a = p.vault[size_t(t)]) { std::string why;if (!loadVault(*a, file(dir, "vault"), t, why)) { const uint64_t born = a->born, rev = a->revision;*a = VaultState{};a->born = born;a->revision = rev + 1; } }
   for (int t = 0; t < PlexusRackTracks; ++t)
     if (auto &a = p.plexus[size_t(t)]) { std::string why;plexusBlank(*a, 1);loadPlexus(*a, file(dir, "plexus"), t, why); }
   {

@@ -118,8 +118,9 @@ struct BluetoothView {
 // Devices of one name (two pairs of the same speakers): each its number after the name, by its address, so a pair keeps
 // its number from one listing to the next.
 void numberTwins(std::vector<BluetoothView::Device> &);
-constexpr int BluetoothToggles=4;   // BLUETOOTH, CLOCK OUT, NOTES OUT, FOLLOW CLOCK; then SEARCH; then the devices
-constexpr int BluetoothSearchItem=BluetoothToggles,BluetoothRows=BluetoothToggles+1;
+// The BLUETOOTH tab's rows: BLUETOOTH on / off; MIDI | AUDIO (LEFT / RIGHT); then that side's own: SEARCH, its devices, and
+// for MIDI its three switches (CLOCK OUT, NOTES OUT, FOLLOW CLOCK). Switched off, only the first.
+constexpr int BluetoothMidi=0,BluetoothSound=1,BluetoothSideItem=1,BluetoothSearchItem=2,BluetoothRows=3,BluetoothToggles=3;
 constexpr int SettingsTabs=4,SettingsScreen=0,SettingsBluetooth=1,SettingsUsb=2,SettingsWifi=3;
 constexpr int WifiFindItem=1,WifiRows=2;   // the WI-FI tab: WI-FI, FIND UPDATE, then the networks
 constexpr int BluetoothSearchSeconds=20;   // one press of SEARCH looks this long (nothing is scanned for otherwise)
@@ -383,7 +384,8 @@ enum class Page { Pattern, Session, Master, Track, Randomizer, Sessions, Column,
   AtticChain, AtticMods, AtticSnapshots, AtticSessions, AtticSettings,
   FxSnapshots, AtticPerf,
   PlexusPanel, PlexusGame, PlexusFx, PlexusSnapshots, PlexusSessions, PlexusSettings,
-  UniverseRack, UniverseSnapshots, UniverseSessions, UniverseSettings };
+  UniverseRack, UniverseSnapshots, UniverseSessions, UniverseSettings,
+  VaultShelf, VaultPanel, VaultRecipes, VaultSnapshots, VaultSessions, VaultSettings };
 struct Project {
   uint32_t seed = 0x414d414c;
   uint16_t bpm = 120, length = PatternRows;
@@ -484,9 +486,10 @@ struct ParliamentState;
 struct AtticState;
 struct PlexusState;
 struct UniverseState;
-constexpr int HomeAppliances=12;   // the home screen's appliances, six to a page
+struct VaultState;
+constexpr int HomeAppliances=13;   // the home screen's appliances, six to a page
 // appliances.amalthea (build 158, written by the installer): the ids installed, one a line (tracker, fx-rack,
-// lifeblood, recorder, harvester, granola, drumatic, arsonist, parliament, attic, plexus, universe); the mask of HomeAppliances' bits, all when none is named.
+// lifeblood, recorder, harvester, granola, drumatic, arsonist, parliament, attic, plexus, universe, vault); the mask of HomeAppliances' bits, all when none is named.
 uint32_t parseAppliances(const std::string &text);
 struct Editor {
   Project project{};
@@ -507,7 +510,10 @@ struct Editor {
   std::array<std::array<RecipeChoice,Instruments>,Tracks> recipeChoice{};
   bool recipeMenu=false;int recipeItem=0;   // the overlay, and its cursor (0: ANY, then the families)
   std::string recipeFamily(int track,int slot) const;   // DEVICE SETTINGS opened from the home screen (Bank): leaving returns home
-  int bluetoothItem=0;   // BLUETOOTH page: the toggles, SEARCH, then the devices
+  int bluetoothItem=0,bluetoothSide=BluetoothMidi;   // BLUETOOTH tab: the row, and MIDI or AUDIO
+  std::vector<int> bluetoothListed()const;           // the devices of the side shown (places in bluetoothView.devices)
+  int bluetoothCount()const{return !bluetooth.enabled?1:BluetoothRows+int(bluetoothListed().size())+(bluetoothSide==BluetoothMidi?BluetoothToggles:0);}
+  void bluetoothFound(std::vector<BluetoothView::Device>);   // a new list from the radio: the cursor stays on what it was on
   uint64_t bluetoothSearch=0;   // presses of SEARCH
   // A connect (or disconnect) the main loop carries out, once per serial.
   struct BluetoothCommand { uint64_t serial=0; std::string address; uint8_t type=1; bool connect=true; } bluetoothCommand;
@@ -548,7 +554,7 @@ struct Editor {
   bool trackerNetwork=false;
   void openTrackerLifeblood();
   // LIFEBLOOD hosted by another appliance (GRANOLA, the TRACKER): no sessions or USB of its own.
-  bool lbPlugin()const{return parliamentMode||granolaMode||drumaticMode||trackerNetwork;}
+  bool lbPlugin()const{return parliamentMode||granolaMode||drumaticMode||vaultMode||trackerNetwork;}
   int fxVisibleChannels=6;
   int fxChannel=0,fxRow=0,fxStep=0,fxParameter=0,fxPage=0,fxPreference=0;
   bool fxLevelEdit=false,fxDefaultEdit=false;int fxRandomizerField=0;
@@ -599,8 +605,8 @@ struct Editor {
   bool studioPlaying=false;double studioPosition=0,studioLength=0;
   // The appliance a Shift + A records: 0 TRACKER, 1 FX RACK, 2 LIFEBLOOD, 3 USB DIRECT (in STUDIO); -1 none (home).
   // (The TRACKER's LIFEBLOOD pages are the tracker's.)
-  int recordSource()const{return page==Page::Appliances||inHarvest()?-1:parliamentMode?7:universeMode?10:plexusMode?9:atticMode?8:arsonistMode?6:drumaticMode?5:granolaMode?4:inStudio()?3:inFx()?1:inLifeblood()&&!trackerNetwork?2:0;}   // (StudioSource)
-  bool inAppliance()const{return inFx()||(inLifeblood()&&!trackerNetwork)||inStudio()||inHarvest()||granolaMode||drumaticMode||arsonistMode||parliamentMode||atticMode||plexusMode||universeMode;}
+  int recordSource()const{return page==Page::Appliances||inHarvest()?-1:parliamentMode?7:vaultMode?11:universeMode?10:plexusMode?9:atticMode?8:arsonistMode?6:drumaticMode?5:granolaMode?4:inStudio()?3:inFx()?1:inLifeblood()&&!trackerNetwork?2:0;}   // (StudioSource)
+  bool inAppliance()const{return inFx()||(inLifeblood()&&!trackerNetwork)||inStudio()||inHarvest()||granolaMode||drumaticMode||arsonistMode||parliamentMode||atticMode||plexusMode||universeMode||vaultMode;}
   // HARVESTER appliance (harvest_editor.cpp): the state survives leaving it, like STUDIO's; the
   // main loop owns the engine, the card and the player (docs/HARVESTER.md).
   std::shared_ptr<HarvestState> harvest;
@@ -697,11 +703,30 @@ struct Editor {
   void universeAction(Action);
   void openUniverse();
   bool atticKeysLit()const;            // ATTIC: FUNC held, where FUNC + F1 / F2 undo and redo
+  bool drumaticKeysLit()const;         // DRUMATIC: likewise, on every page but LIFEBLOOD's
   bool universeStickHere()const;       // the Brick Pro's right stick, as ATTIC's: its targets, its click
   bool universeStickTurn(float turns);
   void universeStickClick();
   bool universeStickBig=false;
   bool universeKeysLit()const;         // F1 / F2 are its undo and redo
+  // VAULT appliance (vault_editor.cpp): classic synthesizers recreated, one a session, played over MIDI (docs/VAULT.md).
+  // Not kept: entered again, it is a blank session at the shelf.
+  std::shared_ptr<VaultState> vault;
+  std::shared_ptr<LifebloodSession> vaultLifeblood;   // LIFEBLOOD over it (Y), standalone only: in a seat it is PARLIAMENT's
+  void vaultNetwork();                                // it, made if need be, and in hand as `lifeblood`
+  std::shared_ptr<const VaultState> vaultStore()const; // what a SNAPSHOT holds: the machine, and LIFEBLOOD with its BYPASS
+  void vaultRecallSnapshot(const VaultState &);
+  bool vaultMode=false;
+  bool inVault()const{return vaultMode;}
+  void vaultAction(Action);
+  void openVault();
+  bool vaultKeysLit()const;            // FUNC held, where FUNC + F1 / F2 undo and redo
+  bool vaultStickHere()const;          // the Brick Pro's right stick, as ATTIC's: its targets, its click
+  bool vaultStickTurn(float turns);
+  void vaultStickClick();
+  bool vaultStickBig=false;
+  std::string vaultUsb,vaultMidiPath;  // the MIDI device on the USB port; the file MIDI setups start from (the main loop's)
+  void vaultHeard();                   // the main loop: what MIDI LEARN heard, the program asked for, the knobs moved by CC
   // PARLIAMENT appliance (parliament_editor.cpp): eight SEATS, each a track of the TRACKER, DRUMATIC, GRANOLA or
   // ARSONIST, worked with that appliance's own pages. While a seat is open its appliance's mode is set too (the
   // TRACKER's is the editor's own pages) and the hosted states below are the appliances'; PARLIAMENT's controls
@@ -951,8 +976,8 @@ struct SessionButton {
   void press(uint64_t now) { if(!down) {down=true;fired=false;pressedAt=now;} }
   void press(uint64_t now,const Editor &e) {
     if(down)return;
-    bool pattern=e.page==Page::Patterns||e.page==Page::PatternSettings||e.page==Page::FxSnapshots||e.page==Page::LifebloodSnapshots||e.page==Page::GranolaSnapshots||e.page==Page::DrumaticSnapshots||e.page==Page::ArsonistSnapshots||e.page==Page::ParliamentSnapshots||e.page==Page::AtticSnapshots||e.page==Page::PlexusSnapshots||e.page==Page::UniverseSnapshots;
-    bool session=e.page==Page::Sessions||e.page==Page::Session||e.page==Page::FxSessions||e.page==Page::FxSessionSettings||e.page==Page::LifebloodSessions||e.page==Page::StudioSessions||e.page==Page::GranolaSessions||e.page==Page::DrumaticSessions||e.page==Page::ArsonistSessions||e.page==Page::ParliamentSessions||e.page==Page::AtticSessions||e.page==Page::PlexusSessions||e.page==Page::UniverseSessions;
+    bool pattern=e.page==Page::Patterns||e.page==Page::PatternSettings||e.page==Page::FxSnapshots||e.page==Page::LifebloodSnapshots||e.page==Page::GranolaSnapshots||e.page==Page::DrumaticSnapshots||e.page==Page::ArsonistSnapshots||e.page==Page::ParliamentSnapshots||e.page==Page::AtticSnapshots||e.page==Page::PlexusSnapshots||e.page==Page::UniverseSnapshots||e.page==Page::VaultSnapshots;
+    bool session=e.page==Page::Sessions||e.page==Page::Session||e.page==Page::FxSessions||e.page==Page::FxSessionSettings||e.page==Page::LifebloodSessions||e.page==Page::StudioSessions||e.page==Page::GranolaSessions||e.page==Page::DrumaticSessions||e.page==Page::ArsonistSessions||e.page==Page::ParliamentSessions||e.page==Page::AtticSessions||e.page==Page::PlexusSessions||e.page==Page::UniverseSessions||e.page==Page::VaultSessions;
     tap=e.shift2?Action::Mixer:e.shift?Action::Session:pattern?Action::LoadPattern:session?Action::LoadSession:Action::Patterns;
     hold=e.shift2||e.shift?Action::Reserved:pattern?Action::SavePattern:session?Action::SaveSession:Action::Reserved;
     press(now);
@@ -998,11 +1023,11 @@ struct PerfButton {
 // On outside power (a charger, a computer) neither comes: the counts only run on the battery, and
 // plugging in or out starts them again (plugging in also lights a dark screen).
 struct IdleWatch {
-  uint64_t last=0; bool dark=false, powered=false;
+  uint64_t last=0, played=0; bool dark=false, powered=false;   // (played: MIDI last came in, VAULT's: it keeps the Brick on, not the screen)
   bool touch(uint64_t now){last=now;if(!dark)return false;dark=false;return true;}   // true: it woke the screen
   bool plugged(uint64_t now,bool on){if(on==powered)return false;powered=on;last=now;if(!on||!dark)return false;dark=false;return true;}   // true: it woke the screen
   bool screenDue(uint64_t now,const DeviceSettings&d)const{return !powered&&!dark&&now-last>=uint64_t(d.screenMinutes)*60000u;}
-  bool powerDue(uint64_t now,const DeviceSettings&d)const{return !powered&&now-last>=uint64_t(d.powerMinutes)*60000u;}
+  bool powerDue(uint64_t now,const DeviceSettings&d)const{return !powered&&now-std::max(last,played)>=uint64_t(d.powerMinutes)*60000u;}
 };
 struct PowerButton {
   bool down=false, fired=false;

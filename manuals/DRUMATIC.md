@@ -326,7 +326,7 @@ A take starts when a row starts playing and keeps the tail after the last one st
 
 ## Undo and redo
 
-DRUMATIC remembers its last twenty changes. Hold **Shift**, then also hold **FUNC**: F1 and F2 light green. **F1** undoes the last change and **F2** redoes it; keep both held to step further.
+DRUMATIC remembers its last thirty changes. **FUNC + F1** undoes the last one and **FUNC + F2** redoes it; both keys light green while FUNC is held. F1 and F2 alone still choose the row or the tab. Hold **Shift**, then also **FUNC**, and F1 / F2 do the same, as in every appliance: on LIFEBLOOD's page that is the only way.
 
 - Every random draw is a step, as is a value changed, row added, snapshot recalled, or LIFEBLOOD network grown.
 - Storing a snapshot is a save, not a step, so undo never takes a stored snapshot away. A direction held on one value counts as one step.

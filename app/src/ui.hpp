@@ -57,6 +57,9 @@ void drawPlexusMark(Canvas &,int x,int y,int size,uint32_t accent);
 // UNIVERSE (universe_ui.cpp): its colour is UniverseAccent (universe.hpp), its mark two sockets and the cable between.
 void drawUniverseUI(Canvas &,const Editor &);
 void drawUniverseMark(Canvas &,int x,int y,int size,uint32_t accent);
+// VAULT (vault_ui.cpp): its colour is VaultAccent (vault.hpp), its mark a vault's door.
+void drawVaultUI(Canvas &,const Editor &);
+void drawVaultMark(Canvas &,int x,int y,int size,uint32_t accent);
 // The recorder's state (ARMED / REC / TAIL) over every appliance page.
 void drawRecordBadge(Canvas &,const Editor &);
 uint32_t trackColor(int track);

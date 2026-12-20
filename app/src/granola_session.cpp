@@ -85,6 +85,7 @@ void writeSynth(std::ostream &o, const GranolaSynth &y) {
   for (auto v : y.value) o << ' ' << v;
   for (int v : {int(l.pitch), int(l.rhythm), int(l.density), int(l.complexity), int(l.range), int(l.leap), int(l.form), int(l.swing), int(l.accent), int(l.legato), int(l.bars), int(l.octave)}) o << ' ' << v;
   o << ' ' << y.engine;   // the ENGINE last (older builds pass it over: HYBRID)
+  if (y.engine == GeMetalbox) for (auto v : y.more) o << ' ' << v;   // and the rest of METALBOX's values
 }
 bool readSynth(std::istream &l, GranolaSynth &out) {
   GranolaSynth y; l >> y.recipe >> y.seed >> y.lineSeed;
@@ -93,6 +94,7 @@ bool readSynth(std::istream &l, GranolaSynth &out) {
   for (int &v : f) l >> v;
   if (!l) return false;
   int engine = GeHybrid; if (l >> engine) y.engine = std::clamp(engine, 0, GranolaSynthEngines - 1);   // (before build 109: HYBRID)
+  if (y.engine == GeMetalbox) for (auto &v : y.more) { int x = 0;if (l >> x) v = int16_t(std::clamp(x, 0, 100)); }
   auto &d = y.line;
   d.pitch = uint8_t(std::clamp(f[0], 0, GranolaPitchEngines - 1)); d.rhythm = uint8_t(std::clamp(f[1], 0, GranolaRhythmEngines - 1));
   uint8_t *pc[] = {&d.density, &d.complexity, &d.range, &d.leap, &d.form, &d.swing, &d.accent, &d.legato};
@@ -400,7 +402,7 @@ void applySnapshot(GranolaState &g, const GranolaSnapshot &n, LifebloodSession *
       static_cast<GranolaSound &>(t) = s;
       t.path = s.path; t.name = s.name; t.synth = s.synth; t.mangler = s.mangler; t.ballsy = s.ballsy; t.fugitive = s.fugitive; t.octave = s.octave; t.minLoop = s.minLoop;
       if (play && n.play) t.playing = s.playing;
-      t.syn = s.syn; t.mute = s.mute; t.solo = s.solo; t.fadeIn = s.fadeIn; t.fadeOut = s.fadeOut; t.out = s.out;
+      t.syn = s.syn; t.synAside = s.synAside; t.mute = s.mute; t.solo = s.solo; t.fadeIn = s.fadeIn; t.fadeOut = s.fadeOut; t.out = s.out;
       // LILLIPUT: a patch that differs is new (the audio plays into it again)
       if (s.lilliput && (!t.lilliput || std::memcmp(&s.lil, &t.lil, sizeof s.lil))) ++t.lilTrim;
       t.lilliput = s.lilliput; t.lil = s.lil; t.lilSeed = s.lilSeed;
@@ -520,6 +522,7 @@ bool saveGranola(const GranolaState &g, const LifebloodSession &network, const s
       o << "track " << t << ' ';writeSound(o, g.track[size_t(t)]);o << '\n';
       const auto &tr = g.track[size_t(t)];
       if (tr.syn.seed) { o << "synth " << t << ' ' << int(tr.synth) << ' ';writeSynth(o, tr.syn);o << '\n'; }   // the SYNTH (kept while the track plays its sample, for a return to it)
+      if (tr.synAside.seed) { o << "synthaside " << t << ' ';writeSynth(o, tr.synAside);o << '\n'; }   // METALBOX's patch while the SYNTH plays, or the SYNTH's while METALBOX does (build 238; older builds pass the line over)
       if (tr.mangler) o << "mode " << t << " 1\n";
       if (tr.ballsy) o << "ballsy " << t << " 1\n";
       if (tr.fugitive) o << "fugitive " << t << " 1\n";   // (build 125; older builds pass the line over)
@@ -558,6 +561,7 @@ bool saveGranola(const GranolaState &g, const LifebloodSession &network, const s
         const auto &tr = n.track[size_t(t)];
         o << "snaptrack " << k << ' ' << t << ' ' << int(tr.synth) << ' ' << int(tr.mangler) << ' ' << tr.octave << ' ' << tr.minLoop << ' ' << int(tr.mute) << ' ' << int(tr.solo) << ' ' << tr.fadeIn << ' ' << tr.fadeOut << ' ' << int(tr.ballsy) << ' ' << int(tr.fugitive) << '\n';   // (the fades: build 112; BALLSY: 118; FUGITIVE: 125)
         if (tr.syn.seed) { o << "snapsynth " << k << ' ' << t << ' ';writeSynth(o, tr.syn);o << '\n'; }
+        if (tr.synAside.seed) { o << "snapsynthaside " << k << ' ' << t << ' ';writeSynth(o, tr.synAside);o << '\n'; }
         if (tr.lilSeed) { o << "snaplilliput " << k << ' ' << t << ' ' << int(tr.lilliput) << ' ' << tr.lilSeed;writeLil(o, tr.lil);o << '\n'; }
         if (tr.wslSeed) { o << "snapweasel " << k << ' ' << t << ' ' << int(tr.weasel) << ' ' << tr.wslSeed;writeWsl(o, tr.wsl);o << '\n'; }
         if (tr.holSeed) { o << "snapholos " << k << ' ' << t << ' ' << int(tr.holos) << ' ' << tr.holSeed;writeHol(o, tr.hol);o << '\n'; }
@@ -687,6 +691,11 @@ bool loadGranola(GranolaState &g, LifebloodSession &network, const std::string &
       if (t < 0 || t >= GranolaTracks || !readSynth(l, y)) { error = "DAMAGED SESSION"; return false; }
       auto &tr = r.track[size_t(t)]; tr.syn = y; tr.synth = on && y.seed;
     }
+    else if (word == "synthaside") {
+      int t = -1; GranolaSynth y; l >> t;
+      if (t < 0 || t >= GranolaTracks || !readSynth(l, y)) { error = "DAMAGED SESSION"; return false; }
+      r.track[size_t(t)].synAside = y;
+    }
     else if (word == "lilliput") {
       int t = -1, on = 0; uint32_t seed = 0; l >> t >> on >> seed;
       if (t < 0 || t >= GranolaTracks) { error = "DAMAGED SESSION"; return false; }
@@ -773,6 +782,7 @@ bool loadGranola(GranolaState &g, LifebloodSession &network, const std::string &
         if (!tr || !readHol(l, tr->hol)) { error = "DAMAGED SESSION"; return false; }
         tr->holSeed = seed; tr->holos = on && seed; }
       else if (word == "snapsynth") { auto *tr = track(); if (!tr || !readSynth(l, tr->syn)) { error = "DAMAGED SESSION"; return false; } }
+      else if (word == "snapsynthaside") { auto *tr = track(); if (!tr || !readSynth(l, tr->synAside)) { error = "DAMAGED SESSION"; return false; } }
       else if (word == "snapsample") { auto *tr = track(); if (!tr) { error = "DAMAGED SESSION"; return false; } tr->path = restOf(l); }
       else if (word == "snapnet") { std::string text; l >> text; LifebloodState st; if (!lifebloodStateFromText(text, st)) { error = "DAMAGED SESSION"; return false; } n.network = std::make_shared<const LifebloodState>(std::move(st)); }
     }

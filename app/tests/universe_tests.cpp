@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // UNIVERSE: every recipe says only what there is, every draw is whole and within its part of the CPU and is heard; the
-// cable gestures, undo and redo, snapshots, sessions, the seats.
+// cable gestures, undo and redo, snapshots, sessions, the master REVERB, the seats.
 #include "../src/core.hpp"
 #include "../src/parliament.hpp"
 #include "../src/ui.hpp"
@@ -8,6 +8,7 @@
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
+#include <fstream>
 #include <set>
 #include <string>
 using namespace amalthea;
@@ -84,6 +85,21 @@ int main() {
     UniPatch p; auto put = [&](int kind) { UniModule m; m.kind = int16_t(kind); for (int j = 0; j < uniKind(kind).params; ++j) m.v[size_t(j)] = uniNorm(uniKind(kind).p[size_t(j)], uniKind(kind).p[size_t(j)].def); p.mod.push_back(m); return int8_t(p.mod.size() - 1); };
     const int8_t op = put(UkOperator), coin = put(UkCoin), clock = put(UkClock), out = put(UkOut); p.cable.push_back({op, 0, out, 0, 1}); CHECK(uniVoices(p) == 1); p.cable.push_back({coin, 0, op, 2, 1}); CHECK(uniVoices(p) == 0); CHECK(uniRenderOffline(p, 6, nullptr).rms < 1e-3f); p.cable.push_back({clock, 0, coin, 0, 1}); CHECK(uniVoices(p) == 1); CHECK(uniRenderOffline(p, 6, nullptr).rms > 1e-3f);
   }
+  {   // a patch put together by hand finds its way: what went bare to OUTPUT goes through what comes after it
+    auto put = [](UniPatch &p, int kind) { UniModule m; m.kind = int16_t(kind); m.uid = uint32_t(p.mod.size() + 1); for (int j = 0; j < uniKind(kind).params; ++j) m.v[size_t(j)] = uniNorm(uniKind(kind).p[size_t(j)], uniKind(kind).p[size_t(j)].def); p.mod.insert(p.mod.end() - (p.mod.empty() ? 0 : 1), m); for (auto &q : p.cable) { if (q.from >= int(p.mod.size()) - 2) ++q.from; if (q.to >= int(p.mod.size()) - 2) ++q.to; } };
+    int direct = 0, tamed = 0, gated = 0; const int racks = 60; UniCable c; std::vector<UniCable> went;
+    for (uint32_t s = 1; s <= uint32_t(racks); ++s) {
+      int r = int(s * 37 % uint32_t(uniRecipes())); UniPatch p = uniEmpty(r, s * 991, {}); put(p, s % 3 ? UkVco : UkSwarm); CHECK(uniCableAdd(p, s, {}, c, &went)); CHECK(uniVoices(p) == 1 && uniBareness(p) > .9f); direct += p.cable.size() == 1 && went.empty();
+      for (int kind : {UkLadder, UkLfo, UkVca, UkFunction, UkClock}) { put(p, kind); for (uint32_t j = 0; j < 2; ++j) { const auto was = p; if (!uniCableAdd(p, s * 71 + uint32_t(kind) * 5 + j, {}, c, &went)) break; CHECK(whole(p) && p.cable.size() == was.cable.size() + 1 && uniVoices(p) >= 1); size_t other = 0; for (size_t k = 0; k < was.cable.size(); ++k) { const auto &a = was.cable[k], &b = p.cable[k]; other += a.from != b.from || a.out != b.out || a.to != b.to || a.in != b.in; } CHECK((other > 0) == !went.empty() && other <= 5); } if (kind == UkLfo) tamed += uniBareness(p) < .1f; }
+      bool opens = false; for (auto &q : p.cable) opens |= p.mod[size_t(q.to)].kind == UkVca && q.in == 1; gated += opens && uniBareness(p) < .1f; if (s % 6 == 0) CHECK(uniRenderOffline(p, 5, nullptr).rms > 1e-3f);
+    }
+    std::printf("by hand: straight to OUTPUT at first %d, shaped after four cables %d, opened and closed in the end %d of %d\n", direct, tamed, gated, racks); CHECK(direct == racks); CHECK(tamed > racks * 3 / 4); CHECK(gated > racks / 3);
+    float before = 0, after = 0; int cables = 0, rerouted = 0, n = 0; for (uint32_t s = 1; s < 120; ++s) { const UniLimits l = s & 1 ? UniLimits{} : uniSeatLimits; int r = -1, at = 0; auto p = uniEmpty(r, s * 7001, l); for (uint32_t j = 0; j < 18; ++j) { if (j < 2 || j % 2 == 0) uniAdd(p, at, s * 37 + j, l, at); if (!uniCableAdd(p, s * 211 + j, l, c, &went)) continue; ++cables; rerouted += !went.empty(); if (j == 1) before += uniBareness(p); } after += uniBareness(p); ++n; }
+    std::printf("by hand, any recipe: bare %.2f after two cables, %.2f in the end; cables that moved others %d of %d\n", double(before / float(n)), double(after / float(n)), rerouted, cables); CHECK(after / float(n) < .45f); CHECK(rerouted > cables / 8 && rerouted < cables * 3 / 4);
+  }
+  {   // not every patch stands in a hall
+    int deep = 0, draws = 0; for (int k = 0; k < uniRecipes(); ++k) for (uint32_t s = 1; s < 3; ++s) { int r = k; const auto p = uniDraw(r, s * 977 + uint32_t(k), {}); bool hall = false; for (auto &m : p.mod) hall |= m.kind == UkPlate && m.v[6] > .3f && m.v[0] > .6f; deep += hall; ++draws; } std::printf("deep plates: %d of %d draws\n", deep, draws); CHECK(deep * 4 < draws);
+  }
   {   // OUTPUT and the speakers: a cable to one of them is heard there and nowhere else; gone, it is heard in LEFT or RIGHT
     UniPatch p; auto put = [&](int kind) { UniModule m; m.kind = int16_t(kind); m.uid = uint32_t(p.mod.size() + 1); for (int j = 0; j < uniKind(kind).params; ++j) m.v[size_t(j)] = uniNorm(uniKind(kind).p[size_t(j)], uniKind(kind).p[size_t(j)].def); p.mod.push_back(m); return int8_t(p.mod.size() - 1); };
     const int8_t vco = put(UkVco), out = put(UkOut); p.evolve = 0;
@@ -98,6 +114,26 @@ int main() {
     UniLimits four; four.speakers = 4; int drawn = 0, hand = 0; for (uint32_t s = 1; s < 80; ++s) { int k = -1, at = 0; int k2 = -1; const auto a = uniDraw(k, s * 77, {}), b = uniDraw(k2, s * 77, four); CHECK(whole(b)); CHECK(placed(a).first == 0 && placed(b).second <= 4); drawn += placed(b).first; CHECK(uniVoices(b) >= uniVoices(a)); auto v = uniVary(a, s, four); CHECK(whole(v) && placed(v).second <= 4); auto h = uniEmpty(k, s, four); UniCable c; for (uint32_t j = 0; j < 16; ++j) { if (j % 2 == 0) uniAdd(h, at, s * 3 + j, four, at); uniCableAdd(h, s * 5 + j, four, c); } CHECK(placed(h).second <= 4); hand += placed(h).first; }
     std::printf("four speakers: %.1f cables to one of them in a draw, %.1f by hand\n", drawn / 79., hand / 79.); CHECK(drawn > 79 && hand > 40);
     Editor e = fresh(); e.speakerMap.present = 0x0f; Canvas c(1024, 768); AudioStats as; e.shift = true; e.action(Action::RandomizeColumn); e.shift = false; drawUI(c, e, as); e.speakerMap.present = 0xff; drawUI(c, e, as); e.speakerMap.present = 3; drawUI(c, e, as);
+  }
+  {   // the master REVERB, heard: at 0 the sound is what it was; up, it is on the mix, it rings after STOP, and it stops
+    UniPatch p; auto put = [&](int kind) { UniModule m; m.kind = int16_t(kind); m.uid = uint32_t(p.mod.size() + 1); for (int j = 0; j < uniKind(kind).params; ++j) m.v[size_t(j)] = uniNorm(uniKind(kind).p[size_t(j)], uniKind(kind).p[size_t(j)].def); p.mod.push_back(m); return int8_t(p.mod.size() - 1); };
+    const int8_t vco = put(UkVco), out = put(UkOut); p.evolve = 0; p.cable = {{vco, 0, out, 0, 1}};
+    // two seconds of it, then STOP; from `turn` on, the LEVEL goes to `then`
+    auto play = [&](int level, double turn, int then, bool hosted) { UniverseAudio a; a.setHosted(hosted); UniverseState s; s.patch = p; s.fade = .02f; s.reverb.level = level; s.reverb.decay = 80; a.activate(true); a.setKey(0, 0xfff); a.submit(s); a.transport(true, .8f); std::vector<float> o(size_t(5 * 172 * 512)); bool turned = false; for (int b = 0; b < 5 * 172; ++b) { if (b == 2 * 172) a.transport(false, .8f); if (!turned && b >= turn * 172) { s.reverb.level = then; turned = a.submit(s); } a.render(&o[size_t(b) * 512], 256); } return o; };
+    auto loud = [](const std::vector<float> &o, double from, double to) { double t = 0; size_t n = 0; for (size_t i = size_t(from * 88064); i < size_t(to * 88064); ++i, ++n) t += double(o[i]) * o[i]; return std::sqrt(t / double(n)); };
+    const auto dry = play(0, 9, 0, false), wet = play(60, 9, 0, false), off = play(60, 2.5, 0, false), seat = play(60, 9, 0, true);
+    for (const auto *o : {&dry, &wet, &off, &seat}) for (float x : *o) CHECK(std::isfinite(x) && std::fabs(x) < 1);
+    CHECK(loud(dry, .5, 1.9) > .01 && dry != wet); CHECK(loud(wet, 2.4, 3) > 10 * (loud(dry, 2.4, 3) + 1e-5)); CHECK(loud(off, 3.5, 5) < 1e-4); CHECK(seat == play(0, 9, 0, true));   // (a seat has none of its own)
+  }
+  {   // the master REVERB's settings: B, its row; the VERB tab; 0 in a new session and after any draw; undo, snapshots, sessions
+    Editor e = fresh(); auto &g = *e.universe; CHECK(g.reverb.level == 0); int f[8]; const int n = uniSettingFields(false, f); int row = -1; for (int k = 0; k < n; ++k) if (f[k] == UsfMaster) row = k; CHECK(row > 0); { const int h = uniSettingFields(true, f); for (int k = 0; k < h; ++k) CHECK(f[k] != UsfMaster); }
+    e.action(Action::TrackSettings); CHECK(e.page == Page::UniverseSettings && g.settingsTab == UstSetup); g.settingsField = 0; for (int k = 0; k < row; ++k) e.action(Action::Down); for (int k = 0; k < 3; ++k) e.action(Action::Right); CHECK(g.reverb.level == 3 && e.notice == "REVERB" && e.noticeDetail == "3%"); e.shift = true; e.action(Action::Right); e.shift = false; CHECK(g.reverb.level == 13); e.shift = true; e.action(Action::Left); e.action(Action::Left); e.shift = false; CHECK(g.reverb.level == 0); e.action(Action::Right);
+    e.action(Action::NextTrack); CHECK(g.settingsTab == UstReverb); Canvas c(1024, 768); AudioStats st; drawUI(c, e, st); e.action(Action::Down); e.action(Action::Right); CHECK(e.notice == "DECAY" && g.reverb.decay == UniReverb().decay + 1); e.action(Action::NextTrack); CHECK(g.settingsTab == UstSpeakers); drawUI(c, e, st); e.action(Action::NextTrack); CHECK(g.settingsTab == UstSetup); e.action(Action::TrackSettings); CHECK(e.page == Page::UniverseRack);
+    g.reverb.level = 42; g.reverb.low = 7; e.shift = true; e.action(Action::RandomizeColumn); e.shift = false; CHECK(g.reverb.level == 42); e.shift2 = true; e.action(Action::RandomizeColumn); e.shift2 = false; CHECK(g.reverb.level == 42 && g.reverb.low == 7);
+    e.action(Action::Patterns); e.action(Action::SavePattern); e.action(Action::Back); e.action(Action::TrackSettings); g.settingsField = row; e.action(Action::Right); CHECK(g.reverb.level == 43); e.action(Action::TrackSettings); e.action(Action::PrevTrack); CHECK(g.reverb.level == 42); e.action(Action::NextTrack); CHECK(g.reverb.level == 43); e.action(Action::Patterns); e.action(Action::Enter); CHECK(g.reverb.level == 42); e.action(Action::Back);
+    const auto dir = (std::filesystem::temp_directory_path() / "amalthea-universe-verb").string(); std::filesystem::remove_all(dir); std::string why; CHECK(saveUniverse(g, dir, 0, why)); UniverseState o; CHECK(loadUniverse(o, dir, 0, why)); CHECK(o.reverb.level == 42 && o.reverb.low == 7 && o.reverb.decay == g.reverb.decay && o.snap[0] && o.snap[0]->reverb.level == 42);
+    { std::ifstream in(universeSessionPath(dir, 0)); std::ofstream old(universeSessionPath(dir, 1)); std::string l; while (std::getline(in, l)) if (l.rfind("reverb ", 0) != 0) old << l << '\n'; } CHECK(loadUniverse(o, dir, 1, why)); CHECK(o.reverb.level == 0 && o.reverb.decay == UniReverb().decay); std::filesystem::remove_all(dir);   // (a session from before it: dry)
+    uniBlank(g, 99); CHECK(g.reverb.level == 0);
   }
   {   // the gestures, and thirty steps back and forward on F1 and F2
     Editor e = fresh(); auto &g = *e.universe; CHECK(!g.playing); CHECK(whole(g.patch)); CHECK(e.universeKeysLit()); std::vector<UniPatch> was;

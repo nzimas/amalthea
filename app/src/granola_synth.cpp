@@ -4,11 +4,13 @@
 #include "granola.hpp"
 #include "granola_dsp.hpp"
 #include "granola_synth.h"
+#include "metalbox.hpp"
 #include "core.hpp"
 #include <algorithm>
 #include <cmath>
 namespace amalthea {
 static_assert(GranolaSynthValues == GranolaSynthParams, "the hybrid's parameters");
+static_assert(int(MetalboxValues) == GranolaSynthValues + GranolaSynthMore, "METALBOX's, in two places");
 static_assert(GeFiber == GranolaEngineFiber && GeAnima == GranolaEngineAnima && GeRussolo == GranolaEngineRussolo && GeObrador == GranolaEngineObrador, "granola_synth.h's engines");
 
 bool GranolaLineDesign::operator==(const GranolaLineDesign &o) const {
@@ -50,27 +52,34 @@ const RingsRecipe ringsRecipes[] = {
 };
 constexpr int RingsRecipes = int(sizeof ringsRecipes / sizeof ringsRecipes[0]);
 bool tracker(int engine) { return engine >= GeFiber && engine <= GeObrador; }   // (granola_engines.cpp)
+MetalboxSound metalboxOf(const GranolaSynth &s) { return granolaMetalboxSound(s); }
+void setMetalbox(GranolaSynth &s, const MetalboxSound &v) { std::copy_n(v.begin(), s.value.size(), s.value.begin());std::copy_n(v.begin() + GranolaSynthValues, s.more.size(), s.more.begin()); }
 int recipesOf(int engine) {
+  if (engine == GeMetalbox) return metalboxRecipes();
   if (tracker(engine)) return granola_engine_families(engine);
   return engine == GeRings ? std::min(RingsRecipes, granola_rings_families()) : granola_synth_recipes();
 }
 int styleOf(const GranolaSynth &s) {
+  if (s.engine == GeMetalbox) return metalboxRecipeStyle(s.recipe);
   if (tracker(s.engine)) return granola_engine_family_style(s.engine, s.recipe);
   return s.engine == GeRings ? ringsRecipes[std::clamp(s.recipe, 0, RingsRecipes - 1)].style : granola_synth_recipe_style(s.recipe);
 }
 int octaveOf(const GranolaSynth &s) {
+  if (s.engine == GeMetalbox) return metalboxRecipeOctave(s.recipe);
   if (tracker(s.engine)) return granola_engine_family_octave(s.engine, s.recipe);
   return s.engine == GeRings ? ringsRecipes[std::clamp(s.recipe, 0, RingsRecipes - 1)].octave : granola_synth_recipe_octave(s.recipe);
 }
 } // namespace
 
+MetalboxSound granolaMetalboxSound(const GranolaSynth &s) { MetalboxSound v;std::copy(s.value.begin(), s.value.end(), v.begin());std::copy(s.more.begin(), s.more.end(), v.begin() + GranolaSynthValues);return v; }
 const char *granolaSynthEngineName(int e) {
-  static const char *const names[GranolaSynthEngines] = {"HYBRID", "RINGS", "FIBER", "ANIMA", "RUSSOLO", "OBRADOR"};
+  static const char *const names[GranolaSynthEngines] = {"HYBRID", "RINGS", "FIBER", "ANIMA", "RUSSOLO", "OBRADOR", "METALBOX"};
   return names[std::clamp(e, 0, GranolaSynthEngines - 1)];
 }
 int granolaSynthRecipes(int engine) { return recipesOf(engine); }
 std::string granolaSynthRecipeName(int r) { return granola_synth_recipe_name(r); }
 std::string granolaSynthRecipeName(const GranolaSynth &s) {
+  if (s.engine == GeMetalbox) return metalboxRecipeName(s.recipe);
   if (tracker(s.engine)) return granola_engine_family_name(s.engine, s.recipe);
   return s.engine == GeRings ? granola_rings_family_name(s.recipe) : granola_synth_recipe_name(s.recipe);
 }
@@ -80,8 +89,9 @@ void granolaDrawSynthSound(GranolaSynth &s, int recipe, uint32_t seed) {
   const int n = recipesOf(s.engine);
   if (recipe < 0) recipe = int((uint64_t(seed) * 2654435761u >> 16) % uint32_t(n));
   s.recipe = std::clamp(recipe, 0, n - 1);
-  s.seed = seed;
-  if (s.engine != GeHybrid) s.value.fill(0);   // the TRACKER's engines draw their sound from the seed at render
+  s.seed = seed;s.more.fill(0);
+  if (s.engine == GeMetalbox) setMetalbox(s, metalboxDraw(s.recipe, seed));
+  else if (s.engine != GeHybrid) s.value.fill(0);   // the TRACKER's engines draw their sound from the seed at render
   else granola_synth_draw(s.recipe, seed, s.value.data());
 }
 int granolaSynthStyle(const GranolaSynth &s) { return styleOf(s); }
@@ -106,6 +116,11 @@ void granolaVarySynth(GranolaSynth &s, uint32_t seed, float amount) {
   if (s.engine == GeHybrid) {
     if (chance(a * a)) s.seed = n.seed;
     for (int p = 0; p < GranolaSynthValues; ++p) s.value[size_t(p)] = int16_t(std::lround(s.value[size_t(p)] + (n.value[size_t(p)] - s.value[size_t(p)]) * a));
+  } else if (s.engine == GeMetalbox) {   // (its recipe's kind of AM, its harmonic and its echo are the same in both)
+    if (chance(a * a)) s.seed = n.seed;   // (the tines' own irregularities)
+    auto v = metalboxOf(s);const auto to = metalboxOf(n);
+    for (size_t p = 0; p < v.size(); ++p) v[p] = int16_t(std::lround(v[p] + (to[p] - v[p]) * a));
+    setMetalbox(s, v);
   } else if (chance(a)) s.seed = n.seed;
   // the line: its design part of the way, its engines, bars and register by chance, its own draw by chance
   auto &l = s.line;const auto &w = n.line;
@@ -118,6 +133,12 @@ void granolaVarySynth(GranolaSynth &s, uint32_t seed, float amount) {
   if (chance(a * .3f)) l.octave = w.octave;
   if (chance(a)) s.lineSeed = n.lineSeed;
   if (s == was) s.lineSeed = n.lineSeed;   // (never nothing at all)
+}
+bool granolaTakeSynth(GranolaTrackState &t, bool metalbox) {
+  if ((t.syn.engine == GeMetalbox) != metalbox) std::swap(t.syn, t.synAside);
+  t.synth = true;
+  if ((t.syn.engine == GeMetalbox) != metalbox) { t.syn = GranolaSynth();t.syn.engine = metalbox ? GeMetalbox : GeHybrid; }   // (nothing waited there)
+  return !t.syn.seed;
 }
 void granolaStepSynthRecipe(GranolaSynth &s, int dir) {
   const int n = recipesOf(s.engine), was = granolaSynthStyle(s);
@@ -146,6 +167,15 @@ std::shared_ptr<GranolaSample> granolaRenderSynth(const GranolaSynth &s, int roo
   // Rendered with a tail; what rings on past the end comes round to the start: the buffer loops as the line does.
   std::vector<float> stereo(size_t(frames + tail) * 2);
   if (tracker(s.engine)) granola_engine_render(s.engine, s.recipe, s.seed, notes.data(), int(notes.size()), stereo.data(), frames + tail);
+  else if (s.engine == GeMetalbox) {
+    Metalbox tines(metalboxOf(s), s.seed, root, granolaSynthTempo(s), int(notes.size()) * 2 + 2);
+    size_t next = 0;float b[Metalbox::Block * 2];
+    for (int at = 0; at < frames + tail; at += Metalbox::Block) {
+      for (; next < notes.size() && notes[next].start < at + Metalbox::Block; ++next) tines.note(notes[next].start - at, notes[next].length, notes[next].note, notes[next].velocity);
+      tines.block(b);
+      std::copy(b, b + std::min(Metalbox::Block, frames + tail - at) * 2, stereo.begin() + std::ptrdiff_t(at) * 2);
+    }
+  }
   else if (s.engine == GeRings) granola_rings_render(s.recipe, s.seed, root, notes.data(), int(notes.size()), stereo.data(), frames + tail);
   else {
     std::vector<float> mono(size_t(frames + tail));

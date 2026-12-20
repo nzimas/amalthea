@@ -24,9 +24,10 @@ Every patch starts from a recipe, which says which kinds of module go into which
 grown with more modules, half the time crossed with part of a second recipe, and given a few cables of its own. Two draws of
 the same recipe are therefore two different systems.
 
-There are 578 recipes in twelve families: COSMOS, ABYSS, IDM, LABORATORY, ACOUSMATIC, MACHINE, CONCRETE, DRONE, ELEKTRONIK,
+There are 646 recipes in twelve families: COSMOS, ABYSS, IDM, LABORATORY, ACOUSMATIC, MACHINE, CONCRETE, DRONE, ELEKTRONIK,
 ORGANISM, RITUAL and FIELD. Most are our own. Some follow techniques described in writings about the GRM, 80 take only the shape of
-patches shared on Patchstorage, and 40 start from what their authors say the patches do.
+patches shared on Patchstorage, 40 start from what their authors say the patches do, and 68 are dry tones, textures and
+sequences. Few recipes have a long reverb: most are dry, in a small room, or send one voice only to it.
 
 A patch stops growing when it reaches what the Brick can play: half a processor core on its own, about a quarter of one in
 a PARLIAMENT seat.
@@ -71,6 +72,11 @@ Where a cable goes is always drawn, and you decide when. Cables and modules are 
 | FUNC + Down | Takes out module chosen, with its cables. Enter confirms |
 | SHIFT + B | Empties rack down to OUTPUT |
 
+**The patch is rewired as it grows.** FUNC + Right reads the whole patch before it puts a cable in. A module may go into the
+middle of a cable that is there, and older cables go elsewhere when the patch is better for it: an oscillator that went
+straight to OUTPUT soon goes there through a filter or a gate. There is one cable more each time, the notice says how many
+moved, and F1 takes all of it back in one step.
+
 A new cable never silences what you hear. Before it goes in, UNIVERSE works out which voices would go on sounding and takes
 another one if a voice would be lost. Taking a cable or a module out can silence the patch, however, and F1 brings it back.
 
@@ -109,13 +115,15 @@ make their own material.
 | --- | --- |
 | CABLE BY CABLE | Start from modules with no cables (above) |
 | LEVEL | Patch's level |
+| REVERB | Master reverb over the whole mix. It starts at 0%, no draw touches it, and at 0% it does not run |
 | EVOLVE | How much patch changes by itself: knobs drift, and sections come and go |
 | CROSSFADE | How long new patch takes to replace old one |
 | ROOT, SCALE | The key the pitches follow |
 
-The second tab is [SPEAKERS](manual.html#speakers).
+F1 / F2 change the tab. VERB has REVERB again with its DECAY, PREDELAY, WIDTH, LOW and HIGH. The last tab is
+[SPEAKERS](manual.html#speakers). In a PARLIAMENT seat, REVERB is the send to PARLIAMENT's own.
 
-<img src="assets/screens/universe-settings.png" width="1024" height="768" alt="SETTINGS: CABLE BY CABLE, LEVEL, EVOLVE, CROSSFADE, ROOT and SCALE" loading="lazy">
+<img src="assets/screens/universe-settings.png" width="1024" height="768" alt="SETTINGS: CABLE BY CABLE, LEVEL, REVERB, EVOLVE, CROSSFADE, ROOT and SCALE" loading="lazy">
 
 ## OUTPUT and speakers
 

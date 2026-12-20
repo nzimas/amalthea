@@ -3,6 +3,7 @@
 #include "universe_dsp.hpp"
 #include "core.hpp"
 #include "studio_recorder.hpp"
+#include "tal_reverb.hpp"
 #include "universe_out.hpp"
 #include <chrono>
 namespace amalthea {
@@ -136,7 +137,10 @@ struct UniverseAudio::Impl {
   std::atomic<UniEngine *> pending{nullptr}; std::array<std::atomic<UniEngine *>, 8> bin{};
   std::mutex valuesMutex; Values values; std::atomic<bool> valuesFresh{false};
   std::mutex viewMutex; UniverseState::View view; std::atomic<bool> clear{false};
+  // the master REVERB: built off the audio thread, before it may be asked for; what it is set to, a byte a field
+  std::unique_ptr<TalReverbBus> verb; std::atomic<TalReverbBus *> verbReady{nullptr}; std::atomic<uint64_t> verbWant{0};
   // audio thread
+  uint64_t verbSeen = ~0ull; float wet = 0; bool wetting = false;
   std::unique_ptr<UniEngine> cur, next, want; std::unique_ptr<Mod> hall; std::array<Sig, 2> hallIn{};
   float t = 0, len = 4, hallLeft = 0, rest = 1, stopped = 0, lv = 0, lim = 1; bool both = true, run = false, sounding = false; float quiet = 0; float runG = 0;
   float bufL[N]{}, bufR[N]{}, bufD[UniSpeakers][N]{}, part[UniSpeakers][N]{}; uint8_t direct = 0; std::array<float, UniSpeakers> pkD{}; int left = 0, since = 0; float pkL = 0, pkR = 0; std::array<float, SpeakerChannels> wander{}, cg{};
@@ -195,7 +199,12 @@ void UniverseAudio::restart() { delete impl->pending.exchange(nullptr); impl->an
 void UniverseAudio::setKey(int root, uint16_t mask) { key.store(uint32_t(root & 15) | uint32_t(mask ? mask : 0xfff) << 8, std::memory_order_relaxed); }
 void UniverseAudio::transport(bool p, float l) { playing.store(p, std::memory_order_relaxed); level.store(l, std::memory_order_relaxed); }
 bool UniverseAudio::submit(const UniverseState &s) {
-  auto &I = *impl; I.sweep(); if (s.patch.mod.empty()) return true;
+  auto &I = *impl; I.sweep();
+  if (!hosted) {
+    if (!I.verb) { I.verb = std::make_unique<TalReverbBus>(); I.verbReady.store(I.verb.get(), std::memory_order_release); }
+    UniReverb r = s.reverb; uint64_t w = 0; for (int f = 0; f < UniReverbFields; ++f) w |= uint64_t(std::clamp(uniReverbField(r, f), 0, 100)) << (8 * f); I.verbWant.store(w, std::memory_order_relaxed);
+  }
+  if (s.patch.mod.empty()) return true;
   if (I.any && uniSameShape(I.sent, s.patch)) {
     if (I.pending.load(std::memory_order_acquire)) return false; std::lock_guard<std::mutex> lock(I.valuesMutex); auto &v = I.values; v.mods = int(s.patch.mod.size()); v.cables = int(s.patch.cable.size()); v.evolve = s.patch.evolve; for (int k = 0; k < v.mods; ++k) { v.v[size_t(k)] = s.patch.mod[size_t(k)].v; v.uid[size_t(k)] = s.patch.mod[size_t(k)].uid; } for (int k = 0; k < v.cables; ++k) v.depth[size_t(k)] = s.patch.cable[size_t(k)].depth; I.valuesFresh = true; I.sent = s.patch; return true;
   }
@@ -214,10 +223,19 @@ bool UniverseAudio::render(float *o, int frames, float *chans) {
   // cable sends to one. A speaker that is gone gives its cable back to LEFT or RIGHT.
   int idx[UniSpeakers], n = 0, all = 0; for (int c = 0; c < SpeakerChannels; ++c) if (present >> c & 1) { ++all; if (n < UniSpeakers) idx[n++] = c; }
   float cs[SpeakerChannels]{}; if (many) { const float a = 1.35f / std::sqrt(float(std::max(2, all)) * .5f); for (int c = 0; c < SpeakerChannels; ++c) { const size_t j = size_t(c); I.wander[j] = wrap(I.wander[j] + (.017f + .0061f * float(c % 5)) * float(frames) / Sr); const float to = present >> c & 1 ? a * (.62f + .38f * sinp(I.wander[j])) : 0; cs[c] = (to - I.cg[j]) / float(frames); } }
+  TalReverbBus *const verb = hosted ? nullptr : I.verbReady.load(std::memory_order_acquire); const uint64_t vw = I.verbWant.load(std::memory_order_relaxed); const float wetTo = float(vw & 255) * .01f;
+  if (verb && vw >> 8 != I.verbSeen) {   // (its character, as ATTIC gives it; LEVEL glides below)
+    I.verbSeen = vw >> 8; auto at = [&](int f) { return uint8_t(vw >> (8 * f) & 255); }; MasterSettings ms; ms.extra[9] = {{at(1), at(4), at(5)}}; ms.reverbSpace = {{at(2), at(3), 20, 75}}; verb->configure(ms);
+  }
   for (int i = 0; i < frames; ++i) {
     if (I.left == 0) { for (auto *e : {I.cur.get(), I.next.get()}) if (e) { e->h.root = int(k & 15); e->h.mask = uint16_t(k >> 8 & 0xfff); e->h.bpm = bpm; } I.block(I.bufL, I.bufR); I.left = N; if ((I.since += N) >= 1400) { I.since = 0; I.show(); } }
     const int at = N - I.left--; I.lv += clampf(want - I.lv, -1.f / 1024, 1.f / 1024); const float g = hosted ? 1.f : I.lv * I.lv * 1.5625f; float l = I.bufL[at] * g, r = I.bufR[at] * g; if (!std::isfinite(l)) l = 0; if (!std::isfinite(r)) r = 0;
     float d[UniSpeakers]{}, l2 = l, r2 = r; if (I.direct) for (int q = 0; q < UniSpeakers; ++q) if (I.direct >> q & 1) { float x = I.bufD[q][at] * g; if (!std::isfinite(x)) x = 0; d[q] = x; (q & 1 ? r2 : l2) += x; if (!many || q >= n) { (q & 1 ? r : l) += x; d[q] = 0; } }
+    if (verb) {
+      I.wet += clampf(wetTo - I.wet, -1.f / 2048, 1.f / 2048);
+      if (I.wet > 0) { I.wetting = true; float a = 0, b = 0; verb->process(l2 * .7f, r2 * .7f, a, b); a = std::isfinite(a) ? a * I.wet : 0; b = std::isfinite(b) ? b * I.wet : 0; l += a; r += b; l2 += a; r2 += b; }
+      else if (I.wetting) { I.wetting = false; verb->clear(); }   // (off: nothing of it left for the next time)
+    }
     float pk = std::max(std::fabs(l2), std::fabs(r2)); if (many && I.direct) { const float m = std::max(std::fabs(l), std::fabs(r)); for (float x : d) pk = std::max(pk, m + std::fabs(x)); }
     const float need = pk * I.lim > .89f ? .89f / pk : 1.f; if (need < I.lim) I.lim = need; else I.lim += (1 - I.lim) * .0002f;
     l2 = clampf(l2 * I.lim, -.98f, .98f); r2 = clampf(r2 * I.lim, -.98f, .98f); o[2 * i] = l2; o[2 * i + 1] = r2; I.pkL = std::max(I.pkL, std::fabs(l2)); I.pkR = std::max(I.pkR, std::fabs(r2));

@@ -6,7 +6,7 @@ The Brick plays its stereo output to a Bluetooth speaker or headphones (A2DP, fr
 - **Peripheral.** It advertises the BLE-MIDI service as `AMALTHEA`. A phone, tablet or
   computer connects to it as to any BLE-MIDI device (macOS: Audio MIDI Setup > MIDI Studio >
   Bluetooth; iOS: the host app's Bluetooth MIDI page).
-- **Central.** On the BLUETOOTH page it lists the BLE-MIDI devices it finds. Enter connects
+- **Central.** On the BLUETOOTH page, under MIDI, SEARCH lists the BLE-MIDI devices it finds. Enter connects
   to one and remembers it; the Brick reconnects to it whenever it is seen. Enter on a
   linked device disconnects (and forgets) it.
 
@@ -47,6 +47,14 @@ the live notes.
   `tools/deploy_brick.py`. Loader output: `/tmp/amalthea-bluetooth.log`.
 - `tools/ble_probe.cpp` runs the radio without the appliance and prints links and MIDI.
 
+## Pace
+
+LE links run at 7.5 to 15 ms an exchange, set in the kernel's `conn_min_interval` / `conn_max_interval` (debugfs) at every start.
+With the kernel's own 50 to 70 ms it refuses a device that asks for less. OXI One (`OXI ONE BLE`) asks for 7.5 to 15 ms one second
+and eleven seconds after linking, then hangs up with reason 0x3b. It also fills every packet with its latest
+message, over and over, until it has another (seen with packets of 23 and 185 bytes, encrypted or not): `ble::Repeats` passes
+those over.
+
 ## Limits
 
 - Build 71 was tested against the protocol (both GATT roles played against each other) and on the
@@ -61,8 +69,7 @@ the live notes.
 From build 139 the Brick sends its stereo output (the mix that also goes to USB, at the Brick's volume) to a
 Bluetooth speaker or pair of headphones, or to two at once (build 158). Only the stereo mix travels; nothing comes back.
 
-- **Choosing it.** The BLUETOOTH page lists speakers and headphones found nearby (a cone beside the name) along with the
-  MIDI devices. Put the speaker in pairing mode; ENTER on it pairs (Just Works, or the PIN 0000 for an older one),
+- **Choosing it.** On the BLUETOOTH page, under AUDIO, SEARCH lists speakers and headphones found nearby. Put the speaker in pairing mode; ENTER on it pairs (Just Works, or the PIN 0000 for an older one),
   plays to it and remembers it. Its line then says PLAYING. ENTER again lets it go and forgets it.
 - **Coming back.** The remembered speaker is reconnected whenever Bluetooth is on and it can be reached (tried every
   15 s), and the Brick answers when the speaker connects to it. The pairing keys are kept in

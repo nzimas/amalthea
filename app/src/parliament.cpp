@@ -11,6 +11,7 @@
 #include "lifeblood.hpp"
 #include "plexus.hpp"
 #include "universe.hpp"
+#include "vault.hpp"
 #include "ui.hpp"
 #include <utility>
 #include <algorithm>
@@ -18,7 +19,7 @@
 namespace amalthea {
 
 const char *parliamentKindName(int kind) {
-  static const char *n[] = {"EMPTY", "TRACKER", "DRUMATIC", "GRANOLA", "ARSONIST", "ATTIC", "PLEXUS", "UNIVERSE"};
+  static const char *n[] = {"EMPTY", "TRACKER", "DRUMATIC", "GRANOLA", "ARSONIST", "ATTIC", "PLEXUS", "UNIVERSE", "VAULT"};
   static_assert(sizeof n / sizeof *n == ParliamentKinds, "a name for every kind");
   return n[std::clamp(kind, 0, ParliamentKinds - 1)];
 }
@@ -31,6 +32,7 @@ int parliamentCapacity(int kind) {
     case PkAttic: return AtticRackTracks;
     case PkPlexus: return PlexusRackTracks;
     case PkUniverse: return UniRackTracks;
+    case PkVault: return VaultRackTracks;
     default: return 0;
   }
 }
@@ -43,6 +45,7 @@ uint32_t parliamentKindAccent(int kind) {
     case PkAttic: return AtticAccent;
     case PkPlexus: return PlexusAccent;
     case PkUniverse: return UniverseAccent;
+    case PkVault: return VaultAccent;
     default: return 0x3a4650;
   }
 }
@@ -89,10 +92,11 @@ std::string parliamentSeatName(const Editor &e, int k) {
                       return patchFamily(trackPatch(e.project, i, slot)); }
     case PkDrumatic: return p.drumatic ? drumaticRowName(p.drumatic->row[size_t(i)]) : "";
     case PkGranola: { if (!p.granola) return "";const auto &t = p.granola->track[size_t(i)];
-                      return !t.name.empty() ? t.name : t.knossos ? "KNOSSOS" : t.humus ? "HUMUS" : t.lyra ? "LYRA" : t.audrey ? "AUDREY" : t.garden ? "GARDEN" : t.circuits ? "CIRCUITS" : t.testy ? "TESTY" : t.chown ? "CHOWN" : t.atom ? "ATOMSMASH" : t.holos ? "HOLOS" : t.weasel ? "WEASEL" : t.lilliput ? "LILLIPUT" : t.synth ? "SYNTH" : "SAMPLE"; }
+                      return !t.name.empty() ? t.name : t.metalbox() ? "METALBOX" : t.knossos ? "KNOSSOS" : t.humus ? "HUMUS" : t.lyra ? "LYRA" : t.audrey ? "AUDREY" : t.garden ? "GARDEN" : t.circuits ? "CIRCUITS" : t.testy ? "TESTY" : t.chown ? "CHOWN" : t.atom ? "ATOMSMASH" : t.holos ? "HOLOS" : t.weasel ? "WEASEL" : t.lilliput ? "LILLIPUT" : t.synth ? "SYNTH" : "SAMPLE"; }
     case PkArsonist: return p.arsonist ? arsonistEngineName(p.arsonist->track[size_t(i)].engine) : "";
     case PkAttic: return p.attic[size_t(i)] ? atticRecipeName(p.attic[size_t(i)]->recipe) : "";
     case PkPlexus: return p.plexus[size_t(i)] ? p.plexus[size_t(i)]->now.game.name : "";
+    case PkVault: return p.vault[size_t(i)] ? vaultRecipeName(p.vault[size_t(i)]->patch) : "";
     case PkUniverse: return p.universe[size_t(i)] ? uniRecipeName(p.universe[size_t(i)]->patch.recipe) : "";
     default: return "";
   }
@@ -105,8 +109,9 @@ std::string parliamentSeatDetail(const Editor &e, int k) {
                       return instrumentName(trackPatch(e.project, i, slot).engine); }
     case PkDrumatic: return p.drumatic ? drumaticEngineName(p.drumatic->row[size_t(i)].engine) : "";
     case PkGranola: { if (!p.granola) return "";const auto &t = p.granola->track[size_t(i)];
-                      return t.knossos ? "KNOSSOS" : t.humus ? "HUMUS" : t.lyra ? "LYRA" : t.audrey ? "AUDREY" : t.garden ? "GARDEN" : t.circuits ? "CIRCUITS" : t.testy ? "TESTY" : t.chown ? "CHOWN" : t.atom ? "ATOMSMASH" : t.holos ? "HOLOS" : t.weasel ? "WEASEL" : t.lilliput ? "LILLIPUT" : t.synth ? "SYNTH" : t.mangling() ? "MANGLER" : "SAMPLE"; }
+                      return t.metalbox() ? "METALBOX" : t.knossos ? "KNOSSOS" : t.humus ? "HUMUS" : t.lyra ? "LYRA" : t.audrey ? "AUDREY" : t.garden ? "GARDEN" : t.circuits ? "CIRCUITS" : t.testy ? "TESTY" : t.chown ? "CHOWN" : t.atom ? "ATOMSMASH" : t.holos ? "HOLOS" : t.weasel ? "WEASEL" : t.lilliput ? "LILLIPUT" : t.synth ? "SYNTH" : t.mangling() ? "MANGLER" : "SAMPLE"; }
     case PkArsonist: return p.arsonist ? arsonistStyleName(arsTrackStyle(*p.arsonist, i)) : "";
+    case PkVault: return p.vault[size_t(i)] ? std::string(vaultMachineName(p.vault[size_t(i)]->patch.machine)) + (p.vault[size_t(i)]->midi.channel ? "  CH " + std::to_string(p.vault[size_t(i)]->midi.channel) : "  ALL CH") : "";
     case PkUniverse: return p.universe[size_t(i)] ? uniFamilyName(uniRecipeFamily(p.universe[size_t(i)]->patch.recipe)) : "";
     case PkPlexus: {   // what it hears: SEATS 1 2 5
       if (!p.plexus[size_t(i)]) return "";
@@ -171,10 +176,10 @@ void parliamentDrawSeat(Editor &e, int k, uint32_t seed) {
       ++d.revision;
       break;
     }
-    case PkGranola: {   // a source that needs no sample (SYNTH, LILLIPUT, WEASEL, HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, KNOSSOS), a whole new patch (SHIFT + X)
+    case PkGranola: {   // a source that needs no sample (SYNTH, LILLIPUT, WEASEL, HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, KNOSSOS, METALBOX), a whole new patch (SHIFT + X)
       auto &g = *p.granola;auto &t = g.track[size_t(i)];
-      const int source = 1 + int(seed % 12u);
-      t.synth = source == 1;t.lilliput = source == 2;t.weasel = source == 3;t.holos = source == 4;t.atom = source == 5;t.chown = source == 6;t.testy = source == 7;t.circuits = source == 8;t.garden = source == 9;t.audrey = source == 10;t.lyra = source == 11;t.knossos = source == 12;t.humus = false;   // (HUMUS needs something to loop: never drawn into an empty seat)
+      const int source = 1 + int(seed % 13u);
+      t.synth = source == 1 || source == 13;t.lilliput = source == 2;t.weasel = source == 3;t.holos = source == 4;t.atom = source == 5;t.chown = source == 6;t.testy = source == 7;t.circuits = source == 8;t.garden = source == 9;t.audrey = source == 10;t.lyra = source == 11;t.knossos = source == 12;t.humus = false;   // (HUMUS needs something to loop: never drawn into an empty seat)
       t.steps.clear();t.stepTicks = 0;
       if (t.knossos) granolaKnossosDraw(t, -1, mixSeed(seed, 21));   // (likewise)
       else if (t.lyra) granolaLyraDraw(t, -1, mixSeed(seed, 20));   // (likewise)
@@ -187,7 +192,7 @@ void parliamentDrawSeat(Editor &e, int k, uint32_t seed) {
       else if (t.holos) granolaHolDraw(t, mixSeed(seed, 4), -1);
       else if (t.weasel) granolaWslDraw(t, mixSeed(seed, 5), -1);
       else if (t.lilliput) { granolaLilDraw(t, mixSeed(seed, 6), -1);t.width = .5f; }
-      else { granolaDrawSynthSound(t.syn, -1, mixSeed(seed, 7));granolaDrawSynthLine(t.syn, mixSeed(seed, 8));t.name = granolaSynthRecipeName(t.syn);++t.synthSerial; }
+      else { granolaTakeSynth(t, source == 13);granolaDrawSynthSound(t.syn, -1, mixSeed(seed, 7));granolaDrawSynthLine(t.syn, mixSeed(seed, 8));t.name = granolaSynthRecipeName(t.syn);++t.synthSerial; }
       g.heads[size_t(i)]++;++g.revision;
       break;
     }
@@ -203,6 +208,11 @@ void parliamentDrawSeat(Editor &e, int k, uint32_t seed) {
       arsDrawPart(a, riff, i, mixSeed(seed, 12));
       if (arsDrumEngine(engine)) arsDrumsAnew(a, riff, i, mixSeed(seed, 13));   // (drums: any style and part, not the loop's intro)
       ++a.revision;
+      break;
+    }
+    case PkVault: {     // a new sound from any recipe (VAULT's SHIFT + X); its MIDI stays
+      auto &a = p.vault[size_t(i)]; if (!a) break;
+      a->seed = mixSeed(seed, 53) | 1u;vaultDraw(a->patch, std::max(0, a->patch.machine), -1, a->seed);++a->revision;
       break;
     }
     case PkUniverse: {  // a whole new system from any recipe (UNIVERSE's SHIFT + X), within a seat's share of the CPU
@@ -308,6 +318,11 @@ bool parliamentDrawSeatPart(Editor &e, int k, bool sound, uint32_t seed) {
       ++a.revision;
       break;
     }
+    case PkVault: {     // its sound: a variation in its recipe (VAULT's FUNC + X); its sequence: a new one (SHIFT + B held)
+      if (!p.vault[size_t(i)] || p.vault[size_t(i)]->patch.machine < 0) return false;
+      auto &a = *p.vault[size_t(i)]; if (sound) vaultVary(a.patch, mixSeed(seed, 54)); else vaultSeqRoll(a, VaAll, mixSeed(seed, 55));++a.revision;
+      break;
+    }
     case PkUniverse: {  // no sequence of its own to draw; its sound: a variation in its recipe (UNIVERSE's FUNC + X)
       if (!sound || !p.universe[size_t(i)]) return false;
       auto &a = *p.universe[size_t(i)]; a.patch = uniVary(a.patch, mixSeed(seed, 52), uniSeatLimits); uniNumber(a); ++a.revision;
@@ -345,6 +360,7 @@ bool parliamentAddSeat(Editor &e, int k, int kind, uint32_t seed) {
     plexusBlank(*p.plexus[size_t(index)], mixSeed(seed, 49));
     p.plexus[size_t(index)]->now.input.mask = uint16_t(0xff & ~(1u << k));
   }
+  if (kind == PkVault && p.vault[size_t(index)]) vaultBlank(*p.vault[size_t(index)], 0, mixSeed(seed, 55), index + 1);   // (each on its own MIDI channel: 1 to 4)
   parliamentDrawSeat(e, k, seed);
   ++p.revision;
   parliamentSync(e);
@@ -361,6 +377,7 @@ void parliamentEmptySeat(Editor &e, int k) {
     case PkArsonist: { auto &a = *p.arsonist;a.track[size_t(i)].engine = AeOff;for (auto &rf : a.riff) rf.lineup &= ~uint32_t(1u << i);++a.revision;break; }
     case PkAttic: if (auto &a = p.attic[size_t(i)]) { a->patch = AtticPatch{};a->playing = false;a->pan = a->delaySend = a->reverbSend = 0;a->level = 0.8f;++a->revision; } break;
     case PkPlexus: if (auto &a = p.plexus[size_t(i)]) plexusBlank(*a, a->seed);break;
+    case PkVault: if (auto &a = p.vault[size_t(i)]) { const uint64_t born = a->born, rev = a->revision;*a = VaultState{};a->born = born;a->revision = rev + 1; } break;
     case PkUniverse: if (auto &a = p.universe[size_t(i)]) { a->patch = UniPatch{};a->playing = a->building = false;a->pan = a->delaySend = a->reverbSend = 0;a->level = .8f;++a->revision; } break;
     default: break;
   }
@@ -465,6 +482,8 @@ bool parliamentSync(Editor &e) {
   }
   // ---- UNIVERSE: each seated system plays while its seat sounds (the audio's gate keeps it to the bar)
   for (int i = 0; i < UniRackTracks; ++i) if (auto &a = p.universe[size_t(i)]) { const int k = p.seatOf(PkUniverse, i); a->playing = k >= 0 && p.sounding(k); }
+  // ---- VAULT: PLAY is each seat's own sequence; what comes over MIDI is heard whether it plays or not
+  for (int i = 0; i < VaultRackTracks; ++i) if (auto &a = p.vault[size_t(i)]) { const int k = p.seatOf(PkVault, i); a->playing = k >= 0 && p.sounding(k); }
   // ---- PLEXUS: each seated looper plays while its seat sounds
   for (int i = 0; i < PlexusRackTracks; ++i) {
     auto &a = p.plexus[size_t(i)];
@@ -510,6 +529,7 @@ void parliamentStoreSnapshot(Editor &e, int slot) {
       a->snap[size_t(slot)] = c;
     }
   for (auto &a : p.universe) if (a) a->snap[size_t(slot)] = a->patch.mod.empty() ? nullptr : uniKeep(*a);   // each UNIVERSE likewise
+  for (auto &a : p.vault) if (a) a->snap[size_t(slot)] = a->patch.machine < 0 ? nullptr : vaultKeep(*a);   // each VAULT likewise
   for (int i = 0; i < PlexusRackTracks; ++i)   // each seated PLEXUS, with its loop (the main loop reads it from the memory)
     if (auto &a = p.plexus[size_t(i)]; a && p.seatOf(PkPlexus, i) >= 0) a->store.push_back(slot);
 }
@@ -553,6 +573,7 @@ bool parliamentRecallSnapshot(Editor &e, int slot, double leaveBar) {
       ++a->revision;
     }
   for (auto &a : p.universe) if (a && a->snap[size_t(slot)]) { const auto keep = a->snap[size_t(slot)];uniTake(*a, *keep);a->activeSnap = slot;++a->revision; }
+  for (auto &a : p.vault) if (a && a->snap[size_t(slot)]) { const auto keep = a->snap[size_t(slot)];vaultTake(*a, *keep);a->activeSnap = slot;++a->revision; }
   for (int i = 0; i < PlexusRackTracks; ++i)   // each PLEXUS seated in it, its loop on the bar
     if (auto &a = p.plexus[size_t(i)]; a && p.seatOf(PkPlexus, i) >= 0) { if (a->stored[size_t(slot)]) plexusRecall(*a, slot, leaveBar >= 0); }
   if (p.focus >= 0 && p.seat[size_t(p.focus)].kind == PkEmpty) p.focus = -1;

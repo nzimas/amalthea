@@ -35,14 +35,24 @@ int main(){
   e.action(Action::NextTrack);check(e.page==Page::Bluetooth&&e.deviceTab==SettingsBluetooth&&e.bluetoothItem==0,"F2: the BLUETOOTH tab");
   check(!e.bluetooth.enabled,"Bluetooth starts off");
   e.action(Action::Enter);check(e.bluetooth.enabled,"enter switches it on");
-  e.action(Action::Down);e.action(Action::Down);e.action(Action::Down);e.action(Action::Left);
+  e.action(Action::Down);check(e.bluetoothItem==BluetoothSideItem&&e.bluetoothSide==BluetoothMidi,"MIDI | AUDIO, at MIDI");
+  e.action(Action::Right);check(e.bluetoothSide==BluetoothSound&&e.bluetoothCount()==BluetoothRows,"right: AUDIO, without MIDI's switches");
+  e.action(Action::Left);check(e.bluetoothSide==BluetoothMidi&&e.bluetoothCount()==BluetoothRows+BluetoothToggles,"left: MIDI");
+  for(int k=0;k<4;k++)e.action(Action::Down);e.action(Action::Left);
   check(!e.bluetooth.followClock&&e.bluetooth.clockOut&&e.bluetooth.notesOut,"left switches FOLLOW CLOCK off");
   e.action(Action::Right);check(e.bluetooth.followClock,"right switches it on");
+  {Editor f=e;f.bluetoothFound({{"OXI ONE BLE","D1:00:00:00:00:01",2},{"BOOMBOX","00:1A:7D:DA:71:13",0,false,false,false,true}});
+   check(f.bluetoothItem==e.bluetoothItem+1,"a device found: the cursor stays on FOLLOW CLOCK");
+   f.bluetoothItem=BluetoothRows;f.bluetoothFound({{"KEYS","C0:00:00:00:00:01",2},{"OXI ONE BLE","D1:00:00:00:00:01",2}});check(f.bluetoothItem==BluetoothRows+1,"and on a device whose place moved");
+   f.bluetoothFound({{"KEYS","C0:00:00:00:00:01",2}});check(f.bluetoothItem==BluetoothSearchItem,"a device gone: SEARCH, not its neighbour");}
+  {Editor f=e;f.bluetooth.remembered="D1:00:00:00:00:01";f.bluetoothFound({{"OXI ONE BLE","D1:00:00:00:00:01",2,true}});check(f.notice.empty(),"linked: nothing to say");
+   f.bluetoothFound({{"OXI ONE BLE","D1:00:00:00:00:01",2,false,false,false,false,false,true}});check(f.notice=="OXI ONE BLE LOST","a controller that drops is said");
+   f.notice.clear();f.bluetoothFound({{"OXI ONE BLE","D1:00:00:00:00:01",2,true}});f.bluetooth.remembered.clear();f.bluetoothFound({{"OXI ONE BLE","D1:00:00:00:00:01",2}});check(f.notice.empty(),"let go by hand: not said");}
   e.bluetoothView.power=BluetoothView::On;
   e.bluetoothView.devices={{"MICROKEY AIR","C0:11:22:33:44:55",2,false,false,false},{"","4A:00:00:00:00:01",1,true,false,true}};
   {std::vector<BluetoothView::Device> t{{"SOUNDMATE","41:42:DA:4C:90:EA"},{"EDIFIER","00:11:00:00:00:01"},{"SOUNDMATE","41:42:80:20:B1:F2"}};numberTwins(t);
    check(t[2].name=="SOUNDMATE 1"&&t[0].name=="SOUNDMATE 2"&&t[1].name=="EDIFIER","two pairs of one name: numbered by their addresses, the others as they are");}
-  e.action(Action::Down);check(e.bluetoothItem==BluetoothSearchItem,"SEARCH follows the switches");
+  e.bluetoothItem=BluetoothSideItem;e.action(Action::Down);check(e.bluetoothItem==BluetoothSearchItem,"SEARCH follows MIDI | AUDIO");
   e.action(Action::Enter);check(e.bluetoothSearch==1&&e.bluetoothCommand.serial==0,"enter on SEARCH looks (and connects nothing)");
   e.action(Action::Down);check(e.bluetoothItem==BluetoothRows,"the devices follow SEARCH");
   e.action(Action::Enter);
@@ -52,6 +62,7 @@ int main(){
   check(e.bluetoothCommand.serial==2&&!e.bluetoothCommand.connect&&e.bluetooth.remembered.empty(),"enter on a linked controller disconnects and forgets it");
   e.action(Action::Down);e.action(Action::Enter);
   check(e.bluetoothCommand.serial==3&&!e.bluetoothCommand.connect&&e.bluetoothCommand.address=="4A:00:00:00:00:01","a computer linked to the Brick can be dropped");
+  e.action(Action::Right);check(e.bluetoothSide==BluetoothSound&&e.bluetoothItem==BluetoothSearchItem&&e.bluetoothListed().empty(),"AUDIO lists no MIDI device");
   // a speaker: ENTER plays the stereo output there (type 0) and remembers it as THE speaker; again: not any more
   e.bluetoothView.devices.push_back({"BOOMBOX","00:1A:7D:DA:71:13",0,false,false,false,true,false});
   e.action(Action::Down);e.action(Action::Enter);
@@ -70,9 +81,11 @@ int main(){
   e.action(Action::Up);e.action(Action::Up);
   e.action(Action::Enter);
   check(e.bluetoothCommand.serial==6&&!e.bluetoothCommand.connect&&e.bluetoothCommand.type==0&&e.bluetooth.speakers==std::vector<std::string>{"00:1A:7D:DA:71:14"},"enter on a playing speaker lets it go; the other plays on");
-  e.bluetoothView.devices.resize(3);
+  {Editor f=e;f.notice.clear();for(auto &d:f.bluetoothView.devices)if(d.audio)d.connected=true;f.bluetoothItem=BluetoothSearchItem;const auto n=f.bluetoothSearch;f.action(Action::Enter);
+   check(f.bluetoothSearch==n&&f.notice=="TWO SPEAKERS PLAY ALREADY","no search for a third speaker");}
+  e.bluetoothView.devices.resize(3);e.bluetoothItem=BluetoothRows;
   e.action(Action::Down);check(e.bluetoothItem==0,"the list wraps");
-  e.bluetooth.enabled=false;e.action(Action::Up);check(e.bluetoothItem==BluetoothToggles-1,"switched off, only the switches are listed");
+  e.bluetooth.enabled=false;e.action(Action::Up);check(e.bluetoothItem==0&&e.bluetoothCount()==1,"switched off, only the switch is there");
   e.action(Action::NextTrack);check(e.page==Page::Device&&e.deviceTab==SettingsUsb,"F2: the USB tab");
   check(!e.device.usbAudio,"USB AUDIO starts off");e.action(Action::Enter);check(e.device.usbAudio,"ENTER switches it on");
   e.action(Action::Left);check(!e.device.usbAudio,"LEFT off");e.action(Action::Up);check(!e.device.usbAudio&&e.deviceTab==SettingsUsb,"UP leaves it");
@@ -116,11 +129,11 @@ int main(){
   // Screens, opaque at both resolutions; PPMs for a look when asked.
   const char *shots=getenv("BLUETOOTH_SCREENSHOTS");
   AudioStats stats;
-  for(int width:{640,1024})for(int view=0;view<5;view++){
+  for(int width:{640,1024})for(int view=0;view<6;view++){
     Editor v;v.bluetooth.enabled=view!=0;v.bluetoothView.power=view==1?BluetoothView::Starting:view==4?BluetoothView::Failed:BluetoothView::On;
     v.bluetoothView.failure="BLUETOOTH DID NOT START";
     if(view>=2)v.bluetoothView.devices={{"BLE KEYS","C0:11:22:33:44:55",2,true,false,false},{"BOOMBOX","00:1A:7D:DA:71:13",0,true,false,false,true,true},{"BLE PADS","D1:22:33:44:55:66",2,false,true,false},{"STUDIO MAC","4A:00:00:00:00:01",1,true,false,true},{"HEADPHONES","00:1B:66:00:00:01",0,false,false,false,true,false}};
-    v.page=view==3?Page::Device:Page::Bluetooth;v.deviceTab=view==3?SettingsUsb:SettingsBluetooth;v.device.usbAudio=true;v.bluetoothItem=view==2?6:0;v.externalBpm=view==2?124:0;
+    v.page=view==3?Page::Device:Page::Bluetooth;v.deviceTab=view==3?SettingsUsb:SettingsBluetooth;v.device.usbAudio=true;v.bluetoothItem=view==2?3:view==5?1:0;v.bluetoothSide=view==5?BluetoothSound:BluetoothMidi;v.externalBpm=view==2?124:0;
     if(view==3){v.usbName="LILLIPUT";v.usbDetail="6 CHANNELS";}
     Canvas c(width,width*3/4);drawUI(c,v,stats);
     for(auto pixel:c.pixels)check((pixel>>24)==255,"the BLUETOOTH screens render opaque");

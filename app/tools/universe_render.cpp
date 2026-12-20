@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
 #include <string>
 using namespace amalthea;
 int main(int argc, char **argv) {
@@ -19,6 +20,11 @@ int main(int argc, char **argv) {
     const int from = argc > 2 ? std::atoi(argv[2]) : 0, to = argc > 3 ? std::min(uniRecipes(), std::atoi(argv[3])) : uniRecipes(); const double sec = argc > 4 ? std::atof(argv[4]) : 20; const int draws = argc > 5 ? std::atoi(argv[5]) : 2; const bool seat = argc > 6; int bad = 0;
     for (int k = from; k < to; ++k) for (int s = 0; s < draws; ++s) { int r = k; const auto p = uniDraw(r, uint32_t(k * 131 + s * 7 + 1), seat ? uniSeatLimits : UniLimits{}); const auto h = uniRenderOffline(p, sec, nullptr); const char *flag = h.bad ? "BAD" : h.rms < .01f ? "QUIET" : h.loudest < .03f ? "FAINT" : h.bright > .9f ? "HARSH" : h.change < .25f ? "STILL" : ""; bad += *flag != 0; std::printf("%3d.%d %-30.30s mods %2zu cables %2zu cost %.2f cpu %.4f rms %.3f peak %.2f low %.3f high %.3f move %.2f bright %.2f %s\n", k, s, uniRecipeName(k), p.mod.size(), p.cable.size(), double(uniPatchCost(p)), h.cpu, double(h.rms), double(h.peak), double(h.quietest), double(h.loudest), double(h.change), double(h.bright), flag); std::fflush(stdout); }
     std::printf("%d to look at\n", bad); return 0;
+  }
+  if (what == "grow") {   // a patch put together by hand, step by step: SEED STEPS
+    const uint32_t seed = uint32_t(argc > 2 ? std::atoi(argv[2]) : 1); const int steps = argc > 3 ? std::atoi(argv[3]) : 16; int r = -1, at = 0; UniPatch p = uniEmpty(r, seed * 7001, {}); std::printf("behind it: %s\n", uniRecipeName(r)); double worst = 0;
+    for (int j = 0; j < steps; ++j) { if (j < 2 || j % 2 == 0) { if (uniAdd(p, at, seed * 37 + uint32_t(j), {}, at)) std::printf("+ %s\n", uniKind(p.mod[size_t(at)].kind).name); } UniCable c; std::vector<UniCable> went; const auto t = std::clock(); const bool ok = uniCableAdd(p, seed * 211 + uint32_t(j), {}, c, &went); worst = std::max(worst, double(std::clock() - t) / CLOCKS_PER_SEC); if (!ok) { std::puts("  nothing to connect"); continue; } std::printf("  %2zu  %s", p.cable.size(), uniCableName(p, c).c_str()); for (auto &q : went) std::printf("   (now %s)", uniCableName(p, q).c_str()); std::printf("   bare %.1f voices %d\n", double(uniBareness(p)), uniVoices(p)); }
+    std::printf("slowest step %.1f ms\n", worst * 1000); return 0;
   }
   if (what == "wav" && argc > 5) {
     int r = std::atoi(argv[2]); const auto p = uniDraw(r, uint32_t(std::atoi(argv[3])), {}); std::vector<float> x; uniRenderOffline(p, std::atof(argv[4]), &x); FILE *f = std::fopen(argv[5], "wb"); if (!f) return 1; const uint32_t n = uint32_t(x.size() * 2); auto u4 = [&](uint32_t v) { std::fwrite(&v, 4, 1, f); }; auto u2 = [&](uint16_t v) { std::fwrite(&v, 2, 1, f); };
@@ -32,5 +38,5 @@ int main(int argc, char **argv) {
     e.shift2 = true; e.action(Action::Right); e.shift2 = false; a.submit(g); snap("cable"); e.notice.clear(); g.cables = 2; g.selected = int(g.patch.mod.size()) - 1; for (size_t k = 0; k < g.patch.mod.size(); ++k) if (g.patch.mod[k].kind == UkOut) g.selected = int(k); snap("out"); g.cables = 0;
     e.action(Action::Patterns); for (int k = 0; k < 5; ++k) { e.action(Action::SavePattern); e.action(Action::Right); } e.notice.clear(); snap("snapshots"); e.action(Action::Mixer); snap("settings"); e.action(Action::Session); snap("sessions"); Editor h; h.splash = false; h.page = Page::Appliances; h.applianceItem = 11; h.appliancesShown = ~0u; for (int k = 0; k < 60; ++k) drawUI(c, h, st); std::swap(e, h); snap("home"); e.openParliament(); e.action(Action::Enter); for (int k = 0; k < 6; ++k) e.action(Action::Right); snap("chooser"); return 0;
   }
-  std::puts("universe_render screens DIR [recipe seed [speakers]] | costs | names | check [from to seconds draws [seat]] | wav recipe seed seconds file"); return 2;
+  std::puts("universe_render screens DIR [recipe seed [speakers]] | costs | names | grow [seed steps] | check [from to seconds draws [seat]] | wav recipe seed seconds file"); return 2;
 }

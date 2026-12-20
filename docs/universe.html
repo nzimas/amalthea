@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Oxanium:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/site.css?v=2b983351b5">
+<link rel="stylesheet" href="css/site.css?v=cfd61b51cc">
 </head>
 <body>
 <div class="layout">
@@ -60,6 +60,7 @@
 <a href="attic.html">ATTIC</a>
 <a href="plexus.html">PLEXUS</a>
 <a href="universe.html" aria-current="page">UNIVERSE</a>
+<a href="vault.html">VAULT</a>
 <a href="parliament.html">PARLIAMENT</a>
 </nav>
 <h1>UNIVERSE</h1>
@@ -89,7 +90,7 @@
 <p><b>Play</b> again stops it, and the tails ring out.</p>
 <h2 id="recipes">Recipes</h2>
 <p>Every patch starts from a recipe, which says which kinds of module go into which and leaves the rest to chance. It is then grown with more modules, half the time crossed with part of a second recipe, and given a few cables of its own. Two draws of the same recipe are therefore two different systems.</p>
-<p>There are 578 recipes in twelve families: COSMOS, ABYSS, IDM, LABORATORY, ACOUSMATIC, MACHINE, CONCRETE, DRONE, ELEKTRONIK, ORGANISM, RITUAL and FIELD. Most are our own. Some follow techniques described in writings about the GRM, 80 take only the shape of patches shared on Patchstorage, and 40 start from what their authors say the patches do.</p>
+<p>There are 646 recipes in twelve families: COSMOS, ABYSS, IDM, LABORATORY, ACOUSMATIC, MACHINE, CONCRETE, DRONE, ELEKTRONIK, ORGANISM, RITUAL and FIELD. Most are our own. Some follow techniques described in writings about the GRM, 80 take only the shape of patches shared on Patchstorage, 40 start from what their authors say the patches do, and 68 are dry tones, textures and sequences. Few recipes have a long reverb: most are dry, in a small room, or send one voice only to it.</p>
 <p>A patch stops growing when it reaches what the Brick can play: half a processor core on its own, about a quarter of one in a PARLIAMENT seat.</p>
 <h2 id="rack">Rack</h2>
 <p>The modules sit in two rows, mostly what is heard above and what moves it below. The rack is wider than the screen and scrolls with the module chosen. The top line shows the recipe, the knob and its value.</p>
@@ -124,6 +125,7 @@
 <tr><td>FUNC + Down</td><td>Takes out module chosen, with its cables. Enter confirms</td></tr>
 <tr><td>SHIFT + B</td><td>Empties rack down to OUTPUT</td></tr>
 </table>
+<p><b>The patch is rewired as it grows.</b> FUNC + Right reads the whole patch before it puts a cable in. A module may go into the middle of a cable that is there, and older cables go elsewhere when the patch is better for it: an oscillator that went straight to OUTPUT soon goes there through a filter or a gate. There is one cable more each time, the notice says how many moved, and F1 takes all of it back in one step.</p>
 <p>A new cable never silences what you hear. Before it goes in, UNIVERSE works out which voices would go on sounding and takes another one if a voice would be lost. Taking a cable or a module out can silence the patch, however, and F1 brings it back.</p>
 <p><b>CABLE BY CABLE</b>, in SETTINGS, starts with the modules of a recipe in the rack and not one cable between them. You then build the patch with FUNC + Right. While it is on, SHIFT + X brings the next set of modules.</p>
 <h2 id="modules-worth-knowing">Modules worth knowing</h2>
@@ -151,12 +153,13 @@
 <tr><th>Setting</th><th>What it is</th></tr>
 <tr><td>CABLE BY CABLE</td><td>Start from modules with no cables (above)</td></tr>
 <tr><td>LEVEL</td><td>Patch's level</td></tr>
+<tr><td>REVERB</td><td>Master reverb over the whole mix. It starts at 0%, no draw touches it, and at 0% it does not run</td></tr>
 <tr><td>EVOLVE</td><td>How much patch changes by itself: knobs drift, and sections come and go</td></tr>
 <tr><td>CROSSFADE</td><td>How long new patch takes to replace old one</td></tr>
 <tr><td>ROOT, SCALE</td><td>The key the pitches follow</td></tr>
 </table>
-<p>The second tab is <a href="manual.html#speakers">SPEAKERS</a>.</p>
-<img src="assets/screens/universe-settings.png" width="1024" height="768" alt="SETTINGS: CABLE BY CABLE, LEVEL, EVOLVE, CROSSFADE, ROOT and SCALE" loading="lazy">
+<p>F1 / F2 change the tab. VERB has REVERB again with its DECAY, PREDELAY, WIDTH, LOW and HIGH. The last tab is <a href="manual.html#speakers">SPEAKERS</a>. In a PARLIAMENT seat, REVERB is the send to PARLIAMENT's own.</p>
+<img src="assets/screens/universe-settings.png" width="1024" height="768" alt="SETTINGS: CABLE BY CABLE, LEVEL, REVERB, EVOLVE, CROSSFADE, ROOT and SCALE" loading="lazy">
 <h2 id="output-and-speakers">OUTPUT and speakers</h2>
 <p>OUTPUT has a LEFT and a RIGHT jack. With more than two speakers it also has a meter and a jack for each, numbered as in SETTINGS &gt; SPEAKERS, and they come and go with the speakers.</p>
 <ul>
@@ -180,7 +183,7 @@
 <p>The left stick is the <a href="manual.html#dj-filter">DJ filter</a>.</p></div>
     </main>
     <footer>
-      <p>Amalthea build 236. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
+      <p>Amalthea build 244. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
         <a href="https://github.com/nzimas/amalthea/blob/main/LICENSE">GNU GPL v3</a>. Not affiliated with TRIMUI.</p>
       <form class="donate donate-foot" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_top">
         <input type="hidden" name="cmd" value="_xclick">
@@ -193,6 +196,6 @@
     </footer>
   </div>
 </div>
-<script src="js/menu.js?v=2b983351b5"></script>
+<script src="js/menu.js?v=cfd61b51cc"></script>
 </body>
 </html>
