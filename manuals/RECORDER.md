@@ -185,4 +185,4 @@ A card from an earlier build keeps its takes: `AMALTHEA/STUDIO/` becomes `AMALTH
 
 ## Undo and redo
 
-RECORDER remembers its last twenty changes to its settings: + STEMS, TAIL limit, mastering plan, MIX faders and pans, and EXPORT choices. Hold **Shift**, then also hold **FUNC**: F1 and F2 light green. **F1** undoes last change and **F2** redoes it. A popup names what came back. Files already written (takes, masters, remixes, exports) are not undone.
+RECORDER remembers its last twenty changes to its settings: + STEMS, TAIL limit, mastering plan, MIX faders and pans, and EXPORT choices. **FUNC + F1** undoes and **FUNC + F2** redoes. Or hold **Shift**, then also hold **FUNC**: F1 and F2 light green. **F1** undoes last change and **F2** redoes it. A popup names what came back. Files already written (takes, masters, remixes, exports) are not undone.

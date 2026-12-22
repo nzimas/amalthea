@@ -567,8 +567,9 @@ void drawRhythm(VaultSeq &q, Dice &d, bool any) {
   q.density = uint8_t(d.odds(.55f) ? 50 : d.in(7, 12) * 5); q.gate = uint8_t(d.in(b.gateLo / 5, b.gateHi / 5) * 5); q.swing = uint8_t(d.in(b.swingLo, b.swingHi)); if (q.swing < 53) q.swing = 50; q.accent = uint8_t(d.in(6, 18) * 5); q.rhythmVary = uint8_t(b.fixed && d.odds(.6f) ? 0 : d.in(2, 10) * 5); static const uint8_t e[] = {1, 1, 3, 3, 3, 5, 0}; q.rhythmEvery = e[d.of(7)];
 }
 void drawModulation(VaultSeq &q, int machine, Dice &d) {
-  const int most = std::max(1, vaultSeqTargets(machine)); q.modSeed = bits(d.s, 0x93u) | 1u; q.motion = uint8_t(d.odds(.4f) ? VoMixed : d.of(VaultSeqMotions)); q.targets = uint8_t(std::clamp(int(std::lround(std::pow(double(most), std::pow(double(d.f()), 1.15)))), 1, most));   // (a few most often, all of them now and then)
-  q.depth = uint8_t(d.in(5, 15) * 5); q.smooth = uint8_t(d.in(0, 20) * 5); static const uint8_t p[] = {0, 1, 1, 2, 2, 2, 3, 3, 4}; q.pace = p[d.of(9)]; if (q.scope == VqDrone) q.pace = std::max<uint8_t>(q.pace, 2); q.modVary = uint8_t(d.in(0, 14) * 5); static const uint8_t e[] = {0, 1, 1, 3, 3, 5}; q.modEvery = e[d.of(6)];
+  const int reach = vaultMachine(machine).reach; q.modSeed = bits(d.s, 0x93u) | 1u; q.motion = uint8_t(d.odds(.4f) ? VoMixed : d.of(VaultSeqMotions));   // (how many TARGETS is the performer's: never drawn)
+  q.depth = uint8_t(d.in(5, 15) * 5); q.smooth = uint8_t(d.in(0, 20) * 5); static const uint8_t p[] = {0, 1, 1, 2, 2, 2, 3, 3, 4}; q.pace = p[d.of(9)]; if (q.scope == VqDrone) q.pace = std::max<uint8_t>(q.pace, 2); q.modVary = uint8_t(d.in(0, 14) * 5); if (reach) q.modVary = 0;   // (what is chosen stays chosen, until the performer turns VARIATION up)
+  static const uint8_t e[] = {0, 1, 1, 3, 3, 5}; q.modEvery = e[d.of(6)];
 }
 void often(const VaultSeq &q, uint8_t &every) {   // a variation is worth waiting eight bars for, not more
   const double bars = q.length / vaultSeqStepsPerBeat(q.clock) / 4; while (every > 0 && bars * vaultSeqEvery(every) > 8.01) --every;
@@ -579,7 +580,7 @@ void drawScope(VaultSeq &q, int machine, int recipe, Dice &d) {
 } // namespace
 void vaultSeqDraw(VaultSeq &q, int machine, int recipe, int aspects, uint32_t seed) {
   Dice d{stir(seed ^ 0x5e90u)}; const bool had = q.on; q.on = true; if (aspects == VaAll) drawScope(q, machine, recipe, d); if (vaultSeqLineScope(q.line) != q.scope && !(aspects & VaPitch)) drawLine(q, d);
-  if (aspects & VaPitch) { drawLine(q, d, had); drawPitch(q, d); } if (aspects & VaRhythm) drawRhythm(q, d, aspects != VaAll); if (aspects & VaModulation) drawModulation(q, machine, d);
+  if (aspects & VaPitch) { drawLine(q, d, had); drawPitch(q, d); } if (aspects & VaRhythm) drawRhythm(q, d, aspects != VaAll); if (aspects & VaModulation) drawModulation(q, machine, d); if (aspects == VaAll) q.targets = 0;   // (a new sequence arrives with MODULATION off)
   if (aspects & VaPitch) often(q, q.pitchEvery); if (aspects & VaRhythm) often(q, q.rhythmEvery); if (aspects & VaModulation) often(q, q.modEvery);
 }
 void vaultSeqScopeSet(VaultSeq &q, int machine, int recipe, int want, uint32_t seed) {
@@ -627,9 +628,16 @@ const Targets &targetsOf(int machine) {
 }
 int vaultSeqTargets(int machine) { return targetsOf(machine).n; }
 int64_t vaultSeqModEpoch(const VaultSeq &q, double step) { return cycleEpoch(int64_t(std::max(0., step) / std::max<int>(1, q.length)), vaultSeqEvery(q.modEvery)); }
-int vaultSeqLanes(const VaultSeq &q, int machine, int64_t epoch, std::array<VaultSeqLane, VaultSeqLanesMax> &lane) {
-  const auto &t = targetsOf(machine); const int n = std::min<int>(q.targets, t.n); if (!n || !q.depth) return 0; const auto &k = vaultMachine(machine); const float vary = float(q.modVary) * .01f; const uint32_t e = uint32_t(epoch); struct Pick { float key; uint8_t p; }; std::array<Pick, VaultSeqLanesMax> pick;
-  for (int i = 0; i < t.n; ++i) { const uint8_t p = t.list[size_t(i)]; const float w = p == VaultSeqTouch ? 2.2f : t.sway[p].weight; const bool other = e && chance(q.modSeed, 200, p, e) < vary * .25f; const float u = std::max(1e-6f, chance(q.modSeed, 201, p, other ? e : 0)); pick[size_t(i)] = {std::log(u) / w, p}; }   // (weighted, without putting back: the first few stay the first few as TARGETS grows)
+int vaultSeqLanes(const VaultSeq &q, int machine, int64_t epoch, std::array<VaultSeqLane, VaultSeqLanesMax> &lane, const float *panel) {
+  // a machine with a list of its own for the patch: up to `reach`, only that; past it, by the performer's hand, the others after it,
+  // what the patch does not hear last of all
+  const auto &all = targetsOf(machine); Targets own; const auto &chosen = vaultMachine(machine); std::array<float, VaultSeqLanesMax> rank{}; const bool beyond = q.targets > chosen.reach;
+  if (chosen.modulate) for (int i = 0; i < all.n; ++i) {
+    const uint8_t p = all.list[size_t(i)]; const bool touch = p == VaultSeqTouch; VaultSway s = chosen.modulate(panel, p); const bool first = s.weight > 0; if (!first && !beyond) continue;
+    if (!first && !touch) s = all.sway[p]; if (!touch) own.sway[p] = s; rank[size_t(own.n)] = first ? 2.f : touch || !chosen.idle || !chosen.idle(panel, p) ? 1.f : 0.f; own.list[size_t(own.n++)] = p;
+  }
+  const auto &t = chosen.modulate ? own : all; const int n = std::min<int>(q.targets, t.n); if (!n || !q.depth) return 0; const auto &k = vaultMachine(machine); const float vary = float(q.modVary) * .01f; const uint32_t e = uint32_t(epoch); struct Pick { float key; uint8_t p; }; std::array<Pick, VaultSeqLanesMax> pick;
+  for (int i = 0; i < t.n; ++i) { const uint8_t p = t.list[size_t(i)]; const float w = p == VaultSeqTouch ? 2.2f : t.sway[p].weight; const bool other = e && chance(q.modSeed, 200, p, e) < vary * .25f; const float u = std::max(1e-6f, chance(q.modSeed, 201, p, other ? e : 0)); pick[size_t(i)] = {std::log(u) / w + 1e4f * rank[size_t(i)], p}; }   // (weighted, without putting back: the first few stay the first few as TARGETS grows)
   std::sort(pick.begin(), pick.begin() + t.n, [](const Pick &a, const Pick &b) { return a.key > b.key || (a.key == b.key && a.p < b.p); });
   const int sources = std::clamp(int(std::lround(1 + std::log2(double(n)) / 1.4)), 1, 6); const double per = vaultSeqStepsPerBeat(q.clock); const double paces[VaultSeqPaces] = {1, std::max(1., per / 2), std::max(1., per), std::max(1., per * 2), std::max(1., per * 4)}; const float amount = float(q.depth) * .01f;
   for (int i = 0; i < n; ++i) {

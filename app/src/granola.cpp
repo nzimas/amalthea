@@ -2,6 +2,7 @@
 // recording suggests (docs/GRANOLA.md).
 #include "granola.hpp"
 #include "outbox.hpp"
+#include "biofield_reverb.hpp"
 #include "core.hpp"
 #include <algorithm>
 #include <cmath>
@@ -165,7 +166,7 @@ std::string granolaParamValue(int p, float v) {
   }
 }
 const char *granolaSettingName(int s) {
-  static const char *names[] = {"SOURCE", "SAMPLE", "MODE", "TUNE", "FINE", "PAN", "WIDTH", "RING", "FILTER", "CUTOFF", "RESONANCE", "DELAY", "REVERB", "MIN LOOP", "ENGINE", "FADE IN", "FADE OUT", "TAPE", "OUT", "INPUT A", "INPUT B", "LEVEL", "SAMPLE 2"};
+  static const char *names[] = {"SOURCE", "SAMPLE", "MODE", "TUNE", "FINE", "PAN", "WIDTH", "RING", "FILTER", "CUTOFF", "RESONANCE", "DELAY", "REVERB", "MIN LOOP", "ENGINE", "FADE IN", "FADE OUT", "TAPE", "OUT", "INPUT A", "INPUT B", "LEVEL", "SAMPLE 2", "FAMILY"};
   return s >= 0 && s < GranolaSettings ? names[s] : "";
 }
 int granolaSettingRows(const GranolaTrackState &t, std::array<int, GranolaSettings> &rows) {
@@ -220,9 +221,10 @@ int granolaSettingRows(const GranolaTrackState &t, std::array<int, GranolaSettin
       rows[size_t(n++)] = s;
     return n;
   }
-  for (int s : {int(GsSource), int(GsEngine), int(GsSample), int(GsMode), int(GsMinLoop), int(GsTune), int(GsFine), int(GsLevel), int(GsPan), int(GsWidth), int(GsRing),
+  for (int s : {int(GsSource), int(GsEngine), int(GsFamily), int(GsSample), int(GsMode), int(GsMinLoop), int(GsTune), int(GsFine), int(GsLevel), int(GsPan), int(GsWidth), int(GsRing),
                 int(GsFilter), int(GsCutoff), int(GsResonance), int(GsDelay), int(GsReverb), int(GsOut)}) {
-    if (s == GsEngine && (!t.synth || t.metalbox())) continue;   // (METALBOX is its own)
+    if (s == GsEngine && (!t.synth || t.metalbox() || t.vault())) continue;   // (METALBOX and VAULT's machines are their own)
+    if (s == GsFamily && !t.vault()) continue;
     if ((s == GsMinLoop) != t.mangling() && (s == GsMinLoop || s == GsRing)) continue;
     if (s == GsRing && (t.bouncing() || t.fleeing())) continue;   // (RING is the cloud's BODY)
     rows[size_t(n++)] = s;
@@ -238,7 +240,7 @@ int granolaSettingRows(const GranolaTrackState &t, int tab, std::array<int, Gran
 }
 int granolaSettingTab(int s) {
   switch (s) {
-  case GsSource: case GsEngine: case GsSample: case GsMode: case GsMinLoop: case GsTape: case GsTape2: case GsInputA: case GsInputB: return TtSource;
+  case GsSource: case GsEngine: case GsFamily: case GsSample: case GsMode: case GsMinLoop: case GsTape: case GsTape2: case GsInputA: case GsInputB: return TtSource;
   case GsTune: case GsFine: case GsRing: case GsFilter: case GsCutoff: case GsResonance: return TtTone;
   case GsLevel: case GsPan: case GsWidth: case GsDelay: case GsReverb: case GsOut: return TtMix;
   default: return TtFade;
@@ -275,7 +277,7 @@ float granolaDelayTail(const GranolaFx &x) {   // (EffectBuses' mapping: the ech
   const float time = .02f * std::pow(100.f, x.delayTime / 100.f), feedback = x.delayFeedback * .009f;
   return std::clamp(feedback > .01f ? time - time / std::log(feedback) : time, .05f, 20.f);
 }
-float granolaReverbTail(const GranolaFx &x) { return .15f + x.reverbDecay * .025f; }
+float granolaReverbTail(const GranolaFx &x) { return .15f + masterReverbSeconds(x.reverbDecay) / 6.9f; }
 float granolaMinLoopSeconds(int step) {
   static const short ms[GranolaMinLoopSteps] = {5, 10, 15, 20, 30, 40, 50, 60, 80, 100, 120, 150, 200, 250, 300, 400, 500};
   return ms[std::clamp(step, 0, GranolaMinLoopSteps - 1)] * .001f;

@@ -25,7 +25,7 @@ ATOMSMASH (glitch sequencer), CHOWN (granular FM on one pad), TESTY (two signals
 and filtered), CIRCUITS (two preamplifier circuits fed back into each other, played by touch), GARDEN (strings on
 contact microphones, played by two hands), AUDREY (Audrey II feedback drone), LYRA (SOMA's LYRA-8, played
 by touching its sensors), HUMUS (dual looper fed by the other tracks), KNOSSOS (Moog's Labyrinth, two
-generative sequencers and patch bay) or METALBOX (tuned percussion, after Korg's phase8). On the Brick Pro the
+generative sequencers and patch bay), METALBOX (tuned percussion, after Korg's phase8) or any of VAULT's synthesizers. On the Brick Pro the
 right stick moves a track's values by hand.
 
 **[DRUMATIC](drumatic.html).** Industrial drum machine of up to eight rows. Each row is a whole drum voice with its
@@ -52,8 +52,9 @@ its functions and effects are set by ninety-nine Games. AUTO works the pedal whi
 Modules, knobs and cables are drawn from one of 646 recipes. You can draw again, vary it, or add and take out cables
 and modules one at a time, and a new cable never silences what you hear.
 
-**[VAULT](vault.html).** Classic synthesizers recreated, one a session. There are two: Yamaha's CS-80,
-with 309 recipes, and ARP 2600, with patch cables and 258. Play them over MIDI from a hardware sequencer or keyboard, or by VAULT's own sequence
+**[VAULT](vault.html).** Classic synthesizers recreated, one a session. There are four: Yamaha's CS-80,
+ARP 2600 with its patch cables, BIOFIELD, modeled after the Blofeld, and New England Digital's Synclavier. They have 1303 recipes between
+them. Play them over MIDI from a hardware sequencer or keyboard, or by VAULT's own sequence
 generator, which draws pitch, rhythm and modulation.
 
 ## Host
@@ -67,6 +68,12 @@ What PARLIAMENT adds is what goes around them: one tempo and one key for every s
 LIFEBLOOD over the seats, and snapshots and sessions that store all eight seats as one machine. In other words, it is
 how you play a GRANOLA cloud, a DRUMATIC row, an ARSONIST guitarist and an ATTIC patch together, in time and in one
 key.
+
+## Loops
+
+**[ORCHESTRA](orchestra.html)** is a loop player for live performance. Open any instrument over one of its seats, record some bars, and the
+loop stays in the seat, played from the SD card. Seats go up to 64, because a recorded loop costs almost nothing. Each loop can be
+played backwards, slower or faster at the same pitch, by several playheads at once, or broken up on the grid.
 
 ## Effects and external instruments
 

@@ -72,7 +72,7 @@ void vaultSeqPart(const VaultSeq &, int scale, int root, int64_t cycle, VaultSeq
 // ---- MODULATION: lanes over the controls. A lane answers -1 .. 1 at any moment; `depth` is how far that moves its control.
 struct VaultSeqLane { uint8_t param = 0, shape = 0, steps = 0, place = 0; uint16_t grid = 1, slots = 16; float depth = 0, smooth = 0, phase = 0; uint32_t seed = 1; };   // (steps: a switch's places; place: the one it goes to)
 int vaultSeqTargets(int machine);                   // how many there can be
-int vaultSeqLanes(const VaultSeq &, int machine, int64_t epoch, std::array<VaultSeqLane, VaultSeqLanesMax> &);
+int vaultSeqLanes(const VaultSeq &, int machine, int64_t epoch, std::array<VaultSeqLane, VaultSeqLanesMax> &, const float *panel);   // panel: the patch's values (a machine with `modulate` chooses by them)
 int64_t vaultSeqModEpoch(const VaultSeq &, double step);
 float vaultSeqAt(const VaultSeqLane &, double step);
 float vaultSeqMoved(const VaultSeqLane &, float panel, double step);   // the control, as the lane has it

@@ -29,6 +29,13 @@ public:
   // Audio thread (LIFEBLOOD): the eight seats' lanes, each at its level (silent while empty, muted or waiting for its bar).
   void tracks(float (*lanes)[512], int frames) override;
   int inputs() const override { return ParliamentSeats; }
+  // ORCHESTRA (audio thread): the first seat of each kind in `kinds` (a bit a kind) rendered alone, for at most 256
+  // frames: its lane by kind, as loud as in its own appliance, and its sends into the master DELAY and REVERB. Those
+  // not in `open` are held (silent, not started; what they played rings). bar: ORCHESTRA's bar, for PLEXUS, which
+  // hears `hear`.
+  struct Booth { uint32_t kinds = 0, open = 0;double barFrames = 0, barAt = 0;const float *hear = nullptr; };
+  void booth(const Booth &, int frames, float (*lanes)[512], float (*delay)[512], float (*reverb)[512]);
+  uint32_t struck(int kind) const;   // the notes played into an appliance by MIDI, counted
   // The gain a hosted engine's lanes take, so a seat sounds as loud as the track does in its own appliance.
   static float engineGain(int kind);
   struct Impl;

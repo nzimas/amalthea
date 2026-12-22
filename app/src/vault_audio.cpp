@@ -22,8 +22,8 @@ struct Set { uint8_t param; bool now; float v; };
 struct Keys { VaultMidi midi; int scale = -1, root = 0; };
 struct Tune { VaultSeq seq; int scale = 1, root = 0; };
 } // namespace
-std::unique_ptr<VaultEngine> vaultEngine(int machine) { switch (machine) { case VmCs80: return vaultCs80Engine(); case VmArp2600: return vaultArp2600Engine(); default: return nullptr; } }
-const VaultPhrase &vaultPhrase(int machine, int recipe) { return machine == VmArp2600 ? vaultArp2600Phrase(recipe) : vaultCs80Phrase(recipe); }
+std::unique_ptr<VaultEngine> vaultEngine(int machine) { switch (machine) { case VmCs80: return vaultCs80Engine(); case VmArp2600: return vaultArp2600Engine(); case VmBiofield: return vaultBiofieldEngine(); case VmSynclavier: return vaultSynclavierEngine(); default: return nullptr; } }
+const VaultPhrase &vaultPhrase(int machine, int recipe) { return machine == VmSynclavier ? vaultSynclavierPhrase(recipe) : machine == VmBiofield ? vaultBiofieldPhrase(recipe) : machine == VmArp2600 ? vaultArp2600Phrase(recipe) : vaultCs80Phrase(recipe); }
 
 struct VaultAudio::Impl {
   // main thread
@@ -61,7 +61,8 @@ struct VaultAudio::Impl {
       tuneFresh = false; const Tune was = tune; tune = tuneNext; tuneMutex.unlock(); partOf = -1; laneEpoch = -1; const double a = vaultSeqStepsPerBeat(was.seq.clock), b = vaultSeqStepsPerBeat(tune.seq.clock); seqStep *= b / a;
       if (was.seq.pitchSeed != tune.seq.pitchSeed && was.seq.rhythmSeed != tune.seq.rhythmSeed) seqStep = std::fmod(seqStep, b * 4);   // (a new sequence begins at home, in time with the bar that is going)
     }
-    Set s; while (engine && sets.pop(s)) { laid[s.param] = -9; engine->set(s.param, s.v, s.now); ear.value[s.param] = s.v; ear.start[s.param] = -1; ear.caught[s.param] = false; }
+    Set s; while (engine && sets.pop(s)) { if (vaultMachine(playedMachine).modulate) laneEpoch = -1;   // (what may be moved is chosen by the patch)
+      laid[s.param] = -9; engine->set(s.param, s.v, s.now); ear.value[s.param] = s.v; ear.start[s.param] = -1; ear.caught[s.param] = false; }
   }
   Keys heard;
   void ringing(bool play) {
@@ -87,7 +88,7 @@ struct VaultAudio::Impl {
   void modulation(bool on) {
     if (--laneWait > 0) return; laneWait = 4; const bool runs = on && tune.seq.on; const int64_t epoch = runs ? vaultSeqModEpoch(tune.seq, seqStep) : -2;
     if (epoch != laneEpoch) {
-      laneEpoch = epoch; lanes = runs ? vaultSeqLanes(tune.seq, playedMachine, epoch, sways) : 0; std::array<bool, VaultParamsMax> now{}; for (int k = 0; k < lanes; ++k) if (sways[size_t(k)].param < VaultParamsMax) now[sways[size_t(k)].param] = true;
+      laneEpoch = epoch; lanes = runs ? vaultSeqLanes(tune.seq, playedMachine, epoch, sways, ear.value.data()) : 0; std::array<bool, VaultParamsMax> now{}; for (int k = 0; k < lanes; ++k) if (sways[size_t(k)].param < VaultParamsMax) now[sways[size_t(k)].param] = true;
       for (int p = 0; p < ear.params; ++p) { if (swayed[size_t(p)] && !now[size_t(p)]) engine->set(p, ear.value[size_t(p)], false); if (now[size_t(p)] && !swayed[size_t(p)]) laid[size_t(p)] = -9; } swayed = now;
     }
     for (int k = 0; k < lanes; ++k) {
@@ -172,7 +173,7 @@ bool VaultAudio::render(float *o, int frames, float *chans) {
 }
 
 void VaultRackAudio::tracks(float (*lanes)[512], int frames) {
-  inbox.gather(port.load(std::memory_order_acquire), frames);
+  inbox.gather(port.load(std::memory_order_acquire), frames); for (int k = 0; k < inbox.n; ++k) { const auto &b = inbox.event[size_t(k)].bytes; hits += (b[0] & 0xf0) == 0x90 && b[2] > 0; }
   for (int t = 0; t < VaultRackTracks; ++t) {
     const size_t k = size_t(t); float *o = lanes[t]; if (!rack[k].active()) { std::fill(o, o + frames * 2, 0.f); continue; } rack[k].hear(inbox.event.data(), inbox.at.data(), inbox.n); rack[k].render(o, frames);
     const float p = std::clamp(pans[k].load(std::memory_order_relaxed), -1.f, 1.f), th = (p + 1) * 3.14159265f / 4, l = rack[k].seatLevel() * trims[k], tl = std::cos(th) * 1.41421356f * l, tr = std::sin(th) * 1.41421356f * l, sl = (tl - gl[k]) / float(frames), sr = (tr - gr[k]) / float(frames);

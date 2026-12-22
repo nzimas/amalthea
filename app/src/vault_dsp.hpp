@@ -32,12 +32,15 @@ struct VaultEngine {
   virtual void quiet() = 0;                                    // every voice ended at once (ALL SOUND OFF)
   virtual void letGo() = 0;                                    // every key up (ALL NOTES OFF)
   virtual void clear() = 0;                                    // as just switched on
+  virtual void voices(int most) { (void)most; }                // before it is played, never on the audio thread: a host with little room (GRANOLA's tracks); an engine whose cost goes by its voices keeps to about so many
   virtual bool render(float *l, float *r) = 0;                 // VaultBlock frames; false: silent
   virtual void view(VaultState::View &) const = 0;
 };
 std::unique_ptr<VaultEngine> vaultEngine(int machine);
 std::unique_ptr<VaultEngine> vaultCs80Engine();
 std::unique_ptr<VaultEngine> vaultArp2600Engine();
+std::unique_ptr<VaultEngine> vaultBiofieldEngine();
+std::unique_ptr<VaultEngine> vaultSynclavierEngine();
 
 // The phrase a recipe is heard with: notes in a pattern of steps, sixteenths, round and round.
 struct VaultPhraseNote { int16_t at, length; int8_t note; uint8_t velocity; uint8_t press; };   // (press: how hard it is leant on once down)
@@ -45,6 +48,8 @@ struct VaultPhrase { const VaultPhraseNote *note = nullptr; int notes = 0, lengt
 const VaultPhrase &vaultPhrase(int machine, int recipe);
 const VaultPhrase &vaultCs80Phrase(int recipe);
 const VaultPhrase &vaultArp2600Phrase(int recipe);
+const VaultPhrase &vaultBiofieldPhrase(int recipe);
+const VaultPhrase &vaultSynclavierPhrase(int recipe);
 
 // MIDI as a synthesizer of its own hears it: channels, RPN, NRPN (14 bits), MPE, the key filter. With every channel heard
 // a channel's bend and pressure are its own notes' alone: a sequencer that gives each note a channel (OXI One MkII's CHANNEL
@@ -124,6 +129,7 @@ class VaultRackAudio : public FxTrackSource {         // PARLIAMENT's seats: eac
   void mix(int t, float pan, float delay, float reverb) { pans[size_t(t)].store(pan, std::memory_order_relaxed); delays[size_t(t)].store(delay, std::memory_order_relaxed); reverbs[size_t(t)].store(reverb, std::memory_order_relaxed); }
   void tracks(float (*lanes)[512], int frames) override;
   int inputs() const override { return VaultRackTracks; }
+  uint32_t struck() const override { return hits; }
   void hold(uint32_t mask) override { for (int t = 0; t < VaultRackTracks; ++t) rack[size_t(t)].gate(!(mask >> t & 1)); }
   void trim(const float *g) override { for (int t = 0; t < VaultRackTracks; ++t) trims[size_t(t)] = g[t]; }
   void sends(float *delay, float *reverb, int frames) override;
@@ -134,7 +140,7 @@ class VaultRackAudio : public FxTrackSource {         // PARLIAMENT's seats: eac
   std::array<float, VaultRackTracks> trims{}, gl{}, gr{};
   std::atomic<MidiPort *> port{nullptr};
   VaultInbox inbox;
-  float (*lastLanes)[512] = nullptr; int lastFrames = 0;
+  float (*lastLanes)[512] = nullptr; int lastFrames = 0; uint32_t hits = 0;
 };
 
 // Sequencers and keyboards on the USB port, while the Brick hosts it: every MIDI device there is (a hub's too), read by a

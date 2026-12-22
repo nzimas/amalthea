@@ -1,11 +1,12 @@
 # VAULT
 
 VAULT holds classic synthesizers, recreated. Each session is one of them, played over MIDI from a hardware sequencer or
-keyboard, or by VAULT's own sequence generator. There are two on its shelf: Yamaha's [CS-80](#cs-80), of 1977, and ARP's
-[2600](#arp-2600), of 1971, with its patch cables.
+keyboard, or by VAULT's own sequence generator. There are four on its shelf: Yamaha's [CS-80](#cs-80), of 1977; ARP's
+[2600](#arp-2600), of 1971, with its patch cables; [BIOFIELD](#biofield), modeled after the Blofeld; and New England Digital's
+[Synclavier](#synclavier), of 1980.
 
-The engines are our own code. Filters, envelopes and levels follow figures in makers' manuals and schematics, and each panel is laid out
-as on the instrument.
+CS-80 and ARP 2600 follow figures in makers' manuals and schematics. SYNCLAVIER follows source code New England Digital's heirs
+published. Part of BIOFIELD's DSP is translated from the original. Each panel is laid out as on the instrument, on black.
 
 <img src="assets/screens/vault-panel.png" width="1024" height="768" alt="CS-80's panel: levers of VCO, VCF and VCA in two rows, sub oscillator, feet and tone selector below" loading="lazy">
 
@@ -19,7 +20,7 @@ as on the instrument.
 
 To play it from a sequencer, see [MIDI](#midi).
 
-<img src="assets/screens/vault-shelf.png" width="1024" height="768" alt="VAULT's shelf: ARP 2600, ARP 1971, 1 voice, second of two" loading="lazy">
+<img src="assets/screens/vault-shelf.png" width="1024" height="768" alt="VAULT's shelf: BIOFIELD, 16 voices, third of four" loading="lazy">
 
 ## Panel
 
@@ -64,7 +65,7 @@ LEVEL, REVERB, DELAY, foot switches and MIDI settings are yours: no draw moves t
 ## Recipes
 
 CS-80 has 309 recipes in eighteen families, from brass, strings, keys and basses to drum sounds, drones and effects. ARP 2600 has 258
-of its own in seventeen. SHIFT + Y opens them:
+of its own in seventeen, BIOFIELD 484 in eighteen, SYNCLAVIER 252 in fourteen. SHIFT + Y opens them:
 
 - Left / right, or F1 / F2, change the family. Up / down choose the recipe, five at a time with SHIFT.
 - Each is heard as you reach it, with **Play** on or over MIDI.
@@ -99,7 +100,8 @@ After eight variations it comes back to where it started.
 and its own VARIATION and EVERY. A rhythm's name says how dense a bar is and where it leans. The bar itself is drawn,
 so the same name gives different bars. At 50% DENSITY the bar is as drawn; below it the weakest notes go first.
 
-**MODULATION** moves controls of the panel. TARGETS says how many, from none to all of them. MOTION is how they move (STEPS, GLIDES,
+**MODULATION** moves controls of the panel. It is off in a new sequence: TARGETS says how many, from none to
+all of them. MOTION is how they move (STEPS, GLIDES,
 WAVES, RAMPS, PULSES, BLOCKS or MIXED), with DEPTH, PACE and SMOOTH. They move around the values on the panel and never change them, so
 Stop gives the panel back as you set it. VOLUME, PITCH and the foot switches are never targets.
 
@@ -131,8 +133,10 @@ SCALE and ROOT, in SETTINGS, SETUP, hold incoming notes to a key, nearest note f
 
 Each control has a CC from the start and an NRPN of fourteen bits. ARP 2600's jacks have their NRPN, and a CC once you give
 them one with A. The CC tab lists controls from A to Z, and SHIFT + up / down go to the next letter. Charts of
-[CS-80](app/docs/VAULT.md#chart) and [ARP 2600](app/docs/VAULT.md#chart-1) have all of them, and there are instrument definitions for
-OXI One: [CS-80](app/docs/reference/VAULT-CS-80.oxiindef), [ARP 2600](app/docs/reference/VAULT-ARP-2600.oxiindef).
+[CS-80](app/docs/VAULT.md#chart), [ARP 2600](app/docs/VAULT.md#chart-1), [BIOFIELD](app/docs/VAULT.md#chart-2) and
+[SYNCLAVIER](app/docs/VAULT.md#chart-3) have all of them, and there are instrument definitions for
+OXI One: [CS-80](app/docs/reference/VAULT-CS-80.oxiindef), [ARP 2600](app/docs/reference/VAULT-ARP-2600.oxiindef),
+[BIOFIELD](app/docs/reference/VAULT-BIOFIELD.oxiindef), [SYNCLAVIER](app/docs/reference/VAULT-SYNCLAVIER.oxiindef).
 
 While MIDI comes in, the Brick does not power off by itself.
 
@@ -194,6 +198,43 @@ curves of the envelopes and size of the springs are inferred.
 [VAULT's technical page](app/docs/VAULT.md#arp-2600) lists them.
 
 <img src="assets/screens/vault-arp2600-recipes.png" width="1024" height="768" alt="RECIPES of ARP 2600: RING MODULATION chosen, a small panel with its cables beside each name" loading="lazy">
+
+## BIOFIELD
+
+Sixteen voices, modeled after the Blofeld. Each has three oscillators with wavetables, two filters, four envelopes and three LFOs, joined by a matrix of
+sixteen modulations. Two effects follow. Part of its DSP is translated from the original.
+
+<img src="assets/screens/vault-biofield.png" width="1024" height="768" alt="BIOFIELD: display with the curve of filter 1, matrix of parameters on the right, four dials under it" loading="lazy">
+
+A control is either in the matrix on the right, on the dial under its column, or on a page of the display, on one of the two dials under it.
+Left / right go through all of them. The display draws what you turn: a wave in its table, a filter's curve, an envelope, an LFO.
+
+- **FUNC + up / down** go to the same control of the next oscillator, filter, envelope, LFO or matrix slot.
+- Up / down move one step of the display, 0 to 127 or -64 to +63.
+- Lamps under the logo are voices.
+- There are 119 wavetables. 68 of them are made by formula.
+- 484 recipes in eighteen families: basses, leads, pads, sweeps, atmospheres, stabs, sequences, percussion and effects. None has delay or
+  reverb, because Amalthea has its own.
+- It has no samples and no arpeggiator. VAULT's sequence generator plays instead.
+
+Its reverb is also the master REVERB of every appliance that has one, since build 250.
+
+## SYNCLAVIER
+
+Digital synthesis by partial timbres. A sound is up to four of them, and each has a wave of 24 harmonics, a modulator (FM), and two
+envelopes: one for volume, one for how deep the modulator goes. There is no filter. Glass and metal come from ratios that aren't whole
+numbers, and from harmonic envelopes that fall faster than the volume.
+
+<img src="assets/screens/vault-synclavier.png" width="1024" height="768" alt="SYNCLAVIER: red display, two envelopes, rows of buttons and 24 harmonics as bars" loading="lazy">
+
+- Four PARTIAL SELECT buttons are lit where a partial sounds. **Enter** on a knob goes to the same control of the next partial.
+- **TIMBRE FRAMES** are up to eight waves in turn, each spliced into the next while the note lasts.
+- 237 controls, 32 voices, and 252 recipes in fourteen families, all made for it: bells, glass, gongs, plates, frozen things, pads, keys,
+  basses, leads and drones.
+
+Pitches, tables, envelopes and steps come from New England Digital's source, published in 2017. We haven't compared it with a real
+instrument. Early versions kept the coarse 8-bit steps of its voice card and hissed around every note, so waves, FM and envelopes are smooth
+here. [VAULT's technical page](app/docs/VAULT.md#synclavier) says what is documented, inferred and guessed.
 
 ## LIFEBLOOD, reverb and delay
 

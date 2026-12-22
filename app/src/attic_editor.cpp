@@ -22,6 +22,7 @@
 #include "core.hpp"
 #include "attic.hpp"
 #include "attic_perf.hpp"
+#include "biofield_reverb.hpp"
 #include "space/space_data.hpp"
 #include <cctype>
 #include <algorithm>
@@ -394,7 +395,7 @@ int &atticReverbField(AtticReverb &r, int f) {
   int *v[] = {&r.decay, &r.predelay, &r.width, &r.low, &r.high, &r.level};
   return *v[std::clamp(f, 0, AtticReverbFields - 1)];
 }
-float atticReverbTail(const AtticReverb &r) { return .15f + float(r.decay) * .025f; }   // (GRANOLA's: TAL's decay)
+float atticReverbTail(const AtticReverb &r) { return .15f + masterReverbSeconds(r.decay) / 6.9f; }   // (GRANOLA's)
 
 void atticBlank(AtticState &s, uint32_t seed, AtticBudget b) {
   s = AtticState{};
@@ -579,9 +580,7 @@ void Editor::openAttic() {
   ++attic->revision;
 }
 
-// FUNC + F1 / F2 are undo and redo in ATTIC, but in SETTINGS, on PERFORMANCE's page and while a sound is being chosen.
 // F1 / F2 alone go from module to module (modulators on their page); SHIFT + F1 / F2 move the module along the chain.
-bool Editor::atticKeysLit() const { return shift2 && !shift && atticMode && attic && !parliamentMode && !inLifeblood() && !attic->loading && (page == Page::AtticChain || page == Page::AtticMods || page == Page::AtticSnapshots || page == Page::AtticSessions); }
 void Editor::atticAction(Action a) {
   if (!attic) openAttic();
   auto &g = *attic;

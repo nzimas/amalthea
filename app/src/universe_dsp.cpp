@@ -3,7 +3,7 @@
 #include "universe_dsp.hpp"
 #include "core.hpp"
 #include "studio_recorder.hpp"
-#include "tal_reverb.hpp"
+#include "biofield_reverb.hpp"
 #include "universe_out.hpp"
 #include <chrono>
 namespace amalthea {
@@ -138,7 +138,7 @@ struct UniverseAudio::Impl {
   std::mutex valuesMutex; Values values; std::atomic<bool> valuesFresh{false};
   std::mutex viewMutex; UniverseState::View view; std::atomic<bool> clear{false};
   // the master REVERB: built off the audio thread, before it may be asked for; what it is set to, a byte a field
-  std::unique_ptr<TalReverbBus> verb; std::atomic<TalReverbBus *> verbReady{nullptr}; std::atomic<uint64_t> verbWant{0};
+  std::unique_ptr<MasterReverb> verb; std::atomic<MasterReverb *> verbReady{nullptr}; std::atomic<uint64_t> verbWant{0};
   // audio thread
   uint64_t verbSeen = ~0ull; float wet = 0; bool wetting = false;
   std::unique_ptr<UniEngine> cur, next, want; std::unique_ptr<Mod> hall; std::array<Sig, 2> hallIn{};
@@ -201,7 +201,7 @@ void UniverseAudio::transport(bool p, float l) { playing.store(p, std::memory_or
 bool UniverseAudio::submit(const UniverseState &s) {
   auto &I = *impl; I.sweep();
   if (!hosted) {
-    if (!I.verb) { I.verb = std::make_unique<TalReverbBus>(); I.verbReady.store(I.verb.get(), std::memory_order_release); }
+    if (!I.verb) { I.verb = std::make_unique<MasterReverb>(); I.verbReady.store(I.verb.get(), std::memory_order_release); }
     UniReverb r = s.reverb; uint64_t w = 0; for (int f = 0; f < UniReverbFields; ++f) w |= uint64_t(std::clamp(uniReverbField(r, f), 0, 100)) << (8 * f); I.verbWant.store(w, std::memory_order_relaxed);
   }
   if (s.patch.mod.empty()) return true;
@@ -223,7 +223,7 @@ bool UniverseAudio::render(float *o, int frames, float *chans) {
   // cable sends to one. A speaker that is gone gives its cable back to LEFT or RIGHT.
   int idx[UniSpeakers], n = 0, all = 0; for (int c = 0; c < SpeakerChannels; ++c) if (present >> c & 1) { ++all; if (n < UniSpeakers) idx[n++] = c; }
   float cs[SpeakerChannels]{}; if (many) { const float a = 1.35f / std::sqrt(float(std::max(2, all)) * .5f); for (int c = 0; c < SpeakerChannels; ++c) { const size_t j = size_t(c); I.wander[j] = wrap(I.wander[j] + (.017f + .0061f * float(c % 5)) * float(frames) / Sr); const float to = present >> c & 1 ? a * (.62f + .38f * sinp(I.wander[j])) : 0; cs[c] = (to - I.cg[j]) / float(frames); } }
-  TalReverbBus *const verb = hosted ? nullptr : I.verbReady.load(std::memory_order_acquire); const uint64_t vw = I.verbWant.load(std::memory_order_relaxed); const float wetTo = float(vw & 255) * .01f;
+  MasterReverb *const verb = hosted ? nullptr : I.verbReady.load(std::memory_order_acquire); const uint64_t vw = I.verbWant.load(std::memory_order_relaxed); const float wetTo = float(vw & 255) * .01f;
   if (verb && vw >> 8 != I.verbSeen) {   // (its character, as ATTIC gives it; LEVEL glides below)
     I.verbSeen = vw >> 8; auto at = [&](int f) { return uint8_t(vw >> (8 * f) & 255); }; MasterSettings ms; ms.extra[9] = {{at(1), at(4), at(5)}}; ms.reverbSpace = {{at(2), at(3), 20, 75}}; verb->configure(ms);
   }

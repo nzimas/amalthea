@@ -28,6 +28,8 @@ struct FxTrackSource {
   virtual uint32_t listens(int track) const { (void)track; return 0; }
   virtual void hear(int track, const float *in, int frames) { (void)track; (void)in; (void)frames; }
   virtual void late(int track, float gain, float *to, int frames) { (void)track; (void)gain; (void)to; (void)frames; }
+  // ORCHESTRA, audio thread, after tracks(): how many notes have come in by MIDI so far (one struck ends a take's tail).
+  virtual uint32_t struck() const { return 0; }
   virtual void clock(double barFrames, double at) { (void)barFrames; (void)at; }
 };
 }

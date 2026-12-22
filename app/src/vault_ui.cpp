@@ -13,7 +13,7 @@ void drawVaultMark(Canvas &c, int x, int y, int size, uint32_t accent) {   // a 
   const float u = float(size) / 128, X = float(x), Y = float(y); smoothRing(c, X + 64 * u, Y + 64 * u, 58 * u, 10 * u, accent);
   for (int k = 0; k < 3; ++k) { const float lx = X + (40 + 24 * float(k)) * u, cap = Y + (k == 0 ? 50.f : k == 1 ? 78.f : 60.f) * u; smoothBox(c, lx - 2.5f * u, Y + 36 * u, 5 * u, 56 * u, 2 * u, dimmed(accent, .5f)); smoothBox(c, lx - 9 * u, cap - 7 * u, 18 * u, 14 * u, 3 * u, k == 1 ? accent : Bone); }
 }
-namespace { const VaultLook &look(int machine) { return machine == VmArp2600 ? vaultArp2600Look : vaultCs80Look; } }
+namespace { const VaultLook &look(int machine) { return machine == VmSynclavier ? vaultSynclavierLook : machine == VmBiofield ? vaultBiofieldLook : machine == VmArp2600 ? vaultArp2600Look : vaultCs80Look; } }
 void vaultPanel(Canvas &c, const Editor &e, VaultState &g) { look(g.patch.machine).panel(c, e, g); }
 void vaultPortrait(Canvas &c, int machine, float x, float y, float w, float h) { look(machine).portrait(c, x, y, w, h); }
 void vaultThumb(Canvas &c, const VaultPatch &p, float x, float y, float w, float h) { look(p.machine).thumb(c, p, x, y, w, h); }
@@ -63,7 +63,7 @@ void drawSequence(Canvas &c, const Editor &e, const VaultState &g, bool hosted) 
     }
     if (now >= 0 && q.on) c.rect(int(x0 + now * one), int(py + 6), 3, int(ph - 12), Bone);
   } else {
-    static std::array<VaultSeqLane, VaultSeqLanesMax> lane; const double t = std::max(0., step); const int n = q.on ? vaultSeqLanes(q, g.patch.machine, vaultSeqModEpoch(q, t), lane) : 0; if (!n) centre(c, px + pw / 2, py + ph / 2 + 14, pw - 60, "OFF", 40, Ash);
+    static std::array<VaultSeqLane, VaultSeqLanesMax> lane; const double t = std::max(0., step); const int n = q.on ? vaultSeqLanes(q, g.patch.machine, vaultSeqModEpoch(q, t), lane, g.patch.v.data()) : 0; if (!n) centre(c, px + pw / 2, py + ph / 2 + 14, pw - 60, "OFF", 40, Ash);
     const auto &m = vaultMachine(g.patch.machine); const int rows = n > 8 ? 8 : std::max(1, n), columns = n <= 8 ? 1 : n <= 32 ? 4 : 8; const double view = std::max(16., per * 8), from = std::floor(t / view) * view;   // up to eight with their names; more as a wall of them
     if (n && n <= 8) for (int k = 0; k < n; ++k) {
       const auto &l = lane[size_t(k)]; const float h = (ph - 16) / float(rows), y = py + 8 + float(k) * h, size = std::min(24.f, h * .8f); const uint32_t col = k % 2 ? accent : blend(accent, Bone, .4f); text(c, px + 14, y + h / 2 + size * .35f, 220, l.param == VaultSeqTouch ? "TOUCH" : vaultListName(g.patch.machine, l.param), size, Pale);

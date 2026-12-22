@@ -31,8 +31,8 @@ void atticDrawRoutes(AtticPatch &, int routing, int channels, uint32_t seed);
 
 // The CPU a patch may take: atticCost over `channels` stays under `cost` (standalone: the Brick's block at 8 channels
 // with room for the rest; a PARLIAMENT seat: a share of it at 2 channels).
-// Standalone: 0.55 of the block less the master REVERB's (TAL: 13.5 TIME tap-channels on the Mac, 0.043; build 183).
-struct AtticBudget { float cost = 0.507f; int channels = 8; int speakers = 2; };   // speakers: there now (the draws cover them)
+// Standalone: 0.55 of the block less the master REVERB's (1.3 times TAL's 0.043 of build 183 on the Mac).
+struct AtticBudget { float cost = 0.494f; int channels = 8; int speakers = 2; };   // speakers: there now (the draws cover them)
 constexpr AtticBudget atticSeatBudget{0.15f, 2};
 // SHIFT + X held: a whole new patch (recipe -1: any ready recipe; `recipe` receives the one drawn).
 AtticPatch atticDrawPatch(int &recipe, uint32_t seed, AtticBudget = {});

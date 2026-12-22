@@ -358,7 +358,7 @@ int main() {
   {
     Editor e;
     check(e.homeList().size() == HomeAppliances && e.homeList()[10] == 10, "PLEXUS: the eleventh appliance");
-    check(parseAppliances("tracker\n!attic\n!parliament\n!plexus\n!universe\n!vault\n") == 1u, "declined: hidden");
+    check(parseAppliances("tracker\n!attic\n!parliament\n!plexus\n!universe\n!vault\n!orchestra\n") == 1u, "declined: hidden");
     check(parseAppliances("tracker\n") >> 10 & 1, "a file from before PLEXUS: it shows");
     check(fm1Firmware("Amalthea Audio") == UsbBrick, "another Brick, by its USB name");
   }

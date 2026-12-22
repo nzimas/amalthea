@@ -6,7 +6,7 @@
 #include "outbox.hpp"
 #include "studio_recorder.hpp"
 #include "core.hpp"
-#include "tal_reverb.hpp"
+#include "biofield_reverb.hpp"
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -493,7 +493,7 @@ struct AtticAudio::Impl {
   std::array<float, SpeakerChannels> outGain{}, outPeak{}, repOut{};   // (outPeak: the audio's; repOut: the report's)
   float buf[8][Chunk]{};
   // ---- the master REVERB (standalone): built on the main thread at the first submit
-  std::unique_ptr<TalReverbBus> reverb;
+  std::unique_ptr<MasterReverb> reverb;
   AtticReverb revWant, revSeen;bool revConfigured = false;
   float sendBuf[8][Chunk]{};
   std::array<float, 8> held{}, share{};   // each channel's send, held over the tail; its share of the return
@@ -776,7 +776,7 @@ void AtticAudio::submit(const AtticState &s, int channels, bool morph) {
   float seconds = s.morphWhat == AmtRandom ? s.randomMorph : s.morph;
   const bool sounding = running();
   morph = morph && seconds > 0 && sounding;   // (nothing sounding: the new one at once)
-  if (!hosted && !m.reverb) m.reverb = std::make_unique<TalReverbBus>();   // (built here, never on the audio thread)
+  if (!hosted && !m.reverb) m.reverb = std::make_unique<MasterReverb>();   // (built here, never on the audio thread)
   // what the audio has: the last packet's, unless it is still here: then that one is dropped and this one goes from the
   // engine before it (with its MORPH, if it was one)
   if (Packet *was = m.pending.exchange(nullptr, std::memory_order_acq_rel)) {
@@ -1002,7 +1002,7 @@ bool AtticAudio::render(float *out, int frames, float *out8) {
     } else if (m.reverb) {
       bool fed = false;
       for (int c = 0; c < 8; ++c) { m.held[size_t(c)] = std::max(sent[size_t(c)], m.held[size_t(c)] * revKeep);fed |= sent[size_t(c)] > 1e-5f * float(n); }
-      if (fed) m.revRing = long((atticReverbTail(m.revSeen) * 4 + 1) * AtticRate);   // (heard: -100 dB and up)
+      if (fed) m.revRing = long((masterReverbSeconds(m.revSeen.decay) * 1.7f + 1) * AtticRate);   // (heard: -100 dB and up)
       else m.revRing -= n;
       // each channel's share of its side's return (a side with nothing held takes the other side's shares)
       std::array<float, 8> to{};
@@ -1027,7 +1027,7 @@ bool AtticAudio::render(float *out, int frames, float *out8) {
         o[f * 2] += ret[f * 2] * gL;o[f * 2 + 1] += ret[f * 2 + 1] * gR;
       }
       if (m.revRing > 0) any = true;
-      if (d8)   // (a side nothing was sent from: TAL's width spills into it; that part goes with the other side's)
+      if (d8)   // (a side nothing was sent from: the reverb's WIDTH spills into it; that part goes with the other side's)
         for (int c = 0; c < C; ++c) {
           const int s = C == 1 ? 0 : c & 1;
           const bool spill = C > 1 && side[1 - s] <= 1e-9f;

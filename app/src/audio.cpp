@@ -359,7 +359,7 @@ struct Audio::Impl {
   float netSend[256][6]{};                       // .. the frames handed to the network this chunk
   std::array<std::array<float,512>,Tracks> netStem{};   // .. and each track's lane (the stems)
   int netFrames=0;
-  std::atomic<uint32_t> hostHeld{0};
+  std::atomic<uint32_t> hostHeld{0};uint32_t hostWasHeld=0,struckLive=0;
   std::array<float,Tracks> hostGain=[]{std::array<float,Tracks> a;a.fill(1.f);return a;}();   // (audio thread only)
   void networkTracks(float (*lanes)[512],int n,AudioStats &stats){
     networkBlock=true;n=std::min(n,256);
@@ -581,7 +581,7 @@ struct Audio::Impl {
       if(t<0||t>=Tracks)continue;
       if(kind==0x90&&e.length==3&&e.bytes[2]>0){
         int instrument=project.tracks[t].instrument;if(instrument<0||instrument>=Instruments)continue;
-        startingLive=true;startVoice(t,e.bytes[1],instrument,LiveGate,false,stats,0,e.bytes[2]);startingLive=false;
+        ++struckLive;startingLive=true;startVoice(t,e.bytes[1],instrument,LiveGate,false,stats,0,e.bytes[2]);startingLive=false;
       }else if((kind==0x80||kind==0x90)&&e.length==3){
         for(auto &v:voices)if(v.active&&v.live&&!v.released&&v.track==t&&v.note==e.bytes[1])release(v);
       }else if(kind==0xb0&&e.length==3&&(e.bytes[1]==120||e.bytes[1]==123)){
@@ -918,6 +918,8 @@ struct Audio::Impl {
       std::array<bool,Tracks> noteDue{};
       // PARLIAMENT (hold()): a track held waits at its start, so it plays from its first row once released
       const uint32_t held=hostHeld.load(std::memory_order_relaxed);
+      if(const uint32_t shut=held&~hostWasHeld)for(auto &v:voices)if(v.active&&!v.audition&&!v.live&&(shut>>v.track&1))release(v);   // (its notes let go, as STOP does)
+      hostWasHeld=held;
       for(int tr=0;tr<Tracks;tr++)if(held>>tr&1)for(int c=0;c<Columns;c++){resetColumn(tr,c,project.seed);resetStats(tr,c,stats);}
       for(int tr=0;tr<Tracks;tr++)if(!(held>>tr&1))for(int c=0;c<Columns;c++){
         auto &lane=transport[tr][c];
@@ -1153,6 +1155,7 @@ bool Audio::submit(const Project &p, bool play,int auditionTrack,const Step *aud
 }
 // PARLIAMENT: the sends of the frames tracks() last handed out (the TRACKER's master reads them at full level).
 void Audio::hold(uint32_t mask) { impl->hostHeld.store(mask, std::memory_order_relaxed); }
+uint32_t Audio::struck() const { return impl->struckLive; }
 void Audio::trim(const float *gain) { for (int t = 0; t < Tracks; ++t) impl->hostGain[size_t(t)] = gain[t]; }
 void Audio::sends(float *delay, float *reverb, int frames) {
   auto &a = *impl;const int n = std::min(frames, a.netFrames);

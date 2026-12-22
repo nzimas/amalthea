@@ -119,4 +119,4 @@ Without it, HARVESTER uses the other sources. HARVESTER never searches YouTube M
 
 ## Undo and redo
 
-HARVESTER remembers its last twenty changes to its settings. Hold **Shift**, then also hold **FUNC**: F1 and F2 light green. **F1** undoes last change and **F2** redoes it. A popup names what came back. Keeping, giving back and deleting samples are file operations and are not undone.
+HARVESTER remembers its last twenty changes to its settings. **FUNC + F1** undoes and **FUNC + F2** redoes. Or hold **Shift**, then also hold **FUNC**: F1 and F2 light green. **F1** undoes last change and **F2** redoes it. A popup names what came back. Keeping, giving back and deleting samples are file operations and are not undone.

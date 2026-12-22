@@ -44,9 +44,9 @@ int main() {
   {
     Editor e;
     check(e.homeList().size() == HomeAppliances && e.homeList()[8] == 8, "PARLIAMENT: the ninth appliance");
-    check(parseAppliances("tracker\nparliament\n!attic\n!plexus\n!universe\n!vault\n") == ((1u << 0) | (1u << 8)), "the installer's id");
-    check(parseAppliances("tracker\ngranola\n!attic\n!plexus\n!universe\n!vault\n") == ((1u << 0) | (1u << 5) | (1u << 8)), "a file from before PARLIAMENT: it shows");
-    check(parseAppliances("tracker\n!parliament\n!attic\n!plexus\n!universe\n!vault\n") == (1u << 0), "declined: hidden");
+    check(parseAppliances("tracker\nparliament\n!attic\n!plexus\n!universe\n!vault\n!orchestra\n") == ((1u << 0) | (1u << 8)), "the installer's id");
+    check(parseAppliances("tracker\ngranola\n!attic\n!plexus\n!universe\n!vault\n!orchestra\n") == ((1u << 0) | (1u << 5) | (1u << 8)), "a file from before PARLIAMENT: it shows");
+    check(parseAppliances("tracker\n!parliament\n!attic\n!plexus\n!universe\n!vault\n!orchestra\n") == (1u << 0), "declined: hidden");
   }
   Editor e;
   e.entropy = 0x1234567u;
@@ -317,7 +317,7 @@ int main() {
     a.parliamentFocus(0);check(a.page == Page::ArsonistTrack, "the member's page");
     const int kindWas = q.arsonist->riff[size_t(riff)].part[0].kind;
     a.action(Action::ShiftDown);a.action(Action::Down);a.action(Action::ShiftUp);
-    check(q.arsonist->riff[size_t(riff)].part[0].kind != kindWas, "SHIFT + DOWN: another type of part");
+    check(q.arsonist->riff[size_t(riff)].part[0].kind != kindWas, "SHIFT + DOWN: another type of part (engine " + std::to_string(q.arsonist->track[0].engine) + ", kind " + std::to_string(kindWas) + ", now " + std::to_string(q.arsonist->riff[size_t(riff)].part[0].kind) + ", drawn " + std::to_string(q.arsonist->riff[size_t(riff)].drawn) + ", page " + std::to_string(int(a.page)) + ", tab " + std::to_string(q.arsonist->riffSelected) + "/" + std::to_string(riff) + ")");
     a.action(Action::ShiftDown);a.action(Action::LockFxLfos);a.action(Action::ShiftUp);
     check(!q.arsonist->riff[size_t(riff)].part[0].notes.empty() || q.arsonist->riff[size_t(riff)].part[0].kind == ApTacet, "SHIFT + A held: a part of any type");
   }

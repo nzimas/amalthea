@@ -1,4 +1,5 @@
 // Synthetic in-memory DSP benchmark; no sessions read, saved or recalled.
+#include "biofield_reverb.hpp"
 #include "lush_reverb.hpp"
 #include "audio.hpp"
 #include <algorithm>
@@ -8,6 +9,9 @@
 #include <vector>
 using namespace amalthea;
 int main(){
+ {MasterReverb rv;const int seconds=60;double energy=0;auto begin=std::chrono::steady_clock::now();
+  for(int f=0;f<44100*seconds;f++){float l,r,in=f%22050<882?.15f*std::sin(f*.04f):0;rv.process(in,in,l,r);energy+=l*l+r*r;}
+  double spent=std::chrono::duration<double>(std::chrono::steady_clock::now()-begin).count();printf("MASTER REVERB: %.3f%% of one core; energy %.3f\n",100*spent/seconds,energy);fflush(stdout);}
  for(int preset=0;preset<2;preset++){
   LushReverb rv;MasterSettings s;if(preset){s.extra[9]={100,0,100};s.reverbSpace={100,100,100,100};}rv.configure(s);rv.clear();
   std::vector<long long> times;double energy=0;auto begin=std::chrono::steady_clock::now();

@@ -2,6 +2,7 @@
 #include "plexus.hpp"
 #include "universe.hpp"
 #include "vault.hpp"
+#include "orchestra.hpp"
 #include "parliament.hpp"
 #include "param_units.hpp"
 #include "walk.h"
@@ -15,11 +16,6 @@ namespace amalthea {
 static constexpr uint32_t BG = 0x000000, FG = 0xeaf1ed, MINT = 0x82e6af,
                           DIM = 0x9aafa6, LINE = 0x294038, SELECT = 0x385b4b,
                           EDIT = 0xf3c873;
-void Canvas::rect(int x, int y, int width, int height, uint32_t c) {
-  for (int j = std::max(y, 0); j < std::min(y + height, h); j++)
-    for (int i = std::max(x, 0); i < std::min(x + width, w); i++)
-      pixels[j * w + i] = c | 0xff000000u;
-}
 void Canvas::blit(const Canvas &source,int x,int y) {
   int left=std::max(0,-x),right=std::min(source.w,w-x);
   if(right<=left)return;
@@ -95,7 +91,7 @@ static std::string wifiSummary(const Editor &e){
 static std::string wifiName(const std::string &s){std::string o;for(unsigned char c:s)o+=c>=32&&c<127?char(c):'?';return o;}
 void drawUI(Canvas &c, const Editor &e, const AudioStats &audio, bool help) {
   drawScreen(c,e,audio,help);
-  if(!e.splash&&e.page!=Page::Appliances&&e.exitStage==Editor::ExitStage::None&&!e.powerPrompt&&!e.poweringOff)drawRecordBadge(c,e);
+  if(!e.splash&&e.page!=Page::Appliances&&e.exitStage==Editor::ExitStage::None&&!e.powerPrompt&&!e.poweringOff){if(e.inOrchestra()&&!e.orchestraOwnPage()&&!e.inLifeblood()&&!e.volumeBanner)drawOrchestraRecorder(c,e);drawRecordBadge(c,e);}
 }
 std::string amaltheaBuildText();
 // UPDATE: a dialog over the home screen. The installed build and the new one, big; YES / NO.
@@ -126,11 +122,11 @@ static void drawScreen(Canvas &c, const Editor &e, const AudioStats &audio, bool
   if((e.page==Page::Device||e.page==Page::Wifi)&&e.updateDialog()&&!e.poweringOff){drawUpdate(c,e);return;}
   // (The TRACKER's LIFEBLOOD pages are drawn as LIFEBLOOD's.)
   // (PARLIAMENT's TRACKER seat is drawn as the TRACKER, below.)
-  if((e.inAppliance()||e.inLifeblood())&&!e.parliamentTracker()&&e.exitStage==Editor::ExitStage::None&&!e.powerPrompt){if(e.inLifeblood())drawLifebloodUI(c,e,audio);else if(e.inStudio())drawStudioUI(c,e);else if(e.inHarvest())drawHarvestUI(c,e);else if(e.inParliament()&&!e.inGranola()&&!e.inDrumatic()&&!e.inArsonist()&&!e.inAttic()&&!e.inPlexus()&&!e.inUniverse()&&!e.inVault())drawParliamentUI(c,e);else if(e.inGranola())drawGranolaUI(c,e);else if(e.inDrumatic())drawDrumaticUI(c,e);else if(e.inArsonist())drawArsonistUI(c,e);else if(e.inAttic())drawAtticUI(c,e);else if(e.inUniverse())drawUniverseUI(c,e);else if(e.inVault())drawVaultUI(c,e);else if(e.inPlexus())drawPlexusUI(c,e);else drawFxUI(c,e,audio);
+  if((e.inAppliance()||e.inLifeblood())&&!e.parliamentTracker()&&e.exitStage==Editor::ExitStage::None&&!e.powerPrompt){if(e.inLifeblood())drawLifebloodUI(c,e,audio);else if(e.orchestraOwnPage())drawOrchestraUI(c,e);else if(e.inStudio())drawStudioUI(c,e);else if(e.inHarvest())drawHarvestUI(c,e);else if(e.inParliament()&&!e.inGranola()&&!e.inDrumatic()&&!e.inArsonist()&&!e.inAttic()&&!e.inPlexus()&&!e.inUniverse()&&!e.inVault())drawParliamentUI(c,e);else if(e.inGranola())drawGranolaUI(c,e);else if(e.inDrumatic())drawDrumaticUI(c,e);else if(e.inArsonist())drawArsonistUI(c,e);else if(e.inAttic())drawAtticUI(c,e);else if(e.inUniverse())drawUniverseUI(c,e);else if(e.inVault())drawVaultUI(c,e);else if(e.inPlexus())drawPlexusUI(c,e);else drawFxUI(c,e,audio);
     // Volume keys: the same overlay as the Tracker's, in the appliance's colour.
     if(e.volumeBanner&&e.notice.empty()){
       float k=c.w/1024.f;auto R=[&](int x,int y,int w,int h,uint32_t col){c.rect(int(x*k),int(y*k),int(w*k),int(h*k),col);};
-      uint32_t accent=e.inLifeblood()?0x3fd9d0:e.inParliament()&&!e.inGranola()&&!e.inDrumatic()&&!e.inArsonist()&&!e.inAttic()&&!e.inPlexus()&&!e.inUniverse()&&!e.inVault()?ParliamentAccent:e.inStudio()?StudioAccent:e.inHarvest()?HarvestAccent:e.inGranola()?GranolaAccent:e.inDrumatic()?DrumaticAccent:e.inArsonist()?ArsonistAccent:e.inAttic()?AtticAccent:e.inPlexus()?PlexusAccent:e.inUniverse()?UniverseAccent:e.inVault()?VaultAccent:0xc4a0ff;
+      uint32_t accent=e.inLifeblood()?0x3fd9d0:e.orchestraOwnPage()?OrchestraAccent:e.inParliament()&&!e.inGranola()&&!e.inDrumatic()&&!e.inArsonist()&&!e.inAttic()&&!e.inPlexus()&&!e.inUniverse()&&!e.inVault()?ParliamentAccent:e.inStudio()?StudioAccent:e.inHarvest()?HarvestAccent:e.inGranola()?GranolaAccent:e.inDrumatic()?DrumaticAccent:e.inArsonist()?ArsonistAccent:e.inAttic()?AtticAccent:e.inPlexus()?PlexusAccent:e.inUniverse()?UniverseAccent:e.inVault()?VaultAccent:0xc4a0ff;
       R(130,260,764,218,0x101822);R(130,260,764,4,accent);
       c.text(int(170*k),int(280*k),"VOLUME",std::max(15,int(40*k)),accent);
       c.text(int(640*k),int(280*k),std::to_string(e.volume)+"%",std::max(15,int(48*k)),0xf3f5fa);
@@ -188,7 +184,7 @@ static void drawScreen(Canvas &c, const Editor &e, const AudioStats &audio, bool
     rect(64,242,896,322,0x101a20);rect(64,242,896,3,brand);
     bool save=e.exitStage==Editor::ExitStage::Save;
     bool saving=e.exitStage==Editor::ExitStage::Saving;
-    fit(108,281,808,saving?"SAVING SESSION":save?"SAVE BEFORE EXIT?":(e.inParliament()?"EXIT PARLIAMENT?":e.inGranola()?"EXIT GRANOLA?":e.inDrumatic()?"EXIT DRUMATIC?":e.inArsonist()?"EXIT ARSONIST?":e.inAttic()?"EXIT ATTIC?":e.inPlexus()?"EXIT PLEXUS?":e.inUniverse()?"EXIT UNIVERSE?":e.inVault()?"EXIT VAULT?":e.inHarvest()?"EXIT HARVESTER?":e.inStudio()?"EXIT RECORDER?":e.inLifeblood()?"EXIT LIFEBLOOD?":e.inFx()?"EXIT FX RACK?":"EXIT TRACKER?"),54,FG);
+    fit(108,281,808,saving?"SAVING SESSION":save?"SAVE BEFORE EXIT?":(e.inOrchestra()?"EXIT ORCHESTRA?":e.inParliament()?"EXIT PARLIAMENT?":e.inGranola()?"EXIT GRANOLA?":e.inDrumatic()?"EXIT DRUMATIC?":e.inArsonist()?"EXIT ARSONIST?":e.inAttic()?"EXIT ATTIC?":e.inPlexus()?"EXIT PLEXUS?":e.inUniverse()?"EXIT UNIVERSE?":e.inVault()?"EXIT VAULT?":e.inHarvest()?"EXIT HARVESTER?":e.inStudio()?"EXIT RECORDER?":e.inLifeblood()?"EXIT LIFEBLOOD?":e.inFx()?"EXIT FX RACK?":"EXIT TRACKER?"),54,FG);
     if(!saving)for(int choice=0;choice<2;choice++){
       bool selected=e.exitChoice==bool(choice);int x=108+choice*420;
       rect(x,409,388,108,selected?brand:0x26333b);
@@ -239,7 +235,7 @@ static void drawScreen(Canvas &c, const Editor &e, const AudioStats &audio, bool
     return;
   }
   drawAmaltheaMark(c,X(24),X(6),X(52),accent,1);
-  txt(88, 10, e.homeSettings?"SETTINGS":e.parliamentTracker()&&e.parliament?"SEAT "+std::to_string(e.parliament->focus+1):"TRACKER", 38, accent);   // (opened from the home screen: no tracker here)
+  txt(88, 10, e.homeSettings?"SETTINGS":e.parliamentTracker()&&e.parliament?"SEAT "+std::to_string((e.inOrchestra()&&e.orchestra?e.orchestra->focus:e.parliament->focus)+1):"TRACKER", 38, accent);   // (opened from the home screen: no tracker here)
   char b[160];b[0]=0;
   if(e.homeSettings){}
   else if(e.externalBpm>0)snprintf(b, sizeof b, "%s  %03d EXT", e.playing ? "PLAY" : "STOP", e.externalBpm);   // following a MIDI clock

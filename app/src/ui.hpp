@@ -8,7 +8,11 @@ struct Canvas {
   std::vector<uint32_t> pixels;
   Canvas(int width, int height) : w(width), h(height), pixels(width * height) {}
   void blit(const Canvas &,int x,int y);
-  void rect(int x, int y, int width, int height, uint32_t color);
+  void rect(int x, int y, int width, int height, uint32_t c) {   // (here, so that what draws with it needs none of ui.cpp)
+    for (int j = y > 0 ? y : 0; j < y + height && j < h; j++)
+      for (int i = x > 0 ? x : 0; i < x + width && i < w; i++)
+        pixels[size_t(j * w + i)] = c | 0xff000000u;
+  }
   void textFit(int x,int y,int width,const std::string &,int size,uint32_t color);
   void text(int x, int y, const std::string &, int size, uint32_t color);
 };
@@ -45,6 +49,7 @@ void drawDrumaticMark(Canvas &,int x,int y,int size,uint32_t accent);
 constexpr uint32_t ArsonistAccent=0xc81e1e;   // blood red
 constexpr uint32_t ParliamentAccent=0xb48cff;   // a chamber violet
 void drawParliamentUI(Canvas &,const Editor &);
+void drawKindMark(Canvas &,int kind,int x,int y,int size);   // (the mark of an appliance a seat may hold: ParliamentKind)
 void drawParliamentMark(Canvas &,int x,int y,int size,uint32_t accent);
 void drawArsonistUI(Canvas &,const Editor &);
 void drawArsonistMark(Canvas &,int x,int y,int size,uint32_t accent);
@@ -60,6 +65,11 @@ void drawUniverseMark(Canvas &,int x,int y,int size,uint32_t accent);
 // VAULT (vault_ui.cpp): its colour is VaultAccent (vault.hpp), its mark a vault's door.
 void drawVaultUI(Canvas &,const Editor &);
 void drawVaultMark(Canvas &,int x,int y,int size,uint32_t accent);
+// ORCHESTRA (orchestra_ui.cpp): its colour is OrchestraAccent (orchestra.hpp), its mark a loop in its ring; the LOOP
+// RECORDER over an open appliance's screen.
+void drawOrchestraUI(Canvas &,const Editor &);
+void drawOrchestraRecorder(Canvas &,const Editor &);
+void drawOrchestraMark(Canvas &,int x,int y,int size,uint32_t accent);
 // The recorder's state (ARMED / REC / TAIL) over every appliance page.
 void drawRecordBadge(Canvas &,const Editor &);
 uint32_t trackColor(int track);

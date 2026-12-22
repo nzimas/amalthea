@@ -22,7 +22,7 @@
 //   Channels: two on the jack (or Bluetooth); with an OUTBOX 8 streaming, one for each output with a speaker (SETTINGS'
 //   OUTBOX tab), channel k on the k-th of them, folded to stereo for the jack.
 //   After the engine: OUTPUT and a gentle peak limiter (Atelier has none).
-//   The master REVERB (standalone, attic.hpp AtticReverb): one TAL reverb fed by the sources' SENDs, folded to stereo as
+//   The master REVERB (standalone, attic.hpp AtticReverb): one MasterReverb fed by the sources' SENDs, folded to stereo as
 //   the channels are; on an OUTBOX 8 its return goes to each output in the share of the sends it carried (held while
 //   the tail rings), so the reverb comes back where it was sent. Nothing run twice. A PARLIAMENT seat has none: its
 //   sends go to PARLIAMENT's reverb (AtticRackAudio::sends).

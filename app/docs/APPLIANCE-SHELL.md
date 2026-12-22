@@ -7,8 +7,8 @@ bootloader or stock executable is changed. The existing boot helper displays the
 new `assets/identity/ready.png`; the native renderer then displays the same identity
 and the home grid. Enter retains physical code315.
 
-UNDO / REDO (build 166, every appliance and view; src/undo.cpp): Shift-down, then FUNC-down, with both held: F1 undoes,
-F2 redoes (both keys lit green meanwhile). Twenty steps, the overlay naming each one. PLAY is never a step. A snapshot
+UNDO / REDO (every appliance and view; src/undo.cpp): FUNC held, F1 undoes, F2 redoes (both keys lit green meanwhile). TRACKER's
+own pages use FUNC + F1 / F2 for the rows: Shift-down, then FUNC-down there, which works everywhere. Twenty steps, the overlay naming each one. PLAY is never a step. A snapshot
 recalled is undone whole, PLAY included. The history is the appliance's and starts again with a session loaded or new.
 
 FUNC-down followed by Shift-down, with both held, opens Cancel/OK. Repeated key-down
@@ -18,7 +18,7 @@ save. The current active slot is used, falling back to the selected slot when th
 is no active session. A failed save keeps the workspace open. No discards it and
 returns home. Re-entry starts blank and stopped, with global device
 preferences preserved: the TRACKER, GRANOLA and DRUMATIC keep nothing of the last visit (build 136; before it,
-GRANOLA and DRUMATIC came back as they were left). PARLIAMENT (build 159) is the same: entered again, it starts with eight empty seats.
+GRANOLA and DRUMATIC came back as they were left). PARLIAMENT (build 159) is the same: entered again, it starts with eight empty seats. ORCHESTRA too, with four.
 
 A blank slate without leaving: every SESSIONS page (TRACKER, GRANOLA, DRUMATIC, PARLIAMENT) has a + above its slots. UP from
 the top row of slots reaches it; DOWN, LEFT or RIGHT goes back. ENTER on + clears the appliance to the state it has

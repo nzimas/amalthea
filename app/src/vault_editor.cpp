@@ -2,6 +2,7 @@
 // VAULT's controls (docs/VAULT.md).
 //   SHELF   LEFT / RIGHT a synthesizer, ENTER takes it.
 //   PANEL   LEFT / RIGHT  a control.    UP / DOWN  moves it (held, it goes faster).    ENTER  a switch's next place.
+//           ENTER on a control that is no switch: the same one of the next partial timbre (SYNCLAVIER II).
 //           ENTER on a jack  a cable in hand: the arrows take it to an output, ENTER plugs it in (there already: out), BACK puts it down.
 //           SHIFT + UP / DOWN  OCTAVE: all it plays, up or down (in SETTINGS, SEQ as well).
 //           SHIFT + LEFT / RIGHT  the next section.    FUNC + UP / DOWN  the row above or below.    F1 / F2  a section back, a section on.
@@ -44,7 +45,6 @@ void Editor::vaultRecallSnapshot(const VaultState &k) {
   vaultTake(*vault, k); if (parliamentMode || !k.network || !vaultLifeblood) return;
   lifebloodApply(*vaultLifeblood, *k.network); vaultLifeblood->network.generation = ++lbGeneration; lbBypass = k.bypass; if (!vaultLifeblood->network.live(lbVertex)) lbVertex = LifebloodOut;
 }
-bool Editor::vaultKeysLit() const { return vaultMode && vault && !parliamentMode && shift2 && (page == Page::VaultPanel || page == Page::VaultSnapshots || page == Page::VaultSessions || page == Page::VaultSettings); }
 bool Editor::vaultStickHere() const { return vaultMode && vault && page != Page::VaultRecipes && vault->patch.machine >= 0 && !inLifeblood() && int(page) >= int(Page::VaultPanel) && int(page) <= int(Page::VaultSettings); }
 bool Editor::vaultStickTurn(float turns) {
   if (!vaultStickHere() || !vaultStickTo(vault->patch, vault->patch.stickTurn + turns)) return false; ++vault->revision; revision++; return true;
@@ -141,7 +141,7 @@ void Editor::vaultAction(Action a) {
   if (a == Action::RandomizerOptions && page == Page::VaultSettings && g.settingsTab == VtSeq && !shift && !shift2) { roll(1 << std::clamp(g.seqSide, 0, int(VaultSeqSides) - 1)); return; }
   if (a == Action::RandomizeColumn) {
     if (shift && shift2) return; const uint32_t s = fresh(0x5a17c3e9u); g.learning = false;
-    if (shift) { vaultDraw(p, p.machine, -1, s); page = Page::VaultPanel; changed(); plain(vaultRecipeName(p), 900); return; }
+    if (shift) { vaultDraw(p, p.machine, -1, s); g.seq.targets = 0; page = Page::VaultPanel; changed(); plain(vaultRecipeName(p), 900); return; }
     if (shift2) { if (page == Page::VaultRecipes && g.hear) { vaultRecall(p, p.machine, g.hear->recipe); g.hear.reset(); } vaultVary(p, s); page = Page::VaultPanel; changed(); say("VARIATION", vaultRecipeName(p)); return; }
     if (page != Page::VaultPanel) return; const int sec = k.param[g.at].section; vaultDrawSection(p, sec, s); changed(); plain(k.section[sec].name, 800); return;
   }
@@ -215,7 +215,7 @@ void Editor::vaultAction(Action a) {
       case VsRecipe: {   // (SHIFT or FUNC: the next family)
         const int r = vaultRecipeNext(p.machine, p.recipe, dx, shift || shift2); vaultRecall(p, p.machine, r); say(vaultRecipeFamily(p.machine, r), vaultRecipeName(p)); break; }
       case VsLevel: to(g.level, 0, 1); say("LEVEL", percent(g.level)); break;
-      case VsScale: if (parliamentMode) { g.scale = g.scale < 0 ? 0 : -1; say("SCALE", g.scale < 0 ? "OFF" : "PARLIAMENT'S"); } else { g.scale = dx ? (g.scale + 1 + dx + Scales + 1) % (Scales + 1) - 1 : g.scale < 0 ? 1 : -1; say("SCALE", g.scale < 0 ? "OFF" : scaleName(g.scale)); } break;
+      case VsScale: if (parliamentMode) { g.scale = g.scale < 0 ? 0 : -1; say("SCALE", g.scale < 0 ? "OFF" : orchestraMode ? "ORCHESTRA'S" : "PARLIAMENT'S"); } else { g.scale = dx ? (g.scale + 1 + dx + Scales + 1) % (Scales + 1) - 1 : g.scale < 0 ? 1 : -1; say("SCALE", g.scale < 0 ? "OFF" : scaleName(g.scale)); } break;
       case VsRoot: g.root = (g.root + dx + 12) % 12; say("ROOT", noteName(60 + g.root).substr(0, 2)); break;
       case VsTempo: g.tempo = std::clamp(g.tempo + dx * (shift || shift2 ? 10 : 1), 20, 300); say("TEMPO", std::to_string(g.tempo)); break;
       case VsEcho: g.delay.mix = std::clamp(g.delay.mix + dx * (shift || shift2 ? 10 : 1), 0, 100); say("DELAY", std::to_string(g.delay.mix) + "%"); break;
@@ -247,13 +247,14 @@ void Editor::vaultAction(Action a) {
   auto go = [&](int to) { g.at = to; if (g.learning) g.learnFor = to; revision++; };   // (LEARN goes along with the cursor)
   if (wheel || (shift && dx)) { const int d = wheel ? wheel : dx, s = k.param[g.at].section; go(k.section[(s + d + k.sections) % k.sections].first); return; }
   if (shift2 && dy) {
-    if (!k.place) return; float x, y; k.place(g.at, x, y); int best = -1; float row = 1e9f, near = 1e9f; for (int q = 0; q < k.params; ++q) { float u, v; k.place(q, u, v); const float off = (v - y) * float(dy); if (off < 1) continue; if (off < row - 1) { row = off; near = 1e9f; } if (std::fabs(off - row) <= 1 && std::fabs(u - x) < near) { near = std::fabs(u - x); best = q; } }
+    if (k.row) { go(k.row(g.at, dy)); return; } if (!k.place) return; float x, y; k.place(g.at, x, y); int best = -1; float row = 1e9f, near = 1e9f; for (int q = 0; q < k.params; ++q) { float u, v; k.place(q, u, v); const float off = (v - y) * float(dy); if (off < 1) continue; if (off < row - 1) { row = off; near = 1e9f; } if (std::fabs(off - row) <= 1 && std::fabs(u - x) < near) { near = std::fabs(u - x); best = q; } }
     if (best >= 0) go(best); return;
   }
   if (dx) { go((g.at + dx + k.params) % k.params); return; }
   const auto &q = k.param[g.at]; float &v = p.v[size_t(g.at)];
   if (a == Action::Enter && q.control == VcJack && k.sources) { int s = vaultPlace(q, v) - 1; if (s < 0) { float x, y, near = 1e9f; k.place(g.at, x, y); for (int o = 0; o < k.sources; ++o) { const float far = std::hypot(k.source[o].x - x, k.source[o].y - y); if (far < near) { near = far; s = o; } } } g.learning = false; g.cable = g.at; g.cableAt = s; revision++; say(q.name, k.source[s].name); return; }   // (the cable there, or one at the nearest output)
   if (a == Action::Enter && q.steps) { v = vaultAt(q, (vaultPlace(q, v) + 1) % q.steps); vaultMoved(p, g.at); ++g.touched; changed(); say(q.name, vaultValueText(p, g.at)); return; }
+  if (a == Action::Enter && k.press) { go(std::clamp(k.press(g.at), 0, k.params - 1)); return; }
   if (dy) {
     const double now = clockNow(); g.turns = g.turned == dy && now - g.turnedAt < .22 ? g.turns + 1 : 0; g.turned = dy; g.turnedAt = now; v = vaultStep(q, v, q.down ? dy : -dy, g.turns > 6); vaultMoved(p, g.at); ++g.touched; changed(); say(q.name, vaultValueText(p, g.at));
   }

@@ -1,3 +1,104 @@
+## Build 257 — ORCHESTRA: bars as long as the sequence
+
+- **LOOP RECORDER counts bars in the sequence's own steps.** A sequence of 14 or 12 steps, or a part in 7/8, is recorded in bars of that
+  many steps, so the loop closes where the sequence does. The recorder shows the steps, and a seat shows 3 x 14.
+- A sequence of several bars is offered whole.
+- **VAULT: BIOFIELD has 484 recipes in eighteen families.**
+
+## Build 256 — ORCHESTRA: STRETCH at once; VAULT: BIOFIELD
+
+- **ORCHESTRA: SPEED is heard at once with STRETCH on.** A seat went on at its old speed until the stretched loop was finished, which at 1/2, 1/4 and
+  1/8 takes long, and turning SPEED further threw that work away. Now a simple stretch plays within moments, and the refined one takes over.
+- **ORCHESTRA: playheads move smoothly on the ring.** They went in steps of an eighth.
+- **VAULT, GRANOLA: BIOFIELD** is the name of the third synthesizer, on its panel too. Sessions saved under its former name load as before.
+
+## Build 255 — ORCHESTRA: playheads; undo with FUNC everywhere
+
+- **FUNC + F1 undoes, FUNC + F2 redoes, in every appliance** and in LIFEBLOOD, by itself or opened over any of them. It was so only in
+  ATTIC, DRUMATIC and VAULT. TRACKER's own pages keep FUNC + F1 / F2 for previous and next row; SHIFT then FUNC works there, as before.
+- **ORCHESTRA: in HALL, undo leaves the appliances alone.** What was changed in one is undone with it open.
+- **ORCHESTRA: root and scale lock with the first loop,** as tempo does, for as long as a seat holds one.
+
+- **ORCHESTRA: each seat's settings now have five tabs** (B, then SHIFT + F1 / F2): MIX, PLAY, WANDER, COPIES, GLITCH. X held draws the tab shown.
+- **X held in HALL draws how the seat's loop is played,** one or two ideas at a time. FUNC + F1 takes it back.
+- **PLAY:** DIRECTION (FORWARD, BACKWARD, PING-PONG, RANDOM, DRUNK), SPEED from 1/8 to X4 of session tempo, FADE IN and FADE OUT as in GRANOLA.
+- **STRETCH keeps pitch at any SPEED.** It uses SELEBI, a recent method that treats hits apart from everything else. Off, pitch follows speed.
+  A stretched loop is made in the background, once, and kept on the card.
+- **WANDER:** BELLS, CRAWL, WINDOW. **COPIES:** OUTBURST, SLIP, RELAY, HOCKET. **GLITCH:** INTENSITY and COMPLEXITY.
+- Every playhead is drawn on the loop's ring. All of it is in snapshots, sessions and undo.
+
+## Build 254 — ORCHESTRA: releases without overdub
+
+- **First note no longer hits harder from second pass on.** The appliance could play its next first note a moment before the last bar
+  ended, and that note was kept as part of the release, then laid over the start of the loop. No note begins there now.
+- **Only the release is kept.** A note played by hand after the last bar ends it. A sound that never dies away crosses into the start of
+  the loop instead of being added to it.
+- **TRACKER: releases are kept in its loops.** They were cut at the last bar.
+- LOOP RECORDER's small ring turns green once the loop is recorded.
+- Loops recorded before keep their doubled note. Record them again.
+
+## Build 253 — ORCHESTRA
+
+- **New appliance: ORCHESTRA, a loop player for live performance.** A little like PARLIAMENT, with recorded loops in place of live
+  engines. Loops stream from SD card, so seats pile up at little cost: + adds them, up to 64.
+- **Loops come from the other appliances.** ENTER on a seat opens any of them. FUNC + PLAY raises LOOP RECORDER: choose bars, press PLAY. The
+  loop is in its seat when BACK returns to ORCHESTRA.
+- **Tails are kept.** What rings after the last bar is laid over the start of the loop, heard from second pass on.
+- **CLARITY** keeps many loops from turning to mud: one loop owns the low end, others make room.
+- MIXER, SNAPSHOTS on the bar, SESSIONS on SD card, LIFEBLOOD, undo.
+- Tempo is locked while there are loops. Loops no saved session uses are deleted from the card next time ORCHESTRA is opened.
+
+## Build 252 — VAULT: a clean Synclavier; MODULATION starts off
+
+- **Synclavier no longer hisses.** Its waves, FM and envelopes moved in the coarse 8-bit steps of the instrument's voice card, which left a
+  crackling hiss around every note. They are smooth now, and so are vibrato, bend and glides.
+- **A new sequence or a new tone starts with MODULATION off,** on all of VAULT's machines: TARGETS stands at OFF until it is turned up. MODULATION's own
+  die leaves TARGETS where it is.
+
+## Build 251 — VAULT: Synclavier; GRANOLA: VAULT's machines as sources
+
+- **VAULT has a fourth synthesizer, New England Digital's Synclavier.** Four partials, each a wave of 24 harmonics with its own modulator, two envelopes and
+  frames that turn one wave into another. Black panel, white lettering, red display.
+- **Made after New England Digital's own source,** published in 2017: its pitches, tables, envelopes and steps. Not compared with a real
+  instrument; docs/VAULT.md says what is documented, inferred and guessed.
+- **252 recipes in fourteen families,** made for it: bells, glass, struck metal, gongs, plates, chimes, frozen things, pads, keys, basses, leads,
+  sequences, frames, drones.
+- **GRANOLA plays VAULT's machines.** CS-80, ARP 2600, BIOFIELD and SYNCLAVIER are SOURCEs after METALBOX, granulated or played live by
+  BALLSY and FUGITIVE. FAMILY and RECIPE walk VAULT's browser. Snapshots, sessions and undo hold them whole. PARLIAMENT draws them too.
+
+## Build 250 — Biofield's reverb, everywhere
+
+- **REVERB is Biofield's.** It is now the master reverb of TRACKER, GRANOLA, DRUMATIC, ARSONIST, PARLIAMENT, ATTIC, UNIVERSE and VAULT.
+- **Same controls, same sessions.** DECAY, PREDELAY, WIDTH, LOW, HIGH and LEVEL are where they were. Sessions and snapshots load as they are,
+  with tails as long and as loud as before. Past 70%, DECAY now goes much further, to over two minutes.
+
+## Build 249 — VAULT: a steadier Biofield
+
+- **Biofield no longer breaks down after some draws.** Drawing sequences could leave it almost silent, or crackling, until VAULT was opened
+  again: pressure sent together with a note spoiled the memory of its comb filter. Several smaller faults of the same kind are gone too.
+- **Slow pads are heard in drawn sequences.** Notes were often over before a pad had risen. Drawn rhythms now hold them long enough.
+- **Effects start as they should.** Chorus, phaser or distortion could keep the mix of the sound before.
+- **No delay, no reverb in its recipes.** Amalthea has its own.
+- **MODULATION picks its targets with care on Biofield:** at most ten in a drawn sequence, chosen among what the sound uses, never attacks,
+  levels, noise or pitch. VARIATION starts at 0. More targets, by hand, as many as wanted.
+
+## Build 248 — VAULT: new recipes for Biofield
+
+- **All of Biofield's recipes are new.** The first ones swelled slowly, then stopped dead, like tape run backwards. In their place are 484:
+  basses, leads, pads, sweeps, atmospheres, stabs, sequences and effects.
+- **A lock-up is fixed.** One pad could stop all sound.
+
+## Build 247 — VAULT: Biofield
+
+- **VAULT has a third synthesizer, Biofield,** modeled after the Blofeld. Sixteen voices, three oscillators with wavetables, two filters, sixteen
+  modulations, two effects. Its panel is black, with white lettering, and its display draws what is being turned.
+- **Part of its DSP is translated from the original.**
+- **119 wavetables.** 68 are made by formula.
+- **338 recipes in twenty families:** basses, acid, leads, sync, pads, waves in motion, FM, ring modulation, comb filters, stabs,
+  sequences, percussion, unisono, drones, noise, creatures, machines, distortion, patches that play themselves, glass and metal.
+- **FUNC + UP / DOWN** goes to the same control of the next oscillator, filter, envelope or matrix slot.
+- **ARSONIST: an orchestra part stepped to ARP by hand stays ARP.** It often went back to PAD.
+
 ## Build 246 — Brick Pro: guard against a system crash
 
 - **Brick Pro: a fault in its system could freeze and restart it,** in any appliance. The driver behind the power chip stopped the

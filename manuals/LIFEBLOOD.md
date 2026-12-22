@@ -233,7 +233,7 @@ ends it. The take is the network's output; with + STEMS it also records IN (dry)
 
 ## Undo and redo
 
-LIFEBLOOD remembers its last twenty changes. Hold **Shift**, then also hold **FUNC**: F1 and F2 light green. **F1**
+LIFEBLOOD remembers its last twenty changes. **FUNC + F1** undoes and **FUNC + F2** redoes. Or hold **Shift**, then also hold **FUNC**: F1 and F2 light green. **F1**
 undoes last change and **F2** redoes it; keep both held to step further.
 
 - Network grown, rewired or redrawn, node's effect or value changed, snapshot recalled and setting changed

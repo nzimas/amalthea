@@ -92,7 +92,7 @@ std::string parliamentSeatName(const Editor &e, int k) {
                       return patchFamily(trackPatch(e.project, i, slot)); }
     case PkDrumatic: return p.drumatic ? drumaticRowName(p.drumatic->row[size_t(i)]) : "";
     case PkGranola: { if (!p.granola) return "";const auto &t = p.granola->track[size_t(i)];
-                      return !t.name.empty() ? t.name : t.metalbox() ? "METALBOX" : t.knossos ? "KNOSSOS" : t.humus ? "HUMUS" : t.lyra ? "LYRA" : t.audrey ? "AUDREY" : t.garden ? "GARDEN" : t.circuits ? "CIRCUITS" : t.testy ? "TESTY" : t.chown ? "CHOWN" : t.atom ? "ATOMSMASH" : t.holos ? "HOLOS" : t.weasel ? "WEASEL" : t.lilliput ? "LILLIPUT" : t.synth ? "SYNTH" : "SAMPLE"; }
+                      return !t.name.empty() ? t.name : granolaSourceName(granolaSourceOf(t)); }
     case PkArsonist: return p.arsonist ? arsonistEngineName(p.arsonist->track[size_t(i)].engine) : "";
     case PkAttic: return p.attic[size_t(i)] ? atticRecipeName(p.attic[size_t(i)]->recipe) : "";
     case PkPlexus: return p.plexus[size_t(i)] ? p.plexus[size_t(i)]->now.game.name : "";
@@ -109,7 +109,7 @@ std::string parliamentSeatDetail(const Editor &e, int k) {
                       return instrumentName(trackPatch(e.project, i, slot).engine); }
     case PkDrumatic: return p.drumatic ? drumaticEngineName(p.drumatic->row[size_t(i)].engine) : "";
     case PkGranola: { if (!p.granola) return "";const auto &t = p.granola->track[size_t(i)];
-                      return t.metalbox() ? "METALBOX" : t.knossos ? "KNOSSOS" : t.humus ? "HUMUS" : t.lyra ? "LYRA" : t.audrey ? "AUDREY" : t.garden ? "GARDEN" : t.circuits ? "CIRCUITS" : t.testy ? "TESTY" : t.chown ? "CHOWN" : t.atom ? "ATOMSMASH" : t.holos ? "HOLOS" : t.weasel ? "WEASEL" : t.lilliput ? "LILLIPUT" : t.synth ? "SYNTH" : t.mangling() ? "MANGLER" : "SAMPLE"; }
+                      return t.mangling() && !granolaSourceOf(t) ? "MANGLER" : granolaSourceName(granolaSourceOf(t)); }
     case PkArsonist: return p.arsonist ? arsonistStyleName(arsTrackStyle(*p.arsonist, i)) : "";
     case PkVault: return p.vault[size_t(i)] ? std::string(vaultMachineName(p.vault[size_t(i)]->patch.machine)) + (p.vault[size_t(i)]->midi.channel ? "  CH " + std::to_string(p.vault[size_t(i)]->midi.channel) : "  ALL CH") : "";
     case PkUniverse: return p.universe[size_t(i)] ? uniFamilyName(uniRecipeFamily(p.universe[size_t(i)]->patch.recipe)) : "";
@@ -176,10 +176,10 @@ void parliamentDrawSeat(Editor &e, int k, uint32_t seed) {
       ++d.revision;
       break;
     }
-    case PkGranola: {   // a source that needs no sample (SYNTH, LILLIPUT, WEASEL, HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, KNOSSOS, METALBOX), a whole new patch (SHIFT + X)
+    case PkGranola: {   // a source that needs no sample (SYNTH, LILLIPUT, WEASEL, HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, KNOSSOS, METALBOX, VAULT's machines), a whole new patch (SHIFT + X)
       auto &g = *p.granola;auto &t = g.track[size_t(i)];
-      const int source = 1 + int(seed % 13u);
-      t.synth = source == 1 || source == 13;t.lilliput = source == 2;t.weasel = source == 3;t.holos = source == 4;t.atom = source == 5;t.chown = source == 6;t.testy = source == 7;t.circuits = source == 8;t.garden = source == 9;t.audrey = source == 10;t.lyra = source == 11;t.knossos = source == 12;t.humus = false;   // (HUMUS needs something to loop: never drawn into an empty seat)
+      const int source = 1 + int(seed % uint32_t(13 + VaultMachines));   // (14 and on: VAULT's)
+      t.synth = source == 1 || source >= 13;t.lilliput = source == 2;t.weasel = source == 3;t.holos = source == 4;t.atom = source == 5;t.chown = source == 6;t.testy = source == 7;t.circuits = source == 8;t.garden = source == 9;t.audrey = source == 10;t.lyra = source == 11;t.knossos = source == 12;t.humus = false;   // (HUMUS needs something to loop: never drawn into an empty seat)
       t.steps.clear();t.stepTicks = 0;
       if (t.knossos) granolaKnossosDraw(t, -1, mixSeed(seed, 21));   // (likewise)
       else if (t.lyra) granolaLyraDraw(t, -1, mixSeed(seed, 20));   // (likewise)
@@ -192,7 +192,7 @@ void parliamentDrawSeat(Editor &e, int k, uint32_t seed) {
       else if (t.holos) granolaHolDraw(t, mixSeed(seed, 4), -1);
       else if (t.weasel) granolaWslDraw(t, mixSeed(seed, 5), -1);
       else if (t.lilliput) { granolaLilDraw(t, mixSeed(seed, 6), -1);t.width = .5f; }
-      else { granolaTakeSynth(t, source == 13);granolaDrawSynthSound(t.syn, -1, mixSeed(seed, 7));granolaDrawSynthLine(t.syn, mixSeed(seed, 8));t.name = granolaSynthRecipeName(t.syn);++t.synthSerial; }
+      else { granolaTakeSynth(t, source == 1 ? 0 : source - 12);granolaDrawSynthSound(t.syn, -1, mixSeed(seed, 7));granolaDrawSynthLine(t.syn, mixSeed(seed, 8));t.name = granolaSynthRecipeName(t.syn);++t.synthSerial; }
       g.heads[size_t(i)]++;++g.revision;
       break;
     }
@@ -212,7 +212,7 @@ void parliamentDrawSeat(Editor &e, int k, uint32_t seed) {
     }
     case PkVault: {     // a new sound from any recipe (VAULT's SHIFT + X); its MIDI stays
       auto &a = p.vault[size_t(i)]; if (!a) break;
-      a->seed = mixSeed(seed, 53) | 1u;vaultDraw(a->patch, std::max(0, a->patch.machine), -1, a->seed);++a->revision;
+      a->seed = mixSeed(seed, 53) | 1u;vaultDraw(a->patch, std::max(0, a->patch.machine), -1, a->seed);a->seq.targets = 0;++a->revision;
       break;
     }
     case PkUniverse: {  // a whole new system from any recipe (UNIVERSE's SHIFT + X), within a seat's share of the CPU
@@ -408,7 +408,7 @@ bool parliamentSync(Editor &e) {
     if (e.playing != p.running) { e.playing = p.running;trackerChanged = true; }
     for (int t = 0; t < Tracks; ++t) {
       const int k = p.seatOf(PkTracker, t);
-      const bool mute = k < 0 || !p.sounding(k) || !p.audible(k);
+      const bool mute = k < 0 || (!e.orchestraMode && !p.sounding(k)) || !p.audible(k);   // (in ORCHESTRA a stopped one rings: its loop keeps the release)
       auto &tr = e.project.tracks[size_t(t)];
       if (tr.mute != mute || tr.solo) { tr.mute = mute;tr.solo = false;trackerChanged = true; }
     }

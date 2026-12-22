@@ -18,11 +18,11 @@
 #include <vector>
 namespace amalthea {
 struct LifebloodState; struct LifebloodSession;
-constexpr int VaultParamsMax = 192, VaultSnapshots = 64, VaultSessionSlots = 64, VaultRackTracks = 4;   // (PARLIAMENT seats four)
+constexpr int VaultParamsMax = 240, VaultSnapshots = 64, VaultSessionSlots = 64, VaultRackTracks = 4;   // (PARLIAMENT seats four)
 constexpr int VaultOctaves = 3;
 constexpr uint32_t VaultAccent = 0x9cc4e4;   // steel
 
-enum VaultMachineId : int { VmCs80, VmArp2600, VaultMachines };   // (saved by name: vaultMachineName)
+enum VaultMachineId : int { VmCs80, VmArp2600, VmBiofield, VmSynclavier, VaultMachines };   // (saved by name: vaultMachineName)
 enum VaultControl : uint8_t { VcLever, VcSwitch, VcButton, VcKnob, VcPaddle, VcJack };   // (a JACK is an input: its places are what is plugged into it, 0 nothing, else one more than the SOURCE)
 enum VaultUnit : uint8_t { VuPercent, VuBipolar, VuHz, VuSeconds, VuCents, VuWords, VuSemis };
 struct VaultParam {
@@ -38,7 +38,7 @@ struct VaultParam {
   int16_t cc = -1;                // the control change it has at first (-1: none)
   const char *const *words = nullptr;
   float roam = 1;                 // how freely the draws move it (0: the performer's alone)
-  uint8_t notches = 0;            // a lever that goes by so many equal steps (an oscillator's, by semitones)
+  uint16_t notches = 0;           // a lever that goes by so many equal steps (an oscillator's, by semitones)
 };
 struct VaultSection { const char *name = ""; int first = 0, count = 0; };
 // What the Brick Pro's right stick moves, as in ATTIC and UNIVERSE: a control, where it stands with the stick in the middle, how
@@ -80,11 +80,19 @@ struct VaultMachine {
   void (*cross)(float *v, const VaultParents &) = nullptr;        // a new tone out of several: what belongs together stays together
   uint32_t (*scopes)(int recipe) = nullptr;                       // the SCOPES a recipe is made for, a bit each (null: all)
   bool (*fixed)(const float *v, int param) = nullptr;             // it would go out of tune: a draw takes it from a recipe or leaves it
+  int (*row)(int param, int d) = nullptr;                         // the control a row above or below (null: by `place`)
+  int (*press)(int param) = nullptr;                              // where ENTER takes the hand from a control that is no switch (null: nowhere)
   const VaultSource *source = nullptr; int sources = 0;           // its outputs, for cables
+  VaultSway (*modulate)(const float *v, int param) = nullptr;     // MODULATION for the patch as it stands: only what it uses, as far as it bears (VaultSeqTouch too; null: `sway`, any control)
+  int reach = 0;                                                  // a draw takes at most so many of them (with `modulate`); the performer may go on
+  float (*rise)(const float *v) = nullptr;                        // seconds until a note is heard: drawn rhythms hold their notes that long (null: they are not asked to)
+  int (*drawn)(int param) = nullptr;                              // how many of a switch's places, from the first, a draw may choose (null: all)
 };
 const VaultMachine &vaultMachine(int machine);            // (out of range: one with nothing in it)
 const VaultMachine &vaultCs80();
 const VaultMachine &vaultArp2600();
+const VaultMachine &vaultBiofield();
+const VaultMachine &vaultSynclavier();
 const char *vaultMachineName(int machine);
 int vaultParamOf(int machine, const std::string &id);       // -1: none
 int vaultSectionOf(int machine, int param);
@@ -102,6 +110,7 @@ float vaultAt(const VaultParam &, int place);             // and the value of on
 
 // ---- the draws (deterministic for a seed)
 const char *vaultRecipeNameOf(int machine, int recipe);
+int vaultRecipeOf(int machine, const std::string &name);              // -1: none. As vaultMachineOf, it knows former names
 const char *vaultRecipeFamily(int machine, int recipe);
 std::string vaultRecipeName(const VaultPatch &);
 void vaultDraw(VaultPatch &, int machine, int recipe, uint32_t seed);     // -1: a new tone, crossed from several recipes. Else that one, a little moved
@@ -168,7 +177,7 @@ struct VaultState {
   int browseFamily = 0, browseAt = 0; std::shared_ptr<VaultPatch> hear;   // RECIPES: where the hand is, and what is heard there (null: `patch`)
   int settingsTab = 0, settingsField = 0, midiField = 0, ccField = 0 /* its place in vaultListOrder */, seqSide = 0, seqField = 1, fxField = 0, outboxField = 0;
   int cable = -1, cableAt = 0;                    // a cable in hand: the jack it goes to, the source it is over
-  std::array<std::shared_ptr<const VaultState>, 4> aside{};   // a seat: the synthesizers it had before this one, as they were left
+  std::array<std::shared_ptr<const VaultState>, VaultMachines> aside{};   // a seat: the synthesizers it had before this one, as they were left
   bool learning = false;                          // LEARN: the next control change is this control's
   int learnFor = -1;                              // (VaultParamsMax: the touch's)
   std::array<float, VaultParamsMax> lit{};        // a control a CC just moved, glowing on the panel, 1 .. 0

@@ -1982,10 +1982,11 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
       const bool filterOff = (r == GsCutoff || r == GsResonance) && t.filter == GfOff;
       box(24, y, 976, 90, on ? 0x2a2214 : panel);
       if (on) frame(24, y, 976, 90, 5, accent);
-      text(52, y + 22, 300, t.humus && r == GsTape ? "SAMPLE 1" : t.humus && r == GsInputA ? "INPUT 1" : t.humus && r == GsInputB ? "INPUT 2" : r == GsSample && (t.humus || t.lilliput || t.weasel || t.holos || t.atom || t.chown || t.testy || t.circuits || t.garden || t.audrey || t.lyra || t.knossos || t.metalbox()) ? "RECIPE" : r == GsTape && (t.testy || t.circuits || t.garden || t.audrey || t.lyra) ? "SAMPLE" : r == GsInputA && (t.garden || t.audrey || t.lyra) ? "INPUT" : r == GsSample && t.synth ? "SYNTH" : granolaSettingName(r), 40, on ? accent : filterOff ? line : dim);
+      text(52, y + 22, 300, t.humus && r == GsTape ? "SAMPLE 1" : t.humus && r == GsInputA ? "INPUT 1" : t.humus && r == GsInputB ? "INPUT 2" : r == GsSample && (t.humus || t.lilliput || t.weasel || t.holos || t.atom || t.chown || t.testy || t.circuits || t.garden || t.audrey || t.lyra || t.knossos || t.metalbox() || t.vault()) ? "RECIPE" : r == GsTape && (t.testy || t.circuits || t.garden || t.audrey || t.lyra) ? "SAMPLE" : r == GsInputA && (t.garden || t.audrey || t.lyra) ? "INPUT" : r == GsSample && t.synth ? "SYNTH" : granolaSettingName(r), 40, on ? accent : filterOff ? line : dim);
       std::string value;
       switch (r) {
-      case GsSource: value = t.metalbox() ? "METALBOX" : t.knossos ? "KNOSSOS" : t.humus ? "HUMUS" : t.lyra ? "LYRA" : t.audrey ? "AUDREY" : t.garden ? "GARDEN" : t.circuits ? "CIRCUITS" : t.testy ? "TESTY" : t.chown ? "CHOWN" : t.atom ? "ATOMSMASH" : t.holos ? "HOLOS" : t.weasel ? "WEASEL" : t.lilliput ? "LILLIPUT" : t.synth ? "SYNTH" : "SAMPLE"; break;
+      case GsSource: value = granolaSourceName(granolaSourceOf(t)); break;
+      case GsFamily: value = granolaVaultFamily(t.syn); break;
       case GsTape: case GsTape2: {   // the sample WEASEL's REELS read (its name from the file's); HUMUS's loopers' two
         const std::string &path = r == GsTape2 ? t.path2 : t.path;
         auto n = path.substr(path.find_last_of('/') + 1);n = n.substr(0, n.find_last_of('.'));
@@ -2015,7 +2016,7 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
       case GsOut: value = trackOutName(t.out); break;
       }
       if (r == GsOut) { drawTrackOut(c, t.out, e.speakerMap.present, 360, y + 16, 58); continue; }   // OUT: its channels in their colours
-      if (r == GsSource || r == GsEngine || r == GsSample || r == GsTape || r == GsTape2 || r == GsInputA || r == GsInputB || r == GsMode || r == GsTune || r == GsFine || r == GsFilter) text(360, y + 18, 620, value, 48, on ? bright : filterOff ? line : dim);
+      if (r == GsSource || r == GsEngine || r == GsFamily || r == GsSample || r == GsTape || r == GsTape2 || r == GsInputA || r == GsInputB || r == GsMode || r == GsTune || r == GsFine || r == GsFilter) text(360, y + 18, 620, value, 48, on ? bright : filterOff ? line : dim);
       else {   // a bar, and its number
         const float v = r == GsLevel ? t.value[GLevel] : r == GsPan ? (t.pan + 1) / 2 : r == GsWidth ? t.width : r == GsRing ? t.ring : r == GsCutoff ? t.cutoff : r == GsResonance ? t.resonance : r == GsDelay ? t.delay : r == GsMinLoop ? float(t.minLoop) / (GranolaMinLoopSteps - 1)
                       : r == GsFadeIn ? float(t.fadeIn) / (GranolaFadeSteps - 1) : r == GsFadeOut ? float(t.fadeOut) / (GranolaFadeSteps - 1) : t.reverb;

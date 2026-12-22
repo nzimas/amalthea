@@ -58,6 +58,7 @@ public:
   void sends(float *delay, float *reverb, int frames) override;
   void sendLevels(float *delay, float *reverb) override;
   void hold(uint32_t mask) override;
+  uint32_t struck() const override;
   void trim(const float *gain) override;
   // STUDIO: every rendered block goes to the recorder (mix, and each track holding notes).
   void setRecorder(StudioRecorder *);

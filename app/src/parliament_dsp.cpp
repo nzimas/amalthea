@@ -227,6 +227,34 @@ void ParliamentAudio::tracks(float (*lanes)[512], int frames) {
   impl->publish();
 }
 
+void ParliamentAudio::booth(const Booth &b, int n, float (*out)[512], float (*delay)[512], float (*reverb)[512]) {
+  auto &m = *impl;
+  m.adopt();
+  n = std::min(n, 256);
+  for (int kind = PkTracker; kind < ParliamentKinds; ++kind) {
+    if (!(b.kinds >> kind & 1)) continue;
+    std::fill(out[kind], out[kind] + n * 2, 0.f);std::fill(delay[kind], delay[kind] + n * 2, 0.f);std::fill(reverb[kind], reverb[kind] + n * 2, 0.f);
+    auto *e = m.engine[size_t(kind)];
+    int index = -1;
+    for (const auto &s : m.patch.seat) if (s.kind == kind && s.index >= 0 && s.index < parliamentCapacity(kind)) { index = s.index;break; }
+    if (!e || index < 0) continue;
+    e->hold(b.open >> kind & 1 ? 0u : 1u << index);
+    float trim[32];std::fill(trim, trim + 32, 1.f);
+    e->trim(trim);
+    if (kind == PkPlexus) {
+      for (int t = 0; t < parliamentCapacity(kind); ++t) e->hear(t, e->listens(t) ? b.hear : nullptr, n);
+      e->clock(b.barFrames, b.barAt);
+    }
+    e->tracks(m.lanes[kind], n);
+    e->sends(delay[kind], reverb[kind], n);
+    const float g = engineGain(kind);
+    const float *x = m.lanes[kind][index];
+    for (int i = 0; i < n * 2; ++i) { out[kind][i] = x[i] * g;delay[kind][i] *= g;reverb[kind][i] *= g; }
+  }
+}
+
+uint32_t ParliamentAudio::struck(int kind) const { const auto *e = impl->engine[size_t(kind)];return e ? e->struck() : 0; }
+
 bool ParliamentAudio::render(float *out, int frames, float *chans) {
   FlushDenormals ftz;
   auto &m = *impl;

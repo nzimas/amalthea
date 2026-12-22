@@ -58,7 +58,7 @@ float atticMorphStep(float seconds, int d, bool coarse);
 std::string atticMorphText(float seconds);     // OFF, 1.00 S, 12.5 S
 float atticMorphNorm(float seconds);           // its bar, 0 .. 1
 
-// The master REVERB (SETTINGS' REVERB tab; the TRACKER's TAL reverb, as GRANOLA's): 0 .. 100 each. Fed by the sources'
+// The master REVERB (SETTINGS' REVERB tab; the Biofield's, docs/REVERB.md, as in every appliance): 0 .. 100 each. Fed by the sources'
 // SENDs (GEN, PLAY), its return on the speakers they were sent from. A PARLIAMENT seat has none: its sends go to
 // PARLIAMENT's reverb.
 struct AtticReverb {

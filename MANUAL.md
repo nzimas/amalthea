@@ -31,8 +31,8 @@ Amalthea names the Brick's buttons by what they do. The same names are used thro
 
 Power on: after boot logo, the home screen, **AMALTHEA STUDIO**, shows appliances, six to a page in two
 rows of three: **TRACKER**, **FX RACK** and **LIFEBLOOD**, then **RECORDER**, **HARVESTER** and **GRANOLA**. Below
-them, on the second page, are **DRUMATIC**, **ARSONIST**, **PARLIAMENT**, **ATTIC**, **PLEXUS** and **UNIVERSE**: press down from bottom row to reach them. **VAULT** is
-alone on the third. Left / right move within a
+them, on the second page, are **DRUMATIC**, **ARSONIST**, **PARLIAMENT**, **ATTIC**, **PLEXUS** and **UNIVERSE**: press down from bottom row to reach them. **VAULT** and
+**ORCHESTRA** are on the third. Left / right move within a
 row, up / down between rows (down from last row returns to the first); **Enter** opens the selected one. The battery charge is shown top right (red at 15 % or less, bolt while
 charging).
 
@@ -42,13 +42,13 @@ stay as they are), **NO** asks again at the next start. A build that needs a new
 installer instead.
 
 Every appliance **starts blank and stopped**. Nothing is recalled automatically and nothing is saved behind your
-back: you load and save sessions yourself, from bank pages. Leaving TRACKER, GRANOLA, DRUMATIC, ARSONIST, ATTIC, PLEXUS, UNIVERSE, VAULT or PARLIAMENT
+back: you load and save sessions yourself, from bank pages. Leaving TRACKER, GRANOLA, DRUMATIC, ARSONIST, ATTIC, PLEXUS, UNIVERSE, VAULT, ORCHESTRA or PARLIAMENT
 and entering it again also starts blank: nothing of the last visit is kept. A blank TRACKER or DRUMATIC session starts
 at a random tempo between 10 and 300 BPM, in random root and scale; a blank GRANOLA session gets random root and
 scale (it has no tempo of its own); a blank ARSONIST session is one INTRO in a random style and key; a blank UNIVERSE has a patch drawn, stopped;
-a blank VAULT opens on its shelf.
+a blank VAULT opens on its shelf, and a blank ORCHESTRA has four empty seats.
 
-For a blank slate without leaving, the SESSIONS page of TRACKER, GRANOLA, DRUMATIC, ARSONIST, ATTIC, PLEXUS, UNIVERSE, VAULT and PARLIAMENT has a **+** above the
+For a blank slate without leaving, the SESSIONS page of TRACKER, GRANOLA, DRUMATIC, ARSONIST, ATTIC, PLEXUS, UNIVERSE, VAULT, ORCHESTRA and PARLIAMENT has a **+** above the
 slots. Up from top row of slots reaches it; down, left or right goes back to slots. **Enter** on + clears
 the appliance to how it is after a restart: nothing playing, no session loaded, LIFEBLOOD blank. No session is
 touched. While cursor is on +, save and load gestures do nothing.
@@ -115,6 +115,9 @@ to its name is OUTBOX 8: it is an output, but the Brick has to host it, so it ne
 Every appliance, on every page, remembers its last **twenty** changes. Hold **Shift**, then also hold **FUNC**: F1
 and F2 light green. **F1** undoes last change, **F2** redoes it. Keep both held to step further back or forward.
 
+**FUNC + F1** and **FUNC + F2** do the same with one button less, in every appliance and in LIFEBLOOD. TRACKER's own pages are the
+exception, because there they select rows.
+
 - Anything that changes sound or music is a step: random draw (hold X, and every other), value changed,
   note, seat taken or emptied, snapshot recalled, LIFEBLOOD network grown. Direction held on one value is
   a single step.
@@ -128,7 +131,7 @@ and F2 light green. **F1** undoes last change, **F2** redoes it. Keep both held 
   rebuilt.
 - History belongs to the appliance you are in. Entering an appliance, loading a session or starting a blank
   one begins a new history. Saving and loading are not steps.
-- In **ATTIC**, **DRUMATIC** and **VAULT**, FUNC + F1 and FUNC + F2 undo and redo as well. In **UNIVERSE**, F1 and F2 alone do, and are dimly lit to say so. All four have a history of thirty steps. In
+- **ATTIC**, **DRUMATIC**, **UNIVERSE** and **VAULT** have a history of thirty steps. In **UNIVERSE**, F1 and F2 alone undo and redo too, and are dimly lit to say so. In
   SETTINGS, F1 and F2 change the tab, and in a PARLIAMENT seat they change the seat.
 - Order matters: **Shift first, then FUNC** is undo. FUNC first, then Shift, is still the way out of the
   appliance.
@@ -236,13 +239,14 @@ Each appliance has its own manual. [Appliances page](appliances.html) says what 
 | [LIFEBLOOD](lifeblood.html) | Generated network of effects |
 | [RECORDER](recorder.html) | Records, masters and exports takes |
 | [HARVESTER](harvester.html) | Finds sounds on the internet for sample archive |
-| [GRANOLA](granola.html) | Six-track granular instrument; a track can also take its sound from fourteen other SOURCEs, CHOWN, GARDEN, AUDREY, LYRA, HUMUS, KNOSSOS and METALBOX among them |
+| [GRANOLA](granola.html) | Six-track granular instrument; a track can also take its sound from eighteen other SOURCEs, CHOWN, GARDEN, LYRA, KNOSSOS, METALBOX and VAULT's synthesizers among them |
 | [DRUMATIC](drumatic.html) | Industrial drum machine of up to eight rows, in six engines, MEKANOS among them |
 | [ARSONIST](arsonist.html) | Generative band of eight members |
 | [ATTIC](attic.html) | Chain of modules (MELT, MINCE, VIBRA and 914 among them) moved by modulators, morphing between snapshots |
 | [PLEXUS](plexus.html) | Performance looper for what is played into it, with second player, AUTO |
 | [UNIVERSE](universe.html) | Modular system put together on the spot, which plays itself |
-| [VAULT](vault.html) | Classic synthesizers, played over MIDI or by their own sequence generator: CS-80 and ARP 2600 |
+| [VAULT](vault.html) | Classic synthesizers, played over MIDI or by their own sequence generator: CS-80, ARP 2600, BIOFIELD and SYNCLAVIER |
+| [ORCHESTRA](orchestra.html) | Loop player: up to 64 seats with loops recorded from the other appliances |
 | [PARLIAMENT](parliament.html) | Host: eight seats, each a part of another appliance |
 
 ## Bluetooth MIDI

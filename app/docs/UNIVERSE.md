@@ -135,7 +135,7 @@ B, then REVERB: how much, from 0%. It starts at 0% in every new session and no d
 leave it where the hand put it. At 0% it does not run and costs nothing. The VERB tab has the same value again and what it sounds
 like: DECAY, PREDELAY, WIDTH, LOW and HIGH. SHIFT or FUNC with LEFT / RIGHT goes by ten.
 
-It is TAL's reverb, the one GRANOLA and ATTIC have, over the whole mix, every speaker's, before the limiter. STOP lets it ring.
+It is the Biofield's reverb, the one every appliance has (docs/REVERB.md), over the whole mix, every speaker's, before the limiter. STOP lets it ring.
 Snapshots, sessions and undo hold it. In a PARLIAMENT seat the REVERB row is the send to PARLIAMENT's own.
 
 ## OUTPUT and the speakers

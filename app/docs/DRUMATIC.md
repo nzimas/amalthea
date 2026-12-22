@@ -72,7 +72,7 @@ The row plates show a cable between rows that listen to each other. A gesture fo
 | FUNC + X held | a sharp variation in the row's tone; the rhythm is kept and the popup says VARIATION |
 | SHIFT + B held | on the ROW page: the selected module's values drawn anew, its kind and every other module kept; the popup says RANDOM |
 | F1 / F2 | the previous or next row; past the last row, the **+** |
-| FUNC + F1 / F2 | undo / redo, thirty steps, on every page but LIFEBLOOD's (SHIFT then FUNC + F1 / F2 works there too) |
+| FUNC + F1 / F2 | undo / redo, thirty steps, on every page |
 | ENTER on the + | one row more (up to eight) |
 | PLAY | starts or stops this row |
 | SHIFT + PLAY | starts or stops all rows |

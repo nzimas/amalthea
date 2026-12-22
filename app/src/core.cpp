@@ -6,6 +6,7 @@
 #include "fx_rack.hpp"
 #include "walk.h"
 #include "param_units.hpp"
+#include "biofield_reverb.hpp"
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
@@ -543,7 +544,7 @@ std::string Editor::recipeFamily(int t,int slot)const{
   return c.engine==trackPatch(project,t,slot).engine?c.family:std::string();
 }
 int masterParameterCount(int module){if(macroIndex(module)>=0)return MacroParameters;return module==9?9:module==7?7:module>=7?5:MasterParameters;}
-// Master values in the units the bus DSP derives from them (effects.cpp, tal_reverb.cpp).
+// Master values in the units the bus DSP derives from them (effects.cpp, biofield_reverb.cpp).
 std::string masterValueText(int module,int parameter,int value){
   using namespace units;float u=value*.01f;
   if(macroIndex(module)>=0)return macroValueText(macroIndex(module),parameter,value);
@@ -555,10 +556,7 @@ std::string masterValueText(int module,int parameter,int value){
     case 1:return seconds(std::clamp(44100*.02*std::pow(100.,u),256.,88200.)/44100);
     case 2:return gain(.009*value);case 3:return hz(200*std::pow(90.,u));default:return gain(u);}
   if(module==9)switch(parameter){
-    case 1:{ // TAL comb RT60 from its feedback and length at the mean comb delay; damping shortens it.
-      auto inverted=[](double x){return 1-(std::pow(20.,1-x)-1)/19;};
-      double d=inverted(inverted(u))*.9+.1;
-      double g=.99*d,t=.972*d*.0786;return g<=0?"0 s":"~"+seconds(-3*t/std::log10(g));}
+    case 1:return "~"+seconds(masterReverbSeconds(value));
     case 2:case 3:return decibels(-18+.18*value);
     case 4:return seconds((std::pow(20.,u)-1)/19);
     case 5:return value==0?"MONO":"SIDE "+gain(u);
@@ -998,9 +996,9 @@ bool Editor::focusedSetting(std::string &name,std::string &value) const {
   return false;
 }
 uint32_t parseAppliances(const std::string &text){
-  static const char*const ids[]={"tracker","fx-rack","lifeblood","recorder","harvester","granola","drumatic","arsonist","parliament","attic","plexus","universe","vault"};
+  static const char*const ids[]={"tracker","fx-rack","lifeblood","recorder","harvester","granola","drumatic","arsonist","parliament","attic","plexus","universe","vault","orchestra"};
   static_assert(sizeof ids/sizeof*ids==HomeAppliances,"an id for every appliance");
-  uint32_t mask=0;bool declined=false,atticDeclined=false,plexusDeclined=false,universeDeclined=false,vaultDeclined=false;std::istringstream in(text);std::string line;
+  uint32_t mask=0;bool declined=false,atticDeclined=false,plexusDeclined=false,universeDeclined=false,vaultDeclined=false,orchestraDeclined=false;std::istringstream in(text);std::string line;
   while(std::getline(in,line)){
     while(!line.empty()&&std::isspace((unsigned char)line.back()))line.pop_back();
     size_t b=0;while(b<line.size()&&std::isspace((unsigned char)line[b]))b++;line=line.substr(b);
@@ -1011,6 +1009,7 @@ uint32_t parseAppliances(const std::string &text){
     if(line=="!plexus")plexusDeclined=true;
     if(line=="!universe")universeDeclined=true;
     if(line=="!vault")vaultDeclined=true;
+    if(line=="!orchestra")orchestraDeclined=true;
   }
   if(!mask)return (1u<<HomeAppliances)-1;
   // PARLIAMENT (build 159) came after the installer's choice (build 158): a file that does not name it was written
@@ -1024,6 +1023,8 @@ uint32_t parseAppliances(const std::string &text){
   if(!universeDeclined)mask|=1u<<11;
   // VAULT (item 12) likewise: shown unless it wrote "!vault".
   if(!vaultDeclined)mask|=1u<<12;
+  // ORCHESTRA (item 13) likewise: shown unless it wrote "!orchestra".
+  if(!orchestraDeclined)mask|=1u<<13;
   return mask;
 }
 std::vector<int> Editor::homeList()const{
@@ -1035,8 +1036,9 @@ void Editor::actionInner(Action a) {
   // The power menu: BACK (or HOME) closes it where it opened, before any appliance hears it.
   if(powerPrompt&&!poweringOff&&(a==Action::Back||a==Action::Home||a==Action::Dashboard||a==Action::Cancel)){powerPrompt=false;powerChoice=0;return;}
   // PARLIAMENT: after every action the session is written into the appliances it hosts again.
-  if(parliamentMode&&!parliamentActing){parliamentActing=true;actionInner(a);parliamentActing=false;if(parliamentMode)parliamentAfterAction();return;}
+  if(parliamentMode&&!parliamentActing){parliamentActing=true;actionInner(a);parliamentActing=false;if(orchestraMode)orchestraAfterAction();else if(parliamentMode)parliamentAfterAction();return;}
   if(a==Action::Back&&recipeMenu){recipeMenu=false;return;}
+  if(a==Action::Back&&orchestraMode){if(orchestraAction(a))return;}else
   if(a==Action::Back&&parliamentMode&&parliamentAction(a))return;   // (PARLIAMENT's, or the open seat's appliance's below)
   if(a==Action::Back&&granolaMode){granolaAction(a);return;}
   // (build 157) GRANOLA's LIFEBLOOD field: F1 (lit amber) returns to the track, as BACK does; F2 (dim) still steps on.
@@ -1136,7 +1138,8 @@ void Editor::dispatch(Action a) {
       // USB DRIVE: FX RACK and LIFEBLOOD turn the bottom port into a USB host; the card stays the computer's.
       if(a==Action::Enter&&(applianceItem==1||applianceItem==2)&&studio&&studio->drive){notice="USB DRIVE IS ON";noticeMs=1600;++noticeSerial;return;}
       if(a==Action::Enter){
-        if(applianceItem==12)openVault();
+        if(applianceItem==13)openOrchestra();
+        else if(applianceItem==12)openVault();
         else if(applianceItem==11)openUniverse();
         else if(applianceItem==10)openPlexus();
         else if(applianceItem==9)openAttic();
@@ -1169,6 +1172,7 @@ void Editor::dispatch(Action a) {
   }
   // SETTINGS opened from the home screen: its own button (the one that opened it) closes it, as BACK and HOME do.
   if((a==Action::Home||a==Action::Dashboard||a==Action::Patterns)&&homeSettings){page=Page::Appliances;homeSettings=false;return;}
+  if((a==Action::Home||a==Action::Dashboard)&&orchestraMode){if(orchestraAction(Action::Home))return;}else
   if((a==Action::Home||a==Action::Dashboard)&&parliamentMode&&parliamentAction(Action::Home))return;
   if((a==Action::Home||a==Action::Dashboard)&&granolaMode){granolaAction(Action::Home);return;}
   if((a==Action::Home||a==Action::Dashboard)&&drumaticMode){drumaticAction(Action::Home);return;}
@@ -1247,7 +1251,7 @@ void Editor::dispatch(Action a) {
   }
   if(inFx()){fxAction(a);return;}
   // PARLIAMENT first: its pages, and what it keeps for itself on a seat's; the rest is the seat's appliance's.
-  if(parliamentMode&&parliamentAction(a))return;
+  if(orchestraMode){if(orchestraAction(a))return;}else if(parliamentMode&&parliamentAction(a))return;
   // GRANOLA's own pages; on its LIFEBLOOD page LIFEBLOOD's controls take over (BACK returns).
   if(granolaMode&&(!inLifeblood()||a==Action::Mixer)){granolaAction(a);return;}
   if(drumaticMode&&(!inLifeblood()||a==Action::Mixer)){drumaticAction(a);return;}

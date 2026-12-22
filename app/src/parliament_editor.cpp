@@ -95,7 +95,7 @@ void Editor::openParliament() {
   lbInputs = ParliamentSeats;
   granola = parliament->granola;drumatic = parliament->drumatic;arsonist = parliament->arsonist;
   granolaLifeblood.reset();drumaticLifeblood.reset();
-  parliamentMode = true;
+  parliamentMode = true;orchestraMode = false;
   for (auto &s : parliament->seat) s.playing = false;
   parliamentFocus(-1);
   ++parliament->revision;
@@ -172,6 +172,7 @@ bool Editor::parliamentAction(Action a) {
       return false;
     }
     if ((a == Action::PrevTrack || a == Action::NextTrack) && !shift && !shift2 && (atBase || page == settingsPage(kind)) && !(kind == PkPlexus && page == Page::PlexusSettings) && !(kind == PkVault && page == Page::VaultSettings)) {   // (PLEXUS's and VAULT's settings have tabs)
+      if (orchestraMode) return true;   // (one appliance over one seat: none beside it)
       int k = p.focus;
       for (int i = 0; i < ParliamentSeats; ++i) { k = (k + (a == Action::NextTrack ? 1 : ParliamentSeats - 1)) % ParliamentSeats;if (p.seat[size_t(k)].kind != PkEmpty) break; }
       const bool settings = page == settingsPage(kind);

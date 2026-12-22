@@ -366,7 +366,7 @@ struct MasterSettings {
     {{0,100,100}}, {{35,50,50}}, {{35,30,50}}, {{13,43,44}},
     {{55,40,100}}, {{25,80,65}}, {{50,100,50}}
   }};
-  std::array<uint8_t,4> reverbSpace{{10,100,20,75}}; // TAL predelay, width, low frequency, high frequency
+  std::array<uint8_t,4> reverbSpace{{10,100,20,75}}; // predelay, width, low frequency, high frequency
   std::array<uint8_t,4> busMix{{100,45,100,100}}; // compressor, delay, reverb, output
   std::array<uint8_t,2> sidechain{{0,0}}; // compressor SIDECHAIN (0 off, 1 on), SOURCE track (0 .. 11)
   std::array<MacroSettings,3> macros=defaultMacros();
@@ -385,7 +385,8 @@ enum class Page { Pattern, Session, Master, Track, Randomizer, Sessions, Column,
   FxSnapshots, AtticPerf,
   PlexusPanel, PlexusGame, PlexusFx, PlexusSnapshots, PlexusSessions, PlexusSettings,
   UniverseRack, UniverseSnapshots, UniverseSessions, UniverseSettings,
-  VaultShelf, VaultPanel, VaultRecipes, VaultSnapshots, VaultSessions, VaultSettings };
+  VaultShelf, VaultPanel, VaultRecipes, VaultSnapshots, VaultSessions, VaultSettings,
+  OrchestraHall, OrchestraStrip, OrchestraMixer, OrchestraSnapshots, OrchestraSessions, OrchestraSettings };
 struct Project {
   uint32_t seed = 0x414d414c;
   uint16_t bpm = 120, length = PatternRows;
@@ -482,12 +483,12 @@ struct HarvestState;
 struct GranolaState;
 struct DrumaticState;
 struct ArsonistState;
-struct ParliamentState;
+struct OrchestraState;struct ParliamentState;
 struct AtticState;
 struct PlexusState;
 struct UniverseState;
 struct VaultState;
-constexpr int HomeAppliances=13;   // the home screen's appliances, six to a page
+constexpr int HomeAppliances=14;   // the home screen's appliances, six to a page
 // appliances.amalthea (build 158, written by the installer): the ids installed, one a line (tracker, fx-rack,
 // lifeblood, recorder, harvester, granola, drumatic, arsonist, parliament, attic, plexus, universe, vault); the mask of HomeAppliances' bits, all when none is named.
 uint32_t parseAppliances(const std::string &text);
@@ -605,7 +606,7 @@ struct Editor {
   bool studioPlaying=false;double studioPosition=0,studioLength=0;
   // The appliance a Shift + A records: 0 TRACKER, 1 FX RACK, 2 LIFEBLOOD, 3 USB DIRECT (in STUDIO); -1 none (home).
   // (The TRACKER's LIFEBLOOD pages are the tracker's.)
-  int recordSource()const{return page==Page::Appliances||inHarvest()?-1:parliamentMode?7:vaultMode?11:universeMode?10:plexusMode?9:atticMode?8:arsonistMode?6:drumaticMode?5:granolaMode?4:inStudio()?3:inFx()?1:inLifeblood()&&!trackerNetwork?2:0;}   // (StudioSource)
+  int recordSource()const{return page==Page::Appliances||inHarvest()?-1:orchestraMode?12:parliamentMode?7:vaultMode?11:universeMode?10:plexusMode?9:atticMode?8:arsonistMode?6:drumaticMode?5:granolaMode?4:inStudio()?3:inFx()?1:inLifeblood()&&!trackerNetwork?2:0;}   // (StudioSource)
   bool inAppliance()const{return inFx()||(inLifeblood()&&!trackerNetwork)||inStudio()||inHarvest()||granolaMode||drumaticMode||arsonistMode||parliamentMode||atticMode||plexusMode||universeMode||vaultMode;}
   // HARVESTER appliance (harvest_editor.cpp): the state survives leaving it, like STUDIO's; the
   // main loop owns the engine, the card and the player (docs/HARVESTER.md).
@@ -702,8 +703,6 @@ struct Editor {
   bool inUniverse()const{return universeMode;}
   void universeAction(Action);
   void openUniverse();
-  bool atticKeysLit()const;            // ATTIC: FUNC held, where FUNC + F1 / F2 undo and redo
-  bool drumaticKeysLit()const;         // DRUMATIC: likewise, on every page but LIFEBLOOD's
   bool universeStickHere()const;       // the Brick Pro's right stick, as ATTIC's: its targets, its click
   bool universeStickTurn(float turns);
   void universeStickClick();
@@ -720,7 +719,6 @@ struct Editor {
   bool inVault()const{return vaultMode;}
   void vaultAction(Action);
   void openVault();
-  bool vaultKeysLit()const;            // FUNC held, where FUNC + F1 / F2 undo and redo
   bool vaultStickHere()const;          // the Brick Pro's right stick, as ATTIC's: its targets, its click
   bool vaultStickTurn(float turns);
   void vaultStickClick();
@@ -744,6 +742,18 @@ struct Editor {
   void parliamentFocus(int seat);            // open a seat's pages (-1: the chamber)
   void parliamentAfterAction();              // after every action in PARLIAMENT (parliament_editor.cpp)
   int parliamentSeenFocus=-2;
+  // ORCHESTRA appliance (orchestra_editor.cpp): seats of recorded loops. The appliances it opens over a seat are
+  // hosted by a hidden PARLIAMENT, so parliamentMode is set as well: what asks for either asks inOrchestra() first.
+  std::shared_ptr<OrchestraState> orchestra;
+  std::shared_ptr<LifebloodSession> orchestraLifeblood;
+  bool orchestraMode=false;
+  bool inOrchestra()const{return orchestraMode;}
+  bool orchestraOwnPage()const{return orchestraMode&&page>=Page::OrchestraHall&&page<=Page::OrchestraSettings;}
+  void openOrchestra();
+  bool orchestraAction(Action);              // true: ORCHESTRA's; false: the open appliance (or LIFEBLOOD) takes it
+  bool orchestraOpen(int seat,int kind,uint32_t seed);   // an appliance (ParliamentKind) opened over a seat
+  void orchestraLeave();                     // back to the hall
+  void orchestraAfterAction();
   bool parliamentActing=false;
   void lifebloodAction(Action);
   // Advance animation and angiogenesis; true when the network changed.
@@ -920,9 +930,10 @@ struct Editor {
   // a step (a snapshot recalled, which starts and stops tracks itself, is undone whole). The history is the appliance's: entering one, or a session loaded or new, starts it again.
   std::shared_ptr<struct UndoHistory> undoLog;
   uint64_t projectEdits=0;   // the TRACKER's project changed (checkpoints, a pattern, PARLIAMENT's writes): its undo stamp
+  bool undoQuiet=false;      // what the action changed is not a step (an appliance opened for the first time in ORCHESTRA)
   bool undoForce=false;      // the action is a step even if nothing changed yet (PARLIAMENT's snapshot cued for the bar)
   int undoDepth=0;
-  bool undoKeysLit()const;   // SHIFT and FUNC held where undo works: F1 / F2 light
+  bool undoKeysLit()const;   // FUNC held where FUNC + F1 / F2 undo and redo (with SHIFT too, everywhere): F1 / F2 light
   bool undoStep(bool redo);  // false: nothing to undo / redo (nothing said)
   void forgetUndo();
   void actionInner(Action);
@@ -976,8 +987,8 @@ struct SessionButton {
   void press(uint64_t now) { if(!down) {down=true;fired=false;pressedAt=now;} }
   void press(uint64_t now,const Editor &e) {
     if(down)return;
-    bool pattern=e.page==Page::Patterns||e.page==Page::PatternSettings||e.page==Page::FxSnapshots||e.page==Page::LifebloodSnapshots||e.page==Page::GranolaSnapshots||e.page==Page::DrumaticSnapshots||e.page==Page::ArsonistSnapshots||e.page==Page::ParliamentSnapshots||e.page==Page::AtticSnapshots||e.page==Page::PlexusSnapshots||e.page==Page::UniverseSnapshots||e.page==Page::VaultSnapshots;
-    bool session=e.page==Page::Sessions||e.page==Page::Session||e.page==Page::FxSessions||e.page==Page::FxSessionSettings||e.page==Page::LifebloodSessions||e.page==Page::StudioSessions||e.page==Page::GranolaSessions||e.page==Page::DrumaticSessions||e.page==Page::ArsonistSessions||e.page==Page::ParliamentSessions||e.page==Page::AtticSessions||e.page==Page::PlexusSessions||e.page==Page::UniverseSessions||e.page==Page::VaultSessions;
+    bool pattern=e.page==Page::Patterns||e.page==Page::PatternSettings||e.page==Page::FxSnapshots||e.page==Page::LifebloodSnapshots||e.page==Page::GranolaSnapshots||e.page==Page::DrumaticSnapshots||e.page==Page::ArsonistSnapshots||e.page==Page::ParliamentSnapshots||e.page==Page::AtticSnapshots||e.page==Page::PlexusSnapshots||e.page==Page::UniverseSnapshots||e.page==Page::VaultSnapshots||e.page==Page::OrchestraSnapshots;
+    bool session=e.page==Page::Sessions||e.page==Page::Session||e.page==Page::FxSessions||e.page==Page::FxSessionSettings||e.page==Page::LifebloodSessions||e.page==Page::StudioSessions||e.page==Page::GranolaSessions||e.page==Page::DrumaticSessions||e.page==Page::ArsonistSessions||e.page==Page::ParliamentSessions||e.page==Page::AtticSessions||e.page==Page::PlexusSessions||e.page==Page::UniverseSessions||e.page==Page::VaultSessions||e.page==Page::OrchestraSessions;
     tap=e.shift2?Action::Mixer:e.shift?Action::Session:pattern?Action::LoadPattern:session?Action::LoadSession:Action::Patterns;
     hold=e.shift2||e.shift?Action::Reserved:pattern?Action::SavePattern:session?Action::SaveSession:Action::Reserved;
     press(now);

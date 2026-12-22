@@ -11,6 +11,7 @@
 // The SYNTH is played live by the track's engine (GranolaInstrument), not rendered and granulated: BALLSY is
 // what the balls play, as they play it.
 #include "granola_dsp.hpp"
+#include "granola_vault.hpp"
 #include "metalbox.hpp"
 #include <array>
 #include <cstdint>
@@ -38,6 +39,7 @@ private:
   float fade = 1;
   void *hybrid = nullptr, *rings = nullptr, *other = nullptr;
   std::unique_ptr<Metalbox> tines;
+  std::unique_ptr<GranolaVaultVoice> vault;   // one of VAULT's machines
 };
 
 struct BallsyControls {

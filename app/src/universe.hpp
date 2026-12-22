@@ -135,7 +135,7 @@ std::string uniRecipeCheck(int recipe);                                       //
 void uniSoundPicker(std::function<std::string(uint32_t)>);                               // a sample's path for a seed (none: what TAPE and GRAINS play is made up)
 
 // ---- the appliance
-// The master REVERB (SETTINGS; TAL's, as ATTIC's and GRANOLA's), on everything that goes to OUTPUT: 0 .. 100 each. LEVEL is
+// The master REVERB (SETTINGS; the Biofield's, as in every appliance), on everything that goes to OUTPUT: 0 .. 100 each. LEVEL is
 // the performer's alone: 0 in every new session, and no draw touches it. At 0 it does not run. A PARLIAMENT seat has none:
 // its REVERB send goes to PARLIAMENT's.
 struct UniReverb { int level = 0, decay = 35, predelay = 10, width = 100, low = 80, high = 65; };

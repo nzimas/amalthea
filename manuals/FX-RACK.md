@@ -209,7 +209,7 @@ The take is the rack's output. With + STEMS, each channel gets a stem of its own
 
 ## Undo and redo
 
-FX RACK remembers its last twenty changes. Hold **Shift**, then also hold **FUNC**: F1 and F2 light green. **F1**
+FX RACK remembers its last twenty changes. **FUNC + F1** undoes and **FUNC + F2** redoes. Or hold **Shift**, then also hold **FUNC**: F1 and F2 light green. **F1**
 undoes last change and **F2** redoes it; keep both held to step further.
 
 - Draw, lock or value changed, level, bypass or recalled snapshot is a step. Direction held on one

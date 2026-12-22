@@ -1789,7 +1789,7 @@ void drawPartIn(ArsonistState &s, ArsRiff &rf, int track, Rng &r, int forceKind 
       int kind = forceKind >= 0 ? forceKind : SynthKind[r.weighted(sp.synth)];
       if (forceKind < 0 && rf.feel == AfSpiral && tr.engine != AeOrchestra && r.chance(0.5f)) kind = ApTwirl;
       if (tr.engine == AeOrchestra) { if (kind == ApTwirl) kind = ApArp; if (kind == ApAcid || kind == ApPulse || kind == ApNoise || kind == ApSequence) kind = ApPad; }
-      if (tr.engine == AeOrchestra && kind == ApArp && r.chance(0.6f)) kind = ApPad;
+      if (!own && tr.engine == AeOrchestra && kind == ApArp && r.chance(0.6f)) kind = ApPad;   // (a type chosen by hand stands)
       if (forceKind < 0 && genreOf(s) == AgPostPunk) {   // (post-punk: no arpeggios; a pad now and then, not always)
         if (kind == ApArp || kind == ApTwirl || kind == ApMelody) kind = ApOneFinger;
         if (kind == ApPad && rf.feel != AfIntro && r.chance(0.3f)) kind = ApTacet;

@@ -237,7 +237,7 @@ the caller's FPCR; the worker enables it for its own thread. Native DSP builds u
 O3 without fast-math, preserving infinity semantics used by the grain scheduler.
 
 CS / CLOUDSEED SPACE is the former master space as an independent stereo insert.
-See [TAL master, insert space and Stop behavior](TAL-REVERB-AND-TAILS.md) for current controls.
+See [the master REVERB](REVERB.md) and [insert space and Stop behavior](TAL-REVERB-AND-TAILS.md) for current controls.
 
 Since0.12, the master color stages are consolidated into Abrasion, Corrosion and
 Modulation, with independent per-track sends/settings. AB/CR/MD step commands

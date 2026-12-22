@@ -1,6 +1,8 @@
 # TAL master, CloudSeed insert, transport tails and Mix
 
-Version0.11.0, 21 November2026.
+Version0.11.0, 21 November2026. TAL was the master until build 249; since build 250 it is the
+Biofield's reverb ([docs/REVERB.md](REVERB.md)). Of TAL, its two shelves remain, before it. What follows on the
+CloudSeed insert, Stop, Mix and persistence still holds.
 
 ## Source and character
 

@@ -20,6 +20,7 @@ not have it.
 | ARSONIST | the member chosen |
 | ATTIC | the module chosen (a source: only the sound it adds; a processor: everything leaving it) |
 | PARLIAMENT | the seat open, else the seat chosen |
+| ORCHESTRA | the seat open, else the seat chosen |
 
 Other appliances have nothing to lock to: the filter stays on the whole output. Going to another appliance or home
 unlocks it.

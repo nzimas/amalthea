@@ -18,12 +18,14 @@
 #include "granola.hpp"
 #include "harvester.hpp"
 #include "lifeblood.hpp"
+#include "orchestra.hpp"
 #include "parliament.hpp"
 #include "plexus.hpp"
 #include "universe.hpp"
 #include "vault.hpp"
 #include "studio.hpp"
 #include "studio_master.hpp"
+#include <algorithm>
 #include <chrono>
 #include <cstring>
 #include <functional>
@@ -31,7 +33,7 @@
 
 namespace amalthea {
 
-enum UndoSubject : int { UsTracker, UsGranola, UsDrumatic, UsArsonist, UsParliament, UsLifeblood, UsFx, UsStudio, UsHarvest, UsAttic, UsAttic2, UsAttic3, UsAttic4, UsPlexus, UsPlexus2, UsUniverse, UsUniverse2, UsVault, UsVault2, UsVault3, UsVault4, UndoSubjects };   // (UsAttic + k: PARLIAMENT's ATTIC k; UsPlexus likewise)
+enum UndoSubject : int { UsTracker, UsGranola, UsDrumatic, UsArsonist, UsParliament, UsLifeblood, UsFx, UsStudio, UsHarvest, UsAttic, UsAttic2, UsAttic3, UsAttic4, UsPlexus, UsPlexus2, UsUniverse, UsUniverse2, UsVault, UsVault2, UsVault3, UsVault4, UsOrchestra, UndoSubjects };   // (UsAttic + k: PARLIAMENT's ATTIC k; UsPlexus likewise)
 constexpr size_t UndoLevels = 20, UniverseUndoLevels = 30;   // (UNIVERSE, ATTIC, DRUMATIC and VAULT: thirty, the owner's)
 constexpr double UndoRunSeconds = .4;   // a direction held (its repeats) on one value is one step
 
@@ -60,6 +62,7 @@ uint64_t mix(uint64_t h, uint64_t v) { return fnvOf(v, h); }
 
 // The appliance the history belongs to (-1: none, the home screen), and the parts of the machine it holds.
 struct UndoTarget {
+  OrchestraState *orchestra = nullptr;
   int appliance = -1;uint64_t scope = 0;
   bool tracker = false;
   GranolaState *granola = nullptr;DrumaticState *drumatic = nullptr;ArsonistState *arsonist = nullptr;ParliamentState *parliament = nullptr;
@@ -70,6 +73,7 @@ struct UndoTarget {
       case UsPlexus: case UsPlexus2: return plexuses[size_t(s - UsPlexus)];
       case UsUniverse: case UsUniverse2: return universes[size_t(s - UsUniverse)];
       case UsVault: case UsVault2: case UsVault3: case UsVault4: return vaults[size_t(s - UsVault)];
+      case UsOrchestra: return orchestra;
       case UsTracker: return tracker;case UsGranola: return granola;case UsDrumatic: return drumatic;case UsArsonist: return arsonist;
       case UsParliament: return parliament;case UsLifeblood: return lifeblood;case UsFx: return fx;case UsStudio: return studio;
       default: return harvest;
@@ -81,6 +85,7 @@ struct UndoTarget {
       case UsPlexus: case UsPlexus2: return plexuses[size_t(s - UsPlexus)];
       case UsUniverse: case UsUniverse2: return universes[size_t(s - UsUniverse)];
       case UsVault: case UsVault2: case UsVault3: case UsVault4: return vaults[size_t(s - UsVault)];
+      case UsOrchestra: return orchestra;
       case UsTracker: return &e.project;case UsGranola: return granola;case UsDrumatic: return drumatic;case UsArsonist: return arsonist;
       case UsParliament: return parliament;case UsLifeblood: return lifeblood;case UsFx: return fx;case UsStudio: return studio;
       default: return harvest;
@@ -93,6 +98,7 @@ UndoTarget target(Editor &e) {
   auto id = [&](int appliance, const void *p, uint64_t born) { t.appliance = appliance;t.scope = mix(mix(uint64_t(appliance), uint64_t(reinterpret_cast<uintptr_t>(p))), born); };
   if (e.parliamentMode && e.parliament) {
     auto &p = *e.parliament;id(8, &p, p.born);
+    if (e.orchestraMode && e.orchestra) { id(13, e.orchestra.get(), e.orchestra->born);t.orchestra = e.orchestra.get(); } else   // (its booth's seats are no steps)
     t.parliament = &p;t.tracker = true;t.granola = p.granola.get();t.drumatic = p.drumatic.get();t.arsonist = p.arsonist.get();t.lifeblood = e.parliamentLifeblood.get();
     for (size_t k = 0; k < t.attics.size(); ++k) t.attics[k] = p.attic[k].get();
     for (size_t k = 0; k < t.plexuses.size(); ++k) t.plexuses[k] = p.plexus[k].get();
@@ -144,6 +150,7 @@ uint64_t stampOf(const Editor &e, const UndoTarget &t, int s) {
     case UsPlexus: case UsPlexus2: return t.plexuses[size_t(s - UsPlexus)]->revision;
     case UsUniverse: case UsUniverse2: return t.universes[size_t(s - UsUniverse)]->revision;
     case UsVault: case UsVault2: case UsVault3: case UsVault4: return t.vaults[size_t(s - UsVault)]->revision;
+    case UsOrchestra: return mix(t.orchestra->revision, uint64_t(int64_t(t.orchestra->cuedSnapshot)));
     case UsParliament: return mix(t.parliament->revision, uint64_t(int64_t(t.parliament->cuedSnapshot)));
     case UsLifeblood: return lifebloodStamp(*t.lifeblood);
     case UsFx: { FxRack r = *t.fx;r.reset = 0;return fnvOf(r); }   // (its snapshots are not in the history: undo never takes one away)
@@ -169,6 +176,11 @@ std::shared_ptr<const void> take(const Editor &e, const UndoTarget &t, int s, co
     case UsPlexus: case UsPlexus2: {   // (the Games, the panel and the settings; the loop has its own UNDO, a hundred levels of it)
       const auto &a = *t.plexuses[size_t(s - UsPlexus)];auto u = std::make_shared<PlexusState>();
       u->now = plexusAutoScene(a);u->user = a.user;u->activeSnap = a.activeSnap;u->seed = a.seed;
+      return u;
+    }
+    case UsOrchestra: {   // the seats and the session (the loops themselves stay in the library)
+      const auto &a = *t.orchestra;auto u = std::make_shared<OrchestraSnapshot>();
+      u->seat = a.seat;u->tempo = a.tempo;u->root = a.root;u->scale = a.scale;u->clarity = a.clarity;u->fx = a.fx;u->lifeblood = a.lifeblood;
       return u;
     }
     case UsParliament: return std::make_shared<ParliamentState>(*t.parliament);
@@ -204,6 +216,7 @@ uint64_t playMask(const Editor &e, const UndoTarget &t) {
   for (auto *a : t.universes) if (a) h = mix(h, a->playing);
   for (auto *a : t.vaults) if (a) h = mix(h, a->playing);
   if (t.fx) h = mix(h, t.fx->running);
+  if (t.orchestra) for (auto &s : t.orchestra->seat) h = mix(h, s.loop && s.playing);
   if (t.parliament) for (auto &s : t.parliament->seat) h = mix(h, s.playing && s.kind != PkEmpty);
   (void)e;return h;
 }
@@ -263,6 +276,17 @@ void put(Editor &e, const UndoTarget &t, int s, const void *data, bool play) {
       const auto &u = *static_cast<const UniverseState *>(data);auto &a = *t.universes[size_t(s - UsUniverse)];
       const bool playing = a.playing;uniTake(a, u);if (!play || e.parliamentMode) a.playing = playing;
       a.cableGlow = 0;++a.revision;
+      break;
+    }
+    case UsOrchestra: {
+      const auto &u = *static_cast<const OrchestraSnapshot *>(data);auto &a = *t.orchestra;
+      const auto was = a.seat;a.seat = u.seat;
+      for (size_t k = 0; k < std::min(was.size(), a.seat.size()); ++k)   // (a loop still there keeps its PLAY)
+        if (!play && was[k].loop == a.seat[k].loop && was[k].loop) a.seat[k].playing = was[k].playing;
+      a.tempo = u.tempo;a.root = u.root;a.scale = u.scale;a.clarity = u.clarity;a.fx = u.fx;a.lifeblood = u.lifeblood;
+      a.cuedSnapshot = -1;a.choosing = false;a.ask = 0;a.selected = std::clamp(a.selected, 0, a.seats() - 1);
+      if (a.focus >= a.seats()) e.orchestraLeave();
+      ++a.revision;e.revision++;
       break;
     }
     case UsParliament: {
@@ -344,13 +368,19 @@ std::string actionName(Action a) {
 }
 } // namespace
 
-// DRUMATIC: FUNC + F1 / F2 undo and redo, as in ATTIC (F1 / F2 alone are its rows and tabs; in PARLIAMENT, the seats).
-bool Editor::drumaticKeysLit() const { return shift2 && !shift && drumaticMode && drumatic && !parliamentMode && !inLifeblood() && exitStage == ExitStage::None && !powerPrompt; }
-
+// FUNC + F1 / F2 are undo and redo in every appliance and in LIFEBLOOD wherever it is opened. The TRACKER's own pages keep
+// theirs (the row before and after), its seat too: SHIFT then FUNC there, which works everywhere.
 bool Editor::undoKeysLit() const {
-  if (!shift || !shift2) return false;
-  return target(const_cast<Editor &>(*this)).appliance >= 0;
+  if (!shift2 || exitStage != ExitStage::None || powerPrompt) return false;
+  const auto t = target(const_cast<Editor &>(*this));
+  if (t.appliance < 0) return false;
+  if (shift) return true;
+  if (atticMode && attic && attic->loading) return false;   // (a sound is being chosen)
+  return inLifeblood() || (t.appliance > 0 && !(parliamentMode && parliamentFocusKind() == PkTracker));
 }
+// ORCHESTRA's HALL and its pages: no appliance is open, so none is changed out of sight.
+static bool hall(const UndoTarget &t) { return t.orchestra && t.orchestra->focus < 0; }
+static bool orchestral(int subject) { return subject == UsOrchestra || subject == UsLifeblood; }
 
 void Editor::forgetUndo() { if (undoLog) *undoLog = UndoHistory{}; }
 
@@ -359,15 +389,18 @@ bool Editor::undoStep(bool redo) {
   if (t.appliance < 0) return false;
   auto &h = undoOf(*this);
   auto &from = redo ? h.redo : h.undo;auto &to = redo ? h.undo : h.redo;
-  if (from.empty()) return false;
-  UndoStep step = std::move(from.back());from.pop_back();
+  size_t at = from.size();   // the last step (in the HALL: the last that is the hall's; an appliance's wait until it is open)
+  while (at > 0 && hall(t) && std::none_of(from[at - 1].copies.begin(), from[at - 1].copies.end(), [](const UndoCopy &c) { return orchestral(c.subject); })) --at;
+  if (!at) return false;
+  UndoStep step = std::move(from[at - 1]);from.erase(from.begin() + std::ptrdiff_t(at - 1));
   UndoStep back;back.what = step.what;back.play = step.play;
   for (auto &c : step.copies) {
     if (!t.has(c.subject) || !c.data) continue;
     back.copies.push_back({c.subject, h.current[size_t(c.subject)]});
     put(*this, t, c.subject, c.data.get(), step.play);
   }
-  if (parliamentMode) parliamentAfterAction();   // (the seats written into the appliances again)
+  if (orchestraMode) orchestraAfterAction();
+  else if (parliamentMode) parliamentAfterAction();   // (the seats written into the appliances again)
   // every subject as it is now: what the putting back moved is not a change of its own
   for (int s = 0; s < UndoSubjects; ++s) if (t.has(s)) {
     h.owner[size_t(s)] = t.object(*this, s);h.stamp[size_t(s)] = stampOf(*this, t, s);
@@ -388,8 +421,8 @@ void Editor::action(Action a) {
   ++undoDepth;
   struct Leave { int &d; ~Leave() { --d; } } leave{undoDepth};
   // the gesture: SHIFT and FUNC held, F1 undoes and F2 redoes (the keyboard's UNDO / REDO keys as well)
-  // (UNIVERSE: F1 and F2 by themselves, its own keys there; ATTIC and DRUMATIC: with FUNC alone)
-  const bool gesture = ((shift && shift2) || ((universeKeysLit() || atticKeysLit() || drumaticKeysLit() || vaultKeysLit()) && exitStage == ExitStage::None && !powerPrompt)) && (a == Action::PrevTrack || a == Action::NextTrack);
+  // (with FUNC alone: undoKeysLit. UNIVERSE: F1 and F2 by themselves too, its own keys there)
+  const bool gesture = ((shift && shift2) || undoKeysLit() || (universeKeysLit() && exitStage == ExitStage::None && !powerPrompt)) && (a == Action::PrevTrack || a == Action::NextTrack);
   if (gesture || a == Action::Undo || a == Action::Redo) {
     const bool redo = a == Action::NextTrack || a == Action::Redo;
     if (!redo && atticMode && atticDrawing && !atticDrawing->dropped) {   // (ATTIC still drawing what was asked for last: that is what is undone)
@@ -413,10 +446,10 @@ void Editor::recorded(Action a, const std::function<void()> &change) {
   if (t.appliance < 0) { change();return; }
   auto &h = undoOf(*this);
   h.noticeBefore = noticeSerial;std::string value;h.hadSetting = focusedSetting(h.settingName, value);
-  const Page pageBefore = page;const uint64_t playedBefore = playMask(*this, t);
-  undoForce = false;
+  const bool fromHall = hall(t);const Page pageBefore = page;const uint64_t playedBefore = playMask(*this, t);
+  undoForce = undoQuiet = false;
   change();
-  const bool force = undoForce;undoForce = false;
+  const bool force = undoForce, quiet = undoQuiet;undoForce = undoQuiet = false;
   // the history is the appliance's: leaving it (or a new session) is settled at the next action
   const auto after = target(*this);
   if (after.appliance < 0 || after.scope != t.scope) return;
@@ -428,6 +461,10 @@ void Editor::recorded(Action a, const std::function<void()> &change) {
     const uint64_t st = stampOf(*this, t, s);
     if (st != h.stamp[size_t(s)] || force) copies.push_back({s, h.current[size_t(s)]});
   }
+  if (fromHall && hall(after)) {   // (what a change of the hall's moved in an appliance follows it by itself: no step of its own)
+    std::vector<UndoCopy> own;for (auto &c : copies) if (orchestral(c.subject)) own.push_back(c);
+    if (own.size() != copies.size()) { for (auto &c : copies) if (!orchestral(c.subject)) { const int s = c.subject;h.stamp[size_t(s)] = stampOf(*this, t, s);h.current[size_t(s)] = take(*this, t, s, h.current[size_t(s)]); } copies = std::move(own); }
+  }
   if (copies.empty()) return;
   // every subject that changed taken again, as it is now
   auto refresh = [&] {
@@ -436,7 +473,7 @@ void Editor::recorded(Action a, const std::function<void()> &change) {
       h.current[size_t(s)] = take(*this, t, s, h.current[size_t(s)]);
     }
   };
-  if (transport(a) && !force) { refresh();return; }   // PLAY, SHIFT ...: never a step
+  if ((transport(a) && !force) || quiet) { refresh();return; }   // PLAY, SHIFT ...: never a step
   std::string what;
   const bool popped = noticeSerial != h.noticeBefore;
   if (popped && !notice.empty()) what = notice;

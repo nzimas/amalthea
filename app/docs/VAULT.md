@@ -1,7 +1,8 @@
 # VAULT
 
 VAULT holds classic synthesizers, recreated, each playable from a sequencer over MIDI. It is the thirteenth appliance, and
-PARLIAMENT seats four of them. On its shelf: Yamaha's CS-80, since build 239, and ARP's 2600.
+PARLIAMENT seats four of them. On its shelf: Yamaha's CS-80, since build 239, ARP's 2600, Biofield
+and New England Digital's Synclavier. Each is also a SOURCE of GRANOLA (docs/GRANOLA.md).
 
 A session holds one synthesizer. Enter VAULT and the shelf opens: LEFT / RIGHT a machine, ENTER takes it. It arrives with a
 recipe and a sequence drawn, stopped, dry, with the key filter off. In PARLIAMENT, SETUP begins with SYNTH: it changes which synthesizer sits
@@ -36,7 +37,7 @@ SETUP, RECIPE.
 
 FX holds REVERB and DELAY; SHIFT + F1 / F2 goes from one to the other. DELAY is the master delay of GRANOLA and PARLIAMENT, crossed from
 side to side: MIX, TIME (20 ms to 2 s), FEEDBACK, TONE (dark, flat, bright). It comes before REVERB. A MIX goes from dry alone (0%) to wet
-alone (100%); at 50% both are whole. REVERB does nothing with LEVEL at 0%. Both are off in a new session, and SETUP has the amount of each. A seat
+alone (100%); at 50% both are whole. REVERB is the Biofield's own, as in every appliance (docs/REVERB.md); it does nothing with LEVEL at 0%. Both are off in a new session, and SETUP has the amount of each. A seat
 has PARLIAMENT's instead.
 
 Draws start from recipes set by hand and never from chance alone. LEVEL, VOLUME, REVERB, DELAY, the foot switches and MIDI are the
@@ -83,7 +84,7 @@ SYNCOPATED, SIEVE, SCATTER), LENGTH 1 to 64 steps, CLOCK 1/2 to 1/32 with triple
 first, over it strongest empty places fill first), SWING, GATE (95% and over: held to the next note), ACCENT, and its own VARIATION and
 EVERY.
 
-**MODULATION** moves the panel's controls from lanes of events. TARGETS: none, one, or all of them. MOTION: STEPS, GLIDES, WAVES,
+**MODULATION** moves the panel's controls from lanes of events. It is OFF, with TARGETS at OFF, in every new sequence and with every new tone (SHIFT + X); its own die leaves TARGETS where it is. TARGETS: none, one, or all of them. MOTION: STEPS, GLIDES, WAVES,
 RAMPS, PULSES, BLOCKS or MIXED. DEPTH, PACE, SMOOTH, and its own VARIATION and EVERY. It moves around the values on the panel and never
 writes them: STOP, and the panel is heard as it stands. A control moved by hand or by a CC takes its modulation along. VOLUME,
 PITCH, the foot switches, LEVEL and REVERB stay the performer's. Switches turn on the half bar at the soonest. Feet go by octaves, so
@@ -124,8 +125,8 @@ meaning of their own are not given away: 1 wheel (vibrato), 6 and 38 data, 7 vol
 sostenuto, 96 to 101. OXI One sends 105 to 107 as transport, so nothing sits there. Notes land where they fell inside the
 audio block, one block later, so sixteenths keep their spacing.
 
-`reference/VAULT-CS-80.oxiindef` and `reference/VAULT-ARP-2600.oxiindef` name every lane on OXI One. `vault_render cc FILE` and
-`vault_render arp2600 cc FILE` write them.
+`reference/VAULT-CS-80.oxiindef`, `VAULT-ARP-2600.oxiindef` and `VAULT-BIOFIELD.oxiindef` name every lane on OXI One. `vault_render cc FILE`,
+`vault_render arp2600 cc FILE` and `vault_render biofield cc FILE` write them.
 
 ## CS-80
 
@@ -454,6 +455,592 @@ the owner's manual and of published patch books were starting points for recipes
 | ELECTRONIC SWITCH | SWITCH IN C | learn | 16, 122 | jack |
 | VOLUME | VOLUME | 25 | 16, 123 |  |
 
+## BIOFIELD
+
+Modeled after the Blofeld: three oscillators with wavetables, two filters, four envelopes, three LFOs, a matrix of sixteen, two effects.
+Black panel, white lettering. 223 controls, 484 recipes in eighteen families, 16 voices.
+
+### Its panel
+
+A control is where the instrument has it: in the matrix on the right, on the dial under its column, with its lamp lit; or on a page of
+the display, on one of the two dials under it. The display draws what is being turned: a wave in its table, the filter's curve, an
+envelope, an LFO, the mixer, five slots of the modulation matrix. LEFT / RIGHT goes through the controls. FUNC + UP / DOWN goes to the same
+control of the next oscillator, filter, envelope, LFO or matrix slot. UP / DOWN moves one of the display's own steps, 0 to 127 or -64 to
++63. Lamps under the logo are voices.
+
+### What it is made of
+
+Part of its DSP is translated from the original (`src/vault_biofield_core*`, written by a tool, never by hand), and checked against it: patches
+at random gave the same samples. It runs 32 samples a turn, integers of 24 bits, its own order of voices.
+
+Around it (`src/vault_biofield_dsp.cpp`), ours: notes and controls arrive as the instrument's own messages and parameters; each key of an MPE
+controller bends alone, by a hook at the voice's pitch; SYSTEM VOLUME comes after the program.
+
+### Its recipes
+
+484 in eighteen families (`src/vault_biofield_recipes.inc`). What is clocked stands at 120 BPM. None has delay or reverb, since Amalthea has
+its own, and draws never choose them either. Both remain on the panel for whoever wants them.
+
+### Its MODULATION
+
+SEQ moves few controls here, chosen by the patch: pulse width and wave of oscillators that are heard, detune of a unisono, cutoff,
+resonance, envelope amount and drive of filters in use, decays, speeds of LFOs at work, mix of an effect that is on. Never an attack,
+a level, noise, pitch, or anything at rest. A cutoff moves in proportion to where it stands.
+
+The first ten TARGETS are chosen with care, with VARIATION at 0, so the same ones stay. TARGETS and VARIATION go further by hand: past ten,
+the remaining controls follow, idle ones last.
+
+A drawn rhythm suits the sound's attack: where notes would end before the sound has risen, GATE goes up to 100, then CLOCK slows.
+
+### What is not from the instrument
+
+- **Wave memory.** Shapes 5 to 72 are made by formula from what each name says (`src/vault_biofield_waves.cpp`). No recipe uses them. Shapes
+  73 to 123 are wavetables as Surge XT distributes them.
+- **Left out:** samples, arpeggiator (SEQ plays), Clk. Delay, clocked LFO speeds. Triple FX is without its choice of drive curve.
+- **Pace of messages.** Notes and controls arrive one after another, as by cable. Sent all at once, a key's pressure could land in a comb filter
+  that had not begun, which then wrote over the instrument's memory.
+- **Comb filters share 24 delay slots,** two a voice for each. When they run out, an older voice gives up its own. The program recognised that voice
+  by a word which also holds pressure, and could take nobody's; ours looks in its list of owners.
+- **A spoiled memory is mended.** Should the program ever go where it has no code, the instrument starts again with the same settings and keys.
+  The tests play long sessions, and it never happens there.
+- Cost on the Brick has not been measured. On a Mac eight notes take about 1% of a core.
+
+### Chart
+
+| Section | Control | CC | NRPN | Places |
+| --- | --- | --- | --- | --- |
+| OSCILLATOR 1 | OSC 1 SHAPE | 31 | 16, 0 | 124 |
+| OSCILLATOR 1 | OSC 1 SEMITONE | 28 | 16, 1 | 0 |
+| OSCILLATOR 1 | OSC 1 DETUNE | 29 | 16, 2 | 0 |
+| OSCILLATOR 1 | OSC 1 LEVEL | 52 | 16, 3 | 0 |
+| OSCILLATOR 1 | OSC 1 OCTAVE | 27 | 16, 4 | 9 |
+| OSCILLATOR 1 | OSC 1 BALANCE | 53 | 16, 5 | 0 |
+| OSCILLATOR 1 | OSC 1 PULSEWIDTH | 33 | 16, 6 | 0 |
+| OSCILLATOR 1 | OSC 1 PWM AMOUNT | 34 | 16, 7 | 0 |
+| OSCILLATOR 1 | OSC 1 PWM SOURCE | -1 | 16, 8 | 31 |
+| OSCILLATOR 1 | OSC 1 BRILLIANCE | -1 | 16, 9 | 0 |
+| OSCILLATOR 1 | OSC 1 FM SOURCE | -1 | 16, 10 | 12 |
+| OSCILLATOR 1 | OSC 1 FM AMOUNT | 30 | 16, 11 | 0 |
+| OSCILLATOR 1 | OSC 1 KEYTRACK | -1 | 16, 12 | 0 |
+| OSCILLATOR 2 | OSC 2 SHAPE | 39 | 16, 13 | 124 |
+| OSCILLATOR 2 | OSC 2 SEMITONE | 36 | 16, 14 | 0 |
+| OSCILLATOR 2 | OSC 2 DETUNE | 37 | 16, 15 | 0 |
+| OSCILLATOR 2 | OSC 2 LEVEL | 56 | 16, 16 | 0 |
+| OSCILLATOR 2 | OSC 2 OCTAVE | 35 | 16, 17 | 9 |
+| OSCILLATOR 2 | OSC 2 BALANCE | 57 | 16, 18 | 0 |
+| OSCILLATOR 2 | OSC 2 PULSEWIDTH | 40 | 16, 19 | 0 |
+| OSCILLATOR 2 | OSC 2 PWM AMOUNT | 41 | 16, 20 | 0 |
+| OSCILLATOR 2 | OSC 2 PWM SOURCE | -1 | 16, 21 | 31 |
+| OSCILLATOR 2 | OSC 2 BRILLIANCE | -1 | 16, 22 | 0 |
+| OSCILLATOR 2 | OSC 2 FM SOURCE | -1 | 16, 23 | 12 |
+| OSCILLATOR 2 | OSC 2 FM AMOUNT | -1 | 16, 24 | 0 |
+| OSCILLATOR 2 | OSC 2 KEYTRACK | -1 | 16, 25 | 0 |
+| OSCILLATOR 3 | OSC 3 SHAPE | 46 | 16, 26 | 5 |
+| OSCILLATOR 3 | OSC 3 SEMITONE | 43 | 16, 27 | 0 |
+| OSCILLATOR 3 | OSC 3 DETUNE | 44 | 16, 28 | 0 |
+| OSCILLATOR 3 | OSC 3 LEVEL | 58 | 16, 29 | 0 |
+| OSCILLATOR 3 | OSC 3 OCTAVE | 42 | 16, 30 | 9 |
+| OSCILLATOR 3 | OSC 3 BALANCE | 59 | 16, 31 | 0 |
+| OSCILLATOR 3 | OSC 3 PULSEWIDTH | 47 | 16, 32 | 0 |
+| OSCILLATOR 3 | OSC 3 PWM AMOUNT | 48 | 16, 33 | 0 |
+| OSCILLATOR 3 | OSC 3 PWM SOURCE | -1 | 16, 34 | 31 |
+| OSCILLATOR 3 | OSC 3 BRILLIANCE | -1 | 16, 35 | 0 |
+| OSCILLATOR 3 | OSC 3 FM SOURCE | -1 | 16, 36 | 12 |
+| OSCILLATOR 3 | OSC 3 FM AMOUNT | 45 | 16, 37 | 0 |
+| OSCILLATOR 3 | OSC 3 KEYTRACK | -1 | 16, 38 | 0 |
+| OSC COMMON | OSC 2 SYNC TO OSC 3 | 49 | 16, 39 | 2 |
+| OSC COMMON | PITCH SOURCE | -1 | 16, 40 | 31 |
+| OSC COMMON | PITCH AMOUNT | 50 | 16, 41 | 0 |
+| OSC COMMON | ALLOCATION | -1 | 16, 42 | 2 |
+| OSC COMMON | UNISONO | -1 | 16, 43 | 6 |
+| OSC COMMON | UNISONO DETUNE | -1 | 16, 44 | 0 |
+| OSC COMMON | GLIDE | -1 | 16, 45 | 2 |
+| OSC COMMON | GLIDE RATE | 5 | 16, 46 | 0 |
+| OSC COMMON | GLIDE MODE | 51 | 16, 47 | 4 |
+| RING MOD, NOISE | RING MOD LEVEL | 54 | 16, 48 | 0 |
+| RING MOD, NOISE | RING MOD BALANCE | 55 | 16, 49 | 0 |
+| RING MOD, NOISE | NOISE LEVEL | 60 | 16, 50 | 0 |
+| RING MOD, NOISE | NOISE BALANCE | 61 | 16, 51 | 0 |
+| RING MOD, NOISE | NOISE COLOUR | 62 | 16, 52 | 0 |
+| FILTER 1 | FILTER 1 CUTOFF | 69 | 16, 53 | 0 |
+| FILTER 1 | FILTER 1 RESONANCE | 70 | 16, 54 | 0 |
+| FILTER 1 | FILTER 1 TYPE | 68 | 16, 55 | 12 |
+| FILTER 1 | FILTER 1 ENV AMOUNT | 73 | 16, 56 | 0 |
+| FILTER 1 | FILTER 1 KEYTRACK | 72 | 16, 57 | 0 |
+| FILTER 1 | FILTER 1 ENV VELOCITY | 74 | 16, 58 | 0 |
+| FILTER 1 | FILTER 1 MOD SOURCE | -1 | 16, 59 | 31 |
+| FILTER 1 | FILTER 1 MOD AMOUNT | 75 | 16, 60 | 0 |
+| FILTER 1 | FILTER 1 FM SOURCE | -1 | 16, 61 | 12 |
+| FILTER 1 | FILTER 1 FM AMOUNT | 76 | 16, 62 | 0 |
+| FILTER 1 | FILTER 1 DRIVE | 71 | 16, 63 | 0 |
+| FILTER 1 | FILTER 1 DRIVE CURVE | -1 | 16, 64 | 13 |
+| FILTER 1 | FILTER 1 PAN | 77 | 16, 65 | 0 |
+| FILTER 1 | FILTER 1 PAN SOURCE | -1 | 16, 66 | 31 |
+| FILTER 1 | FILTER 1 PAN AMOUNT | 78 | 16, 67 | 0 |
+| FILTER 2 | FILTER 2 CUTOFF | 80 | 16, 68 | 0 |
+| FILTER 2 | FILTER 2 RESONANCE | 81 | 16, 69 | 0 |
+| FILTER 2 | FILTER 2 TYPE | 79 | 16, 70 | 12 |
+| FILTER 2 | FILTER 2 ENV AMOUNT | 84 | 16, 71 | 0 |
+| FILTER 2 | FILTER 2 KEYTRACK | 83 | 16, 72 | 0 |
+| FILTER 2 | FILTER 2 ENV VELOCITY | 85 | 16, 73 | 0 |
+| FILTER 2 | FILTER 2 MOD SOURCE | -1 | 16, 74 | 31 |
+| FILTER 2 | FILTER 2 MOD AMOUNT | 86 | 16, 75 | 0 |
+| FILTER 2 | FILTER 2 FM SOURCE | -1 | 16, 76 | 12 |
+| FILTER 2 | FILTER 2 FM AMOUNT | 87 | 16, 77 | 0 |
+| FILTER 2 | FILTER 2 DRIVE | 82 | 16, 78 | 0 |
+| FILTER 2 | FILTER 2 DRIVE CURVE | -1 | 16, 79 | 13 |
+| FILTER 2 | FILTER 2 PAN | 88 | 16, 80 | 0 |
+| FILTER 2 | FILTER 2 PAN SOURCE | -1 | 16, 81 | 31 |
+| FILTER 2 | FILTER 2 PAN AMOUNT | 89 | 16, 82 | 0 |
+| FILTER 2 | FILTER ROUTING | 67 | 16, 83 | 2 |
+| FILTER ENV | FILTER ENV ATTACK | 95 | 16, 84 | 0 |
+| FILTER ENV | FILTER ENV DECAY | 12 | 16, 85 | 0 |
+| FILTER ENV | FILTER ENV SUSTAIN | 9 | 16, 86 | 0 |
+| FILTER ENV | FILTER ENV RELEASE | 8 | 16, 87 | 0 |
+| FILTER ENV | FILTER ENV MODE | -1 | 16, 88 | 5 |
+| FILTER ENV | FILTER ENV ATTACK LEVEL | -1 | 16, 89 | 0 |
+| FILTER ENV | FILTER ENV DECAY 2 | -1 | 16, 90 | 0 |
+| FILTER ENV | FILTER ENV SUSTAIN 2 | -1 | 16, 91 | 0 |
+| AMP ENV | AMP ENV ATTACK | 13 | 16, 92 | 0 |
+| AMP ENV | AMP ENV DECAY | 102 | 16, 93 | 0 |
+| AMP ENV | AMP ENV SUSTAIN | 103 | 16, 94 | 0 |
+| AMP ENV | AMP ENV RELEASE | 14 | 16, 95 | 0 |
+| AMP ENV | AMP ENV MODE | -1 | 16, 96 | 5 |
+| AMP ENV | AMP ENV ATTACK LEVEL | -1 | 16, 97 | 0 |
+| AMP ENV | AMP ENV DECAY 2 | 104 | 16, 98 | 0 |
+| AMP ENV | AMP ENV SUSTAIN 2 | -1 | 16, 99 | 0 |
+| ENV 3 | ENV 3 ATTACK | -1 | 16, 100 | 0 |
+| ENV 3 | ENV 3 DECAY | 108 | 16, 101 | 0 |
+| ENV 3 | ENV 3 SUSTAIN | 109 | 16, 102 | 0 |
+| ENV 3 | ENV 3 RELEASE | 112 | 16, 103 | 0 |
+| ENV 3 | ENV 3 MODE | -1 | 16, 104 | 5 |
+| ENV 3 | ENV 3 ATTACK LEVEL | -1 | 16, 105 | 0 |
+| ENV 3 | ENV 3 DECAY 2 | 110 | 16, 106 | 0 |
+| ENV 3 | ENV 3 SUSTAIN 2 | 111 | 16, 107 | 0 |
+| ENV 4 | ENV 4 ATTACK | 113 | 16, 108 | 0 |
+| ENV 4 | ENV 4 DECAY | 114 | 16, 109 | 0 |
+| ENV 4 | ENV 4 SUSTAIN | 115 | 16, 110 | 0 |
+| ENV 4 | ENV 4 RELEASE | 118 | 16, 111 | 0 |
+| ENV 4 | ENV 4 MODE | -1 | 16, 112 | 5 |
+| ENV 4 | ENV 4 ATTACK LEVEL | -1 | 16, 113 | 0 |
+| ENV 4 | ENV 4 DECAY 2 | 116 | 16, 114 | 0 |
+| ENV 4 | ENV 4 SUSTAIN 2 | 117 | 16, 115 | 0 |
+| LFO 1 | LFO 1 SHAPE | 15 | 16, 116 | 6 |
+| LFO 1 | LFO 1 SPEED | 16 | 16, 117 | 0 |
+| LFO 1 | LFO 1 SYNC | 17 | 16, 118 | 2 |
+| LFO 1 | LFO 1 START PHASE | -1 | 16, 119 | 0 |
+| LFO 1 | LFO 1 KEYTRACK | -1 | 16, 120 | 0 |
+| LFO 1 | LFO 1 DELAY | 18 | 16, 121 | 0 |
+| LFO 1 | LFO 1 FADE | -1 | 16, 122 | 0 |
+| LFO 2 | LFO 2 SHAPE | 19 | 16, 123 | 6 |
+| LFO 2 | LFO 2 SPEED | 20 | 16, 124 | 0 |
+| LFO 2 | LFO 2 SYNC | 21 | 16, 125 | 2 |
+| LFO 2 | LFO 2 START PHASE | -1 | 16, 126 | 0 |
+| LFO 2 | LFO 2 KEYTRACK | -1 | 16, 127 | 0 |
+| LFO 2 | LFO 2 DELAY | 22 | 16, 128 | 0 |
+| LFO 2 | LFO 2 FADE | -1 | 16, 129 | 0 |
+| LFO 3 | LFO 3 SHAPE | 23 | 16, 130 | 6 |
+| LFO 3 | LFO 3 SPEED | 24 | 16, 131 | 0 |
+| LFO 3 | LFO 3 SYNC | 25 | 16, 132 | 2 |
+| LFO 3 | LFO 3 START PHASE | -1 | 16, 133 | 0 |
+| LFO 3 | LFO 3 KEYTRACK | -1 | 16, 134 | 0 |
+| LFO 3 | LFO 3 DELAY | 26 | 16, 135 | 0 |
+| LFO 3 | LFO 3 FADE | -1 | 16, 136 | 0 |
+| MATRIX | MATRIX 1 SOURCE | -1 | 16, 137 | 31 |
+| MATRIX | MATRIX 1 AMOUNT | -1 | 16, 138 | 0 |
+| MATRIX | MATRIX 1 DESTINATION | -1 | 16, 139 | 54 |
+| MATRIX | MATRIX 2 SOURCE | -1 | 16, 140 | 31 |
+| MATRIX | MATRIX 2 AMOUNT | -1 | 16, 141 | 0 |
+| MATRIX | MATRIX 2 DESTINATION | -1 | 16, 142 | 54 |
+| MATRIX | MATRIX 3 SOURCE | -1 | 16, 143 | 31 |
+| MATRIX | MATRIX 3 AMOUNT | -1 | 16, 144 | 0 |
+| MATRIX | MATRIX 3 DESTINATION | -1 | 16, 145 | 54 |
+| MATRIX | MATRIX 4 SOURCE | -1 | 16, 146 | 31 |
+| MATRIX | MATRIX 4 AMOUNT | -1 | 16, 147 | 0 |
+| MATRIX | MATRIX 4 DESTINATION | -1 | 16, 148 | 54 |
+| MATRIX | MATRIX 5 SOURCE | -1 | 16, 149 | 31 |
+| MATRIX | MATRIX 5 AMOUNT | -1 | 16, 150 | 0 |
+| MATRIX | MATRIX 5 DESTINATION | -1 | 16, 151 | 54 |
+| MATRIX | MATRIX 6 SOURCE | -1 | 16, 152 | 31 |
+| MATRIX | MATRIX 6 AMOUNT | -1 | 16, 153 | 0 |
+| MATRIX | MATRIX 6 DESTINATION | -1 | 16, 154 | 54 |
+| MATRIX | MATRIX 7 SOURCE | -1 | 16, 155 | 31 |
+| MATRIX | MATRIX 7 AMOUNT | -1 | 16, 156 | 0 |
+| MATRIX | MATRIX 7 DESTINATION | -1 | 16, 157 | 54 |
+| MATRIX | MATRIX 8 SOURCE | -1 | 16, 158 | 31 |
+| MATRIX | MATRIX 8 AMOUNT | -1 | 16, 159 | 0 |
+| MATRIX | MATRIX 8 DESTINATION | -1 | 16, 160 | 54 |
+| MATRIX | MATRIX 9 SOURCE | -1 | 16, 161 | 31 |
+| MATRIX | MATRIX 9 AMOUNT | -1 | 16, 162 | 0 |
+| MATRIX | MATRIX 9 DESTINATION | -1 | 16, 163 | 54 |
+| MATRIX | MATRIX 10 SOURCE | -1 | 16, 164 | 31 |
+| MATRIX | MATRIX 10 AMOUNT | -1 | 16, 165 | 0 |
+| MATRIX | MATRIX 10 DESTINATION | -1 | 16, 166 | 54 |
+| MATRIX | MATRIX 11 SOURCE | -1 | 16, 167 | 31 |
+| MATRIX | MATRIX 11 AMOUNT | -1 | 16, 168 | 0 |
+| MATRIX | MATRIX 11 DESTINATION | -1 | 16, 169 | 54 |
+| MATRIX | MATRIX 12 SOURCE | -1 | 16, 170 | 31 |
+| MATRIX | MATRIX 12 AMOUNT | -1 | 16, 171 | 0 |
+| MATRIX | MATRIX 12 DESTINATION | -1 | 16, 172 | 54 |
+| MATRIX | MATRIX 13 SOURCE | -1 | 16, 173 | 31 |
+| MATRIX | MATRIX 13 AMOUNT | -1 | 16, 174 | 0 |
+| MATRIX | MATRIX 13 DESTINATION | -1 | 16, 175 | 54 |
+| MATRIX | MATRIX 14 SOURCE | -1 | 16, 176 | 31 |
+| MATRIX | MATRIX 14 AMOUNT | -1 | 16, 177 | 0 |
+| MATRIX | MATRIX 14 DESTINATION | -1 | 16, 178 | 54 |
+| MATRIX | MATRIX 15 SOURCE | -1 | 16, 179 | 31 |
+| MATRIX | MATRIX 15 AMOUNT | -1 | 16, 180 | 0 |
+| MATRIX | MATRIX 15 DESTINATION | -1 | 16, 181 | 54 |
+| MATRIX | MATRIX 16 SOURCE | -1 | 16, 182 | 31 |
+| MATRIX | MATRIX 16 AMOUNT | -1 | 16, 183 | 0 |
+| MATRIX | MATRIX 16 DESTINATION | -1 | 16, 184 | 54 |
+| MODIFIERS | MODIFIER 1 SOURCE A | -1 | 16, 185 | 31 |
+| MODIFIERS | MODIFIER 1 SOURCE B | -1 | 16, 186 | 31 |
+| MODIFIERS | MODIFIER 1 OPERATION | -1 | 16, 187 | 8 |
+| MODIFIERS | MODIFIER 1 CONSTANT | -1 | 16, 188 | 0 |
+| MODIFIERS | MODIFIER 2 SOURCE A | -1 | 16, 189 | 31 |
+| MODIFIERS | MODIFIER 2 SOURCE B | -1 | 16, 190 | 31 |
+| MODIFIERS | MODIFIER 2 OPERATION | -1 | 16, 191 | 8 |
+| MODIFIERS | MODIFIER 2 CONSTANT | -1 | 16, 192 | 0 |
+| MODIFIERS | MODIFIER 3 SOURCE A | -1 | 16, 193 | 31 |
+| MODIFIERS | MODIFIER 3 SOURCE B | -1 | 16, 194 | 31 |
+| MODIFIERS | MODIFIER 3 OPERATION | -1 | 16, 195 | 8 |
+| MODIFIERS | MODIFIER 3 CONSTANT | -1 | 16, 196 | 0 |
+| MODIFIERS | MODIFIER 4 SOURCE A | -1 | 16, 197 | 31 |
+| MODIFIERS | MODIFIER 4 SOURCE B | -1 | 16, 198 | 31 |
+| MODIFIERS | MODIFIER 4 OPERATION | -1 | 16, 199 | 8 |
+| MODIFIERS | MODIFIER 4 CONSTANT | -1 | 16, 200 | 0 |
+| AMPLIFIER | AMP VOLUME | 90 | 16, 201 | 0 |
+| AMPLIFIER | AMP VELOCITY | 91 | 16, 202 | 0 |
+| AMPLIFIER | AMP MOD SOURCE | -1 | 16, 203 | 31 |
+| AMPLIFIER | AMP MOD AMOUNT | 92 | 16, 204 | 0 |
+| EFFECT 1 | EFFECT 1 TYPE | -1 | 16, 205 | 6 |
+| EFFECT 1 | EFFECT 1 MIX | 93 | 16, 206 | 0 |
+| EFFECT 1 | EFFECT 1 PARAMETER 1 | -1 | 16, 207 | 0 |
+| EFFECT 1 | EFFECT 1 PARAMETER 2 | -1 | 16, 208 | 0 |
+| EFFECT 1 | EFFECT 1 PARAMETER 3 | -1 | 16, 209 | 0 |
+| EFFECT 1 | EFFECT 1 PARAMETER 4 | -1 | 16, 210 | 0 |
+| EFFECT 1 | EFFECT 1 PARAMETER 5 | -1 | 16, 211 | 0 |
+| EFFECT 1 | EFFECT 1 PARAMETER 6 | -1 | 16, 212 | 0 |
+| EFFECT 2 | EFFECT 2 TYPE | -1 | 16, 213 | 8 |
+| EFFECT 2 | EFFECT 2 MIX | 94 | 16, 214 | 0 |
+| EFFECT 2 | EFFECT 2 PARAMETER 1 | -1 | 16, 215 | 0 |
+| EFFECT 2 | EFFECT 2 PARAMETER 2 | -1 | 16, 216 | 0 |
+| EFFECT 2 | EFFECT 2 PARAMETER 3 | -1 | 16, 217 | 0 |
+| EFFECT 2 | EFFECT 2 PARAMETER 4 | -1 | 16, 218 | 0 |
+| EFFECT 2 | EFFECT 2 PARAMETER 5 | -1 | 16, 219 | 0 |
+| EFFECT 2 | EFFECT 2 PARAMETER 6 | -1 | 16, 220 | 0 |
+| EFFECT 2 | EFFECT 2 PARAMETER 7 | -1 | 16, 221 | 0 |
+| SYSTEM VOLUME | SYSTEM VOLUME | 10 | 16, 222 | 0 |
+
+## SYNCLAVIER
+
+New England Digital's Synclavier, 1980: digital synthesis by partial timbres. Black panel, white lettering, red display. 237 controls, 252
+recipes in fourteen families, 32 voices. A recreation, not a copy of one instrument: what follows says what is known, and from where.
+
+### What it is made of
+
+A sound is up to four partial timbres. Each has a carrier, a waveform put together from 24 harmonics, each with its level; one modulator, a sine,
+at a ratio to the carrier (FM RATIO, 0 to 31 by thousandths); a volume envelope and a harmonic envelope, which is how deep the modulator goes. Both envelopes
+have DELAY, ATTACK, PEAK, INITIAL DECAY, SUSTAIN and FINAL DECAY. No filter. What rings like glass or metal does so by ratios that are not
+whole numbers and by harmonic envelopes that fall faster than the volume.
+
+A partial also has tuning, chorus, vibrato (twelve waves), eleven stereo places and movements, DECAY ADJUST (longer toward the bottom), HARMONIC ADJUST
+(brighter toward the top), and TIMBRE FRAMES: up to eight waves in turn, each spliced into the next over two voices.
+
+The engine (`src/vault_synclavier_dsp.cpp`) has the instrument's two layers: a voice card, and above it a control program which sets its
+registers. A note's pitch goes in 1024 parts of an octave. **The voice card is not the instrument's to the bit.** Its waves of 256 points and 8 bits,
+FM by whole points and envelopes of 250 steps were in build 251, as inferred from its registers, and put a hiss 25 to 45 dB under each
+tone, which records made with the instrument do not have. Since build 252 waves, FM, envelopes, vibrato and glides have no steps: what is left between the partials of a tone is 80 dB
+down and more, in most of its range. It is worked out at two, four or eight times the rate. On the highest notes, FM too deep for that is held back.
+
+### Its panel
+
+Four PARTIAL SELECT buttons, lit where a partial sounds; the display; the wave of the partial at hand; its two envelopes; rows of buttons; its 24
+harmonics; what is common to all. LEFT / RIGHT goes through the controls. FUNC + UP / DOWN goes a row up or down. ENTER on a knob goes to the
+same control of the next partial; on a switch it steps the switch. Lamps are voices.
+
+### What is documented
+
+- **New England Digital's own source and tables,** published by Synclavier Digital under the MIT licence in 2017 (notice in
+  `third_party/synclavier`): how a pitch becomes a rate, its table of ratios and its sine, how a wave is computed and brought up to full
+  range, how times become the interpolators' numbers, exponential decays in steps of 10 ms, DECAY ADJUST, HARMONIC ADJUST, vibrato, PORTAMENTO,
+  stereo modes, splicing of frames, let go in the middle of a splice, phases that begin at zero, 24 harmonics, 8 to 32 voices.
+- **The manuals** of Synclavier II and of today's Synclavier Go: ranges and names of the panel, what each button does.
+
+### What is inferred
+
+From gmcnaught's MiSTer recreation of the hardware (MIT), not from New England Digital: the interpolators' clock of 333 1/3 kHz, the chain of
+dividers, meaning of some registers, pan of equal power.
+
+### What is guessed
+
+- The modulator's sine in its ROM: taken as a pure sine.
+- How the instrument keeps its own steps from being heard. Here there are none.
+- Converters without faults, output filters flat, absolute levels, exact steps of the pan. No schematic of these was at hand.
+- **It was never compared with a real Synclavier,** nor with a recording of one known patch. It was compared with a separate model of
+  the voice card, register by register: partials within some .1 dB, before its steps were taken out.
+
+### What is ours
+
+- The recipes, all of them. None comes from New England Digital's libraries, or anybody's; those were used only to check levels and times.
+- Waves of TIMBRE FRAMES are made by rule from a partial's wave (OPENING, CLIMBING, HOLLOW, GLASS and others). On the instrument each frame is
+  typed in, or resynthesised from a recording. One splice time serves all frames of a partial.
+- HARMONIC PHASES is a choice of rules for all harmonics; on the instrument each has its phase.
+- MIDI, pedals, pressure, what velocity does, and how a voice is taken when 32 are not enough.
+- **Left out:** resynthesis, sampling, recorder, ARPEGGIATE and REPEAT (SEQ plays), New England Digital's keyboard scales.
+
+### Its MODULATION
+
+As on Biofield: the first ten TARGETS are chosen among partials that sound; never attacks, delays, levels, ratios or tuning; VARIATION
+at 0. By hand, as many as wanted. No recipe has a delay or reverb, and the instrument has none.
+
+### Cost
+
+Eight held notes take at most 0.9% of a Mac core, 0.4% on average. On the Brick it is not measured yet.
+
+### Chart
+
+| Section | Control | CC | NRPN | Places |
+| --- | --- | --- | --- | --- |
+| PARTIAL 1 VOLUME ENVELOPE | PARTIAL 1 VOLUME DELAY | learn | 16, 0 |  |
+| PARTIAL 1 VOLUME ENVELOPE | PARTIAL 1 VOLUME ATTACK | 5 | 16, 1 |  |
+| PARTIAL 1 VOLUME ENVELOPE | PARTIAL 1 VOLUME INITIAL DECAY | 8 | 16, 2 |  |
+| PARTIAL 1 VOLUME ENVELOPE | PARTIAL 1 VOLUME FINAL DECAY | 9 | 16, 3 |  |
+| PARTIAL 1 VOLUME ENVELOPE | PARTIAL 1 VOLUME PEAK | 10 | 16, 4 |  |
+| PARTIAL 1 VOLUME ENVELOPE | PARTIAL 1 VOLUME SUSTAIN | 12 | 16, 5 |  |
+| PARTIAL 1 HARMONIC ENVELOPE | PARTIAL 1 HARMONIC DELAY | learn | 16, 6 |  |
+| PARTIAL 1 HARMONIC ENVELOPE | PARTIAL 1 HARMONIC ATTACK | 13 | 16, 7 |  |
+| PARTIAL 1 HARMONIC ENVELOPE | PARTIAL 1 HARMONIC INITIAL DECAY | 14 | 16, 8 |  |
+| PARTIAL 1 HARMONIC ENVELOPE | PARTIAL 1 HARMONIC FINAL DECAY | 15 | 16, 9 |  |
+| PARTIAL 1 HARMONIC ENVELOPE | PARTIAL 1 HARMONIC PEAK | 16 | 16, 10 |  |
+| PARTIAL 1 HARMONIC ENVELOPE | PARTIAL 1 HARMONIC SUSTAIN | 17 | 16, 11 |  |
+| PARTIAL 1 TUNING | PARTIAL 1 FM RATIO | 18 | 16, 12 |  |
+| PARTIAL 1 TUNING | PARTIAL 1 FM RATIO FINE | 19 | 16, 13 |  |
+| PARTIAL 1 TUNING | PARTIAL 1 PITCH | learn | 16, 14 | 4 |
+| PARTIAL 1 TUNING | PARTIAL 1 TUNING | 20 | 16, 15 |  |
+| PARTIAL 1 TUNING | PARTIAL 1 FINE TUNING | learn | 16, 16 |  |
+| PARTIAL 1 TUNING | PARTIAL 1 CHORUS | 21 | 16, 17 |  |
+| PARTIAL 1 VOLUME | PARTIAL 1 VOLUME | 22 | 16, 18 |  |
+| PARTIAL 1 VOLUME | PARTIAL 1 DECAY ADJUST | learn | 16, 19 |  |
+| PARTIAL 1 VOLUME | PARTIAL 1 HARMONIC ADJUST | learn | 16, 20 |  |
+| PARTIAL 1 VIBRATO | PARTIAL 1 VIBRATO WAVE | learn | 16, 21 | 12 |
+| PARTIAL 1 VIBRATO | PARTIAL 1 VIBRATO RATE | 23 | 16, 22 |  |
+| PARTIAL 1 VIBRATO | PARTIAL 1 VIBRATO DEPTH | 24 | 16, 23 |  |
+| PARTIAL 1 VIBRATO | PARTIAL 1 VIBRATO ATTACK | learn | 16, 24 |  |
+| PARTIAL 1 STEREO | PARTIAL 1 STEREO MODE | learn | 16, 25 | 12 |
+| PARTIAL 1 STEREO | PARTIAL 1 PAN | 25 | 16, 26 |  |
+| PARTIAL 1 STEREO | PARTIAL 1 STEREO RATE | learn | 16, 27 |  |
+| PARTIAL 1 STEREO | PARTIAL 1 STEREO DEPTH | learn | 16, 28 |  |
+| PARTIAL 1 TIMBRE FRAMES | PARTIAL 1 FRAMES | learn | 16, 29 | 15 |
+| PARTIAL 1 TIMBRE FRAMES | PARTIAL 1 FRAME WAVES | learn | 16, 30 | 18 |
+| PARTIAL 1 TIMBRE FRAMES | PARTIAL 1 SPLICE TIME | 26 | 16, 31 |  |
+| PARTIAL 1 HARMONICS | PARTIAL 1 HARMONIC 1 | learn | 16, 32 |  |
+| PARTIAL 1 HARMONICS | PARTIAL 1 HARMONIC 2 | learn | 16, 33 |  |
+| PARTIAL 1 HARMONICS | PARTIAL 1 HARMONIC 3 | learn | 16, 34 |  |
+| PARTIAL 1 HARMONICS | PARTIAL 1 HARMONIC 4 | learn | 16, 35 |  |
+| PARTIAL 1 HARMONICS | PARTIAL 1 HARMONIC 5 | learn | 16, 36 |  |
+| PARTIAL 1 HARMONICS | PARTIAL 1 HARMONIC 6 | learn | 16, 37 |  |
+| PARTIAL 1 HARMONICS | PARTIAL 1 HARMONIC 7 | learn | 16, 38 |  |
+| PARTIAL 1 HARMONICS | PARTIAL 1 HARMONIC 8 | learn | 16, 39 |  |
+| PARTIAL 1 HARMONICS | PARTIAL 1 HARMONIC 9 | learn | 16, 40 |  |
+| PARTIAL 1 HARMONICS | PARTIAL 1 HARMONIC 10 | learn | 16, 41 |  |
+| PARTIAL 1 HARMONICS | PARTIAL 1 HARMONIC 11 | learn | 16, 42 |  |
+| PARTIAL 1 HARMONICS | PARTIAL 1 HARMONIC 12 | learn | 16, 43 |  |
+| PARTIAL 1 HARMONICS | PARTIAL 1 HARMONIC 13 | learn | 16, 44 |  |
+| PARTIAL 1 HARMONICS | PARTIAL 1 HARMONIC 14 | learn | 16, 45 |  |
+| PARTIAL 1 HARMONICS | PARTIAL 1 HARMONIC 15 | learn | 16, 46 |  |
+| PARTIAL 1 HARMONICS | PARTIAL 1 HARMONIC 16 | learn | 16, 47 |  |
+| PARTIAL 1 HARMONICS | PARTIAL 1 HARMONIC 17 | learn | 16, 48 |  |
+| PARTIAL 1 HARMONICS | PARTIAL 1 HARMONIC 18 | learn | 16, 49 |  |
+| PARTIAL 1 HARMONICS | PARTIAL 1 HARMONIC 19 | learn | 16, 50 |  |
+| PARTIAL 1 HARMONICS | PARTIAL 1 HARMONIC 20 | learn | 16, 51 |  |
+| PARTIAL 1 HARMONICS | PARTIAL 1 HARMONIC 21 | learn | 16, 52 |  |
+| PARTIAL 1 HARMONICS | PARTIAL 1 HARMONIC 22 | learn | 16, 53 |  |
+| PARTIAL 1 HARMONICS | PARTIAL 1 HARMONIC 23 | learn | 16, 54 |  |
+| PARTIAL 1 HARMONICS | PARTIAL 1 HARMONIC 24 | learn | 16, 55 |  |
+| PARTIAL 2 VOLUME ENVELOPE | PARTIAL 2 VOLUME DELAY | learn | 16, 56 |  |
+| PARTIAL 2 VOLUME ENVELOPE | PARTIAL 2 VOLUME ATTACK | 27 | 16, 57 |  |
+| PARTIAL 2 VOLUME ENVELOPE | PARTIAL 2 VOLUME INITIAL DECAY | 28 | 16, 58 |  |
+| PARTIAL 2 VOLUME ENVELOPE | PARTIAL 2 VOLUME FINAL DECAY | 29 | 16, 59 |  |
+| PARTIAL 2 VOLUME ENVELOPE | PARTIAL 2 VOLUME PEAK | 30 | 16, 60 |  |
+| PARTIAL 2 VOLUME ENVELOPE | PARTIAL 2 VOLUME SUSTAIN | 31 | 16, 61 |  |
+| PARTIAL 2 HARMONIC ENVELOPE | PARTIAL 2 HARMONIC DELAY | learn | 16, 62 |  |
+| PARTIAL 2 HARMONIC ENVELOPE | PARTIAL 2 HARMONIC ATTACK | 33 | 16, 63 |  |
+| PARTIAL 2 HARMONIC ENVELOPE | PARTIAL 2 HARMONIC INITIAL DECAY | 34 | 16, 64 |  |
+| PARTIAL 2 HARMONIC ENVELOPE | PARTIAL 2 HARMONIC FINAL DECAY | 35 | 16, 65 |  |
+| PARTIAL 2 HARMONIC ENVELOPE | PARTIAL 2 HARMONIC PEAK | 36 | 16, 66 |  |
+| PARTIAL 2 HARMONIC ENVELOPE | PARTIAL 2 HARMONIC SUSTAIN | 37 | 16, 67 |  |
+| PARTIAL 2 TUNING | PARTIAL 2 FM RATIO | 39 | 16, 68 |  |
+| PARTIAL 2 TUNING | PARTIAL 2 FM RATIO FINE | 40 | 16, 69 |  |
+| PARTIAL 2 TUNING | PARTIAL 2 PITCH | learn | 16, 70 | 4 |
+| PARTIAL 2 TUNING | PARTIAL 2 TUNING | 41 | 16, 71 |  |
+| PARTIAL 2 TUNING | PARTIAL 2 FINE TUNING | learn | 16, 72 |  |
+| PARTIAL 2 TUNING | PARTIAL 2 CHORUS | 42 | 16, 73 |  |
+| PARTIAL 2 VOLUME | PARTIAL 2 VOLUME | 43 | 16, 74 |  |
+| PARTIAL 2 VOLUME | PARTIAL 2 DECAY ADJUST | learn | 16, 75 |  |
+| PARTIAL 2 VOLUME | PARTIAL 2 HARMONIC ADJUST | learn | 16, 76 |  |
+| PARTIAL 2 VIBRATO | PARTIAL 2 VIBRATO WAVE | learn | 16, 77 | 12 |
+| PARTIAL 2 VIBRATO | PARTIAL 2 VIBRATO RATE | 44 | 16, 78 |  |
+| PARTIAL 2 VIBRATO | PARTIAL 2 VIBRATO DEPTH | 45 | 16, 79 |  |
+| PARTIAL 2 VIBRATO | PARTIAL 2 VIBRATO ATTACK | learn | 16, 80 |  |
+| PARTIAL 2 STEREO | PARTIAL 2 STEREO MODE | learn | 16, 81 | 12 |
+| PARTIAL 2 STEREO | PARTIAL 2 PAN | 46 | 16, 82 |  |
+| PARTIAL 2 STEREO | PARTIAL 2 STEREO RATE | learn | 16, 83 |  |
+| PARTIAL 2 STEREO | PARTIAL 2 STEREO DEPTH | learn | 16, 84 |  |
+| PARTIAL 2 TIMBRE FRAMES | PARTIAL 2 FRAMES | learn | 16, 85 | 15 |
+| PARTIAL 2 TIMBRE FRAMES | PARTIAL 2 FRAME WAVES | learn | 16, 86 | 18 |
+| PARTIAL 2 TIMBRE FRAMES | PARTIAL 2 SPLICE TIME | 47 | 16, 87 |  |
+| PARTIAL 2 HARMONICS | PARTIAL 2 HARMONIC 1 | learn | 16, 88 |  |
+| PARTIAL 2 HARMONICS | PARTIAL 2 HARMONIC 2 | learn | 16, 89 |  |
+| PARTIAL 2 HARMONICS | PARTIAL 2 HARMONIC 3 | learn | 16, 90 |  |
+| PARTIAL 2 HARMONICS | PARTIAL 2 HARMONIC 4 | learn | 16, 91 |  |
+| PARTIAL 2 HARMONICS | PARTIAL 2 HARMONIC 5 | learn | 16, 92 |  |
+| PARTIAL 2 HARMONICS | PARTIAL 2 HARMONIC 6 | learn | 16, 93 |  |
+| PARTIAL 2 HARMONICS | PARTIAL 2 HARMONIC 7 | learn | 16, 94 |  |
+| PARTIAL 2 HARMONICS | PARTIAL 2 HARMONIC 8 | learn | 16, 95 |  |
+| PARTIAL 2 HARMONICS | PARTIAL 2 HARMONIC 9 | learn | 16, 96 |  |
+| PARTIAL 2 HARMONICS | PARTIAL 2 HARMONIC 10 | learn | 16, 97 |  |
+| PARTIAL 2 HARMONICS | PARTIAL 2 HARMONIC 11 | learn | 16, 98 |  |
+| PARTIAL 2 HARMONICS | PARTIAL 2 HARMONIC 12 | learn | 16, 99 |  |
+| PARTIAL 2 HARMONICS | PARTIAL 2 HARMONIC 13 | learn | 16, 100 |  |
+| PARTIAL 2 HARMONICS | PARTIAL 2 HARMONIC 14 | learn | 16, 101 |  |
+| PARTIAL 2 HARMONICS | PARTIAL 2 HARMONIC 15 | learn | 16, 102 |  |
+| PARTIAL 2 HARMONICS | PARTIAL 2 HARMONIC 16 | learn | 16, 103 |  |
+| PARTIAL 2 HARMONICS | PARTIAL 2 HARMONIC 17 | learn | 16, 104 |  |
+| PARTIAL 2 HARMONICS | PARTIAL 2 HARMONIC 18 | learn | 16, 105 |  |
+| PARTIAL 2 HARMONICS | PARTIAL 2 HARMONIC 19 | learn | 16, 106 |  |
+| PARTIAL 2 HARMONICS | PARTIAL 2 HARMONIC 20 | learn | 16, 107 |  |
+| PARTIAL 2 HARMONICS | PARTIAL 2 HARMONIC 21 | learn | 16, 108 |  |
+| PARTIAL 2 HARMONICS | PARTIAL 2 HARMONIC 22 | learn | 16, 109 |  |
+| PARTIAL 2 HARMONICS | PARTIAL 2 HARMONIC 23 | learn | 16, 110 |  |
+| PARTIAL 2 HARMONICS | PARTIAL 2 HARMONIC 24 | learn | 16, 111 |  |
+| PARTIAL 3 VOLUME ENVELOPE | PARTIAL 3 VOLUME DELAY | learn | 16, 112 |  |
+| PARTIAL 3 VOLUME ENVELOPE | PARTIAL 3 VOLUME ATTACK | 48 | 16, 113 |  |
+| PARTIAL 3 VOLUME ENVELOPE | PARTIAL 3 VOLUME INITIAL DECAY | 49 | 16, 114 |  |
+| PARTIAL 3 VOLUME ENVELOPE | PARTIAL 3 VOLUME FINAL DECAY | 50 | 16, 115 |  |
+| PARTIAL 3 VOLUME ENVELOPE | PARTIAL 3 VOLUME PEAK | 51 | 16, 116 |  |
+| PARTIAL 3 VOLUME ENVELOPE | PARTIAL 3 VOLUME SUSTAIN | 52 | 16, 117 |  |
+| PARTIAL 3 HARMONIC ENVELOPE | PARTIAL 3 HARMONIC DELAY | learn | 16, 118 |  |
+| PARTIAL 3 HARMONIC ENVELOPE | PARTIAL 3 HARMONIC ATTACK | 53 | 16, 119 |  |
+| PARTIAL 3 HARMONIC ENVELOPE | PARTIAL 3 HARMONIC INITIAL DECAY | 54 | 16, 120 |  |
+| PARTIAL 3 HARMONIC ENVELOPE | PARTIAL 3 HARMONIC FINAL DECAY | 55 | 16, 121 |  |
+| PARTIAL 3 HARMONIC ENVELOPE | PARTIAL 3 HARMONIC PEAK | 56 | 16, 122 |  |
+| PARTIAL 3 HARMONIC ENVELOPE | PARTIAL 3 HARMONIC SUSTAIN | 57 | 16, 123 |  |
+| PARTIAL 3 TUNING | PARTIAL 3 FM RATIO | 58 | 16, 124 |  |
+| PARTIAL 3 TUNING | PARTIAL 3 FM RATIO FINE | 59 | 16, 125 |  |
+| PARTIAL 3 TUNING | PARTIAL 3 PITCH | learn | 16, 126 | 4 |
+| PARTIAL 3 TUNING | PARTIAL 3 TUNING | 60 | 16, 127 |  |
+| PARTIAL 3 TUNING | PARTIAL 3 FINE TUNING | learn | 16, 128 |  |
+| PARTIAL 3 TUNING | PARTIAL 3 CHORUS | 61 | 16, 129 |  |
+| PARTIAL 3 VOLUME | PARTIAL 3 VOLUME | 62 | 16, 130 |  |
+| PARTIAL 3 VOLUME | PARTIAL 3 DECAY ADJUST | learn | 16, 131 |  |
+| PARTIAL 3 VOLUME | PARTIAL 3 HARMONIC ADJUST | learn | 16, 132 |  |
+| PARTIAL 3 VIBRATO | PARTIAL 3 VIBRATO WAVE | learn | 16, 133 | 12 |
+| PARTIAL 3 VIBRATO | PARTIAL 3 VIBRATO RATE | 63 | 16, 134 |  |
+| PARTIAL 3 VIBRATO | PARTIAL 3 VIBRATO DEPTH | 68 | 16, 135 |  |
+| PARTIAL 3 VIBRATO | PARTIAL 3 VIBRATO ATTACK | learn | 16, 136 |  |
+| PARTIAL 3 STEREO | PARTIAL 3 STEREO MODE | learn | 16, 137 | 12 |
+| PARTIAL 3 STEREO | PARTIAL 3 PAN | 69 | 16, 138 |  |
+| PARTIAL 3 STEREO | PARTIAL 3 STEREO RATE | learn | 16, 139 |  |
+| PARTIAL 3 STEREO | PARTIAL 3 STEREO DEPTH | learn | 16, 140 |  |
+| PARTIAL 3 TIMBRE FRAMES | PARTIAL 3 FRAMES | learn | 16, 141 | 15 |
+| PARTIAL 3 TIMBRE FRAMES | PARTIAL 3 FRAME WAVES | learn | 16, 142 | 18 |
+| PARTIAL 3 TIMBRE FRAMES | PARTIAL 3 SPLICE TIME | 70 | 16, 143 |  |
+| PARTIAL 3 HARMONICS | PARTIAL 3 HARMONIC 1 | learn | 16, 144 |  |
+| PARTIAL 3 HARMONICS | PARTIAL 3 HARMONIC 2 | learn | 16, 145 |  |
+| PARTIAL 3 HARMONICS | PARTIAL 3 HARMONIC 3 | learn | 16, 146 |  |
+| PARTIAL 3 HARMONICS | PARTIAL 3 HARMONIC 4 | learn | 16, 147 |  |
+| PARTIAL 3 HARMONICS | PARTIAL 3 HARMONIC 5 | learn | 16, 148 |  |
+| PARTIAL 3 HARMONICS | PARTIAL 3 HARMONIC 6 | learn | 16, 149 |  |
+| PARTIAL 3 HARMONICS | PARTIAL 3 HARMONIC 7 | learn | 16, 150 |  |
+| PARTIAL 3 HARMONICS | PARTIAL 3 HARMONIC 8 | learn | 16, 151 |  |
+| PARTIAL 3 HARMONICS | PARTIAL 3 HARMONIC 9 | learn | 16, 152 |  |
+| PARTIAL 3 HARMONICS | PARTIAL 3 HARMONIC 10 | learn | 16, 153 |  |
+| PARTIAL 3 HARMONICS | PARTIAL 3 HARMONIC 11 | learn | 16, 154 |  |
+| PARTIAL 3 HARMONICS | PARTIAL 3 HARMONIC 12 | learn | 16, 155 |  |
+| PARTIAL 3 HARMONICS | PARTIAL 3 HARMONIC 13 | learn | 16, 156 |  |
+| PARTIAL 3 HARMONICS | PARTIAL 3 HARMONIC 14 | learn | 16, 157 |  |
+| PARTIAL 3 HARMONICS | PARTIAL 3 HARMONIC 15 | learn | 16, 158 |  |
+| PARTIAL 3 HARMONICS | PARTIAL 3 HARMONIC 16 | learn | 16, 159 |  |
+| PARTIAL 3 HARMONICS | PARTIAL 3 HARMONIC 17 | learn | 16, 160 |  |
+| PARTIAL 3 HARMONICS | PARTIAL 3 HARMONIC 18 | learn | 16, 161 |  |
+| PARTIAL 3 HARMONICS | PARTIAL 3 HARMONIC 19 | learn | 16, 162 |  |
+| PARTIAL 3 HARMONICS | PARTIAL 3 HARMONIC 20 | learn | 16, 163 |  |
+| PARTIAL 3 HARMONICS | PARTIAL 3 HARMONIC 21 | learn | 16, 164 |  |
+| PARTIAL 3 HARMONICS | PARTIAL 3 HARMONIC 22 | learn | 16, 165 |  |
+| PARTIAL 3 HARMONICS | PARTIAL 3 HARMONIC 23 | learn | 16, 166 |  |
+| PARTIAL 3 HARMONICS | PARTIAL 3 HARMONIC 24 | learn | 16, 167 |  |
+| PARTIAL 4 VOLUME ENVELOPE | PARTIAL 4 VOLUME DELAY | learn | 16, 168 |  |
+| PARTIAL 4 VOLUME ENVELOPE | PARTIAL 4 VOLUME ATTACK | 71 | 16, 169 |  |
+| PARTIAL 4 VOLUME ENVELOPE | PARTIAL 4 VOLUME INITIAL DECAY | 72 | 16, 170 |  |
+| PARTIAL 4 VOLUME ENVELOPE | PARTIAL 4 VOLUME FINAL DECAY | 73 | 16, 171 |  |
+| PARTIAL 4 VOLUME ENVELOPE | PARTIAL 4 VOLUME PEAK | 75 | 16, 172 |  |
+| PARTIAL 4 VOLUME ENVELOPE | PARTIAL 4 VOLUME SUSTAIN | 76 | 16, 173 |  |
+| PARTIAL 4 HARMONIC ENVELOPE | PARTIAL 4 HARMONIC DELAY | learn | 16, 174 |  |
+| PARTIAL 4 HARMONIC ENVELOPE | PARTIAL 4 HARMONIC ATTACK | 77 | 16, 175 |  |
+| PARTIAL 4 HARMONIC ENVELOPE | PARTIAL 4 HARMONIC INITIAL DECAY | 78 | 16, 176 |  |
+| PARTIAL 4 HARMONIC ENVELOPE | PARTIAL 4 HARMONIC FINAL DECAY | 79 | 16, 177 |  |
+| PARTIAL 4 HARMONIC ENVELOPE | PARTIAL 4 HARMONIC PEAK | 80 | 16, 178 |  |
+| PARTIAL 4 HARMONIC ENVELOPE | PARTIAL 4 HARMONIC SUSTAIN | 81 | 16, 179 |  |
+| PARTIAL 4 TUNING | PARTIAL 4 FM RATIO | 82 | 16, 180 |  |
+| PARTIAL 4 TUNING | PARTIAL 4 FM RATIO FINE | 83 | 16, 181 |  |
+| PARTIAL 4 TUNING | PARTIAL 4 PITCH | learn | 16, 182 | 4 |
+| PARTIAL 4 TUNING | PARTIAL 4 TUNING | 84 | 16, 183 |  |
+| PARTIAL 4 TUNING | PARTIAL 4 FINE TUNING | learn | 16, 184 |  |
+| PARTIAL 4 TUNING | PARTIAL 4 CHORUS | 85 | 16, 185 |  |
+| PARTIAL 4 VOLUME | PARTIAL 4 VOLUME | 86 | 16, 186 |  |
+| PARTIAL 4 VOLUME | PARTIAL 4 DECAY ADJUST | learn | 16, 187 |  |
+| PARTIAL 4 VOLUME | PARTIAL 4 HARMONIC ADJUST | learn | 16, 188 |  |
+| PARTIAL 4 VIBRATO | PARTIAL 4 VIBRATO WAVE | learn | 16, 189 | 12 |
+| PARTIAL 4 VIBRATO | PARTIAL 4 VIBRATO RATE | 87 | 16, 190 |  |
+| PARTIAL 4 VIBRATO | PARTIAL 4 VIBRATO DEPTH | 88 | 16, 191 |  |
+| PARTIAL 4 VIBRATO | PARTIAL 4 VIBRATO ATTACK | learn | 16, 192 |  |
+| PARTIAL 4 STEREO | PARTIAL 4 STEREO MODE | learn | 16, 193 | 12 |
+| PARTIAL 4 STEREO | PARTIAL 4 PAN | 89 | 16, 194 |  |
+| PARTIAL 4 STEREO | PARTIAL 4 STEREO RATE | learn | 16, 195 |  |
+| PARTIAL 4 STEREO | PARTIAL 4 STEREO DEPTH | learn | 16, 196 |  |
+| PARTIAL 4 TIMBRE FRAMES | PARTIAL 4 FRAMES | learn | 16, 197 | 15 |
+| PARTIAL 4 TIMBRE FRAMES | PARTIAL 4 FRAME WAVES | learn | 16, 198 | 18 |
+| PARTIAL 4 TIMBRE FRAMES | PARTIAL 4 SPLICE TIME | 90 | 16, 199 |  |
+| PARTIAL 4 HARMONICS | PARTIAL 4 HARMONIC 1 | learn | 16, 200 |  |
+| PARTIAL 4 HARMONICS | PARTIAL 4 HARMONIC 2 | learn | 16, 201 |  |
+| PARTIAL 4 HARMONICS | PARTIAL 4 HARMONIC 3 | learn | 16, 202 |  |
+| PARTIAL 4 HARMONICS | PARTIAL 4 HARMONIC 4 | learn | 16, 203 |  |
+| PARTIAL 4 HARMONICS | PARTIAL 4 HARMONIC 5 | learn | 16, 204 |  |
+| PARTIAL 4 HARMONICS | PARTIAL 4 HARMONIC 6 | learn | 16, 205 |  |
+| PARTIAL 4 HARMONICS | PARTIAL 4 HARMONIC 7 | learn | 16, 206 |  |
+| PARTIAL 4 HARMONICS | PARTIAL 4 HARMONIC 8 | learn | 16, 207 |  |
+| PARTIAL 4 HARMONICS | PARTIAL 4 HARMONIC 9 | learn | 16, 208 |  |
+| PARTIAL 4 HARMONICS | PARTIAL 4 HARMONIC 10 | learn | 16, 209 |  |
+| PARTIAL 4 HARMONICS | PARTIAL 4 HARMONIC 11 | learn | 16, 210 |  |
+| PARTIAL 4 HARMONICS | PARTIAL 4 HARMONIC 12 | learn | 16, 211 |  |
+| PARTIAL 4 HARMONICS | PARTIAL 4 HARMONIC 13 | learn | 16, 212 |  |
+| PARTIAL 4 HARMONICS | PARTIAL 4 HARMONIC 14 | learn | 16, 213 |  |
+| PARTIAL 4 HARMONICS | PARTIAL 4 HARMONIC 15 | learn | 16, 214 |  |
+| PARTIAL 4 HARMONICS | PARTIAL 4 HARMONIC 16 | learn | 16, 215 |  |
+| PARTIAL 4 HARMONICS | PARTIAL 4 HARMONIC 17 | learn | 16, 216 |  |
+| PARTIAL 4 HARMONICS | PARTIAL 4 HARMONIC 18 | learn | 16, 217 |  |
+| PARTIAL 4 HARMONICS | PARTIAL 4 HARMONIC 19 | learn | 16, 218 |  |
+| PARTIAL 4 HARMONICS | PARTIAL 4 HARMONIC 20 | learn | 16, 219 |  |
+| PARTIAL 4 HARMONICS | PARTIAL 4 HARMONIC 21 | learn | 16, 220 |  |
+| PARTIAL 4 HARMONICS | PARTIAL 4 HARMONIC 22 | learn | 16, 221 |  |
+| PARTIAL 4 HARMONICS | PARTIAL 4 HARMONIC 23 | learn | 16, 222 |  |
+| PARTIAL 4 HARMONICS | PARTIAL 4 HARMONIC 24 | learn | 16, 223 |  |
+| REAL TIME EFFECTS | VELOCITY TO VOLUME | 91 | 16, 224 |  |
+| REAL TIME EFFECTS | VELOCITY TO HARMONICS | 92 | 16, 225 |  |
+| REAL TIME EFFECTS | PRESSURE TO VOLUME | 93 | 16, 226 |  |
+| REAL TIME EFFECTS | PRESSURE TO HARMONICS | 94 | 16, 227 |  |
+| REAL TIME EFFECTS | PRESSURE TO VIBRATO | 95 | 16, 228 |  |
+| TIMBRE | DECAYS | learn | 16, 229 | 2 |
+| TIMBRE | HARMONIC PHASES | learn | 16, 230 | 5 |
+| TIMBRE | POLYPHONY | learn | 16, 231 | 2 |
+| TIMBRE | PORTAMENTO | learn | 16, 232 | 3 |
+| TIMBRE | PORTAMENTO RATE | 102 | 16, 233 |  |
+| TIMBRE | TIMBRE CHORUS | 103 | 16, 234 |  |
+| CONTROL | OVERALL TUNING | learn | 16, 235 |  |
+| CONTROL | VOLUME | 104 | 16, 236 |  |
+
 ## For the next machine
 
 A machine is a table of controls, its recipes, a panel and an engine (`VaultMachine` in `src/vault.hpp`, `VaultEngine` in
@@ -461,6 +1048,10 @@ A machine is a table of controls, its recipes, a panel and an engine (`VaultMach
 name controls by their ids: ids never change, recipes are only ever added.
 
 `vault_render` (Mac) measures every recipe (`check`), renders one (`wav`), plays a sound by its levers (`patch`), draws the pages
-(`screens`). `arp2600` before any of these means that one.
+(`screens`). `arp2600`, `biofield` or `synclavier` before any of these means that one; `biofield tables` surveys its waves, `biofield faults` and
+`synclavier faults` their recipes' spelling.
 `pitch` says which note each recipe gives. `check` and `loud` take a first recipe and a step, so parts run at once. After a change of sound or
-recipes, run `tools/vault_loudness.py` with its path, and `arp2600` for that one.
+recipes, run `tools/vault_loudness.py` with its path, and `arp2600`, `biofield` or `synclavier` for that one.
+
+GRANOLA takes a new machine from the same table: its families give the kind of line, its phrases the register, `rise` how long notes are
+held. An engine whose cost goes by its voices should answer `voices()`. `granola_vault_tests` tests whatever is on the shelf.

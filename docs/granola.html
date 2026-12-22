@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Oxanium:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/site.css?v=cfd61b51cc">
+<link rel="stylesheet" href="css/site.css?v=7cbf23997d">
 </head>
 <body>
 <div class="layout">
@@ -61,6 +61,7 @@
 <a href="plexus.html">PLEXUS</a>
 <a href="universe.html">UNIVERSE</a>
 <a href="vault.html">VAULT</a>
+<a href="orchestra.html">ORCHESTRA</a>
 <a href="parliament.html">PARLIAMENT</a>
 </nav>
 <h1>GRANOLA</h1>
@@ -115,6 +116,7 @@
 <a href="#voice" class="sub">Voice</a>
 <a href="#recipes-and-draws" class="sub">Recipes and draws</a>
 <a href="#metalbox">METALBOX</a>
+<a href="#vaults-synthesizers">VAULT&#x27;s synthesizers</a>
 <a href="#lfo-page-a">LFO page (A)</a>
 <a href="#variations-func-hold-x">Variations (FUNC + hold X)</a>
 <a href="#performance-hold-b">PERFORMANCE (hold B)</a>
@@ -196,7 +198,7 @@
 <h2 id="track-settings-b">TRACK SETTINGS (B)</h2>
 <p><b>B</b> opens TRACK SETTINGS for selected track; B again returns. The settings are in four tabs. <b>Shift + F1 / F2</b> move between tabs, while F1 / F2 alone still change track. Up / down choose row, left / right change it (Shift: ten times further).</p>
 <ul>
-<li><b>SOURCE:</b> SOURCE (SAMPLE, SYNTH, LILLIPUT, WEASEL, HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS, KNOSSOS or METALBOX), then what the source needs: ENGINE on SYNTH track; SAMPLE, SYNTH or RECIPE; TAPE on WEASEL and ATOMSMASH; INPUT A, INPUT B and, when an input reads it, SAMPLE on TESTY and CIRCUITS; INPUT and, when it reads it, SAMPLE on GARDEN, AUDREY and LYRA; INPUT 1, INPUT 2, SAMPLE 1 and SAMPLE 2 on HUMUS; MODE (GRAINS or MANGLER on SAMPLE track, GRAINS, BALLSY or FUGITIVE on SYNTH and METALBOX tracks); MIN LOOP on MANGLER track.</li>
+<li><b>SOURCE:</b> SOURCE (SAMPLE, SYNTH, LILLIPUT, WEASEL, HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS, KNOSSOS, METALBOX, CS-80, ARP 2600, BIOFIELD or SYNCLAVIER), then what the source needs: ENGINE on SYNTH track; SAMPLE, SYNTH or RECIPE; TAPE on WEASEL and ATOMSMASH; INPUT A, INPUT B and, when an input reads it, SAMPLE on TESTY and CIRCUITS; INPUT and, when it reads it, SAMPLE on GARDEN, AUDREY and LYRA; INPUT 1, INPUT 2, SAMPLE 1 and SAMPLE 2 on HUMUS; MODE (GRAINS or MANGLER on SAMPLE track, GRAINS, BALLSY or FUGITIVE on SYNTH and METALBOX tracks); MIN LOOP on MANGLER track.</li>
 <li><b>TONE:</b> TUNE (semitones, −24 to +24; Shift moves octave), FINE (cents, −50 to +50), RING (how long strings ring), and FILTER (OFF, LOW PASS, HIGH PASS, BAND PASS, NOTCH) with its CUTOFF and RESONANCE.</li>
 <li><b>MIX:</b> LEVEL, PAN, WIDTH, DELAY and REVERB sends, and OUT, channels the track plays on (see Speakers and outputs below). LEVEL is the same as track page's LEVEL and mixer's fader.</li>
 <li><b>FADE:</b> FADE IN and FADE OUT (see below).</li>
@@ -713,6 +715,22 @@
 <p>Its values are drawn and not shown. There are 151 recipes: each of the instruments above, mixtures of two or three of them (KALIMBASPIEL, VIBRALESTA, MARIMBALIMBA), then rattling bolts, folded basses and drones held by the coil. Some change while they ring: wood turns to steel (WOOD INTO STEEL), or a clang settles into a chord (FALLS INTO PLACE).</p>
 <p>How long overtones last, and where a mallet lands, follow published measurements of real instruments, except for kalimba, xylophone and celesta decays. We found none of those and estimated them.</p>
 <p>A track keeps its SYNTH patch while METALBOX plays, and the other way round. Snapshots and sessions hold both.</p>
+<h2 id="vaults-synthesizers">VAULT's synthesizers</h2>
+<p>CS-80, ARP 2600, BIOFIELD and SYNCLAVIER, which <a href="vault.html">VAULT</a> holds, are SOURCEs too. They look and play as SYNTH does:</p>
+<ul>
+<li><b>MODE at grains:</b> the synthesizer plays a line in the session's key, once, and the cloud reads that recording. While it plays it costs what any cloud costs.</li>
+<li><b>BALLSY and FUGITIVE</b> play the synthesizer itself, live. BIOFIELD then keeps to six voices.</li>
+</ul>
+<table>
+<tr><th>To</th><th>Do this</th></tr>
+<tr><td>Next family of recipes</td><td>FAMILY in TRACK SETTINGS, left / right</td></tr>
+<tr><td>Another recipe of the same family</td><td>Enter on FAMILY</td></tr>
+<tr><td>Next recipe, exactly as in VAULT</td><td>RECIPE, left / right</td></tr>
+<tr><td>Same recipe, a little moved</td><td>Enter on RECIPE</td></tr>
+<tr><td>Any recipe of that synthesizer, with new line</td><td>SHIFT + hold X</td></tr>
+<tr><td>Variation of sound and line</td><td>FUNC + hold X</td></tr>
+</table>
+<p>A recipe's family decides the kind of line: pads, drones, basses, bells, leads or plucks. Their panels are in VAULT. Here you work on the track. Each synthesizer's patch waits while another SOURCE plays, and snapshots, sessions and undo hold it.</p>
 <h2 id="lfo-page-a">LFO page (A)</h2>
 <p><b>A</b> opens track's LFO page; A again returns to the track. Its two tabs, LFOS and MATRIX, are chosen with <b>F1 / F2</b>.</p>
 <ul>
@@ -783,7 +801,7 @@
 <p><b>Shift + A</b> arms <a href="recorder.html">RECORDER</a> without leaving GRANOLA. A red frame surrounds the screen, dim while armed and solid while a take runs, with ARMED, REC and the time, or TAIL at the bottom.</p>
 <p>A take starts when a track starts playing and keeps the tail after the last one stops, until the output stays below −90 dBFS for a second or RECORDER's TAIL limit is reached. Takes go into the loaded RECORDER session, or into RECORDINGS when none is loaded. Each take records the mix as you hear it and, when the session is set to + STEMS, one stem per track that has a sound. Stems are taken before LIFEBLOOD and master DELAY, REVERB and COMP. Shift + A again disarms recorder; leaving GRANOLA disarms it too.</p>
 <h2 id="undo-and-redo">Undo and redo</h2>
-<p>GRANOLA remembers its last twenty changes. Hold <b>Shift</b>, then also hold <b>FUNC</b>: F1 and F2 light green. <b>F1</b> undoes the last change and <b>F2</b> redoes it; keep both held to step further.</p>
+<p>GRANOLA remembers its last twenty changes. <b>FUNC + F1</b> undoes and <b>FUNC + F2</b> redoes. Or hold <b>Shift</b>, then also hold <b>FUNC</b>: F1 and F2 light green. <b>F1</b> undoes the last change and <b>F2</b> redoes it; keep both held to step further.</p>
 <ul>
 <li>Every random draw is a step, as is a value changed, a snapshot recalled, a LIFEBLOOD network grown, or a click of the Brick Pro's right stick. A direction held on one value counts as one step. Turning the right stick is not a step.</li>
 <li>Storing a snapshot is not a step, because it is a save. Undo never takes away a snapshot you have stored.</li>
@@ -842,7 +860,7 @@
 </ul></div>
     </main>
     <footer>
-      <p>Amalthea build 246. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
+      <p>Amalthea build 257. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
         <a href="https://github.com/nzimas/amalthea/blob/main/LICENSE">GNU GPL v3</a>. Not affiliated with TRIMUI.</p>
       <form class="donate donate-foot" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_top">
         <input type="hidden" name="cmd" value="_xclick">
@@ -855,6 +873,6 @@
     </footer>
   </div>
 </div>
-<script src="js/menu.js?v=cfd61b51cc"></script>
+<script src="js/menu.js?v=7cbf23997d"></script>
 </body>
 </html>

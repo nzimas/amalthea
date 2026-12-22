@@ -538,7 +538,7 @@ stereo the odd ones left and the even ones right).
 
 ## Master REVERB
 
-One reverb serves the whole ATTIC (TRACKER's TAL reverb, with GRANOLA's settings). The sources feed it through
+One reverb serves the whole ATTIC (the master reverb of every appliance, BIOFIELD's, with GRANOLA's settings). The sources feed it through
 their **SEND** (B on GEN or PLAY); the processors have no send. A source's send is taken after its routing, so the
 reverb comes back from the speakers the sound went to. After STOP the reverb rings on until its tail is gone.
 

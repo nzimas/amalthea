@@ -38,7 +38,7 @@ void readLine(const std::string &word, std::istream &l, VaultState &s) {
   const int m = s.patch.machine;
   if (word == "machine") { const int k = vaultMachineOf(rest(l)); s.patch.machine = k; if (k >= 0) { vaultRecall(s.patch, k, 0); vaultCcDefaults(s.midi, k); } }
   else if (m < 0) return;
-  else if (word == "recipe") { const auto n = rest(l); for (int r = 0; r < vaultMachine(m).recipes; ++r) if (n == vaultRecipeNameOf(m, r)) s.patch.recipe = r; }
+  else if (word == "recipe") { const int r = vaultRecipeOf(m, rest(l)); if (r >= 0) s.patch.recipe = r; }
   else if (word == "made") s.patch.made = uint32_t(whole(l, 0, 9999, 0));
   else if (word == "set") { std::string id; l >> id; const int p = vaultParamOf(m, id); if (p >= 0) s.patch.v[size_t(p)] = real(l, 0, 1, s.patch.v[size_t(p)]); }
   else if (word == "cable") { std::string id; l >> id; const int p = vaultParamOf(m, id); if (p >= 0 && vaultMachine(m).param[p].control == VcJack) { const auto &q = vaultMachine(m).param[p]; s.patch.v[size_t(p)] = vaultAt(q, whole(l, 0, q.steps - 1, 0)); } }
@@ -100,12 +100,12 @@ std::array<uint8_t, VaultSessionSlots> scanVault(const std::string &root) { std:
 
 // The MIDI setups kept: one for every machine, each under its name.
 bool saveVaultMidi(const VaultMidi &m, int machine, const std::string &path) {
-  std::ostringstream o; o << MidiMagic << '\n'; { std::ifstream f(path); std::string line; bool other = false; if (f && std::getline(f, line) && line == MidiMagic) while (std::getline(f, line)) { if (line.rfind("machine ", 0) == 0) other = line.substr(8) != vaultMachineName(machine); if (other && line != "end") o << line << '\n'; } }
+  std::ostringstream o; o << MidiMagic << '\n'; { std::ifstream f(path); std::string line; bool other = false; if (f && std::getline(f, line) && line == MidiMagic) while (std::getline(f, line)) { if (line.rfind("machine ", 0) == 0) other = vaultMachineOf(line.substr(8)) != machine; if (other && line != "end") o << line << '\n'; } }
   o << "machine " << vaultMachineName(machine) << '\n'; writeMidi(o, m, machine); o << "end\n"; return put(path, o.str());
 }
 bool loadVaultMidi(VaultMidi &m, int machine, const std::string &path) {
   std::ifstream f(path); std::string line; if (!f || !std::getline(f, line) || line != MidiMagic) return false; VaultMidi r; vaultCcDefaults(r, machine); bool mine = false, found = false, ended = false;
-  while (std::getline(f, line)) { if (line == "end") { ended = true; break; } std::istringstream l(line); std::string word; l >> word; if (word == "machine") { mine = rest(l) == vaultMachineName(machine); found |= mine; } else if (mine) readMidi(word, l, r, machine); }
+  while (std::getline(f, line)) { if (line == "end") { ended = true; break; } std::istringstream l(line); std::string word; l >> word; if (word == "machine") { mine = vaultMachineOf(rest(l)) == machine; found |= mine; } else if (mine) readMidi(word, l, r, machine); }
   if (found && ended) m = r; return found && ended;
 }
 } // namespace amalthea

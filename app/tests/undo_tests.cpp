@@ -104,15 +104,15 @@ int main() {
     Editor e;e.entropy = 0xd3u;e.openDrumatic();auto &g = *e.drumatic;
     e.action(Action::ShiftDown);e.action(Action::ShiftUp);   // (an action: the history begins here)
     const auto was = session(e);e.action(Action::RandomizeColumn);const auto drawn = session(e);check(was != drawn, "DRUMATIC: X held draws");
-    check(!e.drumaticKeysLit(), "DRUMATIC: F1 and F2 dark without FUNC");
-    e.action(Action::Shift2Down);check(e.drumaticKeysLit(), "FUNC held: they light");
+    check(!e.undoKeysLit(), "DRUMATIC: F1 and F2 dark without FUNC");
+    e.action(Action::Shift2Down);check(e.undoKeysLit(), "FUNC held: they light");
     e.action(Action::PrevTrack);check(session(e) == was && g.selected == 0 && e.noticeDetail == "UNDO", "FUNC + F1: undo, the row stays selected");
     e.action(Action::NextTrack);check(session(e) == drawn && g.selected == 0 && e.noticeDetail == "REDO", "FUNC + F2: redo");
     e.action(Action::Shift2Up);
     e.action(Action::TrackSettings);e.action(Action::Shift2Down);e.action(Action::PrevTrack);check(session(e) == was && e.page == Page::DrumaticSettings, "in ROW SETTINGS too");
     e.action(Action::NextTrack);e.action(Action::Shift2Up);e.action(Action::TrackSettings);
-    e.shift2 = true;e.shift = true;check(!e.drumaticKeysLit() && e.undoKeysLit(), "SHIFT and FUNC: as everywhere");e.shift = false;
-    e.page = Page::LifebloodField;check(!e.drumaticKeysLit(), "LIFEBLOOD keeps its own F1 and F2");e.page = Page::DrumaticRow;e.shift2 = false;
+    e.shift2 = true;e.shift = true;check(e.undoKeysLit(), "SHIFT and FUNC: as everywhere");e.shift = false;
+    e.page = Page::LifebloodField;check(e.undoKeysLit(), "LIFEBLOOD too");e.page = Page::DrumaticRow;e.shift2 = false;
     for (int i = 0; i < 40; ++i) e.action(Action::RandomizeColumn);
     e.action(Action::Shift2Down);int back = 0;
     for (; back < 60; ++back) { e.action(Action::PrevTrack);if (e.noticeDetail != "UNDO" || e.notice == "NOTHING TO UNDO") break; }
@@ -182,6 +182,23 @@ int main() {
     check(e.inLifeblood() && e.granolaMode, "GRANOLA: Y opens LIFEBLOOD");
     roundTrip(e, "GRANOLA's LIFEBLOOD", [&] { e.action(Action::RandomizeColumn); });
     check(e.inLifeblood(), "GRANOLA's LIFEBLOOD: still in the field");
+  }
+  // ---- FUNC alone, F1 and F2: the same everywhere but on the TRACKER's own pages
+  {
+    auto func = [](Editor &e, bool redo) { e.action(Action::Shift2Down);check(e.undoKeysLit(), "FUNC held: F1 and F2 light");e.action(redo ? Action::NextTrack : Action::PrevTrack);e.action(Action::Shift2Up); };
+    auto both = [&](const std::string &name, auto open, auto change, bool drawsAtOpen = false) {
+      Editor e;e.entropy = 0x31u;open(e);if (!drawsAtOpen) { e.action(Action::ShiftDown);e.action(Action::ShiftUp); }
+      const auto was = session(e);change(e);const auto now = session(e);check(was != now, name + ": changed");
+      func(e, false);check(session(e) == was && e.noticeDetail == "UNDO", name + ": FUNC + F1");func(e, true);check(session(e) == now && e.noticeDetail == "REDO", name + ": FUNC + F2");
+    };
+    auto draw = [](Editor &e) { e.action(Action::RandomizeColumn); };
+    both("GRANOLA", [](Editor &e) { e.openGranola(); }, draw);
+    both("ARSONIST", [](Editor &e) { e.openArsonist(); }, draw);
+    both("LIFEBLOOD", [](Editor &e) { e.openLifeblood(); }, draw);
+    both("GRANOLA's LIFEBLOOD", [](Editor &e) { e.openGranola();e.action(Action::Master); }, draw);
+    both("DRUMATIC's LIFEBLOOD", [](Editor &e) { e.openDrumatic();e.action(Action::Master); }, draw);
+    both("PARLIAMENT", [](Editor &e) { e.openParliament(); }, [](Editor &e) { e.action(Action::Enter);while (e.parliament->chooseItem != 1) e.action(Action::Right);e.action(Action::Enter); });
+    Editor e;e.entropy = 0x51u;e.page = Page::Pattern;e.action(Action::Shift2Down);check(!e.undoKeysLit(), "TRACKER: FUNC + F1 / F2 stay the row's");const int row = e.row;e.action(Action::NextTrack);check(e.row == row + 1, "TRACKER: the next row");e.action(Action::Shift2Up);
   }
   puts("PASS: undo / redo in every appliance, twenty levels, PLAY untouched, the overlay and the keys");
 }

@@ -12,7 +12,7 @@ void vaultPanel(Canvas &, const Editor &, VaultState &);                        
 void vaultPortrait(Canvas &, int machine, float x, float y, float w, float h);    // the whole of it, small, on the SHELF
 void vaultThumb(Canvas &, const VaultPatch &, float x, float y, float w, float h); // its settings as a little picture
 struct VaultLook { void (*panel)(Canvas &, const Editor &, VaultState &); void (*portrait)(Canvas &, float x, float y, float w, float h); void (*thumb)(Canvas &, const VaultPatch &, float x, float y, float w, float h); };
-extern const VaultLook vaultCs80Look, vaultArp2600Look;
+extern const VaultLook vaultCs80Look, vaultArp2600Look, vaultBiofieldLook, vaultSynclavierLook;
 namespace vault_look {
 constexpr uint32_t Ink = 0x050607, Panel = 0x12161c, Lit = 0x1a212b, Well = 0x0b0e12, Line = 0x262c35, Ash = 0x8a929c, Pale = 0xb4bac2, Bone = 0xeef0f2;
 constexpr int Wide = 1024, High = 768;

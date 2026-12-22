@@ -246,7 +246,7 @@ def manual():
 # The appliances: manuals/APPLIANCES.md is the section's first page, every other manuals/NAME.md an appliance's manual,
 # in the order the index lists them (appliances.html, then name.html).
 APPLIANCES = ["TRACKER", "FX-RACK", "LIFEBLOOD", "RECORDER", "HARVESTER", "GRANOLA", "DRUMATIC", "ARSONIST", "ATTIC",
-              "PLEXUS", "UNIVERSE", "VAULT", "PARLIAMENT"]
+              "PLEXUS", "UNIVERSE", "VAULT", "ORCHESTRA", "PARLIAMENT"]
 
 
 def appliances():

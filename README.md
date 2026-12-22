@@ -52,13 +52,14 @@ The platform is AMALTHEA STUDIO; each instrument has a card on its home screen:
   and each track's stem, to the SD card; measures each take and masters it from that evidence; mixes and exports
   stems. The card opens on a computer as a USB drive. See [app/docs/STUDIO.md](app/docs/STUDIO.md).
 - **HARVESTER**: finds sound on the open internet, cuts out parts worth having and keeps them on the card.
-- **GRANOLA**: up to six granular tracks; a track can also take its sound from fourteen other sources.
+- **GRANOLA**: up to six granular tracks; a track can also take its sound from eighteen other sources.
 - **DRUMATIC**: industrial drum machine of up to eight rows, in six engines.
 - **ARSONIST**: generative band of eight members.
 - **ATTIC**: chain of modules that make and transform sound, moved by modulators.
 - **PLEXUS**: performance looper recreated from the manual of the Glou-Glou Loupe, with a second player, AUTO.
 - **UNIVERSE**: modular system put together on the spot, from 646 recipes, which plays itself.
-- **VAULT**: classic synthesizers recreated, played over MIDI or by their own sequence generator. Yamaha's CS-80 and ARP 2600, with its patch cables.
+- **VAULT**: classic synthesizers recreated, played over MIDI or by their own sequence generator. Yamaha's CS-80, ARP 2600 with its patch cables, BIOFIELD, modeled after the Blofeld, and New England Digital's Synclavier.
+- **ORCHESTRA**: loop player for live performance. Up to 64 seats, each with a loop recorded from another appliance.
 - **PARLIAMENT**: host with eight seats, each a part of another appliance.
 
 Each one has its own manual on [the website](https://nzimas.github.io/amalthea/appliances.html).

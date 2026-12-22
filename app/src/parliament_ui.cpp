@@ -12,7 +12,8 @@ namespace {
 void disc(Canvas &c, float cx, float cy, float r, uint32_t col) {
   for (int y = int(-r); y <= int(r); ++y) { const int w = int(std::sqrt(std::max(0.f, r * r - float(y * y)))); c.rect(int(cx) - w, int(cy) + y, 2 * w + 1, 1, col); }
 }
-void kindMark(Canvas &c, int kind, int x, int y, int size) {
+} // namespace
+void drawKindMark(Canvas &c, int kind, int x, int y, int size) {
   const uint32_t a = parliamentKindAccent(kind);
   switch (kind) {
     case PkTracker: drawAmaltheaMark(c, x, y, size, a, 1);break;
@@ -26,7 +27,6 @@ void kindMark(Canvas &c, int kind, int x, int y, int size) {
     default: break;
   }
 }
-} // namespace
 
 // The mark: a hemicycle, three rows of seats around the floor, the front row lit.
 void drawParliamentMark(Canvas &c, int x, int y, int size, uint32_t accent) {
@@ -179,7 +179,7 @@ void drawParliamentUI(Canvas &c, const Editor &e) {
         box(x + cw / 2 - 6, y + 110, 12, 92, on ? accent : line);
         box(x + cw / 2 - 46, y + 150, 92, 12, on ? accent : line);
       } else {
-        kindMark(c, s.kind, X(x + cw / 2 - 64), X(y + 24), X(128));
+        drawKindMark(c, s.kind, X(x + cw / 2 - 64), X(y + 24), X(128));
         centre(x + 8, y + 172, cw - 16, parliamentSeatName(e, k), 40, on ? bright : 0xc8c2d4);
         centre(x + 8, y + 220, cw - 16, parliamentSeatDetail(e, k), 28, dim);
         // playing: the triangle lit (waiting for the bar: it blinks with the beat)
@@ -206,7 +206,7 @@ void drawParliamentUI(Canvas &c, const Editor &e) {
         for (int t = 0; t < parliamentCapacity(kind); ++t) if (p.seatOf(kind, t) < 0) full = false;
         box(x, y, w, h, on ? chosen : panel);
         box(x, y, w, 8, full ? line : parliamentKindAccent(kind));
-        kindMark(c, kind, X(x + w / 2 - 56), X(y + 24), X(112));
+        drawKindMark(c, kind, X(x + w / 2 - 56), X(y + 24), X(112));
         centre(x + 6, y + 150, w - 12, parliamentKindName(kind), 40, full ? dim : on ? bright : 0xc8c2d4);
         centre(x + 6, y + 204, w - 12, std::to_string(p.count(kind)) + " / " + std::to_string(parliamentCapacity(kind)), 32, full ? 0xc8402a : dim);
         if (on) frame(x, y, w, h, 6, parliamentKindAccent(kind));

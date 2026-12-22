@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Oxanium:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/site.css?v=cfd61b51cc">
+<link rel="stylesheet" href="css/site.css?v=7cbf23997d">
 </head>
 <body>
 <div class="layout">
@@ -91,10 +91,10 @@
 </table>
 <p>"Hold" means 0.8 s unless stated otherwise. A held button acts once; letting it go does not act again.</p>
 <h3 id="starting-leaving-and-switching-off">Starting, leaving and switching off</h3>
-<p>Power on: after boot logo, the home screen, <b>AMALTHEA STUDIO</b>, shows appliances, six to a page in two rows of three: <b>TRACKER</b>, <b>FX RACK</b> and <b>LIFEBLOOD</b>, then <b>RECORDER</b>, <b>HARVESTER</b> and <b>GRANOLA</b>. Below them, on the second page, are <b>DRUMATIC</b>, <b>ARSONIST</b>, <b>PARLIAMENT</b>, <b>ATTIC</b>, <b>PLEXUS</b> and <b>UNIVERSE</b>: press down from bottom row to reach them. <b>VAULT</b> is alone on the third. Left / right move within a row, up / down between rows (down from last row returns to the first); <b>Enter</b> opens the selected one. The battery charge is shown top right (red at 15 % or less, bolt while charging).</p>
+<p>Power on: after boot logo, the home screen, <b>AMALTHEA STUDIO</b>, shows appliances, six to a page in two rows of three: <b>TRACKER</b>, <b>FX RACK</b> and <b>LIFEBLOOD</b>, then <b>RECORDER</b>, <b>HARVESTER</b> and <b>GRANOLA</b>. Below them, on the second page, are <b>DRUMATIC</b>, <b>ARSONIST</b>, <b>PARLIAMENT</b>, <b>ATTIC</b>, <b>PLEXUS</b> and <b>UNIVERSE</b>: press down from bottom row to reach them. <b>VAULT</b> and <b>ORCHESTRA</b> are on the third. Left / right move within a row, up / down between rows (down from last row returns to the first); <b>Enter</b> opens the selected one. The battery charge is shown top right (red at 15 % or less, bolt while charging).</p>
 <p>With Wi-Fi joined, the home screen looks for a newer build once a start. If there is one, a dialog shows the build you have and the new one, with its release date: <b>YES</b> downloads it and restarts Amalthea (your sessions stay as they are), <b>NO</b> asks again at the next start. A build that needs a new system says to use the installer instead.</p>
-<p>Every appliance <b>starts blank and stopped</b>. Nothing is recalled automatically and nothing is saved behind your back: you load and save sessions yourself, from bank pages. Leaving TRACKER, GRANOLA, DRUMATIC, ARSONIST, ATTIC, PLEXUS, UNIVERSE, VAULT or PARLIAMENT and entering it again also starts blank: nothing of the last visit is kept. A blank TRACKER or DRUMATIC session starts at a random tempo between 10 and 300 BPM, in random root and scale; a blank GRANOLA session gets random root and scale (it has no tempo of its own); a blank ARSONIST session is one INTRO in a random style and key; a blank UNIVERSE has a patch drawn, stopped; a blank VAULT opens on its shelf.</p>
-<p>For a blank slate without leaving, the SESSIONS page of TRACKER, GRANOLA, DRUMATIC, ARSONIST, ATTIC, PLEXUS, UNIVERSE, VAULT and PARLIAMENT has a <b>+</b> above the slots. Up from top row of slots reaches it; down, left or right goes back to slots. <b>Enter</b> on + clears the appliance to how it is after a restart: nothing playing, no session loaded, LIFEBLOOD blank. No session is touched. While cursor is on +, save and load gestures do nothing.</p>
+<p>Every appliance <b>starts blank and stopped</b>. Nothing is recalled automatically and nothing is saved behind your back: you load and save sessions yourself, from bank pages. Leaving TRACKER, GRANOLA, DRUMATIC, ARSONIST, ATTIC, PLEXUS, UNIVERSE, VAULT, ORCHESTRA or PARLIAMENT and entering it again also starts blank: nothing of the last visit is kept. A blank TRACKER or DRUMATIC session starts at a random tempo between 10 and 300 BPM, in random root and scale; a blank GRANOLA session gets random root and scale (it has no tempo of its own); a blank ARSONIST session is one INTRO in a random style and key; a blank UNIVERSE has a patch drawn, stopped; a blank VAULT opens on its shelf, and a blank ORCHESTRA has four empty seats.</p>
+<p>For a blank slate without leaving, the SESSIONS page of TRACKER, GRANOLA, DRUMATIC, ARSONIST, ATTIC, PLEXUS, UNIVERSE, VAULT, ORCHESTRA and PARLIAMENT has a <b>+</b> above the slots. Up from top row of slots reaches it; down, left or right goes back to slots. <b>Enter</b> on + clears the appliance to how it is after a restart: nothing playing, no session loaded, LIFEBLOOD blank. No session is touched. While cursor is on +, save and load gestures do nothing.</p>
 <p>To <b>leave an appliance</b>, hold <b>FUNC</b> first, then also hold <b>Shift</b>. (Reverse order does nothing.) A prompt asks CANCEL / OK; OK asks SAVE BEFORE EXIT?, NO / YES. YES saves to the loaded session slot (or the selected one) and returns home; NO discards the workspace and returns home. The home screen comes back with the appliance you left chosen, so <b>Enter</b> opens it again.</p>
 <p>To <b>switch off</b>, hold <b>Power</b> about a second and release it. Power menu offers CANCEL, SHUT DOWN and REBOOT, and opens on CANCEL. Left / right choose; short press of <b>Power</b> does it. <b>Back</b> closes menu and leaves you where it opened. The menu warns when there are unsaved changes. A save already in progress finishes before the Brick shuts down or restarts.</p>
 <h3 id="settings">Settings</h3>
@@ -121,6 +121,7 @@
 <p>The setting has nothing to do with sound that goes out to a computer or phone, which needs no switch. The one exception to its name is OUTBOX 8: it is an output, but the Brick has to host it, so it needs USB AUDIO IN on.</p>
 <h3 id="undo-and-redo">Undo and redo</h3>
 <p>Every appliance, on every page, remembers its last <b>twenty</b> changes. Hold <b>Shift</b>, then also hold <b>FUNC</b>: F1 and F2 light green. <b>F1</b> undoes last change, <b>F2</b> redoes it. Keep both held to step further back or forward.</p>
+<p><b>FUNC + F1</b> and <b>FUNC + F2</b> do the same with one button less, in every appliance and in LIFEBLOOD. TRACKER's own pages are the exception, because there they select rows.</p>
 <ul>
 <li>Anything that changes sound or music is a step: random draw (hold X, and every other), value changed, note, seat taken or emptied, snapshot recalled, LIFEBLOOD network grown. Direction held on one value is a single step.</li>
 <li>Storing a snapshot is not a step, because it is a save. Undo never takes away a stored snapshot, whatever it undoes.</li>
@@ -128,7 +129,7 @@
 <li><b>Play</b> is never a step, and undo leaves what is playing as it is. The exception is a snapshot recalled: a snapshot is the whole machine, so undoing it brings back everything, what was playing included.</li>
 <li>A sound undone comes back as a snapshot brings it back: samples load again, synths are rendered again, racks rebuilt.</li>
 <li>History belongs to the appliance you are in. Entering an appliance, loading a session or starting a blank one begins a new history. Saving and loading are not steps.</li>
-<li>In <b>ATTIC</b>, <b>DRUMATIC</b> and <b>VAULT</b>, FUNC + F1 and FUNC + F2 undo and redo as well. In <b>UNIVERSE</b>, F1 and F2 alone do, and are dimly lit to say so. All four have a history of thirty steps. In SETTINGS, F1 and F2 change the tab, and in a PARLIAMENT seat they change the seat.</li>
+<li><b>ATTIC</b>, <b>DRUMATIC</b>, <b>UNIVERSE</b> and <b>VAULT</b> have a history of thirty steps. In <b>UNIVERSE</b>, F1 and F2 alone undo and redo too, and are dimly lit to say so. In SETTINGS, F1 and F2 change the tab, and in a PARLIAMENT seat they change the seat.</li>
 <li>Order matters: <b>Shift first, then FUNC</b> is undo. FUNC first, then Shift, is still the way out of the appliance.</li>
 </ul>
 <img src="assets/screens/granola-undo.png" width="1024" height="768" alt="GRANOLA with UNDO popup: NEW CLOUD above large UNDO" loading="lazy">
@@ -189,13 +190,14 @@
 <tr><td><a href="lifeblood.html">LIFEBLOOD</a></td><td>Generated network of effects</td></tr>
 <tr><td><a href="recorder.html">RECORDER</a></td><td>Records, masters and exports takes</td></tr>
 <tr><td><a href="harvester.html">HARVESTER</a></td><td>Finds sounds on the internet for sample archive</td></tr>
-<tr><td><a href="granola.html">GRANOLA</a></td><td>Six-track granular instrument; a track can also take its sound from fourteen other SOURCEs, CHOWN, GARDEN, AUDREY, LYRA, HUMUS, KNOSSOS and METALBOX among them</td></tr>
+<tr><td><a href="granola.html">GRANOLA</a></td><td>Six-track granular instrument; a track can also take its sound from eighteen other SOURCEs, CHOWN, GARDEN, LYRA, KNOSSOS, METALBOX and VAULT's synthesizers among them</td></tr>
 <tr><td><a href="drumatic.html">DRUMATIC</a></td><td>Industrial drum machine of up to eight rows, in six engines, MEKANOS among them</td></tr>
 <tr><td><a href="arsonist.html">ARSONIST</a></td><td>Generative band of eight members</td></tr>
 <tr><td><a href="attic.html">ATTIC</a></td><td>Chain of modules (MELT, MINCE, VIBRA and 914 among them) moved by modulators, morphing between snapshots</td></tr>
 <tr><td><a href="plexus.html">PLEXUS</a></td><td>Performance looper for what is played into it, with second player, AUTO</td></tr>
 <tr><td><a href="universe.html">UNIVERSE</a></td><td>Modular system put together on the spot, which plays itself</td></tr>
-<tr><td><a href="vault.html">VAULT</a></td><td>Classic synthesizers, played over MIDI or by their own sequence generator: CS-80 and ARP 2600</td></tr>
+<tr><td><a href="vault.html">VAULT</a></td><td>Classic synthesizers, played over MIDI or by their own sequence generator: CS-80, ARP 2600, BIOFIELD and SYNCLAVIER</td></tr>
+<tr><td><a href="orchestra.html">ORCHESTRA</a></td><td>Loop player: up to 64 seats with loops recorded from the other appliances</td></tr>
 <tr><td><a href="parliament.html">PARLIAMENT</a></td><td>Host: eight seats, each a part of another appliance</td></tr>
 </table>
 <h2 id="bluetooth-midi">Bluetooth MIDI</h2>
@@ -283,7 +285,7 @@
 </ul></div>
     </main>
     <footer>
-      <p>Amalthea build 246. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
+      <p>Amalthea build 257. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
         <a href="https://github.com/nzimas/amalthea/blob/main/LICENSE">GNU GPL v3</a>. Not affiliated with TRIMUI.</p>
       <form class="donate donate-foot" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_top">
         <input type="hidden" name="cmd" value="_xclick">
@@ -296,6 +298,6 @@
     </footer>
   </div>
 </div>
-<script src="js/menu.js?v=cfd61b51cc"></script>
+<script src="js/menu.js?v=7cbf23997d"></script>
 </body>
 </html>

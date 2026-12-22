@@ -367,7 +367,7 @@ Shift + A again disarms it. With + STEMS each of the eight members gets a stem o
 
 ## Undo and redo
 
-ARSONIST remembers its last twenty changes. Hold **Shift**, then also hold **FUNC**: F1 and F2 light green. **F1**
+ARSONIST remembers its last twenty changes. **FUNC + F1** undoes and **FUNC + F2** redoes. Or hold **Shift**, then also hold **FUNC**: F1 and F2 light green. **F1**
 undoes the last change and **F2** redoes it; keep both held to step further.
 
 - A draw, a value changed, a part added, moved or deleted, and a snapshot recalled are steps. A direction held on

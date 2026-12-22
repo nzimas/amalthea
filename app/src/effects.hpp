@@ -2,7 +2,7 @@
 #include "core.hpp"
 #include "nornios_insert.hpp"
 #include "lush_reverb.hpp"
-#include "tal_reverb.hpp"
+#include "biofield_reverb.hpp"
 #include "multimode_filter.hpp"
 #include "ported_inserts.hpp"
 #include <array>
@@ -98,7 +98,7 @@ private:
   float echoFeedback=.45f,echoTone=1;
   std::array<float,2> echoLow{};
   bool echoColored=false;float colorLow=1,colorHigh=0;std::array<float,2> colorLp{},colorHp{};
-  TalReverbBus space;
+  MasterReverb space;
 };
 class MasterEffects {
 public:

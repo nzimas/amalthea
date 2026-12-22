@@ -8,7 +8,7 @@
 
 namespace amalthea {
 
-enum class DjTarget : int { Mix = 0, Tracker, Granola, Arsonist, Attic, Parliament };
+enum class DjTarget : int { Mix = 0, Tracker, Granola, Arsonist, Attic, Parliament, Orchestra };
 
 // What the controls set and the audio reads (lock free).
 struct DjFilterControl {

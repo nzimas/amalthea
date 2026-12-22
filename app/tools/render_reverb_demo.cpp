@@ -1,6 +1,6 @@
 // Standalone synthetic audition. No application/session access.
 #include "lush_reverb.hpp"
-#include "tal_reverb.hpp"
+#include "biofield_reverb.hpp"
 #include "audio.hpp"
 #include <cmath>
 #include <cstdio>
@@ -10,7 +10,7 @@ using namespace amalthea;
 int main(int argc,char**argv){
  std::filesystem::path dir=argc>1?argv[1]:"build/reverb-audition";std::filesystem::create_directories(dir);
  for(int vast=0;vast<2;vast++){
-  TalReverbBus hall;LushReverb rv;MasterSettings s;s.extra[9]={65,35,65};s.reverbSpace={33,100,35,85};if(vast){s.extra[9]={85,25,85};s.reverbSpace={30,100,45,100};}rv.configure(s);rv.clear();
+  MasterReverb hall;LushReverb rv;MasterSettings s;s.extra[9]={65,35,65};s.reverbSpace={33,100,35,85};if(vast){s.extra[9]={85,25,85};s.reverbSpace={30,100,45,100};}rv.configure(s);rv.clear();
   const int seconds=vast?32:24;std::vector<float> audio(seconds*44100*2);
   for(int n=0;n<seconds*44100;n++){
    double t=double(n)/44100;float input=0;
@@ -22,6 +22,6 @@ int main(int argc,char**argv){
    float l=0,r=0;if(t>=3){if(vast)rv.process(input,input,l,r);else hall.process(input,input,l,r);}
    audio[2*n]=input*.75f+l*.85f;audio[2*n+1]=input*.75f+r*.85f;
   }
-  auto path=dir/(vast?"vast-space.wav":"tal-iii-master.wav");writeWav(path.string(),audio.data(),audio.size()/2);printf("%s\n",path.c_str());
+  auto path=dir/(vast?"vast-space.wav":"master.wav");writeWav(path.string(),audio.data(),audio.size()/2);printf("%s\n",path.c_str());
  }
 }

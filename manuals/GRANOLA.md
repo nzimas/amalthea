@@ -79,7 +79,7 @@ X has three gestures. Each one draws from the track's recipes, never at random o
 
 **B** opens TRACK SETTINGS for selected track; B again returns. The settings are in four tabs. **Shift + F1 / F2** move between tabs, while F1 / F2 alone still change track. Up / down choose row, left / right change it (Shift: ten times further).
 
-- **SOURCE:** SOURCE (SAMPLE, SYNTH, LILLIPUT, WEASEL, HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS, KNOSSOS or METALBOX), then what the source needs: ENGINE on SYNTH track; SAMPLE, SYNTH or RECIPE; TAPE on WEASEL and ATOMSMASH; INPUT A, INPUT B and, when an input reads it, SAMPLE on TESTY and CIRCUITS; INPUT and, when it reads it, SAMPLE on GARDEN, AUDREY and LYRA; INPUT 1, INPUT 2, SAMPLE 1 and SAMPLE 2 on HUMUS; MODE (GRAINS or MANGLER on SAMPLE track, GRAINS, BALLSY or FUGITIVE on SYNTH and METALBOX tracks); MIN LOOP on MANGLER track.
+- **SOURCE:** SOURCE (SAMPLE, SYNTH, LILLIPUT, WEASEL, HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS, KNOSSOS, METALBOX, CS-80, ARP 2600, BIOFIELD or SYNCLAVIER), then what the source needs: ENGINE on SYNTH track; SAMPLE, SYNTH or RECIPE; TAPE on WEASEL and ATOMSMASH; INPUT A, INPUT B and, when an input reads it, SAMPLE on TESTY and CIRCUITS; INPUT and, when it reads it, SAMPLE on GARDEN, AUDREY and LYRA; INPUT 1, INPUT 2, SAMPLE 1 and SAMPLE 2 on HUMUS; MODE (GRAINS or MANGLER on SAMPLE track, GRAINS, BALLSY or FUGITIVE on SYNTH and METALBOX tracks); MIN LOOP on MANGLER track.
 - **TONE:** TUNE (semitones, −24 to +24; Shift moves octave), FINE (cents, −50 to +50), RING (how long strings ring), and FILTER (OFF, LOW PASS, HIGH PASS, BAND PASS, NOTCH) with its CUTOFF and RESONANCE.
 - **MIX:** LEVEL, PAN, WIDTH, DELAY and REVERB sends, and OUT, channels the track plays on (see Speakers and outputs below). LEVEL is the same as track page's LEVEL and mixer's fader.
 - **FADE:** FADE IN and FADE OUT (see below).
@@ -769,6 +769,26 @@ xylophone and celesta decays. We found none of those and estimated them.
 
 A track keeps its SYNTH patch while METALBOX plays, and the other way round. Snapshots and sessions hold both.
 
+## VAULT's synthesizers
+
+CS-80, ARP 2600, BIOFIELD and SYNCLAVIER, which [VAULT](vault.html) holds, are SOURCEs too. They look and play as SYNTH does:
+
+- **MODE at grains:** the synthesizer plays a line in the session's key, once, and the cloud reads that recording. While it plays it costs what
+  any cloud costs.
+- **BALLSY and FUGITIVE** play the synthesizer itself, live. BIOFIELD then keeps to six voices.
+
+| To | Do this |
+| --- | --- |
+| Next family of recipes | FAMILY in TRACK SETTINGS, left / right |
+| Another recipe of the same family | Enter on FAMILY |
+| Next recipe, exactly as in VAULT | RECIPE, left / right |
+| Same recipe, a little moved | Enter on RECIPE |
+| Any recipe of that synthesizer, with new line | SHIFT + hold X |
+| Variation of sound and line | FUNC + hold X |
+
+A recipe's family decides the kind of line: pads, drones, basses, bells, leads or plucks. Their panels are in VAULT. Here you work on the
+track. Each synthesizer's patch waits while another SOURCE plays, and snapshots, sessions and undo hold it.
+
 ## LFO page (A)
 
 **A** opens track's LFO page; A again returns to the track. Its two tabs, LFOS and MATRIX, are chosen with **F1 / F2**.
@@ -881,7 +901,7 @@ A take starts when a track starts playing and keeps the tail after the last one 
 
 ## Undo and redo
 
-GRANOLA remembers its last twenty changes. Hold **Shift**, then also hold **FUNC**: F1 and F2 light green. **F1** undoes the last change and **F2** redoes it; keep both held to step further.
+GRANOLA remembers its last twenty changes. **FUNC + F1** undoes and **FUNC + F2** redoes. Or hold **Shift**, then also hold **FUNC**: F1 and F2 light green. **F1** undoes the last change and **F2** redoes it; keep both held to step further.
 
 - Every random draw is a step, as is a value changed, a snapshot recalled, a LIFEBLOOD network grown, or a click of the Brick Pro's right stick. A direction held on one value counts as one step. Turning the right stick is not a step.
 - Storing a snapshot is not a step, because it is a save. Undo never takes away a snapshot you have stored.

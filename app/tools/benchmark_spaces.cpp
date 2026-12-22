@@ -22,5 +22,5 @@ for(int count:{0,1,2,4,8}){
  }
  Audio a;a.submit(p,true);float data[512];double e=0;std::vector<long long> times;auto begin=std::chrono::steady_clock::now();
  for(int f=0;f<44100*6;f+=256){auto start=std::chrono::steady_clock::now();a.render(data,256);times.push_back(std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now()-start).count());for(float v:data){if(!std::isfinite(v))return 1;e+=v*v;}}
- double seconds=std::chrono::duration<double>(std::chrono::steady_clock::now()-begin).count();std::sort(times.begin(),times.end());printf("12 tracks + TAL III + %d SPACE inserts: 6s audio %.3fs p99 %lldus max %lldus energy %.3f\n",count,seconds,times[times.size()*99/100],times.back(),e);fflush(stdout);
+ double seconds=std::chrono::duration<double>(std::chrono::steady_clock::now()-begin).count();std::sort(times.begin(),times.end());printf("12 tracks + master reverb + %d SPACE inserts: 6s audio %.3fs p99 %lldus max %lldus energy %.3f\n",count,seconds,times[times.size()*99/100],times.back(),e);fflush(stdout);
 }}

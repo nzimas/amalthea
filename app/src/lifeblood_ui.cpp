@@ -1,6 +1,7 @@
 // LIFEBLOOD screens. The field follows Vascular: breathing circular nodes, swaying
 // vessels drawn from the source's colour to the target's, and corpuscles that
 // travel along each vessel in the direction of flow.
+#include "orchestra.hpp"
 #include "ui.hpp"
 #include "lifeblood.hpp"
 #include "fx_rack.hpp"
@@ -64,11 +65,12 @@ void drawLifebloodUI(Canvas&c,const Editor&e,const AudioStats&audio){
  auto text=[&](int x,int y,int width,const std::string&s,int size,uint32_t color=Ivory){c.textFit(X(x),X(y),X(width),s,X(size),color);};
  auto centred=[&](float cx,int y,const std::string&s,int size,uint32_t color){int w=int(s.size())*X(size)*24/32;c.text(X(cx)-w/2,X(y),s,X(size),color);};
  static const LifebloodSession blank{};const auto&s=e.lifeblood?*e.lifeblood:blank;const auto&n=s.network;
- drawLifebloodMark(c,X(24),X(14),X(76),Accent);text(120,25,600,e.inParliament()?"PARLIAMENT / LIFEBLOOD":e.inVault()?"VAULT / LIFEBLOOD":e.inGranola()?"GRANOLA / LIFEBLOOD":e.inDrumatic()?"DRUMATIC / LIFEBLOOD":e.trackerNetwork?"TRACKER / LIFEBLOOD":"AMALTHEA STUDIO / LIFEBLOOD",38);
+ drawLifebloodMark(c,X(24),X(14),X(76),Accent);text(120,25,600,e.inOrchestra()?"ORCHESTRA / LIFEBLOOD":e.inParliament()?"PARLIAMENT / LIFEBLOOD":e.inVault()?"VAULT / LIFEBLOOD":e.inGranola()?"GRANOLA / LIFEBLOOD":e.inDrumatic()?"DRUMATIC / LIFEBLOOD":e.trackerNetwork?"TRACKER / LIFEBLOOD":"AMALTHEA STUDIO / LIFEBLOOD",38);
  drawBattery(c,X(868),X(32),X(24),e.battery,e.charging,Dim);
  int state=audio.usbState.load(),channels=audio.usbChannels.load();
  std::string input=state==0?(!e.device.usbAudio?"USB AUDIO IN IS OFF":audio.usbPort==1?"USB: COMPUTER LINK":audio.usbPort==2?"USB: STARTING HOST":audio.usbPort==3?"USB HOST: WAITING":audio.usbPort==4?"USB: PORT ERROR":"USB: WAITING"):state==1?std::string(fm1Name(audio.usbFirmware))+" / "+std::to_string(channels)+" TRACKS"+(audio.lifebloodMirror?" + FX":""):state==4?std::string(fm1Name(audio.usbFirmware))+" / STEREO":state==2?"USB: FORMAT UNSUPPORTED":state==5?"USB: NO AUDIO INPUT":"USB: OPEN FAILED";
- if(e.inParliament())input="EIGHT SEATS";
+ if(e.inOrchestra())input=std::to_string(e.orchestra?e.orchestra->seats():0)+" SEATS";
+ else if(e.inParliament())input="EIGHT SEATS";
  else if(e.inVault())input=e.vault&&e.vault->patch.machine>=0?vaultMachineName(e.vault->patch.machine):"VAULT";
  else if(e.inGranola())input="SIX GRANOLA TRACKS";
  else if(e.inDrumatic())input="EIGHT DRUMATIC ROWS";   // a plug-in: no USB at all
@@ -115,7 +117,7 @@ void drawLifebloodUI(Canvas&c,const Editor&e,const AudioStats&audio){
   if(tab==0){
    const char*names[]={"TEMPO","PATH","CHARACTER","NODES","GROWTH","MIX"};
    int rate=int(std::lround(6+114*s.growth/100.f));
-   std::string values[]={(e.inParliament()||e.inVault()?std::string(e.inParliament()?"PARLIAMENT ":"VAULT ")+std::to_string(e.lbClockBpm>0?e.lbClockBpm:int(s.tempo))+" BPM":e.trackerNetwork?"TRACKER "+std::to_string(e.lbClockBpm>0?e.lbClockBpm:int(s.tempo))+" BPM":!e.inGranola()&&!e.inDrumatic()&&audio.usbClock&&audio.usbBpm>0?"EXT "+std::to_string(int(audio.usbBpm.load()+.5f))+" BPM":std::to_string(s.tempo)+" BPM"),lifebloodPathName(s.path),lifebloodCharacterName(s.character),"UP TO "+std::to_string(s.maxNodes),
+   std::string values[]={(e.inParliament()||e.inVault()?std::string(e.inOrchestra()?"ORCHESTRA ":e.inParliament()?"PARLIAMENT ":"VAULT ")+std::to_string(e.lbClockBpm>0?e.lbClockBpm:int(s.tempo))+" BPM":e.trackerNetwork?"TRACKER "+std::to_string(e.lbClockBpm>0?e.lbClockBpm:int(s.tempo))+" BPM":!e.inGranola()&&!e.inDrumatic()&&audio.usbClock&&audio.usbBpm>0?"EXT "+std::to_string(int(audio.usbBpm.load()+.5f))+" BPM":std::to_string(s.tempo)+" BPM"),lifebloodPathName(s.path),lifebloodCharacterName(s.character),"UP TO "+std::to_string(s.maxNodes),
     std::to_string(s.growth)+"% / "+std::to_string(rate)+" PER MIN",std::to_string(s.mix)+"% WET"};
    for(int f=0;f<LifebloodSettingsFields;f++)row(312+f*68,68,e.lbSettingsField==f,names[f],values[f]);
    return;

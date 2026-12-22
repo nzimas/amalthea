@@ -48,7 +48,7 @@ A cable that ends at a knob moves that knob, and a dot on the knob's rim shows w
 | Put another module of the same role in its place | Enter |
 | Show all cables, this module's, or none | A |
 | SETTINGS | B |
-| Undo, redo | F1, F2 |
+| Undo, redo | F1, F2, or FUNC + F1, FUNC + F2 |
 | SNAPSHOTS, SESSIONS, SETTINGS | Bank, SHIFT + Bank, FUNC + Bank |
 
 ## Draws
@@ -144,7 +144,7 @@ F1 and F2 are undo and redo, thirty steps back, and are dimly lit to say so. In 
 
 ## UNIVERSE in PARLIAMENT
 
-PARLIAMENT seats two. There F1 and F2 change seat, as in every other, so undo is SHIFT, then FUNC, held with F1 or F2.
+PARLIAMENT seats two. There F1 and F2 change seat, as in every other, so undo and redo are FUNC + F1 and FUNC + F2.
 
 ## On Brick Pro
 

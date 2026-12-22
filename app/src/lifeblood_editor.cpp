@@ -121,7 +121,7 @@ void Editor::lifebloodAction(Action a){
    noticeMs=1000;noticeDetailSerial=++noticeSerial;revision++;return;
   }
   // The FM1's clock sets the tempo while it runs: the session's own value waits underneath.
-  if(lbSettingsField==0&&lbClockBpm>0){notice="TEMPO";noticeDetail=(trackerNetwork?"TRACKER ":parliamentMode?"PARLIAMENT ":vaultMode?"VAULT ":"FM1 CLOCK ")+std::to_string(lbClockBpm)+" BPM";noticeMs=1200;noticeDetailSerial=++noticeSerial;return;}
+  if(lbSettingsField==0&&lbClockBpm>0){notice="TEMPO";noticeDetail=(trackerNetwork?"TRACKER ":orchestraMode?"ORCHESTRA ":parliamentMode?"PARLIAMENT ":vaultMode?"VAULT ":"FM1 CLOCK ")+std::to_string(lbClockBpm)+" BPM";noticeMs=1200;noticeDetailSerial=++noticeSerial;return;}
   if(lbSettingsField==0)s.tempo=uint16_t(std::clamp(int(s.tempo)+d*(shift?10:1),30,300));
   // PATH chooses the recipes; CHARACTER offers ANY and the PATH's own.
   if(lbSettingsField==1){s.path=uint8_t((s.path+d+LifebloodPaths)%LifebloodPaths);if(!lifebloodOnPath(s.character,s.path))s.character=CharacterAny;}
