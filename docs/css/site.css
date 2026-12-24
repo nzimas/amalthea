@@ -148,15 +148,19 @@ main .machine h3 { margin: 16px 18px 4px; font-size: 20px; color: var(--accent);
                   border-left: 3px solid var(--accent); border-radius: 4px; text-decoration: none; color: var(--fg); font-size: 16px; }
 .engine-count a:hover { border-color: var(--accent); }
 .engine-count b { font-family: var(--head); font-size: 26px; line-height: 1; color: var(--accent); }
-main .engine-group h2::after { background: var(--accent); }
-.engine-group .count { color: var(--accent); margin-left: 6px; }
-.engine-group .intro { color: var(--dim); }
+.intro { color: var(--dim); }
 .engine-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 18px 0 0; }
-.engine { background: var(--plate2); border: 1px solid var(--line); border-radius: 6px; padding: 16px 18px; }
-main .engine h3 { margin: 0; font-size: 21px; color: var(--accent); }
+.engine { display: flex; flex-direction: column; background: var(--plate2); border: 1px solid var(--line); border-radius: 6px; padding: 16px 18px;
+          scroll-margin-top: 24px; }
+main .engine h3 { margin: 0; font-size: 22px; color: var(--cream); }
 .engine p { margin: 8px 0 0; font-size: 16px; line-height: 1.5; color: var(--dim); }
-.engine .method { margin: 2px 0 0; color: var(--fg); font-weight: 700; font-size: 15px; }
-.engine .also { font-size: 14px; }
+.engine .method { margin: 2px 0 0; color: var(--hot); font-weight: 700; font-size: 15px; }
+.engine .used { margin-top: auto; padding-top: 14px; }
+.engine h4 { margin: 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; color: var(--dim); font-weight: 400; }
+.engine ul { list-style: none; margin: 4px 0 0; padding: 0; }
+.engine li { margin: 4px 0 0; padding-left: 10px; border-left: 3px solid var(--accent); font-size: 15px; line-height: 1.45; color: var(--dim); }
+.engine li a { color: var(--accent); font-weight: 700; text-decoration: none; margin-right: 4px; }
+.engine li a:hover { text-decoration: underline; }
 
 /* the screen, as the appliance draws it */
 .shots { display: grid; gap: 26px; margin: 26px 0 0; }

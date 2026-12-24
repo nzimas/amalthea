@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Oxanium:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/site.css?v=eb71a3f57d">
+<link rel="stylesheet" href="css/site.css?v=badee6980f">
 </head>
 <body>
 <div class="layout">
@@ -158,7 +158,7 @@
 <p>There are 29 recipes (PISTON, GABBER, FORGE, SWARF, ANVIL, WHITEOUT, TURBINE, ACID BATH and others).</p>
 <p>On row page, <b>Shift + left / right</b> move along rack, <b>Shift + up / down</b> go to its other row, <b>up / down</b> choose knob and <b>left / right</b> turn it (Shift: five times as far). <b>Enter</b> swaps module for another of its kind. A row never listens to itself: FOLLOW or LINK pointed at its own row skips to the next.</p>
 <h2 id="bdsm">BDSM</h2>
-<p>Each row is a percussion synthesizer after Body Synths Metal Fetishist: saw or square oscillator with pitch envelope, noise crossfade, driven LP / HP filter that can sing on its own, RUST / CORROSION distortion, and VOLUME stage with asymmetric clipping. Every envelope is decay-only. Menu effect (2ND OSC, PHASER, FLANGER, CHORUS) and MOD ASSIGN complete the voice.</p>
+<p>Each row is a metallic percussion synthesizer: saw or square oscillator with pitch envelope, noise crossfade, driven LP / HP filter that can sing on its own, RUST / CORROSION distortion, and VOLUME stage with asymmetric clipping. Every envelope is decay-only. Menu effect (2ND OSC, PHASER, FLANGER, CHORUS) and MOD ASSIGN complete the voice.</p>
 <p>There are no steps to write; rhythms are found by setting sequencer's ranges.</p>
 <ul>
 <li><b>TEMPO</b> divides session's clock, /8 to X8. At X8 long DECAY turns into a drone.</li>
@@ -166,16 +166,16 @@
 <li><b>RANDOM STEP MOD</b> sends a random value each step to PITCH, NOISE or CUTOFF.</li>
 <li><b>STEPS</b> locks them into a loop of 2 to 32 steps, or lets them run free.</li>
 </ul>
-<p>Two patch cables per row take instrument's self-patches (CLOCK &gt; TRIG, CLOCK &gt; INPUT, dead cable and others). There are 51 recipes (IRON LUNG, RUSTED HEART, WALL OF HISS, ACID BILE and others), many after pages of its Preset Book.</p>
+<p>Two patch cables per row patch the voice into itself (CLOCK &gt; TRIG, CLOCK &gt; INPUT, dead cable and others). There are 51 recipes (IRON LUNG, RUSTED HEART, WALL OF HISS, ACID BILE and others).</p>
 <p>The row page shows panel in six sections: OSCILLATOR, FILTER, VOLUME and EFFECT above, SEQUENCER and PATCH below. <b>Shift + left / right</b> choose section, <b>Shift + up / down</b> the other row of sections, <b>up / down</b> a control and <b>left / right</b> turn it. <b>Enter</b> is TRIGGER button: it strikes the row, whether it is playing or not.</p>
 <img src="assets/screens/drumatic-bdsm.png" width="1024" height="768" alt="BDSM row: oscillator, filter, volume, effect, sequencer and patch" loading="lazy">
 <h2 id="gleetch">GLEETCH</h2>
-<p>Each row is one part of Inear Display's Ephemere, FM percussion synthesizer: two sines in FM with feedback, resonant LP / HP / BP / NOTCH filter, amp envelope and pitch envelope (with LOOP), DRIVE and LEVEL. Sixteen knobs have a RANDOM range under them, which moves the knob to a new value on every hit. TRIG (share of hits that play), RAND (random velocity), VELO (velocity tracking) and MONO / POLY complete it.</p>
-<p>Its sequencer is Euclidean: STEPS, PULSES, ROTATE, ACCENTS and CLOCK, with GLITCH layer of ratchet ROLLS at a RATE, GHOST notes, pitch JUMPs and MUTATE. Every random choice belongs to its place in the loop, so the loop repeats as it is unless MUTATE lets it change. There are 48 recipes, six per role, including Bref's kick.</p>
+<p>Each row is an FM percussion synthesizer: two sines in FM with feedback, resonant LP / HP / BP / NOTCH filter, amp envelope and pitch envelope (with LOOP), DRIVE and LEVEL. Sixteen knobs have a RANDOM range under them, which moves the knob to a new value on every hit. TRIG (share of hits that play), RAND (random velocity), VELO (velocity tracking) and MONO / POLY complete it.</p>
+<p>Its sequencer is Euclidean: STEPS, PULSES, ROTATE, ACCENTS and CLOCK, with GLITCH layer of ratchet ROLLS at a RATE, GHOST notes, pitch JUMPs and MUTATE. Every random choice belongs to its place in the loop, so the loop repeats as it is unless MUTATE lets it change. There are 48 recipes, six per role.</p>
 <p>The row page shows panel in seven sections: OSC, FILTER, AMP ENV and PITCH ENV above, OUT, RHYTHM and GLITCH below. The cross works as in BDSM. <b>FUNC + left / right</b> set selected knob's RANDOM range (a knob without one says NO RANGE). <b>Enter</b> strikes the row.</p>
 <img src="assets/screens/drumatic-gleetch.png" width="1024" height="768" alt="GLEETCH row: oscillator, filter, envelopes, euclidean rhythm and glitches" loading="lazy">
 <h2 id="neural">NEURAL</h2>
-<p>Each row is a whole network after Audio Damage's Axon 3: seven neurons, each with a voice of its own, so one row plays a whole pattern.</p>
+<p>Each row is a whole network: seven neurons, each with a voice of its own, so one row plays a whole pattern.</p>
 <ul>
 <li><b>Network.</b> Neuron 1 hears the clock, one pulse per step of row's CLOCK. Each neuron counts pulses it hears. When count goes past its THRESHOLD (0 to 16) it fires: it strikes its voice, sends a pulse to every neuron listening to it, and starts counting again. OFFSET is where the count starts after reset. The network has no loops, so a connection that would make one is refused with NO LOOPS.</li>
 <li><b>Per neuron:</b> LIKELIHOOD (whether its voice sounds; pulse goes on regardless), VELOCITY and VEL RAND, and RATCHET with its own chance, SIZE and REPEATS. Every chance belongs to its place in the bar, so a pattern repeats until the network or a threshold changes.</li>
@@ -195,7 +195,7 @@
 <p>Hold X draws new network and thresholds and keeps voices; neuron 1 always takes another rate, so the whole network counts afresh. FUNC + hold X moves voices and keeps network. Shift + hold B draws section shown for selected neuron (on NET, new network).</p>
 <img src="assets/screens/drumatic-neural.png" width="1024" height="768" alt="NEURAL row: seven neurons and their connections on the left, NET section on the right" loading="lazy">
 <h2 id="byteme">BYTEME</h2>
-<p>Each row is NightRadio's Relic Waves, rebuilt from the app itself. It is pure synthesis with no samples. A <b>CODE</b> of eight hex digits makes twelve sounds, one on each pad, by FRACTAL, SPECTRUM or FM synthesis (ALGORITHM; RANDOM picks one for each pad), through Relic's own stages. The pads play as Relic's sampler plays them, into a RELIC FX bus (Relic's reverb and echo) that every BYTEME row shares. A new code's sounds are made in the background: the row keeps playing its previous sounds until they are ready, then fades into them.</p>
+<p>Each row is pure synthesis with no samples. A <b>CODE</b> of eight hex digits makes twelve sounds, one on each pad, by FRACTAL, SPECTRUM or FM synthesis (ALGORITHM; RANDOM picks one for each pad). The pads play into a reverb and an echo that every BYTEME row shares. A new code's sounds are made in the background: the row keeps playing its previous sounds until they are ready, then fades into them.</p>
 <p><b>BITSTREAM</b>, BYTEME's sequencer, chops breaks.</p>
 <ul>
 <li><b>Break.</b> GROOVE gives kicks and snares (BREAK, JUNGLE, 2-STEP, HALFTIME, FOOTWORK, DEMBOW, BROKEN, DRILL, ELECTRO, SKIP, LIMP, SEVENS, CLAVE, SHUFFLE, STOMP, SCATTER), with hats, ghost notes and pickups. DENSITY sets how much of it plays; even at 100 % gaps between hits vary.</li>
@@ -211,11 +211,11 @@
 <li><b>STATES:</b> eight STATES as coloured glyphs.</li>
 <li><b>STEPS:</b> SOURCE, WANDER, and loop as the pass plays it, each step in colour of its STATE.</li>
 </ul>
-<p><b>Shift + left / right</b> choose section, <b>Shift + up / down</b> the pad (from any section), <b>up / down</b> a control and <b>left / right</b> turn it. On CODE, right is Relic's NEXT and left goes back through codes played; a LOCKed pad keeps its sound when the code changes. <b>Enter</b> strikes selected pad.</p>
+<p><b>Shift + left / right</b> choose section, <b>Shift + up / down</b> the pad (from any section), <b>up / down</b> a control and <b>left / right</b> turn it. On CODE, right makes a new code and left goes back through codes played; a LOCKed pad keeps its sound when the code changes. <b>Enter</b> strikes selected pad.</p>
 <p>There are 16 recipes, two per role (BIT KICK, FM THUMP, FRACTAL SNAP, CHAIN BASS and others). Hold X draws new rhythm and keeps sounds and STATES. FUNC + hold X moves STATES and sound and keeps rhythm. Shift + hold B draws section shown (on CODE, new code).</p>
 <img src="assets/screens/drumatic-byteme.png" width="1024" height="768" alt="BYTEME row: CODE with twelve pads as waveforms, SOUND, BITS, STATES and STEPS" loading="lazy">
 <h2 id="mekanos">MEKANOS</h2>
-<p>Each row is a kit and sequencer in one, after the idea of Spherical Sound Society's ONO-SENDAI. Up to six sounds play on the macro oscillator of Mutable Instruments' Braids (47 models, from CSAW to DATA), and each step plays one of them. The sequencer works by rules rather than dice, in the manner Autechre and Richard Devine have described: every decision comes from a chaos seeded by the pattern, so a pattern plays the same each time the transport starts, and snapshots and undo keep it.</p>
+<p>Each row is a kit and sequencer in one. Up to six sounds play on a macro oscillator (47 models, from CSAW to DATA), and each step plays one of them. The sequencer works by rules rather than dice: every decision comes from a chaos seeded by the pattern, so a pattern plays the same each time the transport starts, and snapshots and undo keep it.</p>
 <h3 id="kit">Kit</h3>
 <ul>
 <li><b>Sounds.</b> Each sound has its own MODEL, NOTE, FINE, TIMBRE, COLOR and LEVEL, and its own envelope: ATTACK (up to 2 s), DECAY, PITCH DECAY, PITCH TIME, BITS and RATE. <b>SOUND</b> on VOICE section chooses which one VOICE and ENVELOPE knobs turn.</li>
@@ -249,7 +249,7 @@
 <p>On a MEKANOS row, ROW SETTINGS has an ENGINE tab between SOUND and RHYTHM. It holds what belongs to the engine rather than to the row.</p>
 <ul>
 <li><b>VOICES:</b> OFF, each step plays its own sound; KIT, by CHANCE a step plays another sound of the kit; ALL, by CHANCE another sound on any of the 47 models. The choice comes from pattern's chaos, so it repeats as the pattern does. CHANCE is dim with VOICES OFF.</li>
-<li><b>BENT:</b> distortion on the row, after Sinevibes' Malfunction. Circuit-bent filter (MODE A or B, BEND and RESONANCE) is followed by a second filter (CUTOFF: LP, HP, BP, NOTCH or PEAK) and moved by two LFOs synced to tempo. BENT is OFF or one of 24 presets (LOW WOBBLE, CORRODED, WUB, KICK MUNCH, STEP BENDER, RUPTURE and others). Choosing a preset sets all its values; MODE, BEND, RESONANCE, CUTOFF and MIX then turn them. Its knobs are dim with BENT OFF.</li>
+<li><b>BENT:</b> distortion on the row. Circuit-bent filter (MODE A or B, BEND and RESONANCE) is followed by a second filter (CUTOFF: LP, HP, BP, NOTCH or PEAK) and moved by two LFOs synced to tempo. BENT is OFF or one of 24 presets (LOW WOBBLE, CORRODED, WUB, KICK MUNCH, STEP BENDER, RUPTURE and others). Choosing a preset sets all its values; MODE, BEND, RESONANCE, CUTOFF and MIX then turn them. Its knobs are dim with BENT OFF.</li>
 </ul>
 <p>This gives two ways of working: one row as a whole kit, its sounds moving between steps, or a row per sound, layered, with VOICES OFF.</p>
 <h3 id="recipes">Recipes</h3>
@@ -358,6 +358,6 @@
     </footer>
   </div>
 </div>
-<script src="js/menu.js?v=eb71a3f57d"></script>
+<script src="js/menu.js?v=badee6980f"></script>
 </body>
 </html>

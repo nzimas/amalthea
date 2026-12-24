@@ -306,16 +306,16 @@ another track.
 | 05 | HIVE | Bigorna's seven-oscillator swarm |
 | 06 | OP4 | Bigorna's four-operator, eight-algorithm FM |
 | 07 | ANIMA | Six simulated fingers on band-limited tables, FM, grains, filters and tuned resonator (28 families) |
-| 08 | RUSSOLO | Five Noisferatu banks: generative buffers, noisy textures, bit-address modes, logic oscillators (43 families) |
+| 08 | RUSSOLO | Five banks: generative buffers, noisy textures, bit-address modes, logic oscillators (43 families) |
 | 09 | BAY AREA | Wavefold and FM voice through low-pass gate, with resonators and reverb (54 families) |
-| 10 | RESURGENT | Two-scene Surge-style synthesiser: three oscillators per scene, filters, 12 LFOs (30 families) |
+| 10 | RESURGENT | Two-scene synthesiser: three oscillators per scene, filters, 12 LFOs (30 families) |
 | 11 | CALIGULA | Eight oscillators in four interacting pairs, hyper-LFO, modulated delays and feedback (12 families) |
-| 12 | FM DRUM | Digitone II's FM drum machine, with Bigorna's 27 drum recipes |
-| 13 | OBRADOR | Tonitor's Oberheim-style polysynth voice: strings, brass, PWM pads, basses, sync leads, drones (20 families) |
-| 14 | RINGS | Mutable Instruments Rings: six resonator models, struck or bowed, chords, Disastrous Peace effects (26 families) |
-| 15 | PLAITS | Mutable Instruments Plaits 1.2: all 24 models through its low-pass gate (47 families) |
+| 12 | FM DRUM | FM drum machine, with Bigorna's 27 drum recipes |
+| 13 | OBRADOR | Tonitor's analogue polysynth voice: strings, brass, PWM pads, basses, sync leads, drones (20 families) |
+| 14 | RINGS | Six resonator models, struck or bowed, chords, string machines (26 families) |
+| 15 | PLAITS | Macro oscillator: 24 models through low-pass gate (47 families) |
 
-How engines were ported: [ENGINE-PORTS.md](app/docs/ENGINE-PORTS.md).
+How engines were ported, with sources and licences: [ENGINE-PORTS.md](app/docs/ENGINE-PORTS.md).
 
 ### Row variations
 

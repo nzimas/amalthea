@@ -2,7 +2,7 @@
 
 GRANOLA is a granular instrument of up to six tracks. Each track plays a cloud of grains drawn from a sample on SD card, through a BODY of strings tuned to the session's key. The waveform is the main picture: it shows playhead, each grain as it starts, and lit stretch where grains may start.
 
-A track can also take its sound from a synthesizer instead of a sample. There are twenty-three sources in all, eight of them [VAULT's synthesizers](#vaults-synthesizers). The others are SAMPLE, SYNTH, LILLIPUT (no-input mixer), WEASEL (West Coast voice), HOLOS (whole synthesizer drawn as rack of modules), ATOMSMASH (glitch sequencer), CHOWN (clouds of short FM notes), TESTY (two signals joined by arithmetic), CIRCUITS (two feedback circuits played by touch), GARDEN (strings, contact microphones and processors), AUDREY (Audrey II feedback drone, by Infrasonic Audio and Synthux Academy, ported from its open firmware), LYRA (SOMA's LYRA-8, played by touching its sensors), HUMUS (dual looper, after drolo FX's Kanopi), KNOSSOS (Moog's Labyrinth, with its two generative sequencers) and METALBOX (tuned percussion, after Korg's phase8). TESTY, CIRCUITS, GARDEN, AUDREY and LYRA can also process the track's sample or other tracks, and HUMUS plays only what it is given. A SAMPLE track can also be played by MANGLER instead of grains, and a SYNTH or METALBOX track by BALLSY or FUGITIVE. Each has its own section below.
+A track can also take its sound from a synthesizer instead of a sample. There are twenty-three sources in all, eight of them [VAULT's synthesizers](#vaults-synthesizers). The others are SAMPLE, SYNTH, LILLIPUT (no-input mixer), WEASEL (West Coast voice), HOLOS (whole synthesizer drawn as rack of modules), ATOMSMASH (glitch sequencer), CHOWN (clouds of short FM notes), TESTY (two signals joined by arithmetic), CIRCUITS (two feedback circuits played by touch), GARDEN (strings, contact microphones and processors), AUDREY (feedback drone), LYRA (eight-voice drone, played by touching its sensors), HUMUS (dual granular looper), KNOSSOS (oscillators and wavefolder with two generative sequencers) and METALBOX (tuned percussion). TESTY, CIRCUITS, GARDEN, AUDREY and LYRA can also process the track's sample or other tracks, and HUMUS plays only what it is given. A SAMPLE track can also be played by MANGLER instead of grains, and a SYNTH or METALBOX track by BALLSY or FUGITIVE. Each has its own section below.
 
 <img src="assets/screens/granola.png" width="1024" height="768" alt="GRANOLA: sample's waveform with its playhead and grains, and ten parameters as bars" loading="lazy">
 
@@ -112,11 +112,11 @@ Set track's SOURCE to SYNTH and it plays a melody through a synthesizer instead 
 **ENGINE** row, after SOURCE, chooses the synthesizer:
 
 - **HYBRID:** Amalthea's 4-OP operators and HIVE's swarm, joined through one shared filter, envelope and drive. 33 recipes: keys, plucks, winds, voices, pads, drones, bass, leads, metals and noise.
-- **RINGS:** Amalthea's Mutable Instruments Rings resonator, as in TRACKER. Its 26 recipes are its families: glass bowls, bells and gongs, bowed metal and strings, sympathetic drones, harps and plucks, FM tines and chimes, quantized chords, cathedral strings and six Disastrous Peace string machines. Each note strums it, and bowed families are bowed for as long as the note lasts. Its sympathetic strings are tuned to the session's root, and it plays in stereo.
+- **RINGS:** resonator, as in TRACKER. Its 26 recipes are its families: glass bowls, bells and gongs, bowed metal and strings, sympathetic drones, harps and plucks, FM tines and chimes, quantized chords, cathedral strings and six string machines. Each note strums it, and bowed families are bowed for as long as the note lasts. Its sympathetic strings are tuned to the session's root, and it plays in stereo.
 - **FIBER:** its 87 tonal families (basses, pads, strings, keys, organs, leads, plucks, bells, drones, textures, metal hits). The drum kit is left out, because a melody of kicks and hats makes no sense here.
 - **ANIMA:** 28 families: hazes, choirs, bowls, bells, swarms, drifts, embers and others.
 - **RUSSOLO:** 43 families of glitch, noise, bits and logic-gate tones.
-- **OBRADOR:** Oberheim-style polysynth's 20 families: strings, brass, PWM pads, basses, sync leads, keys, drones, swells, metal.
+- **OBRADOR:** analogue polysynth's 20 families: strings, brass, PWM pads, basses, sync leads, keys, drones, swells, metal.
 
 Melodies come from VASCULAR. The sound and melody are drawn together in the background; track page shows only usual grain cells.
 
@@ -141,7 +141,7 @@ Set SAMPLE track's MODE to MANGLER and the sample is played rather than granulat
 | GLITCH | Chance a piece breaks: stutter, reversed, stuck like a scratched record, an octave or a fifth away, drop-out, or skip to another piece |
 | DIRECTION | FORWARD, REVERSE, PING-PONG or SCATTER (pieces at random, either way), drawn as arrows |
 | CRUSH | Fewer bits and lower sample rate, together |
-| ECHO | Track's own echo, Destroy FX TRANSVERB: two heads at their own pitches (octaves, fifths, plain echo) feeding back into themselves, so echoes climb or fall in steps. It rings on after Stop |
+| ECHO | Track's own echo: two heads at their own pitches (octaves, fifths, plain echo) feeding back into themselves, so echoes climb or fall in steps. It rings on after Stop |
 | ECHO TIME (Shift on ECHO) | Echo's buffer, 20 ms to 2 s |
 | PITCH | Semitones, −24 to +24 |
 | VOICES (Shift on PITCH) | 1, 2 or 3 voices in the loop at once, each elsewhere in it and at an interval of the key, spread by WIDTH |
@@ -201,7 +201,7 @@ Hold X for new fugue: subject, then two to four heads, the first leading the sub
 
 ## LILLIPUT
 
-Set track's SOURCE to LILLIPUT and it becomes an eight-channel no-input mixer: Lilliput, FM-1 firmware after Igor Vasiliev's NoInputMixer. Nothing goes in. Each channel's output is wired back into an input (its own, another channel's, or a bus), and the loops sing, scream, beat and click through tubes, op-amps, filters and brickwall limiters, with a rack of 23 effects on sends.
+Set track's SOURCE to LILLIPUT and it becomes an eight-channel no-input mixer, from Lilliput firmware for the FM-1. Nothing goes in. Each channel's output is wired back into an input (its own, another channel's, or a bus), and the loops sing, scream, beat and click through tubes, op-amps, filters and brickwall limiters, with a rack of 23 effects on sends.
 
 The track page is the mixer: channels 1 to 4 on left, 5 to 8 on right, each a module with its number, meter and input. Between the two racks is a patch bay of buses (MIX L, MIX R, SEND 1, SEND 2, RTN 1, RTN 2). Each channel's input is drawn as a lead: into a jack, looped back into itself, or to another channel. Leads glow as their channel sounds.
 
@@ -227,7 +227,7 @@ A new patch is played into for its first seconds, so silent loops wake up and ev
 
 ## WEASEL
 
-Set track's SOURCE to WEASEL and it becomes a modular voice in the spirit of a Buchla Music Easel, turned towards acousmatic work: tape, splices, chance and space rather than keyboard notes. Eight modules are always connected, and a pin matrix says what modulates what.
+Set track's SOURCE to WEASEL and it becomes a West Coast modular voice, turned towards acousmatic work: tape, splices, chance and space rather than keyboard notes. Eight modules are always connected, and a pin matrix says what modulates what.
 
 | Module | What it is |
 | --- | --- |
@@ -287,7 +287,7 @@ On LFO page the first nine destinations move MACROS, and you can see the knobs t
 
 ## ATOMSMASH
 
-Set track's SOURCE to ATOMSMASH and it becomes one channel of a glitch generator: our recreation of a channel of Glitchscaper. A two-layer Euclidean sequencer fires five envelopes on every pulse, over tone, noise or tape source, through bit glitcher, comb filter and resonant filter, then phaser, chorus, level and limiter. Glitchscaper's own echo and reverb are left out: the track's DELAY and REVERB sends feed GRANOLA's master effects instead.
+Set track's SOURCE to ATOMSMASH and it becomes one channel of a glitch generator. A two-layer Euclidean sequencer fires five envelopes on every pulse, over tone, noise or tape source, through bit glitcher, comb filter and resonant filter, then phaser, chorus, level and limiter. It has no echo or reverb of its own: the track's DELAY and REVERB sends feed GRANOLA's master effects.
 
 The sequencer has two layers. The first is a Euclidean pattern of STEPS steps with PULSES pulses, rotated by SHIFT, each step BEATS beats long. The second, OVER, divides each step into a shorter Euclidean pattern of its own. Five envelopes are GATE, PITCH, GLITCH, COMB and FILTER, and each has one of twelve shapes and a change point.
 
@@ -316,12 +316,12 @@ Shift + up / down still moves the track an octave, as on a sample track.
 
 ### Recipes and draws
 
-Recipes are Glitchscaper's factory channels that play on their own: 199 of them, in 27 families, each family one of its factory presets (CLASSIC BEATS, ALIEN COMMUNICATION, SEGMENTATION FAULT, WELCOME TO THE MACHINE and the others). A track keeps the name of the channel it came from through every edit, and its family is what the draws below work from.
+There are 199 recipes in 27 families (CLASSIC BEATS, ALIEN COMMUNICATION, SEGMENTATION FAULT, WELCOME TO THE MACHINE and the others). A track keeps the name of its recipe through every edit, and its family is what the draws below work from.
 
 - **Shift + hold X**, or the first switch to ATOMSMASH: whole new patch, recipe from any family, moved a little.
 - **FUNC + hold X:** variation, moved part of the way towards another recipe of the same family.
 - **Hold X** on SEQUENCE, SOUND or GLITCH: that panel's part from a recipe of the same family, the rest kept. SEQUENCE includes GATE envelope.
-- **Hold X** on MAKE: Glitchscaper's own MAKE of sequence and tone, guided by six MAKE options. This is the one place for a free draw.
+- **Hold X** on MAKE: new sequence and tone, guided by six MAKE options. This is the one place for a free draw.
 - **RECIPE** in TRACK SETTINGS: left / right give a patch of the next or previous family, Enter another of the same family.
 
 ### Tempo and silence
@@ -334,7 +334,7 @@ On LFO page the first nine destinations are FREQ, MOD, GATE, PITCH ENV, GLITCH E
 
 ## CHOWN
 
-Set track's SOURCE to CHOWN and it plays clouds of short FM notes from one pad, after Stria, iPad granular FM synthesizer. Pad fires notes at its own rate, and each note is a small FM voice with its own ratios, spread and side.
+Set track's SOURCE to CHOWN and it plays clouds of short FM notes from one pad. Pad fires notes at its own rate, and each note is a small FM voice with its own ratios, spread and side.
 
 <img src="assets/screens/granola-chown.png" width="1024" height="768" alt="CHOWN: one pad with its cursor, notes' cells below" loading="lazy">
 
@@ -372,7 +372,7 @@ On LFO page the first nine destinations are X, VOICES, STEP, RATE, LENGTH, SPREA
 
 ## TESTY
 
-Set track's SOURCE to TESTY and two signals, A and B, are joined by an arithmetic operation, bent by a mathematical function and filtered, as if they were voltages in an analogue computer. It follows AudioThing's Arguments. B is usually TESTY's own GENERATOR, an oscillator or an LFO. Fed with sound, TESTY is a processor: it chops, ring modulates, distorts and sweeps. With nothing fed, the GENERATOR is heard and it is a synthesizer.
+Set track's SOURCE to TESTY and two signals, A and B, are joined by an arithmetic operation, bent by a mathematical function and filtered, as if they were voltages in an analogue computer. B is usually TESTY's own GENERATOR, an oscillator or an LFO. Fed with sound, TESTY is a processor: it chops, ring modulates, distorts and sweeps. With nothing fed, the GENERATOR is heard and it is a synthesizer.
 
 - **ARGUMENT** is one of nine: A, B, A + B, A − B, B − A, A × B / 10, root of A² + B², A / |B| and 10 A / |B|. **FUNCTION**, one of six, then bends the result.
 - **GENERATOR**: ten waves, as OSC (0.1 Hz to 20 kHz) or LFO, which can lock to the session's TEMPO. FUZZY makes it wander.
@@ -396,7 +396,7 @@ No recipe or gesture changes inputs. Snapshots, sessions and undo keep them.
 
 ### Recipes and draws
 
-There are 86 recipes in nine families: DRONE, TONE, RHYTHM, DRUMS, CHOP, MOVE, TUNE, DIRT and DUET. Each begins from one of the plug-in's factory presets and is named after what it does. They play at about the same level.
+There are 86 recipes in nine families: DRONE, TONE, RHYTHM, DRUMS, CHOP, MOVE, TUNE, DIRT and DUET. Each is named after what it does. They play at about the same level.
 
 A draw takes a recipe that suits what is fed. With nothing fed it picks one that plays by itself; with A fed, one that lets A through; DUET mostly when B is fed too. When the first input is fed, or the last one taken away, and the patch cannot work that way, another is drawn. Oscillator pitches and ringing filters are brought to the nearest note of the key.
 
@@ -409,7 +409,7 @@ On LFO page the first nine destinations are A GAIN, B GAIN, RATE, FUZZY, CUTOFF,
 
 ## CIRCUITS
 
-Set track's SOURCE to CIRCUITS and it becomes two stereo preamplifier circuits whose inner points come out to metal plates. Six fingers on the plates join the points through the skin, and the circuits feed back into themselves: they sing, pulse, choke and crackle, and the pressure bends it. Fed with sound, the same touch becomes a processor. It is our own instrument after the idea of Landscape's Stereo Field. That instrument's circuit is not public, so this one is ours, with its parts chosen until it measures like recordings of the original.
+Set track's SOURCE to CIRCUITS and it becomes two stereo preamplifier circuits whose inner points come out to metal plates. Six fingers on the plates join the points through the skin, and the circuits feed back into themselves: they sing, pulse, choke and crackle, and the pressure bends it. Fed with sound, the same touch becomes a processor. The circuits are simulated part by part.
 
 - Each channel has nine plates: IN, BRIGHT IN, MID IN, DEEP IN, FEEDBACK, TONE, BRIGHT OUT, DEEP OUT and JACK. Plates with alike names differ by the capacitor behind them, so a bright one joined to another howls high and a deep one low.
 - There are six fingers, three on each hand, and the two hands are joined through the body. Pressing harder lowers a finger's resistance and widens its contact. GROUND plate drains the hand.
@@ -448,8 +448,6 @@ As on TESTY, when the first input is fed, or the last one taken away, and the to
 Set a track's SOURCE to GARDEN and it becomes twenty metal strings on four sprouts, with a contact microphone under each sprout and three small effect processors after them. Two hands play the strings. Strings, panels they stand on and processors' feedback make the sound together, and it is dark and close, full of the wood and metal of the thing.
 
 <img src="assets/screens/granola-garden.png" width="1024" height="768" alt="GARDEN: four sprouts of strings, two hands on them, three processors against right edge" loading="lazy">
-
-It is our own instrument after the idea of Folktek's Resonant Garden. No unit was measured and no code from one is in it: design follows the maker's published settings sheets and manual pages, and sound was fitted to measures taken from public demonstrations. Processors' programs are our reading of what the manual names.
 
 - **Strings.** Five on each sprout. TENSION sets how high the lowest sits, SCATTER how far apart the others are, DAMP how long they ring, and METAL how far their overtones stretch, as on wound metal. With TUNING on IN KEY every string goes to the nearest note of the session's key.
 - **Sprouts.** SYMPATHY lets strings of a sprout feed each other through their bridge, so one string played makes the others hum; at the top they almost sustain each other. BODY goes from bare strings at 0 to mostly panel and box at the top.
@@ -494,7 +492,7 @@ TUNE, FINE and octave move every string. With TUNING IN KEY strings are moved fi
 
 ### Recipes and draws
 
-There are 157 recipes in fourteen families: CHOIR, LOOPS, GLITCH, DRONE, PERCUSSION, ZITHER, DUST, MACHINE, CASCADE, RUST, TIDE, SWARM, BELLS and ENGINE ROOM. Three are the maker's own settings sheets, read off drawings: WHITE CHOIR, GLASS ORBIT and REED PARADE. The rest go well past anything in demonstrations: bowed drones into endless reverb, knocked panels through crushed delays, plucks in key through pitch cascades, scrapes at lowest clocks. Each draw moves its recipe a little.
+There are 157 recipes in fourteen families: CHOIR, LOOPS, GLITCH, DRONE, PERCUSSION, ZITHER, DUST, MACHINE, CASCADE, RUST, TIDE, SWARM, BELLS and ENGINE ROOM. Among them are bowed drones into endless reverb, knocked panels through crushed delays, plucks in key through pitch cascades, scrapes at lowest clocks. Each draw moves its recipe a little.
 
 - **Hold X:** panel shown, drawn anew from another recipe of the family: hand, strings, processor or routing.
 - **Shift + hold X:** whole new garden from any recipe.
@@ -507,9 +505,9 @@ On LFO page the first nine destinations are FORCE, RATE and PLACE (both hands at
 
 ## AUDREY
 
-Set a track's SOURCE to AUDREY and it becomes Audrey II, feedback drone instrument by Infrasonic Audio and Synthux Academy. It is ported from the instrument's open firmware line for line, so it is the firmware's engine rather than a model of its sound.
+Set a track's SOURCE to AUDREY and it becomes a feedback drone instrument. Its engine is ported from open firmware; [credits and licences](app/third_party/audrey/README.md) are in the source.
 
-<img src="assets/screens/granola-audrey.png" width="1024" height="768" alt="AUDREY: Audrey II panel with its knobs, spiral round FEEDBACK lit" loading="lazy">
+<img src="assets/screens/granola-audrey.png" width="1024" height="768" alt="AUDREY: panel with its knobs, spiral round FEEDBACK lit" loading="lazy">
 
 A string model is fed constant noise at −90 dB, too quiet to hear. What the string puts out goes through soft clipper, low pass and high pass, reverb and short delay, and back into the string. Below unity gain round that loop the noise is all there is, and that is silence. Past it the loop wakes and holds itself: a drone that howls, hums or sings, depending on where filters and delay sit. After the loop comes a tape echo whose REPEATS go past unity too.
 
@@ -521,11 +519,11 @@ Knobs have the panel's names and firmware's ranges.
 - **LOWPASS** (100 Hz to 18 kHz) and **HIGHPASS** (10 Hz to 4 kHz) sit inside the loop, so they choose which partials the loop can hold, not only how bright it is.
 - **DRY/WET** and **DECAY** are reverb. It is inside the loop too, so a wet loop feeds back through it. DECAY near its end holds reverb for ever.
 - **MIX** is how much of the loop goes to echo, **TIME** is 50 ms to 5 s, and **REPEATS** its feedback, up to 150 %. Repeats pass through band pass at 800 Hz and soft clipper, so past unity they grow into a dark roar and stay there. TIME glides over half a second when it changes, as tape would.
-- **!!** is the panel's switch. It halves TIME, and the glide between the two is the instrument's pitch warp.
+- **!!** is the panel's switch. It halves TIME, and the glide between the two warps the pitch.
 - **VOLUME**, then firmware's limiter.
 - **KEY** is ours. IN KEY rounds FREQUENCY to the nearest note of the session's key, and left / right on FREQUENCY then step a semitone. FREE leaves it continuous, as on the panel.
 
-The track page is the instrument's panel, between its two wooden cheeks, with knobs where its maker put them: FEEDBACK the big knob in its spiral, FREQUENCY below it, LOWPASS, BODY and HIGHPASS along the bottom, DRY/WET and DECAY above BODY, REPEATS, MIX and TIME at the right with !! switch, and VOLUME by the jacks. Knobs turn as patch, LFOs and stick turn them. The spiral lights with the loop, TIME's arcs with echoes and VOLUME's with what comes out, and the lower jack lights when something is fed.
+The track page is a panel between two wooden cheeks: FEEDBACK the big knob in its spiral, FREQUENCY below it, LOWPASS, BODY and HIGHPASS along the bottom, DRY/WET and DECAY above BODY, REPEATS, MIX and TIME at the right with !! switch, and VOLUME by the jacks. Knobs turn as patch, LFOs and stick turn them. The spiral lights with the loop, TIME's arcs with echoes and VOLUME's with what comes out, and the lower jack lights when something is fed.
 
 The panel takes the whole page, and each control is chosen on it. **Up / down** go to the next control of the section, **left / right** turn it, faster while held, and **Shift + cross** goes to the section that way. On a switch, left / right or Enter flip it. The chosen control has a ring, and the strip along the bottom says its name and where it stands.
 
@@ -540,7 +538,7 @@ TUNE and FINE move FREQUENCY. IN KEY rounds the knob's note before they are adde
 
 ### Input
 
-**INPUT**, in TRACK SETTINGS under RECIPE, sums track's SAMPLE or another track into the loop beside the noise, as the instrument's stereo input modification does: OFF, SAMPLE or TRACK 1 to 6. With the loop asleep, AUDREY is a resonant processor; awake, what is fed pulls the drone around. It works as on a TESTY track: a SAMPLE row appears when INPUT reads it, a feeding track is taken before its LEVEL and has to play, and no recipe or gesture changes INPUT.
+**INPUT**, in TRACK SETTINGS under RECIPE, sums track's SAMPLE or another track into the loop beside the noise: OFF, SAMPLE or TRACK 1 to 6. With the loop asleep, AUDREY is a resonant processor; awake, what is fed pulls the drone around. It works as on a TESTY track: a SAMPLE row appears when INPUT reads it, a feeding track is taken before its LEVEL and has to play, and no recipe or gesture changes INPUT.
 
 ### Recipes and draws
 
@@ -557,9 +555,9 @@ On LFO page the first nine destinations are FREQUENCY, FEEDBACK, BODY, LOWPASS, 
 
 ## LYRA
 
-Set a track's SOURCE to LYRA and it becomes SOMA Laboratory's LYRA-8, organismic synthesizer by Vlad Kreimer. It is built from SOMA's own documents: user manual, panel drawings of the DIY kit, its board drawings and sheet of resistor tweaks. It does not follow the LIRA-8 Pure Data patch or its norns front end, because those treat a sensor as a gate with attack and release. On the instrument the sensor is a circuit closed by skin, and most of how it is played comes from that.
+Set a track's SOURCE to LYRA and it becomes a drone synthesizer of eight voices, played by touch. A sensor isn't a gate with attack and release: it is a circuit closed by skin, and most of how LYRA is played comes from that.
 
-<img src="assets/screens/granola-lyra.png" width="1024" height="768" alt="LYRA: LYRA-8's black face, two hands' fingers lying across sensors 1, 2, 3 and 7" loading="lazy">
+<img src="assets/screens/granola-lyra.png" width="1024" height="768" alt="LYRA: black face, two hands' fingers lying across sensors 1, 2, 3 and 7" loading="lazy">
 
 ### Sensors
 
@@ -568,15 +566,15 @@ Each of the eight voices has a sensor of two contacts. A finger lying across bot
 - **How hard.** Skin barely touching conducts very little, pressed flat a lot. A light touch opens a voice slowly and only part of the way; a firm one opens it in about a third of a second.
 - **Where.** A finger at the top of a sensor touches the upper contact alone, at the bottom the lower one alone, across the middle both. PLACE is that position.
 - **How many.** Every finger belongs to the same body, so current that enters through one lower contact can leave through any upper contact. A finger on an upper contact alone gives nothing by itself, and sounds as soon as another finger anywhere touches a lower contact. The more sensors are touched, the more ways current has to leave, so three fingers open each voice a little less than one finger alone.
-- **SKIN** is ours: how moist the skin is. Dry skin asks for a firmer touch.
+- **SKIN** is how moist the skin is. Dry skin asks for a firmer touch.
 
 When a finger lifts, the voice falls slowly and sings on for a good ten seconds. **FAST** lets it go in under a second, and it also asks for a firmer touch to open as far. **HOLD** is a level the envelopes of its four voices never fall below: turned up, they drone untouched.
 
 ### Voices
 
-Each voice is an oscillator made of a capacitor charging between two thresholds. **SHARP** moves its sound from the curved triangle on the capacitor to the square at its switch, and an opening voice lifts its pitch by a few cents, a different amount in each, as on the instrument. **TUNE** covers seven octaves above each pair's base (20 Hz for 1 and 2, 40 Hz for 3 to 6, 80 Hz for 7 and 8), **PITCH** moves four voices together and **VIBRATO** gives each voice its own slow wobble.
+Each voice is an oscillator made of a capacitor charging between two thresholds. **SHARP** moves its sound from the curved triangle on the capacitor to the square at its switch, and an opening voice lifts its pitch by a few cents, a different amount in each. **TUNE** covers seven octaves above each pair's base (20 Hz for 1 and 2, 40 Hz for 3 to 6, 80 Hz for 7 and 8), **PITCH** moves four voices together and **VIBRATO** gives each voice its own slow wobble.
 
-Pairs modulate one another. The modulation is current pushed into the capacitor rather than a change of frequency, so the wave bends as its pitch moves, and a low voice is pushed further than a high one by the same **MOD**. Driven to its end, a chain stutters and starts again at a slow rate, as SOMA's manual describes MOD near its end acting like an LFO.
+Pairs modulate one another. The modulation is current pushed into the capacitor rather than a change of frequency, so the wave bends as its pitch moves, and a low voice is pushed further than a high one by the same **MOD**. Driven to its end, a chain stutters and starts again at a slow rate, so MOD near its end acts like an LFO.
 
 - **Source switch** of each pair: up, partner pair; centre, nothing; down, HYPER LFO, or whole output with TOTAL FB up.
 - **34>56 78>12.** Down, pairs modulate each other in two loops (12 with 34, 56 with 78). Up, in one loop round all four.
@@ -587,7 +585,7 @@ Pairs modulate one another. The modulation is current pushed into the capacitor 
 - **MOD DELAY:** two delay lines, each fed by voices and by the other's output. FB is loop gain; just over its middle the delay sings on its own. Each TIME has its MOD, from delay's own output (SELF) or from LFO. A turned TIME glides and bends pitch of what is inside, and the longer the time, the darker and grainier the line, as the delay chip's slower clock gives.
 - **DISTORTION**, after the delay: DRIVE, MIX and VOLUME.
 
-There is always a faint noise at the output, because nothing closes after it on the instrument either.
+There is always a faint noise at the output, because nothing closes after it.
 
 ### Hands
 
@@ -604,7 +602,7 @@ A hand lifts all its fingers before it lands on other sensors or changes its ges
 
 ### Track page
 
-The track page is LYRA-8's face in its black finish. Columns are where SOMA put them; rows are pressed together, because the screen is wider than the instrument is tall. Along the top are HYPER LFO, MOD DELAY and DISTORTION boxes, then two HOLDs, TOTAL FB and VIBRATO, logo with recipe beneath it, source switches with lines to MODs they feed, four pair boxes and, along the bottom, eight sensors. A finger is drawn lying across a sensor as wide as the skin on it, the first hand warm, the second cold, and a sensor glows as its voice opens.
+The track page is LYRA's black face. Along the top are HYPER LFO, MOD DELAY and DISTORTION boxes, then two HOLDs, TOTAL FB and VIBRATO, logo with recipe beneath it, source switches with lines to MODs they feed, four pair boxes and, along the bottom, eight sensors. A finger is drawn lying across a sensor as wide as the skin on it, the first hand warm, the second cold, and a sensor glows as its voice opens.
 
 Cells are in nine panels. **Shift + left / right** choose panel, up / down cell and left / right value (Shift: further). TUNE steps a quarter tone (Shift: a fifth), or a semitone with IN KEY (Shift: an octave). Enter flips a switch.
 
@@ -621,11 +619,11 @@ Cells are in nine panels. **Shift + left / right** choose panel, up / down cell 
 
 ### Input
 
-**INPUT**, in TRACK SETTINGS under RECIPE, sums track's SAMPLE or another track into delay and distortion, as the instrument's EXT IN does: OFF, SAMPLE or TRACK 1 to 6. It works as on a GARDEN or AUDREY track: a SAMPLE row appears when INPUT reads it, a feeding track is taken before its LEVEL and has to play, and no recipe or gesture changes INPUT.
+**INPUT**, in TRACK SETTINGS under RECIPE, sums track's SAMPLE or another track into delay and distortion: OFF, SAMPLE or TRACK 1 to 6. It works as on a GARDEN or AUDREY track: a SAMPLE row appears when INPUT reads it, a feeding track is taken before its LEVEL and has to play, and no recipe or gesture changes INPUT.
 
 ### Recipes and draws
 
-There are 161 recipes in sixteen families: ORGAN, DRONE, TWO LOOPS, ONE LOOP, FERAL, PULSE, SWARM, RESONANCE, SELF, CHORUS, GRIT, RAGA, BELLS, INSECTS, TIDE and MACHINE. The first, THE ORGAN, is the first step of SOMA's manual: no modulation, voices tuned as an organ. Families after it follow the manual's other steps and what players do past them. Each recipe is brought to the same level by its VOLUME knob. A draw takes a recipe and moves its knobs a little.
+There are 161 recipes in sixteen families: ORGAN, DRONE, TWO LOOPS, ONE LOOP, FERAL, PULSE, SWARM, RESONANCE, SELF, CHORUS, GRIT, RAGA, BELLS, INSECTS, TIDE and MACHINE. The first, THE ORGAN, is the place to start: no modulation, voices tuned as an organ. Each recipe is brought to the same level by its VOLUME knob. A draw takes a recipe and moves its knobs a little.
 
 - **Hold X:** panel shown, as another recipe of the family has it. On a hand it never draws a lifted hand: of the hands the family offers, it takes the one that plays most differently from this one.
 - **Shift + hold X:** whole new patch from any recipe.
@@ -638,7 +636,7 @@ On LFO page the first nine destinations are PRESSURE and RATE (both hands at onc
 
 ## HUMUS
 
-Set a track's SOURCE to HUMUS and it becomes drolo FX's Kanopi, dual granular looper pedal, built from drolo's manual and product page. It has two loopers of up to a minute of stereo each, with their own speed, slice and effect. It makes no sound of its own: it plays what other tracks feed it, or a sample.
+Set a track's SOURCE to HUMUS and it becomes a dual granular looper. It has two loopers of up to a minute of stereo each, with their own speed, slice and effect. It makes no sound of its own: it plays what other tracks feed it, or a sample.
 
 <img src="assets/screens/granola-humus.png" width="1024" height="768" alt="HUMUS: looper 1 playing loop and looper 2 recording, LOOPER 1's controls below" loading="lazy">
 
@@ -679,13 +677,13 @@ On LFO page the first nine destinations are START, LENGTH and effect's two value
 
 ## KNOSSOS
 
-Set a track's SOURCE to KNOSSOS and it becomes Moog's Labyrinth: sine oscillator and a modulating one, wavefolder and filter, two falling envelopes, two generative sequencers of eight steps and the patch bay. It is built from Moog's manual, its patch sheets and measurements published by the instrument's users. I had no unit here to measure, so where documents say nothing the value was chosen by ear.
+Set a track's SOURCE to KNOSSOS and it becomes a semi-modular synthesizer: sine oscillator and a modulating one, wavefolder and filter, two falling envelopes, two generative sequencers of eight steps and patch bay.
 
 <img src="assets/screens/granola-knossos.png" width="1024" height="768" alt="KNOSSOS: black panel at FILTER section, its knobs, two rows of sequencer lights, and chosen knob's name and value along the bottom" loading="lazy">
 
 ### Panel
 
-The panel is the page. Each control is where Moog put it, and panel slides sideways to the section in hand. The chosen control has a ring, and the strip along the bottom says its name and where it stands.
+The panel is the page, and it slides sideways to the section in hand. The chosen control has a ring, and the strip along the bottom says its name and where it stands.
 
 | Control | What it does |
 | --- | --- |
@@ -712,11 +710,11 @@ Each sequencer has eight bits. A bit is on or off and holds a voltage. A step th
 - **BUFFER** holds one pattern: Shift + Enter saves it, Enter recalls it. **RESET** returns both sequencers to the first step, and **TRIGGER** strikes both envelopes.
 - **CV RANGE** sets how far voltages reach.
 
-With SYNC on, TEMPO is a division of session's tempo. With SYNC off it runs freely, as on the instrument.
+With SYNC on, TEMPO is a division of session's tempo. With SYNC off it runs freely.
 
 What CORRUPT has made of a pattern belongs to the track, so a snapshot or session holds it as it was at that moment.
 
-**QTZ** is the quantizer. It stands at SESSION KEY, and every recipe and draw keeps it there. The instrument's own sixteen settings follow it. A sequencer passes through it when its SEQ amount on the oscillator is fully up.
+**QTZ** is the quantizer. It stands at SESSION KEY, and every recipe and draw keeps it there. Sixteen more settings follow it. A sequencer passes through it when its SEQ amount on the oscillator is fully up.
 
 ### Voice
 
@@ -726,13 +724,13 @@ What CORRUPT has made of a pattern belongs to the track, so a snapshot or sessio
 - **VCF** goes from low pass to band pass with MODE. RESONANCE does not take bass away.
 - **ORDER** puts the two side by side (PARALLEL) or one into the other, and **BLEND** mixes them.
 - **EG1** shapes pitch, FOLD and CUTOFF, and **EG2** the level. **TRIG MIX** decides which sequencer strikes them, and how hard.
-- **SPREAD** is ours. Labyrinth is mono, and so is KNOSSOS with SPREAD at nothing. Turned up, wavefolder goes to one side and filter to the other.
+- **SPREAD** makes it stereo. With SPREAD at nothing KNOSSOS is mono. Turned up, wavefolder goes to one side and filter to the other.
 
 <img src="assets/screens/granola-knossos-patch.png" width="1024" height="768" alt="KNOSSOS: patch bay with three cables, CUTOFF input chosen" loading="lazy">
 
 ### Recipes and draws
 
-There are 125 recipes in fifteen families: PATCH SHEETS (after Moog's own), BELLS, KICKS, BONGOS, TWO VOICES, BASS, METAL, BIRDS, DRONES, BRUSHES, GLITCH, DUB, RITUAL, SEQUENCES and MAZES. A recipe sets knobs, cables and shape of the rhythm. Voltages are drawn each time, so a recipe never comes back with the same notes.
+There are 125 recipes in fifteen families: PATCH SHEETS, BELLS, KICKS, BONGOS, TWO VOICES, BASS, METAL, BIRDS, DRONES, BRUSHES, GLITCH, DUB, RITUAL, SEQUENCES and MAZES. A recipe sets knobs, cables and shape of the rhythm. Voltages are drawn each time, so a recipe never comes back with the same notes.
 
 - **Hold X:** section in hand, drawn anew. On BITS and BUTTONS that is both patterns; on PATCH, one more cable or another in its place.
 - **Shift + hold X:** whole new patch from any recipe.
@@ -744,7 +742,7 @@ On LFO page the first nine destinations are MOD VCO, FM, FOLD, BIAS, CUTOFF, RES
 
 ## METALBOX
 
-METALBOX is tuned percussion, after Korg's phase8: kalimba, glockenspiel, celesta, vibraphone, xylophone, marimba, tubular
+METALBOX is tuned percussion: kalimba, glockenspiel, celesta, vibraphone, xylophone, marimba, tubular
 bells and what lies between them. One model covers all of them. It starts as a tine held in a clamp. Let go of the clamp and
 it is a glockenspiel's bar, undercut it and it is a vibraphone's, make it of rosewood and it is a marimba's, roll it up and it
 is a tubular bell.

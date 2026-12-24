@@ -7,7 +7,7 @@ keyboard, or by VAULT's own sequence generator. There are eight on its shelf:
 | --- | --- | --- | --- |
 | [CS-80](#cs-80) | Yamaha, 1977 | 8 | 309 |
 | [ARP 2600](#arp-2600) | ARP, 1971, with its patch cables | 1 | 258 |
-| [BIOFIELD](#biofield) | Modeled after the Blofeld | 16 | 484 |
+| [BIOFIELD](#biofield) | Wavetables, two filters and modulation matrix | 16 | 484 |
 | [SYNCLAVIER](#synclavier) | New England Digital, 1980 | 32 | 252 |
 | [WAVESTATION](#wavestation) | Korg, 1991: vectors and wave sequences. **Needs ROMs you supply** | 32 | 189 |
 | [VIRUS C](#virus-c) | Access, 2002. **Needs a ROM you supply, a free download from its maker** | 32 | 606 |
@@ -15,7 +15,7 @@ keyboard, or by VAULT's own sequence generator. There are eight on its shelf:
 | [K5000](#k5000) | Kawai, 1996: additive | 32 | 595 |
 
 CS-80 and ARP 2600 follow figures in makers' manuals and schematics. SYNCLAVIER follows source code New England Digital's heirs
-published. Part of BIOFIELD's DSP is translated from the original. The other four run or translate the makers' own programs, as far as those go, and each
+published. Part of BIOFIELD's DSP is translated from an existing instrument's. The other four run or translate the makers' own programs, as far as those go, and each
 section says what is genuine and what is inferred. Each panel is laid out as on the instrument, on black.
 
 <img src="assets/screens/vault-panel.png" width="1024" height="768" alt="CS-80's panel: levers of VCO, VCF and VCA in two rows, sub oscillator, feet and tone selector below" loading="lazy">
@@ -216,8 +216,8 @@ curves of the envelopes and size of the springs are inferred.
 
 ## BIOFIELD
 
-Sixteen voices, modeled after the Blofeld. Each has three oscillators with wavetables, two filters, four envelopes and three LFOs, joined by a matrix of
-sixteen modulations. Two effects follow. Part of its DSP is translated from the original.
+Sixteen voices. Each has three oscillators with wavetables, two filters, four envelopes and three LFOs, joined by a matrix of
+sixteen modulations. Two effects follow. Part of its DSP is translated from an existing instrument's.
 
 <img src="assets/screens/vault-biofield.png" width="1024" height="768" alt="BIOFIELD: display with the curve of filter 1, matrix of parameters on the right, four dials under it" loading="lazy">
 

@@ -23,9 +23,9 @@ through a body of strings tuned to the session's key. A track can take its sound
 LILLIPUT (no-input mixer), WEASEL (West Coast voice), HOLOS (synthesiser drawn as a rack of modules),
 ATOMSMASH (glitch sequencer), CHOWN (granular FM on one pad), TESTY (two signals joined by arithmetic, bent
 and filtered), CIRCUITS (two preamplifier circuits fed back into each other, played by touch), GARDEN (strings on
-contact microphones, played by two hands), AUDREY (Audrey II feedback drone), LYRA (SOMA's LYRA-8, played
-by touching its sensors), HUMUS (dual looper fed by the other tracks), KNOSSOS (Moog's Labyrinth, two
-generative sequencers and patch bay), METALBOX (tuned percussion, after Korg's phase8) or any of VAULT's synthesizers. On the Brick Pro the
+contact microphones, played by two hands), AUDREY (feedback drone), LYRA (eight-voice drone, played
+by touching its sensors), HUMUS (dual looper fed by the other tracks), KNOSSOS (wavefolder, two
+generative sequencers and patch bay), METALBOX (tuned percussion) or any of VAULT's synthesizers. On the Brick Pro the
 right stick moves a track's values by hand.
 
 **[DRUMATIC](drumatic.html).** Industrial drum machine of up to eight rows. Each row is a whole drum voice with its
@@ -38,13 +38,13 @@ krautrock, space rock, post-metal, post-punk) steers the band, its riffs and its
 sample packs that are downloaded separately.
 
 **[ATTIC](attic.html).** Chain of up to six modules that make and transform sound, moved by modulators wired to
-their values. It works like INA GRM's GRM Tools Atelier, except that you don't draw the wires: recipes and the X
+their values. You don't draw the wires: recipes and the X
 gestures build patches, and you edit what they made. Its modules include MELT and MINCE (spectral), VIBRA (eleven
 resonators) and 914 (fixed filter bank). MORPH glides from one snapshot or draw to the next, module by module. It
 spreads its sound over up to eight channels. On the Brick Pro the right stick moves the patch by hand, and the side
 button works PERFORMANCE: change anything, then go back to where you started.
 
-**[PLEXUS](plexus.html).** Performance looper recreated from the manual of the Glou-Glou Loupe. It loops what is played
+**[PLEXUS](plexus.html).** Performance looper. It loops what is played
 into it over USB, or by the other seats in PARLIAMENT, for up to 300 seconds. Its earlier takes can be scrolled back to, and
 its functions and effects are set by ninety-nine Games. AUTO works the pedal while you play.
 
@@ -53,7 +53,7 @@ Modules, knobs and cables are drawn from one of 646 recipes. You can draw again,
 and modules one at a time, and a new cable never silences what you hear.
 
 **[VAULT](vault.html).** Classic synthesizers recreated, one a session. There are eight: Yamaha's CS-80 and FS1R,
-ARP 2600 with its patch cables, BIOFIELD, modeled after the Blofeld, New England Digital's Synclavier, Korg's Wavestation, Access's Virus C and
+ARP 2600 with its patch cables, BIOFIELD with its wavetables, New England Digital's Synclavier, Korg's Wavestation, Access's Virus C and
 Kawai's K5000. They have 3287 recipes between them. Wavestation and Virus C need the original ROMs, which you supply. Play them over MIDI from a hardware sequencer or keyboard, or by VAULT's own sequence
 generator, which draws pitch, rhythm and modulation.
 

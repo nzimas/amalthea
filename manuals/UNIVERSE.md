@@ -4,7 +4,7 @@ UNIVERSE is a modular synthesizer that is put together on the spot and plays its
 patch it: a draw chooses the modules, sets the knobs and connects the cables, and what comes out is a system that sounds and
 goes on changing. You then work on it by hand, by more draws, or not at all.
 
-VCV Rack is the model, and the modules cover what its library offers: oscillators, physical models, samplers, filters,
+The modules cover most of what a large rack would hold: oscillators, physical models, samplers, filters,
 folders, delays, reverbs, envelopes, chaos, clocks and sequencers, eighty-seven kinds in all. The engine is Amalthea's own.
 
 <img src="assets/screens/universe-rack.png" width="1024" height="768" alt="UNIVERSE: two rows of modules with knobs, jacks and coloured cables, the recipe's name above" loading="lazy">
@@ -25,8 +25,7 @@ grown with more modules, half the time crossed with part of a second recipe, and
 the same recipe are therefore two different systems.
 
 There are 646 recipes in twelve families: COSMOS, ABYSS, IDM, LABORATORY, ACOUSMATIC, MACHINE, CONCRETE, DRONE, ELEKTRONIK,
-ORGANISM, RITUAL and FIELD. Most are our own. Some follow techniques described in writings about the GRM, 80 take only the shape of
-patches shared on Patchstorage, 40 start from what their authors say the patches do, and 68 are dry tones, textures and
+ORGANISM, RITUAL and FIELD. Of these, 68 are dry tones, textures and
 sequences. Few recipes have a long reverb: most are dry, in a small room, or send one voice only to it.
 
 A patch stops growing when it reaches what the Brick can play: half a processor core on its own, about a quarter of one in

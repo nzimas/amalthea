@@ -224,7 +224,7 @@ def fragments():
     ]
     js_v = hashlib.sha256((DOCS / "js/web-install.js").read_bytes() + (DOCS / "js/vendor/webadb.js").read_bytes()).hexdigest()[:10]
     for out, frag, title, cur, desc in pages:
-        body = (src / frag).read_text().replace("{{ENGINES}}", in_words(engine_list()[1]).capitalize()).replace('src="js/web-install.js"', f'src="js/web-install.js?v={js_v}"')
+        body = (src / frag).read_text().replace("{{ENGINES}}", in_words(len(engine_list())).capitalize()).replace('src="js/web-install.js"', f'src="js/web-install.js?v={js_v}"')
         (DOCS / out).write_text(page(title, cur, body, desc))
     # The installer's old address.
     (DOCS / "web-install.html").write_text('<!doctype html>\n<meta charset="utf-8">\n<title>Install Amalthea</title>\n'
@@ -276,7 +276,7 @@ def appliances():
             f"Manual of {title}, appliance of Amalthea on TRIMUI Brick."))
 
 
-# The engines: site/engines.txt, every engine once, under the appliance it belongs to. Head counts come from the list.
+# The engines: site/engines.txt, by name, each with the appliances that use it. Head counts come from the list.
 WORDS = ("no one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen "
          "nineteen").split()
 
@@ -287,44 +287,47 @@ def in_words(n):
 
 
 def engine_list():
-    groups = []
+    engines = []
     for ln in (ROOT / "site/engines.txt").read_text().splitlines():
         if not ln.strip() or ln.startswith("#"):
             continue
-        cells = [c.strip() for c in ln.removeprefix("==").split("|")]
+        cells = [c.strip() for c in ln.split("|")]
         assert len(cells) == 4, f"engines.txt: {ln}"
-        if ln.startswith("=="):
-            groups.append((cells, []))
-        else:
-            groups[-1][1].append(cells)
-    names = [e[0] for _, engines in groups for e in engines]
-    assert len(set(names)) == len(names), "engines.txt: an engine is listed twice"
-    return groups, len(names)
+        used = [tuple(x.strip() for x in (u + ":").split(":")[:2]) for u in cells[3].split(";")]
+        assert all(a in APPLIANCES for a, _ in used), f"engines.txt: {ln}"
+        engines.append((*cells[:3], used))
+    assert len({x[0] for x in engines}) == len(engines), "engines.txt: an engine is listed twice"
+    return sorted(engines)
 
 
 def engines():
-    groups, total = engine_list()
+    listed = engine_list()
     e = html.escape
-    count = "\n".join(f'  <a class="{g[2]}" href="#{g[0]}"><b>{len(l)}</b>{e(g[1])}</a>' for g, l in groups)
+    users = {a: sum(a in [u for u, _ in x[3]] for x in listed) for a in APPLIANCES}
+    count = "\n".join(f'  <a class="{a.lower()}" href="{a.lower()}.html"><b>{n}</b>{e(a.capitalize())}</a>'
+                      for a, n in sorted(users.items(), key=lambda x: -x[1]) if n)
     body = [f"""<h1>Engines</h1>
-<div class="engine-total"><b>{total}</b><p>engines make sound in Amalthea. Between them they cover analogue, FM, additive, wavetable, granular,
-  physical modelling, feedback, noise and samples. Each is counted once, under the appliance it belongs to, even when others play it too.</p></div>
+<div class="engine-total"><b>{len(listed)}</b><p>engines make sound in Amalthea. Between them they cover analogue, FM, additive, wavetable, granular,
+  physical modelling, feedback, noise and samples. They are listed by name, and each says which appliances use it, and how.</p></div>
+<h2 id="count">In each appliance</h2>
+<p class="intro">Several appliances share engines, so these add up to more than {len(listed)}.</p>
 <nav class="engine-count" aria-label="Engines in each appliance">
 {count}
-</nav>"""]
-    for (page_, name, cls, intro), l in groups:
-        body.append(f'<section class="engine-group {cls}">\n<h2 id="{page_}">{e(name)} <span class="count">{len(l)}</span></h2>\n'
-                    f'<p class="intro">{e(intro)} <a href="{page_}.html">{e(name)} manual</a></p>\n<div class="engine-list">')
-        for title, method, text, also in l:
-            more = f'\n  <p class="also">Also in {e(also)}</p>' if also else ""
-            body.append(f'<article class="engine">\n  <h3>{e(title)}</h3>\n  <p class="method">{e(method)}</p>\n  <p>{e(text)}</p>{more}\n</article>')
-        body.append("</div>\n</section>")
-    body.append("""<h2 id="not-counted">Not counted</h2>
-<p>PLEXUS and ORCHESTRA loop what other instruments play, and PARLIAMENT seats the other appliances. FX RACK and LIFEBLOOD work on
-  sound that is already there, with more than seventy effects. Sequencers such as BALLSY and FUGITIVE, which play Granola's synthesizers, aren't
-  engines either.</p>""")
+</nav>
+<h2 id="list">A to Z</h2>
+<div class="engine-list">"""]
+    for title, method, text, used in listed:
+        rows = "\n".join(f'    <li class="{a.lower()}"><a href="{a.lower()}.html">{e(a.capitalize())}</a>' + (f" {e(how)}" if how else "") + "</li>"
+                         for a, how in used)
+        body.append(f'<article class="engine" id="{slug(title)}">\n  <h3>{e(title)}</h3>\n  <p class="method">{e(method)}</p>\n  <p>{e(text)}</p>\n'
+                    f'  <div class="used"><h4>Used in</h4>\n  <ul>\n{rows}\n  </ul></div>\n</article>')
+    body.append("""</div>
+<h2 id="others">Other appliances</h2>
+<p>PARLIAMENT seats Tracker, Granola, Drumatic, Arsonist, Attic, Universe, Vault and Fireflies, and their engines come with them. ORCHESTRA records
+  loops from other instruments, and PLEXUS loops what is played into it. FX RACK and LIFEBLOOD work on sound that is already there, with more
+  than seventy effects.</p>""")
     (DOCS / "engines.html").write_text(page("Engines of Amalthea", "Engines", "\n".join(body),
-        f"All {total} sound engines of Amalthea on TRIMUI Brick, with a short description of each."))
+        f"All {len(listed)} sound engines of Amalthea on TRIMUI Brick, from A to Z, and which appliances use each."))
 
 
 def changelog():

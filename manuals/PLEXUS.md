@@ -1,6 +1,6 @@
 # PLEXUS
 
-PLEXUS is a performance looper, recreated from the manual of the Glou-Glou Loupe. It records all the time into one long
+PLEXUS is a performance looper. It records all the time into one long
 memory, and a loop is a list of pieces of that memory. A function therefore never overwrites what was there, and UNDO
 always has something to go back to. The longest loop is 300 seconds.
 

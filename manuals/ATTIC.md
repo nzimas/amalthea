@@ -1,7 +1,7 @@
 # ATTIC
 
 A chain of up to six modules that make and transform sound, brought to life by modulators wired to their values.
-ATTIC follows INA GRM's GRM Tools Atelier in how it works and sounds, but you don't draw wires: recipes,
+You don't draw wires: recipes,
 variations and X gestures make the patches, and you then edit what they made. It is on the home screen's second
 page, after PARLIAMENT.
 
@@ -173,7 +173,7 @@ the value's range. Wires are not edited by hand: they come from draws, and FUNC 
 their depths again.
 
 Modulation is worked out once every 64 samples, about 690 times a second. This is why a fast DRIFT (tens of Hz and
-up) on a level gives grit rather than a tremolo: it moves in small steps, as Atelier's does.
+up) on a level gives grit rather than a tremolo: it moves in small steps.
 
 ## Drawing
 
@@ -200,7 +200,7 @@ Draws are undo steps, like any edit. Undoing while the screen still says DRAWING
 ### Recipes
 
 A recipe sets the chain, how many units each module has, the ranges of their values, and which modulators wire to which
-values at which depths. They are drawn the way Atelier's own factory patches are made. The recipe of the patch is named
+values at which depths. The recipe of the patch is named
 on chain row's strip.
 
 | Recipe | What it draws |
@@ -315,22 +315,22 @@ on top. No units.
 
 ### HOLE
 
-Audio Damage's Other Desert Cities, recreated. Its **ALGORITHM** is one of six delays: SHORES (stereo, saturated,
+Bank of delays. **ALGORITHM** is one of six: SHORES (stereo, saturated,
 filtered, with crossfeed), MECCA (reverse), CACTUS (varispeed tape loops), THERMAL (up to 16 taps a line), MIRAGE
 (rotating heads) and SKY VALLEY (granular pitch). The strip shows only the current algorithm's controls, and changing
 the algorithm clears the tape. **REGEN** is feedback, **FREEZE** holds the loop, and **DIFFUSE** values feed a
 diffuser after the delays.
 
-- Units: up to 8 delay lines (plug-in has two), each with DELAY (1 ms to 2 s), GAIN, SPREAD, and SPEED (CACTUS,
+- Units: up to 8 delay lines, each with DELAY (1 ms to 2 s), GAIN, SPREAD, and SPEED (CACTUS,
   MIRAGE) or TAPS and tap levels (THERMAL).
 - Field: DELAY across, GAIN up, SPREAD as halo.
 - B: MIX.
 
-Most HOLE draws start from one of the plug-in's 106 factory presets.
+Most HOLE draws start from one of 106 presets.
 
 ### CLONE
 
-Audio Damage's Replicant 3, recreated: tempo-synced repeater. A unit's sequencer (**DIVISIONS** steps across a bar,
+Tempo-synced repeater. A unit's sequencer (**DIVISIONS** steps across a bar,
 each lit or not, with **SELECTED** and **SEQ RANDOM** chances) captures a slice of what it hears, **SIZE** long (1/128
 to 1/1 of a bar, shaped by **SIZE MODE**: dotted, triplet and so on), and repeats it **REPEATS** times, panned, forward
 or reversed. Each slice draws its effects by their chances: RING, STUTTER, REDUKT and swept filters. **MODE** is
@@ -345,24 +345,24 @@ drawn for it (**DELAY CHANCE**).
 On its own, CLONE plays at its **TEMPO** (60 to 200 BPM), its bar starting when ATTIC starts. In a PARLIAMENT seat it
 follows PARLIAMENT's tempo.
 
-CLONE draws start from Replicant's 59 factory presets.
+CLONE draws start from one of 59 presets.
 
 ### PHASE
 
-Audio Damage's PhaseThree, recreated: two phasers, A and B, swept by two generators. GEN1 and GEN2 are SQUARE or SINE;
+Two phasers, A and B, swept by two generators. GEN1 and GEN2 are SQUARE or SINE;
 **A SWEEP** and **B SWEEP** choose what moves each phaser, **A STAGES** and **B STAGES** are six or twelve, **B INPUT**
 sets how the two are joined (in parallel on the two sides, both from the left, or B after A).
 
-- Units: up to 8 whole PhaseThrees, each on a pair of channels, with its own GEN1 RATE, GEN2 RATE, DEPTH A, DEPTH B,
+- Units: up to 8 whole pairs of phasers, each on a pair of channels, with its own GEN1 RATE, GEN2 RATE, DEPTH A, DEPTH B,
   GAIN and SPREAD.
 - Field: GEN1 RATE across, GAIN up, DEPTH A as size, SPREAD as halo.
 - B: LEVEL.
 
-PHASE draws start from PhaseThree's 14 factory presets most of the time.
+PHASE draws start from one of 14 presets most of the time.
 
 ### DIST
 
-Biztortion's distortion chain as units. Each unit filters a band around its **PITCH** (**WIDTH** semitones wide, cut at
+Distortion chain as units. Each unit filters a band around its **PITCH** (**WIDTH** semitones wide, cut at
 the module's **SLOPE**, with a **PEAK** to drive into), then **DRIVE**, a waveshaper (TANH AMP and TANH SLOPE, SINE AMP
 and the unit's SINE FREQ, which folds), **SYMMETRY** about **BIAS**, a hard clip, and an optional **SLEW** limiter.
 More units than channels make a multiband distortion.
@@ -415,7 +415,7 @@ one frame, 46 ms, the dry with it.
 
 ### RINGS
 
-Mutable Instruments Rings' resonators, with the patch as their exciter. **MODEL** is MODAL (bank of up to 64 modes:
+Resonators, with the patch as their exciter. **MODEL** is MODAL (bank of up to 64 modes:
 bells, bowls, bars) or STRING. **STRUCTURE** stretches the partials, **POSITION** is where they are picked up, **MODES**
 (8 to 64) is the bank's resolution and its CPU cost. Units on one channel ring together as a chord.
 
@@ -425,7 +425,7 @@ bells, bowls, bars) or STRING. **STRUCTURE** stretches the partials, **POSITION*
 
 ### WARPS
 
-Mutable Instruments Warps' cross-modulation between the patch's own channels. On each of its channels, a unit takes
+Cross-modulation between the patch's own channels. On each of its channels, a unit takes
 that channel as the carrier and the one **PARTNER** places along as the modulator. **ALGO** sweeps through XFADE, FOLD,
 DIODE, RING, XOR and COMPARE, with blends between neighbours (shown as, for example, DIODE>RING). In stereo a unit
 modulates each side with the other.
@@ -436,13 +436,13 @@ modulates each side with the other.
 
 ### XR
 
-Rob Jackson's AuDelay, recreated: delays of 0.2 to 16 s. Three echoes at golden-ratio times feed three loops, so the
+Delays of 0.2 to 16 s. Three echoes at golden-ratio times feed three loops, so the
 rhythms never settle on a grid. **DENSITY** brings in the second and third streams and, past 75 %, lets the loops feed
 each other into a grainy wash. **REGEN** is how long they last (it never runs away), **MOD** a slow chorus that builds
 over the repeats, **PAN** swings each loop across, **LO-FI** goes from clean through warm to a crushed "oil can".
 Moving TIME while the loops sound glides the heads like tape.
 
-- Units: up to 4, each a whole AuDelay on a pair of channels: TIME, DENSITY, REGEN, LO-FI, MOD, PAN, MIX.
+- Units: up to 4, each a whole XR on a pair of channels: TIME, DENSITY, REGEN, LO-FI, MOD, PAN, MIX.
 - Field: TIME across, unit's MIX up, REGEN as size, DENSITY as halo.
 - B: MIX (ATTIC's, over whole module).
 
@@ -450,7 +450,7 @@ XR is limited to four units because each holds 48 s of delay memory, about 17 MB
 
 ### MELT
 
-GRM Tools' Fusion, recreated. MELT keeps the last ten seconds of the sound as spectra, and up to eight players read
+MELT keeps the last ten seconds of the sound as spectra, and up to eight players read
 that memory along lines drawn across time and frequency.
 
 A player's **DELAY** (0 to 10 s) is how far back the middle of its line reads, **FREQUENCY** is where that middle sits
@@ -473,7 +473,7 @@ MELT takes about 23 MB of memory in stereo and 80 MB on eight channels.
 
 ### MINCE
 
-GRM Tools' Grinder, recreated. MINCE takes the sound apart into the amplitude and the frequency of every bin, and holds
+MINCE takes the sound apart into the amplitude and the frequency of every bin, and holds
 the two separately.
 
 **AMPLITUDE** and **FREQUENCY** set how long each half is held: at 0 it follows the sound at once, at the top it stays
@@ -494,7 +494,7 @@ it, **AUX GAIN** its level, and **BALANCE** what it gives: at 0 its pitches, at 
 
 ### VIBRA
 
-Eleven resonators played by whatever reaches them, as RINGS is, after Audio Damage's Tessera. Each unit has its own
+Eleven resonators played by whatever reaches them, as RINGS is. Each unit has its own
 **MODEL**, so a chord can be a string, a bell and a membrane:
 
 - **KARPLUS**, a plucked string that saturates early, and **STRING**, a stiff string with a pickup;
@@ -521,7 +521,7 @@ by one.
 
 ### 914
 
-A fixed filter bank of fourteen bands, after Moog's 914: low pass at 80 Hz, band passes at 125, 175, 250, 350, 500,
+A fixed filter bank of fourteen bands: low pass at 80 Hz, band passes at 125, 175, 250, 350, 500,
 700 Hz, 1, 1.4, 2, 2.8, 4 and 5.6 kHz, and high pass at 8 kHz. Each band is a unit, and its only value is its
 **GAIN**. Enter on a band opens or closes it. All fourteen are open in a new 914.
 
