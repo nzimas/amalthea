@@ -164,7 +164,7 @@ bool granolaTakeSynth(GranolaTrackState &t, int kind) {
   }
   return !t.syn.seed;
 }
-int granolaSources() { return GranolaSourceVault + VaultMachines; }
+int granolaSources() { return GranolaSourceVault + vaultMachines(); }
 int granolaSourceOf(const GranolaTrackState &t) {
   if (t.synth) return granolaSynthKind(t.syn) ? GranolaSourceVault - 2 + granolaSynthKind(t.syn) : 1;
   return t.knossos ? 13 : t.humus ? 12 : t.lyra ? 11 : t.audrey ? 10 : t.garden ? 9 : t.circuits ? 8 : t.testy ? 7 : t.chown ? 6 : t.atom ? 5 : t.holos ? 4 : t.weasel ? 3 : t.lilliput ? 2 : 0;

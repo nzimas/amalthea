@@ -8,6 +8,7 @@
 #include "ui.hpp"
 #include "studio_recorder.hpp"
 #include <thread>
+#include <unistd.h>
 #include <set>
 #include <chrono>
 #include <cmath>
@@ -85,6 +86,25 @@ int main() {
     HolosPatch a, b;holosDrawDrum(a, 4711, -1, 2);holosDrawDrum(b, 4711, -1, 2);check(holEq(a, b) && a.family == 1, "a drum draw is the same for a seed");
     holosDrawRhythm(a, 9, 2);holosDrawRhythm(b, 9, 2);check(holEq(a, b), "and a rhythm");
     HolosPatch c = a, d = a;holosVary(c, 5, .9f);holosVary(d, 5, .9f);check(holEq(c, d) && c.recipe == a.recipe, "and a variation, in its recipe");
+  }
+  {   // blocks of any length (ORCHESTRA cuts them at its bar line) sound as whole ones do, to the bit: no hit passed over, and no gap in a tail either
+    for (int r = 0; r < holosDrumRecipes(); ++r) {
+      HolosPatch p;holosDrawDrum(p, 700 + uint32_t(r), r, -1);
+      constexpr int Bar = 80182, All = 256 * 1300;   // (a bar at 132, rounded: its fourth quarter falls just before)
+      std::vector<float> a(size_t(All) * 2), b(size_t(All) * 2);
+      for (int way = 0; way < 2; ++way) {
+        auto rack = HolosRack::make(p, 0, 2, 1);HolosCtx c;c.trim = 1;c.bpm = 132;auto &o = way ? b : a;
+        for (int at = 0, n = 0; at < All; at += n) {
+          n = std::min(256 - at % 256, All - at);if (way) n = std::min(n, Bar - at % Bar);
+          c.running = at < 256 * 1100;c.frame = std::min(at, 256 * 1100);rack->render(p, c, o.data() + at * 2, n);   // (stopped, the transport stands and the tail rings)
+        }
+      }
+      int64_t where = -1, gap = -1;int still = 0;float loud = 0;const size_t stop = 512 * 1100;
+      for (size_t i = 0; i < stop && where < 0; ++i) if (a[i] != b[i]) where = int64_t(i / 2);
+      check(where < 0, std::string(holosDrumRecipeName(r)) + ": cut at the bar line, another sound from frame " + std::to_string(where));
+      for (size_t i = stop; i < a.size() && gap < 0; ++i) { if (b[i] != 0) { still = 0;loud = 0; } else { ++still;loud = std::max(loud, std::fabs(a[i]));if (still >= 8 && loud > 1e-3f) gap = int64_t(i / 2); } }
+      check(gap < 0, std::string(holosDrumRecipeName(r)) + ": cut at the bar line, a gap in its tail at " + std::to_string(gap));
+    }
   }
   {
     double lo = 9, hi = 0, cpuMax = 0;int worst = 0;
@@ -460,7 +480,7 @@ int main() {
     e.action(Action::Enter);check(e.page == Page::DrumaticSessionSettings, "ENTER: SESSION SETTINGS");
     g.settingsField = 0;e.action(Action::Right);check(g.tempo == tempo + 1, "TEMPO");
     // sessions
-    const auto dir = std::filesystem::temp_directory_path() / "drumatic-tests";
+    const auto dir = std::filesystem::temp_directory_path() / (std::to_string(getpid()) + "-drumatic-tests");
     std::filesystem::remove_all(dir);
     std::string err;
     g.row[2].mute = true;g.row[5].pan = -.4f;g.swing = 30;
@@ -516,7 +536,7 @@ int main() {
     }
     check(g.row[0].seqRestore != then.row[0].seqRestore, "recalled: the SEQ's memory goes back into the racks");
     // the session file: the same snapshot, every parameter
-    const auto dir = std::filesystem::temp_directory_path() / "drumatic-snap-tests";
+    const auto dir = std::filesystem::temp_directory_path() / (std::to_string(getpid()) + "-drumatic-snap-tests");
     std::filesystem::remove_all(dir);std::string err;LifebloodSession net;
     check(saveDrumatic(g, net, dir.string(), 0, err), "saved: " + err);
     DrumaticState back;LifebloodSession net2;
@@ -691,7 +711,7 @@ int main() {
       const BdsmPatch kept = r.bd;
       drumaticSetEngine(g, DeHolos, 3);drumaticDrawRow(g, 0, 5, -1);
       drumaticRecallSnapshot(g, 2, nullptr);check(r.engine == DeBdsm && r.bd.v == kept.v && r.bd.seed == kept.seed, "a snapshot holds the engine and the voices");
-      const auto dir = std::filesystem::temp_directory_path() / "drumatic-bdsm-tests";
+      const auto dir = std::filesystem::temp_directory_path() / (std::to_string(getpid()) + "-drumatic-bdsm-tests");
       std::filesystem::remove_all(dir);std::string err;
       r.bd.gen[3] = 7;
       check(saveDrumatic(g, *e.drumaticLifeblood, dir.string(), 1, err), "a BDSM session saves: " + err);
@@ -874,7 +894,7 @@ int main() {
       const GleetchPatch kept = r.gl;
       drumaticSetEngine(g, DeHolos, 3);drumaticDrawRow(g, 0, 5, -1);
       drumaticRecallSnapshot(g, 2, nullptr);check(r.engine == DeGleetch && r.gl.v == kept.v && r.gl.range == kept.range && r.gl.seed == kept.seed, "a snapshot holds the engine and the parts");
-      const auto dir = std::filesystem::temp_directory_path() / "drumatic-gleetch-tests";
+      const auto dir = std::filesystem::temp_directory_path() / (std::to_string(getpid()) + "-drumatic-gleetch-tests");
       std::filesystem::remove_all(dir);std::string err;
       r.gl.range[GpPitchRelease] = -350;
       check(saveDrumatic(g, *e.drumaticLifeblood, dir.string(), 1, err), "a GLEETCH session saves: " + err);
@@ -995,7 +1015,7 @@ int main() {
       const NeuralPatch kept = r.ne;
       drumaticSetEngine(g, DeHolos, 3);drumaticDrawRow(g, 0, 5, -1);
       drumaticRecallSnapshot(g, 2, nullptr);check(r.engine == DeNeural && r.ne.v == kept.v && r.ne.to == kept.to && r.ne.n == kept.n, "a snapshot holds the engine and the network");
-      const auto dir = std::filesystem::temp_directory_path() / "drumatic-neural-tests";
+      const auto dir = std::filesystem::temp_directory_path() / (std::to_string(getpid()) + "-drumatic-neural-tests");
       std::filesystem::remove_all(dir);std::string err;
       r.ne.shift = 5;r.ne.reset = 3;
       drumaticSetRowEngine(g, 4, DeGleetch, 4);
@@ -1096,7 +1116,7 @@ int main() {
       const BytePatch kept = r.bt;
       drumaticSetEngine(g, DeHolos, 3);drumaticDrawRow(g, 0, 5, -1);
       drumaticRecallSnapshot(g, 2, nullptr);check(r.engine == DeByteme && r.bt.code == kept.code && r.bt.st == kept.st && r.bt.v == kept.v, "a snapshot holds the engine and the Relic");
-      const auto dir = std::filesystem::temp_directory_path() / "drumatic-byteme-tests";
+      const auto dir = std::filesystem::temp_directory_path() / (std::to_string(getpid()) + "-drumatic-byteme-tests");
       std::filesystem::remove_all(dir);std::string err;
       check(saveDrumatic(g, *e.drumaticLifeblood, dir.string(), 1, err), "a BYTEME session saves: " + err);
       DrumaticState back;LifebloodSession net;
@@ -1263,7 +1283,7 @@ int main() {
       const MekanosPatch kept = r.mk;
       drumaticSetEngine(g, DeHolos, 3);drumaticDrawRow(g, 0, 5, -1);
       drumaticRecallSnapshot(g, 2, nullptr);check(r.engine == DeMekanos && r.mk == kept, "a snapshot holds the engine and the MEKANOS row");
-      const auto dir = std::filesystem::temp_directory_path() / "drumatic-mekanos-tests";
+      const auto dir = std::filesystem::temp_directory_path() / (std::to_string(getpid()) + "-drumatic-mekanos-tests");
       std::filesystem::remove_all(dir);std::string err;
       check(saveDrumatic(g, *e.drumaticLifeblood, dir.string(), 1, err), "a MEKANOS session saves: " + err);
       DrumaticState back;LifebloodSession net;
@@ -1318,7 +1338,7 @@ int main() {
   }
   // ---- (build 158) only the appliances installed: appliances.amalthea names them
   {
-    check(parseAppliances("tracker\n  GRANOLA \r\narsonist\nnonsense\n") == (1u | 1u << 5 | 1u << 7 | 1u << 8 | 1u << 9 | 1u << 10 | 1u << 11 | 1u << 12 | 1u << 13), "appliances.amalthea: the names, any case (PARLIAMENT, ATTIC, PLEXUS, UNIVERSE and VAULT, newer than the file, too)");
+    check(parseAppliances("tracker\n  GRANOLA \r\narsonist\nnonsense\n") == (1u | 1u << 5 | 1u << 7 | 1u << 8 | 1u << 9 | 1u << 10 | 1u << 11 | 1u << 12 | 1u << 13 | 1u << 14), "appliances.amalthea: the names, any case (PARLIAMENT, ATTIC, PLEXUS, UNIVERSE, VAULT, ORCHESTRA and FIREFLIES, newer than the file, too)");
     check(parseAppliances("") == (1u << HomeAppliances) - 1 && parseAppliances("x\n") == (1u << HomeAppliances) - 1, "none named: all of them");
     Editor e;e.page = Page::Appliances;e.appliancesShown = parseAppliances("granola\narsonist\nlifeblood\nharvester\n");e.applianceItem = 0;
     e.action(Action::Right);check(e.applianceItem == 4, "TRACKER not installed: RIGHT from the first shown lands on the second (HARVESTER)");
@@ -1405,7 +1425,7 @@ int main() {
     const int before = e.recordRequests;const Page was = e.page;
     e.action(Action::ShiftDown);e.action(Action::ColumnSettings);e.action(Action::ShiftUp);
     check(e.recordRequests == before + 1 && e.page == was && e.recordSource() == int(StudioSource::Drumatic), "SHIFT + A: the recorder, from DRUMATIC");
-    const auto dir = std::filesystem::temp_directory_path() / "drumatic-take";std::filesystem::remove_all(dir);std::filesystem::create_directories(dir);
+    const auto dir = std::filesystem::temp_directory_path() / (std::to_string(getpid()) + "-drumatic-take");std::filesystem::remove_all(dir);std::filesystem::create_directories(dir);
     StudioRecorder rec;std::string err;
     check(rec.arm(dir.string(), StudioSource::Drumatic, true, 5, err), "armed");
     DrumaticState g;drumaticDrawKit(g, 99);g.playAll(true);

@@ -8,6 +8,9 @@ struct FxTrackSource {
   virtual ~FxTrackSource() = default;
   virtual void tracks(float (*lanes)[512], int frames) = 0;
   virtual int inputs() const { return 6; }
+  // FIREFLIES: the lanes are parts of one group. Where several of them flow into an effect they count as the one IN they
+  // add up to; other tracks, each a sound of its own, are averaged there.
+  virtual bool parts() const { return false; }
   // PARLIAMENT (build 159): the master DELAY and REVERB sends of the tracks the last tracks() call rendered, added
   // into delay and reverb (stereo, interleaved, `frames` frames), at the level the appliance's own master reads them.
   virtual void sends(float *delay, float *reverb, int frames) { (void)delay; (void)reverb; (void)frames; }

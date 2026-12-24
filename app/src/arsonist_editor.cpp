@@ -2,7 +2,7 @@
 // ARSONIST's controls (docs/ARSONIST.md).
 //   BAND page    the eight band members (LEFT / RIGHT / UP / DOWN or F1 / F2 choose one) over the song. ENTER (or Y):
 //                the member's TRACK page. SHIFT + ENTER: the member in or out of the part playing (its lineup). PLAY starts and stops the song; SHIFT + PLAY loops the riff playing.
-//   X held       a new part for the member in the riff shown.  SHIFT + X held: a new sound (rig, kit, voice).
+//   BAND: X held  a new part for the member in the riff shown.  SHIFT + X held: a new sound (rig, kit, voice).
 //   FUNC + X held  a variation of the member's part (the same kind of part, moved).
 //   TRACK page   the member's instrument and its board: SHIFT + LEFT / RIGHT a unit (pedals, AMP, CABINET; the KIT, the
 //                VOICE), UP / DOWN a knob, LEFT / RIGHT turn it (SHIFT: further). ENTER: a pedal on or off.
@@ -11,6 +11,8 @@
 //   LFOS page    F1 / F2: LFOS (four: SHAPE, RATE a division of the tempo, PHASE) or MATRIX (the member's
 //                destinations, each LFO's depth: ENTER edits a cell). UP / DOWN a row (above the first: the die,
 //                ENTER draws both), LEFT / RIGHT change it (SHIFT: further). X held: the tab shown drawn anew.
+//                The first panel starts with GENRE, STYLE and PART, a guitar's on a panel of its own, RIFF. X held draws
+//                from any of them, SHIFT + X held new notes in them, SHIFT + A held another PART of its style.
 //   B            TRACK SETTINGS: ENGINE, TIGHT, DYNAMICS, PALM MUTE, DOUBLED, LEVEL, PAN, WIDTH, DELAY, REVERB.
 //   A            the SONG, built part by part: UP / DOWN a part, SHIFT + UP / DOWN its TYPE (BLAST, INTRO ...: drawn
 //                anew, its tempo proposed), SHIFT + LEFT / RIGHT the column (TYPE, TIMES, THEN, TEMPO), LEFT / RIGHT
@@ -589,14 +591,14 @@ void Editor::arsonistAction(Action a) {
   if (a == Action::RandomizeColumn) {
     const int riff = riffNow();
     if (shift2 && !shift) { arsVaryPart(g, riff, sel, fresh(0x7feb352du)); changed(); say(member, "VARIATION"); return; }
-    // PARLIAMENT, a drum member in a seat: X held anew from any genre, style and part (a kit for it); SHIFT + X held a
-    // new pattern in its genre, style and part
-    if (hostSeat() >= 0 && arsDrumEngine(t.engine)) {
-      if (shift) arsDrawPart(g, riff, sel, fresh(0x6b43a9b5u)); else arsDrumsAnew(g, riff, sel, fresh(0x0b4e2f17u));
+    // On the TRACK page, and anywhere in a seat (PARLIAMENT, ORCHESTRA): X held anew from any genre, style and part (a sound for it); SHIFT + X
+    // held new notes in its genre, style and part
+    if ((page == Page::ArsonistTrack || hostSeat() >= 0) && t.engine != AeOff) {
+      if (shift) arsMemberPattern(g, riff, sel, fresh(0x6b43a9b5u)); else arsMemberAnew(g, riff, sel, fresh(0x0b4e2f17u));
       changed(); say(arsonistStyleName(arsTrackStyle(g, sel)), arsPartText(g.riff[size_t(std::clamp(riff, 0, ArsonistRiffs - 1))].part[size_t(sel)]));
       return;
     }
-    if (shift) { const uint32_t sd = fresh(0x6b43a9b5u); arsNewMemberStyle(g, sel, sd); arsDrawSound(g, sel, sd); changed(); say(member, g.any ? arsonistStyleName(arsTrackStyle(g, sel)) : "NEW SOUND"); return; }
+    if (shift) { const uint32_t sd = fresh(0x6b43a9b5u); arsNewMemberStyle(g, sel, sd); arsDrawSound(g, sel, sd); changed(); say(member, arsHasOwnStyle(g, sel) ? arsonistStyleName(arsTrackStyle(g, sel)) : "NEW SOUND"); return; }
     arsDrawPart(g, riff, sel, fresh(0x0b4e2f17u));
     changed(); say(member, arsPartText(g.riff[size_t(riff)].part[size_t(sel)]));
     return;
@@ -628,38 +630,49 @@ void Editor::arsonistAction(Action a) {
 
   // ---- the TRACK page: the board
   if (page == Page::ArsonistTrack) {
-    const int units = arsUnits(t);
-    auto &unit = g.unit[size_t(sel)];
-    if (unit >= units) unit = 0;
-    auto &knob = g.knob[size_t(sel)][size_t(unit)];
-    // PARLIAMENT, a drum member in a seat: GENRE, STYLE and PART before the KIT panel's own knobs
-    const int lead = hostSeat() >= 0 && arsDrumEngine(t.engine) ? ArsSeatDrumKnobs : 0;
-    const int knobs = lead + arsUnitKnobs(t, unit);
+    const int panels = arsPanels(t);
+    auto &panel = g.unit[size_t(sel)];
+    if (panel >= panels) panel = 0;
+    const int unit = arsPanelUnit(t, panel);
+    auto &knob = g.knob[size_t(sel)][size_t(panel)];
+    // GENRE, STYLE and PART before the first panel's own knobs (a guitar's: RIFF, alone)
+    const int lead = arsPanelLead(t, panel);
+    const int knobs = lead + (unit < 0 ? 0 : arsUnitKnobs(t, unit));
     if (knob >= knobs) knob = 0;
     if (a == Action::Cancel) { toBand(); return; }
+    if (a == Action::LockParams && unit < 0) {   // RIFF drawn anew: any genre, style and part, the sound kept
+      arsMemberAnew(g, riffNow(), sel, fresh(0x2545f491u), false);
+      changed(); say(arsonistStyleName(arsTrackStyle(g, sel)), arsMemberKnobText(g, riffNow(), sel, 2)); return;
+    }
     if (a == Action::LockParams) { arsUnitDraw(g, sel, unit, fresh(0x2545f491u)); changed(); say(arsUnitName(t, unit), "RANDOM"); return; }
-    // the part's TYPE: SHIFT + UP / DOWN the next one, SHIFT + A held any (whatever the song's part is)
+    // the part's TYPE: SHIFT + UP / DOWN the next one, SHIFT + A held another of its genre and style
     if (((a == Action::LockFxLfos && shift) || ((a == Action::Up || a == Action::Down) && shift)) && t.engine != AeOff) {
       const int riff = riffNow();
       if (riff < 0 || riff >= ArsonistRiffs || !g.riff[size_t(riff)].drawn) return;
-      if (a == Action::LockFxLfos) arsDrawAnyPart(g, riff, sel, fresh(0x7f4a7c15u));
-      else arsStepPartKind(g, riff, sel, a == Action::Down ? 1 : -1, fresh(0x3b9d27e1u));
+      if (a == Action::LockFxLfos) {
+        if (!arsMemberAnyPart(g, riff, sel, fresh(0x7f4a7c15u))) { say(arsonistStyleName(arsTrackStyle(g, sel)), std::string("NOTHING FOR ") + arsonistEngineName(t.engine)); return; }   // (its recipe has none)
+      }
+      else arsMemberKnobStep(g, riff, sel, 2, a == Action::Down ? 1 : -1, fresh(0x3b9d27e1u));
       const ArsRiff &rf = g.riff[size_t(riff)];const ArsPart &p = rf.part[size_t(sel)];
       changed();say(member, arsPartText(p) + (arsDrumEngine(t.engine) ? "  " + std::to_string(int(std::lround(float(rf.tempo) * p.speed))) + " BPM" : ""));
       return;
     }
     const int d = a == Action::Right ? 1 : a == Action::Left ? -1 : 0;
-    if (shift && d) { unit = uint8_t((unit + d + units) % units); plain(arsUnitName(t, unit), 600); revision++; return; }
+    if (shift && d) {
+      panel = uint8_t((panel + d + panels) % panels);
+      const int to = arsPanelUnit(t, panel);
+      plain(to < 0 ? "RIFF" : arsUnitName(t, to), 600); revision++; return;
+    }
     if (a == Action::Up || a == Action::Down) { knob = uint8_t((knob + (a == Action::Down ? 1 : knobs - 1)) % knobs); revision++; return; }
     if (a == Action::Enter) {   // a pedal on or off
-      if (arsKnobName(t, unit, 1) == "SWITCH") { arsKnobStep(t, unit, 1, arsKnobText(t, unit, 1) == "ON" ? -1 : 1, false); changed(); say(arsUnitName(t, unit), arsKnobText(t, unit, 1)); }
+      if (unit >= 0 && arsKnobName(t, unit, 1) == "SWITCH") { arsKnobStep(t, unit, 1, arsKnobText(t, unit, 1) == "ON" ? -1 : 1, false); changed(); say(arsUnitName(t, unit), arsKnobText(t, unit, 1)); }
       return;
     }
     if (!d) return;
     if (knob < lead) {
       const int riff = riffNow();
-      arsSeatDrumKnobStep(g, riff, sel, knob, d, fresh(0x51ed2705u + uint32_t(knob)));
-      changed(); say(arsSeatDrumKnobName(knob), arsSeatDrumKnobText(g, riff, sel, knob));
+      arsMemberKnobStep(g, riff, sel, knob, d, fresh(0x51ed2705u + uint32_t(knob)));
+      changed(); say(arsMemberKnobName(knob), arsMemberKnobText(g, riff, sel, knob));
       return;
     }
     arsKnobStep(t, unit, knob - lead, d, shift);

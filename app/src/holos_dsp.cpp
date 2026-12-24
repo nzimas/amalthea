@@ -176,6 +176,7 @@ struct HolosRack::Impl {
   // OUT
   float trim = 1, ms = 0;uint32_t trimSerial = ~0u;int fast = 0;float tilt = 0;std::array<float, 2> dc{}, dcIn{};
   std::array<float, Sub * 2> loopBuf{};
+  std::array<float, Sub * 2> spare{};int spareN = 0;double nextFrame = -1;   // what a sub-block made beyond the end of a host's block: the next one begins with it
   // Stopped, the SEQ and the voice let go and every tail (the processors' echoes, springs, rooms, the VCA's release)
   // rings out as it would; the rack falls quiet once it is silent. A tail that never dies (a loop singing on its own)
   // is let go after HolosTailSeconds, over two seconds.
@@ -1075,6 +1076,10 @@ void HolosRack::render(const HolosPatch &live, const HolosCtx &c, float *out, in
   m.ctxNow = &c; m.syncBpm = c.frame >= 0 && c.bpm > 0 ? c.bpm : 0.f;
   m.sig.hits = 0; m.sig.level *= .9f; m.sig.env *= .9f;
   const bool start = c.running && !m.wasRunning;
+  // A host's block is any length (ORCHESTRA cuts its own at the bar line); the sub-blocks go on across it, whole. Where
+  // the transport starts or jumps they begin anew, so that a hit on its very first frame is not passed over.
+  if (start || (c.running && c.frame >= 0 && std::fabs(c.frame - m.nextFrame) > .5)) m.spareN = 0;
+  m.nextFrame = c.frame + n;
   if (c.restore) { m.reg = c.restore->reg; m.walk = c.restore->walk; m.lastDegree = c.restore->degree; m.restored = true; }
   m.view.memory.reg = m.reg; m.view.memory.walk = int16_t(m.walk); m.view.memory.degree = int16_t(m.lastDegree);
   if (start) { m.pendingN = 0; m.lastStep = LLONG_MIN; m.lastHeard = c.frame >= 0 ? c.frame - 1 : -1; m.followCount = 0; m.recentHits.fill(-1e18); }
@@ -1086,13 +1091,15 @@ void HolosRack::render(const HolosPatch &live, const HolosCtx &c, float *out, in
     // the tails ring out; silent, the rack falls quiet (and nothing of them is left when it starts again)
     if (m.tailDone) {
       if (m.ms > 0) { m.quiet(); m.ms = 0; m.vcaEnv = 0; m.vcaStage = 0; }
-      m.view.out = 0; m.view.gate = 0; m.view.env = 0; for (auto &a : m.view.act) a *= .9f; return;
+      m.spareN = 0; m.view.out = 0; m.view.gate = 0; m.view.env = 0; for (auto &a : m.view.act) a *= .9f; return;
     }
   } else { m.stopFade = 1; m.stoppedFor = 0; m.quietFor = 0; m.tailDone = false; }
   m.wasRunning = c.running;
   if (c.trim != m.trimSerial) { m.trimSerial = c.trim; m.fast = int(2.5f * Sr / Sub); }
   const auto &h = m.built;
-  for (int at = 0; at + Sub <= n; at += Sub) {
+  const int had = std::min(m.spareN, n);
+  if (had) { std::copy_n(m.spare.begin(), had * 2, out);std::copy(m.spare.begin() + had * 2, m.spare.begin() + m.spareN * 2, m.spare.begin());m.spareN -= had; }
+  for (int at = had; at < n; at += Sub) {
     m.knobs(live, c);
     // ---- the SEQ
     Event ev[8];int count = 0;
@@ -1252,7 +1259,7 @@ void HolosRack::render(const HolosPatch &live, const HolosCtx &c, float *out, in
       float x = buf[i] * m.trim * level * m.fadeIn * stopGain;
       const float ax = std::fabs(x);
       if (ax > .7f) x = (x > 0 ? 1.f : -1.f) * (.7f + .3f * tanhish((ax - .7f) / .3f));   // the ceiling
-      out[at * 2 + i] = x;peak = std::max(peak, std::fabs(x));
+      buf[i] = x;peak = std::max(peak, std::fabs(x));
     }
     if (!c.running) {   // (four seconds under -90 dB: the longest echo's gap has passed)
       m.quietFor = peak < 3e-5f ? m.quietFor + float(Sub) / Sr : 0.f;
@@ -1265,8 +1272,11 @@ void HolosRack::render(const HolosPatch &live, const HolosCtx &c, float *out, in
       if (++m.scopeDec < 2) continue;
       m.scopeDec = 0;
       std::memmove(m.view.scope.data(), m.view.scope.data() + 1, sizeof(float) * (HolosScope - 1));
-      m.view.scope[HolosScope - 1] = clampf((out[(at + i) * 2] + out[(at + i) * 2 + 1]) * .7f, -1.f, 1.f);
+      m.view.scope[HolosScope - 1] = clampf((buf[i * 2] + buf[i * 2 + 1]) * .7f, -1.f, 1.f);
     }
+    const int now = std::min(Sub, n - at);
+    std::copy_n(buf, now * 2, out + at * 2);
+    if (now < Sub) { m.spareN = Sub - now;std::copy(buf + now * 2, buf + Sub * 2, m.spare.begin()); }
   }
   m.view.gate = m.gate ? 1.f : 0.f; m.view.env = m.vcaEnv; m.view.note = m.noteNow;
   m.sig.level = std::max(m.sig.level, m.view.out);

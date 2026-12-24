@@ -12,7 +12,7 @@ DRUMATIC is the first icon of the second home page: press down from bottom row o
 
 It always opens blank and stopped, with one row. A blank session starts at a random tempo between 120 and 300 BPM, in random root and scale. A row turned to MEKANOS lifts a tempo below 140 to a new one between 140 and 180. Nothing of a previous visit is kept, and nothing is saved unless you save it.
 
-To leave, hold **FUNC** first, then also hold **Shift**. The reverse order is undo, described at the end. Prompt asks CANCEL / OK; OK then asks SAVE BEFORE EXIT?, NO / YES. YES saves into loaded session slot (or the selected one) and returns home; NO discards workspace.
+To leave, hold **FUNC** first, then also hold **Shift**. The reverse order is undo, described at the end. Prompt asks CANCEL / OK; OK then asks SAVE BEFORE EXIT?, NO / YES. YES saves into loaded session slot, or an empty one if the session has none, and returns home; NO discards workspace.
 
 ## Buttons
 
@@ -308,7 +308,7 @@ DRUMATIC can play on more than two channels: on the Brick's jack, an Elektron OU
 
 **OUT**, on MIX tab of ROW SETTINGS, is where the row plays: a pair (1-2, 3-4 and so on to 15-16) or single channel (1 to 16). On a single channel the row plays left and right summed. Left / right offer only OUTs some output plays, and 1-2 always. A row whose channels no output plays falls back to 1-2, and its row shows PLAYS ON 1-2.
 
-Each row is taken after its whole chain. Compressor acts on the mix and its gain is applied to every row on its way out, so each channel is compressed as its part of the mix is. There is still one DELAY and one REVERB for the whole machine. Their return is shared out among rows by how much each sends, and a row's tail stays on its channels after it stops sending. LIFEBLOOD's mix plays on 1-2.
+Each row is taken after its whole chain. Compressor acts on the mix and its gain is applied to every row on its way out, so each channel is compressed as its part of the mix is. There is still one DELAY and one REVERB for the whole machine. Their return is shared out among rows by how much each sends, and a row's tail stays on its channels after it stops sending. With LIFEBLOOD on, rows keep their OUTs: an effect plays on the OUT of a row that feeds it.
 
 SPEAKERS settings are saved with the session. Snapshots and undo hold each row's OUT.
 

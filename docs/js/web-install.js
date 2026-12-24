@@ -163,12 +163,12 @@ async function choosePackage(file) {
 
 /* ---------- the appliances chosen, and ARSONIST's sounds ---------- */
 const SOUNDS_TAG = "arsonist-sounds-1";
-const APPS = ["tracker", "fx-rack", "lifeblood", "recorder", "harvester", "granola", "drumatic", "arsonist", "parliament", "attic", "plexus", "universe", "vault", "orchestra"];
+const APPS = ["tracker", "fx-rack", "lifeblood", "recorder", "harvester", "granola", "drumatic", "arsonist", "parliament", "attic", "plexus", "universe", "vault", "orchestra", "fireflies"];
 /* What the Brick reads: the appliances chosen, one a line. PARLIAMENT came after build 158, whose files never named it
-   (so a file without it still shows it): left out, it is written as "!parliament". ATTIC, PLEXUS, UNIVERSE, VAULT and ORCHESTRA likewise. */
+   (so a file without it still shows it): left out, it is written as "!parliament". ATTIC, PLEXUS, UNIVERSE, VAULT, ORCHESTRA and FIREFLIES likewise. */
 function appliancesText() {
   const c = chosen();
-  return c.concat(c.includes("parliament") ? [] : ["!parliament"], c.includes("attic") ? [] : ["!attic"], c.includes("plexus") ? [] : ["!plexus"], c.includes("universe") ? [] : ["!universe"], c.includes("vault") ? [] : ["!vault"], c.includes("orchestra") ? [] : ["!orchestra"]).join("\n") + "\n";
+  return c.concat(c.includes("parliament") ? [] : ["!parliament"], c.includes("attic") ? [] : ["!attic"], c.includes("plexus") ? [] : ["!plexus"], c.includes("universe") ? [] : ["!universe"], c.includes("vault") ? [] : ["!vault"], c.includes("orchestra") ? [] : ["!orchestra"], c.includes("fireflies") ? [] : ["!fireflies"]).join("\n") + "\n";
 }
 let sounds = null;     // { file, entries: Map(name -> { start, size }), sums, stamp, total }
 function chosen() { return [...document.querySelectorAll("#in-apps input")].filter((i) => i.checked).map((i) => i.value); }
@@ -521,7 +521,7 @@ async function backupSessions() {
   const d = new Date(), p = (n) => String(n).padStart(2, "0");
   const name = `sessions-${serial}-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
   const dest = await top.getDirectoryHandle(name, { create: true });
-  const items = ["session-slots", "fx-session-slots", "lifeblood-session-slots", "studio-session-slots", "granola-session-slots", "drumatic-session-slots", "arsonist-session-slots", "parliament-session-slots", "attic-session-slots", "plexus-session-slots", "universe-session-slots", "vault-session-slots", "session.amalthea", "device-settings.amalthea", "bluetooth.amalthea", "appliances.amalthea"];
+  const items = ["session-slots", "fx-session-slots", "lifeblood-session-slots", "studio-session-slots", "granola-session-slots", "drumatic-session-slots", "arsonist-session-slots", "parliament-session-slots", "attic-session-slots", "plexus-session-slots", "universe-session-slots", "vault-session-slots", "fireflies-session-slots", "session.amalthea", "device-settings.amalthea", "bluetooth.amalthea", "appliances.amalthea"];
   await withSync(async (sync) => {
     for (const [k, f] of items.entries()) {
       progress(`Saving your sessions to this computer`, k, items.length);

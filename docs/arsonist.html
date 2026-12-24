@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Oxanium:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/site.css?v=7cbf23997d">
+<link rel="stylesheet" href="css/site.css?v=bf348724f0">
 </head>
 <body>
 <div class="layout">
@@ -62,6 +62,7 @@
 <a href="universe.html">UNIVERSE</a>
 <a href="vault.html">VAULT</a>
 <a href="orchestra.html">ORCHESTRA</a>
+<a href="fireflies.html">FIREFLIES</a>
 <a href="parliament.html">PARLIAMENT</a>
 </nav>
 <h1>ARSONIST</h1>
@@ -72,6 +73,7 @@
 <a href="#playing-and-stopping">Playing and stopping</a>
 <a href="#drawing-at-random">Drawing at random</a>
 <a href="#track-y">TRACK (Y)</a>
+<a href="#genre-style-and-part" class="sub">GENRE, STYLE and PART</a>
 <a href="#track-settings-b">TRACK SETTINGS (B)</a>
 <a href="#granular" class="sub">GRANULAR</a>
 <a href="#lfos-a-on-track-page">LFOS (A on TRACK page)</a>
@@ -152,17 +154,19 @@
 <h2 id="drawing-at-random">Drawing at random</h2>
 <table>
 <tr><th>To</th><th>Do this</th></tr>
-<tr><td>New part for member in part's type, always clearly different</td><td>Hold X</td></tr>
-<tr><td>New sound for member: its rig, kit or synth patch</td><td>Shift + hold X</td></tr>
+<tr><td>New part for member in part's type, always clearly different</td><td>Hold X (BAND)</td></tr>
+<tr><td>New sound for member: its rig, kit or synth patch</td><td>Shift + hold X (BAND)</td></tr>
+<tr><td>Member in any genre, style and part, with a sound for it</td><td>Hold X (TRACK)</td></tr>
+<tr><td>New notes in the same genre, style and part</td><td>Shift + hold X (TRACK)</td></tr>
 <tr><td>Variation of member's part: riff stays recognisable</td><td>FUNC + hold X</td></tr>
 <tr><td>New part of any kind for member, in part playing; others untouched</td><td>Shift + hold B (BAND)</td></tr>
 <tr><td>Member out of part playing, or back in (its plate shows WAITING)</td><td>Shift + Enter (BAND)</td></tr>
 <tr><td>Member's part as next or previous type it can play, drawn anew, whatever song's part is</td><td>Shift + up / down (TRACK)</td></tr>
-<tr><td>Member's part as any type it can play</td><td>Shift + hold A (TRACK)</td></tr>
+<tr><td>Another part of member's genre and style (drums: any feel)</td><td>Shift + hold A (TRACK)</td></tr>
 <tr><td>Unit chosen drawn anew, its kind and its knobs</td><td>Shift + hold B (TRACK)</td></tr>
 </table>
-<p>X gestures work on BAND, TRACK and TRACK SETTINGS pages, on the member chosen and the part playing (or, when stopped, the part shown). SONG page has gestures of its own (below).</p>
-<p>For DRUMS, Shift + up / down steps to the next or previous feel until the part's type changes. <b>Shift + hold B</b> on BAND lets drums draw any feel at its own pace: a blast at twice the part's tempo over a slow intro, for instance. The part's name then shows it (BLAST 2X) and the popup the drums' BPM. FUNC + hold X variations keep that feel and pace, and so does hold X.</p>
+<p>X gestures act on the member chosen and the part playing (or, when stopped, the part shown). SONG page has gestures of its own (below).</p>
+<p>For DRUMS, Shift + up / down steps to the next or previous feel until the part's type changes. <b>Shift + hold B</b> on BAND lets drums draw any feel at its own pace: a blast at twice the part's tempo over a slow intro, for instance. The part's name then shows it (BLAST 2X) and the popup the drums' BPM. FUNC + hold X variations keep that feel and pace, and so does hold X on BAND.</p>
 <h2 id="track-y">TRACK (Y)</h2>
 <table>
 <tr><th>To</th><th>Do this</th></tr>
@@ -174,8 +178,21 @@
 <tr><td>Open member's LFOS</td><td>A</td></tr>
 <tr><td>Switch member's LFOs off and on</td><td>Hold A</td></tr>
 </table>
-<img src="assets/screens/arsonist-track-rhythm.png" width="1024" height="768" alt="Rhythm guitar's TRACK page: fretboard, flanger pedal, amp and cabinet, and pedal's knobs" loading="lazy">
-<img src="assets/screens/arsonist-track-drums.png" width="1024" height="768" alt="DRUMS member's TRACK page: kit, with MULDJORD chosen" loading="lazy">
+<img src="assets/screens/arsonist-track-rhythm.png" width="1024" height="768" alt="Rhythm guitar's TRACK page: fretboard, RIFF panel chosen, then pedals, amp and cabinet" loading="lazy">
+<img src="assets/screens/arsonist-track-drums.png" width="1024" height="768" alt="DRUMS member's TRACK page: kit, with its KIT panel chosen" loading="lazy">
+<h3 id="genre-style-and-part">GENRE, STYLE and PART</h3>
+<p>Every member has a genre, a style and a part of its own, so a black metal band can have a krautrock bass player. They are the first three knobs on TRACK page: on <b>RIFF</b> for guitars and bass, a panel before the pedals, on VOICE for synths, SECTION for ORCHESTRA and KIT for drums.</p>
+<img src="assets/screens/arsonist-riff.png" width="1024" height="768" alt="Lead guitar's RIFF panel: GENRE DOOM, style FUNERAL, part BENDS" loading="lazy">
+<ul>
+<li>Left / right step the knob chosen, and the part is drawn anew. The other two stay, but another GENRE starts at its first STYLE.</li>
+<li>For drums PART is a feel (BLAST, DOOM, MOTORIK and the others). For the rest it is a kind of part, and only those the member can play are offered.</li>
+<li>Shift + hold B on RIFF draws any genre, style and part and keeps the rig.</li>
+<li>A member starts in the session's STYLE. Give it one of its own and later draws stay in it, and BAND shows its name. Choose the session's STYLE again and it follows the session as before.</li>
+<li>Only the part playing is drawn anew. The song's other parts keep their notes until they are drawn again.</li>
+<li>Session's GENRE and STYLE, key, chords and other members stay as they are. A member playing notes alone gets chords of its own style.</li>
+<li>HARMONY, OCTAVE and FOLLOW answer a rhythm guitar, so they are offered only when there is one. If the rhythm guitar changes, they follow it.</li>
+</ul>
+<p>The same three are there when a member sits in <a href="parliament.html">PARLIAMENT</a> or <a href="orchestra.html">ORCHESTRA</a>.</p>
 <h2 id="track-settings-b">TRACK SETTINGS (B)</h2>
 <p>Two tabs: <b>PLAY</b> (ENGINE, PLAY MODE, CLOCK, TIGHT, DYNAMICS, PALM MUTE, DOUBLED) and <b>MIX</b> (LEVEL, PAN, WIDTH, DELAY SEND, REVERB SEND, OUT). Shift + F1 / F2 change tab; F1 / F2 alone still change the member. Up / down choose row within the tab, left / right change it (Shift: further). Rows the member's engine has no use for are not shown. B, Enter or Back returns to BAND.</p>
 <ul>
@@ -272,11 +289,11 @@
 <p><b>Shift + Bank</b> opens 64 sessions, eight to a row. Cross chooses a slot, a tap of Bank loads it and a hold of Bank saves into it. Enter opens session settings.</p>
 <p>Up from top row reaches <b>+</b> above the slots; Enter on it gives a new blank session, as after a restart. No saved session is touched. While the cursor is on +, tap and hold of Bank do nothing.</p>
 <p>A session holds band, song, snapshots, song of snapshots and settings. Nothing is saved behind your back.</p>
-<p>To leave ARSONIST, hold <b>FUNC</b>, then also hold <b>Shift</b> (the other order is undo). Prompt asks CANCEL / OK, then SAVE BEFORE EXIT? NO / YES. YES saves into loaded session slot (or the one selected); either answer returns to the home screen.</p>
+<p>To leave ARSONIST, hold <b>FUNC</b>, then also hold <b>Shift</b> (the other order is undo). Prompt asks CANCEL / OK, then SAVE BEFORE EXIT? NO / YES. YES saves into loaded session slot, or an empty one if the session has none; either answer returns to the home screen.</p>
 <h2 id="session-settings">Session settings</h2>
 <p>Shift + Bank opens SESSIONS; Enter on a slot opens the settings. F1 / F2 choose tab, up / down a row, left / right change it. Back returns to BAND.</p>
 <ul>
-<li><b>STYLE:</b> GENRE, then the STYLE within it; the last choice of each is ANY. Changing either keeps the song (its parts, their order and tempi), voices the band for the new style and draws every part again in its type. The parts' lineups go back to the style's own.</li>
+<li><b>STYLE:</b> GENRE, then the STYLE within it; the last choice of each is ANY. Changing either keeps the song (its parts, their order and tempi), voices the band for the new style and draws every part again in its type. Members with a style of their own go back to the session's. The parts' lineups go back to the style's own.</li>
 <li><b>KEY:</b> ROOT and SCALE (any of 38). Every part is drawn in the key. Changing it moves parts into the new key and keeps riffs. <b>Hold X</b> on this tab draws a random key that suits the genre.</li>
 <li><b>SONG:</b> MODE (AUTOMATIC or MANUAL); TUNING (E, E FLAT, D, C or B standard); TEMPO (every part's tempo moved together); SONG END (AGAIN plays the song again, STOP stops at its end); MASTER (master level). Riffs stay where they sit on the neck when TUNING changes, so KEY moves with the strings.</li>
 <li><b>DELAY</b> (TIME, FEEDBACK, TONE, LEVEL) and <b>REVERB</b> (DECAY, PREDELAY, WIDTH, LOW, HIGH, LEVEL): master effects, fed by each member's sends.</li>
@@ -346,7 +363,7 @@
 <p>The Brick Pro's left stick is a DJ filter: turned like a knob, counter-clockwise is low pass and clockwise band pass, then high pass. Unlocked, it filters the whole of ARSONIST. Clicking the left stick locks it to the member chosen. The member is filtered before its pan and sends. Click again to unlock; leaving ARSONIST unlocks it too. The <a href="manual.html#dj-filter">manual</a> has the details.</p></div>
     </main>
     <footer>
-      <p>Amalthea build 257. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
+      <p>Amalthea build 264. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
         <a href="https://github.com/nzimas/amalthea/blob/main/LICENSE">GNU GPL v3</a>. Not affiliated with TRIMUI.</p>
       <form class="donate donate-foot" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_top">
         <input type="hidden" name="cmd" value="_xclick">
@@ -359,6 +376,6 @@
     </footer>
   </div>
 </div>
-<script src="js/menu.js?v=7cbf23997d"></script>
+<script src="js/menu.js?v=bf348724f0"></script>
 </body>
 </html>

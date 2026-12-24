@@ -18,11 +18,11 @@
 #include <vector>
 namespace amalthea {
 struct LifebloodState; struct LifebloodSession;
-constexpr int VaultParamsMax = 240, VaultSnapshots = 64, VaultSessionSlots = 64, VaultRackTracks = 4;   // (PARLIAMENT seats four)
+constexpr int VaultParamsMax = 704, VaultSnapshots = 64, VaultSessionSlots = 64, VaultRackTracks = 4;   // (PARLIAMENT seats four)
 constexpr int VaultOctaves = 3;
 constexpr uint32_t VaultAccent = 0x9cc4e4;   // steel
 
-enum VaultMachineId : int { VmCs80, VmArp2600, VmBiofield, VmSynclavier, VaultMachines };   // (saved by name: vaultMachineName)
+enum VaultMachineId : int { VmCs80, VmArp2600, VmBiofield, VmSynclavier, VmMore, VaultMachinesMost = VmMore + 4 };   // (saved by name: vaultMachineName)
 enum VaultControl : uint8_t { VcLever, VcSwitch, VcButton, VcKnob, VcPaddle, VcJack };   // (a JACK is an input: its places are what is plugged into it, 0 nothing, else one more than the SOURCE)
 enum VaultUnit : uint8_t { VuPercent, VuBipolar, VuHz, VuSeconds, VuCents, VuWords, VuSemis };
 struct VaultParam {
@@ -93,6 +93,8 @@ const VaultMachine &vaultCs80();
 const VaultMachine &vaultArp2600();
 const VaultMachine &vaultBiofield();
 const VaultMachine &vaultSynclavier();
+int vaultMachines();                                                  // how many there are: VmMore, and those an app has of its own (vault_dsp.hpp)
+bool vaultThere(int machine);                                         // it has all it needs to sound
 const char *vaultMachineName(int machine);
 int vaultParamOf(int machine, const std::string &id);       // -1: none
 int vaultSectionOf(int machine, int param);
@@ -139,7 +141,7 @@ struct VaultMidi {
 bool vaultCcFree(int cc);                                 // a control change a control may have (not one that has a meaning of its own)
 void vaultCcDefaults(VaultMidi &, int machine);
 int vaultCcSet(VaultMidi &, int machine, int param, int cc);   // the control that had it and has it no more (-1: none)
-int vaultNrpn(int param);                                 // a control's NRPN, 14 bits: MSB 16, LSB its place in the table; from the 128th on MSB 17
+int vaultNrpn(int param);                                 // a control's NRPN, 14 bits: MSB 16, LSB its place in the table; from the 128th on MSB 17, and so on up
 std::string vaultCcName(int cc);                          // "CC 74", "NONE"
 
 struct VaultReverb { int level = 0, decay = 45, predelay = 15, width = 100, low = 80, high = 65, mix = 50; };   // LEVEL and MIX are the performer's alone. MIX: 0 dry alone, 50 both whole, 100 wet alone
@@ -177,7 +179,7 @@ struct VaultState {
   int browseFamily = 0, browseAt = 0; std::shared_ptr<VaultPatch> hear;   // RECIPES: where the hand is, and what is heard there (null: `patch`)
   int settingsTab = 0, settingsField = 0, midiField = 0, ccField = 0 /* its place in vaultListOrder */, seqSide = 0, seqField = 1, fxField = 0, outboxField = 0;
   int cable = -1, cableAt = 0;                    // a cable in hand: the jack it goes to, the source it is over
-  std::array<std::shared_ptr<const VaultState>, VaultMachines> aside{};   // a seat: the synthesizers it had before this one, as they were left
+  std::array<std::shared_ptr<const VaultState>, VaultMachinesMost> aside{};   // a seat: the synthesizers it had before this one, as they were left
   bool learning = false;                          // LEARN: the next control change is this control's
   int learnFor = -1;                              // (VaultParamsMax: the touch's)
   std::array<float, VaultParamsMax> lit{};        // a control a CC just moved, glowing on the panel, 1 .. 0
@@ -188,7 +190,7 @@ struct VaultState {
   int turned = 0; double turnedAt = 0; int turns = 0;
   uint64_t touched = 0;                           // the controls moved by hand (shown large for a while)
   // from the audio (VaultAudio::report)
-  std::vector<std::pair<uint8_t, float>> came;    // controls a CC or NRPN moved
+  std::vector<std::pair<uint16_t, float>> came;    // controls a CC or NRPN moved
   int heardCc = -1, heardProgram = -1;            // for LEARN; a PROGRAM CHANGE
   bool moved = false;                             // the panel has something new to show
   struct View {

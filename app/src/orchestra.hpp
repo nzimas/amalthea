@@ -123,7 +123,7 @@ struct OrchestraState {
   bool anyLoop() const { for (auto &s : seat) if (s.loop) return true; return false; }
   bool anyPlaying() const { for (auto &s : seat) if (s.loop && s.playing) return true; return false; }
   bool recording() const { return recorder == OrWaiting || recorder == OrRecording; }
-  bool locked() const { return anyLoop() || recording(); }
+  bool locked() const { return anyLoop() || recording(); }   // ROOT and SCALE: loops were played in them. TEMPO is free but while a take is recorded
   const OrchestraLoop *loopOf(int k) const { if (k < 0 || k >= seats()) return nullptr; auto i = library.find(seat[size_t(k)].loop); return i == library.end() ? nullptr : &i->second; }
 };
 
@@ -131,9 +131,11 @@ enum OrchestraSettingsTab : int { OtTempo, OtDelay, OtReverb, OtComp, OtMix, OtS
 int orchestraSettingsFields(int tab);
 const char *orchestraSettingsTabName(int tab);
 const char *orchestraSettingsFieldName(int tab, int field);
+bool orchestraSettingsLocked(const OrchestraState &, int tab, int field);
+bool orchestraFits(const OrchestraState &, int seat);   // FIT is on, and the loop's own tempo is another
 std::string orchestraSettingsValue(const OrchestraState &, int tab, int field);
 float orchestraSettingsBar(const OrchestraState &, int tab, int field);   // (below 0: no bar)
-bool orchestraSettingsStep(OrchestraState &, int tab, int field, int d, bool coarse);   // false: TEMPO, ROOT and SCALE are locked
+bool orchestraSettingsStep(OrchestraState &, int tab, int field, int d, bool coarse);   // false: locked
 enum OrchestraStripField : int { OsLevel, OsPan, OsDelay, OsReverb, OsOut, OrchestraStripFields };
 const char *orchestraStripName(int field);
 std::string orchestraStripValue(const OrchestraSeat &, int field);

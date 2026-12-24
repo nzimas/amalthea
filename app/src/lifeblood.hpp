@@ -14,7 +14,7 @@
 #include <bitset>
 #include <string>
 namespace amalthea {
-constexpr int LifebloodMaxNodes=7,LifebloodTracks=12,LifebloodLanes=6,LifebloodFm1Tracks=6,LifebloodUsbTracks=8,LifebloodTrackBase=2+LifebloodMaxNodes,LifebloodVertices=LifebloodTrackBase+LifebloodTracks;
+constexpr int LifebloodMaxNodes=7,LifebloodTracks=12,LifebloodLanes=LifebloodTracks,LifebloodGranolaLanes=6,LifebloodFm1Tracks=6,LifebloodUsbTracks=8,LifebloodTrackBase=2+LifebloodMaxNodes,LifebloodVertices=LifebloodTrackBase+LifebloodTracks;
 // LifebloodUsbTracks: the most separate tracks a USB device sends (the DUELER firmware's eight strips);
 // LifebloodFm1Tracks: the FM1 firmwares' six, whose pans and effects state LIFEBLOOD mirrors.
 constexpr int LifebloodSnapshots=64,LifebloodSessionSlots=64;
@@ -56,7 +56,7 @@ struct LifebloodNetwork {
  std::array<LifebloodNode,LifebloodMaxNodes> node{};
  // link[from][to]: edge gain 0..100 (0 = no edge). Only from lower to higher rank.
  std::array<std::array<uint8_t,LifebloodVertices>,LifebloodVertices> link{};
- // OUTBOX 8 (GRANOLA): which of the six (LifebloodLanes) output lanes each vessel into OUT drains into (1..6;
+ // SPEAKERS (GRANOLA's six lanes; elsewhere one an input): which output lane each vessel into OUT drains into (1..12;
  // 0 not drawn yet). The lanes sum to OUT; GRANOLA sends lane k where track k is mapped. A track
  // passing straight keeps its own lane; every other vertex's lane is drawn (lifebloodAssignLanes).
  std::array<uint8_t,LifebloodVertices> lane{};
@@ -87,6 +87,13 @@ void rewireLifeblood(LifebloodNetwork&,uint32_t&seed,unsigned dormant=0);
 // the old inputs are spread over the heard tracks at random (some tracks pass straight
 // to OUT), so only sounding channels are routed.
 void lifebloodSetInputs(LifebloodNetwork&,int inputs,uint16_t heard,uint32_t&seed);
+// FIREFLIES: onto `inputs` inputs with every vessel there is left as it is. From the stereo IN: every input takes every
+// vessel IN had, so their sum is what IN was. gone: the input taken away (those after it move down one, with their vessels
+// and lanes); otherwise inputs come and go at the end. A new one gets a vessel of its own.
+void lifebloodMoveInputs(LifebloodNetwork&,int inputs,uint32_t&seed,int gone=-1);
+// Every node draining into OUT plays in the lane of an input that feeds it (one heard, where one is), so on that
+// track's OUT (every appliance but GRANOLA). True when a lane changed.
+bool lifebloodInputLanes(LifebloodNetwork&,uint32_t&seed);
 // A heard track with no vessel at all passes straight to OUT. True when one was added.
 bool lifebloodConnectHeard(LifebloodNetwork&,uint32_t&seed);
 // OUTBOX 8 lanes: every vertex draining into OUT without a lane (or with one outside `allowed`,

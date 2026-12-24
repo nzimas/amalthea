@@ -61,6 +61,7 @@ struct AtticEngine::Impl final : ParamSource {
   struct GainSmooth { float z1 = -1, z2 = -1, g = -1; };
   GainSmooth gIn, gOut;
   float startFade = 0, startC = 0, gLevel = -1;
+  int toTick = 0;   // frames until the modulators' next step
   std::vector<float> bypassMix;   // 0: the processor's output, 1: its input
   std::vector<float> presNow, presTo;   // each module's presence (MORPH): at the end of the last block, at this one's
   AtticJoin join;                 // what comes from the engine before (inherit); empty: nothing
@@ -276,7 +277,7 @@ void AtticEngine::inherit(AtticEngine &before) {
   }
   I.mods.inherit(O.mods, J.mods, J.wires);
   I.gIn = O.gIn; I.gOut = O.gOut; I.gLevel = O.gLevel;
-  I.startFade = O.startFade;
+  I.startFade = O.startFade;I.toTick = O.toTick;
   I.dj = O.dj;
 }
 void AtticEngine::setPresence(int k, float p) { if (k >= 0 && size_t(k) < impl->presTo.size()) impl->presTo[size_t(k)] = std::clamp(p, 0.f, 1.f); }
@@ -334,7 +335,8 @@ void AtticEngine::process(float *const *io, int frames, float *const *send) {
     const int djModule = I.djLockable ? I.dj.follow(DjTarget::Attic) : -1;
     float *sb[MaxChannels] = {};   // the REVERB sends (this block's part of `send`)
     if (send) for (int c = 0; c < I.C; ++c) { sb[c] = send[c] + at; std::fill(sb[c], sb[c] + n, 0.f); }
-    I.mods.beginBlock();
+    if (I.toTick <= 0) { I.mods.beginBlock();I.toTick += Block; }   // (every 64 frames, however a host cuts its blocks)
+    I.toTick -= n;
     bool scaleSends = false;   // (the input gain is before every source: the sends take the gains after the chain)
     auto gain = [&](Impl::GainSmooth &s, float db) {
       const float t = atticToNorm(ioGain, db);

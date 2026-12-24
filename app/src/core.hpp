@@ -386,7 +386,8 @@ enum class Page { Pattern, Session, Master, Track, Randomizer, Sessions, Column,
   PlexusPanel, PlexusGame, PlexusFx, PlexusSnapshots, PlexusSessions, PlexusSettings,
   UniverseRack, UniverseSnapshots, UniverseSessions, UniverseSettings,
   VaultShelf, VaultPanel, VaultRecipes, VaultSnapshots, VaultSessions, VaultSettings,
-  OrchestraHall, OrchestraStrip, OrchestraMixer, OrchestraSnapshots, OrchestraSessions, OrchestraSettings };
+  OrchestraHall, OrchestraStrip, OrchestraMixer, OrchestraSnapshots, OrchestraSessions, OrchestraSettings,
+  FirefliesRing, FirefliesMixer, FirefliesSnapshots, FirefliesSessions, FirefliesSettings };
 struct Project {
   uint32_t seed = 0x414d414c;
   uint16_t bpm = 120, length = PatternRows;
@@ -488,10 +489,20 @@ struct AtticState;
 struct PlexusState;
 struct UniverseState;
 struct VaultState;
-constexpr int HomeAppliances=14;   // the home screen's appliances, six to a page
+struct FirefliesState;
+constexpr int HomeAppliances=15;   // the home screen's appliances, six to a page
 // appliances.amalthea (build 158, written by the installer): the ids installed, one a line (tracker, fx-rack,
-// lifeblood, recorder, harvester, granola, drumatic, arsonist, parliament, attic, plexus, universe, vault); the mask of HomeAppliances' bits, all when none is named.
+// lifeblood, recorder, harvester, granola, drumatic, arsonist, parliament, attic, plexus, universe, vault, orchestra, fireflies); the mask of HomeAppliances' bits, all when none is named.
 uint32_t parseAppliances(const std::string &text);
+// Where a session goes when nobody has named a slot (SAVE BEFORE EXIT): back to its own, or, for a new one, to an empty slot:
+// the one the cursor is on, else the first. Never over another session; -1: all are full.
+inline constexpr const char*SessionsFull="ALL SESSIONS ARE FULL";
+template<size_t N> int sessionSlotFor(int active,int cursor,const std::array<uint8_t,N>&state){
+  if(active>=0&&active<int(N))return active;
+  if(cursor>=0&&cursor<int(N)&&!state[size_t(cursor)])return cursor;
+  for(size_t k=0;k<N;++k)if(!state[k])return int(k);
+  return -1;
+}
 struct Editor {
   Project project{};
   DeviceSettings device{};
@@ -555,7 +566,12 @@ struct Editor {
   bool trackerNetwork=false;
   void openTrackerLifeblood();
   // LIFEBLOOD hosted by another appliance (GRANOLA, the TRACKER): no sessions or USB of its own.
-  bool lbPlugin()const{return parliamentMode||granolaMode||drumaticMode||vaultMode||trackerNetwork;}
+  bool lbPlugin()const{return parliamentMode||granolaMode||drumaticMode||vaultMode||firefliesMode||trackerNetwork;}
+  bool lbPulses()const{return firefliesMode&&!parliamentMode;}   // FIREFLIES' own LIFEBLOOD: its inputs are the pulses
+  // SPEAKERS: the network shown gives its OUT back in a lane an input, each on that track's OUT (the TRACKER, DRUMATIC,
+  // PARLIAMENT, ORCHESTRA, FIREFLIES; GRANOLA has six lanes of its own). lifebloodOuts: lbLanes and lbLaneNames from them.
+  bool lbTrackLanes()const{return lifeblood&&(lifeblood==trackerLifeblood||lifeblood==drumaticLifeblood||lifeblood==parliamentLifeblood||lifeblood==orchestraLifeblood||lifeblood==firefliesLifeblood);}
+  void lifebloodOuts();bool lifebloodTrackLanes(bool anew);
   int fxVisibleChannels=6;
   int fxChannel=0,fxRow=0,fxStep=0,fxParameter=0,fxPage=0,fxPreference=0;
   bool fxLevelEdit=false,fxDefaultEdit=false;int fxRandomizerField=0;
@@ -578,7 +594,7 @@ struct Editor {
   // OUTBOX 8 in GRANOLA: the network's OUT split into six lanes, lane k going where track k is
   // mapped. lbLanes: an Outbox is connected (the field draws the lanes); lbLaneMask: the lanes
   // mapped somewhere (drawn lanes land on them); lbLaneNames: each lane's destination.
-  bool lbLanes=false;uint8_t lbLaneMask=0x3f;std::array<std::string,6> lbLaneNames{};
+  bool lbLanes=false;uint8_t lbLaneMask=0x3f;std::array<std::string,12> lbLaneNames{};   // (a lane an input)
   // SPEAKERS (speakers.hpp): the outputs there are, each with its channel as the shown appliance's session sets them
   // (the main loop resolves it). The tab, in every appliance's SESSION SETTINGS: UP / DOWN an output (then ALIGN),
   // LEFT / RIGHT its channel. True when the action was the tab's; changed when a value changed (said too).
@@ -606,8 +622,8 @@ struct Editor {
   bool studioPlaying=false;double studioPosition=0,studioLength=0;
   // The appliance a Shift + A records: 0 TRACKER, 1 FX RACK, 2 LIFEBLOOD, 3 USB DIRECT (in STUDIO); -1 none (home).
   // (The TRACKER's LIFEBLOOD pages are the tracker's.)
-  int recordSource()const{return page==Page::Appliances||inHarvest()?-1:orchestraMode?12:parliamentMode?7:vaultMode?11:universeMode?10:plexusMode?9:atticMode?8:arsonistMode?6:drumaticMode?5:granolaMode?4:inStudio()?3:inFx()?1:inLifeblood()&&!trackerNetwork?2:0;}   // (StudioSource)
-  bool inAppliance()const{return inFx()||(inLifeblood()&&!trackerNetwork)||inStudio()||inHarvest()||granolaMode||drumaticMode||arsonistMode||parliamentMode||atticMode||plexusMode||universeMode||vaultMode;}
+  int recordSource()const{return page==Page::Appliances||inHarvest()?-1:orchestraMode?12:parliamentMode?7:firefliesMode?13:vaultMode?11:universeMode?10:plexusMode?9:atticMode?8:arsonistMode?6:drumaticMode?5:granolaMode?4:inStudio()?3:inFx()?1:inLifeblood()&&!trackerNetwork?2:0;}   // (StudioSource)
+  bool inAppliance()const{return inFx()||(inLifeblood()&&!trackerNetwork)||inStudio()||inHarvest()||granolaMode||drumaticMode||arsonistMode||parliamentMode||atticMode||plexusMode||universeMode||vaultMode||firefliesMode;}
   // HARVESTER appliance (harvest_editor.cpp): the state survives leaving it, like STUDIO's; the
   // main loop owns the engine, the card and the player (docs/HARVESTER.md).
   std::shared_ptr<HarvestState> harvest;
@@ -725,6 +741,20 @@ struct Editor {
   bool vaultStickBig=false;
   std::string vaultUsb,vaultMidiPath;  // the MIDI device on the USB port; the file MIDI setups start from (the main loop's)
   void vaultHeard();                   // the main loop: what MIDI LEARN heard, the program asked for, the knobs moved by CC
+  // FIREFLIES appliance (fireflies_editor.cpp): pulses that hear each other, playing trains of particles (docs/FIREFLIES.md).
+  // Not kept: entered again, it starts with a new system, stopped.
+  std::shared_ptr<FirefliesState> fireflies;
+  std::shared_ptr<LifebloodSession> firefliesLifeblood;   // as VAULT's
+  void firefliesNetwork();void firefliesInputs(int gone=-1);
+  std::shared_ptr<const FirefliesState> firefliesStore()const;
+  void firefliesRecallSnapshot(const FirefliesState &);
+  bool firefliesMode=false;
+  bool inFireflies()const{return firefliesMode;}
+  void firefliesAction(Action);
+  void openFireflies();
+  bool firefliesSticksHere()const;     // the Brick Pro's sticks play it (with SHIFT the left one is the DJ filter)
+  bool firefliesSticks(const std::array<float,4>&stick,double dt);   // as granolaSticks: true when something moved
+  void firefliesStickClick(int stick); // 0 left: scatter; 1 right: new colours
   // PARLIAMENT appliance (parliament_editor.cpp): eight SEATS, each a track of the TRACKER, DRUMATIC, GRANOLA or
   // ARSONIST, worked with that appliance's own pages. While a seat is open its appliance's mode is set too (the
   // TRACKER's is the editor's own pages) and the hosted states below are the appliances'; PARLIAMENT's controls
@@ -947,6 +977,7 @@ struct Editor {
   void back();
   void checkpoint();
   void randomizeColumn();
+  void soundThatSpeaks(int track);
   void undo(bool redo = false);
 };
 int columnLength(const Track &,int column);
@@ -974,6 +1005,9 @@ std::string fxLfoTargetName(FxType,const InsertSettings &,FxLfoTarget);
 const char *fxLfoShapeName(int);
 std::string insertParameterDescription(FxType,int field,int module,const InsertSettings &,int value);
 uint32_t randomNext(uint32_t &);
+uint64_t pressMoment();              // the clock at a press, for the draws that never retrace the same path
+uint32_t chanceSeed();               // any number, for what sounds by chance (a noise, a wandering modulator)
+void pressMomentsFrom(uint64_t);     // tests: the moments follow from this number, and a run can be repeated (0: the clock)
 constexpr int TrackPatchBytes=Tracks*(2+Instruments*5);
 const InstrumentPatch &trackPatch(const Project &,int track,int slot);
 InstrumentPatch &editTrackPatch(Project &,int track,int slot);
@@ -987,8 +1021,8 @@ struct SessionButton {
   void press(uint64_t now) { if(!down) {down=true;fired=false;pressedAt=now;} }
   void press(uint64_t now,const Editor &e) {
     if(down)return;
-    bool pattern=e.page==Page::Patterns||e.page==Page::PatternSettings||e.page==Page::FxSnapshots||e.page==Page::LifebloodSnapshots||e.page==Page::GranolaSnapshots||e.page==Page::DrumaticSnapshots||e.page==Page::ArsonistSnapshots||e.page==Page::ParliamentSnapshots||e.page==Page::AtticSnapshots||e.page==Page::PlexusSnapshots||e.page==Page::UniverseSnapshots||e.page==Page::VaultSnapshots||e.page==Page::OrchestraSnapshots;
-    bool session=e.page==Page::Sessions||e.page==Page::Session||e.page==Page::FxSessions||e.page==Page::FxSessionSettings||e.page==Page::LifebloodSessions||e.page==Page::StudioSessions||e.page==Page::GranolaSessions||e.page==Page::DrumaticSessions||e.page==Page::ArsonistSessions||e.page==Page::ParliamentSessions||e.page==Page::AtticSessions||e.page==Page::PlexusSessions||e.page==Page::UniverseSessions||e.page==Page::VaultSessions||e.page==Page::OrchestraSessions;
+    bool pattern=e.page==Page::Patterns||e.page==Page::PatternSettings||e.page==Page::FxSnapshots||e.page==Page::LifebloodSnapshots||e.page==Page::GranolaSnapshots||e.page==Page::DrumaticSnapshots||e.page==Page::ArsonistSnapshots||e.page==Page::ParliamentSnapshots||e.page==Page::AtticSnapshots||e.page==Page::PlexusSnapshots||e.page==Page::UniverseSnapshots||e.page==Page::VaultSnapshots||e.page==Page::OrchestraSnapshots||e.page==Page::FirefliesSnapshots;
+    bool session=e.page==Page::Sessions||e.page==Page::Session||e.page==Page::FxSessions||e.page==Page::FxSessionSettings||e.page==Page::LifebloodSessions||e.page==Page::StudioSessions||e.page==Page::GranolaSessions||e.page==Page::DrumaticSessions||e.page==Page::ArsonistSessions||e.page==Page::ParliamentSessions||e.page==Page::AtticSessions||e.page==Page::PlexusSessions||e.page==Page::UniverseSessions||e.page==Page::VaultSessions||e.page==Page::OrchestraSessions||e.page==Page::FirefliesSessions;
     tap=e.shift2?Action::Mixer:e.shift?Action::Session:pattern?Action::LoadPattern:session?Action::LoadSession:Action::Patterns;
     hold=e.shift2||e.shift?Action::Reserved:pattern?Action::SavePattern:session?Action::SaveSession:Action::Reserved;
     press(now);

@@ -273,6 +273,17 @@ int32_t amalthea_patch_move(int engine, const int32_t *v, uint32_t j, int32_t am
 const char *amalthea_obrador_family(uint32_t);
 const char *amalthea_rings_family(unsigned);
 const char *amalthea_plaits_family(unsigned);
+/* Whether a note of `seconds` is heard. VAP's slow triangle on a low-pass's cutoff starts at its lowest: a deep one shuts
+ * the filter until it has risen, and a note that ends before then is silence. */
+int amalthea_note_speaks(int engine, uint32_t seed, double hz, double seconds) {
+  int32_t v[ENG_NPAR];double rise,open;int type;
+  if(engine!=0||!seed)return 1;
+  amalthea_patch(engine,seed,v);type=v[GV_TYPE]>>16;
+  if(type>GVT_LPSV12||v[GV_SLOT]!=GI(GVS_LFO1)||v[GV_SLOT+1]!=GI(GVD_CUT)||v[GV_L1W]!=0)return 1;
+  rise=4*(v[GV_L1F]/65536.0)*seconds;if(rise>2)rise=2;
+  open=v[GV_CUT]/65536.0+v[GV_TRK]/65536.0*(hz-349)-v[GV_SLOT+2]/65536.0*10000*(1-rise);
+  return open>15;
+}
 const char *amalthea_family(int engine,uint32_t seed) {
   if(engine==11)return seed?amalthea_bigorna_drum_family(seed):"DEFAULT";
   if(engine==12)return amalthea_obrador_family(seed);

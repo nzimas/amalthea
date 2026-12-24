@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Oxanium:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/site.css?v=7cbf23997d">
+<link rel="stylesheet" href="css/site.css?v=bf348724f0">
 </head>
 <body>
 <div class="layout">
@@ -62,6 +62,7 @@
 <a href="universe.html">UNIVERSE</a>
 <a href="vault.html" aria-current="page">VAULT</a>
 <a href="orchestra.html">ORCHESTRA</a>
+<a href="fireflies.html">FIREFLIES</a>
 <a href="parliament.html">PARLIAMENT</a>
 </nav>
 <h1>VAULT</h1>
@@ -78,13 +79,28 @@
 <a href="#how-it-behaves" class="sub">How it behaves</a>
 <a href="#biofield">BIOFIELD</a>
 <a href="#synclavier">SYNCLAVIER</a>
+<a href="#wavestation">WAVESTATION</a>
+<a href="#virus-c">VIRUS C</a>
+<a href="#fs1r">FS1R</a>
+<a href="#k5000">K5000</a>
 <a href="#lifeblood-reverb-and-delay">LIFEBLOOD, reverb and delay</a>
 <a href="#snapshots-and-sessions">Snapshots and sessions</a>
 <a href="#vault-in-parliament">VAULT in PARLIAMENT</a>
 <a href="#on-brick-pro">On Brick Pro</a>
 </nav>
-<p>VAULT holds classic synthesizers, recreated. Each session is one of them, played over MIDI from a hardware sequencer or keyboard, or by VAULT's own sequence generator. There are four on its shelf: Yamaha's <a href="#cs-80">CS-80</a>, of 1977; ARP's <a href="#arp-2600">2600</a>, of 1971, with its patch cables; <a href="#biofield">BIOFIELD</a>, modeled after the Blofeld; and New England Digital's <a href="#synclavier">Synclavier</a>, of 1980.</p>
-<p>CS-80 and ARP 2600 follow figures in makers' manuals and schematics. SYNCLAVIER follows source code New England Digital's heirs published. Part of BIOFIELD's DSP is translated from the original. Each panel is laid out as on the instrument, on black.</p>
+<p>VAULT holds classic synthesizers, recreated. Each session is one of them, played over MIDI from a hardware sequencer or keyboard, or by VAULT's own sequence generator. There are eight on its shelf:</p>
+<table>
+<tr><th>Synthesizer</th><th>What it is</th><th>Voices</th><th>Recipes</th></tr>
+<tr><td><a href="#cs-80">CS-80</a></td><td>Yamaha, 1977</td><td>8</td><td>309</td></tr>
+<tr><td><a href="#arp-2600">ARP 2600</a></td><td>ARP, 1971, with its patch cables</td><td>1</td><td>258</td></tr>
+<tr><td><a href="#biofield">BIOFIELD</a></td><td>Modeled after the Blofeld</td><td>16</td><td>484</td></tr>
+<tr><td><a href="#synclavier">SYNCLAVIER</a></td><td>New England Digital, 1980</td><td>32</td><td>252</td></tr>
+<tr><td><a href="#wavestation">WAVESTATION</a></td><td>Korg, 1991: vectors and wave sequences. <b>Needs ROMs you supply</b></td><td>32</td><td>189</td></tr>
+<tr><td><a href="#virus-c">VIRUS C</a></td><td>Access, 2002. <b>Needs a ROM you supply, a free download from its maker</b></td><td>32</td><td>606</td></tr>
+<tr><td><a href="#fs1r">FS1R</a></td><td>Yamaha, 1998: formants and FM</td><td>16</td><td>594</td></tr>
+<tr><td><a href="#k5000">K5000</a></td><td>Kawai, 1996: additive</td><td>32</td><td>595</td></tr>
+</table>
+<p>CS-80 and ARP 2600 follow figures in makers' manuals and schematics. SYNCLAVIER follows source code New England Digital's heirs published. Part of BIOFIELD's DSP is translated from the original. The other four run or translate the makers' own programs, as far as those go, and each section says what is genuine and what is inferred. Each panel is laid out as on the instrument, on black.</p>
 <img src="assets/screens/vault-panel.png" width="1024" height="768" alt="CS-80's panel: levers of VCO, VCF and VCA in two rows, sub oscillator, feet and tone selector below" loading="lazy">
 <h2 id="first-sound">First sound</h2>
 <ol>
@@ -95,7 +111,7 @@
 <li><b>FUNC + F1</b> takes back the last thing done, up to thirty steps.</li>
 </ol>
 <p>To play it from a sequencer, see <a href="#midi">MIDI</a>.</p>
-<img src="assets/screens/vault-shelf.png" width="1024" height="768" alt="VAULT's shelf: BIOFIELD, 16 voices, third of four" loading="lazy">
+<img src="assets/screens/vault-shelf.png" width="1024" height="768" alt="VAULT's shelf: K5000, 32 voices, last of eight" loading="lazy">
 <h2 id="panel">Panel</h2>
 <p>The panel is wider than the screen and scrolls with the control chosen. Top line shows the recipe, the control and its value. Performance levers rest at the top and are pulled down for more, as on the instrument.</p>
 <table>
@@ -128,7 +144,7 @@
 <p>A new tone starts from a recipe and crosses its rows, oscillators, filters, envelopes, ring modulator and sub oscillator with those of others, then moves them. VAULT listens to the result, sets VOLUME so that it is as loud as the recipe it began from, and makes it again if it comes out silent. The tone is named by its family and a number, such as BRASS 4821.</p>
 <p>LEVEL, REVERB, DELAY, foot switches and MIDI settings are yours: no draw moves them.</p>
 <h2 id="recipes">Recipes</h2>
-<p>CS-80 has 309 recipes in eighteen families, from brass, strings, keys and basses to drum sounds, drones and effects. ARP 2600 has 258 of its own in seventeen, BIOFIELD 484 in eighteen, SYNCLAVIER 252 in fourteen. SHIFT + Y opens them:</p>
+<p>CS-80 has 309 recipes in eighteen families, from brass, strings, keys and basses to drum sounds, drones and effects. ARP 2600 has 258 of its own in seventeen, BIOFIELD 484 in eighteen, SYNCLAVIER 252 in fourteen, WAVESTATION 189 in twelve, VIRUS C 606 in nine, FS1R 594 in twenty and K5000 595 in fourteen. SHIFT + Y opens them:</p>
 <ul>
 <li>Left / right, or F1 / F2, change the family. Up / down choose the recipe, five at a time with SHIFT.</li>
 <li>Each is heard as you reach it, with <b>Play</b> on or over MIDI.</li>
@@ -173,7 +189,7 @@
 <tr><td>KEEP</td><td>Keeps this setup for new sessions</td></tr>
 </table>
 <p>SCALE and ROOT, in SETTINGS, SETUP, hold incoming notes to a key, nearest note first. They are OFF to begin with.</p>
-<p>Each control has a CC from the start and an NRPN of fourteen bits. ARP 2600's jacks have their NRPN, and a CC once you give them one with A. The CC tab lists controls from A to Z, and SHIFT + up / down go to the next letter. Charts of <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/VAULT.md#chart">CS-80</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/VAULT.md#chart-1">ARP 2600</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/VAULT.md#chart-2">BIOFIELD</a> and <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/VAULT.md#chart-3">SYNCLAVIER</a> have all of them, and there are instrument definitions for OXI One: <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-CS-80.oxiindef">CS-80</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-ARP-2600.oxiindef">ARP 2600</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-BIOFIELD.oxiindef">BIOFIELD</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-SYNCLAVIER.oxiindef">SYNCLAVIER</a>.</p>
+<p>Each control has a CC from the start and an NRPN of fourteen bits. ARP 2600's jacks have their NRPN, and a CC once you give them one with A. The CC tab lists controls from A to Z, and SHIFT + up / down go to the next letter. Charts of <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/VAULT.md#chart">CS-80</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/VAULT.md#chart-1">ARP 2600</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/VAULT.md#chart-2">BIOFIELD</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/VAULT.md#chart-3">SYNCLAVIER</a> and <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/WAVESTATION.md#chart">WAVESTATION</a> have all of them. For OXI One there are instrument definitions: <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-CS-80.oxiindef">CS-80</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-ARP-2600.oxiindef">ARP 2600</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-BIOFIELD.oxiindef">BIOFIELD</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-SYNCLAVIER.oxiindef">SYNCLAVIER</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-WAVESTATION.oxiindef">WAVESTATION</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-VIRUS.oxiindef">VIRUS C</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-FS1R.oxiindef">FS1R</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-K5000.oxiindef">K5000</a>.</p>
 <p>While MIDI comes in, the Brick does not power off by itself.</p>
 <h2 id="cs-80">CS-80</h2>
 <p>Eight notes, two channels each. A channel has sawtooth, pulse with its own width modulation, and noise, then high-pass and low-pass filters, a sine added after them, and an amplifier. After all of them come ring modulator and tremolo or chorus.</p>
@@ -224,9 +240,67 @@
 <ul>
 <li>Four PARTIAL SELECT buttons are lit where a partial sounds. <b>Enter</b> on a knob goes to the same control of the next partial.</li>
 <li><b>TIMBRE FRAMES</b> are up to eight waves in turn, each spliced into the next while the note lasts.</li>
-<li>237 controls, 32 voices, and 252 recipes in fourteen families, all made for it: bells, glass, gongs, plates, frozen things, pads, keys, basses, leads and drones.</li>
+<li>237 controls, 32 voices, and 252 recipes in fourteen families: bells, glass, gongs, plates, frozen things, pads, keys, basses, leads and drones.</li>
 </ul>
 <p>Pitches, tables, envelopes and steps come from New England Digital's source, published in 2017. We haven't compared it with a real instrument. Early versions kept the coarse 8-bit steps of its voice card and hissed around every note, so waves, FM and envelopes are smooth here. <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/VAULT.md#synclavier">VAULT's technical page</a> says what is documented, inferred and guessed.</p>
+<h2 id="wavestation">WAVESTATION</h2>
+<blockquote><p><b>You need to supply Korg's ROMs.</b> Amalthea doesn't contain them. Until they are on the SD card, Wavestation is silent and its panel says what is missing.</p></blockquote>
+<p>Copy images of your own to <code>AMALTHEA/WAVESTATION/</code> on the SD card, six files in all:</p>
+<table>
+<tr><th>ROMs</th><th>Files</th><th>Size of each</th></tr>
+<tr><td>Program of the A/D, version 1.25</td><td>Two</td><td>131072 bytes</td></tr>
+<tr><td>Waves of the EX and A/D: WS3P7, WS3P8, WS3P9 and WS4P0</td><td>Four</td><td>524288 bytes</td></tr>
+</table>
+<p>File names don't matter, because VAULT recognises them by content. Then open Wavestation. There is nothing to convert, and other versions of the program don't work.</p>
+<p>It is Korg's Wavestation A/D, of 1991: vector synthesis and wave sequences. 240 controls, 32 voices, and 189 recipes in twelve families.</p>
+<img src="assets/screens/vault-wavestation.png" width="1024" height="768" alt="WAVESTATION: display, waves and envelopes as pictures, rows of parameters below, buttons A, B, C, D and PATCH" loading="lazy">
+<ul>
+<li><b>Four waves,</b> A, B, C and D, stand at the points of a diamond. MIX ENVELOPE walks between them, and VECTOR STICK moves a note from there while it sounds.</li>
+<li><b>Wave sequences</b> play up to sixteen waves in turn, each fading into the next. WAVES, TUNING, RHYTHM and DICE write the steps.</li>
+<li><b>Effects:</b> 44 of them, two at a time. They are part of the recipe, as on the instrument.</li>
+<li>The panel has five faces, A, B, C, D and PATCH. <b>Enter</b> on a knob goes to the same control of the next wave.</li>
+</ul>
+<p>Korg's own program runs here as it is, on an interpreter of its processor, so envelopes, vector, sequences and modulation are decided by it. The three sound chips under it are made again, at the instrument's 31.25 kHz.</p>
+<p>The filter's scale and the exciter's shape are inferred. We never compared it with a real Wavestation. Waves 32 to 396 of the first model aren't there, apart from those the A/D has again, and neither are distortion, compressor and vocoder effects. <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/WAVESTATION.md">Its technical page</a> has the rest.</p>
+<h2 id="virus-c">VIRUS C</h2>
+<blockquote><p><b>You need to supply Access's ROM.</b> Amalthea doesn't contain it. It is inside a free operating system update from the maker. Until it is on the SD card, Virus C is silent and its panel says what is missing.</p></blockquote>
+<ol>
+<li>Go to <a href="https://www.virus.info/downloads">www.virus.info/downloads</a>, Operating Systems. The site asks for a free login.</li>
+<li>Download the update for Virus C, <b>OS 6.5 (build x352)</b>, and unzip it.</li>
+<li>Take <code>first_c_650x352.mid</code> from its OS folder.</li>
+<li>Copy it to <code>AMALTHEA/VIRUS/</code> on the SD card.</li>
+<li>Open Virus C in VAULT.</li>
+</ol>
+<p>There is nothing to convert. Other versions don't work.</p>
+<p>It is Access's Virus C, of 2002. 164 controls, 32 voices, and 606 recipes in nine families.</p>
+<img src="assets/screens/vault-virus.png" width="1024" height="768" alt="VIRUS C: red display with the curve of a filter, seven rows of knobs, lamps showing which unit each row has" loading="lazy">
+<ul>
+<li>The panel has seven rows. Rows of oscillators, LFOs and effects show one unit at a time, and lamps say which. <b>Enter</b> on a knob goes to the next unit.</li>
+<li>The display draws what you turn: wave, filters, envelope or LFO.</li>
+<li>It has no delay, reverb or arpeggiator, because Amalthea has its own effects and VAULT has a sequence generator. Vocoder and multi mode are not there either.</li>
+</ul>
+<p>Its synthesis program is translated instruction by instruction. We ran the translation against the original program with 1536 sounds, and all of them came out identical. We never compared it with a real Virus C, and its converters and output stage aren't modelled. <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/VIRUS-C.md">Its technical page</a> has the rest.</p>
+<h2 id="fs1r">FS1R</h2>
+<p>Yamaha's FS1R, of 1998: formant synthesis and FM. 690 controls, 16 voices, and 594 recipes in twenty families. It needs no file.</p>
+<img src="assets/screens/vault-fs1r.png" width="1024" height="768" alt="FS1R: formant sequence drawn as lines, algorithm, and rows of parameters; buttons for eight voiced and eight unvoiced operators" loading="lazy">
+<ul>
+<li>A note has eight voiced operators and eight unvoiced ones, which are bands of noise, joined by one of 88 algorithms.</li>
+<li><b>Ninety formant sequences,</b> recorded speech and rhythm, move the operators. RUNS plays one at any speed, with a loop. SCRATCH stops it, and you go through its words by hand. Recipes named BY HAND start that way.</li>
+<li>F1 / F2 go through PLAY, VOICE, FILTER and a face for each operator. <b>Enter</b> goes to the same control of the next operator.</li>
+<li>Its own effects aren't there, and a recipe is one part, not four in layers.</li>
+</ul>
+<p>What the instrument's processor does, such as scaling, envelope times and running sequences, follows its own program, and formant sequences and algorithms are the instrument's own. The two sound chips are another matter: nobody has their insides, so they are modelled from recordings. That work was done by <a href="https://github.com/Bronislavus/FSVR">FSVR</a> (GPL-3), from which this engine is transcribed. We never compared it with a real FS1R. <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/FS1R.md">Its technical page</a> has the rest.</p>
+<h2 id="k5000">K5000</h2>
+<p>Kawai's K5000, of 1996: additive synthesis. 32 voices, and 595 recipes in fourteen families. It needs no file.</p>
+<img src="assets/screens/vault-k5000.png" width="1024" height="768" alt="K5000: harmonics of three sources as coloured bars, VOLUME and twelve knobs below" loading="lazy">
+<ul>
+<li>A sound has up to six sources of 64 harmonics each. Every harmonic has its own envelope, and velocity goes from a soft spectrum to a loud one.</li>
+<li>A <b>formant filter</b> of 128 bands can move over them.</li>
+<li>Harmonics and formant filter are pictures: take hold of a group and move it.</li>
+<li>F1 / F2 go through PLAY, HARMONICS, FORMANT, FILTER + AMP and SOURCE. <b>Enter</b> goes to the same control of the next source.</li>
+<li>Each source takes a voice, so a recipe with six leaves five notes.</li>
+</ul>
+<p>Kawai's own voice program is translated, and in 842 calls out of 842 it gave the same result as the original. The sound chips are inferred from documents, patches and recordings, and no whole patch was matched against a recording. PCM waves aren't there, because nobody has published them, so recipes use none. Its effects and equaliser aren't there either. <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/K5000.md">Its technical page</a> says what is certain and what is not.</p>
 <h2 id="lifeblood-reverb-and-delay">LIFEBLOOD, reverb and delay</h2>
 <p><b>Y</b> opens <a href="lifeblood.html">LIFEBLOOD</a> over the synthesizer, at VAULT's tempo. Back or F1 return to the panel. Play on its pages is BYPASS.</p>
 <p>The FX tab has REVERB and DELAY; SHIFT + F1 / F2 go from one to the other. Both start at 0% in every session.</p>
@@ -251,7 +325,7 @@
 <p>The left stick is the <a href="manual.html#dj-filter">DJ filter</a>.</p></div>
     </main>
     <footer>
-      <p>Amalthea build 257. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
+      <p>Amalthea build 264. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
         <a href="https://github.com/nzimas/amalthea/blob/main/LICENSE">GNU GPL v3</a>. Not affiliated with TRIMUI.</p>
       <form class="donate donate-foot" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_top">
         <input type="hidden" name="cmd" value="_xclick">
@@ -264,6 +338,6 @@
     </footer>
   </div>
 </div>
-<script src="js/menu.js?v=7cbf23997d"></script>
+<script src="js/menu.js?v=bf348724f0"></script>
 </body>
 </html>

@@ -176,7 +176,7 @@ void drawArsonistUI(Canvas &c, const Editor &e) {
       if (on) frame(x, y, pw, ph, 6, blood);
       text(x + 14, y + 14, 50, std::to_string(k + 1), 44, on ? blood : ash);
       text(x + 56, y + 20, pw - 70, arsonistEngineName(t.engine), 34, heard && t.engine != AeOff ? bone : ash);
-      if (g.any && t.engine != AeOff) text(x + 56, y + 54, pw - 70, arsonistStyleName(arsTrackStyle(g, k)), 20, ember);   // (ANY: the member's style)
+      if (arsHasOwnStyle(g, k) && t.engine != AeOff) text(x + 56, y + 54, pw - 70, arsonistStyleName(arsTrackStyle(g, k)), 20, ember);   // (a style of its own)
       const float glow = std::clamp(g.meter[size_t(k)] * 3, 0.f, 1.f);
       const auto &part = rf.part[size_t(k)];
       const bool out = !(rf.lineup >> k & 1);   // (not in this part's lineup: waiting)
@@ -194,7 +194,7 @@ void drawArsonistUI(Canvas &c, const Editor &e) {
   if (e.page == Page::ArsonistTrack) {
     const bool seat = e.hostSeat() >= 0;   // (a PARLIAMENT seat: its member alone, no number)
     if (!seat) text(24, 16, 120, std::to_string(sel + 1), 56, blood);
-    text(seat ? 24 : 96, 22, seat ? 632 : 560, g.any ? std::string(arsonistEngineName(tr.engine)) + " " + arsonistStyleName(arsTrackStyle(g, sel)) : std::string(arsonistEngineName(tr.engine)), 48, bone);
+    text(seat ? 24 : 96, 22, seat ? 632 : 560, arsHasOwnStyle(g, sel) ? std::string(arsonistEngineName(tr.engine)) + " " + arsonistStyleName(arsTrackStyle(g, sel)) : std::string(arsonistEngineName(tr.engine)), 48, bone);
     right(560, 26, 440, arsPartText(rf.part[size_t(sel)]), 32, ash);
     if (tr.hasLfos()) {   // (its LFOS: a wave, struck dim while switched off)
       const uint32_t col = tr.lfoOff ? line : ember;
@@ -227,18 +227,28 @@ void drawArsonistUI(Canvas &c, const Editor &e) {
     } else glyph(tr.engine, 300, 96, 424, 170, blood, std::clamp(g.meter[size_t(sel)] * 3, 0.f, 1.f));
 
     // the board: the pedals as stompboxes, then the amp head and the cabinet (or the engine's panel)
-    const int units = arsUnits(tr), unit = std::clamp(int(g.unit[size_t(sel)]), 0, units - 1);
+    // (a guitar or bass: its RIFF panel first, unit -1)
+    const int panel = std::clamp(int(g.unit[size_t(sel)]), 0, arsPanels(tr) - 1);
+    const int units = arsUnits(tr), unit = arsPanelUnit(tr, panel), firstUnit = arsPanelUnit(tr, 0), riffAt = arsRiffShown(g);
     const bool guitarRig = strings, synthRig = tr.engine == AeObrador || tr.engine == AeHive || tr.engine == AeVap;
     const float by = 290, bh = 220;
     box(24, by, 976, bh, 0x120e0e);
     float x = 36;
-    for (int u = 0; u < units; ++u) {
+    for (int u = firstUnit; u < units; ++u) {
       const int pedal = guitarRig ? (u < RigPedals ? u : -1) : synthRig ? u - 1 : -1;
       const bool on = u == unit;
       float w;
-      if (pedal >= 0 && pedal < RigPedals) {
+      if (u < 0) {
+        w = 166;
+        const float y0 = by + (on ? 14 : 28);
+        box(x, y0, w, 170, on ? chosen : coal);
+        centre(x, y0 + 16, w, "RIFF", 40, on ? blood : ash);
+        centre(x, y0 + 76, w, arsMemberKnobText(g, riffAt, sel, 1), 30, bone);
+        centre(x, y0 + 122, w, arsMemberKnobText(g, riffAt, sel, 2), 28, ash);
+        if (on) frame(x - 4, y0 - 4, w + 8, 178, 4, blood);
+      } else if (pedal >= 0 && pedal < RigPedals) {
         const RigPedal &p = tr.rig.pedal[size_t(pedal)];
-        w = guitarRig ? 84 : 120;
+        w = guitarRig ? 70 : 120;
         const float y0 = by + (on ? 14 : 28);
         if (p.kind == RpNone) { frame(x, y0, w, 170, 3, on ? blood : line); centre(x, y0 + 64, w, "+", 44, on ? bone : line); }
         else {
@@ -252,38 +262,38 @@ void drawArsonistUI(Canvas &c, const Editor &e) {
         }
         if (on) frame(x - 4, y0 - 4, w + 8, 178, 4, blood);
       } else if (guitarRig && u == AuAmp) {
-        w = 210;
+        w = 176;
         const float y0 = by + (on ? 14 : 28);
         box(x, y0, w, 110, 0x2a2420);box(x + 6, y0 + 6, w - 12, 36, 0xc8b88a);
-        for (int k = 0; k < 6; ++k) disc(c, X(x + 22 + k * 33), X(y0 + 24), X(8), ink);
+        for (int k = 0; k < 6; ++k) disc(c, X(x + 22 + k * (w - 45) / 5), X(y0 + 24), X(8), ink);
         centre(x, y0 + 54, w, tr.rig.amp == RaTube ? rigStackName(tr.rig.stack) : rigAmpName(tr.rig.amp), 30, bone);
         box(x, y0 + 116, w, 54, 0x1a1414);   // the cabinet below the head when the cab is not chosen
         if (on) frame(x - 4, y0 - 4, w + 8, 118, 4, blood);
       } else if (guitarRig && u == AuCab) {
-        w = 130;
+        w = 104;
         const float y0 = by + (on ? 14 : 28);
         box(x, y0, w, 170, 0x2a2420);box(x + 8, y0 + 8, w - 16, 154, 0x14100e);
-        for (int k = 0; k < 4; ++k) ring(c, X(x + w * (k % 2 ? 0.72f : 0.28f)), X(y0 + (k / 2 ? 124 : 48)), X(28), X(4), ash);
+        for (int k = 0; k < 4; ++k) ring(c, X(x + w * (k % 2 ? 0.72f : 0.28f)), X(y0 + (k / 2 ? 124 : 48)), X(w * 0.215f), X(4), ash);
         if (on) frame(x - 4, y0 - 4, w + 8, 178, 4, blood);
       } else {   // the engine's own panel: KIT, VOICE, SECTION
         w = synthRig ? 220 : 952;
         const float y0 = by + (on ? 14 : 28);
         box(x, y0, w, 170, on ? chosen : coal);
         centre(x, y0 + 30, w, arsUnitName(tr, u), 40, on ? blood : ash);
-        if (e.hostSeat() >= 0 && arsDrumEngine(tr.engine)) {
-          centre(x, y0 + 80, w, arsonistStyleName(arsTrackStyle(g, sel)) + std::string("  ") + arsKnobText(tr, u, 0), 32, bone);
-          centre(x, y0 + 122, w, arsSeatDrumKnobText(g, arsRiffShown(g), sel, 2), 32, ash);
+        if (u == 0 && arsPanelLead(tr, 0)) {
+          centre(x, y0 + 80, w, (synthRig ? std::string() : std::string(arsonistStyleName(arsTrackStyle(g, sel))) + "  ") + arsKnobText(tr, u, 0), 32, bone);
+          centre(x, y0 + 122, w, arsMemberKnobText(g, riffAt, sel, 2), 32, ash);
         } else centre(x, y0 + 96, w, arsKnobText(tr, u, 0), 32, bone);
         if (on) frame(x - 4, y0 - 4, w + 8, 178, 4, blood);
       }
       x += w + 10;
     }
     // the unit's knobs: a dial each, the chosen one big with its name and value
-    // (PARLIAMENT, a drum member in a seat: GENRE, STYLE and PART first)
-    const int lead = e.hostSeat() >= 0 && arsDrumEngine(tr.engine) ? ArsSeatDrumKnobs : 0, riffAt = arsRiffShown(g);
-    const int knobs = lead + arsUnitKnobs(tr, unit), knob = std::clamp(int(g.knob[size_t(sel)][size_t(unit)]), 0, knobs - 1);
-    auto knobName = [&](int k) { return k < lead ? std::string(arsSeatDrumKnobName(k)) : arsKnobName(tr, unit, k - lead); };
-    auto knobText = [&](int k) { return k < lead ? arsSeatDrumKnobText(g, riffAt, sel, k) : arsKnobText(tr, unit, k - lead); };
+    // (GENRE, STYLE and PART first)
+    const int lead = arsPanelLead(tr, panel);
+    const int knobs = lead + (unit < 0 ? 0 : arsUnitKnobs(tr, unit)), knob = std::clamp(int(g.knob[size_t(sel)][size_t(panel)]), 0, knobs - 1);
+    auto knobName = [&](int k) { return k < lead ? std::string(arsMemberKnobName(k)) : arsKnobName(tr, unit, k - lead); };
+    auto knobText = [&](int k) { return k < lead ? arsMemberKnobText(g, riffAt, sel, k) : arsKnobText(tr, unit, k - lead); };
     // the LFO destination a knob is (-1: none): a pedal's movable knobs, the amp's, the cabinet's, ROOM, the GRAINS
     auto knobDest = [&](int u, int k) {
       const bool gr = tr.granular && (tr.engine == AeObrador || tr.engine == AeHive);
@@ -296,7 +306,7 @@ void drawArsonistUI(Canvas &c, const Editor &e) {
       return -1;
     };
     const float ky = 530;
-    text(24, ky, 500, arsUnitName(tr, unit), 44, blood);
+    text(24, ky, 500, unit < 0 ? "RIFF" : arsUnitName(tr, unit), 44, blood);
     const float dw = std::min(90.f, 470.f / float(std::max(1, knobs)));
     for (int k = 0; k < knobs; ++k) {
       const float cx = 530 + k * dw + dw / 2, cy = ky + 30;

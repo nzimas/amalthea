@@ -24,6 +24,7 @@ void drawKindMark(Canvas &c, int kind, int x, int y, int size) {
     case PkPlexus: drawPlexusMark(c, x, y, size, a);break;
     case PkUniverse: drawUniverseMark(c, x, y, size, a);break;
     case PkVault: drawVaultMark(c, x, y, size, a);break;
+    case PkFireflies: drawFirefliesMark(c, x, y, size, a);break;
     default: break;
   }
 }

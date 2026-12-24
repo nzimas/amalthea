@@ -38,30 +38,34 @@ void quantise(const std::vector<float> &x, uint64_t id, std::vector<int16_t> &to
 }
 } // namespace
 
-int64_t orchestraSpeedFrames(int64_t frames, int speed) { const auto q = orchestraRatio(speed);return (frames * q.den + q.num - 1) / q.num; }
-std::string orchestraSpeedPath(const std::string &card, uint64_t id, int speed) {   // (a: the stretcher's version)
-  char b[48];std::snprintf(b, sizeof b, "%016llx-s%02da.wav", static_cast<unsigned long long>(id), speed);
+int64_t orchestraSpeedFrames(int64_t frames, OrchestraRatio q) { return (frames * q.den + q.num - 1) / q.num; }
+std::string orchestraSpeedPath(const std::string &card, uint64_t id, OrchestraRatio q) {   // (a: the stretcher's version)
+  char b[80];int speed = 0;while (speed < OrchestraSpeeds && !(orchestraRatio(speed) == q)) ++speed;
+  if (speed < OrchestraSpeeds) std::snprintf(b, sizeof b, "%016llx-s%02da.wav", static_cast<unsigned long long>(id), speed);
+  else std::snprintf(b, sizeof b, "%016llx-r%lldx%llda.wav", static_cast<unsigned long long>(id), static_cast<long long>(q.num), static_cast<long long>(q.den));
   return (fs::path(orchestraFolder(card)) / "LOOPS" / b).string();
 }
 
 void orchestraResample(const std::vector<int16_t> &in, OrchestraRatio q, std::vector<float> &out) {
   const int64_t N = int64_t(in.size() / 2), M = (N * q.den + q.num - 1) / q.num;
   out.assign(size_t(M * 2), 0.f);if (!N) return;
-  // a windowed sinc, one set of weights for each place between two frames there is (den of them)
-  const double cut = std::min(1., double(q.den) / q.num) * .97;const int half = int(std::ceil(32 / cut)), taps = half * 2;
-  std::vector<float> w(size_t(taps * q.den));
-  for (int p = 0; p < q.den; ++p) {
+  // a windowed sinc, one set of weights for each place between two frames there is (den of them; where FIT makes that very
+  // many, 512, and what lies between two of them)
+  const double cut = std::min(1., double(q.den) / double(q.num)) * .97;const bool fine = q.den > 512;const int places = fine ? 512 : int(q.den);const int half = int(std::ceil(32 / cut)), taps = half * 2;
+  std::vector<float> w(size_t(taps * (places + 1)));
+  for (int p = 0; p <= places; ++p) {
     double sum = 0;std::vector<double> row(size_t(taps), 0.);
     for (int k = 0; k < taps; ++k) {
-      const double x = k - half + 1 - double(p) / q.den, a = 3.14159265358979 * x * cut, u = x / half;
+      const double x = k - half + 1 - double(p) / places, a = 3.14159265358979 * x * cut, u = x / half;
       row[size_t(k)] = (std::fabs(a) < 1e-9 ? 1 : std::sin(a) / a) * (std::fabs(u) < 1 ? bessel(9 * std::sqrt(1 - u * u)) : 0);sum += row[size_t(k)];
     }
     for (int k = 0; k < taps; ++k) w[size_t(p * taps + k)] = float(row[size_t(k)] / sum / 32767);
   }
   for (int64_t i = 0; i < M; ++i) {
-    const int64_t t = i * q.num, x = t / q.den;const float *h = w.data() + (t % q.den) * taps;float l = 0, r = 0;
+    const int64_t t = i * q.num, x = t / q.den;const double at = double(t % q.den) * places / double(q.den);const int64_t p = fine ? int64_t(at) : t % q.den;
+    const float *h = w.data() + p * taps;const float part = fine ? float(at - double(p)) : 0.f;float l = 0, r = 0;
     int64_t a = (x - half + 1) % N;if (a < 0) a += N;
-    for (int k = 0; k < taps; ++k) { l += h[k] * in[size_t(a * 2)];r += h[k] * in[size_t(a * 2 + 1)];if (++a >= N) a = 0; }
+    for (int k = 0; k < taps; ++k) { const float g = fine ? h[k] + (h[k + taps] - h[k]) * part : h[k];l += g * in[size_t(a * 2)];r += g * in[size_t(a * 2 + 1)];if (++a >= N) a = 0; }
     out[size_t(i * 2)] = l;out[size_t(i * 2 + 1)] = r;
   }
 }
@@ -106,7 +110,7 @@ void OrchestraBank::order(const std::vector<Order> &want) {
   for (auto &i : items) i.wanted = false;
   std::vector<Item> next;
   for (auto &o : want) {
-    auto is = [&](const Item &i) { return same(i.order, o.source.id, o.speed, o.stretch, o.draft); };
+    auto is = [&](const Item &i) { return same(i.order, o.source.id, o.rate, o.stretch, o.draft); };
     if (std::any_of(next.begin(), next.end(), is)) continue;
     auto i = std::find_if(items.begin(), items.end(), is);
     if (i == items.end()) { Item n;n.order = o;next.push_back(std::move(n));fresh = true; }
@@ -117,20 +121,20 @@ void OrchestraBank::order(const std::vector<Order> &want) {
   for (int k = 0; k < 2; ++k) {   // what nobody wants any more is given up; a stretch under way only for another one (else it is finished, and kept on the card)
     auto &w = worker[k];if (!w.making) continue;
     bool wanted = false, others = k == 0;const auto &c = w.current;
-    for (auto &i : items) { if (same(i.order, c.source.id, c.speed, c.stretch, c.draft)) wanted |= i.wanted;else others |= i.wanted && i.state == Making && slow(i.order); }
+    for (auto &i : items) { if (same(i.order, c.source.id, c.rate, c.stretch, c.draft)) wanted |= i.wanted;else others |= i.wanted && i.state == Making && slow(i.order); }
     if (!wanted && others) w.cancel = true;
   }
   if (fresh) { for (auto &i : items) if (i.state == NoRoom) i.state = Making;wake.notify_all(); }
 }
-const OrchestraRam *OrchestraBank::find(uint64_t id, int speed, bool stretch, bool draft) const {
+const OrchestraRam *OrchestraBank::find(uint64_t id, OrchestraRatio rate, bool stretch, bool draft) const {
   std::lock_guard<std::mutex> lock(mutex);
-  for (auto &i : items) if (i.state == Ready && same(i.order, id, speed, stretch, draft)) return i.ram.get();
+  for (auto &i : items) if (i.state == Ready && same(i.order, id, rate, stretch, draft)) return i.ram.get();
   return nullptr;
 }
-int OrchestraBank::state(uint64_t id, int speed, bool stretch, float *progress) const {
+int OrchestraBank::state(uint64_t id, OrchestraRatio rate, bool stretch, float *progress) const {
   std::lock_guard<std::mutex> lock(mutex);
-  if (progress) { *progress = 0;for (auto &w : worker) if (w.making && same(w.current, id, speed, stretch)) *progress = w.done.load(); }
-  for (auto &i : items) if (same(i.order, id, speed, stretch)) return i.state;
+  if (progress) { *progress = 0;for (auto &w : worker) if (w.making && same(w.current, id, rate, stretch)) *progress = w.done.load(); }
+  for (auto &i : items) if (same(i.order, id, rate, stretch)) return i.state;
   return Making;
 }
 bool OrchestraBank::busy() const { std::lock_guard<std::mutex> lock(mutex);for (auto &i : items) if (i.wanted && i.state == Making) return true;return worker[0].making || worker[1].making; }
@@ -163,10 +167,10 @@ bool OrchestraBank::load(const std::string &path, int64_t frames, std::vector<in
 
 int OrchestraBank::make(const Order &o, OrchestraRam &ram, Worker &w) {
   const auto &src = o.source;std::string card;{ std::lock_guard<std::mutex> lock(mutex);card = root; }
-  ram.id = src.id;ram.speed = o.speed;ram.stretch = o.stretch;ram.whole = src.frames;ram.frames = orchestraSpeedFrames(src.frames, o.speed);ram.gain = src.gain;
-  const bool one = o.speed == OrchestraSpeedOne;
+  ram.id = src.id;ram.rate = o.rate;ram.stretch = o.stretch;ram.whole = src.frames;ram.frames = orchestraSpeedFrames(src.frames, o.rate);ram.gain = src.gain;
+  const bool one = o.rate.one();
   if (!room(ram.frames * 4)) return NoRoom;
-  const std::string kept = card.empty() || one || !o.stretch ? std::string() : orchestraSpeedPath(card, src.id, o.speed);
+  const std::string kept = card.empty() || one || !o.stretch ? std::string() : orchestraSpeedPath(card, src.id, o.rate);
   int64_t there = 0;float gain = 1;
   if (o.draft && !kept.empty() && orchestraWavFrames(kept, there) && there == ram.frames) return Failed;   // (the real one is at hand)
   if (!kept.empty() && orchestraWavFrames(kept, there) && there == ram.frames && load(kept, ram.frames, ram.pcm, &gain, w.cancel)) { ram.gain = gain;return Ready; }
@@ -178,13 +182,13 @@ int OrchestraBank::make(const Order &o, OrchestraRam &ram, Worker &w) {
   if (one) { ram.pcm = std::move(pcm);return Ready; }
   if (o.draft) { orchestraDraft(pcm, ram.frames, ram.pcm);return Ready; }
   std::vector<float> out;
-  if (!o.stretch) orchestraResample(pcm, orchestraRatio(o.speed), out);
+  if (!o.stretch) orchestraResample(pcm, o.rate, out);
   else {
     std::vector<float> in(pcm.size());for (size_t i = 0; i < pcm.size(); ++i) in[i] = float(pcm[i]) * (1.f / 32767.f);
     std::vector<int16_t>().swap(pcm);out.assign(size_t(ram.frames * 2), 0.f);
     if (!stretchLoop(in.data(), src.frames, out.data(), ram.frames, &w.cancel, &w.done)) return Failed;
   }
-  quantise(out, src.id + o.speed, ram.pcm, gain);ram.gain = src.gain * gain;
+  quantise(out, src.id + uint64_t(o.rate.num), ram.pcm, gain);ram.gain = src.gain * gain;
   if (!kept.empty()) { std::vector<float>().swap(out);std::string why;orchestraWriteWav(kept, ram.pcm, why, &ram.gain); }
   return Ready;
 }
@@ -201,7 +205,7 @@ void OrchestraBank::run(int which) {
         if (quit.load()) return true;
         next = nullptr;
         // a loop to read before one to work on
-        int least = 9;for (auto &i : items) if (i.wanted && i.state == Making && !i.ram && slow(i.order) == (which == 1)) { const int r = i.order.speed == OrchestraSpeedOne ? 0 : 1;if (r < least) { least = r;next = &i; } }
+        int least = 9;for (auto &i : items) if (i.wanted && i.state == Making && !i.ram && slow(i.order) == (which == 1)) { const int r = i.order.rate.one() ? 0 : 1;if (r < least) { least = r;next = &i; } }
         return next != nullptr;
       });
       if (quit.load()) return;
@@ -211,10 +215,10 @@ void OrchestraBank::run(int which) {
     if (which) for (int k = 0; k < 20 && !w.cancel.load(); ++k) std::this_thread::sleep_for(std::chrono::milliseconds(15));
     auto ram = std::make_unique<OrchestraRam>();
     const auto began = std::chrono::steady_clock::now();const int got = w.cancel.load() ? int(Failed) : make(w.current, *ram, w);
-    if (which && got == Ready) std::fprintf(stderr, "ORCHESTRA: loop at %d/%d stretched in %.1f s\n", orchestraRatio(w.current.speed).num, orchestraRatio(w.current.speed).den, std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count());
+    if (which && got == Ready) std::fprintf(stderr, "ORCHESTRA: loop at %.3f stretched in %.1f s\n", double(w.current.rate.num) / double(w.current.rate.den), std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count());
     std::lock_guard<std::mutex> lock(mutex);w.making = false;
     if (w.cancel.load() && got != Ready) { w.current = Order{};continue; }
-    for (auto &i : items) if (same(i.order, w.current.source.id, w.current.speed, w.current.stretch, w.current.draft) && !i.ram) { i.state = got;if (got == Ready) { i.ram = std::move(ram);i.order.source.pcm.reset(); } break; }
+    for (auto &i : items) if (same(i.order, w.current.source.id, w.current.rate, w.current.stretch, w.current.draft) && !i.ram) { i.state = got;if (got == Ready) { i.ram = std::move(ram);i.order.source.pcm.reset(); } break; }
     w.current = Order{};
   }
 }

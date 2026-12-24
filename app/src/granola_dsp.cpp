@@ -1285,8 +1285,9 @@ bool GranolaAudio::render(float *out, int frames, float *chans) {
     float *o = out + at * 2;
     // LIFEBLOOD on: the network renders the tracks (it calls tracks(), which also fills the sends).
     // For SPEAKERS it also splits its OUT into six lanes (lane k: track k where it passes straight).
-    bool laned = true;
+    bool laned = true;float laneGain = .7f;   // (the tracks' gain in the mix; LIFEBLOOD's mix is taken as it comes, so its lanes are)
     if (auto *net = m.network.load(std::memory_order_acquire)) {
+      laneGain = 1;
       if (!spreads) net->render(o, n);
       else if (!net->render(o, n, lanes)) { for (auto &l : lanes) std::fill(l, l + n * 2, 0.f); laned = false; }
     } else {
@@ -1348,7 +1349,7 @@ bool GranolaAudio::render(float *out, int frames, float *chans) {
       const float *ln[GranolaTracks];float dSent[GranolaTracks], rSent[GranolaTracks];
       for (int k = 0; k < GranolaTracks; ++k) { ln[k] = lanes[k];dSent[k] = m.t[size_t(k)].dAmount;rSent[k] = m.t[size_t(k)].rAmount; }
       SpeakerTracks::Block b;
-      b.frames = n;b.tracks = GranolaTracks;b.lane = ln;b.gain = .7f;b.dry = m.compGain;b.delay = laned ? dRet : nullptr;b.reverb = laned ? rRet : nullptr;
+      b.frames = n;b.tracks = GranolaTracks;b.lane = ln;b.gain = laneGain;b.dry = m.compGain;b.delay = laned ? dRet : nullptr;b.reverb = laned ? rRet : nullptr;
       b.delaySent = dSent;b.reverbSent = rSent;b.out = m.patch.out.data();b.delayTail = granolaDelayTail(x);b.reverbTail = granolaReverbTail(x);
       m.spread.mix(b, chans + at * SpeakerChannels, present);
       if (!laned) for (int f = 0; f < n; ++f) { chans[(at + f) * SpeakerChannels] += o[f * 2];chans[(at + f) * SpeakerChannels + 1] += o[f * 2 + 1]; }   // (a network giving no lanes: its mix on 1-2)

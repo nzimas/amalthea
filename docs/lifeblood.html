@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Oxanium:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/site.css?v=7cbf23997d">
+<link rel="stylesheet" href="css/site.css?v=bf348724f0">
 </head>
 <body>
 <div class="layout">
@@ -62,6 +62,7 @@
 <a href="universe.html">UNIVERSE</a>
 <a href="vault.html">VAULT</a>
 <a href="orchestra.html">ORCHESTRA</a>
+<a href="fireflies.html">FIREFLIES</a>
 <a href="parliament.html">PARLIAMENT</a>
 </nav>
 <h1>LIFEBLOOD</h1>
@@ -84,7 +85,7 @@
 </nav>
 <p>LIFEBLOOD passes the audio of an M-VAVE FM-1, or of 12-STEP and DUELER firmwares, through a generated network of effects. The network is drawn as a field: circular nodes, vessels between them, and corpuscles travelling along each vessel in the direction of the flow. X grows a new network from a recipe, and angiogenesis can keep changing it while it plays.</p>
 <p>It is the third appliance on the home screen. It starts blank and stopped, with IN joined straight to OUT, so the FM-1 passes dry until you grow a network. Nothing is recalled until you load a session.</p>
-<p>LIFEBLOOD also works as a plug-in inside <a href="tracker.html">TRACKER</a>, <a href="granola.html">GRANOLA</a>, <a href="drumatic.html">DRUMATIC</a> and <a href="parliament.html">PARLIAMENT</a>, over their tracks instead of FM-1's (see <a href="#as-a-plug-in">As a plug-in</a>).</p>
+<p>LIFEBLOOD also works as a plug-in inside <a href="tracker.html">TRACKER</a>, <a href="granola.html">GRANOLA</a>, <a href="drumatic.html">DRUMATIC</a>, <a href="vault.html">VAULT</a>, <a href="fireflies.html">FIREFLIES</a>, <a href="orchestra.html">ORCHESTRA</a> and <a href="parliament.html">PARLIAMENT</a>, over their tracks instead of FM-1's (see <a href="#as-a-plug-in">As a plug-in</a>).</p>
 <img src="assets/screens/lifeblood.png" width="1024" height="768" alt="Field: six FM-1 tracks enter on left, and vessels carry them through five effects to OUT" loading="lazy">
 <h2 id="buttons">Buttons</h2>
 <p>The manual names the Brick's buttons by what they do.</p>
@@ -215,11 +216,12 @@
 <li>Loading a session begins a new history. Saving and loading are not steps.</li>
 </ul>
 <h2 id="as-a-plug-in">As a plug-in</h2>
-<p>In TRACKER, GRANOLA, DRUMATIC and PARLIAMENT, <b>Y</b> opens LIFEBLOOD over the host's tracks (or PARLIAMENT's seats). Each track is an input, numbered down the left edge, and enters after its own effects, level and pan, silent while muted. The controls on field are the ones above.</p>
+<p>In TRACKER, GRANOLA, DRUMATIC, VAULT, FIREFLIES, ORCHESTRA and PARLIAMENT, <b>Y</b> opens LIFEBLOOD over the host's tracks (or its pulses, or its seats). Each track is an input, numbered down the left edge, and enters after its own effects, level and pan, silent while muted. The controls on field are the ones above.</p>
 <ul>
 <li>Once Y has been pressed, the tracks play through the network until you leave the host.</li>
 <li>Network's mix goes through the host's master effects and limiter, and tempo-synced effects follow the host's tempo.</li>
-<li>With tracks sent to other channels in the host's SPEAKERS tab (see <a href="manual.html#speakers">manual</a>), GRANOLA splits the network's output into six lanes, and lane k plays where track k plays; the field then draws OUT as six ports named after those channels. In the other hosts LIFEBLOOD's mix plays on 1-2.</li>
+<li>With tracks sent to other channels in the host's SPEAKERS tab (see <a href="manual.html#speakers">manual</a>), GRANOLA splits the network's output into six lanes, and lane k plays where track k plays; the field then draws OUT as six ports named after those channels.</li>
+<li>TRACKER, DRUMATIC, FIREFLIES, ORCHESTRA and PARLIAMENT keep every track on its own OUT too, from build 263. A track that goes straight to OUT stays on its channels, and an effect plays on the OUT of a track that feeds it, one of theirs when several do. The field shows a port for each OUT in use.</li>
 <li>Bank opens LIFEBLOOD's snapshots and FUNC + Bank host's mixer. A plug-in has no sessions of its own: Shift + Bank opens its settings, and network, its settings and its snapshots are saved with the host's session.</li>
 <li>Back or Home returns from LIFEBLOOD's inner pages to the field, and from the field to the host's main page.</li>
 </ul>
@@ -228,7 +230,7 @@
 <p>Hold <b>FUNC</b>, then also hold <b>Shift</b> (the other order is undo). A prompt asks CANCEL / OK, then SAVE BEFORE EXIT? NO / YES. YES saves into the loaded session slot (or the one selected); either answer returns to the home screen.</p></div>
     </main>
     <footer>
-      <p>Amalthea build 257. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
+      <p>Amalthea build 264. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
         <a href="https://github.com/nzimas/amalthea/blob/main/LICENSE">GNU GPL v3</a>. Not affiliated with TRIMUI.</p>
       <form class="donate donate-foot" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_top">
         <input type="hidden" name="cmd" value="_xclick">
@@ -241,6 +243,6 @@
     </footer>
   </div>
 </div>
-<script src="js/menu.js?v=7cbf23997d"></script>
+<script src="js/menu.js?v=bf348724f0"></script>
 </body>
 </html>

@@ -18,6 +18,7 @@
 #include "lifeblood.hpp"
 #include "ui.hpp"
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -26,8 +27,11 @@
 #include <vector>
 #include <unistd.h>
 using namespace amalthea;
+extern "C" int amalthea_note_speaks(int, uint32_t, double, double);
 
-static void check(bool b, const std::string &m) { if (!b) { fprintf(stderr, "FAIL: %s\n", m.c_str()); exit(1); } }
+// Every draw follows from this number (from the clock, or the environment's SEED); a failure prints how to run it again.
+static uint64_t seed = 0;
+static void check(bool b, const std::string &m) { if (!b) { fprintf(stderr, "FAIL: %s\n  again: SEED=%llu parliament_tests\n", m.c_str(), (unsigned long long)seed); exit(1); } }
 
 // ENTER on the selected (empty) seat, the appliance `item` along (0 TRACKER .. 4 ATTIC), ENTER.
 static void seat(Editor &e, int k, int item) {
@@ -40,13 +44,15 @@ static void seat(Editor &e, int k, int item) {
 }
 
 int main() {
+  const char *given = getenv("SEED");seed = given ? strtoull(given, nullptr, 10) : uint64_t(std::chrono::system_clock::now().time_since_epoch().count()) ^ uint64_t(getpid()) << 40;if (!seed) seed = 1;
+  pressMomentsFrom(seed);
   // ---- the home screen holds it, ninth
   {
     Editor e;
     check(e.homeList().size() == HomeAppliances && e.homeList()[8] == 8, "PARLIAMENT: the ninth appliance");
-    check(parseAppliances("tracker\nparliament\n!attic\n!plexus\n!universe\n!vault\n!orchestra\n") == ((1u << 0) | (1u << 8)), "the installer's id");
-    check(parseAppliances("tracker\ngranola\n!attic\n!plexus\n!universe\n!vault\n!orchestra\n") == ((1u << 0) | (1u << 5) | (1u << 8)), "a file from before PARLIAMENT: it shows");
-    check(parseAppliances("tracker\n!parliament\n!attic\n!plexus\n!universe\n!vault\n!orchestra\n") == (1u << 0), "declined: hidden");
+    check(parseAppliances("tracker\nparliament\n!attic\n!plexus\n!universe\n!vault\n!orchestra\n!fireflies\n") == ((1u << 0) | (1u << 8)), "the installer's id");
+    check(parseAppliances("tracker\ngranola\n!attic\n!plexus\n!universe\n!vault\n!orchestra\n!fireflies\n") == ((1u << 0) | (1u << 5) | (1u << 8)), "a file from before PARLIAMENT: it shows");
+    check(parseAppliances("tracker\n!parliament\n!attic\n!plexus\n!universe\n!vault\n!orchestra\n!fireflies\n") == (1u << 0), "declined: hidden");
   }
   Editor e;
   e.entropy = 0x1234567u;
@@ -287,6 +293,18 @@ int main() {
     check(run(3) < 1e-3, "LEVEL 0: silent, its delay and reverb too");
   }
 
+  // ---- a draw is heard: a pad whose filter opens slower than its notes end, and an ATTIC patch hardly there, are drawn again
+  {
+    const double hz = 440 * std::exp2((59 - 69) / 12.);
+    check(!amalthea_note_speaks(0, 679805347u, hz, .06) && amalthea_note_speaks(0, 679805347u, hz, 4), "a MOURNING PAD is silent in short notes, not in long ones");
+    for (uint32_t k : {1414u, 1342u, 1122u, 1385u}) {   // (-52 to -68 dB before; what plays by chance in them the same every run)
+      pressMomentsFrom(k + 1);
+      int recipe = -1;const auto patch = atticDrawPatch(recipe, k * 2654435761u + 7, atticSeatBudget);
+      float rms, peak;atticMeasure(patch, rms, peak, 4);rms += patch.level + patch.outputGain;
+      check(rms > -50, "an ATTIC draw is heard: " + std::string(atticRecipeName(recipe)) + " at " + std::to_string(rms) + " dB");
+    }
+    pressMomentsFrom(seed);
+  }
   // ---- the Seats view's draws: SHIFT + A held a new sequence (the sound kept), SHIFT + X held a new sound
   {
     Editor a;a.entropy = 0x77;a.openParliament();auto &q = *a.parliament;
@@ -335,17 +353,19 @@ int main() {
     a.action(Action::Right);
     check(arsonistGenreOf(arsTrackStyle(A, 0)) != genreWas, "GENRE: the next genre");
     a.action(Action::Down);a.action(Action::Down);   // PART
-    const int feelWas = arsDrumFeel(A, riff, 0);
+    const int feelWas = arsMemberPart(A, riff, 0);
     a.action(Action::Right);
-    check(arsDrumFeel(A, riff, 0) != feelWas, "PART: the next type of part");
-    std::vector<int> feels;
-    for (int k = 0; k < 8; ++k) { a.action(Action::RandomizeColumn);feels.push_back(arsDrumFeel(A, riff, 0)); }
-    int intros = 0, distinct = 0;
+    check(arsMemberPart(A, riff, 0) != feelWas, "PART: the next type of part");
+    std::vector<int> feels;   // (every type alike, an intro among the 26: enough draws that chance cannot look like a fault)
+    for (int k = 0; k < 48; ++k) { a.action(Action::RandomizeColumn);feels.push_back(arsMemberPart(A, riff, 0)); }
+    int intros = 0, distinct = 0, same = 0;
+    for (size_t k = 1; k < feels.size(); ++k) same += feels[k] == feels[k - 1];
     for (size_t k = 0; k < feels.size(); ++k) { intros += feels[k] == AfIntro;distinct += std::find(feels.begin(), feels.begin() + long(k), feels[k]) == feels.begin() + long(k); }
-    check(intros < 3 && distinct >= 4, "X held: any type of part, not intros");
-    const int styleNow = arsTrackStyle(A, 0), feelNow = arsDrumFeel(A, riff, 0);const auto partNow = A.riff[size_t(riff)].part[0];
+    check(intros < 12 && distinct >= 12, "X held: any type of part, not intros: " + std::to_string(intros) + " intros, " + std::to_string(distinct) + " types in 48");
+    check(same == 0, "X held: never the same type twice running");
+    const int styleNow = arsTrackStyle(A, 0), feelNow = arsMemberPart(A, riff, 0);const auto partNow = A.riff[size_t(riff)].part[0];
     a.action(Action::ShiftDown);a.action(Action::RandomizeColumn);a.action(Action::ShiftUp);
-    check(arsTrackStyle(A, 0) == styleNow && arsDrumFeel(A, riff, 0) == feelNow, "SHIFT + X held: its style and part kept");
+    check(arsTrackStyle(A, 0) == styleNow && arsMemberPart(A, riff, 0) == feelNow, "SHIFT + X held: its style and part kept");
     check(!(A.riff[size_t(riff)].part[0] == partNow), "SHIFT + X held: a new pattern");
     { AudioStats st;Canvas c(1024, 768);drawUI(c, a, st); }
   }
@@ -487,19 +507,22 @@ int main() {
     feed();check(run(.5) < 1e-5, "nothing playing: silence");
     while (q.selected != 0) a.action(Action::NextTrack);
     a.action(Action::Play);feed();
-    const double heard = run(3);
+    double heard = 0;for (int k = 0; k < 20 && heard <= 1e-3; ++k) heard = std::max(heard, run(1));   // (a patch may take its time, and rest by chance: listened to until it sounds)
     fprintf(stderr, "an ATTIC seat: %.1f dB RMS\n", 20 * std::log10(std::max(1e-9, heard)));
     check(heard > 1e-3, "the ATTIC seat sounds");
     // PAN and the sends: placed in its lane, fed to PARLIAMENT's master DELAY / REVERB after level and pan
     {
       const int t = q.seat[0].index;
       float lanes[12][512] = {};float d[512] = {}, r[512] = {};
-      rack.mix(t, -1.f, 0.f, 0.f);for (int k = 0; k < 4; ++k) rack.tracks(lanes, 256);
-      double L = 0, R = 0;for (int i = 0; i < 256; ++i) { L += std::fabs(lanes[t][2 * i]);R += std::fabs(lanes[t][2 * i + 1]); }
-      check(L > 0 && R < 1e-6 * (L + 1e-9), "PAN hard left: the right side silent");
+      // (a patch has its rests: listened to until it sounds)
+      double L = 0, R = 0;
+      auto until = [&](auto heardIt) { for (int k = 0; k < 8 * 44100 / 256; ++k) { rack.tracks(lanes, 256);if (heardIt()) return; } };
+      rack.mix(t, -1.f, 0.f, 0.f);rack.tracks(lanes, 256);
+      until([&] { for (int i = 0; i < 256; ++i) { L += std::fabs(lanes[t][2 * i]);R += std::fabs(lanes[t][2 * i + 1]); } return L > .1; });
+      check(L > .1 && R < 1e-6 * (L + 1e-9), "PAN hard left: the right side silent");
       rack.sends(d, r, 256);double ds = 0;for (float v : d) ds += std::fabs(v);check(ds == 0, "no sends: nothing to the master effects");
       // (its modules' own SENDs go to PARLIAMENT's reverb too: the seat's REVERB is what it adds on top of them)
-      rack.mix(t, 0.f, .5f, 1.f);rack.tracks(lanes, 256);
+      rack.mix(t, 0.f, .5f, 1.f);until([&] { double x = 0;for (int i = 0; i < 512; ++i) x += std::fabs(lanes[t][i]);return x > .1; });
       std::fill(d, d + 512, 0.f);std::fill(r, r + 512, 0.f);rack.sends(d, r, 256);
       float r0[512] = {};int hf = 0;   // (the modules' own, at the seat's LEVEL of 1: the sends follow a whole block, MORPH's glide)
       if (const float *hs = rack.track(t).hostSends(hf)) for (int i = 0; i < 2 * std::min(256, hf); ++i) r0[i] = hs[i];

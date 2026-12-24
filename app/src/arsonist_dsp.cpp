@@ -388,6 +388,20 @@ struct Lane {
   double cpos = 0;size_t cnext = 0;
   float meter = 0;
   float hive[Chunk]{}, eng[Chunk * 2]{};
+  // The synths play whole groups of 32 frames. Where a host cuts its block (at a bar line) what a group makes beyond it
+  // begins the next one: `ahead` frames of it, so many is the synth's clock before the member's.
+  float over[Chunk * 2]{};int ahead = 0;const void *aheadOf = nullptr;
+  int early(const void *synth) const { return synth == aheadOf ? ahead : 0; }
+  template <class Make> void synth(const void *who, int n, Make &&make) {   // make: a group into `eng`, stereo; n frames into l and r
+    if (who != aheadOf) { aheadOf = who;ahead = 0; }
+    int k = std::min(ahead, n);
+    for (int i = 0; i < k; ++i) { l[i] = over[i * 2];r[i] = over[i * 2 + 1]; }
+    std::copy(over + k * 2, over + ahead * 2, over);ahead -= k;
+    if (k == n) return;
+    make();
+    const int at = k;for (; k < n; ++k) { l[k] = eng[(k - at) * 2];r[k] = eng[(k - at) * 2 + 1]; }
+    ahead = Chunk - (n - at);std::copy(eng + (n - at) * 2, eng + Chunk * 2, over);
+  }
   // GRANULAR: the cloud's grains (reading the track build's ring), where the ring is written, the next onset.
   struct Grain { double pos = 0, inc = 1; float phase = 0, phaseInc = 0, mix = 0, gl = 1, gr = 1; int left = 0; const float *wa = nullptr, *wb = nullptr; };
   std::array<Grain, 32> grain{};int grains = 0, ringAt = 0;double toNext = 0;uint32_t grainRng = 0x2545f491u;const void *ringOf = nullptr;
@@ -697,7 +711,7 @@ struct ArsonistAudio::Impl {
         ln.drums.setKit(kit);ln.drums.pf = &prefetch;ln.drums.play(n, delay, tr);
         break;
       }
-      case AeFmDrums: if (bank && bank->t[size_t(t)].fm) { auto *k = bank->t[size_t(t)].fm.get(); arsFmKitHit(k, n.note, arsFmKitClock(k) + delay + Latency, n.vel); } break;
+      case AeFmDrums: if (bank && bank->t[size_t(t)].fm) { auto *k = bank->t[size_t(t)].fm.get(); arsFmKitHit(k, n.note, arsFmKitClock(k) - ln.early(k) + delay + Latency, n.vel); } break;
       case AeOrchestra: {
         static const float Attack[ArsOrchestras] = {0.25f, 0.3f, 0.05f, 0.01f, 0.08f, 0.3f}, Release[ArsOrchestras] = {0.6f, 0.5f, 0.3f, 0.15f, 0.25f, 0.6f};
         int sec = std::clamp(tr.recipe, 0, ArsOrchestras - 1);
@@ -712,9 +726,9 @@ struct ArsonistAudio::Impl {
         }
         break;
       }
-      case AeObrador: if (bank && bank->t[size_t(t)].obrador) { auto *e = bank->t[size_t(t)].obrador.get(); granola_engine_note(e, granola_engine_clock(e) + delay + Latency, int32_t(std::max(64.0, double(n.length) * stepFrames)), n.note + shift, n.vel); } break;
-      case AeVap: if (bank && bank->t[size_t(t)].vap) { auto *v = bank->t[size_t(t)].vap.get(); arsVapNote(v, arsVapClock(v) + delay + Latency, int32_t(std::max(64.0, double(n.length) * stepFrames)), n.note + shift, n.vel); } break;
-      case AeHive: if (bank && bank->t[size_t(t)].hive) { auto *h = bank->t[size_t(t)].hive.get(); granola_hybrid_note(h, granola_hybrid_clock(h) + delay + Latency, int32_t(std::max(64.0, double(n.length) * stepFrames)), n.note + shift, n.vel); } break;
+      case AeObrador: if (bank && bank->t[size_t(t)].obrador) { auto *e = bank->t[size_t(t)].obrador.get(); granola_engine_note(e, granola_engine_clock(e) - ln.early(e) + delay + Latency, int32_t(std::max(64.0, double(n.length) * stepFrames)), n.note + shift, n.vel); } break;
+      case AeVap: if (bank && bank->t[size_t(t)].vap) { auto *v = bank->t[size_t(t)].vap.get(); arsVapNote(v, arsVapClock(v) - ln.early(v) + delay + Latency, int32_t(std::max(64.0, double(n.length) * stepFrames)), n.note + shift, n.vel); } break;
+      case AeHive: if (bank && bank->t[size_t(t)].hive) { auto *h = bank->t[size_t(t)].hive.get(); granola_hybrid_note(h, granola_hybrid_clock(h) - ln.early(h) + delay + Latency, int32_t(std::max(64.0, double(n.length) * stepFrames)), n.note + shift, n.vel); } break;
       default: break;
     }
   }
@@ -988,17 +1002,17 @@ struct ArsonistAudio::Impl {
           ln.drums.render(n, ln.room); std::copy(ln.drums.l, ln.drums.l + n, ln.l); std::copy(ln.drums.r, ln.drums.r + n, ln.r);
           break;
         case AeFmDrums:
-          if (tb && tb->fm) { arsFmKitBlock(tb->fm.get(), ln.eng); for (int k = 0; k < n; ++k) { ln.l[k] = ln.eng[k * 2]; ln.r[k] = ln.eng[k * 2 + 1]; } }
+          if (tb && tb->fm) ln.synth(tb->fm.get(), n, [&] { arsFmKitBlock(tb->fm.get(), ln.eng); });
           break;
         case AeVap:
-          if (tb && tb->vap) { arsVapBlock(tb->vap.get(), ln.eng); for (int k = 0; k < n; ++k) { ln.l[k] = ln.eng[k * 2]; ln.r[k] = ln.eng[k * 2 + 1]; } }
+          if (tb && tb->vap) ln.synth(tb->vap.get(), n, [&] { arsVapBlock(tb->vap.get(), ln.eng); });
           break;
         case AeOrchestra: ln.orch.render(n); std::copy(ln.orch.l, ln.orch.l + n, ln.l); std::copy(ln.orch.r, ln.orch.r + n, ln.r); break;
         case AeObrador:
-          if (tb && tb->obrador) { granola_engine_block(tb->obrador.get(), ln.eng); for (int k = 0; k < n; ++k) { ln.l[k] = ln.eng[k * 2]; ln.r[k] = ln.eng[k * 2 + 1]; } }
+          if (tb && tb->obrador) ln.synth(tb->obrador.get(), n, [&] { granola_engine_block(tb->obrador.get(), ln.eng); });
           break;
         case AeHive:
-          if (tb && tb->hive) { granola_hybrid_block(tb->hive.get(), ln.hive); for (int k = 0; k < n; ++k) ln.l[k] = ln.r[k] = ln.hive[k] * 0.7f; spread = 0; }
+          if (tb && tb->hive) { ln.synth(tb->hive.get(), n, [&] { granola_hybrid_block(tb->hive.get(), ln.hive); for (int k = 0; k < Chunk; ++k) ln.eng[k * 2] = ln.eng[k * 2 + 1] = ln.hive[k] * 0.7f; }); spread = 0; }
           break;
         default: break;
       }

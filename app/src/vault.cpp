@@ -12,6 +12,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <mutex>
+#include <unordered_map>
 namespace amalthea {
 namespace {
 const VaultMachine Nothing;
@@ -24,8 +25,8 @@ struct Dice {
 };
 using Values = std::array<float, VaultParamsMax>;
 const std::vector<Values> &parsed(int machine) {   // every recipe whole, read once
-  static std::array<std::vector<Values>, VaultMachines> all; static std::array<std::once_flag, VaultMachines> once;
-  const size_t m = size_t(std::clamp(machine, 0, int(VaultMachines) - 1));
+  static std::array<std::vector<Values>, VaultMachinesMost> all; static std::array<std::once_flag, VaultMachinesMost> once;
+  const size_t m = size_t(std::clamp(machine, 0, int(VaultMachinesMost) - 1));
   std::call_once(once[m], [&] {
     const auto &k = vaultMachine(int(m)); Values base{}; for (int p = 0; p < k.params; ++p) base[size_t(p)] = k.param[p].def;
     for (int r = 0; r < k.recipes; ++r) {
@@ -42,11 +43,16 @@ void wander(const VaultMachine &k, Values &v, Dice &d, float amount, float often
 }
 } // namespace
 
-const VaultMachine &vaultMachine(int m) { switch (m) { case VmCs80: return vaultCs80(); case VmArp2600: return vaultArp2600(); case VmBiofield: return vaultBiofield(); case VmSynclavier: return vaultSynclavier(); default: return Nothing; } }
+const VaultMachine &vaultMachine(int m) { switch (m) { case VmCs80: return vaultCs80(); case VmArp2600: return vaultArp2600(); case VmBiofield: return vaultBiofield(); case VmSynclavier: return vaultSynclavier(); default: { const auto *q = m >= VmMore ? vaultMore(m - VmMore) : nullptr; return q ? q->machine() : Nothing; } } }
+int vaultMachines() { static const int n = [] { int k = VmMore; while (k < VaultMachinesMost && vaultMore(k - VmMore)) ++k; return k; }(); return n; }
+bool vaultThere(int m) { if (m < VmMore) return true; const auto *q = vaultMore(m - VmMore); return q && q->there(); }
 const char *vaultMachineName(int m) { return vaultMachine(m).name; }
 int vaultMachineOf(const std::string &n) { if (n == "BLOFELD") return VmBiofield;   // (sessions up to build 255)
-  for (int m = 0; m < VaultMachines; ++m) if (n == vaultMachine(m).name) return m; return -1; }
-int vaultParamOf(int machine, const std::string &id) { const auto &k = vaultMachine(machine); for (int p = 0; p < k.params; ++p) if (id == k.param[p].id) return p; return -1; }
+  for (int m = 0; m < vaultMachines(); ++m) if (n == vaultMachine(m).name) return m; return -1; }
+int vaultParamOf(int machine, const std::string &id) {   // (by a list made once: a session names every control of every snapshot)
+  static std::array<std::unordered_map<std::string, int>, VaultMachinesMost> all; static std::array<std::once_flag, VaultMachinesMost> once; if (machine < 0 || machine >= VaultMachinesMost) return -1; auto &m = all[size_t(machine)];
+  std::call_once(once[size_t(machine)], [&] { const auto &k = vaultMachine(machine); for (int p = k.params - 1; p >= 0; --p) m[k.param[p].id] = p; }); const auto at = m.find(id); return at == m.end() ? -1 : at->second;
+}
 int vaultSectionOf(int machine, int param) { const auto &k = vaultMachine(machine); return param >= 0 && param < k.params ? k.param[param].section : 0; }
 int vaultPlace(const VaultParam &q, float v) { return q.steps > 1 ? std::clamp(int(v * float(q.steps)), 0, int(q.steps) - 1) : 0; }
 float vaultAt(const VaultParam &q, int place) { return q.steps > 1 ? (float(std::clamp(place, 0, int(q.steps) - 1)) + .5f) / float(q.steps) : 0.f; }   // (the middle of its zone: a CC's equal parts)
@@ -64,12 +70,12 @@ std::string vaultListName(int machine, int param) {
   const std::string n = vaultMachine(machine).param[param].name; for (const char *row : {"II ", "I "}) { const size_t k = std::string(row).size(); if (n.compare(0, k, row) == 0) return n.substr(k) + " " + std::string(row, k - 1); } return n;
 }
 const std::vector<int> &vaultListOrder(int machine) {
-  static std::array<std::vector<int>, VaultMachines> all; auto &o = all[size_t(std::clamp(machine, 0, int(VaultMachines) - 1))];
+  static std::array<std::vector<int>, VaultMachinesMost> all; auto &o = all[size_t(std::clamp(machine, 0, int(VaultMachinesMost) - 1))];
   if (o.empty()) { for (int p = 0; p < vaultMachine(machine).params; ++p) o.push_back(p); std::sort(o.begin(), o.end(), [&](int a, int b) { return vaultListName(machine, a) < vaultListName(machine, b); }); } return o;
 }
 
 const std::vector<VaultFamily> &vaultFamilies(int machine) {
-  static std::array<std::vector<VaultFamily>, VaultMachines> all; auto &f = all[size_t(std::clamp(machine, 0, int(VaultMachines) - 1))]; const auto &k = vaultMachine(machine);
+  static std::array<std::vector<VaultFamily>, VaultMachinesMost> all; auto &f = all[size_t(std::clamp(machine, 0, int(VaultMachinesMost) - 1))]; const auto &k = vaultMachine(machine);
   if (f.empty()) for (int r = 0; r < k.recipes; ++r) { auto at = std::find_if(f.begin(), f.end(), [&](const VaultFamily &q) { return q.name == k.recipe[r].family; }); if (at == f.end()) { f.push_back({k.recipe[r].family, {}}); at = f.end() - 1; } at->recipe.push_back(r); } return f;
 }
 int vaultRecipeNext(int machine, int recipe, int d, bool family) {
@@ -208,13 +214,13 @@ void vaultBlank(VaultState &s, int machine, uint32_t seed, int channel) {
   const uint64_t born = s.born, rev = s.revision; const auto speakers = s.speakers; s = VaultState(); s.born = born; s.revision = rev + 1; s.speakers = speakers; s.seed = seed ? seed : 1;
   vaultDraw(s.patch, machine, -1, s.seed); vaultSeqKeyDraw(s.seq, s.seed); vaultSeqDraw(s.seq, machine, s.patch.recipe, VaAll, s.seed * 0x9e3779b1u + 7); if (const auto &k = vaultMidiKept(machine)) s.midi = *k; else vaultCcDefaults(s.midi, machine); if (channel) s.midi.channel = uint8_t(std::clamp(channel, 0, 16)); s.shelf = std::max(0, machine);
 }
-std::shared_ptr<const VaultMidi> &vaultMidiKept(int machine) { static std::array<std::shared_ptr<const VaultMidi>, VaultMachines> k; return k[size_t(std::clamp(machine, 0, int(VaultMachines) - 1))]; }
+std::shared_ptr<const VaultMidi> &vaultMidiKept(int machine) { static std::array<std::shared_ptr<const VaultMidi>, VaultMachinesMost> k; return k[size_t(std::clamp(machine, 0, int(VaultMachinesMost) - 1))]; }
 void vaultTake(VaultState &s, const VaultState &o) {
   const bool other = s.patch.machine != o.patch.machine; s.patch = o.patch; s.seed = o.seed; s.level = o.level; s.pan = o.pan; s.delaySend = o.delaySend; s.reverbSend = o.reverbSend; s.reverb = o.reverb; s.delay = o.delay; s.root = o.root; s.scale = o.scale; s.octave = o.octave; s.tempo = o.tempo; s.playing = o.playing; s.seq = o.seq; s.lifeblood = o.lifeblood;
   s.came.clear(); s.learning = false; s.cable = -1; if (other) vaultCcDefaults(s.midi, s.patch.machine); s.at = std::clamp(s.at, 0, std::max(0, vaultMachine(s.patch.machine).params - 1));
 }
 void vaultSwap(VaultState &s, int machine, uint32_t seed) {
-  const int was = s.patch.machine; if (machine == was || machine < 0 || machine >= VaultMachines) return; if (was >= 0) { auto k = std::make_shared<VaultState>(); vaultTake(*k, s); k->midi = s.midi; s.aside[size_t(was)] = k; }
+  const int was = s.patch.machine; if (machine == was || machine < 0 || machine >= vaultMachines()) return; if (was >= 0) { auto k = std::make_shared<VaultState>(); vaultTake(*k, s); k->midi = s.midi; s.aside[size_t(was)] = k; }
   const VaultMidi midi = s.midi; if (const auto k = s.aside[size_t(machine)]) { s.patch = k->patch; s.seq = k->seq; s.midi = k->midi; }
   else { s.patch = VaultPatch(); s.patch.stick.clear(); vaultDraw(s.patch, machine, -1, seed); const auto on = s.seq; vaultSeqDraw(s.seq, machine, s.patch.recipe, VaAll, seed * 0x9e3779b1u + 7); s.seq.scale = on.scale; s.seq.root = on.root; if (const auto &m = vaultMidiKept(machine)) s.midi = *m; else vaultCcDefaults(s.midi, machine); }
   s.midi.channel = midi.channel; s.midi.mpe = midi.mpe; s.midi.bend = midi.bend; s.midi.mpeBend = midi.mpeBend; s.midi.pressure = midi.pressure; s.midi.program = midi.program; s.midi.pickup = midi.pickup;

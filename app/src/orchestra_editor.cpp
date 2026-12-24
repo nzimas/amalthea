@@ -2,7 +2,7 @@
 //   HALL         the seats, four across; the cross (or F1 / F2) chooses one. UP from the first row: - and +, which take
 //                away the last seat and add one. ENTER on a seat: the appliances; ENTER opens one over the seat. PLAY
 //                starts and stops the seat's loop on the bar, SHIFT + PLAY every one. B: the seat's strip (LEVEL, PAN,
-//                DELAY, REVERB, OUT; PLAY, WANDER, COPIES, GLITCH: SHIFT + F1 / F2). SHIFT + ENTER: EMPTY the seat (KEEP / EMPTY).
+//                DELAY, REVERB, OUT; PLAY, WANDER, COPIES, GLITCH: SHIFT + F1 / F2). SHIFT + B: CLEAR the seat (KEEP / CLEAR).
 //                X held: how the seat's loop is played, drawn anew.
 //   AN APPLIANCE its own pages and gestures. PLAY plays it, from the next bar. FUNC + PLAY raises the LOOP RECORDER:
 //                LEFT / RIGHT halve and double the bars (of as many steps as the sequence has), UP / DOWN one more or less, PLAY records them from the next
@@ -65,7 +65,7 @@ void Editor::orchestraLeave() {
 bool Editor::orchestraOpen(int k, int kind, uint32_t seed) {
   auto &s = *orchestra;auto &p = *parliament;
   const int seat = kind - PkTracker;
-  static_assert(ParliamentKinds - 1 <= ParliamentSeats, "a seat of the booth for every kind");
+  static_assert(ParliamentKinds - 1 <= ParliamentPlaces, "a seat of the booth for every kind");
   if (p.seat[size_t(seat)].kind != kind) {
     if (!parliamentAddSeat(*this, seat, kind, seed)) return false;
     undoQuiet = true;   // (nothing to take back: the appliance was not there)
@@ -88,7 +88,7 @@ bool Editor::orchestraAction(Action a) {
   auto fresh = [&](uint32_t salt) {
     uint32_t seed = project.seed ^ uint32_t(s.revision * 0x9e3779b9u) ^ uint32_t((s.selected + 1) * salt);
     if (entropy) {
-      const uint64_t now = uint64_t(std::chrono::steady_clock::now().time_since_epoch().count());
+      const uint64_t now = pressMoment();
       randomNext(entropy);entropy ^= uint32_t(now ^ (now >> 32));if (!entropy) entropy = 0x6d2b79f5u;
       seed ^= randomNext(entropy);
     }
@@ -277,12 +277,12 @@ bool Editor::orchestraAction(Action a) {
   }
 
   // ================================================================ the HALL
-  if (s.ask) {   // KEEP / EMPTY (1: the seat; 2: the last seat, taken away)
+  if (s.ask) {   // KEEP / CLEAR (1: the seat; 2: the last seat, taken away)
     if (a == Action::Left || a == Action::Right || a == Action::Up || a == Action::Down) s.askYes = !s.askYes;
     else if (a == Action::Cancel) s.ask = 0;
     else if (a == Action::Enter) {
       if (s.askYes) {
-        if (s.ask == 1) { q.loop = 0;q.playing = false;plain(seatName(s.selected) + " EMPTY"); }
+        if (s.ask == 1) { q.loop = 0;q.playing = false;plain(seatName(s.selected) + " CLEARED"); }
         else { plain(seatName(s.seats() - 1) + " REMOVED");s.seat.pop_back();s.selected = std::min(s.selected, s.seats() - 1); }
         changed();
       }
@@ -294,7 +294,7 @@ bool Editor::orchestraAction(Action a) {
     constexpr int Choices = ParliamentKinds - 1;
     if (a == Action::Left) s.chooseItem = (s.chooseItem + Choices - 1) % Choices;
     else if (a == Action::Right) s.chooseItem = (s.chooseItem + 1) % Choices;
-    else if (a == Action::Up || a == Action::Down) s.chooseItem = (s.chooseItem + 4) % Choices;
+    else if (a == Action::Up || a == Action::Down) { const int to = s.chooseItem < 5 ? s.chooseItem + 5 : s.chooseItem - 5;s.chooseItem = std::min(to, Choices - 1); }   // (two rows of five)
     else if (a == Action::Cancel) s.choosing = false;
     else if (a == Action::Enter && !orchestraOpen(s.selected, PkTracker + s.chooseItem, fresh(0x6b43a9b5u))) plain("RECORDING " + std::to_string(s.recordSeat + 1));
     revision++;return true;
@@ -330,8 +330,8 @@ bool Editor::orchestraAction(Action a) {
       plain(what, 900);
     }
   }
-  else if (a == Action::Enter && shift) { if (s.seat[size_t(s.selected)].loop) { s.ask = 1;s.askYes = false; } }
-  else if (a == Action::Enter) {
+  else if (a == Action::TrackSettings && shift && !shift2) { if (s.seat[size_t(s.selected)].loop) { s.ask = 1;s.askYes = false; } }
+  else if (a == Action::Enter && !shift) {
     s.choosing = true;
     if (auto *l = s.loopOf(s.selected)) s.chooseItem = std::clamp(l->kind - PkTracker, 0, ParliamentKinds - 2);   // (where it came from)
   } else if (a == Action::TrackSettings && !shift && !shift2) page = Page::OrchestraStrip;

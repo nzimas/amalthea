@@ -359,6 +359,7 @@ struct Audio::Impl {
   float netSend[256][6]{};                       // .. the frames handed to the network this chunk
   std::array<std::array<float,512>,Tracks> netStem{};   // .. and each track's lane (the stems)
   int netFrames=0;
+  float netLane[Tracks][512],netRet[512],netRev[512];   // SPEAKERS: the network's OUT, a lane a track, and the returns
   std::atomic<uint32_t> hostHeld{0};uint32_t hostWasHeld=0,struckLive=0;
   std::array<float,Tracks> hostGain=[]{std::array<float,Tracks> a;a.fill(1.f);return a;}();   // (audio thread only)
   void networkTracks(float (*lanes)[512],int n,AudioStats &stats){
@@ -377,11 +378,30 @@ struct Audio::Impl {
   }
   // After the network: the master (its DELAY and REVERB returns, compressor, sidechain), the ceiling and
   // the recorder (the mix as heard; the stems as the tracks went in).
-  void afterNetwork(float *out,int n){
+  // lanes (SPEAKERS, else null): its OUT in a lane a track, each spread into chans as the master left it (the sidechain's
+  // key unducked, as in the mix).
+  void afterNetwork(float *out,int n,float (*lanes)[512]=nullptr,float *chans=nullptr){
+    const int keyed=master.sidechain()?master.sidechainSource():-1;
     for(int i=0;i<n;i++){
       float l=out[i*2],r=out[i*2+1];if(!std::isfinite(l))l=0;if(!std::isfinite(r))r=0;
       const auto &k=netSend[i];master.process(l,r,k[0],k[1],k[2],k[3],k[4],k[5]);
+      if(lanes){
+        const auto &p=master.parts();const float g=p.gain*p.out,spare=(1-p.gain)*p.out;
+        for(int tr=0;tr<Tracks;tr++){lanes[tr][i*2]*=g;lanes[tr][i*2+1]*=g;}
+        if(keyed>=0&&keyed<Tracks){lanes[keyed][i*2]+=k[4]*spare;lanes[keyed][i*2+1]+=k[5]*spare;}
+        netRet[i*2]=p.dl*p.out;netRet[i*2+1]=p.dr*p.out;netRev[i*2]=p.rl*p.out;netRev[i*2+1]=p.rr*p.out;
+      }
       out[i*2]=std::clamp(l,-.95f,.95f);out[i*2+1]=std::clamp(r,-.95f,.95f);
+    }
+    if(lanes){
+      const float *ln[Tracks];float dSent[Tracks],rSent[Tracks];uint8_t outs[Tracks];const float wet=master.delayWet();
+      for(int tr=0;tr<Tracks;tr++){
+        ln[tr]=lanes[tr];outs[tr]=project.tracks[tr].out;const float *in=netStem[tr].data();
+        dSent[tr]=SpeakerTracks::sent(in,n,currentMix[tr].delay)+SpeakerTracks::sent(ln[tr],n,wet);rSent[tr]=SpeakerTracks::sent(in,n,currentMix[tr].reverb);
+      }
+      SpeakerTracks::Block b;
+      b.frames=n;b.tracks=Tracks;b.lane=ln;b.delay=netRet;b.reverb=netRev;b.delaySent=dSent;b.reverbSent=rSent;b.out=outs;
+      spread.mix(b,chans,spreadPresent);
     }
     if(auto *rec=recorder.load(std::memory_order_acquire)){
       static const float silent[512]={};
@@ -1180,13 +1200,13 @@ bool Audio::render(float *stereo, int frames, float *chans) {
     // LIFEBLOOD: the network pulls the tracks (tracks()) as it renders, then the master follows it.
     for(int at=0;at<frames;at+=256){
       const int n=std::min(256,frames-at);float *out=stereo+at*2;
-      a.netFrames=0;net->render(out,n);
+      a.netFrames=0;bool laned=false;if(spreads)laned=net->render(out,n,a.netLane,Tracks);else net->render(out,n);
       if(a.netFrames!=n){   // (the network took no tracks: they play dry)
-        float lanes[Tracks][512];a.networkTracks(lanes,n,stats);
+        auto &lanes=a.netLane;a.networkTracks(lanes,n,stats);laned=spreads;
         for(int i=0;i<n*2;i++){float v=0;for(int tr=0;tr<Tracks;tr++)v+=lanes[tr][i];out[i]=v;}
       }
-      a.afterNetwork(out,n);
-      if(spreads){   // (LIFEBLOOD: its mix plays on 1-2)
+      a.afterNetwork(out,n,laned?a.netLane:nullptr,chans?chans+at*SpeakerChannels:nullptr);
+      if(spreads&&!laned){   // (a network giving no lanes: its mix on 1-2)
         std::fill(chans+at*SpeakerChannels,chans+(at+n)*SpeakerChannels,0.f);
         for(int i=0;i<n;i++){chans[(at+i)*SpeakerChannels]=out[i*2];chans[(at+i)*SpeakerChannels+1]=out[i*2+1];}
       }

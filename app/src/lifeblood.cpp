@@ -326,6 +326,40 @@ void lifebloodSetInputs(LifebloodNetwork&n,int inputs,uint16_t heard,uint32_t&se
  if(from[LifebloodOut]&&m){auto&g=n.link[LifebloodTrackBase+c[randomNext(seed)%m]][LifebloodOut];g=std::max(g,from[LifebloodOut]);}
  lifebloodRepairMasked(n,seed,0);
 }
+void lifebloodMoveInputs(LifebloodNetwork&n,int inputs,uint32_t&seed,int gone){
+ inputs=std::clamp(inputs,0,LifebloodTracks);if(!seed)seed=1;
+ if(!inputs){lifebloodSetInputs(n,0,0xffff,seed);return;}
+ auto&in=n.link[LifebloodIn];
+ if(!n.inputs){for(int t=0;t<inputs;t++)n.link[LifebloodTrackBase+t]=in;in.fill(0);n.inputs=uint8_t(inputs);n.heard=0xffff;n.lane[LifebloodIn]=0;}
+ else{
+  if(gone>=0&&gone<n.inputs){
+   for(int t=gone;t+1<n.inputs;t++)n.link[LifebloodTrackBase+t]=n.link[LifebloodTrackBase+t+1];
+   n.link[LifebloodTrackBase+n.inputs-1].fill(0);n.inputs--;
+   n.heard=uint16_t((n.heard&((1u<<gone)-1))|(n.heard>>(gone+1)<<gone));
+   for(int v=0;v<LifebloodTrackBase;v++){auto&l=n.lane[size_t(v)];if(l==gone+1)l=0;else if(l>gone+1)l--;}
+  }
+  for(int t=inputs;t<n.inputs;t++)n.link[LifebloodTrackBase+t].fill(0);
+  const int had=std::min<int>(n.inputs,inputs);int entry[LifebloodVertices],e=0;
+  for(int w=0;w<LifebloodVertices;w++){if(!lifebloodNodeVertex(w)||!n.live(w))continue;for(int t=0;t<had;t++)if(n.link[LifebloodTrackBase+t][w]){entry[e++]=w;break;}}
+  n.inputs=uint8_t(inputs);
+  for(int t=had;t<inputs;t++){auto&row=n.link[LifebloodTrackBase+t];row.fill(0);if(!e||chance(seed,.35f))row[LifebloodOut]=uint8_t(e?between(seed,70,95):100);else row[entry[randomNext(seed)%e]]=uint8_t(between(seed,70,100));}
+ }
+ lifebloodRepairMasked(n,seed,0);
+}
+bool lifebloodInputLanes(LifebloodNetwork&n,uint32_t&seed){
+ if(!n.inputs)return false;
+ uint32_t fed[LifebloodVertices]{};for(int t=0;t<std::min<int>(n.inputs,LifebloodLanes);t++)fed[LifebloodTrackBase+t]=1u<<t;
+ for(int round=0;round<LifebloodMaxNodes;round++)for(int v=2;v<LifebloodTrackBase;v++)for(int u=0;u<LifebloodVertices;u++)if(n.link[u][v])fed[v]|=fed[u];
+ bool changed=false;
+ for(int v=2;v<LifebloodTrackBase;v++){
+  if(!n.live(v)||!n.link[v][LifebloodOut]||!fed[v])continue;
+  auto&lane=n.lane[size_t(v)];if(lane&&(fed[v]>>(lane-1)&1))continue;
+  const uint32_t from=fed[v]&n.heard?fed[v]&n.heard:fed[v];
+  int k=int(randomNext(seed)%uint32_t(__builtin_popcount(from)));for(int t=0;t<LifebloodLanes;t++)if(from>>t&1&&!k--){lane=uint8_t(t+1);break;}
+  changed=true;
+ }
+ return changed;
+}
 bool lifebloodConnectHeard(LifebloodNetwork&n,uint32_t&seed){
  bool added=false;
  for(int t=0;t<n.inputs;t++){int v=LifebloodTrackBase+t;if(!(n.heard>>t&1))continue;bool any=false;for(auto g:n.link[v])any|=g>0;
@@ -453,7 +487,7 @@ bool Angiogenesis::step(LifebloodNetwork&n,float dt,int growth,int maxNodes,cons
 }
 
 bool lifebloodAssignLanes(LifebloodNetwork&n,uint32_t&seed,uint8_t allowed){
- allowed&=0x3f;if(!allowed)allowed=0x3f;int choices[LifebloodLanes],count=0;for(int k=0;k<LifebloodLanes;k++)if(allowed>>k&1)choices[count++]=k;
+ if(!allowed)allowed=(1u<<LifebloodGranolaLanes)-1;int choices[LifebloodLanes],count=0;for(int k=0;k<LifebloodLanes;k++)if(allowed>>k&1)choices[count++]=k;
  bool changed=false;
  for(int v=0;v<LifebloodTrackBase;v++){
   if(v==LifebloodOut||!n.link[v][LifebloodOut]||!n.live(v))continue;

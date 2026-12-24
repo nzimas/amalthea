@@ -14,7 +14,7 @@ namespace {
 constexpr int Rate = 44100;
 constexpr int Ramp = 128;   // frames a seat takes to open, close, mute or unmute (no clicks)
 struct Patch {
-  std::array<ParliamentSeat, ParliamentSeats> seat{};
+  std::array<ParliamentSeat, ParliamentPlaces> seat{};
   std::array<bool, ParliamentSeats> audible{};
   int tempo = 120;
   GranolaFx fx;
@@ -41,6 +41,7 @@ float ParliamentAudio::engineGain(int kind) {
     case PkArsonist: return .58f;
     case PkAttic: return 1.f;   // (each ATTIC levelled by its draw, -20 dB RMS, its own limiter)
     case PkVault: return 1.f;
+    case PkFireflies: return 1.f;
     case PkUniverse: return 1.f;  // (levelled by itself, -19 dB RMS, its own limiter)
     case PkPlexus: return 1.f;  // (a loop as loud as what was played into it)
     default: return 0.f;
@@ -57,6 +58,7 @@ struct ParliamentAudio::Impl {
   float lanes[ParliamentKinds][12][512];
   float delayBus[512]{}, reverbBus[512]{};
   float seatLane[ParliamentSeats][512];
+  float netLane[ParliamentSeats][512];   // .. and as LIFEBLOOD gives them back, for SPEAKERS
   float sendD[ParliamentKinds][32]{}, sendR[ParliamentKinds][32]{};   // each engine's tracks' sends (sendLevels)
   SpeakerTracks spread;   // SPEAKERS: the seats spread over the channels
   int ranFrames = 0;   // frames seats() rendered for the network this chunk
@@ -86,7 +88,7 @@ struct ParliamentAudio::Impl {
 
   // Every engine over [at, at + n) of the block, held as `held` says; the sends into the buses.
   void engines(int at, int n, const std::array<uint32_t, ParliamentKinds> &held) {
-    static constexpr int order[] = {PkTracker, PkDrumatic, PkGranola, PkArsonist, PkAttic, PkUniverse, PkVault, PkPlexus};   // (PLEXUS last: it hears the others)
+    static constexpr int order[] = {PkTracker, PkDrumatic, PkGranola, PkArsonist, PkAttic, PkUniverse, PkVault, PkFireflies, PkPlexus};   // (PLEXUS last: it hears the others)
     static_assert(sizeof order / sizeof *order == ParliamentKinds - 1, "every engine");
     for (int kind : order) {
       auto *e = engine[size_t(kind)];
@@ -197,8 +199,8 @@ struct ParliamentAudio::Impl {
   }
 };
 
-ParliamentAudio::ParliamentAudio(FxTrackSource &tracker, FxTrackSource &drumatic, FxTrackSource &granola, FxTrackSource &arsonist, FxTrackSource *attic, FxTrackSource *plexus, FxTrackSource *universe, FxTrackSource *vault) : impl(std::make_unique<Impl>()) {
-  impl->engine[PkTracker] = &tracker;impl->engine[PkDrumatic] = &drumatic;impl->engine[PkGranola] = &granola;impl->engine[PkArsonist] = &arsonist;impl->engine[PkAttic] = attic;impl->engine[PkPlexus] = plexus;impl->engine[PkUniverse] = universe;impl->engine[PkVault] = vault;
+ParliamentAudio::ParliamentAudio(FxTrackSource &tracker, FxTrackSource &drumatic, FxTrackSource &granola, FxTrackSource &arsonist, FxTrackSource *attic, FxTrackSource *plexus, FxTrackSource *universe, FxTrackSource *vault, FxTrackSource *fireflies) : impl(std::make_unique<Impl>()) {
+  impl->engine[PkTracker] = &tracker;impl->engine[PkDrumatic] = &drumatic;impl->engine[PkGranola] = &granola;impl->engine[PkArsonist] = &arsonist;impl->engine[PkAttic] = attic;impl->engine[PkPlexus] = plexus;impl->engine[PkUniverse] = universe;impl->engine[PkVault] = vault;impl->engine[PkFireflies] = fireflies;
 }
 ParliamentAudio::~ParliamentAudio() = default;
 void ParliamentAudio::activate(bool on) { enabled.store(on, std::memory_order_release); }
@@ -267,10 +269,10 @@ bool ParliamentAudio::render(float *out, int frames, float *chans) {
     float compGain[256], dRet[512], rRet[512];
     // LIFEBLOOD on: the network renders the seats (it calls tracks(), which also fills the sends)
     auto *net = m.network.load(std::memory_order_acquire);
-    bool laned = !net;
-    if (net) { m.ranFrames = 0;net->render(o, n); }
+    bool laned = !net, netted = false;
+    if (net) { m.ranFrames = 0;if (spreads) laned = netted = net->render(o, n, m.netLane, ParliamentSeats); else net->render(o, n); }
     if (!net || m.ranFrames != n) {   // (no network, or it took no seats: they play dry)
-      laned = true;
+      laned = true;netted = false;
       m.seats(n);
       m.publish();
       for (int f = 0; f < n * 2; ++f) { float x = 0;for (int k = 0; k < ParliamentSeats; ++k) x += m.seatLane[k][f];o[f] = x; }
@@ -315,15 +317,15 @@ bool ParliamentAudio::render(float *out, int frames, float *chans) {
       for (int k = 0; k < ParliamentSeats; ++k) {
         const auto &s = m.patch.seat[size_t(k)];
         const bool seated = laned && s.kind > PkEmpty && s.kind < ParliamentKinds && s.index >= 0 && s.index < 32;
-        ln[k] = seated ? m.seatLane[k] : silent;
-        dSent[k] = seated ? SpeakerTracks::sent(ln[k], n, m.sendD[s.kind][s.index]) : 0.f;
-        rSent[k] = seated ? SpeakerTracks::sent(ln[k], n, m.sendR[s.kind][s.index]) : 0.f;
+        ln[k] = netted ? m.netLane[k] : seated ? m.seatLane[k] : silent;   // (an effect may ring on in the lane of a seat gone)
+        dSent[k] = seated ? SpeakerTracks::sent(m.seatLane[k], n, m.sendD[s.kind][s.index]) : 0.f;
+        rSent[k] = seated ? SpeakerTracks::sent(m.seatLane[k], n, m.sendR[s.kind][s.index]) : 0.f;
       }
       SpeakerTracks::Block b;
       b.frames = n;b.tracks = ParliamentSeats;b.lane = ln;b.gain = 1;b.dry = compGain;b.delay = laned ? dRet : nullptr;b.reverb = laned ? rRet : nullptr;
       b.delaySent = dSent;b.reverbSent = rSent;b.out = outs.data();b.delayTail = granolaDelayTail(x);b.reverbTail = granolaReverbTail(x);
       m.spread.mix(b, chans + at * SpeakerChannels, present);
-      if (!laned) for (int f = 0; f < n; ++f) { chans[(at + f) * SpeakerChannels] += o[f * 2];chans[(at + f) * SpeakerChannels + 1] += o[f * 2 + 1]; }   // (LIFEBLOOD: its mix on 1-2)
+      if (!laned) for (int f = 0; f < n; ++f) { chans[(at + f) * SpeakerChannels] += o[f * 2];chans[(at + f) * SpeakerChannels + 1] += o[f * 2 + 1]; }   // (a network giving no lanes: its mix on 1-2)
     }
   }
   return spreads;

@@ -1,12 +1,22 @@
 # VAULT
 
 VAULT holds classic synthesizers, recreated. Each session is one of them, played over MIDI from a hardware sequencer or
-keyboard, or by VAULT's own sequence generator. There are four on its shelf: Yamaha's [CS-80](#cs-80), of 1977; ARP's
-[2600](#arp-2600), of 1971, with its patch cables; [BIOFIELD](#biofield), modeled after the Blofeld; and New England Digital's
-[Synclavier](#synclavier), of 1980.
+keyboard, or by VAULT's own sequence generator. There are eight on its shelf:
+
+| Synthesizer | What it is | Voices | Recipes |
+| --- | --- | --- | --- |
+| [CS-80](#cs-80) | Yamaha, 1977 | 8 | 309 |
+| [ARP 2600](#arp-2600) | ARP, 1971, with its patch cables | 1 | 258 |
+| [BIOFIELD](#biofield) | Modeled after the Blofeld | 16 | 484 |
+| [SYNCLAVIER](#synclavier) | New England Digital, 1980 | 32 | 252 |
+| [WAVESTATION](#wavestation) | Korg, 1991: vectors and wave sequences. **Needs ROMs you supply** | 32 | 189 |
+| [VIRUS C](#virus-c) | Access, 2002. **Needs a ROM you supply, a free download from its maker** | 32 | 606 |
+| [FS1R](#fs1r) | Yamaha, 1998: formants and FM | 16 | 594 |
+| [K5000](#k5000) | Kawai, 1996: additive | 32 | 595 |
 
 CS-80 and ARP 2600 follow figures in makers' manuals and schematics. SYNCLAVIER follows source code New England Digital's heirs
-published. Part of BIOFIELD's DSP is translated from the original. Each panel is laid out as on the instrument, on black.
+published. Part of BIOFIELD's DSP is translated from the original. The other four run or translate the makers' own programs, as far as those go, and each
+section says what is genuine and what is inferred. Each panel is laid out as on the instrument, on black.
 
 <img src="assets/screens/vault-panel.png" width="1024" height="768" alt="CS-80's panel: levers of VCO, VCF and VCA in two rows, sub oscillator, feet and tone selector below" loading="lazy">
 
@@ -20,7 +30,7 @@ published. Part of BIOFIELD's DSP is translated from the original. Each panel is
 
 To play it from a sequencer, see [MIDI](#midi).
 
-<img src="assets/screens/vault-shelf.png" width="1024" height="768" alt="VAULT's shelf: BIOFIELD, 16 voices, third of four" loading="lazy">
+<img src="assets/screens/vault-shelf.png" width="1024" height="768" alt="VAULT's shelf: K5000, 32 voices, last of eight" loading="lazy">
 
 ## Panel
 
@@ -65,7 +75,8 @@ LEVEL, REVERB, DELAY, foot switches and MIDI settings are yours: no draw moves t
 ## Recipes
 
 CS-80 has 309 recipes in eighteen families, from brass, strings, keys and basses to drum sounds, drones and effects. ARP 2600 has 258
-of its own in seventeen, BIOFIELD 484 in eighteen, SYNCLAVIER 252 in fourteen. SHIFT + Y opens them:
+of its own in seventeen, BIOFIELD 484 in eighteen, SYNCLAVIER 252 in fourteen, WAVESTATION 189 in twelve, VIRUS C 606 in nine, FS1R 594 in twenty and
+K5000 595 in fourteen. SHIFT + Y opens them:
 
 - Left / right, or F1 / F2, change the family. Up / down choose the recipe, five at a time with SHIFT.
 - Each is heard as you reach it, with **Play** on or over MIDI.
@@ -133,10 +144,14 @@ SCALE and ROOT, in SETTINGS, SETUP, hold incoming notes to a key, nearest note f
 
 Each control has a CC from the start and an NRPN of fourteen bits. ARP 2600's jacks have their NRPN, and a CC once you give
 them one with A. The CC tab lists controls from A to Z, and SHIFT + up / down go to the next letter. Charts of
-[CS-80](app/docs/VAULT.md#chart), [ARP 2600](app/docs/VAULT.md#chart-1), [BIOFIELD](app/docs/VAULT.md#chart-2) and
-[SYNCLAVIER](app/docs/VAULT.md#chart-3) have all of them, and there are instrument definitions for
-OXI One: [CS-80](app/docs/reference/VAULT-CS-80.oxiindef), [ARP 2600](app/docs/reference/VAULT-ARP-2600.oxiindef),
-[BIOFIELD](app/docs/reference/VAULT-BIOFIELD.oxiindef), [SYNCLAVIER](app/docs/reference/VAULT-SYNCLAVIER.oxiindef).
+[CS-80](app/docs/VAULT.md#chart), [ARP 2600](app/docs/VAULT.md#chart-1), [BIOFIELD](app/docs/VAULT.md#chart-2),
+[SYNCLAVIER](app/docs/VAULT.md#chart-3) and [WAVESTATION](app/docs/WAVESTATION.md#chart) have all of them. For OXI One there are
+instrument definitions: [CS-80](app/docs/reference/VAULT-CS-80.oxiindef), [ARP 2600](app/docs/reference/VAULT-ARP-2600.oxiindef),
+[BIOFIELD](app/docs/reference/VAULT-BIOFIELD.oxiindef), [SYNCLAVIER](app/docs/reference/VAULT-SYNCLAVIER.oxiindef),
+[WAVESTATION](app/docs/reference/VAULT-WAVESTATION.oxiindef),
+[VIRUS C](app/docs/reference/VAULT-VIRUS.oxiindef),
+[FS1R](app/docs/reference/VAULT-FS1R.oxiindef),
+[K5000](app/docs/reference/VAULT-K5000.oxiindef).
 
 While MIDI comes in, the Brick does not power off by itself.
 
@@ -229,12 +244,104 @@ numbers, and from harmonic envelopes that fall faster than the volume.
 
 - Four PARTIAL SELECT buttons are lit where a partial sounds. **Enter** on a knob goes to the same control of the next partial.
 - **TIMBRE FRAMES** are up to eight waves in turn, each spliced into the next while the note lasts.
-- 237 controls, 32 voices, and 252 recipes in fourteen families, all made for it: bells, glass, gongs, plates, frozen things, pads, keys,
+- 237 controls, 32 voices, and 252 recipes in fourteen families: bells, glass, gongs, plates, frozen things, pads, keys,
   basses, leads and drones.
 
 Pitches, tables, envelopes and steps come from New England Digital's source, published in 2017. We haven't compared it with a real
 instrument. Early versions kept the coarse 8-bit steps of its voice card and hissed around every note, so waves, FM and envelopes are smooth
 here. [VAULT's technical page](app/docs/VAULT.md#synclavier) says what is documented, inferred and guessed.
+
+## WAVESTATION
+
+> **You need to supply Korg's ROMs.** Amalthea doesn't contain them. Until they are on the SD card, Wavestation is silent and its panel says
+> what is missing.
+
+Copy images of your own to `AMALTHEA/WAVESTATION/` on the SD card, six files in all:
+
+| ROMs | Files | Size of each |
+| --- | --- | --- |
+| Program of the A/D, version 1.25 | Two | 131072 bytes |
+| Waves of the EX and A/D: WS3P7, WS3P8, WS3P9 and WS4P0 | Four | 524288 bytes |
+
+File names don't matter, because VAULT recognises them by content. Then open Wavestation. There is nothing to convert, and other versions of the program
+don't work.
+
+It is Korg's Wavestation A/D, of 1991: vector synthesis and wave sequences. 240 controls, 32 voices, and 189 recipes in twelve families.
+
+<img src="assets/screens/vault-wavestation.png" width="1024" height="768" alt="WAVESTATION: display, waves and envelopes as pictures, rows of parameters below, buttons A, B, C, D and PATCH" loading="lazy">
+
+- **Four waves,** A, B, C and D, stand at the points of a diamond. MIX ENVELOPE walks between them, and VECTOR STICK moves a note from
+  there while it sounds.
+- **Wave sequences** play up to sixteen waves in turn, each fading into the next. WAVES, TUNING, RHYTHM and DICE write the steps.
+- **Effects:** 44 of them, two at a time. They are part of the recipe, as on the instrument.
+- The panel has five faces, A, B, C, D and PATCH. **Enter** on a knob goes to the same control of the next wave.
+
+Korg's own program runs here as it is, on an interpreter of its processor, so envelopes, vector, sequences and modulation are decided by it. The three sound
+chips under it are made again, at the instrument's 31.25 kHz.
+
+The filter's scale and the exciter's shape are inferred. We never compared it with a real Wavestation. Waves 32 to 396 of the first model aren't
+there, apart from those the A/D has again, and neither are distortion, compressor and vocoder effects.
+[Its technical page](app/docs/WAVESTATION.md) has the rest.
+
+## VIRUS C
+
+> **You need to supply Access's ROM.** Amalthea doesn't contain it. It is inside a free operating system update from the maker. Until it is on the SD
+> card, Virus C is silent and its panel says what is missing.
+
+1. Go to [www.virus.info/downloads](https://www.virus.info/downloads), Operating Systems. The site asks for a free login.
+2. Download the update for Virus C, **OS 6.5 (build x352)**, and unzip it.
+3. Take `first_c_650x352.mid` from its OS folder.
+4. Copy it to `AMALTHEA/VIRUS/` on the SD card.
+5. Open Virus C in VAULT.
+
+There is nothing to convert. Other versions don't work.
+
+It is Access's Virus C, of 2002. 164 controls, 32 voices, and 606 recipes in nine families.
+
+<img src="assets/screens/vault-virus.png" width="1024" height="768" alt="VIRUS C: red display with the curve of a filter, seven rows of knobs, lamps showing which unit each row has" loading="lazy">
+
+- The panel has seven rows. Rows of oscillators, LFOs and effects show one unit at a time, and lamps say which. **Enter** on a knob goes to the next unit.
+- The display draws what you turn: wave, filters, envelope or LFO.
+- It has no delay, reverb or arpeggiator, because Amalthea has its own effects and VAULT has a sequence generator. Vocoder and multi mode are
+  not there either.
+
+Its synthesis program is translated instruction by instruction. We ran the translation against the original program with 1536 sounds, and all of them came out
+identical. We never compared it with a real Virus C, and its converters and output stage aren't modelled.
+[Its technical page](app/docs/VIRUS-C.md) has the rest.
+
+## FS1R
+
+Yamaha's FS1R, of 1998: formant synthesis and FM. 690 controls, 16 voices, and 594 recipes in twenty families. It needs no file.
+
+<img src="assets/screens/vault-fs1r.png" width="1024" height="768" alt="FS1R: formant sequence drawn as lines, algorithm, and rows of parameters; buttons for eight voiced and eight unvoiced operators" loading="lazy">
+
+- A note has eight voiced operators and eight unvoiced ones, which are bands of noise, joined by one of 88 algorithms.
+- **Ninety formant sequences,** recorded speech and rhythm, move the operators. RUNS plays one at any speed, with a loop. SCRATCH stops it, and you go
+  through its words by hand. Recipes named BY HAND start that way.
+- F1 / F2 go through PLAY, VOICE, FILTER and a face for each operator. **Enter** goes to the same control of the next operator.
+- Its own effects aren't there, and a recipe is one part, not four in layers.
+
+What the instrument's processor does, such as scaling, envelope times and running sequences, follows its own program, and formant sequences and
+algorithms are the instrument's own. The two sound chips are another matter: nobody has their insides, so they are modelled from recordings. That work was done by
+[FSVR](https://github.com/Bronislavus/FSVR) (GPL-3), from which this engine is transcribed. We never compared it with a real FS1R.
+[Its technical page](app/docs/FS1R.md) has the rest.
+
+## K5000
+
+Kawai's K5000, of 1996: additive synthesis. 32 voices, and 595 recipes in fourteen families. It needs no file.
+
+<img src="assets/screens/vault-k5000.png" width="1024" height="768" alt="K5000: harmonics of three sources as coloured bars, VOLUME and twelve knobs below" loading="lazy">
+
+- A sound has up to six sources of 64 harmonics each. Every harmonic has its own envelope, and velocity goes from a soft spectrum to a loud one.
+- A **formant filter** of 128 bands can move over them.
+- Harmonics and formant filter are pictures: take hold of a group and move it.
+- F1 / F2 go through PLAY, HARMONICS, FORMANT, FILTER + AMP and SOURCE. **Enter** goes to the same control of the next source.
+- Each source takes a voice, so a recipe with six leaves five notes.
+
+Kawai's own voice program is translated, and in 842 calls out of 842 it gave the same result as the original. The sound chips are inferred from documents,
+patches and recordings, and no whole patch was matched against a recording. PCM waves aren't there, because nobody has published them, so recipes use
+none. Its effects and equaliser aren't there either.
+[Its technical page](app/docs/K5000.md) says what is certain and what is not.
 
 ## LIFEBLOOD, reverb and delay
 

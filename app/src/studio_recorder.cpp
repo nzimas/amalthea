@@ -23,7 +23,7 @@ uint32_t get32(const uint8_t *p) { return p[0] | uint32_t(p[1]) << 8 | uint32_t(
 } // namespace
 
 const char *studioSourceName(StudioSource s) {
-  switch (s) { case StudioSource::Tracker: return "TRACKER"; case StudioSource::FxRack: return "FX RACK"; case StudioSource::Lifeblood: return "LIFEBLOOD"; case StudioSource::UsbDirect: return "USB DIRECT"; case StudioSource::Granola: return "GRANOLA"; case StudioSource::Drumatic: return "DRUMATIC"; case StudioSource::Arsonist: return "ARSONIST"; case StudioSource::Parliament: return "PARLIAMENT"; case StudioSource::Attic: return "ATTIC"; case StudioSource::Plexus: return "PLEXUS"; case StudioSource::Universe: return "UNIVERSE"; case StudioSource::Vault: return "VAULT"; case StudioSource::Orchestra: return "ORCHESTRA"; }
+  switch (s) { case StudioSource::Tracker: return "TRACKER"; case StudioSource::FxRack: return "FX RACK"; case StudioSource::Lifeblood: return "LIFEBLOOD"; case StudioSource::UsbDirect: return "USB DIRECT"; case StudioSource::Granola: return "GRANOLA"; case StudioSource::Drumatic: return "DRUMATIC"; case StudioSource::Arsonist: return "ARSONIST"; case StudioSource::Parliament: return "PARLIAMENT"; case StudioSource::Attic: return "ATTIC"; case StudioSource::Plexus: return "PLEXUS"; case StudioSource::Universe: return "UNIVERSE"; case StudioSource::Vault: return "VAULT"; case StudioSource::Orchestra: return "ORCHESTRA"; case StudioSource::Fireflies: return "FIREFLIES"; }
   return "?";
 }
 std::string studioStemName(StudioSource s, int slot) {
@@ -31,7 +31,7 @@ std::string studioStemName(StudioSource s, int slot) {
   if (s == StudioSource::Plexus) return slot == 0 ? "input" : "loop";
   if (s == StudioSource::Universe || s == StudioSource::Vault) return "mix";
   if (s == StudioSource::Lifeblood) return slot == 0 ? "in" : "out";
-  std::snprintf(b, sizeof b, s == StudioSource::Drumatic ? "row-%02d" : s == StudioSource::Parliament || s == StudioSource::Orchestra ? "seat-%02d" : s == StudioSource::Tracker || s == StudioSource::Granola || s == StudioSource::Arsonist ? "track-%02d" : "channel-%d", slot + 1);
+  std::snprintf(b, sizeof b, s == StudioSource::Drumatic ? "row-%02d" : s == StudioSource::Fireflies ? "pulse-%02d" : s == StudioSource::Parliament || s == StudioSource::Orchestra ? "seat-%02d" : s == StudioSource::Tracker || s == StudioSource::Granola || s == StudioSource::Arsonist ? "track-%02d" : "channel-%d", slot + 1);
   return b;
 }
 

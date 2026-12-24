@@ -8,6 +8,7 @@
 #include "lifeblood.hpp"
 #include "outbox.hpp"
 #include <chrono>
+#include <unistd.h>
 #include "usb_audio_out.hpp"
 #include <cmath>
 #include <cstdio>
@@ -140,7 +141,7 @@ int main() {
     LifebloodSession s;uint32_t seed = 5;
     s.network = growLifeblood({CharacterDrift, 6, PathAbstract, 6, 0x3f}, seed, device);
     lifebloodAssignLanes(s.network, seed, 0x3f);
-    auto path = (std::filesystem::temp_directory_path() / "outbox-lanes.lifeblood").string();
+    auto path = (std::filesystem::temp_directory_path() / (std::to_string(getpid()) + "-outbox-lanes.lifeblood")).string();
     std::string error;LifebloodSession back;
     check(saveLifeblood(s, path, error) && loadLifeblood(back, path, error), "a session with lanes saves and loads");
     check(back.network.lane == s.network.lane, "lanes survive the file");

@@ -92,7 +92,7 @@ void Editor::vaultAction(Action a) {
   auto say = [&](const std::string &name, const std::string &value) { notice = name; noticeDetail = value; noticeMs = 900; noticeDetailSerial = ++noticeSerial; };
   auto plain = [&](const std::string &text, int ms = 1100) { notice = text; noticeDetail.clear(); noticeMs = ms; ++noticeSerial; };
   auto changed = [&] { vaultStickTidy(g); ++g.revision; revision++; };
-  auto fresh = [&](uint32_t salt) { uint32_t s = g.seed ^ uint32_t(g.revision * 0x9e3779b9u) ^ salt; if (entropy) { const uint64_t now = uint64_t(std::chrono::steady_clock::now().time_since_epoch().count()); entropy ^= uint32_t(now ^ now >> 32); if (!entropy) entropy = 0x6d2b79f5u; s ^= randomNext(entropy); } return s ? s : 1u; };   // (and the moment of the press)
+  auto fresh = [&](uint32_t salt) { uint32_t s = g.seed ^ uint32_t(g.revision * 0x9e3779b9u) ^ salt; if (entropy) { const uint64_t now = pressMoment(); entropy ^= uint32_t(now ^ now >> 32); if (!entropy) entropy = 0x6d2b79f5u; s ^= randomNext(entropy); } return s ? s : 1u; };   // (and the moment of the press)
   if (a == Action::ShiftDown || a == Action::ShiftUp) { shift = a == Action::ShiftDown; revision++; return; }
   if (a == Action::Shift2Down || a == Action::Shift2Up) { shift2 = a == Action::Shift2Down; revision++; return; }
   if (parliamentMode && g.patch.machine < 0) { vaultBlank(g, 0, fresh(0x71u), parliament && parliament->focus >= 0 ? parliament->seat[size_t(parliament->focus)].index + 1 : 1); page = Page::VaultPanel; }
@@ -115,7 +115,7 @@ void Editor::vaultAction(Action a) {
   const int dx = a == Action::Right ? 1 : a == Action::Left ? -1 : 0, dy = a == Action::Down ? 1 : a == Action::Up ? -1 : 0, wheel = a == Action::NextTrack ? 1 : a == Action::PrevTrack ? -1 : 0;
 
   if (page == Page::VaultShelf) {
-    if (dx) { g.shelf = (g.shelf + dx + VaultMachines) % VaultMachines; revision++; return; }
+    if (dx) { g.shelf = (g.shelf + dx + vaultMachines()) % vaultMachines(); revision++; return; }
     if (a == Action::Enter) {
       if (g.patch.machine != g.shelf) { const int at = g.shelf; vaultLifeblood.reset(); vaultNetwork(); vaultBlank(g, at, fresh(0x2f19u)); g.at = vaultMachine(at).start; say(vaultMachineName(at), vaultRecipeName(g.patch)); }
       page = Page::VaultPanel; changed();
@@ -211,7 +211,7 @@ void Editor::vaultAction(Action a) {
     if (!dx && a != Action::Enter) return;
     const float by = float(dx) * (shift || shift2 ? .1f : .01f); auto to = [&](float &v, float lo, float hi) { v = std::clamp(std::round((v + by) * 100) / 100, lo, hi); };
     switch (at) {
-      case VsSynth: vaultSwap(g, (p.machine + (dx ? dx : 1) + VaultMachines) % VaultMachines, fresh(0x2f19u)); g.settingsField = 0; say(vaultMachineName(p.machine), vaultRecipeName(p)); break;
+      case VsSynth: vaultSwap(g, (p.machine + (dx ? dx : 1) + vaultMachines()) % vaultMachines(), fresh(0x2f19u)); g.settingsField = 0; say(vaultMachineName(p.machine), vaultRecipeName(p)); break;
       case VsRecipe: {   // (SHIFT or FUNC: the next family)
         const int r = vaultRecipeNext(p.machine, p.recipe, dx, shift || shift2); vaultRecall(p, p.machine, r); say(vaultRecipeFamily(p.machine, r), vaultRecipeName(p)); break; }
       case VsLevel: to(g.level, 0, 1); say("LEVEL", percent(g.level)); break;

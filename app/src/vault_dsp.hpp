@@ -51,6 +51,14 @@ const VaultPhrase &vaultArp2600Phrase(int recipe);
 const VaultPhrase &vaultBiofieldPhrase(int recipe);
 const VaultPhrase &vaultSynclavierPhrase(int recipe);
 
+// Machines more, after the others. vault_more.cpp has none; an app may link another vaultMore() in that file's place.
+struct VaultLook;
+struct VaultMore {
+  const VaultMachine &(*machine)(); std::unique_ptr<VaultEngine> (*engine)(); const VaultPhrase &(*phrase)(int recipe); const VaultLook *look;
+  bool (*there)(); const std::vector<std::string> &(*faults)();   // it can sound; what is wrong in its recipes
+};
+const VaultMore *vaultMore(int k = 0);   // the k-th of them (null: no more)
+
 // MIDI as a synthesizer of its own hears it: channels, RPN, NRPN (14 bits), MPE, the key filter. With every channel heard
 // a channel's bend and pressure are its own notes' alone: a sequencer that gives each note a channel (OXI One MkII's CHANNEL
 // MULTIPLEX) bends and leans on them one by one, with nothing to set.
@@ -60,7 +68,7 @@ class VaultEar {
   void hear(const MidiEvent &, VaultEngine &);
   void reset() { heldFrom.fill(-1); count.fill(0); rpn.fill(0x3fff); nrpn.fill(0x3fff); bank.fill(0); range.fill(-1); byNrpn.fill(false); dataMsb.fill(0); bendOf.fill(0); newest = -1; volume = expression = 1; bendNow = touchNow = 0; }
   // the controls it moved, newest value each: what the host hands on to the engine's glide and to the panel
-  struct Move { uint8_t param; float v; };
+  struct Move { uint16_t param; float v; };
   std::array<Move, 64> moves{}; int moved = 0;
   int learned = -1, program = -1; uint32_t events = 0; int lastChannel = 0, lastNote = -1;
   float bendNow = 0, volume = 1, expression = 1; float touchNow = 0;
@@ -98,6 +106,8 @@ class VaultAudio {
   void transport(bool playing) { playingWant.store(playing, std::memory_order_relaxed); }
   void setTempo(float bpm) { tempo.store(bpm, std::memory_order_relaxed); }
   void report(VaultState &);
+  uint64_t notes() const;                             // every note its sequence or phrase has begun
+  int64_t lastNote() const;                           // frames from PLAY (or the bar it came in on) to the last of them
   void setHosted(bool h) { hosted = h; }
   void setMidiPort(MidiPort *p) { port.store(p, std::memory_order_release); }
   void setRecorder(StudioRecorder *r) { recorder.store(r, std::memory_order_release); }

@@ -8,6 +8,7 @@
 #include "../src/vault_dsp.hpp"
 #include "../src/vault_ui.hpp"
 #include <algorithm>
+#include <unistd.h>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -131,7 +132,7 @@ static void session() {   // hours of drawing in little: one engine through soun
 static std::string slurp(const std::string &p) { std::ifstream f(p, std::ios::binary); std::ostringstream o; o << f.rdbuf(); return o.str(); }
 static std::string formerly(std::string s) { for (size_t at; (at = s.find("BIOFIELD")) != std::string::npos;) s.replace(at, 8, "BLOFELD"); return s; }
 static void former() {   // what was kept under the synthesizer's former name (up to build 255) loads whole
-  const auto root = (std::filesystem::temp_directory_path() / "amalthea-biofield-former").string(); std::filesystem::remove_all(root); std::filesystem::create_directories(root); const int solo = 7;
+  const auto root = (std::filesystem::temp_directory_path() / (std::to_string(getpid()) + "-amalthea-biofield-former")).string(); std::filesystem::remove_all(root); std::filesystem::create_directories(root); const int solo = 7;
   VaultState g; vaultBlank(g, K, 5); vaultRecall(g.patch, K, solo); put(g.patch, "f1.cut", 33); vaultCcSet(g.midi, K, id("f1.cut"), 74); g.snap[2] = std::make_shared<const VaultState>(g); std::string err; check(saveVault(g, root, 1, err), "saved " + err);
   const auto path = vaultSessionPath(root, 1), old = formerly(slurp(path)); check(old.find("machine BLOFELD") != std::string::npos, "as it was written"); { std::ofstream f(path, std::ios::binary | std::ios::trunc); f << old; }
   VaultState b; check(loadVault(b, root, 1, err), "a former session loads: " + err); check(same(b.patch, g.patch) && b.patch.recipe == solo && b.midi.cc == g.midi.cc, "whole"); check(b.snap[2] && same(b.snap[2]->patch, g.patch) && b.snap[2]->patch.recipe == solo, "its snapshots too");

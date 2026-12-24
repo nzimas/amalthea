@@ -26,7 +26,7 @@ public:
   static std::shared_ptr<GranolaInstrument> make(const GranolaSynth &, int root, float gain);
   ~GranolaInstrument();
   bool note(int delay, int length, int note, int velocity);
-  void render(float *stereo, int n);   // adds n frames (a multiple of 32), stereo interleaved
+  void render(float *stereo, int n);   // adds n frames (any number), stereo interleaved
   void release();                      // every note let go
   void tempo(double bpm) { if (tines) tines->tempo(bpm); }   // METALBOX's SHIFT keeps to the beat
   int active() const;                  // voices sounding
@@ -40,6 +40,7 @@ private:
   void *hybrid = nullptr, *rings = nullptr, *other = nullptr;
   std::unique_ptr<Metalbox> tines;
   std::unique_ptr<GranolaVaultVoice> vault;   // one of VAULT's machines
+  std::array<float, 64> spare{};int spareN = 0;   // frames the engine made beyond the last block, 31 at most
 };
 
 struct BallsyControls {

@@ -348,6 +348,7 @@ the master effects.
   snapshots beside it, as `slot-NN.lifeblood` in AMLB format. Loading a session brings its network
   back; loading one saved without LIFEBLOOD turns it off. Leaving the tracker drops it, so a new
   tracker starts without it.
+- **Speakers.** Each track stays on its OUT (Speakers, below).
 - **Format.** Networks have 21 vertices now: IN, OUT, seven nodes and twelve inputs. Files store
   their own vertex count, so older files load unchanged. The FM1's USB stays at six tracks at most,
   and GRANOLA's OUTBOX 8 lanes stay at six.
@@ -362,8 +363,38 @@ Y in PARLIAMENT opens LIFEBLOOD as a plug-in over its eight seats (docs/PARLIAME
 - **Inputs.** Each seat is an input, after its level, MUTE, SOLO and bar gate. An empty seat is silent.
 - **Output.** The network's mix goes through PARLIAMENT's master: the compressor, the DELAY and REVERB returns (every
   seat's own sends) and the limiter.
+- **Speakers.** Each seat stays on its OUT (Speakers, below).
 - **Tempo.** PARLIAMENT's.
 - **On, once Y is pressed,** until PARLIAMENT is left.
 - **Pages.** BACK, HOME or F1 on the field return to the chamber; FUNC + bottom-middle opens PARLIAMENT's MIXER; PLAY
   starts or stops the seat chosen.
 - **Saved** with a PARLIAMENT session (`lifeblood.amalthea` in its folder), and with each snapshot.
+
+## In FIREFLIES
+
+Y in FIREFLIES opens LIFEBLOOD as a plug-in over its pulses (docs/FIREFLIES.md, LIFEBLOOD and SPEAKERS).
+
+- **Inputs.** One a pulse, four to eight, in the pulse's colour, after its LEVEL and PAN. The heard rule is the same.
+- **As many as there are pulses.** `lifebloodMoveInputs` adds and removes inputs and leaves every other vessel as it is
+  (`lifebloodSetInputs`, for the FM1's layouts, spreads them anew).
+- **Parts of one group.** Several pulses into one effect count as the one stereo IN they add up to (`FxTrackSource::parts`). In
+  other appliances tracks are averaged there.
+- **Output.** The mix goes through DELAY, REVERB and the limiter. While any pulse is off 1-2, OUT is a lane a pulse
+  (docs/SPEAKERS.md).
+- **Tempo.** FIREFLIES'.
+- **Saved** with the session, as `slot-NN.lifeblood` beside it, and with each snapshot. Networks of build 262, with one stereo IN, open with
+  every pulse on all the vessels IN had.
+
+## Speakers
+
+In the TRACKER, DRUMATIC, PARLIAMENT, ORCHESTRA and FIREFLIES, the network gives its OUT back in lanes, one an input, up to twelve
+(docs/SPEAKERS.md has what is heard).
+
+- **Asked for only when needed.** `FxAudio::render` takes the lanes while any track plays off 1-2. In plain stereo it is not asked, and
+  the mix is the same to the bit as before.
+- **Which lane.** `lifebloodInputLanes` gives every effect draining into OUT the lane of an input that feeds it, one heard where there is one. It keeps it while
+  that input feeds it. Lanes are drawn from a seed of their own, so X, A and angiogenesis draw as before.
+- **GRANOLA** keeps its six lanes, drawn freely (`lifebloodAssignLanes`).
+- **Files.** Lanes go into the AMLB trailer as before. Build 262 and earlier know six lanes, so they refuse a LIFEBLOOD file with an
+  effect in lane 7 to 12.
+- **Tests.** `speaker_lanes_tests`, `orchestra_tests lanes`, `fireflies_tests outputs`.

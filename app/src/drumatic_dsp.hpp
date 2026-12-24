@@ -19,6 +19,9 @@ public:
   // UI thread: what to play, with each row's rack (made off the audio thread). Racks are kept alive here until the
   // audio has let go of them.
   void submit(const DrumaticState &, const std::array<std::shared_ptr<HolosRack>, DrumaticRows> &racks);
+  uint64_t hits() const;   // every hit begun, all rows
+  double lastHit() const;  // frames from its row's start to the last of them
+  bool making() const;   // main thread: a BYTEME kit is being made (submitted again once it is, the rows play it)
   void report(DrumaticState &);
   // Audio thread: the whole mix, limited. chans (SPEAKERS, else null): when a row plays off 1-2, every channel as the
   // rows' OUTs place them (speakers.hpp), and true.

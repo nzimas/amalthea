@@ -231,6 +231,8 @@ int styleOf(const ArsonistState &s) { return std::clamp(gStyle >= 0 ? gStyle : s
 const StyleSpec &spec(const ArsonistState &s) { return Spec[styleOf(s)]; }
 int genreOf(const ArsonistState &s) { return GenreOf[styleOf(s)]; }
 // The style a part's skeleton is drawn in (ANY: its own).
+// The member's style: its own (ANY, or chosen for it), -1 the session's.
+int memberStyle(const ArsonistState &s, int track) { const ArsTrack &t = s.track[size_t(track)]; return s.any || t.own ? t.style : -1; }
 int riffStyle(const ArsonistState &s, const ArsRiff &rf) { return s.any && rf.style >= 0 ? rf.style : -1; }
 const uint8_t LeadKind[5] = {ApTacet, ApLeadMelody, ApLeadHarmony, ApLeadOctave, ApLeadBends};
 const uint8_t SynthKind[12] = {ApTacet, ApPad, ApArp, ApMelody, ApSynthDrone, ApStabs, ApTwirl, ApAcid, ApPulse, ApNoise, ApSequence, ApOneFinger};
@@ -353,6 +355,7 @@ int accent(float t, int bar) { int s = int(t);return s % 4 == 0 ? (s % std::max(
 void sortPart(ArsPart &p) { std::stable_sort(p.notes.begin(), p.notes.end(), [](const ArsNote &a, const ArsNote &b) { return a.start < b.start; }); }
 
 // ------------------------------------------------------------------------------------------------ the skeleton
+void drawChords(ArsRiff &rf, const StyleSpec &sp, Rng &r);
 void drawSkeleton(ArsRiff &rf, const StyleSpec &sp, int songRoot, int songScale, int songTempo, Rng &r, int forceFeel = -1) {
   rf.root = songRoot;
   rf.scale = songScale;
@@ -388,6 +391,10 @@ void drawSkeleton(ArsRiff &rf, const StyleSpec &sp, int songRoot, int songScale,
   if (rf.feel == AfDoom && songTempo > 120) tempo = int(songTempo * 0.5f);
   if (rf.feel == AfWaltz && songTempo > 190) tempo = int(songTempo * 0.75f);
   rf.tempo = std::clamp(tempo, FeelLo[rf.feel], FeelHi[rf.feel]);
+  drawChords(rf, sp, r);
+}
+// The chords over the riff's bars, as the style moves and its feel has them.
+void drawChords(ArsRiff &rf, const StyleSpec &sp, Rng &r) {
   // The chords: how many, then the root's walk. Moves in semitones, weighted for the genre: the step down, the
   // chromatic slide, the minor third, the flat sixth, the flat second; the tritone for the chaotic.
   static const int Moves[] = {0, -2, -1, 1, 3, -3, -4, 5, -5, 7, 6, 2, 4};
@@ -1675,7 +1682,7 @@ void synthPart(const ArsRiff &rf, int kind, int engine, Rng &r, ArsPart &p) {
 // ------------------------------------------------------------------------------------------------ parts by engine
 int firstRhythm(const ArsonistState &s) { for (int k = 0; k < ArsonistTracks; ++k) if (s.track[size_t(k)].engine == AeRhythm) return k; return -1; }
 void drawPartIn(ArsonistState &s, ArsRiff &rf, int track, Rng &r, int forceKind = -1, bool own = false) {   // (own: never the first guitar's copy)
-  StyleAs as(s.any ? s.track[size_t(track)].style : -1);   // (ANY: the member's own style)
+  StyleAs as(memberStyle(s, track));   // (ANY: the member's own style)
   const StyleSpec &sp = spec(s);
   ArsPart &p = rf.part[size_t(track)];
   const ArsTrack &tr = s.track[size_t(track)];
@@ -1684,6 +1691,7 @@ void drawPartIn(ArsonistState &s, ArsRiff &rf, int track, Rng &r, int forceKind 
   switch (tr.engine) {
     case AeRhythm: {
       int kind = forceKind >= 0 ? forceKind : RhythmKind[r.weighted(sp.rhythm)];
+      if (own && forceKind >= 0) { rhythmPart(rf, sp, kind, r, p, tr.mute); break; }   // (a type chosen by hand stands)
       // The feel and the riff agree: a gallop under a gallop, chords under a blast.
       if (rf.feel == AfGallop && r.chance(0.6f)) kind = ApGallop;
       if ((rf.feel == AfSkank || rf.feel == AfPunk) && kind == ApGallop) kind = ApSkankChords;
@@ -1743,7 +1751,7 @@ void drawPartIn(ArsonistState &s, ArsRiff &rf, int track, Rng &r, int forceKind 
         break;
       }
       if (kind == ApTacet) { p.notes.clear(); p.kind = ApTacet; break; }
-      if (rf.feel == AfDoom || rf.feel == AfHalf) { if (kind == ApLeadHarmony && r.chance(0.5f)) kind = ApLeadBends; }
+      if (!(own && forceKind >= 0) && (rf.feel == AfDoom || rf.feel == AfHalf)) { if (kind == ApLeadHarmony && r.chance(0.5f)) kind = ApLeadBends; }
       static const ArsPart none{};
       leadPart(rf, rhythm >= 0 ? rf.part[size_t(rhythm)] : none, kind, r, p);
       break;
@@ -1871,7 +1879,7 @@ bool operator==(const ArsTrack &a, const ArsTrack &b) {
   return a.engine == b.engine && a.seed == b.seed && a.rig == b.rig && a.doubled == b.doubled && a.tightness == b.tightness && a.dynamics == b.dynamics &&
          a.mute == b.mute && a.kit == b.kit && a.room == b.room && a.recipe == b.recipe && a.synthSeed == b.synthSeed && a.level == b.level &&
          a.pan == b.pan && a.width == b.width && a.out == b.out && a.delay == b.delay && a.reverb == b.reverb && a.mute_ == b.mute_ && a.solo == b.solo && a.playing == b.playing &&
-         a.granular == b.granular && a.grain == b.grain && a.clock == b.clock && a.lfoDiv == b.lfoDiv && a.mod == b.mod && a.lfoOff == b.lfoOff &&
+         a.style == b.style && a.own == b.own && a.granular == b.granular && a.grain == b.grain && a.clock == b.clock && a.lfoDiv == b.lfoDiv && a.mod == b.mod && a.lfoOff == b.lfoOff &&
          std::equal(a.lfo.begin(), a.lfo.end(), b.lfo.begin(), [](const GranolaLfo &x, const GranolaLfo &y) { return x.shape == y.shape && x.rate == y.rate && x.phase == y.phase; });
 }
 double arsClockFactor(int c) { static const double f[ArsClocks] = {0.25, 1.0 / 3, 0.5, 2.0 / 3, 1, 1.5, 2, 3, 4}; return f[std::clamp(c, 0, ArsClocks - 1)]; }
@@ -1933,7 +1941,7 @@ void introGuitars(ArsonistState &s, ArsRiff &rf, uint32_t seed) {
   int first = -1, firstKind = -1;
   for (int t = 0; t < ArsonistTracks; ++t) {
     if (s.track[size_t(t)].engine != AeRhythm) continue;
-    StyleAs as(s.any ? s.track[size_t(t)].style : -1);
+    StyleAs as(memberStyle(s, t));
     Rng q(mix(seed, 444 + uint32_t(t)));
     int kind = Kinds[q.weighted(w)];
     if (first >= 0) {   // the second pair of hands: the first's part (the wall), or its own over it
@@ -2266,7 +2274,7 @@ float speedFor(const ArsonistState &s, const ArsRiff &rf, int feel, uint32_t see
 // A drum part in `feel` at `speed`: drawn over a part as many times longer (its own tempo), then written on the part's
 // grid, squeezed (or stretched) to fill it exactly.
 void drumsAt(ArsonistState &s, const ArsRiff &rf, int track, int feel, float speed, Rng &r, ArsPart &p, bool own) {
-  StyleAs as(s.any ? s.track[size_t(track)].style : -1);
+  StyleAs as(memberStyle(s, track));
   const StyleSpec &sp = spec(s);
   ArsRiff v = rf;
   v.bars = std::max(1, int(std::ceil(float(rf.bars) * speed - 1e-4f)));v.tempo = std::clamp(int(std::lround(float(rf.tempo) * speed)), 20, 400);v.feel = feel;
@@ -2278,6 +2286,18 @@ void drumsAt(ArsonistState &s, const ArsRiff &rf, int track, int feel, float spe
   sortPart(p);
 }
 
+namespace {
+// Every kind of part an engine plays but the drums' (theirs are feels), in the order the PART knob steps through.
+std::vector<int> engineKinds(int engine) {
+  switch (engine) {
+    case AeRhythm: return {RhythmKind, RhythmKind + 19};
+    case AeLead: return {ApLeadMelody, ApLeadHarmony, ApLeadOctave, ApLeadBends, ApArpeggio, ApChime, ApLine, ApRinging};
+    case AeBass: return {ApBassRoots, ApBassFollow, ApBassMelody, ApBassHigh, ApBassOctaves, ApBassDub};
+    case AeOrchestra: return {ApPad, ApArp, ApMelody, ApSynthDrone, ApStabs, ApOneFinger};
+    default: return {SynthKind + 1, SynthKind + 12};   // (not TACET)
+  }
+}
+} // namespace
 void arsDrawAnyPart(ArsonistState &s, int riff, int track, uint32_t seed) {
   if (riff < 0 || riff >= ArsonistRiffs || track < 0 || track >= ArsonistTracks || !s.riff[size_t(riff)].drawn) return;
   ArsRiff &rf = s.riff[size_t(riff)];ArsPart &p = rf.part[size_t(track)];
@@ -2291,14 +2311,7 @@ void arsDrawAnyPart(ArsonistState &s, int riff, int track, uint32_t seed) {
     drumsAt(s, rf, track, feel, speedFor(s, rf, feel, mix(seed, 7)), r, p, true);
   } else {
     // every kind the engine plays (whatever the style or the part's type)
-    std::vector<int> kinds;
-    switch (engine) {
-      case AeRhythm: kinds.assign(RhythmKind, RhythmKind + 19); break;
-      case AeLead: kinds = {ApLeadMelody, ApLeadHarmony, ApLeadOctave, ApLeadBends, ApArpeggio, ApChime, ApLine, ApRinging}; break;
-      case AeBass: kinds = {ApBassRoots, ApBassFollow, ApBassMelody, ApBassHigh, ApBassOctaves, ApBassDub}; break;
-      case AeOrchestra: kinds = {ApPad, ApArp, ApMelody, ApSynthDrone, ApStabs, ApOneFinger}; break;
-      default: kinds.assign(SynthKind + 1, SynthKind + 12); break;   // (not TACET)
-    }
+    const std::vector<int> kinds = engineKinds(engine);
     int kind = kinds[size_t(r.range(0, int(kinds.size()) - 1))];
     for (int k = 0; k < 8 && kind == was && kinds.size() > 1; ++k) kind = kinds[size_t(r.range(0, int(kinds.size()) - 1))];
     drawPartIn(s, rf, track, r, kind, true);
@@ -2306,83 +2319,168 @@ void arsDrawAnyPart(ArsonistState &s, int riff, int track, uint32_t seed) {
   rf.lineup = uint8_t(rf.lineup | (1u << track));
   ++s.revision;
 }
-// The part's TYPE chosen on the TRACK page (SHIFT + UP / DOWN): the next or previous kind the engine plays, drawn
-// anew (drums: the next feel in the SONG's TYPE order, at that feel's speed).
-void arsStepPartKind(ArsonistState &s, int riff, int track, int d, uint32_t seed) {
-  if (riff < 0 || riff >= ArsonistRiffs || track < 0 || track >= ArsonistTracks || !s.riff[size_t(riff)].drawn) return;
-  ArsRiff &rf = s.riff[size_t(riff)];ArsPart &p = rf.part[size_t(track)];
-  const int engine = s.track[size_t(track)].engine;
-  if (engine == AeOff) return;
-  Rng r(mix(seed, 0xb17u + uint32_t(track)));
-  if (arsDrumEngine(engine)) {
-    const int now = feelOfDrumKind(p.kind), was = p.kind;
-    int feel = now >= 0 ? now : rf.feel;
-    for (int t = 0; t < ArsFeels; ++t) {   // the next feel whose part is another type (neighbours may share one)
-      feel = arsNextFeel(feel, d < 0 ? -1 : 1);
-      drumsAt(s, rf, track, feel, speedFor(s, rf, feel, mix(seed, 7 + uint32_t(t))), r, p, true);
-      if (p.kind != was) break;
-    }
-  } else {
-    std::vector<int> kinds;
-    switch (engine) {
-      case AeRhythm: kinds.assign(RhythmKind, RhythmKind + 19); break;
-      case AeLead: kinds = {ApLeadMelody, ApLeadHarmony, ApLeadOctave, ApLeadBends, ApArpeggio, ApChime, ApLine, ApRinging}; break;
-      case AeBass: kinds = {ApBassRoots, ApBassFollow, ApBassMelody, ApBassHigh, ApBassOctaves, ApBassDub}; break;
-      case AeOrchestra: kinds = {ApPad, ApArp, ApMelody, ApSynthDrone, ApStabs, ApOneFinger}; break;
-      default: kinds.assign(SynthKind + 1, SynthKind + 12); break;
-    }
-    int at = 0;for (int k = 0; k < int(kinds.size()); ++k) if (kinds[size_t(k)] == p.kind) at = k;
-    const int n = int(kinds.size());
-    drawPartIn(s, rf, track, r, kinds[size_t(((at + (d < 0 ? -1 : 1)) % n + n) % n)], true);
+// ------------------------------------------------------------------------------------------------ a member's GENRE, STYLE and PART
+// On the TRACK page and in the seats of PARLIAMENT and ORCHESTRA: GENRE, STYLE and PART, and the draws from any of them, the same for every engine. A drum
+// member's PART is a feel, at its own pace; any other's a kind of part, drawn with a feel of the style's own (a
+// seat's loop is always an intro; a band's part has its type) and, when no other member plays notes, over chords of the style's.
+namespace {
+bool answersRhythm(int kind) { return kind == ApLeadHarmony || kind == ApLeadOctave || kind == ApBassFollow; }
+bool rhythmPlays(const ArsonistState &s, const ArsRiff &rf, int track) {   // (a rhythm guitar for this member to answer)
+  const int k = firstRhythm(s);
+  return k >= 0 && k != track && !rf.part[size_t(k)].notes.empty();
+}
+// The kind a style's recipe gives a lead or an orchestra among those it can play here (-1: none). (The other engines
+// go by drawPartIn's own choice.)
+int recipeKind(const StyleSpec &sp, int style, int engine, bool rhythm, Rng &r) {
+  if (engine == AeLead) {
+    if (GenreOf[style] == AgPostPunk) { static const int K[3] = {ApLine, ApRinging, ApChime}; return K[r.weighted(std::array<float, 3>{{0.45f, 0.2f, 0.15f}})]; }
+    if (GenreOf[style] == AgPostMetal && r.chance(0.45f)) return ApArpeggio;
+    std::array<float, 5> w = sp.lead;w[0] = 0;
+    if (!rhythm) w[2] = w[3] = 0;
+    float all = 0;for (float x : w) all += x;
+    return all > 0 ? int(LeadKind[r.weighted(w)]) : -1;
   }
+  std::array<float, 12> w = sp.synth;float all = 0;
+  const std::vector<int> can = engineKinds(engine);
+  for (size_t k = 0; k < w.size(); ++k) { if (std::find(can.begin(), can.end(), int(SynthKind[k])) == can.end()) w[k] = 0; all += w[k]; }
+  return all > 0 ? int(SynthKind[r.weighted(w)]) : -1;
+}
+// The member's part in its style: of `kind`, or (-1) one the style's recipe gives it, another than it played when there
+// is one. Clearly not the notes it had: the best of a few draws. False: the recipe has nothing for it here.
+bool playIn(ArsonistState &s, ArsRiff &rf, int track, int kind, uint32_t seed) {
+  const ArsTrack &t = s.track[size_t(track)];
+  const int style = arsTrackStyle(s, track), engine = t.engine;const StyleSpec &sp = Spec[style];
+  bool company = false, harmony = false;   // (others play; others play notes: the chords are then the loop's)
+  for (int k = 0; k < ArsonistTracks; ++k)
+    if (const int e = s.track[size_t(k)].engine; k != track && e != AeOff) { company = true; harmony |= !arsDrumEngine(e); }
+  const bool rhythm = rhythmPlays(s, rf, track);
+  const ArsPart was = rf.part[size_t(track)];
+  ArsPart best;std::vector<ArsChord> chords;float bestScore = -1;
+  ArsRiff v = rf;
+  for (uint32_t k = 0; k < 64 && (k < 32 || bestScore < 0); ++k) {
+    Rng r(mix(seed, 0x3f1u + k * 31 + uint32_t(track)));
+    v.feel = r.weighted(sp.feel);
+    if (harmony && k < 16 && rf.feel != AfIntro && sp.feel[size_t(rf.feel)] > 0) v.feel = rf.feel;   // (in a band: the part's own type, when the style plays it)
+    v.seed = k == 0 && company ? rf.seed : mix(seed, 0x77u + k);   // (its rhythm locked to the loop's drums first)
+    if (!harmony) drawChords(v, sp, r);
+    const bool synth = engine == AeObrador || engine == AeHive;   // (a style that mostly leaves them out: what it does give them)
+    const int want = kind >= 0 ? kind : engine == AeLead || engine == AeOrchestra || (synth && k >= 16) ? recipeKind(sp, style, engine, rhythm, r) : -1;
+    if (kind < 0 && want < 0 && (engine == AeLead || engine == AeOrchestra)) continue;
+    drawPartIn(s, v, track, r, want, true);
+    const ArsPart &p = v.part[size_t(track)];
+    if (p.notes.empty() || (kind < 0 && !rhythm && answersRhythm(p.kind))) continue;
+    const float d = difference(p, was);
+    const bool other = kind < 0 && p.kind != was.kind;
+    if (const float sc = d + (other ? 1.f : 0.f); sc > bestScore) { best = p; chords = v.chords; bestScore = sc; }
+    if (kind < 0 ? other : d >= 0.35f) break;
+  }
+  if (bestScore < 0) return false;
+  rf.part[size_t(track)] = best;rf.chords = chords;
+  // (the first rhythm guitar's riff changed: the parts that answer it follow)
+  if (engine == AeRhythm && firstRhythm(s) == track)
+    for (int k = 0; k < ArsonistTracks; ++k)
+      if (k != track && s.track[size_t(k)].engine != AeOff && answersRhythm(rf.part[size_t(k)].kind)) { Rng r(mix(seed, uint32_t(k) + 900)); drawPartIn(s, rf, k, r, rf.part[size_t(k)].kind, true); }
   rf.lineup = uint8_t(rf.lineup | (1u << track));
   ++s.revision;
+  return true;
 }
-// PARLIAMENT, a drum member in a seat: the KIT panel's GENRE, STYLE and PART, and X held's draw from any of them.
-int arsDrumFeel(const ArsonistState &s, int riff, int track) {
-  if (riff < 0 || riff >= ArsonistRiffs || track < 0 || track >= ArsonistTracks) return AfIntro;
-  const ArsRiff &rf = s.riff[size_t(riff)];const int f = feelOfDrumKind(rf.part[size_t(track)].kind);
+// The member's STYLE chosen: its own from now on, whatever the session's is (the session's again: it follows it).
+void setStyle(ArsonistState &s, int track, int style) {
+  ArsTrack &t = s.track[size_t(track)];
+  t.style = std::clamp(style, 0, ArsonistStyles - 1);t.own = !s.any && t.style != s.style;
+}
+bool memberThere(const ArsonistState &s, int riff, int track) {
+  return riff >= 0 && riff < ArsonistRiffs && track >= 0 && track < ArsonistTracks && s.riff[size_t(riff)].drawn && s.track[size_t(track)].engine != AeOff;
+}
+} // namespace
+
+int arsMemberPart(const ArsonistState &s, int riff, int track) {
+  if (riff < 0 || riff >= ArsonistRiffs || track < 0 || track >= ArsonistTracks) return 0;
+  const ArsRiff &rf = s.riff[size_t(riff)];const int kind = rf.part[size_t(track)].kind;
+  if (!arsDrumEngine(s.track[size_t(track)].engine)) return kind;
+  const int f = feelOfDrumKind(kind);
   return f >= 0 ? f : std::clamp(rf.feel, 0, ArsFeels - 1);
 }
-void arsDrumsIn(ArsonistState &s, int riff, int track, int style, int feel, uint32_t seed) {
-  if (riff < 0 || riff >= ArsonistRiffs || track < 0 || track >= ArsonistTracks || !s.riff[size_t(riff)].drawn) return;
-  if (!arsDrumEngine(s.track[size_t(track)].engine)) return;
-  ArsRiff &rf = s.riff[size_t(riff)];
-  s.track[size_t(track)].style = std::clamp(style, 0, ArsonistStyles - 1);
-  feel = std::clamp(feel, 0, ArsFeels - 1);
-  Rng r(mix(seed, 0xd2u + uint32_t(track)));
-  drumsAt(s, rf, track, feel, speedFor(s, rf, feel, mix(seed, 7)), r, rf.part[size_t(track)], true);
-  rf.lineup = uint8_t(rf.lineup | (1u << track));
-  ++s.revision;
+std::vector<int> arsMemberParts(const ArsonistState &s, int riff, int track) {
+  std::vector<int> v;
+  if (!memberThere(s, riff, track)) return v;
+  if (arsDrumEngine(s.track[size_t(track)].engine)) { int f = AfBlast; do { v.push_back(f); f = arsNextFeel(f, 1); } while (f != AfBlast); return v; }
+  v = engineKinds(s.track[size_t(track)].engine);
+  if (!rhythmPlays(s, s.riff[size_t(riff)], track)) v.erase(std::remove_if(v.begin(), v.end(), answersRhythm), v.end());
+  return v;
 }
-void arsDrumsAnew(ArsonistState &s, int riff, int track, uint32_t seed) {
-  if (riff < 0 || riff >= ArsonistRiffs || track < 0 || track >= ArsonistTracks || !arsDrumEngine(s.track[size_t(track)].engine)) return;
+bool arsMemberIn(ArsonistState &s, int riff, int track, int style, int part, uint32_t seed) {
+  if (!memberThere(s, riff, track)) return false;
+  ArsRiff &rf = s.riff[size_t(riff)];ArsTrack &mine = s.track[size_t(track)];const int was = mine.style;const bool wasOwn = mine.own;
+  setStyle(s, track, style);
+  if (arsDrumEngine(s.track[size_t(track)].engine)) {
+    const int feel = std::clamp(part, 0, ArsFeels - 1);
+    Rng r(mix(seed, 0xd2u + uint32_t(track)));
+    drumsAt(s, rf, track, feel, speedFor(s, rf, feel, mix(seed, 7)), r, rf.part[size_t(track)], true);
+    rf.lineup = uint8_t(rf.lineup | (1u << track));
+    ++s.revision;
+    return true;
+  }
+  const std::vector<int> can = engineKinds(s.track[size_t(track)].engine);   // (a member that was silent: a part of the style's)
+  if (playIn(s, rf, track, std::find(can.begin(), can.end(), part) == can.end() ? -1 : part, seed)) return true;
+  mine.style = was;mine.own = wasOwn;
+  return false;
+}
+bool arsMemberAnew(ArsonistState &s, int riff, int track, uint32_t seed, bool sound) {
+  if (!memberThere(s, riff, track)) return false;
   Rng r(mix(seed, 0xa7u + uint32_t(track)));
-  const int wasStyle = s.track[size_t(track)].style, wasFeel = arsDrumFeel(s, riff, track);
-  int style = r.range(0, ArsonistStyles - 1), feel = r.range(0, ArsFeels - 1);
-  for (int k = 0; k < 8 && style == wasStyle; ++k) style = r.range(0, ArsonistStyles - 1);
-  for (int k = 0; k < 8 && feel == wasFeel; ++k) feel = r.range(0, ArsFeels - 1);
-  s.track[size_t(track)].style = style;
-  { const ArsTrack keep = s.track[size_t(track)];   // (its LFOS kept: the drummer plays on)
-    arsDrawSound(s, track, mix(seed, 3));   // (a kit and room for the style)
-    ArsTrack &t = s.track[size_t(track)];t.lfo = keep.lfo;t.lfoDiv = keep.lfoDiv;t.mod = keep.mod;t.lfoOff = keep.lfoOff; }
-  arsDrumsIn(s, riff, track, style, feel, mix(seed, 5));
+  ArsTrack &t = s.track[size_t(track)];const ArsTrack keep = t;
+  const bool drums = arsDrumEngine(t.engine);const int wasStyle = arsTrackStyle(s, track), wasPart = arsMemberPart(s, riff, track);
+  for (uint32_t tries = 0; tries < 16; ++tries) {
+    int style = r.range(0, ArsonistStyles - 1);
+    for (int k = 0; k < 8 && style == wasStyle; ++k) style = r.range(0, ArsonistStyles - 1);
+    setStyle(s, track, style);
+    if (sound) {   // (a sound for the style; its LFOS and its sends are the performer's)
+      arsDrawSound(s, track, mix(seed, 3 + tries * 16));
+      t.lfo = keep.lfo;t.lfoDiv = keep.lfoDiv;t.mod = keep.mod;t.lfoOff = keep.lfoOff;t.delay = keep.delay;t.reverb = keep.reverb;
+    }
+    if (drums) {
+      int feel = r.range(0, ArsFeels - 1);
+      for (int k = 0; k < 8 && feel == wasPart; ++k) feel = r.range(0, ArsFeels - 1);
+      return arsMemberIn(s, riff, track, style, feel, mix(seed, 5));
+    }
+    if (playIn(s, s.riff[size_t(riff)], track, -1, mix(seed, 5 + tries * 16))) return true;   // (else a style with nothing for it: another)
+  }
+  t = keep;
+  return false;
 }
-const char *arsSeatDrumKnobName(int k) { static const char *const n[] = {"GENRE", "STYLE", "PART"}; return n[std::clamp(k, 0, ArsSeatDrumKnobs - 1)]; }
-std::string arsSeatDrumKnobText(const ArsonistState &s, int riff, int track, int k) {
+bool arsMemberAnyPart(ArsonistState &s, int riff, int track, uint32_t seed) {
+  if (!memberThere(s, riff, track)) return false;
+  if (!arsDrumEngine(s.track[size_t(track)].engine)) return playIn(s, s.riff[size_t(riff)], track, -1, seed);
+  arsDrawAnyPart(s, riff, track, seed);
+  return true;
+}
+bool arsMemberPattern(ArsonistState &s, int riff, int track, uint32_t seed) {
+  if (!memberThere(s, riff, track)) return false;
+  if (!arsDrumEngine(s.track[size_t(track)].engine)) return arsMemberIn(s, riff, track, arsTrackStyle(s, track), arsMemberPart(s, riff, track), seed);
+  arsDrawPart(s, riff, track, seed);
+  return true;
+}
+const char *arsMemberKnobName(int k) { static const char *const n[] = {"GENRE", "STYLE", "PART"}; return n[std::clamp(k, 0, ArsMemberKnobs - 1)]; }
+std::string arsMemberKnobText(const ArsonistState &s, int riff, int track, int k) {
   const int style = arsTrackStyle(s, track);
   if (k == 0) return arsonistGenreName(arsonistGenreOf(style));
   if (k == 1) return arsonistStyleName(style);
   if (riff < 0 || riff >= ArsonistRiffs || track < 0 || track >= ArsonistTracks) return "-";
   return arsPartText(s.riff[size_t(riff)].part[size_t(track)]);
 }
-void arsSeatDrumKnobStep(ArsonistState &s, int riff, int track, int k, int d, uint32_t seed) {
-  int style = arsTrackStyle(s, track), feel = arsDrumFeel(s, riff, track);
+bool arsMemberKnobStep(ArsonistState &s, int riff, int track, int k, int d, uint32_t seed) {
+  int style = arsTrackStyle(s, track), part = arsMemberPart(s, riff, track);
   d = d < 0 ? -1 : 1;
   if (k == 0) { const int g = (arsonistGenreOf(style) + d + ArsonistGenres) % ArsonistGenres; style = arsonistGenreStyle(g, 0); }
   else if (k == 1) { const int g = arsonistGenreOf(style), n = arsonistGenreStyles(g); style = arsonistGenreStyle(g, (arsonistStyleInGenre(style) + d + n) % n); }
-  else feel = arsNextFeel(feel, d);
-  arsDrumsIn(s, riff, track, style, feel, seed);
+  else {
+    const std::vector<int> parts = arsMemberParts(s, riff, track);const int n = int(parts.size());
+    if (!n) return false;
+    const auto at = std::find(parts.begin(), parts.end(), part);
+    part = at == parts.end() ? parts[size_t(d > 0 ? 0 : n - 1)] : parts[size_t((int(at - parts.begin()) + d + n) % n)];
+  }
+  return arsMemberIn(s, riff, track, style, part, seed);
 }
 std::string arsPartText(const ArsPart &p) {
   std::string n = arsonistPartName(p.kind);
@@ -2394,7 +2492,7 @@ void arsVaryPart(ArsonistState &s, int riff, int track, uint32_t seed) {
   if (riff < 0 || riff >= ArsonistRiffs || track < 0 || track >= ArsonistTracks || !s.riff[size_t(riff)].drawn) return;
   ArsRiff &rf = s.riff[size_t(riff)];ArsPart &p = rf.part[size_t(track)];
   Rng r(mix(seed, 4242 + uint32_t(track)));
-  StyleAs as(s.any ? s.track[size_t(track)].style : -1);
+  StyleAs as(memberStyle(s, track));
   const StyleSpec &sp = spec(s);
   int engine = s.track[size_t(track)].engine;
   if (engine == AeDrums || engine == AeFmDrums) {
@@ -2479,7 +2577,7 @@ void styleTuning(ArsonistState &s, Rng &r) {
 void arsDrawSound(ArsonistState &s, int track, uint32_t seed) {
   if (track < 0 || track >= ArsonistTracks) return;
   ArsTrack &t = s.track[size_t(track)];
-  StyleAs as(s.any ? t.style : -1);   // (ANY: the member's own style)
+  StyleAs as(memberStyle(s, track));   // (ANY: the member's own style)
   const int st = styleOf(s);
   Rng r(mix(seed, 555 + uint32_t(track)));
   t.seed = seed;
@@ -2539,7 +2637,7 @@ void arsDrawSound(ArsonistState &s, int track, uint32_t seed) {
 void arsDrawGrains(ArsonistState &s, int track, uint32_t seed) {
   if (track < 0 || track >= ArsonistTracks) return;
   ArsTrack &t = s.track[size_t(track)];
-  StyleAs as(s.any ? t.style : -1);
+  StyleAs as(memberStyle(s, track));
   Rng r(mix(seed, 0x9a17u + uint32_t(track)));
   auto in = [&](float lo, float hi) { return lo + (hi - lo) * r.uni(); };
   auto &v = t.grain;
@@ -2647,8 +2745,9 @@ void arsDrawBand(ArsonistState &s, uint32_t seed) {
 
 int arsTrackStyle(const ArsonistState &s, int track) {
   const ArsTrack &t = s.track[size_t(std::clamp(track, 0, ArsonistTracks - 1))];
-  return std::clamp(s.any && t.style >= 0 ? t.style : s.style, 0, ArsonistStyles - 1);
+  return std::clamp((s.any || t.own) && t.style >= 0 ? t.style : s.style, 0, ArsonistStyles - 1);
 }
+bool arsHasOwnStyle(const ArsonistState &s, int track) { return s.any || s.track[size_t(std::clamp(track, 0, ArsonistTracks - 1))].own; }
 std::vector<int> arsStylePool(const ArsonistState &s) {
   std::vector<int> v;
   const int g = GenreOf[std::clamp(s.style, 0, ArsonistStyles - 1)];

@@ -35,6 +35,7 @@ void writeBody(std::ostream &o, const ArsonistState &s) {
       o << ' ' << t.style;   // (build 154: ANY, the member's style)
       o << ' ' << t.clock;   // (build 155: CLOCK)
       o << ' ' << int(t.out);   // (build 189: OUT)
+      if (t.own) o << " 1";   // (a STYLE of its own, beside the session's; a member without one writes nothing)
       o << '\n';
       const RigPatch &r = t.rig;
       o << "rig " << k << ' ' << int(r.amp) << ' ' << int(r.tube) << ' ' << int(r.stack) << ' ' << int(r.cab) << ' ' << r.cabMix << ' ' << r.lowCut << ' ' << r.highCut << ' ' << r.level;
@@ -155,6 +156,7 @@ bool parseBody(std::istream &in, ArsonistState &s, const std::string &endWord, s
       int style = -1;if (l >> style) t.style = std::clamp(style, -1, ArsonistStyles - 1);
       int clock = ArsClockOne;if (l >> clock) t.clock = std::clamp(clock, 0, ArsClocks - 1);
       int outV = 0;if (l >> outV) t.out = uint8_t(std::clamp(outV, 0, TrackOutValues - 1));
+      int own = 0;if (l >> own) t.own = own != 0;
     } else if (word == "rig") {
       int k = -1;l >> k;
       if (k < 0 || k >= ArsonistTracks) continue;

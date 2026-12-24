@@ -55,21 +55,29 @@ void arsDrawPart(ArsonistState &, int riff, int track, uint32_t seed);
 // A variation of a track's part: the same kind of part, moved (FUNC + X): for guitars a few chords re-voiced, picks
 // turned to mutes or rests, a fill; for drums cymbals and kicks moved and a new fill.
 void arsVaryPart(ArsonistState &, int riff, int track, uint32_t seed);
-// A track's part anew as ANY kind it can play, whatever the part's type (TRACK: SHIFT + A held): drums any feel, at
+// A track's part anew as ANY kind it can play, whatever the part's type (BAND: SHIFT + B held): drums any feel, at
 // the speed nearest that feel's own tempo (a blast at 2x over a slow intro: the drums' tempo, the rest kept);
 // guitars, bass and synths any of their kinds over the part's chords. The member is brought in to the part.
 void arsDrawAnyPart(ArsonistState &, int riff, int track, uint32_t seed);
-void arsStepPartKind(ArsonistState &, int riff, int track, int d, uint32_t seed);   // TRACK: SHIFT + UP / DOWN, the next type
-// PARLIAMENT, a drum member in a seat (DRUMS, FM DRUMS): the feel its part plays; its part drawn in a style and a
-// feel (the member's style set); X held's draw: any style, any feel, a kit for it. The KIT panel's GENRE, STYLE and
-// PART knobs (LEFT / RIGHT: the next, the part drawn anew in it).
-int arsDrumFeel(const ArsonistState &, int riff, int track);
-void arsDrumsIn(ArsonistState &, int riff, int track, int style, int feel, uint32_t seed);
-void arsDrumsAnew(ArsonistState &, int riff, int track, uint32_t seed);
-constexpr int ArsSeatDrumKnobs = 3;
-const char *arsSeatDrumKnobName(int k);
-std::string arsSeatDrumKnobText(const ArsonistState &, int riff, int track, int k);
-void arsSeatDrumKnobStep(ArsonistState &, int riff, int track, int k, int d, uint32_t seed);
+// A member, whatever its engine, in ARSONIST by itself or in a seat: a GENRE and STYLE of its own, and its PART (drums: a
+// feel, ArsFeel; the others: a kind of part, ArsPartKind). One set of controls for them all.
+int arsMemberPart(const ArsonistState &, int riff, int track);
+std::vector<int> arsMemberParts(const ArsonistState &, int riff, int track);   // what PART steps through (a part that answers a rhythm guitar only when one plays)
+// Its part drawn in a style and a PART (the member's style set). False: nothing to play there, all left as it was.
+bool arsMemberIn(ArsonistState &, int riff, int track, int style, int part, uint32_t seed);
+// X held: any genre and style, a part from that style's recipe, a sound for it (`sound` false: the sound it has).
+bool arsMemberAnew(ArsonistState &, int riff, int track, uint32_t seed, bool sound = true);
+bool arsMemberAnyPart(ArsonistState &, int riff, int track, uint32_t seed);   // SHIFT + A held: another PART, its genre and style kept
+bool arsMemberPattern(ArsonistState &, int riff, int track, uint32_t seed);   // SHIFT + X held: new notes in its genre, style and PART
+constexpr int ArsMemberKnobs = 3;   // GENRE, STYLE, PART (LEFT / RIGHT: the next, the part drawn anew in it)
+const char *arsMemberKnobName(int k);
+std::string arsMemberKnobText(const ArsonistState &, int riff, int track, int k);
+bool arsMemberKnobStep(ArsonistState &, int riff, int track, int k, int d, uint32_t seed);
+// The TRACK page's panels: the first starts with those knobs. A guitar's or bass's are a panel of their own,
+// RIFF, before the pedals (unit -1 of its rig); the others' come before the KIT's, the VOICE's or the SECTION's.
+int arsPanelUnit(const ArsTrack &, int panel);   // the rig unit (arsUnits) a panel is, -1 RIFF
+int arsPanels(const ArsTrack &);
+inline int arsPanelLead(const ArsTrack &t, int panel) { return panel == 0 && t.engine != AeOff ? ArsMemberKnobs : 0; }
 std::string arsPartText(const ArsPart &);   // its name, and its speed when not the part's (BLAST 2X, DOOM HALF)
 // A track's sound anew in its engine (SHIFT + X): a rig for a guitar or bass, a kit and its mix for drums, a family
 // for OBRADOR and HIVE, a section for ORCHESTRA.
@@ -99,6 +107,7 @@ std::string arsPartLabel(const ArsonistState &, int row);   // INTRO, BLAST, INT
 int arsRiffShown(const ArsonistState &);
 // ANY (build 154): the style a member plays, and the styles ANY draws from (the genre's, or all).
 int arsTrackStyle(const ArsonistState &, int track);
+bool arsHasOwnStyle(const ArsonistState &, int track);   // (the session's STYLE ANY, or a GENRE or STYLE chosen for the member)
 std::vector<int> arsStylePool(const ArsonistState &);
 // SHIFT + X on a member under ANY: a new style for it (its sound then drawn in it).
 void arsNewMemberStyle(ArsonistState &, int track, uint32_t seed);

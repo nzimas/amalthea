@@ -7,6 +7,7 @@
 #include "atomsmash.hpp"
 #include "drumatic.hpp"
 #include "vault.hpp"
+#include "fireflies.hpp"
 #include "vault_dsp.hpp"
 #include "walk.h"
 #include <algorithm>
@@ -86,6 +87,12 @@ OrchestraMeasure orchestraMeasure(const Editor &e, int kind) {
         else { const int n = int(vaultPhrase(a->patch.machine, a->patch.recipe).length);m = orchestraMeasureOf(n, n); }
       }
       break;
+    case PkFireflies:   // (one breath of the group, or a round of it when it does not breathe; free of the clock it has no measure)
+      if (const auto &a = p.fireflies[size_t(i)]; a && a->clock) {
+        const auto &q = a->patch;const double n = q.breath > .02f && std::fabs(q.pull) > .02f ? 16. * PulseBars[q.bars] : 4. * double(pulseBeatsOf(q.beats));
+        m = orchestraMeasureOf(n, std::max(1, int(n)));
+      }
+      break;
     default: break;   // (ATTIC, PLEXUS and UNIVERSE have no one sequence)
   }
   return m.sixteenths * orchestraBarFrames(tempo) / 16 > OrchestraTakeSeconds * 44100 ? OrchestraMeasure{} : m;
@@ -114,9 +121,11 @@ std::string orchestraSettingsValue(const OrchestraState &s, int tab, int f) {
   return fxTabbed(tab) ? granolaFxValue(s.fx, fxTab(tab), f) : "";
 }
 float orchestraSettingsBar(const OrchestraState &s, int tab, int f) { return tab == OtMix ? s.clarity * .01f : fxTabbed(tab) ? granolaFxBar(s.fx, fxTab(tab), f) : -1; }
+bool orchestraSettingsLocked(const OrchestraState &s, int tab, int f) { return tab == OtTempo && (f == 0 ? s.recording() : s.locked()); }
+bool orchestraFits(const OrchestraState &s, int k) { const auto *l = s.loopOf(k);return l && s.seat[size_t(k)].play.fit && l->tempo != s.tempo; }
 bool orchestraSettingsStep(OrchestraState &s, int tab, int f, int d, bool coarse) {
+  if (orchestraSettingsLocked(s, tab, f)) return false;
   if (tab == OtTempo) {
-    if (s.locked()) return false;   // (loops were played in this tempo and key)
     if (f == 0) { s.tempo = std::clamp(s.tempo + d * (coarse ? 10 : 1), ParliamentTempoMin, ParliamentTempoMax); }
     else if (f == 1) s.root = (s.root + d + 12) % 12;
     else s.scale = (s.scale + d + Scales) % Scales;
@@ -213,6 +222,7 @@ bool orchestraTick(Editor &e) {
   if (!e.orchestra) return false;
   auto &s = *e.orchestra;
   if (s.cuedSnapshot < 0) return false;
+  if (s.recording() && std::as_const(s.snapshots)[size_t(s.cuedSnapshot)].tempo != s.tempo) return false;   // (a take keeps its tempo: after it)
   if (s.running) {
     constexpr double Lookahead = .12;   // seconds before the bar: the audio knows of it in time, and not a bar early
     const double left = (std::floor(s.beat / 4 + 1e-9) + 1) * 4 - s.beat;

@@ -14,12 +14,15 @@
 #include <memory>
 #include <string>
 namespace amalthea {
-struct LifebloodState;struct LifebloodSession;struct DrumaticState;struct ArsonistState;struct AtticState;struct PlexusState;struct UniverseState;struct VaultState;struct Editor;
+struct LifebloodState;struct LifebloodSession;struct DrumaticState;struct ArsonistState;struct AtticState;struct PlexusState;struct UniverseState;struct VaultState;struct FirefliesState;struct Editor;
 
 constexpr int ParliamentSeats = 8, ParliamentSnapshots = 64, ParliamentSessionSlots = 64;
+// ORCHESTRA's booth keeps a place for every kind of appliance, one more than PARLIAMENT has seats: what plays there is PARLIAMENT's
+// state with that place besides. PARLIAMENT itself never fills it, shows it or saves it.
+constexpr int ParliamentPlaces = 9;
 constexpr int ParliamentTempoMin = 40, ParliamentTempoMax = 290;   // (ARSONIST's parts play from 40 to 290)
 // What a seat holds. (Saved by number: append only.)
-enum ParliamentKind : int { PkEmpty, PkTracker, PkDrumatic, PkGranola, PkArsonist, PkAttic, PkPlexus, PkUniverse, PkVault, ParliamentKinds };
+enum ParliamentKind : int { PkEmpty, PkTracker, PkDrumatic, PkGranola, PkArsonist, PkAttic, PkPlexus, PkUniverse, PkVault, PkFireflies, ParliamentKinds };
 const char *parliamentKindName(int kind);
 int parliamentCapacity(int kind);   // the tracks each appliance offers: 12, 8, 6, 8, 4, 2, 2, 4
 uint32_t parliamentKindAccent(int kind);
@@ -45,7 +48,7 @@ struct ParliamentSnapshot {
 };
 
 struct ParliamentState {
-  std::array<ParliamentSeat, ParliamentSeats> seat{};
+  std::array<ParliamentSeat, ParliamentPlaces> seat{};
   int tempo = 120, root = 0, scale = 2;
   GranolaFx fx;
   bool lifeblood = false;   // Y was pressed: the seats play through LIFEBLOOD
@@ -77,6 +80,8 @@ struct ParliamentState {
   std::array<std::shared_ptr<UniverseState>, 2> universe{};
   // VAULT: four synthesizers, each on its own MIDI channel; each keeps PARLIAMENT's snapshots.
   std::array<std::shared_ptr<VaultState>, 4> vault{};
+  // FIREFLIES: two groups, in PARLIAMENT's key and tempo; each keeps PARLIAMENT's snapshots.
+  std::array<std::shared_ptr<FirefliesState>, 2> fireflies{};
   // The transport: running while any seat plays (every engine's clock runs from the same moment).
   bool running = false;
   uint32_t starts = 0;      // changed each time the transport starts (the audio's bar count begins again)
@@ -94,7 +99,7 @@ struct ParliamentState {
     // No MUTE or SOLO in PARLIAMENT (owner, build 165): a seated seat is heard; its fader sets how loud
     return seat[size_t(k)].kind != PkEmpty;
   }
-  int seatOf(int kind, int index) const { for (int k = 0; k < ParliamentSeats; ++k) if (seat[size_t(k)].kind == kind && seat[size_t(k)].index == index) return k; return -1; }
+  int seatOf(int kind, int index) const { for (int k = 0; k < ParliamentPlaces; ++k) if (seat[size_t(k)].kind == kind && seat[size_t(k)].index == index) return k; return -1; }
   int count(int kind) const { int n = 0;for (auto &s : seat) n += s.kind == kind;return n; }
 };
 

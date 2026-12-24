@@ -14,6 +14,7 @@
 #include "studio.hpp"
 #include "studio_recorder.hpp"
 #include "ui.hpp"
+#include <unistd.h>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -246,7 +247,7 @@ int main(int argc, char **argv) {
       h.tracks = 5;h.selected = 4;h.track[4].playing = true;
       granolaRecallSnapshot(h, 0, nullptr);check(h.tracks == 3 && h.selected == 2 && !h.track[4].playing, "a snapshot recalls the tracks shown");
       h.tracks = 6;granolaUndoPut(h, undo.get(), false);check(h.tracks == 3, "undo too");
-      auto dir = std::filesystem::temp_directory_path() / "granola-tracks-test";std::filesystem::remove_all(dir);
+      auto dir = std::filesystem::temp_directory_path() / (std::string("granola-tracks-test") + "-" + std::to_string(getpid()));std::filesystem::remove_all(dir);
       std::string error;LifebloodSession net;h.tracks = 4;granolaStoreSnapshot(h, 1, nullptr);h.tracks = 2;
       check(saveGranola(h, net, dir.string(), 0, error), "a session saves");
       GranolaState back;LifebloodSession nb;check(loadGranola(back, nb, dir.string(), 0, error), "and loads");
@@ -1050,7 +1051,7 @@ int main(int argc, char **argv) {
       check(std::memcmp(&t.lil.ch[3], &mine, sizeof mine) && !std::memcmp(&t.lil.ch[2], &others, sizeof others), "X held: the channel alone drawn anew");
       const uint32_t was = t.lilSeed;e.action(Action::ShiftDown);e.action(Action::RandomizeColumn);e.action(Action::ShiftUp);
       check(t.lilSeed != was, "SHIFT + X held: a whole patch");
-      e.action(Action::TrackSettings);g.setting = GsSource;for (int i = 0; i < 13 + VaultMachines; ++i) e.action(Action::Right);check(!t.lilliput && !t.synth && !t.weasel && !t.holos && !t.atom && !t.chown && !t.testy && !t.circuits && !t.garden && !t.audrey && !t.lyra && !t.humus && !t.knossos && t.lilSeed, "on (past WEASEL, HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS, KNOSSOS, METALBOX and VAULT) to SAMPLE: LILLIPUT kept for later"); }
+      e.action(Action::TrackSettings);g.setting = GsSource;for (int i = 0; i < 13 + vaultMachines(); ++i) e.action(Action::Right);check(!t.lilliput && !t.synth && !t.weasel && !t.holos && !t.atom && !t.chown && !t.testy && !t.circuits && !t.garden && !t.audrey && !t.lyra && !t.humus && !t.knossos && t.lilSeed, "on (past WEASEL, HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS, KNOSSOS, METALBOX and VAULT) to SAMPLE: LILLIPUT kept for later"); }
   }
   // ---- WEASEL: the West Coast voice, eight modules and a pin matrix in one track
   {
@@ -1162,8 +1163,8 @@ int main(int argc, char **argv) {
       e.action(Action::Enter);e.action(Action::Enter);check(!g.wslPatch, "and ENTER");
       const uint32_t was = t.wslSeed;e.action(Action::ShiftDown);e.action(Action::RandomizeColumn);e.action(Action::ShiftUp);
       check(t.wslSeed != was, "SHIFT + X held: a whole patch");
-      e.action(Action::TrackSettings);g.setting = GsSource;for (int i = 0; i < 12 + VaultMachines; ++i) e.action(Action::Right);check(!t.weasel && !t.synth && !t.lilliput && !t.holos && !t.atom && !t.chown && !t.testy && !t.circuits && !t.garden && !t.audrey && !t.lyra && !t.humus && !t.knossos && t.wslSeed, "on (past HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS, KNOSSOS, METALBOX and VAULT) to SAMPLE: WEASEL kept for later");
-      for (int i = 0; i < 12 + VaultMachines; ++i) e.action(Action::Left);check(t.weasel && t.name == wsl_family_name(t.wsl.family), "and back to it, as it was"); }
+      e.action(Action::TrackSettings);g.setting = GsSource;for (int i = 0; i < 12 + vaultMachines(); ++i) e.action(Action::Right);check(!t.weasel && !t.synth && !t.lilliput && !t.holos && !t.atom && !t.chown && !t.testy && !t.circuits && !t.garden && !t.audrey && !t.lyra && !t.humus && !t.knossos && t.wslSeed, "on (past HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS, KNOSSOS, METALBOX and VAULT) to SAMPLE: WEASEL kept for later");
+      for (int i = 0; i < 12 + vaultMachines(); ++i) e.action(Action::Left);check(t.weasel && t.name == wsl_family_name(t.wsl.family), "and back to it, as it was"); }
   }
   // ---- HOLOS: a whole synthesizer drawn from every engine's pieces, as a two-row rack
   {
@@ -1246,7 +1247,7 @@ int main(int argc, char **argv) {
       check(g.holRow[0] == 1 && g.holPanel[0] == HolosPanelScope, "SHIFT + DOWN: the control row, the SCOPE beneath OUT");
       e.action(Action::ShiftDown);e.action(Action::Left);e.action(Action::ShiftUp);check(g.holPanel[0] == HolosPanelMacros, "the MACROS beside it");
       { const auto before = t.hol.macro;e.action(Action::RandomizeColumn);check(std::memcmp(&before, &t.hol.macro, sizeof before) != 0, "X held on MACROS: drawn anew"); }
-      e.action(Action::ShiftDown);for (int i = 0; i < 12 + VaultMachines; ++i) e.action(Action::Left);e.action(Action::ShiftUp);
+      e.action(Action::ShiftDown);for (int i = 0; i < 12 + vaultMachines(); ++i) e.action(Action::Left);e.action(Action::ShiftUp);
       check(g.holPanel[0] == HuMod1, "the first modulator");
       { auto &m = t.hol.unit[HuMod1];int kn[16];const int n = holosShown(m, kn);
         check(n >= 2 && kn[n - 1] == HolosTargetParam, "a modulator's last knob is its TARGET");
@@ -1265,8 +1266,8 @@ int main(int argc, char **argv) {
         const uint64_t b0 = t.holBuild;e.action(Action::Enter);check(t.holBuild != b0 && holosKindRole(t.hol.unit[size_t(u)].kind) == holosKindRole(kind), "ENTER: another module of its kind"); }
       const uint32_t was = t.holSeed;e.action(Action::ShiftDown);e.action(Action::RandomizeColumn);e.action(Action::ShiftUp);
       check(t.holSeed != was, "SHIFT + X held: a whole new synthesizer");
-      e.action(Action::TrackSettings);g.setting = GsSource;for (int i = 0; i < 11 + VaultMachines; ++i) e.action(Action::Right);check(!t.holos && !t.weasel && !t.atom && !t.chown && !t.testy && !t.circuits && !t.garden && !t.audrey && !t.lyra && !t.humus && !t.knossos && t.holSeed, "on (past ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS, KNOSSOS, METALBOX and VAULT) to SAMPLE: HOLOS kept for later");
-      for (int i = 0; i < 11 + VaultMachines; ++i) e.action(Action::Left);check(t.holos && t.name == holosRecipeName(t.hol.recipe), "and back to it, as it was"); }
+      e.action(Action::TrackSettings);g.setting = GsSource;for (int i = 0; i < 11 + vaultMachines(); ++i) e.action(Action::Right);check(!t.holos && !t.weasel && !t.atom && !t.chown && !t.testy && !t.circuits && !t.garden && !t.audrey && !t.lyra && !t.humus && !t.knossos && t.holSeed, "on (past ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS, KNOSSOS, METALBOX and VAULT) to SAMPLE: HOLOS kept for later");
+      for (int i = 0; i < 11 + vaultMachines(); ++i) e.action(Action::Left);check(t.holos && t.name == holosRecipeName(t.hol.recipe), "and back to it, as it was"); }
   }
   // ---- the sends are the performer's: a track starts with none, and no draw of any SOURCE writes them (owner)
   {
@@ -1341,7 +1342,7 @@ int main(int argc, char **argv) {
       granolaRecallSnapshot(g, 4, nullptr);check(t.chown && t.chw == kept, "a snapshot holds CHOWN");
       t.chw.v[CvRate1] = 2;granolaUndoPut(g, undo.get(), false);check(t.chw == kept, "undo too"); }
     // a session holds it, its LFOs too
-    { auto dir = std::filesystem::temp_directory_path() / "granola-chown-test";std::filesystem::remove_all(dir);
+    { auto dir = std::filesystem::temp_directory_path() / (std::string("granola-chown-test") + "-" + std::to_string(getpid()));std::filesystem::remove_all(dir);
       t.chw.lfo[0] = ChownLfo{int8_t(CvSpread1), 2, .75f, .1f, .8f};g.snapshots[4].track[0].chw.v[CvRate1] = 3.5f;
       std::string error;LifebloodSession net;check(saveGranola(g, net, dir.string(), 0, error), "a session with CHOWN saves");
       GranolaState back;LifebloodSession nb;check(loadGranola(back, nb, dir.string(), 0, error), "and loads");
@@ -1408,7 +1409,7 @@ int main(int argc, char **argv) {
       t.tst.v[TvMix] = .11f;t.tstA = TinOff;t.testy = false;
       granolaRecallSnapshot(g, 4, nullptr);check(t.testy && t.tst == kept && t.tstA == fed, "a snapshot holds TESTY and its inputs");
       t.tst.v[TvMix] = .12f;t.tstA = TinOff;granolaUndoPut(g, undo.get(), false);check(t.tst == kept && t.tstA == fed, "undo too"); }
-    { auto dir = std::filesystem::temp_directory_path() / "granola-testy-test";std::filesystem::remove_all(dir);
+    { auto dir = std::filesystem::temp_directory_path() / (std::string("granola-testy-test") + "-" + std::to_string(getpid()));std::filesystem::remove_all(dir);
       std::string error;LifebloodSession net;check(saveGranola(g, net, dir.string(), 0, error), "a session with TESTY saves");
       GranolaState back;LifebloodSession nb;check(loadGranola(back, nb, dir.string(), 0, error), "and loads");
       check(back.track[0].testy && back.track[0].tst == t.tst && back.track[0].tstA == fed && back.track[0].name == t.name, "the patch and its inputs come back");
@@ -1477,7 +1478,7 @@ int main(int argc, char **argv) {
       t.crc.v[CiGain2] = .11f;t.crcA = TinOff;t.circuits = false;
       granolaRecallSnapshot(g, 4, nullptr);check(t.circuits && t.crc == kept && t.crcA == fed, "a snapshot holds CIRCUITS and its inputs");
       t.crc.v[CiGain2] = .12f;t.crcA = TinOff;granolaUndoPut(g, undo.get(), false);check(t.crc == kept && t.crcA == fed, "undo too"); }
-    { auto dir = std::filesystem::temp_directory_path() / "granola-circuits-test";std::filesystem::remove_all(dir);
+    { auto dir = std::filesystem::temp_directory_path() / (std::string("granola-circuits-test") + "-" + std::to_string(getpid()));std::filesystem::remove_all(dir);
       std::string error;LifebloodSession net;check(saveGranola(g, net, dir.string(), 0, error), "a session with CIRCUITS saves");
       GranolaState back;LifebloodSession nb;check(loadGranola(back, nb, dir.string(), 0, error), "and loads");
       check(back.track[0].circuits && back.track[0].crc == t.crc && back.track[0].crcA == fed && back.track[0].name == t.name, "the patch and its inputs come back");
@@ -1546,7 +1547,7 @@ int main(int argc, char **argv) {
       t.aud.v[AvBody] = .11f;t.audIn = TinOff;t.audrey = false;
       granolaRecallSnapshot(g, 4, nullptr);check(t.audrey && t.aud == kept && t.audIn == fed, "a snapshot holds AUDREY and its INPUT");
       t.aud.v[AvBody] = .12f;t.audIn = TinOff;granolaUndoPut(g, undo.get(), false);check(t.aud == kept && t.audIn == fed, "undo too"); }
-    { auto dir = std::filesystem::temp_directory_path() / "granola-audrey-test";std::filesystem::remove_all(dir);
+    { auto dir = std::filesystem::temp_directory_path() / (std::string("granola-audrey-test") + "-" + std::to_string(getpid()));std::filesystem::remove_all(dir);
       std::string error;LifebloodSession net;check(saveGranola(g, net, dir.string(), 0, error), "a session with AUDREY saves");
       GranolaState back;LifebloodSession nb;check(loadGranola(back, nb, dir.string(), 0, error), "and loads");
       check(back.track[0].audrey && back.track[0].aud == t.aud && back.track[0].audIn == fed && back.track[0].name == t.name, "the patch and its INPUT come back");
@@ -1617,7 +1618,7 @@ int main(int argc, char **argv) {
       t.lyr.v[LvFeedback] = .11f;t.lyrIn = TinOff;t.lyra = false;
       granolaRecallSnapshot(g, 4, nullptr);check(t.lyra && t.lyr == kept && t.lyrIn == fed, "a snapshot holds LYRA and its INPUT");
       t.lyr.v[LvFeedback] = .12f;t.lyrIn = TinOff;granolaUndoPut(g, undo.get(), false);check(t.lyr == kept && t.lyrIn == fed, "undo too"); }
-    { auto dir = std::filesystem::temp_directory_path() / "granola-lyra-test";std::filesystem::remove_all(dir);
+    { auto dir = std::filesystem::temp_directory_path() / (std::string("granola-lyra-test") + "-" + std::to_string(getpid()));std::filesystem::remove_all(dir);
       std::string error;LifebloodSession net;check(saveGranola(g, net, dir.string(), 0, error), "a session with LYRA saves");
       GranolaState back;LifebloodSession nb;check(loadGranola(back, nb, dir.string(), 0, error), "and loads");
       check(back.track[0].lyra && back.track[0].lyr == t.lyr && back.track[0].lyrIn == fed && back.track[0].name == t.name, "the patch and its INPUT come back");
@@ -1698,7 +1699,7 @@ int main(int argc, char **argv) {
       t.hum.v[KvSpread] = 1 - t.hum.v[KvSpread];t.humA = TinOff;t.path2.clear();t.humus = false;
       granolaRecallSnapshot(g, 4, nullptr);check(t.humus && t.hum == kept && t.humA == fedA && t.humB == fedB && t.path2 == "/x/two.wav", "a snapshot holds HUMUS, its INPUTs and its SAMPLE 2");
       t.hum.v[KvSpread] = 1 - t.hum.v[KvSpread];t.humA = TinOff;granolaUndoPut(g, undo.get(), false);check(t.hum == kept && t.humA == fedA, "undo too"); }
-    { auto dir = std::filesystem::temp_directory_path() / "granola-humus-test";std::filesystem::remove_all(dir);
+    { auto dir = std::filesystem::temp_directory_path() / (std::string("granola-humus-test") + "-" + std::to_string(getpid()));std::filesystem::remove_all(dir);
       std::string error;LifebloodSession net;check(saveGranola(g, net, dir.string(), 0, error), "a session with HUMUS saves");
       GranolaState back;LifebloodSession nb;check(loadGranola(back, nb, dir.string(), 0, error), "and loads");
       check(back.track[0].humus && back.track[0].hum == t.hum && back.track[0].humA == fedA && back.track[0].humB == fedB && back.track[0].path2 == t.path2 && back.track[0].name == t.name, "the patch, its INPUTs and SAMPLE 2 come back");
@@ -1721,13 +1722,13 @@ int main(int argc, char **argv) {
     Editor e;e.openGranola();auto &g = *e.granola;g.tracks = GranolaTracks;auto &t = g.track[0];
     e.action(Action::TrackSettings);g.setting = GsSource;
     e.action(Action::Right);check(t.synth && !t.metalbox(), "(the SYNTH first)");const GranolaSynth synth = t.syn;e.action(Action::Left);
-    for (int m = 0; m < VaultMachines; ++m) e.action(Action::Left);   // (VAULT's machines, last in the row)
+    for (int m = 0; m < vaultMachines(); ++m) e.action(Action::Left);   // (VAULT's machines, last in the row)
     const uint64_t serial = t.synthSerial;e.action(Action::Left);
     check(t.metalbox() && t.synth && t.syn.seed && t.syn.lineSeed && t.synthSerial != serial && e.notice == "SOURCE" && e.noticeDetail == "METALBOX" && t.name == granolaSynthRecipeName(t.syn), "SOURCE: METALBOX, LEFT of SAMPLE, a recipe and a line drawn");
     const GranolaSynth kept = t.syn;
     e.action(Action::Left);check(t.knossos && !t.synth && !t.metalbox(), "LEFT: KNOSSOS before it");e.action(Action::Right);check(t.metalbox() && t.syn == kept, "and back to it, as it was");
-    for (int m = 0; m <= VaultMachines; ++m) e.action(Action::Right);check(!t.synth && e.noticeDetail == "SAMPLE", "RIGHT: VAULT's machines after it, then SAMPLE");e.action(Action::Right);check(t.synth && !t.metalbox() && t.syn == synth, "then the SYNTH, its own patch untouched");
-    for (int m = 0; m < VaultMachines + 2; ++m) e.action(Action::Left);check(t.metalbox() && t.syn == kept, "METALBOX again");
+    for (int m = 0; m <= vaultMachines(); ++m) e.action(Action::Right);check(!t.synth && e.noticeDetail == "SAMPLE", "RIGHT: VAULT's machines after it, then SAMPLE");e.action(Action::Right);check(t.synth && !t.metalbox() && t.syn == synth, "then the SYNTH, its own patch untouched");
+    for (int m = 0; m < vaultMachines() + 2; ++m) e.action(Action::Left);check(t.metalbox() && t.syn == kept, "METALBOX again");
     auto has = [&](int row) { std::array<int, GranolaSettings> rows{};const int n = granolaSettingRows(t, rows);for (int i = 0; i < n; ++i) if (rows[size_t(i)] == row) return true;return false; };
     check(has(GsSample) && has(GsMode) && has(GsTune) && !has(GsEngine), "its rows: RECIPE and MODE, no ENGINE");
     g.setting = GsSample;const int recipe = t.syn.recipe;e.action(Action::Right);check(t.metalbox() && t.syn.recipe == (recipe + 1) % granolaSynthRecipes(GeMetalbox) && e.notice == "RECIPE", "RECIPE steps through its own");
@@ -1736,9 +1737,9 @@ int main(int argc, char **argv) {
     t.syn.more = {11, 22, 33, 44, 55};   // (its values past the SYNTH's: saved, and in snapshots, with the rest)
     g.setting = GsMode;e.action(Action::Right);check(t.bouncing() && t.metalbox(), "MODE: BALLSY");e.action(Action::Right);check(t.fleeing() && t.metalbox(), "FUGITIVE");e.action(Action::Right);check(!t.ballsy && !t.fugitive, "and GRAINS");
     const GranolaSynth now = t.syn;granolaStoreSnapshot(g, 3, nullptr);
-    g.setting = GsSource;for (int m = 0; m < VaultMachines + 2; ++m) e.action(Action::Right);check(!t.metalbox() && t.synth && t.aside(1) && *t.aside(1) == now, "(the SYNTH, METALBOX aside)");
+    g.setting = GsSource;for (int m = 0; m < vaultMachines() + 2; ++m) e.action(Action::Right);check(!t.metalbox() && t.synth && t.aside(1) && *t.aside(1) == now, "(the SYNTH, METALBOX aside)");
     granolaRecallSnapshot(g, 3, nullptr);check(t.metalbox() && t.syn == now && t.aside(0) && *t.aside(0) == synth, "a snapshot holds METALBOX, and the SYNTH waiting behind it");
-    auto dir = std::filesystem::temp_directory_path() / "granola-metalbox-test";std::filesystem::remove_all(dir);
+    auto dir = std::filesystem::temp_directory_path() / (std::string("granola-metalbox-test") + "-" + std::to_string(getpid()));std::filesystem::remove_all(dir);
     std::string error;LifebloodSession net;check(saveGranola(g, net, dir.string(), 0, error), "a session with METALBOX saves");
     GranolaState back;LifebloodSession nb;check(loadGranola(back, nb, dir.string(), 0, error), "and loads");
     const auto &b = back.track[0];check(b.metalbox() && b.syn == now && b.aside(0) && *b.aside(0) == synth && b.name == t.name, "both patches come back");
@@ -1792,7 +1793,7 @@ int main(int argc, char **argv) {
     { const KnossosPatch kept = t.kno;granolaStoreSnapshot(g, 4, nullptr);auto undo = granolaUndoTake(g, nullptr);
       t.kno.seq.bits[0] ^= 5;t.kno.cable[KiCut] = KjNoise;t.knossos = false;granolaRecallSnapshot(g, 4, nullptr);check(t.knossos && t.kno == kept, "a snapshot holds KNOSSOS, its cables and its sequencers");
       const uint32_t st = t.kno.stamp;t.kno.seq.bits[1] ^= 9;granolaUndoPut(g, undo.get(), false);check(t.kno == kept && t.kno.stamp != st, "undo too"); }
-    { auto dir = std::filesystem::temp_directory_path() / "granola-knossos-test";std::filesystem::remove_all(dir);
+    { auto dir = std::filesystem::temp_directory_path() / (std::string("granola-knossos-test") + "-" + std::to_string(getpid()));std::filesystem::remove_all(dir);
       std::string error;LifebloodSession net;check(saveGranola(g, net, dir.string(), 0, error), "a session with KNOSSOS saves");
       GranolaState back;LifebloodSession nb;check(loadGranola(back, nb, dir.string(), 0, error), "and loads");
       check(back.track[0].knossos && back.track[0].kno == t.kno && back.track[0].name == t.name, "the whole patch comes back, BUFFER too");
@@ -1865,7 +1866,7 @@ int main(int argc, char **argv) {
       t.gdn.v[GvDamp] = .11f;t.gdnIn = TinOff;t.garden = false;
       granolaRecallSnapshot(g, 4, nullptr);check(t.garden && t.gdn == kept && t.gdnIn == fed, "a snapshot holds GARDEN and its INPUT");
       t.gdn.v[GvDamp] = .12f;t.gdnIn = TinOff;granolaUndoPut(g, undo.get(), false);check(t.gdn == kept && t.gdnIn == fed, "undo too"); }
-    { auto dir = std::filesystem::temp_directory_path() / "granola-garden-test";std::filesystem::remove_all(dir);
+    { auto dir = std::filesystem::temp_directory_path() / (std::string("granola-garden-test") + "-" + std::to_string(getpid()));std::filesystem::remove_all(dir);
       std::string error;LifebloodSession net;check(saveGranola(g, net, dir.string(), 0, error), "a session with GARDEN saves");
       GranolaState back;LifebloodSession nb;check(loadGranola(back, nb, dir.string(), 0, error), "and loads");
       check(back.track[0].garden && back.track[0].gdn == t.gdn && back.track[0].gdnIn == fed && back.track[0].name == t.name, "the patch and its INPUT come back");
@@ -2028,7 +2029,7 @@ int main(int argc, char **argv) {
         t.atm.v[AvSteps] = uint8_t((t.atm.v[AvSteps] + 9) % 128);g.tempo = 55;
         granolaUndoPut(g, undo.get(), false);check(atomEq(t.atm, kept) && g.tempo == tempo, "undo too"); }
       // a session holds it
-      { auto dir = std::filesystem::temp_directory_path() / "granola-atomsmash-test";std::filesystem::remove_all(dir);
+      { auto dir = std::filesystem::temp_directory_path() / (std::string("granola-atomsmash-test") + "-" + std::to_string(getpid()));std::filesystem::remove_all(dir);
         g.tempo = 87;g.snapshots[2].track[0].atm.v[AvPulses] = 5;
         std::string error;LifebloodSession net;check(saveGranola(g, net, dir.string(), 0, error), "a session with ATOMSMASH saves");
         GranolaState back;LifebloodSession nb;check(loadGranola(back, nb, dir.string(), 0, error), "and loads");
@@ -2044,8 +2045,8 @@ int main(int argc, char **argv) {
         g.atomPanel[0] = ApnSound;e.action(Action::Enter);shot("atom-popup");e.notice.clear();
         e.action(Action::Session);e.action(Action::Enter);shot("atom-key");
         e.page = Page::GranolaTrack;e.notice.clear();t.playing = false; }
-      e.action(Action::TrackSettings);g.setting = GsSource;for (int i = 0; i < 10 + VaultMachines; ++i) e.action(Action::Right);check(!t.atom && !t.chown && !t.testy && !t.circuits && !t.garden && !t.audrey && !t.lyra && !t.humus && !t.knossos && t.atmSeed, "on (past CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS, KNOSSOS, METALBOX and VAULT) to SAMPLE: ATOMSMASH kept for later");
-      for (int i = 0; i < 10 + VaultMachines; ++i) e.action(Action::Left);check(t.atom && t.name == granolaAtomName(t), "and back (past them) to it, as it was"); }
+      e.action(Action::TrackSettings);g.setting = GsSource;for (int i = 0; i < 10 + vaultMachines(); ++i) e.action(Action::Right);check(!t.atom && !t.chown && !t.testy && !t.circuits && !t.garden && !t.audrey && !t.lyra && !t.humus && !t.knossos && t.atmSeed, "on (past CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS, KNOSSOS, METALBOX and VAULT) to SAMPLE: ATOMSMASH kept for later");
+      for (int i = 0; i < 10 + vaultMachines(); ++i) e.action(Action::Left);check(t.atom && t.name == granolaAtomName(t), "and back (past them) to it, as it was"); }
   }
   // ---- FUNC + X held: a variation inside the recipe, on every kind of track
   {
@@ -2133,7 +2134,7 @@ int main(int argc, char **argv) {
   }
   // ---- sessions: everything, with LIFEBLOOD beside it
   {
-    auto dir = std::filesystem::temp_directory_path() / "granola-session-test";
+    auto dir = std::filesystem::temp_directory_path() / (std::string("granola-session-test") + "-" + std::to_string(getpid()));
     std::filesystem::remove_all(dir);
     GranolaState g;g.root = 7;g.scale = 3;g.keySet = true;g.lifeblood = true;g.fx.reverbDecay = 61;g.fx.delayTone = 20;g.fx.compThreshold = 42;g.fx.compRatio = 77;
     g.track[2].path = "/card/AMALTHEA/SAMPLES/MUSIC/M0007 TEXTURE.wav";g.track[2].value[GSize] = .123f;g.track[2].tune = -5;g.track[2].reverb = .4f;
@@ -2291,7 +2292,7 @@ int main(int argc, char **argv) {
     serial = g.track[1].synthSerial;const auto again = g.reload[0];granolaRecallSnapshot(g, 63, &net);
     check(serial == g.track[1].synthSerial && again == g.reload[0], "nothing loads or renders when it is the same");
     // in the session
-    auto dir = std::filesystem::temp_directory_path() / "granola-snapshot-test";
+    auto dir = std::filesystem::temp_directory_path() / (std::string("granola-snapshot-test") + "-" + std::to_string(getpid()));
     std::filesystem::remove_all(dir);std::string error;
     check(saveGranola(shot, netShot, dir.string(), 2, error), "a session with a whole snapshot saves");
     GranolaState back;LifebloodSession netBack;
@@ -2404,7 +2405,7 @@ int main(int argc, char **argv) {
   // ---- the RECORDER: armed, a take starts when a track plays and ends after the tail
   {
     namespace fs = std::filesystem;
-    auto folder = fs::temp_directory_path() / "granola-recorder-test";
+    auto folder = fs::temp_directory_path() / (std::string("granola-recorder-test") + "-" + std::to_string(getpid()));
     fs::remove_all(folder);fs::create_directories(folder);
     auto sine = granolaFromFrames(tone(4, {220}, .7), 44100, "SINE");
     std::array<std::shared_ptr<const GranolaSample>, GranolaTracks> samples{};samples[0] = sine;
@@ -2707,7 +2708,7 @@ int main(int argc, char **argv) {
     check(n >= 1 && e.notice == "STICK" && e.noticeDetail == std::to_string(n) + (n == 1 ? " TARGET" : " TARGETS"), "the click draws them");
     const uint64_t rev = g.revision;check(e.granolaStickTurn(.25f) && g.revision != rev && std::fabs(tr.stickTurn - .25f) < 1e-6f && e.noticeDetail == "TRACK 3" && g.stickSerial == e.noticeSerial && !g.stickAll, "turned, the turn shown as a bar");
     e.page = Page::GranolaLfo;g.lfoTab = 1;check(e.granolaStickTurn(.25f) && std::fabs(tr.stickTurn - .5f) < 1e-6f, "on the MATRIX page too");
-    { const auto dir = std::filesystem::temp_directory_path() / "granola-stick-test";std::filesystem::remove_all(dir);
+    { const auto dir = std::filesystem::temp_directory_path() / (std::string("granola-stick-test") + "-" + std::to_string(getpid()));std::filesystem::remove_all(dir);
       granolaStoreSnapshot(g, 5, nullptr);
       std::string error;LifebloodSession net;check(saveGranola(g, net, dir.string(), 0, error), "a session with the stick saves");
       GranolaState back;LifebloodSession nb;check(loadGranola(back, nb, dir.string(), 0, error), "and loads");

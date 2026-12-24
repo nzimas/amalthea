@@ -41,7 +41,7 @@ void VaultEar::move(int p, float v, bool fine) {
   if (m.pickup && !fine && !caught[i]) {   // (a knob takes hold once it comes by where the control stands)
     const float was = start[i]; start[i] = v; if (!(std::fabs(v - value[i]) < .016f || (was >= 0 && (was - value[i]) * (v - value[i]) <= 0))) return; caught[i] = true;
   }
-  value[i] = v; for (int k = 0; k < moved; ++k) if (moves[size_t(k)].param == p) { moves[size_t(k)].v = v; return; } if (moved < int(moves.size())) moves[size_t(moved++)] = {uint8_t(p), v};
+  value[i] = v; for (int k = 0; k < moved; ++k) if (moves[size_t(k)].param == p) { moves[size_t(k)].v = v; return; } if (moved < int(moves.size())) moves[size_t(moved++)] = {uint16_t(p), v};
 }
 void VaultEar::press(int channel, float v, VaultEngine &e) {
   touchNow = v; if (m.pressure == VrPoly) return;

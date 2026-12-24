@@ -10,6 +10,7 @@
 #include "core.hpp"
 #include "ui.hpp"
 #include <cmath>
+#include <unistd.h>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -243,7 +244,7 @@ int main() {
   }
   // ---- the session file: what was saved is what comes back
   {
-    const std::string root = (std::filesystem::temp_directory_path() / "arsonist-tests").string();
+    const std::string root = (std::filesystem::temp_directory_path() / (std::to_string(getpid()) + "-arsonist-tests")).string();
     std::filesystem::remove_all(root);
     ArsonistState a;a.style = AsNightside;a.tuning = AtD;arsDrawSong(a, 31337);a.master = .6f;a.track[2].pan = -.4f;a.track[1].mute_ = true;a.fx.reverbDecay = 77;a.fx.delayTone = 20;a.track[3].reverb = .3f;a.track[4].delay = .2f;a.track[5].granular = true;a.track[5].grain[AgrHarmony] = .66f;
     a.riff[size_t(a.song[0].riff)].lineup = 0x15;
@@ -410,7 +411,7 @@ int main() {
     e.action(Action::ColumnSettings);check(e.page == Page::ArsonistSong, "the SONG again");
     e.action(Action::Down);const int chosen = g.songRow;
     e.action(Action::ColumnSettings);check(e.page == Page::ArsonistBand && g.loopRiff && g.riffSelected == g.song[size_t(chosen)].riff && !g.playing, "off the SONG stopped: the part chosen loops");
-    e.action(Action::Play);check(g.playing && g.loopRiff && g.cueSection == chosen && !g.cueAtBar, "PLAY on the BAND: the part chosen loops");
+    e.action(Action::Play);check(g.playing && g.loopRiff && g.song[size_t(g.cueSection)].riff == g.song[size_t(chosen)].riff && !g.cueAtBar, "PLAY on the BAND: the part chosen loops");
     e.action(Action::Patterns);
     e.action(Action::Enter);check(g.cueAtBar, "recalled while playing: at the next bar");
     e.action(Action::Session);check(e.page == Page::ArsonistSessions, "the SESSIONS page");
@@ -1180,7 +1181,7 @@ int main() {
     check(seenHive.size() >= 10 && seenGuitar.size() >= 6, "the die reaches many destinations");
   }
   {   // the session: the LFOS come back (by destination id), in a snapshot too; an unknown destination skipped
-    const std::string root = (std::filesystem::temp_directory_path() / "arsonist-lfo-tests").string();
+    const std::string root = (std::filesystem::temp_directory_path() / (std::to_string(getpid()) + "-arsonist-lfo-tests")).string();
     std::filesystem::remove_all(root);
     ArsonistState a;arsBlank(a, 515);arsSetEngine(a, 2, AeHive, 3);arsSetEngine(a, 3, AeRhythm, 4);
     uint32_t sd = 99;arsRandomizeLfos(a.track[2], sd);arsRandomizeLfos(a.track[3], sd);a.track[3].lfoOff = true;

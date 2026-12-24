@@ -18,7 +18,7 @@ save. The current active slot is used, falling back to the selected slot when th
 is no active session. A failed save keeps the workspace open. No discards it and
 returns home. Re-entry starts blank and stopped, with global device
 preferences preserved: the TRACKER, GRANOLA and DRUMATIC keep nothing of the last visit (build 136; before it,
-GRANOLA and DRUMATIC came back as they were left). PARLIAMENT (build 159) is the same: entered again, it starts with eight empty seats. ORCHESTRA too, with four.
+GRANOLA and DRUMATIC came back as they were left). PARLIAMENT (build 159) is the same: entered again, it starts with eight empty seats. ORCHESTRA too, with four. FIREFLIES starts with a new system.
 
 A blank slate without leaving: every SESSIONS page (TRACKER, GRANOLA, DRUMATIC, PARLIAMENT) has a + above its slots. UP from
 the top row of slots reaches it; DOWN, LEFT or RIGHT goes back. ENTER on + clears the appliance to the state it has

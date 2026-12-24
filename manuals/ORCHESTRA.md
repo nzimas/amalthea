@@ -17,8 +17,9 @@ It needs an SD card for sessions. Without one, loops stay in memory until a card
 5. Press **Back**. The loop is in its seat and plays on.
 6. Do the same in the next seat. **+**, above the first row, adds seats.
 
-Tempo, root and scale are free until the first loop is recorded. After that they stay locked for as long as any seat holds a loop,
-because loops keep the tempo and key they were recorded in.
+Root and scale are free until the first loop is recorded. After that they stay locked for as long as any seat holds a loop, because loops keep
+the key they were recorded in. Tempo stays free, except while a take is recorded: loops go on at the tempo they were recorded in, and a seat shows
+its own where it isn't the session's. [FIT](#how-a-loop-is-played) makes a loop follow.
 
 ## HALL
 
@@ -32,7 +33,7 @@ waits for its bar.
 | Open an appliance over the seat | Enter, then Enter on the appliance |
 | Start or stop the seat's loop, on the bar | Play |
 | Start or stop all of them | SHIFT + Play |
-| Empty the seat (asks first) | SHIFT + Enter |
+| Clear the seat (asks first): its loop goes, and undo brings it back | SHIFT + B |
 | Draw how the loop is played | Hold X |
 | Seat's settings | B |
 | LIFEBLOOD over the seats | Y |
@@ -40,9 +41,9 @@ waits for its bar.
 | SNAPSHOTS, SESSIONS | Bank, SHIFT + Bank |
 | Undo, redo | FUNC + F1, FUNC + F2 |
 
-<img src="assets/screens/orchestra-choose.png" width="1024" height="768" alt="Eight appliances to choose from: TRACKER, DRUMATIC, GRANOLA, ARSONIST, ATTIC, PLEXUS, UNIVERSE and VAULT" loading="lazy">
+<img src="assets/screens/orchestra-choose.png" width="1024" height="768" alt="Nine appliances to choose from, in two rows: TRACKER, DRUMATIC, GRANOLA, ARSONIST, ATTIC, PLEXUS, UNIVERSE, VAULT and FIREFLIES" loading="lazy">
 
-Loops come from TRACKER, DRUMATIC, GRANOLA, ARSONIST, ATTIC, PLEXUS, UNIVERSE and VAULT.
+Loops come from TRACKER, DRUMATIC, GRANOLA, ARSONIST, ATTIC, PLEXUS, UNIVERSE, VAULT and FIREFLIES.
 
 ## Recording a loop
 
@@ -52,7 +53,7 @@ An open appliance keeps its pages and gestures, at ORCHESTRA's tempo and key. **
   long.
 - **Bars have as many steps as the sequence.** With a sequence of 14 steps, LOOP RECORDER shows 14 STEPS and counts bars of 14, so the loop closes
   where the sequence does. ARSONIST in 7/8 gets bars of 7/8. A sequence of several bars is offered whole. ATTIC, PLEXUS, UNIVERSE and GRANOLA's
-  clouds have no single sequence, so their bars have 16.
+  clouds have no single sequence, so their bars have 16. FIREFLIES offers one breath, or one round.
 - **Play** starts the sequence on the next bar and records it. A small ring in the corner counts bars, and you can go on playing the
   appliance meanwhile.
 - Recording ends with the last bar. The appliance stops, its seat plays the loop without a gap, and the small ring turns from red
@@ -89,7 +90,8 @@ Every playhead is drawn on the ring, where it reads. All of it stays on the grid
 | Setting | What it is |
 | --- | --- |
 | DIRECTION | FORWARD, BACKWARD, PING-PONG, RANDOM (beats out of order) or DRUNK (never more than two beats from its place) |
-| SPEED | 1/8 to X4 of session tempo |
+| SPEED | 1/8 to X4 of the loop's tempo |
+| FIT | ON plays the loop at the session's tempo and on its beat, whatever tempo it was recorded in. Pitch is kept, or follows with STRETCH off |
 | STRETCH | ON keeps the pitch at any SPEED. OFF lets pitch follow, as on tape |
 | FADE IN, FADE OUT | Up to 60 seconds. Play raises the loop, stop lowers it |
 
@@ -135,7 +137,8 @@ It starts at 60. At 0 it is off.
 ## LIFEBLOOD
 
 **Y** opens [LIFEBLOOD](lifeblood.html) over the seats and switches it on. Its networks can cut and distort, so if loops sound rougher
-than you recorded them, look there first. Play on its pages is BYPASS.
+than you recorded them, look there first. Play on its pages is BYPASS. Seats keep their OUTs with it on, and an effect plays on the OUT of a seat that
+feeds it.
 
 ## Snapshots and sessions
 

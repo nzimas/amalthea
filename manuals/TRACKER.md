@@ -253,7 +253,7 @@ Both are kept per track and column, and saved with patterns.
 
 **Shift + right** on INST column lists the families of the track instrument's engine, with ANY first;
 family in use is marked. Up / down move, left / right move a page at a time, Enter picks, Back closes. From then on
-hold X on INST draws that instrument's new sounds from the chosen family only; ANY draws from all of them.
+hold X on INST draws that instrument's new sounds from the chosen family only; ANY draws from all of them. A sound that comes out silent or hardly heard is drawn again.
 Choice belongs to the instrument on its engine. It lasts while TRACKER is open and is not saved in sessions.
 
 <img src="assets/screens/recipe.png" width="1024" height="768" alt="RECIPE: instrument's families, ANY first" loading="lazy">
@@ -281,7 +281,8 @@ pattern.
 - **OUT:** channels the track plays on, a pair or single channel. Outputs are set in SPEAKERS tab of
   session settings (below); [manual](manual.html#speakers) explains both. A track off 1-2 keeps its share of
   the DELAY and REVERB and the output stage's gain on its own channels. When the compressor has a SIDECHAIN, its
-  source track passes unducked there too. LIFEBLOOD's mix plays on 1-2.
+  source track passes unducked there too. With LIFEBLOOD on, tracks keep their OUTs: an effect plays on the OUT
+  of a track that feeds it.
 
 <img src="assets/screens/track-settings.png" width="1024" height="768" alt="Track settings: instrument, length, clock, direction, volume, pan and sends" loading="lazy">
 

@@ -41,6 +41,7 @@ GranolaInstrument::~GranolaInstrument() {
 bool GranolaInstrument::note(int delay, int length, int note, int velocity) {
   note = std::clamp(note, 12, 120);velocity = std::clamp(velocity, 1, 127);length = std::max(1, length);
   released = -1;
+  delay = std::max(0, delay - spareN);   // (so far ahead of what has been heard is the engine)
   if (hybrid) { auto *h = static_cast<granola_hybrid *>(hybrid); return granola_hybrid_note(h, granola_hybrid_clock(h) + delay, length, note, velocity); }
   if (rings) { auto *h = static_cast<granola_rings *>(rings); return granola_rings_note(h, granola_rings_clock(h) + delay, length, note, velocity); }
   if (tines) return tines->note(delay, length, note, velocity);
@@ -51,7 +52,12 @@ bool GranolaInstrument::note(int delay, int length, int note, int velocity) {
 void GranolaInstrument::render(float *out, int n) {
   constexpr int Ring = 3 * GranolaRate, Fade = 2 * GranolaRate;
   float b[Chunk * 2];
-  for (int at = 0; at + Chunk <= n; at += Chunk) {
+  // A host's block is any length (ORCHESTRA and PARLIAMENT cut theirs at the bar line): what the engine's 32 frames
+  // make beyond it begins the next one.
+  const int had = std::min(spareN, n);
+  for (int i = 0; i < had * 2; ++i) out[i] += spare[size_t(i)];
+  std::copy(spare.begin() + had * 2, spare.begin() + spareN * 2, spare.begin());spareN -= had;
+  for (int at = had; at < n; at += Chunk) {
     // Released: three seconds to ring, two to fade; played again, back up within a few milliseconds.
     float to = 1;
     if (released >= 0) { released = std::min(released + Chunk, Ring + Fade); to = 1 - float(std::max(0, released - Ring)) / float(Fade); }
@@ -66,7 +72,9 @@ void GranolaInstrument::render(float *out, int n) {
     else if (vault) vault->block(b);
     else if (other) granola_engine_block(static_cast<granola_engine *>(other), b);
     else return;
-    for (int i = 0; i < Chunk * 2; ++i) out[at * 2 + i] += b[i] * gain * (from + (fade - from) * float(i / 2) / float(Chunk));
+    const int fit = std::min(Chunk, n - at);
+    for (int i = 0; i < Chunk * 2; ++i) { const float x = b[i] * gain * (from + (fade - from) * float(i / 2) / float(Chunk));if (i < fit * 2) out[at * 2 + i] += x; else spare[size_t(i - fit * 2)] = x; }
+    spareN = Chunk - fit;
   }
 }
 void GranolaInstrument::release() {

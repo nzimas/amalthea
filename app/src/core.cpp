@@ -1,4 +1,5 @@
 #include "core.hpp"
+#include <random>
 #include "granola.hpp"
 #include "drumatic.hpp"
 #include "studio.hpp"
@@ -89,6 +90,14 @@ void Editor::rollScaleAndRoot(){
   notice=std::string(scaleName(scale));noticeDetail="ROOT "+noteName(60+root).substr(0,2);
   noticeMs=1400;noticeDetailSerial=++noticeSerial;
 }
+static std::atomic<uint64_t> pressSeed{0};
+void pressMomentsFrom(uint64_t seed) { pressSeed = seed; }
+uint64_t pressMoment() {
+  if (!pressSeed.load(std::memory_order_relaxed)) return uint64_t(std::chrono::steady_clock::now().time_since_epoch().count());
+  uint64_t z = pressSeed.fetch_add(0x9e3779b97f4a7c15ull) + 0x9e3779b97f4a7c15ull;
+  z = (z ^ z >> 30) * 0xbf58476d1ce4e5b9ull;z = (z ^ z >> 27) * 0x94d049bb133111ebull;return z ^ z >> 31;
+}
+uint32_t chanceSeed() { return pressSeed.load(std::memory_order_relaxed) ? uint32_t(pressMoment()) : std::random_device{}(); }
 uint32_t randomNext(uint32_t &s) {
   s ^= s << 13;
   s ^= s >> 17;
@@ -526,6 +535,7 @@ int scaleNote(int note, const Project &p) {
 }
 extern "C" const char *amalthea_family(int, uint32_t);
 extern "C" int amalthea_native_percussive(int, unsigned);
+extern "C" int amalthea_note_speaks(int, uint32_t, double, double);
 const char *patchFamily(const InstrumentPatch &p) { return amalthea_family(p.engine, p.seed); }
 const std::vector<std::string> &engineFamilies(int engine){
   static std::array<std::vector<std::string>,SynthEngines> cache;static std::array<bool,SynthEngines> done{};
@@ -686,6 +696,20 @@ void Editor::varyPendingInstrument(){
   pending.variation=v;eventRandomized=true;
   say("ROW VARIATION DRAWN - PITCH KEPT");++noticeSerial;
 }
+// A sound just drawn that none of the track's notes is long enough to let out (a filter still shut when they end): drawn
+// again, in its RECIPE's family when one is chosen.
+void Editor::soundThatSpeaks(int track) {
+  const auto &t=project.tracks[size_t(track)];const int slot=int(t.instrument);auto &patch=editTrackPatch(project,track,slot);
+  const std::string wanted=recipeFamily(track,slot);
+  const double row=60.0/std::max(1,int(project.bpm))/4/clockRate(t.clock);
+  auto speaks=[&]{
+    bool any=false;
+    for(int r=0;r<int(t.length);r++){const auto &s=t.steps[size_t(r)];if(s.note<0)continue;any=true;
+      if(amalthea_note_speaks(patch.engine,patch.seed,440*std::exp2((int(s.note)-69)/12.0),std::max(1,int(s.length))*row))return true;}
+    return !any;
+  };
+  for(int tries=0;tries<20000&&(!speaks()||(!wanted.empty()&&wanted!=patchFamily(patch)));tries++)patch.seed=freshSeed();
+}
 void Editor::randomizeColumn() {
   checkpoint();
   auto &t = project.tracks[track];
@@ -699,6 +723,7 @@ void Editor::randomizeColumn() {
     const std::string wanted=recipeFamily(track,slot);
     patch.seed = freshSeed();
     for(int tries=0;!wanted.empty()&&wanted!=patchFamily(patch)&&tries<20000;tries++)patch.seed=freshSeed();
+    soundThatSpeaks(track);
     // A new sound is heard as drawn: the column's row variations are cleared with it.
     for(int r=0;r<length;r++){t.steps[r].instrument=uint8_t(slot);t.steps[r].variation=0;}
     status = std::string(instrumentName(patch.engine)) + " / " + patchFamily(patch) + " - UNDO AVAILABLE";
@@ -996,9 +1021,9 @@ bool Editor::focusedSetting(std::string &name,std::string &value) const {
   return false;
 }
 uint32_t parseAppliances(const std::string &text){
-  static const char*const ids[]={"tracker","fx-rack","lifeblood","recorder","harvester","granola","drumatic","arsonist","parliament","attic","plexus","universe","vault","orchestra"};
+  static const char*const ids[]={"tracker","fx-rack","lifeblood","recorder","harvester","granola","drumatic","arsonist","parliament","attic","plexus","universe","vault","orchestra","fireflies"};
   static_assert(sizeof ids/sizeof*ids==HomeAppliances,"an id for every appliance");
-  uint32_t mask=0;bool declined=false,atticDeclined=false,plexusDeclined=false,universeDeclined=false,vaultDeclined=false,orchestraDeclined=false;std::istringstream in(text);std::string line;
+  uint32_t mask=0;bool declined=false,atticDeclined=false,plexusDeclined=false,universeDeclined=false,vaultDeclined=false,orchestraDeclined=false,firefliesDeclined=false;std::istringstream in(text);std::string line;
   while(std::getline(in,line)){
     while(!line.empty()&&std::isspace((unsigned char)line.back()))line.pop_back();
     size_t b=0;while(b<line.size()&&std::isspace((unsigned char)line[b]))b++;line=line.substr(b);
@@ -1010,6 +1035,7 @@ uint32_t parseAppliances(const std::string &text){
     if(line=="!universe")universeDeclined=true;
     if(line=="!vault")vaultDeclined=true;
     if(line=="!orchestra")orchestraDeclined=true;
+    if(line=="!fireflies")firefliesDeclined=true;
   }
   if(!mask)return (1u<<HomeAppliances)-1;
   // PARLIAMENT (build 159) came after the installer's choice (build 158): a file that does not name it was written
@@ -1025,6 +1051,8 @@ uint32_t parseAppliances(const std::string &text){
   if(!vaultDeclined)mask|=1u<<12;
   // ORCHESTRA (item 13) likewise: shown unless it wrote "!orchestra".
   if(!orchestraDeclined)mask|=1u<<13;
+  // FIREFLIES (item 14) likewise: shown unless it wrote "!fireflies".
+  if(!firefliesDeclined)mask|=1u<<14;
   return mask;
 }
 std::vector<int> Editor::homeList()const{
@@ -1049,7 +1077,9 @@ void Editor::actionInner(Action a) {
   if(a==Action::Back&&plexusMode){plexusAction(a);return;}
   if(a==Action::Back&&universeMode){universeAction(a);return;}
   if(a==Action::Back&&vaultMode){vaultAction(a);return;}
+  if(a==Action::Back&&firefliesMode){firefliesAction(a);return;}
   if(a==Action::PrevTrack&&vaultMode&&!parliamentMode&&page==Page::LifebloodField&&!shift&&!shift2){vaultAction(Action::Back);return;}   // (F1, as in GRANOLA)
+  if(a==Action::PrevTrack&&firefliesMode&&!parliamentMode&&page==Page::LifebloodField&&!shift&&!shift2){firefliesAction(Action::Back);return;}   // (likewise)
   // The TRACKER's LIFEBLOOD: its inner pages return to the field, the field to the pattern.
   if(a==Action::Back&&trackerNetwork&&inLifeblood()){page=page==Page::LifebloodField?Page::Pattern:Page::LifebloodField;mixer=false;history.clear();return;}
   if(a==Action::Back){back();return;}
@@ -1138,7 +1168,8 @@ void Editor::dispatch(Action a) {
       // USB DRIVE: FX RACK and LIFEBLOOD turn the bottom port into a USB host; the card stays the computer's.
       if(a==Action::Enter&&(applianceItem==1||applianceItem==2)&&studio&&studio->drive){notice="USB DRIVE IS ON";noticeMs=1600;++noticeSerial;return;}
       if(a==Action::Enter){
-        if(applianceItem==13)openOrchestra();
+        if(applianceItem==14)openFireflies();
+        else if(applianceItem==13)openOrchestra();
         else if(applianceItem==12)openVault();
         else if(applianceItem==11)openUniverse();
         else if(applianceItem==10)openPlexus();
@@ -1179,6 +1210,7 @@ void Editor::dispatch(Action a) {
   if((a==Action::Home||a==Action::Dashboard)&&arsonistMode){arsonistAction(Action::Home);return;}
   if((a==Action::Home||a==Action::Dashboard)&&atticMode){atticAction(a==Action::Dashboard?Action::Back:Action::Home);return;}   // (SHIFT + L2 as L2: the CHAIN)
   if((a==Action::Home||a==Action::Dashboard)&&vaultMode){vaultAction(a==Action::Dashboard?Action::Back:Action::Home);return;}
+  if((a==Action::Home||a==Action::Dashboard)&&firefliesMode){firefliesAction(a==Action::Dashboard?Action::Back:Action::Home);return;}
   if((a==Action::Home||a==Action::Dashboard)&&universeMode){universeAction(a==Action::Dashboard?Action::Back:Action::Home);return;}
   if((a==Action::Home||a==Action::Dashboard)&&plexusMode){plexusAction(a==Action::Dashboard?Action::Back:Action::Home);return;}
   if((a==Action::Home||a==Action::Dashboard)&&trackerNetwork&&inLifeblood()){page=page==Page::LifebloodField?Page::Pattern:Page::LifebloodField;mixer=false;return;}
@@ -1260,6 +1292,7 @@ void Editor::dispatch(Action a) {
   if(plexusMode){plexusAction(a);return;}
   if(universeMode){universeAction(a);return;}
   if(vaultMode&&(!inLifeblood()||a==Action::Mixer)){vaultAction(a);return;}   // (LIFEBLOOD's pages: LIFEBLOOD's controls)
+  if(firefliesMode&&(!inLifeblood()||a==Action::Mixer)){firefliesAction(a);return;}
   // The TRACKER's LIFEBLOOD: FUNC + bottom-middle opens the tracker's MIXER (BACK from it, the pattern).
   if(trackerNetwork&&inLifeblood()&&a==Action::Mixer){page=Page::Mixer;mixer=true;editing=trackBanner=effectBanner=false;mixerPage=mixerTrack/6;history.clear();return;}
   if(inLifeblood()){lifebloodAction(a);return;}

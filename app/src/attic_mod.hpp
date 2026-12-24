@@ -1,6 +1,7 @@
 #pragma once
 // ATTIC's modulation system (attic_mod.cpp, spec/modulation.md).
 #include "attic_internal.hpp"
+#include "core.hpp"
 #include <climits>
 #include <limits>
 #include <memory>
@@ -50,7 +51,7 @@ struct ModSystem {
   std::vector<Shared> shared;  // a modulator's unison engine
   std::vector<float> lastOut;  // each modulator's latest output, any instance (the screen's)
   float level = 0;             // FOLLOW: the patch's output, the block before (RMS over every channel)
-  std::mt19937 seeder{std::random_device{}()};
+  std::mt19937 seeder{chanceSeed()};
 
   uint32_t seed();
   void rebuild(const AtticPatch &, double fs);

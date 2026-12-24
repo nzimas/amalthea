@@ -34,7 +34,7 @@ sounds struck by a sequencer of rules). Rows can follow and modulate each other.
 
 **[ARSONIST](arsonist.html).** Generative band of eight members: guitars and bass on a modelled neck through pedals,
 amp and cabinet, sampled and FM drums, orchestra, synthesisers. A style (black metal, doom, sludge, industrial,
-krautrock, space rock, post-metal, post-punk) steers the band, its riffs and its song. Sampled instruments need
+krautrock, space rock, post-metal, post-punk) steers the band, its riffs and its song, and any member can play another one. Sampled instruments need
 sample packs that are downloaded separately.
 
 **[ATTIC](attic.html).** Chain of up to six modules that make and transform sound, moved by modulators wired to
@@ -52,16 +52,20 @@ its functions and effects are set by ninety-nine Games. AUTO works the pedal whi
 Modules, knobs and cables are drawn from one of 646 recipes. You can draw again, vary it, or add and take out cables
 and modules one at a time, and a new cable never silences what you hear.
 
-**[VAULT](vault.html).** Classic synthesizers recreated, one a session. There are four: Yamaha's CS-80,
-ARP 2600 with its patch cables, BIOFIELD, modeled after the Blofeld, and New England Digital's Synclavier. They have 1303 recipes between
-them. Play them over MIDI from a hardware sequencer or keyboard, or by VAULT's own sequence
+**[VAULT](vault.html).** Classic synthesizers recreated, one a session. There are eight: Yamaha's CS-80 and FS1R,
+ARP 2600 with its patch cables, BIOFIELD, modeled after the Blofeld, New England Digital's Synclavier, Korg's Wavestation, Access's Virus C and
+Kawai's K5000. They have 3287 recipes between them. Wavestation and Virus C need the original ROMs, which you supply. Play them over MIDI from a hardware sequencer or keyboard, or by VAULT's own sequence
 generator, which draws pitch, rhythm and modulation.
+
+**[FIREFLIES](fireflies.html).** Four to eight pulses, each at its own speed, that hear each other. Pull them together, let them go or push
+them apart, and where they stand decides rhythm and sound: full in one place, hollow in two camps, uneven when scattered. Each pulse has its own
+input in LIFEBLOOD and its own OUT.
 
 ## Host
 
 **[PARLIAMENT](parliament.html)** is not an instrument. It has no sound of its own: it runs other appliances inside
 it. It has eight seats, and each seat holds one part of another appliance: TRACKER track, GRANOLA track,
-DRUMATIC row, ARSONIST member, whole ATTIC, PLEXUS, UNIVERSE or VAULT. Each seat runs on its own appliance's engine and is played with
+DRUMATIC row, ARSONIST member, whole ATTIC, PLEXUS, UNIVERSE, VAULT or FIREFLIES. Each seat runs on its own appliance's engine and is played with
 that appliance's own pages and gestures.
 
 What PARLIAMENT adds is what goes around them: one tempo and one key for every seat, a mixer, shared master effects,
@@ -82,7 +86,7 @@ its separate tracks, and sends each one through two insert slots. Every slot has
 locks.
 
 **[LIFEBLOOD](lifeblood.html).** Generated network of effects, drawn as nodes and vessels. On its own it processes an
-M-VAVE FM-1. It also works inside TRACKER, GRANOLA, DRUMATIC and PARLIAMENT, over their tracks.
+M-VAVE FM-1. It also works inside TRACKER, GRANOLA, DRUMATIC, VAULT, FIREFLIES, ORCHESTRA and PARLIAMENT, over their tracks.
 
 ## Tools
 

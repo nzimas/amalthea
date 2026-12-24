@@ -42,7 +42,7 @@ float pole(float hz) { return 1 - std::exp(-2 * 3.14159265f * hz / float(Rate));
 // A take, made by the main thread with its memory, filled by the audio thread.
 struct Take {
   enum : int { Waiting, Recording, Tail, Done, Dropped };
-  uint64_t id = 0;int seat = 0, kind = PkEmpty, bars = 4, steps = 16;
+  uint64_t id = 0;int seat = 0, kind = PkEmpty, bars = 4, steps = 16, tempo = 120;
   int64_t frames = 0, tailMax = 0;
   std::vector<float> clean, tail;
   std::atomic<int> phase{Waiting};
@@ -73,7 +73,7 @@ struct Take {
   }
 };
 
-struct SeatPatch { uint64_t loop = 0;bool playing = false;float gain = 1, pan = 0, delay = 0, reverb = 0;uint8_t out = 0;OrchestraRoom room;OrchestraPlay play;const OrchestraRam *ram = nullptr;int bars = 1, steps = 16;int64_t measure = 0; };
+struct SeatPatch { uint64_t loop = 0;bool playing = false;float gain = 1, pan = 0, delay = 0, reverb = 0;uint8_t out = 0;OrchestraRoom room;OrchestraPlay play;const OrchestraRam *ram = nullptr;int bars = 1, steps = 16;int64_t measure = 0, grid = 0, recorded = 0;OrchestraRatio rate; };   // (grid, 0: the session's bar; recorded: Scene's)
 struct Patch {
   int seats = 0;std::array<SeatPatch, OrchestraSeatsMax> seat{};
   int64_t bar = 88200;GranolaFx fx;float clarity = .6f;
@@ -102,7 +102,8 @@ struct OrchestraAudio::Impl {
   struct Strip { Voice now;std::array<Voice, 3> old;float gain = 1, pan = 0, low = 0, mid = 0, l1[2]{}, l2[2]{}, ic1[2]{}, ic2[2]{};float meter = 0;uint64_t over = 0;bool sounded = false, played = false;
     // the playheads, when the loop is not simply played: they are heard (wet) in place of `now`, which goes on underneath
     // (out: those let go, closing)
-    OrchestraHeads heads, out;OrchestraPlay play;const OrchestraRam *ram = nullptr;float wet = 0, fade = 1, outGain = 1;bool falling = false, through = false; };   // (played: a voice was heard in this block, ended since or not)
+    OrchestraHeads heads, out;OrchestraPlay play;const OrchestraRam *ram = nullptr;float wet = 0, fade = 1, outGain = 1;bool falling = false, through = false;
+    int64_t shift = 0;OrchestraRatio fitted{0, 0}; };   // (played: a voice was heard in this block, ended since or not)
   std::array<Strip, OrchestraSeatsMax> strip{};
   std::atomic<uint64_t> adopted{0};
   int64_t clock = 0, line = 0, barFrames = 88200;int64_t bars = 0;int waited = 0;bool running = false;
@@ -250,13 +251,13 @@ struct OrchestraAudio::Impl {
   bool heads(int k) const { const auto &p = patch.seat[size_t(k)];const auto &s = strip[size_t(k)];return k < patch.seats && !p.play.plain() && s.ram && s.ram->id == (s.now.on() ? s.now.id : p.loop); }
   // whether the playhead reaches the loop's own end at `at`, at the loop's own pitch: then the loop's tail is what follows
   static bool own(const Strip &s, int64_t at) {
-    if (s.play.direction != OdForward || s.play.wander || !s.ram || (s.ram->speed != OrchestraSpeedOne && !s.ram->stretch)) return false;
-    const auto q = orchestraRatio(s.ram->speed);return at * q.num % (s.ram->whole * q.den) == 0;
+    if (s.play.direction != OdForward || s.play.wander || !s.ram || (!s.ram->rate.one() && !s.ram->stretch)) return false;
+    const auto q = s.ram->rate;return (at + s.shift) * q.num % (s.ram->whole * q.den) == 0;
   }
 
   void begin(int k) {
     auto &s = strip[size_t(k)];
-    if (start(k)) { s.falling = false;s.fade = patch.seat[size_t(k)].play.fadeIn ? 0.f : 1.f;refresh(k);s.wet = heads(k) ? 1.f : 0.f; }
+    if (start(k)) { s.falling = false;s.shift = 0;s.fitted = {0, 0};s.fade = patch.seat[size_t(k)].play.fadeIn ? 0.f : 1.f;refresh(k);s.wet = heads(k) ? 1.f : 0.f; }
   }
   // A take whose bars are full: the appliance lets go, the seat plays what it played. Bars of the sequence's own length
   // end where they end, between the session's bar lines too: the loop then begins there and then.
@@ -455,10 +456,24 @@ struct OrchestraAudio::Impl {
     else t.tailAt = p + m;
   }
 
+  // FIT: the loop goes at the session's tempo, and on its beat too. Whenever how fast it goes has changed, it goes on from
+  // where it was, moved to the nearest place where its bars (a loop of another length: its steps) are the session's.
+  void align(Strip &s, const SeatPatch &p, const Voice &v) {
+    if (!p.play.fit) { s.shift = 0;s.fitted = {0, 0};return; }
+    const auto q = s.ram->rate;
+    if (q == s.fitted) return;
+    const auto lap = [&](OrchestraRatio r) { return double(s.ram->whole) * double(r.den) / double(r.num); };
+    const double turns = s.fitted.num ? double(v.at + s.shift) / lap(s.fitted) : double(v.at) / double(v.frames), left = double(line - clock);
+    const double unit = double(patch.bar) / (p.measure ? 16 : 1);
+    double at = std::round((turns * lap(q) + left) / unit) * unit - left;
+    while (at < 0) at += lap(q);
+    s.shift = int64_t(std::llround(at)) - v.at;s.fitted = q;
+  }
+
   // The loop now playing: its own voice, or the playheads in its place; and the FADES.
   void sound(int k, int at, int n, const std::array<OrchestraHeads::Other, OrchestraSeatsMax> &others) {
     auto &s = strip[size_t(k)];auto &v = s.now;float *o = loops[k] + at * 2;const auto &p = patch.seat[size_t(k)];
-    OrchestraHeads::Scene scene;scene.bar = barFrames;scene.bars = std::max(1, p.bars);scene.steps = p.steps;scene.measure = p.steps == 16 && p.measure == barFrames ? 0 : p.measure;scene.self = k;scene.other = others.data();scene.others = patch.seats;
+    OrchestraHeads::Scene scene;scene.bar = barFrames;scene.bars = std::max(1, p.bars);scene.steps = p.steps;scene.measure = p.measure;scene.recorded = p.recorded;if (p.grid) scene.bar = p.grid;scene.self = k;scene.other = others.data();scene.others = patch.seats;
     const bool through = v.on() && heads(k);
     if (s.through && !through) release(s);
     if (!s.out.idle()) {
@@ -467,7 +482,8 @@ struct OrchestraAudio::Impl {
     }
     if (!v.on()) return;
     if (!through && s.wet <= 0 && s.fade >= 1 && !s.falling) { play(k, v, at, n, o);return; }
-    float mine[512]{}, theirs[512]{};const int64_t from = v.at;const bool leaving = v.leaving && !(v.stop != Never && own(s, v.stop));
+    if (through) align(s, p, v);
+    float mine[512]{}, theirs[512]{};const int64_t from = v.at + s.shift;const bool leaving = v.leaving && !(v.stop != Never && own(s, v.stop));
     play(k, v, at, n, mine, !through);
     if (through) {
       scene.ram = s.ram;s.heads.render(s.play, scene, from, n, theirs, s.wet < 1);s.through = s.played = true;
@@ -487,7 +503,7 @@ struct OrchestraAudio::Impl {
 
   void piece(int at, int n) {
     std::array<OrchestraHeads::Other, OrchestraSeatsMax> others{};
-    if (patch.relay) for (int k = 0; k < patch.seats; ++k) { const auto &v = strip[size_t(k)].now;others[size_t(k)] = {patch.seat[size_t(k)].ram, v.on() ? v.at : std::max<int64_t>(0, clock - line + barFrames * bars)}; }
+    if (patch.relay) for (int k = 0; k < patch.seats; ++k) { const auto &v = strip[size_t(k)].now;others[size_t(k)] = {patch.seat[size_t(k)].ram, v.on() ? v.at + strip[size_t(k)].shift : std::max<int64_t>(0, clock - line + barFrames * bars)}; }
     for (int k = 0; k < OrchestraSeatsMax; ++k) {
       auto &s = strip[size_t(k)];
       std::fill(loops[k] + at * 2, loops[k] + (at + n) * 2, 0.f);
@@ -498,6 +514,32 @@ struct OrchestraAudio::Impl {
   }
 
   // Every seat's lane for n frames (at most 256), and what they send to the DELAY and REVERB.
+  // SPEAKERS with LIFEBLOOD on: its lane an input, each into the group of its seat's OUT. Past twelve seats an input has
+  // several. On one OUT they are one lane; on different ones what the network leaves dry stays each seat's own, and
+  // what it made of them is shared out as loud as each one goes in (held while effects ring, two seconds).
+  LaneDelay netLate;bool netWaits = false;static_assert(SpeakerTracks::MaxTracks == 16, "a delay a group");
+  float netLane[OrchestraLanes][512];std::array<float, OrchestraSeatsMax> netHeld{}, netShare{};
+  void netSpread(float (*to)[512], const int *group, const float *wet, int n) {
+    const float keep = std::exp(-float(n) / (2.f * float(Rate)));
+    for (int t = 0; t < OrchestraLanes; ++t) {
+      bool one = true;for (int k = t; k < patch.seats; k += OrchestraLanes) one &= group[k] == group[t];
+      if (t >= patch.seats || one) { float *o = to[t < patch.seats ? group[t] : 0];for (int i = 0; i < n * 2; ++i) o[i] += netLane[t][i];continue; }
+      float all = 0, was = 0, in[512]{};
+      for (int k = t; k < OrchestraSeatsMax; k += OrchestraLanes) {
+        const bool sounds = strip[size_t(k)].sounded;if (sounds) for (int i = 0; i < n * 2; ++i) in[i] += lane[k][i];
+        if (k >= patch.seats) continue;
+        float &h = netHeld[size_t(k)];h = std::max(sounds ? SpeakerTracks::sent(lane[k], n, 1) : 0.f, h * keep);all += h;was += netShare[size_t(k)];
+      }
+      for (int k = t; k < patch.seats; k += OrchestraLanes) {
+        const float share = all > 1e-9f ? netHeld[size_t(k)] / all : k == t ? 1.f : 0.f, from = std::fabs(was - 1) < 1e-3f ? netShare[size_t(k)] : share;netShare[size_t(k)] = share;
+        const bool sounds = strip[size_t(k)].sounded;float *o = to[group[k]];
+        for (int f = 0; f < n; ++f) {
+          const float s = from + (share - from) * float(f + 1) / float(n), dry = 1 - wet[f];
+          for (int c = f * 2; c < f * 2 + 2; ++c) o[c] += (sounds ? lane[k][c] * dry : 0.f) + s * (netLane[t][c] - in[c] * dry);
+        }
+      }
+    }
+  }
   void seats(int n) {
     adopt();
     for (auto &b : boothLane) std::fill(b, b + n * 2, 0.f);
@@ -660,10 +702,10 @@ bool OrchestraAudio::render(float *out, int frames, float *chans) {
     float *o = out + at * 2;
     float dryGain[256], dRet[512], rRet[512];
     auto *net = m.network.load(std::memory_order_acquire);
-    bool laned = !net;
-    if (net) { m.ranFrames = 0;net->render(o, n); }
+    bool laned = !net, netted = false;
+    if (net) { m.ranFrames = 0;if (spreads) laned = netted = net->render(o, n, m.netLane, OrchestraLanes, false); else net->render(o, n); }
     if (!net || m.ranFrames != n) {
-      laned = true;m.seats(n);m.publish();
+      laned = true;netted = false;m.seats(n);m.publish();
       std::fill(o, o + n * 2, 0.f);
       for (int k = 0; k < OrchestraSeatsMax; ++k) if (m.strip[size_t(k)].sounded) for (int i = 0; i < n * 2; ++i) o[i] += m.lane[k][i];
     }
@@ -712,9 +754,15 @@ bool OrchestraAudio::render(float *out, int frames, float *chans) {
     if (spreads) {
       float gathered[SpeakerTracks::MaxTracks][512]{};const float *ln[SpeakerTracks::MaxTracks];float dSent[SpeakerTracks::MaxTracks]{}, rSent[SpeakerTracks::MaxTracks]{};
       if (laned) for (int k = 0; k < m.patch.seats; ++k) if (m.strip[size_t(k)].sounded) {
-        const int g = group[k];for (int i = 0; i < n * 2; ++i) gathered[g][i] += m.lane[k][i];
+        const int g = group[k];if (!netted) for (int i = 0; i < n * 2; ++i) gathered[g][i] += m.lane[k][i];
         dSent[g] += SpeakerTracks::sent(m.lane[k], n, m.patch.seat[size_t(k)].delay);rSent[g] += SpeakerTracks::sent(m.lane[k], n, m.patch.seat[size_t(k)].reverb);
       }
+      if (netted) {
+        m.netSpread(gathered, group, net->wetness(), n);
+        if (!m.netWaits) m.netLate = LaneDelay{};
+        for (int g = 0; g < groups; ++g) m.netLate.run(g, gathered[g], n, net->limiting());
+      }
+      m.netWaits = netted;
       for (int g = 0; g < groups; ++g) ln[g] = gathered[g];
       SpeakerTracks::Block b;
       b.frames = n;b.tracks = groups;b.lane = ln;b.gain = 1;b.dry = dryGain;b.delay = laned ? dRet : nullptr;b.reverb = laned ? rRet : nullptr;
@@ -753,7 +801,7 @@ bool OrchestraAudio::work(Editor &e, const std::string &card, const std::string 
     uint64_t id = uint64_t(std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::system_clock::now().time_since_epoch()).count()) << 8 | (e.entropy & 255);
     if (id <= last) id = last + 1;
     last = id;
-    t->id = id;t->seat = s.recordSeat;t->kind = s.recordKind;t->bars = s.takeBars;t->steps = s.takeMeasure.steps;t->frames = orchestraTakeFrames(s.tempo, s.takeMeasure, s.takeBars);t->tailMax = int64_t(OrchestraTailSeconds * Rate);
+    t->id = id;t->seat = s.recordSeat;t->kind = s.recordKind;t->bars = s.takeBars;t->steps = s.takeMeasure.steps;t->tempo = s.tempo;t->frames = orchestraTakeFrames(s.tempo, s.takeMeasure, s.takeBars);t->tailMax = int64_t(OrchestraTailSeconds * Rate);
     bool room = false;
     size_t inMemory = 0;for (auto &p : m.memory) inMemory += (p.second->folded.size() + p.second->start.size()) * 2;
     if (inMemory < size_t(96) << 20) {
@@ -775,8 +823,8 @@ bool OrchestraAudio::work(Editor &e, const std::string &card, const std::string 
       s.recordAt = float(double(t->at.load()) / double(t->frames));
       for (size_t k = 0; k < s.recordWave.size(); ++k) s.recordWave[k] = t->wave[k].load();
       if (ph >= Take::Tail) {   // the last bar is in: the seat holds the loop, and already plays it
-        OrchestraLoop l;l.id = t->id;l.bars = t->bars;l.steps = t->steps;l.tempo = s.tempo;l.kind = t->kind;l.frames = t->frames;
-        for (int k = 0; e.parliament && k < ParliamentSeats; ++k) if (e.parliament->seat[size_t(k)].kind == t->kind) l.name = parliamentSeatName(e, k);
+        OrchestraLoop l;l.id = t->id;l.bars = t->bars;l.steps = t->steps;l.tempo = t->tempo;l.kind = t->kind;l.frames = t->frames;
+        for (int k = 0; e.parliament && k < ParliamentPlaces; ++k) if (e.parliament->seat[size_t(k)].kind == t->kind) l.name = parliamentSeatName(e, k);
         if (l.name.empty()) l.name = parliamentKindName(t->kind);
         for (size_t k = 0; k < l.wave.size(); ++k) l.wave[k] = t->wave[k].load();
         const auto share = [&](double sent) { return t->lane > 1e-12 ? float(std::clamp(std::sqrt(sent / t->lane), 0., 1.)) : 0.f; };
@@ -846,9 +894,9 @@ bool OrchestraAudio::work(Editor &e, const std::string &card, const std::string 
     if (!source(t->id, src) || m.deck.cued(t->seat, t->id, false) || t->seat >= s.seats() || s.seat[size_t(t->seat)].loop != t->id) t->letGo = true;
   }
   // ---- the loops the playheads read, in memory at their SPEED; those a snapshot will bring too
-  const auto stretched = [](const OrchestraPlay &p) { return p.stretch && p.speed != OrchestraSpeedOne; };
+  const auto rateOf = [&](const OrchestraSeat &q, int tempo) { const auto l = s.library.find(q.loop);const bool fits = q.play.fit && l != s.library.end();return orchestraRatio(q.play.speed, fits ? orchestraBarFrames(l->second.tempo) : 0, orchestraBarFrames(tempo)); };
   std::vector<OrchestraBank::Order> orders;bool relay = false;
-  const auto ask = [&](const std::vector<OrchestraSeat> &seats) {
+  const auto ask = [&](const std::vector<OrchestraSeat> &seats, int tempo) {
     bool any = false;std::vector<bool> lent(seats.size());
     for (size_t k = 0; k < seats.size(); ++k) if (const auto &q = seats[k]; q.loop && q.play.copies == OcRelay) {
       const int from = q.play.c[OcRelay][0];
@@ -857,14 +905,14 @@ bool OrchestraAudio::work(Editor &e, const std::string &card, const std::string 
     for (int turn = 0; turn < 2; ++turn) for (size_t k = 0; k < seats.size(); ++k) {
       const auto &q = seats[k];
       if (!q.loop || q.playing != !turn || (q.play.plain() && !lent[k])) continue;
-      OrchestraBank::Order o;o.speed = q.play.speed;o.stretch = stretched(q.play);
+      OrchestraBank::Order o;o.rate = rateOf(q, tempo);o.stretch = q.play.stretch && !o.rate.one();
       if (!source(q.loop, o.source)) continue;
-      if (o.stretch && !m.bank.find(q.loop, o.speed, true)) { auto d = o;d.draft = true;orders.push_back(std::move(d)); }   // (heard until the real one is made)
+      if (o.stretch && !m.bank.find(q.loop, o.rate, true)) { auto d = o;d.draft = true;orders.push_back(std::move(d)); }   // (heard until the real one is made)
       orders.push_back(std::move(o));
     }
     return any;
   };
-  relay = ask(s.seat);if (coming) ask(coming->seat);
+  relay = ask(s.seat, s.tempo);if (coming) ask(coming->seat, coming->tempo);
   m.bank.order(orders);
   // ---- the state to the audio
   {
@@ -873,17 +921,22 @@ bool OrchestraAudio::work(Editor &e, const std::string &card, const std::string 
     for (int k = 0; k < s.seats(); ++k) {
       const auto &q = s.seat[size_t(k)];auto &to = p.seat[size_t(k)];
       to.loop = q.loop;to.playing = q.playing;to.gain = q.level / .8f;to.pan = q.pan;to.delay = q.delay;to.reverb = q.reverb;to.out = q.out;to.room = room[size_t(k)];
-      to.play = q.play;if (auto *l = s.loopOf(k)) { to.bars = l->bars;to.steps = l->steps;to.measure = l->frames / std::max(1, l->bars); }
+      to.play = q.play;to.rate = rateOf(q, s.tempo);const bool stretched = q.play.stretch && !to.rate.one();
+      if (auto *l = s.loopOf(k)) {
+        const int64_t its = orchestraBarFrames(l->tempo), own = l->frames / std::max(1, l->bars);const bool fits = q.play.fit && its != p.bar;
+        to.bars = l->bars;to.steps = l->steps;to.measure = l->steps == 16 && std::llabs(own - its) <= 1 ? 0 : fits ? std::llround(double(own) * double(p.bar) / double(its)) : own;
+        if (fits) { to.grid = p.bar;to.recorded = its; } else if (its != p.bar) to.grid = its;   // (at a tempo of its own: its own beats)
+      }
       float making = -1;uint8_t refused = 0;bool drafted = false;
       if (q.loop && (relay || !q.play.plain())) {
-        to.ram = m.bank.find(q.loop, q.play.speed, stretched(q.play));const bool real = to.ram;
-        if (!real && stretched(q.play)) to.ram = m.bank.find(q.loop, q.play.speed, true, true);
+        to.ram = m.bank.find(q.loop, to.rate, stretched);const bool real = to.ram;
+        if (!real && stretched) to.ram = m.bank.find(q.loop, to.rate, true, true);
         if (to.ram) used.push_back(to.ram);
         drafted = to.ram && !real;
-        if (!real && !q.play.plain()) { float at = 0;const int st = m.bank.state(q.loop, q.play.speed, stretched(q.play), &at);if (st == OrchestraBank::Making) making = at;else if (st != OrchestraBank::Ready) refused = st == OrchestraBank::NoRoom ? 1 : 2; }
+        if (!real && !q.play.plain()) { float at = 0;const int st = m.bank.state(q.loop, to.rate, stretched, &at);if (st == OrchestraBank::Making) making = at;else if (st != OrchestraBank::Ready) refused = st == OrchestraBank::NoRoom ? 1 : 2; }
       }
       if ((making < 0) != (s.making[size_t(k)] < 0) || int(making * 50) != int(s.making[size_t(k)] * 50) || refused != s.refused[size_t(k)] || drafted != s.drafted[size_t(k)]) changed = true;
-      if (refused == 1 && s.refused[size_t(k)] != 1) tell("LOOP TOO LONG FOR " + orchestraPlayValue(q.play, OpPlay, 1));
+      if (refused == 1 && s.refused[size_t(k)] != 1) tell(orchestraFits(s, k) ? std::string("LOOP TOO LONG TO FIT") : "LOOP TOO LONG FOR " + orchestraPlayValue(q.play, OpPlay, OrSpeed));
       s.making[size_t(k)] = making;s.refused[size_t(k)] = refused;s.drafted[size_t(k)] = drafted;
     }
     m.bank.settle(used, p.serial, m.adopted.load(std::memory_order_acquire));

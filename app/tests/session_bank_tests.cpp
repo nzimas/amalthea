@@ -38,6 +38,11 @@ int main(){
  AudioStats stats;for(int width:{640,1024})for(int slot=0;slot<64;slot++){
   e.page=Page::Sessions;e.sessionSlot=slot;e.sessionState=bank.scan();Canvas c(width,width*3/4);drawUI(c,e,stats);for(auto pixel:c.pixels)require((pixel>>24)==255,"all64 cells render opaque on both screens");
  }
+ {std::array<uint8_t,64> st{};   // a new session never goes over a saved one
+  require(sessionSlotFor(-1,0,st)==0,"an empty bank: the cursor's slot");st[0]=1;
+  require(sessionSlotFor(-1,0,st)==1,"slot 1 is full: a new session goes to the next");require(sessionSlotFor(-1,9,st)==9,"an empty slot under the cursor is taken");
+  st[1]=2;require(sessionSlotFor(-1,0,st)==2,"a damaged session is not written over either");require(sessionSlotFor(0,5,st)==0,"a session of its own goes back to its slot");
+  st.fill(1);require(sessionSlotFor(-1,0,st)==-1,"all full: nowhere");require(sessionSlotFor(7,0,st)==7,"all full: its own slot still");}
  Editor boot;boot.project=blankProject();for(auto &t:boot.project.tracks)for(auto &s:t.steps)require(s.note==-1,"startup workspace blank even when slots exist");
  std::filesystem::remove_all(temp);puts("PASS: 64 isolated slots, CRC failure, legacy fallback, grid and slot settings");
 }

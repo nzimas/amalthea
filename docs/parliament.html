@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Oxanium:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/site.css?v=7cbf23997d">
+<link rel="stylesheet" href="css/site.css?v=bf348724f0">
 </head>
 <body>
 <div class="layout">
@@ -62,6 +62,7 @@
 <a href="universe.html">UNIVERSE</a>
 <a href="vault.html">VAULT</a>
 <a href="orchestra.html">ORCHESTRA</a>
+<a href="fireflies.html">FIREFLIES</a>
 <a href="parliament.html" aria-current="page">PARLIAMENT</a>
 </nav>
 <h1>PARLIAMENT</h1>
@@ -74,6 +75,7 @@
 <a href="#attic-seats" class="sub">ATTIC seats</a>
 <a href="#plexus-seats" class="sub">PLEXUS seats</a>
 <a href="#vault-seats" class="sub">VAULT seats</a>
+<a href="#fireflies-seats" class="sub">FIREFLIES seats</a>
 <a href="#one-tempo-one-key-one-master">One tempo, one key, one master</a>
 <a href="#lifeblood-y">LIFEBLOOD (Y)</a>
 <a href="#mixer-func-bank">MIXER (FUNC + Bank)</a>
@@ -82,7 +84,7 @@
 <a href="#recording-and-leaving">Recording and leaving</a>
 <a href="#on-brick-pro">On Brick Pro</a>
 </nav>
-<p>PARLIAMENT runs other appliances inside it. It has eight <b>seats</b>, and each seat holds one part of another appliance: TRACKER track, DRUMATIC row, GRANOLA track, ARSONIST member, whole ATTIC, PLEXUS, UNIVERSE or VAULT. Each runs on its own appliance's engine and is played with that appliance's own pages and gestures. PARLIAMENT provides what is around them: the chamber where seats sit, one tempo and key for all of them, mixer, shared master effects, LIFEBLOOD, snapshots and sessions.</p>
+<p>PARLIAMENT runs other appliances inside it. It has eight <b>seats</b>, and each seat holds one part of another appliance: TRACKER track, DRUMATIC row, GRANOLA track, ARSONIST member, whole ATTIC, PLEXUS, UNIVERSE, VAULT or FIREFLIES. Each runs on its own appliance's engine and is played with that appliance's own pages and gestures. PARLIAMENT provides what is around them: the chamber where seats sit, one tempo and key for all of them, mixer, shared master effects, LIFEBLOOD, snapshots and sessions.</p>
 <p>In other words, PARLIAMENT has no sound of its own. It is a way to play a GRANOLA cloud, a DRUMATIC row, an ARSONIST guitarist and an ATTIC patch together, in time and in one key, and to store and recall them as one machine. It is on the home screen's second page, after ARSONIST. Like every appliance it starts blank: eight empty seats, at a random tempo and key.</p>
 <img src="assets/screens/parliament-chamber.png" width="1024" height="768" alt="PARLIAMENT's chamber: tempo, key and beat above eight seats, five of them taken" loading="lazy">
 <h2 id="seats">Seats</h2>
@@ -96,18 +98,20 @@
 <tr><td>PLEXUS</td><td>Whole PLEXUS, looping the other seats</td><td>2</td><td><a href="plexus.html">PLEXUS</a></td></tr>
 <tr><td>UNIVERSE</td><td>Whole UNIVERSE: its rack and its cables</td><td>2</td><td><a href="universe.html">UNIVERSE</a></td></tr>
 <tr><td>VAULT</td><td>Whole VAULT: one synthesizer and its sequence</td><td>4</td><td><a href="vault.html">VAULT</a></td></tr>
+<tr><td>FIREFLIES</td><td>Whole FIREFLIES: its group of pulses</td><td>2</td><td><a href="fireflies.html">FIREFLIES</a></td></tr>
 </table>
 <p>Limits are the appliances' own: TRACKER has twelve tracks, GRANOLA six, and so on. PARLIAMENT hosts four ATTICs, each a separate engine. Any mix of appliances can fill the eight seats.</p>
 <p>What a new seat gets:</p>
 <ul>
 <li><b>TRACKER:</b> track's instrument drawn anew, then its notes.</li>
 <li><b>DRUMATIC:</b> random drum machine (HOLOS, BDSM, GLEETCH, NEURAL, BYTEME or MEKANOS) and whole row from its recipes.</li>
-<li><b>GRANOLA:</b> source that needs no sample (SYNTH, LILLIPUT, WEASEL, HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, KNOSSOS or METALBOX) and whole patch. A TESTY or CIRCUITS seat is drawn to play by itself, with nothing fed in. SOURCE can still be set to SAMPLE on track's settings.</li>
+<li><b>GRANOLA:</b> source that needs no sample (SYNTH, LILLIPUT, WEASEL, HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, KNOSSOS, METALBOX or one of VAULT's synthesizers) and whole patch. A TESTY or CIRCUITS seat is drawn to play by itself, with nothing fed in. SOURCE can still be set to SAMPLE on track's settings.</li>
 <li><b>ARSONIST:</b> member with random instrument, its sound and part, in any genre and style.</li>
 <li><b>ATTIC:</b> whole patch from any recipe.</li>
 <li><b>PLEXUS:</b> empty looper that hears every other seat. Nothing is recorded until you press RECORD or switch AUTO on.</li>
 <li><b>UNIVERSE:</b> whole system from any recipe, kept to about a quarter of a processor core.</li>
-<li><b>VAULT:</b> synthesizer with a recipe and a sequence drawn, on MIDI channel 1 to 4 by seat.</li>
+<li><b>VAULT:</b> CS-80 with a recipe and a sequence drawn, on MIDI channel 1 to 4 by seat.</li>
+<li><b>FIREFLIES:</b> whole system from any recipe, on PARLIAMENT's tempo.</li>
 </ul>
 <h2 id="chamber">Chamber</h2>
 <p>Eight seats in two rows of four. A seat shows its appliance's mark and colour, its sound's name and kind (for an ATTIC, its recipe and its chain), play lamp and level meter. Tempo, key and four beat lamps are at the top.</p>
@@ -125,7 +129,7 @@
 <tr><td>Start every seat, or stop them all if any plays</td><td>SHIFT + Play</td></tr>
 <tr><td>Arm / disarm recorder: PARLIAMENT's mix and stem per seat</td><td>SHIFT + A</td></tr>
 </table>
-<p>Appliance cards are laid out as on the home screen, three across: cross chooses, Enter takes, Back closes. UNIVERSE and VAULT are on their second page, below. Each card shows how many of that appliance's parts are seated out of how many it has. A full one says so when chosen.</p>
+<p>Appliance cards are laid out as on the home screen, three across: cross chooses, Enter takes, Back closes. UNIVERSE, VAULT and FIREFLIES are on their second page, below. Each card shows how many of that appliance's parts are seated out of how many it has. A full one says so when chosen.</p>
 <img src="assets/screens/parliament-choose-attic.png" width="1024" height="768" alt="Choosing appliance for a seat: TRACKER, DRUMATIC, GRANOLA, ARSONIST, ATTIC and PLEXUS cards, each with its seats taken" loading="lazy">
 <p>SHIFT + hold A and SHIFT + hold X split a part into its sequence and its sound, each appliance in its own way:</p>
 <ul>
@@ -137,6 +141,7 @@
 <li><b>PLEXUS:</b> no sequence either. SHIFT + hold X varies its Game and hold X draws a new one; its loop goes on.</li>
 <li><b>UNIVERSE:</b> no sequence either. SHIFT + hold X is a variation in its recipe, hold X a whole new system.</li>
 <li><b>VAULT:</b> pitch, rhythm and modulation of its sequence at once, or a new tone.</li>
+<li><b>FIREFLIES:</b> its rhythm, or its colours. Hold X draws a whole new system.</li>
 </ul>
 <h2 id="each-seat-plays-alone">Each seat plays alone</h2>
 <ul>
@@ -157,7 +162,11 @@
 <h3 id="arsonist-seats">ARSONIST seats</h3>
 <ul>
 <li>The member's SONG page is not used. <b>A</b> on its TRACK page opens its LFOS (hold A switches them off and on); Back returns to the member.</li>
-<li>A drummer (DRUMS, FM DRUMS) has <b>GENRE</b>, <b>STYLE</b> and <b>PART</b> at the start of its KIT panel, before KIT and ROOM. UP / DOWN choose one, LEFT / RIGHT step it, and the pattern is drawn anew in it. Hold X draws the drummer anew from any genre, style and part, with a kit for it; SHIFT + hold X draws a new pattern in its genre, style and part.</li>
+<li>Every member has <b>GENRE</b>, <b>STYLE</b> and <b>PART</b> on its TRACK page: on RIFF for guitars and bass, VOICE for synths, SECTION for ORCHESTRA and KIT for drums. UP / DOWN choose one, LEFT / RIGHT step it, and the part is drawn anew in it.</li>
+<li>Hold X draws any genre, style and part, with a sound for it. SHIFT + hold X draws new notes in the same three. SHIFT + hold A draws another part of its genre and style. SHIFT + hold B on RIFF draws any genre and keeps the rig.</li>
+<li>A member that is the only one playing notes gets chords of its style. Beside others it stays on theirs.</li>
+<li>Parts that answer a rhythm guitar (HARMONY, OCTAVE, FOLLOW) are offered only when one plays.</li>
+<li>No draw touches DELAY and REVERB sends. <a href="arsonist.html#genre-style-and-part">ARSONIST</a>'s manual has the rest.</li>
 </ul>
 <h3 id="attic-seats">ATTIC seats</h3>
 <p>An ATTIC seat opens on its CHAIN page, with MODULATORS page on A and every ATTIC gesture, as described in <a href="attic.html">ATTIC</a>. Differences:</p>
@@ -174,7 +183,9 @@
 <h3 id="plexus-seats">PLEXUS seats</h3>
 <p>A PLEXUS seat loops the other seats. Enter on AUDIO IN chooses which ones; a new seat hears them all, and never itself. Two PLEXUS seats can hear each other. The functions that start on the bar start on PARLIAMENT's bar. Y is LIFEBLOOD, so MULTIPLY is worked on the panel with Enter.</p>
 <h3 id="vault-seats">VAULT seats</h3>
-<p>Four VAULT seats listen on MIDI channels 1 to 4, so a sequencer plays each one by itself. Tempo, key and LIFEBLOOD are PARLIAMENT's. F1 / F2 in SETTINGS change the tab, not the seat. SETUP begins with SYNTH: CS-80 or ARP 2600. Each is found again as you left it.</p>
+<p>Four VAULT seats listen on MIDI channels 1 to 4, so a sequencer plays each one by itself. Tempo, key and LIFEBLOOD are PARLIAMENT's. F1 / F2 in SETTINGS change the tab, not the seat. SETUP begins with SYNTH, which goes through all eight synthesizers. Each is found again as you left it. WAVESTATION and VIRUS C are silent until you <a href="vault.html#wavestation">supply their ROMs</a>.</p>
+<h3 id="fireflies-seats">FIREFLIES seats</h3>
+<p>Tempo, key, LIFEBLOOD, snapshots and sessions are PARLIAMENT's, and CLOCK starts on. FUNC + LEFT / RIGHT choose a pulse. F1 / F2 in SETTINGS change the tab, not the seat. The group is one input of LIFEBLOOD and plays on the seat's OUT; its own MIXER has LEVEL and PAN.</p>
 <h2 id="one-tempo-one-key-one-master">One tempo, one key, one master</h2>
 <p>PARLIAMENT's TEMPO (40 to 290 BPM), ROOT and SCALE are written into every appliance seated. A new key moves TRACKER's notes, renders GRANOLA's SYNTH lines again, moves DRUMATIC and ARSONIST with it, and ATTICs' pitches. GRANOLA's ATOMSMASH tracks and ATTIC's CLONE follow the tempo.</p>
 <p>The master DELAY, REVERB and COMPRESSOR are PARLIAMENT's, with GRANOLA's curves, fed by every seat's DELAY and REVERB sends. The mix ends in a limiter at -1 dBFS.</p>
@@ -182,7 +193,7 @@
 <p><b>Y</b> opens <a href="lifeblood.html">LIFEBLOOD</a> over the eight seats, each seat an input. Once Y has been pressed the seats play through it until you leave PARLIAMENT. <b>Play is BYPASS</b> there, as in every LIFEBLOOD: the buttons do what the page shown gives them. Back, Home or F1 on the field return to the chamber; FUNC + Bank opens MIXER. Its tempo-synced effects follow PARLIAMENT's tempo.</p>
 <h2 id="mixer-func-bank">MIXER (FUNC + Bank)</h2>
 <p>Fader per seat, in its appliance's colour. LEFT / RIGHT (or F1 / F2) choose seat, UP / DOWN move its fader at once (SHIFT: 10 % steps). 80 % is the seat's own level. A seat's fader moves its DELAY and REVERB sends with it, and a LILLIPUT seat, which has no LEVEL on its own page, is levelled here. There is no MUTE or SOLO: stop a seat to silence it.</p>
-<p>At the foot of each strip is the seat's <b>OUT</b>, channels it plays on, in the channel's colour. Enter takes the next OUT and SHIFT + Enter the one before. Outputs themselves are set in SPEAKERS tab of SESSION SETTINGS; the <a href="manual.html#speakers">manual</a> explains both. A seat keeps its share of PARLIAMENT's DELAY and REVERB on its own channels. LIFEBLOOD's mix plays on 1-2.</p>
+<p>At the foot of each strip is the seat's <b>OUT</b>, channels it plays on, in the channel's colour. Enter takes the next OUT and SHIFT + Enter the one before. Outputs themselves are set in SPEAKERS tab of SESSION SETTINGS; the <a href="manual.html#speakers">manual</a> explains both. A seat keeps its share of PARLIAMENT's DELAY and REVERB on its own channels. With LIFEBLOOD on seats keep their OUTs too, and an effect plays on the OUT of a seat that feeds it.</p>
 <img src="assets/screens/parliament-mixer.png" width="1024" height="768" alt="PARLIAMENT's MIXER: fader per seat" loading="lazy">
 <h2 id="snapshots-bank">Snapshots (Bank)</h2>
 <p>64 snapshots, on a page of eight rows of eight. Hold stores, tap recalls. A snapshot is the whole machine: seats and which of them play, tempo, key, master effects, LIFEBLOOD's network, and each appliance's own state, kept in that appliance's snapshot of the same number (TRACKER's pattern, GRANOLA's and DRUMATIC's snapshots, ARSONIST as it was, each ATTIC's machine).</p>
@@ -208,7 +219,7 @@
 <p>In an ATTIC seat the right stick works as in ATTIC: its click draws values of the patch and turning moves them. The side button's PERFORMANCE belongs to ATTIC on its own and does nothing in a seat.</p></div>
     </main>
     <footer>
-      <p>Amalthea build 257. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
+      <p>Amalthea build 264. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
         <a href="https://github.com/nzimas/amalthea/blob/main/LICENSE">GNU GPL v3</a>. Not affiliated with TRIMUI.</p>
       <form class="donate donate-foot" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_top">
         <input type="hidden" name="cmd" value="_xclick">
@@ -221,6 +232,6 @@
     </footer>
   </div>
 </div>
-<script src="js/menu.js?v=7cbf23997d"></script>
+<script src="js/menu.js?v=bf348724f0"></script>
 </body>
 </html>

@@ -7,6 +7,7 @@
 #include "ui.hpp"
 #include "audio.hpp"
 #include <algorithm>
+#include <unistd.h>
 #include <chrono>
 #include <functional>
 #include <cmath>
@@ -461,7 +462,7 @@ int main() {
   // older builds sorted into theirs, with their sidecars; a hand-placed WAV stays; the library sees all.
   {
     namespace fs = std::filesystem;
-    const auto card = (fs::temp_directory_path() / "harvest-archive-test").string();
+    const auto card = (fs::temp_directory_path() / (std::to_string(getpid()) + "-harvest-archive-test")).string();
     fs::remove_all(card);
     const fs::path music = amalthea::harvestShelfFolder(card, false), voices = amalthea::harvestShelfFolder(card, true);
     fs::create_directories(music);fs::create_directories(voices);

@@ -1723,6 +1723,7 @@ bool atticLevel(AtticPatch &p, float *heard) {
   if (heard) *heard = rms + g;
   return true;
 }
+constexpr float AudibleDb = -42;   // a new patch is at least this loud (the level aims at -20 dB RMS)
 // A change made live (FUNC + X, X held) keeps the sound going: up to four candidates, the first that plays near the
 // level (within 7 dB of -20 dB RMS) kept, else the loudest that settled, else the patch as it was.
 // mustChange (a module the owner chose): never the patch as it was unless none of the candidates settles.
@@ -1817,7 +1818,7 @@ AtticPatch atticDrawPatch(int &recipe, uint32_t seed, AtticBudget b) {
       if (atticRecipeReady(k) && recipeFits(k, b)) ready[n++] = k;
     recipe = ready[r.pick(n)];
   }
-  AtticPatch best, cheapest;float cheapestCost = 1e9f;bool fits = false;
+  AtticPatch best, cheapest, quiet;float cheapestCost = 1e9f, quietAt = -1e9f;bool fits = false;
   for (int attempt = 0; attempt < 12; ++attempt) {   // within the CPU budget, and heard: not silent, not running away
     AtticPatch p;
     Draw d{p, r, recipe};
@@ -1830,9 +1831,15 @@ AtticPatch atticDrawPatch(int &recipe, uint32_t seed, AtticBudget b) {
       if (cost < cheapestCost) { cheapestCost = cost;cheapest = p; }
       continue;
     }
-    if (atticLevel(p)) return p;
+    float heard = -1e9f;
+    if (atticLevel(p, &heard)) {
+      if (heard >= AudibleDb) return p;
+      if (heard > quietAt) { quietAt = heard;quiet = p; }   // (hardly there, even at its loudest: drawn again)
+      continue;
+    }
     best = p;fits = true;
   }
+  if (quietAt > -1e8f) return quiet;   // (the loudest there was)
   if (!fits) best = cheapest;
   // none settled: the last one with its loops halved (TIME, PITCH and GAIN feedback, COMB decays)
   for (auto &q : best.chain) {

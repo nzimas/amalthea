@@ -1,7 +1,7 @@
 # PARLIAMENT (build 159; ATTIC seats build 170)
 
 PARLIAMENT hosts the other appliances. It has eight **seats**. Each seat holds one track of the TRACKER, DRUMATIC,
-GRANOLA or ARSONIST, or a whole ATTIC, PLEXUS or UNIVERSE, worked with that appliance's own pages and gestures. PARLIAMENT owns the session around them:
+GRANOLA or ARSONIST, or a whole ATTIC, PLEXUS, UNIVERSE, VAULT or FIREFLIES, worked with that appliance's own pages and gestures. PARLIAMENT owns the session around them:
 tempo, key, master effects, LIFEBLOOD, snapshots and sessions. It is the ninth appliance, on the home screen's second
 page, after DRUMATIC and ARSONIST.
 
@@ -13,7 +13,7 @@ page, after DRUMATIC and ARSONIST.
 - **ENTER on an empty seat** offers the appliances as big cards laid out like the home screen: three across, two rows
   a page, more pages as appliances are added (LEFT / RIGHT along, UP / DOWN a row, ENTER). A new track is drawn in
   the one chosen. Each card shows how many of that appliance's tracks are seated, out of how many it has (TRACKER 12,
-  DRUMATIC 8, GRANOLA 6, ARSONIST 8, ATTIC 4, PLEXUS 2, UNIVERSE 2). A full appliance says so.
+  DRUMATIC 8, GRANOLA 6, ARSONIST 8, ATTIC 4, PLEXUS 2, UNIVERSE 2, VAULT 4, FIREFLIES 2). A full appliance says so.
 - **ENTER on a seated seat** opens its track in its own appliance.
 - **B** opens the seat's settings page in its appliance.
 - **X held** draws the seat's track anew.
@@ -23,11 +23,12 @@ page, after DRUMATIC and ARSONIST.
   - DRUMATIC: the row's rhythm in its engine (its X held), or its sound varied sharply (its FUNC + X).
   - GRANOLA: SYNTH its line or its sound; HOLOS its SEQ or the rest of its rack; WEASEL its SEQUENCER or its other
     modules. LILLIPUT has no sequence: SHIFT + A held says NO SEQUENCE, SHIFT + X held draws a new patch.
-  - ARSONIST: the member's part in the part playing, or its sound.
+  - ARSONIST: another part in the member's genre and style (drums: another pattern), or its sound.
   - VAULT: SHIFT + A held draws pitch, rhythm and modulation at once, as SHIFT + B held does inside the seat.
   - ATTIC: no sequence (SHIFT + A held says NO SEQUENCE); SHIFT + X held is a variation in its recipe. X held is a
     whole new patch.
   - UNIVERSE: X held is a whole new system, SHIFT + X held a variation in its recipe. Smaller systems than standing alone.
+  - FIREFLIES: SHIFT + A held draws the rhythm, SHIFT + X held the colours. X held is a whole new system.
   - PLEXUS: no sequence either; X held is a whole new Game, SHIFT + X held a variation. Its loop goes on.
 - A SHIFT + A tap still records (STUDIO).
 - The MIXER's LEVEL is the seat's track's: it is applied in its engine with the track's own level, so it moves the
@@ -67,18 +68,18 @@ What a new seat gets:
 
 The seat's appliance draws its own pages, with these exceptions:
 
-- **F1 / F2** (on the seat's main or settings page) move to the previous or next seated seat. In PLEXUS's and
-  VAULT's SETTINGS they change the tab.
+- **F1 / F2** (on the seat's main or settings page) move to the previous or next seated seat. In PLEXUS's,
+  VAULT's and FIREFLIES' SETTINGS they change the tab.
 - **BACK** (or HOME) on the main page returns to the chamber.
 - **PLAY** is the seat's.
 - **Y**, **FUNC + bottom-middle**, **bottom-middle** and **SHIFT + bottom-middle** are PARLIAMENT's: LIFEBLOOD, the
   MIXER, SNAPSHOTS and SESSIONS.
 - The appliances' own performance modes are off: GRANOLA's PERF (B held) and DRUMATIC's PERFORMANCE (FUNC + B).
   LIFEBLOOD performs instead.
-- An ARSONIST drum member (DRUMS, FM DRUMS) in a seat: its KIT panel starts with **GENRE**, **STYLE** and **PART**
-  (UP / DOWN to choose, LEFT / RIGHT the next, its pattern drawn anew in it), then KIT and ROOM. **X held** draws it
-  anew from any genre, style and part, with a kit for it; **SHIFT + X held** a new pattern in its genre, style and
-  part. (The Seats view's X held on a drum seat draws from any of them too, never only the loop's intro.)
+- An ARSONIST member in a seat, whatever its engine: its first panel starts with **GENRE**, **STYLE** and **PART**
+  (UP / DOWN to choose, LEFT / RIGHT the next, its part drawn anew in it). A guitar's or bass's is RIFF, before the pedals.
+  **X held** draws it anew from any genre, style and part, with a sound for it; **SHIFT + X held** new notes in its genre,
+  style and part; **SHIFT + A held** another part in its genre and style (docs/ARSONIST.md, "GENRE, STYLE and PART of a member").
 - A seat shows its own track alone, without the appliance's track numbers. GRANOLA's track tabs become one band with
   the seat's name, PLAY and meter. DRUMATIC's row plates become the seat's row, the width of the screen, with no + and
   no cables. ARSONIST's member number and the TRACKER's track badge are gone. The TRACKER seat's header says SEAT n.
@@ -97,7 +98,7 @@ and REVERB sends feed them. The mix ends in a limiter at -1 dBFS.
 
 ## Pages
 
-- **Y: LIFEBLOOD** over the eight seats. Each seat is an input, entering after its level and bar gate. BACK,
+- **Y: LIFEBLOOD** over the eight seats. Each seat is an input, entering after its level and bar gate. It stays on its OUT. BACK,
   HOME or F1 on the field returns to the chamber. **PLAY is BYPASS** there, as in every LIFEBLOOD: buttons do what
   the page shown gives them. On, once Y is pressed, until PARLIAMENT is left. Tempo-synced
   effects follow PARLIAMENT's tempo.

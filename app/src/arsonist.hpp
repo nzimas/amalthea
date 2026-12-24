@@ -156,6 +156,7 @@ struct ArsTrack {
   bool granular = false;
   std::array<float, 8> grain{{0.3f, 0.6f, 0.55f, 0.3f, 0.2f, 0.3f, 0.5f, 0.f}};
   int style = -1;               // ANY (build 154): the style the member plays (-1: the session's)
+  bool own = false;             // the session has one STYLE and this member another: `style` (its GENRE and STYLE knobs)
   int clock = 4;                // CLOCK (build 155): its part's pace against the part's tempo, ArsClockOne = as written
   bool mute_ = false, solo = false, playing = true;
   // LFOS (build 163): GRANOLA's LFOs (their `rate` unused: RATE is lfoDiv, holosSyncName's divisions of the tempo,
@@ -227,8 +228,8 @@ struct ArsonistState {
   std::array<std::array<int8_t, 6>, ArsonistTracks> frets{};
   std::array<float, ArsonistTracks> gate{};
   // The editor's (arsonist_editor.cpp): where each page's cursor is. Not sent to anyone, not saved.
-  std::array<uint8_t, ArsonistTracks> unit{};       // TRACK page: the unit chosen (ArsRigUnit)
-  std::array<std::array<uint8_t, ArsRigUnits>, ArsonistTracks> knob{};   // and its knob
+  std::array<uint8_t, ArsonistTracks> unit{};       // TRACK page: the panel chosen (arsPanelUnit: its unit, ArsRigUnit)
+  std::array<std::array<uint8_t, ArsRigUnits + 1>, ArsonistTracks> knob{};   // and its knob
   int setting = 0;                 // TRACK SETTINGS' row (ArsSetting)
   int songRow = 0, songColumn = 0; // the SONG page: the part, and TYPE / TIMES / THEN / TEMPO
   bool songPlus = false;           // SONG: the cursor is on + (top right)

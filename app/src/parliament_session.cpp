@@ -11,6 +11,7 @@
 #include "plexus.hpp"
 #include "universe.hpp"
 #include "vault.hpp"
+#include "fireflies.hpp"
 #include "sessions.hpp"
 #include <algorithm>
 #include <cmath>
@@ -30,15 +31,17 @@ void readFx(std::istream &l, GranolaFx &x) {
                  &x.compThreshold, &x.compRatio, &x.compAttack, &x.compRelease}) { int n = *v;if (l >> n) *v = std::clamp(n, 0, 100); }
 }
 // The seats' OUTs (build 189): a line of their own, so older builds pass it over.
-void writeOuts(std::ostream &o, const std::array<ParliamentSeat, ParliamentSeats> &seats) { for (const auto &s : seats) o << ' ' << int(s.out); }
-void readOuts(std::istream &l, std::array<ParliamentSeat, ParliamentSeats> &seats) {
-  for (auto &s : seats) { int v = 0; if (!(l >> v)) break; s.out = uint8_t(std::clamp(v, 0, TrackOutValues - 1)); }
+// (PARLIAMENT's eight, of a snapshot or of the state)
+template <class Seats> void writeOuts(std::ostream &o, const Seats &seats) { for (int k = 0; k < ParliamentSeats; ++k) o << ' ' << int(seats[size_t(k)].out); }
+template <class Seats> void readOuts(std::istream &l, Seats &seats) {
+  for (int k = 0; k < ParliamentSeats; ++k) { auto &s = seats[size_t(k)];int v = 0; if (!(l >> v)) break; s.out = uint8_t(std::clamp(v, 0, TrackOutValues - 1)); }
 }
-void writeSeats(std::ostream &o, const std::array<ParliamentSeat, ParliamentSeats> &seats) {
-  for (const auto &s : seats) o << ' ' << s.kind << ' ' << s.index << ' ' << int(s.mute) << ' ' << int(s.solo) << ' ' << int(std::lround(s.level * 100));
+template <class Seats> void writeSeats(std::ostream &o, const Seats &seats) {
+  for (int k = 0; k < ParliamentSeats; ++k) { const auto &s = seats[size_t(k)];o << ' ' << s.kind << ' ' << s.index << ' ' << int(s.mute) << ' ' << int(s.solo) << ' ' << int(std::lround(s.level * 100)); }
 }
-bool readSeats(std::istream &l, std::array<ParliamentSeat, ParliamentSeats> &seats) {
-  for (auto &s : seats) {
+template <class Seats> bool readSeats(std::istream &l, Seats &seats) {
+  for (int k = 0; k < ParliamentSeats; ++k) {
+    auto &s = seats[size_t(k)];
     int kind = 0, index = -1, mute = 0, solo = 0, level = 80;
     if (!(l >> kind >> index >> mute >> solo >> level)) return false;
     s = ParliamentSeat{};
@@ -83,6 +86,9 @@ bool saveParliament(const Editor &e, const std::string &root, int slot, std::str
   if (p.arsonist && !saveArsonist(*p.arsonist, file(dir, "arsonist"), 0, error)) return false;
   for (size_t t = 0; t < p.attic.size(); ++t)   // the ATTICs: attic/slot-0N.attic, each with its snapshots
     if (p.attic[t] && !p.attic[t]->patch.chain.empty() && !saveAttic(*p.attic[t], file(dir, "attic"), int(t), error)) return false;
+  for (int t = 0; t < FirefliesRackTracks; ++t)   // the FIREFLIES seated: fireflies/slot-0N.fireflies, each with its snapshots
+    if (p.fireflies[size_t(t)] && p.seatOf(PkFireflies, t) >= 0) { if (!saveFireflies(*p.fireflies[size_t(t)], file(dir, "fireflies"), t, error)) return false; }
+    else std::filesystem::remove(firefliesSessionPath(file(dir, "fireflies"), t), ec);
   for (int t = 0; t < VaultRackTracks; ++t)   // the VAULTs seated: vault/slot-0N.vault, each with its snapshots and its MIDI
     if (p.vault[size_t(t)] && p.vault[size_t(t)]->patch.machine >= 0) { if (!saveVault(*p.vault[size_t(t)], file(dir, "vault"), t, error)) return false; }
     else std::filesystem::remove(vaultSessionPath(file(dir, "vault"), t), ec);
@@ -180,6 +186,8 @@ bool loadParliament(Editor &e, const std::string &root, int slot, std::string &e
   }
   for (int t = 0; t < UniRackTracks; ++t)
     if (auto &a = p.universe[size_t(t)]) { std::string why;const auto path = file(dir, "universe");if (!loadUniverse(*a, path, t, why)) { a->patch = UniPatch{};a->snap = {};a->playing = false;++a->revision; } }
+  for (int t = 0; t < FirefliesRackTracks; ++t)
+    if (auto &a = p.fireflies[size_t(t)]) { std::string why;if (!loadFireflies(*a, file(dir, "fireflies"), t, why)) { a->snap = {};a->playing = false;++a->revision; } }
   for (int t = 0; t < VaultRackTracks; ++t)
     if (auto &a = p.vault[size_t(t)]) { std::string why;if (!loadVault(*a, file(dir, "vault"), t, why)) { const uint64_t born = a->born, rev = a->revision;*a = VaultState{};a->born = born;a->revision = rev + 1; } }
   for (int t = 0; t < PlexusRackTracks; ++t)

@@ -1,5 +1,10 @@
 // LIFEBLOOD controls. The field page shows the network; X grows a new one, Y
 // redraws every node's parameters, B starts or stops angiogenesis.
+#include "drumatic.hpp"
+#include "fireflies.hpp"
+#include "orchestra.hpp"
+#include "parliament.hpp"
+#include "speakers.hpp"
 #include "lifeblood.hpp"
 #include <utility>
 #include "fx_rack.hpp"
@@ -36,19 +41,39 @@ void Editor::openTrackerLifeblood(){
  if(!trackerNetwork){trackerNetwork=true;revision++;}
  page=Page::LifebloodField;mixer=editing=trackBanner=effectBanner=false;lbVertex=LifebloodTrackBase;history.clear();
 }
+// SPEAKERS: where each input plays, as the audio takes it.
+void Editor::lifebloodOuts(){
+ if(!lbTrackLanes())return;
+ std::array<uint8_t,LifebloodTracks> outs{};int many=0;auto put=[&](int out){if(many<LifebloodTracks)outs[size_t(many++)]=uint8_t(trackOutHeard(out,speakerMap.present));};
+ if(lifeblood==trackerLifeblood)for(auto&t:project.tracks)put(t.out);
+ else if(lifeblood==drumaticLifeblood&&drumatic)for(auto&r:drumatic->row)put(r.out);
+ else if(lifeblood==orchestraLifeblood&&orchestra)for(auto&s:orchestra->seat)put(s.out);
+ else if(lifeblood==parliamentLifeblood&&parliament)for(int k=0;k<ParliamentSeats;k++)put(parliament->seat[size_t(k)].kind==PkEmpty?0:parliament->seat[size_t(k)].out);
+ else if(lifeblood==firefliesLifeblood&&fireflies)for(int k=0;k<fireflies->patch.bodies;k++)put(fireflies->patch.body[size_t(k)].out);
+ lbLanes=SpeakerTracks::spreads(outs.data(),many,speakerMap.present);
+ for(int k=0;k<LifebloodTracks;k++)lbLaneNames[size_t(k)]=trackOutName(outs[size_t(k)]);
+}
+// The lanes from a seed beside the network's own: what X, A and angiogenesis draw stays as it was.
+bool Editor::lifebloodTrackLanes(bool anew){
+ if(!lbTrackLanes())return false;
+ auto&s=*lifeblood;uint32_t seed=(s.seed^0x51ea4e75u)|1u;if(anew)lifebloodClearLanes(s.network);
+ return lifebloodInputLanes(s.network,seed);
+}
 bool Editor::lifebloodTick(float seconds){
  lbClock+=seconds;if(!lifeblood)return false;auto&s=*lifeblood;
  auto&n=s.network;bool changed=false;
  // Inputs: follow the firmware's channel layout (or the host's tracks) and the tracks heard (lbInputs < 0: no FM1 yet).
  if(lbInputs>=0){
   uint16_t heard=lbInputs?lbHeard:uint16_t(0xffff);
-  if(n.inputs!=lbInputs){lifebloodSetInputs(n,lbInputs,heard,s.seed);changed=true;}
+  if(n.inputs!=lbInputs){if(lbPulses())lifebloodMoveInputs(n,lbInputs,s.seed);else lifebloodSetInputs(n,lbInputs,heard,s.seed);changed=true;}
   if(n.heard!=heard){n.heard=heard;changed|=lifebloodConnectHeard(n,s.seed);}
  }
  s.angiogenesis.path=s.path;
  changed|=s.angiogenesis.step(n,seconds,s.growth,s.maxNodes,device);
  // GRANOLA: every vessel into OUT drains into one of the six output lanes (OUTBOX 8).
- if(granolaMode)changed|=lifebloodAssignLanes(n,s.seed,lbLaneMask);
+ // Elsewhere it plays in the lane of an input that feeds it.
+ if(lbTrackLanes())changed|=lifebloodTrackLanes(false);else if(granolaMode)changed|=lifebloodAssignLanes(n,s.seed,lbLaneMask);
+ lifebloodOuts();
  if(!n.live(lbVertex)){lbVertex=LifebloodOut;for(int v=0;v<LifebloodVertices;v++)if(lifebloodInput(v)&&n.live(v)){lbVertex=v;break;}}
  if(changed&&page==Page::LifebloodNode&&!s.network.live(lbVertex))page=Page::LifebloodField;
  if(changed)revision++;
@@ -60,7 +85,7 @@ void Editor::lifebloodAction(Action a){
  auto reseedEntropy=[&]{if(entropy){randomNext(entropy);s.seed^=entropy*0x9e3779b9u;}if(!s.seed)s.seed=1;};
  auto grow=[&]{
   reseedEntropy();bool wasActive=s.angiogenesis.active;
-  n=growLifeblood({s.character,s.maxNodes,s.path,uint8_t(std::max(0,lbInputs)),lbInputs>0?lbHeard:uint16_t(0xffff)},s.seed,device);n.generation=++lbGeneration;s.activeSnapshot=-1;if(granolaMode)lifebloodAssignLanes(n,s.seed,lbLaneMask);
+  n=growLifeblood({s.character,s.maxNodes,s.path,uint8_t(std::max(0,lbInputs)),lbInputs>0?lbHeard:uint16_t(0xffff)},s.seed,device);n.generation=++lbGeneration;s.activeSnapshot=-1;if(lbTrackLanes())lifebloodTrackLanes(false);else if(granolaMode)lifebloodAssignLanes(n,s.seed,lbLaneMask);
   if(wasActive)s.angiogenesis.start(n);
   lbVertex=LifebloodOut;for(int v=0;v<LifebloodVertices;v++)if(lifebloodInput(v)&&n.live(v)){lbVertex=v;break;}revision++;
   announce(std::string(lifebloodCharacterName(n.character))+" / "+std::to_string(n.count())+" NODES");
@@ -121,7 +146,7 @@ void Editor::lifebloodAction(Action a){
    noticeMs=1000;noticeDetailSerial=++noticeSerial;revision++;return;
   }
   // The FM1's clock sets the tempo while it runs: the session's own value waits underneath.
-  if(lbSettingsField==0&&lbClockBpm>0){notice="TEMPO";noticeDetail=(trackerNetwork?"TRACKER ":orchestraMode?"ORCHESTRA ":parliamentMode?"PARLIAMENT ":vaultMode?"VAULT ":"FM1 CLOCK ")+std::to_string(lbClockBpm)+" BPM";noticeMs=1200;noticeDetailSerial=++noticeSerial;return;}
+  if(lbSettingsField==0&&lbClockBpm>0){notice="TEMPO";noticeDetail=(trackerNetwork?"TRACKER ":orchestraMode?"ORCHESTRA ":parliamentMode?"PARLIAMENT ":vaultMode?"VAULT ":firefliesMode?"FIREFLIES ":"FM1 CLOCK ")+std::to_string(lbClockBpm)+" BPM";noticeMs=1200;noticeDetailSerial=++noticeSerial;return;}
   if(lbSettingsField==0)s.tempo=uint16_t(std::clamp(int(s.tempo)+d*(shift?10:1),30,300));
   // PATH chooses the recipes; CHARACTER offers ANY and the PATH's own.
   if(lbSettingsField==1){s.path=uint8_t((s.path+d+LifebloodPaths)%LifebloodPaths);if(!lifebloodOnPath(s.character,s.path))s.character=CharacterAny;}
@@ -180,12 +205,12 @@ void Editor::lifebloodAction(Action a){
   if(!n.count()){announce("PRESS X TO GROW A NETWORK");return;}
   reseedEntropy();unsigned dormant=0;for(int k=0;k<LifebloodMaxNodes;k++)if(s.angiogenesis.wither[k]>0)dormant|=1u<<k;
   // A rewires the inputs too: which heard tracks feed which vessels, which pass straight.
-  if(lbInputs>0)n.heard=lbHeard;rewireLifeblood(n,s.seed,dormant);if(granolaMode){lifebloodClearLanes(n);lifebloodAssignLanes(n,s.seed,lbLaneMask);}s.activeSnapshot=-1;revision++;announce("REWIRED",900);return;
+  if(lbInputs>0)n.heard=lbHeard;rewireLifeblood(n,s.seed,dormant);if(lbTrackLanes())lifebloodTrackLanes(true);else if(granolaMode){lifebloodClearLanes(n);lifebloodAssignLanes(n,s.seed,lbLaneMask);}s.activeSnapshot=-1;revision++;announce("REWIRED",900);return;
  }
  if(a==Action::Enter){
   if(lifebloodNodeVertex(lbVertex)&&n.live(lbVertex)){page=Page::LifebloodNode;lbParameter=lbPage=0;}
-  else if(lbVertex>=LifebloodTrackBase){int t=lbVertex-LifebloodTrackBase;announce((lbPlugin()?"TRACK ":"FM1 TRACK ")+std::to_string(t+1)+(n.source(lbVertex)&&(n.heard>>t&1)?" / HEARD":" / SILENT"),1200);}
-  else announce(lbVertex==LifebloodIn?(vaultMode?"IN: VAULT":"IN: FM1 USB AUDIO"):granolaMode&&lbLanes?"OUT: SIX LANES TO THE TRACKS' OUTS":"OUT: HEADPHONES AND USB",1200);
+  else if(lbVertex>=LifebloodTrackBase){int t=lbVertex-LifebloodTrackBase;announce((lbPulses()?"PULSE ":lbPlugin()?"TRACK ":"FM1 TRACK ")+std::to_string(t+1)+(n.source(lbVertex)&&(n.heard>>t&1)?" / HEARD":" / SILENT"),1200);}
+  else announce(lbVertex==LifebloodIn?(vaultMode?"IN: VAULT":"IN: FM1 USB AUDIO"):lbTrackLanes()&&lbLanes?"OUT: EACH ON ITS OWN SPEAKERS":granolaMode&&lbLanes?"OUT: SIX LANES TO THE TRACKS' OUTS":"OUT: HEADPHONES AND USB",1200);
   return;
  }
  if(a==Action::PrevTrack||a==Action::NextTrack){

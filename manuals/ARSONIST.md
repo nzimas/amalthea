@@ -98,22 +98,23 @@ happens when a snapshot's part leaves a member out, or when a member is taken ou
 
 | To | Do this |
 | --- | --- |
-| New part for member in part's type, always clearly different | Hold X |
-| New sound for member: its rig, kit or synth patch | Shift + hold X |
+| New part for member in part's type, always clearly different | Hold X (BAND) |
+| New sound for member: its rig, kit or synth patch | Shift + hold X (BAND) |
+| Member in any genre, style and part, with a sound for it | Hold X (TRACK) |
+| New notes in the same genre, style and part | Shift + hold X (TRACK) |
 | Variation of member's part: riff stays recognisable | FUNC + hold X |
 | New part of any kind for member, in part playing; others untouched | Shift + hold B (BAND) |
 | Member out of part playing, or back in (its plate shows WAITING) | Shift + Enter (BAND) |
 | Member's part as next or previous type it can play, drawn anew, whatever song's part is | Shift + up / down (TRACK) |
-| Member's part as any type it can play | Shift + hold A (TRACK) |
+| Another part of member's genre and style (drums: any feel) | Shift + hold A (TRACK) |
 | Unit chosen drawn anew, its kind and its knobs | Shift + hold B (TRACK) |
 
-X gestures work on BAND, TRACK and TRACK SETTINGS pages, on the member chosen and the part playing (or, when
-stopped, the part shown). SONG page has gestures of its own (below).
+X gestures act on the member chosen and the part playing (or, when stopped, the part shown). SONG page has gestures of its own (below).
 
 For DRUMS, Shift + up / down steps to the next or previous feel until the part's type changes. **Shift + hold B** on
 BAND lets drums draw any feel at its own pace: a blast at twice the part's tempo over a slow intro, for
 instance. The part's name then shows it (BLAST 2X) and the popup the drums' BPM. FUNC + hold X variations keep that
-feel and pace, and so does hold X.
+feel and pace, and so does hold X on BAND.
 
 ## TRACK (Y)
 
@@ -127,9 +128,27 @@ feel and pace, and so does hold X.
 | Open member's LFOS | A |
 | Switch member's LFOs off and on | Hold A |
 
-<img src="assets/screens/arsonist-track-rhythm.png" width="1024" height="768" alt="Rhythm guitar's TRACK page: fretboard, flanger pedal, amp and cabinet, and pedal's knobs" loading="lazy">
+<img src="assets/screens/arsonist-track-rhythm.png" width="1024" height="768" alt="Rhythm guitar's TRACK page: fretboard, RIFF panel chosen, then pedals, amp and cabinet" loading="lazy">
 
-<img src="assets/screens/arsonist-track-drums.png" width="1024" height="768" alt="DRUMS member's TRACK page: kit, with MULDJORD chosen" loading="lazy">
+<img src="assets/screens/arsonist-track-drums.png" width="1024" height="768" alt="DRUMS member's TRACK page: kit, with its KIT panel chosen" loading="lazy">
+
+### GENRE, STYLE and PART
+
+Every member has a genre, a style and a part of its own, so a black metal band can have a krautrock bass player. They are the first three knobs on
+TRACK page: on **RIFF** for guitars and bass, a panel before the pedals, on VOICE for synths, SECTION for ORCHESTRA and KIT for drums.
+
+<img src="assets/screens/arsonist-riff.png" width="1024" height="768" alt="Lead guitar's RIFF panel: GENRE DOOM, style FUNERAL, part BENDS" loading="lazy">
+
+- Left / right step the knob chosen, and the part is drawn anew. The other two stay, but another GENRE starts at its first STYLE.
+- For drums PART is a feel (BLAST, DOOM, MOTORIK and the others). For the rest it is a kind of part, and only those the member can play are offered.
+- Shift + hold B on RIFF draws any genre, style and part and keeps the rig.
+- A member starts in the session's STYLE. Give it one of its own and later draws stay in it, and BAND shows its name. Choose the session's STYLE again and it
+  follows the session as before.
+- Only the part playing is drawn anew. The song's other parts keep their notes until they are drawn again.
+- Session's GENRE and STYLE, key, chords and other members stay as they are. A member playing notes alone gets chords of its own style.
+- HARMONY, OCTAVE and FOLLOW answer a rhythm guitar, so they are offered only when there is one. If the rhythm guitar changes, they follow it.
+
+The same three are there when a member sits in [PARLIAMENT](parliament.html) or [ORCHESTRA](orchestra.html).
 
 ## TRACK SETTINGS (B)
 
@@ -307,7 +326,7 @@ A session holds band, song, snapshots, song of snapshots and settings. Nothing i
 your back.
 
 To leave ARSONIST, hold **FUNC**, then also hold **Shift** (the other order is undo). Prompt asks CANCEL / OK,
-then SAVE BEFORE EXIT? NO / YES. YES saves into loaded session slot (or the one selected); either answer returns
+then SAVE BEFORE EXIT? NO / YES. YES saves into loaded session slot, or an empty one if the session has none; either answer returns
 to the home screen.
 
 ## Session settings
@@ -316,7 +335,8 @@ Shift + Bank opens SESSIONS; Enter on a slot opens the settings. F1 / F2 choose 
 left / right change it. Back returns to BAND.
 
 - **STYLE:** GENRE, then the STYLE within it; the last choice of each is ANY. Changing either keeps the song (its
-  parts, their order and tempi), voices the band for the new style and draws every part again in its type. The
+  parts, their order and tempi), voices the band for the new style and draws every part again in its type. Members with a style of their own
+  go back to the session's. The
   parts' lineups go back to the style's own.
 - **KEY:** ROOT and SCALE (any of 38). Every part is drawn in the key. Changing it moves parts into the new key
   and keeps riffs. **Hold X** on this tab draws a random key that suits the genre.

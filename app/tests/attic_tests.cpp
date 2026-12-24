@@ -52,9 +52,9 @@ int main() {
   {
     Editor e;
     check(e.homeList().size() == HomeAppliances && e.homeList()[9] == 9, "ATTIC: the tenth appliance");
-    check(parseAppliances("tracker\nattic\n") == ((1u << 0) | (1u << 8) | (1u << 9) | (1u << 10) | (1u << 11) | (1u << 12) | (1u << 13)), "the installer's id");
-    check(parseAppliances("tracker\ngranola\n") == ((1u << 0) | (1u << 5) | (1u << 8) | (1u << 9) | (1u << 10) | (1u << 11) | (1u << 12) | (1u << 13)), "a file from before ATTIC: it shows");
-    check(parseAppliances("tracker\n!attic\n!parliament\n!plexus\n!universe\n!vault\n!orchestra\n") == (1u << 0), "declined: hidden");
+    check(parseAppliances("tracker\nattic\n") == ((1u << 0) | (1u << 8) | (1u << 9) | (1u << 10) | (1u << 11) | (1u << 12) | (1u << 13) | (1u << 14)), "the installer's id");
+    check(parseAppliances("tracker\ngranola\n") == ((1u << 0) | (1u << 5) | (1u << 8) | (1u << 9) | (1u << 10) | (1u << 11) | (1u << 12) | (1u << 13) | (1u << 14)), "a file from before ATTIC: it shows");
+    check(parseAppliances("tracker\n!attic\n!parliament\n!plexus\n!universe\n!vault\n!orchestra\n!fireflies\n") == (1u << 0), "declined: hidden");
   }
   // ---- a blank state draws a patch; entered again, blank again
   {

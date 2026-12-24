@@ -3,6 +3,7 @@
 #include "granola.hpp"
 #include <algorithm>
 #include <cmath>
+#include <numeric>
 namespace amalthea {
 namespace {
 constexpr OrchestraRatio Ratio[OrchestraSpeeds] = {{1, 8}, {1, 6}, {1, 4}, {1, 3}, {1, 2}, {2, 3}, {3, 4}, {1, 1}, {4, 3}, {3, 2}, {2, 1}, {3, 1}, {4, 1}};
@@ -47,7 +48,7 @@ std::string percent(int v) { return std::to_string(v) + "%"; }
 
 // ---------------------------------------------------------------- one playhead: DIRECTION and WANDER
 struct Lap { int64_t start = 0, length = 1;int64_t number = 0; };
-double lapLength(const OrchestraRam &r) { const auto q = Ratio[r.speed];return double(r.whole) * q.den / q.num; }
+double lapLength(const OrchestraRam &r) { const auto q = r.rate;return double(r.whole) * double(q.den) / double(q.num); }
 Lap lapAt(const OrchestraRam &r, int64_t at) {
   const double len = lapLength(r);Lap l;l.number = stepAt(at, len);l.start = begins(l.number, len);
   l.length = std::min(r.frames, begins(l.number + 1, len) - l.start);return l;
@@ -62,9 +63,9 @@ int evenly(int steps, int want) {
 }
 
 Place base(const OrchestraPlay &p, const OrchestraHeads::Scene &s, int64_t at) {
-  const auto &r = *s.ram;const auto q = Ratio[r.speed];const Lap lap = lapAt(r, at);
+  const auto &r = *s.ram;const auto q = r.rate;const Lap lap = lapAt(r, at);
   const int64_t L = lap.length, i = at - lap.start;
-  const double bar = double(s.bar) * q.den / q.num;   // a bar of the recording, at this SPEED
+  const double bar = double(s.rec()) * double(q.den) / double(q.num);   // a bar of the recording, at this SPEED
   Place o;o.until = lap.start + L;
   if (o.until <= at) o.until = at + 1;
   const bool turned = p.direction == OdBackward || (p.direction == OdPingPong && lap.number & 1);
@@ -153,11 +154,16 @@ Event glitchAt(const OrchestraPlay &p, int64_t barFrames, int64_t grid, int64_t 
 } // namespace
 
 OrchestraRatio orchestraRatio(int speed) { return Ratio[std::clamp(speed, 0, OrchestraSpeeds - 1)]; }
+OrchestraRatio orchestraRatio(int speed, int64_t recorded, int64_t session) {
+  auto q = orchestraRatio(speed);
+  if (recorded <= 0 || session <= 0 || recorded == session) return q;
+  q.num *= recorded;q.den *= session;const int64_t by = std::gcd(q.num, q.den);q.num /= by;q.den /= by;return q;
+}
 
 int OrchestraHeads::plan(const OrchestraPlay &p, const Scene &s, int64_t at, Want *want, int64_t &until) {
-  const auto &r = *s.ram;const auto ratio = Ratio[r.speed];int n = 0;
+  const auto &r = *s.ram;const auto ratio = r.rate;int n = 0;
   Place main = base(p, s, at);until = main.until;
-  const Lap lap = lapAt(r, at);const int64_t L = lap.length;const double sixteenth = double(s.bar) * ratio.den / ratio.num / 16;
+  const Lap lap = lapAt(r, at);const int64_t L = lap.length;const double sixteenth = double(s.rec()) * double(ratio.den) / double(ratio.num) / 16;
   const int slices = std::max(1, int(std::lround(lapLength(r) / sixteenth)));
   const int64_t own = s.own(), bar = at / own, origin = bar * own;
   float gain = 1;Want extra[Desired];int extras = 0;
@@ -249,8 +255,8 @@ void OrchestraHeads::reset() {
 
 void OrchestraHeads::render(const OrchestraPlay &p, const Scene &s, int64_t at, int n, float *out, bool soft) {
   bool first = next < 0;
-  if (at != next || !(p == seen) || s.ram != ram || s.bar != bar) until = at;   // (moved, or told otherwise: where to be is worked out again)
-  seen = p;ram = s.ram;bar = s.bar;
+  if (at != next || !(p == seen) || s.ram != ram || s.bar != bar || s.measure != measure) until = at;   // (moved, or told otherwise: where to be is worked out again)
+  seen = p;ram = s.ram;bar = s.bar;measure = s.measure;
   Want want[Desired];
   for (int done = 0; done < n;) {
     const int64_t t = at + done;
@@ -271,7 +277,7 @@ void OrchestraHeads::render(const OrchestraPlay &p, const Scene &s, int64_t at, 
           if (first && !soft) { to->l = l;to->r = r; }   // (the loop begins: nothing to cross from)
         }
         to->toL = l;to->toR = r;
-        if (shown < Shown && w.ram == s.ram) { const auto q = Ratio[w.ram->speed];where[size_t(shown)] = float(double(w.pos) * q.num / q.den / double(std::max<int64_t>(1, w.ram->whole)));way[size_t(shown)] = w.dir;loud[size_t(shown++)] = w.gain; }
+        if (shown < Shown && w.ram == s.ram) { const auto q = w.ram->rate;where[size_t(shown)] = float(double(w.pos) * double(q.num) / double(q.den) / double(std::max<int64_t>(1, w.ram->whole)));way[size_t(shown)] = w.dir;loud[size_t(shown++)] = w.gain; }
       }
     }
     first = false;const int m = int(std::min<int64_t>(n - done, until - t));float *o = out + done * 2;
@@ -287,7 +293,7 @@ void OrchestraHeads::render(const OrchestraPlay &p, const Scene &s, int64_t at, 
       }
       if (v.toL == 0 && v.toR == 0 && v.l <= 0 && v.r <= 0) { v.ram->users.fetch_sub(1, std::memory_order_release);v = Read{}; } else ++live;
     }
-    if (s.ram && s.ram->whole > 0) { const auto q = Ratio[s.ram->speed];const float by = float(double(m) * q.num / q.den / double(s.ram->whole));for (int k = 0; k < shown; ++k) { float &w = where[size_t(k)];w += by * float(way[size_t(k)]);w -= std::floor(w); } }   // (they move on, for the screen)
+    if (s.ram && s.ram->whole > 0) { const auto q = s.ram->rate;const float by = float(double(m) * double(q.num) / double(q.den) / double(s.ram->whole));for (int k = 0; k < shown; ++k) { float &w = where[size_t(k)];w += by * float(way[size_t(k)]);w -= std::floor(w); } }   // (they move on, for the screen)
     done += m;
   }
   next = at + n;
@@ -295,9 +301,9 @@ void OrchestraHeads::render(const OrchestraPlay &p, const Scene &s, int64_t at, 
 
 // ---------------------------------------------------------------- the settings
 const char *orchestraStripTabName(int t) { static const char *n[] = {"MIX", "PLAY", "WANDER", "COPIES", "GLITCH"};return n[std::clamp(t, 0, OrchestraStripTabs - 1)]; }
-int orchestraPlayRows(const OrchestraPlay &p, int tab) { return tab == OpPlay ? 5 : tab == OpWander ? (p.wander ? 4 : 1) : tab == OpCopies ? 1 + copiesFields(p.copies) : tab == OpGlitch ? 3 : 0; }
+int orchestraPlayRows(const OrchestraPlay &p, int tab) { return tab == OpPlay ? OrchestraPlayRows : tab == OpWander ? (p.wander ? 4 : 1) : tab == OpCopies ? 1 + copiesFields(p.copies) : tab == OpGlitch ? 3 : 0; }
 const char *orchestraPlayName(const OrchestraPlay &p, int tab, int f) {
-  if (tab == OpPlay) { static const char *n[] = {"DIRECTION", "SPEED", "STRETCH", "FADE IN", "FADE OUT"};return n[std::clamp(f, 0, 4)]; }
+  if (tab == OpPlay) { static const char *n[] = {"DIRECTION", "SPEED", "FIT", "STRETCH", "FADE IN", "FADE OUT"};return n[std::clamp(f, 0, OrchestraPlayRows - 1)]; }
   if (tab == OpGlitch) { static const char *n[] = {"GLITCH", "INTENSITY", "COMPLEXITY"};return n[std::clamp(f, 0, 2)]; }
   if (f <= 0) return tab == OpWander ? "WANDER" : "COPIES";
   if (tab == OpWander) { static const char *n[OrchestraWanders][3] = {{"", "", ""}, {"SLICES", "SWAPS", "HOLD"}, {"SLICE", "REPEATS", "PATH"}, {"SIZE", "PLACE", "JUMP"}};return n[p.wander][std::min(f - 1, 2)]; }
@@ -309,8 +315,8 @@ std::string orchestraPlayValue(const OrchestraPlay &p, int tab, int f) {
     static const char *d[] = {"FORWARD", "BACKWARD", "PING-PONG", "RANDOM", "DRUNK"};
     if (f == 0) return d[p.direction];
     if (f == 1) { const auto r = Ratio[p.speed];return r.den == 1 ? "X" + std::to_string(r.num) : std::to_string(r.num) + "/" + std::to_string(r.den); }
-    if (f == 2) return p.stretch ? "ON" : "OFF";
-    return granolaFadeText(f == 3 ? p.fadeIn : p.fadeOut);
+    if (f == OrFit || f == OrStretch) return (f == OrFit ? p.fit : p.stretch) ? "ON" : "OFF";
+    return granolaFadeText(f == OrFadeIn ? p.fadeIn : p.fadeOut);
   }
   if (tab == OpGlitch) return f == 0 ? (p.glitch ? "ON" : "OFF") : percent(f == 1 ? p.intensity : p.complexity);
   if (tab == OpWander) {
@@ -331,7 +337,7 @@ std::string orchestraPlayValue(const OrchestraPlay &p, int tab, int f) {
   }
 }
 float orchestraPlayBar(const OrchestraPlay &p, int tab, int f) {
-  if (tab == OpPlay) return f == 3 ? float(p.fadeIn) / (GranolaFadeSteps - 1) : f == 4 ? float(p.fadeOut) / (GranolaFadeSteps - 1) : -1;
+  if (tab == OpPlay) return f == OrFadeIn ? float(p.fadeIn) / (GranolaFadeSteps - 1) : f == OrFadeOut ? float(p.fadeOut) / (GranolaFadeSteps - 1) : -1;
   if (tab == OpGlitch) return f == 0 ? -1 : (f == 1 ? p.intensity : p.complexity) * .01f;
   if (f <= 0) return -1;
   if (tab == OpWander) return wanderCount(p.wander, f - 1) ? -1 : p.w[p.wander][size_t(f - 1)] * .01f;
@@ -343,8 +349,9 @@ void orchestraPlayStep(OrchestraPlay &p, int tab, int f, int d, bool coarse) {
   if (tab == OpPlay) {
     if (f == 0) p.direction = uint8_t((p.direction + d + OrchestraDirections) % OrchestraDirections);
     else if (f == 1) pick(p.speed, OrchestraSpeeds);
-    else if (f == 2) p.stretch = !p.stretch;
-    else { auto &v = f == 3 ? p.fadeIn : p.fadeOut;v = uint8_t(std::clamp(int(v) + d * (coarse ? 4 : 1), 0, GranolaFadeSteps - 1)); }
+    else if (f == OrFit) p.fit = !p.fit;
+    else if (f == OrStretch) p.stretch = !p.stretch;
+    else { auto &v = f == OrFadeIn ? p.fadeIn : p.fadeOut;v = uint8_t(std::clamp(int(v) + d * (coarse ? 4 : 1), 0, GranolaFadeSteps - 1)); }
   } else if (tab == OpGlitch) { if (f == 0) p.glitch = !p.glitch;else share(f == 1 ? p.intensity : p.complexity); }
   else if (tab == OpWander) {
     if (f <= 0) p.wander = uint8_t((p.wander + d + OrchestraWanders) % OrchestraWanders);
@@ -375,7 +382,7 @@ void orchestraPlayDrawAll(OrchestraPlay &p, uint32_t seed) {
     if (roll(1, 2)) p.direction = OdForward;                     // (one or two ideas at a time: each stays clear)
     const int ideas = 1 + roll(2, 2);
     for (int k = 0, at = roll(3, 3); k < ideas; ++k) orchestraPlayDraw(p, OpWander + (at + k) % 3, hash(seed, turn, 55, uint32_t(k)));
-    if (!p.plain() && !(p == was)) return;
+    auto x = p;x.fit = false;if (!x.plain() && !(p == was)) return;
   }
 }
 void orchestraPlayCheck(OrchestraPlay &p) {

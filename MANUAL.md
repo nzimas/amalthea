@@ -31,8 +31,8 @@ Amalthea names the Brick's buttons by what they do. The same names are used thro
 
 Power on: after boot logo, the home screen, **AMALTHEA STUDIO**, shows appliances, six to a page in two
 rows of three: **TRACKER**, **FX RACK** and **LIFEBLOOD**, then **RECORDER**, **HARVESTER** and **GRANOLA**. Below
-them, on the second page, are **DRUMATIC**, **ARSONIST**, **PARLIAMENT**, **ATTIC**, **PLEXUS** and **UNIVERSE**: press down from bottom row to reach them. **VAULT** and
-**ORCHESTRA** are on the third. Left / right move within a
+them, on the second page, are **DRUMATIC**, **ARSONIST**, **PARLIAMENT**, **ATTIC**, **PLEXUS** and **UNIVERSE**: press down from bottom row to reach them. **VAULT**,
+**ORCHESTRA** and **FIREFLIES** are on the third. Left / right move within a
 row, up / down between rows (down from last row returns to the first); **Enter** opens the selected one. The battery charge is shown top right (red at 15 % or less, bolt while
 charging).
 
@@ -42,20 +42,21 @@ stay as they are), **NO** asks again at the next start. A build that needs a new
 installer instead.
 
 Every appliance **starts blank and stopped**. Nothing is recalled automatically and nothing is saved behind your
-back: you load and save sessions yourself, from bank pages. Leaving TRACKER, GRANOLA, DRUMATIC, ARSONIST, ATTIC, PLEXUS, UNIVERSE, VAULT, ORCHESTRA or PARLIAMENT
+back: you load and save sessions yourself, from bank pages. Leaving TRACKER, GRANOLA, DRUMATIC, ARSONIST, ATTIC, PLEXUS, UNIVERSE, VAULT, ORCHESTRA, FIREFLIES or PARLIAMENT
 and entering it again also starts blank: nothing of the last visit is kept. A blank TRACKER or DRUMATIC session starts
 at a random tempo between 10 and 300 BPM, in random root and scale; a blank GRANOLA session gets random root and
-scale (it has no tempo of its own); a blank ARSONIST session is one INTRO in a random style and key; a blank UNIVERSE has a patch drawn, stopped;
+scale (it has no tempo of its own); a blank ARSONIST session is one INTRO in a random style and key; a blank UNIVERSE has a patch drawn, stopped, and a blank FIREFLIES a system;
 a blank VAULT opens on its shelf, and a blank ORCHESTRA has four empty seats.
 
-For a blank slate without leaving, the SESSIONS page of TRACKER, GRANOLA, DRUMATIC, ARSONIST, ATTIC, PLEXUS, UNIVERSE, VAULT, ORCHESTRA and PARLIAMENT has a **+** above the
+For a blank slate without leaving, the SESSIONS page of TRACKER, GRANOLA, DRUMATIC, ARSONIST, ATTIC, PLEXUS, UNIVERSE, VAULT, ORCHESTRA, FIREFLIES and PARLIAMENT has a **+** above the
 slots. Up from top row of slots reaches it; down, left or right goes back to slots. **Enter** on + clears
 the appliance to how it is after a restart: nothing playing, no session loaded, LIFEBLOOD blank. No session is
 touched. While cursor is on +, save and load gestures do nothing.
 
 To **leave an appliance**, hold **FUNC** first, then also hold **Shift**. (Reverse order does nothing.) A
-prompt asks CANCEL / OK; OK asks SAVE BEFORE EXIT?, NO / YES. YES saves to the loaded session slot (or the
-selected one) and returns home; NO discards the workspace and returns home. The home screen comes back with the
+prompt asks CANCEL / OK; OK asks SAVE BEFORE EXIT?, NO / YES. YES saves to the loaded session slot, or to an
+empty one if the session has no slot yet, and returns home. A new session therefore never replaces a saved one: with all 64 slots full nothing is saved and the
+appliance stays open. NO discards the workspace and returns home. The home screen comes back with the
 appliance you left chosen, so **Enter** opens it again.
 
 To **switch off**, hold **Power** about a second and release it. Power menu offers CANCEL, SHUT DOWN and
@@ -161,7 +162,8 @@ recognises which of the two it is talking to and writes that machine's own syste
 Differences:
 
 - **Two sticks.** Left stick is a DJ filter (below). Right stick moves values of the patch in ATTIC,
-  GRANOLA, UNIVERSE and VAULT (below). On a GRANOLA CHOWN track they do the same, and **Shift** + left stick plays the pad.
+  GRANOLA, UNIVERSE and VAULT (below). On a GRANOLA CHOWN track they do the same, and **Shift** + left stick plays the pad. In FIREFLIES both
+  play the group, and **Shift** + left stick is the filter.
 - **Side button**, below volume keys, works ATTIC's PERFORMANCE (below).
 - **F1 and F2** are buttons below screen, as on the Brick.
 - **USB audio out** works as on the Brick from build 233. Its driver comes with the installer and not with an update over
@@ -213,6 +215,7 @@ them go where they are.
 - **VAULT:** 5 to 20 controls of the panel that MODULATION leaves alone, each in a white frame.
 - Unlike DJ filter, targets and turn are part of the sound: snapshots, sessions and undo keep them.
 
+- **FIREFLIES:** left and right go from tick to tone, up and down set how far the group shapes the sound, and the click draws new colours.
 - **PLEXUS:** it is a pedal instead. Up is the expression pedal, left and right a step of SCROLL, and the click keeps the
   take heard.
 
@@ -239,14 +242,15 @@ Each appliance has its own manual. [Appliances page](appliances.html) says what 
 | [LIFEBLOOD](lifeblood.html) | Generated network of effects |
 | [RECORDER](recorder.html) | Records, masters and exports takes |
 | [HARVESTER](harvester.html) | Finds sounds on the internet for sample archive |
-| [GRANOLA](granola.html) | Six-track granular instrument; a track can also take its sound from eighteen other SOURCEs, CHOWN, GARDEN, LYRA, KNOSSOS, METALBOX and VAULT's synthesizers among them |
+| [GRANOLA](granola.html) | Six-track granular instrument; a track can also take its sound from twenty-two other SOURCEs, CHOWN, GARDEN, LYRA, KNOSSOS, METALBOX and VAULT's synthesizers among them |
 | [DRUMATIC](drumatic.html) | Industrial drum machine of up to eight rows, in six engines, MEKANOS among them |
 | [ARSONIST](arsonist.html) | Generative band of eight members |
 | [ATTIC](attic.html) | Chain of modules (MELT, MINCE, VIBRA and 914 among them) moved by modulators, morphing between snapshots |
 | [PLEXUS](plexus.html) | Performance looper for what is played into it, with second player, AUTO |
 | [UNIVERSE](universe.html) | Modular system put together on the spot, which plays itself |
-| [VAULT](vault.html) | Classic synthesizers, played over MIDI or by their own sequence generator: CS-80, ARP 2600, BIOFIELD and SYNCLAVIER |
+| [VAULT](vault.html) | Classic synthesizers, played over MIDI or by their own sequence generator: CS-80, ARP 2600, BIOFIELD, SYNCLAVIER, WAVESTATION, VIRUS C, FS1R and K5000 |
 | [ORCHESTRA](orchestra.html) | Loop player: up to 64 seats with loops recorded from the other appliances |
+| [FIREFLIES](fireflies.html) | Four to eight pulses that hear each other: pull them together, let them go or push them apart |
 | [PARLIAMENT](parliament.html) | Host: eight seats, each a part of another appliance |
 
 ## Bluetooth MIDI
@@ -277,8 +281,8 @@ side has SEARCH, devices, then three switches (Enter flips one; Left is OFF, Rig
   connects it again. Enter on a linked controller disconnects
   and forgets it.
 - **If it drops.** A device that goes by itself is announced on screen (OXI ONE BLE LOST), and its held notes end.
-- **Playing in.** Notes from any linked device play selected track's instrument, with velocity, or [VAULT](vault.html)'s synthesizer; a note off
-  releases it. All Notes Off and All Sound Off release every held note. Incoming notes are never sent back out.
+- **Playing in.** Notes from any linked device play selected track's instrument, with velocity, or [VAULT](vault.html)'s synthesizer. In FIREFLIES
+  held keys are the group's chord. A note off releases it. All Notes Off and All Sound Off release every held note. Incoming notes are never sent back out.
 - **Pairing.** None to do in most cases. A controller that asks for encryption pairs by itself (no code); one that
   asks for a passkey cannot be used, since the Brick has no keypad.
 
@@ -370,10 +374,13 @@ some output plays, and 1-2 always. A track whose channels no output plays falls 
 | DRUMATIC | MIX tab of ROW SETTINGS |
 | ARSONIST | MIX tab of TRACK SETTINGS |
 | PARLIAMENT | Foot of each strip in MIXER |
+| ORCHESTRA | MIX tab of the seat's settings |
+| FIREFLIES | OUT, in MIXER |
 
 Each track keeps its share of master DELAY and REVERB on its own channels, by how much it sends, and its tail
 stays there after it stops sending. The master compressor works on the whole mix and applies the same gain to every
-channel, and each channel has its own limiter. ATTIC has no tracks: it spreads its sound over the lowest channels
+channel, and each channel has its own limiter. With [LIFEBLOOD](lifeblood.html) on, tracks stay on their OUTs, and an effect plays on the
+OUT of a track that feeds it. ATTIC has no tracks: it spreads its sound over the lowest channels
 any output plays, up to eight.
 
 SPEAKERS settings are saved with the session, and a speaker keeps its channels across sessions. Snapshots and

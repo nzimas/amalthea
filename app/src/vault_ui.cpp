@@ -6,6 +6,7 @@
 #include "ui.hpp"
 #include "vault.hpp"
 #include "vault_ui.hpp"
+#include "vault_dsp.hpp"
 #include "parliament.hpp"
 namespace amalthea {
 using namespace vault_look;
@@ -13,18 +14,18 @@ void drawVaultMark(Canvas &c, int x, int y, int size, uint32_t accent) {   // a 
   const float u = float(size) / 128, X = float(x), Y = float(y); smoothRing(c, X + 64 * u, Y + 64 * u, 58 * u, 10 * u, accent);
   for (int k = 0; k < 3; ++k) { const float lx = X + (40 + 24 * float(k)) * u, cap = Y + (k == 0 ? 50.f : k == 1 ? 78.f : 60.f) * u; smoothBox(c, lx - 2.5f * u, Y + 36 * u, 5 * u, 56 * u, 2 * u, dimmed(accent, .5f)); smoothBox(c, lx - 9 * u, cap - 7 * u, 18 * u, 14 * u, 3 * u, k == 1 ? accent : Bone); }
 }
-namespace { const VaultLook &look(int machine) { return machine == VmSynclavier ? vaultSynclavierLook : machine == VmBiofield ? vaultBiofieldLook : machine == VmArp2600 ? vaultArp2600Look : vaultCs80Look; } }
+namespace { const VaultLook &look(int machine) { return machine >= VmMore && vaultMore(machine - VmMore) ? *vaultMore(machine - VmMore)->look : machine == VmSynclavier ? vaultSynclavierLook : machine == VmBiofield ? vaultBiofieldLook : machine == VmArp2600 ? vaultArp2600Look : vaultCs80Look; } }
 void vaultPanel(Canvas &c, const Editor &e, VaultState &g) { look(g.patch.machine).panel(c, e, g); }
 void vaultPortrait(Canvas &c, int machine, float x, float y, float w, float h) { look(machine).portrait(c, x, y, w, h); }
 void vaultThumb(Canvas &c, const VaultPatch &p, float x, float y, float w, float h) { look(p.machine).thumb(c, p, x, y, w, h); }
 namespace {
 void drawShelf(Canvas &c, const VaultState &g) {
-  const auto &m = vaultMachine(g.shelf); text(c, 40, 78, 500, "VAULT", 46, VaultAccent); if (VaultMachines > 1) ending(c, 984, 78, 300, std::to_string(g.shelf + 1) + " / " + std::to_string(int(VaultMachines)), 40, Ash);
+  const auto &m = vaultMachine(g.shelf); text(c, 40, 78, 500, "VAULT", 46, VaultAccent); if (vaultMachines() > 1) ending(c, 984, 78, 300, std::to_string(g.shelf + 1) + " / " + std::to_string(vaultMachines()), 40, Ash);
   vaultPortrait(c, g.shelf, 40, 130, 944, 330);
   const bool in = g.patch.machine == g.shelf; smoothFrame(c, 32, 122, 960, 346, 10, 5, VaultAccent);
   text(c, 40, 600, 640, m.name, 130, Bone); ending(c, 984, 560, 320, std::string(m.maker) + " " + m.years, 40, Pale); ending(c, 984, 612, 320, m.voices, 40, Pale);
   if (in) { smoothBox(c, 40, 660, 944, 70, 8, dimmed(VaultAccent, .3f)); text(c, 64, 708, 890, vaultRecipeName(g.patch), 38, Bone); }
-  if (VaultMachines > 1) for (int k = 0; k < VaultMachines; ++k) smoothDisc(c, 512 + (float(k) - float(VaultMachines - 1) / 2) * 34, 490, k == g.shelf ? 9 : 6, k == g.shelf ? VaultAccent : Line);
+  if (vaultMachines() > 1) for (int k = 0; k < vaultMachines(); ++k) smoothDisc(c, 512 + (float(k) - float(vaultMachines() - 1) / 2) * 34, 490, k == g.shelf ? 9 : 6, k == g.shelf ? VaultAccent : Line);
 }
 void drawBank(Canvas &c, const VaultState &g, bool snaps) {
   const uint32_t accent = VaultAccent; text(c, 24, 64, 600, snaps ? "SNAPSHOTS" : "SESSIONS", 46, accent); const int active = snaps ? g.activeSnap : g.activeSession; if (active >= 0) ending(c, snaps ? 1000 : 850, 64, 240, std::to_string(active + 1), 46, Bone);

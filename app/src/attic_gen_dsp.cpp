@@ -2,6 +2,7 @@
 // triangle, a variable-width pulse and filtered noise; an envelope follower on the incoming sound, tuned to the
 // generator's own pitch, follows or ducks each one; each owns a channel and spreads to the others.
 #include "attic_internal.hpp"
+#include "core.hpp"
 #include <random>
 namespace amalthea {
 namespace attic {
@@ -66,8 +67,7 @@ public:
   void prepare(double rate, int channels) override {
     fs = float(rate);
     C = std::clamp(channels, 1, MaxChannels);
-    std::random_device rd;
-    for (auto &u : unit) { u = Unit{}; u.noise = rd(); }
+    for (auto &u : unit) { u = Unit{}; u.noise = chanceSeed(); }
   }
   void block(ParamSource &P, Bus &io) override {
     const int n = io.n;

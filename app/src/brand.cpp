@@ -3,6 +3,7 @@
 #include "universe.hpp"
 #include "orchestra.hpp"
 #include "vault.hpp"
+#include "fireflies.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -243,9 +244,9 @@ void drawSystemUI(Canvas &c, const Editor &e) {
   drawBattery(c, X(848), X(60), X(26), e.battery, e.charging, dim);
   box(40, 157, 944, 2, 0x25323a);
   // The appliances, six to a page (two rows of three): TRACKER, FX RACK, LIFEBLOOD, RECORDER, HARVESTER, GRANOLA; the
-  // next page below holds DRUMATIC, ARSONIST, PARLIAMENT, ATTIC, PLEXUS and UNIVERSE, the third VAULT and ORCHESTRA. Each card is its mark and its name; a column of dots at the right edge, one per page.
-  static const char *names[] = {"TRACKER", "FX RACK", "LIFEBLOOD", "RECORDER", "HARVESTER", "GRANOLA", "DRUMATIC", "ARSONIST", "PARLIAMENT", "ATTIC", "PLEXUS", "UNIVERSE", "VAULT", "ORCHESTRA"};
-  const uint32_t accents[] = {cyan, violet, ember, StudioAccent, HarvestAccent, GranolaAccent, DrumaticAccent, ArsonistAccent, ParliamentAccent, AtticAccent, PlexusAccent, UniverseAccent, VaultAccent, OrchestraAccent};
+  // next page below holds DRUMATIC, ARSONIST, PARLIAMENT, ATTIC, PLEXUS and UNIVERSE, the third VAULT, ORCHESTRA and FIREFLIES. Each card is its mark and its name; a column of dots at the right edge, one per page.
+  static const char *names[] = {"TRACKER", "FX RACK", "LIFEBLOOD", "RECORDER", "HARVESTER", "GRANOLA", "DRUMATIC", "ARSONIST", "PARLIAMENT", "ATTIC", "PLEXUS", "UNIVERSE", "VAULT", "ORCHESTRA", FirefliesName};
+  const uint32_t accents[] = {cyan, violet, ember, StudioAccent, HarvestAccent, GranolaAccent, DrumaticAccent, ArsonistAccent, ParliamentAccent, AtticAccent, PlexusAccent, UniverseAccent, VaultAccent, OrchestraAccent, FirefliesAccent};
   static_assert(sizeof names / sizeof *names == HomeAppliances, "a name for every appliance");
   constexpr int cardW = 301, cardH = 270, gap = 20, top = 196, mark = 150;
   // (build 158) only the appliances installed, in order
@@ -261,7 +262,8 @@ void drawSystemUI(Canvas &c, const Editor &e) {
     box(left, y, cardW, cardH, active ? accent : 0x25323a);
     box(left + 4, y + 4, cardW - 8, cardH - 8, active ? 0x101a20 : 0x080d11);
     int mx = left + (cardW - mark) / 2, my = y + 18;
-    if (tile == 13) drawOrchestraMark(c, X(mx), X(my), X(mark), accent);
+    if (tile == 14) drawFirefliesMark(c, X(mx), X(my), X(mark), accent);
+    else if (tile == 13) drawOrchestraMark(c, X(mx), X(my), X(mark), accent);
     else if (tile == 12) drawVaultMark(c, X(mx), X(my), X(mark), accent);
     else if (tile == 11) drawUniverseMark(c, X(mx), X(my), X(mark), accent);
     else if (tile == 10) drawPlexusMark(c, X(mx), X(my), X(mark), accent);

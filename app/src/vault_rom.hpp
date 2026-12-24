@@ -1,0 +1,14 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+// ROMs of VAULT's machines that their owners bring: none is in this repository or in the app. Files are known by what is in them, never by
+// their names. The memory an instrument wakes in is made from its own ROM and from what its program adds to it after the switch
+// (vault_rom_*.inc: copies told by place, and what is nowhere in the ROM). Every file and every result is checked (sha256).
+#include <cstdint>
+#include <string>
+#include <vector>
+namespace amalthea {
+std::string vaultRomFolder(const char *name, const char *environment);   // AMALTHEA / name on the SD card (mounted when first asked for), or where the environment says
+std::vector<uint8_t> virusFromUpdate(const std::string &folder);   // first_c_650x352.mid of OS 6.5 -> its memory after the switch; empty: not there
+struct WavestationRom { std::vector<uint8_t> rom, wave[4], first, ram, start; };   // wave: WS3P7, WS3P8, WS3P9, WS4P0
+bool wavestationFromRoms(const std::string &folder, WavestationRom &);
+} // namespace amalthea

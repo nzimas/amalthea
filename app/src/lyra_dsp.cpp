@@ -361,9 +361,8 @@ void LyraVoice::render(const LyraPatch &p, const LyraCtx &ctx, float *out, int n
   }
 
   std::vector<Finger> fingers;fingers.reserve(LyraHands * LyraFingers + 2);
-  const float dt = float(Block) / Rate;
   for (int at = 0; at < n; at += Block) {
-    const int len = std::min(Block, n - at);
+    const int len = std::min(Block, n - at);const float dt = float(len) / Rate;   // (a host's block may be cut anywhere)
     // ---- the fingers: the hands', the stick's, the latched one; then the sensors
     fingers.clear();
     m.hands(p, ctx, dt, fingers);

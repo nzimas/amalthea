@@ -116,6 +116,7 @@ struct DrumaticAudio::Impl {
   // the frame each row started at: a row counts its steps from its own start, so it begins at its first step.
   std::array<float, DrumaticRows> hostGain = [] { std::array<float, DrumaticRows> a;a.fill(1.f);return a; }();
   bool hosted = false;uint32_t hostHeld = 0;std::array<bool, DrumaticRows> asked{}, wasOn{};std::array<double, DrumaticRows> rowStart{};
+  std::atomic<uint64_t> hitCount{0};std::atomic<double> hitLast{0};   // (hits(), lastHit())
   double seqFrame = 0;bool seqRewind = false;   // the transport the sequencers hear (a STUTTER's or REPEAT's)
   std::array<HolosRowSignal, DrumaticRows> sig{}, sigNext{};
   struct RowDsp {
@@ -472,7 +473,8 @@ struct DrumaticAudio::Impl {
     if (now) {
       const auto &s = *now;
       sigNext[size_t(k)] = s;
-      if (s.hits) { float v = 0; for (int i = 0; i < s.hits; ++i) v = std::max(v, s.velocity[size_t(i)]); tr.hit = std::max(tr.hit, .4f + .6f * v); }
+      if (s.hits) { float v = 0; for (int i = 0; i < s.hits; ++i) v = std::max(v, s.velocity[size_t(i)]); tr.hit = std::max(tr.hit, .4f + .6f * v);
+        hitCount.fetch_add(uint64_t(s.hits), std::memory_order_relaxed);hitLast.store(s.at[size_t(std::min(s.hits, 16) - 1)], std::memory_order_relaxed); }
     } else sigNext[size_t(k)] = HolosRowSignal{};
     tr.hit *= .93f;
     // ---- the filter, LEVEL and PAN (equal power), gliding across the block
@@ -699,6 +701,9 @@ struct DrumaticAudio::Impl {
       for (int f = 0; f < n * 2; ++f) o[f] += relicOut[f] * g;
     }
   }
+  // SPEAKERS: what each row sends DELAY and REVERB this block, from its lane before LIFEBLOOD
+  bool measure = false;float sentD[DrumaticRows]{}, sentR[DrumaticRows]{};
+  void measureSends(const float (*src)[512], int n) { for (int k = 0; k < DrumaticRows; ++k) { sentD[k] = SpeakerTracks::sent(src[k], n, r[size_t(k)].delayNow);sentR[k] = SpeakerTracks::sent(src[k], n, r[size_t(k)].reverbNow); } }
   void keepStems(const float (*src)[512], int frames) {
     auto *rec = recorder.load(std::memory_order_acquire);
     if (!rec || !rec->armed()) return;
@@ -711,7 +716,10 @@ DrumaticAudio::~DrumaticAudio() = default;
 void DrumaticAudio::activate(bool on) { enabled.store(on, std::memory_order_release); }
 void DrumaticAudio::setRecorder(StudioRecorder *rec) { impl->recorder.store(rec, std::memory_order_release); }
 void DrumaticAudio::setLifeblood(FxAudio *net) { impl->network.store(net, std::memory_order_release); }
-void DrumaticAudio::tracks(float (*lanes)[512], int frames) { FlushDenormals ftz; impl->lanes(lanes, frames); impl->keepStems(lanes, frames); }
+void DrumaticAudio::tracks(float (*lanes)[512], int frames) {
+  FlushDenormals ftz; impl->lanes(lanes, frames); impl->keepStems(lanes, frames);
+  if (impl->measure) impl->measureSends(lanes, frames);
+}
 
 void DrumaticAudio::hold(uint32_t mask) { impl->hosted = true;impl->hostHeld = mask; }
 void DrumaticAudio::trim(const float *gain) { for (int k = 0; k < DrumaticRows; ++k) impl->hostGain[size_t(k)] = gain[k]; }
@@ -720,6 +728,9 @@ void DrumaticAudio::sends(float *delay, float *reverb, int frames) {
   for (int i = 0; i < std::min(frames, 256) * 2; ++i) { delay[i] += impl->delayBus[i]; reverb[i] += impl->reverbBus[i]; }
 }
 
+uint64_t DrumaticAudio::hits() const { return impl->hitCount.load(std::memory_order_relaxed); }
+double DrumaticAudio::lastHit() const { return impl->hitLast.load(std::memory_order_relaxed); }
+bool DrumaticAudio::making() const { return impl->kits.busy(); }
 void DrumaticAudio::submit(const DrumaticState &st, const std::array<std::shared_ptr<HolosRack>, DrumaticRows> &racks) {
   auto &m = *impl;
   const auto now = std::chrono::steady_clock::now();
@@ -785,12 +796,15 @@ bool DrumaticAudio::render(float *out, int frames, float *chans) {
     const int n = std::min(256, frames - at);
     float *o = out + at * 2;
     float compGain[256], dRet[512], rRet[512];
-    bool laned = true;
-    if (auto *net = m.network.load(std::memory_order_acquire)) {   // LIFEBLOOD calls tracks(); its mix plays on 1-2 (its lanes are GRANOLA's)
-      net->render(o, n);laned = false;
+    bool laned = true;float laneGain = .7f;   // (the rows' gain in the mix; LIFEBLOOD's mix is taken as it comes, so its lanes are)
+    if (auto *net = m.network.load(std::memory_order_acquire)) {   // LIFEBLOOD calls tracks(); for SPEAKERS it gives its OUT back in a lane a row
+      m.measure = spreads;laneGain = 1;
+      if (!spreads) net->render(o, n); else laned = net->render(o, n, lanes, DrumaticRows);
+      m.measure = false;
     } else {
       m.lanes(lanes, n);
       m.keepStems(lanes, n);
+      if (spreads) m.measureSends(lanes, n);
       for (int f = 0; f < n * 2; ++f) { float x = 0; for (int k = 0; k < DrumaticRows; ++k) x += lanes[k][f]; o[f] = x * .7f; }
     }
     // the COMPRESSOR on the dry mix, before the returns (GRANOLA's)
@@ -829,11 +843,10 @@ bool DrumaticAudio::render(float *out, int frames, float *chans) {
     // SPEAKERS: each row on its OUT with its share of the DELAY and REVERB (speakers.hpp), each channel limited
     if (spreads) {
       if (!laned) for (auto &l : lanes) std::fill(l, l + n * 2, 0.f);
-      const float *ln[DrumaticRows];float dSent[DrumaticRows], rSent[DrumaticRows];
-      for (int k = 0; k < DrumaticRows; ++k) { ln[k] = lanes[k];dSent[k] = SpeakerTracks::sent(lanes[k], n, m.r[size_t(k)].delayNow);rSent[k] = SpeakerTracks::sent(lanes[k], n, m.r[size_t(k)].reverbNow); }
+      const float *ln[DrumaticRows];for (int k = 0; k < DrumaticRows; ++k) ln[k] = lanes[k];
       SpeakerTracks::Block b;
-      b.frames = n;b.tracks = DrumaticRows;b.lane = ln;b.gain = .7f;b.dry = compGain;b.delay = laned ? dRet : nullptr;b.reverb = laned ? rRet : nullptr;
-      b.delaySent = dSent;b.reverbSent = rSent;b.out = outs.data();b.delayTail = granolaDelayTail(x);b.reverbTail = granolaReverbTail(x);
+      b.frames = n;b.tracks = DrumaticRows;b.lane = ln;b.gain = laneGain;b.dry = compGain;b.delay = laned ? dRet : nullptr;b.reverb = laned ? rRet : nullptr;
+      b.delaySent = m.sentD;b.reverbSent = m.sentR;b.out = outs.data();b.delayTail = granolaDelayTail(x);b.reverbTail = granolaReverbTail(x);
       m.spread.mix(b, chans + at * SpeakerChannels, present);
       if (!laned) for (int f = 0; f < n; ++f) { chans[(at + f) * SpeakerChannels] += o[f * 2];chans[(at + f) * SpeakerChannels + 1] += o[f * 2 + 1]; }   // (a network giving no lanes: its mix on 1-2)
     }

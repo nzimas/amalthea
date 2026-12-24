@@ -14,7 +14,7 @@ struct VaultMachine;
 enum VaultSeqScope : uint8_t { VqLead, VqBass, VqChords, VqArp, VqOstinato, VqPercussion, VqDrone, VqHands, VaultSeqScopes };
 enum VaultSeqHow : uint8_t { VhMutate, VhAnswer, VhMove, VhOctave, VhTurn, VhMirror, VhFree, VaultSeqHows };   // what a pitch variation does
 enum VaultSeqMotion : uint8_t { VoSteps, VoGlides, VoWaves, VoRamps, VoPulses, VoBlocks, VoMixed, VaultSeqMotions };
-constexpr int VaultSeqSteps = 64, VaultSeqNotes = 256, VaultSeqLanesMax = 128, VaultSeqTouch = 255;   // (TOUCH: a lane's target beside the controls)
+constexpr int VaultSeqSteps = 64, VaultSeqNotes = 256, VaultSeqLanesMax = 128, VaultSeqTouch = 0xffff;   // (TOUCH: a lane's target beside the controls)
 
 struct VaultSeq {
   bool on = false;          // PLAY plays this (off: the phrase of the recipe)
@@ -70,7 +70,7 @@ void vaultSeqCheck(VaultSeq &, int machine);        // every number in its place
 void vaultSeqPart(const VaultSeq &, int scale, int root, int64_t cycle, VaultSeqPart &);
 
 // ---- MODULATION: lanes over the controls. A lane answers -1 .. 1 at any moment; `depth` is how far that moves its control.
-struct VaultSeqLane { uint8_t param = 0, shape = 0, steps = 0, place = 0; uint16_t grid = 1, slots = 16; float depth = 0, smooth = 0, phase = 0; uint32_t seed = 1; };   // (steps: a switch's places; place: the one it goes to)
+struct VaultSeqLane { uint8_t shape = 0, steps = 0, place = 0; uint16_t param = 0, grid = 1, slots = 16; float depth = 0, smooth = 0, phase = 0; uint32_t seed = 1; };   // (steps: a switch's places; place: the one it goes to)
 int vaultSeqTargets(int machine);                   // how many there can be
 int vaultSeqLanes(const VaultSeq &, int machine, int64_t epoch, std::array<VaultSeqLane, VaultSeqLanesMax> &, const float *panel);   // panel: the patch's values (a machine with `modulate` chooses by them)
 int64_t vaultSeqModEpoch(const VaultSeq &, double step);

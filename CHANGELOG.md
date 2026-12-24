@@ -1,3 +1,91 @@
+## Build 264 — VAULT: Wavestation, Virus C, FS1R, K5000
+
+- **Four more synthesizers in VAULT,** each with a black panel of its own, and each a SOURCE of GRANOLA as well:
+- **Wavestation,** after Korg's A/D of 1991: four waves in a diamond with MIX ENVELOPE and VECTOR STICK between them, wave sequences of up to sixteen
+  steps, 44 effects two at a time, 189 recipes. Korg's own program runs over its three chips made again.
+- **Virus C,** after Access's of 2002: its own synthesis program, translated and proven identical to the original. 606 recipes.
+- **FS1R,** after Yamaha's of 1998: formant synthesis and FM, eight voiced and eight unvoiced operators a note, 88 algorithms, 594 recipes, and ninety formant
+  sequences of speech and rhythm, run at any speed or gone through by hand with SCRATCH.
+- **K5000,** after Kawai's of 1996: additive synthesis, up to six sources of 64 harmonics, an envelope for each harmonic, a formant filter of 128 bands that moves.
+  595 recipes. Its PCM waves are missing, as nobody has published them.
+- **Wavestation and Virus C need their original ROMs, which Amalthea does not contain.** You copy them to the SD card yourself (docs/VIRUS-C.md,
+  docs/WAVESTATION.md, and the manual). Until then these two are silent and say what they need. FS1R and K5000 need nothing.
+- No delay, reverb or arpeggiator of their own, Wavestation's effects apart: every appliance has its sends, and VAULT its sequencer.
+- docs/VIRUS-C.md, WAVESTATION.md, FS1R.md and K5000.md say what is genuine in each, what is measured, what is inferred and what is missing.
+
+## Build 263 — Separate speakers with LIFEBLOOD on; FIREFLIES: an input and an output for each pulse; hits at bar lines
+
+### LIFEBLOOD and SPEAKERS
+
+- **TRACKER, DRUMATIC, PARLIAMENT and ORCHESTRA keep every track, row and seat on its own OUT with LIFEBLOOD on.** It used to put all of them on 1-2.
+- An effect plays on the OUT of a track that feeds it. DELAY and REVERB follow each track.
+- LIFEBLOOD's field shows a port for each OUT in use.
+- **GRANOLA's separate speakers are as loud as its stereo mix with LIFEBLOOD on.** They were 3 dB quieter.
+- Separate speakers follow LIFEBLOOD's limiter in all six appliances, so loud tracks stay as controlled as in the stereo mix.
+- On two speakers nothing changes.
+
+### FIREFLIES
+
+- **Each pulse has its own input in LIFEBLOOD,** in its colour, after its LEVEL and PAN. The group used to go in as one stereo mix.
+- Pulses can come and go without changing the others' inputs. Sessions and snapshots saved in build 262 open and sound as they did.
+- **Each pulse stays on its own OUT with LIFEBLOOD on.** It used to put all of them on 1-2. An effect plays on the OUT of a pulse that feeds it.
+- A third sound is shared between the inputs and the OUTs of the two pulses it came from.
+- Taking a pulse out no longer moves the others' places on the ring, and what it was playing rings out.
+- In a seat, FIREFLIES' MIXER no longer shows OUT, which did nothing there. The seat's OUT is in PARLIAMENT's MIXER.
+
+### Repairs
+
+- **No sound is lost at bar lines in ORCHESTRA and PARLIAMENT.** Where a bar ended inside one of its small blocks, an engine could lose up to a
+  millisecond, or play a hit early or not at all: DRUMATIC's HOLOS, GRANOLA's BALLSY and FUGITIVE, ARSONIST's synths and FM DRUMS.
+- VAULT no longer begins a note of the next bar when ORCHESTRA lets go of it. LYRA's hands and ATTIC's modulators keep time there too.
+- **ATTIC and TRACKER draw again when a sound comes out hardly heard or silent.**
+
+## Build 262 — FIREFLIES; ARSONIST, a genre for each member
+
+### FIREFLIES
+
+- **New appliance: FIREFLIES.** Four to eight pulses, each at its own speed, that hear each other. LEFT / RIGHT pushes them apart, lets them
+  go or pulls them together. UP / DOWN chooses what they agree on, from 1:1 to 1:2:3:4:5. ENTER scatters them.
+- **Where the group stands is what it sounds like.** Every strike hits a string, glass, a bell or a plate, and the pulses' places decide which
+  partials ring: all of them in one place, every other one in two camps, every third in three. A chooses where they gather.
+- Pulses that stand together share colour, two that land together make a third sound, and disagreement turns to breath.
+- **SHAPE goes from there down to a plain train of sound particles for each pulse.** Pitch never moves while anything sounds.
+- 98 recipes, from close dry rhythm to pads. BREATH makes the pull come and go over bars.
+- It runs free, or on tempo and MIDI clock. Keys held on a keyboard are its chord, and MIDI OUT sends each pulse on its own channel.
+- On the Brick Pro the left stick is the group and the right stick its sound.
+- PARLIAMENT seats two, and ORCHESTRA records them.
+- ORCHESTRA shows the appliances to choose from in two rows of five.
+
+### ARSONIST
+
+- **Every member has GENRE, STYLE and PART on its TRACK page in ARSONIST by itself too,** as in a seat of PARLIAMENT or ORCHESTRA. A band can
+  play one genre with a member in another. Guitars and bass have them on RIFF, before the pedals.
+- **On TRACK, X held draws any genre, style and part** for the member, with a sound for it. SHIFT + X held draws new notes, SHIFT + A held
+  another part of its genre. On BAND, X and SHIFT + X still give a new part and a new sound, in the member's genre.
+- The session's GENRE and STYLE, the band's chords and other members stay as they are. BAND shows the style of a member that has its own.
+- Another GENRE or STYLE in SESSION SETTINGS, or a whole new song, draws a band in that style, as before.
+
+## Build 261 — ARSONIST: any genre, any part, in a seat; sessions kept
+
+- **A new session never replaces a saved one.** SAVE BEFORE EXIT put a session that had no slot yet into slot 1, over whatever was
+  there, in every appliance; TRACKER did it when a pattern was saved too. It now goes to an empty slot, and with all 64 full nothing is
+  saved and the appliance stays open.
+- **Every ARSONIST member in a PARLIAMENT or ORCHESTRA seat has GENRE, STYLE and PART,** as drums had. Guitars and bass have them on RIFF, a
+  new panel before the pedals; synths on VOICE, ORCHESTRA on SECTION, drums on KIT.
+- **X held draws a new part from any genre and style,** with a sound for it. SHIFT + X held draws new notes and keeps GENRE, STYLE and PART.
+  SHIFT + A held draws another PART and keeps GENRE and STYLE. SHIFT + B held on RIFF draws any genre and keeps the rig.
+- **Harmony follows the genre too** while a member is the only one playing notes. Beside others it stays on their chords.
+- Parts that answer a rhythm guitar (HARMONY, OCTAVE, FOLLOW) are offered only when one plays.
+- A type of part chosen with SHIFT + UP / DOWN is the one you get: over some parts, GALLOP gave STRUM.
+- X held on a seat leaves DELAY and REVERB sends alone, in drums too.
+
+## Build 258 — ORCHESTRA: clear a seat; tempo is free
+
+- **SHIFT + B in HALL clears the seat,** after asking: its loop goes, and another can be recorded there. Undo brings it back. It was SHIFT + ENTER.
+- **Tempo is no longer locked by loops.** They go on at the tempo they were recorded in, and the seat shows it where it is not the session's.
+  Tempo stays put only while a loop is being recorded. Root and scale stay locked while there are loops.
+- **FIT, in a seat's PLAY tab,** plays its loop at the session's tempo and on its beat, pitch kept (as a tape with STRETCH off).
+
 ## Build 257 — ORCHESTRA: bars as long as the sequence
 
 - **LOOP RECORDER counts bars in the sequence's own steps.** A sequence of 14 or 12 steps, or a part in 7/8, is recorded in bars of that

@@ -22,6 +22,7 @@
 #include "parliament.hpp"
 #include "plexus.hpp"
 #include "universe.hpp"
+#include "fireflies.hpp"
 #include "vault.hpp"
 #include "studio.hpp"
 #include "studio_master.hpp"
@@ -33,7 +34,7 @@
 
 namespace amalthea {
 
-enum UndoSubject : int { UsTracker, UsGranola, UsDrumatic, UsArsonist, UsParliament, UsLifeblood, UsFx, UsStudio, UsHarvest, UsAttic, UsAttic2, UsAttic3, UsAttic4, UsPlexus, UsPlexus2, UsUniverse, UsUniverse2, UsVault, UsVault2, UsVault3, UsVault4, UsOrchestra, UndoSubjects };   // (UsAttic + k: PARLIAMENT's ATTIC k; UsPlexus likewise)
+enum UndoSubject : int { UsTracker, UsGranola, UsDrumatic, UsArsonist, UsParliament, UsLifeblood, UsFx, UsStudio, UsHarvest, UsAttic, UsAttic2, UsAttic3, UsAttic4, UsPlexus, UsPlexus2, UsUniverse, UsUniverse2, UsVault, UsVault2, UsVault3, UsVault4, UsOrchestra, UsFireflies, UsFireflies2, UndoSubjects };   // (UsAttic + k: PARLIAMENT's ATTIC k; UsPlexus likewise)
 constexpr size_t UndoLevels = 20, UniverseUndoLevels = 30;   // (UNIVERSE, ATTIC, DRUMATIC and VAULT: thirty, the owner's)
 constexpr double UndoRunSeconds = .4;   // a direction held (its repeats) on one value is one step
 
@@ -66,13 +67,14 @@ struct UndoTarget {
   int appliance = -1;uint64_t scope = 0;
   bool tracker = false;
   GranolaState *granola = nullptr;DrumaticState *drumatic = nullptr;ArsonistState *arsonist = nullptr;ParliamentState *parliament = nullptr;
-  LifebloodSession *lifeblood = nullptr;FxRack *fx = nullptr;StudioState *studio = nullptr;HarvestState *harvest = nullptr;std::array<AtticState *, 4> attics{};std::array<PlexusState *, PlexusRackTracks> plexuses{};std::array<UniverseState *, UniRackTracks> universes{};std::array<VaultState *, VaultRackTracks> vaults{};
+  LifebloodSession *lifeblood = nullptr;FxRack *fx = nullptr;StudioState *studio = nullptr;HarvestState *harvest = nullptr;std::array<AtticState *, 4> attics{};std::array<PlexusState *, PlexusRackTracks> plexuses{};std::array<UniverseState *, UniRackTracks> universes{};std::array<VaultState *, VaultRackTracks> vaults{};std::array<FirefliesState *, FirefliesRackTracks> flies{};
   bool has(int s) const {
     switch (s) {
       case UsAttic: case UsAttic2: case UsAttic3: case UsAttic4: return attics[size_t(s - UsAttic)];
       case UsPlexus: case UsPlexus2: return plexuses[size_t(s - UsPlexus)];
       case UsUniverse: case UsUniverse2: return universes[size_t(s - UsUniverse)];
       case UsVault: case UsVault2: case UsVault3: case UsVault4: return vaults[size_t(s - UsVault)];
+      case UsFireflies: case UsFireflies2: return flies[size_t(s - UsFireflies)];
       case UsOrchestra: return orchestra;
       case UsTracker: return tracker;case UsGranola: return granola;case UsDrumatic: return drumatic;case UsArsonist: return arsonist;
       case UsParliament: return parliament;case UsLifeblood: return lifeblood;case UsFx: return fx;case UsStudio: return studio;
@@ -85,6 +87,7 @@ struct UndoTarget {
       case UsPlexus: case UsPlexus2: return plexuses[size_t(s - UsPlexus)];
       case UsUniverse: case UsUniverse2: return universes[size_t(s - UsUniverse)];
       case UsVault: case UsVault2: case UsVault3: case UsVault4: return vaults[size_t(s - UsVault)];
+      case UsFireflies: case UsFireflies2: return flies[size_t(s - UsFireflies)];
       case UsOrchestra: return orchestra;
       case UsTracker: return &e.project;case UsGranola: return granola;case UsDrumatic: return drumatic;case UsArsonist: return arsonist;
       case UsParliament: return parliament;case UsLifeblood: return lifeblood;case UsFx: return fx;case UsStudio: return studio;
@@ -104,6 +107,8 @@ UndoTarget target(Editor &e) {
     for (size_t k = 0; k < t.plexuses.size(); ++k) t.plexuses[k] = p.plexus[k].get();
     for (size_t k = 0; k < t.universes.size(); ++k) t.universes[k] = p.universe[k].get();
     for (size_t k = 0; k < t.vaults.size(); ++k) t.vaults[k] = p.vault[k].get();
+    for (size_t k = 0; k < t.flies.size(); ++k) t.flies[k] = p.fireflies[k].get();
+  } else if (e.firefliesMode && e.fireflies) { id(14, e.fireflies.get(), e.fireflies->born);t.flies[0] = e.fireflies.get();t.lifeblood = e.firefliesLifeblood.get();
   } else if (e.vaultMode && e.vault) { id(12, e.vault.get(), e.vault->born);t.vaults[0] = e.vault.get();t.lifeblood = e.vaultLifeblood.get();
   } else if (e.universeMode && e.universe) { id(11, e.universe.get(), e.universe->born);t.universes[0] = e.universe.get();
   } else if (e.plexusMode && e.plexus) { id(10, e.plexus.get(), e.plexus->born);t.plexuses[0] = e.plexus.get();
@@ -150,6 +155,7 @@ uint64_t stampOf(const Editor &e, const UndoTarget &t, int s) {
     case UsPlexus: case UsPlexus2: return t.plexuses[size_t(s - UsPlexus)]->revision;
     case UsUniverse: case UsUniverse2: return t.universes[size_t(s - UsUniverse)]->revision;
     case UsVault: case UsVault2: case UsVault3: case UsVault4: return t.vaults[size_t(s - UsVault)]->revision;
+    case UsFireflies: case UsFireflies2: return t.flies[size_t(s - UsFireflies)]->revision;
     case UsOrchestra: return mix(t.orchestra->revision, uint64_t(int64_t(t.orchestra->cuedSnapshot)));
     case UsParliament: return mix(t.parliament->revision, uint64_t(int64_t(t.parliament->cuedSnapshot)));
     case UsLifeblood: return lifebloodStamp(*t.lifeblood);
@@ -172,6 +178,7 @@ std::shared_ptr<const void> take(const Editor &e, const UndoTarget &t, int s, co
       return u;
     }
     case UsUniverse: case UsUniverse2: return uniKeep(*t.universes[size_t(s - UsUniverse)]);
+    case UsFireflies: case UsFireflies2: return firefliesKeep(*t.flies[size_t(s - UsFireflies)]);
     case UsVault: case UsVault2: case UsVault3: case UsVault4: { const auto &a = *t.vaults[size_t(s - UsVault)];auto u = std::make_shared<VaultState>(*vaultKeep(a));u->midi = a.midi;return u; }   // (the machine and its MIDI)
     case UsPlexus: case UsPlexus2: {   // (the Games, the panel and the settings; the loop has its own UNDO, a hundred levels of it)
       const auto &a = *t.plexuses[size_t(s - UsPlexus)];auto u = std::make_shared<PlexusState>();
@@ -215,6 +222,7 @@ uint64_t playMask(const Editor &e, const UndoTarget &t) {
   for (auto *a : t.attics) if (a) h = mix(h, a->playing);
   for (auto *a : t.universes) if (a) h = mix(h, a->playing);
   for (auto *a : t.vaults) if (a) h = mix(h, a->playing);
+  for (auto *a : t.flies) if (a) h = mix(h, a->playing);
   if (t.fx) h = mix(h, t.fx->running);
   if (t.orchestra) for (auto &s : t.orchestra->seat) h = mix(h, s.loop && s.playing);
   if (t.parliament) for (auto &s : t.parliament->seat) h = mix(h, s.playing && s.kind != PkEmpty);
@@ -278,12 +286,19 @@ void put(Editor &e, const UndoTarget &t, int s, const void *data, bool play) {
       a.cableGlow = 0;++a.revision;
       break;
     }
+    case UsFireflies: case UsFireflies2: {
+      const auto &u = *static_cast<const FirefliesState *>(data);auto &a = *t.flies[size_t(s - UsFireflies)];
+      const bool playing = a.playing;firefliesTake(a, u);if (!play || e.parliamentMode) a.playing = playing;
+      ++a.revision;
+      break;
+    }
     case UsOrchestra: {
       const auto &u = *static_cast<const OrchestraSnapshot *>(data);auto &a = *t.orchestra;
       const auto was = a.seat;a.seat = u.seat;
       for (size_t k = 0; k < std::min(was.size(), a.seat.size()); ++k)   // (a loop still there keeps its PLAY)
         if (!play && was[k].loop == a.seat[k].loop && was[k].loop) a.seat[k].playing = was[k].playing;
-      a.tempo = u.tempo;a.root = u.root;a.scale = u.scale;a.clarity = u.clarity;a.fx = u.fx;a.lifeblood = u.lifeblood;
+      if (!a.recording()) a.tempo = u.tempo;   // (a take keeps its tempo)
+      a.root = u.root;a.scale = u.scale;a.clarity = u.clarity;a.fx = u.fx;a.lifeblood = u.lifeblood;
       a.cuedSnapshot = -1;a.choosing = false;a.ask = 0;a.selected = std::clamp(a.selected, 0, a.seats() - 1);
       if (a.focus >= a.seats()) e.orchestraLeave();
       ++a.revision;e.revision++;
@@ -292,7 +307,7 @@ void put(Editor &e, const UndoTarget &t, int s, const void *data, bool play) {
     case UsParliament: {
       const auto &u = *static_cast<const ParliamentState *>(data);auto &p = *t.parliament;
       const auto was = p.seat;p.seat = u.seat;
-      for (int k = 0; k < ParliamentSeats; ++k) {   // a seat still there keeps its PLAY; one brought back plays as it did
+      for (int k = 0; k < ParliamentPlaces; ++k) {   // a seat still there keeps its PLAY; one brought back plays as it did
         auto &now = p.seat[size_t(k)];const auto &before = was[size_t(k)];
         if (!play && before.kind == now.kind && before.index == now.index && before.kind != PkEmpty) now.playing = before.playing;
       }
@@ -401,6 +416,7 @@ bool Editor::undoStep(bool redo) {
   }
   if (orchestraMode) orchestraAfterAction();
   else if (parliamentMode) parliamentAfterAction();   // (the seats written into the appliances again)
+  firefliesInputs();   // (as many inputs as there are pulses now)
   // every subject as it is now: what the putting back moved is not a change of its own
   for (int s = 0; s < UndoSubjects; ++s) if (t.has(s)) {
     h.owner[size_t(s)] = t.object(*this, s);h.stamp[size_t(s)] = stampOf(*this, t, s);
@@ -408,7 +424,7 @@ bool Editor::undoStep(bool redo) {
     if (!restored) h.current[size_t(s)] = take(*this, t, s, h.current[size_t(s)]);
   }
   to.push_back(std::move(back));
-  if (to.size() > (t.appliance == 12 || t.appliance == 11 || t.appliance == 6 || atticMode ? UniverseUndoLevels : UndoLevels)) to.erase(to.begin());
+  if (to.size() > (t.appliance == 14 || t.appliance == 12 || t.appliance == 11 || t.appliance == 6 || atticMode ? UniverseUndoLevels : UndoLevels)) to.erase(to.begin());
   // the overlay: what was undone, then UNDO (or REDO) large
   notice = step.what.empty() ? std::string("CHANGE") : step.what;noticeDetail = redo ? "REDO" : "UNDO";
   noticeMs = 1100;noticeDetailSerial = ++noticeSerial;
@@ -492,7 +508,7 @@ void Editor::recorded(Action a, const std::function<void()> &change) {
   UndoStep step;step.copies = copies;step.what = what;step.key = key;step.at = now;step.by = a;
   step.play = force || playMask(*this, t) != playedBefore;
   h.undo.push_back(std::move(step));
-  if (h.undo.size() > (t.appliance == 12 || t.appliance == 11 || t.appliance == 6 || atticMode ? UniverseUndoLevels : UndoLevels)) h.undo.erase(h.undo.begin());
+  if (h.undo.size() > (t.appliance == 14 || t.appliance == 12 || t.appliance == 11 || t.appliance == 6 || atticMode ? UniverseUndoLevels : UndoLevels)) h.undo.erase(h.undo.begin());
   h.redo.clear();
   refresh();
 }

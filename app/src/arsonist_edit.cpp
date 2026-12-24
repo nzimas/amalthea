@@ -40,6 +40,9 @@ int obradorFamilies() { return 20; }
 
 int arsUnits(const ArsTrack &t) { return guitar(t) ? ArsRigUnits : synth(t) ? (grains(t) ? 2 : 1) + RigPedals : 1; }
 
+int arsPanelUnit(const ArsTrack &t, int panel) { return guitar(t) ? panel - 1 : panel; }
+int arsPanels(const ArsTrack &t) { return arsUnits(t) + (guitar(t) ? 1 : 0); }
+
 int arsUnitKnobs(const ArsTrack &t, int unit) {
   int p = pedalOf(t, unit);
   if (p >= 0) return 2 + (t.rig.pedal[size_t(p)].kind == RpNone ? 0 : rigPedalKnobs(t.rig.pedal[size_t(p)].kind));

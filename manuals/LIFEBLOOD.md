@@ -9,7 +9,8 @@ It is the third appliance on the home screen. It starts blank and stopped, with 
 FM-1 passes dry until you grow a network. Nothing is recalled until you load a session.
 
 LIFEBLOOD also works as a plug-in inside [TRACKER](tracker.html), [GRANOLA](granola.html),
-[DRUMATIC](drumatic.html) and [PARLIAMENT](parliament.html), over their tracks instead of FM-1's (see
+[DRUMATIC](drumatic.html), [VAULT](vault.html), [FIREFLIES](fireflies.html), [ORCHESTRA](orchestra.html) and
+[PARLIAMENT](parliament.html), over their tracks instead of FM-1's (see
 [As a plug-in](#as-a-plug-in)).
 
 <img src="assets/screens/lifeblood.png" width="1024" height="768" alt="Field: six FM-1 tracks enter on left, and vessels carry them through five effects to OUT" loading="lazy">
@@ -245,7 +246,7 @@ undoes last change and **F2** redoes it; keep both held to step further.
 
 ## As a plug-in
 
-In TRACKER, GRANOLA, DRUMATIC and PARLIAMENT, **Y** opens LIFEBLOOD over the host's tracks (or PARLIAMENT's
+In TRACKER, GRANOLA, DRUMATIC, VAULT, FIREFLIES, ORCHESTRA and PARLIAMENT, **Y** opens LIFEBLOOD over the host's tracks (or its pulses, or its
 seats). Each track is an input, numbered down the left edge, and enters after its own effects, level and pan,
 silent while muted. The controls on field are the ones above.
 
@@ -254,7 +255,10 @@ silent while muted. The controls on field are the ones above.
   tempo.
 - With tracks sent to other channels in the host's SPEAKERS tab (see [manual](manual.html#speakers)), GRANOLA
   splits the network's output into six lanes, and lane k plays where track k plays; the field then draws OUT as six
-  ports named after those channels. In the other hosts LIFEBLOOD's mix plays on 1-2.
+  ports named after those channels.
+- TRACKER, DRUMATIC, FIREFLIES, ORCHESTRA and PARLIAMENT keep every track on its own OUT too, from build 263. A track that goes
+  straight to OUT stays on its channels, and an effect plays on the OUT of a track that feeds it, one of theirs when several do. The field
+  shows a port for each OUT in use.
 - Bank opens LIFEBLOOD's snapshots and FUNC + Bank host's mixer. A plug-in has no sessions of its own: Shift +
   Bank opens its settings, and network, its settings and its snapshots are saved with the host's session.
 - Back or Home returns from LIFEBLOOD's inner pages to the field, and from the field to the host's main page.

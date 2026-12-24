@@ -16,7 +16,7 @@ any appliance, and can be recorded again with another one.
 | ENTER | appliances; ENTER again opens one over the seat |
 | PLAY | start or stop the seat's loop on the bar |
 | SHIFT + PLAY | start or stop all of them |
-| SHIFT + ENTER | EMPTY the seat (asks) |
+| SHIFT + B | CLEAR the seat: its loop goes (KEEP / CLEAR). Undo brings it back |
 | X held | draws how the seat's loop is played: DIRECTION, SPEED, WANDER, COPIES, GLITCH. MIX, STRETCH and the fades stay |
 | B | the seat's settings: MIX, PLAY, WANDER, COPIES, GLITCH |
 | Y | LIFEBLOOD over the seats |
@@ -56,6 +56,8 @@ length against the others. Stopped and started again, it starts on the bar. The 
 
 PLAY during a take drops it. BACK during a take leaves it running; it lands in its seat. Undo brings back the loop a take replaced.
 
+ARSONIST's member has GENRE, STYLE and PART here, and X held draws from any of them, as in a PARLIAMENT seat (docs/ARSONIST.md).
+
 PLAY alone plays the appliance without recording. Meanwhile the seat's own loop is silent, the others play on.
 
 **Tails.** There is no overdub. Of what follows the last bar only the release of notes already played is kept, up to 20 seconds. It is laid
@@ -68,7 +70,11 @@ over the start of the loop, and is heard from second pass on; first pass is clea
 **Sends.** The seat takes over the appliance's DELAY and REVERB sends, as measured during the take. The loop itself is recorded dry of
 them: no master reverb is ever in it. An appliance's own effects are in the loop.
 
-**Tempo, root and scale** are free until first loop is recorded. They stay locked while any seat holds a loop.
+**Root and scale** are free until first loop is recorded. They stay locked while any seat holds a loop.
+
+**Tempo** is free, except while a take is recorded. Loops go on at the tempo they were recorded in; where that is not the session's, the seat shows it.
+FIT, in a seat's PLAY tab, plays its loop at the session's tempo: stretched, or as a tape with STRETCH off. It stays on the session's beat when tempo moves again.
+A snapshot with another tempo waits until a take is over.
 
 ## A seat's settings
 
@@ -82,7 +88,8 @@ never STRETCH or the fades). A tab in use is underlined. The ring shows every pl
 | PLAY | |
 |---|---|
 | DIRECTION | FORWARD, BACKWARD, PING-PONG, RANDOM (beats out of order), DRUNK (never more than two beats, or eighths in short loops, from its place) |
-| SPEED | 1/8, 1/6, 1/4, 1/3, 1/2, 2/3, 3/4, X1, 4/3, 3/2, X2, X3, X4 of session tempo |
+| SPEED | 1/8, 1/6, 1/4, 1/3, 1/2, 2/3, 3/4, X1, 4/3, 3/2, X2, X3, X4 of the loop's tempo |
+| FIT | ON: at the session's tempo, whatever the loop's own is. The loop is then in memory, not streamed |
 | STRETCH | ON: pitch stays. OFF: pitch follows speed, as on tape |
 | FADE IN, FADE OUT | OFF to 60 s, as in GRANOLA: PLAY raises the loop, stop lowers it. Both begin on the bar. PLAY during FADE OUT brings it back up |
 
@@ -163,6 +170,8 @@ One minute of loop takes about 21 MB. Without a card, loops stay in memory (96 M
 - A loop stopped before its end closes in 10 ms on the bar, and its last quarter second goes into REVERB.
 - The appliances are hosted by a hidden PARLIAMENT, one of each kind, found again as they were left. Only those open, or still ringing, are rendered.
 - LIFEBLOOD has twelve inputs: seat 13 shares the first, and so on.
+- Seats stay on their OUTs with LIFEBLOOD on. Seats that share an input and have different OUTs share what LIFEBLOOD processes, by how loud each goes in
+  (docs/SPEAKERS.md).
 
 ## Tests
 

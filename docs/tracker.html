@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Oxanium:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/site.css?v=7cbf23997d">
+<link rel="stylesheet" href="css/site.css?v=bf348724f0">
 </head>
 <body>
 <div class="layout">
@@ -62,6 +62,7 @@
 <a href="universe.html">UNIVERSE</a>
 <a href="vault.html">VAULT</a>
 <a href="orchestra.html">ORCHESTRA</a>
+<a href="fireflies.html">FIREFLIES</a>
 <a href="parliament.html">PARLIAMENT</a>
 </nav>
 <h1>TRACKER</h1>
@@ -234,7 +235,7 @@
 </ul>
 <p>Both are kept per track and column, and saved with patterns.</p>
 <h3 id="recipe">RECIPE</h3>
-<p><b>Shift + right</b> on INST column lists the families of the track instrument's engine, with ANY first; family in use is marked. Up / down move, left / right move a page at a time, Enter picks, Back closes. From then on hold X on INST draws that instrument's new sounds from the chosen family only; ANY draws from all of them. Choice belongs to the instrument on its engine. It lasts while TRACKER is open and is not saved in sessions.</p>
+<p><b>Shift + right</b> on INST column lists the families of the track instrument's engine, with ANY first; family in use is marked. Up / down move, left / right move a page at a time, Enter picks, Back closes. From then on hold X on INST draws that instrument's new sounds from the chosen family only; ANY draws from all of them. A sound that comes out silent or hardly heard is drawn again. Choice belongs to the instrument on its engine. It lasts while TRACKER is open and is not saved in sessions.</p>
 <img src="assets/screens/recipe.png" width="1024" height="768" alt="RECIPE: instrument's families, ANY first" loading="lazy">
 <h3 id="what-the-note-generator-writes">What the NOTE generator writes</h3>
 <p>The NOTE generator draws an idiom (ostinato, pedal point, drone, walk, lament, stab, call and answer, arpeggio, spiral), a rhythm model (euclidean, metric, offbeat, cluster, scatter, anchored) and a register, always in the session's root and scale. On a PERC track it writes a drum pattern on the kit's note map; on an FM DRUM track, a one-voice rhythm around the recipe's pitch. Each start of the Brick draws from fresh entropy, so draws do not repeat between sessions.</p>
@@ -247,7 +248,7 @@
 <li><b>DIRECTION:</b> forward, reverse, ping-pong, pendulum, odd-even, rocking, cascade, pairs, blocks reverse, blocks retro, converge, diverge, double, stride, drunk, meander, shuffle, random or fragments.</li>
 <li><b>VOLUME</b> and <b>PAN</b>.</li>
 <li>Sends, in chain order: <b>ABRASION</b>, <b>CORROSION</b>, <b>MODULATION</b>, <b>DELAY</b> and <b>REVERB</b>.</li>
-<li><b>OUT:</b> channels the track plays on, a pair or single channel. Outputs are set in SPEAKERS tab of session settings (below); <a href="manual.html#speakers">manual</a> explains both. A track off 1-2 keeps its share of the DELAY and REVERB and the output stage's gain on its own channels. When the compressor has a SIDECHAIN, its source track passes unducked there too. LIFEBLOOD's mix plays on 1-2.</li>
+<li><b>OUT:</b> channels the track plays on, a pair or single channel. Outputs are set in SPEAKERS tab of session settings (below); <a href="manual.html#speakers">manual</a> explains both. A track off 1-2 keeps its share of the DELAY and REVERB and the output stage's gain on its own channels. When the compressor has a SIDECHAIN, its source track passes unducked there too. With LIFEBLOOD on, tracks keep their OUTs: an effect plays on the OUT of a track that feeds it.</li>
 </ul>
 <img src="assets/screens/track-settings.png" width="1024" height="768" alt="Track settings: instrument, length, clock, direction, volume, pan and sends" loading="lazy">
 <h2 id="column-settings-a">Column settings (A)</h2>
@@ -365,7 +366,7 @@
 <p>The Brick Pro's left stick is a DJ filter: turned like a knob, counter-clockwise is a low pass and clockwise a band pass, then a high pass. Unlocked, it filters the whole of TRACKER. Clicking the left stick locks it to the track chosen. The track is filtered after its insert effects and before its sends. Click again to unlock; leaving TRACKER unlocks it too. <a href="manual.html#dj-filter">Manual</a> has details.</p></div>
     </main>
     <footer>
-      <p>Amalthea build 257. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
+      <p>Amalthea build 264. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
         <a href="https://github.com/nzimas/amalthea/blob/main/LICENSE">GNU GPL v3</a>. Not affiliated with TRIMUI.</p>
       <form class="donate donate-foot" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_top">
         <input type="hidden" name="cmd" value="_xclick">
@@ -378,6 +379,6 @@
     </footer>
   </div>
 </div>
-<script src="js/menu.js?v=7cbf23997d"></script>
+<script src="js/menu.js?v=bf348724f0"></script>
 </body>
 </html>

@@ -5,6 +5,14 @@
 #include "fx_source.hpp"
 namespace amalthea {
 class StudioRecorder;
+// The network's limiter looks 64 frames (1.5 ms) ahead, so its mix comes out that much later than its lanes. They wait as long:
+// a compressor reading the mix then acts on each lane where it should. They are turned down as the limiter turned the mix down
+// (gain, a frame each): loud tracks would drive their channels' own limiters instead.
+struct LaneDelay {
+ static constexpr int Ahead=64;
+ float held[16][Ahead*2]{};int at[16]{};
+ void run(int k,float*lane,int frames,const float*gain){auto*h=held[k];int&p=at[k];for(int i=0;i<frames;i++){for(int c=0;c<2;c++){const float x=lane[i*2+c];lane[i*2+c]=h[p*2+c]*gain[i];h[p*2+c]=x;}p=(p+1)%Ahead;}}
+};
 class FxAudio {
  struct Impl;std::unique_ptr<Impl> impl;
 public:
@@ -18,10 +26,15 @@ public:
  // master: the session's EQ and compressor, on the whole output (kept under bypass).
  bool submit(const LifebloodNetwork&,int tempo,int mix,bool bypass,const DeviceSettings&,const LifebloodMaster&master=LifebloodMaster{});
  void render(float*,int);
- // LIFEBLOOD over a local source (GRANOLA), for OUTBOX 8: also each of the six output lanes
+ // LIFEBLOOD over a local source (every appliance's tracks), for SPEAKERS: also each of `many` output lanes
  // (stereo, before the mastering and the limiter; they sum to the network's mix). At most 256
  // frames. False when no network rendered them.
- bool render(float*,int frames,float (*lanes)[512]);
+ // late: they wait for the mix and follow its limiter (LaneDelay); false: as they are, for a caller that has more to do to them first.
+ bool render(float*,int frames,float (*lanes)[512],int many=6,bool late=true);
+ // .. how far in the network was in that block, each frame (0 bypassed: a lane is its track as it came; 1 all network).
+ const float*wetness()const;
+ // .. and what its limiter took off the mix, each frame, for a caller running its own LaneDelay (1: nothing).
+ const float*limiting()const;
  // PLEXUS, on the audio thread in place of render(): what comes in over USB, each track a stereo lane (at most 256
  // frames; the tracks there are, 0: nothing connected), and the bar of its clock (frames; 0: none runs).
  int capture(float (*lanes)[512],int frames);

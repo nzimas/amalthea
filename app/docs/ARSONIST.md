@@ -48,8 +48,9 @@ the controls.
 | Control | What it does |
 |---------|--------------|
 | PLAY | starts or stops: on the SONG page the song, from the part chosen; on any other page the part chosen there, looping |
-| X held | a new part for the member in the part's type, always clearly different (drums: another kick pattern, cymbal, ghost notes; a feel drawn with SHIFT + B held is kept, with its pace) |
-| SHIFT + X held | a new sound for the member: its rig, kit or synth patch |
+| BAND: X held | a new part for the member in the part's type, always clearly different (drums: another kick pattern, cymbal, ghost notes; a feel drawn with SHIFT + B held is kept, with its pace) |
+| BAND: SHIFT + X held | a new sound for the member: its rig, kit or synth patch |
+| TRACK: X held, SHIFT + X held | any genre, style and part, with a sound for it; new notes in the same three (GENRE, STYLE and PART of a member, below) |
 | FUNC + X held | a variation of the member's part: the riff stays recognisable |
 | F1 / F2 | the previous or next member |
 | BAND: SHIFT + ENTER | the chosen member in or out of the part playing (or chosen on the SONG): its plate shows WAITING |
@@ -60,8 +61,8 @@ the controls.
 | TRACK: UP / DOWN, LEFT / RIGHT | the knob, and turning it (SHIFT: coarse) |
 | TRACK: ENTER | a pedal on or off |
 | TRACK: SHIFT + B held | the unit drawn anew (its kind and knobs) |
-| TRACK: SHIFT + UP / DOWN | the member's part as the next or previous TYPE it can play (drums: the next feel in the SONG's TYPE order, at its own pace), whatever the song's part is |
-| TRACK: SHIFT + A held | the member's part as any TYPE it can play (as BAND's SHIFT + B held); a SHIFT + A tap still records |
+| TRACK: SHIFT + UP / DOWN | PART: the next or previous TYPE the member can play (drums: the next feel in the SONG's TYPE order, at its own pace), whatever the song's part is |
+| TRACK: SHIFT + A held | another PART of the member's genre and style (drums: any feel); a SHIFT + A tap still records |
 | TRACK: A | the member's **LFOS** (A again, BACK or CANCEL: the TRACK page) |
 | TRACK / LFOS: A held | the member's LFOS off and on, kept as they are (NO LFOS when it has none) |
 | LFOS: F1 / F2 | LFOS (four: SHAPE, RATE, PHASE) or MATRIX (each destination's depth per LFO) |
@@ -87,6 +88,41 @@ the controls.
 
 Leaving ARSONIST and coming back, or restarting, always gives a new blank session (one INTRO in a random style,
 its band and a random key).
+
+## GENRE, STYLE and PART of a member
+
+Every member has a GENRE, a STYLE and a PART of its own, whatever its engine: in ARSONIST by itself and in a seat of PARLIAMENT
+or ORCHESTRA. They are the first three knobs of its TRACK page: on RIFF for guitars and bass (a panel of their own, before the
+pedals), VOICE for synths, SECTION for ORCHESTRA, KIT for drums.
+
+| Control | What it does |
+|---------|--------------|
+| GENRE, STYLE, PART: LEFT / RIGHT | the next one; the part is drawn anew in it, the other two stay (another GENRE starts at its first STYLE) |
+| SHIFT + UP / DOWN | PART, the next or previous, from any panel |
+| X held | any genre and style, a part of it, a sound for it (LFOS and sends stay) |
+| SHIFT + X held | new notes: GENRE, STYLE and PART stay |
+| SHIFT + A held | another PART: GENRE and STYLE stay |
+| SHIFT + B held on RIFF | any genre, style and part; the rig stays |
+| the seat itself (chamber): X held | another instrument, any genre |
+| the seat itself (chamber): SHIFT + A held | another PART in its genre and style (drums: another pattern in their PART) |
+
+- **Drums' PART is a feel** (BLAST, DOOM, MOTORIK...), drawn from all 26. Any other member's is a kind of part. Draws take it from the style's recipe
+  (its weights, with a feel the style plays); the PART knob offers all the engine can play.
+- **Chords.** A member alone in playing notes gets chords of its style, over the loop's bars and key. Beside others it keeps the loop's.
+- **Rhythm guitar changed:** HARMONY, OCTAVE and FOLLOW of other members follow it. Nothing else of theirs is touched.
+- **What recipes do not have.** LEAD: PISTON and RUST have OCTAVE alone, which needs a rhythm guitar; without one X passes over them and SHIFT + A
+  says NOTHING FOR LEAD. BASS: one recipe for black metal, doom and sludge; industrial has FOLLOW and ROOTS, so ROOTS alone without a guitar.
+  ORCHESTRA: it has no ACID, PULSE, NOISE, TWIRL or SEQUENCE; it draws from the rest of the style's synth parts. VAP: its patch decides
+  what it can draw (a lead patch: MELODY, or ONE FINGER in post-punk).
+- **In a band,** a member starts in the session's STYLE. A GENRE or STYLE of its own stays with it: every later draw of its part or sound, a part's new
+  TYPE and new parts are in it, and BAND shows its name. Only the part playing is drawn anew when it is chosen; other parts of the song keep their
+  notes until they are drawn again. The part's TYPE is kept when the style plays it. Choosing the session's STYLE makes it follow the session again.
+- **The session is untouched:** its GENRE and STYLE, the key, the chords, the other members. SESSION SETTINGS' GENRE and STYLE, and a whole new song, draw a new band.
+- **Saved:** `style` and the part's kind, as always, and one mark (`own`) for a style of its own beside the session's, written only where there is one.
+  Older sessions open unchanged.
+
+`arsMemberAnew`, `arsMemberIn`, `arsMemberAnyPart`, `arsMemberPattern` and `arsMemberKnob...` (arsonist_gen) are the one set for all engines.
+Tests: `tests/arsonist_seat_tests.cpp`.
 
 ## LFOS (build 163)
 

@@ -35,6 +35,7 @@ void writeSeat(std::ostream &o, const OrchestraSeat &q) {
   o << " play " << int(p.direction) << ' ' << int(p.speed) << ' ' << int(p.stretch) << ' ' << int(p.fadeIn) << ' ' << int(p.fadeOut) << ' ' << int(p.wander) << ' ' << int(p.copies) << ' ' << int(p.glitch) << ' ' << int(p.intensity) << ' ' << int(p.complexity) << ' ' << p.seed;
   for (auto &m : p.w) for (uint8_t v : m) o << ' ' << int(v);
   for (auto &m : p.c) for (uint8_t v : m) o << ' ' << int(v);
+  if (p.fit) o << " fit";
 }
 bool readSeat(std::istream &l, OrchestraSeat &q) {
   int playing = 0, level = 80, pan = 0, delay = 0, reverb = 0, out = 0;
@@ -51,7 +52,7 @@ bool readSeat(std::istream &l, OrchestraSeat &q) {
     if (ok) {
       uint8_t *to[] = {&p.direction, &p.speed, nullptr, &p.fadeIn, &p.fadeOut, &p.wander, &p.copies, nullptr, &p.intensity, &p.complexity};
       for (int k = 0; k < 10; ++k) if (to[k]) *to[k] = uint8_t(std::clamp(x[k], 0, 255));
-      p.stretch = x[2] != 0;p.glitch = x[7] != 0;orchestraPlayCheck(p);q.play = p;
+      p.stretch = x[2] != 0;p.glitch = x[7] != 0;p.fit = l >> word && word == "fit";orchestraPlayCheck(p);q.play = p;
     }
   }
   return true;
@@ -204,7 +205,7 @@ int orchestraTidy(const std::string &card, const std::vector<uint64_t> &keep) {
     const std::string name = it->path().filename().string();   // ORCHESTRA's own names only: 16 digits, then -start, .wav, .next
     if (name.size() < 20 || name.find_first_not_of("0123456789abcdef") != 16) continue;
     const std::string rest = name.substr(16);
-    const bool speed = rest.size() >= 9 && rest.compare(0, 2, "-s") == 0 && rest[2] >= '0' && rest[2] <= '9';   // (its loop at another SPEED)
+    const bool speed = rest.size() >= 9 && (rest.compare(0, 2, "-s") == 0 || rest.compare(0, 2, "-r") == 0) && rest[2] >= '0' && rest[2] <= '9';   // (its loop at another SPEED)
     if (!speed && rest != ".wav" && rest != "-start.wav" && rest != ".wav.next" && rest != "-start.wav.next") continue;
     if (!named.count(std::strtoull(name.substr(0, 16).c_str(), nullptr, 16))) gone.push_back(it->path());
   }

@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Oxanium:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/site.css?v=7cbf23997d">
+<link rel="stylesheet" href="css/site.css?v=bf348724f0">
 </head>
 <body>
 <div class="layout">
@@ -62,6 +62,7 @@
 <a href="universe.html">UNIVERSE</a>
 <a href="vault.html">VAULT</a>
 <a href="orchestra.html">ORCHESTRA</a>
+<a href="fireflies.html">FIREFLIES</a>
 <a href="parliament.html">PARLIAMENT</a>
 </nav>
 <h1>DRUMATIC</h1>
@@ -102,7 +103,7 @@
 <h2 id="opening-and-leaving">Opening and leaving</h2>
 <p>DRUMATIC is the first icon of the second home page: press down from bottom row of the first page, then <b>Enter</b>.</p>
 <p>It always opens blank and stopped, with one row. A blank session starts at a random tempo between 120 and 300 BPM, in random root and scale. A row turned to MEKANOS lifts a tempo below 140 to a new one between 140 and 180. Nothing of a previous visit is kept, and nothing is saved unless you save it.</p>
-<p>To leave, hold <b>FUNC</b> first, then also hold <b>Shift</b>. The reverse order is undo, described at the end. Prompt asks CANCEL / OK; OK then asks SAVE BEFORE EXIT?, NO / YES. YES saves into loaded session slot (or the selected one) and returns home; NO discards workspace.</p>
+<p>To leave, hold <b>FUNC</b> first, then also hold <b>Shift</b>. The reverse order is undo, described at the end. Prompt asks CANCEL / OK; OK then asks SAVE BEFORE EXIT?, NO / YES. YES saves into loaded session slot, or an empty one if the session has none, and returns home; NO discards workspace.</p>
 <h2 id="buttons">Buttons</h2>
 <p>This manual names the Brick's buttons by what they do.</p>
 <table>
@@ -322,7 +323,7 @@
 <p><b>SPEAKERS</b>, a tab of SESSION SETTINGS, lists every output there is: BRICK L and R, always; OUTBOX 8's eight outputs while one streams; and a left and right for each Bluetooth speaker playing, by its name. Up / down choose output, left / right set its channel, OFF or 1 to 16. Several outputs can play the same channel. An output nobody has set takes a default: BRICK plays 1 and 2, and the others take the next free channels from 3.</p>
 <p><b>ALIGN</b>, at bottom of the tab, deals with Bluetooth playing about 0.2 s late. On (50 to 500 ms, 200 to begin with), wired outputs wait that long, so everything plays together. Off, they play at once, and BRICK goes quiet when a Bluetooth speaker plays one of its channels, so the same sound is not heard twice.</p>
 <p><b>OUT</b>, on MIX tab of ROW SETTINGS, is where the row plays: a pair (1-2, 3-4 and so on to 15-16) or single channel (1 to 16). On a single channel the row plays left and right summed. Left / right offer only OUTs some output plays, and 1-2 always. A row whose channels no output plays falls back to 1-2, and its row shows PLAYS ON 1-2.</p>
-<p>Each row is taken after its whole chain. Compressor acts on the mix and its gain is applied to every row on its way out, so each channel is compressed as its part of the mix is. There is still one DELAY and one REVERB for the whole machine. Their return is shared out among rows by how much each sends, and a row's tail stays on its channels after it stops sending. LIFEBLOOD's mix plays on 1-2.</p>
+<p>Each row is taken after its whole chain. Compressor acts on the mix and its gain is applied to every row on its way out, so each channel is compressed as its part of the mix is. There is still one DELAY and one REVERB for the whole machine. Their return is shared out among rows by how much each sends, and a row's tail stays on its channels after it stops sending. With LIFEBLOOD on, rows keep their OUTs: an effect plays on the OUT of a row that feeds it.</p>
 <p>SPEAKERS settings are saved with the session. Snapshots and undo hold each row's OUT.</p>
 <h2 id="lifeblood-inside-drumatic">LIFEBLOOD inside DRUMATIC</h2>
 <p><b>Y</b> opens <a href="lifeblood.html">LIFEBLOOD</a> with the rows as its inputs, and switches it on the first time. Its controls are LIFEBLOOD's own, Play included, which switches BYPASS. Bank opens its snapshots and Shift + Bank its settings. It has no sessions of its own: it is saved with the DRUMATIC session.</p>
@@ -343,7 +344,7 @@
 <p>A DRUMATIC row can also sit in a seat of <a href="parliament.html">PARLIAMENT</a>, which hosts several appliances at once and plays them at one tempo and in one key. Its drummer seats can draw MEKANOS too, and a seat keeps the house tempo rather than lifting it.</p></div>
     </main>
     <footer>
-      <p>Amalthea build 257. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
+      <p>Amalthea build 264. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
         <a href="https://github.com/nzimas/amalthea/blob/main/LICENSE">GNU GPL v3</a>. Not affiliated with TRIMUI.</p>
       <form class="donate donate-foot" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_top">
         <input type="hidden" name="cmd" value="_xclick">
@@ -356,6 +357,6 @@
     </footer>
   </div>
 </div>
-<script src="js/menu.js?v=7cbf23997d"></script>
+<script src="js/menu.js?v=bf348724f0"></script>
 </body>
 </html>

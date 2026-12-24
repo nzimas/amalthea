@@ -174,7 +174,7 @@ void drawOrchestraUI(Canvas &c, const Editor &e) {
     } else {
       const int fields = orchestraSettingsFields(s.settingsTab);const float rowH = s.settingsTab == OtTempo || s.settingsTab == OtMix ? 180 : 104;
       for (int f = 0; f < fields; ++f) {
-        const float y = 112 + f * rowH;const bool on = s.settingsField == f, locked = s.settingsTab == OtTempo && s.locked();
+        const float y = 112 + f * rowH;const bool on = s.settingsField == f, locked = orchestraSettingsLocked(s, s.settingsTab, f);
         d.box(24, y, 976, rowH - 10, on ? Chosen : Panel);
         if (on) d.frame(24, y, 976, rowH - 10, 4, Accent);
         const std::string value = orchestraSettingsValue(s, s.settingsTab, f);const float bar = orchestraSettingsBar(s, s.settingsTab, f), mid = y + (rowH - 10) / 2;
@@ -225,7 +225,7 @@ void drawOrchestraUI(Canvas &c, const Editor &e) {
     if (l && tab == OpMix) { donut(c, 958 * S, 46 * S, 42 * S, l->wave, s.position[size_t(k)], !sounds || many, sounds ? col : rest, rest, 0);if (many) hands(c, 958 * S, 46 * S, 42 * S, heads); }
     const float tabW = 976.f / OrchestraStripTabs;
     for (int t = 0; t < OrchestraStripTabs; ++t) {
-      const bool here = t == tab;const bool lit = (t == OpPlay && (q.play.direction || q.play.speed != OrchestraSpeedOne || q.play.fadeIn || q.play.fadeOut)) || (t == OpWander && q.play.wander) || (t == OpCopies && q.play.copies) || (t == OpGlitch && q.play.glitch);
+      const bool here = t == tab;const bool lit = (t == OpPlay && (q.play.direction || q.play.speed != OrchestraSpeedOne || q.play.fit || q.play.fadeIn || q.play.fadeOut)) || (t == OpWander && q.play.wander) || (t == OpCopies && q.play.copies) || (t == OpGlitch && q.play.glitch);
       d.box(24 + t * tabW, 94, tabW - 6, 62, here ? col : Panel);
       d.centre(24 + t * tabW, 112, tabW - 6, orchestraStripTabName(t), 36, here ? Ink : lit ? Bright : Dim);
       if (lit && !here) d.box(24 + t * tabW, 150, tabW - 6, 6, col, 3);   // (it is in use)
@@ -242,27 +242,30 @@ void drawOrchestraUI(Canvas &c, const Editor &e) {
       else if (a > 0) d.box(300, y + 41, std::max(10.f, a * 470), 30, on ? col : Dim, 5);
       d.text(800, y + 40, 190, v, 44, on ? Bright : Dim);
     } else {
-      const int rows = orchestraPlayRows(q.play, tab);
+      const int rows = orchestraPlayRows(q.play, tab);const float pitch = rows > 5 ? 99 : 119, tall = pitch - 8, up = (111 - tall) / 2;const bool fits = orchestraFits(s, k);
       for (int f = 0; f < rows; ++f) {
-        const float y = 168 + f * 119;const bool on = std::clamp(s.stripField, 0, rows - 1) == f;const float bar = orchestraPlayBar(q.play, tab, f);
-        const bool idle = tab == OpPlay && f == 2 && q.play.speed == OrchestraSpeedOne;   // (STRETCH, at the loop's own speed: nothing to do)
-        d.box(24, y, 606, 111, on ? Chosen : Panel);if (on) d.frame(24, y, 606, 111, 4, col);
-        d.text(48, y + 43, 236, orchestraPlayName(q.play, tab, f), 36, on ? Bright : Dim);
-        d.text(290, y + (bar < 0 ? 38 : 24), 326, orchestraPlayValue(q.play, tab, f), 50, idle ? 0x6b655b : on ? Bright : 0xc8c0b2);
-        if (bar >= 0) { d.box(290, y + 78, 310, 14, Line, 4);if (bar > 0) d.box(290, y + 76, std::max(8.f, 310 * bar), 18, on ? col : Dim, 4); }
+        const float y = 168 + f * pitch;const bool on = std::clamp(s.stripField, 0, rows - 1) == f;const float bar = orchestraPlayBar(q.play, tab, f);
+        const bool idle = tab == OpPlay && f == OrStretch && q.play.speed == OrchestraSpeedOne && !fits;   // (at the loop's own speed: nothing to do)
+        d.box(24, y, 606, tall, on ? Chosen : Panel);if (on) d.frame(24, y, 606, tall, 4, col);
+        d.text(48, y + 43 - up, 236, orchestraPlayName(q.play, tab, f), 36, on ? Bright : Dim);
+        d.text(290, y + (bar < 0 ? 38 : 24) - up, 326, orchestraPlayValue(q.play, tab, f), 50, idle ? 0x6b655b : on ? Bright : 0xc8c0b2);
+        if (bar >= 0) { d.box(290, y + 78 - up, 310, 14, Line, 4);if (bar > 0) d.box(290, y + 76 - up, std::max(8.f, 310 * bar), 18, on ? col : Dim, 4); }
       }
       const float cx = 818, cy = 440, r = 176;d.box(642, 168, 358, 587, Panel);
       if (l) {
         donut(c, cx * S, cy * S, r * S, l->wave, s.position[size_t(k)], !sounds || many, sounds ? col : rest, rest, l->bars);
         if (many) hands(c, cx * S, cy * S, r * S, heads);
         const float making = s.making[size_t(k)];
-        if (making >= 0 && q.play.speed != OrchestraSpeedOne) {   // the loop being made at its SPEED
+        if (making >= 0 && (q.play.speed != OrchestraSpeedOne || fits)) {   // the loop being made at its SPEED
           const bool plays = s.drafted[size_t(k)];   // (heard at that SPEED already; the better one follows)
           d.centre(cx - 76, cy - (plays ? 26 : 24), 152, plays ? orchestraPlayValue(q.play, OpPlay, 1) : std::to_string(int(making * 100)) + "%", plays ? 66 : 62, plays ? sounds ? Bright : Dim : Accent);
           d.centre(652, 672, 338, plays ? "REFINING " + std::to_string(int(making * 100)) + "%" : q.play.stretch ? "STRETCHING" : "LOADING", 38, Accent);
           d.box(672, 726, 298, 12, Line, 4);d.box(672, 726, std::max(8.f, 298 * making), 12, Accent, 4);
         } else if (s.refused[size_t(k)]) d.centre(652, 672, 338, s.refused[size_t(k)] == 1 ? "TOO LONG" : "NOT READ", 42, Red);
-        else d.centre(cx - 76, cy - 26, 152, orchestraPlayValue(q.play, OpPlay, 1), 66, sounds ? Bright : Dim);
+        else {
+          d.centre(cx - 76, cy - 26, 152, orchestraPlayValue(q.play, OpPlay, 1), 66, sounds ? Bright : Dim);
+          if (l->tempo != s.tempo) d.centre(652, 672, 338, std::to_string(l->tempo) + (fits ? " > " + std::to_string(s.tempo) : " BPM"), 50, fits ? Accent : Dim);   // (its own tempo)
+        }
       } else smoothRing(c, cx * S, cy * S, (r - 12) * S, 8 * S, Line);
     }
   }
@@ -270,7 +273,8 @@ void drawOrchestraUI(Canvas &c, const Editor &e) {
   else {
     drawOrchestraMark(c, X(24), X(10), X(88), Accent);
     d.text(130, 30, 190, std::to_string(s.tempo), 74, Bright);
-    if (s.locked()) { const float lx = 146 + smoothWidth(std::to_string(s.tempo), 74 * S) / S;smoothRing(c, (lx + 15) * S, 50 * S, 12 * S, 5 * S, Dim);d.box(lx, 52, 30, 24, Dim, 4); }
+    if (s.locked()) { const float lx = 306;   // (the key's)
+      smoothRing(c, (lx + 15) * S, 50 * S, 12 * S, 5 * S, Dim);d.box(lx, 52, 30, 24, Dim, 4); }
     d.text(350, 38, 300, std::string(granolaRootName(s.root)) + " " + scaleName(s.scale), 42, Accent);
     beats(684, 54, 13);
     for (int b = 1; b <= 2; ++b) {   // - and +
@@ -305,27 +309,28 @@ void drawOrchestraUI(Canvas &c, const Editor &e) {
         d.box(cx - 5, cy - 36, 10, 72, on ? Accent : Line, 2);d.box(cx - 36, cy - 5, 72, 10, on ? Accent : Line, 2);
       }
       d.text(x + 14, y + 16, 70, std::to_string(k + 1), 38, on ? Bright : Dim);
+      if (l && !taking && l->tempo != s.tempo && !q.play.fit) { const auto its = std::to_string(l->tempo);d.text(x + cw - 14 - smoothWidth(its, 34 * S) / S, y + 18, 90, its, 34, on ? Bright : Dim); }   // (it goes at a tempo of its own)
       if (on) d.frame(x, y, cw, ch, 5, Accent);
     }
     for (int r = 0; r < rows && rows > 2; ++r) d.box(1008, 420 - rows * 9 + r * 18, 8, 12, r >= first && r < first + 2 ? Bright : Line, 3);
-    if (s.choosing) {   // the appliances, four across
+    if (s.choosing) {   // the appliances, five across
       constexpr int Choices = ParliamentKinds - 1;
       d.box(24, 150, 976, 560, 0x0c0a07);d.frame(24, 150, 976, 560, 5, Accent);
       for (int i = 0; i < Choices; ++i) {
-        const int kind = PkTracker + i;const float w = 226, h = 252, x = 44 + (i % 4) * (w + 10), y = 172 + (i / 4) * (h + 12);const bool on = i == s.chooseItem;
+        const int kind = PkTracker + i;const float w = 179, h = 252, x = 44 + (i % 5) * (w + 10), y = 172 + (i / 5) * (h + 12);const bool on = i == s.chooseItem;
         d.box(x, y, w, h, on ? Chosen : Panel);
         drawKindMark(c, kind, X(x + w / 2 - 60), X(y + 34), X(120));
-        d.centre(x + 6, y + 190, w - 12, parliamentKindName(kind), 34, on ? Bright : 0xc8c0b2);
+        d.centre(x + 6, y + 190, w - 12, parliamentKindName(kind), 27, on ? Bright : 0xc8c0b2);
         if (on) d.frame(x, y, w, h, 5, parliamentKindAccent(kind));
       }
     }
     if (s.ask) {
       d.box(112, 230, 800, 330, 0x0c0a07);d.frame(112, 230, 800, 330, 5, Accent);
-      d.centre(132, 290, 760, (s.ask == 1 ? "EMPTY SEAT " : "REMOVE SEAT ") + std::to_string(s.ask == 1 ? s.selected + 1 : s.seats()) + "?", 60, Bright);
+      d.centre(132, 290, 760, (s.ask == 1 ? "CLEAR SEAT " : "REMOVE SEAT ") + std::to_string(s.ask == 1 ? s.selected + 1 : s.seats()) + "?", 60, Bright);
       for (int b = 0; b < 2; ++b) {
         const bool yes = b == 1, on = yes == s.askYes;const float x = 152 + b * 370;
         d.box(x, 400, 350, 120, on ? (yes ? Red : Accent) : Line);
-        d.centre(x, 442, 350, yes ? (s.ask == 1 ? "EMPTY" : "REMOVE") : "KEEP", 50, on ? Ink : Bright);
+        d.centre(x, 442, 350, yes ? (s.ask == 1 ? "CLEAR" : "REMOVE") : "KEEP", 50, on ? Ink : Bright);
       }
     }
   }

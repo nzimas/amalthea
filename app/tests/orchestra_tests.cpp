@@ -1,6 +1,8 @@
 // ORCHESTRA (docs/ORCHESTRA.md): loops recorded, folded, streamed and stopped to the frame; the seats, the recorder,
 // snapshots, sessions, undo, LIFEBLOOD, and every screen. With a part's name as an argument, only that part runs.
 #include "orchestra.hpp"
+#include "speakers.hpp"
+#include "fx_audio.hpp"
 #include "orchestra_bank.hpp"
 #include "orchestra_dsp.hpp"
 #include "arsonist.hpp"
@@ -34,7 +36,9 @@
 using namespace amalthea;
 namespace fs = std::filesystem;
 
-static void check(bool b, const std::string &m) { if (!b) { fprintf(stderr, "FAIL: %s\n", m.c_str());exit(1); } }
+// Every draw follows from this number (from the clock, or the environment's SEED); a failure prints how to run it again.
+static uint64_t seed = 0;static std::string part;
+static void check(bool b, const std::string &m) { if (!b) { fprintf(stderr, "FAIL: %s\n  again: SEED=%llu orchestra_tests %s\n", m.c_str(), (unsigned long long)seed, part.c_str());exit(1); } }
 
 // An appliance whose sound is known: from the frame it is let in, a tone with a click on every quarter second; held
 // again, a tail that decays for `ring` frames. What it played is kept.
@@ -156,7 +160,9 @@ static void exact(int bars, int tempo, int64_t ring, int steps = 16) {
   float worst = 0;int64_t where = 0;
   for (int64_t i = 0; zero + i < int64_t(got.size()); ++i) { const float d = std::fabs(got[size_t(zero + i)] - model(i, int64_t(1) << 50));if (d > worst) { worst = d;where = i; } }
   fprintf(stderr, "  %d bars at %d, tail %lld: worst %.6f at %lld of %lld, dropouts %u\n", bars, tempo, (long long)ring, worst, (long long)where, (long long)N, s.dropouts);
-  check(worst < 2e-4f, "every pass is what was played, its tail over the next");
+  // (each pass still ringing brings its own rounding to 16 bits, dither and all: a step and a half of the loop's level)
+  const float limit = std::max(2e-4f, 1.5f / 32767 * (s.loopOf(0) ? s.loopOf(0)->gain : 1) * float(ring / N + 2));
+  check(worst < limit, "every pass is what was played, its tail over the next");
   check(s.recorder == OrLooping && s.seat[0].loop && s.seat[0].playing, "the seat holds the loop and plays it");
   auto *l = s.loopOf(0);check(l && l->frames == N && std::llabs(l->tail - ring) < 1500 && l->onCard, "the loop, its tail whole, on the card: " + std::to_string(l ? l->tail : 0));
   int64_t f = 0;check(orchestraWavFrames(orchestraLoopPath(r.card, l->id, false), f) && f == N, "the folded file");
@@ -177,7 +183,7 @@ static void exact(int bars, int tempo, int64_t ring, int steps = 16) {
   const size_t from = got.size();r.run(stop + ring + 30000 - (int64_t(got.size()) - zero), 0, &got);
   worst = 0;where = 0;for (size_t i = from; i < got.size(); ++i) { const float d = std::fabs(got[i] - model(int64_t(i) - zero, stop));if (d > worst) { worst = d;where = int64_t(i) - zero - stop; } }
   fprintf(stderr, "  stopped at its end: worst %.6f, %lld after it (tail %lld)\n", worst, (long long)where, (long long)s.loopOf(0)->tail);
-  check(worst < 2e-4f, "it plays to its end, and its tail rings");
+  check(worst < limit, "it plays to its end, and its tail rings");
   check(!s.running, "and the transport stops");
   // started again: the first pass is clean (no tail before anything rang)
   got.clear();r.act(Action::Play);r.run(N * 2 + ring, 0, &got);
@@ -258,6 +264,52 @@ static void many() {
   check(!s.dropouts, "no stream runs dry in real time");
 }
 
+// ---------------------------------------------------------------- SPEAKERS with LIFEBLOOD on: a seat stays on its OUT
+// Loud, all on one OUT: how often its channels are at their ceiling, against the mix.
+static bool meets(const std::string &what, const std::vector<float> &mix, const std::vector<float> &sum, int mode) {   // (off: only told, LIFEBLOOD has no part in it)
+  auto top = [](const std::vector<float> &v) { double p = 0, q = 0;size_t n = 0;for (float x : v) { p = std::max(p, double(std::fabs(x)));q += double(x) * x;n += std::fabs(x) > .885f; }return std::array<double, 3>{p, double(n), std::sqrt(q / double(v.size()))}; };
+  const auto a = top(mix), b = top(sum);const double d = 20 * std::log10(b[2] / a[2]);
+  printf("%s, loud, one OUT: mix peak %.3f, %.0f at the ceiling; its channels %.3f, %.0f; %+.2f dB\n", what.c_str(), a[0], a[1], b[0], b[1], d);
+  return b[0] < .9 && (!mode || (b[1] < a[1] * 1.3 + 100 && std::fabs(d) < .5));
+}
+static void lanes() {
+  SpeakerRoute route;route.present = 0xffff;speakerPublish(route);
+  Stage r;auto &s = r.s();s.tempo = 120;s.clarity = 0;orchestraSync(r.e);r.known.ring = 20000;
+  r.open(0, PkTracker);r.record(1);r.run(orchestraBarFrames(120) * 3);r.settle();r.act(Action::Back);
+  const uint64_t id = s.seat[0].loop;const int seats = 28;while (s.seats() < seats) s.seat.push_back(OrchestraSeat{});
+  for (int k = 0; k < seats; ++k) { auto &q = s.seat[size_t(k)];q.loop = id;q.playing = true;q.delay = q.reverb = .5f;q.out = uint8_t((k + k / OrchestraLanes) % 8); }   // (seats 1, 13 and 25 share an input and play on different OUTs)
+  DeviceSettings d;uint32_t seed = 7;LifebloodNetwork n;do n = growLifeblood({CharacterAny, 5, PathAny, OrchestraLanes, 0xffff}, seed, d);while (n.count() < 3);
+  for (auto &row : n.link) row.fill(0);
+  for (int t = 0; t < OrchestraLanes; ++t) n.link[size_t(LifebloodTrackBase + t)][LifebloodOut] = 80;
+  int k = 0;for (int v = 2; v < LifebloodTrackBase; ++v) if (n.live(v)) { auto &row = n.link[size_t(LifebloodTrackBase + k++ * 3)];row.fill(0);row[size_t(v)] = 90;n.link[size_t(v)][LifebloodOut] = 90; }
+  lifebloodInputLanes(n, seed);n.generation = 1;check(lifebloodValid(n), "a network");
+  std::vector<float> o(512), ch(256 * SpeakerChannels);std::array<double, SpeakerChannels> peak{};
+  auto play = [&](int blocks, bool keep) { for (int b = 0; b < blocks; ++b) { if (b % 4 == 0) r.turn();r.fed();const bool many = r.o->render(o.data(), 256, ch.data());if (keep) check(many, "spread");if (keep) for (int i = 0; i < 256 * SpeakerChannels; ++i) peak[size_t(i % SpeakerChannels)] = std::max(peak[size_t(i % SpeakerChannels)], double(std::fabs(ch[size_t(i)]))); } };
+  for (int mode = 0; mode < 3; ++mode) {
+    AudioStats st;FxAudio fx(st);if (mode) { fx.setSource(r.o.get());fx.submit(n, 120, 100, mode == 2, d, {});fx.activate(true);r.o->setLifeblood(&fx); }
+    for (int only : {0, 1, 3, 11, 12, 24, 27}) {
+      for (int q = 0; q < seats; ++q) s.seat[size_t(q)].level = q == only ? .8f : 0.f;
+      s.revision++;s.fx.delayFeedback = 0;s.fx.reverbDecay = 0;play(3500, false);peak.fill(0);play(200, true);   // (what the last one left in the effects has died away)
+      const int out = s.seat[size_t(only)].out;double own = 0, other = 0;for (int c = 0; c < SpeakerChannels; ++c) (c / 2 == out ? own : other) = std::max(c / 2 == out ? own : other, peak[size_t(c)]);
+      fprintf(stderr, "  LIFEBLOOD %s, seat %d on %s: %.4f, elsewhere %.6f\n", mode == 0 ? "off" : mode == 1 ? "on" : "bypassed", only + 1, trackOutName(out).c_str(), own, other);
+      check(own > .003 && other < own * 1e-3, "a seat alone: its own channels only");
+    }
+    // seats sharing an input, all on: bypassed, each still on its own; on, their input's sound is shared between their OUTs
+    for (int q = 0; q < seats; ++q) { s.seat[size_t(q)].level = q == 1 || q == 13 ? .2f : 0.f;s.seat[size_t(q)].delay = s.seat[size_t(q)].reverb = 0; }
+    s.revision++;play(3500, false);double all = 0, off = 1e30;std::vector<float> mix, sum;
+    for (int b = 0; b < 200; ++b) { play(1, false);for (int i = 0; i < 256; ++i) { float l = 0;for (int c = 0; c < SpeakerChannels; c += 2) l += ch[size_t(i * SpeakerChannels + c)];sum.push_back(l);mix.push_back(o[size_t(i * 2)]); } }
+    for (float v : mix) all += double(v) * v;for (size_t late = 0; late < 400; ++late) { double e = 0;for (size_t i = 400; i < mix.size(); ++i) { const double q = mix[i] - sum[i - late];e += q * q; }off = std::min(off, e); }
+    fprintf(stderr, "  two seats in one input: the channels against the mix %.1e\n", off / all);check(all > 0 && off < all * .02, "the channels add up to the mix");
+    // loud, all on one OUT
+    std::vector<uint8_t> outs;for (auto &q : s.seat) { outs.push_back(q.out);q.out = 1;q.level = 1; }
+    s.revision++;play(400, false);mix.clear();sum.clear();
+    for (int b = 0; b < 700; ++b) { play(1, false);for (int i = 0; i < 256; ++i) for (int c = 0; c < 2; ++c) { mix.push_back(o[size_t(i * 2 + c)]);sum.push_back(ch[size_t(i * SpeakerChannels + 2 + c)]); } }
+    check(meets(mode == 0 ? "ORCHESTRA off" : mode == 1 ? "ORCHESTRA on" : "ORCHESTRA bypassed", mix, sum, mode), "loud seats meet the limiter no harder");
+    r.o->setLifeblood(nullptr);for (size_t q = 0; q < s.seat.size(); ++q) { s.seat[q].out = outs[q];s.seat[q].delay = s.seat[q].reverb = .5f; }
+  }
+  speakerPublish(SpeakerRoute{});
+}
+
 // ---------------------------------------------------------------- snapshots: PLAY, on the bar (A, B, then C)
 static void snapshots() {
   Stage r;auto &s = r.s();s.tempo = 150;s.clarity = 0;orchestraSync(r.e);r.known.ring = 8000;const int64_t bar = orchestraBarFrames(150);
@@ -298,13 +350,14 @@ static void snapshots() {
   const uint64_t now = s.seat[1].loop;
   undo(Action::PrevTrack);check(s.seat[1].loop == was, "undo: the loop it replaced");
   undo(Action::NextTrack);check(s.seat[1].loop == now, "redo");
-  r.shifted(Action::Enter);check(s.ask == 1, "SHIFT + ENTER asks");r.act(Action::Right);r.act(Action::Enter);check(!s.seat[1].loop, "EMPTY");
+  r.shifted(Action::Enter);check(!s.ask && !s.choosing, "SHIFT + ENTER: nothing");r.shifted(Action::TrackSettings);check(s.ask == 1 && !s.askYes && r.e.page == Page::OrchestraHall, "SHIFT + B asks");
+  r.act(Action::Enter);check(!s.ask && s.seat[1].loop, "KEEP");r.shifted(Action::TrackSettings);r.act(Action::Right);r.act(Action::Enter);check(!s.seat[1].loop, "CLEAR");
   undo(Action::PrevTrack);check(s.seat[1].loop == now, "undo: it is back");
   r.run(bar * 3);check(s.seat[1].playing == (s.heard[1] == 1), "and heard as it says");
 
   // ---- the tempo
   r.act(Action::Session);r.act(Action::Enter);check(r.e.page == Page::OrchestraSettings, "SESSION SETTINGS");
-  r.act(Action::Right);check(s.tempo == 150, "the tempo is locked while there are loops");
+  r.act(Action::Right);check(s.tempo == 151, "the tempo is free, loops or not");r.act(Action::Left);
   r.act(Action::Back);
 
   // ---- a session, and the loops nobody names
@@ -332,7 +385,7 @@ static void snapshots() {
 static void hands() {
   Stage r;auto &s = r.s();auto &e = r.e;const int64_t bar = orchestraBarFrames(s.tempo);
   check(e.homeList().size() == HomeAppliances && e.homeList()[13] == 13, "ORCHESTRA: the fourteenth appliance");
-  check(parseAppliances("tracker\n!parliament\n!attic\n!plexus\n!universe\n!vault\n") == (1u | 1u << 13) && parseAppliances("tracker\n!parliament\n!attic\n!plexus\n!universe\n!vault\n!orchestra\n") == 1u, "declined: hidden");
+  check(parseAppliances("tracker\n!parliament\n!attic\n!plexus\n!universe\n!vault\n!fireflies\n") == (1u | 1u << 13) && parseAppliances("tracker\n!parliament\n!attic\n!plexus\n!universe\n!vault\n!orchestra\n!fireflies\n") == 1u, "declined: hidden");
   { Editor h;h.splash = false;h.page = Page::Appliances;h.applianceItem = 13;h.action(Action::Enter);check(h.inOrchestra() && h.inParliament() && h.page == Page::OrchestraHall, "ENTER opens it"); }
   check(e.page == Page::OrchestraHall && s.seats() == OrchestraSeatsBlank && !s.anyLoop() && !s.running, "blank and stopped");
   check(e.recordSource() == int(StudioSource::Orchestra), "SHIFT + A records ORCHESTRA");
@@ -387,7 +440,7 @@ static void hands() {
     Stage u;auto &q = u.s();
     for (int f = 0; f < 3; ++f) check(orchestraSettingsStep(q, OtTempo, f, 1, false), "free while there is no loop");
     orchestraSync(u.e);u.open(0, PkTracker);u.record(1);u.run(orchestraBarFrames(q.tempo) * 2);u.settle();check(q.seat[0].loop, "a loop");
-    const int t = q.tempo, r0 = q.root, sc = q.scale;for (int f = 0; f < 3; ++f) check(!orchestraSettingsStep(q, OtTempo, f, 1, false), "locked with it");
+    const int t = q.tempo, r0 = q.root, sc = q.scale;for (int f = 1; f < 3; ++f) check(!orchestraSettingsStep(q, OtTempo, f, 1, false), "locked with it");check(!orchestraSettingsLocked(q, OtTempo, 0), "TEMPO is not");
     check(q.tempo == t && q.root == r0 && q.scale == sc && u.e.parliament->scale == sc, "nothing moved");
   }
   // + on SESSIONS: blank
@@ -422,6 +475,7 @@ static void appliances(Stage &r) {
       auto &d = *p.drumatic;
       for (int k = 0; k < DrumaticRows; ++k) { auto &row = d.row[size_t(k)];if (row.seed && (!(*racks)[size_t(k)] || (*built)[size_t(k)] != row.build)) { (*racks)[size_t(k)] = HolosRack::make(row.hol, d.root, d.scale, uint32_t(row.build + 1));(*built)[size_t(k)] = row.build; } }
       r.drumatic->submit(d, *racks);
+      if (r.drumatic->making()) { while (r.drumatic->making()) std::this_thread::sleep_for(std::chrono::microseconds(200));r.drumatic->submit(d, *racks); }   // (BYTEME's sounds are made meanwhile: the test runs faster than they are)
     }
     if (p.granola) {
       auto &g = *p.granola;
@@ -443,7 +497,7 @@ static void real(int kind, int draws = 3) {
   std::vector<float> got;r.record(2);const int64_t bar = orchestraTakeFrames(120, s.takeMeasure, 2) / 2;   // (as many steps as its sequence has)
   r.run(orchestraTakeFrames(120, s.takeMeasure, 2) + 6615 + 2048, 0, &got);
   check(s.seat[0].loop != 0, "a loop of " + std::string(parliamentKindName(kind)));
-  r.settle();const auto *l = s.loopOf(0);
+  r.settle();const auto *l = s.loopOf(0);r.run(44100 * 2);   // (a sound that never dies away is no tail: the appliance itself fades beside its loop, over a second and a half)
   got.clear();r.run(bar * 4, 0, &got);double sum = 0;for (float v : got) sum += double(v) * v;
   fprintf(stderr, "  %s \"%s\": loop rms %.4f, tail %.2f s, sends %.2f %.2f\n", parliamentKindName(kind), l->name.c_str(), std::sqrt(sum / double(got.size())), double(l->tail) / 44100, s.seat[0].delay, s.seat[0].reverb);
   if (std::sqrt(sum / double(got.size())) <= .002 && draws > 1) { real(kind, draws - 1);return; }   // (some recipes are a few faint strokes: another draw)
@@ -466,10 +520,12 @@ static void measures() {
   check(s.bars == orchestraBarsMax(s.tempo, s.measure) && orchestraTakeFrames(s.tempo, s.measure, s.bars) <= int64_t(OrchestraTakeSeconds * 44100), "up to 120 seconds");
 }
 // Each engine, its sequence of an odd length: what is recorded comes round where its settings say it does, not after a
-// bar of sixteen. (Its onsets, against themselves some steps later, round the loop.)
+// bar of sixteen. (Its onsets, against themselves some steps later, round the loop. A take that is like itself nowhere,
+// held notes or a slow swell with no strokes to count, says nothing either way: another is drawn.)
 static void rounds(const char *what, int kind, const std::function<bool(Stage &, int, uint32_t)> &set, int wantSteps = 0, int takes = 5) {
-  double own = 0, sixteen = 0, near = 0;int heard = 0;std::string last;
-  for (uint32_t seed = 1; seed <= uint32_t(takes * 5) && heard < takes; ++seed) {
+  double own = 0, sixteen = 0, near = 0;int heard = 0;
+  for (uint32_t seed = 1; seed <= uint32_t(takes * 8) && heard < takes; ++seed) {
+    pressMomentsFrom(::seed + seed);   // (each take its own draws, however many came before it)
     Stage r(true);auto &s = r.s();s.tempo = 132;orchestraSync(r.e);appliances(r);r.open(0, kind);r.run(4096);
     int i = -1;for (auto &q : r.e.parliament->seat) if (q.kind == kind) i = q.index;
     if (!set(r, i, seed * 7919)) continue;
@@ -484,7 +540,10 @@ static void rounds(const char *what, int kind, const std::function<bool(Stage &,
     double mean = 0;for (double v : on) mean += v;mean /= cells;double all = 0;for (double &v : on) { v -= mean;all += v * v; }
     if (all < 1e-6) continue;
     const auto like = [&](double sixteenths) { const int lag = int(std::lround(sixteenths * per));double q = 0;for (int c = 0; c < cells; ++c) q += on[size_t(c)] * on[size_t((c + lag) % cells)];return q / all; };
-    own += like(m.sixteenths);sixteen += like(16);near += std::max(like(m.sixteenths - 1), like(m.sixteenths + 1));++heard;last = l->name;
+    const double mine = like(m.sixteenths), whole = like(16), beside = std::max(like(m.sixteenths - 1), like(m.sixteenths + 1));
+    if (getenv("SHOW")) fprintf(stderr, "    %-28s own %.2f, beside %.2f, sixteen %.2f\n", l->name.c_str(), mine, beside, whole);
+    if (std::max({mine, whole, beside}) < .3) continue;
+    own += mine;sixteen += whole;near += beside;++heard;
   }
   check(heard > 0, std::string(what) + ": heard");
   fprintf(stderr, "  %-12s %d takes: after its own round %.2f, a step beside it %.2f, after sixteen %.2f\n", what, heard, own / heard, near / heard, sixteen / heard);
@@ -512,7 +571,7 @@ static void lengths() {
   rounds("VAULT", PkVault, [](Stage &r, int i, uint32_t seed) { r.act(Action::Enter);auto &a = *r.e.parliament->vault[size_t(i)];vaultSeqRoll(a, VaAll, seed);a.seq.on = true;a.seq.length = 14;a.seq.clock = 5;a.seq.rhythmVary = a.seq.pitchVary = 0;++a.revision;return true; }, 14);
   rounds("ARSONIST", PkArsonist, [](Stage &r, int i, uint32_t seed) {
     auto &a = *r.e.parliament->arsonist;const int riff = std::max(0, int(a.song[0].riff));auto &rf = a.riff[size_t(riff)];rf.beats = 7;rf.unit = 2;rf.bars = 1;for (auto &c : rf.chords) { c.start = std::min(c.start, 13.f);c.length = std::min(c.length, 14 - c.start); }
-    arsSetEngine(a, i, AeFmDrums, seed);arsDrawSound(a, i, seed + 1);arsDrawPart(a, riff, i, seed + 2);arsDrumsAnew(a, riff, i, seed + 3);a.track[size_t(i)].clock = ArsClockOne;++a.revision;return true; }, 14);
+    arsSetEngine(a, i, AeFmDrums, seed);arsDrawSound(a, i, seed + 1);arsDrawPart(a, riff, i, seed + 2);arsMemberAnew(a, riff, i, seed + 3);a.track[size_t(i)].clock = ArsClockOne;++a.revision;return true; }, 14);
   rounds("KNOSSOS", PkGranola, [](Stage &r, int i, uint32_t seed) {
     auto &g = *r.e.parliament->granola;auto &t = g.track[size_t(i)];t = GranolaTrackState{};t.knossos = true;granolaKnossosDraw(t, -1, seed);t.kno.cable.fill(-1);t.kno.v[KnSync] = 1;t.kno.v[KnTempo] = 9.5f / KnossosSteps;t.kno.v[KnChain] = 0;t.kno.v[KnCorrupt1] = t.kno.v[KnCorrupt2] = .5f * 0;t.kno.v[KnLength1] = t.kno.v[KnLength2] = 6;++g.heads[size_t(i)];++g.revision;return true; });
   rounds("ATOMSMASH", PkGranola, [](Stage &r, int i, uint32_t seed) { auto &g = *r.e.parliament->granola;auto &t = g.track[size_t(i)];t = GranolaTrackState{};t.atom = true;granolaAtomDraw(t, -1, seed);t.atm.v[AvBeats] = 0;t.atm.v[AvSteps] = 8;++g.heads[size_t(i)];++g.revision;return true; }, 20);
@@ -529,12 +588,24 @@ static void barline(int kind) {
     Stage r(true);auto &s = r.s();r.e.entropy = uint32_t(tempo * 7919 + bars);s.tempo = tempo;orchestraSync(r.e);appliances(r);
     r.open(0, kind);r.run(4096);if (kind == PkVault) { r.act(Action::Enter);r.run(8192); }
     r.record(bars);
-    const auto notes = [&] { uint64_t n = 0;for (auto &q : r.trackerAudio->stats.triggers) n += q.load();return n; };
+    const auto notes = [&] { if (kind == PkDrumatic) return r.drumatic->hits();if (kind == PkVault) { uint64_t n = 0;for (int t = 0; t < VaultRackTracks; ++t) n += r.vault->track(t).notes();return n; }uint64_t n = 0;for (auto &q : r.trackerAudio->stats.triggers) n += q.load();return n; };
     uint64_t atEnd = 0;int64_t left = orchestraTakeFrames(tempo, s.takeMeasure, bars) + 22050;bool began = false, over = false;   // (turn by turn, to see the take end as it does)
     for (; left > 0; left -= 256) { r.sinceTurn = 1024;r.run(256);if (over) continue;if (s.recorder == OrRecording) began = true;else if (began) { over = true;atEnd = notes();heard += atEnd; } }
     if (kind == PkTracker) check(over && notes() == atEnd, "TRACKER at " + std::to_string(tempo) + ": no note is played after the last bar: " + std::to_string(notes() - atEnd));
     r.settle();
     const auto *l = s.loopOf(0);const auto x = wavOf(orchestraLoopPath(r.card, l->id, true));
+    // DRUMATIC: its hits themselves (an echo in step with the tempo comes back on the bar line, and sounds like a note)
+    if (kind == PkDrumatic) {
+      const double last = r.drumatic->lastHit();if (l->tail > 2205) ++rang;
+      if (getenv("SHOW")) fprintf(stderr, "  DRUMATIC %s %d bpm %d bars: %llu hits, the last %.0f frames before the bar line\n", l->name.c_str(), tempo, l->bars, (unsigned long long)atEnd, double(l->frames) - last);
+      check(over && notes() == atEnd && last < double(l->frames) - 64, "DRUMATIC " + l->name + " at " + std::to_string(tempo) + ": no hit after the last bar: " + std::to_string(notes() - atEnd) + ", the last at " + std::to_string(last - double(l->frames)));continue;
+    }
+    // VAULT: its notes themselves (a patch may swell while it dies away)
+    if (kind == PkVault) {
+      int64_t last = 0;for (int t = 0; t < VaultRackTracks; ++t) last = std::max(last, r.vault->track(t).lastNote());if (l->tail > 2205) ++rang;
+      if (getenv("SHOW")) fprintf(stderr, "  VAULT %s %d bpm %d bars: %llu notes, the last %lld frames before the bar line\n", l->name.c_str(), tempo, l->bars, (unsigned long long)atEnd, (long long)(l->frames - last));
+      check(over && notes() == atEnd && last < l->frames - 64, "VAULT " + l->name + " at " + std::to_string(tempo) + ": no note after the last bar: " + std::to_string(notes() - atEnd) + ", the last at " + std::to_string(last - l->frames));continue;
+    }
     auto rms = [&](int64_t at, int64_t n) { double q = 0;int64_t c = 0;for (int64_t i = at * 2; i < (at + n) * 2 && i < int64_t(x.size()); ++i, ++c) q += double(x[size_t(i)]) * x[size_t(i)];return c ? std::sqrt(q / double(c)) / 32768 : 0.; };
     const double end = rms(l->frames - 1000, 800), tail = std::max(rms(l->frames, 441), rms(l->frames + 441, 882)), start = rms(0, 882);
     if (getenv("SHOW")) fprintf(stderr, "  %s %s %d bpm %d bars: end %.4f tail %.4f start %.4f, %.2f s\n", parliamentKindName(kind), l->name.c_str(), tempo, l->bars, end, tail, start, double(l->tail) / 44100);
@@ -545,8 +616,10 @@ static void barline(int kind) {
     if (end < .02) { ++quiet;check(tail < end * 2 + .01, std::string(parliamentKindName(kind)) + " " + l->name + " at " + std::to_string(tempo) + ": a note begins after the last bar"); }
     else check(tail < std::max(end, before) * 1.8 + .02, std::string(parliamentKindName(kind)) + " " + l->name + " at " + std::to_string(tempo) + ": louder after the last bar than before it");
   }
-  if (kind == PkTracker) check(heard > 20, "its notes are counted: " + std::to_string(heard));
-  fprintf(stderr, "  %s: nothing begins after the last bar (%d of 8 were silent there, %d rang on)\n", parliamentKindName(kind), quiet, rang);
+  check(heard > 20, "its notes are counted: " + std::to_string(heard));
+  if (kind == PkVault) fprintf(stderr, "  VAULT: nothing begins after the last bar (%llu notes, %d rang on)\n", (unsigned long long)heard, rang);
+  else if (kind == PkDrumatic) fprintf(stderr, "  DRUMATIC: nothing begins after the last bar (%llu hits, %d rang on)\n", (unsigned long long)heard, rang);
+  else fprintf(stderr, "  %s: nothing begins after the last bar (%d of 8 were silent there, %d rang on)\n", parliamentKindName(kind), quiet, rang);
 }
 
 // ---------------------------------------------------------------- CLARITY
@@ -566,7 +639,7 @@ static float level(const std::vector<float> &x, size_t a, size_t b) { double e =
 static void heads() {
   constexpr int64_t Bar = 88200;
   auto ram = [](int bars, int speed) {   // (left: a slow sine; right: where it is, a turn round the loop)
-    auto r = std::make_unique<OrchestraRam>();r->whole = Bar * bars;r->speed = uint8_t(speed);r->stretch = speed != OrchestraSpeedOne;r->frames = orchestraSpeedFrames(r->whole, speed);r->pcm.resize(size_t(r->frames * 2));
+    auto r = std::make_unique<OrchestraRam>();r->whole = Bar * bars;r->rate = orchestraRatio(speed);r->stretch = speed != OrchestraSpeedOne;r->frames = orchestraSpeedFrames(r->whole, r->rate);r->pcm.resize(size_t(r->frames * 2));
     for (int64_t i = 0; i < r->frames; ++i) { r->pcm[size_t(i * 2)] = int16_t(12000 * std::sin(2 * 3.14159265358979 * double(i) / double(r->frames) * std::round(400. * double(r->frames) / double(Bar))));r->pcm[size_t(i * 2 + 1)] = int16_t(20000 * std::cos(2 * 3.14159265358979 * double(i) / double(r->frames))); }
     return r;
   };
@@ -603,7 +676,7 @@ static void heads() {
   uint32_t seed = 5;int tried = 0;
   for (int round = 0; round < 400; ++round) {
     const OrchestraRam &r = *all[size_t(round) % all.size()];const int bars = &r == &one ? 4 : 2;
-    OrchestraPlay p;p.speed = r.speed;
+    OrchestraPlay p;while (!(orchestraRatio(p.speed) == r.rate)) p.speed = uint8_t((p.speed + 1) % OrchestraSpeeds);
     orchestraPlayDraw(p, OpPlay, seed++);if (round % 4 == 0) p.direction = OdForward;
     if (round & 1) orchestraPlayDraw(p, OpWander, seed++);
     if (round & 2) orchestraPlayDraw(p, OpCopies, seed++);
@@ -682,7 +755,7 @@ static void played() {
   }
   // SPEED: half, stretched, kept on the card; and as a tape
   s.seat[0].play.speed = 4;s.seat[0].playing = true;e.page = Page::OrchestraStrip;r.turn();check(s.making[0] >= 0, "it is being made");r.run(bar);made();
-  const auto path = orchestraSpeedPath(r.card, s.seat[0].loop, 4);check(fs::exists(path), "stretched: kept on the card");
+  const auto path = orchestraSpeedPath(r.card, s.seat[0].loop, orchestraRatio(4));check(fs::exists(path), "stretched: kept on the card");
   a.clear();r.run(bar * 2, 0, &a);const float at = s.position[0];r.run(bar / 2);float moved = s.position[0] - at;moved -= std::floor(moved);check(std::fabs(moved - .25f) < .05f, "half as fast: a quarter of the loop in half a bar " + std::to_string(moved));
   s.seat[0].play.stretch = false;r.turn();r.run(1024);made();r.run(bar);check(s.heads[0][0].loud > 0, "as a tape");
   check(orchestraTidy(r.card, {}) == 0, "a session names it: nothing is let go");fs::remove_all(fs::path(orchestraFolder(r.card)) / "SESSIONS");check(orchestraTidy(r.card, {}) == 3 && !fs::exists(path), "let go with its loop, at every SPEED");
@@ -693,7 +766,7 @@ static void stretched() {
   for (int64_t i = 0; i < N; ++i) { const double t = double(i % 22050) / 44100;const double v = 14000 * std::sin(2 * 3.14159265358979 * 440 * double(i) / 44100) * (.25 + .75 * std::exp(-t * 14));in[size_t(i * 2)] = in[size_t(i * 2 + 1)] = int16_t(v); }   // (four beats of an A)
   for (int speed = 0; speed < OrchestraSpeeds; ++speed) {
     if (speed == OrchestraSpeedOne) continue;
-    const int64_t M = orchestraSpeedFrames(N, speed);std::vector<int16_t> y;const auto t0 = std::chrono::steady_clock::now();orchestraDraft(in, M, y);
+    const int64_t M = orchestraSpeedFrames(N, orchestraRatio(speed));std::vector<int16_t> y;const auto t0 = std::chrono::steady_clock::now();orchestraDraft(in, M, y);
     const double took = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();check(int64_t(y.size()) == M * 2, "the draft is as long as it should be");
     const auto power = [&](int64_t a, int64_t n) { double e = 0;for (int64_t i = a; i < a + n; ++i) { const double v = y[size_t((i % M) * 2)];e += v * v; } return std::sqrt(e / double(n)); };
     for (int b = 0; b < 4; ++b) check(power(b * M / 4 + M / 50, M / 40) > 1.6 * power(b * M / 4 + M / 4 - M / 20, M / 40), "its beats are where they belong");
@@ -718,6 +791,46 @@ static void stretched() {
     s.seat[0].play.stretch = true;r.turn();r.run(4096);check(s.making[0] < 0 && std::fabs(pace() - should) < .02f, "and stretched again");
   }
 }
+// A tempo free to move: loops go on as they are; FIT brings one to it, on its beat; the only loop cleared, all is free again
+static void tempos() {
+  Stage r;auto &s = r.s();auto &e = r.e;s.tempo = 120;orchestraSync(e);const int64_t was = orchestraBarFrames(120);r.known.ring = 0;
+  const auto step = [&](int f, int d) { return orchestraSettingsStep(s, OtTempo, f, d, false); };
+  r.open(0, PkTracker);r.record(2);r.run(was);check(s.recording() && !step(0, 1) && s.tempo == 120, "while a take is recorded its tempo stays");r.run(was * 3);r.act(Action::Back);r.settle();
+  check(s.loopOf(0) && s.loopOf(0)->tempo == 120, "a loop at 120");check(!step(1, 1), "ROOT stays");
+  std::vector<float> before, after;while (s.position[0] > .02f) r.run(256);
+  const auto set = [&](int to) { while (s.tempo != to) { check(step(0, to > s.tempo ? 1 : -1), "TEMPO moves");orchestraSync(e); } ++s.revision;r.turn(); };
+  const auto made = [&] { for (int k = 0; k < 20000 && s.making[0] >= 0; ++k) { r.turn();std::this_thread::sleep_for(std::chrono::milliseconds(1)); } r.turn();check(!s.refused[0] && s.making[0] < 0, "it is made"); };
+  const auto pace = [&](int64_t n) { r.run(1024);const float a = s.position[0];r.run(n);float m = s.position[0] - a;m -= std::floor(m);return m; };
+  // how far the loop is from the session's own beat, in bars (0: on it)
+  const auto off = [&] { r.run(1024);double x = double(s.position[0]) * 2 - s.beat / 4;return std::fabs(x - std::round(x)); };
+  check(off() < .02, "it began on the bar: " + std::to_string(off()));
+  r.run(was * 2 - (was * 2) % 256, 0, &before);set(104);r.run(was);const int64_t bar = orchestraBarFrames(104);
+  check(std::fabs(pace(was / 2) - .25f) < .01f, "at another tempo it goes on as it was");
+  s.seat[0].play.fit = true;++s.revision;r.turn();check(orchestraFits(s, 0), "FIT");made();r.run(bar);
+  check(std::fabs(pace(bar / 2) - .25f) < .01f, "FIT: two bars of the session's");for (int k = 0; k < 6; ++k) { r.run(bar / 3);check(off() < .02, "and on its beat: " + std::to_string(off())); }
+  int worst = 0;for (int to : {150, 97, 121, 290, 40, 120, 88}) {   // (120: its own tempo again, but not where it would have been)
+    set(to);made();const int64_t b = orchestraBarFrames(to);r.run(b * 2 + 5000);const double x = off();worst = std::max(worst, int(x * 10000));check(x < .02, "on the beat at " + std::to_string(to) + ": " + std::to_string(x));check(std::fabs(pace(b / 2) - .25f) < .01f, "at its pace at " + std::to_string(to));
+  }
+  { const int64_t b = orchestraBarFrames(88);const double x = off();r.run(b * 150);check(std::fabs(off() - x) < .004, "and it never drifts"); }
+  fprintf(stderr, "  FIT: at worst %.4f of a bar from the beat\n", worst / 10000.);
+  // pitch kept, or as a tape
+  std::vector<float> kept, tape;const auto hz = [](const std::vector<float> &x) { int ups = 0;for (size_t i = 2; i < x.size(); i += 2) ups += x[i - 2] <= 0 && x[i] > 0;return double(ups) * 44100 / double(x.size() / 2); };
+  r.run(was * 2, 0, &kept);s.seat[0].play.stretch = false;++s.revision;r.turn();r.run(1024);made();r.run(4096);r.run(was * 2, 0, &tape);
+  const double a = hz(before), k = hz(kept), t = hz(tape);fprintf(stderr, "  %.1f Hz: %.1f fitted, %.1f as a tape\n", a, k, t);check(std::fabs(k / a - 1) < .02, "its pitch is kept");check(std::fabs(t / a - 88. / 120) < .02, "STRETCH off: as a tape");
+  for (int to : {40, 290}) for (int speed : {0, OrchestraSpeeds - 1}) for (int tape_ = 0; tape_ < 2; ++tape_) {   // (as far as both go together)
+    s.seat[0].play.speed = uint8_t(speed);s.seat[0].play.stretch = !tape_;set(to);for (int n = 0; n < 60000 && s.making[0] >= 0; ++n) { r.turn();std::this_thread::sleep_for(std::chrono::milliseconds(1)); }
+    r.turn();check(s.making[0] < 0 && !s.refused[0], "made at " + std::to_string(to));const auto q = orchestraRatio(speed);std::vector<float> y;r.run(4096);r.run(orchestraBarFrames(to), 0, &y);double top = 0;for (float v : y) top = std::max(top, double(std::fabs(v)));check(top > .001 && top < 1.01, "and heard");(void)q;
+  }
+  s.seat[0].play.speed = OrchestraSpeedOne;s.seat[0].play.stretch = true;set(88);made();
+  // snapshots, a session, undo
+  orchestraStoreSnapshot(e, 0);std::string why;check(saveOrchestra(e, r.card, 1, why), why);s.seat[0].play.fit = false;set(133);check(orchestraRecallSnapshot(e, 0) && s.tempo == 88 && s.seat[0].play.fit, "a snapshot brings its tempo and FIT");
+  s.seat[0].play.fit = false;check(loadOrchestra(e, r.card, 1, why) && s.seat[0].play.fit && s.tempo == 88, "a session too");s.seat[0].playing = true;++s.revision;r.turn();r.settle();
+  fs::remove_all(fs::path(orchestraFolder(r.card)) / "SESSIONS");
+  // the first loop, the only one, cleared: another in its place at another tempo and key
+  e.page = Page::OrchestraHall;s.selected = 0;r.shifted(Action::TrackSettings);check(s.ask == 1, "asked");r.act(Action::Right);r.act(Action::Enter);check(!s.anyLoop() && !s.locked(), "cleared, and ROOT is free");r.run(bar * 2);check(!s.heard[0], "silent");
+  check(step(1, 2), "ROOT moves");set(95);r.open(0, PkTracker);r.record(1);r.run(orchestraBarFrames(95) * 3);r.act(Action::Back);r.settle();check(s.loopOf(0) && s.loopOf(0)->tempo == 95 && s.loopOf(0)->frames == orchestraBarFrames(95), "another loop, at 95");
+  check(orchestraTidy(r.card, {s.seat[0].loop}) > 3, "what was fitted goes with its loop");
+}
 static void fades() {
   Stage r;auto &s = r.s();s.tempo = 120;const int64_t bar = orchestraBarFrames(120);
   r.known.ring = 0;r.open(0, PkTracker);r.record(1);r.run(bar * 3);r.act(Action::Back);r.settle();
@@ -741,7 +854,7 @@ static void screens(const char *dir) {
   shot("hall-blank");s.seat.resize(11);
   const int kinds[] = {PkVault, PkDrumatic, PkGranola, PkAttic, PkUniverse, PkArsonist, PkTracker, PkPlexus};const char *names[] = {"CS-80", "NEURAL 808", "CIRCUITS", "BANK CLONE", "SLOW DRIFT", "BASS", "TRACK 1", "LOOPER"};
   for (int k = 0; k < 9; ++k) {
-    OrchestraLoop l;l.id = uint64_t(100 + k);l.bars = 1 << (k % 5);l.kind = kinds[k % 8];l.name = names[k % 8];if (k == 2) { l.bars = 3;l.steps = 14; }l.frames = 88200;l.onCard = true;
+    OrchestraLoop l;l.id = uint64_t(100 + k);l.bars = 1 << (k % 5);l.kind = kinds[k % 8];l.name = names[k % 8];l.tempo = 96;if (k == 2) { l.bars = 3;l.steps = 14; }l.frames = 88200;l.onCard = true;
     for (int i = 0; i < OrchestraWave; ++i) l.wave[size_t(i)] = uint8_t(std::clamp(int(70 + 180 * std::fabs(std::sin(i * (.21 + k * .05))) * std::exp(-(i % (12 + k * 3)) * .1)), 0, 255));
     s.library[l.id] = l;s.seat[size_t(k)].loop = l.id;s.seat[size_t(k)].playing = k % 4 != 3;s.heard[size_t(k)] = k % 4 != 3;s.position[size_t(k)] = .13f * float(k + 1);s.meter[size_t(k)] = .2f + .07f * k;s.seat[size_t(k)].level = .5f + .05f * k;s.seat[size_t(k)].pan = k & 1 ? .4f : -.3f;s.seat[size_t(k)].delay = .3f;
   }
@@ -750,7 +863,7 @@ static void screens(const char *dir) {
   e.page = Page::OrchestraMixer;shot("mixer");e.page = Page::OrchestraStrip;shot("strip");
   {
     auto &p = s.seat[1].play;const auto heads = [&](int n) { for (int k = 0; k < OrchestraHeads::Shown; ++k) s.heads[1][size_t(k)] = {std::fmod(.27f + .13f * float(k), 1.f), k < n ? k ? .5f : 1.f : 0.f}; };
-    p.speed = 5;p.fadeIn = 8;s.stripTab = OpPlay;s.stripField = 1;s.making[1] = .42f;shot("strip-play-making");s.drafted[1] = true;shot("strip-play-refining");s.drafted[1] = false;s.making[1] = -1;heads(1);shot("strip-play");
+    p.speed = 5;p.fadeIn = 8;s.stripTab = OpPlay;s.stripField = 1;s.making[1] = .42f;shot("strip-play-making");s.drafted[1] = true;shot("strip-play-refining");s.drafted[1] = false;s.making[1] = -1;heads(1);shot("strip-play");s.library[s.seat[1].loop].tempo = 120;p.fit = true;s.stripField = OrFit;shot("strip-fit");p.fit = false;shot("strip-own-tempo");e.page = Page::OrchestraHall;shot("hall-own-tempo");e.page = Page::OrchestraStrip;s.library[s.seat[1].loop].tempo = 96;s.stripField = 1;
     p.wander = OwCrawl;s.stripTab = OpWander;s.stripField = 3;shot("strip-wander");p.copies = OcOutburst;s.stripTab = OpCopies;s.stripField = 2;heads(7);shot("strip-copies");
     p.glitch = true;s.stripTab = OpGlitch;s.stripField = 1;heads(2);shot("strip-glitch");s.stripTab = OpMix;heads(5);shot("strip-mix-heads");e.page = Page::OrchestraHall;shot("hall-heads");heads(0);
   }
@@ -770,8 +883,9 @@ static void screens(const char *dir) {
 }
 
 int main(int argc, char **argv) {
-  const std::string part = argc > 1 ? argv[1] : "";
-  auto want = [&](const char *name) { const bool yes = part.empty() || part == name;if (yes) fprintf(stderr, "%s\n", name);return yes; };
+  const std::string only = argc > 1 ? argv[1] : "";
+  const char *given = getenv("SEED");seed = given ? strtoull(given, nullptr, 10) : uint64_t(std::chrono::system_clock::now().time_since_epoch().count()) ^ uint64_t(getpid()) << 40;if (!seed) seed = 1;
+  auto want = [&](const char *name) { const bool yes = only.empty() || only == name;if (yes) { part = name;pressMomentsFrom(seed);fprintf(stderr, "%s\n", name); }return yes; };   // (each part from the seed anew: it repeats by itself)
   if (want("exact")) { exact(1, 150, 20000);exact(2, 120, 60000); }
   if (want("odd")) { exact(3, 132, 30000, 14);exact(4, 77, 60000, 7 * 2 - 1);exact(1, 101, 9000, 24); }   // (bars of the sequence's own length)
   if (want("lengths")) lengths();
@@ -779,11 +893,13 @@ int main(int argc, char **argv) {
   if (want("cut")) cut();
   if (want("drones")) drones();
   if (want("many")) many();
+  if (want("lanes")) lanes();
   if (want("snapshots")) snapshots();
   if (want("hands")) hands();
   if (want("heads")) heads();
   if (want("played")) played();
   if (want("stretched")) stretched();
+  if (want("tempo")) tempos();
   if (want("fades")) fades();
   if (want("clarity")) clarity();
   if (want("vault")) real(PkVault);

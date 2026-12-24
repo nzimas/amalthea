@@ -804,7 +804,7 @@ CLOCK scales each row's tempo from transport frame 0, so the divisions stay in p
 
 The audio chain follows GRANOLA's: filter, LFOs and matrix, compressor, shared delay and reverb buses, limiter.
 
-From build 189, DRUMATIC plays on an OUTBOX 8 and Bluetooth speakers through SPEAKERS and each row's OUT (docs/SPEAKERS.md). With LIFEBLOOD on, its mix plays on 1-2.
+From build 189, DRUMATIC plays on an OUTBOX 8 and Bluetooth speakers through SPEAKERS and each row's OUT (docs/SPEAKERS.md). Rows stay on their OUTs with LIFEBLOOD on.
 
 Code:
 
