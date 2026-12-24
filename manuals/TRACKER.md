@@ -301,15 +301,15 @@ another track.
 | --- | --- | --- |
 | 01 | VAP | Analogue-style voice: 18 families (sub pressure, EBM bass, acid wound, mourning pad, noise wall, impact ...) |
 | 02 | PERC | Drum kits in five characters (EBM, industrial, rhythmic noise, ritual, broken) |
-| 03 | CHIP | 12 families: crush bass, zap hit, LFSR storm, dead bell ... |
+| 03 | CHIP | 13 families: crush bass, zap hit, LFSR storm, dead bell ... |
 | 04 | FIBER | Fiber firmware's engine: experimental, ambient and open patches |
 | 05 | HIVE | Bigorna's seven-oscillator swarm |
 | 06 | OP4 | Bigorna's four-operator, eight-algorithm FM |
-| 07 | ANIMA | Six simulated fingers on band-limited tables, FM, grains, filters and tuned resonator (32 families) |
-| 08 | RUSSOLO | Five Noisferatu banks: generative buffers, noisy textures, bit-address modes, logic oscillators (45 families) |
-| 09 | BAY AREA | Wavefold and FM voice through low-pass gate, with resonators and reverb (24 families) |
-| 10 | RESURGENT | Two-scene Surge-style synthesiser: three oscillators per scene, filters, 12 LFOs (32 families) |
-| 11 | CALIGULA | Eight oscillators in four interacting pairs, hyper-LFO, modulated delays and feedback (24 families) |
+| 07 | ANIMA | Six simulated fingers on band-limited tables, FM, grains, filters and tuned resonator (28 families) |
+| 08 | RUSSOLO | Five Noisferatu banks: generative buffers, noisy textures, bit-address modes, logic oscillators (43 families) |
+| 09 | BAY AREA | Wavefold and FM voice through low-pass gate, with resonators and reverb (54 families) |
+| 10 | RESURGENT | Two-scene Surge-style synthesiser: three oscillators per scene, filters, 12 LFOs (30 families) |
+| 11 | CALIGULA | Eight oscillators in four interacting pairs, hyper-LFO, modulated delays and feedback (12 families) |
 | 12 | FM DRUM | Digitone II's FM drum machine, with Bigorna's 27 drum recipes |
 | 13 | OBRADOR | Tonitor's Oberheim-style polysynth voice: strings, brass, PWM pads, basses, sync leads, drones (20 families) |
 | 14 | RINGS | Mutable Instruments Rings: six resonator models, struck or bowed, chords, Disastrous Peace effects (26 families) |

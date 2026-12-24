@@ -3,6 +3,7 @@
 # AMALTHEA (as TONITOR's, NORILSK's and BIGORNA's): the website, in docs/ (GitHub Pages):
 #   docs/index.html, screens.html, install.html, projects.html, apps.html   site/*.html in the common frame
 #   docs/manual.html     MANUAL.md
+#   docs/engines.html    site/engines.txt
 #   docs/changelog.html  CHANGELOG.md
 #   docs/assets/screens/ the Brick's screen as the appliance draws it (host test renders and device captures)
 # The logo: tools/make_logo.py; the stylesheet and script: docs/css, docs/js, written by hand.
@@ -144,7 +145,7 @@ def to_html(md, toc):
 def page(title, current, body, desc, head=""):
     """every page: the menu down the left (above the content on a narrow screen), the content, the footer"""
     nav = [("./", "Home"), ("screens.html", "Screens"), ("install.html", "Install"), ("manual.html", "Manual"),
-           ("appliances.html", "Appliances"), ("changelog.html", "Changelog"), ("projects.html", "Other projects"), ("apps.html", "Apps"), (REPO, "GitHub")]
+           ("appliances.html", "Appliances"), ("engines.html", "Engines"), ("changelog.html", "Changelog"), ("projects.html", "Other projects"), ("apps.html", "Apps"), (REPO, "GitHub")]
     links = "\n      ".join(f'<a href="{h}"' + (' aria-current="page"' if n == current else "") + f">{n}</a>"
                            for h, n in nav)
     donate = lambda cls, pad: f"""<form class="donate {cls}" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_top">
@@ -223,7 +224,7 @@ def fragments():
     ]
     js_v = hashlib.sha256((DOCS / "js/web-install.js").read_bytes() + (DOCS / "js/vendor/webadb.js").read_bytes()).hexdigest()[:10]
     for out, frag, title, cur, desc in pages:
-        body = (src / frag).read_text().replace('src="js/web-install.js"', f'src="js/web-install.js?v={js_v}"')
+        body = (src / frag).read_text().replace("{{ENGINES}}", in_words(engine_list()[1]).capitalize()).replace('src="js/web-install.js"', f'src="js/web-install.js?v={js_v}"')
         (DOCS / out).write_text(page(title, cur, body, desc))
     # The installer's old address.
     (DOCS / "web-install.html").write_text('<!doctype html>\n<meta charset="utf-8">\n<title>Install Amalthea</title>\n'
@@ -275,6 +276,57 @@ def appliances():
             f"Manual of {title}, appliance of Amalthea on TRIMUI Brick."))
 
 
+# The engines: site/engines.txt, every engine once, under the appliance it belongs to. Head counts come from the list.
+WORDS = ("no one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen "
+         "nineteen").split()
+
+
+def in_words(n):
+    tens = "twenty thirty forty fifty sixty seventy eighty ninety".split()
+    return WORDS[n] if n < 20 else tens[n // 10 - 2] + (f"-{WORDS[n % 10]}" if n % 10 else "") if n < 100 else str(n)
+
+
+def engine_list():
+    groups = []
+    for ln in (ROOT / "site/engines.txt").read_text().splitlines():
+        if not ln.strip() or ln.startswith("#"):
+            continue
+        cells = [c.strip() for c in ln.removeprefix("==").split("|")]
+        assert len(cells) == 4, f"engines.txt: {ln}"
+        if ln.startswith("=="):
+            groups.append((cells, []))
+        else:
+            groups[-1][1].append(cells)
+    names = [e[0] for _, engines in groups for e in engines]
+    assert len(set(names)) == len(names), "engines.txt: an engine is listed twice"
+    return groups, len(names)
+
+
+def engines():
+    groups, total = engine_list()
+    e = html.escape
+    count = "\n".join(f'  <a class="{g[2]}" href="#{g[0]}"><b>{len(l)}</b>{e(g[1])}</a>' for g, l in groups)
+    body = [f"""<h1>Engines</h1>
+<div class="engine-total"><b>{total}</b><p>engines make sound in Amalthea. Between them they cover analogue, FM, additive, wavetable, granular,
+  physical modelling, feedback, noise and samples. Each is counted once, under the appliance it belongs to, even when others play it too.</p></div>
+<nav class="engine-count" aria-label="Engines in each appliance">
+{count}
+</nav>"""]
+    for (page_, name, cls, intro), l in groups:
+        body.append(f'<section class="engine-group {cls}">\n<h2 id="{page_}">{e(name)} <span class="count">{len(l)}</span></h2>\n'
+                    f'<p class="intro">{e(intro)} <a href="{page_}.html">{e(name)} manual</a></p>\n<div class="engine-list">')
+        for title, method, text, also in l:
+            more = f'\n  <p class="also">Also in {e(also)}</p>' if also else ""
+            body.append(f'<article class="engine">\n  <h3>{e(title)}</h3>\n  <p class="method">{e(method)}</p>\n  <p>{e(text)}</p>{more}\n</article>')
+        body.append("</div>\n</section>")
+    body.append("""<h2 id="not-counted">Not counted</h2>
+<p>PLEXUS and ORCHESTRA loop what other instruments play, and PARLIAMENT seats the other appliances. FX RACK and LIFEBLOOD work on
+  sound that is already there, with more than seventy effects. Sequencers such as BALLSY and FUGITIVE, which play Granola's synthesizers, aren't
+  engines either.</p>""")
+    (DOCS / "engines.html").write_text(page("Engines of Amalthea", "Engines", "\n".join(body),
+        f"All {total} sound engines of Amalthea on TRIMUI Brick, with a short description of each."))
+
+
 def changelog():
     md = (ROOT / "CHANGELOG.md").read_text()
     body = "<h1>Changelog</h1>\n" + to_html(md, [])
@@ -285,6 +337,7 @@ if __name__ == "__main__":
     fragments()
     manual()
     appliances()
+    engines()
     changelog()
     (DOCS / ".nojekyll").write_text("")
-    print("site: docs/index.html, screens.html, install.html (web-install.html redirects), manual.html, appliances.html (and one page per appliance), changelog.html, projects.html, apps.html")
+    print("site: docs/index.html, screens.html, install.html (web-install.html redirects), manual.html, appliances.html (and one page per appliance), engines.html, changelog.html, projects.html, apps.html")

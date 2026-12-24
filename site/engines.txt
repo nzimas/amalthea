@@ -1,0 +1,72 @@
+# Engines of the site's ENGINES page (tools/make_site.py). Head counts are worked out from this file, so add an engine here and
+# nowhere else. One engine a line, listed once, under the appliance it belongs to:
+#   == page | NAME | accent class | introduction
+#   ENGINE | method | description | other appliances that play it (may be empty)
+
+== tracker | Tracker | tracker | Fifteen engines, and every track has a slot for each. Other appliances borrow several of them.
+VAP | Virtual analogue | Two oscillators that go from triangle through saw to pulse, hard sync, fifteen filters, three envelopes and modulation matrix. 18 families, from sub basses and acid to mourning pads and walls of noise. | ARSONIST
+PERC | Drum synthesis | Whole drum kit in one voice: kick, tom, snare, hats, cymbal and percussion ring over each other, then go through waveshaper and EQ. Five kinds of kit. |
+CHIP | Chiptune | Sound chips of home computers and consoles: pulse waves, SID saw and ring modulation, shift register noise, chord arpeggios, bit crusher. 13 families. |
+FIBER | Wavetable | Two wavetable oscillators, filters, dirt stages and modulation matrix, from Fiber firmware for the FM-1. 114 families, most of any engine in Tracker. | GRANOLA
+HIVE | Swarm | Seven oscillators that drift against each other like a swarm. Drones, leads, grinding basses and dark washes. From Bigorna. | ARSONIST
+OP4 | FM | Four operators in eight algorithms, then filter and amplifier. Bells, basses, growls, clanks and screams. From Bigorna. |
+ANIMA | Hybrid | Six simulated fingers play band-limited tables, FM, stacked oscillators and grains, through two filters, phaser and tuned resonator. Hazes, choirs, bowls, embers. 28 families. | GRANOLA
+RUSSOLO | Noise and logic | Buffers that rewrite themselves, sound made out of bit addresses, oscillators joined by logic gates. Named after Luigi Russolo, and built on Noisferatu. 43 families. | GRANOLA
+BAY AREA | West Coast | Wavefolder and FM through low-pass gate, with resonators after it. Struck wood, wire and metal, and industrial percussion. 54 families. |
+RESURGENT | Subtractive, layered | Two whole synthesizers in one sound, Surge style: three oscillators each, filters, twelve LFOs each and effects of its own. 30 families. |
+CALIGULA | Drone | Eight oscillators in four pairs that modulate each other, two delays, distortion and feedback round all of it. Slow, heavy and unstable. 12 families. |
+FM DRUM | FM drums | Drum machine of FM voices, after Digitone II's. Kicks, snares, claps, cymbals, clangs and impacts. 29 families. | ARSONIST
+OBRADOR | Analogue polysynth | Polysynth voice in Oberheim's manner. Strings, brass, PWM pads, sync leads, basses and drones. From Tonitor. 20 families. | GRANOLA, ARSONIST
+RINGS | Resonator | Mutable Instruments Rings: six resonator models, struck or bowed. Bells, gongs, strings, harps, and string machines of its hidden mode. 26 families. | GRANOLA
+PLAITS | Macro oscillator | Mutable Instruments Plaits, all 24 models: speech, chords, six-operator FM, wavetables, strings, drums and others, through its own low-pass gate. 47 families. |
+
+== granola | Granola | granola | Each track chooses its own source. Besides these sixteen, a track can play five of Tracker's engines and all of Vault's synthesizers.
+GRAINS | Granular | Cloud of grains read from a sample on the card, each with its own place in the stereo field, through six strings tuned to the session's key. Any recording becomes a pad, texture or drone. |
+MANGLER | Sample mangling | Plays a loop out of a sample, cuts it into pieces and splices them in another order. Pieces stutter, reverse, stick or jump an octave. Up to three voices at once. |
+HYBRID | FM and swarm | Four-operator FM and swarm of six oscillators, blended into one filter, envelope and drive. 33 recipes. |
+LILLIPUT | No-input mixer | Eight-channel mixer with nothing plugged in. Outputs go back into inputs, and the loops sing, beat, scream and click. 25 recipes. |
+WEASEL | West Coast | Complex oscillator, two low-pass gates, tape heads, tuned combs and source of uncertainty, joined by pin matrix. In the spirit of the Buchla Music Easel. 37 recipes. |
+HOLOS | Modular | Builds a different synthesizer at every draw, as a rack of modules: sequencer, voice, processors and modulators, with their cables. In Drumatic the same rack is a drum voice. | DRUMATIC
+ATOMSMASH | Glitch | One channel of Glitchscaper, recreated. Euclidean sequencer fires five envelopes over tone, noise or tape, through bit glitcher, comb and filter. 199 recipes. |
+CHOWN | Granular FM | Clouds of short FM notes after Stria, with pitches read from geometric, harmonic or Fibonacci grids. Glass, bells and tides. 203 recipes. |
+TESTY | Arithmetic | Adds, multiplies or divides two signals, as an analogue computer would, then bends the result with a function. After AudioThing's Arguments. 86 recipes. |
+CIRCUITS | Circuit simulation | Two amplifier circuits played by fingers that join points inside them, so they feed back, pulse and choke. After the idea of Landscape's Stereo Field. 120 recipes. |
+GARDEN | Physical model | Twenty metal strings on four sprouts, heard through contact microphones and three processors. Dark and close. After the idea of Folktek's Resonant Garden. 157 recipes. |
+AUDREY | Feedback | String model that feeds itself through clipper, filters, reverb and delay until it howls. Audrey II, by Infrasonic Audio and Synthux Academy, ported from its open firmware. 133 recipes. |
+LYRA | Drone | SOMA's LYRA-8, built from its documents: eight voices opened by skin on sensors, modulating each other in pairs, with delay and distortion. 161 recipes. |
+HUMUS | Granular looper | Two loopers after drolo's Kanopi, with speeds, slices and effects of their own. They play a sample or what other tracks feed them. 74 recipes. |
+KNOSSOS | Wavefolding | Moog's Labyrinth: oscillators, wavefolder and filter, driven by two sequencers that rewrite their own patterns. 125 recipes. |
+METALBOX | Physical model | One model of a struck tine that covers kalimba, glockenspiel, vibraphone, marimba, tubular bells and what lies between them. After Korg's phase8. 151 recipes. |
+
+== drumatic | Drumatic | drumatic | Each of its eight rows chooses its own engine. HOLOS, listed under Granola, is the sixth.
+BDSM | Analogue drums | After Metal Fetishist by Body Synths. Oscillator, noise and driven filter, then rust, corrosion and asymmetric clipping. 51 recipes. |
+GLEETCH | FM percussion | After Ephemere by Inear Display. Two sines in FM, sixteen knobs that can take a new value at every hit, and Euclidean sequencer with glitches. 48 recipes. |
+NEURAL | Network drums | After Axon 3 by Audio Damage. Seven neurons count each other's pulses, and each fires its own drum voice, so rhythm comes out of the network. 14 recipes. |
+BYTEME | Fractal and spectral | NightRadio's Relic Waves, rebuilt. Code of eight digits makes twelve sounds by fractal, spectral or FM synthesis, and its sequencer chops them like breaks. 16 recipes. |
+MEKANOS | Macro oscillator drums | Kit of up to six sounds on the 47 models of Mutable Instruments Braids, with sequencer that follows rules and changes sound at each step. 64 recipes. |
+
+== arsonist | Arsonist | arsonist | Members of a band rather than synthesizers. These four play from sample packs, which are a separate download. VAP, HIVE, OBRADOR and FM DRUM complete the band.
+GUITARS | Sampled, with amp | Rhythm and lead guitar, fingered on a six-string neck in the session's tuning, with palm mutes, slides and bends. Sound goes through six pedals, amp and cabinet. |
+BASS | Sampled, with amp | Bass guitar, played on a neck in the same way, through its own pedals, amp and cabinet. |
+DRUMS | Sampled drums | Three acoustic kits, with close and room microphones, and never the same sample twice in a row. |
+ORCHESTRA | Sampled ensemble | Choir, strings, tremolo strings, organ and brass. |
+
+== vault | Vault | vault | Eight classic synthesizers, each with its own panel. Granola plays all of them too. Two need ROMs that you supply.
+CS-80 | Analogue polysynth | Yamaha, 1977. Eight notes of two channels each, with ring modulator, tremolo and chorus after them. Answers to how hard a key is struck and pressed. 309 recipes. | GRANOLA
+ARP 2600 | Semi-modular | ARP, 1971. One voice with its whole panel and patch cables: any output goes to any jack, and a patch may feed itself. 258 recipes. | GRANOLA
+BIOFIELD | Wavetable | Modeled after the Blofeld. Three oscillators, 119 wavetables, two filters and matrix of sixteen modulations. 484 recipes. | GRANOLA
+SYNCLAVIER | Additive and FM | New England Digital, 1980. Up to four partials of 24 harmonics, each with its own FM. No filter: glass and metal come from ratios and envelopes. 252 recipes. | GRANOLA
+WAVESTATION | Vector and wave sequences | Korg, 1991. Four waves mixed by moving between them, and sequences in which every step is another wave. Needs ROMs you supply. 189 recipes. | GRANOLA
+VIRUS C | Virtual analogue | Access, 2002. Its synthesis program translated instruction by instruction. Needs a ROM you supply, a free download from its maker. 606 recipes. | GRANOLA
+FS1R | Formant and FM | Yamaha, 1998. Sixteen operators, eight of them bands of noise, moved by ninety recorded sequences of speech and rhythm. 594 recipes. | GRANOLA
+K5000 | Additive | Kawai, 1996. Up to six sources of 64 harmonics, an envelope for every harmonic, and formant filter of 128 bands. 595 recipes. | GRANOLA
+
+== universe | Universe | universe | One engine, and a different instrument at every draw.
+UNIVERSE | Modular | Eighty-seven kinds of module, patched for you. Twenty-six of them are sound sources: oscillators, strings, throat, strange attractors, friction, shortwave radio, tape. 646 recipes. |
+
+== attic | Attic | attic | Mostly for transforming sound, but two of its modules make it.
+GEN | Oscillator bank | Up to sixteen oscillators, each mixing sine, triangle, pulse and noise. Their levels can follow incoming sound, which makes a vocoder. |
+PLAY | Sample playback | Up to sixteen playheads over one region of a recording, each with its own start and pitch, forwards or backwards. |
+
+== fireflies | Fireflies | fireflies | Rhythm and sound come from the same thing: where the pulses stand.
+FIREFLIES | Pulsar synthesis | Trains of short sound particles, after Curtis Roads, and struck objects whose partials depend on how the pulses agree. 47 voices, 98 recipes. |

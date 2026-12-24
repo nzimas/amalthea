@@ -137,6 +137,27 @@ main .machine h3 { margin: 16px 18px 4px; font-size: 20px; color: var(--accent);
 .features dt { font-weight: 700; }
 .features dd { margin: 0; color: var(--dim); }
 
+/* the engines */
+.engine-total { display: flex; align-items: center; gap: 28px; }
+.engine-total b { font-family: var(--head); font-weight: 600; font-size: 120px; line-height: 1; color: var(--hot); }
+.engine-total p { margin: 0; font-size: 19px; color: var(--dim); max-width: 32em; }
+.tracker { --accent: var(--mint); } .granola { --accent: #e8b04a; } .drumatic { --accent: #f06a1e; } .arsonist { --accent: #e5484d; }
+.vault { --accent: #9cc4e4; } .universe { --accent: #4fdcc4; } .attic { --accent: #e07a9e; } .fireflies { --accent: #ffb347; }
+.engine-count { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 28px 0 0; }
+.engine-count a { display: flex; align-items: baseline; gap: 12px; padding: 10px 14px; background: var(--plate2); border: 1px solid var(--line);
+                  border-left: 3px solid var(--accent); border-radius: 4px; text-decoration: none; color: var(--fg); font-size: 16px; }
+.engine-count a:hover { border-color: var(--accent); }
+.engine-count b { font-family: var(--head); font-size: 26px; line-height: 1; color: var(--accent); }
+main .engine-group h2::after { background: var(--accent); }
+.engine-group .count { color: var(--accent); margin-left: 6px; }
+.engine-group .intro { color: var(--dim); }
+.engine-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 18px 0 0; }
+.engine { background: var(--plate2); border: 1px solid var(--line); border-radius: 6px; padding: 16px 18px; }
+main .engine h3 { margin: 0; font-size: 21px; color: var(--accent); }
+.engine p { margin: 8px 0 0; font-size: 16px; line-height: 1.5; color: var(--dim); }
+.engine .method { margin: 2px 0 0; color: var(--fg); font-weight: 700; font-size: 15px; }
+.engine .also { font-size: 14px; }
+
 /* the screen, as the appliance draws it */
 .shots { display: grid; gap: 26px; margin: 26px 0 0; }
 .shot { display: grid; grid-template-columns: 320px 1fr; gap: 24px; align-items: start; padding-top: 26px;
@@ -263,6 +284,8 @@ main .app h3 { margin: 26px 0 8px; font-size: 18px; }
   .hero h1 { font-size: 26px; }
   body { font-size: 17px; }
   .features { grid-template-columns: 1fr; gap: 0; }
+  .engine-total { display: block; } .engine-total b { display: block; font-size: 96px; margin-bottom: 12px; } .engine-total p { font-size: 17px; }
+  .engine-count { grid-template-columns: 1fr 1fr; } .engine-list { grid-template-columns: 1fr; }
   .features dd { margin-bottom: 10px; }
   .shot { grid-template-columns: 1fr; gap: 14px; }
   .shot img { width: calc(100% - 12px); }
