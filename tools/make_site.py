@@ -321,11 +321,7 @@ def engines():
                          for a, how in used)
         body.append(f'<article class="engine" id="{slug(title)}">\n  <h3>{e(title)}</h3>\n  <p class="method">{e(method)}</p>\n  <p>{e(text)}</p>\n'
                     f'  <div class="used"><h4>Used in</h4>\n  <ul>\n{rows}\n  </ul></div>\n</article>')
-    body.append("""</div>
-<h2 id="others">Other appliances</h2>
-<p>PARLIAMENT seats Tracker, Granola, Drumatic, Arsonist, Attic, Universe, Vault and Fireflies, and their engines come with them. ORCHESTRA records
-  loops from other instruments, and PLEXUS loops what is played into it. FX RACK and LIFEBLOOD work on sound that is already there, with more
-  than seventy effects.</p>""")
+    body.append("</div>")
     (DOCS / "engines.html").write_text(page("Engines of Amalthea", "Engines", "\n".join(body),
         f"All {len(listed)} sound engines of Amalthea on TRIMUI Brick, from A to Z, and which appliances use each."))
 
