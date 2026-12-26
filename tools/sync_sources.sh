@@ -51,5 +51,14 @@ done
 if grep -rIl -e '/Users/' "$HERE/app" "$HERE/system" || { [ -f "$PRIV" ] && grep -rIlF -f <(cut -f 1 "$PRIV") "$HERE/app" "$HERE/system"; }; then
   echo "private strings remain in the files above" >&2; exit 1
 fi
-cp "$APP/CHANGELOG.md" "$HERE/CHANGELOG.md"
+# CRITTER (DUET at first) is parked and not in public releases: its sections and lines stay out of what players read
+no_critter() { awk '
+  /^#+ / { head = $1; if (skip != "" && length(head) <= length(skip)) skip = ""; if (skip == "" && ($0 ~ /^## .* — (CRITTER|DUET):/ || $0 ~ /^##+ (In )?(CRITTER|DUET)/)) skip = head; if (skip != "") next; sub(/— (CRITTER|DUET); /, "— "); sub(/; (CRITTER|DUET).*$/, "") }
+  skip != "" { next }
+  { gsub(/, and in (CRITTER|DUET)[^.]*/, ""); gsub(/, FIREFLIES and (CRITTER|DUET)/, " and FIREFLIES"); gsub(/, (CRITTER|DUET) and /, " and "); gsub(/, CRITTER with a new [a-z]+/, "") }
+  /^ *- .*(CRITTER|DUET)/ { next }
+  { print }'; }
+no_critter < "$APP/CHANGELOG.md" > "$HERE/CHANGELOG.md"
+for f in LIFEBLOOD APPLIANCE-SHELL; do no_critter < "$HERE/app/docs/$f.md" > "$HERE/app/docs/$f.tmp"; mv "$HERE/app/docs/$f.tmp" "$HERE/app/docs/$f.md"; done
+if grep -n -E 'CRITTER|DUET' "$HERE/CHANGELOG.md" "$HERE"/app/docs/*.md; then echo "CRITTER is still named in the lines above" >&2; exit 1; fi
 echo "synced: app/ (build $(cat "$HERE/app/BUILD_NUMBER")), system/"
