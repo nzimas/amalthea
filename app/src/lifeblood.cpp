@@ -119,6 +119,7 @@ bool allowedEdge(const LifebloodNetwork&n,int a,int b){
 }
 void clampField(LifebloodNode&k){k.x=std::clamp(k.x,.1f,.9f);k.y=std::clamp(k.y,.1f,.9f);}
 }
+std::string lifebloodFadeText(int s){return s?std::to_string(s)+" S":"OFF";}
 int lifebloodSettingsFieldCount(int tab){return tab==1?MasterCompFields:tab==2?MasterEqFields:LifebloodSettingsFields;}
 const char*lifebloodPathName(int p){return p==PathAbstract?"ABSTRACT":p==PathRhythmic?"RHYTHMIC":"ANY";}
 const char*lifebloodCharacterName(int c){static const char*n[]={"ANY","DRIFT","GRIT","SPACE","PULSE","BLOOM","CUT","GATE","MAYHEM","INDUSTRIAL"};return n[std::clamp(c,0,LifebloodCharacters-1)];}
@@ -572,6 +573,8 @@ bool saveLifeblood(const LifebloodSession&s,const std::string&path,std::string&e
  // records before it stay as AMLB3 wrote them.
  auto lanes=[&](const LifebloodNetwork&n){w.put(LifebloodVertices,1);for(auto v:n.lane)w.put(v,1);};
  lanes(s.network);for(int i=0;i<LifebloodSnapshots;i++)if(s.stored[i])lanes(s.snapshots[i]);
+ // AMLB6: FADE IN and FADE OUT, after all that. (Without them it stays an AMLB5.)
+ if(s.fadeIn||s.fadeOut){w.b[4]=6;w.put(s.fadeIn,1);w.put(s.fadeOut,1);}
  uint32_t c=crc(w.b,9);for(int i=0;i<4;i++)w.b[5+i]=uint8_t(c>>(i*8));
  auto dir=std::filesystem::path(path).parent_path();if(!ensureFolder(dir.string())){error="CANNOT CREATE LIFEBLOOD BANK";return false;}
  auto tmp=path+".tmp";FILE*f=fopen(tmp.c_str(),"wb");if(!f){error="CANNOT OPEN LIFEBLOOD SESSION";return false;}
@@ -582,7 +585,7 @@ bool loadLifeblood(LifebloodSession&out,const std::string&path,std::string&error
  std::ifstream f(path,std::ios::binary);if(!f){error="NO LIFEBLOOD SESSION";return false;}
  f.seekg(0,std::ios::end);auto size=f.tellg();if(size<9||size>8000000){error="INVALID LIFEBLOOD SIZE";return false;}f.seekg(0);
  std::vector<uint8_t>b(size);if(!f.read(reinterpret_cast<char*>(b.data()),size)){error="LIFEBLOOD READ FAILED";return false;}
- if(std::string(b.begin(),b.begin()+4)!="AMLB"||b[4]<1||b[4]>5){error="INVALID LIFEBLOOD HEADER";return false;}
+ if(std::string(b.begin(),b.begin()+4)!="AMLB"||b[4]<1||b[4]>6){error="INVALID LIFEBLOOD HEADER";return false;}
  const int version=b[4],kept=version>=5?LifebloodSnapshots:32;   // (its snapshots)
  uint32_t stored=b[5]|b[6]<<8|b[7]<<16|uint32_t(b[8])<<24;if(crc(b,9)!=stored){error="LIFEBLOOD CHECKSUM";return false;}
  Reader r{b,9};LifebloodSession s;
@@ -603,12 +606,13 @@ bool loadLifeblood(LifebloodSession&out,const std::string&path,std::string&error
    for(int v=0;v<count&&r.ok;v++){auto l=r.get(1);r.ok&=l<=LifebloodLanes;if(v<LifebloodVertices)n.lane[size_t(v)]=uint8_t(l);}};
   lanes(s.network);for(int i=0;i<kept&&r.ok;i++)if(s.stored[i])lanes(s.snapshots[i]);
  }
+ if(version>=6){s.fadeIn=uint8_t(r.get(1));s.fadeOut=uint8_t(r.get(1));r.ok&=s.fadeIn<=LifebloodFadeMost&&s.fadeOut<=LifebloodFadeMost;}
  if(!r.ok||r.at!=b.size()){error="INVALID LIFEBLOOD CONTENT";return false;}
  if(!s.seed)s.seed=1;
  s.network.generation=out.network.generation+1;out=std::move(s);return true;
 }
 LifebloodState lifebloodState(const LifebloodSession&s){
- LifebloodState r;r.network=s.network;r.tempo=s.tempo;r.character=s.character;r.maxNodes=s.maxNodes;r.growth=s.growth;r.mix=s.mix;r.path=s.path;r.seed=s.seed;r.master=s.master;
+ LifebloodState r;r.network=s.network;r.tempo=s.tempo;r.character=s.character;r.maxNodes=s.maxNodes;r.growth=s.growth;r.mix=s.mix;r.path=s.path;r.seed=s.seed;r.master=s.master;r.fadeIn=s.fadeIn;r.fadeOut=s.fadeOut;
  bool dropped=false;
  for(int k=0;k<LifebloodMaxNodes;k++)if(s.angiogenesis.wither[k]>0){r.network.node[k].active=false;dropped=true;for(int v=0;v<LifebloodVertices;v++)r.network.link[v][2+k]=r.network.link[2+k][v]=0;}
  if(dropped){uint32_t seed=s.seed;lifebloodRepair(r.network,seed);}
@@ -617,7 +621,7 @@ LifebloodState lifebloodState(const LifebloodSession&s){
 void lifebloodApply(LifebloodSession&s,const LifebloodState&r){
  const auto generation=s.network.generation;
  s.network=r.network;s.network.generation=generation;s.network.heard=0xffff;
- s.tempo=r.tempo;s.character=r.character;s.maxNodes=r.maxNodes;s.growth=r.growth;s.mix=r.mix;s.path=r.path;s.seed=r.seed?r.seed:1;s.master=r.master;
+ s.tempo=r.tempo;s.character=r.character;s.maxNodes=r.maxNodes;s.growth=r.growth;s.mix=r.mix;s.path=r.path;s.seed=r.seed?r.seed:1;s.master=r.master;s.fadeIn=r.fadeIn;s.fadeOut=r.fadeOut;
  if(s.angiogenesis.active)s.angiogenesis.start(s.network);
 }
 std::string lifebloodStateText(const LifebloodState&s){
@@ -628,6 +632,7 @@ std::string lifebloodStateText(const LifebloodState&s){
  for(auto b:m.band)w.put(uint8_t(b),1);
  writeNetwork(w,s.network);
  w.put(LifebloodVertices,1);for(auto v:s.network.lane)w.put(v,1);
+ if(s.fadeIn||s.fadeOut){w.put(s.fadeIn,1);w.put(s.fadeOut,1);}
  static const char*hex="0123456789abcdef";std::string out;out.reserve(w.b.size()*2);
  for(auto c:w.b){out+=hex[c>>4];out+=hex[c&15];}
  return out;
@@ -646,6 +651,7 @@ bool lifebloodStateFromText(const std::string&text,LifebloodState&out){
  r.ok&=masterValid(m);
  if(r.ok)r.ok=readNetwork(r,s.network,4);
  if(r.ok){int count=int(r.get(1));r.ok&=count>=1&&count<=64;for(int v=0;v<count&&r.ok;v++){auto l=r.get(1);r.ok&=l<=LifebloodLanes;if(v<LifebloodVertices)s.network.lane[size_t(v)]=uint8_t(l);}}
+ if(r.ok&&r.at<b.size()){s.fadeIn=uint8_t(r.get(1));s.fadeOut=uint8_t(r.get(1));r.ok&=s.fadeIn<=LifebloodFadeMost&&s.fadeOut<=LifebloodFadeMost;}
  if(!r.ok||r.at!=b.size())return false;
  if(!s.seed)s.seed=1;
  out=std::move(s);return true;

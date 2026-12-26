@@ -3,6 +3,7 @@
 //   SHELF   LEFT / RIGHT a synthesizer, ENTER takes it.
 //   PANEL   LEFT / RIGHT  a control.    UP / DOWN  moves it (held, it goes faster).    ENTER  a switch's next place.
 //           ENTER on a control that is no switch: the same one of the next partial timbre (SYNCLAVIER II).
+//           On a pin matrix UP / DOWN go on to the next row; ENTER puts a pin in: white, red, green, out again.
 //           ENTER on a jack  a cable in hand: the arrows take it to an output, ENTER plugs it in (there already: out), BACK puts it down.
 //           SHIFT + UP / DOWN  OCTAVE: all it plays, up or down (in SETTINGS, SEQ as well).
 //           SHIFT + LEFT / RIGHT  the next section.    FUNC + UP / DOWN  the row above or below.    F1 / F2  a section back, a section on.
@@ -99,7 +100,7 @@ void Editor::vaultAction(Action a) {
   const bool has = g.patch.machine >= 0; auto home = [&] { page = has ? Page::VaultPanel : Page::VaultShelf; g.sessionNew = g.learning = false; g.cable = -1; };
   if (a == Action::Play) { if (!has) return; g.playing = !g.playing; ++g.revision; plain(g.playing ? "PLAY" : "STOP", 600); revision++; return; }
   if ((a == Action::Back || a == Action::Home) && inLifeblood()) { if (page == Page::LifebloodField) home(); else page = Page::LifebloodField; revision++; return; }
-  if (a == Action::Back) { if (g.cable >= 0) g.cable = -1; else if (g.learning) g.learning = false; else if (page == Page::VaultPanel && !parliamentMode) { page = Page::VaultShelf; g.shelf = g.patch.machine; } else home(); revision++; return; }
+  if (a == Action::Back) { if (const auto &m = vaultMachine(g.patch.machine); page == Page::VaultPanel && !g.learning && m.back && m.back(g.at) >= 0) { g.at = m.back(g.at); revision++; return; } if (g.cable >= 0) g.cable = -1; else if (g.learning) g.learning = false; else if (page == Page::VaultPanel && !parliamentMode) { page = Page::VaultShelf; g.shelf = g.patch.machine; } else home(); revision++; return; }
   if (a == Action::Home) { home(); revision++; return; }
   if (a == Action::Session) { const bool in = page == Page::VaultSessions; home(); if (!in) page = Page::VaultSessions; revision++; return; }
   if (page != Page::VaultSessions && !has) page = Page::VaultShelf;
@@ -117,7 +118,8 @@ void Editor::vaultAction(Action a) {
   if (page == Page::VaultShelf) {
     if (dx) { g.shelf = (g.shelf + dx + vaultMachines()) % vaultMachines(); revision++; return; }
     if (a == Action::Enter) {
-      if (g.patch.machine != g.shelf) { const int at = g.shelf; vaultLifeblood.reset(); vaultNetwork(); vaultBlank(g, at, fresh(0x2f19u)); g.at = vaultMachine(at).start; say(vaultMachineName(at), vaultRecipeName(g.patch)); }
+      if (g.patch.machine != g.shelf) { const int at = g.shelf; if (vaultLifeblood) { *vaultLifeblood = LifebloodSession(); lbBypass = false; lbVertex = LifebloodIn; } vaultNetwork();   // (emptied where it is: one press, and one undo, for both)
+        vaultBlank(g, at, fresh(0x2f19u)); g.at = vaultMachine(at).start; say(vaultMachineName(at), vaultRecipeName(g.patch)); }
       page = Page::VaultPanel; changed();
     }
     return;
@@ -181,8 +183,8 @@ void Editor::vaultAction(Action a) {
       int &v = vaultFxField(g, f); v = std::clamp(v + dx * (shift || shift2 ? 10 : 1), 0, 100); changed(); return;
     }
     if (g.settingsTab == VtCc) {   // a control a line, A to Z: LEFT / RIGHT its number, ENTER learns it, SHIFT + UP / DOWN the next letter
-      int &at = g.ccField; at = std::clamp(at, 0, k.params - 1); const auto &order = vaultListOrder(p.machine);
-      if (dy) { auto letter = [&](int q) { return vaultListName(p.machine, order[size_t(q)])[0]; }; const char was = letter(at); do at = (at + dy + k.params) % k.params; while (shift && letter(at) == was); if (shift && dy < 0) while (at > 0 && letter(at - 1) == letter(at)) --at; revision++; return; }
+      int &at = g.ccField; const auto &order = vaultListOrder(p.machine); const int lines = int(order.size()); at = std::clamp(at, 0, lines - 1);
+      if (dy) { auto letter = [&](int q) { return vaultListName(p.machine, order[size_t(q)])[0]; }; const char was = letter(at); do at = (at + dy + lines) % lines; while (shift && letter(at) == was); if (shift && dy < 0) while (at > 0 && letter(at - 1) == letter(at)) --at; revision++; return; }
       const int f = order[size_t(at)];
       if (a == Action::Enter || a == Action::ColumnSettings) { if (a == Action::ColumnSettings && shift2) { g.midi.cc[size_t(f)] = -1; changed(); } else learn(f); return; } if (!dx) return;
       int c = g.midi.cc[size_t(f)]; for (int n = shift || shift2 ? 10 : 1; n > 0; --n) do { c += dx; if (c > 119) c = -1; if (c < -1) c = 119; } while (c >= 0 && !vaultCcFree(c));
@@ -245,14 +247,17 @@ void Editor::vaultAction(Action a) {
   if (g.learning && a == Action::Cancel) { g.learning = false; revision++; return; }
   if (a == Action::TrackSettings) { g.learning = false; page = Page::VaultSettings; revision++; return; }
   auto go = [&](int to) { g.at = to; if (g.learning) g.learnFor = to; revision++; };   // (LEARN goes along with the cursor)
+  if (shift && dx && k.skip) if (const int to = k.skip(p.v.data(), g.at, dx); to >= 0) { go(to); return; }   // (the next pin)
   if (wheel || (shift && dx)) { const int d = wheel ? wheel : dx, s = k.param[g.at].section; go(k.section[(s + d + k.sections) % k.sections].first); return; }
   if (shift2 && dy) {
     if (k.row) { go(k.row(g.at, dy)); return; } if (!k.place) return; float x, y; k.place(g.at, x, y); int best = -1; float row = 1e9f, near = 1e9f; for (int q = 0; q < k.params; ++q) { float u, v; k.place(q, u, v); const float off = (v - y) * float(dy); if (off < 1) continue; if (off < row - 1) { row = off; near = 1e9f; } if (std::fabs(off - row) <= 1 && std::fabs(u - x) < near) { near = std::fabs(u - x); best = q; } }
     if (best >= 0) go(best); return;
   }
-  if (dx) { go((g.at + dx + k.params) % k.params); return; }
+  if (dx) { go(k.across ? k.across(g.at, dx) : (g.at + dx + k.params) % k.params); return; }
+  if (dy && k.param[g.at].control == VcPin && k.row) { go(k.row(g.at, dy)); return; }   // (a matrix: the hand goes on, ENTER puts a pin in)
   const auto &q = k.param[g.at]; float &v = p.v[size_t(g.at)];
   if (a == Action::Enter && q.control == VcJack && k.sources) { int s = vaultPlace(q, v) - 1; if (s < 0) { float x, y, near = 1e9f; k.place(g.at, x, y); for (int o = 0; o < k.sources; ++o) { const float far = std::hypot(k.source[o].x - x, k.source[o].y - y); if (far < near) { near = far; s = o; } } } g.learning = false; g.cable = g.at; g.cableAt = s; revision++; say(q.name, k.source[s].name); return; }   // (the cable there, or one at the nearest output)
+  if (a == Action::Enter && q.control == VcPin && k.press && vaultPlace(q, v)) { go(std::clamp(k.press(g.at), 0, k.params - 1)); return; }   // (a pin with settings of its own: into them)
   if (a == Action::Enter && q.steps) { v = vaultAt(q, (vaultPlace(q, v) + 1) % q.steps); vaultMoved(p, g.at); ++g.touched; changed(); say(q.name, vaultValueText(p, g.at)); return; }
   if (a == Action::Enter && k.press) { go(std::clamp(k.press(g.at), 0, k.params - 1)); return; }
   if (dy) {

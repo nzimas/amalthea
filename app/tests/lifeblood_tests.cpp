@@ -190,6 +190,17 @@ int main(int argc,char**argv){
   {uint32_t seed=4242;auto n=growLifeblood({CharacterDrift,6,pathOf(CharacterDrift)},seed,device);n.generation=50;Angiogenesis g;g.active=true;g.start(n);
    for(int i=0;i<30*40;i++){if(g.step(n,1/30.f,100,6,device))while(!audio.submit(n,120,100,false,device))run(audio,1,220);run(audio,6,180+i%40);}
    check(run(audio,20,200,&peak)>=0,"forty seconds of angiogenesis stay finite");}
+  // FADE IN, FADE OUT: over a blank network, under BYPASS and back, and when it is cleared
+  {AudioStats stats;FxAudio audio(stats);stats.usbState=4;auto blank=blankLifeblood();blank.generation=1;audio.submit(blank,120,100,false,device,{},2,1);audio.activate(true);run(audio,200,220);
+   auto there=[&]{return stats.lifebloodPresence.load();};auto seconds=[&](float s,float*p=nullptr){run(audio,int(s*44100/256+.5f),220,p);};auto put=[&](const LifebloodNetwork&n,bool by,int in,int out){while(!audio.submit(n,120,100,by,device,{},in,out))run(audio,1,220);};
+   check(there()==1,"nothing fades over a blank network");float peak=0;uint32_t seed=11;auto n=growLifeblood({CharacterGrit,5,pathOf(CharacterGrit)},seed,device);n.generation=2;put(n,false,2,1);
+   seconds(.1f,&peak);check(there()>0&&there()<.1f&&peak>.25f&&peak<.33f,"the effects start from none");seconds(.9f);check(std::fabs(there()-.5f)<.03f,"half-way at half the time");seconds(1.1f);check(there()==1,"all there after FADE IN");
+   put(n,true,2,1);seconds(.5f);check(std::fabs(there()-.5f)<.03f,"BYPASS takes FADE OUT");put(n,false,2,1);seconds(.5f);check(std::fabs(there()-.75f)<.03f,"and turns round where it is");seconds(.7f);
+   blank.generation=3;put(blank,false,2,1);seconds(.5f);check(std::fabs(there()-.5f)<.03f,"cleared, it leaves as slowly");auto two=n;two.generation=4;put(two,false,2,1);seconds(.3f);check(there()>.5f,"another drawn meanwhile comes in from there");seconds(1);check(there()==1,"and is all there");
+   blank.generation=5;put(blank,false,2,1);seconds(1.3f);check(there()==1,"gone: the blank one");seconds(.3f,&peak);check(peak>.25f&&peak<.32f,"the input dry");for(uint32_t g=6;g<40;++g){auto m=g%3?growLifeblood({CharacterDrift,6,pathOf(CharacterDrift)},seed,device):blankLifeblood();m.generation=g;put(m,g%5==0,g%2,g%4?1:0);check(run(audio,9,220)>=0,"finite through any order of them");}
+   seconds(20);n.generation=50;put(n,false,0,0);seconds(.6f);seconds(.02f);check(there()==1,"OFF: at once");put(n,true,0,0);seconds(.02f);check(there()==0,"and out at once");}
+  {LifebloodSession s;s.network=blankLifeblood();const auto plain=lifebloodStateText(lifebloodState(s));s.fadeIn=90;s.fadeOut=7;LifebloodState a;check(lifebloodStateFromText(lifebloodStateText(lifebloodState(s)),a)&&a.fadeIn==90&&a.fadeOut==7&&lifebloodStateFromText(plain,a)&&!a.fadeIn,"a snapshot keeps both");
+   const auto path=(std::filesystem::temp_directory_path()/("lifeblood-fades-"+std::to_string(getpid()))).string();std::string why;LifebloodSession b;check(saveLifeblood(s,path,why)&&loadLifeblood(b,path,why)&&b.fadeIn==90&&b.fadeOut==7,"a session keeps both");std::filesystem::remove(path);}
   // Bypass fades to the dry input.
   {auto n=blankLifeblood();uint32_t seed=3;n=growLifeblood({CharacterGrit,5,pathOf(CharacterGrit)},seed,device);n.generation=99;while(!audio.submit(n,120,100,true,device))run(audio,1,220);
    run(audio,120,220);run(audio,40,220,&peak);check(peak>.25f&&peak<.32f,"bypass passes the input dry");}

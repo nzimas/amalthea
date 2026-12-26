@@ -2,7 +2,7 @@
 
 VAULT holds classic synthesizers, recreated, each playable from a sequencer over MIDI. It is the thirteenth appliance, and
 PARLIAMENT seats four of them. On its shelf: Yamaha's CS-80, since build 239, ARP's 2600, Biofield
-and New England Digital's Synclavier. Each is also a SOURCE of GRANOLA (docs/GRANOLA.md).
+and New England Digital's Synclavier. Each is also an ENGINE of GRANOLA's SYNTH (docs/GRANOLA.md).
 
 A session holds one synthesizer. Enter VAULT and the shelf opens: LEFT / RIGHT a machine, ENTER takes it. It arrives with a
 recipe and a sequence drawn, stopped, dry, with the key filter off. In PARLIAMENT, SETUP begins with SYNTH: it changes which synthesizer sits
@@ -14,7 +14,7 @@ there, and each is found again as it was left.
 | --- | --- |
 | LEFT / RIGHT | next control on panel |
 | UP / DOWN | moves its cap, held it goes faster |
-| ENTER | a switch's next place. On a jack (ARP 2600): a cable in hand, see there |
+| ENTER | a switch's next place. On a jack (ARP 2600): a cable in hand, see there. On VCS3's matrix: the next pin, and there UP / DOWN go from hole to hole (docs/VCS3.md). On PLIANT's: a pin, then its settings (docs/PLIANT.md) |
 | SHIFT + UP / DOWN | OCTAVE, -3 to +3: everything it plays from the next note on, MIDI and sequence alike. Also in SETTINGS, SEQ |
 | SHIFT + LEFT / RIGHT | next section |
 | FUNC + UP / DOWN | row above or below |
@@ -1040,6 +1040,20 @@ Eight held notes take at most 0.9% of a Mac core, 0.4% on average. On the Brick 
 | TIMBRE | TIMBRE CHORUS | 103 | 16, 234 |  |
 | CONTROL | OVERALL TUNING | learn | 16, 235 |  |
 | CONTROL | VOLUME | 104 | 16, 236 |  |
+
+## VCS3
+
+The ninth machine, with its own page: docs/VCS3.md. `more5` before any of `vault_render`'s commands means it, `vcs3` for `tools/vault_loudness.py`.
+
+A pin matrix is a section of `VcPin` controls: switches whose places are pins. `across` and `row` say where the hand goes. A draw of the section takes another recipe's
+matrix as long as this patch's knobs make a sound of it. `fine` refuses what a machine will not have drawn: here, a slow slope on a pitch.
+
+## PLIANT
+
+The tenth machine, with its own page: docs/PLIANT.md. `more6` before any of `vault_render`'s commands means it, `pliant` for `tools/vault_loudness.py`.
+
+Its matrix has 1792 controls: seven for each hole. A machine like that tells the shelf which of them a session may leave out (`spare`), which stand in the CC list (`listed`), how the matrix and
+one pin are drawn (`redraw`, `redrawPin`), what the stick may take (`stick`), where SHIFT + LEFT / RIGHT and BACK go (`skip`, `back`). An engine that keeps time is told where the music is by `beat`.
 
 ## For the next machine
 

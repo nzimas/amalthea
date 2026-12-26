@@ -23,8 +23,10 @@ public:
  // LIFEBLOOD: the summed stereo input through a network. A new generation
  // crossfades from the previous network's processors to fresh ones; within a
  // generation, edges fade in and out and redrawn nodes dip briefly.
+ // fadeIn, fadeOut: seconds its effects take to come in over the input when there were none, or when BYPASS ends, and to
+ // leave it when they are cleared or bypassed (0: at once). One network after another crossfades as ever.
  // master: the session's EQ and compressor, on the whole output (kept under bypass).
- bool submit(const LifebloodNetwork&,int tempo,int mix,bool bypass,const DeviceSettings&,const LifebloodMaster&master=LifebloodMaster{});
+ bool submit(const LifebloodNetwork&,int tempo,int mix,bool bypass,const DeviceSettings&,const LifebloodMaster&master=LifebloodMaster{},int fadeIn=0,int fadeOut=0);
  void render(float*,int);
  // LIFEBLOOD over a local source (every appliance's tracks), for SPEAKERS: also each of `many` output lanes
  // (stereo, before the mastering and the limiter; they sum to the network's mix). At most 256

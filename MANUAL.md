@@ -45,7 +45,7 @@ Every appliance **starts blank and stopped**. Nothing is recalled automatically 
 back: you load and save sessions yourself, from bank pages. Leaving TRACKER, GRANOLA, DRUMATIC, ARSONIST, ATTIC, PLEXUS, UNIVERSE, VAULT, ORCHESTRA, FIREFLIES or PARLIAMENT
 and entering it again also starts blank: nothing of the last visit is kept. A blank TRACKER or DRUMATIC session starts
 at a random tempo between 10 and 300 BPM, in random root and scale; a blank GRANOLA session gets random root and
-scale (it has no tempo of its own); a blank ARSONIST session is one INTRO in a random style and key; a blank UNIVERSE has a patch drawn, stopped, and a blank FIREFLIES a system;
+scale (it has no tempo of its own); a blank ARSONIST session is one INTRO in a random style and key; a blank UNIVERSE has a patch drawn, stopped, and a blank FIREFLIES one pulse;
 a blank VAULT opens on its shelf, and a blank ORCHESTRA has four empty seats.
 
 For a blank slate without leaving, the SESSIONS page of TRACKER, GRANOLA, DRUMATIC, ARSONIST, ATTIC, PLEXUS, UNIVERSE, VAULT, ORCHESTRA, FIREFLIES and PARLIAMENT has a **+** above the
@@ -215,7 +215,7 @@ them go where they are.
 - **VAULT:** 5 to 20 controls of the panel that MODULATION leaves alone, each in a white frame.
 - Unlike DJ filter, targets and turn are part of the sound: snapshots, sessions and undo keep them.
 
-- **FIREFLIES:** left and right go from tick to tone, up and down set how far the group shapes the sound, and the click draws new colours.
+- **FIREFLIES:** left and right go from tick to tone, up and down set how far the group shapes the sound, and the click draws new sounds.
 - **PLEXUS:** it is a pedal instead. Up is the expression pedal, left and right a step of SCROLL, and the click keeps the
   take heard.
 
@@ -242,15 +242,15 @@ Each appliance has its own manual. [Appliances page](appliances.html) says what 
 | [LIFEBLOOD](lifeblood.html) | Generated network of effects |
 | [RECORDER](recorder.html) | Records, masters and exports takes |
 | [HARVESTER](harvester.html) | Finds sounds on the internet for sample archive |
-| [GRANOLA](granola.html) | Six-track granular instrument; a track can also take its sound from twenty-two other SOURCEs, CHOWN, GARDEN, LYRA, KNOSSOS, METALBOX and VAULT's synthesizers among them |
+| [GRANOLA](granola.html) | Six-track granular instrument; a track can also take its sound from fourteen other SOURCEs, CHOWN, GARDEN, LYRA, KNOSSOS and METALBOX among them, and SYNTH has VAULT's synthesizers |
 | [DRUMATIC](drumatic.html) | Industrial drum machine of up to eight rows, in six engines, MEKANOS among them |
 | [ARSONIST](arsonist.html) | Generative band of eight members |
 | [ATTIC](attic.html) | Chain of modules (MELT, MINCE, VIBRA and 914 among them) moved by modulators, morphing between snapshots |
 | [PLEXUS](plexus.html) | Performance looper for what is played into it, with second player, AUTO |
 | [UNIVERSE](universe.html) | Modular system put together on the spot, which plays itself |
-| [VAULT](vault.html) | Classic synthesizers, played over MIDI or by their own sequence generator: CS-80, ARP 2600, BIOFIELD, SYNCLAVIER, WAVESTATION, VIRUS C, FS1R and K5000 |
+| [VAULT](vault.html) | Classic synthesizers, played over MIDI or by their own sequence generator: CS-80, ARP 2600, BIOFIELD, SYNCLAVIER, WAVESTATION, VIRUS C, FS1R, K5000, VCS3 and PLIANT |
 | [ORCHESTRA](orchestra.html) | Loop player: up to 64 seats with loops recorded from the other appliances |
-| [FIREFLIES](fireflies.html) | Four to eight pulses that hear each other: pull them together, let them go or push them apart |
+| [FIREFLIES](fireflies.html) | One to eight pulses that hear each other: pull them together, let them go or push them apart |
 | [PARLIAMENT](parliament.html) | Host: eight seats, each a part of another appliance |
 
 ## Bluetooth MIDI

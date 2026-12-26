@@ -11,6 +11,7 @@
 #include <chrono>
 #include <cmath>
 #include <mutex>
+#include <numeric>
 namespace amalthea {
 namespace {
 struct FlushDenormals {
@@ -20,7 +21,7 @@ struct FlushDenormals {
   ~FlushDenormals() { asm volatile("msr fpcr, %0" ::"r"(previous)); }
 #endif
 };
-struct Want { FirefliesPatch patch; uint16_t mask = 0xfff; int root = 0; bool clock = false; int bpm = 100; bool midiOut = false; };
+struct Want { FirefliesPatch patch; uint16_t mask = 0xfff; int root = 0; bool clock = false; int bpm = 100; bool midiOut = false; bool frozen = false; uint32_t freezes = 0; PulseLoop loop; };
 constexpr int Deep = 256;
 } // namespace
 
@@ -29,14 +30,16 @@ struct FirefliesAudio::Impl {
   Want sent; bool known = false; uint32_t scattersSent = 0;
   // between them
   std::mutex wantMutex; Want next; std::atomic<bool> fresh{false}, clear{false}; std::atomic<uint32_t> throws{0}, throwSeed{1};
-  std::mutex viewMutex; FirefliesState::View view; std::atomic<bool> viewFresh{false};
+  std::mutex viewMutex; FirefliesState::View view; std::atomic<bool> viewFresh{false}; PulseLoop found; uint32_t foundId = 0; std::atomic<bool> foundFresh{false};
   std::unique_ptr<EffectBuses> buses; std::atomic<EffectBuses *> busesReady{nullptr}; std::array<std::atomic<uint8_t>, FirefliesFxFields> fx{};
   // audio thread
   FirefliesEngine engine; Want now; FirefliesKey key; uint32_t thrown = 0; VaultInbox inbox;
   std::array<uint8_t, 8> down{}; std::array<bool, 8> lifted{}; int downs = 0; uint32_t events = 0; bool pedal = false;
+  uint32_t frozenAs = 0;
   float l[FirefliesMost][PulseBlock]{}, r[FirefliesMost][PulseBlock]{}; bool sounding = false; int left = 0, since = 0;
-  float lane[FirefliesMost][Deep * 2]{}, whole[Deep * 2]{}, dryGain[Deep]{}, echoed[Deep * 2]{}, washed[Deep * 2]{};
+  float lane[FirefliesMost][Deep * 2]{}, whole[Deep * 2]{}, dryAt[2][Deep]{}, placed[FirefliesMost][Deep * 2]{}, echoed[Deep * 2]{}, washed[Deep * 2]{};
   float lv = 0, lim = 1, dry = 1, wet = 0, dryE = 1, wetE = 0, pkL = 0, pkR = 0; bool wetting = false, echoing = false; std::array<uint8_t, FirefliesFxFields> fxSeen{}; bool fxKnown = false;
+  std::array<float, FirefliesMost> sendD{}, sendR{}; float echoVerb = 1; int ringing = 0; std::array<int, FirefliesMost> still{}; bool sendsKnown = false;
   SpeakerTracks spread; std::array<uint8_t, FirefliesMost> outs{};
   struct Off { uint8_t channel, note; int due; }; std::array<Off, 64> offs{}; int offMany = 0;
   // LIFEBLOOD's inputs: each pulse in its lane, at its LEVEL and PAN and the group's LEVEL, before DELAY and REVERB
@@ -49,7 +52,7 @@ struct FirefliesAudio::Impl {
     if (fresh.load(std::memory_order_relaxed) && wantMutex.try_lock()) { fresh = false; now = next; wantMutex.unlock(); settle(); }
     if (const uint32_t t = throws.load(std::memory_order_acquire); t != thrown) { thrown = t; if (engine.running) engine.scatter(throwSeed.load(std::memory_order_relaxed)); }
   }
-  void settle() { key.mask = now.mask; key.root = now.root; key.held = downs; for (int k = 0; k < downs; ++k) key.note[size_t(k)] = down[size_t(k)]; engine.set(now.patch, key, now.clock, float(now.bpm)); for (int b = 0; b < FirefliesMost; ++b) outs[size_t(b)] = now.patch.body[size_t(b)].out; }
+  void settle() { key.mask = now.mask; key.root = now.root; key.held = downs; for (int k = 0; k < downs; ++k) key.note[size_t(k)] = down[size_t(k)]; engine.set(now.patch, key, now.clock, float(now.bpm)); if (!now.frozen) { if (engine.frozen()) engine.thaw(); } else if (now.loop.id) { if (engine.kept().id != now.loop.id) engine.freeze(now.loop); } else if (engine.frozen() == 0 || frozenAs != now.freezes) engine.freeze(now.freezes); frozenAs = now.freezes; for (int b = 0; b < FirefliesMost; ++b) outs[size_t(b)] = now.patch.body[size_t(b)].out; }
   // Notes held are the group's chord, taken at each pulse's next strike; the pedal keeps them.
   void hear(const MidiEvent &e) {
     const int kind = e.bytes[0] & 0xf0, n = e.bytes[1] & 127, v = e.bytes[2] & 127; auto drop = [&](int at) { for (int k = at; k + 1 < downs; ++k) { down[size_t(k)] = down[size_t(k + 1)]; lifted[size_t(k)] = lifted[size_t(k + 1)]; } --downs; };
@@ -68,7 +71,7 @@ struct FirefliesAudio::Impl {
   }
   void block() {
     arrivals(); if (onNow != engine.running) { if (onNow) engine.start(); else engine.stop(); } sounding = engine.block(l, r); played();
-    if (++since >= 23) { since = 0; if (viewMutex.try_lock()) { engine.view(view); view.left = pkL; view.right = pkR; view.held = downs; view.events = events; pkL *= .6f; pkR *= .6f; viewMutex.unlock(); viewFresh.store(true, std::memory_order_release); } }   // (sixty times a second)
+    if (++since >= 23) { since = 0; if (viewMutex.try_lock()) { engine.view(view); view.left = pkL; view.right = pkR; view.held = downs; view.events = events; pkL *= .6f; pkR *= .6f; if (const auto &k = engine.kept(); k.id && k.id != foundId) { found = k; foundId = k.id; foundFresh.store(true, std::memory_order_release); } viewMutex.unlock(); viewFresh.store(true, std::memory_order_release); } }   // (sixty times a second)
   }
   // The pulses in LIFEBLOOD's lanes: they add up to the group as it plays without it, its peaks rounded (firefliesOut)
   void apart(float (*to)[512], int frames) {
@@ -90,12 +93,12 @@ void FirefliesAudio::restart() { impl->known = false; impl->clear.store(true, st
 void FirefliesAudio::submit(const FirefliesState &s, int root, int scale, int bpm) {
   auto &I = *impl; level.store(s.level, std::memory_order_relaxed);
   if (!hosted) { if (!I.buses) { I.buses = std::make_unique<EffectBuses>(); I.busesReady.store(I.buses.get(), std::memory_order_release); } FirefliesReverb r = s.reverb; FirefliesDelay d = s.delay; for (int f = 0; f < FirefliesFxFields; ++f) I.fx[size_t(f)].store(uint8_t(std::clamp(firefliesFxField(r, d, f), 0, 100)), std::memory_order_relaxed); }
-  const Want w{s.patch, scaleMask(scale), root, s.clock, bpm, s.midiOut}; const auto &o = I.sent;
+  Want w{s.patch, scaleMask(scale), root, s.clock, bpm, s.midiOut, s.frozen, s.freezes, {}}; if (s.frozen && s.loop) w.loop = *s.loop; const auto &o = I.sent;
   if (!I.known) I.scattersSent = s.scatters;
-  if (!I.known || !firefliesSame(w.patch, o.patch) || w.mask != o.mask || w.root != o.root || w.clock != o.clock || w.bpm != o.bpm || w.midiOut != o.midiOut) { std::lock_guard<std::mutex> l(I.wantMutex); I.sent = I.next = w; I.known = true; I.fresh.store(true, std::memory_order_release); }
+  if (!I.known || !firefliesSame(w.patch, o.patch) || w.mask != o.mask || w.root != o.root || w.clock != o.clock || w.bpm != o.bpm || w.midiOut != o.midiOut || w.frozen != o.frozen || (w.frozen && (w.loop.id ? w.loop.id != o.loop.id : w.freezes != o.freezes || o.loop.id))) { std::lock_guard<std::mutex> l(I.wantMutex); I.sent = I.next = w; I.known = true; I.fresh.store(true, std::memory_order_release); }
   if (s.scatters != I.scattersSent) { I.scattersSent = s.scatters; I.throwSeed.store(s.scatterSeed, std::memory_order_relaxed); I.throws.fetch_add(1, std::memory_order_release); }
 }
-void FirefliesAudio::report(FirefliesState &s) { auto &I = *impl; if (I.viewFresh.exchange(false, std::memory_order_acq_rel)) { std::lock_guard<std::mutex> l(I.viewMutex); s.view = I.view; s.midiHeld = I.view.held > 0; } }
+void FirefliesAudio::report(FirefliesState &s) { auto &I = *impl; if (I.viewFresh.exchange(false, std::memory_order_acq_rel)) { std::lock_guard<std::mutex> l(I.viewMutex); s.view = I.view; s.midiHeld = I.view.held > 0; if (I.foundFresh.exchange(false, std::memory_order_acq_rel) && s.frozen && !s.loop && I.found.serial == s.freezes) { s.loop = std::make_shared<const PulseLoop>(I.found); } } }
 void FirefliesAudio::setLifeblood(FxAudio *n) { impl->network.store(n, std::memory_order_release); }
 FxTrackSource *FirefliesAudio::source() { return &impl->source; }
 bool FirefliesAudio::render(float *o, int frames, float *chans) {
@@ -108,22 +111,39 @@ bool FirefliesAudio::render(float *o, int frames, float *chans) {
   const float echoAt = float(f[7]) * .01f, wetEcho = std::min(1.f, echoAt * 2) * 1.54f, dryEcho = std::min(1.f, 2 - echoAt * 2), wetLevel = float(f[0]) * .01f, mixAt = float(f[1]) * .01f, wetTo = wetLevel * std::min(1.f, mixAt * 2), dryTo = 1 - std::max(0.f, mixAt * 2 - 1) * std::min(1.f, wetLevel * 20);   // (REVERB at 0 is off, whatever MIX says)
   auto *rec = recorder.load(std::memory_order_acquire);
   for (int from = 0; from < frames; from += Deep) {
-    const int n = std::min(Deep, frames - from); float *x = o + from * 2; bool laned = true; if (!net) I.alone(x, n); else if (!many) net->render(x, n); else if (!net->render(x, n, I.netLane, LifebloodLanes)) { laned = false; for (auto &q : I.netLane) std::fill(q, q + n * 2, 0.f); }   // (LIFEBLOOD asks for the pulses itself: Alone; for SPEAKERS it gives its OUT back in a lane a pulse)
+    const int n = std::min(Deep, frames - from); float *x = o + from * 2;
+    // The sends, a pulse's own. All alike, they are one for the mix; else each lane goes its own way, LIFEBLOOD's lanes when it plays through that.
+    std::array<float, FirefliesMost> dTo, rTo; bool alike = true, any = false; for (int k = 0; k < FirefliesMost; ++k) { const auto &b = I.now.patch.body[size_t(k)]; dTo[size_t(k)] = b.delay; rTo[size_t(k)] = b.reverb; }
+    if (!I.sendsKnown) { I.sendsKnown = true; I.sendD = dTo; I.sendR = rTo; }
+    for (int k = 0; k < FirefliesMost; ++k) { int &still = I.still[size_t(k)]; if (k < I.now.patch.bodies) still = 0; else { bool heard = false; for (int i = 0; i < n * 2 && !heard; ++i) heard = I.lane[k][i] != 0; still = heard ? 0 : std::min(still + n, 44100); } if (still >= 44100) { I.sendD[size_t(k)] = I.sendD[0]; dTo[size_t(k)] = dTo[0]; I.sendR[size_t(k)] = I.sendR[0]; rTo[size_t(k)] = rTo[0]; } alike &= I.sendD[size_t(k)] == I.sendD[0] && dTo[size_t(k)] == dTo[0] && I.sendR[size_t(k)] == I.sendR[0] && rTo[size_t(k)] == rTo[0]; any |= I.sendD[size_t(k)] > 0 || dTo[size_t(k)] > 0 || I.sendR[size_t(k)] > 0 || rTo[size_t(k)] > 0; }   // (a place with no pulse in it, silent for a second, goes with the first)
+    const bool wetOn = buses && (wetEcho > 0 || wetTo > 0 || I.wetE > 0 || I.wet > 0), apart = !alike && any && wetOn, want = many || apart; bool laned = true;
+    if (!net) I.alone(x, n); else if (!want) net->render(x, n); else if (!net->render(x, n, I.netLane, LifebloodLanes)) { laned = false; for (auto &q : I.netLane) std::fill(q, q + n * 2, 0.f); }   // (LIFEBLOOD asks for the pulses itself: Alone; for SPEAKERS and for sends it gives its OUT back in a lane a pulse)
+    const bool own = apart && laned; float mid[2]{}; if (!own) for (int k = 0; k < I.now.patch.bodies; ++k) { mid[0] += I.sendD[size_t(k)] / float(I.now.patch.bodies); mid[1] += I.sendR[size_t(k)] / float(I.now.patch.bodies); }   // (no lanes yet: the mix, at what they send on average)
+    const float (*lanes)[512] = net ? I.netLane : I.lane; std::array<float, FirefliesMost> dBy, rBy; for (int k = 0; k < FirefliesMost; ++k) { dBy[size_t(k)] = (dTo[size_t(k)] - I.sendD[size_t(k)]) / float(n); rBy[size_t(k)] = (rTo[size_t(k)] - I.sendR[size_t(k)]) / float(n); }
+    const float midD = (std::accumulate(dTo.begin(), dTo.begin() + I.now.patch.bodies, 0.f) / float(I.now.patch.bodies) - mid[0]) / float(n), midR = (std::accumulate(rTo.begin(), rTo.begin() + I.now.patch.bodies, 0.f) / float(I.now.patch.bodies) - mid[1]) / float(n);
+    float echoOf = 1; { float a = 0, b = 0; for (int k = 0; k < I.now.patch.bodies; ++k) { a += dTo[size_t(k)]; b += dTo[size_t(k)] * rTo[size_t(k)]; } if (a > 0) I.echoVerb = b / a; echoOf = I.echoVerb; }   // (echoes go on to REVERB as the pulses in them do)
+    if (any) I.ringing = 44100 * 40; else I.ringing = std::max(0, I.ringing - n);   // (nobody sends and all has rung out: neither runs)
+    const bool run = buses && I.ringing > 0;
     for (int i = 0; i < n; ++i) {
       float l = x[2 * i], r = x[2 * i + 1]; if (!std::isfinite(l)) l = 0; if (!std::isfinite(r)) r = 0; float dl = 0, dr = 0, vl = 0, vr = 0, d = 1;
-      if (buses) {
+      float ld = 0, rd = 0, lv = 0, rv = 0, lq = 0, rq = 0;   // what goes to DELAY, to REVERB, and to both
+      if (own) { float s0 = 0, s1 = 0; for (int k = 0; k < FirefliesMost; ++k) { const size_t z = size_t(k); const float a = lanes[k][2 * i], b = lanes[k][2 * i + 1], D = I.sendD[z] += dBy[z], R = I.sendR[z] += rBy[z]; s0 += a; s1 += b; ld += a * D; rd += b * D; lv += a * R; rv += b * R; lq += a * D * R; rq += b * D * R; } if (!net) { const float p = std::fabs(s0) > .5f ? l / s0 : 1.f, q = std::fabs(s1) > .5f ? r / s1 : 1.f; ld *= p; lv *= p; lq *= p; rd *= q; rv *= q; rq *= q; } }   // (peaks rounded as the mix's: firefliesOut)
+      else { mid[0] += midD; mid[1] += midR; ld = l * mid[0]; rd = r * mid[0]; lv = l * mid[1]; rv = r * mid[1]; lq = ld * mid[1]; rq = rd * mid[1]; }
+      if (run) {
         auto to = [](float &v, float w) { v += std::clamp(w - v, -1.f / 2048, 1.f / 2048); }; to(I.dryE, dryEcho); to(I.wetE, wetEcho); to(I.dry, dryTo); to(I.wet, wetTo);
-        if (I.wetE > 0) { I.echoing = true; buses->delay(l, r, dl, dr); dl *= I.wetE; dr *= I.wetE; d = I.dryE; l = l * d + dl; r = r * d + dr; } else if (I.echoing) { I.echoing = false; buses->clearDelay(); }
-        if (I.wet > 0) { I.wetting = true; buses->reverb(l * .7f, r * .7f, vl, vr); vl = std::isfinite(vl) ? vl * I.wet : 0; vr = std::isfinite(vr) ? vr * I.wet : 0; l = l * I.dry + vl; r = r * I.dry + vr; d *= I.dry; dl *= I.dry; dr *= I.dry; } else if (I.wetting) { I.wetting = false; buses->clearReverb(); }
-      }
-      I.dryGain[i] = d; I.echoed[2 * i] = dl; I.echoed[2 * i + 1] = dr; I.washed[2 * i] = vl; I.washed[2 * i + 1] = vr;
+        if (I.wetE > 0) { I.echoing = true; buses->delay(ld, rd, dl, dr); dl *= I.wetE; dr *= I.wetE; d = I.dryE; l += (d - 1) * ld + dl; r += (d - 1) * rd + dr; lv += (d - 1) * lq + dl * echoOf; rv += (d - 1) * rq + dr * echoOf; } else if (I.echoing) { I.echoing = false; buses->clearDelay(); }
+        if (I.wet > 0) { I.wetting = true; buses->reverb(lv * .7f, rv * .7f, vl, vr); vl = std::isfinite(vl) ? vl * I.wet : 0; vr = std::isfinite(vr) ? vr * I.wet : 0; l += (I.dry - 1) * lv + vl; r += (I.dry - 1) * rv + vr; dl *= 1 + (I.dry - 1) * echoOf; dr *= 1 + (I.dry - 1) * echoOf; } else if (I.wetting) { I.wetting = false; buses->clearReverb(); }
+      } else if (I.echoing || I.wetting) { if (I.echoing) buses->clearDelay(); if (I.wetting) buses->clearReverb(); I.echoing = I.wetting = false; }
+      I.echoed[2 * i] = dl; I.echoed[2 * i + 1] = dr; I.washed[2 * i] = vl; I.washed[2 * i + 1] = vr; I.dryAt[0][i] = run ? I.dryE - 1 : 0; I.dryAt[1][i] = run ? I.dry - 1 : 0;
       const float pk = std::max(std::fabs(l), std::fabs(r)), need = pk * I.lim > .89f ? .89f / pk : 1.f; if (need < I.lim) I.lim = need; else I.lim += (1 - I.lim) * .0002f;
       l = std::clamp(l * I.lim, -.98f, .98f); r = std::clamp(r * I.lim, -.98f, .98f); x[2 * i] = l; x[2 * i + 1] = r; I.pkL = std::max(I.pkL, std::fabs(l)); I.pkR = std::max(I.pkR, std::fabs(r));
     }
     if (many) {
-      const float *lanes[FirefliesMost]; float sent[FirefliesMost]; for (int k = 0; k < FirefliesMost; ++k) { lanes[k] = net ? I.netLane[k] : I.lane[k]; sent[k] = SpeakerTracks::sent(lanes[k], n, 1); }
-      SpeakerTracks::Block b; b.frames = n; b.tracks = FirefliesMost; b.lane = lanes; b.dry = I.dryGain; b.delay = laned && I.wetE > 0 ? I.echoed : nullptr; b.reverb = laned && I.wet > 0 ? I.washed : nullptr; b.delaySent = b.reverbSent = sent; b.out = I.outs.data(); I.spread.mix(b, chans + size_t(from) * SpeakerChannels, present); if (!laned) for (int i = 0; i < n; ++i) { float *c = chans + size_t(from + i) * SpeakerChannels; c[0] += x[2 * i]; c[1] += x[2 * i + 1]; }   // (a network giving no lanes yet: its mix on 1-2)
+      const float *play[FirefliesMost]; float dSent[FirefliesMost], rSent[FirefliesMost]; const bool dims = I.dryAt[0][n - 1] != 0 || I.dryAt[1][n - 1] != 0 || I.dryAt[0][0] != 0 || I.dryAt[1][0] != 0;
+      for (int k = 0; k < FirefliesMost; ++k) { const size_t z = size_t(k); dSent[k] = SpeakerTracks::sent(lanes[k], n, dTo[z]); rSent[k] = SpeakerTracks::sent(lanes[k], n, rTo[z]); play[k] = lanes[k]; if (dims) { for (int i = 0; i < n; ++i) { const float g = (1 + I.dryAt[0][i] * dTo[z]) * (1 + I.dryAt[1][i] * rTo[z]); I.placed[k][2 * i] = lanes[k][2 * i] * g; I.placed[k][2 * i + 1] = lanes[k][2 * i + 1] * g; } play[k] = I.placed[k]; } }   // (each as dry as its own sends leave it)
+      SpeakerTracks::Block b; b.frames = n; b.tracks = FirefliesMost; b.lane = play; b.dry = nullptr; b.delay = laned && I.echoing ? I.echoed : nullptr; b.reverb = laned && I.wetting ? I.washed : nullptr; b.delaySent = dSent; b.reverbSent = rSent; b.out = I.outs.data(); I.spread.mix(b, chans + size_t(from) * SpeakerChannels, present); if (!laned) for (int i = 0; i < n; ++i) { float *c = chans + size_t(from + i) * SpeakerChannels; c[0] += x[2 * i]; c[1] += x[2 * i + 1]; }   // (a network giving no lanes yet: its mix on 1-2)
     }
+    I.sendD = dTo; I.sendR = rTo;
     if (rec) { const float *stems[StudioStemSlots]{}; for (int k = 0; k < FirefliesMost; ++k) stems[k] = I.lane[k]; rec->block(x, n, stems, I.onNow); }   // (a stem a pulse, before LIFEBLOOD, DELAY and REVERB)
   }
   return many;
@@ -133,11 +153,22 @@ void FirefliesRackAudio::tracks(float (*lanes)[512], int frames) {
   for (int t = 0; t < FirefliesRackTracks; ++t) {
     const size_t k = size_t(t); float *o = lanes[t]; if (!rack[k].active()) { std::fill(o, o + frames * 2, 0.f); continue; } rack[k].render(o, frames);
     const float p = std::clamp(pans[k].load(std::memory_order_relaxed), -1.f, 1.f), th = (p + 1) * 3.14159265f / 4, l = rack[k].seatLevel() * trims[k], tl = std::cos(th) * 1.41421356f * l, tr = std::sin(th) * 1.41421356f * l, sl = (tl - gl[k]) / float(frames), sr = (tr - gr[k]) / float(frames);
-    float a = gl[k], b = gr[k]; for (int i = 0; i < frames; ++i) { a += sl; b += sr; o[2 * i] *= a; o[2 * i + 1] *= b; } gl[k] = tl; gr[k] = tr;
+    fl[k] = gl[k]; fr[k] = gr[k]; float a = gl[k], b = gr[k]; for (int i = 0; i < frames; ++i) { a += sl; b += sr; o[2 * i] *= a; o[2 * i + 1] *= b; } gl[k] = tl; gr[k] = tr;
   }
   lastLanes = lanes; lastFrames = frames;
 }
-void FirefliesRackAudio::sends(float *delay, float *reverb, int frames) {
-  if (!lastLanes) return; const int n = std::min(frames, lastFrames); for (int t = 0; t < FirefliesRackTracks; ++t) { if (!rack[size_t(t)].active()) continue; const float d = delays[size_t(t)].load(std::memory_order_relaxed), r = reverbs[size_t(t)].load(std::memory_order_relaxed); if (d <= 0 && r <= 0) continue; for (int i = 0; i < n * 2; ++i) { delay[i] += lastLanes[t][i] * d; reverb[i] += lastLanes[t][i] * r; } }
+// A seat's sends, each pulse's part of them. All alike: the seat's lane as it is; else the pulses' own lanes, placed as the seat is.
+void FirefliesAudio::sent(float *delay, float *reverb, int frames, float d, float r, const float *from, const float *to) const {
+  const auto &I = *impl; const auto &p = I.now.patch; frames = std::min(frames, Deep); for (int k = 0; k < FirefliesMost; ++k) { const auto &b = p.body[size_t(k)]; const float dk = d * b.delay, rk = r * b.reverb; if (dk <= 0 && rk <= 0) continue; const float *q = I.lane[k]; for (int i = 0; i < frames; ++i) { const float t = float(i + 1) / float(frames), l = q[2 * i] * (from[0] + (to[0] - from[0]) * t), e = q[2 * i + 1] * (from[1] + (to[1] - from[1]) * t); delay[2 * i] += l * dk; delay[2 * i + 1] += e * dk; reverb[2 * i] += l * rk; reverb[2 * i + 1] += e * rk; } }
 }
+void FirefliesAudio::sharing(float &d, float &r) const { const auto &p = impl->now.patch; d = r = 0; float w = 0; for (int k = 0; k < p.bodies; ++k) { const auto &b = p.body[size_t(k)]; const float g = b.level * b.level + 1e-6f; w += g; d += g * b.delay; r += g * b.reverb; } d /= w; r /= w; }
+void FirefliesRackAudio::sends(float *delay, float *reverb, int frames) {
+  if (!lastLanes) return; const int n = std::min(frames, lastFrames); for (int t = 0; t < FirefliesRackTracks; ++t) {
+    const size_t k = size_t(t); if (!rack[k].active()) continue; const float d = delays[k].load(std::memory_order_relaxed), r = reverbs[k].load(std::memory_order_relaxed); if (d <= 0 && r <= 0) continue;
+    if (!rack[k].whole()) { const float from[2] = {fl[k], fr[k]}, to[2] = {gl[k], gr[k]}; rack[k].sent(delay, reverb, n, d, r, from, to); continue; }
+    for (int i = 0; i < n * 2; ++i) { delay[i] += lastLanes[t][i] * d; reverb[i] += lastLanes[t][i] * r; }
+  }
+}
+void FirefliesRackAudio::sendLevels(float *delay, float *reverb) { for (int t = 0; t < FirefliesRackTracks; ++t) { const size_t k = size_t(t); float d = 1, r = 1; rack[k].sharing(d, r); delay[t] = delays[k].load(std::memory_order_relaxed) * d; reverb[t] = reverbs[k].load(std::memory_order_relaxed) * r; } }
+bool FirefliesAudio::whole() const { const auto &p = impl->now.patch; for (const auto &b : p.body) if (b.delay != 1 || b.reverb != 1) return false; return true; }
 } // namespace amalthea

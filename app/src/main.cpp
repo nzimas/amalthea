@@ -884,12 +884,14 @@ int main(int argc, char **argv) {
   auto universeVary=[&]{return editor.inUniverse()&&!editor.inLifeblood();};
   // VAULT, alone or in its seat: SHIFT + B held draws a new sequence (a tap stays SETTINGS).
   auto vaultSeqB=[&]{return editor.vaultMode&&editor.vault&&editor.vault->patch.machine>=0&&!editor.inLifeblood()&&(editor.page==Page::VaultPanel||editor.page==Page::VaultSettings||editor.page==Page::VaultSnapshots);};
-  auto perfKey=[&](Action a){return (vaultSeqB()&&editor.shift&&a==Action::TrackSettings)||(perfPage()&&a==Action::ColumnSettings)||(granolaPerfPage()&&a==Action::TrackSettings)||(drumaticRowPage()&&editor.shift&&a==Action::TrackSettings)
+  // FIREFLIES, alone or in its seat: A held is FREEZE (a tap stays where they gather).
+  auto firefliesFreeze=[&]{return editor.firefliesMode&&editor.fireflies&&!editor.inLifeblood()&&int(editor.page)>=int(Page::FirefliesRing)&&int(editor.page)<=int(Page::FirefliesSettings);};
+  auto perfKey=[&](Action a){return (firefliesFreeze()&&!editor.shift&&!editor.shift2&&a==Action::ColumnSettings)||(vaultSeqB()&&editor.shift&&a==Action::TrackSettings)||(perfPage()&&a==Action::ColumnSettings)||(granolaPerfPage()&&a==Action::TrackSettings)||(drumaticRowPage()&&editor.shift&&a==Action::TrackSettings)
                                     ||(arsonistShiftB()&&editor.shift&&a==Action::TrackSettings)
                                     ||(atticChainB()&&editor.shift&&a==Action::TrackSettings)
                                     ||(parliamentSeats()&&editor.shift&&a==Action::ColumnSettings)
                                     ||(arsonistTrackPage()&&a==Action::ColumnSettings)||(universeVary()&&editor.shift2&&!editor.shift&&a==Action::ColumnSettings);};
-  auto perfOrGranola=[&]{return (vaultSeqB()&&perfButton.tap==Action::TrackSettings)||perfPage()||granolaPerfPage()||(drumaticRowPage()&&perfButton.tap==Action::TrackSettings)
+  auto perfOrGranola=[&]{return (firefliesFreeze()&&perfButton.tap==Action::ColumnSettings)||(vaultSeqB()&&perfButton.tap==Action::TrackSettings)||perfPage()||granolaPerfPage()||(drumaticRowPage()&&perfButton.tap==Action::TrackSettings)
                                 ||(arsonistShiftB()&&perfButton.tap==Action::TrackSettings)||(atticChainB()&&perfButton.tap==Action::TrackSettings)||(parliamentSeats()&&perfButton.tap==Action::ColumnSettings)
                                 ||(arsonistTrackPage()&&perfButton.tap==Action::ColumnSettings)||(universeVary()&&perfButton.tap==Action::ColumnSettings);};
   PowerButton powerButton;
@@ -3008,7 +3010,7 @@ int main(int argc, char **argv) {
       granolaNetworkDue=false;
       auto&s=*editor.lifeblood;const int tempo=(trackerNet||editor.inParliament()||editor.inVault()||editor.inFireflies())&&editor.lbClockBpm>0?editor.lbClockBpm:s.tempo;
       // (In the TRACKER the pattern still has to reach the tracker's audio below.)
-      if(effects.submit(s.network,tempo,s.mix,editor.lbBypass,editor.device,s.master)){effects.activate(true);trackerNetworkDue=false;if(!trackerNet&&!editor.inParliament())syncNeeded=false;}
+      if(effects.submit(s.network,tempo,s.mix,editor.lbBypass,editor.device,s.master,s.fadeIn,s.fadeOut)){effects.activate(true);trackerNetworkDue=false;if(!trackerNet&&!editor.inParliament())syncNeeded=false;}
     }
     if(syncNeeded&&editor.inFx()&&editor.fxRack){
       if(effects.submit(*editor.fxRack,editor.device)){effects.activate(true);syncNeeded=false;}

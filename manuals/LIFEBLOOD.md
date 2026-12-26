@@ -159,6 +159,9 @@ coarse steps). Enter or A returns to the field.
 - **GROWTH:** angiogenesis rate, 0–100 %, which runs from 6 to 120 mutations a minute; the drift speeds up with
   it.
 - **MIX:** network's wet share; the rest is dry input. A new session starts at 50 %.
+- **FADE IN, FADE OUT:** OFF, or 1 to 90 seconds. How long effects take to come in over what plays, and to leave it. FADE IN runs when a network is drawn
+  where there was none, and when BYPASS ends. FADE OUT runs when it is cleared, and when BYPASS begins. One network drawn after another crosses over in half a second, as
+  before. COMP and EQ don't fade.
 
 ### Mastering: EQ and COMP
 

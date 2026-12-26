@@ -141,6 +141,7 @@ struct LifebloodSession {
  uint8_t path=PathAny;            // ANY, ABSTRACT or RHYTHMIC recipes
  uint32_t seed=0x11feb10d;
  LifebloodMaster master{};        // COMP and EQ tabs: the mastering stage
+ uint8_t fadeIn=0,fadeOut=0;      // seconds the effects take to come in over what plays, and to leave it (0: at once)
  Angiogenesis angiogenesis{};      // runtime only
 };
 // LIFEBLOOD as a GRANOLA snapshot holds it: the network and the session settings, not its own snapshots.
@@ -148,6 +149,7 @@ struct LifebloodState {
  LifebloodNetwork network=blankLifeblood();
  uint16_t tempo=120;uint8_t character=CharacterAny,maxNodes=6,growth=40,mix=50,path=PathAny;uint32_t seed=0x11feb10d;
  LifebloodMaster master{};
+ uint8_t fadeIn=0,fadeOut=0;
 };
 // Taken from a session (a node still fading out of angiogenesis left out), put back (the network's
 // generation bumped by the caller), and as one line of text (hex) for GRANOLA's session file.
@@ -156,9 +158,11 @@ void lifebloodApply(LifebloodSession&,const LifebloodState&);
 std::string lifebloodStateText(const LifebloodState&);
 bool lifebloodStateFromText(const std::string&,LifebloodState&);
 // Session settings tabs (F1 / F2, two shown at a time): GENERAL (TEMPO, PATH, CHARACTER,
-// NODES, GROWTH, MIX), COMP and EQ.
-constexpr int LifebloodSettingsFields=6,LifebloodSettingsTabs=3;
+// NODES, GROWTH, MIX, FADE IN, FADE OUT), COMP and EQ.
+constexpr int LifebloodFadeMost=90;
+constexpr int LifebloodSettingsFields=8,LifebloodSettingsTabs=3;
 int lifebloodSettingsFieldCount(int tab);
+std::string lifebloodFadeText(int seconds);
 std::string lifebloodPath(const std::string&root,int slot);
 bool saveLifeblood(const LifebloodSession&,const std::string&path,std::string&error);
 bool loadLifeblood(LifebloodSession&,const std::string&path,std::string&error);

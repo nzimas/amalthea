@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// VAULT's machines as GRANOLA's SOURCES (granola_vault.hpp).
+// VAULT's machines as ENGINEs of GRANOLA's SYNTH (granola_vault.hpp).
 #include "granola_vault.hpp"
 #include "granola_synth.h"
 #include "granola_dsp.hpp"
@@ -43,7 +43,7 @@ int granolaVaultStyle(const GranolaSynth &s) {
   const std::string f = vaultRecipeFamily(s.tone->machine, s.recipe); auto has = [&](std::initializer_list<const char *> l) { for (auto *w : l) if (f.find(w) != std::string::npos) return true; return false; };
   if (has({"BASS"})) return GsyBass; if (has({"DRONE", "PLAYS ITSELF"})) return GsyDrone; if (has({"PAD", "STRING", "VOICE", "CHOIR"})) return GsyPad;
   if (has({"BELL", "GLASS", "CHIME", "GONG", "PLATE", "METAL", "RING"})) return GsyBell; if (has({"LEAD", "SOLO", "WIND", "BRASS"})) return GsyLead;
-  if (has({"PERCUSSION", "DRUM"})) return GsyMetal; if (has({"PLUCK", "FUNK", "SEQUENCE", "SAMPLE AND HOLD"})) return GsyPluck;
+  if (has({"PERCUSSION", "DRUM"})) return GsyMetal; if (has({"PLUCK", "FUNK", "SEQUENCE", "SAMPLE AND HOLD", "ARPEGGIO"})) return GsyPluck;
   if (has({"EFFECT", "ATMOSPHERE", "TEXTURE", "FROZEN", "FRAME", "MACHINE"})) return GsyTexture; return riseOf(*s.tone) > .35f ? GsyPad : GsyKeys;
 }
 int granolaVaultOctave(const GranolaSynth &s) {
@@ -69,7 +69,9 @@ void granolaVaultRender(const GranolaSynth &s, int root, const std::vector<Grano
   for (const auto &n : notes) { const int len = std::max({n.length, hold, 1}); turn.push_back({n.start, id, float(std::min(n.note + 12 * fit.lift, 120)), float(n.velocity) / 127}); turn.push_back({n.start + len, id, -1, 0}); id = (id + 1) % 2048; }
   std::stable_sort(turn.begin(), turn.end(), [](const Turn &a, const Turn &b) { return a.at != b.at ? a.at < b.at : a.note < b.note; });   // (a key comes up before the next goes down)
   size_t k = 0; float l[VaultBlock], r[VaultBlock];
+  const float bpm = float(granolaSynthTempo(s));
   for (int at = 0; at < frames; at += VaultBlock) {
+    e->beat(double(at) / VaultRate * bpm / 15, bpm);
     for (; k < turn.size() && turn[k].at < at + VaultBlock; ++k) { if (turn[k].note < 0) e->off(turn[k].id, .5f); else e->on(turn[k].id, turn[k].note, turn[k].velocity); }
     if (e->render(l, r)) for (int i = 0; i < std::min(VaultBlock, frames - at); ++i) { stereo[(at + i) * 2] = std::isfinite(l[i]) ? l[i] : 0; stereo[(at + i) * 2 + 1] = std::isfinite(r[i]) ? r[i] : 0; }
   }

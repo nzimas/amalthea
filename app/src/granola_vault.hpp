@@ -1,8 +1,8 @@
 #pragma once
 // SPDX-License-Identifier: GPL-3.0-or-later
-// VAULT's machines as GRANOLA's SOURCES (docs/GRANOLA.md, "VAULT's machines"). A track holds a tone (VaultPatch: a recipe and every control)
+// VAULT's machines as ENGINEs of GRANOLA's SYNTH (docs/GRANOLA.md, "VAULT's machines"). A track holds a tone (VaultPatch: a recipe and every control)
 // and plays it through VAULT's own engine: its line rendered once for the grains, or live under BALLSY and FUGITIVE. All of it goes by
-// VAULT's table of machines: one more on VAULT's shelf is one more SOURCE here.
+// VAULT's table of machines: one more on VAULT's shelf is one more ENGINE here.
 #include "granola.hpp"
 #include "vault_dsp.hpp"
 #include <array>
@@ -21,6 +21,7 @@ class GranolaVaultVoice {
   void release();
   void quiet();                                               // it has faded: nothing left to hear when it plays again
   int active() const { return sounding || events; }
+  void tempo(double bpm) { if (engine) engine->beat(-1, float(bpm)); }   // (its rhythms run by themselves, at the tempo)
  private:
   struct Event { int64_t at = 0; int16_t id = 0; int8_t note = -1; float velocity = 0; };   // (note -1: the key comes up)
   void push(const Event &);

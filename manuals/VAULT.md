@@ -1,7 +1,7 @@
 # VAULT
 
-VAULT holds classic synthesizers, recreated. Each session is one of them, played over MIDI from a hardware sequencer or
-keyboard, or by VAULT's own sequence generator. There are eight on its shelf:
+VAULT holds classic synthesizers, recreated, and one of our own. Each session is one of them, played over MIDI from a hardware sequencer or
+keyboard, or by VAULT's own sequence generator. There are ten on its shelf:
 
 | Synthesizer | What it is | Voices | Recipes |
 | --- | --- | --- | --- |
@@ -13,9 +13,11 @@ keyboard, or by VAULT's own sequence generator. There are eight on its shelf:
 | [VIRUS C](#virus-c) | Access, 2002. **Needs a ROM you supply, a free download from its maker** | 32 | 606 |
 | [FS1R](#fs1r) | Yamaha, 1998: formants and FM | 16 | 594 |
 | [K5000](#k5000) | Kawai, 1996: additive | 32 | 595 |
+| [VCS3](#vcs3) | EMS, 1969, with its pin matrix | 1 | 277 |
+| [PLIANT](#pliant) | A body of springs read at the pitch of the key, with a pin matrix | 4 | 214 |
 
-CS-80 and ARP 2600 follow figures in makers' manuals and schematics. SYNCLAVIER follows source code New England Digital's heirs
-published. Part of BIOFIELD's DSP is translated from an existing instrument's. The other four run or translate the makers' own programs, as far as those go, and each
+CS-80, ARP 2600 and VCS3 follow figures in makers' manuals and schematics. PLIANT is our own design. SYNCLAVIER follows source code New England Digital's heirs
+published. Part of BIOFIELD's DSP is translated from an existing instrument's. WAVESTATION, VIRUS C, FS1R and K5000 run or translate the makers' own programs, as far as those go, and each
 section says what is genuine and what is inferred. Each panel is laid out as on the instrument, on black.
 
 <img src="assets/screens/vault-panel.png" width="1024" height="768" alt="CS-80's panel: levers of VCO, VCF and VCA in two rows, sub oscillator, feet and tone selector below" loading="lazy">
@@ -30,7 +32,7 @@ section says what is genuine and what is inferred. Each panel is laid out as on 
 
 To play it from a sequencer, see [MIDI](#midi).
 
-<img src="assets/screens/vault-shelf.png" width="1024" height="768" alt="VAULT's shelf: K5000, 32 voices, last of eight" loading="lazy">
+<img src="assets/screens/vault-shelf.png" width="1024" height="768" alt="VAULT's shelf: PLIANT, four voices, last of ten" loading="lazy">
 
 ## Panel
 
@@ -75,8 +77,8 @@ LEVEL, REVERB, DELAY, foot switches and MIDI settings are yours: no draw moves t
 ## Recipes
 
 CS-80 has 309 recipes in eighteen families, from brass, strings, keys and basses to drum sounds, drones and effects. ARP 2600 has 258
-of its own in seventeen, BIOFIELD 484 in eighteen, SYNCLAVIER 252 in fourteen, WAVESTATION 189 in twelve, VIRUS C 606 in nine, FS1R 594 in twenty and
-K5000 595 in fourteen. SHIFT + Y opens them:
+of its own in seventeen, BIOFIELD 484 in eighteen, SYNCLAVIER 252 in fourteen, WAVESTATION 189 in twelve, VIRUS C 606 in nine, FS1R 594 in twenty,
+K5000 595 in fourteen, VCS3 277 in seventeen and PLIANT 214 in seventeen. SHIFT + Y opens them:
 
 - Left / right, or F1 / F2, change the family. Up / down choose the recipe, five at a time with SHIFT.
 - Each is heard as you reach it, with **Play** on or over MIDI.
@@ -151,7 +153,9 @@ instrument definitions: [CS-80](app/docs/reference/VAULT-CS-80.oxiindef), [ARP 2
 [WAVESTATION](app/docs/reference/VAULT-WAVESTATION.oxiindef),
 [VIRUS C](app/docs/reference/VAULT-VIRUS.oxiindef),
 [FS1R](app/docs/reference/VAULT-FS1R.oxiindef),
-[K5000](app/docs/reference/VAULT-K5000.oxiindef).
+[K5000](app/docs/reference/VAULT-K5000.oxiindef),
+[VCS3](app/docs/reference/VAULT-VCS3.oxiindef),
+[PLIANT](app/docs/reference/VAULT-PLIANT.oxiindef).
 
 While MIDI comes in, the Brick does not power off by itself.
 
@@ -342,6 +346,57 @@ Kawai's own voice program is translated, and in 842 calls out of 842 it gave the
 patches and recordings, and no whole patch was matched against a recording. PCM waves aren't there, because nobody has published them, so recipes use
 none. Its effects and equaliser aren't there either.
 [Its technical page](app/docs/K5000.md) says what is certain and what is not.
+
+## VCS3
+
+EMS's VCS3, of 1969: three oscillators, noise, ring modulator, diode ladder filter, envelope shaper, spring reverb and joystick, joined by a matrix of 256
+holes. One voice, and 277 recipes in seventeen families. It needs no file.
+
+<img src="assets/screens/vault-vcs3.png" width="1024" height="768" alt="VCS3's upright panel: oscillators, noise, ring modulator, filter, envelope shaper and reverb" loading="lazy">
+
+It has two pages, one above the other, as on the instrument: modules on the first, then matrix, joystick, output levels and keyboard on the second. The page
+follows your hand, and **FUNC + down** from the lowest row goes to the matrix.
+
+<img src="assets/screens/vault-vcs3-matrix.png" width="1024" height="768" alt="VCS3's lying panel: matrix of sixteen by sixteen with its pins, joystick and output levels" loading="lazy">
+
+| On the matrix | It does |
+| --- | --- |
+| Left / right, up / down | Go from hole to hole. Signals have white names, controls amber ones |
+| Enter | Puts a pin in: white, then red, then green, then out again |
+| X | Draws a pin. Hold draws the whole matrix |
+
+- **Pins are resistors.** Two in a row load their source, two in a column share it, and a green one lets about a sixth of a white one through.
+- **Anything can feed anything,** itself included. One pin can also take all sound away; draws are listened to, and made again when they come out next to silent.
+- The envelope shaper goes round by itself when OFF is low, so many patches play for as long as a key is down.
+- Oscillators and filter can follow the keyboard directly. The original needs a pin for that.
+
+We worked from EMS's manuals and circuit drawings, not from an instrument. How the filter bends when driven, values of some pins and colour of the springs are
+inferred. [Its technical page](app/docs/VCS3.md) lists them.
+
+## PLIANT
+
+Our own synthesizer, on the chassis of VCS3. A key strikes a body of 128 masses joined by springs. It swings slowly, and three readers go round it once for
+each cycle of the note, so what they pass is the waveform. Timbre is therefore the shape the body has at that moment, while pitch stays exact. Four voices share one body, so a new
+key strikes what the last one left moving. 214 recipes in seventeen families. It needs no file.
+
+<img src="assets/screens/vault-pliant.png" width="1024" height="768" alt="PLIANT's first page: three readers, body drawn as it moves, strike and noise" loading="lazy">
+
+Readers, body and strike are on the first page, matrix on the second, envelope, filter, SHIVER (short modulated delay), SMEAR (diffuse tail) and outputs on the third.
+
+<img src="assets/screens/vault-pliant-matrix.png" width="1024" height="768" alt="PLIANT's matrix: pins of several colours and sizes, settings of one of them on the right" loading="lazy">
+
+**Enter** on an empty hole puts a pin in. Enter again opens its settings:
+
+| Setting | What it is |
+| --- | --- |
+| MADE OF | WIRE passes everything, DIODE half of the wave, FOLD bends loud parts back, DELAY holds it for up to 90 ms, TIMES multiplies it by another row. NONE takes the pin out |
+| A, B | Its depth, either way, on each of two matrices. The stick on the panel goes from A to B |
+| TIME | Length of a DELAY. For others, a lag of up to half a second |
+| BY | Row that opens and closes the pin |
+| RHYTHM | Pattern of sixteenths in which the pin is there, at session tempo |
+
+The matrix can push the body with anything, sound included, and bring back how it stands. SHIVER and SMEAR are on the matrix too, so their output can move the
+body. [Its technical page](app/docs/PLIANT.md) has the rest.
 
 ## LIFEBLOOD, reverb and delay
 

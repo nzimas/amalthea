@@ -85,6 +85,7 @@ void GranolaInstrument::release() {
   if (vault) vault->release();
   if (other) granola_engine_release(static_cast<granola_engine *>(other));
 }
+void GranolaInstrument::tempo(double bpm) { if (tines) tines->tempo(bpm); if (vault) vault->tempo(bpm); }
 int GranolaInstrument::active() const {
   if (released >= 0 && fade <= 0) return 0;
   if (hybrid) return granola_hybrid_active(static_cast<const granola_hybrid *>(hybrid));

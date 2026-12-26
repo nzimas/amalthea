@@ -1,3 +1,81 @@
+## Build 273 — FIREFLIES' stages, LIFEBLOOD's fades, VCS3 and PLIANT for everyone
+
+- First public build since 264. It brings everything from builds 265 to 272.
+
+## Build 269 — GRANOLA: VAULT's synthesizers in SYNTH
+
+### GRANOLA
+
+- **VAULT's synthesizers are ENGINEs of SOURCE SYNTH,** after HYBRID, RINGS, FIBER, ANIMA, RUSSOLO and OBRADOR. They are no longer SOURCEs of their own.
+- Each keeps its FAMILY, and its patch waits while another ENGINE or SOURCE plays. Saved sessions and snapshots play as before.
+
+## Build 268 — VAULT: PLIANT, and VCS3 with new recipes
+
+### VAULT: PLIANT
+
+- **PLIANT** is VAULT's tenth synthesizer: VCS3's chassis with another engine. A body of 128 masses on springs is struck by the keys and read by three readers at the pitch of the note, so timbre is
+  the body's shape as it swings. Four voices on one body, no file needed.
+- **Pins made of different things:** WIRE, DIODE, FOLD, DELAY, TIMES. Each has a depth either way, a lag, another row that opens it, and a rhythm.
+- **Two matrices in one:** every pin has a depth on A and one on B, and the stick goes from one to the other.
+- **SHIVER and SMEAR,** a short modulated delay and a diffuse tail, stand on the matrix, so they can push the body too.
+- Three pages, matrix in the middle, and the body drawn as it moves. ENTER puts a pin in, ENTER again opens its settings.
+- 214 recipes in seventeen families, not yet judged by ear. See docs/PLIANT.md.
+- A SOURCE of GRANOLA, and in PARLIAMENT's seats. Rhythms on its pins follow the tempo everywhere.
+
+### VAULT: VCS3
+
+- **227 of VCS3's recipes are new,** 277 in all. Left and right carry different signals, most have more pins, and filter, decay and pitch are moved from several sides at once. 50 of the first ones stay.
+- **Seven more phrases** for them: low, pulsing, in seven, in clusters, call and answer, held, wide apart.
+- **Filter and envelope shaper bend earlier** when driven, so sounds in saved sessions are a little rougher where they are loud.
+- **Draws are heard:** a new tone, a variation, a section, a pin or a knob that comes out next to silent is drawn again.
+- Sounds in saved sessions keep their settings. Some show another recipe's name.
+- docs/VCS3.md says why the first recipes sounded plain, with measurements and sources.
+
+## Build 267 — VAULT: VCS3
+
+### VAULT: VCS3
+
+- **VCS3,** after EMS's of 1969, is VAULT's ninth synthesizer: three oscillators, noise, ring modulator, diode ladder filter, envelope shaper, springs and a joystick, joined
+  by a matrix of 256 holes. One voice, black panel, no file needed.
+- **Two pages, one above the other,** as on the instrument: modules on the first, matrix, joystick and outputs on the second. The page follows the hand.
+- **ENTER on the matrix** puts a pin in: white, red, green, out again. Pins are resistors there too: two in a row load their source, two in a column share it, a green one lets a sixth through.
+- **273 recipes in seventeen families:** ring modulation, loops, oscillators bending each other, staircases, clicks, noise, voices, loaded pins, patches that play by themselves. Pitch moves
+  in steps, never in slopes. Most are dry.
+- A SOURCE of GRANOLA, and in PARLIAMENT's seats, like the others.
+- docs/VCS3.md says what is from EMS's documents, what is inferred and what is missing.
+
+### Fixed
+
+- VAULT: taking a synthesizer from its shelf made undo read memory already freed. The synthesizer and its LIFEBLOOD now come back together in one step.
+- ORCHESTRA: a loop stopped right after it was recorded could show as ringing out, in silence, for many seconds. It ends with its tail now.
+
+## Build 266 — FIREFLIES: stages, FREEZE, a halt; LIFEBLOOD: FADE IN and FADE OUT
+
+### FIREFLIES
+
+- **Each pulse has stages:** filter (ladder, low, band, high, two combs), overdrive, bit reduction, sample rate reduction and chorus. SETTINGS, STAGES.
+- **69 new voices and 87 new recipes** made with them, in six families: OVERDRIVE, CRUSHED, FILTERS, COMBS, CHORUS, RUINS. Voices and recipes that were there sound
+  as they did.
+- **FREEZE:** hold A, and what plays goes round until A is held again. Sound, speed and levels stay in the hand.
+- **Speed by hand:** SHIFT + right stick, turned like a knob, slows a group down to a halt and speeds it up again, while CLOCK is off. A pulse's own SPEED goes
+  down to HALT too.
+- FUNC + UP and FUNC + DOWN add and take away a pulse. The + is gone.
+- The right stick's click says NEW SOUNDS: it draws another voice for every pulse and another object, and keeps the rhythm.
+
+### LIFEBLOOD
+
+- **FADE IN and FADE OUT,** up to 90 seconds each, in session settings, wherever LIFEBLOOD is. Effects come in gradually over what plays, and leave it the same way.
+  OFF is as before.
+
+## Build 265 — FIREFLIES: built up by hand, a pulse at a time
+
+- **FIREFLIES opens with one pulse.** Add others as you play: F2 to the +, then ENTER, or FUNC + UP. Up to eight, and back down to one.
+- A pulse that comes in leaves the others' sound, speed and level as they are.
+- **Each pulse has its own page** (B, PULSE): SOUND, NOTE, SPEED, TONE, LENGTH, LEVEL, PAN, DELAY, REVERB.
+- **DELAY and REVERB sends for each pulse,** there and in MIXER. They used to take the whole group. New sessions begin with sends at 0.
+- Recipes are where they were: SHIFT + X draws a whole group. PARLIAMENT and ORCHESTRA still open FIREFLIES with one.
+- Sessions and snapshots saved before open and sound as they did.
+
 ## Build 264 — VAULT: Wavestation, Virus C, FS1R, K5000
 
 - **Four more synthesizers in VAULT,** each with a black panel of its own, and each a SOURCE of GRANOLA as well:

@@ -52,12 +52,12 @@ its functions and effects are set by ninety-nine Games. AUTO works the pedal whi
 Modules, knobs and cables are drawn from one of 646 recipes. You can draw again, vary it, or add and take out cables
 and modules one at a time, and a new cable never silences what you hear.
 
-**[VAULT](vault.html).** Classic synthesizers recreated, one a session. There are eight: Yamaha's CS-80 and FS1R,
+**[VAULT](vault.html).** Classic synthesizers recreated, one a session. There are ten: Yamaha's CS-80 and FS1R,
 ARP 2600 with its patch cables, BIOFIELD with its wavetables, New England Digital's Synclavier, Korg's Wavestation, Access's Virus C and
-Kawai's K5000. They have 3287 recipes between them. Wavestation and Virus C need the original ROMs, which you supply. Play them over MIDI from a hardware sequencer or keyboard, or by VAULT's own sequence
+Kawai's K5000, EMS's VCS3 and PLIANT, our own. They have 3778 recipes between them. Wavestation and Virus C need the original ROMs, which you supply. Play them over MIDI from a hardware sequencer or keyboard, or by VAULT's own sequence
 generator, which draws pitch, rhythm and modulation.
 
-**[FIREFLIES](fireflies.html).** Four to eight pulses, each at its own speed, that hear each other. Pull them together, let them go or push
+**[FIREFLIES](fireflies.html).** One to eight pulses, each at its own speed, that hear each other. Pull them together, let them go or push
 them apart, and where they stand decides rhythm and sound: full in one place, hollow in two camps, uneven when scattered. Each pulse has its own
 input in LIFEBLOOD and its own OUT.
 

@@ -79,7 +79,9 @@ void drawLifebloodUI(Canvas&c,const Editor&e,const AudioStats&audio){
  else if(e.trackerNetwork)input="TWELVE TRACKS";
  text(24,114,470,input,30,Dim);
  std::string status;uint32_t statusColor=Dim;
- if(e.lbBypass){status="BYPASS";statusColor=Amber;}
+ const float there=audio.lifebloodPresence.load();const bool fading=there>0&&there<1&&(e.lbBypass||n.count()||s.fadeOut);
+ if(fading){const int target=e.lbBypass||!n.count()?0:1;status=std::string(target?"FADE IN ":"FADE OUT ")+std::to_string(int(std::lround(100*there)))+"%";statusColor=Amber;}
+ else if(e.lbBypass){status="BYPASS";statusColor=Amber;}
  else if(s.angiogenesis.active){status="ANGIOGENESIS";statusColor=Key;}
  else if(n.count()){status=std::string(lifebloodCharacterName(n.character))+" / "+std::to_string(n.count())+" NODES";}
  else status="IN > OUT / DRY";
@@ -117,11 +119,11 @@ void drawLifebloodUI(Canvas&c,const Editor&e,const AudioStats&audio){
   auto row=[&](int y,int height,bool selected,const std::string&name,const std::string&value){
    if(selected)box(24,y-6,976,height-8,Accent);text(48,y,400,name,36,selected?Ink:Dim);text(470,y,506,value,36,selected?Ink:Ivory);};
   if(tab==0){
-   const char*names[]={"TEMPO","PATH","CHARACTER","NODES","GROWTH","MIX"};
+   const char*names[]={"TEMPO","PATH","CHARACTER","NODES","GROWTH","MIX","FADE IN","FADE OUT"};
    int rate=int(std::lround(6+114*s.growth/100.f));
    std::string values[]={(e.inParliament()||e.inVault()||e.inFireflies()?std::string(e.inOrchestra()?"ORCHESTRA ":e.inParliament()?"PARLIAMENT ":e.inFireflies()?"FIREFLIES ":"VAULT ")+std::to_string(e.lbClockBpm>0?e.lbClockBpm:int(s.tempo))+" BPM":e.trackerNetwork?"TRACKER "+std::to_string(e.lbClockBpm>0?e.lbClockBpm:int(s.tempo))+" BPM":!e.inGranola()&&!e.inDrumatic()&&audio.usbClock&&audio.usbBpm>0?"EXT "+std::to_string(int(audio.usbBpm.load()+.5f))+" BPM":std::to_string(s.tempo)+" BPM"),lifebloodPathName(s.path),lifebloodCharacterName(s.character),"UP TO "+std::to_string(s.maxNodes),
-    std::to_string(s.growth)+"% / "+std::to_string(rate)+" PER MIN",std::to_string(s.mix)+"% WET"};
-   for(int f=0;f<LifebloodSettingsFields;f++)row(312+f*68,68,e.lbSettingsField==f,names[f],values[f]);
+    std::to_string(s.growth)+"% / "+std::to_string(rate)+" PER MIN",std::to_string(s.mix)+"% WET",lifebloodFadeText(s.fadeIn),lifebloodFadeText(s.fadeOut)};
+   for(int f=0;f<LifebloodSettingsFields;f++)row(306+f*56,56,e.lbSettingsField==f,names[f],values[f]);
    return;
   }
   if(tab==1){

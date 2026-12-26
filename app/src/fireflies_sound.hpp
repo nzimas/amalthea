@@ -8,6 +8,7 @@
 //   - a strike's pitch is fixed: it never moves while it sounds. Another pitch comes in on its own strike, the old one fading;
 //   - nothing repeats at 12 to 40 a second, and nothing drops out;
 //   - no allocation and no waiting in strike or render.
+#include "fireflies_stages.hpp"
 #include <cstdint>
 #include <memory>
 #include <vector>
@@ -21,6 +22,7 @@ struct PulseHit {
   float open = .35f;                // tick 0 .. 1 steady tone
   float agree = 0;                  // 0 alone .. 1 in step with those it hears
   float strength = 1;
+  int move = -1;                    // which of its places the voice's formants take (-1: its own choice)
 };
 class PulseVoice {
  public:
@@ -29,6 +31,7 @@ class PulseVoice {
   virtual void strike(const PulseHit &) = 0;
   virtual void rest() = 0;                          // STOP: what sounds rings out
   virtual void quiet() = 0;                         // all of it gone at once
+  virtual int moves() const { return -1; }          // the choice its next strike will make
   virtual bool render(float *l, float *r) = 0;      // PulseBlock frames, written over; false: silent
 };
 int pulseKinds();
@@ -43,9 +46,11 @@ struct PulseTimbre {
   const char *name = ""; int low = 36, high = 84;   // the registers it is good in
   float length = .6f, attack = .002f, wide = .5f;
   PulseForm form[4]{}; float set[4]{1, 1, 1, 1};     // what a strike may move its fixed formants by
+  PulseStages stages{};                              // what its sound goes through (fireflies_stages.hpp); none for the first 47
 };
 int pulseTimbres();
 const PulseTimbre &pulseTimbre(int);
 int pulseTimbreOf(const char *name);                // -1: none
+float pulseTimbreMake(int);                         // and those with stages, after them
 float pulseTimbreGain(int);                         // so that they come out about as loud (tools/fireflies_loudness.py)
 } // namespace amalthea

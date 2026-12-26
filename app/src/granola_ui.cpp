@@ -1982,7 +1982,7 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
       const bool filterOff = (r == GsCutoff || r == GsResonance) && t.filter == GfOff;
       box(24, y, 976, 90, on ? 0x2a2214 : panel);
       if (on) frame(24, y, 976, 90, 5, accent);
-      text(52, y + 22, 300, t.humus && r == GsTape ? "SAMPLE 1" : t.humus && r == GsInputA ? "INPUT 1" : t.humus && r == GsInputB ? "INPUT 2" : r == GsSample && (t.humus || t.lilliput || t.weasel || t.holos || t.atom || t.chown || t.testy || t.circuits || t.garden || t.audrey || t.lyra || t.knossos || t.metalbox() || t.vault()) ? "RECIPE" : r == GsTape && (t.testy || t.circuits || t.garden || t.audrey || t.lyra) ? "SAMPLE" : r == GsInputA && (t.garden || t.audrey || t.lyra) ? "INPUT" : r == GsSample && t.synth ? "SYNTH" : granolaSettingName(r), 40, on ? accent : filterOff ? line : dim);
+      text(52, y + 22, 300, t.humus && r == GsTape ? "SAMPLE 1" : t.humus && r == GsInputA ? "INPUT 1" : t.humus && r == GsInputB ? "INPUT 2" : r == GsSample && (t.humus || t.lilliput || t.weasel || t.holos || t.atom || t.chown || t.testy || t.circuits || t.garden || t.audrey || t.lyra || t.knossos || t.metalbox()) ? "RECIPE" : r == GsTape && (t.testy || t.circuits || t.garden || t.audrey || t.lyra) ? "SAMPLE" : r == GsInputA && (t.garden || t.audrey || t.lyra) ? "INPUT" : r == GsSample && t.synth ? "SYNTH" : granolaSettingName(r), 40, on ? accent : filterOff ? line : dim);
       std::string value;
       switch (r) {
       case GsSource: value = granolaSourceName(granolaSourceOf(t)); break;
@@ -1997,7 +1997,7 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
       case GsInputA: value = t.humus ? granolaHumusInputName(e, t.humA, false) : t.lyra ? granolaTestyInputName(e, t.lyrIn, false) : t.audrey ? granolaTestyInputName(e, t.audIn, false) : t.garden ? granolaTestyInputName(e, t.gdnIn, false) : t.circuits ? granolaCircuitsInputName(e, t.crcA, false) : granolaTestyInputName(e, t.tstA, false); break;
       case GsInputB: value = t.humus ? granolaHumusInputName(e, t.humB, true) : t.circuits ? granolaCircuitsInputName(e, t.crcB, true) : granolaTestyInputName(e, t.tstB, true); break;
       case GsMode: value = t.fleeing() ? "FUGITIVE" : t.bouncing() ? "BALLSY" : t.mangling() ? "MANGLER" : "GRAINS"; break;
-      case GsEngine: value = granolaSynthEngineName(t.syn.engine); break;
+      case GsEngine: value = granolaEngineName(granolaEngineOf(t.syn)); break;
       case GsSample: value = t.knossos || t.humus || t.lilliput || t.weasel || t.holos || t.atom || t.chown || t.testy || t.circuits || t.garden || t.audrey || t.lyra ? t.name : t.synth ? granolaSynthRecipeName(t.syn) : t.name.empty() ? "EMPTY" : t.name; break;
       case GsTune: value = (t.tune > 0 ? "+" : "") + std::to_string(t.tune); break;
       case GsFine: value = (t.fine > 0 ? "+" : "") + std::to_string(t.fine); break;

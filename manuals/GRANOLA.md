@@ -2,7 +2,7 @@
 
 GRANOLA is a granular instrument of up to six tracks. Each track plays a cloud of grains drawn from a sample on SD card, through a BODY of strings tuned to the session's key. The waveform is the main picture: it shows playhead, each grain as it starts, and lit stretch where grains may start.
 
-A track can also take its sound from a synthesizer instead of a sample. There are twenty-three sources in all, eight of them [VAULT's synthesizers](#vaults-synthesizers). The others are SAMPLE, SYNTH, LILLIPUT (no-input mixer), WEASEL (West Coast voice), HOLOS (whole synthesizer drawn as rack of modules), ATOMSMASH (glitch sequencer), CHOWN (clouds of short FM notes), TESTY (two signals joined by arithmetic), CIRCUITS (two feedback circuits played by touch), GARDEN (strings, contact microphones and processors), AUDREY (feedback drone), LYRA (eight-voice drone, played by touching its sensors), HUMUS (dual granular looper), KNOSSOS (oscillators and wavefolder with two generative sequencers) and METALBOX (tuned percussion). TESTY, CIRCUITS, GARDEN, AUDREY and LYRA can also process the track's sample or other tracks, and HUMUS plays only what it is given. A SAMPLE track can also be played by MANGLER instead of grains, and a SYNTH or METALBOX track by BALLSY or FUGITIVE. Each has its own section below.
+A track can also take its sound from a synthesizer instead of a sample. There are fifteen sources: SAMPLE, SYNTH (six engines and [VAULT's synthesizers](#vaults-synthesizers)), LILLIPUT (no-input mixer), WEASEL (West Coast voice), HOLOS (whole synthesizer drawn as rack of modules), ATOMSMASH (glitch sequencer), CHOWN (clouds of short FM notes), TESTY (two signals joined by arithmetic), CIRCUITS (two feedback circuits played by touch), GARDEN (strings, contact microphones and processors), AUDREY (feedback drone), LYRA (eight-voice drone, played by touching its sensors), HUMUS (dual granular looper), KNOSSOS (oscillators and wavefolder with two generative sequencers) and METALBOX (tuned percussion). TESTY, CIRCUITS, GARDEN, AUDREY and LYRA can also process the track's sample or other tracks, and HUMUS plays only what it is given. A SAMPLE track can also be played by MANGLER instead of grains, and a SYNTH or METALBOX track by BALLSY or FUGITIVE. Each has its own section below.
 
 <img src="assets/screens/granola.png" width="1024" height="768" alt="GRANOLA: sample's waveform with its playhead and grains, and ten parameters as bars" loading="lazy">
 
@@ -79,7 +79,7 @@ X has three gestures. Each one draws from the track's recipes, never at random o
 
 **B** opens TRACK SETTINGS for selected track; B again returns. The settings are in four tabs. **Shift + F1 / F2** move between tabs, while F1 / F2 alone still change track. Up / down choose row, left / right change it (Shift: ten times further).
 
-- **SOURCE:** SOURCE (SAMPLE, SYNTH, LILLIPUT, WEASEL, HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS, KNOSSOS, METALBOX, CS-80, ARP 2600, BIOFIELD, SYNCLAVIER, WAVESTATION, VIRUS C, FS1R or K5000), then what the source needs: ENGINE on SYNTH track; SAMPLE, SYNTH or RECIPE; TAPE on WEASEL and ATOMSMASH; INPUT A, INPUT B and, when an input reads it, SAMPLE on TESTY and CIRCUITS; INPUT and, when it reads it, SAMPLE on GARDEN, AUDREY and LYRA; INPUT 1, INPUT 2, SAMPLE 1 and SAMPLE 2 on HUMUS; MODE (GRAINS or MANGLER on SAMPLE track, GRAINS, BALLSY or FUGITIVE on SYNTH and METALBOX tracks); MIN LOOP on MANGLER track.
+- **SOURCE:** SOURCE (SAMPLE, SYNTH, LILLIPUT, WEASEL, HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS, KNOSSOS or METALBOX), then what the source needs: ENGINE on SYNTH track, and FAMILY when it is one of VAULT's; SAMPLE, SYNTH or RECIPE; TAPE on WEASEL and ATOMSMASH; INPUT A, INPUT B and, when an input reads it, SAMPLE on TESTY and CIRCUITS; INPUT and, when it reads it, SAMPLE on GARDEN, AUDREY and LYRA; INPUT 1, INPUT 2, SAMPLE 1 and SAMPLE 2 on HUMUS; MODE (GRAINS or MANGLER on SAMPLE track, GRAINS, BALLSY or FUGITIVE on SYNTH and METALBOX tracks); MIN LOOP on MANGLER track.
 - **TONE:** TUNE (semitones, −24 to +24; Shift moves octave), FINE (cents, −50 to +50), RING (how long strings ring), and FILTER (OFF, LOW PASS, HIGH PASS, BAND PASS, NOTCH) with its CUTOFF and RESONANCE.
 - **MIX:** LEVEL, PAN, WIDTH, DELAY and REVERB sends, and OUT, channels the track plays on (see Speakers and outputs below). LEVEL is the same as track page's LEVEL and mixer's fader.
 - **FADE:** FADE IN and FADE OUT (see below).
@@ -117,6 +117,7 @@ Set track's SOURCE to SYNTH and it plays a melody through a synthesizer instead 
 - **ANIMA:** 28 families: hazes, choirs, bowls, bells, swarms, drifts, embers and others.
 - **RUSSOLO:** 43 families of glitch, noise, bits and logic-gate tones.
 - **OBRADOR:** analogue polysynth's 20 families: strings, brass, PWM pads, basses, sync leads, keys, drones, swells, metal.
+- **VAULT's ten:** see [VAULT's synthesizers](#vaults-synthesizers).
 
 Melodies come from VASCULAR. The sound and melody are drawn together in the background; track page shows only usual grain cells.
 
@@ -769,7 +770,7 @@ A track keeps its SYNTH patch while METALBOX plays, and the other way round. Sna
 
 ## VAULT's synthesizers
 
-CS-80, ARP 2600, BIOFIELD, SYNCLAVIER, WAVESTATION, VIRUS C, FS1R and K5000, which [VAULT](vault.html) holds, are SOURCEs too. They look and play as SYNTH does:
+CS-80, ARP 2600, BIOFIELD, SYNCLAVIER, WAVESTATION, VIRUS C, FS1R, K5000, VCS3 and PLIANT, which [VAULT](vault.html) holds, are ENGINEs of SYNTH, after OBRADOR. They used to be SOURCEs of their own; saved sessions and snapshots play as before.
 
 - **MODE at grains:** the synthesizer plays a line in the session's key, once, and the cloud reads that recording. While it plays it costs what
   any cloud costs.
@@ -785,7 +786,7 @@ CS-80, ARP 2600, BIOFIELD, SYNCLAVIER, WAVESTATION, VIRUS C, FS1R and K5000, whi
 | Variation of sound and line | FUNC + hold X |
 
 A recipe's family decides the kind of line: pads, drones, basses, bells, leads or plucks. Their panels are in VAULT. Here you work on the
-track. Each synthesizer's patch waits while another SOURCE plays, and snapshots, sessions and undo hold it.
+track. Each synthesizer's patch waits while another ENGINE or SOURCE plays, and snapshots, sessions and undo hold it.
 
 WAVESTATION and VIRUS C are silent until their ROMs are on the SD card. You supply those: VAULT's manual says what goes where for
 [WAVESTATION](vault.html#wavestation) and [VIRUS C](vault.html#virus-c).
@@ -957,7 +958,7 @@ With LIFEBLOOD playing (not bypassed), its OUT becomes six lanes, and lane 1 pla
 
 ## GRANOLA in PARLIAMENT
 
-A GRANOLA track can also sit in a seat of [PARLIAMENT](parliament.html), which hosts several appliances at once. A seat draws any source that needs no sample, ATOMSMASH, CHOWN, GARDEN, AUDREY, LYRA, KNOSSOS, METALBOX and VAULT's synthesizers among them. ATOMSMASH, a synced TESTY LFO, a synced CIRCUITS MOTION, a synced GARDEN hand and KNOSSOS with SYNC on play at PARLIAMENT's tempo. With no sample chosen, an ATOMSMASH seat's LOOP and STREAM play NOISE. On a TESTY, CIRCUITS, GARDEN, AUDREY or LYRA seat, TRACK inputs are the other GRANOLA seats.
+A GRANOLA track can also sit in a seat of [PARLIAMENT](parliament.html), which hosts several appliances at once. A seat draws any source that needs no sample, ATOMSMASH, CHOWN, GARDEN, AUDREY, LYRA, KNOSSOS, METALBOX and SYNTH with VAULT's synthesizers among them. ATOMSMASH, a synced TESTY LFO, a synced CIRCUITS MOTION, a synced GARDEN hand and KNOSSOS with SYNC on play at PARLIAMENT's tempo. With no sample chosen, an ATOMSMASH seat's LOOP and STREAM play NOISE. On a TESTY, CIRCUITS, GARDEN, AUDREY or LYRA seat, TRACK inputs are the other GRANOLA seats.
 
 ## On the Brick Pro
 

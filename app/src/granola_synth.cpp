@@ -156,6 +156,7 @@ bool granolaTakeSynth(GranolaTrackState &t, int kind) {
   t.synth = true;
   if (granolaSynthKind(t.syn) == kind) return !t.syn.seed;
   if (t.syn.seed) t.setAside(t.syn);
+  if (kind == 1) t.synthKind = granolaSynthKind(t.syn);
   const auto at = std::find_if(t.synAside.begin(), t.synAside.end(), [&](const GranolaSynth &s) { return granolaSynthKind(s) == kind; });
   if (at != t.synAside.end()) { t.syn = *at;t.synAside.erase(at); }
   else {   // (nothing waited there)
@@ -164,14 +165,24 @@ bool granolaTakeSynth(GranolaTrackState &t, int kind) {
   }
   return !t.syn.seed;
 }
-int granolaSources() { return GranolaSourceVault + vaultMachines(); }
+bool granolaToSynth(GranolaTrackState &t) { return granolaTakeSynth(t, t.syn.engine == GeMetalbox ? t.synthKind : granolaSynthKind(t.syn)); }
+int granolaEngines() { return GranolaSynthChoices + vaultMachines(); }
+int granolaEngineOf(const GranolaSynth &s) { return s.engine == GeVault ? GranolaSynthChoices + std::max(0, granolaVaultMachine(s)) : s.engine; }
+const char *granolaEngineName(int e) { return e < GranolaSynthChoices ? granolaSynthEngineName(e) : vaultMachineName(std::min(e - GranolaSynthChoices, vaultMachines() - 1)); }
+void granolaTakeEngine(GranolaTrackState &t, int engine, uint32_t seed) {
+  engine = std::clamp(engine, 0, granolaEngines() - 1);
+  if (granolaTakeSynth(t, engine < GranolaSynthChoices ? 0 : 2 + engine - GranolaSynthChoices)) {   // (never drawn)
+    if (engine < GranolaSynthChoices) t.syn.engine = engine;
+    granolaDrawSynthSound(t.syn, -1, seed);granolaDrawSynthLine(t.syn, seed * 40503u + 1);
+  } else if (engine < GranolaSynthChoices) granolaSetSynthEngine(t.syn, engine);
+}
 int granolaSourceOf(const GranolaTrackState &t) {
-  if (t.synth) return granolaSynthKind(t.syn) ? GranolaSourceVault - 2 + granolaSynthKind(t.syn) : 1;
+  if (t.synth) return t.metalbox() ? 14 : 1;
   return t.knossos ? 13 : t.humus ? 12 : t.lyra ? 11 : t.audrey ? 10 : t.garden ? 9 : t.circuits ? 8 : t.testy ? 7 : t.chown ? 6 : t.atom ? 5 : t.holos ? 4 : t.weasel ? 3 : t.lilliput ? 2 : 0;
 }
 const char *granolaSourceName(int s) {
-  static const char *const names[GranolaSourceVault] = {"SAMPLE", "SYNTH", "LILLIPUT", "WEASEL", "HOLOS", "ATOMSMASH", "CHOWN", "TESTY", "CIRCUITS", "GARDEN", "AUDREY", "LYRA", "HUMUS", "KNOSSOS", "METALBOX"};
-  return s >= GranolaSourceVault ? vaultMachineName(s - GranolaSourceVault) : names[std::max(0, s)];
+  static const char *const names[GranolaSources] = {"SAMPLE", "SYNTH", "LILLIPUT", "WEASEL", "HOLOS", "ATOMSMASH", "CHOWN", "TESTY", "CIRCUITS", "GARDEN", "AUDREY", "LYRA", "HUMUS", "KNOSSOS", "METALBOX"};
+  return names[std::clamp(s, 0, GranolaSources - 1)];
 }
 // FAMILY (one of VAULT's machines): the next or previous family's first recipe, or (0) another of the same.
 void granolaStepVaultFamily(GranolaSynth &s, int dir, uint32_t seed) {

@@ -35,12 +35,17 @@ inline uint32_t next(uint32_t &s) { s ^= s << 13; s ^= s >> 17; s ^= s << 5; ret
 
 constexpr PulseForm R(float x, float amp, float cyc, uint8_t win = PwBell, uint8_t wave = PvSine, float spread = 0) { return {false, x, amp, cyc, win, wave, spread}; }
 constexpr PulseForm H(float hz, float amp, float cyc, uint8_t win = PwPluck, uint8_t wave = PvSine, float spread = 0) { return {true, hz, amp, cyc, win, wave, spread}; }
+constexpr PulseStages Fx(uint8_t filter, float cutoff, float reso, float sweep, float fall = .3f, uint8_t drive = PdOff, float amount = 0, float bits = 0, float rate = 0, float chorus = 0) { PulseStages s; s.filter = filter; s.cutoff = cutoff; s.reso = reso; s.sweep = sweep; s.fall = fall; s.drive = drive; if (drive) s.amount = amount; s.bits = bits; s.rate = rate; s.chorus = chorus; return s; }
+constexpr PulseStages Fx(uint8_t filter, float cutoff, float reso, float sweep, float fall, uint8_t drive, float amount, bool after) { auto s = Fx(filter, cutoff, reso, sweep, fall, drive, amount); s.after = after; return s; }
 constexpr PulseTimbre timbres[] = {
 #include "fireflies_timbres.inc"
 };
 constexpr int Timbres = int(sizeof timbres / sizeof *timbres);
 constexpr float gains[] = {
 #include "fireflies_loudness.inc"
+};
+constexpr float makes[] = {
+#include "fireflies_makes.inc"
 };
 
 struct Particle { const float *table; float pos, inc, end, l, r; int wait; };
@@ -85,7 +90,7 @@ class Trains : public PulseVoice {
     y->attack = slow ? t->attack : .002f + .12f * std::max(0.f, o - .5f) * 2; y->fall = (.35f / hz) * std::pow(std::max(1.5f, t->length * 900 * hz / 110), std::min(o / .75f, 1.f)); y->fall = std::clamp(y->fall, .004f, 14.f);
     y->floor = std::max(0.f, (o - .6f) / .4f) * .75f;   // (in step it is longer, brighter and doubled, so it is struck softer: agreement is not merely loud)
     y->amp = amp * h.strength * std::exp2(-s.bloom * (h.agree - .5f) * .75f);
-    y->move = t->set[next(chance) & 3]; dress(*y);
+    { const uint32_t mine = next(chance) & 3; y->move = t->set[h.move >= 0 ? uint32_t(h.move) & 3 : mine]; } dress(*y);
   }
   void strikeNow(const PulseHit &h) {
     const float slow = t->attack > .05f ? t->attack * 1.6f : .05f;
@@ -96,6 +101,7 @@ class Trains : public PulseVoice {
   Trains() { tables(); }
   void shape(const PulseShape &n) override { if (n.voice != s.voice || n.seed != s.seed || t == &timbres[0]) { t = &timbres[std::clamp(n.voice, 0, Timbres - 1)]; gain = pulseTimbreGain(n.voice); chance = n.seed | 1; for (auto &l : layer) if (l.on && l.going && n.voice != s.voice) { l.going = false; l.outStep = float(PulseBlock) / (.3f * PulseRate); } } s = n; }
   void strike(const PulseHit &h) override { for (auto &d : due) if (!d.on) { d.hit = h; d.on = true; return; } }
+  int moves() const override { auto c = chance; return int(next(c) & 3); }
   void rest() override { for (auto &l : layer) if (l.on && l.going) { l.going = false; l.floor = 0; l.from = l.env; l.since = l.attack; l.fall = std::min(l.fall, 2.2f); if (l.env > 0) l.amp *= l.env; l.env = 1; l.outStep = float(PulseBlock) / (7 * PulseRate); } }
   void quiet() override { for (auto &l : layer) l.on = false; flying = 0; for (auto &d : due) d.on = false; }
   bool render(float *L, float *Rr) override {
@@ -135,5 +141,6 @@ std::unique_ptr<PulseVoice> pulseVoice(int k) { return kinds[std::clamp(k, 0, pu
 int pulseTimbres() { return Timbres; }
 const PulseTimbre &pulseTimbre(int k) { return timbres[std::clamp(k, 0, Timbres - 1)]; }
 int pulseTimbreOf(const char *n) { for (int k = 0; k < Timbres; ++k) if (!std::strcmp(timbres[k].name, n)) return k; return -1; }
+float pulseTimbreMake(int k) { return k >= 0 && k < int(sizeof makes / sizeof *makes) ? makes[k] : 1.f; }
 float pulseTimbreGain(int k) { return k >= 0 && k < int(sizeof gains / sizeof *gains) ? gains[k] : 1.f; }
 } // namespace amalthea

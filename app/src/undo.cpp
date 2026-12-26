@@ -469,24 +469,25 @@ void Editor::recorded(Action a, const std::function<void()> &change) {
   // the history is the appliance's: leaving it (or a new session) is settled at the next action
   const auto after = target(*this);
   if (after.appliance < 0 || after.scope != t.scope) return;
+  // (from here on what `after` found: the action may have put another object in the place of one `t` knew, and freed that)
   std::vector<UndoCopy> copies;
   for (int s = 0; s < UndoSubjects; ++s) {
-    if (!t.has(s)) continue;
-    const void *obj = t.object(*this, s);
+    if (!t.has(s) || !after.has(s)) continue;
+    const void *obj = after.object(*this, s);
     if (obj != h.owner[size_t(s)]) continue;   // (made by this action: not a change that can be put back)
-    const uint64_t st = stampOf(*this, t, s);
+    const uint64_t st = stampOf(*this, after, s);
     if (st != h.stamp[size_t(s)] || force) copies.push_back({s, h.current[size_t(s)]});
   }
   if (fromHall && hall(after)) {   // (what a change of the hall's moved in an appliance follows it by itself: no step of its own)
     std::vector<UndoCopy> own;for (auto &c : copies) if (orchestral(c.subject)) own.push_back(c);
-    if (own.size() != copies.size()) { for (auto &c : copies) if (!orchestral(c.subject)) { const int s = c.subject;h.stamp[size_t(s)] = stampOf(*this, t, s);h.current[size_t(s)] = take(*this, t, s, h.current[size_t(s)]); } copies = std::move(own); }
+    if (own.size() != copies.size()) { for (auto &c : copies) if (!orchestral(c.subject)) { const int s = c.subject;h.stamp[size_t(s)] = stampOf(*this, after, s);h.current[size_t(s)] = take(*this, after, s, h.current[size_t(s)]); } copies = std::move(own); }
   }
   if (copies.empty()) return;
   // every subject that changed taken again, as it is now
   auto refresh = [&] {
     for (auto &c : copies) {
-      const int s = c.subject;h.stamp[size_t(s)] = stampOf(*this, t, s);
-      h.current[size_t(s)] = take(*this, t, s, h.current[size_t(s)]);
+      const int s = c.subject;h.stamp[size_t(s)] = stampOf(*this, after, s);
+      h.current[size_t(s)] = take(*this, after, s, h.current[size_t(s)]);
     }
   };
   if ((transport(a) && !force) || quiet) { refresh();return; }   // PLAY, SHIFT ...: never a step
@@ -506,7 +507,7 @@ void Editor::recorded(Action a, const std::function<void()> &change) {
     if (same) { last.at = now;refresh();return; }
   }
   UndoStep step;step.copies = copies;step.what = what;step.key = key;step.at = now;step.by = a;
-  step.play = force || playMask(*this, t) != playedBefore;
+  step.play = force || playMask(*this, after) != playedBefore;
   h.undo.push_back(std::move(step));
   if (h.undo.size() > (t.appliance == 14 || t.appliance == 12 || t.appliance == 11 || t.appliance == 6 || atticMode ? UniverseUndoLevels : UndoLevels)) h.undo.erase(h.undo.begin());
   h.redo.clear();

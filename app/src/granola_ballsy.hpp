@@ -28,7 +28,7 @@ public:
   bool note(int delay, int length, int note, int velocity);
   void render(float *stereo, int n);   // adds n frames (any number), stereo interleaved
   void release();                      // every note let go
-  void tempo(double bpm) { if (tines) tines->tempo(bpm); }   // METALBOX's SHIFT keeps to the beat
+  void tempo(double bpm);              // METALBOX's SHIFT and PLIANT's rhythms keep to the beat
   int active() const;                  // voices sounding
   GranolaInstrument(const GranolaInstrument &) = delete;
   GranolaInstrument &operator=(const GranolaInstrument &) = delete;

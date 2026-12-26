@@ -320,7 +320,7 @@ static void snapshots() {
   check(s.seat[0].loop && s.seat[1].loop && s.seat[2].loop && s.seat[0].loop != s.seat[1].loop, "three loops");
   check(s.seat[0].playing && s.seat[1].playing, "the others play on while one is recorded");
   while (s.selected != 2) r.act(Action::NextTrack);
-  r.act(Action::Play);r.run(bar * 6);check(s.heard[0] == 1 && s.heard[1] == 1 && !s.heard[2], "A and B play, C is stopped");
+  r.act(Action::Play);r.run(bar * 6);check(s.heard[0] == 1 && s.heard[1] == 1 && !s.heard[2], "A and B play, C is stopped (" + std::to_string(s.heard[0]) + std::to_string(s.heard[1]) + std::to_string(s.heard[2]) + ", asked " + std::to_string(s.seat[0].playing) + std::to_string(s.seat[1].playing) + std::to_string(s.seat[2].playing) + ")");
   r.act(Action::Patterns);check(r.e.page == Page::OrchestraSnapshots, "SNAPSHOTS");
   r.act(Action::SavePattern);check(s.stored[0], "stored in 1");
   s.seat[2].playing = true;++s.revision;r.run(bar * 5);check(s.heard[2] == 1, "C plays too");

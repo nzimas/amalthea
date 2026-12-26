@@ -114,6 +114,7 @@ static void editor() {
 }
 static void seats() {
   Editor e; e.splash = false; e.entropy = 0x77aa56u; e.page = Page::Appliances; e.openParliament(); auto &p = *e.parliament; check(parliamentAddSeat(e, 0, PkVault, 5) && parliamentAddSeat(e, 1, PkVault, 6), "two seats"); e.parliamentFocus(0); auto &v = *p.vault[0]; const auto cs = v.patch; e.page = Page::VaultSettings; v.settingsTab = 0; v.settingsField = 0; for (int k = 0; k < K; ++k) e.action(Action::Right); check(v.patch.machine == K, "SYNTH: the Virus C");
+  vaultRecall(v.patch, v.patch.machine, 0);   // (a known recipe: now and then a draw is hardly heard, and the seat is what is tried here)
   VaultRackAudio rack; for (int k = 0; k < 2; ++k) { rack.track(k).activate(true); rack.track(k).submit(*p.vault[size_t(k)], -1, 0); rack.track(k).transport(true); rack.mix(k, 0, 0, 0); } static float lanes[VaultRackTracks][512]; double loud = 0; for (int n = 0; n < 900; ++n) { rack.tracks(lanes, 256); for (float s : lanes[0]) loud = std::max(loud, double(std::fabs(s))); } check(loud > .01 || !virusThere(), "heard in its seat: " + std::to_string(loud)); for (int k = 0; k < K; ++k) e.action(Action::Left); check(v.patch.machine == 0 && same(v.patch, cs), "SYNTH back: the CS-80, as it was left");
 }
 static void sway() {   // MODULATION, off in every draw; turned up by hand: few targets, each one heard, never what would undo the sound; the performer may go on

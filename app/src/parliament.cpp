@@ -113,7 +113,7 @@ std::string parliamentSeatDetail(const Editor &e, int k) {
                       return instrumentName(trackPatch(e.project, i, slot).engine); }
     case PkDrumatic: return p.drumatic ? drumaticEngineName(p.drumatic->row[size_t(i)].engine) : "";
     case PkGranola: { if (!p.granola) return "";const auto &t = p.granola->track[size_t(i)];
-                      return t.mangling() && !granolaSourceOf(t) ? "MANGLER" : granolaSourceName(granolaSourceOf(t)); }
+                      return t.mangling() && !granolaSourceOf(t) ? "MANGLER" : t.vault() ? granolaEngineName(granolaEngineOf(t.syn)) : granolaSourceName(granolaSourceOf(t)); }
     case PkArsonist: return p.arsonist ? arsonistStyleName(arsTrackStyle(*p.arsonist, i)) : "";
     case PkFireflies: return p.fireflies[size_t(i)] ? firefliesFamilyName(firefliesRecipeFamily(p.fireflies[size_t(i)]->patch.recipe)) : "";
     case PkVault: return p.vault[size_t(i)] ? std::string(vaultMachineName(p.vault[size_t(i)]->patch.machine)) + (p.vault[size_t(i)]->midi.channel ? "  CH " + std::to_string(p.vault[size_t(i)]->midi.channel) : "  ALL CH") : "";

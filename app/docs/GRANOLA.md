@@ -58,11 +58,11 @@ tracks with PITCH (and TUNE and FINE in TRACK SETTINGS). X never changes them.
 | PLAY | Start / stop this track (a triangle on its tab while it plays) |
 | SHIFT + PLAY | Every track: stops them all if any plays, else starts them all |
 | X held | A new cloud for this track (LEVEL, TUNE and FINE kept); on a MANGLER track, a new mangle; on a BALLSY track, a new box (and the balls thrown again); on a FUGITIVE track, a new fugue (the heads start the subject again); on a LILLIPUT track, the selected channel drawn anew; on a WEASEL track, the chosen module (in its PATCH, the pins); on a HOLOS track, the chosen module's values; on an ATOMSMASH track, the panel's part from its family's recipes (on MAKE: Glitchscaper's GUIDED make); on a CHOWN track, the cursor placed anew; on a TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS or KNOSSOS track, the panel's part from its family's recipes |
-| SHIFT + X held | (SYNTH, METALBOX, VAULT's machines) A new sound, from any recipe, and a new line; the cloud kept. (LILLIPUT, WEASEL) A whole new patch, from any recipe. (HOLOS) A whole new synthesizer. (ATOMSMASH) A whole new channel, from any recipe. (CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS, KNOSSOS) A whole new patch, from any recipe |
+| SHIFT + X held | (SYNTH, METALBOX) A new sound, from any recipe, and a new line; the cloud kept. (LILLIPUT, WEASEL) A whole new patch, from any recipe. (HOLOS) A whole new synthesizer. (ATOMSMASH) A whole new channel, from any recipe. (CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS, KNOSSOS) A whole new patch, from any recipe |
 | FUNC + X held | (FUNC: the rear right button.) A variation inside the recipe, on any track, whatever its MODE: HOLOS, WEASEL and LILLIPUT a new patch of the same recipe; the SYNTH (in GRAINS, BALLSY or FUGITIVE) its sound and line (the box or the fugue kept); a SAMPLE track its cloud or, MANGLER, its mangle. Each time it goes a different way and a different distance (on HOLOS always a sharp one); the popup names the recipe and says VARIATION. Also in TRACK SETTINGS. See Variations below |
 | A | The LFO page (A again returns): LFOS and MATRIX tabs (F1 / F2), the die top right. On the page, X held draws only the tab shown (NEW LFOS, or NEW MATRIX, routed from the LFOs there); the die draws both |
 | A held | The LFOs and their routes off, kept as they are; held again, on as they were (only the die replaces them). The LFO page shows OFF and draws them still |
-| B | TRACK SETTINGS, in four tabs (SHIFT + F1 / F2 between them; F1 / F2 alone still choose the track). SOURCE: SOURCE (SAMPLE / SYNTH / LILLIPUT / WEASEL / HOLOS / ATOMSMASH / CHOWN / TESTY / CIRCUITS / GARDEN / AUDREY / LYRA / HUMUS / KNOSSOS / METALBOX / CS-80 / ARP 2600 / BIOFIELD / SYNCLAVIER), ENGINE (a SYNTH track), FAMILY (VAULT's machines), SAMPLE (the picker) or SYNTH (the recipe), MODE (GRAINS / MANGLER on a SAMPLE track, GRAINS / BALLSY / FUGITIVE on a SYNTH, METALBOX or VAULT track), MIN LOOP (MANGLER), INPUT A and INPUT B (TESTY, CIRCUITS), INPUT (GARDEN, AUDREY, LYRA), INPUT 1, INPUT 2, SAMPLE 1 and SAMPLE 2 (HUMUS). TONE: TUNE, FINE, RING (not MANGLER), FILTER (OFF, LOW PASS, HIGH PASS, BAND PASS, NOTCH), CUTOFF (20 Hz to 20 kHz), RESONANCE. MIX: LEVEL, PAN, WIDTH, DELAY and REVERB sends. FADE: FADE IN and FADE OUT |
+| B | TRACK SETTINGS, in four tabs (SHIFT + F1 / F2 between them; F1 / F2 alone still choose the track). SOURCE: SOURCE (SAMPLE / SYNTH / LILLIPUT / WEASEL / HOLOS / ATOMSMASH / CHOWN / TESTY / CIRCUITS / GARDEN / AUDREY / LYRA / HUMUS / KNOSSOS / METALBOX), ENGINE (a SYNTH track: HYBRID / RINGS / FIBER / ANIMA / RUSSOLO / OBRADOR and VAULT's machines), FAMILY (VAULT's machines), SAMPLE (the picker) or SYNTH (the recipe), MODE (GRAINS / MANGLER on a SAMPLE track, GRAINS / BALLSY / FUGITIVE on a SYNTH or METALBOX track), MIN LOOP (MANGLER), INPUT A and INPUT B (TESTY, CIRCUITS), INPUT (GARDEN, AUDREY, LYRA), INPUT 1, INPUT 2, SAMPLE 1 and SAMPLE 2 (HUMUS). TONE: TUNE, FINE, RING (not MANGLER), FILTER (OFF, LOW PASS, HIGH PASS, BAND PASS, NOTCH), CUTOFF (20 Hz to 20 kHz), RESONANCE. MIX: LEVEL, PAN, WIDTH, DELAY and REVERB sends. FADE: FADE IN and FADE OUT |
 | B held | PERFORMANCE on / off (on the track page, in TRACK SETTINGS or on the LFO page; see below) |
 | Y | LIFEBLOOD over the six tracks |
 | Bottom-middle | SNAPSHOTS: the cross picks a slot, a tap loads, a hold stores |
@@ -886,18 +886,18 @@ while METALBOX plays, and the other way round. See docs/METALBOX.md.
 
 ## VAULT's machines
 
-CS-80, ARP 2600, BIOFIELD and SYNCLAVIER, after METALBOX in the row of SOURCEs, and whatever VAULT's shelf holds later: the list is VAULT's. They
-play as the SYNTH does. MODE chooses:
+ENGINEs of the SYNTH, after OBRADOR: CS-80, ARP 2600 and whatever else VAULT's shelf holds. The list is VAULT's. They play as the other ENGINEs
+do. MODE chooses:
 
 - **GRAINS:** a line in the key, rendered once through the machine, then read by the cloud. While it plays it costs what any cloud costs.
 - **BALLSY, FUGITIVE:** the machine itself, played live by balls or by a fugue.
 
-TRACK SETTINGS has FAMILY and RECIPE, in the order of VAULT's browser. FAMILY: LEFT / RIGHT the next family, ENTER another recipe of the same.
-RECIPE: LEFT / RIGHT the next one, to the letter; ENTER draws it again, a little moved. SHIFT + X held: any recipe of that machine and a new line.
+TRACK SETTINGS has ENGINE, FAMILY and SYNTH (the recipe), in the order of VAULT's browser. FAMILY: LEFT / RIGHT the next family, ENTER another recipe of the same.
+SYNTH: LEFT / RIGHT the next one, to the letter; ENTER draws it again, a little moved. SHIFT + X held: any recipe of that machine and a new line.
 FUNC + X held: a variation of sound and line. The machine's panel is in VAULT; here its controls are not on the page.
 
 A recipe's family decides the kind of line: pads, drones, basses, bells, leads, plucks. Notes are held until a slow sound has risen, and a
-sound that is silent in its register is played an octave or two higher. Each machine's patch waits while another SOURCE plays. Snapshots, sessions and
+sound that is silent in its register is played an octave or two higher. Each machine's patch waits while another ENGINE or SOURCE plays. Snapshots, sessions and
 undo hold every control of the tone, and the patches that wait.
 
 **Cost.** Of a Mac core, played live: CS-80 0.8% at most, Synclavier 0.9%, ARP 2600 2.5%, Biofield 3.7%. On the Brick it is not measured yet. Live, Biofield keeps

@@ -58,9 +58,9 @@ The platform is AMALTHEA STUDIO; each instrument has a card on its home screen:
 - **ATTIC**: chain of modules that make and transform sound, moved by modulators.
 - **PLEXUS**: performance looper with a second player, AUTO.
 - **UNIVERSE**: modular system put together on the spot, from 646 recipes, which plays itself.
-- **VAULT**: classic synthesizers recreated, played over MIDI or by their own sequence generator. Yamaha's CS-80, ARP 2600 with its patch cables, BIOFIELD with its wavetables, New England Digital's Synclavier, Korg's Wavestation, Access's Virus C, Yamaha's FS1R and Kawai's K5000. Wavestation and Virus C need the original ROMs, which aren't included: [the manual](https://nzimas.github.io/amalthea/vault.html) says which files and where they go.
+- **VAULT**: classic synthesizers recreated, played over MIDI or by their own sequence generator. Yamaha's CS-80, ARP 2600 with its patch cables, BIOFIELD with its wavetables, New England Digital's Synclavier, Korg's Wavestation, Access's Virus C, Yamaha's FS1R, Kawai's K5000 and EMS's VCS3, and PLIANT, our own. Wavestation and Virus C need the original ROMs, which aren't included: [the manual](https://nzimas.github.io/amalthea/vault.html) says which files and where they go.
 - **ORCHESTRA**: loop player for live performance. Up to 64 seats, each with a loop recorded from another appliance.
-- **FIREFLIES**: four to eight pulses that hear each other. Where they stand decides rhythm and sound.
+- **FIREFLIES**: one to eight pulses that hear each other. Where they stand decides rhythm and sound.
 - **PARLIAMENT**: host with eight seats, each a part of another appliance.
 
 Each one has its own manual on [the website](https://nzimas.github.io/amalthea/appliances.html).

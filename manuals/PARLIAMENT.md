@@ -155,12 +155,12 @@ worked on the panel with Enter.
 
 Four VAULT seats listen on MIDI channels 1 to 4, so a sequencer plays each one by itself. Tempo, key and LIFEBLOOD are
 PARLIAMENT's. F1 / F2 in SETTINGS change the tab, not the seat. SETUP begins with SYNTH, which goes through all
-eight synthesizers. Each is found again as you left it. WAVESTATION and VIRUS C are silent until you [supply their ROMs](vault.html#wavestation).
+ten synthesizers. Each is found again as you left it. WAVESTATION and VIRUS C are silent until you [supply their ROMs](vault.html#wavestation).
 
 ### FIREFLIES seats
 
 Tempo, key, LIFEBLOOD, snapshots and sessions are PARLIAMENT's, and CLOCK starts on. FUNC + LEFT / RIGHT choose a pulse. F1 / F2 in SETTINGS change
-the tab, not the seat. The group is one input of LIFEBLOOD and plays on the seat's OUT; its own MIXER has LEVEL and PAN.
+the tab, not the seat. The group is one input of LIFEBLOOD and plays on the seat's OUT; its own MIXER has LEVEL, PAN, DELAY and REVERB.
 
 ## One tempo, one key, one master
 

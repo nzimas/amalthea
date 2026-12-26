@@ -62,6 +62,11 @@ Installs back these files up with the other banks.
 - **NODES** — the largest network X may grow and angiogenesis may reach (3–7).
 - **GROWTH** — angiogenesis speed: 6–120 mutations a minute; drift speeds up too.
 - **MIX** — the whole network's wet share; the rest is the dry input. A new session starts at 50%.
+- **FADE IN**, **FADE OUT** — OFF, or 1 to 90 seconds. How long the effects take to come in over what plays, and to leave it.
+  FADE IN runs when a network is drawn where there was none, and when BYPASS ends. FADE OUT runs when it is cleared, and
+  when BYPASS begins. Turned round half-way, it goes back from where it is. One network drawn after another crosses over in
+  half a second, as ever. The field shows how far it has come. COMP and EQ act on the whole output and do not fade.
+  Sessions and snapshots hold both, in every appliance that has LIFEBLOOD.
 
 Session settings have three tabs, two shown at a time: **GENERAL** (the rows above),
 **COMP** and **EQ**. F1 and F2 move between them; UP/DOWN choose a row, LEFT/RIGHT change
@@ -369,6 +374,7 @@ Y in PARLIAMENT opens LIFEBLOOD as a plug-in over its eight seats (docs/PARLIAME
 - **Pages.** BACK, HOME or F1 on the field return to the chamber; FUNC + bottom-middle opens PARLIAMENT's MIXER; PLAY
   starts or stops the seat chosen.
 - **Saved** with a PARLIAMENT session (`lifeblood.amalthea` in its folder), and with each snapshot.
+
 
 ## In FIREFLIES
 

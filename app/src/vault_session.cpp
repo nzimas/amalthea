@@ -22,12 +22,12 @@ void write(std::ostream &o, const VaultState &s) {
   o << "seqpitch " << int(q.change) << ' ' << int(q.octave) << ' ' << int(q.range) << ' ' << int(q.how) << ' ' << int(q.pitchVary) << ' ' << int(q.pitchEvery) << ' ' << q.pitchSeed << '\n';
   o << "seqsteps " << int(q.length) << ' ' << int(q.clock) << ' ' << int(q.density) << ' ' << int(q.swing) << ' ' << int(q.gate) << ' ' << int(q.accent) << ' ' << int(q.rhythmVary) << ' ' << int(q.rhythmEvery) << ' ' << q.rhythmSeed << '\n';
   o << "seqmotion " << int(q.motion) << ' ' << int(q.targets) << ' ' << int(q.depth) << ' ' << int(q.pace) << ' ' << int(q.smooth) << ' ' << int(q.modVary) << ' ' << int(q.modEvery) << ' ' << q.modSeed << '\n';
-  const auto &k = vaultMachine(s.patch.machine); for (int p = 0; p < k.params; ++p) if (k.param[p].control == VcJack) o << "cable " << k.param[p].id << ' ' << vaultPlace(k.param[p], s.patch.v[size_t(p)]) << '\n'; else o << "set " << k.param[p].id << ' ' << s.patch.v[size_t(p)] << '\n';   // (a cable by its output's number: outputs may be added)
+  const auto &k = vaultMachine(s.patch.machine); for (int p = 0; p < k.params; ++p) if (k.spare && k.spare(s.patch.v.data(), p)) continue; else if (k.param[p].control == VcJack) o << "cable " << k.param[p].id << ' ' << vaultPlace(k.param[p], s.patch.v[size_t(p)]) << '\n'; else o << "set " << k.param[p].id << ' ' << s.patch.v[size_t(p)] << '\n';   // (a cable by its output's number: outputs may be added)
   if (!s.patch.stick.empty()) o << "stick " << s.patch.stickTurn << '\n'; for (auto &t : s.patch.stick) o << "hold " << k.param[t.param].id << ' ' << t.base << ' ' << t.depth << ' ' << t.last << '\n';
 }
 void writeMidi(std::ostream &o, const VaultMidi &m, int machine) {
   o << "midi " << int(m.channel) << ' ' << int(m.mpe) << ' ' << int(m.bend) << ' ' << int(m.mpeBend) << ' ' << int(m.pressure) << ' ' << int(m.touchCc) << ' ' << int(m.program) << ' ' << int(m.pickup) << '\n';
-  const auto &k = vaultMachine(machine); for (int p = 0; p < k.params; ++p) o << "cc " << k.param[p].id << ' ' << int(m.cc[size_t(p)]) << '\n';
+  const auto &k = vaultMachine(machine); for (int p = 0; p < k.params; ++p) if (!k.spare || m.cc[size_t(p)] >= 0 || k.param[p].cc >= 0) o << "cc " << k.param[p].id << ' ' << int(m.cc[size_t(p)]) << '\n';
 }
 void readMidi(const std::string &word, std::istream &l, VaultMidi &m, int machine) {
   if (word == "midi") { m.channel = uint8_t(whole(l, 0, 16, 0)); m.mpe = whole(l, 0, 1, 0); m.bend = uint8_t(whole(l, 0, 96, 2)); m.mpeBend = uint8_t(whole(l, 0, 96, 48)); m.pressure = uint8_t(whole(l, 0, VaultPressures - 1, 0)); m.touchCc = int8_t(whole(l, -1, 119, -1)); m.program = uint8_t(whole(l, 0, VaultPrograms - 1, 1)); m.pickup = whole(l, 0, 1, 0); }
@@ -36,7 +36,7 @@ void readMidi(const std::string &word, std::istream &l, VaultMidi &m, int machin
 std::string rest(std::istream &l) { std::string n; std::getline(l, n); if (!n.empty() && n[0] == ' ') n.erase(0, 1); return n; }
 void readLine(const std::string &word, std::istream &l, VaultState &s) {
   const int m = s.patch.machine;
-  if (word == "machine") { const int k = vaultMachineOf(rest(l)); s.patch.machine = k; if (k >= 0) { vaultRecall(s.patch, k, 0); vaultCcDefaults(s.midi, k); } }
+  if (word == "machine") { const int k = vaultMachineOf(rest(l)); s.patch.machine = k; if (k >= 0) { vaultRecall(s.patch, k, 0); if (const auto &q = vaultMachine(k); q.spare) for (int p = 0; p < q.params; ++p) s.patch.v[size_t(p)] = q.param[p].def; vaultCcDefaults(s.midi, k); } }
   else if (m < 0) return;
   else if (word == "recipe") { const int r = vaultRecipeOf(m, rest(l)); if (r >= 0) s.patch.recipe = r; }
   else if (word == "made") s.patch.made = uint32_t(whole(l, 0, 9999, 0));

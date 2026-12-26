@@ -32,6 +32,7 @@ struct VaultEngine {
   virtual void quiet() = 0;                                    // every voice ended at once (ALL SOUND OFF)
   virtual void letGo() = 0;                                    // every key up (ALL NOTES OFF)
   virtual void clear() = 0;                                    // as just switched on
+  virtual void beat(double sixteenth, float bpm) { (void)sixteenth; (void)bpm; }   // before a block: where the music is, in sixteenths since PLAY (under 0: stopped), and its tempo
   virtual void voices(int most) { (void)most; }                // before it is played, never on the audio thread: a host with little room (GRANOLA's tracks); an engine whose cost goes by its voices keeps to about so many
   virtual bool render(float *l, float *r) = 0;                 // VaultBlock frames; false: silent
   virtual void view(VaultState::View &) const = 0;

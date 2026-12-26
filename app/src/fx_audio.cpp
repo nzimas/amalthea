@@ -62,7 +62,7 @@ struct FxAudio::Impl {
  std::atomic<int> inputRate{44100},inputChannels{6};double read=0,drift=0;bool primed=false;float inputGain=0;std::array<float,LifebloodUsbTracks*2> lastInput{};
  struct Message {FxRack rack;DeviceSettings device;std::array<SlotDSP*,12> dsp{};
   // LIFEBLOOD messages carry a network instead of a rack.
-  bool network=false;LifebloodNetwork net;LifebloodMaster master;int netTempo=120,netMix=100;bool netBypass=false;uint32_t netEpoch=0;std::array<SlotDSP*,LifebloodMaxNodes> netDsp{};};
+  bool network=false;LifebloodNetwork net;LifebloodMaster master;int netTempo=120,netMix=100,fadeIn=0,fadeOut=0;bool netBypass=false;uint32_t netEpoch=0;std::array<SlotDSP*,LifebloodMaxNodes> netDsp{};};
  std::array<Message,Queue> messages{};std::atomic<uint64_t> head{0},tail{0},completed{0};
  std::array<std::unique_ptr<SlotDSP>,12> owners{};std::array<FxType,12> ownerTypes{};
  // A retired processor is freed once the audio has taken a later message and, for a
@@ -82,6 +82,9 @@ struct FxAudio::Impl {
  };
  Graph graph,fadingGraph;bool networkMode=false,crossfading=false;float crossfade=1,netWet=.5f;int netTempo=120,netMix=50;bool netBypass=false;
  std::atomic<uint32_t> settledEpoch{0};
+ // FADE IN / FADE OUT: how far the effects are there (0 the dry input .. 1), moved over seconds. A network cleared while
+ // FADE OUT is set plays on until it has left; the blank one is taken then (leaving, clearedNet).
+ double presence=1;int fadeIn=0,fadeOut=0;bool leaving=false;Message clearedNet;
  // Re-entering the appliance: the first new network starts clean instead of
  // crossfading from processors that were frozen while the appliance was closed.
  std::atomic<bool> freshStart{false};bool skipFade=false;
@@ -176,7 +179,12 @@ struct FxAudio::Impl {
   std::copy(buf[LifebloodOut],buf[LifebloodOut]+n*2,out);
  }
  void adoptNetwork(const Message&m){
-  netTempo=m.netTempo;netMix=m.netMix;netBypass=m.netBypass;mastering.set(m.master);
+  netTempo=m.netTempo;netMix=m.netMix;netBypass=m.netBypass;mastering.set(m.master);fadeIn=m.fadeIn;fadeOut=m.fadeOut;
+  const bool was=graph.epoch&&!skipFade&&graph.net.count()>0,is=m.net.count()>0;
+  if(was&&!is&&m.netEpoch!=graph.epoch&&fadeOut>0&&presence>0){clearedNet=m;leaving=true;return;}
+  leaving=false;
+  // From nothing but the input: the network is as good as dry now, so its effects start from none.
+  if(!was&&is){if(fadeIn>0)presence=netWet=0;else if(!netBypass)presence=1;}
   if(m.netEpoch!=graph.epoch){
    // A new network: the current one fades out on its own processors.
    fadingGraph=graph;crossfading=fadingGraph.epoch!=0&&!skipFade;skipFade=false;if(!crossfading)fadingGraph=Graph{};crossfade=crossfading?0:1;
@@ -272,7 +280,9 @@ struct FxAudio::Impl {
   float level0=netLevel.gain;netLevel.apply(in,wet,frames);float level1=netLevel.gain;
   float sendBus[3][512];
   for(int i=0;i<frames;i++){
-   float target=netBypass?0.f:netMix*.01f;netWet=target>netWet?std::min(target,netWet+WetStep):std::max(target,netWet-WetStep);
+   const double there=netBypass||leaving?0:1;const int over=there>presence?fadeIn:fadeOut;
+   if(!over)presence=there;else if(presence!=there)presence=there>presence?std::min(there,presence+1/(44100.*over)):std::max(there,presence-1/(44100.*over));
+   float target=netMix*.01f*float(presence*presence);netWet=target>netWet?std::min(target,netWet+WetStep):std::max(target,netWet-WetStep);
    for(int c=0;c<2;c++){float dry=in[i*2+c];out[i*2+c]=dry+netWet*(wet[i*2+c]-dry);}
    // The lanes blend as OUT does: each track's own lane dry, the network's lanes wet (with the
    // network's loudness match), so the six always sum to the mix above.
@@ -292,6 +302,8 @@ struct FxAudio::Impl {
   }
   // Mastering: EQ into the compressor, on the whole output (bypass compares the network, not the master).
   mastering.process(out,frames);stats.lifebloodReduction.store(mastering.reduction(),std::memory_order_relaxed);
+  stats.lifebloodPresence.store(float(presence),std::memory_order_relaxed);
+  if(leaving&&presence<=0&&netWet<=0){leaving=false;skipFade=true;adoptNetwork(clearedNet);presence=netBypass?0.f:1.f;}
   if(crossfading&&crossfade>=1){crossfading=false;fadingGraph=Graph{};settledEpoch.store(graph.epoch,std::memory_order_release);}
   peaks[LifebloodIn]=peakIn;float po=0;for(int i=0;i<frames*2;i++)po=std::max(po,std::abs(out[i]));peaks[LifebloodOut]=po;
   for(int v=0;v<LifebloodVertices;v++)stats.lifebloodLevels[v]=std::max(peaks[v],stats.lifebloodLevels[v].load()*.94f);
@@ -619,7 +631,7 @@ bool FxAudio::submit(const FxRack&r,const DeviceSettings&device){auto&p=*impl;au
   if(reset||!p.owners[k]||p.ownerTypes[k]!=type){if(p.owners[k])p.retired.push_back({h,std::move(p.owners[k])});p.owners[k]=std::make_unique<SlotDSP>(type);p.ownerTypes[k]=type;p.owners[k]->apply(r.slots[k].effect,r.slots[k].settings,r.tempo);float silence[64]{};p.owners[k]->effect.processBlock(silence,32);}m.dsp[k]=p.owners[k].get();}
  m.network=false;m.rack=r;m.device=device;p.head.store(h+1,std::memory_order_release);return true;
 }
-bool FxAudio::submit(const LifebloodNetwork&n,int tempo,int mix,bool bypass,const DeviceSettings&device,const LifebloodMaster&master){
+bool FxAudio::submit(const LifebloodNetwork&n,int tempo,int mix,bool bypass,const DeviceSettings&device,const LifebloodMaster&master,int fadeIn,int fadeOut){
  auto&p=*impl;auto h=p.head.load(),t=p.tail.load(std::memory_order_acquire);if(h-t>=Queue)return false;
  auto done=p.completed.load(std::memory_order_acquire);auto settled=p.settledEpoch.load(std::memory_order_acquire);
  p.retired.erase(std::remove_if(p.retired.begin(),p.retired.end(),[&](const auto&v){return done>v.after&&settled>=v.epoch;}),p.retired.end());
@@ -634,7 +646,7 @@ bool FxAudio::submit(const LifebloodNetwork&n,int tempo,int mix,bool bypass,cons
   if(!owner){owner=std::make_unique<SlotDSP>(type);p.netOwnerTypes[k]=type;owner->apply(n.node[k].effect,n.node[k].settings,tempo);float silence[64]{};owner->effect.processBlock(silence,32);}
   m.netDsp[k]=owner.get();
  }
- m.network=true;m.net=n;m.master=master;m.netTempo=tempo;m.netMix=mix;m.netBypass=bypass;m.netEpoch=p.netEpochCounter;m.device=device;
+ m.network=true;m.net=n;m.master=master;m.netTempo=tempo;m.netMix=mix;m.netBypass=bypass;m.fadeIn=std::clamp(fadeIn,0,LifebloodFadeMost);m.fadeOut=std::clamp(fadeOut,0,LifebloodFadeMost);m.netEpoch=p.netEpochCounter;m.device=device;
  p.head.store(h+1,std::memory_order_release);return true;
 }
 const float*FxAudio::wetness()const{return impl->wetAt;}

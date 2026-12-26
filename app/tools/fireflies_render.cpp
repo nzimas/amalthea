@@ -2,6 +2,8 @@
 // FIREFLIES offline (docs/FIREFLIES.md).
 //   fireflies_render check [PART PARTS] every recipe drawn: loudness, processor, how long the group is one and is not
 //   fireflies_render voices             each voice's loudness (tools/fireflies_loudness.py writes the table from it)
+//   fireflies_render makes              each voice's, out of its stages
+//   fireflies_render drives             how much louder each DRIVE makes a sound, 0 .. 1 (driveMake, fireflies_stages.cpp)
 //   fireflies_render recipes [PART PARTS]   each recipe's loudness, likewise
 //   fireflies_render wav RECIPE SEED SECONDS FILE [PULL]        PULL: held there, no breath
 //   fireflies_render states RECIPE SEED BASE [SECONDS]          BASE-f.wav free, -t together, -x interlocked
@@ -25,14 +27,18 @@ static void wav(const std::string &path, std::vector<float> x, float gain = 1) {
 static int recipeOf(const char *s) { for (int k = 0; k < firefliesRecipes(); ++k) if (!std::strcmp(s, firefliesRecipeName(k))) return k; return std::atoi(s); }
 int main(int c, char **v) {
   const std::string what = c > 1 ? v[1] : "check";
-  if (what == "voices") {
+  if (what == "voices" || what == "makes") {   // makes: through its stages, 0 where it has none
+    const bool staged = what == "makes";
     // as loud as the ear has it, roughly: a high shelf and a low cut, the loudest tenth of a second
     for (int k = 0; k < pulseTimbres(); ++k) {
       const auto &t = pulseTimbre(k); const bool slow = t.attack > .05f; double all = 0, top = 0; int n = 0;
-      for (float where : {.3f, .5f, .7f}) { auto e = pulseVoice(0); e->shape({k, 5, 0, 0, .8f}); PulseHit h; h.hz = 440 * std::exp2((float(t.low) + where * float(t.high - t.low) - 69) / 12); h.open = slow ? .85f : .35f; h.agree = .5f; e->strike(h); float l[PulseBlock], r[PulseBlock]; double lp = 0, hp = 0, was = 0, sum = 0, best = 0; int in = 0; const int blocks = int((slow ? 5.f : .6f) * 1378); for (int b = 0; b < blocks; ++b) { if (!e->render(l, r)) std::fill(l, l + PulseBlock, 0.f), std::fill(r, r + PulseBlock, 0.f); for (int i = 0; i < PulseBlock; ++i) { const double x = (double(l[i]) + r[i]) / 2; top = std::max(top, std::max(std::fabs(double(l[i])), std::fabs(double(r[i])))); hp = .981 * (hp + x - was); was = x; lp += (hp - lp) * .2; const double y = hp + .6 * (hp - lp); sum += y * y; if (++in == 4410) { best = std::max(best, sum / 4410); sum = 0; in = 0; } } } all += std::sqrt(best); ++n; }
-      std::printf("%.6f %s\n", std::max(all / n, top * .15) / pulseTimbreGain(k), t.name);   // (a very short one is held back by its peak)
+      for (float where : {.3f, .5f, .7f}) { auto e = pulseVoice(0); PulseChain chain; if (staged) chain.set(t.stages, 1); e->shape({k, 5, 0, 0, .8f}); PulseHit h; h.hz = 440 * std::exp2((float(t.low) + where * float(t.high - t.low) - 69) / 12); h.open = slow ? .85f : .35f; h.agree = .5f; e->strike(h); chain.strike(0, h.hz, t.attack, h.open); float l[PulseBlock], r[PulseBlock]; double lp = 0, hp = 0, was = 0, sum = 0, best = 0; int in = 0; const int blocks = int((slow ? 5.f : .6f) * 1378); for (int b = 0; b < blocks; ++b) { if (!e->render(l, r)) std::fill(l, l + PulseBlock, 0.f), std::fill(r, r + PulseBlock, 0.f); if (staged) chain.run(l, r, true); for (int i = 0; i < PulseBlock; ++i) { const double x = (double(l[i]) + r[i]) / 2; top = std::max(top, std::max(std::fabs(double(l[i])), std::fabs(double(r[i])))); hp = .981 * (hp + x - was); was = x; lp += (hp - lp) * .2; const double y = hp + .6 * (hp - lp); sum += y * y; if (++in == 4410) { best = std::max(best, sum / 4410); sum = 0; in = 0; } } } all += std::sqrt(best); ++n; }
+      if (staged && !t.stages.any()) std::printf("0 %s\n", t.name); else std::printf("%.6f %s\n", std::max(all / n, top * .15) / (staged ? 1.f : pulseTimbreGain(k)), t.name);   // (a very short one is held back by its peak)
     }
     return 0;
+  }
+  if (what == "drives") {
+    for (int d = 1; d < PulseDrives; ++d) { std::printf("%s", pulseDriveName(d)); for (int a = 0; a <= 10; ++a) { double sum = 0; int n = 0; for (int k = 0; k < 47; k += 5) { double e0 = 0, e1 = 0; auto e = pulseVoice(0); PulseChain c; PulseStages s; s.drive = uint8_t(d); s.amount = std::max(.06f, float(a) * .1f); c.set(s, 1); const auto &t = pulseTimbre(k); e->shape({k, 5, 0, 0, .8f}); PulseHit h; h.hz = 440 * std::exp2((float(t.low + t.high) * .5f - 69) / 12); h.open = .5f; e->strike(h); for (int b = 0; b < 700; ++b) { float l[PulseBlock], r[PulseBlock]; e->render(l, r); for (float x : l) e0 += double(x) * x; c.run(l, r, true); for (float x : l) e1 += double(x) * x; } if (e0 > 0) { sum += .5 * std::log(e1 / e0); ++n; } } std::printf(" %.3ff,", std::exp(sum / n)); } std::printf("\n"); } return 0;
   }
   if (what == "recipes") {   // four draws of each, PART of PARTS
     const int part = c > 2 ? std::atoi(v[2]) : 0, parts = c > 3 ? std::atoi(v[3]) : 1; for (int r = part; r < firefliesRecipes(); r += parts) { double e = 0; for (uint32_t s = 1; s <= 4; ++s) { int k = r; const auto h = firefliesRenderOffline(firefliesDraw(k, s * 65537u + uint32_t(r)), 40, nullptr); e += std::log10(double(h.rms) + 1e-6); } std::printf("%d %.6f %s\n", r, std::pow(10, e / 4) / double(firefliesRecipeGain(r)), firefliesRecipeName(r)); } return 0;

@@ -31,6 +31,10 @@ class FirefliesAudio {
   void gate(bool open) { gateOpen.store(open, std::memory_order_relaxed); }
   bool render(float *out, int frames, float *chans = nullptr);   // true: each pulse on its speakers, in chans
   float seatLevel() const { const float l = level.load(std::memory_order_relaxed); return l * l * 1.5625f; }
+  // a seat, audio thread, after render(): its pulses' own sends
+  bool whole() const;                                 // every pulse sends all of itself
+  void sent(float *delay, float *reverb, int frames, float d, float r, const float *from, const float *to) const;   // d, r: the seat's; from, to: how it is placed, left and right, over the block
+  void sharing(float &delay, float &reverb) const;    // how much of the group they send
  private:
   struct Impl;
   std::unique_ptr<Impl> impl;
@@ -51,11 +55,11 @@ class FirefliesRackAudio : public FxTrackSource {     // PARLIAMENT's seats, two
   void hold(uint32_t mask) override { for (int t = 0; t < FirefliesRackTracks; ++t) rack[size_t(t)].gate(!(mask >> t & 1)); }
   void trim(const float *g) override { for (int t = 0; t < FirefliesRackTracks; ++t) trims[size_t(t)] = g[t]; }
   void sends(float *delay, float *reverb, int frames) override;
-  void sendLevels(float *delay, float *reverb) override { for (int t = 0; t < FirefliesRackTracks; ++t) { delay[t] = delays[size_t(t)].load(std::memory_order_relaxed); reverb[t] = reverbs[size_t(t)].load(std::memory_order_relaxed); } }
+  void sendLevels(float *delay, float *reverb) override;
  private:
   std::array<FirefliesAudio, FirefliesRackTracks> rack;
   std::array<std::atomic<float>, FirefliesRackTracks> pans{}, delays{}, reverbs{};
-  std::array<float, FirefliesRackTracks> trims{}, gl{}, gr{};
+  std::array<float, FirefliesRackTracks> trims{}, gl{}, gr{}, fl{}, fr{};
   float (*lastLanes)[512] = nullptr; int lastFrames = 0;
 };
 } // namespace amalthea

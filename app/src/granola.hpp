@@ -390,11 +390,11 @@ constexpr int GranolaSynthMore = 5;      // METALBOX has more than the hybrid
 // The SYNTH's ENGINE: the HYBRID (4-OP + HIVE), or one of the TRACKER's (RINGS, FIBER, ANIMA, RUSSOLO,
 // their families the recipes; OBRADOR). Saved by number: append only.
 // METALBOX (metalbox.hpp) is played as they are, but it is a SOURCE of its own: the ENGINE row offers the first
-// GranolaSynthChoices.
+// GranolaSynthChoices, then VAULT's machines.
 enum GranolaSynthEngine : int { GeHybrid, GeRings, GeFiber, GeAnima, GeRussolo, GeObrador, GeMetalbox, GranolaSynthEngines };
 constexpr int GranolaSynthChoices = GeMetalbox;
-// VAULT's machines (granola_vault.hpp): each a SOURCE of its own, played as METALBOX is; which one is in the tone. Past the ENGINEs, so
-// more of those may be appended (saved by number).
+// VAULT's machines (granola_vault.hpp): ENGINEs of the SYNTH like the others; which one is in the tone. Past those, so that more of
+// them may be appended (saved by number).
 constexpr int GeVault = 100;
 struct VaultPatch;struct GranolaSynth;
 bool granolaSameTone(const GranolaSynth &, const GranolaSynth &);
@@ -426,19 +426,24 @@ void granolaSetSynthEngine(GranolaSynth &, int engine);
 // The SYNTH row in TRACK SETTINGS: the next or previous recipe, its sound from the same seed and, when its
 // kind of line differs, a line of the new kind. (Everything else is drawn, never shown.)
 void granolaStepSynthRecipe(GranolaSynth &, int dir);
-// SOURCE: the track made a SYNTH, METALBOX or VAULT track again (granolaSynthKind's), with the patch it had; true: it never had one (draw it).
+// The track's synth made one of another kind (granolaSynthKind's), with the patch it had; true: it never had one (draw it).
 struct GranolaTrackState;
 bool granolaTakeSynth(GranolaTrackState &, int kind);
-int granolaSynthKind(const GranolaSynth &);           // 0: the SYNTH, 1: METALBOX, 2 + m: VAULT's machine m
+int granolaSynthKind(const GranolaSynth &);           // 0: the SYNTH's own engines, 1: METALBOX, 2 + m: VAULT's machine m
+bool granolaToSynth(GranolaTrackState &);             // SOURCE: SYNTH, with the ENGINE it had last; true as above
+// ENGINE's choices in their order: HYBRID .. OBRADOR, then VAULT's machines, as many as there are.
+int granolaEngines();
+int granolaEngineOf(const GranolaSynth &);
+const char *granolaEngineName(int engine);
+void granolaTakeEngine(GranolaTrackState &, int engine, uint32_t seed);   // seed: for a machine never drawn
 int granolaVaultMachine(const GranolaSynth &);        // -1: none of VAULT's
 void granolaSetTone(GranolaSynth &, VaultPatch);
 void granolaStepVaultFamily(GranolaSynth &, int dir, uint32_t seed);   // FAMILY: 1, -1 the next, the one before; 0 another recipe of it
 std::string granolaVaultFamily(const GranolaSynth &);
 void granolaWriteTone(std::ostream &, const GranolaSynth &);
 bool granolaReadTone(std::istream &, GranolaSynth &);
-// The SOURCEs in SOURCE's order: SAMPLE, SYNTH, .. METALBOX, then VAULT's machines, as many as there are.
-constexpr int GranolaSourceVault = 15;
-int granolaSources();
+// The SOURCEs in SOURCE's order: SAMPLE, SYNTH, .. METALBOX.
+constexpr int GranolaSources = 15;
 int granolaSourceOf(const GranolaTrackState &);
 const char *granolaSourceName(int source);
 // FUNC + X held: a variation in the synth's recipe, `amount` 0 (the same) .. 1 (as far as a new draw of it).
@@ -549,9 +554,10 @@ struct GranolaTrackState : GranolaSound {
   int minLoop = GranolaMinLoopDefault;   // MANGLER's MIN LOOP (a step of granolaMinLoopSeconds)
   int fadeIn = 0, fadeOut = 0;   // FADE IN and FADE OUT (steps of granolaFadeSeconds)
   GranolaSynth syn;
-  // METALBOX, the fifteenth SOURCE, and VAULT's machines after it: a SYNTH track whose synth is theirs. The patches of those not
+  // METALBOX, the fifteenth SOURCE, and VAULT's machines among the SYNTH's ENGINEs: a synth of theirs. The patches of those not
   // playing wait in synAside (one a kind, granolaSynthKind's order), for a return to them.
   std::vector<GranolaSynth> synAside;
+  int synthKind = 0;   // while METALBOX plays: the kind the SYNTH had
   const GranolaSynth *aside(int kind) const;   // (null: none waits)
   void setAside(const GranolaSynth &);
   bool metalbox() const { return synth && syn.engine == GeMetalbox; }

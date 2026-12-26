@@ -85,12 +85,12 @@ void drawSettings(Canvas &c, const Editor &e, const VaultState &g) {
   if (tab == VtSeq) { drawSequence(c, e, g, hosted); return; }
   if (tab == VtSpeakers) { float meters[SpeakerOutputs]; for (int k = 0; k < SpeakerOutputs; ++k) meters[k] = speakerMeters()[size_t(k)].load(std::memory_order_relaxed); drawSpeakersTab(c, e.speakerMap, g.outboxField, accent, meters, 112, true); return; }
   if (tab == VtCc) {   // eight controls at a time, the chosen one in the middle
-    const auto &m = vaultMachine(g.patch.machine); const int f = std::clamp(g.ccField, 0, m.params - 1), shown = 8, first = std::clamp(f - 3, 0, std::max(0, m.params - shown)); const auto &order = vaultListOrder(g.patch.machine); const float h = 72;
-    for (int k = 0; k < shown && first + k < m.params; ++k) {
+    const auto &m = vaultMachine(g.patch.machine); const auto &order = vaultListOrder(g.patch.machine); const int lines = int(order.size()), f = std::clamp(g.ccField, 0, lines - 1), shown = 8, first = std::clamp(f - 3, 0, std::max(0, lines - shown)); const float h = 72;
+    for (int k = 0; k < shown && first + k < lines; ++k) {
       const int p = order[size_t(first + k)]; const bool on = first + k == f; const float y = 112 + float(k) * (h + 9); const int cc = g.midi.cc[size_t(p)]; row(c, y, h, on, vaultListName(g.patch.machine, p), on && g.learning ? "LEARN" : cc < 0 ? "NONE" : std::to_string(cc));
       smoothBox(c, 34, y + 12, 8, h - 24, 4, m.param[p].colour == 0x23262a ? 0x4a5058 : m.param[p].colour); if (g.lit[size_t(p)] > 0) smoothDisc(c, 800, y + h / 2, 10, blend(Panel, accent, g.lit[size_t(p)]));
     }
-    const float at = float(f) / float(std::max(1, m.params - 1)); smoothBox(c, 1008, 112 + at * 590, 8, 48, 4, accent); return;
+    const float at = float(f) / float(std::max(1, lines - 1)); smoothBox(c, 1008, 112 + at * 590, 8, 48, 4, accent); return;
   }
   if (tab == VtMidi) {
     const auto &m = g.midi; const float h = 63; static const char *const pressure[] = {"ALL NOTES", "LAST NOTE", "EACH NOTE ONLY"}, *const program[] = {"OFF", "SNAPSHOTS", "RECIPES"};
@@ -143,10 +143,10 @@ void drawStrip(Canvas &c, const VaultState &g) {   // what plays, the recipe; th
 }
 } // namespace
 
-void drawVaultUI(Canvas &screen, const Editor &e) {
-  if (!e.vault) { screen.rect(0, 0, screen.w, screen.h, Ink); return; }
-  static Canvas own(Wide, High); const bool same = screen.w == Wide && screen.h == High; Canvas &c = same ? screen : own; auto &g = *e.vault; const bool panel = e.page == Page::VaultPanel && g.patch.machine >= 0;
-  if (panel) { vaultPanel(c, e, g); drawStrip(c, g); } else { c.rect(0, 0, Wide, High, 0x07090c); if (e.page == Page::VaultSettings && g.patch.machine >= 0) drawSettings(c, e, g); else if (e.page == Page::VaultRecipes && g.patch.machine >= 0) drawRecipes(c, g); else if (e.page == Page::VaultSnapshots || e.page == Page::VaultSessions) drawBank(c, g, e.page == Page::VaultSnapshots); else drawShelf(c, g); }
+void drawVaultUI(Canvas &screen, const Editor &e) { if (e.vault) drawVaultPage(screen, e, *e.vault, e.page); else screen.rect(0, 0, screen.w, screen.h, Ink); }
+void drawVaultPage(Canvas &screen, const Editor &e, VaultState &g, Page page) {
+  static Canvas own(Wide, High); const bool same = screen.w == Wide && screen.h == High; Canvas &c = same ? screen : own; const bool panel = page == Page::VaultPanel && g.patch.machine >= 0;
+  if (panel) { vaultPanel(c, e, g); drawStrip(c, g); } else { c.rect(0, 0, Wide, High, 0x07090c); if (page == Page::VaultSettings && g.patch.machine >= 0) drawSettings(c, e, g); else if (page == Page::VaultRecipes && g.patch.machine >= 0) drawRecipes(c, g); else if (page == Page::VaultSnapshots || page == Page::VaultSessions) drawBank(c, g, page == Page::VaultSnapshots); else drawShelf(c, g); }
   for (float &l : g.lit) l = std::max(0.f, l - .06f);
   const bool moving = panel && e.noticeDetailSerial == e.noticeSerial && g.patch.machine >= 0 && e.notice == vaultMachine(g.patch.machine).param[std::clamp(g.at, 0, vaultMachine(g.patch.machine).params - 1)].name;   // (the strip says it already; the lever is under the eye)
   if (e.vaultStickBig && g.patch.machine >= 0 && !g.patch.stick.empty()) {   // the right stick being turned: its knob, big, over the half the cursor is not on

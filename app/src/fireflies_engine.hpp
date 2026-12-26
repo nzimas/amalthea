@@ -18,6 +18,12 @@ class FirefliesEngine {
   void stop();                                              // what sounds rings out
   void quiet();                                             // everything gone
   void scatter(uint32_t seed) { field.scatter(seed); }
+  // FREEZE: what was played last goes round and round, every strike as it was. Its sounds, speed, key and levels stay in the hand; a pulse added since plays on by itself.
+  void freeze(uint32_t serial);                             // now, or as soon as there is something that comes round
+  void freeze(const PulseLoop &);                           // this one
+  void thaw();                                              // and on from there
+  int frozen() const { return loop.id ? 2 : waits ? 1 : 0; }
+  const PulseLoop &kept() const { return loop; }
   // PulseBlock frames: each pulse's lane, level and pan on it. false: all silent
   bool block(float (*l)[PulseBlock], float (*r)[PulseBlock]);
   void view(FirefliesState::View &) const;
@@ -27,8 +33,10 @@ class FirefliesEngine {
   const PulseGroup &instrument() const { return group; }
  private:
   int noteOf(int body, bool together, int beside) const;
+  void paced(); void sound(const PulseEvent &, int frame, bool again); void take(); void round(); void seek(); float pulseRate() const;
   void moved(const FirefliesPatch &);                          // a pulse taken out, or put back in, among the others: each keeps its voice, its place and what it is sounding
-  FirefliesPatch p; FirefliesKey key; bool clock = false; float bpm = 100; PulseFieldSet set_; PulseField field; std::array<std::unique_ptr<PulseVoice>, FirefliesMost> voice; std::array<bool, FirefliesMost> training{}; PulseGroup group;
+  FirefliesPatch p; FirefliesKey key; bool clock = false; float bpm = 100; PulseFieldSet set_; PulseField field; std::array<std::unique_ptr<PulseVoice>, FirefliesMost> voice; std::array<bool, FirefliesMost> training{}; PulseGroup group; std::array<PulseChain, FirefliesMost> chain; float pace = -1;   // pace: the speed it is at, on its way to the patch's
+  PulseLoop loop; bool waits = false; uint32_t waitSerial = 0; double loopAt = 0, gone = 0; int loopNext = 0; std::array<PulseEvent, PulseHistory> past{}; int pastMany = 0;   // gone: rounds since PLAY
   double beat = 0; uint32_t rounds = 0; double sinceRound = 0; int chord = 0; std::array<bool, FirefliesMost> together{};
   std::array<float, FirefliesMost> gl{}, gr{}, meter{}, flash{}; std::array<uint32_t, FirefliesMost> hits{}; std::array<FirefliesPlayed, 24> played{}; int playedMany = 0; bool fresh = true;
 };

@@ -154,9 +154,10 @@ void Editor::lifebloodAction(Action a){
   if(lbSettingsField==3)s.maxNodes=uint8_t(std::clamp(int(s.maxNodes)+d,3,LifebloodMaxNodes));
   if(lbSettingsField==4)s.growth=uint8_t(std::clamp(int(s.growth)+d*(shift?10:1),0,100));
   if(lbSettingsField==5)s.mix=uint8_t(std::clamp(int(s.mix)+d*(shift?10:1),0,100));
+  if(lbSettingsField>5){auto&v=lbSettingsField==6?s.fadeIn:s.fadeOut;v=uint8_t(std::clamp(int(v)+d*(shift?10:1),0,LifebloodFadeMost));}
   // The value just set, large, as in the Tracker.
-  static const char*names[]={"TEMPO","PATH","CHARACTER","NODES","GROWTH","MIX"};notice=names[lbSettingsField];
-  noticeDetail=lbSettingsField==0?std::to_string(s.tempo)+" BPM":lbSettingsField==1?lifebloodPathName(s.path):lbSettingsField==2?lifebloodCharacterName(s.character):lbSettingsField==3?"UP TO "+std::to_string(s.maxNodes):lbSettingsField==4?std::to_string(s.growth)+"%":std::to_string(s.mix)+"% WET";
+  static const char*names[]={"TEMPO","PATH","CHARACTER","NODES","GROWTH","MIX","FADE IN","FADE OUT"};notice=names[lbSettingsField];
+  noticeDetail=lbSettingsField==0?std::to_string(s.tempo)+" BPM":lbSettingsField==1?lifebloodPathName(s.path):lbSettingsField==2?lifebloodCharacterName(s.character):lbSettingsField==3?"UP TO "+std::to_string(s.maxNodes):lbSettingsField==4?std::to_string(s.growth)+"%":lbSettingsField==5?std::to_string(s.mix)+"% WET":lifebloodFadeText(lbSettingsField==6?s.fadeIn:s.fadeOut);
   noticeMs=1000;noticeDetailSerial=++noticeSerial;revision++;return;
  }
  if(page==Page::LifebloodNode){

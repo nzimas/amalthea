@@ -18,12 +18,12 @@
 #include <vector>
 namespace amalthea {
 struct LifebloodState; struct LifebloodSession;
-constexpr int VaultParamsMax = 704, VaultSnapshots = 64, VaultSessionSlots = 64, VaultRackTracks = 4;   // (PARLIAMENT seats four)
+constexpr int VaultParamsMax = 1864, VaultSnapshots = 64, VaultSessionSlots = 64, VaultRackTracks = 4;   // (PARLIAMENT seats four)
 constexpr int VaultOctaves = 3;
 constexpr uint32_t VaultAccent = 0x9cc4e4;   // steel
 
-enum VaultMachineId : int { VmCs80, VmArp2600, VmBiofield, VmSynclavier, VmMore, VaultMachinesMost = VmMore + 4 };   // (saved by name: vaultMachineName)
-enum VaultControl : uint8_t { VcLever, VcSwitch, VcButton, VcKnob, VcPaddle, VcJack };   // (a JACK is an input: its places are what is plugged into it, 0 nothing, else one more than the SOURCE)
+enum VaultMachineId : int { VmCs80, VmArp2600, VmBiofield, VmSynclavier, VmMore, VaultMachinesMost = VmMore + 6 };   // (saved by name: vaultMachineName)
+enum VaultControl : uint8_t { VcLever, VcSwitch, VcButton, VcKnob, VcPaddle, VcJack, VcPin };   // (a PIN is a place on a matrix: UP and DOWN go on to the next, ENTER puts one in; a JACK is an input: its places are what is plugged into it, 0 nothing, else one more than the SOURCE)
 enum VaultUnit : uint8_t { VuPercent, VuBipolar, VuHz, VuSeconds, VuCents, VuWords, VuSemis };
 struct VaultParam {
   const char *id = "";            // in sessions, and never changed
@@ -81,12 +81,22 @@ struct VaultMachine {
   uint32_t (*scopes)(int recipe) = nullptr;                       // the SCOPES a recipe is made for, a bit each (null: all)
   bool (*fixed)(const float *v, int param) = nullptr;             // it would go out of tune: a draw takes it from a recipe or leaves it
   int (*row)(int param, int d) = nullptr;                         // the control a row above or below (null: by `place`)
+  int (*across)(int param, int d) = nullptr;                      // and the one to its left or right (null: by the table)
   int (*press)(int param) = nullptr;                              // where ENTER takes the hand from a control that is no switch (null: nowhere)
   const VaultSource *source = nullptr; int sources = 0;           // its outputs, for cables
   VaultSway (*modulate)(const float *v, int param) = nullptr;     // MODULATION for the patch as it stands: only what it uses, as far as it bears (VaultSeqTouch too; null: `sway`, any control)
   int reach = 0;                                                  // a draw takes at most so many of them (with `modulate`); the performer may go on
   float (*rise)(const float *v) = nullptr;                        // seconds until a note is heard: drawn rhythms hold their notes that long (null: they are not asked to)
+  bool (*fine)(const float *v) = nullptr;                          // whether a draw may leave it so (null: always)
   int (*drawn)(int param) = nullptr;                              // how many of a switch's places, from the first, a draw may choose (null: all)
+  // a machine whose pins have settings of their own (PLIANT)
+  bool (*spare)(const float *v, int param) = nullptr;             // it belongs to a pin that is not there, as the table has it: not written in a session, not sent to a new engine (null: none is)
+  bool (*listed)(int param) = nullptr;                            // it stands in the CC list (null: all do)
+  bool (*redraw)(float *v, int section, const VaultParents &) = nullptr;   // X held on a section, its own way (false: as any other)
+  bool (*redrawPin)(float *v, int param, const VaultParents &) = nullptr;  // and on one control
+  VaultSway (*stick)(const float *v, int param) = nullptr;        // how far the right stick may take it (null: `sway`)
+  int (*skip)(const float *v, int param, int d) = nullptr;        // SHIFT + LEFT / RIGHT there (-1: the next section, as ever)
+  int (*back)(int param) = nullptr;                               // where BACK takes the hand (-1: off the panel, as ever)
 };
 const VaultMachine &vaultMachine(int machine);            // (out of range: one with nothing in it)
 const VaultMachine &vaultCs80();
@@ -200,6 +210,7 @@ struct VaultState {
     uint32_t events = 0;                          // MIDI messages heard
     int lastChannel = 0, lastNote = -1;
     double step = -1;                             // where the sequence is, in its steps since it began (-1: stopped)
+    std::array<int8_t, 64> form{};                // the shape of what sounds, on a machine that has one (PLIANT's body)
   } view;
 };
 enum VaultSetting : int { VsRecipe, VsLevel, VsScale, VsRoot, VsTempo, VsReverb, VsPan, VsDelay, VsSend, VsEcho, VsSynth };

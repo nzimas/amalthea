@@ -350,6 +350,8 @@ struct OrchestraAudio::Impl {
     }
     v.at += n;
     if (v.stream) v.stream->pos.store(v.at, std::memory_order_release);
+    // (begun while its take's tail was still being kept: that tail's length is known now)
+    if (v.take && !v.take->endless && v.take->phase.load(std::memory_order_acquire) == Take::Done) v.tail = std::min<int64_t>(v.tail, v.take->tailAt.load());
     if ((v.fading && v.gain <= 0) || (v.stop != Never && v.at >= v.stop + v.tail)) silence(v);
   }
 

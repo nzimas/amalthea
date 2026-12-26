@@ -1,6 +1,7 @@
 // GRANOLA's session files (granola.hpp). Plain text, one fact a line, written to a temporary file
 // and renamed into place, so a session on the card is always whole.
 #include "granola.hpp"
+#include "vault.hpp"
 #include <utility>
 #include "lifeblood.hpp"
 #include "speakers.hpp"
@@ -404,7 +405,7 @@ void applySnapshot(GranolaState &g, const GranolaSnapshot &n, LifebloodSession *
       static_cast<GranolaSound &>(t) = s;
       t.path = s.path; t.name = s.name; t.synth = s.synth; t.mangler = s.mangler; t.ballsy = s.ballsy; t.fugitive = s.fugitive; t.octave = s.octave; t.minLoop = s.minLoop;
       if (play && n.play) t.playing = s.playing;
-      t.syn = s.syn; t.synAside = s.synAside; t.mute = s.mute; t.solo = s.solo; t.fadeIn = s.fadeIn; t.fadeOut = s.fadeOut; t.out = s.out;
+      t.syn = s.syn; t.synAside = s.synAside; t.synthKind = s.synthKind; t.mute = s.mute; t.solo = s.solo; t.fadeIn = s.fadeIn; t.fadeOut = s.fadeOut; t.out = s.out;
       // LILLIPUT: a patch that differs is new (the audio plays into it again)
       if (s.lilliput && (!t.lilliput || std::memcmp(&s.lil, &t.lil, sizeof s.lil))) ++t.lilTrim;
       t.lilliput = s.lilliput; t.lil = s.lil; t.lilSeed = s.lilSeed;
@@ -524,6 +525,7 @@ bool saveGranola(const GranolaState &g, const LifebloodSession &network, const s
       o << "track " << t << ' ';writeSound(o, g.track[size_t(t)]);o << '\n';
       const auto &tr = g.track[size_t(t)];
       if (tr.syn.seed) { o << "synth " << t << ' ' << int(tr.synth) << ' ';writeSynth(o, tr.syn);o << '\n'; }   // the SYNTH (kept while the track plays its sample, for a return to it)
+      if (tr.synthKind > 1) o << "synthwas " << t << ' ' << vaultMachineName(tr.synthKind - 2) << '\n';   // the SYNTH's ENGINE behind METALBOX (build 269; older builds pass the line over)
       for (const auto &y : tr.synAside) if (y.seed) { o << "synthaside " << t << ' ';writeSynth(o, y);o << '\n'; }   // the SYNTH's patch, METALBOX's and VAULT's machines' while another of them plays (build 238; older builds pass the line over)
       if (tr.mangler) o << "mode " << t << " 1\n";
       if (tr.ballsy) o << "ballsy " << t << " 1\n";
@@ -563,6 +565,7 @@ bool saveGranola(const GranolaState &g, const LifebloodSession &network, const s
         const auto &tr = n.track[size_t(t)];
         o << "snaptrack " << k << ' ' << t << ' ' << int(tr.synth) << ' ' << int(tr.mangler) << ' ' << tr.octave << ' ' << tr.minLoop << ' ' << int(tr.mute) << ' ' << int(tr.solo) << ' ' << tr.fadeIn << ' ' << tr.fadeOut << ' ' << int(tr.ballsy) << ' ' << int(tr.fugitive) << '\n';   // (the fades: build 112; BALLSY: 118; FUGITIVE: 125)
         if (tr.syn.seed) { o << "snapsynth " << k << ' ' << t << ' ';writeSynth(o, tr.syn);o << '\n'; }
+        if (tr.synthKind > 1) o << "snapsynthwas " << k << ' ' << t << ' ' << vaultMachineName(tr.synthKind - 2) << '\n';
         for (const auto &y : tr.synAside) if (y.seed) { o << "snapsynthaside " << k << ' ' << t << ' ';writeSynth(o, y);o << '\n'; }
         if (tr.lilSeed) { o << "snaplilliput " << k << ' ' << t << ' ' << int(tr.lilliput) << ' ' << tr.lilSeed;writeLil(o, tr.lil);o << '\n'; }
         if (tr.wslSeed) { o << "snapweasel " << k << ' ' << t << ' ' << int(tr.weasel) << ' ' << tr.wslSeed;writeWsl(o, tr.wsl);o << '\n'; }
@@ -693,6 +696,7 @@ bool loadGranola(GranolaState &g, LifebloodSession &network, const std::string &
       if (t < 0 || t >= GranolaTracks || !readSynth(l, y)) { error = "DAMAGED SESSION"; return false; }
       auto &tr = r.track[size_t(t)]; tr.syn = y; tr.synth = on && y.seed;
     }
+    else if (word == "synthwas") { int t = -1; std::string n; l >> t >> std::ws; std::getline(l, n); const int m = vaultMachineOf(n); if (t >= 0 && t < GranolaTracks) r.track[size_t(t)].synthKind = m < 0 ? 0 : 2 + m; }
     else if (word == "synthaside") {
       int t = -1; GranolaSynth y; l >> t;
       if (t < 0 || t >= GranolaTracks || !readSynth(l, y)) { error = "DAMAGED SESSION"; return false; }
@@ -784,6 +788,7 @@ bool loadGranola(GranolaState &g, LifebloodSession &network, const std::string &
         if (!tr || !readHol(l, tr->hol)) { error = "DAMAGED SESSION"; return false; }
         tr->holSeed = seed; tr->holos = on && seed; }
       else if (word == "snapsynth") { auto *tr = track(); if (!tr || !readSynth(l, tr->syn)) { error = "DAMAGED SESSION"; return false; } }
+      else if (word == "snapsynthwas") { auto *tr = track(); std::string n; std::getline(l >> std::ws, n); const int m = vaultMachineOf(n); if (tr) tr->synthKind = m < 0 ? 0 : 2 + m; }
       else if (word == "snapsynthaside") { auto *tr = track(); GranolaSynth y; if (!tr || !readSynth(l, y)) { error = "DAMAGED SESSION"; return false; } if (y.seed) tr->setAside(y); }
       else if (word == "snapsample") { auto *tr = track(); if (!tr) { error = "DAMAGED SESSION"; return false; } tr->path = restOf(l); }
       else if (word == "snapnet") { std::string text; l >> text; LifebloodState st; if (!lifebloodStateFromText(text, st)) { error = "DAMAGED SESSION"; return false; } n.network = std::make_shared<const LifebloodState>(std::move(st)); }

@@ -1,10 +1,40 @@
 # FIREFLIES
 
-FIREFLIES is a group of four to eight pulses. Each has its own speed, and each hears the others. Pulled, they fall into step.
+FIREFLIES is a group of one to eight pulses. Each has its own speed, and each hears the others. Pulled, they fall into step.
 Let go, they drift. Pushed, they keep out of each other's way and interlock. Where they stand decides how they sound. It is the
 fifteenth appliance, and PARLIAMENT seats two.
 
-It has 98 recipes in nine families: CLOSE, SKINS, CAMPS, GLASS, MOUTHS, MACHINES, SLOW, PADS and RINGS.
+It opens with one pulse, and you add the others as you play. Or SHIFT + X draws a whole group from one of 185 recipes, in fifteen families: CLOSE,
+SKINS, CAMPS, GLASS, MOUTHS, MACHINES, SLOW, PADS, RINGS, OVERDRIVE, CRUSHED, FILTERS, COMBS, CHORUS and RUINS.
+
+## By hand
+
+A new session has one pulse, stopped, with a voice drawn from all 116. FUNC + UP adds another, FUNC + DOWN takes the chosen one away,
+down to one.
+
+- A pulse comes in at a speed of its own, in the session's scale, in the middle, with DELAY and REVERB at 0. Playing, it is heard at once.
+- Those already there do not change: not their sound, not their speed, not their level.
+- Nothing pulls at first. PULL, agreement, GATHER, SHAPE and the rest work as with any group, from two pulses on.
+- Each pulse keeps its own NOTE until told to take the group's chord.
+- X held draws a new sound for the chosen pulse and leaves the rest. FUNC + X moves tones a little, and leaves voices, notes and speeds.
+- SHIFT + X leaves all this for a group from a recipe. FUNC + F1 brings it back.
+
+## A pulse's own page
+
+B opens SETTINGS on PULSE, the chosen pulse in its colour. FUNC + LEFT / RIGHT goes to another.
+
+| Row | Does |
+|---|---|
+| SOUND | its voice |
+| NOTE | its own note, a step of the scale at a time, an octave with SHIFT. ENTER: its own, or from the group's chord |
+| SPEED | against the group's, x 2.00 down to x 0.01, then HALT. SHIFT goes from one simple ratio to the next |
+| TONE, LENGTH | its colour and how long it lasts |
+| LEVEL, PAN | in the mix |
+| DELAY, REVERB | how much of it goes to each master effect |
+
+STAGES, the tab after it, has what this pulse's sound goes through (below).
+
+MIXER has LEVEL, PAN, DELAY, REVERB and OUT for all pulses side by side. The master effects themselves are in SETTINGS, FX.
 
 ## The ring
 
@@ -21,23 +51,36 @@ the bottom, the chosen one framed.
 | ENTER | scatters them |
 | SHIFT + LEFT / RIGHT | tick or tone |
 | SHIFT + UP / DOWN | SHAPE: how far the group shapes the sound |
-| SHIFT + ENTER | new colours, rhythm kept |
+| SHIFT + ENTER | new sounds: another voice for every pulse and another object, rhythm kept |
 | F1 / F2, or FUNC + LEFT / RIGHT | chooses a pulse (in a seat, FUNC + LEFT / RIGHT) |
 | FUNC + UP / DOWN | adds a pulse, or takes the chosen one away |
+| A held | FREEZE, and held again RELEASE, from any page |
 | A | where they gather: one place, two camps, three, four |
 | FUNC + A | object: string, glass, bell, plate |
 | X held | chosen pulse anew |
 | SHIFT + X held | a new system |
 | FUNC + X held | a variation in the same recipe |
-| B | SETTINGS: PLAY, GROUP, SOUND, FX, SPKR (F1 / F2) |
+| B | SETTINGS: PULSE, STAGES, PLAY, GROUP, SOUND, FX, SPKR (F1 / F2) |
 | Y | LIFEBLOOD over the pulses, an input each; BACK or F1 returns |
 | bottom-middle | SNAPSHOTS; with SHIFT, SESSIONS; with FUNC, MIXER |
 | FUNC + F1 / F2 | undo, redo |
 
 Sticks (Brick Pro). Left: apart and together, flicked up or down for what they agree on, and its click scatters. Right: tick and
-tone, SHAPE, and its click draws new colours. Values stay where the sticks leave them. SHIFT + left stick is the DJ filter.
+tone, SHAPE, and its click draws new sounds. Values stay where the sticks leave them. SHIFT + left stick is the DJ filter.
+SHIFT + right stick, turned like a knob, is the speed: anticlockwise slower, down to a halt, clockwise quicker. It works while CLOCK is off.
 
-No draw touches levels, outputs, key, tempo, DELAY or REVERB. A new system brings its own pans.
+## FREEZE
+
+Hold A, and what the group has just played goes round and round until A is held again. Then the group goes on from there.
+
+- FREEZE looks for the last stretch that ends as it began, 2 to 16 rounds long, and repeats its strikes, notes and stresses. With CLOCK on, the length is
+  a whole number of rounds.
+- Sound stays in the hand: voices, STAGES, SHAPE, TONE, objects, levels, sends, key and speed. PULL, agreement and GATHER can be set, and are heard on release.
+- A pulse added while frozen plays freely over the loop. One taken away leaves it.
+- Snapshots, undo and sessions hold the loop. SHIFT + X, a new system, releases it.
+- In the first seconds after PLAY nothing has come round yet. FREEZE then waits for the first stretch that does.
+
+No draw touches levels, sends, outputs, key, tempo, DELAY or REVERB. A new system brings its own pans.
 
 ## Rhythm
 
@@ -55,6 +98,9 @@ drifts away.
 
 **CLOCK** (SETTINGS, PLAY) is off when FIREFLIES stands alone: ROUND is in seconds. On, a round is 1/4 of a beat to 64 beats of the
 tempo, the pulses hear the beat too, and an incoming MIDI clock leads tempo, start and stop. A seat starts with it on.
+
+**Why a group changes with nobody touching it.** Pulses differ in speed, so unless PULL holds them they drift past each other. BREATH moves the pull. Chords
+move on every few rounds. BREATH at 0 and PULL to one side make a group settle. FREEZE stops all of it.
 
 ## Sound
 
@@ -89,12 +135,36 @@ The lowest pulse follows this rule only in part, and stays a string where the ob
 ### Trains
 
 A train is pulsar synthesis: at every period of the pitch, up to four short particles, each with its own window, wave and frequency.
-There are 47 voices, dry ones close by and wide ones that swell. For the instrument, a voice's formants are its colour.
+There are 116 voices, dry ones close by and wide ones that swell. The last 69 have stages. For the instrument, a voice's formants are its colour.
 
 TICK / TONE is how long either sound lasts, from a click to a tone that holds.
 
 A pulse alone keeps one note. In step, all of them take the group's chord, a second note joins, and the chord moves on every few
 rounds. CHORDS picks the progression.
+
+### Stages
+
+Before its LEVEL and PAN, a pulse goes through up to five stages:
+
+RATE → DRIVE → FILTER → BITS → CHORUS
+
+| SETTINGS, STAGES | Does |
+|---|---|
+| FILTER | LADDER, LOW, BAND, HIGH, COMB +, COMB - |
+| CUTOFF, RESONANCE | for a comb, how bright it rings and how long |
+| SWEEP | how far a strike opens the filter. For a comb, its interval from the pulse's note |
+| DRIVE | CLIP, VALVE, FOLD. ENTER puts it after the filter |
+| AMOUNT | how hard it is driven, at about the same loudness |
+| BITS | from 16 bits to 2 |
+| RATE | sample rate, from 48 kHz to under 500 Hz |
+| CHORUS | depth and width |
+
+- A comb is tuned to the note its pulse strikes. At a new note it crosses over to the new pitch and does not slide.
+- A voice brings its stages with it. The 47 voices of build 265 and the 98 recipes made of them have none, and sound as they did.
+- FUNC + X moves stages a little. X held draws a voice, and its stages with it.
+
+**Where they come from.** Laws of cutoff, resonance, ladder and comb feedback, word length, sample rate and overdrive curve were read from an existing
+instrument. FOLD, the level kept steady under DRIVE and BITS, and how far AMOUNT drives CLIP are ours.
 
 ## MIDI
 
@@ -104,13 +174,13 @@ rounds. CHORDS picks the progression.
 ## Sessions, snapshots, effects
 
 64 snapshots hold everything, PLAY and LIFEBLOOD included. 64 sessions are in `fireflies-session-slots`. FIREFLIES starts blank and
-stopped every time, with REVERB and DELAY at 0. STOP lets tails ring. MIXER has LEVEL, PAN and OUT for each pulse, and X there
+stopped every time, one pulse, every send at 0; the masters stand ready (REVERB LEVEL 60 %, DELAY MIX 35 %). STOP lets tails ring. X in MIXER
 shares the pulses out among the speakers. STUDIO records a stem for each pulse, as it
 goes into LIFEBLOOD.
 
 ## LIFEBLOOD and SPEAKERS
 
-**Each pulse has its own input in LIFEBLOOD,** four to eight of them, numbered and coloured as the pulses. It is stereo, after the pulse's
+**Each pulse has its own input in LIFEBLOOD,** one to eight of them, numbered and coloured as the pulses. It is stereo, after the pulse's
 LEVEL and PAN and the LEVEL in SETTINGS, before DELAY and REVERB.
 
 - X and A spread the pulses over the effects, some straight to OUT, as in the other appliances.
@@ -129,18 +199,29 @@ of theirs, drawn, when it is fed by several. The field then shows a port for eac
 LIFEBLOOD's own compressor and EQ act on the stereo mix, and not on separate channels, as in GRANOLA.
 
 In PARLIAMENT and ORCHESTRA, key, tempo, LIFEBLOOD, MIXER, SNAPSHOTS and SESSIONS are theirs. A seat is one
-input of their LIFEBLOOD and plays on one OUT, the seat's; its own MIXER has LEVEL and PAN. ORCHESTRA offers a loop as long as one
+input of their LIFEBLOOD and plays on one OUT, the seat's; its own MIXER has LEVEL, PAN, DELAY and REVERB. A seat begins with a drawn group, all of it in
+the seat's sends; a pulse's own then take a part of those. ORCHESTRA offers a loop as long as one
 breath, or one round when the group does not breathe.
+
+## A send for each pulse
+
+The master DELAY and REVERB used to take the whole group. A pulse's send is now the part of it that goes there, and only that part is replaced by the effect
+where MIX leaves less dry sound. Echoes go on to REVERB as much as the pulses in them do.
+
+- All sends at 100 % is what the whole group had: sessions and snapshots up to build 264 load so, and sound as they did.
+- With LIFEBLOOD on, sends apply to its lanes, one for each pulse, after its effects.
+- When nothing is sent and the tails are over, neither effect runs.
 
 ## In the source
 
 - `fireflies_field.*`: rhythm, with no knowledge of sound.
 - `fireflies_sound.*`: sound, with no knowledge of rhythm. A kind of particle is a `PulseVoice`: `shape`, `strike`, `rest`, `quiet`,
   `render`. TRAINS is the only kind.
+- `fireflies_stages.*`: the five stages, a chain for each pulse.
 - `fireflies_group.*`: the group as an instrument. All pulses draw on one store of sines; the quietest notes give way first.
 - `fireflies_engine.*` joins them; `fireflies_dsp.*` is the audio host; `fireflies_state.cpp` the session file.
-- Recipes and voices are in `fireflies_recipes.inc` and `fireflies_timbres.inc`. `tools/fireflies_loudness.py` writes the two loudness tables, and must be
-  run again after either changes.
+- Recipes and voices are in `fireflies_recipes.inc` and `fireflies_timbres.inc`. `tools/fireflies_loudness.py` writes the three loudness tables, and must be
+  run again when either grows. It only adds: what is there keeps its level.
 - `tools/fireflies/hybrid` has the sketches the instrument was made from. `fireflies_render camps` plays one group in each grouping.
 - Pulsar synthesis is Curtis Roads'. Pulsars driven by coupled oscillators were proposed before, at NIME 2024
   (<https://nime.org/proceedings/2024/nime2024_60.pdf>).
@@ -150,12 +231,12 @@ breath, or one round when the group does not breathe.
 
 `fireflies_tests` checks that every recipe comes out alive, whole and heard; that free and together differ; that each voice's pitch and each object's partials stand still; that
 groups stand as asked;
-the closest strikes; controls, sticks, undo, snapshots, sessions, MIDI, LIFEBLOOD, seats; that a pulse alone reaches only its own input
+the closest strikes; that stages stay whole, bounded and quiet in the end; that a halt is one; that a frozen loop repeats every strike; a group built by hand, sends; controls, sticks, undo, snapshots, sessions, MIDI, LIFEBLOOD, seats; that a pulse alone reaches only its own input
 and its own channels; that a network of build 262 sounds as it did; and it draws every screen. `AMALTHEA_PICTURES=folder
 fireflies_tests screens` keeps the pictures.
 
-CPU has not been measured on a Brick. On a Mac core the mean is about 0.5 %, the most about 0.9 %. The estimate for the Brick is 7 to 10 % of a
-core, up to 20 %.
+CPU has not been measured on a Brick. On a Mac core, with eight pulses and all of them open, the mean is about 0.9 %, the most about 1.9 %: stages
+doubled the most. By the same rule as before, the estimate for the Brick is 20 % of a core, up to 40 %.
 
 LIFEBLOOD costs what its effects cost. On the Mac, eight inputs in place of one add 0.06 % of a core, and separate outputs another 0.23 %. The
 estimate for the Brick is 1 % and 3 to 5 %.

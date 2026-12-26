@@ -24,15 +24,15 @@ struct Dice {
   float bell() { return (f() + f() + f()) * 2.f / 3.f - 1.f; }   // -1 .. 1, mostly near 0
 };
 using Values = std::array<float, VaultParamsMax>;
-const std::vector<Values> &parsed(int machine) {   // every recipe whole, read once
-  static std::array<std::vector<Values>, VaultMachinesMost> all; static std::array<std::once_flag, VaultMachinesMost> once;
+const std::vector<std::vector<float>> &parsed(int machine) {   // every recipe whole, read once
+  static std::array<std::vector<std::vector<float>>, VaultMachinesMost> all; static std::array<std::once_flag, VaultMachinesMost> once;
   const size_t m = size_t(std::clamp(machine, 0, int(VaultMachinesMost) - 1));
   std::call_once(once[m], [&] {
     const auto &k = vaultMachine(int(m)); Values base{}; for (int p = 0; p < k.params; ++p) base[size_t(p)] = k.param[p].def;
     for (int r = 0; r < k.recipes; ++r) {
       Values v = base; if (k.read) k.read(r, v.data()); const char *c = k.recipe[r].values;
       while (*c) { while (*c == ' ' || *c == ',') ++c; const char *b = c; while (*c && *c != ' ') ++c; const int p = vaultParamOf(int(m), std::string(b, c)); char *e = nullptr; const float x = std::strtof(c, &e); if (p >= 0 && e != c) { const auto &q = k.param[p]; v[size_t(p)] = q.steps ? vaultAt(q, int(x)) : std::clamp(x, 0.f, 1.f); } if (e == c) break; c = e; while (*c && *c != ',') ++c; }   // (a switch: its place)
-      all[m].push_back(v);
+      all[m].emplace_back(v.begin(), v.begin() + k.params);   // (no longer than its controls: there are hundreds)
     }
   });
   return all[m];
@@ -71,7 +71,7 @@ std::string vaultListName(int machine, int param) {
 }
 const std::vector<int> &vaultListOrder(int machine) {
   static std::array<std::vector<int>, VaultMachinesMost> all; auto &o = all[size_t(std::clamp(machine, 0, int(VaultMachinesMost) - 1))];
-  if (o.empty()) { for (int p = 0; p < vaultMachine(machine).params; ++p) o.push_back(p); std::sort(o.begin(), o.end(), [&](int a, int b) { return vaultListName(machine, a) < vaultListName(machine, b); }); } return o;
+  if (o.empty()) { for (int p = 0; p < vaultMachine(machine).params; ++p) if (!vaultMachine(machine).listed || vaultMachine(machine).listed(p)) o.push_back(p); std::sort(o.begin(), o.end(), [&](int a, int b) { return vaultListName(machine, a) < vaultListName(machine, b); }); } return o;
 }
 
 const std::vector<VaultFamily> &vaultFamilies(int machine) {
@@ -86,22 +86,26 @@ const char *vaultRecipeNameOf(int m, int r) { const auto &k = vaultMachine(m); r
 int vaultRecipeOf(int m, const std::string &n) { if (m == VmBiofield && n == "BLOFELD SOLO") return vaultRecipeOf(m, "BIOFIELD SOLO"); const auto &k = vaultMachine(m); for (int r = k.recipes - 1; r >= 0; --r) if (n == k.recipe[r].name) return r; return -1; }
 const char *vaultRecipeFamily(int m, int r) { const auto &k = vaultMachine(m); return r >= 0 && r < k.recipes ? k.recipe[r].family : ""; }
 std::string vaultRecipeName(const VaultPatch &p) { if (p.made) return std::string(vaultRecipeFamily(p.machine, p.recipe)) + " " + std::to_string(p.made); return vaultRecipeNameOf(p.machine, p.recipe); }
-void vaultRecall(VaultPatch &p, int machine, int recipe) { const auto &k = vaultMachine(machine); if (!k.recipes) return; p.machine = machine; p.made = 0; p.recipe = std::clamp(recipe, 0, k.recipes - 1); p.v = parsed(machine)[size_t(p.recipe)]; }
+void vaultRecall(VaultPatch &p, int machine, int recipe) { const auto &k = vaultMachine(machine); if (!k.recipes) return; p.machine = machine; p.made = 0; p.recipe = std::clamp(recipe, 0, k.recipes - 1); p.v.fill(0); const auto &v = parsed(machine)[size_t(p.recipe)]; std::copy(v.begin(), v.end(), p.v.begin()); }
 namespace {
 double loudness(const VaultPatch &p, double *body = nullptr) {   // its loudest 200 ms, on three notes (or its peak, where that is what stands in the way); `body`: what is left after the first instant, before the third
   static const std::vector<VaultPlayed> notes = {{0, .9, 43, .8f}, {0, .9, 62, .8f}, {.45, .5, 74, .9f}}; const auto x = vaultRenderOffline(p, notes, 1.1); double most = 0, peak = 0; const size_t w = 8820 * 2;
   for (size_t i = 0; i + w <= x.size(); i += w / 2) { double q = 0; for (size_t k = i; k < i + w; ++k) { if (!std::isfinite(x[k])) return 0; q += double(x[k]) * x[k]; peak = std::max(peak, double(std::fabs(x[k]))); } most = std::max(most, std::sqrt(q / double(w))); } if (body) { double q = 0; for (size_t k = 4410; k < 38800 && k < x.size(); ++k) q += double(x[k]) * x[k]; *body = std::sqrt(q / 34390); } return std::max(most, peak * .2);
 }
+// On a pin matrix one pin or one knob can take the sound away altogether, so there a draw is listened to against what it began from
+// (`want`, its loudness; next to nothing asks for nothing). The other machines' panels cannot do that, and are left alone.
+bool matrix(const VaultMachine &k) { for (int q = 0; q < k.params; ++q) if (k.param[q].control == VcPin) return true; return false; }
+bool heard(const VaultPatch &p, double want) { return loudness(p) >= want * .35; }
 // A new tone: a recipe, others of its family and from anywhere crossed with it, then moved well away from all of them; its VOLUME
 // set so that it is as loud as the one it began from. What comes out next to silent is put together again.
 void breed(VaultPatch &p, const VaultMachine &k, int r, uint32_t seed, Dice &d) {
   const int volume = vaultParamOf(p.machine, "volume"); VaultPatch from = p; vaultRecall(from, p.machine, r); const double want = loudness(from); std::vector<int> near; for (int i = 0; i < k.recipes; ++i) if (i != r && std::string(k.recipe[i].family) == k.recipe[r].family) near.push_back(i);
   VaultParents all; all.chance = [&d] { return d.f(); }; all.other = [&](bool family) { const int i = family && !near.empty() ? near[size_t(d.of(int(near.size())))] : d.of(k.recipes); return parsed(p.machine)[size_t(i)].data(); };
-  for (int tries = 0; tries < 4; ++tries) {
-    p = from; k.cross(p.v.data(), all); wander(k, p.v, d, .3f + .4f * d.f(), .7f); if (volume >= 0) p.v[size_t(volume)] = from.v[size_t(volume)]; p.made = 1000 + (seed ^ seed >> 15) % 9000; const double is = loudness(p); if (is < want * .12) continue;
+  const bool pins = matrix(k); for (int tries = 0; tries < (pins ? 8 : 4); ++tries) {
+    p = from; k.cross(p.v.data(), all); wander(k, p.v, d, .3f + .4f * d.f(), .7f); if (volume >= 0) p.v[size_t(volume)] = from.v[size_t(volume)]; p.made = 1000 + (seed ^ seed >> 15) % 9000; const double is = loudness(p); if (is < want * (k.redraw ? .3 : pins ? .25 : .12) || (k.fine && !k.fine(p.v.data()))) continue;
     if (volume >= 0) p.v[size_t(volume)] = std::clamp(from.v[size_t(volume)] * float(std::sqrt(want / is)), .2f, 1.f); return;
   }
-  p = from; wander(k, p.v, d, .3f, .6f); p.made = 1000 + (seed ^ seed >> 15) % 9000;
+  p = from; wander(k, p.v, d, .3f, .6f); if ((k.fine && !k.fine(p.v.data())) || (pins && !heard(p, want))) { p.v = from.v; wander(k, p.v, d, .08f, .4f); if ((k.fine && !k.fine(p.v.data())) || (pins && !heard(p, want))) p.v = from.v; } p.made = 1000 + (seed ^ seed >> 15) % 9000;
 }
 }
 void vaultDraw(VaultPatch &p, int machine, int recipe, uint32_t seed) {
@@ -110,28 +114,43 @@ void vaultDraw(VaultPatch &p, int machine, int recipe, uint32_t seed) {
     std::vector<const char *> f; for (int i = 0; i < k.recipes; ++i) { bool had = false; for (auto *n : f) had |= std::string(n) == k.recipe[i].family; if (!had) f.push_back(k.recipe[i].family); }
     const std::string want = f[size_t(d.of(int(f.size())))]; std::vector<int> in; for (int i = 0; i < k.recipes; ++i) if (want == k.recipe[i].family && !(p.machine == machine && i == p.recipe)) in.push_back(i); r = in.empty() ? d.of(k.recipes) : in[size_t(d.of(int(in.size())))];
   }
-  vaultRecall(p, machine, r); if (recipe < 0 && k.cross) { breed(p, k, r, seed, d); p.seed = seed; return; } p.seed = seed; wander(k, p.v, d, .12f, .5f);
+  vaultRecall(p, machine, r); if (recipe < 0 && k.cross) { breed(p, k, r, seed, d); p.seed = seed; return; } p.seed = seed; const auto was = p.v; wander(k, p.v, d, .12f, .5f); if (k.fine && !k.fine(p.v.data())) p.v = was;
+  if (matrix(k)) { VaultPatch plain = p; plain.v = was; const double want = loudness(plain); for (int tries = 0; tries < 3 && !heard(p, want); ++tries) { p.v = was; if (tries < 2) wander(k, p.v, d, .06f, .4f); if (k.fine && !k.fine(p.v.data())) p.v = was; } }
 }
 void vaultVary(VaultPatch &p, uint32_t seed) {
-  const auto &k = vaultMachine(p.machine); if (!k.params) return; Dice d(seed); p.seed = seed; const auto was = p.v; wander(k, p.v, d, .34f, .45f);
+  const auto &k = vaultMachine(p.machine); if (!k.params) return; Dice d(seed); p.seed = seed; const auto was = p.v; wander(k, p.v, d, .34f, .45f); if (k.fine && !k.fine(p.v.data())) p.v = was;
   if (d.f() < .4f && k.recipes) {   // at times a switch as a neighbour of its family has it
     std::vector<int> near; for (int i = 0; i < k.recipes; ++i) if (i != p.recipe && std::string(k.recipe[i].family) == k.recipe[std::clamp(p.recipe, 0, k.recipes - 1)].family) near.push_back(i);
-    if (!near.empty()) { const auto &o = parsed(p.machine)[size_t(near[size_t(d.of(int(near.size())))])]; std::vector<int> sw; for (int q = 0; q < k.params; ++q) if (k.param[q].steps && k.param[q].roam > 0 && vaultPlace(k.param[q], o[size_t(q)]) != vaultPlace(k.param[q], p.v[size_t(q)])) sw.push_back(q); if (!sw.empty()) { const int q = sw[size_t(d.of(int(sw.size())))]; const float had = p.v[size_t(q)]; p.v[size_t(q)] = o[size_t(q)]; if (k.param[q].control == VcJack) { VaultPatch before = p; before.v = was; if (loudness(p) < loudness(before) * .3) p.v[size_t(q)] = had; } } }
+    if (!near.empty()) { const auto &o = parsed(p.machine)[size_t(near[size_t(d.of(int(near.size())))])]; std::vector<int> sw; for (int q = 0; q < k.params; ++q) if (k.param[q].steps && k.param[q].roam > 0 && vaultPlace(k.param[q], o[size_t(q)]) != vaultPlace(k.param[q], p.v[size_t(q)])) sw.push_back(q); if (!sw.empty()) { const int q = sw[size_t(d.of(int(sw.size())))]; const float had = p.v[size_t(q)]; p.v[size_t(q)] = o[size_t(q)]; if (k.param[q].control == VcJack || k.param[q].control == VcPin) { VaultPatch before = p; before.v = was; if ((k.fine && !k.fine(p.v.data())) || loudness(p) < loudness(before) * .3) p.v[size_t(q)] = had; } } }
   }
+  if (matrix(k)) { VaultPatch before = p; before.v = was; const double want = loudness(before); for (int tries = 0; tries < 4 && !heard(p, want); ++tries) { p.v = was; if (tries < 3) wander(k, p.v, d, .24f - .07f * float(tries), .4f); if (k.fine && !k.fine(p.v.data())) p.v = was; } }
   if (p.v == was) for (int q = 0; q < k.params; ++q) if (!k.param[q].steps && k.param[q].roam > 0 && p.v[size_t(q)] > 0) { p.v[size_t(q)] = std::clamp(p.v[size_t(q)] + (p.v[size_t(q)] > .5f ? -.1f : .1f), 0.f, 1.f); break; }
 }
 void vaultDrawSection(VaultPatch &p, int section, uint32_t seed) {
   const auto &k = vaultMachine(p.machine); if (!k.recipes || section < 0 || section >= k.sections) return; Dice d(seed); const auto &s = k.section[section]; const auto was = p.v;
+  if (k.redraw) {   // (its own way, as long as something is heard of it)
+    const double want = loudness(p) * .3; VaultParents all; all.chance = [&d] { return d.f(); }; all.other = [&](bool family) { std::vector<int> near; if (family) for (int i = 0; i < k.recipes; ++i) if (i != p.recipe && std::string(k.recipe[i].family) == k.recipe[std::clamp(p.recipe, 0, k.recipes - 1)].family) near.push_back(i); return parsed(p.machine)[size_t(near.empty() ? d.of(k.recipes) : near[size_t(d.of(int(near.size())))])].data(); };
+    for (int tries = 0; tries < 10; ++tries) { p.v = was; if (!k.redraw(p.v.data(), section, all)) break; if (p.v != was && (!k.fine || k.fine(p.v.data())) && loudness(p) >= want) return; } p.v = was; if (k.redraw(p.v.data(), section, all)) { p.v = was; return; }
+  }
+  if (k.param[s.first].control == VcPin) {   // a matrix: another recipe's, as long as this patch's knobs make a sound of it; else a pin or two of it
+    const double want = loudness(p) * .3; for (int tries = 0; tries < 10; ++tries) { p.v = was; const auto &o = parsed(p.machine)[size_t(d.of(k.recipes))]; const float share = tries < 5 ? 1.f : .4f; for (int q = s.first; q < s.first + s.count; ++q) if (o[size_t(q)] != was[size_t(q)] && (share == 1 || d.f() < share)) p.v[size_t(q)] = o[size_t(q)]; if (p.v != was && (!k.fine || k.fine(p.v.data())) && loudness(p) >= want) return; }
+    p.v = was; for (int tries = 0; tries < 24; ++tries) { const int q = s.first + d.of(s.count); if (vaultPlace(k.param[q], p.v[size_t(q)])) continue; p.v[size_t(q)] = vaultAt(k.param[q], 1 + d.of(k.param[q].steps - 1)); if ((!k.fine || k.fine(p.v.data())) && loudness(p) >= want) return; p.v = was; }
+    return;
+  }
+  const bool pins = matrix(k); const double want = pins ? loudness(p) : 0; int soft = 0;
   for (int tries = 0; tries < 24; ++tries) {
-    Values v = parsed(p.machine)[size_t(d.of(k.recipes))]; wander(k, v, d, .2f, .6f); bool other = false;
-    for (int q = s.first; q < s.first + s.count; ++q) { if (k.param[q].roam > 0) { p.v[size_t(q)] = v[size_t(q)]; vaultMoved(p, q); } other |= std::fabs(p.v[size_t(q)] - was[size_t(q)]) > .03f; } if (other) break;
+    Values v{}; { const auto &o = parsed(p.machine)[size_t(d.of(k.recipes))]; std::copy(o.begin(), o.end(), v.begin()); } wander(k, v, d, .2f, .6f); bool other = false;
+    for (int q = s.first; q < s.first + s.count; ++q) { if (k.param[q].roam > 0) { p.v[size_t(q)] = v[size_t(q)]; vaultMoved(p, q); } other |= std::fabs(p.v[size_t(q)] - was[size_t(q)]) > .03f; } if (!other) continue; if (!pins || heard(p, want)) break; if (++soft > 5) { p.v = was; break; } p.v = was;
   }
 }
 void vaultDrawParam(VaultPatch &p, int param, uint32_t seed) {
   const auto &k = vaultMachine(p.machine); if (!k.recipes || param < 0 || param >= k.params) return; Dice d(seed); const auto &q = k.param[param]; float &x = p.v[size_t(param)]; const float was = x;
+  if (k.redrawPin) { const auto had = p.v; VaultParents all; all.chance = [&d] { return d.f(); }; for (int tries = 0; tries < 16; ++tries) { p.v = had; if (!k.redrawPin(p.v.data(), param, all)) break; if (p.v != had && (!k.fine || k.fine(p.v.data()))) return; } p.v = had; }
   if (q.control == VcJack) { std::vector<float> f; for (auto &o : parsed(p.machine)) if (vaultPlace(q, o[size_t(param)]) != vaultPlace(q, x)) f.push_back(o[size_t(param)]); if (!f.empty() && d.f() < .65f) { x = f[size_t(d.of(int(f.size())))]; return; } }   // (a cable some recipe has there, or any)
+  if (q.control == VcPin) { const double want = loudness(p); float spare = x; for (int tries = 0, at = vaultPlace(q, x), by = d.of(q.steps - 1); tries < q.steps - 1; ++tries) { x = vaultAt(q, (at + 1 + (by + tries) % (q.steps - 1)) % q.steps); if (k.fine && !k.fine(p.v.data())) continue; if (heard(p, want)) return; spare = x; } x = spare; return; }
   if (q.steps) { const int n = k.drawn ? k.drawn(param) : q.steps, at = vaultPlace(q, x); x = vaultAt(q, at >= n ? d.of(n) : (at + 1 + d.of(n - 1)) % n); vaultMoved(p, param); return; }
   for (int tries = 0; tries < 16 && std::fabs(x - was) < .04f; ++tries) x = std::clamp(parsed(p.machine)[size_t(d.of(k.recipes))][size_t(param)] + d.bell() * .25f, 0.f, 1.f);
+  if (matrix(k)) { const double was2 = [&] { VaultPatch before = p; before.v[size_t(param)] = was; return loudness(before); }(); for (int tries = 0; tries < 5 && !heard(p, was2); ++tries) x = was + (x - was) * .6f; }   // (nearer to where it was, until it is heard)
   vaultMoved(p, param);
 }
 
@@ -200,7 +219,7 @@ bool vaultStickTo(VaultPatch &p, float turn) {
 }
 int vaultStickDraw(VaultState &s, uint32_t seed) {
   auto &p = s.patch; const auto &k = vaultMachine(p.machine); p.stick.clear(); p.stickTurn = 0; Dice d(seed); const auto taken = modulated(s); struct Free { int param; float depth; }; std::vector<Free> can;
-  for (int q = 0; q < k.params; ++q) { const auto &c = k.param[q]; const VaultSway w = k.sway ? k.sway(q) : VaultSway{c.roam, .2f, 0}; if (c.steps || c.roam <= 0 || w.weight <= 0 || taken[size_t(q)] || (k.idle && k.idle(p.v.data(), q))) continue; can.push_back({q, std::min(.75f, w.depth * (1.f + 1.6f * d.f()))}); }
+  for (int q = 0; q < k.params; ++q) { const auto &c = k.param[q]; const VaultSway w = k.stick ? k.stick(p.v.data(), q) : k.sway ? k.sway(q) : VaultSway{c.roam, .2f, 0}; if (c.steps || c.roam <= 0 || w.weight <= 0 || taken[size_t(q)] || (k.idle && k.idle(p.v.data(), q))) continue; can.push_back({q, std::min(.75f, w.depth * (1.f + 1.6f * d.f()))}); }
   for (size_t i = can.size(); i > 1; --i) std::swap(can[i - 1], can[size_t(d.of(int(i)))]);
   const int most = std::min(int(can.size()), VaultStickLeast + d.of(VaultStickMost - VaultStickLeast + 1)); int up = 0; for (int i = 0; i < most; ++i) { const float v = p.v[size_t(can[size_t(i)].param)], room = can[size_t(i)].depth; bool way = d.f() < .5f; if (v < .02f || v > .98f) way = (v > .5f) != (d.f() < .5f); up += way; p.stick.push_back({can[size_t(i)].param, v, way ? room : -room, v}); }
   if (most > 1 && (up == 0 || up == most)) p.stick[size_t(d.of(most))].depth *= -1;   // (never all the same way)

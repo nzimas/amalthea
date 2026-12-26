@@ -22,6 +22,7 @@ struct AudioStats {
  // and the input tracks heard in the last 30 seconds (bit per track).
  std::array<std::atomic<float>,21> lifebloodLevels{};
  std::atomic<uint16_t> lifebloodHeard{0};
+ std::atomic<float> lifebloodPresence{1};   // how far LIFEBLOOD's effects have come in: FADE IN, FADE OUT
  std::atomic<float> lifebloodReduction{0};   // the mastering compressor's gain reduction, dB
  std::atomic<bool> lifebloodMirror{false};   // BIGORNA's effects run after the network (its state received)
  std::atomic<uint64_t> usbOverruns{0},usbUnderruns{0},usbCaptureXruns{0},usbFrames{0},usbCaptureMaxGapUs{0},fxRenderMaxUs{0};

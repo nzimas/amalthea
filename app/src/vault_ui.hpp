@@ -9,6 +9,7 @@
 #include <string>
 namespace amalthea {
 void vaultPanel(Canvas &, const Editor &, VaultState &);                          // the machine's panel, below the strip
+void drawVaultPage(Canvas &, const Editor &, VaultState &, Page);                  // one of VAULT's pages
 void vaultPortrait(Canvas &, int machine, float x, float y, float w, float h);    // the whole of it, small, on the SHELF
 void vaultThumb(Canvas &, const VaultPatch &, float x, float y, float w, float h); // its settings as a little picture
 struct VaultLook { void (*panel)(Canvas &, const Editor &, VaultState &); void (*portrait)(Canvas &, float x, float y, float w, float h); void (*thumb)(Canvas &, const VaultPatch &, float x, float y, float w, float h); };

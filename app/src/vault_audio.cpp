@@ -122,7 +122,7 @@ struct VaultAudio::Impl {
     if (k) { for (int j = k; j < queued; ++j) { queue[size_t(j - k)] = queue[size_t(j)]; due[size_t(j - k)] = due[size_t(j)]; } queued -= k; }
     for (int j = 0; j < ear.moved; ++j) { const auto &m = ear.moves[size_t(j)]; laid[m.param] = -9; engine->set(m.param, m.v, false); came.push(m); } ear.moved = 0;
     if (ear.learned >= 0) { learned.store(ear.learned, std::memory_order_relaxed); ear.learned = -1; } if (ear.program >= 0) { program.store(ear.program, std::memory_order_relaxed); ear.program = -1; }
-    if (tune.seq.on) { phraseAt = -1; sequence(on, bpm); } else { seqRuns = false; phrase(on, bpm); } modulation(on); if (!engine->render(bufL, bufR)) { std::fill(bufL, bufL + VaultBlock, 0.f); std::fill(bufR, bufR + VaultBlock, 0.f); }
+    if (tune.seq.on) { phraseAt = -1; sequence(on, bpm); } else { seqRuns = false; phrase(on, bpm); } modulation(on); engine->beat(!on ? -1. : tune.seq.on ? seqStep * 4 / vaultSeqStepsPerBeat(tune.seq.clock) : step, bpm); if (!engine->render(bufL, bufR)) { std::fill(bufL, bufL + VaultBlock, 0.f); std::fill(bufR, bufR + VaultBlock, 0.f); }
     if ((since += VaultBlock) >= 1400 && viewMutex.try_lock()) { since = 0; engine->view(view); view.left = pkL; view.right = pkR; pkL *= .75f; pkR *= .75f; view.bend = ear.bendNow; view.touch = ear.touchNow; view.events = ear.events; view.lastChannel = ear.lastChannel; view.lastNote = ear.lastNote; view.step = seqRuns ? seqStep : -1; viewMutex.unlock(); viewFresh.store(true, std::memory_order_release); }
   }
 };
@@ -142,6 +142,7 @@ void VaultAudio::submit(const VaultState &s, int scale, int root, int keyScale, 
   if (s.patch.machine != I.machine) {
     if (s.patch.machine < 0) { if (I.known[0]) { I.known.fill(false); I.clear.store(true, std::memory_order_release); } I.machine = -1; return; }
     I.machineWant.store(s.patch.machine, std::memory_order_relaxed); delete I.pending.exchange(vaultEngine(s.patch.machine).release(), std::memory_order_acq_rel); I.machine = s.patch.machine; I.known.fill(false);
+    if (const auto &m = vaultMachine(I.machine); m.spare) for (int p = 0; p < m.params; ++p) if (m.spare(s.patch.v.data(), p)) { I.sent[size_t(p)] = m.param[p].def; I.known[size_t(p)] = true; }   // (as a new engine has it)
   }
   if (I.machine < 0) return; const VaultPatch &patch = s.hear && s.hear->machine == s.patch.machine ? *s.hear : s.patch; I.recipe.store(patch.recipe, std::memory_order_relaxed);
   if (!I.keysKnown || !(I.keysSent.midi == s.midi) || I.keysSent.scale != scale || I.keysSent.root != root) { std::lock_guard<std::mutex> l(I.keysMutex); I.keysSent = I.keysNext = Keys{s.midi, scale, root}; I.keysKnown = true; I.keysFresh = true; }
@@ -202,7 +203,7 @@ std::vector<float> vaultRenderOffline(const VaultPatch &p, const std::vector<Vau
   auto e = vaultEngine(p.machine); std::vector<float> o; if (!e) return o; FlushDenormals ftz; for (int k = 0; k < vaultMachine(p.machine).params; ++k) e->set(k, p.v[size_t(k)], true); const int blocks = int(seconds * VaultControlRate); o.reserve(size_t(blocks) * VaultBlock * 2); float l[VaultBlock], r[VaultBlock]; double spent = 0;
   for (int b = 0; b < blocks; ++b) {
     const double t = b / double(VaultControlRate), u = (b + 1) / double(VaultControlRate); for (auto &q : notes) { if (q.at + q.length >= t && q.at + q.length < u) e->off(q.note, .5f); if (q.at >= t && q.at < u) e->on(q.note, float(q.note), q.velocity); if (q.press > 0 && q.at + .3 >= t && q.at + .3 < u) e->touch(q.note, q.press); }
-    const auto c = std::chrono::steady_clock::now(); if (!e->render(l, r)) { std::fill(l, l + VaultBlock, 0.f); std::fill(r, r + VaultBlock, 0.f); } spent += std::chrono::duration<double>(std::chrono::steady_clock::now() - c).count(); for (int i = 0; i < VaultBlock; ++i) { o.push_back(l[i]); o.push_back(r[i]); }
+    e->beat(t * 8, 120); const auto c = std::chrono::steady_clock::now(); if (!e->render(l, r)) { std::fill(l, l + VaultBlock, 0.f); std::fill(r, r + VaultBlock, 0.f); } spent += std::chrono::duration<double>(std::chrono::steady_clock::now() - c).count(); for (int i = 0; i < VaultBlock; ++i) { o.push_back(l[i]); o.push_back(r[i]); }
   }
   if (cpu) *cpu = spent / seconds; return o;
 }

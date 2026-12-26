@@ -2,6 +2,8 @@
 // VAULT's machines from the fifth on, in the order of the shelf.
 #include "vault_fs1r.hpp"
 #include "vault_k5000.hpp"
+#include "vault_pliant.hpp"
+#include "vault_vcs3.hpp"
 #include "vault_virus.hpp"
 #include "vault_wavestation.hpp"
 namespace amalthea {
@@ -9,5 +11,7 @@ const VaultMore &vaultWavestationMore();
 static const VaultMore &virusMore() { static const VaultMore m{vaultVirus, vaultVirusEngine, vaultVirusPhrase, &vaultVirusLook, virusThere, virusRecipeFaults}; return m; }
 static const VaultMore &fs1rMore() { static const VaultMore m{vaultFs1r, vaultFs1rEngine, vaultFs1rPhrase, &vaultFs1rLook, fs1rThere, fs1rRecipeFaults}; return m; }
 static const VaultMore &k5000More() { static const VaultMore m{vaultK5000, vaultK5000Engine, vaultK5000Phrase, &vaultK5000Look, k5000There, k5000RecipeFaults}; return m; }
-const VaultMore *vaultMore(int k) { return k == VmWavestation - VmMore ? &vaultWavestationMore() : k == VmVirus - VmMore ? &virusMore() : k == VmFs1r - VmMore ? &fs1rMore() : k == VmK5000 - VmMore ? &k5000More() : nullptr; }
+static const VaultMore &vcs3More() { static const VaultMore m{vaultVcs3, vaultVcs3Engine, vaultVcs3Phrase, &vaultVcs3Look, vcs3There, vcs3RecipeFaults}; return m; }
+static const VaultMore &pliantMore() { static const VaultMore m{vaultPliant, vaultPliantEngine, vaultPliantPhrase, &vaultPliantLook, pliantThere, pliantRecipeFaults}; return m; }
+const VaultMore *vaultMore(int k) { return k == VmWavestation - VmMore ? &vaultWavestationMore() : k == VmVirus - VmMore ? &virusMore() : k == VmFs1r - VmMore ? &fs1rMore() : k == VmK5000 - VmMore ? &k5000More() : k == VmVcs3 - VmMore ? &vcs3More() : k == VmPliant - VmMore ? &pliantMore() : nullptr; }
 } // namespace amalthea

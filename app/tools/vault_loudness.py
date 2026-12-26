@@ -5,7 +5,7 @@ to its src/vault_*_loudness.inc. Run again after a change of the sound or of a r
 "biofield" or "synclavier" for that one, else the CS-80. Six parts run at once. Says which recipes stay soft with VOLUME full up."""
 import subprocess, sys, pathlib
 name = sys.argv[2] if len(sys.argv) > 2 else "cs80"
-table, only = {"cs80": ("Cs80Loudness", []), "arp2600": ("Arp2600Loudness", ["arp2600"]), "biofield": ("BiofieldLoudness", ["biofield"]), "synclavier": ("SynclavierLoudness", ["synclavier"]), "more": ("MoreLoudness", ["more"])}[name]
+table, only = {"cs80": ("Cs80Loudness", []), "arp2600": ("Arp2600Loudness", ["arp2600"]), "biofield": ("BiofieldLoudness", ["biofield"]), "synclavier": ("SynclavierLoudness", ["synclavier"]), "more": ("MoreLoudness", ["more"]), "vcs3": ("Vcs3Loudness", ["more5"]), "pliant": ("PliantLoudness", ["more6"])}[name]
 parts = [subprocess.Popen([sys.argv[1], *only, "loud", str(k), "6"], stdout=subprocess.PIPE, text=True) for k in range(6)]
 out = {}
 for part in parts:
