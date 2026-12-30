@@ -148,7 +148,7 @@ def page(title, current, body, desc, head=""):
            ("appliances.html", "Appliances"), ("engines.html", "Engines"), ("changelog.html", "Changelog"), ("projects.html", "Other projects"), ("apps.html", "Apps"), (REPO, "GitHub")]
     links = "\n      ".join(f'<a href="{h}"' + (' aria-current="page"' if n == current else "") + f">{n}</a>"
                            for h, n in nav)
-    donate = lambda cls, pad: f"""<form class="donate {cls}" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_top">
+    donate = lambda cls, pad: f"""<form class="donate {cls}" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_blank" rel="noopener">
 {pad}  <input type="hidden" name="cmd" value="_xclick">
 {pad}  <input type="hidden" name="business" value="nzimas.lv@gmail.com">
 {pad}  <input type="hidden" name="item_name" value="Support Amalthea">
