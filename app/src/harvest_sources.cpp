@@ -185,7 +185,7 @@ const std::vector<const char *> VoicePositive = {
 } // namespace
 
 const char *sourceName(SourceKind k) {
-  static const char *n[] = {"YOUTUBE", "ARCHIVE", "PODCAST", "RADIO", "COMMONS"};
+  static const char *n[] = {"YOUTUBE", "ARCHIVE", "PODCAST", "RADIO", "COMMONS", "STATION"};
   return k < SourceKind::Count ? n[size_t(k)] : "?";
 }
 
@@ -286,6 +286,7 @@ std::string oneShotQuery(int kind, Rng &rng) {
 }
 
 bool musicPasses(const Candidate &c) {
+  if (c.kind == SourceKind::Station) return true;   // chosen by hand; its name says RADIO or FM
   if (c.field) {
     // A recording of the world: hours-long uploads are welcome (cut from inside); music, talk and
     // edited compilations are not.
@@ -348,7 +349,7 @@ double rankCandidate(const Candidate &c, HarvestMode mode) {
   }
   if (c.seconds > 300) score += 0.8; else if (c.seconds > 120) score += 0.4;
   if (mode == HarvestMode::Music && c.seconds > 1800) score -= 0.3;
-  return score;
+  return score + c.lean;
 }
 
 // ---- yt-dlp
@@ -781,6 +782,34 @@ bool fetchCandidate(const SourceContext &cx, const Candidate &c, HarvestMode mod
     f.url = c.url;
     f.offset = 0;
     return decodeMp3(body, 0, seconds, f.pcm, error);
+  }
+  case SourceKind::Station: {
+    // Live too, for MUSIC: a burst, then real time. `seconds` of sound, waited for a little less long.
+    const double kbps = c.bitrate > 0 ? c.bitrate : 128;
+    const size_t want = size_t(seconds * kbps * 125);
+    Http &h = *cx.http;
+    const int idle = h.idleSeconds;
+    const std::string agent = h.agent;
+    h.idleSeconds = 8;
+    h.agent = StationAgent;
+    IcyReader icy;
+    HttpReply reply;
+    const auto start = std::chrono::steady_clock::now();
+    const auto wait = std::chrono::duration<double>(std::max(10.0, seconds - 8));
+    h.get(c.url, {"Icy-MetaData: 1"}, [&](const char *p, size_t n) {
+      icy.interval = size_t(reply.titleEvery);
+      icy.feed(p, n);
+      return icy.audio.size() < want && std::chrono::steady_clock::now() - start < wait;
+    }, reply);
+    h.idleSeconds = idle;
+    h.agent = agent;
+    // Ten seconds of sound at least.
+    if (icy.audio.size() < size_t(std::min(80000.0, kbps * 1250))) { error = reply.error.empty() ? "STATION SILENT" : reply.error; return false; }
+    f.url = c.url;
+    f.offset = 0;
+    f.author = c.credit;
+    for (auto &t : icy.titles) f.playing += (f.playing.empty() ? "" : " / ") + t;
+    return c.aac ? decodeAac(icy.audio, 0, seconds, f.pcm, error) : decodeMp3(icy.audio, 0, seconds, f.pcm, error);
   }
   default: error = "?"; return false;
   }

@@ -68,6 +68,9 @@ void drawVaultMark(Canvas &,int x,int y,int size,uint32_t accent);
 // FIREFLIES (fireflies_ui.cpp): its colour is FirefliesAccent (fireflies.hpp), its mark three lights on their ring.
 void drawFirefliesUI(Canvas &,const Editor &);
 void drawFirefliesMark(Canvas &,int x,int y,int size,uint32_t accent);
+// SEANCE (seance_ui.cpp): its colour is SeanceAccent (seance.hpp), its mark lights around a table.
+void drawSeanceUI(Canvas &,const Editor &);
+void drawSeanceMark(Canvas &,int x,int y,int size,uint32_t accent);
 // ORCHESTRA (orchestra_ui.cpp): its colour is OrchestraAccent (orchestra.hpp), its mark a loop in its ring; the LOOP
 // RECORDER over an open appliance's screen.
 void drawOrchestraUI(Canvas &,const Editor &);

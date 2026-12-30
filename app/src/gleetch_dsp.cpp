@@ -132,11 +132,12 @@ void GleetchVoice::render(const GleetchPatch &p0, const GleetchCtx &c, float *ou
         GleetchStep s = gleetchStepAt(p, slot, pass);
         const double tk = t + later[k] * stepLen;
         if (c.complexity > 0) {
-          const bool was = s.kind != GkRest, now = turns.flip(was, c.complexity);
+          const bool was = s.kind != GkRest, now = turns.flip(was, c.complexity, 0);
           const bool fill = !k && turns.fill(st, len, slot, c.complexity);
           if (!now && !fill) continue;
           if (!was) { s.kind = GkGhost; s.velocity = fill ? .8f : .5f; s.roll = int8_t(fill && p.v[GpRatchet] > 0 ? 2 + int(turns.uni() * 2.f) : 1); s.key = mix32(uint32_t(ps) * 0x9e3779b9u ^ p.seed) | 1; }
         } else if (s.kind == GkRest) continue;
+        s.velocity = swellHit(p.seed, double(st) + later[k], s.velocity, c.swell);
         const int roll = c.noRatchets ? 1 : std::max(1, int(s.roll));
         for (int j = 0; j < roll; ++j) {
           const float ramp = roll == 1 ? 1.f : s.rampUp ? .45f + .55f * float(j + 1) / float(roll) : 1.f - .55f * float(j) / float(roll);
@@ -245,7 +246,9 @@ void GleetchVoice::render(const GleetchPatch &p0, const GleetchCtx &c, float *ou
     for (int i = 0; i < m; ++i) {
       const float x = acc[i];
       level = levelTarget + (level - levelTarget) * .9996f;
-      ms += (x * x - ms) * (1 / (.3f * Sr));
+      lowTone += (x - lowTone) * .0309f;   // (measured by ear, as BDSM's: lows count for less; how bright the drum is)
+      { const float heard = x - .65f * lowTone, high = x - lowTone;
+        ms += (heard * heard - ms) * (1 / (.3f * Sr)); allMs += (x * x - allMs) * (1 / (.3f * Sr)); highMs += (high * high - highMs) * (1 / (.3f * Sr)); }
       trimNow += (trim - trimNow) * .002f;
       const float o = .98f * sat(x * trimNow * level * 1.05f);
       out[f0 + i] = o;
@@ -253,8 +256,8 @@ void GleetchVoice::render(const GleetchPatch &p0, const GleetchCtx &c, float *ou
     }
     if (f1 < std::min(n, f0 + Ctl)) f0 = f1 - Ctl;   // (resume at the hit)
   }
-  if (!std::isfinite(ms)) { ms = 0; for (auto &H : hit) H.on = false; for (int f = 0; f < n; ++f) out[f] = 0; }
-  { const float want = std::min(1.f, .24f / std::sqrt(ms + 1e-9f)); trim += (want - trim) * (want < trim ? .3f : .01f); }
+  if (!std::isfinite(ms) || !std::isfinite(allMs)) { ms = allMs = highMs = lowTone = 0; for (auto &H : hit) H.on = false; for (int f = 0; f < n; ++f) out[f] = 0; }
+  { const float want = std::min(1.f, .24f / std::sqrt(ms + 1e-9f)) * (1.f - .4f * clampf((highMs + 1e-7f) / (allMs + 2e-7f), 0, 1)); trim += (want - trim) * (want < trim ? .3f : .01f); }
   // ---- what the screens and the other rows see
   float amp = 0, pitch = 0;
   for (const auto &H : hit) if (H.on) {

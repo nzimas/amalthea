@@ -11,6 +11,7 @@
 #include "neural.hpp"
 #include "byteme.hpp"
 #include "mekanos.hpp"
+#include "morphine.hpp"
 #include <array>
 #include <cstdint>
 #include <memory>
@@ -23,7 +24,7 @@ constexpr int DrumaticRows = 8;
 // (a Relic Waves of twelve generated sounds on the BITSTREAM sequencer, byteme.hpp) and MEKANOS (a macro oscillator on
 // a sequencer of rules, chains and rows heard, mekanos.hpp). Each row
 // plays its own; it keeps a patch of each, so switching back and forth loses nothing. (Saved by number: append only.)
-enum DrumaticEngine : int { DeHolos, DeBdsm, DeGleetch, DeNeural, DeByteme, DeMekanos, DrumaticEngines };
+enum DrumaticEngine : int { DeHolos, DeBdsm, DeGleetch, DeNeural, DeByteme, DeMekanos, DeMorphine, DrumaticEngines };
 const char *drumaticEngineName(int engine);
 // A row: its rack and its mix. GranolaSound gives it GRANOLA's mix and LFO parts: LEVEL (value[GLevel]), TUNE, PAN,
 // WIDTH, the filter, the sends, four LFOs and the MOD MATRIX (its first nine destinations: the rack's MACROS).
@@ -57,6 +58,7 @@ struct DrumaticRow : GranolaSound {
   BytePatch bt{};
   // MEKANOS: the row's voice and its sequencer (its CLOCK, STEPS and ROTATE are the RHYTHM tab's CLOCK, LENGTH and
   // SHIFT); the TRIGGER button strikes it.
+  MorphinePatch mo{};
   MekanosPatch mk{};
   int engine = DeHolos;     // the drum machine this row plays
   // A snapshot's HOLOS SEQ memory (a TURING's register, a walk, the last degree): taken from the audio when it is
@@ -165,6 +167,8 @@ struct DrumaticState {
   // MEKANOS's panel: the section chosen (per row), the control in each section.
   std::array<uint8_t, DrumaticRows> mkSection{};
   std::array<std::array<uint8_t, MekanosSections>, DrumaticRows> mkCell{};
+  std::array<uint8_t, DrumaticRows> moSection{};   // MORPHINE: each row's part, and its control in each
+  std::array<std::array<uint8_t, MorphineSections>, DrumaticRows> moCell{};
   int setting = DsEngine;                     // ROW SETTINGS' row
   int lfoTab = 0, lfoRow = 0, lfoColumn = 0;bool lfoEdit = false;   // the LFO page (A), as GRANOLA's
   int mixerField = 0;bool mixerEdit = false;  // the MIXER (FUNC + bottom-middle)
@@ -198,6 +202,7 @@ struct DrumaticState {
   std::array<NeuralView, DrumaticRows> neView{};
   std::array<ByteView, DrumaticRows> btView{};
   std::array<ByteThumbs, DrumaticRows> btThumbs{};
+  std::array<MorphineView, DrumaticRows> moView{};
   std::array<MekanosView, DrumaticRows> mkView{};   // each BYTEME row's twelve sounds, pictured (serial: the kit)
   double beat = 0;                         // the transport, in beats (0 while stopped)
   uint64_t revision = 0;

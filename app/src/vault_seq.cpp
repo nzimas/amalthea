@@ -12,6 +12,7 @@
 // strikes its own (cast). A line says how it moves; its cells, loops, voicings and turns are the seed's. Two seeds of one name
 // share a manner and hardly ever a bar.
 #include "vault_seq.hpp"
+#include "habits.hpp"
 #include "core.hpp"
 #include "vault.hpp"
 #include <algorithm>
@@ -351,7 +352,7 @@ struct Cycle {   // all that a line has to go by
   void put(float at, float length, int semis, int velocity, int press = 0) {
     if (out.notes >= VaultSeqNotes) return; const int by = 12 * q.octave, lo = std::max(21, Lowest[line.scope] + by), hi = std::min(105, Highest[line.scope] + by); int note = base + semis; while (note < lo) note += 12; while (note > hi) note -= 12; auto &v = out.note[size_t(out.notes++)]; v.at = at; v.length = std::max(.08f, length); v.note = int8_t(note); v.velocity = uint8_t(std::clamp(velocity, 1, 127)); v.press = uint8_t(std::clamp(press, 0, 127));
   }
-  int loud(int k) const { const auto &h = hit[size_t(k)]; const float a = float(q.accent) * .01f, w = h.how == 'X' ? 84 + 42 * a : h.how == 'o' ? 80 - 44 * a : 84 - 10 * a; return int(w + (chance(q.rhythmSeed, 80, uint32_t(h.step)) - .5f) * 10 + (weight(h.step, per) >= 3 ? 2 : 0)); }
+  int loud(int k) const { const auto &h = hit[size_t(k)]; const float a = float(q.accent) * .01f, w = h.how == 'X' ? 84 + 42 * a : h.how == 'o' ? 80 - 44 * a : 84 - 10 * a; return int(w + (chance(q.rhythmSeed, 80, uint32_t(h.step)) - .5f) * 10 + (weight(h.step, per) >= 3 ? 2 : 0) + (q.swell && h.step ? (3 + 12 * a) * swell(q.rhythmSeed ^ 0x51e11u, (double(cycle % 8) * n + h.step) / (per * 1.5), std::max(1, int(std::lround(8 * n / (per * 1.5))))) : 0.f)); }   // (comes round with the eight cycles)
   int lean(int k) const { const auto &h = hit[size_t(k)]; const double beats = double(h.length) / per; return beats < 1.4 ? 0 : int((35 + 60 * chance(q.rhythmSeed, 81, uint32_t(h.step))) * std::min(1., beats / 3)); }
   float at(int k) const { const int s = hit[size_t(k)].step; return float(s) + ((s & 1) && (per == 2 || per == 4 || per == 8) ? float(q.swing - 50) / 50.f : 0.f); }
 };
@@ -434,6 +435,15 @@ void vary(Cycle &c, int &shift) {
     case VhOctave: if (turn) for (int i = 0; i < m; ++i) if (chance(z, 8, uint32_t(i), uint32_t(e)) < amount * .5f) v[size_t(i)] += 1000 * (chance(z, 9, uint32_t(i), uint32_t(e)) < .75f ? 1 : -1); break;   // (1000: an octave, whatever a line counts in)
     case VhTurn: { const int by = e * std::max(1, int(std::lround(amount * 3))); std::array<int, VaultSeqSteps> w = v; for (int i = 0; i < m; ++i) v[size_t(i)] = w[size_t((i + by) % m)]; break; }
     case VhMirror: { if (!turn) return; const int from = int(std::lround(float(m) * (1 - std::min(1.f, .3f + amount)))); std::array<int, VaultSeqSteps> w = v; const bool back = e & 1; for (int i = from; i < m; ++i) v[size_t(i)] = back ? w[size_t(m - 1 - (i - from))] : 2 * w[size_t(from)] - w[size_t(i)]; break; }
+    // LEARNS: a chain of what usually follows what, from the line itself. A cycle now and then is another way through it: the same
+    // steps from note to note, in another order. It keeps its first note and its last.
+    case VhLearn: {
+      if (!turn || m < 4) return; const std::array<int, VaultSeqSteps> home = v; const float way = .25f + .65f * amount;
+      for (int i = 1; i + 1 < m; ++i) {
+        if (chance(z, 20, uint32_t(i), uint32_t(e)) >= way) continue; int from[VaultSeqSteps], n = 0; for (int near = 0; near < 2 && n < 2; ++near) { n = 0; for (int j = 0; j < m; ++j) if (std::abs(home[size_t(j)] - v[size_t(i - 1)]) <= near) from[n++] = (j + 1) % m; }
+        if (n) v[size_t(i)] = home[size_t(from[among(n, z, 21, uint32_t(i), uint32_t(e))])];
+      } break;
+    }
     default: break;
   }
 }
@@ -527,10 +537,10 @@ void hands(Cycle &c) {   // the left hand where chords change and bars begin, th
 } // namespace
 
 bool VaultSeq::operator==(const VaultSeq &o) const {
-  return on == o.on && want == o.want && scope == o.scope && line == o.line && harmony == o.harmony && change == o.change && octave == o.octave && range == o.range && how == o.how && pitchVary == o.pitchVary && pitchEvery == o.pitchEvery && pitchSeed == o.pitchSeed && scale == o.scale && root == o.root && rhythm == o.rhythm && length == o.length && clock == o.clock && density == o.density && swing == o.swing && gate == o.gate && accent == o.accent && rhythmVary == o.rhythmVary && rhythmEvery == o.rhythmEvery && rhythmSeed == o.rhythmSeed && motion == o.motion && targets == o.targets && depth == o.depth && pace == o.pace && smooth == o.smooth && modVary == o.modVary && modEvery == o.modEvery && modSeed == o.modSeed;
+  return on == o.on && want == o.want && scope == o.scope && line == o.line && harmony == o.harmony && change == o.change && octave == o.octave && range == o.range && how == o.how && pitchVary == o.pitchVary && pitchEvery == o.pitchEvery && pitchSeed == o.pitchSeed && scale == o.scale && root == o.root && rhythm == o.rhythm && length == o.length && clock == o.clock && density == o.density && swing == o.swing && gate == o.gate && accent == o.accent && rhythmVary == o.rhythmVary && rhythmEvery == o.rhythmEvery && rhythmSeed == o.rhythmSeed && swell == o.swell && motion == o.motion && targets == o.targets && depth == o.depth && pace == o.pace && smooth == o.smooth && modVary == o.modVary && modEvery == o.modEvery && modSeed == o.modSeed;
 }
 const char *vaultSeqScopeName(int k) { static const char *const n[] = {"LEAD", "BASSLINE", "CHORDS", "ARPEGGIO", "OSTINATO", "PERCUSSION", "DRONE", "TWO HANDS"}; return n[std::clamp(k, 0, int(VaultSeqScopes) - 1)]; }
-const char *vaultSeqHowName(int k) { static const char *const n[] = {"DRIFTS", "ANSWERS", "MOVES", "OCTAVES", "TURNS", "MIRRORS", "FREE"}; return n[std::clamp(k, 0, int(VaultSeqHows) - 1)]; }
+const char *vaultSeqHowName(int k) { static const char *const n[] = {"DRIFTS", "ANSWERS", "MOVES", "OCTAVES", "TURNS", "MIRRORS", "FREE", "LEARNS"}; return n[std::clamp(k, 0, int(VaultSeqHows) - 1)]; }
 const char *vaultSeqMotionName(int k) { static const char *const n[] = {"STEPS", "GLIDES", "WAVES", "RAMPS", "PULSES", "BLOCKS", "MIXED"}; return n[std::clamp(k, 0, int(VaultSeqMotions) - 1)]; }
 const char *vaultSeqClockName(int k) { static const char *const n[] = {"1/2", "1/4", "1/4 T", "1/8", "1/8 T", "1/16", "1/16 T", "1/32"}; return n[std::clamp(k, 0, VaultSeqClocks - 1)]; }
 const char *vaultSeqPaceName(int k) { static const char *const n[] = {"STEP", "HALF BEAT", "BEAT", "HALF BAR", "BAR"}; return n[std::clamp(k, 0, VaultSeqPaces - 1)]; }
@@ -554,15 +564,20 @@ std::string vaultSeqTitle(const VaultSeq &q) { return std::string(vaultSeqLineNa
 namespace {
 int bitOf(uint32_t m, Dice &d) { int n = 0; for (int k = 0; k < 32; ++k) n += m >> k & 1; if (!n) return 0; int at = d.of(n); for (int k = 0; k < 32; ++k) if (m >> k & 1 && at-- == 0) return k; return 0; }
 void drawLine(VaultSeq &q, Dice &d, bool other = true) { int in[LineCount], n = 0; for (int k = 0; k < LineCount; ++k) if (Lines[k].scope == q.scope && !(other && k == q.line)) in[n++] = k; if (n) q.line = uint8_t(in[d.of(n)]); }
+// A line stays where it began: one octave (two, one time in five, where the line may), its variations drifting or
+// answering in place, its chord mostly the one it stands on. One draw in eight TRAVELS: the line's whole range, and the
+// variations that move it, turn it upside down or throw notes an octave away. (By hand every one of them is a knob.)
 void drawPitch(VaultSeq &q, Dice &d) {
-  const Line &l = Lines[q.line]; q.pitchSeed = bits(d.s, 0x91u) | 1u; q.range = uint8_t(d.in(l.rangeLo, l.rangeHi)); q.how = uint8_t(bitOf(l.hows, d)); q.pitchVary = uint8_t(d.in(l.varyLo / 5, l.varyHi / 5) * 5); static const uint8_t e[] = {0, 1, 1, 1, 3, 3, 3, 5}; q.pitchEvery = e[d.of(8)]; if (q.how == VhMove && d.odds(.6f)) q.pitchEvery = uint8_t(std::max<int>(1, q.pitchEvery)); q.octave = int8_t(d.odds(.7f) ? 0 : d.odds(.5f) ? 1 : -1); if (q.scope == VqBass) q.octave = int8_t(d.odds(.85f) ? 0 : 1); if (q.scope == VqChords) q.octave = int8_t(d.odds(.8f) ? 0 : 1); if (q.scope == VqHands) q.octave = 0;
-  if (d.odds(l.still)) q.harmony = 0; else { uint32_t sum = 0; for (auto &h : Harmonies) sum += h.weight; int at = d.of(int(sum)); for (int k = 0; k < HarmonyCount; ++k) if ((at -= int(Harmonies[k].weight)) < 0) { q.harmony = uint8_t(k); break; } }
+  const Line &l = Lines[q.line]; const bool travels = d.odds(.125f); const uint32_t stays = l.hows & uint32_t(Mu | An | (q.scope == VqChords ? 0 : Tu)); const float still = travels || l.still <= 0 ? l.still : l.still + (1 - l.still) * (q.scope == VqBass ? .35f : .5f);
+  q.pitchSeed = bits(d.s, 0x91u) | 1u; q.range = uint8_t(travels ? d.in(l.rangeLo, l.rangeHi) : l.rangeHi > 1 && d.odds(.2f) ? 2 : 1); q.how = uint8_t(travels ? bitOf(l.hows, d) : bitOf(stays ? stays : uint32_t(An), d)); q.pitchVary = uint8_t(d.in(l.varyLo / 5, l.varyHi / 5) * 5); static const uint8_t e[] = {0, 1, 1, 1, 3, 3, 3, 5}; q.pitchEvery = e[d.of(8)]; if (q.how == VhMove && d.odds(.6f)) q.pitchEvery = uint8_t(std::max<int>(1, q.pitchEvery)); q.octave = int8_t(d.odds(.85f) ? 0 : d.odds(.5f) ? 1 : -1); if (q.scope == VqBass) q.octave = int8_t(d.odds(.85f) ? 0 : 1); if (q.scope == VqChords) q.octave = int8_t(d.odds(.8f) ? 0 : 1); if (q.scope == VqHands) q.octave = 0;
+  if (!travels && q.scope != VqChords && q.scope != VqDrone && d.odds(.3f)) q.how = VhLearn;
+  if (d.odds(still)) q.harmony = 0; else { uint32_t sum = 0; for (auto &h : Harmonies) sum += h.weight; int at = d.of(int(sum)); for (int k = 0; k < HarmonyCount; ++k) if ((at -= int(Harmonies[k].weight)) < 0) { q.harmony = uint8_t(k); break; } }
   static const uint8_t slow[] = {1, 2, 2, 3, 5}, quick[] = {0, 1, 1, 1, 2, 2, 5}; q.change = q.scope == VqDrone ? uint8_t(d.in(2, 3)) : q.scope == VqOstinato || q.scope == VqPercussion ? slow[d.of(5)] : quick[d.of(7)]; if (harmonyOf(q).n > 4 && q.change > 2) q.change = 1;
 }
 void drawRhythm(VaultSeq &q, Dice &d, bool any) {
   const Line &l = Lines[q.line]; int r = -1; if (!any || d.odds(.5f)) { int n = 0; while (n < 6 && l.rhythm[n]) ++n; for (int t = 0; t < 6 && (r < 0 || (any && r == q.rhythm)); ++t) r = rhythmOf(l.rhythm[d.of(n)]); }
   if (r < 0 || (any && r == q.rhythm)) { int in[RhythmCount], n = 0; for (int k = 0; k < RhythmCount; ++k) if (vaultSeqRhythmFits(k, q.scope) && k != q.rhythm) in[n++] = k; r = in[d.of(n)]; }
-  const Rhythm &b = Rhythms[r]; q.rhythm = uint8_t(r); q.rhythmSeed = bits(d.s, 0x92u) | 1u; q.clock = uint8_t(bitOf(b.clocks, d)); if (q.scope == VqDrone) q.clock = std::min<uint8_t>(q.clock, 3); int bars = 1 << bitOf(b.bars, d); while (bars > 1 && bars * b.grid > VaultSeqSteps) bars /= 2; q.length = uint8_t(bars * b.grid);
+  const Rhythm &b = Rhythms[r]; q.swell = 1; q.rhythm = uint8_t(r); q.rhythmSeed = bits(d.s, 0x92u) | 1u; q.clock = uint8_t(bitOf(b.clocks, d)); if (q.scope == VqDrone) q.clock = std::min<uint8_t>(q.clock, 3); int bars = 1 << bitOf(b.bars, d); while (bars > 1 && bars * b.grid > VaultSeqSteps) bars /= 2; q.length = uint8_t(bars * b.grid);
   if (b.grid == 16 && d.odds(q.scope == VqOstinato || q.scope == VqArp || q.scope == VqPercussion ? .22f : .05f)) { static const uint8_t odd[] = {12, 14, 20, 24, 15, 13}; q.length = odd[d.of(6)]; }
   q.density = uint8_t(d.odds(.55f) ? 50 : d.in(7, 12) * 5); q.gate = uint8_t(d.in(b.gateLo / 5, b.gateHi / 5) * 5); q.swing = uint8_t(d.in(b.swingLo, b.swingHi)); if (q.swing < 53) q.swing = 50; q.accent = uint8_t(d.in(6, 18) * 5); q.rhythmVary = uint8_t(b.fixed && d.odds(.6f) ? 0 : d.in(2, 10) * 5); static const uint8_t e[] = {1, 1, 3, 3, 3, 5, 0}; q.rhythmEvery = e[d.of(7)];
 }
@@ -589,7 +604,7 @@ void vaultSeqScopeSet(VaultSeq &q, int machine, int recipe, int want, uint32_t s
 void vaultSeqKeyDraw(VaultSeq &q, uint32_t seed) { Dice d{stir(seed ^ 0x4e15u)}; static const uint8_t s[] = {1, 1, 2, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 15, 17, 18, 31, 33, 36, 37}; q.scale = s[d.of(int(sizeof s))]; q.root = uint8_t(d.of(12)); }
 void vaultSeqCheck(VaultSeq &q, int machine) {
   auto in = [](uint8_t &v, int lo, int hi) { v = uint8_t(std::clamp<int>(v, lo, hi)); }; in(q.want, 0, VaultSeqScopes); in(q.scope, 0, VaultSeqScopes - 1); in(q.line, 0, LineCount - 1); if (Lines[q.line].scope != q.scope) for (int k = 0; k < LineCount; ++k) if (Lines[k].scope == q.scope) { q.line = uint8_t(k); break; } in(q.harmony, 0, HarmonyCount - 1); in(q.change, 0, VaultSeqChanges - 1); q.octave = int8_t(std::clamp<int>(q.octave, -3, 3)); in(q.range, 1, 4); in(q.how, 0, VaultSeqHows - 1); in(q.pitchVary, 0, 100); in(q.pitchEvery, 0, VaultSeqEveries - 1); in(q.scale, 0, Scales - 1); in(q.root, 0, 11);
-  in(q.rhythm, 0, RhythmCount - 1); in(q.length, 1, VaultSeqSteps); in(q.clock, 0, VaultSeqClocks - 1); in(q.density, 0, 100); in(q.swing, 50, 75); in(q.gate, 5, 150); in(q.accent, 0, 100); in(q.rhythmVary, 0, 100); in(q.rhythmEvery, 0, VaultSeqEveries - 1); in(q.motion, 0, VaultSeqMotions - 1); in(q.targets, 0, vaultSeqTargets(machine)); in(q.depth, 0, 100); in(q.pace, 0, VaultSeqPaces - 1); in(q.smooth, 0, 100); in(q.modVary, 0, 100); in(q.modEvery, 0, VaultSeqEveries - 1);
+  in(q.rhythm, 0, RhythmCount - 1); in(q.length, 1, VaultSeqSteps); in(q.clock, 0, VaultSeqClocks - 1); in(q.density, 0, 100); in(q.swing, 50, 75); in(q.gate, 5, 150); in(q.accent, 0, 100); in(q.swell, 0, 1); in(q.rhythmVary, 0, 100); in(q.rhythmEvery, 0, VaultSeqEveries - 1); in(q.motion, 0, VaultSeqMotions - 1); in(q.targets, 0, vaultSeqTargets(machine)); in(q.depth, 0, 100); in(q.pace, 0, VaultSeqPaces - 1); in(q.smooth, 0, 100); in(q.modVary, 0, 100); in(q.modEvery, 0, VaultSeqEveries - 1);
 }
 
 void vaultSeqPart(const VaultSeq &q, int scale, int root, int64_t cycle, VaultSeqPart &out) {

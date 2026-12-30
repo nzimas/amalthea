@@ -15,7 +15,8 @@ one. Nothing is kept unless you save a session.
 A patch is a chain of **modules** run in series, left to right, and a set of **modulators**. The first module
 usually makes the sound; the ones after it transform what reaches them.
 
-- **Sources** make sound: **GEN** (oscillators) and **PLAY** (sound from card). A source further down the
+- **Sources** make sound: **GEN** (oscillators), **PLAITS** (macro oscillators), **SYNCLA** (whole synthesizers) and
+  **PLAY** (sound from card). A source further down the
   chain is never fully wet: it is drawn to layer over what reaches it, ride it (its oscillators follow or duck the
   sound coming in) or lead with the chain under it.
 - **Processors** transform sound: COMB, BAND, PITCH, TIME, GAIN, HOLE, CLONE, PHASE, DIST, CRUSH, FILTER, SHIFT,
@@ -106,10 +107,10 @@ the field, at a level near theirs, and the modulators that move its neighbours m
 
 **B** opens the selected module's one setting as a big slider:
 
-- **LEVEL** for sources (GEN, PLAY), GAIN, CLONE and PHASE;
+- **LEVEL** for sources (GEN, PLAITS, SYNCLA, PLAY), GAIN, CLONE and PHASE;
 - **MIX**, dry against wet, for other processors.
 
-LEFT / RIGHT change it (FUNC: ten times further). On GEN and PLAY the panel has a second row, **SEND**, the source's
+LEFT / RIGHT change it (FUNC: ten times further). On a source the panel has a second row, **SEND**, the source's
 send into master REVERB. UP / DOWN move between the rows. B, Enter, Back or Home close the panel.
 
 On PLAY there is a third row, **SAMPLE**. A PLAY that is drawn still starts with a sound picked at random from
@@ -123,12 +124,20 @@ sessions and undo hold it.
 ### Kind picker
 
 FUNC + UP (add) and SHIFT + hold B (replace) open the kind picker: kinds as cards, three across,
-the rows scrolling. The cross chooses one, Enter adds it or puts it in the place of the selected module, Back or Home
+the rows scrolling, in three tabs. **F1 / F2** go between tabs, and LEFT / RIGHT go on from the last card of one into the next.
+
+| Tab | Modules in it |
+| --- | --- |
+| GENS | What makes sound: GEN, PLAITS, SYNCLA |
+| FX | What works on sound reaching it: COMB, BAND, PITCH, TIME, GAIN, CLONE, PHASE, DIST, CRUSH, FILTER, SHIFT, RINGS, WARPS, XR, MELT, VIBRA, 914 |
+| HYBRID | What does either: PLAY, HOLE, FREEZE, MINCE. PLAY and MINCE can play a sound from card, and HOLE and FREEZE go on by themselves with what they hold |
+
+The cross chooses a card, Enter adds it or puts it in the place of the selected module, Back or Home
 close the picker. The new module is drawn as the current recipe would draw it, and its route to the speakers is drawn
 with it (see [ROUTING](#routing)). When replacing, choosing the kind the module already is says SAME KIND. The chain
 holds six modules at most: a seventh says CHAIN FULL.
 
-<img src="assets/screens/attic-picker.png" width="1024" height="768" alt="Kind picker over CHAIN page: GEN, COMB, BAND, PITCH, TIME, PLAY, GAIN, HOLE and CLONE cards" loading="lazy">
+<img src="assets/screens/attic-picker.png" width="1024" height="768" alt="Kind picker over CHAIN page: tabs GENS, FX and HYBRID above cards of modules" loading="lazy">
 
 ## MODULATORS page (A)
 
@@ -220,6 +229,10 @@ on chain row's strip.
 | 914 | Noise, chord or strikes through bank drawn as a contour, a few formants, comb, bands shared out over speakers, or a few narrow enough to ring |
 | 914 CHASE | Bank closed, STRIKE opening each band in its own time, mostly on a speaker each |
 | PHASE SAMPLE, DIST SAMPLE … 914 SAMPLE | The same with sound from card |
+| PLAITS | One to four PLAITS units, each with a model of its own, TIMBRE and MORPH breathing slowly |
+| PLAITS CHAIN | The same through one other module, now and then a space after it |
+| SYNCLA | Two to six SYNCLA units, each with a patch of its own, FM and decays breathing slowly |
+| SYNCLA CHAIN | The same through one other module, now and then a space after it |
 
 A space, in these recipes, is TIME, HOLE or XR closing the chain. Where CASCADE, CLOUD, TAPE, RESONANT SAMPLE
 and HOLE recipes end in BAND, about a third draw 914 there instead, and DIST, CRUSH, PHASE, VIBRA and FREEZE
@@ -243,6 +256,48 @@ to towards its own pitch, which makes a vocoder. **MIX** is the input against os
 - Units: PITCH (note), GAIN, SPREAD.
 - Field: PITCH across, GAIN up, SPREAD as halo.
 - B: LEVEL (GLOBAL GAIN) and SEND.
+
+### PLAITS
+
+Up to eight macro oscillators, each with a model, a note and strikes of its own. It is the PLAITS engine of
+[TRACKER](tracker.html), with all 24 models: speech, chords, six-operator FM, wavetables, strings, drums and others.
+
+**MODEL** chooses a unit's model, and **HARMONICS**, **TIMBRE** and **MORPH** shape it. With **STRIKE** off the model sounds on.
+With it on, it is struck every **EVERY** seconds (0.1 to 20), by **CHANCE**, through its own low-pass gate, whose **DECAY** and
+**COLOUR** set how it closes. **OUTPUT** goes from the model's main output (OUT) to its second one (AUX).
+
+Every unit is drawn at random, model included: when the module is added, when FUNC + RIGHT adds a unit, and when units are added
+to cover the speakers. Kick, snare and hi-hat models are always struck, and all strikes of a draw together stay under four a
+second. FUNC + hold X keeps models and HARMONICS and varies the rest.
+
+- Units: up to 8: PITCH, MODEL, HARMONICS, TIMBRE, MORPH, STRIKE, EVERY, CHANCE, DECAY, COLOUR, OUTPUT, GAIN, SPREAD.
+- Field: PITCH across, GAIN up, DECAY as size, SPREAD as halo.
+- B: LEVEL and SEND.
+
+A morph changes MODEL once, half way.
+
+### SYNCLA
+
+Up to eight whole synthesizers, each with a patch of its own. It is VAULT's [SYNCLAVIER](vault.html#synclavier), so eight units play
+eight different patches at once.
+
+**PATCH** is one of VAULT's 252 recipes. **VARIANT** at OFF plays the recipe as it is, and 1 to 999 each move it a little away, the
+same way every time. **FM** goes from half to twice the patch's FM depth, and **DECAY** from a quarter to four times its decays.
+
+With **STRIKE** on, a key is pressed every **EVERY** seconds (0.1 to 20), by **CHANCE**, and held for **LENGTH**. With it off the key
+stays down, and a patch that dies away under it is pressed again. No note slides into the next.
+
+Every unit is drawn at random, patch and variant included, in the same three cases as PLAITS. FUNC + RIGHT adds a unit with another
+patch. FUNC + hold X keeps patches and varies the rest. A new PATCH or VARIANT is made ready in the background while the old one plays on.
+
+- Units: up to 8, of twelve voices each: PITCH, PATCH, VARIANT, FM, DECAY, STRIKE, EVERY, CHANCE, LENGTH, GAIN, SPREAD.
+- Field: PITCH across, GAIN up, DECAY as size, SPREAD as halo.
+- B: LEVEL and SEND.
+
+A morph changes PATCH and VARIANT once, half way. A unit with several channels to itself plays in stereo over them. On an OUTBOX 8
+its envelopes run 9 % faster than on the jack; its pitch is the same.
+
+<img src="assets/screens/attic-syncla.png" width="1024" height="768" alt="SYNCLA on CHAIN page: units on field, each with a patch of its own" loading="lazy">
 
 ### PLAY
 
@@ -539,7 +594,7 @@ stereo the odd ones left and the even ones right).
 ## Master REVERB
 
 One reverb serves the whole ATTIC (the master reverb of every appliance, BIOFIELD's, with GRANOLA's settings). The sources feed it through
-their **SEND** (B on GEN or PLAY); the processors have no send. A source's send is taken after its routing, so the
+their **SEND** (B on GEN, PLAITS, SYNCLA or PLAY); the processors have no send. A source's send is taken after its routing, so the
 reverb comes back from the speakers the sound went to. After STOP the reverb rings on until its tail is gone.
 
 Nothing drawn sends to the reverb: every source in a new patch starts with SEND at 0, and the reverb is added by hand.
@@ -676,7 +731,7 @@ within a limit too, so a module coming in may wait for another to leave.
 
 The heaviest modules for their size are FREEZE (FFT analysis and resynthesis on every channel), RINGS in MODAL with
 many MODES, WARPS (four times oversampled), XR, CLONE, MELT and MINCE (most at its shortest frames). GEN, TIME,
-filters and 914 are cheap per unit.
+filters and 914 are cheap per unit. SYNCLA's share is an estimate: we timed it on a computer beside PLAITS, and haven't measured it on the Brick.
 
 ## DJ filter (Brick Pro)
 

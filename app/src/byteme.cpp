@@ -1,6 +1,7 @@
 // BYTEME's controls, recipes and draws, and BITSTREAM's passes (byteme.hpp; docs/DRUMATIC.md#byteme).
 #include "byteme.hpp"
 #include "rhythm_distance.hpp"
+#include "rhythm_shape.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -235,9 +236,11 @@ void byteDraw(BytePatch &p, uint32_t seed, int recipe) {
   byteDrawRhythm(p, next(s));
   for (int i = 0; i < ByteLoopMax; ++i) p.step[size_t(i)].state = int8_t(pick(s, 0, ByteStates - 1));
 }
+void byteCalm(BytePatch &p) { p.v[YpEvolve] = int16_t(5 + p.v[YpEvolve] / 6); p.v[YpWander] = 0; }
 void byteApplyFeel(BytePatch &, const HolosFeel &) {}   // (the DENSITY is read as it plays; COMPLEXITY and RATCHETS too)
 void byteDrawRhythm(BytePatch &p, uint32_t seed, const HolosFeel *feel) {
-  const float density = feel ? feel->density / 1000.f : .3f;
+  const float density = feel ? feelBreakShare(feel->density) : .3f;
+  const bool structured = feel && feelStructured(feel->complexity, seed);   // the GROOVE nearly whole: few slices moved, fewer split
   const int len = byteLength(p);
   const uint32_t was = p.seed ? byteHits(p, density) : 0;
   const BytePatch keep = p;
@@ -249,6 +252,7 @@ void byteDrawRhythm(BytePatch &p, uint32_t seed, const HolosFeel *feel) {
     // the generator's shape too (its kind kept: the recipe's), now and then another
     if (tries > 6 && uni(s) < .3f) p.v[YpGen] = int16_t(pick(s, 0, ByteGens - 1));
     p.v[YpForm] = int16_t(pick(s, 0, ByteGrooves - 1)); p.v[YpA] = int16_t(pick(s, 15, 75)); p.v[YpB] = int16_t(pick(s, 5, 60));
+    if (structured) { p.v[YpA] = int16_t(pick(s, 0, tries < 12 ? 10 : 20)); p.v[YpB] = int16_t(pick(s, 0, tries < 12 ? 20 : 35)); }
     if (!keep.seed) break;
     const float d = rhythmDistance(was, len, byteHits(p, density), len);
     if (d >= (tries < 12 ? std::max(RhythmNew, .68f) : RhythmNew)) return;   // (aim higher first: a press should sound new)
@@ -404,16 +408,16 @@ BytePass bytePassAt(const BytePatch &p, long long passNo, float density, float r
   for (int i = 0; i < len; ++i) {
     const char a = anchor[i];
     if (a == 'K') add(float(i), BrKick, 1.f);
-    else if (a == 'S') { if (density >= .06f) add(float(i), BrSnare, .95f); }
+    else if (a == 'S') { if (density >= .06f) add(float(i), BrSnare, .82f); }
     else if (a == 'k') { if (density >= .3f || (rb(i, 3) & 3) == 0) add(float(i), BrGhostKick, .66f); }
     else if (a == 's') { if (density >= .3f || (rb(i, 5) & 3) == 0) add(float(i), BrGhostSnare, .45f); }
     if (a == 'K' || a == 'S') continue;
-    if (onLattice(i)) { if (density >= .2f || chance(rb(i, 7), density * 3)) add(float(i), BrHat, a == '.' ? .74f : .5f); }
+    if (onLattice(i)) { if (density >= .2f || chance(rb(i, 7), density * 3)) add(float(i), BrHat, a == '.' ? .55f : .4f); }
     else odd[oddN++] = i;
   }
   std::sort(odd, odd + oddN, [&](int a, int b) { return (uint32_t(s0[a]) << 24 | rb(a, 9) >> 8) > (uint32_t(s0[b]) << 24 | rb(b, 9) >> 8); });
   const int oddWant = int(std::lround(std::clamp((density - .2f) / .8f, 0.f, 1.f) * oddN));
-  for (int j = 0; j < oddWant; ++j) { const int i = odd[j]; add(float(i), (rb(i, 13) & 7) == 0 ? BrGlitch : (rb(i, 13) & 7) < 3 ? BrGhost : BrHat, .58f); }
+  for (int j = 0; j < oddWant; ++j) { const int i = odd[j]; add(float(i), (rb(i, 13) & 7) == 0 ? BrGlitch : (rb(i, 13) & 7) < 3 ? BrGhost : BrHat, .44f); }
   for (int i = 0; i < len; ++i)   // a 32nd pickup into the snares, ghost snares in the gaps
     if (anchor[i] == 'S' && density >= .4f && chance(rb(i, 17), .35f + .5f * density)) add(float(i) - .5f, BrGhostSnare, .4f);
   for (int i = 1; i < len; ++i) if (anchor[i] == '.' && density >= .45f && chance(rb(i, 19), .25f * density)) add(float(i) + .5f, BrGhost, .36f);

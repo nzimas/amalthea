@@ -61,7 +61,7 @@ static void sound() {
 }
 static void recipes() {   // every one heard, whole, not too loud, silent in the end; the same again each time
   for (int r = From; r < M.recipes; r += Every) {
-    VaultState s; vaultBlank(s, 0, 1); vaultRecall(s.patch, 0, r); VaultAudio a; a.activate(true); a.submit(s, -1, 0); a.transport(true); std::vector<float> b(512); double sum = 0, peak = 0, late = 0; bool whole = true;
+    VaultState s; vaultBlank(s, 0, 1); s.seq.on = false; /* its own phrase: a drawn line may lie where a hat or a mist hardly speaks */ vaultRecall(s.patch, 0, r); VaultAudio a; a.activate(true); a.submit(s, -1, 0); a.transport(true); std::vector<float> b(512); double sum = 0, peak = 0, late = 0; bool whole = true;
     for (int k = 0; k < 1300; ++k) { if (k == 1000) a.transport(false); a.render(b.data(), 256); for (float v : b) { whole &= std::isfinite(v); sum += v * v; peak = std::max(peak, double(std::fabs(v))); } } std::vector<MidiEvent> none; a.submit(s, -1, 0); for (int k = 0; k < 4200; ++k) { a.render(b.data(), 256); if (k > 4100) for (float v : b) late = std::max(late, double(std::fabs(v))); }
     const std::string n = M.recipe[r].name; check(whole && std::sqrt(sum / (1300 * 512)) > .008 && peak < .99, n + ": heard, and whole"); check(late < .002, n + ": silent in the end (" + std::to_string(late) + ")");
   }
@@ -92,7 +92,7 @@ static void played() {   // through the port, into the audio, and back to the pa
   check(run(40) == 0, "nothing played: silence"); port.in.push(msg(0x90, 60, 110)); check(run(60) > .01, "a note over MIDI, PLAY off"); port.usb.push(msg(0xb0, 48, 127)); run(20); a.report(s); check(s.came.size() == 1 && s.came[0].first == CsRow1 + CrLpf && s.view.lastNote == 60, "a CC comes back to the panel"); port.in.push(msg(0x80, 60, 0)); run(2000); check(run(20) < .0005, "let go, it ends");
 }
 static void editor() {
-  Editor e; e.splash = false; e.entropy = 0x5eed123u; e.page = Page::Appliances; check(e.homeList().size() == HomeAppliances && e.homeList()[12] == 12, "VAULT: the thirteenth appliance"); check(parseAppliances("tracker\n!parliament\n!attic\n!plexus\n!universe\n!orchestra\n!fireflies\n") == (1u | 1u << 12) && parseAppliances("tracker\n!parliament\n!attic\n!plexus\n!universe\n!vault\n!orchestra\n!fireflies\n") == 1u, "declined: hidden");
+  Editor e; e.splash = false; e.entropy = 0x5eed123u; e.page = Page::Appliances; check(e.homeList().size() == HomeAppliances && e.homeList()[12] == 12, "VAULT: the thirteenth appliance"); check(parseAppliances("tracker\n!parliament\n!attic\n!plexus\n!universe\n!orchestra\n!fireflies\n!seance\n") == (1u | 1u << 12) && parseAppliances("tracker\n!parliament\n!attic\n!plexus\n!universe\n!vault\n!orchestra\n!fireflies\n!seance\n") == 1u, "declined: hidden");
   e.applianceItem = 12; e.action(Action::Enter); check(e.vaultMode && e.page == Page::VaultShelf && e.vault->patch.machine < 0, "ENTER: the shelf, nothing taken"); e.action(Action::Enter); auto *g = e.vault.get(); check(e.page == Page::VaultPanel && g->patch.machine == 0 && !g->playing && g->reverb.level == 0 && g->scale < 0, "ENTER: the CS-80, stopped, dry, the key filter off");
   // the cap goes where the arrow points, on a lever turned over too
   for (int at : {int(CsRow1 + CrLpf), int(CsResonance)}) { g->at = at; g->patch.v[size_t(at)] = .5f; e.action(Action::Up); check(std::fabs(g->patch.v[size_t(at)] - (M.param[at].down ? .49f : .51f)) < .001f, std::string("UP moves the cap up: ") + M.param[at].id); }
@@ -230,7 +230,19 @@ static void novelty() {   // SEQ: a name is a frame, every seed its own rhythm a
 static void cost() {
   VaultPatch p; vaultRecall(p, 0, 12); std::vector<VaultPlayed> n; for (int k = 0; k < 8; ++k) n.push_back({0, 5, 40 + k * 5, 1}); double cpu = 0; vaultRenderOffline(p, n, 5, &cpu); std::printf("eight notes held: %.2f%% of a core\n", cpu * 100); check(cpu < .06, "its cost");
 }
-int main(int argc, char **argv) {   // a part by its name, to run several at once; "recipes FROM EVERY"
+// Draws stay in register (build 274): most lines within an octave, and only a few of them move as they go round.
+static void register_() {
+  int n = 0, travels = 0, wide = 0; double reach = 0; int leads = 0;
+  for (uint32_t s = 1; s <= 1200; ++s) {
+    VaultSeq q; vaultSeqDraw(q, 0, -1, VaAll, s * 7919); ++n; travels += q.how == VhMove || q.how == VhOctave || q.how == VhFree || q.how == VhMirror; wide += q.range > 1;
+    if (q.scope != VqLead && q.scope != VqOstinato) continue;
+    int lo = 127, hi = 0; for (int c = 0; c < 8; ++c) { VaultSeqPart p; vaultSeqPart(q, 1, 0, c, p); for (int k = 0; k < p.notes; ++k) { lo = std::min<int>(lo, p.note[size_t(k)].note); hi = std::max<int>(hi, p.note[size_t(k)].note); } }
+    if (hi >= lo) { reach += hi - lo; ++leads; }
+  }
+  printf("SEQ: %d %% of draws move as they go round, %d %% reach past an octave; a line spans %.1f semitones over eight cycles\n", travels * 100 / n, wide * 100 / n, reach / std::max(1, leads));
+  check(travels * 100 < n * 13 && wide * 100 < n * 30, "SEQ: only a handful of draws transpose"); check(reach / std::max(1, leads) < 20, "SEQ: a line stays in register");
+}
+int main(int argc, char **argv) { register_();   // a part by its name, to run several at once; "recipes FROM EVERY"
   const std::string only = argc > 1 ? argv[1] : ""; if (argc > 3) { From = std::atoi(argv[2]); Every = std::max(1, std::atoi(argv[3])); } const std::pair<const char *, void (*)()> part[] = {{"table", table}, {"draws", draws}, {"sound", sound}, {"recipes", recipes}, {"midi", midi}, {"played", played}, {"editor", editor}, {"parliament", parliament}, {"sequencer", sequencer}, {"lifeblood", lifeblood}, {"fresh", fresh}, {"fx", fx}, {"novelty", novelty}, {"stick", stick}, {"browser", browser}, {"cost", cost}};
   bool any = false; for (auto &[n, f] : part) if (only.empty() || only == n) { f(); any = true; } if (!any) { std::printf("no such part\n"); return 2; } std::printf("%d failures\n", failures); return failures != 0;
 }

@@ -16,6 +16,7 @@
 #include "attic.hpp"
 #include "drumatic.hpp"
 #include "lifeblood.hpp"
+#include "seance.hpp"
 #include "plexus.hpp"
 #include "universe.hpp"
 #include "vault.hpp"
@@ -127,6 +128,7 @@ bool Editor::orchestraAction(Action a) {
       else {
         s.recordSeat = s.focus;s.recordKind = kind;s.recorder = OrArmed;s.panelUp = true;
         s.measure = orchestraMeasure(*this, kind);const int most = orchestraBarsMax(s.tempo, s.measure), whole = s.measure.whole;
+        if (kind == PkSeance && p.seance && !p.seance->plan.sections.empty()) { const auto &q = *p.seance;s.bars = int(std::lround(seanceSeconds(q.plan.sections[size_t(std::clamp(q.section, 0, int(q.plan.sections.size()) - 1))], q.steer) * 44100 / double(orchestraBarFrames(s.tempo)))); }   // (as long as the section it plays from)
         s.bars = std::max(1, s.bars);if (whole <= most) { s.bars = (s.bars + whole - 1) / whole * whole;if (s.bars > most) s.bars = most / whole * whole; }   // (the sequence whole)
         s.bars = std::min(s.bars, most);
       }

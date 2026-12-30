@@ -102,6 +102,17 @@ tempo, the pulses hear the beat too, and an incoming MIDI clock leads tempo, sta
 **Why a group changes with nobody touching it.** Pulses differ in speed, so unless PULL holds them they drift past each other. BREATH moves the pull. Chords
 move on every few rounds. BREATH at 0 and PULL to one side make a group settle. FREEZE stops all of it.
 
+### What it remembers
+
+Three rows under GROUP. None of them moves a strike in time, and none leaves the key.
+
+- **GROWTH:** rewriting rules, as Lindenmayer wrote them for plants. Each pulse starts with a motif of one or two notes, and every time it has
+  played it through, the motif grows by its rule. Grown up, it starts again from a small one. BRANCHES, RABBITS, MIRROR, SPIRAL, HOLLOW, STAIRS, FERN, or OFF.
+- **HABIT:** a Markov chain. The group learns which note usually follows which, from what it is playing, and some strikes take their note from that.
+- **SWELL:** how hard strikes are rises and falls smoothly, each pulse in its own time.
+
+Every draw sets them. Sessions from before build 276 open with all three off.
+
 ## Sound
 
 Two sounds share one control, SHAPE. At 0 % each pulse plays its own train of particles and the group has no say in it. From 60 % the

@@ -2,6 +2,7 @@
 // redraws every node's parameters, B starts or stops angiogenesis.
 #include "drumatic.hpp"
 #include "fireflies.hpp"
+#include "seance.hpp"
 #include "orchestra.hpp"
 #include "parliament.hpp"
 #include "speakers.hpp"
@@ -50,6 +51,7 @@ void Editor::lifebloodOuts(){
  else if(lifeblood==orchestraLifeblood&&orchestra)for(auto&s:orchestra->seat)put(s.out);
  else if(lifeblood==parliamentLifeblood&&parliament)for(int k=0;k<ParliamentSeats;k++)put(parliament->seat[size_t(k)].kind==PkEmpty?0:parliament->seat[size_t(k)].out);
  else if(lifeblood==firefliesLifeblood&&fireflies)for(int k=0;k<fireflies->patch.bodies;k++)put(fireflies->patch.body[size_t(k)].out);
+ else if(lifeblood==seanceLifeblood&&seance)for(int k=0;k<=int(seance->plan.engines.size());k++)put(seancePartOut(*seance,k,speakerMap.present));
  lbLanes=SpeakerTracks::spreads(outs.data(),many,speakerMap.present);
  for(int k=0;k<LifebloodTracks;k++)lbLaneNames[size_t(k)]=trackOutName(outs[size_t(k)]);
 }
@@ -65,7 +67,7 @@ bool Editor::lifebloodTick(float seconds){
  // Inputs: follow the firmware's channel layout (or the host's tracks) and the tracks heard (lbInputs < 0: no FM1 yet).
  if(lbInputs>=0){
   uint16_t heard=lbInputs?lbHeard:uint16_t(0xffff);
-  if(n.inputs!=lbInputs){if(lbPulses())lifebloodMoveInputs(n,lbInputs,s.seed);else lifebloodSetInputs(n,lbInputs,heard,s.seed);changed=true;}
+  if(n.inputs!=lbInputs){if(lbPulses()||lbParts())lifebloodMoveInputs(n,lbInputs,s.seed);else lifebloodSetInputs(n,lbInputs,heard,s.seed);changed=true;}
   if(n.heard!=heard){n.heard=heard;changed|=lifebloodConnectHeard(n,s.seed);}
  }
  s.angiogenesis.path=s.path;
@@ -210,7 +212,7 @@ void Editor::lifebloodAction(Action a){
  }
  if(a==Action::Enter){
   if(lifebloodNodeVertex(lbVertex)&&n.live(lbVertex)){page=Page::LifebloodNode;lbParameter=lbPage=0;}
-  else if(lbVertex>=LifebloodTrackBase){int t=lbVertex-LifebloodTrackBase;announce((lbPulses()?"PULSE ":lbPlugin()?"TRACK ":"FM1 TRACK ")+std::to_string(t+1)+(n.source(lbVertex)&&(n.heard>>t&1)?" / HEARD":" / SILENT"),1200);}
+  else if(lbVertex>=LifebloodTrackBase){int t=lbVertex-LifebloodTrackBase;announce((lbParts()?seanceInputName(t):(lbPulses()?"PULSE ":lbPlugin()?"TRACK ":"FM1 TRACK ")+std::to_string(t+1))+(n.source(lbVertex)&&(n.heard>>t&1)?" / HEARD":" / SILENT"),1200);}
   else announce(lbVertex==LifebloodIn?(vaultMode?"IN: VAULT":"IN: FM1 USB AUDIO"):lbTrackLanes()&&lbLanes?"OUT: EACH ON ITS OWN SPEAKERS":granolaMode&&lbLanes?"OUT: SIX LANES TO THE TRACKS' OUTS":"OUT: HEADPHONES AND USB",1200);
   return;
  }

@@ -10,7 +10,7 @@
 #include <vector>
 namespace amalthea::harvest {
 
-enum class SourceKind : uint8_t { YouTube, Archive, Podcast, Radio, Commons, Count };
+enum class SourceKind : uint8_t { YouTube, Archive, Podcast, Radio, Commons, Station, Count };
 const char *sourceName(SourceKind);
 
 struct Candidate {
@@ -21,6 +21,9 @@ struct Candidate {
   double score = 0;
   bool oneShot = false;        // looked for as a source of ONE-SHOTS (sound effects, not music)
   bool field = false;          // looked for as a recording of the world (rain, a hum, a weir), not as music
+  bool aac = false;            // a station that sends AAC, not MP3
+  double lean = 0;             // added to its rank (a station known for the CHARACTER asked for)
+  std::string credit;          // whom to name for it, when they ask to be
 };
 
 // yt-dlp, run as a child process with its stdout read by the app.
@@ -66,8 +69,33 @@ std::vector<Candidate> searchYouTubeSounds(const SourceContext &, const std::vec
 std::vector<Candidate> searchPodcasts(const SourceContext &, const std::string &term, std::string &error);
 std::vector<Candidate> searchRadio(const SourceContext &, const std::string &tag, std::string &error);
 
+// ---- STATIONS (harvest_stations.cpp): chosen one by one for MUSIC, listened to live.
+struct Station {
+  const char *name, *title, *url;   // name: who runs it; title: this stream of theirs
+  int kbps;
+  bool aac, field;                  // field: the world, not music
+  unsigned passed;                  // CHARACTERs it has passed (bits)
+};
+const std::vector<Station> &stations();
+constexpr const char *StationAgent = "stream-client/1.0";   // stations are told nothing about the app
+// Those that play music or, with `field`, the world (with some of Locus Sonus' open microphones).
+std::vector<Candidate> searchStations(const SourceContext &, Character, bool field, std::string &error);
+std::vector<Candidate> locusMicrophones(const std::string &json);   // the MP3 ones in its Icecast status
+// A station's bytes, its titles taken out of them: every `interval` bytes of sound comes a block
+// with what is playing. interval 0: sound alone.
+struct IcyReader {
+  size_t interval = 0;
+  std::string audio;
+  std::vector<std::string> titles;  // each once, in order
+  void feed(const char *, size_t);
+private:
+  size_t sinceBlock = 0, blockLeft = 0;
+  std::string block;
+  void takeTitle();
+};
+
 // ---- fetch: about `seconds` of a candidate, from somewhere inside it. `offset` is where the PCM
 // starts in the source (seconds), for the sidecar.
-struct Fetched { Pcm pcm; double offset = 0; std::string url, author, license; };
+struct Fetched { Pcm pcm; double offset = 0; std::string url, author, license, playing; };   // playing: a station's titles
 bool fetchCandidate(const SourceContext &, const Candidate &, HarvestMode, double seconds, Fetched &, std::string &error);
 } // namespace amalthea::harvest

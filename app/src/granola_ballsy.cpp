@@ -29,6 +29,7 @@ std::shared_ptr<GranolaInstrument> GranolaInstrument::make(const GranolaSynth &s
   else if (s.engine == GeMetalbox) {
     i->tines = std::make_unique<Metalbox>(granolaMetalboxSound(s), s.seed ? s.seed : 1, root, granolaSynthTempo(s), Capacity * 2);
   }
+  else if (s.engine == GePull || s.engine == GeTurn) i->heart = std::make_unique<GranolaHeart>(s.engine, s.recipe, s.seed ? s.seed : 1, Capacity);
   else if (s.engine == GeVault) i->vault = std::make_unique<GranolaVaultVoice>(s, root);
   else i->other = granola_engine_new(s.engine, s.recipe, s.seed ? s.seed : 1, Capacity);
   return i;
@@ -45,6 +46,7 @@ bool GranolaInstrument::note(int delay, int length, int note, int velocity) {
   if (hybrid) { auto *h = static_cast<granola_hybrid *>(hybrid); return granola_hybrid_note(h, granola_hybrid_clock(h) + delay, length, note, velocity); }
   if (rings) { auto *h = static_cast<granola_rings *>(rings); return granola_rings_note(h, granola_rings_clock(h) + delay, length, note, velocity); }
   if (tines) return tines->note(delay, length, note, velocity);
+  if (heart) return heart->note(delay, length, note, velocity);
   if (vault) return vault->note(delay, length, note, velocity);
   if (other) { auto *h = static_cast<granola_engine *>(other); return granola_engine_note(h, granola_engine_clock(h) + delay, length, note, velocity); }
   return false;
@@ -69,6 +71,7 @@ void GranolaInstrument::render(float *out, int n) {
       for (int i = 0; i < Chunk; ++i) b[i * 2] = b[i * 2 + 1] = m[i];
     } else if (rings) granola_rings_chunk(static_cast<granola_rings *>(rings), b, Chunk);
     else if (tines) tines->block(b);
+    else if (heart) heart->block(b);
     else if (vault) vault->block(b);
     else if (other) granola_engine_block(static_cast<granola_engine *>(other), b);
     else return;
@@ -82,6 +85,7 @@ void GranolaInstrument::release() {
   if (hybrid) granola_hybrid_release(static_cast<granola_hybrid *>(hybrid));
   if (rings) granola_rings_release(static_cast<granola_rings *>(rings));
   if (tines) tines->release();
+  if (heart) heart->release();
   if (vault) vault->release();
   if (other) granola_engine_release(static_cast<granola_engine *>(other));
 }
@@ -91,6 +95,7 @@ int GranolaInstrument::active() const {
   if (hybrid) return granola_hybrid_active(static_cast<const granola_hybrid *>(hybrid));
   if (rings) return granola_rings_active(static_cast<const granola_rings *>(rings));
   if (tines) return tines->active();
+  if (heart) return heart->active();
   if (vault) return vault->active();
   if (other) return granola_engine_active(static_cast<const granola_engine *>(other));
   return 0;

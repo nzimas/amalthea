@@ -25,6 +25,7 @@ void drawKindMark(Canvas &c, int kind, int x, int y, int size) {
     case PkUniverse: drawUniverseMark(c, x, y, size, a);break;
     case PkVault: drawVaultMark(c, x, y, size, a);break;
     case PkFireflies: drawFirefliesMark(c, x, y, size, a);break;
+    case PkSeance: drawSeanceMark(c, x, y, size, a);break;
     default: break;
   }
 }
@@ -109,7 +110,7 @@ void drawParliamentUI(Canvas &c, const Editor &e) {
       float meters[SpeakerOutputs];for (int k = 0; k < SpeakerOutputs; ++k) meters[k] = speakerMeters()[size_t(k)].load(std::memory_order_relaxed);
       drawSpeakersTab(c, e.speakerMap, p.settingsField, accent, meters);
     }
-    const int fields = p.settingsTab == PtSpeakers ? 0 : parliamentSettingsFields(p.settingsTab), rowH = p.settingsTab == PtTempo ? 180 : 104;
+    const int fields = p.settingsTab == PtSpeakers ? 0 : parliamentSettingsFields(p.settingsTab), rowH = p.settingsTab == PtTempo ? 180 : fields > 6 ? 91 : 104;
     for (int f = 0; f < fields; ++f) {
       const int y = 112 + f * rowH;
       const bool on = p.settingsField == f;
@@ -124,8 +125,9 @@ void drawParliamentUI(Canvas &c, const Editor &e) {
         continue;
       }
       text(52, y + 26, 300, parliamentSettingsFieldName(p.settingsTab, f), 40, on ? accent : dim);
+      if (bar < 0) { text(360, y + 13, 620, value, 60, on ? bright : dim); continue; }   // (ON / OFF, a PROFILE)
       box(360, y + 38, 420, 18, line);
-      if (bar >= 0) box(360, y + 34, std::max(6.f, 420 * bar), 26, on ? accent : dim);
+      box(360, y + 34, std::max(6.f, 420 * bar), 26, on ? accent : dim);
       text(810, y + 24, 180, value, 40, on ? bright : dim);
     }
   }
@@ -197,7 +199,7 @@ void drawParliamentUI(Canvas &c, const Editor &e) {
     // ENTER on an empty seat: the appliances as on the home screen, three across, two rows a page
     if (p.choosing) {
       box(24, 150, 976, 560, 0x0e0b16);frame(24, 150, 976, 560, 6, accent);
-      constexpr int Choices = ParliamentKinds - 1, PerPage = 6;
+      constexpr int Choices = ParliamentChoices, PerPage = 6;
       const int first = p.chooseItem / PerPage * PerPage;
       for (int i = first; i < std::min(Choices, first + PerPage); ++i) {
         const int kind = PkTracker + i, cell = i - first;

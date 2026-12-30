@@ -373,7 +373,7 @@ Each member passes through a leveller after its rig or synth: a gated, slow loud
 ignored, so it never pumps; it learns a new sound in about a second) brings it to its engine's place, so a random
 rig 30 dB hotter than the last keeps the band's balance. The places: the rhythm wall and the drums together, the lead
 3 dB under, the bass 4, the orchestra 5, the synths 6. LEVEL then moves the member from there. The master: a low cut,
-a compressor, the DELAY and REVERB returns, a limiter. The DELAY and REVERB (GRANOLA's) are set in SESSION
+a compressor (SESSION SETTINGS, COMP; off by default since build 274, [COMPRESSOR.md](COMPRESSOR.md)), the DELAY and REVERB returns, a limiter. The DELAY and REVERB (GRANOLA's) are set in SESSION
 SETTINGS and fed by each member's DELAY SEND and REVERB SEND. Seeds leave every send at 0 (owner, builds 149-150:
 the songs had leaned on them far too much); the effects are only what the user dials in. With no member sending,
 and the returns rung out for 30 s, the buses rest (no CPU).

@@ -40,7 +40,7 @@ struct PulseFieldSet {
   bool still = false;                       // the breath stands (FREEZE)
 };
 // What was played, kept: a strike, and how the group stood. A run of them that ends as it began is a loop (FREEZE).
-struct PulseEvent { double at = 0; uint8_t body = 0, chord = 0; int8_t move = -1; bool with = false, apart = false; float agree = 0, soft = 0, whole = 0, struck = 1; std::array<float, FirefliesMost> phase{}; };   // at: in rounds
+struct PulseEvent { double at = 0; uint8_t body = 0, chord = 0; int8_t move = -1; bool with = false, apart = false; float agree = 0, soft = 0, whole = 0, struck = 1; std::array<float, FirefliesMost> phase{}; int8_t up = 0, tone = -1; };   // at: in rounds; up: thirds its motif stands off its note (GROWTH); tone: the degree HABIT gave it, -1 none
 constexpr int PulseLoopMost = 192, PulseHistory = 768;
 struct PulseLoop { uint32_t id = 0, serial = 0; double length = 0; float rate = 1; uint8_t mask = 0; int many = 0; std::array<PulseEvent, PulseLoopMost> event{}; };   // id 0: none; rate: how much of the group's speed it goes at; mask: the bodies in it
 uint32_t pulseLoopId();                     // another

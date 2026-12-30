@@ -40,6 +40,8 @@ void drawRefinedTab(Canvas &c, const SpeakerMap &m, int field, uint32_t accent, 
   const auto rows = deviceRows(m);
   const float rowH = rows.size() > 3 ? 116 : 136;
   float y = float(top);
+  const uint32_t says = m.outboxStatus.rfind("OS ", 0) == 0 ? ash : 0xff7a4a;
+  const bool tight = y + rowH * float(rows.size()) + 88 > 732;   // no room under ALIGN: OUTBOX says it in its own row
   for (const auto &row : rows) {
     const auto &first = m.outputs[size_t(row.second.front())];
     bool here = false;
@@ -47,6 +49,7 @@ void drawRefinedTab(Canvas &c, const SpeakerMap &m, int field, uint32_t accent, 
     box(24, y, 976, rowH - 8, 6, here ? lit : panel);
     text(44, y + 34, 580, first.device, 28, here ? accent : ash);
     if (first.kind == SkBrick) ending(976, y + 34, 320, "JACK OR SPEAKER", 22, faint);
+    if (first.kind == SkOutbox && tight && !m.outboxStatus.empty()) ending(976, y + 34, 600, m.outboxStatus, 22, says);
     const int cells = int(row.second.size());
     const float cellW = cells > 2 ? 110 : 200, cy = y + 48, ch = rowH - 64;
     for (int i = 0; i < cells; ++i) {
@@ -73,7 +76,7 @@ void drawRefinedTab(Canvas &c, const SpeakerMap &m, int field, uint32_t accent, 
   text(44, y + 56, 200, "ALIGN", 34, on ? accent : ash);
   text(250, y + 58, 280, m.alignSet ? std::to_string(m.alignSet) + " ms" : "OFF", 42, on ? bone : ash);
   ending(976, y + 53, 430, m.bluetooth ? (m.alignSet ? "WIRED WAITS FOR BLUETOOTH" : "WIRED PLAYS AT ONCE") : "NO BLUETOOTH SPEAKER", 22, ash);
-  if (!m.outboxStatus.empty()) text(44, 756, 930, "OUTBOX 8  " + m.outboxStatus, 24, m.outboxStatus.rfind("OS ", 0) == 0 ? ash : 0xff7a4a);
+  if (!m.outboxStatus.empty() && !tight) text(44, 756, 930, "OUTBOX 8  " + m.outboxStatus, 24, says);
 }
 } // namespace
 void drawSpeakersTab(Canvas &c, const SpeakerMap &m, int field, uint32_t accent, const float *meter, int top, bool refined) {

@@ -2,6 +2,7 @@
 // off, on and bypassed, DELAY and REVERB with it; an effect plays on the OUT of a track that feeds it; the channels add
 // up to the mix; and the mix itself is the one plain stereo has, to the bit. (ORCHESTRA: orchestra_tests lanes.
 // FIREFLIES: fireflies_tests outputs.) AMALTHEA_PICTURES=folder: the field.
+#include "morphine_waves.hpp"
 #include "arsonist.hpp"
 #include "arsonist_dsp.hpp"
 #include "audio.hpp"
@@ -90,7 +91,7 @@ static void tracker() {
   for (int mode = 0; mode < 3; ++mode) for (int t = 0; t < Tracks; ++t) { Audio a;a.submit(song(t), true);alone("TRACKER, LIFEBLOOD " + std::string(Modes[mode]) + ", track " + std::to_string(t + 1), play(a, a, Tracks, mode, 260), t % 8); }
   for (int mode = 0; mode < 3; ++mode) { auto p = song(-1);for (auto &t : p.tracks) { t.level = 99;t.out = 1; }Audio a;a.submit(p, true);loud("TRACKER " + std::string(Modes[mode]), play(a, a, Tracks, mode, 500, true), mode, 3); }   // (its mix is rounded into a higher ceiling)
   for (int mode = 0; mode < 3; ++mode) for (int key = 0; key < 2; ++key) {
-    auto p = song(-1);if (key) { p.master.sidechain = {{1, 2}};p.master.amount[7] = 100;p.tracks[2].level = 40; }
+    auto p = song(-1);if (key) { p.master.sidechain = {{1, 2}};p.master.comp = {{1, 0}};p.master.amount[7] = 100;p.tracks[2].level = 40; }
     Audio a, b, c;a.submit(p, true);b.submit(p, true);const auto h = play(a, a, Tracks, mode, 300, true);
     adds("TRACKER " + std::string(Modes[mode]) + (key ? ", SIDECHAIN" : ""), h, .06);   // (its output stage rounds the mix and every channel by itself)
     for (auto &t : p.tracks) t.out = 0;c.submit(p, true);

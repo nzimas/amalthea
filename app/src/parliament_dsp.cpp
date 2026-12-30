@@ -42,6 +42,7 @@ float ParliamentAudio::engineGain(int kind) {
     case PkAttic: return 1.f;   // (each ATTIC levelled by its draw, -20 dB RMS, its own limiter)
     case PkVault: return 1.f;
     case PkFireflies: return 1.f;
+    case PkSeance: return 1.f;
     case PkUniverse: return 1.f;  // (levelled by itself, -19 dB RMS, its own limiter)
     case PkPlexus: return 1.f;  // (a loop as loud as what was played into it)
     default: return 0.f;
@@ -68,7 +69,7 @@ struct ParliamentAudio::Impl {
   std::array<float, ParliamentSeats> gain{};
   std::array<float, ParliamentSeats> meter{};
   EffectBuses buses{false};GranolaFx fxSeen;bool fxConfigured = false;
-  float compEnvelope = 0, limitGain = 1;
+  float limitGain = 1;MasterCompressor compressor;
   std::mutex reportMutex;
   std::array<float, ParliamentSeats> repMeter{};std::array<bool, ParliamentSeats> repHeard{};double repBeat = 0;
 
@@ -88,7 +89,7 @@ struct ParliamentAudio::Impl {
 
   // Every engine over [at, at + n) of the block, held as `held` says; the sends into the buses.
   void engines(int at, int n, const std::array<uint32_t, ParliamentKinds> &held) {
-    static constexpr int order[] = {PkTracker, PkDrumatic, PkGranola, PkArsonist, PkAttic, PkUniverse, PkVault, PkFireflies, PkPlexus};   // (PLEXUS last: it hears the others)
+    static constexpr int order[] = {PkTracker, PkDrumatic, PkGranola, PkArsonist, PkAttic, PkUniverse, PkVault, PkFireflies, PkSeance, PkPlexus};   // (PLEXUS last: it hears the others)
     static_assert(sizeof order / sizeof *order == ParliamentKinds - 1, "every engine");
     for (int kind : order) {
       auto *e = engine[size_t(kind)];
@@ -199,8 +200,8 @@ struct ParliamentAudio::Impl {
   }
 };
 
-ParliamentAudio::ParliamentAudio(FxTrackSource &tracker, FxTrackSource &drumatic, FxTrackSource &granola, FxTrackSource &arsonist, FxTrackSource *attic, FxTrackSource *plexus, FxTrackSource *universe, FxTrackSource *vault, FxTrackSource *fireflies) : impl(std::make_unique<Impl>()) {
-  impl->engine[PkTracker] = &tracker;impl->engine[PkDrumatic] = &drumatic;impl->engine[PkGranola] = &granola;impl->engine[PkArsonist] = &arsonist;impl->engine[PkAttic] = attic;impl->engine[PkPlexus] = plexus;impl->engine[PkUniverse] = universe;impl->engine[PkVault] = vault;impl->engine[PkFireflies] = fireflies;
+ParliamentAudio::ParliamentAudio(FxTrackSource &tracker, FxTrackSource &drumatic, FxTrackSource &granola, FxTrackSource &arsonist, FxTrackSource *attic, FxTrackSource *plexus, FxTrackSource *universe, FxTrackSource *vault, FxTrackSource *fireflies, FxTrackSource *seance) : impl(std::make_unique<Impl>()) {
+  impl->engine[PkTracker] = &tracker;impl->engine[PkDrumatic] = &drumatic;impl->engine[PkGranola] = &granola;impl->engine[PkArsonist] = &arsonist;impl->engine[PkAttic] = attic;impl->engine[PkPlexus] = plexus;impl->engine[PkUniverse] = universe;impl->engine[PkVault] = vault;impl->engine[PkFireflies] = fireflies;impl->engine[PkSeance] = seance;
 }
 ParliamentAudio::~ParliamentAudio() = default;
 void ParliamentAudio::activate(bool on) { enabled.store(on, std::memory_order_release); }
@@ -279,13 +280,9 @@ bool ParliamentAudio::render(float *out, int frames, float *chans) {
     }
     // the COMPRESSOR on the dry mix, before the returns (GRANOLA's)
     const auto &x = m.patch.fx;
-    const float threshold = granolaCompThreshold(x.compThreshold), ratio = granolaCompRatio(x.compRatio);
-    auto smoothing = [](float seconds) { return 1 - std::exp(-1 / (Rate * seconds)); };
-    const float attack = smoothing(granolaCompAttackSeconds(x.compAttack)), release = smoothing(granolaCompReleaseSeconds(x.compRelease));
+    const McUnits units(x.comp(), x.compOn, float(Rate));
     for (int f = 0; f < n; ++f) {
-      const float peak = std::max(std::fabs(o[f * 2]), std::fabs(o[f * 2 + 1]));
-      m.compEnvelope += (peak > m.compEnvelope ? attack : release) * (peak - m.compEnvelope);
-      const float gain = m.compEnvelope > threshold ? std::pow(threshold / std::max(m.compEnvelope, 1e-12f), 1 - 1 / ratio) : 1.f;
+      const float gain = m.compressor.gain(std::max(std::fabs(o[f * 2]), std::fabs(o[f * 2 + 1])), units);
       o[f * 2] *= gain;o[f * 2 + 1] *= gain;
       compGain[f] = gain;
     }

@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Oxanium:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/site.css?v=badee6980f">
+<link rel="stylesheet" href="css/site.css?v=771bc27b50">
 </head>
 <body>
 <div class="layout">
@@ -64,6 +64,7 @@
 <a href="vault.html">VAULT</a>
 <a href="orchestra.html">ORCHESTRA</a>
 <a href="fireflies.html">FIREFLIES</a>
+<a href="seance.html">SEANCE</a>
 <a href="parliament.html">PARLIAMENT</a>
 </nav>
 <h1>DRUMATIC</h1>
@@ -82,8 +83,13 @@
 <a href="#sequencer" class="sub">Sequencer</a>
 <a href="#engine-tab" class="sub">ENGINE tab</a>
 <a href="#recipes" class="sub">Recipes</a>
+<a href="#morphine">MORPHINE</a>
+<a href="#panel" class="sub">Panel</a>
+<a href="#morphine-recipes" class="sub">MORPHINE recipes</a>
+<a href="#file-it-needs" class="sub">File it needs</a>
 <a href="#row-settings-b">ROW SETTINGS (B)</a>
 <a href="#feel" class="sub">FEEL</a>
+<a href="#new-rhythms">New rhythms</a>
 <a href="#keeping-time">Keeping time</a>
 <a href="#stopping">Stopping</a>
 <a href="#lfo-page-a">LFO page (A)</a>
@@ -92,6 +98,7 @@
 <a href="#snapshots-bank">Snapshots (Bank)</a>
 <a href="#sessions-shift-bank">Sessions (Shift + Bank)</a>
 <a href="#session-settings" class="sub">Session settings</a>
+<a href="#compressor" class="sub">Compressor</a>
 <a href="#speakers">Speakers</a>
 <a href="#lifeblood-inside-drumatic">LIFEBLOOD inside DRUMATIC</a>
 <a href="#recording-shift-a">Recording (Shift + A)</a>
@@ -99,7 +106,7 @@
 <a href="#drumatic-in-parliament">DRUMATIC in PARLIAMENT</a>
 </nav>
 <p>DRUMATIC is an industrial drum machine of up to eight rows. Each row is a whole drum voice with its own sequencer, and rows can follow and modulate each other. Rows sit side by side along the top of the screen as plates, and the selected row's panel fills the rest.</p>
-<p>Each row plays one of six drum machines, its ENGINE: HOLOS, BDSM, GLEETCH, NEURAL, BYTEME or MEKANOS. Any mix is allowed, for instance four NEURAL rows beside two HOLOS and two GLEETCH rows. Rows, their mix, LFOs, transport, snapshots, sessions and LIFEBLOOD work the same way whatever the engine.</p>
+<p>Each row plays one of seven drum machines, its ENGINE: HOLOS, BDSM, GLEETCH, NEURAL, BYTEME, MEKANOS or MORPHINE. MORPHINE needs <a href="#file-it-needs">a file you supply</a>; the others need nothing. Any mix is allowed, for instance four NEURAL rows beside two HOLOS and two GLEETCH rows. Rows, their mix, LFOs, transport, snapshots, sessions and LIFEBLOOD work the same way whatever the engine.</p>
 <img src="assets/screens/drumatic.png" width="1024" height="768" alt="DRUMATIC: eight drum rows as plates above one row's rack of modules and patch cables" loading="lazy">
 <h2 id="opening-and-leaving">Opening and leaving</h2>
 <p>DRUMATIC is the first icon of the second home page: press down from bottom row of the first page, then <b>Enter</b>.</p>
@@ -135,8 +142,8 @@
 <tr><td>Add row (up to eight)</td><td>F2 past last row, to <b>+</b>, then Enter</td></tr>
 <tr><td>Start / stop this row</td><td>Play</td></tr>
 <tr><td>Start / stop all rows</td><td>Shift + Play</td></tr>
-<tr><td>New rhythm for row (at least half its hits move)</td><td>Hold X</td></tr>
-<tr><td>New patch: whole row from any recipe of its engine</td><td>Shift + hold X</td></tr>
+<tr><td>New rhythm for row, sound kept (at least half its hits move)</td><td>Hold X</td></tr>
+<tr><td>New patch: new sound and new rhythm, from any recipe of its engine</td><td>Shift + hold X</td></tr>
 <tr><td>Variation in row's tone, rhythm kept (popup says VARIATION)</td><td>FUNC + hold X</td></tr>
 <tr><td>Selected module or section drawn anew, rest of row kept (popup says RANDOM)</td><td>Shift + hold B, on row page</td></tr>
 <tr><td>ROW SETTINGS</td><td>B</td></tr>
@@ -147,7 +154,7 @@
 <tr><td>Snapshots / sessions / mixer</td><td>Bank / Shift + Bank / FUNC + Bank</td></tr>
 </table>
 <p>The three X gestures work on row page and in ROW SETTINGS.</p>
-<p>Shift + hold B keeps what makes the module itself. A HOLOS module keeps its kind (SEQ keeps its tempo, LINK the row it listens to). A BDSM, GLEETCH, NEURAL, BYTEME or MEKANOS section draws within ranges that always sound, and a rhythm section always gives another rhythm.</p>
+<p>Shift + hold B keeps what makes the module itself. A HOLOS module keeps its kind (SEQ keeps its tempo, LINK the row it listens to). A BDSM, GLEETCH, NEURAL, BYTEME, MEKANOS or MORPHINE section draws within ranges that always sound, and a rhythm section always gives another rhythm.</p>
 <h2 id="holos">HOLOS</h2>
 <p>HOLOS is the default engine. Each row is a whole HOLOS rack, as on a GRANOLA HOLOS track:</p>
 <ul>
@@ -255,6 +262,48 @@
 <h3 id="recipes">Recipes</h3>
 <p>There are 64 recipes, eight per role (CRANKCASE, ESCAPEMENT, SPROCKET, CAMSHAFT, SPARK GAP, LINKAGE, FURNACE, SOLENOID and others). A recipe steers a draw but holds no pattern. It sets a kit of four to six kinds of sound out of twenty (KICK and SUB to DRONE, PAD, VOX and SWEEP), bones of the rhythm (ANCHOR, EUCLID, BOUNCE or SCATTER), and odds of rolls, chains, MUTATE, CROSS, RULE, BENT and VOICES.</p>
 <p>Sounds go to steps by the order steps play in. Strongest steps on the beat take anchors (KICK, SUB, BASS), the next accents, the rest fills, and one or two steps sure to play take a long sound that rings under the rest.</p>
+<h2 id="morphine">MORPHINE</h2>
+<p>Each row is one wavetable drum voice. It scans one or two wavetables while it sounds, adds noise and a click at the start of a hit, then goes through filter, amplifier and distortion. Its waves are read from a file you supply; see <a href="#file-it-needs">File it needs</a>.</p>
+<ul>
+<li><b>STRUCTURE</b> decides what kind of drum a row is, and which other parts it has. There are 22: KICK, KICK FM, KICK METAL, SNARE, SNARE FM, SNARE TONE, HAT, HAT METAL, HAT CLASSIC, OPEN, OPEN METAL, CYMBAL, CYMBAL CLASSIC, RIDE, RIM, CLAP, SYNTH, BASS, TOM, PERC, COWBELL and ACCENT.</li>
+<li><b>SYNTH and BASS</b> play in the session's key, and hold each note for as long as GATE says.</li>
+<li><b>How hard a hit is</b> can move two values of the sound, so accents change colour as well as level.</li>
+</ul>
+<h3 id="panel">Panel</h3>
+<p>The row page shows ten parts as pictures, in two lines of five, with the chosen part's controls large beneath. A part the structure lacks is dark, and passed over.</p>
+<table>
+<tr><th>Part</th><th>What it holds</th></tr>
+<tr><td>WAVE 1, WAVE 2</td><td>One of 64 wavetables each, and how it is scanned: START, END, SPEED, CURVE, and sixteen ways through it</td></tr>
+<tr><td>BODY</td><td>STRUCTURE, NOTE, and what that structure alone has, such as SWEEP for a kick or CLAPS for a clap</td></tr>
+<tr><td>NOISE, TICK</td><td>Five noises and ten clicks, each with LEVEL and TIME</td></tr>
+<tr><td>AMP</td><td>VOLUME, ATTACK, DECAY, BREAK (level where RELEASE takes over), RELEASE, SHAPE, DISTORTION</td></tr>
+<tr><td>FILTER</td><td>Low, high or band pass, low or high shelf, or peak: CUTOFF, RESONANCE, GAIN</td></tr>
+<tr><td>FILTER ENV</td><td>Envelope of the filter: DEPTH, ATTACK, DECAY, DELAY, INVERT, LOOP</td></tr>
+<tr><td>VELOCITY</td><td>Two values moved by how hard a hit is, each from a threshold up</td></tr>
+<tr><td>ENVELOPE</td><td>One more envelope, on any value</td></tr>
+<tr><td>RHYTHM</td><td>STEPS, HITS, ROTATE, CLOCK (1/2X to 2X), GATE</td></tr>
+</table>
+<table>
+<tr><th>To</th><th>Do this</th></tr>
+<tr><td>Choose part</td><td>Shift + left / right</td></tr>
+<tr><td>Part above or below</td><td>Shift + up / down</td></tr>
+<tr><td>Choose control, turn it</td><td>Up / down, left / right</td></tr>
+<tr><td>Strike row</td><td>Enter</td></tr>
+</table>
+<p>Hold X draws new rhythm and keeps sound. FUNC + hold X moves sound and keeps rhythm. Shift + hold X draws a whole new row from any MORPHINE recipe. Shift + hold B draws part shown.</p>
+<p>On LFO page a MORPHINE row's macros are WAVE, WAVE SPEED, NOTE, DECAY, SWEEP, NOISE, TICK, CUTOFF and DISTORTION.</p>
+<img src="assets/screens/drumatic-morphine.png" width="1024" height="768" alt="MORPHINE row: ten parts as pictures, chosen part's controls large beneath" loading="lazy">
+<h3 id="morphine-recipes">MORPHINE recipes</h3>
+<p>There are 72 recipes, nine per role (BLACKOUT, TOURNIQUET, EYELASH, BELL JAR, APPLAUSE, KNUCKLES, LETHE, HEARTBEAT and others). A recipe names a structure, its waves, and ranges for what matters to it. Each draw plays one hit to itself and sets VOLUME from it, so recipes of one role are equally loud.</p>
+<h3 id="file-it-needs">File it needs</h3>
+<p>MORPHINE reads its waves from one file, <code>SystemCore.bin</code> (67116544 bytes), in <code>AMALTHEA/MORPHINE/</code> on the SD card. It isn't part of Amalthea. Sonicware offers it free on its own site, in the SD card folder of its CyDrums.</p>
+<ol>
+<li>Open <a href="https://sonicware.jp/pages/downloads">Sonicware's downloads page</a>, or download <a href="https://www.sonicware.co.jp/DL/CyDrums/CyDrums_folder.zip">CyDrums_folder.zip</a> directly.</li>
+<li>Unzip it.</li>
+<li>Copy <code>CyDrums/System/SystemCore.bin</code> to <code>AMALTHEA/MORPHINE/</code> on the SD card. Create the folder if it isn't there.</li>
+</ol>
+<p>The waves are read when a row first plays MORPHINE, and take 64 MB of memory while in use, however many rows play them. Until they are read the panel says READING WAVES. Without the file a MORPHINE row is silent and its panel says NEEDS ITS WAVES. All other engines work as usual.</p>
+<p><a href="tracker.html">TRACKER</a> plays MORPHINE too, from the same file.</p>
 <h2 id="row-settings-b">ROW SETTINGS (B)</h2>
 <p><b>B</b> opens ROW SETTINGS for selected row; B again returns. There are three tabs, and four on a MEKANOS row. <b>Shift + F1 / F2</b> move between them, while F1 / F2 alone still choose the row. Up / down choose a row of the tab, left / right change it.</p>
 <ul>
@@ -266,22 +315,26 @@
 <p>Some engines rename RHYTHM rows for their own sequencer:</p>
 <ul>
 <li>In BDSM, CLOCK, LENGTH and SHIFT become TEMPO, STEPS and SKIPS.</li>
-<li>In GLEETCH, BYTEME and MEKANOS, LENGTH and SHIFT become STEPS and ROTATE. MEKANOS row's CLOCK is a ratio, 1/2X to 2X.</li>
+<li>In GLEETCH, BYTEME, MEKANOS and MORPHINE, LENGTH and SHIFT become STEPS and ROTATE. CLOCK of a MEKANOS or MORPHINE row is a ratio, 1/2X to 2X.</li>
 <li>NEURAL row has CLOCK, RESET (NEVER, or every 1, 2, 4 or 8 bars), THRESHOLDS (every threshold except neuron 1's moved one up or one down, for a sparser or denser pattern), SHIFT (pattern moved along) and SWING.</li>
 </ul>
 <img src="assets/screens/drumatic-rhythm.png" width="1024" height="768" alt="ROW SETTINGS, RHYTHM: CLOCK, DIRECTION, LENGTH, SHIFT, SWING" loading="lazy">
 <h3 id="feel">FEEL</h3>
 <p>RHYTHM tab ends with three rows, in every engine. Every new rhythm (hold X, new row, variation, Shift + hold B on a rhythm section) is drawn within them, and changing them changes the rhythm that is playing.</p>
 <ul>
-<li><b>DENSITY:</b> share of steps that play, 30 % to begin with (5 of 16). In BDSM it sets the SKIPS, in GLEETCH the PULSES, in NEURAL the thresholds and likelihoods, in MEKANOS the HITS. MEKANOS loop plays more than one sound would: 30 % plays 44 % of its steps, because a kit shares the steps out.</li>
-<li><b>COMPLEXITY</b> (20 % to begin with): how often a bar departs from the pattern. It stops and starts again, skips ahead, loops its last steps, rushes or drags, drops a step, or the fourth bar gets a fill. At 0 % the rhythm plays strictly. More COMPLEXITY never makes it much busier.</li>
+<li><b>DENSITY</b> (40 % to begin with): how much of the pattern plays. It adds steps one by one, strongest first, and its first half is slow. At 40 % a kick takes about 4 steps of 16, a snare 2, hats 8 and a texture 1. At 60 % nearly half the steps play, at 80 % seven in ten, at 100 % all. In BDSM it sets the SKIPS, in GLEETCH the PULSES, in NEURAL the thresholds and likelihoods, in MEKANOS and MORPHINE the HITS. A BYTEME row plays a whole break, so at 40 % it keeps its kicks and snares and about half its hats.</li>
+<li><b>COMPLEXITY</b> (0 % to begin with): how often a bar departs from the pattern. It stops and starts again, skips ahead, loops its last steps, rushes or drags, drops a step, or the fourth bar gets a fill. At 0 % the rhythm plays strictly, at 20 % about one bar in twenty departs from it, at 50 % one in five. What it drops or adds is learnt from the row: hits that always come are rarely lost, and changes fall where the pattern goes both ways. COMPLEXITY is also how often a new rhythm is a loose one instead of a structured one: never at 0 %, half of them at 45 %, always from about 70 %.</li>
 <li><b>RATCHETS:</b> OFF to begin with. Enter switches them on, and left / right set their share. OFF means no hit ever repeats, fills included, whatever the engine's own knobs say. BDSM gains repeats of its own when they are on. In MEKANOS they are the odds that a step's roll plays.</li>
 </ul>
-<p>Sessions saved before build 140 keep playing as they did.</p>
+<p>A clock faster than sixteenths doesn't make a row busier until DENSITY is high, and rolls and clusters are drawn only with DENSITY at 60 % or more.</p>
+<p>Sessions saved before build 274 keep their rhythms. Their DENSITY and COMPLEXITY open moved to where they play as they did.</p>
 <img src="assets/screens/drumatic-feel.png" width="1024" height="768" alt="ROW SETTINGS, RHYTHM: CLOCK, DIRECTION, LENGTH, SHIFT, SWING, then DENSITY, COMPLEXITY and RATCHETS" loading="lazy">
+<h2 id="new-rhythms">New rhythms</h2>
+<p>A new rhythm is structured, in every engine and at any length or clock. The loop is cut into beats, and each kind of drum has a figure of its own: kick stands on strong places, snare answers between them, hats keep an even stream, textures take long gaps, and everything else plays a short motif. The same places come back through the loop, and its end may turn round. Which places they are is drawn anew each time.</p>
+<p>Hold X changes rhythm and nothing else, in every engine: a HOLOS row keeps its note and gate, and a MEKANOS row its steps' own tones. At least half of the row's hits move each time. The old rhythm shifted by a step or two, or played at another clock, doesn't count as new. Shift + hold X draws a new sound along with its rhythm.</p>
+<p>How hard hits are rises and falls smoothly over a few steps. First beat of a bar never gives way, and an accent hardly does. Sessions saved before build 276 play every hit as hard as they did.</p>
 <h2 id="keeping-time">Keeping time</h2>
 <p>All rows run on one clock. Lengths and row CLOCK make polymeters and polyrhythms, but nothing runs free. Sequencers step on the transport, row LFOs and racks' modulators cycle on divisions of tempo, locked to the bar, and a row started late is in step with the others. A drawn pattern's length fits the bar (8, 16, 32 and the like; 3, 6, 12 or 24 on a triplet division), though one draw in eight is any length.</p>
-<p>Hold X never repeats a rhythm: in every engine at least half of the row's hits move each time, because the row is drawn again until they do. Every draw places steps of its own and now and then takes a style from outside the recipe, so a loop that hits nearly every step can become much sparser.</p>
 <h2 id="stopping">Stopping</h2>
 <p>Play (or Shift + Play) stops the sequencer, never the sound. The voice's release and every tail ring out: rack's echoes, springs and rooms, and master DELAY and REVERB. A row falls quiet once it is silent; a tail that never dies away is cut after 20 s.</p>
 <h2 id="lfo-page-a">LFO page (A)</h2>
@@ -306,7 +359,7 @@
 <p><b>FUNC + Bank</b> opens mixer: LEVEL, MUTE and SOLO for each row shown. Left / right choose the row, up / down the control. <b>Enter</b> begins and ends an edit: on LEVEL up / down move fader (Shift: ten times further), on MUTE or SOLO any direction switches it. FUNC + Bank again, Back, A or B return to the row.</p>
 <h2 id="snapshots-bank">Snapshots (Bank)</h2>
 <p><b>Bank</b> opens SNAPSHOTS, 64 slots in eight rows of eight. Cross chooses a slot; tap Bank to recall it, hold Bank to store into it. Sessions saved with 32 snapshots open with them in the first 32 slots.</p>
-<p>A snapshot holds the whole machine: every row (its ENGINE, its patches of all six engines, its loop, its LFOs and matrix, its OUT) with whether it plays, its mute and solo; rows shown; clock; key; effects; and LIFEBLOOD's network and whether it is bypassed. Whatever a HOLOS rack's SEQ has made up while playing is given back on recall. Recalling a snapshot starts and stops rows as they were, and rows still playing keep their place on the clock.</p>
+<p>A snapshot holds the whole machine: every row (its ENGINE, its patches of all seven engines, its loop, its LFOs and matrix, its OUT) with whether it plays, its mute and solo; rows shown; clock; key; effects; and LIFEBLOOD's network and whether it is bypassed. Whatever a HOLOS rack's SEQ has made up while playing is given back on recall. Recalling a snapshot starts and stops rows as they were, and rows still playing keep their place on the clock.</p>
 <h2 id="sessions-shift-bank">Sessions (Shift + Bank)</h2>
 <p><b>Shift + Bank</b> opens SESSIONS, 64 slots. Tap Bank to load selected slot, hold Bank to save into it. Loading a session never starts or stops a row. Leaving DRUMATIC offers to save the session, and coming back starts blank.</p>
 <p>Up from top row of slots reaches <b>+</b>. Enter on it gives a new, blank session, as after a restart: one row, nothing playing, LIFEBLOOD blank, new random tempo and key. No saved session is touched.</p>
@@ -316,9 +369,23 @@
 <li><b>TEMPO:</b> TEMPO (10 to 300 BPM), SWING, ROOT and SCALE.</li>
 <li><b>DELAY:</b> TIME, FEEDBACK, TONE and LEVEL. TONE colours echoes, DARK to the left of FLAT and BRIGHT to the right, and works inside the feedback loop, so each repeat is coloured a little more.</li>
 <li><b>REVERB:</b> DECAY, PREDELAY, WIDTH, LOW, HIGH and LEVEL.</li>
-<li><b>COMP:</b> THRESHOLD, RATIO, ATTACK and RELEASE, on the mix before DELAY and REVERB returns.</li>
+<li><b>COMP:</b> COMPRESSOR (ON or OFF, OFF in a new session), PROFILE, THRESHOLD, RATIO, ATTACK, RELEASE and MAKEUP (up to 18 dB after it). See <a href="#compressor">Compressor</a>.</li>
 <li><b>SPEAKERS:</b> every output there is and the channel it plays; see <a href="#speakers">Speakers</a>.</li>
 </ul>
+<h3 id="compressor">Compressor</h3>
+<p>One compressor works on the whole mix, before DELAY and REVERB come back. Off, the mix goes through untouched.</p>
+<p><b>PROFILE</b> sets its five knobs at once. Turn any of them by hand and it reads CUSTOM. There are twelve:</p>
+<table>
+<tr><th>PROFILE</th><th>What it does</th></tr>
+<tr><td>GLUE</td><td>Holds mix together and lets peaks through</td></tr>
+<tr><td>CLEAN</td><td>Catches loudest moments alone</td></tr>
+<tr><td>PUNCH</td><td>Lets attack through and holds body</td></tr>
+<tr><td>TIGHT</td><td>Quick and short</td></tr>
+<tr><td>LEVEL</td><td>Slow: brings quiet and loud parts nearer to each other</td></tr>
+<tr><td>LOUD</td><td>Dense, up against limiter</td></tr>
+<tr><td>TECHNO, DUB, BREAKS, INDUSTRIAL, GABBER, ROOM</td><td>DRUMATIC's own</td></tr>
+</table>
+<p>GABBER is the heaviest of its own six, at 20:1 with 14 dB of MAKEUP. Snapshots and sessions hold every setting. Sessions saved before build 274 open with the compressor ON, at the values they had.</p>
 <h2 id="speakers">Speakers</h2>
 <p>DRUMATIC can play on more than two channels: on the Brick's jack, an Elektron OUTBOX 8 and Bluetooth speakers at once. Two settings decide where a row is heard.</p>
 <p><b>SPEAKERS</b>, a tab of SESSION SETTINGS, lists every output there is: BRICK L and R, always; OUTBOX 8's eight outputs while one streams; and a left and right for each Bluetooth speaker playing, by its name. Up / down choose output, left / right set its channel, OFF or 1 to 16. Several outputs can play the same channel. An output nobody has set takes a default: BRICK plays 1 and 2, and the others take the next free channels from 3.</p>
@@ -342,10 +409,10 @@
 <li>Entering DRUMATIC, loading a session or starting a blank one begins a new history. Saving and loading are not steps.</li>
 </ul>
 <h2 id="drumatic-in-parliament">DRUMATIC in PARLIAMENT</h2>
-<p>A DRUMATIC row can also sit in a seat of <a href="parliament.html">PARLIAMENT</a>, which hosts several appliances at once and plays them at one tempo and in one key. Its drummer seats can draw MEKANOS too, and a seat keeps the house tempo rather than lifting it.</p></div>
+<p>A DRUMATIC row can also sit in a seat of <a href="parliament.html">PARLIAMENT</a>, which hosts several appliances at once and plays them at one tempo and in one key. Its drummer seats can draw MEKANOS too, and MORPHINE once its file is on the card. A seat keeps the house tempo rather than lifting it.</p></div>
     </main>
     <footer>
-      <p>Amalthea build 273. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
+      <p>Amalthea build 286. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
         <a href="https://github.com/nzimas/amalthea/blob/main/LICENSE">GNU GPL v3</a>. Not affiliated with TRIMUI.</p>
       <form class="donate donate-foot" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_top">
         <input type="hidden" name="cmd" value="_xclick">
@@ -358,6 +425,6 @@
     </footer>
   </div>
 </div>
-<script src="js/menu.js?v=badee6980f"></script>
+<script src="js/menu.js?v=771bc27b50"></script>
 </body>
 </html>

@@ -21,6 +21,7 @@ class GranolaVaultVoice {
   void release();
   void quiet();                                               // it has faded: nothing left to hear when it plays again
   int active() const { return sounding || events; }
+  int holds() const { return hold; }                         // frames a note is held at least, to be heard at all
   void tempo(double bpm) { if (engine) engine->beat(-1, float(bpm)); }   // (its rhythms run by themselves, at the tempo)
  private:
   struct Event { int64_t at = 0; int16_t id = 0; int8_t note = -1; float velocity = 0; };   // (note -1: the key comes up)

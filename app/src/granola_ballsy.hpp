@@ -13,6 +13,7 @@
 #include "granola_dsp.hpp"
 #include "granola_vault.hpp"
 #include "metalbox.hpp"
+#include "granola_heart.hpp"
 #include <array>
 #include <cstdint>
 #include <memory>
@@ -39,6 +40,7 @@ private:
   float fade = 1;
   void *hybrid = nullptr, *rings = nullptr, *other = nullptr;
   std::unique_ptr<Metalbox> tines;
+  std::unique_ptr<GranolaHeart> heart;        // PULL, TURN
   std::unique_ptr<GranolaVaultVoice> vault;   // one of VAULT's machines
   std::array<float, 64> spare{};int spareN = 0;   // frames the engine made beyond the last block, 31 at most
 };

@@ -1,3 +1,4 @@
+#include "morphine_waves.hpp"
 #include "audio.hpp"
 #include "core.hpp"
 #include <cstdio>

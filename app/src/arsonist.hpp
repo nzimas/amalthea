@@ -211,7 +211,7 @@ struct ArsonistState {
   int riffSelected = 0;      // the riff shown / edited
   float master = 0.8f;
   // The master DELAY and REVERB (GRANOLA's and DRUMATIC's, build 150), fed by each member's DELAY SEND and REVERB
-  // SEND. (Its COMPRESSOR fields are not used: ARSONIST's own compressor and limiter stay.) Seeds leave the sends at 0.
+  // SEND, and the COMPRESSOR over the band. Seeds leave the sends at 0.
   GranolaFx fx;
   uint32_t seed = 1;
   uint64_t revision = 0;     // changed by every edit: the audio is sent a new copy
@@ -310,11 +310,12 @@ void arsSettingStep(ArsTrack &, int, int d, bool coarse);
 // SESSION SETTINGS, in tabs: STYLE (GENRE, STYLE), KEY (ROOT, SCALE), SONG (TUNING, TEMPO: every riff's, SONG END),
 // MIX (MASTER, REVERB, DELAY), CREDITS.
 // SPEAKERS (build 189): every appliance's (speakers.hpp; the editor works it).
-enum ArsSettingsTab : int { AstStyle, AstKey, AstSong, AstDelay, AstReverb, AstSpeakers, AstCredits, ArsSettingsTabs };
+enum ArsSettingsTab : int { AstStyle, AstKey, AstSong, AstDelay, AstReverb, AstComp, AstSpeakers, AstCredits, ArsSettingsTabs };
 enum ArsSessionSetting : int { AxsGenre, AxsStyle, AxsRoot, AxsScale, AxsTuning, AxsTempo, AxsLoop, AxsMaster, AxsCredits,
                              AxsDelayTime, AxsDelayFeedback, AxsDelayTone, AxsDelayLevel,
                              AxsReverbDecay, AxsReverbPredelay, AxsReverbWidth, AxsReverbLow, AxsReverbHigh, AxsReverbLevel,
-                             AxsMode, ArsSessionSettings };   // (MODE: build 155)
+                             AxsMode,   // (build 155)
+                             AxsCompOn, AxsCompProfile, AxsCompThreshold, AxsCompRatio, AxsCompAttack, AxsCompRelease, AxsCompMakeup, ArsSessionSettings };   // (the COMPRESSOR: build 274)
 const char *arsSettingsTabName(int tab);
 int arsSettingsTabFields(int tab);
 int arsSettingsTabField(int tab, int row);       // the ArsSessionSetting of a tab's row

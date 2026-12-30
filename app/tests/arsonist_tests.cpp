@@ -725,6 +725,9 @@ int main() {
     for (int row = 0; row < arsSettingsTabFields(AstReverb); ++row) arsSessionSettingStep(a, arsSettingsTabField(AstReverb, row), -1, false);
     check(a.fx.delayTime != was.delayTime && a.fx.delayLevel != was.delayLevel && a.fx.reverbDecay != was.reverbDecay && a.fx.reverbLevel != was.reverbLevel, "every DELAY and REVERB row moves its setting");
     check(arsSessionSettingText(a, AxsReverbDecay) == granolaFxValue(a.fx, GtReverb, 0) && std::string(arsSessionSettingName(AxsDelayTime)) == "TIME", "shown as GRANOLA shows them");
+    check(!a.fx.compOn && arsSettingsTabFields(AstComp) == 7 && arsSessionSettingText(a, AxsCompOn) == "OFF", "the COMPRESSOR starts off");
+    arsSessionSettingStep(a, AxsCompOn, 1, false);for (int k = 0; k < McGeneral; ++k) arsSessionSettingStep(a, AxsCompProfile, 1, false);
+    check(a.fx.compOn && arsSessionSettingText(a, AxsCompProfile) == "BAND", "its own profiles after the general ones");
     // Heard: a member's REVERB SEND leaves a tail after STOP; without sends the band stops dry.
     auto tailAfterStop = [](float send) {
       ArsonistState s;s.style = AsRust;arsDrawSong(s, 99);

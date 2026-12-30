@@ -1,3 +1,172 @@
+## Build 286 — TRACKER: MORPHINE
+
+- **MORPHINE is TRACKER's instrument 18.** All 72 recipes, on any of the twelve tracks, all at once if you want.
+- **Notes play it.** C4 is each drum as it was made; other notes tune it. SYNTH and BASS play lines, in tune, and hold as long as their notes.
+- **X held on INST** draws another sound of it, FUNC + X held varies each row's, and RECIPE chooses one of the 72. X held on NOTE writes drum rhythms for its drums, lines for SYNTH and BASS.
+- **It needs the same file** as in DRUMATIC, `SystemCore.bin`. Without it MORPHINE is silent, and TRACKER says so.
+- **Fixed in DRUMATIC:** MORPHINE's SYNTH and BASS held only their first note after a release; later ones died early. Now each holds as long as its GATE.
+- **Fixed in TRACK SETTINGS:** choosing FIZMO, JD-990 or MORPHINE without its files says what is missing.
+- Older sessions open as before.
+
+## Build 285 — DRUMATIC: MORPHINE
+
+- **MORPHINE,** DRUMATIC's seventh ENGINE: wavetable drums. 22 structures (kicks, snares, hats, cymbals, rim, clap, tom, cowbell, percussion, synth, bass), 64 wavetables, five noises, ten clicks, a six-shape filter, three envelopes, and velocity that moves two values.
+- **72 recipes,** nine per role, each set equally loud within its role.
+- **Panel** shows waves as they are scanned, envelopes, filter and loop as ten pictures, with the chosen part's controls large beneath.
+- **It needs one file,** `SystemCore.bin`, in `AMALTHEA/MORPHINE/` on the SD card. Without it a MORPHINE row is silent and its panel says so. Everything else works.
+- Older sessions open as before.
+
+## Build 284 — SEANCE: 34 instruments, 45 written pieces; HARVESTER: STATIONS
+
+SEANCE
+
+- **34 instruments more,** about 2,400 sounds, as packs on the SD card in `AMALTHEA/SEANCE`: prepared piano, two concert grands, harpsichords, carillon, tubular bells, choir and solo voices, strings, winds, brass, old organ, mallets, harps, extended cello and others. They stand after the first fifteen in SOUNDS.
+- **45 written pieces,** a fourth group of forms. Every note is composed: slow canons, mirrored lines, drones, returning chorales, and, in 17 of them, a pulse with patterns that fill in, drift or grow. No engines and no effects but ROOM.
+- **Present pieces** now and then give one instrument's place to a pack. Without packs all is as before.
+- **Harpsichord** plays in four pieces alone, for less than a third of each.
+
+HARVESTER
+
+- **STATIONS,** a new source for MUSIC: 14 stations and networks of experimental, electroacoustic, drone and field-recording radio, heard live. Resonance Extra, NAISA, Wave Farm, Radio Tsonami, DriftConditions, The Lake Radio, electro-music, Noise Radio, ETX.FM, Dark Ambient Radio, NTS, Radio Caprice, radio aporee, and Locus Sonus' open microphones.
+- **Same tests as before:** CHARACTER, beat and speech. What passes goes into its CHARACTER's folder.
+- **Song titles** are kept in the sample's text file when the station sends them.
+- **PASSAGES only.** A station plays in real time, so a sample from one can take most of a minute.
+- **SOURCES** has six tiles; ENTER on STATIONS switches it off.
+
+## Build 283 — ATTIC: SYNCLA, and modules in three tabs
+
+- **SYNCLA,** a new ATTIC module: up to eight Synclaviers at once, one a channel, each with a patch of its own. Patches are drawn at random from VAULT's 252 and moved a little away from them. FUNC + RIGHT adds a channel with another patch.
+- **Module browser has three tabs:** GENS (GEN, PLAITS, SYNCLA), FX, and HYBRID (PLAY, HOLE, FREEZE, MINCE), modules that do both. F1 and F2 go between them.
+- **PLAITS shows its channels alone,** without model names on them.
+- Older sessions open as before. An older build opens a session with SYNCLA in it without that module and those after it.
+
+## Build 282 — FIZMO and JD-990
+
+- **FIZMO,** VAULT's eleventh machine: transwaves, up to four sounds of two oscillators, 41 effects. 934 controls, 228 recipes. It needs two files in `AMALTHEA/FIZMO/` on the SD card.
+- **JD-990,** VAULT's twelfth: four tones, ring modulation, FXM, seven effects. 459 controls, 226 recipes. It needs four files in `AMALTHEA/JD990/`.
+- **Without their files** both are silent and their panels say so. Everything else works.
+- **Both are ENGINEs of GRANOLA's SYNTH,** and SEANCE plays them now and then in new pieces.
+- **TRACKER has them as instruments 16 and 17,** on two tracks at once between them. Sessions saved from now on don't open in older builds. Older ones open as before.
+
+## Build 281 — SEANCE: 41 more forms, electronic sounds, continuous play, automatic speakers
+
+- **Forty-one more forms,** ninety-one now. In 21 a process runs through the piece: a passage worn away by repetition, a room recorded inside itself, two pieces at once behind a window. Twenty need no recordings.
+- **Electronic sounds:** 17 ways of making them, in the SOUNDS tab after the instruments.
+- **CONTINUOUS,** in the PLAY tab: when a piece ends another one follows, in both modes. Off at first.
+- **AUTO in SPEAKERS,** on at first: parts share themselves out among the speakers connected and set to a channel, and rearrange as speakers come, go or are set to OFF. X held deals them out another way. Moving a part by hand turns it off.
+- **COMPLEXITY,** in the PLAY tab: how much goes on at once.
+- **Pages show what is being made in LIVE too,** when a piece's first sounds take a moment.
+- Forms from before compose as they did, and sessions saved before open.
+
+## Build 280 — SEANCE shows a piece being made
+
+- **RENDERED shows its work from PLAY to the first sound:** recordings as they load, engines, then every sound as a line under its section, lit once it is rendered, and a countdown.
+- **Playhead starts at the beginning of a new piece at once,** no longer where the last one ended.
+- **Nothing of the last piece is heard** when a new one is played, or after STOP.
+
+## Build 279 — SEANCE: fifty forms, nine manners, surprises, master effects
+
+- **Fifty forms,** ten before, and 14 new kinds of section: splinters, tides, clusters, one sound from the inside, near nothing, eruptions. The ten forms are still there.
+- **MANNER,** new in the PIECE tab: how a whole piece is handled, from close and dry to noise. ACOUSMATIC is how pieces were until now.
+- **Surprises.** Most pieces have one to three: all of it stops, an instant is frozen, another part of the piece breaks in.
+- **RENDERED is plainly more than LIVE.** A second strand, divided beds, splinters, travelling grains, more effects, up to 96 voices.
+- **Three new effects:** ring modulation, tear and mirror.
+- **FX tab:** master REVERB, DELAY and COMPRESSOR, as in the other appliances. IN SAVED FILE puts them in saved files or leaves them out.
+- **No SAVE button.** A saves a finished piece. Arrows no longer have it rendered again.
+- **Speakers in one place.** OUTs of SOUNDS and ENGINES are in the SPEAKERS tab, with the outputs. ROOM and EFFECTS are in SOUNDS; the SPACE tab is gone.
+- **USB DRIVE in global SETTINGS,** USB tab: the SD card as a drive on the computer. RECORDER's settings still have it too.
+- Sessions saved before open and play as they did.
+
+## Build 278 — SEANCE on several speakers, with several instruments, in ORCHESTRA
+
+- **An OUT for SOUNDS and for each ENGINE,** in the SPACE tab, in both modes. All start in stereo on 1-2. X held there shares them out among the speakers. A SPEAKERS tab, as in the other appliances.
+- **One to four instruments in a piece,** in a SOUNDS tab of their own. They take turns in one of four ways.
+- **SEANCE in ORCHESTRA.** Choose a section and record it as a loop. The recorder offers as many bars as the section lasts. ROOM becomes the seat's REVERB send.
+- **SAVE TO SD CARD** appears when a RENDERED piece is finished: the whole piece as a file in SEANCE's own folder. Rendered pieces are no longer kept unasked; one not saved goes when the next is drawn.
+- **LIFEBLOOD over SEANCE,** with Y, in LIVE. SOUNDS and each ENGINE are inputs of their own.
+- **A rendered piece is rendered once.** Stop and PLAY could render it again: a nudge of the left stick moved DISTANCE, and so changed the piece. The stick is now off in RENDERED.
+- Sessions saved before open as they were, with their one instrument.
+- Leaving RENDERED while a piece was being made and coming back no longer waits forever.
+
+## Build 277 — SEANCE's pieces hold together
+
+- **Sections grow out of each other.** The next one starts under the end of the last, sounds ring across, and loudness, brightness, distance and density carry over. Before, most sections ended within a quarter of a second.
+- **Layers answer each other.** Strokes set off grain, ringing, engines and held sounds in the other layers.
+- **No rhythm.** No pulse, no repeated figures, no loop of five notes. DRUMATIC no longer takes part; sessions saved with it open with UNIVERSE in its place.
+- **FIREFLIES' synth without its pulses,** struck by SEANCE. UNIVERSE is now only material for grains and held sounds.
+- **One chord for the whole piece.** Engines play it, and recordings are tuned to it.
+- **Effects as part of the piece:** comb, fold, valve, crush, frequency shift and scatter, on single sounds. One common room. ROOM and EFFECTS are in a new SPACE tab.
+- **FURNACE** takes the place of the MACHINE form: slow masses that swell and cool.
+- **RENDERED's extra layers follow the first ones.** They used to be composed separately.
+
+## Build 276 — SEANCE, two new engines, patterns that remember
+
+### SEANCE, sixteenth appliance
+
+- **Electroacoustic pieces that play themselves,** three to six minutes each. A piece has a form, one set of orchestral recordings and one to three of Amalthea's engines.
+- **LIVE or RENDERED.** LIVE makes every sound as you hear it. RENDERED has more layers and is written to the SD card, and starts playing once twenty seconds are ready.
+- **Every synth engine takes part:** GRANOLA's, METALBOX, VAULT's machines, and UNIVERSE, FIREFLIES and DRUMATIC as places.
+- 160 orchestral recordings in 15 sets are inside the application, from VSCO 2 Community Edition by Versilian Studios (CC0).
+
+### GRANOLA
+
+- **PULL,** a new ENGINE of the SYNTH: three swarms of oscillators that fall in and out of step with each other. 18 recipes.
+- **TURN,** another: a point turning on a sphere of eight dimensions, held by its own last cycle. 18 recipes.
+
+### FIREFLIES
+
+- **GROWTH:** each pulse starts with a note or two, and its motif grows every time it has been played through.
+- **HABIT:** the group learns which note usually follows which, and plays from that.
+- **SWELL:** strikes rise and fall smoothly.
+
+### DRUMATIC
+
+- **Hits rise and fall smoothly** over a few steps. The first beat of a bar never gives way.
+- **COMPLEXITY learns from the row.** Hits that always come are rarely dropped, and changes fall where the pattern goes both ways.
+
+### VAULT
+
+- **CYCLES has LEARNS:** another way through the same line, from what usually follows what in it.
+- **Notes rise and fall smoothly** through eight cycles, further with ACCENT.
+
+Saved sessions play as before in all of them.
+
+## Build 275 — DRUMATIC: X held is heard again
+
+### DRUMATIC
+
+- **Fixed: X held did nothing in HOLOS.** A new rhythm was drawn and named on screen, but the row went on playing the one its sound was made with. Undo, redo and snapshots that changed only a rhythm had the same fault.
+- **X held changes rhythm and nothing else,** in every engine. HOLOS keeps its note and gate, MEKANOS its steps' own tones. SHIFT + X held still draws a new sound with a new rhythm.
+- **A new rhythm sounds new** on a row playing alone. The old one shifted by a step or two no longer counts, and neither does the same one at another clock. BDSM and MEKANOS did that often.
+
+## Build 274 — steadier rhythms in DRUMATIC, a compressor with profiles, calmer sequences in VAULT, PLAITS in ATTIC
+
+### DRUMATIC
+
+- **New rhythms are structured by default,** in every engine and at any length or clock. Kick stands on strong places, snare answers, hats keep an even stream, textures take long gaps. The same places come back through the loop.
+- **DENSITY and COMPLEXITY rise much more slowly.** New rows start at DENSITY 40 % (about 4 kicks and 2 snares in 16 steps) and COMPLEXITY 0 %.
+- **No more swarms.** Fast clocks no longer make a row busier, and rolls and clusters are drawn only with DENSITY at 60 % or more.
+- **Louder kicks.** Kicks stand higher; claps, snares and hats sit lower.
+- Saved sessions keep their rhythms and settings. Their drums take the new balance too.
+
+### Compressor
+
+- **ON / OFF in GRANOLA, DRUMATIC, PARLIAMENT, ORCHESTRA, ARSONIST and TRACKER,** off in every new session. ARSONIST has a COMP tab for the first time; its compressor used to be fixed.
+- **PROFILE:** six in every appliance (GLUE, CLEAN, PUNCH, TIGHT, LEVEL, LOUD) and six of each appliance's own. Turn a knob and it reads CUSTOM.
+- **MAKEUP:** up to 18 dB after the compressor.
+- Saved sessions open with their compressor on, at the values they had.
+
+### VAULT
+
+- **Drawn sequences stay in register.** Most lie within one octave and change a note or two each time round. One in eight still travels.
+- Saved sequences play as before.
+
+### ATTIC
+
+- **PLAITS, a new generator module.** Up to eight channels, each a whole Plaits with its own model, note and strikes. All 24 models.
+- **Every channel added is drawn at random,** its model included. FUNC + X keeps models and varies the rest. Two new recipes: PLAITS and PLAITS CHAIN.
+- Fixed: Plaits' CHIPTUNE model could hang on the device, in TRACKER, GRANOLA, UNIVERSE and ATTIC. One of its five voices was never set up.
+
 ## Build 273 — FIREFLIES' stages, LIFEBLOOD's fades, VCS3 and PLIANT for everyone
 
 - First public build since 264. It brings everything from builds 265 to 272.

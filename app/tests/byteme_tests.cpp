@@ -2,6 +2,7 @@
 // BITSTREAM's passes, the voice and the RELIC FX bus.
 #include "byteme.hpp"
 #include "rhythm_distance.hpp"
+#include "rhythm_shape.hpp"
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -97,7 +98,7 @@ int main() {
   }
   { // X held: a really new rhythm, every time
     BytePatch r;byteDraw(r, 77, 4);HolosFeel f;int fails = 0;
-    for (int i = 0; i < 40; ++i) { const uint32_t was = byteHits(r, .3f);byteDrawRhythm(r, 1000 + i, &f);if (rhythmDistance(was, byteLength(r), byteHits(r, .3f), byteLength(r)) < RhythmNew) ++fails; }
+    for (int i = 0; i < 40; ++i) { const uint32_t was = byteHits(r, feelBreakShare(f.density));byteDrawRhythm(r, 1000 + i, &f);if (rhythmDistance(was, byteLength(r), byteHits(r, feelBreakShare(f.density)), byteLength(r)) < RhythmNew) ++fails; }
     check(fails <= 2, "X held: at least half the hits move (nearly always)");
   }
   { // the STATE sources

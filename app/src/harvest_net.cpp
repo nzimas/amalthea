@@ -61,7 +61,7 @@ int tlsSend(void *ctx, const unsigned char *b, size_t n) { long r = static_cast<
 int tlsRecv(void *ctx, unsigned char *b, size_t n) { long r = static_cast<Wire *>(ctx)->recv(b, n); return r < 0 ? MBEDTLS_ERR_NET_RECV_FAILED : int(r); }
 
 struct Head {
-  int status = 0; std::string location; long long length = -1, total = -1; bool chunked = false; size_t end = 0;
+  int status = 0; std::string location; long long length = -1, total = -1, titleEvery = 0; bool chunked = false; size_t end = 0;
 };
 // False until the blank line has arrived.
 bool parseHead(const std::string &h, Head &r) {
@@ -80,6 +80,7 @@ bool parseHead(const std::string &h, Head &r) {
     while (!value.empty() && value[0] == ' ') value.erase(0, 1);
     if (key == "location") r.location = value;
     else if (key == "content-length") r.length = std::atoll(value.c_str());
+    else if (key == "icy-metaint") r.titleEvery = std::max(0ll, std::atoll(value.c_str()));
     else if (key == "transfer-encoding") r.chunked = lower(value).find("chunked") != std::string::npos;
     else if (key == "content-range") { auto slash = value.find('/'); if (slash != std::string::npos && value[slash + 1] != '*') r.total = std::atoll(value.c_str() + slash + 1); }
   }
@@ -225,7 +226,7 @@ bool Http::get(const std::string &start, const std::vector<std::string> &headers
       }
     };
     std::string request = "GET " + u.path + " HTTP/1.1\r\nHost: " + u.host + ((u.tls && u.port == 443) || (!u.tls && u.port == 80) ? "" : ":" + std::to_string(u.port)) +
-                          "\r\nUser-Agent: Mozilla/5.0 (X11; Linux aarch64) Amalthea-Harvester/" + std::to_string(AMALTHEA_BUILD) +
+                          "\r\nUser-Agent: " + (agent.empty() ? "Mozilla/5.0 (X11; Linux aarch64) Amalthea-Harvester/" + std::to_string(AMALTHEA_BUILD) : agent) +
                           "\r\nAccept: */*\r\nAccept-Encoding: identity\r\nConnection: close\r\n";
     for (auto &h : headers) request += h + "\r\n";
     request += "\r\n";
@@ -272,7 +273,7 @@ bool Http::get(const std::string &start, const std::vector<std::string> &headers
         if (head.size() > 65536) { reply.error = "BAD ANSWER"; ok = false; break; }
         if (!parseHead(head, resp)) continue;
         haveHead = true;
-        reply.status = resp.status; reply.length = resp.length; reply.total = resp.total;
+        reply.status = resp.status; reply.length = resp.length; reply.total = resp.total; reply.titleEvery = resp.titleEvery;
         if (resp.status >= 300 && resp.status < 400 && !resp.location.empty()) break;
         if (resp.status != 200 && resp.status != 206) { reply.error = "SERVER ANSWERED " + std::to_string(resp.status); ok = false; break; }
         if (resp.status == 200 && resp.length >= 0) reply.total = resp.length;

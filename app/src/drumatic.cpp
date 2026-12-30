@@ -2,6 +2,7 @@
 #include "drumatic.hpp"
 #include <utility>
 #include "core.hpp"
+#include "rhythm_shape.hpp"
 #include "lifeblood.hpp"
 #include "walk.h"
 #include <algorithm>
@@ -19,13 +20,14 @@ std::string followText(const DrumaticRow &r) { return r.hol.unit[HuSeq].kind == 
 DrumaticRow::DrumaticRow() { reverb = 0; delay = 0; width = .6f; filter = GfOff; cutoff = .7f; resonance = .2f; }
 
 // ---------------------------------------------------------------- the draws
-const char *drumaticEngineName(int e) { return e == DeBdsm ? "BDSM" : e == DeGleetch ? "GLEETCH" : e == DeNeural ? "NEURAL" : e == DeByteme ? "BYTEME" : e == DeMekanos ? "MEKANOS" : "HOLOS"; }
+const char *drumaticEngineName(int e) { return e == DeBdsm ? "BDSM" : e == DeGleetch ? "GLEETCH" : e == DeNeural ? "NEURAL" : e == DeByteme ? "BYTEME" : e == DeMekanos ? "MEKANOS" : e == DeMorphine ? "MORPHINE" : "HOLOS"; }
 std::string drumaticRowName(const DrumaticRow &r) {
   if (r.engine == DeBdsm) return r.bd.seed ? bdsmRecipeName(r.bd.recipe) : "-";
   if (r.engine == DeGleetch) return r.gl.seed ? gleetchRecipeName(r.gl.recipe) : "-";
   if (r.engine == DeNeural) return r.ne.seed ? neuralRecipeName(r.ne.recipe) : "-";
   if (r.engine == DeByteme) return r.bt.seed ? byteRecipeName(r.bt.recipe) : "-";
   if (r.engine == DeMekanos) return r.mk.seed ? mekanosRecipeName(r.mk.recipe) : "-";
+  if (r.engine == DeMorphine) return r.mo.seed ? morphineRecipeName(r.mo.recipe) : "-";
   return r.name;
 }
 std::string drumaticMacroName(const DrumaticRow &r, int m) {
@@ -35,6 +37,7 @@ std::string drumaticMacroName(const DrumaticRow &r, int m) {
   case DeNeural: return neuralMacroName(m);
   case DeByteme: return byteMacroName(m);
   case DeMekanos: return mekanosMacroName(m);
+  case DeMorphine: return morphineMacroName(m);
   default: return holosMacroName(r.hol, m);
   }
 }
@@ -45,37 +48,54 @@ int drumaticRowRole(const DrumaticRow &r) {
   case DeNeural: return DrumKick;   // (a whole kit: its kick keeps the bar's first beat)
   case DeByteme: return byteRecipeRole(r.bt.recipe);
   case DeMekanos: return mekanosRecipeRole(r.mk.recipe);
+  case DeMorphine: return morphineRecipeRole(r.mo.recipe);
   default: return r.hol.unit[HuVoice].kind == HkKick ? int(DrumKick) : int(DrumPerc);
   }
 }
 namespace {
+// Every engine draws its row whole, then its rhythm within the row's FEEL: structured as long as COMPLEXITY is low
+// (rhythm_shape.hpp), what else would throw the rhythm about at rest then.
+uint32_t rhythmSeed(uint32_t seed) { const uint32_t s = seed * 0x9e3779b1u ^ 0x3b1f7a55u; return s ? s : 1; }
 void drawBdsmRow(DrumaticState &g, int k, uint32_t seed, int recipe) {
   auto &r = g.row[size_t(k)];
   bdsmDraw(r.bd, seed ? seed : 1, recipe);
-  bdsmApplyFeel(r.bd, r.feel);
+  bdsmDrawRhythm(r.bd, rhythmSeed(seed), &r.feel);
   g.bdSection[size_t(k)] = 0;
   ++g.revision;
 }
 void drawGleetchRow(DrumaticState &g, int k, uint32_t seed, int recipe) {
   gleetchDraw(g.row[size_t(k)].gl, seed ? seed : 1, recipe);
-  gleetchApplyFeel(g.row[size_t(k)].gl, g.row[size_t(k)].feel);
+  auto &r = g.row[size_t(k)];
+  if (feelStructured(r.feel.complexity, rhythmSeed(seed))) gleetchCalm(r.gl);
+  gleetchDrawRhythm(r.gl, rhythmSeed(seed), &r.feel);
   ++g.revision;
 }
 void drawNeuralRow(DrumaticState &g, int k, uint32_t seed, int recipe) {
   neuralDraw(g.row[size_t(k)].ne, seed ? seed : 1, recipe);
-  neuralApplyFeel(g.row[size_t(k)].ne, g.row[size_t(k)].feel);
+  neuralDrawRhythm(g.row[size_t(k)].ne, rhythmSeed(seed), &g.row[size_t(k)].feel);
   g.neNeuron[size_t(k)] = 0; g.neTarget[size_t(k)] = 1;
   ++g.revision;
 }
 void drawBytemeRow(DrumaticState &g, int k, uint32_t seed, int recipe) {
   byteDraw(g.row[size_t(k)].bt, seed ? seed : 1, recipe);
-  byteApplyFeel(g.row[size_t(k)].bt, g.row[size_t(k)].feel);
+  auto &r = g.row[size_t(k)];
+  if (feelStructured(r.feel.complexity, rhythmSeed(seed))) byteCalm(r.bt);
+  byteDrawRhythm(r.bt, rhythmSeed(seed), &r.feel);
   g.btPad[size_t(k)] = 0; g.btState[size_t(k)] = 0; g.btStep[size_t(k)] = 0;
   ++g.revision;
 }
 void drawMekanosRow(DrumaticState &g, int k, uint32_t seed, int recipe) {
   mekanosDraw(g.row[size_t(k)].mk, seed ? seed : 1, recipe, k);
-  mekanosApplyFeel(g.row[size_t(k)].mk, g.row[size_t(k)].feel);
+  auto &r = g.row[size_t(k)];
+  if (feelStructured(r.feel.complexity, rhythmSeed(seed))) mekanosCalm(r.mk);
+  mekanosDrawRhythm(r.mk, rhythmSeed(seed), &r.feel);
+  ++g.revision;
+}
+void drawMorphineRow(DrumaticState &g, int k, uint32_t seed, int recipe) {
+  auto &r = g.row[size_t(k)];
+  morphineDraw(r.mo, seed ? seed : 1, recipe);
+  if (feelStructured(r.feel.complexity, rhythmSeed(seed))) morphineCalm(r.mo);
+  morphineDrawRhythm(r.mo, rhythmSeed(seed), &r.feel);
   ++g.revision;
 }
 // the engine's recipe of a role, and whether a row has ever been drawn in it
@@ -86,11 +106,12 @@ int recipeOfRole(int engine, int role, uint32_t s) {
   case DeNeural: return neuralRecipeOfRole(role, s);
   case DeByteme: return byteRecipeOfRole(role, s);
   case DeMekanos: return mekanosRecipeOfRole(role, s);
+  case DeMorphine: return morphineRecipeOfRole(role, s);
   default: return holosDrumRecipeOfRole(role, s);
   }
 }
 bool drawnIn(const DrumaticRow &r, int engine) {
-  return engine == DeBdsm ? r.bd.seed != 0 : engine == DeGleetch ? r.gl.seed != 0 : engine == DeNeural ? r.ne.seed != 0 : engine == DeByteme ? r.bt.seed != 0 : engine == DeMekanos ? r.mk.seed != 0 : r.seed != 0;
+  return engine == DeBdsm ? r.bd.seed != 0 : engine == DeGleetch ? r.gl.seed != 0 : engine == DeNeural ? r.ne.seed != 0 : engine == DeByteme ? r.bt.seed != 0 : engine == DeMekanos ? r.mk.seed != 0 : engine == DeMorphine ? r.mo.seed != 0 : r.seed != 0;
 }
 }
 void drumaticDrawRow(DrumaticState &g, int k, uint32_t seed, int recipe) {
@@ -101,8 +122,10 @@ void drumaticDrawRow(DrumaticState &g, int k, uint32_t seed, int recipe) {
   if (engine == DeNeural) { drawNeuralRow(g, k, seed, recipe); return; }
   if (engine == DeByteme) { drawBytemeRow(g, k, seed, recipe); return; }
   if (engine == DeMekanos) { drawMekanosRow(g, k, seed, recipe); return; }
+  if (engine == DeMorphine) { drawMorphineRow(g, k, seed, recipe); return; }
   auto &r = g.row[size_t(k)];
   holosDrawDrum(r.hol, seed ? seed : 1, recipe, k);
+  holosDrawRhythm(r.hol, rhythmSeed(seed), k, &r.feel);
   drumaticApplyFeel(r);
   r.seed = seed ? seed : 1;
   if (g.kit) drumaticFitRows(g, k, seed ^ 0x2f6b1u);   // (the first kit is fitted when it is shown)
@@ -180,6 +203,7 @@ void drumaticApplyFeel(DrumaticRow &r) {   // every engine's patch the row holds
   if (r.ne.seed) neuralApplyFeel(r.ne, r.feel);
   if (r.bt.seed) byteApplyFeel(r.bt, r.feel);
   if (r.mk.seed) mekanosApplyFeel(r.mk, r.feel);
+  if (r.mo.seed) morphineApplyFeel(r.mo, r.feel);
 }
 void drumaticSyncLfos(DrumaticRow &r) { for (int l = 0; l < GranolaLfos; ++l) r.lfoDiv[size_t(l)] = uint8_t(holosSyncOfHz(r.lfo[size_t(l)].rate)); }
 void drumaticDrawRhythm(DrumaticState &g, int k, uint32_t seed) {
@@ -189,6 +213,7 @@ void drumaticDrawRhythm(DrumaticState &g, int k, uint32_t seed) {
   if (r.engine == DeNeural) { neuralDrawRhythm(r.ne, seed, &r.feel); ++g.revision; return; }
   if (r.engine == DeByteme) { byteDrawRhythm(r.bt, seed, &r.feel); ++g.revision; return; }
   if (r.engine == DeMekanos) { mekanosDrawRhythm(r.mk, seed, &r.feel); ++g.revision; return; }
+  if (r.engine == DeMorphine) { morphineDrawRhythm(r.mo, seed, &r.feel); ++g.revision; return; }
   const HolosPatch was = r.hol;
   holosDrawRhythm(r.hol, seed, k, &r.feel);
   drumaticFitRows(g, k, seed ^ 0x2f6b1u);
@@ -204,6 +229,7 @@ void drumaticVary(DrumaticState &g, int k, uint32_t seed) {
     else if (r.engine == DeGleetch) gleetchVary(r.gl, s ? s : 1, amount);
     else if (r.engine == DeByteme) byteVary(r.bt, s ? s : 1, amount);
     else if (r.engine == DeMekanos) mekanosVary(r.mk, s ? s : 1, amount);
+    else if (r.engine == DeMorphine) morphineVary(r.mo, s ? s : 1, amount);
     else neuralVary(r.ne, s ? s : 1, amount);
     drumaticApplyFeel(r);
     ++g.revision;
@@ -252,7 +278,7 @@ const char *drumaticSettingName(int s, int engine) {
   if (engine == DeGleetch) { if (s == DsLength) return "STEPS"; if (s == DsShift) return "ROTATE"; }
   if (engine == DeNeural) { if (s == DsDirection) return "RESET"; if (s == DsLength) return "THRESHOLDS"; }
   if (engine == DeByteme) { if (s == DsLength) return "STEPS"; if (s == DsShift) return "ROTATE"; }
-  if (engine == DeMekanos) { if (s == DsLength) return "STEPS"; if (s == DsShift) return "ROTATE"; }
+  if (engine == DeMekanos || engine == DeMorphine) { if (s == DsLength) return "STEPS"; if (s == DsShift) return "ROTATE"; }
   static const char *n[] = {"ENGINE", "RECIPE", "TUNE", "FILTER", "CUTOFF", "RESONANCE", "CLOCK", "DIRECTION", "LENGTH", "SHIFT", "SWING",
                             "DENSITY", "COMPLEXITY", "RATCHETS", "LEVEL", "PAN", "WIDTH", "DELAY", "REVERB", "OUT"};
   static_assert(sizeof n / sizeof *n == DrumaticSettings, "every setting named");
@@ -288,6 +314,13 @@ std::string drumaticSettingValue(const DrumaticRow &r, int s, int engine) {
     case DsClock: return mekanosParamText(r.mk, MpClock);
     case DsLength: return mekanosParamText(r.mk, MpSteps) + " STEPS";
     case DsShift: return mekanosParamText(r.mk, MpRotate);
+    default: break;
+  }
+  if (engine == DeMorphine) switch (s) {
+    case DsRecipe: return drumaticRowName(r);
+    case DsClock: return morphineParamText(r.mo, MqClock);
+    case DsLength: return morphineParamText(r.mo, MqSteps) + " STEPS";
+    case DsShift: return morphineParamText(r.mo, MqRotate);
     default: break;
   }
   if (engine == DeGleetch) switch (s) {
@@ -343,6 +376,12 @@ float drumaticSettingBar(const DrumaticRow &r, int s, int engine) {
     case DsClock: return -1;
     case DsLength: return mekanosBar(r.mk, MpSteps);
     case DsShift: return mekanosLength(r.mk) > 1 ? float(r.mk.v[MpRotate] % mekanosLength(r.mk)) / float(mekanosLength(r.mk) - 1) : 0.f;
+    default: break;
+  }
+  if (engine == DeMorphine) switch (s) {
+    case DsClock: return -1;
+    case DsLength: return morphineBar(r.mo, MqSteps);
+    case DsShift: return morphineBar(r.mo, MqRotate);
     default: break;
   }
   if (engine == DeGleetch) switch (s) {
@@ -401,6 +440,13 @@ void drumaticSettingStep(DrumaticRow &r, int s, int d, bool coarse, int row, uin
     case DsShift: { const int len = mekanosLength(r.mk); mekanosSet(r.mk, MpRotate, ((r.mk.v[MpRotate] + d) % len + len) % len); return; }
     default: break;
   }
+  if (engine == DeMorphine) switch (s) {
+    case DsRecipe: { const int n = morphineRecipes(), to = ((r.mo.seed ? r.mo.recipe : 0) + d + n) % n; morphineDraw(r.mo, seed ? seed : 1, to); drumaticApplyFeel(r); return; }
+    case DsClock: morphineStep(r.mo, MqClock, d); return;
+    case DsLength: morphineStep(r.mo, MqSteps, d, coarse); morphineApplyFeel(r.mo, r.feel); return;   // (DENSITY: the same share)
+    case DsShift: { const int len = morphineLength(r.mo); morphineSet(r.mo, MqRotate, ((r.mo.v[MqRotate] + d) % len + len) % len); return; }
+    default: break;
+  }
   if (engine == DeGleetch) switch (s) {
     case DsRecipe: { const int n = gleetchRecipes(), to = ((r.gl.seed ? r.gl.recipe : 0) + d + n) % n; gleetchDraw(r.gl, seed ? seed : 1, to); drumaticApplyFeel(r); return; }
     case DsClock: gleetchStep(r.gl, GpClock, d); return;
@@ -413,6 +459,7 @@ void drumaticSettingStep(DrumaticRow &r, int s, int d, bool coarse, int row, uin
     const int n = holosDrumRecipes(), at = r.hol.family == 1 ? std::clamp(int(r.hol.recipe), 0, n - 1) : 0;
     const int to = (at + d + n) % n;
     holosDrawDrum(r.hol, seed ? seed : 1, to, row);
+    holosDrawRhythm(r.hol, rhythmSeed(seed), row, &r.feel);
     drumaticApplyFeel(r);
     r.seed = seed ? seed : 1; ++r.trim; ++r.build; named(r);
     break;
@@ -466,7 +513,7 @@ std::string drumaticSettingsValue(const DrumaticState &g, int tab, int f) {
     if (f == 2) return granolaRootName(g.root);
     return scaleName(g.scale);
   }
-  return granolaFxValue(g.fx, fxTab(tab), f);
+  return granolaFxValue(g.fx, fxTab(tab), f, ChDrumatic);
 }
 float drumaticSettingsBar(const DrumaticState &g, int tab, int f) {
   if (tab == DtSpeakers) return -1;
@@ -483,7 +530,7 @@ void drumaticSettingsStep(DrumaticState &g, int tab, int f, int d, bool coarse) 
     else g.scale = (g.scale + d + Scales) % Scales;
     return;
   }
-  granolaFxStep(g.fx, fxTab(tab), f, d, coarse);
+  granolaFxStep(g.fx, fxTab(tab), f, d, coarse, ChDrumatic);
 }
 
 // ---------------------------------------------------------------- SNAPSHOTS

@@ -172,7 +172,7 @@ void drawOrchestraUI(Canvas &c, const Editor &e) {
       float meters[SpeakerOutputs];for (int k = 0; k < SpeakerOutputs; ++k) meters[k] = speakerMeters()[size_t(k)].load(std::memory_order_relaxed);
       drawSpeakersTab(c, e.speakerMap, s.settingsField, Accent, meters, 108, true);
     } else {
-      const int fields = orchestraSettingsFields(s.settingsTab);const float rowH = s.settingsTab == OtTempo || s.settingsTab == OtMix ? 180 : 104;
+      const int fields = orchestraSettingsFields(s.settingsTab);const float rowH = s.settingsTab == OtTempo || s.settingsTab == OtMix ? 180 : fields > 6 ? 91 : 104;
       for (int f = 0; f < fields; ++f) {
         const float y = 112 + f * rowH;const bool on = s.settingsField == f, locked = orchestraSettingsLocked(s, s.settingsTab, f);
         d.box(24, y, 976, rowH - 10, on ? Chosen : Panel);
@@ -180,7 +180,7 @@ void drawOrchestraUI(Canvas &c, const Editor &e) {
         const std::string value = orchestraSettingsValue(s, s.settingsTab, f);const float bar = orchestraSettingsBar(s, s.settingsTab, f), mid = y + (rowH - 10) / 2;
         d.text(52, mid - 14, 300, orchestraSettingsFieldName(s.settingsTab, f), 40, on ? Accent : Dim);
         if (bar < 0) {
-          float size = 88;while (size > 40 && smoothWidth(value, size * S) > (locked ? 520 : 610) * S) size -= 4;
+          float size = rowH < 100 ? 60 : 88;while (size > 40 && smoothWidth(value, size * S) > (locked ? 520 : 610) * S) size -= 4;
           d.text(360, mid - size * .345f, 620, value, size, locked ? Dim : on ? Bright : Dim);
           if (locked) { smoothRing(c, 930 * S, (mid - 12) * S, 18 * S, 7 * S, Accent);d.box(904, mid - 8, 52, 38, Accent); }
         } else {

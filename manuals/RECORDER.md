@@ -162,7 +162,7 @@ The session in use stays loaded while you switch appliances, so they record into
 
 Up / down choose row.
 
-- **USB DRIVE** (Enter): SD card appears on a connected computer as an ordinary USB drive, with no driver needed, at about 30 MB/s. Eject it on the computer, or pull the cable, and the card comes back to the Brick by itself, with CARD BACK ON THE BRICK. Switching it off on the Brick works once the computer has let go of the card. While the card is on the computer, recording, FX RACK and LIFEBLOOD wait. USB DRIVE is refused while the recorder is armed.
+- **USB DRIVE** (Enter): SD card appears on a connected computer as an ordinary USB drive, with no driver needed, at about 30 MB/s. Eject it on the computer, or pull the cable, and the card comes back to the Brick by itself, with CARD BACK ON THE BRICK. Switching it off on the Brick works once the computer has let go of the card. While the card is on the computer, recording, FX RACK and LIFEBLOOD wait. USB DRIVE is refused while the recorder is armed. The same switch is in global [SETTINGS](manual.html#settings), USB tab, so you can reach the card from the home screen.
 - **TAIL:** TAIL limit, 10, 30, 60 or 120 s (30 s to begin with), left / right.
 - **CARD:** card's state; Enter checks it again.
 

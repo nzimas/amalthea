@@ -18,23 +18,36 @@ void FirefliesEngine::paced() { auto q = p; q.speed = pace; set_ = firefliesFiel
 void FirefliesEngine::moved(const FirefliesPatch &n) {
   if (std::abs(n.bodies - p.bodies) != 1) return; const auto &few = n.bodies < p.bodies ? n : p, &many = n.bodies < p.bodies ? p : n; const int last = few.bodies; auto same = [](const PulseBody &a, const PulseBody &b) { return a.seed == b.seed && a.voice == b.voice && a.note == b.note; };
   int at = 0; while (at < last && same(few.body[size_t(at)], many.body[size_t(at)])) ++at; if (at == last) return; for (int k = at; k < last; ++k) if (!same(few.body[size_t(k)], many.body[size_t(k + 1)])) return;
-  const int from = &few == &n ? at : last, to = &few == &n ? last : at; field.move(from, to); pastMany = 0; group.move(from, to); pulseMoved(voice, from, to); pulseMoved(chain, from, to); pulseMoved(training, from, to); pulseMoved(together, from, to); pulseMoved(gl, from, to); pulseMoved(gr, from, to); pulseMoved(meter, from, to); pulseMoved(flash, from, to); pulseMoved(hits, from, to);
+  const int from = &few == &n ? at : last, to = &few == &n ? last : at; field.move(from, to); pastMany = 0; group.move(from, to); pulseMoved(voice, from, to); pulseMoved(chain, from, to); pulseMoved(training, from, to); pulseMoved(together, from, to); pulseMoved(age, from, to); pulseMoved(place, from, to); pulseMoved(gl, from, to); pulseMoved(gr, from, to); pulseMoved(meter, from, to); pulseMoved(flash, from, to); pulseMoved(hits, from, to);
 }
-void FirefliesEngine::start() { running = true; beat = 0; rounds = 0; chord = 0; sinceRound = 9; together.fill(false); gone = 0; pastMany = 0; loopAt = 0; if (loop.id) seek(); field.reset(p.seed); if (clock && p.pull > .3f) field.align(); }
+void FirefliesEngine::start() { running = true; beat = 0; rounds = 0; chord = 0; sinceRound = 9; together.fill(false); gone = 0; pastMany = 0; loopAt = 0; habit.clear(); age.fill(0); place.fill(0); dice = p.seed | 1; if (loop.id) seek(); field.reset(p.seed); if (clock && p.pull > .3f) field.align(); }
 void FirefliesEngine::stop() { running = false; for (auto &v : voice) v->rest(); }
 void FirefliesEngine::quiet() { for (auto &v : voice) v->quiet(); for (auto &c : chain) c.quiet(); group.quiet(); meter.fill(0); }
 // Alone, a pulse holds to one note of the ground chord. In step, all take the group's chord, and it moves on.
-int FirefliesEngine::noteOf(int b, bool with, int beside) const {
+int FirefliesEngine::noteOf(int b, bool with, int beside, int up, int tone) const {
   static const int tones[FirefliesMost] = {0, 4, 2, 6, 0, 4, 8, 2}, alone[FirefliesMost] = {0, 4, 0, 1, 4, 0, 4, 2};
   const int near = p.body[size_t(b)].note + (beside ? 7 : 0);
   if (key.held) { const int pc = key.note[size_t((b + beside) % key.held)] % 12; if (b == 0) { int low = 127; for (int k = 0; k < key.held; ++k) low = std::min(low, int(key.note[size_t(k)])); return near - ((near - low) % 12 + 12) % 12 + (((near - low) % 12 + 12) % 12 > 6 ? 12 : 0); } int o = near - ((near - pc) % 12 + 12) % 12; return near - o > 6 ? o + 12 : o; }
-  const auto &c = pulseChords(p.chords); if (p.body[size_t(b)].own) return pulseStep(p.body[size_t(b)].note, c.root[chord % c.many] + (beside ? 4 : 0), key.mask, key.root);   // (its own note, carried along where the chords move)
-  const int degree = with ? c.root[chord % c.many] + tones[(b + beside) & 7] : alone[(b + beside) & 7]; return pulseNote(near, degree, key.mask, key.root);
+  if (tone >= 0) return pulseNote(near, tone + (beside ? 4 : 0), key.mask, key.root);
+  const auto &c = pulseChords(p.chords); if (p.body[size_t(b)].own) return pulseStep(p.body[size_t(b)].note, c.root[chord % c.many] + 2 * up + (beside ? 4 : 0), key.mask, key.root);   // (its own note, carried along where the chords move)
+  const int degree = with ? c.root[chord % c.many] + tones[(b + beside) & 7] : alone[(b + beside) & 7]; return pulseNote(near + (up * 7) / 2, degree + 2 * up, key.mask, key.root);
 }
+// What a strike plays: its place in its motif, or what the group usually plays after the note before. The lowest of a group
+// larger than two keeps to its note: the ground the others move over. How hard: smooth noise, each its own.
+void FirefliesEngine::think(PulseEvent &v) {
+  const size_t b = v.body; if (p.swell > 0) v.struck *= 1 - .65f * p.swell * (.5f + .5f * swell(p.seed + uint32_t(b) * 0x9e37u, v.at / 5)); if (b == 0 && p.bodies > 2) return;
+  if (p.growth) {
+    if (growing != p.growth) { growing = p.growth; for (int k = 0; k < GrowthAges; ++k) motif[size_t(k)] = growthLine(p.growth, k); age.fill(0); place.fill(0); }
+    const auto &m = motif[age[b]]; const auto &s = m.step[size_t(place[b] % m.many)]; v.up = s.up; if (s.soft) v.struck *= .62f;
+    if (++place[b] >= m.many) { place[b] = 0; age[b] = uint8_t(age[b] + 1 < GrowthAges ? age[b] + 1 : 1); }   // (played through: it has grown; grown up, it starts again)
+  }
+  if (p.habit > 0) { dice = habitStir(dice + 0x9e3779b9u); if (float(dice >> 8) / 16777216.f < .6f * p.habit) { dice = habitStir(dice + 1); v.tone = int8_t(habit.next(float(dice >> 8) / 16777216.f)); } }
+}
+void FirefliesEngine::heard(int note) { if (key.held) return; for (int d = 0; d < 7; ++d) if ((pulseNote(note, d, key.mask, key.root) - note) % 12 == 0) { habit.learn(d); return; } }
 // One strike, whether it comes now or came once before
 void FirefliesEngine::sound(const PulseEvent &v, int frame, bool again) {
       const size_t b = v.body; if (int(b) >= p.bodies) return; const int now_ = chord; chord = v.chord;
-      const auto &o = p.body[b]; PulseHit h; h.at = frame; const int note = noteOf(int(b), v.with, 0); h.hz = 440 * std::exp2(float(note - 69) / 12); if (v.with && b && p.bloom > .25f && v.whole > .7f) { const int two = noteOf(int(b), true, 1); if (two != note) h.second = 440 * std::exp2(float(two - 69) / 12); }
+      const auto &o = p.body[b]; PulseHit h; h.at = frame; const int note = noteOf(int(b), v.with, 0, v.up, v.tone); if (!again) heard(note); h.hz = 440 * std::exp2(float(note - 69) / 12); if (v.with && b && p.bloom > .25f && v.whole > .7f) { const int two = noteOf(int(b), true, 1, v.up, v.tone); if (two != note) h.second = 440 * std::exp2(float(two - 69) / 12); }
       const auto &t = pulseTimbre(o.voice); h.open = std::clamp(p.open + (o.length - .5f) * .3f, 0.f, 1.f); if (t.attack > .05f) h.open = std::max(h.open, .5f); h.agree = v.agree; h.move = again ? v.move : -1; const float struck = h.strength = v.struck; float first, second; groupShares(p.shape, first, second);
       if (first > 0) { h.strength *= first; voice[b]->strike(h); training[b] = true; } else if (training[b]) { training[b] = false; voice[b]->rest(); }   // (the group has taken the sound over)
       GroupStrike w; w.body = int(b); w.at = frame; w.hz = h.hz; w.second = h.second; w.strength = struck; w.bodies = p.bodies; for (int j = 0; j < FirefliesMost; ++j) w.phase[size_t(j)] = v.phase[size_t(j)]; w.gathered = v.apart ? 1.f : v.whole; w.apart = v.apart; group.strike(w); chain[b].strike(frame, h.hz, t.attack, h.open);
@@ -72,7 +85,7 @@ bool FirefliesEngine::block(float (*l)[PulseBlock], float (*r)[PulseBlock]) {
       const auto &s = q[k]; const size_t b = s.body; if (loop.id && (loop.mask >> b & 1)) continue; const int frame = std::clamp(int(s.at * PulseBlock), 0, PulseBlock - 1); const bool top = field.phase(int(b)) < .02f;
       const float apart = std::clamp(-field.pullNow(), 0.f, 1.f), a = apart > .05f ? 0.f : s.agree; together[b] = together[b] ? a > .45f : a > .75f;
       if (!loop.id && together[b] && top && sinceRound > .45) { sinceRound = 0; ++rounds; chord = int(rounds / uint32_t(std::max(1, pulseChords(p.chords).rounds))); }   // (one round of the group, whoever gets there first)
-      PulseEvent v; v.at = gone + double(s.at) * loopStep; v.body = s.body; v.chord = uint8_t(chord); v.with = together[b]; v.apart = apart > .05f; v.agree = std::max(a, .55f * apart); v.soft = a; v.whole = s.whole; v.struck = top || pulseRatio(p.agreement, int(b)).up == 1 ? 1.f : .72f; v.move = int8_t(voice[b]->moves()); for (int j = 0; j < FirefliesMost; ++j) v.phase[size_t(j)] = field.phase(j);
+      PulseEvent v; v.at = gone + double(s.at) * loopStep; v.body = s.body; v.chord = uint8_t(chord); v.with = together[b]; v.apart = apart > .05f; v.agree = std::max(a, .55f * apart); v.soft = a; v.whole = s.whole; v.struck = top || pulseRatio(p.agreement, int(b)).up == 1 ? 1.f : .72f; v.move = int8_t(voice[b]->moves()); for (int j = 0; j < FirefliesMost; ++j) v.phase[size_t(j)] = field.phase(j); think(v);
       if (!loop.id) { if (pastMany == PulseHistory) { std::move(past.begin() + PulseHistory / 2, past.end(), past.begin()); pastMany = PulseHistory / 2; } past[size_t(pastMany++)] = v; } sound(v, frame, false); if (waits && !loop.id) take();
     }
     gone += loopStep;

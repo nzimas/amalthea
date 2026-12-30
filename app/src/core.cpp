@@ -8,6 +8,11 @@
 #include "walk.h"
 #include "param_units.hpp"
 #include "biofield_reverb.hpp"
+#include "tracker_vault.hpp"
+#include "tracker_morphine.hpp"
+#include "morphine.hpp"
+#include "vault_fizmo.hpp"
+#include "vault_jd990.hpp"
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
@@ -18,6 +23,16 @@
 #include <sstream>
 #include <unistd.h>
 namespace amalthea {
+// FIZMO, JD-990 or MORPHINE chosen for a track: what may keep it from sounding (nullptr: nothing)
+static const char *wholeWord(const Project &p,int track,int slot){
+  if(slot<0||slot>=Instruments)return nullptr;const int engine=trackPatch(p,track,slot).engine;
+  if(engine==MorphineEngine)return morphineThere()?nullptr:"MORPHINE NEEDS ITS WAVES";
+  if(!wholeEngine(engine))return nullptr;
+  if(engine==FizmoEngine?!fizmoThere():!jd990There())return engine==FizmoEngine?"FIZMO NEEDS ITS TWO FILES":"JD-990 NEEDS ITS FOUR FILES";
+  return trackerVaultInUse(p,track)>=TrackerVaultTracks?"FIZMO AND JD-990: TWO TRACKS AT MOST":nullptr;
+}
+// A random INSTRUMENT, from a random number (core.hpp, DrawnInstruments)
+static uint8_t drawnInstrument(uint32_t r){return uint8_t(morphineThere()?(r%=DrawnInstruments+1,r<uint32_t(DrawnInstruments)?r:uint32_t(MorphineEngine)):r%DrawnInstruments);}
 bool trackAudible(const Project &p,int tr){
   if(p.tracks[tr].mute)return false;
   bool solo=false;for(const auto&t:p.tracks)solo|=t.solo;
@@ -193,7 +208,7 @@ const std::vector<FxType>&selectableEffects(){static const std::vector<FxType> l
 const InstrumentPatch &trackPatch(const Project&p,int track,int slot){return p.localPatchMask[track]&(1u<<slot)?p.trackPatches[track][slot]:p.patches[slot];}
 InstrumentPatch &editTrackPatch(Project&p,int track,int slot){if(!(p.localPatchMask[track]&(1u<<slot))){p.trackPatches[track][slot]=p.patches[slot];p.localPatchMask[track]|=1u<<slot;}return p.trackPatches[track][slot];}
 const char *instrumentName(int i) {
-  static const char *n[] = {"VAP", "PERC", "CHIP", "FIBER", "HIVE", "OP4", "ANIMA", "RUSSOLO", "BAY AREA", "RESURGENT", "CALIGULA", "FM DRUM", "OBRADOR", "RINGS", "PLAITS"};
+  static const char *n[] = {"VAP", "PERC", "CHIP", "FIBER", "HIVE", "OP4", "ANIMA", "RUSSOLO", "BAY AREA", "RESURGENT", "CALIGULA", "FM DRUM", "OBRADOR", "RINGS", "PLAITS", "FIZMO", "JD-990", "MORPHINE"};
   return n[std::clamp(i, 0, SynthEngines-1)];
 }
 std::string noteName(int n) {
@@ -540,6 +555,7 @@ const char *patchFamily(const InstrumentPatch &p) { return amalthea_family(p.eng
 const std::vector<std::string> &engineFamilies(int engine){
   static std::array<std::vector<std::string>,SynthEngines> cache;static std::array<bool,SynthEngines> done{};
   engine=std::clamp(engine,0,SynthEngines-1);
+  if(engine==MorphineEngine&&!morphineThere()){static const std::vector<std::string> none{"NO WAVES"};return none;}   // (not kept: the card may come later)
   if(!done[engine]){
     uint32_t seed=0x9e3779b9u;
     for(int i=0;i<4096;i++){seed=seed*1664525u+1013904223u;std::string f=amalthea_family(engine,seed|1u);
@@ -553,7 +569,30 @@ std::string Editor::recipeFamily(int t,int slot)const{
   const auto &c=recipeChoice[size_t(t)][size_t(slot)];
   return c.engine==trackPatch(project,t,slot).engine?c.family:std::string();
 }
-int masterParameterCount(int module){if(macroIndex(module)>=0)return MacroParameters;return module==9?9:module==7?7:module>=7?5:MasterParameters;}
+int masterParameterCount(int module){if(macroIndex(module)>=0)return MacroParameters;return module==9?9:module==7?9:module>=7?5:MasterParameters;}
+int masterRows(int module){return module==7?10:masterParameterCount(module);}
+int masterRowParameter(int module,int row){
+  static const int comp[]={7,MasterCompProfile,0,1,2,3,8,4,5,6};
+  return module==7?comp[std::clamp(row,0,9)]:row;
+}
+static McValues masterComp(const MasterSettings &m){return {m.value(7,0),m.value(7,1),m.value(7,2),m.value(7,3),m.value(7,8)};}
+std::string masterRowText(const MasterSettings &m,int module,int row){
+  const int p=masterRowParameter(module,row);
+  if(module==7&&p==MasterCompProfile)return mcProfileName(ChTracker,mcProfileOf(ChTracker,masterComp(m)));
+  return masterValueText(module,p,m.value(module,p));
+}
+void masterRowStep(MasterSettings &m,int module,int row,int d,bool coarse){
+  const int p=masterRowParameter(module,row);
+  if(module==7&&p==MasterCompProfile){   // (MIX and SIDECHAIN stay the performer's)
+    const auto &v=mcProfile(ChTracker,mcProfileStep(ChTracker,masterComp(m),d)).v;
+    m.value(7,0)=uint8_t(v.threshold);m.value(7,1)=uint8_t(v.ratio);m.value(7,2)=uint8_t(v.attack);m.value(7,3)=uint8_t(v.release);m.value(7,8)=uint8_t(v.makeup);
+    return;
+  }
+  auto &v=m.value(module,p);
+  if(module==7&&(p==5||p==7))v=d>0;                              // SIDECHAIN, COMPRESSOR: OFF / ON
+  else if(module==7&&p==6)v=uint8_t((int(v)+d+Tracks)%Tracks);   // SOURCE: tracks 1 .. 12
+  else v=uint8_t(std::clamp(int(v)+d*(coarse?10:1),0,100));
+}
 // Master values in the units the bus DSP derives from them (effects.cpp, biofield_reverb.cpp).
 std::string masterValueText(int module,int parameter,int value){
   using namespace units;float u=value*.01f;
@@ -561,7 +600,7 @@ std::string masterValueText(int module,int parameter,int value){
   if(module==7)switch(parameter){
     case 0:return decibels(20*std::log10(.02f+.93f*u))+"FS";case 1:return ratio(1+19*u);
     case 2:return seconds(.0001*std::pow(1000.,u));case 3:return seconds(.01*std::pow(200.,u));
-    case 4:return wet(value);case 5:return value?"ON":"OFF";default:return "TRACK "+std::to_string(value+1);}
+    case 4:return wet(value);case 5:case 7:return value?"ON":"OFF";case 8:return decibels(mcMakeupDb(value));default:return "TRACK "+std::to_string(value+1);}
   if(module==8)switch(parameter){
     case 1:return seconds(std::clamp(44100*.02*std::pow(100.,u),256.,88200.)/44100);
     case 2:return gain(.009*value);case 3:return hz(200*std::pow(90.,u));default:return gain(u);}
@@ -582,6 +621,9 @@ const char *masterParameterName(int module,int parameter) {
   if(module>=7&&parameter==(module==9?8:4))return "MIX";
   if(module==7&&parameter==5)return "SIDECHAIN";
   if(module==7&&parameter==6)return "SOURCE";
+  if(module==7&&parameter==7)return "COMPRESSOR";
+  if(module==7&&parameter==8)return "MAKEUP";
+  if(module==7&&parameter==MasterCompProfile)return "PROFILE";
   if(module==9&&parameter>=4){static const char *extra[]={"PREDELAY","WIDTH","LOW FREQ","HIGH FREQ"};return extra[parameter-4];}
   static const char *names[MasterModules][MasterParameters]={
     {"DRIVE","WARMTH","TONE","MIX"},
@@ -742,8 +784,8 @@ void Editor::randomizeColumn() {
     MelodyRequest q;q.seed=freshSeed();q.length=length;q.count=count;q.root=project.root;q.scaleMask=scaleMask(project.scale);
     q.kit=trackPatch(project,track,t.instrument).engine==1;   // PERC: a drum pattern on the kit's note map
     const auto &sound=trackPatch(project,track,t.instrument);
-    // FM DRUM and BAY AREA's percussion: one voice's rhythm. The rest of BAY AREA: few long notes.
-    q.hits=sound.engine==FmDrumEngine||amalthea_native_percussive(sound.engine,sound.seed);
+    // FM DRUM, MORPHINE's drums and BAY AREA's percussion: one voice's rhythm. The rest of BAY AREA: few long notes.
+    q.hits=sound.engine==FmDrumEngine||(sound.engine==MorphineEngine&&trackerMorphineStruck(sound.seed))||amalthea_native_percussive(sound.engine,sound.seed);
     q.shortNotes=sound.engine==8;
     q.euclid=euclid;
     idiom=generateMelody(q,notes,lengths);
@@ -770,7 +812,7 @@ void Editor::randomizeColumn() {
         s.lengthCondition=active[r]&&s.length>1?cycleCondition(randomNext(project.seed)%CycleConditions):Condition{};
       }
     } else if(column==1) {
-      s.instrument=active[r]?randomNext(project.seed)%Instruments:NoInstrument;s.variation=0;
+      s.instrument=active[r]?drawnInstrument(randomNext(project.seed)):NoInstrument;s.variation=0;
     } else if(column<4) {
       auto &f=s.fx[column-2];f={};
       if(active[r]) {
@@ -922,7 +964,7 @@ void Editor::randomizeEventParameter(bool wholeColumn){
     else if(column==0){if(s.note>=0||emptyNote){int center=s.note>=0?s.note:60;std::array<int,25> choices{};int count=0;
       for(int n=std::max(0,center-12);n<=std::min(119,center+12);n++)if(scaleNote(60+n%12,project)==60+n%12)choices[count++]=n;
       if(count)s.note=choices[next()%count];}}
-    else if(column==1){auto before=s.instrument;s.instrument=next()%Instruments;if(s.instrument!=before)s.variation=0;}
+    else if(column==1){auto before=s.instrument;s.instrument=drawnInstrument(next());if(s.instrument!=before)s.variation=0;}
     else if(column<4){auto &f=s.fx[column-2];if(f.type!=FxType::None)f.value=next()%101;}
     else if(targetsTab()){if(cellModifier(s,column).type==ModifierType::Random&&!targetGreyed(eventField)){auto c=targetChoices(cellModifier(s,column),eventField);if(!c.empty())setTarget(cellModifier(s,column),eventField,c[next()%c.size()]);}}
     else if(repeatsField()){if(repeatingModifier(cellModifier(s,column).type))cellModifier(s,column).repeats=uint8_t(1+next()%4);}
@@ -995,9 +1037,10 @@ bool Editor::focusedSetting(std::string &name,std::string &value) const {
     return true;
   }
   if(page==Page::Master){
-    if(masterParameter>=masterParameterCount(masterModule))return false;
-    name=std::string(masterName(masterModule))+" "+masterParameterName(masterModule,masterParameter);
-    value=masterValueText(masterModule,masterParameter,project.master.value(masterModule,masterParameter));
+    if(masterParameter>=masterRows(masterModule))return false;
+    const int parameter=masterRowParameter(masterModule,masterParameter);
+    name=masterModule==7&&parameter==7?std::string(masterName(masterModule)):std::string(masterName(masterModule))+" "+masterParameterName(masterModule,parameter);
+    value=masterRowText(project.master,masterModule,masterParameter);
     return true;
   }
   if(page==Page::Macro){
@@ -1021,9 +1064,9 @@ bool Editor::focusedSetting(std::string &name,std::string &value) const {
   return false;
 }
 uint32_t parseAppliances(const std::string &text){
-  static const char*const ids[]={"tracker","fx-rack","lifeblood","recorder","harvester","granola","drumatic","arsonist","parliament","attic","plexus","universe","vault","orchestra","fireflies"};
+  static const char*const ids[]={"tracker","fx-rack","lifeblood","recorder","harvester","granola","drumatic","arsonist","parliament","attic","plexus","universe","vault","orchestra","fireflies","seance"};
   static_assert(sizeof ids/sizeof*ids==HomeAppliances,"an id for every appliance");
-  uint32_t mask=0;bool declined=false,atticDeclined=false,plexusDeclined=false,universeDeclined=false,vaultDeclined=false,orchestraDeclined=false,firefliesDeclined=false;std::istringstream in(text);std::string line;
+  uint32_t mask=0;bool declined=false,atticDeclined=false,plexusDeclined=false,universeDeclined=false,vaultDeclined=false,orchestraDeclined=false,firefliesDeclined=false,seanceDeclined=false;std::istringstream in(text);std::string line;
   while(std::getline(in,line)){
     while(!line.empty()&&std::isspace((unsigned char)line.back()))line.pop_back();
     size_t b=0;while(b<line.size()&&std::isspace((unsigned char)line[b]))b++;line=line.substr(b);
@@ -1036,6 +1079,7 @@ uint32_t parseAppliances(const std::string &text){
     if(line=="!vault")vaultDeclined=true;
     if(line=="!orchestra")orchestraDeclined=true;
     if(line=="!fireflies")firefliesDeclined=true;
+    if(line=="!seance")seanceDeclined=true;
   }
   if(!mask)return (1u<<HomeAppliances)-1;
   // PARLIAMENT (build 159) came after the installer's choice (build 158): a file that does not name it was written
@@ -1053,6 +1097,8 @@ uint32_t parseAppliances(const std::string &text){
   if(!orchestraDeclined)mask|=1u<<13;
   // FIREFLIES (item 14) likewise: shown unless it wrote "!fireflies".
   if(!firefliesDeclined)mask|=1u<<14;
+  // SEANCE (item 15) likewise: shown unless it wrote "!seance".
+  if(!seanceDeclined)mask|=1u<<15;
   return mask;
 }
 std::vector<int> Editor::homeList()const{
@@ -1078,8 +1124,10 @@ void Editor::actionInner(Action a) {
   if(a==Action::Back&&universeMode){universeAction(a);return;}
   if(a==Action::Back&&vaultMode){vaultAction(a);return;}
   if(a==Action::Back&&firefliesMode){firefliesAction(a);return;}
+  if(a==Action::Back&&seanceMode){seanceAction(a);return;}
   if(a==Action::PrevTrack&&vaultMode&&!parliamentMode&&page==Page::LifebloodField&&!shift&&!shift2){vaultAction(Action::Back);return;}   // (F1, as in GRANOLA)
   if(a==Action::PrevTrack&&firefliesMode&&!parliamentMode&&page==Page::LifebloodField&&!shift&&!shift2){firefliesAction(Action::Back);return;}   // (likewise)
+  if(a==Action::PrevTrack&&seanceMode&&!parliamentMode&&page==Page::LifebloodField&&!shift&&!shift2){seanceAction(Action::Back);return;}
   // The TRACKER's LIFEBLOOD: its inner pages return to the field, the field to the pattern.
   if(a==Action::Back&&trackerNetwork&&inLifeblood()){page=page==Page::LifebloodField?Page::Pattern:Page::LifebloodField;mixer=false;history.clear();return;}
   if(a==Action::Back){back();return;}
@@ -1094,7 +1142,9 @@ void Editor::actionInner(Action a) {
   // A value dialled on a settings page without its own slider: a large popup of it.
   if(setting&&page==before.page&&!mixer){
     std::string name,value;
-    if(focusedSetting(name,value)&&name==settingName&&value!=settingValue){
+    // (an instrument without its files: what it needs stays on the screen, not its name)
+    const bool told=page==Page::Track&&trackField>=0&&trackField<TrackFields&&TrackFieldOrder[trackField]==3&&wholeWord(project,track,project.tracks[track].instrument);
+    if(!told&&focusedSetting(name,value)&&name==settingName&&value!=settingValue){
       notice=name;noticeDetail=value;noticeMs=1000;noticeDetailSerial=++noticeSerial;
     }
   }
@@ -1104,7 +1154,7 @@ void Editor::actionInner(Action a) {
   history.push_back(before);if(history.size()>32)history.erase(history.begin());
 }
 void Editor::settingsTab(int tab){
-  deviceTab=tab;deviceItem=bluetoothItem=wifiItem=0;
+  deviceTab=tab;deviceItem=bluetoothItem=wifiItem=usbItem=0;
   page=tab==SettingsBluetooth?Page::Bluetooth:tab==SettingsWifi?Page::Wifi:Page::Device;
 }
 void Editor::leaveSettings(){
@@ -1168,7 +1218,8 @@ void Editor::dispatch(Action a) {
       // USB DRIVE: FX RACK and LIFEBLOOD turn the bottom port into a USB host; the card stays the computer's.
       if(a==Action::Enter&&(applianceItem==1||applianceItem==2)&&studio&&studio->drive){notice="USB DRIVE IS ON";noticeMs=1600;++noticeSerial;return;}
       if(a==Action::Enter){
-        if(applianceItem==14)openFireflies();
+        if(applianceItem==15)openSeance();
+        else if(applianceItem==14)openFireflies();
         else if(applianceItem==13)openOrchestra();
         else if(applianceItem==12)openVault();
         else if(applianceItem==11)openUniverse();
@@ -1211,6 +1262,7 @@ void Editor::dispatch(Action a) {
   if((a==Action::Home||a==Action::Dashboard)&&atticMode){atticAction(a==Action::Dashboard?Action::Back:Action::Home);return;}   // (SHIFT + L2 as L2: the CHAIN)
   if((a==Action::Home||a==Action::Dashboard)&&vaultMode){vaultAction(a==Action::Dashboard?Action::Back:Action::Home);return;}
   if((a==Action::Home||a==Action::Dashboard)&&firefliesMode){firefliesAction(a==Action::Dashboard?Action::Back:Action::Home);return;}
+  if((a==Action::Home||a==Action::Dashboard)&&seanceMode){seanceAction(a==Action::Dashboard?Action::Back:Action::Home);return;}
   if((a==Action::Home||a==Action::Dashboard)&&universeMode){universeAction(a==Action::Dashboard?Action::Back:Action::Home);return;}
   if((a==Action::Home||a==Action::Dashboard)&&plexusMode){plexusAction(a==Action::Dashboard?Action::Back:Action::Home);return;}
   if((a==Action::Home||a==Action::Dashboard)&&trackerNetwork&&inLifeblood()){page=page==Page::LifebloodField?Page::Pattern:Page::LifebloodField;mixer=false;return;}
@@ -1293,6 +1345,7 @@ void Editor::dispatch(Action a) {
   if(universeMode){universeAction(a);return;}
   if(vaultMode&&(!inLifeblood()||a==Action::Mixer)){vaultAction(a);return;}   // (LIFEBLOOD's pages: LIFEBLOOD's controls)
   if(firefliesMode&&(!inLifeblood()||a==Action::Mixer)){firefliesAction(a);return;}
+  if(seanceMode&&(!inLifeblood()||a==Action::Mixer)){seanceAction(a);return;}
   // The TRACKER's LIFEBLOOD: FUNC + bottom-middle opens the tracker's MIXER (BACK from it, the pattern).
   if(trackerNetwork&&inLifeblood()&&a==Action::Mixer){page=Page::Mixer;mixer=true;editing=trackBanner=effectBanner=false;mixerPage=mixerTrack/6;history.clear();return;}
   if(inLifeblood()){lifebloodAction(a);return;}
@@ -1373,7 +1426,13 @@ void Editor::dispatch(Action a) {
     if(a==Action::Cancel){leaveSettings();return;}
     if(a==Action::PrevTrack||a==Action::NextTrack){settingsTab((deviceTab+(a==Action::NextTrack?1:SettingsTabs-1))%SettingsTabs);return;}
   }
-  if(page==Page::Device&&deviceTab==SettingsUsb){   // USB AUDIO, the tab's one row
+  if(page==Page::Device&&deviceTab==SettingsUsb){   // USB AUDIO IN and USB DRIVE
+    if(a==Action::Up||a==Action::Down){usbItem=1-usbItem;return;}
+    if(usbItem==1){   // the whole SD card, seen by the computer the Brick is connected to (RECORDER's settings have it too)
+      const bool on=studio&&studio->drive;
+      if(a==Action::Enter||(a==Action::Right&&!on)||(a==Action::Left&&on))driveRequest=on?2:1;
+      return;
+    }
     if(a==Action::Enter)device.usbAudio=!device.usbAudio;
     if(a==Action::Left)device.usbAudio=false;
     if(a==Action::Right)device.usbAudio=true;
@@ -1621,7 +1680,7 @@ void Editor::dispatch(Action a) {
         case 0: change(t.length,1,PatternRows,d);row=std::min(row,columnLength(t,column)-1);break;
         case 1: change(t.clock,0,5,d);break;
         case 2: t.direction=(t.direction+d+Directions)%Directions;break;
-        case 3: change(t.instrument,0,Instruments-1,d);break;
+        case 3: change(t.instrument,0,Instruments-1,d);if(const char *w=wholeWord(project,track,t.instrument)){notice=w;noticeMs=1600;++noticeSerial;}break;
         case 4: change(t.level,0,100,d*(shift?10:1));break;
         case 5: t.pan=std::clamp(int(t.pan)+d*(shift?20:2),-100,100);break;
         case 6:case 7:case 8: change(t.macroSend[setting-6],0,100,d*(shift?10:1));break;
@@ -1651,15 +1710,12 @@ void Editor::dispatch(Action a) {
     int d = (a == Action::Up || a == Action::Right || a == Action::NextTrack) ? 1 : -1;
     if (page == Page::Master) {
       if (a == Action::NextTrack || a == Action::PrevTrack)
-        {masterModule = masterPageModule((masterPageIndex(masterModule)+d+MasterPages)%MasterPages);masterParameter=std::min(masterParameter,masterParameterCount(masterModule)-1);}
+        {masterModule = masterPageModule((masterPageIndex(masterModule)+d+MasterPages)%MasterPages);masterParameter=std::min(masterParameter,masterRows(masterModule)-1);}
       else if (a == Action::Up || a == Action::Down)
-        masterParameter=(masterParameter+(a==Action::Down?1:masterParameterCount(masterModule)-1))%masterParameterCount(masterModule);
+        masterParameter=(masterParameter+(a==Action::Down?1:masterRows(masterModule)-1))%masterRows(masterModule);
       else if (a == Action::Left || a == Action::Right) {
         checkpoint();
-        auto &v = project.master.value(masterModule,masterParameter);
-        if(masterModule==7&&masterParameter==5)v=d>0;                                  // SIDECHAIN: OFF / ON
-        else if(masterModule==7&&masterParameter==6)v=uint8_t((int(v)+d+Tracks)%Tracks); // SOURCE: tracks 1 .. 12
-        else v = std::clamp(int(v) + d * (shift ? 10 : 1), 0, 100);
+        masterRowStep(project.master,masterModule,masterParameter,d,shift);
       }
     } else {
       // The cross moves between TEMPO, SCALE, ROOT NOTE, SWITCH QUANTIZE and the die beside
@@ -1763,6 +1819,7 @@ void Editor::dispatch(Action a) {
         pending.instrument =
             uint8_t(std::clamp((pending.instrument==NoInstrument?-1:int(pending.instrument)) + d, -1, Instruments - 1));
         if(pending.instrument!=before.instrument)pending.variation=0;   // a variation belongs to its instrument
+        if(const char *w=wholeWord(project,track,pending.instrument))if(pending.instrument!=before.instrument){notice=w;noticeMs=1600;++noticeSerial;}
       }
       else if (modColumn(column) && eventTab == 0 && eventField == 0) {
         // TYPE: EMPTY, OFFSET, TRANSPOSE, RANDOM.
@@ -1990,7 +2047,7 @@ std::vector<uint8_t> encodeProject(const Project &p) {
   }
   put(b, p.root, 1);
   put(b, p.scale, 1);
-  for (const auto &patch : p.patches) { put(b, patch.engine, 1); put(b, patch.seed, 4); }
+  for (int slot=0;slot<BankSlots;slot++) { const auto &patch=p.patches[size_t(slot)]; put(b, patch.engine, 1); put(b, patch.seed, 4); }
   for (auto amount : p.master.amount) put(b, amount, 1);
   for(const auto &module:p.master.extra) for(auto value:module) put(b,value,1);
   for(const auto &t:p.tracks) for(auto v:{t.length,t.clock,t.direction,t.instrument,t.delaySend,t.reverbSend}) put(b,v,1);
@@ -2006,7 +2063,7 @@ std::vector<uint8_t> encodeProject(const Project &p) {
   for(const auto&m:p.master.macros)for(auto v:m.value)put(b,v,1);
   for(const auto&t:p.tracks){for(auto v:t.macroSend)put(b,v,1);put(b,t.macroOverride,1);for(const auto&m:t.macros)for(auto v:m.value)put(b,v,1);}
   for(const auto&t:p.tracks)for(const auto&s:t.steps)for(int k=0;k<4;k++){auto c=s.eventConditions[k];put(b,c.occurrence,1);put(b,c.every,1);}   // (INST, FX 1, FX 2, MOD 1)
-  for(int tr=0;tr<Tracks;tr++){put(b,p.localPatchMask[tr],2);for(const auto &patch:p.trackPatches[tr]){put(b,patch.engine,1);put(b,patch.seed,4);}}
+  for(int tr=0;tr<Tracks;tr++){put(b,p.localPatchMask[tr]&0xffff,2);for(int slot=0;slot<BankSlots;slot++){const auto &patch=p.trackPatches[tr][size_t(slot)];put(b,patch.engine,1);put(b,patch.seed,4);}}
   for(const auto&t:p.tracks)for(const auto&s:t.steps)for(auto v:s.locks)put(b,v,1);
   for(const auto&t:p.tracks)for(const auto&i:t.inserts)for(auto v:i.filter)put(b,v,1);
   for(const auto&t:p.tracks)for(const auto&i:t.inserts){for(auto v:i.qdelay)put(b,v,1);for(auto v:i.matrix)put(b,v,1);for(const auto&n:i.nodes)for(auto v:n)put(b,v,1);for(auto v:i.crush)put(b,v,1);for(auto v:i.frequalizer)put(b,v,1);for(auto v:i.rings)put(b,v,1);for(auto v:i.fracture)put(b,v,1);for(auto v:i.ivan)put(b,v,1);for(auto v:i.murder)put(b,v,1);for(auto v:i.lofi)put(b,v,1);}
@@ -2082,7 +2139,12 @@ std::vector<uint8_t> encodeProject(const Project &p) {
    for(int tr=0;tr<Tracks;tr++)for(int r=0;r<MaxRows;r++)for(int k=0;k<2;k++)if(p.tracks[tr].steps[r].fx[k].randomEveryStep){put(b,tr,1);put(b,r,2);put(b,k,1);}}
   // AMAL36: each track's OUT (SPEAKERS, build 189).
   for(const auto&t:p.tracks)put(b,t.out,1);
-  std::vector<uint8_t> h={'A','M','A','L',36,0,0,0};put(h,crc(b),4);h.insert(h.end(),b.begin(),b.end());return h;
+  // AMAL37: the master compressor's ON / OFF and MAKEUP.
+  for(auto v:p.master.comp)put(b,v,1);
+  // AMAL38: the sixteenth instrument slot (FIZMO), every track's after it. AMAL39: the seventeenth (JD-990) likewise, AMAL40: the eighteenth (MORPHINE); then which tracks have their own of the last two.
+  for(int slot=BankSlots;slot<Instruments;slot++){put(b,p.patches[size_t(slot)].engine,1);put(b,p.patches[size_t(slot)].seed,4);for(const auto &own:p.trackPatches){put(b,own[size_t(slot)].engine,1);put(b,own[size_t(slot)].seed,4);}}
+  for(uint32_t mask:p.localPatchMask)put(b,mask>>16,1);
+  std::vector<uint8_t> h={'A','M','A','L',40,0,0,0};put(h,crc(b),4);h.insert(h.end(),b.begin(),b.end());return h;
 }
 bool saveProject(const Project &p,const std::string &path,std::string &err){
   auto b=encodeProject(p);
@@ -2130,18 +2192,19 @@ bool decodeProject(Project &out,const std::vector<uint8_t>&b,std::string &err){
   constexpr size_t EveryStepBytes=2+size_t(Tracks)*MaxRows*2*4;                 // (and AMAL35's)
   auto size=std::streamoff(b.size());
   constexpr size_t legacySize = 12 + 8 + Tracks * (3 + MaxRows * 11);
-  constexpr size_t extra = 2 + Instruments * 5 + MasterModules;
+  constexpr size_t extra = 2 + BankSlots * 5 + MasterModules, LateSlotBytes = size_t(Instruments - BankSlots) * 5 * (1 + Tracks) + Tracks;
   constexpr size_t macroBytes=MacroCount*MacroParameters+Tracks*(MacroCount+1+MacroCount*MacroParameters);
-  if(size<std::streamoff(legacySize)||size>std::streamoff(legacySize+extra+MasterModules*3+Tracks*6+Tracks*2*InsertSettingsBytes+Tracks*6*3+4+Tracks*2*7+4+macroBytes+EventConditionBytes+TrackPatchBytes+NoteLockBytes+FilterSettingsBytes+PortSettingsBytes+2+Tracks*MaxRows+Tracks*MaxRows*2+ModulationSettingsBytes+2+Tracks*2*255*255+VariationBytes+RandomFxBytes+ParameterConditionBytes+RandomModifierBytes+ShuffleModifierBytes+ChordArpBytes+Mod2Bytes+RepeatsBytes+FxLfoBytes+EveryStepBytes+Tracks)){
+  if(size<std::streamoff(legacySize)||size>std::streamoff(legacySize+extra+MasterModules*3+Tracks*6+Tracks*2*InsertSettingsBytes+Tracks*6*3+4+Tracks*2*7+4+macroBytes+EventConditionBytes+TrackPatchBytes+NoteLockBytes+FilterSettingsBytes+PortSettingsBytes+2+Tracks*MaxRows+Tracks*MaxRows*2+ModulationSettingsBytes+2+Tracks*2*255*255+VariationBytes+RandomFxBytes+ParameterConditionBytes+RandomModifierBytes+ShuffleModifierBytes+ChordArpBytes+Mod2Bytes+RepeatsBytes+FxLfoBytes+EveryStepBytes+Tracks+2+LateSlotBytes)){
     err="INVALID PROJECT SIZE";return false;
   }
   if (b.size() != size || std::string(b.begin(), b.begin() + 4) != "AMAL" ||
-      (b[4] < 1 || b[4] > 36) || b[5] || b[6] || b[7]) {
+      (b[4] < 1 || b[4] > 40) || b[5] || b[6] || b[7]) {
     err = "INVALID PROJECT OR VERSION";
     return false;
   }
   // AMAL26: 15 instrument slots (OBRADOR, RINGS, PLAITS); AMAL18..25: 12 (FM DRUM); AMAL15..17: 11; older: 8.
-  const int storedInstruments=b[4]>=26?Instruments:b[4]>=18?12:b[4]>=15?11:8;
+  const int storedInstruments=b[4]>=26?BankSlots:b[4]>=18?12:b[4]>=15?11:8;
+  const int knownInstruments=b[4]>=40?Instruments:b[4]>=39?BankSlots+2:b[4]>=38?BankSlots+1:storedInstruments;   // (AMAL38: a sixteenth, AMAL39: a seventeenth, AMAL40: an eighteenth, their patches at the end)
   const size_t storedExtra=2+storedInstruments*5+MasterModules;
   const size_t storedTrackPatchBytes=Tracks*((b[4]>=15?2:1)+storedInstruments*5);
   const size_t versionSize=legacySize + (b[4] >= 3 ? storedExtra : 0) + (b[4] >= 4 ? MasterModules*3 : 0) + (b[4] >= 5 ? Tracks*6 : 0) + (b[4] >= 6 ? Tracks*2*InsertSettingsBytes : 0) + (b[4] >= 7 ? Tracks*6*3 : 0) + (b[4] >= 9 ? 4 : 0) + (b[4] >= 10 ? Tracks*2*7+4 : 0) + (b[4] >= 11 ? macroBytes : 0)+(b[4]>=13?EventConditionBytes:0)+(b[4]>=14?storedTrackPatchBytes:0)+(b[4]>=16?NoteLockBytes+FilterSettingsBytes:0)+(b[4]>=17?PortSettingsBytes:0)+(b[4]>=19?2:0)+(b[4]>=20?Tracks*MaxRows:0)+(b[4]>=21?Tracks*MaxRows*2:0)+(b[4]>=22?ModulationSettingsBytes:0);
@@ -2184,7 +2247,7 @@ bool decodeProject(Project &out,const std::vector<uint8_t>&b,std::string &err){
   size_t everyCount=0;
   if(b[4]>=35){if(lfoEnd+2>b.size()){err="VERSION SIZE MISMATCH";return false;}everyCount=b[lfoEnd]|size_t(b[lfoEnd+1])<<8;}
   const size_t everyEnd=b[4]>=35?lfoEnd+2+everyCount*4:lfoEnd;
-  if (size != std::streamoff(everyEnd+(b[4]>=36?Tracks:0))) {
+  if (size != std::streamoff(everyEnd+(b[4]>=36?Tracks:0)+(b[4]>=37?2:0)+(b[4]>=38?size_t(knownInstruments-BankSlots)*5*(1+Tracks):0)+(b[4]>=39?Tracks:0))) {
     err = "VERSION SIZE MISMATCH"; return false;
   }
   size_t i = 8;
@@ -2215,7 +2278,7 @@ bool decodeProject(Project &out,const std::vector<uint8_t>&b,std::string &err){
     for (auto &s : t.steps) {
       s.note = int16_t(get(2));
       s.instrument = get(1);
-      ok &= s.note >= -3 && s.note <= 119 && (s.instrument < storedInstruments || (b[4]>=5 && s.instrument==NoInstrument));
+      ok &= s.note >= -3 && s.note <= 119 && (s.instrument < knownInstruments || (b[4]>=5 && s.instrument==NoInstrument));
       if (b[4] == 1) {
         for (int slot = 0; slot < 4; slot++) {
           auto type = get(1), value = get(1);
@@ -2269,7 +2332,7 @@ bool decodeProject(Project &out,const std::vector<uint8_t>&b,std::string &err){
   }
   if(b[4]>=5) for(auto &t:p.tracks) {
     t.length=get(1);t.clock=get(1);t.direction=get(1);t.instrument=get(1);t.delaySend=get(1);t.reverbSend=get(1);
-    ok &= t.length>=1 && t.length<=PatternRows && t.clock<6 && t.direction<Directions && t.instrument<storedInstruments && t.delaySend<=100 && t.reverbSend<=100;
+    ok &= t.length>=1 && t.length<=PatternRows && t.clock<6 && t.direction<Directions && t.instrument<knownInstruments && t.delaySend<=100 && t.reverbSend<=100;
   }
   else for(int t=0;t<Tracks;t++)p.tracks[t].instrument=t%storedInstruments;
   if(b[4]>=6)for(auto &t:p.tracks)for(auto &s:t.inserts) {
@@ -2305,7 +2368,7 @@ bool decodeProject(Project &out,const std::vector<uint8_t>&b,std::string &err){
     }
   }
   if(b[4]>=13)for(auto&t:p.tracks)for(auto&s:t.steps)for(int k=0;k<4;k++){auto&c=s.eventConditions[k];c.occurrence=get(1);c.every=get(1);ok &= c.every>=1&&c.every<=8&&c.occurrence>=1&&c.occurrence<=c.every;}
-  if(b[4]>=14)for(int tr=0;tr<Tracks;tr++){p.localPatchMask[tr]=get(b[4]>=15?2:1);ok &= p.localPatchMask[tr]<(1u<<storedInstruments);for(int slot=0;slot<storedInstruments;slot++){auto &patch=p.trackPatches[tr][slot];patch.engine=get(1);patch.seed=get(4);ok &= patch.engine<SynthEngines;}}
+  if(b[4]>=14)for(int tr=0;tr<Tracks;tr++){p.localPatchMask[tr]=get(b[4]>=15?2:1);ok &= p.localPatchMask[tr]<(1u<<knownInstruments);for(int slot=0;slot<storedInstruments;slot++){auto &patch=p.trackPatches[tr][slot];patch.engine=get(1);patch.seed=get(4);ok &= patch.engine<SynthEngines;}}
   if(b[4]>=16){
     for(auto&t:p.tracks)for(auto&s:t.steps)for(auto &v:s.locks){v=get(1);ok &= v<=100||v==Inherit;}
     for(auto&t:p.tracks)for(auto&i:t.inserts)for(auto &v:i.filter){v=get(1);ok &= v<=100;}
@@ -2382,6 +2445,12 @@ bool decodeProject(Project &out,const std::vector<uint8_t>&b,std::string &err){
     ok &= tr<uint32_t(Tracks)&&r<uint32_t(MaxRows)&&slot<2;if(ok)p.tracks[tr].steps[r].fx[slot].randomEveryStep=true;}}
   // AMAL36: each track's OUT; older payloads play every track on 1-2.
   if(b[4]>=36)for(auto &t:p.tracks){auto v=get(1);ok&=v<uint32_t(TrackOutValues);t.out=uint8_t(v);}
+  // AMAL37: the compressor's ON / OFF and MAKEUP; before, it was always on.
+  if(b[4]>=37){p.master.comp[0]=get(1);p.master.comp[1]=get(1);ok&=p.master.comp[0]<=1&&p.master.comp[1]<=100;}
+  else p.master.comp={{1,0}};
+  // AMAL38: the sixteenth instrument slot, AMAL39: the seventeenth, AMAL40: the eighteenth; before, FIZMO, JD-990 and MORPHINE as a new session has them.
+  if(b[4]>=38)for(int slot=BankSlots;slot<knownInstruments;slot++){auto one=[&](InstrumentPatch &patch){patch.engine=uint8_t(get(1));patch.seed=get(4);ok&=patch.engine<SynthEngines;};one(p.patches[size_t(slot)]);for(auto &own:p.trackPatches)one(own[size_t(slot)]);}
+  if(b[4]>=39)for(auto &mask:p.localPatchMask){const uint32_t high=get(1);ok&=high<(1u<<(knownInstruments-16));mask|=high<<16;}
   if (!ok) {
     err = "PROJECT VALUES OUT OF RANGE";
     return false;

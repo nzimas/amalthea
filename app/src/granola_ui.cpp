@@ -1768,7 +1768,7 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
       drawSpeakersTab(c, e.speakerMap, g.settingsField, accent, meters);
       goto popups;
     }
-    const int fields = granolaSettingsFields(g.settingsTab), rowH = g.settingsTab == GtKey ? (fields > 2 ? 212 : 290) : 104;
+    const int fields = granolaSettingsFields(g.settingsTab), rowH = g.settingsTab == GtKey ? (fields > 2 ? 212 : 290) : fields > 6 ? 91 : 104;
     for (int f = 0; f < fields; ++f) {
       const int y = 112 + f * rowH;
       const bool on = g.settingsField == f;
@@ -1783,6 +1783,7 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
       }
       text(52, y + 26, 300, granolaSettingsFieldName(g.settingsTab, f), 40, on ? accent : dim);
       const float bar = granolaSettingsBar(g, g.settingsTab, f);
+      if (bar < 0) { text(360, y + 13, 620, value, 60, on ? bright : dim); continue; }   // (ON / OFF, a PROFILE: a word, large)
       box(360, y + 38, 420, 18, line);
       if (granolaSettingsCentred(g.settingsTab, f)) {   // from the middle: left darker, right brighter
         const float mid = 360 + 210, to = 360 + 420 * bar;

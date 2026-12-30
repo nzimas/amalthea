@@ -2,9 +2,15 @@
 #include "core.hpp"
 namespace amalthea {
 inline void legacyCrc(std::vector<uint8_t> &b){uint32_t crc=~0u;for(size_t i=12;i<b.size();i++){crc^=b[i];for(int j=0;j<8;j++)crc=(crc>>1)^(0xedb88320u&uint32_t(-int(crc&1)));}crc=~crc;for(int j=0;j<4;j++)b[8+j]=(crc>>(8*j))&255;}
-// A current (AMAL34, fifteen-slot) payload rewritten as AMAL25 with the twelve slots it had
+// A current payload as AMAL39 wrote it, without the eighteenth slot (AMAL40), as AMAL38 did, without the seventeenth either, and as AMAL37 did, without the sixteenth (fixtures that need these play none of them).
+inline std::vector<uint8_t> seventeenSlotBytes(std::vector<uint8_t> b){if(b[4]==40){b.erase(b.end()-Tracks-5*(1+Tracks),b.end()-Tracks);b[4]=39;legacyCrc(b);}return b;}   // (the tracks' ownership bytes follow it)
+inline std::vector<uint8_t> sixteenSlotBytes(std::vector<uint8_t> b){b=seventeenSlotBytes(std::move(b));if(b[4]==39){b.resize(b.size()-5*(1+Tracks)-Tracks);b[4]=38;legacyCrc(b);}return b;}
+inline std::vector<uint8_t> fifteenSlotBytes(std::vector<uint8_t> b){b=sixteenSlotBytes(std::move(b));if(b[4]==38){b.resize(b.size()-5*(1+Tracks));b[4]=37;legacyCrc(b);}return b;}
+// A fifteen-slot payload rewritten as AMAL25 with the twelve slots it had
 // before OBRADOR, RINGS and PLAITS. Other payloads are returned unchanged.
 inline std::vector<uint8_t> twelveSlotBytes(std::vector<uint8_t> b) {
+ b=fifteenSlotBytes(std::move(b));
+ if(b[4]==37){b.resize(b.size()-2);b[4]=36;}   // the compressor's ON / OFF and MAKEUP (AMAL37)
  if(b[4]==36){b.resize(b.size()-Tracks);b[4]=35;}   // the tracks' OUT (AMAL36; fixtures hold none)
  if(b[4]==35){b.resize(b.size()-2);b[4]=34;}   // RANDOM EVERY STEP (AMAL35; fixtures hold none)
  if(b[4]==34){b.resize(b.size()-2);b[4]=33;}   // FX LFOs (AMAL34; fixtures hold none)
@@ -19,13 +25,13 @@ inline std::vector<uint8_t> twelveSlotBytes(std::vector<uint8_t> b) {
  constexpr int Old=12;
  const size_t patches=12+8+Tracks*(3+MaxRows*11)+2;
  const size_t macroBytes=MacroCount*MacroParameters+Tracks*(MacroCount+1+MacroCount*MacroParameters);
- const size_t tp=patches+Instruments*5+MasterModules*4+Tracks*6+Tracks*2*InsertSettingsBytes+Tracks*6*3+4+Tracks*2*7+4+macroBytes+EventConditionBytes;
+ const size_t tp=patches+BankSlots*5+MasterModules*4+Tracks*6+Tracks*2*InsertSettingsBytes+Tracks*6*3+4+Tracks*2*7+4+macroBytes+EventConditionBytes;
  for(int t=Tracks-1;t>=0;t--){
-  size_t i=tp+t*(2+Instruments*5);
+  size_t i=tp+t*(2+BankSlots*5);
   b[i+1]&=uint8_t((1u<<(Old-8))-1);
-  b.erase(b.begin()+i+2+Old*5,b.begin()+i+2+Instruments*5);
+  b.erase(b.begin()+i+2+Old*5,b.begin()+i+2+BankSlots*5);
  }
- b.erase(b.begin()+patches+Old*5,b.begin()+patches+Instruments*5);
+ b.erase(b.begin()+patches+Old*5,b.begin()+patches+BankSlots*5);
  for(int t=0;t<Tracks;t++)for(int r=0;r<MaxRows;r++){
   auto i=12+8+t*(3+MaxRows*11)+3+r*11+2;
   if(b[i]!=NoInstrument&&b[i]>=Old)b[i]=Old-1;

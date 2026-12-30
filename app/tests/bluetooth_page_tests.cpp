@@ -88,7 +88,7 @@ int main(){
   e.bluetooth.enabled=false;e.action(Action::Up);check(e.bluetoothItem==0&&e.bluetoothCount()==1,"switched off, only the switch is there");
   e.action(Action::NextTrack);check(e.page==Page::Device&&e.deviceTab==SettingsUsb,"F2: the USB tab");
   check(!e.device.usbAudio,"USB AUDIO starts off");e.action(Action::Enter);check(e.device.usbAudio,"ENTER switches it on");
-  e.action(Action::Left);check(!e.device.usbAudio,"LEFT off");e.action(Action::Up);check(!e.device.usbAudio&&e.deviceTab==SettingsUsb,"UP leaves it");
+  e.action(Action::Left);check(!e.device.usbAudio,"LEFT off");e.action(Action::Up);check(!e.device.usbAudio&&e.deviceTab==SettingsUsb&&e.usbItem==1,"UP: USB DRIVE");e.action(Action::Left);check(!e.driveRequest,"off already");e.action(Action::Right);check(e.driveRequest==1&&!e.device.usbAudio,"RIGHT: the card to the computer");e.driveRequest=0;
   e.action(Action::NextTrack);check(e.page==Page::Wifi&&e.deviceTab==SettingsWifi,"F2: the WI-FI tab");
   e.action(Action::NextTrack);check(e.page==Page::Device&&e.deviceTab==SettingsScreen,"F2 wraps to SCREEN");
   e.action(Action::PrevTrack);check(e.page==Page::Wifi,"F1 goes back round");

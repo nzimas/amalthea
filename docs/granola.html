@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Oxanium:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/site.css?v=badee6980f">
+<link rel="stylesheet" href="css/site.css?v=771bc27b50">
 </head>
 <body>
 <div class="layout">
@@ -64,6 +64,7 @@
 <a href="vault.html">VAULT</a>
 <a href="orchestra.html">ORCHESTRA</a>
 <a href="fireflies.html">FIREFLIES</a>
+<a href="seance.html">SEANCE</a>
 <a href="parliament.html">PARLIAMENT</a>
 </nav>
 <h1>GRANOLA</h1>
@@ -128,6 +129,7 @@
 <a href="#snapshots-bank">Snapshots (Bank)</a>
 <a href="#sessions-shift-bank">Sessions (Shift + Bank)</a>
 <a href="#session-settings" class="sub">Session settings</a>
+<a href="#compressor" class="sub">Compressor</a>
 <a href="#stopping">Stopping</a>
 <a href="#lifeblood-inside-granola">LIFEBLOOD inside GRANOLA</a>
 <a href="#recording-shift-a">Recording (Shift + A)</a>
@@ -143,7 +145,7 @@
 <a href="#right-stick" class="sub">Right stick</a>
 </nav>
 <p>GRANOLA is a granular instrument of up to six tracks. Each track plays a cloud of grains drawn from a sample on SD card, through a BODY of strings tuned to the session's key. The waveform is the main picture: it shows playhead, each grain as it starts, and lit stretch where grains may start.</p>
-<p>A track can also take its sound from a synthesizer instead of a sample. There are fifteen sources: SAMPLE, SYNTH (six engines and <a href="#vaults-synthesizers">VAULT's synthesizers</a>), LILLIPUT (no-input mixer), WEASEL (West Coast voice), HOLOS (whole synthesizer drawn as rack of modules), ATOMSMASH (glitch sequencer), CHOWN (clouds of short FM notes), TESTY (two signals joined by arithmetic), CIRCUITS (two feedback circuits played by touch), GARDEN (strings, contact microphones and processors), AUDREY (feedback drone), LYRA (eight-voice drone, played by touching its sensors), HUMUS (dual granular looper), KNOSSOS (oscillators and wavefolder with two generative sequencers) and METALBOX (tuned percussion). TESTY, CIRCUITS, GARDEN, AUDREY and LYRA can also process the track's sample or other tracks, and HUMUS plays only what it is given. A SAMPLE track can also be played by MANGLER instead of grains, and a SYNTH or METALBOX track by BALLSY or FUGITIVE. Each has its own section below.</p>
+<p>A track can also take its sound from a synthesizer instead of a sample. There are fifteen sources: SAMPLE, SYNTH (eight engines and <a href="#vaults-synthesizers">VAULT's synthesizers</a>), LILLIPUT (no-input mixer), WEASEL (West Coast voice), HOLOS (whole synthesizer drawn as rack of modules), ATOMSMASH (glitch sequencer), CHOWN (clouds of short FM notes), TESTY (two signals joined by arithmetic), CIRCUITS (two feedback circuits played by touch), GARDEN (strings, contact microphones and processors), AUDREY (feedback drone), LYRA (eight-voice drone, played by touching its sensors), HUMUS (dual granular looper), KNOSSOS (oscillators and wavefolder with two generative sequencers) and METALBOX (tuned percussion). TESTY, CIRCUITS, GARDEN, AUDREY and LYRA can also process the track's sample or other tracks, and HUMUS plays only what it is given. A SAMPLE track can also be played by MANGLER instead of grains, and a SYNTH or METALBOX track by BALLSY or FUGITIVE. Each has its own section below.</p>
 <img src="assets/screens/granola.png" width="1024" height="768" alt="GRANOLA: sample's waveform with its playhead and grains, and ten parameters as bars" loading="lazy">
 <h2 id="opening-and-leaving">Opening and leaving</h2>
 <p>GRANOLA is on the first home page, third icon of bottom row. Select it and press <b>Enter</b>.</p>
@@ -228,11 +230,14 @@
 <li><b>ANIMA:</b> 28 families: hazes, choirs, bowls, bells, swarms, drifts, embers and others.</li>
 <li><b>RUSSOLO:</b> 43 families of glitch, noise, bits and logic-gate tones.</li>
 <li><b>OBRADOR:</b> analogue polysynth's 20 families: strings, brass, PWM pads, basses, sync leads, keys, drones, swells, metal.</li>
-<li><b>VAULT's ten:</b> see <a href="#vaults-synthesizers">VAULT's synthesizers</a>.</li>
+<li><b>PULL:</b> three swarms of sixteen oscillators that hear each other. Below a certain pull they slip past each other, above it they lock, and recipes sit around that edge. One oscillator leads each swarm and holds the note. 18 recipes.</li>
+<li><b>TURN:</b> a point turning on a sphere of eight dimensions. Its last cycle holds it back, more or less, so timbre moves between steady and wild while pitch stays. 18 recipes.</li>
+<li><b>VAULT's twelve:</b> see <a href="#vaults-synthesizers">VAULT's synthesizers</a>.</li>
 </ul>
 <p>Melodies come from VASCULAR. The sound and melody are drawn together in the background; track page shows only usual grain cells.</p>
 <p><b>SYNTH</b> row in TRACK SETTINGS shows the recipe. Left / right choose another recipe of the engine; Enter draws the same recipe again with a new melody. On track page, Shift + hold X draws a new sound from any recipe of the engine and a new melody, while hold X alone still draws a new cloud.</p>
 <p>Each recipe plays its own kind of melody at its own tempo, in the session's key, so there is no tempo to set. Drones hold a note or so a bar at 40 to 66 BPM, pads breathe a few long notes, textures wander irregularly, keys play phrases, plucks run, bells ring out spaced strikes, basses riff, leads sing, and metals clatter at up to 170 BPM. A change is heard a moment later, once the melody has been rendered again. Switch SOURCE back to SAMPLE and the track plays its sample again; the synth is kept for later.</p>
+<p>Enter on SYNTH draws a PULL or TURN recipe a little differently each time. In BALLSY and FUGITIVE both play up to three voices.</p>
 <img src="assets/screens/granola-settings-rings.png" width="1024" height="768" alt="SYNTH track's settings with ENGINE set to RINGS and DARK HARP family" loading="lazy">
 <img src="assets/screens/granola-settings-obrador.png" width="1024" height="768" alt="SYNTH track's ENGINE set to OBRADOR, DARK STRINGS family" loading="lazy">
 <h2 id="mangler">MANGLER</h2>
@@ -718,10 +723,10 @@
 <p>How long overtones last, and where a mallet lands, follow published measurements of real instruments, except for kalimba, xylophone and celesta decays. We found none of those and estimated them.</p>
 <p>A track keeps its SYNTH patch while METALBOX plays, and the other way round. Snapshots and sessions hold both.</p>
 <h2 id="vaults-synthesizers">VAULT's synthesizers</h2>
-<p>CS-80, ARP 2600, BIOFIELD, SYNCLAVIER, WAVESTATION, VIRUS C, FS1R, K5000, VCS3 and PLIANT, which <a href="vault.html">VAULT</a> holds, are ENGINEs of SYNTH, after OBRADOR. They used to be SOURCEs of their own; saved sessions and snapshots play as before.</p>
+<p>CS-80, ARP 2600, BIOFIELD, SYNCLAVIER, WAVESTATION, VIRUS C, FS1R, K5000, VCS3, PLIANT, FIZMO and JD-990, which <a href="vault.html">VAULT</a> holds, are ENGINEs of SYNTH, after TURN. The first ten used to be SOURCEs of their own; saved sessions and snapshots play as before.</p>
 <ul>
 <li><b>MODE at grains:</b> the synthesizer plays a line in the session's key, once, and the cloud reads that recording. While it plays it costs what any cloud costs.</li>
-<li><b>BALLSY and FUGITIVE</b> play the synthesizer itself, live. BIOFIELD then keeps to six voices, VIRUS C and FS1R to eight, K5000 to sixteen.</li>
+<li><b>BALLSY and FUGITIVE</b> play the synthesizer itself, live. BIOFIELD then keeps to six voices, VIRUS C and FS1R to eight, K5000 to sixteen. When live synthesizers together take 45% of the time there is for sound, new notes are left out until there is room.</li>
 </ul>
 <table>
 <tr><th>To</th><th>Do this</th></tr>
@@ -733,7 +738,7 @@
 <tr><td>Variation of sound and line</td><td>FUNC + hold X</td></tr>
 </table>
 <p>A recipe's family decides the kind of line: pads, drones, basses, bells, leads or plucks. Their panels are in VAULT. Here you work on the track. Each synthesizer's patch waits while another ENGINE or SOURCE plays, and snapshots, sessions and undo hold it.</p>
-<p>WAVESTATION and VIRUS C are silent until their ROMs are on the SD card. You supply those: VAULT's manual says what goes where for <a href="vault.html#wavestation">WAVESTATION</a> and <a href="vault.html#virus-c">VIRUS C</a>.</p>
+<p>WAVESTATION, VIRUS C, FIZMO and JD-990 are silent until their files are on the SD card. You supply those: VAULT's manual says what goes where for <a href="vault.html#wavestation">WAVESTATION</a>, <a href="vault.html#virus-c">VIRUS C</a>, <a href="vault.html#fizmo">FIZMO</a> and <a href="vault.html#jd-990">JD-990</a>. JD-990's four ROMs can be obtained as dumps, or read from your own instrument.</p>
 <h2 id="lfo-page-a">LFO page (A)</h2>
 <p><b>A</b> opens track's LFO page; A again returns to the track. Its two tabs, LFOS and MATRIX, are chosen with <b>F1 / F2</b>.</p>
 <ul>
@@ -790,11 +795,26 @@
 <li><b>KEY:</b> ROOT, SCALE and TEMPO (10 to 300 BPM).</li>
 <li><b>DELAY:</b> TIME, FEEDBACK, TONE and LEVEL.</li>
 <li><b>REVERB:</b> DECAY, PREDELAY, WIDTH, LOW, HIGH and LEVEL.</li>
-<li><b>COMP:</b> THRESHOLD, RATIO, ATTACK and RELEASE. This is TRACKER's compressor, on the mix before DELAY and REVERB returns.</li>
+<li><b>COMP:</b> COMPRESSOR (OFF or ON), PROFILE, THRESHOLD, RATIO, ATTACK, RELEASE and MAKEUP (see Compressor below).</li>
 <li><b>SPEAKERS:</b> which channel each output plays, and ALIGN (see Speakers and outputs below).</li>
 </ul>
 <p>DELAY's <b>TONE</b> colours echoes. FLAT sits in the middle of its bar. To the left echoes turn DARK (low-pass, down to 200 Hz), to the right BRIGHT (low cut, up to 3 kHz). It works inside delay's feedback loop, as on tape and analogue delays: the first echo is coloured and each repeat a little more, so dark echoes keep darkening as they fade.</p>
 <img src="assets/screens/granola-settings-delay.png" width="1024" height="768" alt="DELAY tab with TONE set to DARK, its bar growing left from the middle" loading="lazy">
+<h3 id="compressor">Compressor</h3>
+<p>COMP tab holds a compressor for the whole mix, before DELAY and REVERB return. It is OFF in every new session. Left and right get the same gain, taken from the louder of the two.</p>
+<p><b>PROFILE</b> sets all five knobs beneath it at once. Turn one of them and PROFILE reads CUSTOM. MAKEUP adds up to 18 dB after the compressor.</p>
+<table>
+<tr><th>PROFILE</th><th>What it does</th></tr>
+<tr><td>GLUE</td><td>Holds mix together, lets peaks through</td></tr>
+<tr><td>CLEAN</td><td>Works on loudest moments alone</td></tr>
+<tr><td>PUNCH</td><td>Lets attack through, holds body</td></tr>
+<tr><td>TIGHT</td><td>Quick and short</td></tr>
+<tr><td>LEVEL</td><td>Slow; brings quiet and loud parts nearer</td></tr>
+<tr><td>LOUD</td><td>Dense, close to limiter</td></tr>
+<tr><td>BREATH, TAPE BED, DRONE, HAZE</td><td>GRANOLA's own, with slow releases, 0.4 to 1.5 s</td></tr>
+<tr><td>SPARKS, CRUSHED</td><td>GRANOLA's own, quick and hard</td></tr>
+</table>
+<p>Sessions and snapshots keep ON / OFF and every knob. A session saved before build 274 opens with its compressor ON at the values it had. In a PARLIAMENT seat this compressor rests, and PARLIAMENT's works on the whole.</p>
 <h2 id="stopping">Stopping</h2>
 <p>Stopping a track ends its notes and lets every tail ring out: a HOLOS rack's release, echoes and rooms, WEASEL's space, LILLIPUT's send effects, MANGLER's echo, CHOWN's reverb, what TESTY's filter and CIRCUITS' capacitors hold, GARDEN's strings and processors, AUDREY's reverb and echo, LYRA's voices and delay, and master DELAY and REVERB.</p>
 <h2 id="lifeblood-inside-granola">LIFEBLOOD inside GRANOLA</h2>
@@ -863,7 +883,7 @@
 </ul></div>
     </main>
     <footer>
-      <p>Amalthea build 273. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
+      <p>Amalthea build 286. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
         <a href="https://github.com/nzimas/amalthea/blob/main/LICENSE">GNU GPL v3</a>. Not affiliated with TRIMUI.</p>
       <form class="donate donate-foot" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_top">
         <input type="hidden" name="cmd" value="_xclick">
@@ -876,6 +896,6 @@
     </footer>
   </div>
 </div>
-<script src="js/menu.js?v=badee6980f"></script>
+<script src="js/menu.js?v=771bc27b50"></script>
 </body>
 </html>

@@ -599,6 +599,90 @@ struct Draw {
     set(q, "mix", r.uni(0.6f, 1));
     return q;
   }
+  // PLAITS: unit u of a module of about n drawn wholly at random: any of the 24 models, HARMONICS where that model
+  // is in tune with itself, sounding on or struck. All the module's strikes together stay under about four a second.
+  void plaitsUnit(AtticProcessor &q, int u, int n) {
+    static const float harmonics[24][2] = {{0.1f, 0.7f}, {0.1f, 0.8f}, {0, 1}, {0, 1}, {0, 1}, {0, 1}, {0, 0.95f}, {0, 0.95f}, {0.5f, 0.5f}, {0.1f, 0.9f}, {0.1f, 0.9f}, {0.1f, 0.9f},
+                                           {0, 0.8f}, {0, 1}, {0, 0.95f}, {0, 1}, {0, 0.25f}, {0, 1}, {0, 0.5f}, {0.1f, 0.6f}, {0.1f, 0.8f}, {0.1f, 0.7f}, {0.2f, 0.8f}, {0.1f, 0.8f}};
+    static const float pair[] = {0.622f, 0.744f, 0.378f, 0.256f};   // (VA PAIR's second oscillator: a fifth, an octave, up or down)
+    const int m = r.pick(24);
+    const bool drum = m >= 21, body = m == 19 || m == 20, pad = m == 6 || (m >= 16 && m <= 18);
+    const bool strike = drum || r.chance(body ? 0.75f : pad ? 0.4f : 0.5f);
+    const float quick = 0.3f * float(std::max(1, n));
+    set(q, "model_", float(m), u);
+    set(q, "pitch_", std::round(m == 21 ? fold(note(0.f), 26, 43) : m == 22 ? fold(note(0.f), 38, 60) : fold(note(0.f) - 12.f * float(r.pick(2)), 30, 78)), u);
+    set(q, "harmonics_", m == 8 ? (r.chance(0.6f) ? 0.5f + r.uni(-0.03f, 0.03f) : pair[r.pick(4)]) : r.uni(harmonics[m][0], harmonics[m][1]), u);
+    set(q, "timbre_", r.uni(0.15f, 0.85f), u);
+    set(q, "morph_", r.uni(0.15f, 0.85f), u);
+    set(q, "strike_", strike ? 1.f : 0.f, u);
+    set(q, "every_", r.logUni(quick, std::max(2.5f, quick)), u);
+    set(q, "chance_", r.chance(0.6f) ? 1.f : r.uni(0.6f, 1), u);
+    set(q, "decay_", r.uni(0.2f, 0.8f), u);
+    set(q, "colour_", r.uni(0, 1), u);
+    set(q, "output_", r.chance(0.45f) ? 0.f : r.chance(0.5f) ? 1.f : r.uni(0, 1), u);
+    set(q, "gain_", r.uni(-8, -2) - (n > 1 ? 1.5f * std::log2(float(n)) : 0.f), u);
+    set(q, "spread_", r.chance(0.5f) ? 0.f : r.uni(0, 0.6f), u);
+  }
+  AtticProcessor plaits() {   // one to four Plaits, each its own
+    AtticProcessor q = atticDefaultProcessor(AkPlaits);
+    static const int counts[] = {1, 2, 2, 3, 3, 4};
+    const int n = counts[r.pick(int(std::size(counts)))];
+    for (int u = 0; u < atticKind(AkPlaits).units; ++u) {
+      set(q, "active_", u < n ? 1.f : 0.f, u);
+      if (u < n) plaitsUnit(q, u, n);
+    }
+    set(q, "global_gain", r.uni(-6, 0));
+    return q;
+  }
+  // SYNCLA: unit u of a module of about n, a Synclavier with a patch of its own: any family, any patch of it, moved a little from
+  // its recipe. Pads and drones are held down more often than struck, what dies away always struck. Strikes as PLAITS'.
+  void synclaUnit(AtticProcessor &q, int u, int n) {
+    static const std::vector<std::vector<int>> families = [] {
+      std::vector<std::vector<int>> f;
+      std::vector<std::string> names;
+      for (int k = 0; k < AtticSynclaPatches; ++k) {
+        const std::string name = atticSynclaFamily(k);
+        size_t at = 0;
+        while (at < names.size() && names[at] != name) ++at;
+        if (at == names.size()) { names.push_back(name); f.push_back({}); }
+        f[at].push_back(k);
+      }
+      return f;
+    }();
+    int m = 0;
+    for (int tries = 0; tries < 8; ++tries) {   // (no two units of a module the same patch)
+      const auto &f = families[size_t(r.pick(int(families.size())))];
+      m = f[size_t(r.pick(int(f.size())))];
+      bool had = false;
+      for (int k = 0; k < atticKind(AkSyncla).units; ++k) had |= k != u && atticUnitOn(q, k) && int(std::lround(get(q, "patch_", k))) == m;
+      if (!had) break;
+    }
+    const std::string family = atticSynclaFamily(m);
+    const bool holds = atticSynclaHolds(m), slow = atticSynclaRise(m) > 0.3f;
+    const bool strike = !holds || r.chance(slow ? 0.15f : 0.5f);
+    const float quick = 0.3f * float(std::max(1, n)), every = r.logUni(quick, std::max(slow ? 6.f : 3.f, quick));
+    const bool low = family == "BASS" || family == "DRONES", high = family == "BELLS" || family == "CHIMES" || family == "GLASS";
+    set(q, "patch_", float(m), u);
+    set(q, "variant_", float(r.range(1, AtticSynclaVariants)), u);
+    set(q, "pitch_", std::round(low ? fold(note(0.f) - 12, 28, 48) : high ? fold(note(0.f), 48, 84) : fold(note(0.f) - 12.f * float(r.pick(2)), 34, 72)), u);
+    set(q, "fm_", r.uni(0.25f, 0.75f), u);
+    set(q, "decay_", r.uni(0.3f, 0.75f), u);
+    set(q, "strike_", strike ? 1.f : 0.f, u);
+    set(q, "every_", every, u);
+    set(q, "chance_", r.chance(0.6f) ? 1.f : r.uni(0.6f, 1), u);
+    set(q, "length_", std::max(0.05f, every * r.uni(holds ? 0.4f : 0.2f, 0.95f)), u);
+    set(q, "gain_", r.uni(-7, -1) - (n > 1 ? 1.5f * std::log2(float(n)) : 0.f), u);
+    set(q, "spread_", r.chance(0.5f) ? 0.f : r.uni(0, 0.6f), u);
+  }
+  AtticProcessor syncla() {   // two to six Synclaviers, each its own patch
+    AtticProcessor q = atticDefaultProcessor(AkSyncla);
+    static const int counts[] = {2, 2, 3, 3, 4, 4, 5, 6};
+    const int n = counts[r.pick(int(std::size(counts)))];
+    for (int u = 0; u < atticKind(AkSyncla).units; ++u) set(q, "active_", 0, u);
+    for (int u = 0; u < n; ++u) { synclaUnit(q, u, n); set(q, "active_", 1, u); }
+    set(q, "global_gain", r.uni(-6, 0));
+    return q;
+  }
   // WARPS: one to eight cross-modulators, each channel against another, around one region of Warps' algorithms.
   AtticProcessor warps() {
     AtticProcessor q = atticDefaultProcessor(AkWarps);
@@ -1435,6 +1519,53 @@ struct Draw {
   }
   void vibraRecipe() { if (r.chance(0.65f)) strikes(); else brokenSource(); if (r.chance(0.2f)) bankWork(add(bank())); vibraWork(add(vibra())); if (r.chance(0.1f)) gongWork(add(gong())); else tail(0.4f); p.outputGain = -4; }
   void vibraSample() { sampleSource(); vibraWork(add(vibra())); tail(0.3f); p.outputGain = -6; }
+  // PLAITS: TIMBRE and MORPH breathing, a level coming and going; its notes and HARMONICS stay.
+  void plaitsWork(int g) {
+    if (r.chance(0.7f)) { const int a = agitation(0.02f, 0.4f); wireUnits(a, g, "timbre_", r.uni(0.1f, 0.35f), 0.05f); }
+    if (r.chance(0.5f)) { const int a = agitation(0.02f, 0.4f); wireUnits(a, g, "morph_", r.uni(0.1f, 0.35f), 0.05f); }
+    if (r.chance(0.35f)) { const int a = agitation(0.02f, 0.3f); wireUnits(a, g, "gain_", r.uni(0.1f, 0.3f), 0.05f); }
+  }
+  void plaitsRecipe() { root = float(r.range(36, 60)); plaitsWork(add(plaits())); tail(0.4f); p.outputGain = -4; }
+  void plaitsChain() {   // through one module, then now and then a space
+    root = float(r.range(36, 60));
+    plaitsWork(add(plaits()));
+    switch (r.pick(9)) {
+      case 0: add(comb(r.range(2, 6), 36, 90)); break;
+      case 1: filterWork(add(filter())); break;
+      case 2: warpsWork(add(warps())); break;
+      case 3: freezeWork(add(freeze())); break;
+      case 4: vibraWork(add(vibra())); break;
+      case 5: ringsWork(add(rings())); break;
+      case 6: shiftWork(add(shift())); break;
+      case 7: add(crush()); break;
+      default: add(dist()); break;
+    }
+    tail(0.4f);
+    p.outputGain = -4;
+  }
+  // SYNCLA: its FM and its decays breathing, a level coming and going; its notes stay.
+  void synclaWork(int g) {
+    if (r.chance(0.7f)) { const int a = agitation(0.02f, 0.4f); wireUnits(a, g, "fm_", r.uni(0.15f, 0.45f), 0.05f); }
+    if (r.chance(0.35f)) { const int a = agitation(0.02f, 0.3f); wireUnits(a, g, "decay_", r.uni(0.1f, 0.3f), 0.05f); }
+    if (r.chance(0.35f)) { const int a = agitation(0.02f, 0.3f); wireUnits(a, g, "gain_", r.uni(0.1f, 0.3f), 0.05f); }
+  }
+  void synclaRecipe() { root = float(r.range(36, 60)); synclaWork(add(syncla())); tail(0.4f); p.outputGain = -4; }
+  void synclaChain() {   // through one module, then now and then a space
+    root = float(r.range(36, 60));
+    synclaWork(add(syncla()));
+    switch (r.pick(8)) {
+      case 0: add(comb(r.range(2, 6), 36, 90)); break;
+      case 1: filterWork(add(filter())); break;
+      case 2: warpsWork(add(warps())); break;
+      case 3: add(phase()); break;   // (never FREEZE: on eight channels it leaves room for one patch)
+      case 4: vibraWork(add(vibra())); break;
+      case 5: ringsWork(add(rings())); break;
+      case 6: shiftWork(add(shift())); break;
+      default: bankWork(add(bank())); break;
+    }
+    tail(0.4f);
+    p.outputGain = -4;
+  }
   void warpsWork(int w) {
     if (r.chance(0.6f)) { const int a = agitation(0.01f, 0.3f); wireUnits(a, w, "algo_", r.uni(0.1f, 0.3f), 0.05f); }
     if (r.chance(0.4f)) { const int a = agitation(0.02f, 0.6f); wireUnits(a, w, "timbre_", r.uni(0.1f, 0.3f), 0.05f); }
@@ -1584,7 +1715,9 @@ void fitBudget(AtticPatch &p, AtticBudget b = {}) {
   for (int guard = 0; guard < 256 && atticCost(p, b.channels) > b.cost; ++guard) {
     int worst = -1;
     float most = 0;
+    for (int pass = 0; pass < 2 && worst < 0; ++pass)   // (SYNCLA: two patches at once as long as anything else can give)
     for (size_t i = 0; i < p.chain.size(); ++i) {
+      if (!pass && p.chain[i].kind == AkSyncla && units(p.chain[i]) <= 2) continue;
       if (p.chain[i].kind == AkGain || (units(p.chain[i]) <= 1 && !(p.chain[i].kind == AkGong && gongMics(p.chain[i]) > 1))) continue;
       AtticPatch one;
       one.chain.push_back(p.chain[i]);
@@ -1602,14 +1735,14 @@ void fitBudget(AtticPatch &p, AtticBudget b = {}) {
       if (get(q, "active_", u) > 0) { set(q, "active_", 0, u); break; }
   }
 }
-// How a source (GEN, PLAY) after the start of the chain meets what reaches it, drawn (owner, build 174: a later GEN
+// How a source (GEN, PLAY, PLAITS, SYNCLA) after the start of the chain meets what reaches it, drawn (owner, build 174: a later GEN
 // all wet silenced everything before it). LAYER: both heard; RIDE: the GEN's level follows what reaches it (or ducks
 // under it), both heard; LEAD: mostly the new source, the chain still under it. Never all wet: nothing cut off.
 void connectSources(AtticPatch &p, Rng &r, int only = -1) {
   for (size_t i = 1; i < p.chain.size(); ++i) {
     if (only >= 0 && int(i) != only) continue;
     auto &q = p.chain[i];
-    if (q.kind != AkGen && q.kind != AkPlay) continue;
+    if (!atticIsSource(q.kind)) continue;
     const char *wet = q.kind == AkGen ? "drywet" : "mix";
     const float w = r.chance(0.5f) ? r.uni(0.35f, 0.6f) : r.chance(0.6f) ? r.uni(0.4f, 0.7f) : r.uni(0.6f, 0.78f);
     if (q.kind == AkGen && w >= 0.4f && w < 0.7f && r.chance(0.6f)) {   // RIDE
@@ -1631,6 +1764,8 @@ void randomizeProcessor(AtticProcessor &q, Rng &r, float A) {
     if ((q.kind == AkMelt || q.kind == AkMince) && (std::strcmp(pd.id, "size") == 0 || std::strcmp(pd.id, "size_") == 0 || std::strcmp(pd.id, "aux_") == 0
                                                     || std::strcmp(pd.id, "out") == 0 || (q.kind == AkMince && std::strstr(pd.id, "gain")))) continue;   // (their frames stay, a new size empties them; and ranges of 120 dB)
     if (q.kind == AkVibra && std::strcmp(pd.id, "model_") == 0) continue;   // (a variation keeps VIBRA's models)
+    if (q.kind == AkPlaits && (std::strcmp(pd.id, "model_") == 0 || std::strcmp(pd.id, "harmonics_") == 0 || std::strcmp(pd.id, "transpose") == 0)) continue;   // (and PLAITS' models, with the chord, ratio or patch HARMONICS chose)
+    if (q.kind == AkSyncla && (std::strcmp(pd.id, "patch_") == 0 || std::strcmp(pd.id, "variant_") == 0 || std::strcmp(pd.id, "transpose") == 0)) continue;   // (and SYNCLA's patches)
     if (q.kind == AkGong && (std::strcmp(pd.id, "pitch") == 0 || std::strcmp(pd.id, "dynamic") == 0 || std::strcmp(pd.id, "pillow") == 0
                              || std::strstr(pd.id, "_on") || std::strcmp(pd.id, "tail") == 0)) continue;   // (and GONG's responses: new ones are read from the card)
     if (q.kind == AkPlay && (std::strcmp(pd.id, "global_play") == 0 || std::strncmp(pd.id, "play_", 5) == 0)) continue;
@@ -1641,6 +1776,8 @@ void randomizeProcessor(AtticProcessor &q, Rng &r, float A) {
       if (n > 1) n = 2 - n;
       float v = atticFromNorm(pd, n);
       if (pd.flags & ApfBool) v = n >= 0.5f ? pd.max : pd.min;
+      if ((q.kind == AkPlaits || q.kind == AkSyncla) && std::strcmp(pd.id, "pitch_") == 0) v = std::round(v);
+      if ((q.kind == AkPlaits || q.kind == AkSyncla) && std::strcmp(pd.id, "every_") == 0) v = std::max(v, 0.3f * float(std::max(1, units(q))));   // (never a swarm of strikes)
       q.v[size_t(sl)] = v;
     }
   }
@@ -1705,6 +1842,10 @@ void drawRecipe(Draw &d) {
     case ArGong: d.gongRecipe(); break;
     case ArGongSample: d.gongSample(); break;
     case ArGongFactory: d.gongFactoryRecipe(); break;
+    case ArPlaits: d.plaitsRecipe(); break;
+    case ArPlaitsChain: d.plaitsChain(); break;
+    case ArSyncla: d.synclaRecipe(); break;
+    case ArSynclaChain: d.synclaChain(); break;
     default: d.swarm(); break;
   }
 }
@@ -1800,7 +1941,7 @@ const char *atticRecipeName(int k) {
                             "HOLE DRONE", "HOLE HITS", "HOLE PAIR", "HOLE SAMPLE", "CLONE", "CLONE SAMPLE", "CLONE PAIR", "PHASE",
                             "PHASE SAMPLE", "SPACE", "SPACE SAMPLE", "DIST", "DIST SAMPLE", "CRUSH",
                             "CRUSH SAMPLE", "FILTER", "FILTER SAMPLE", "SHIFT", "SHIFT SAMPLE", "FREEZE", "FREEZE SAMPLE",
-                            "RINGS", "RINGS SAMPLE", "WARPS", "WARPS SAMPLE", "XR", "XR SAMPLE", "MELT", "MELT SAMPLE", "MINCE", "MINCE SAMPLE", "VIBRA", "VIBRA SAMPLE", "914", "914 SAMPLE", "914 CHASE", "GONG", "GONG SAMPLE", "GONG FACTORY"};
+                            "RINGS", "RINGS SAMPLE", "WARPS", "WARPS SAMPLE", "XR", "XR SAMPLE", "MELT", "MELT SAMPLE", "MINCE", "MINCE SAMPLE", "VIBRA", "VIBRA SAMPLE", "914", "914 SAMPLE", "914 CHASE", "GONG", "GONG SAMPLE", "GONG FACTORY", "PLAITS", "PLAITS CHAIN", "SYNCLA", "SYNCLA CHAIN"};
   return n[std::clamp(k, 0, AtticRecipes - 1)];
 }
 bool atticRecipeReady(int k) {
@@ -1932,6 +2073,8 @@ void redrawProcessorOnce(AtticPatch &p, int recipe, int index, uint32_t seed, At
     case AkVibra: fresh = d.vibra(); break;
     case Ak914: fresh = d.bank(); break;
     case AkGong: fresh = d.gong(); break;
+    case AkPlaits: fresh = d.plaits(); break;
+    case AkSyncla: fresh = d.syncla(); break;
     case AkPlay: fresh = d.play(r.range(2, 10)); break;
     default: fresh = d.gain(r.uni(-30, -6)); break;
   }
@@ -1980,10 +2123,10 @@ bool atticReplaceProcessor(AtticPatch &p, int recipe, int index, uint32_t seed, 
   std::vector<int> kinds;
   if (kind >= 0 && kind < AtticKinds) { if (kind != was) kinds.push_back(kind); }   // (the picker: the owner's choice)
   else {
-    // AUTO: another kind in the same role: a source (GEN, PLAY: PLAY only with sounds on the card) for a source, an
+    // AUTO: another kind in the same role: a source (GEN, PLAITS, SYNCLA, PLAY: PLAY only with sounds on the card) for a source, an
     // effect (COMB, BAND, PITCH, TIME, GAIN) for an effect
-    const bool source = was == AkGen || was == AkPlay;
-    if (source) { for (int k : {AkGen, AkPlay}) if (k != was && (k != AkPlay || atticSoundsAvailable())) kinds.push_back(k); }
+    const bool source = atticIsSource(was);
+    if (source) { for (int k : {AkGen, AkPlay, AkPlaits, AkSyncla}) if (k != was && (k != AkPlay || atticSoundsAvailable())) kinds.push_back(k); }
     else for (int k : {AkComb, AkBand, AkPitch, AkTime, AkGain, AkHole, AkClone, AkPhase, AkSpace, AkDist, AkCrush, AkFilter, AkShift, AkFreeze, AkRings, AkWarps, AkXr, AkMelt, AkMince, AkVibra, Ak914, AkGong})
       if (k != was && (k != AkSpace || spaceFits(b)) && (k != AkGong || gongFits(b))) kinds.push_back(k);
   }
@@ -2054,7 +2197,7 @@ static void threadUnit(AtticPatch &p, int index, int u, Rng &r, float chance) {
     for (const auto &w : p.wires) if (!w.toMod && w.target == index) here.push_back(w.source);
     const int m = here.empty() ? r.pick(int(p.mods.size())) : here[size_t(r.pick(int(here.size())))];
     const auto fp = atticFieldParams(p.chain[size_t(index)].kind);
-    const bool level = fp.y >= 0 && (fp.x < 0 || r.chance(0.6f));
+    const bool level = fp.y >= 0 && (fp.x < 0 || p.chain[size_t(index)].kind == AkPlaits || p.chain[size_t(index)].kind == AkSyncla || r.chance(0.6f));   // (PLAITS, SYNCLA: never their notes)
     const int pi = level ? fp.y : fp.x;
     if (pi < 0 || stickHolds(p, index, atticSlot(D, pi, u))) return;
     AtticWire w;
@@ -2088,7 +2231,17 @@ static void coverSpeakers(AtticPatch &p, int speakers, uint32_t seed, int only) 
       for (int k = 0; k < D.count; ++k)
         if (D.params[k].flags & ApfUnit) x.v[size_t(atticSlot(D, k, u))] = x.v[size_t(atticSlot(D, k, from))];
       x.v[size_t(atticSlot(D, fp.active, u))] = 1;
-      if (fp.x >= 0) {   // its place moved a little: a voice of its own, not a copy
+      if (x.kind == AkPlaits) {   // (a Plaits of its own, its model too, around the lender's note)
+        AtticPatch scratch;
+        Draw fresh{scratch, r, int(ArPlaits)};
+        fresh.root = get(x, "pitch_", from);
+        fresh.plaitsUnit(x, u, want);
+      } else if (x.kind == AkSyncla) {   // (likewise a Synclavier with its own patch)
+        AtticPatch scratch;
+        Draw fresh{scratch, r, int(ArSyncla)};
+        fresh.root = get(x, "pitch_", from);
+        fresh.synclaUnit(x, u, want);
+      } else if (fp.x >= 0) {   // its place moved a little: a voice of its own, not a copy
         const auto &px = D.params[fp.x];
         const size_t sl = size_t(atticSlot(D, fp.x, u));
         x.v[sl] = atticFromNorm(px, std::clamp(atticToNorm(px, x.v[sl]) + r.uni(-0.08f, 0.08f), 0.f, 1.f));
@@ -2100,7 +2253,7 @@ static void coverSpeakers(AtticPatch &p, int speakers, uint32_t seed, int only) 
 }
 void atticCoverSpeakers(AtticPatch &p, int speakers, uint32_t seed, AtticBudget b, int only) {
   if (speakers <= 2) return;
-  auto sourceUnits = [&] { int n = 0; for (const auto &q : p.chain) if (q.kind == AkGen || q.kind == AkPlay) n += units(q); return n; };
+  auto sourceUnits = [&] { int n = 0; for (const auto &q : p.chain) if (atticIsSource(q.kind)) n += units(q); return n; };
   const int before = sourceUnits();
   coverSpeakers(p, speakers, seed, only);
   b.speakers = speakers;
@@ -2160,6 +2313,24 @@ bool atticAddUnit(AtticPatch &p, int recipe, int index, uint32_t seed, AtticBudg
       x.v[size_t(atticSlot(D, fp.y, u))] = v;
     }
     if (fp.spread >= 0) { const auto &ps = D.params[fp.spread]; x.v[size_t(atticSlot(D, fp.spread, u))] = atticFromNorm(ps, r.uni(0, 1)); }
+    if (kind == AkSyncla) {   // (a patch none of the units here has)
+      auto had = [&] { for (int k : mine) if (std::lround(get(x, "patch_", k)) == std::lround(get(x, "patch_", u))) return true; return false; };
+      if (had()) { AtticPatch scratch; Draw other{scratch, r, int(ArSyncla)}; other.root = get(f, "pitch_", from); set(x, "active_", 0, u); other.synclaUnit(x, u, int(mine.size()) + 1); set(x, "active_", 1, u); }
+    }
+    if (kind == AkPlaits || kind == AkSyncla) {   // (the note drawn with its model or patch, moved by octaves and fifths till it stands clear; and strikes no closer for all the units there are now)
+      const float drawn = kind == AkSyncla ? std::round(get(f, "pitch_", from)) : get(f, "pitch_", from);
+      float at = drawn, far = -1;
+      for (float by : {0.f, 12.f, -12.f, 7.f, -5.f, 19.f, -17.f, 24.f, -24.f, 5.f, -7.f}) {
+        const float c = drawn + by;
+        if (by != 0 && (c < 26 || c > 84)) continue;
+        float near = 1e9f;
+        for (int k : mine) near = std::min(near, std::fabs(get(x, "pitch_", k) - c));
+        if (near > far) { far = near; at = c; }
+        if (near >= 4) { at = c; break; }
+      }
+      set(x, "pitch_", at, u);
+      set(x, "every_", std::max(get(x, "every_", u), 0.3f * float(mine.size() + 1)), u);
+    }
     threadUnit(q, index, u, r, 1);
     return q;
   };
@@ -2352,6 +2523,8 @@ std::vector<ThreadTarget> threadTargets(const AtticProcessor &q) {
     case AkMince: ts = {{"freq_", 0.05f, 0.3f, false}, {"amp_", 0.05f, 0.3f, false}, {"depth_", 0.2f, 0.6f, false}}; break;
     case AkVibra: ts = {{"brightness_", 0.1f, 0.3f, false}, {"decay_", 0.05f, 0.2f, false}, {"gain_", 0.3f, 0.8f, true}}; break;
     case Ak914: ts = {{"gain_", 0.2f, 0.6f, true}}; break;
+    case AkPlaits: ts = {{"timbre_", 0.1f, 0.35f, false}, {"morph_", 0.1f, 0.35f, false}, {"decay_", 0.05f, 0.2f, false}, {"gain_", 0.3f, 0.8f, true}}; break;
+    case AkSyncla: ts = {{"fm_", 0.15f, 0.5f, false}, {"decay_", 0.1f, 0.3f, false}, {"gain_", 0.3f, 0.8f, true}}; break;
     case AkGong: ts = {{"drive_", 0.05f, 0.25f, false}, {"wet_", 0.03f, 0.12f, false}, {"modulation_", 0.1f, 0.3f, false}}; break;
     case AkSpace: ts = {{"reverb_mix_", 0.05f, 0.2f, false}, {"gain_", 0.2f, 0.6f, true}, {"pitch1_", 0.01f, 0.05f, false}}; break;
     default: ts = {{"gain", 0.2f, 0.6f, true}, {"muffle", 0.3f, 0.9f, false}, {"echo", 0.2f, 0.6f, false}}; break;
@@ -2416,6 +2589,8 @@ std::vector<const char *> stickExtras(int kind) {
     case AkMince: return {"balance_", "mix"};
     case AkVibra: return {"damping_", "spread_", "stiffness", "position", "bandwidth", "mix"};
     case Ak914: return {"transpose", "bandwidth", "mix"};
+    case AkPlaits: return {"colour_", "output_", "spread_", "mix"};
+    case AkSyncla: return {"length_", "spread_", "mix"};
     case AkGong: return {"mono_", "stereo_", "resonate_", "trip_speed_", "dry", "mix"};
     default: return {};
   }
@@ -2538,6 +2713,12 @@ constexpr float BankCellCost = 0.0018f, BankDriveCost = 0.0008f;
 // transforms (64 to 65536, the long ones a slice a sample) 0.038, drive, drift, delays and filters 0.025; each
 // microphone on it: the products and inverse transforms 0.078, and 0.0008 for every 65536 samples of response past 3 s.
 constexpr float GongLaneCost = 0.063f, GongMicCost = 0.078f, GongTailCost = 0.0008f;
+// PLAITS: a whole Plaits and its resampler a unit. GRANOLA's and TRACKER's, timed on the Brick (docs/ENGINE-PORTS.md): twelve
+// of the slowest family took 1.26 s for 3 s, 0.035 each with the instrument around it; every model at that cost.
+constexpr float PlaitsUnitCost = 0.034f;
+// SYNCLA: a Synclavier of twelve voices a unit, timed on the Mac beside PLAITS (0.0025 of a core there): 0.0034 for the middle one of
+// its patches, 0.0056 for the dearest but one, struck close together with long decays. Scaled by PLAITS' cost on the Brick.
+constexpr float SynclaUnitCost = 0.046f;
 static float pairs(const AtticProcessor &q, float C) {
   float n = 0;
   for (int u = 0; u < atticKind(q.kind).units; ++u) n += atticUnitOn(q, u);
@@ -2627,6 +2808,8 @@ float atticCost(const AtticPatch &p, int channels) {
       case Ak914:   // (SPREAD up at all: every open band on every channel)
         c += 0.0013f * C + (BankCellCost + (get(q, "drive") > 0 ? BankDriveCost : 0.f)) * (get(q, "spread") > 0 ? float(units(q)) * C : pairs(q, C));
         break;
+      case AkPlaits: c += 0.002f + 0.0008f * C + n * (PlaitsUnitCost + 0.0002f * C); break;
+      case AkSyncla: c += 0.002f + 0.0008f * C + n * (SynclaUnitCost + 0.0002f * C); break;
       case AkPlay: c += 0.005f + 0.0015f * C + n * (0.0074f + 0.002f * C); break;
       case AkBand: c += 0.0148f * C + n * 0.002f; break;   // (one FFT per channel serves every band)
       case AkPitch: c += 0.004f + 0.002f * C + n * (0.005f + 0.0054f * C); break;

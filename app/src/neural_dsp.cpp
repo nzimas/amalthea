@@ -183,15 +183,16 @@ void NeuralVoices::render(const NeuralPatch &p0, const NeuralCtx &c, float *out,
         const long long base = resetLen ? q / resetLen * resetLen : std::min(startStep, q);
         if (c.complexity > 0) {   // a neuron now and then otherwise: more often quiet than added
           for (int i = 0; i < NeuralNeurons; ++i) {
-            const bool on = fired >> i & 1, now = turns.flip(on, c.complexity * (on ? 1.f : .3f));
+            const bool on = fired >> i & 1, now = turns.flip(on, c.complexity * (on ? 1.f : .3f), i);
             fired = uint8_t(now ? fired | 1u << i : fired & ~(1u << i));
           }
         }
         for (int i = 0; i < NeuralNeurons; ++i) {
           if (!(fired >> i & 1)) continue;
           view.fire[size_t(i)] = 1;
-          const NeuralHit h = neuralHitAt(p, i, q - base, likelihood);
+          NeuralHit h = neuralHitAt(p, i, q - base, likelihood);
           if (!h.sound) continue;
+          h.velocity = swellHit(p.seed + uint32_t(i) * 0x9e37u, double(st) + later[k], h.velocity, c.swell);
           add(tk, p0f, i, h.velocity, false);
           const int repeats = c.noRatchets ? 0 : h.repeats;
           for (int j = 1; j <= repeats; ++j) {   // the RATCHET: its repeats at SIZE steps apart, fading a little
@@ -293,14 +294,15 @@ void NeuralVoices::render(const NeuralPatch &p0, const NeuralCtx &c, float *out,
     }
     fmBus = clampf(fmNext, -2.f, 2.f); amBus = clampf(amNext, -2.f, 2.f);
     // the row: the level found again when it runs dense and loud (a hit never touches it), the bounds
-    ms += ((L * L + R * R) * .5f - ms) * (1 / (.3f * Sr));
+    lowTone += ((L + R) * .5f - lowTone) * .0309f;   // (measured by ear: a kick's lows count for less, so it is not what turns the kit down)
+    { const float hl = L - .65f * lowTone, hr = R - .65f * lowTone; ms += ((hl * hl + hr * hr) * .5f - ms) * (1 / (.3f * Sr)); }
     trimNow += (trim - trimNow) * .002f;
     const float gl = .7f * trimNow;
     out[f * 2] = .98f * sat(L * gl); out[f * 2 + 1] = .98f * sat(R * gl);
     send[f * 2] = SL * gl; send[f * 2 + 1] = SR * gl;
     peak = std::max(peak, std::max(std::fabs(out[f * 2]), std::fabs(out[f * 2 + 1])));
   }
-  if (!std::isfinite(ms)) { ms = 0; for (auto &V : voice) V.on = false; std::fill(out, out + n * 2, 0.f); std::fill(send, send + n * 2, 0.f); }
+  if (!std::isfinite(ms)) { ms = lowTone = 0; for (auto &V : voice) V.on = false; std::fill(out, out + n * 2, 0.f); std::fill(send, send + n * 2, 0.f); }
   { const float want = std::min(1.f, .3f / std::sqrt(ms + 1e-9f)); trim += (want - trim) * (want < trim ? .3f : .01f); }
   // ---- what the screens and the other rows see
   float env = 0;

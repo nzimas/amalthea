@@ -163,7 +163,7 @@ F1/F2 selects the module; up/down selects a row; left/right edits it. Shift give
 | Rate reduction | Rate reduction | Jitter | Slew | Mix |
 | Flanger | Depth | Rate | Feedback | Mix |
 | Phaser | Depth | Rate | Feedback | Mix |
-| Compressor | Threshold | Ratio | Attack | Release |
+| Compressor (ON / OFF and PROFILE first, MAKEUP after: COMPRESSOR.md) | Threshold | Ratio | Attack | Release |
 | Delay | Send | Time | Feedback | Tone |
 | Reverb | Send | Decay | Damping | Size |
 | Output | Level | Balance | Limiter ceiling | Limiter release |

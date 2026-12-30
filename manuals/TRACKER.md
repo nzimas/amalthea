@@ -2,7 +2,7 @@
 
 TRACKER is a twelve-track generative tracker. Each track is a pattern of up to 16 steps in six columns, and each
 column has its own length, clock and direction, so columns of different lengths drift against each other. Each
-track has fifteen instrument slots, one synthesis engine each, two insert effect columns, and sends into a master
+track has eighteen instrument slots, one synthesis engine each, two insert effect columns, and sends into a master
 chain of effects.
 
 Almost everything can be written by hand or drawn at random with X. Draws stay in the session's root and scale,
@@ -96,7 +96,7 @@ steps.
 
 ### INST
 
-INST cell holds the slot (1–15, or `--` for the track's own instrument) and, on a tab of its own, its
+INST cell holds the slot (1–18, or `--` for the track's own instrument) and, on a tab of its own, its
 CONDITION. **FUNC + tap X** on INST plays the track's instrument on the scale's root in octave 4, so you can hear a
 sound without writing a note.
 
@@ -262,7 +262,7 @@ Choice belongs to the instrument on its engine. It lasts while TRACKER is open a
 
 The NOTE generator draws an idiom (ostinato, pedal point, drone, walk, lament, stab, call and answer, arpeggio,
 spiral), a rhythm model (euclidean, metric, offbeat, cluster, scatter, anchored) and a register, always in the
-session's root and scale. On a PERC track it writes a drum pattern on the kit's note map; on an FM DRUM track, a
+session's root and scale. On a PERC track it writes a drum pattern on the kit's note map; on an FM DRUM track, or with one of MORPHINE's drums, a
 one-voice rhythm around the recipe's pitch. Each start of the Brick draws from fresh entropy, so draws do not repeat
 between sessions.
 
@@ -271,7 +271,7 @@ between sessions.
 Up / down select row, left / right change it (Shift: larger steps), F1 / F2 change track. B again returns to the
 pattern.
 
-- **INSTRUMENT:** track's default slot, 1–15.
+- **INSTRUMENT:** track's default slot, 1–18. When FIZMO, JD-990 or MORPHINE lacks its files, a notice says so.
 - **LENGTH:** 1–16 steps. Shortening keeps hidden notes.
 - **CLOCK:** 1/8, 1/4, 1/2, 1X, 2X or 4X of session's sixteenth-note clock.
 - **DIRECTION:** forward, reverse, ping-pong, pendulum, odd-even, rocking, cascade, pairs, blocks reverse, blocks
@@ -294,7 +294,7 @@ stay in step. A or Enter returns to the pattern.
 
 ## Instruments
 
-Each track has its own fifteen instrument slots, one engine each, so editing a sound on one track never changes
+Each track has its own eighteen instrument slots, one engine each, so editing a sound on one track never changes
 another track.
 
 | Slot | Engine | Character |
@@ -314,8 +314,41 @@ another track.
 | 13 | OBRADOR | Tonitor's analogue polysynth voice: strings, brass, PWM pads, basses, sync leads, drones (20 families) |
 | 14 | RINGS | Six resonator models, struck or bowed, chords, string machines (26 families) |
 | 15 | PLAITS | Macro oscillator: 24 models through low-pass gate (47 families) |
+| 16 | FIZMO | Ensoniq's transwaves, with their own effects (8 families). **Needs files you supply** |
+| 17 | JD-990 | Roland's four tones of sampled waves, with their own effects (8 families). **Needs files you supply** |
+| 18 | MORPHINE | Wavetable drums, with SYNTH and BASS for lines (72 recipes). **Needs a file you supply** |
 
 How engines were ported, with sources and licences: [ENGINE-PORTS.md](app/docs/ENGINE-PORTS.md).
+
+### FIZMO, JD-990 and MORPHINE
+
+These three read files from the SD card, which Amalthea doesn't contain:
+
+| Instrument | Folder | What goes there |
+| --- | --- | --- |
+| FIZMO | `AMALTHEA/FIZMO/` | [Two files](vault.html#fizmo) |
+| JD-990 | `AMALTHEA/JD990/` | [Four ROMs](vault.html#jd-990), which can be obtained as dumps or read from your own JD-990 |
+| MORPHINE | `AMALTHEA/MORPHINE/` | [`SystemCore.bin`](drumatic.html#morphine) |
+
+Without its files an instrument is silent. Choosing it, in TRACK SETTINGS or in an INST cell, says what is missing: FIZMO NEEDS ITS TWO FILES, JD-990 NEEDS ITS FOUR FILES or
+MORPHINE NEEDS ITS WAVES. RECIPE reads NO FILES or NO WAVES.
+
+**FIZMO and JD-990** play recipes of [VAULT](vault.html). Each track that uses one runs a whole synthesizer, so two tracks at most can have them, counting both together. A
+third is silent, and TRACKER says FIZMO AND JD-990: TWO TRACKS AT MOST.
+
+- Hold X on INST draws another of its sounds. It is made beside the music, and the old one plays until it is ready.
+- Chords, volume and sends work as on other instruments.
+- A track plays one FIZMO or JD-990 sound at a time. Row variations and SHUFFLE's TONE leave it as it is.
+
+**MORPHINE** plays on any number of tracks, all twelve at once if you want.
+
+- C4 plays a drum as its recipe has it, and other notes tune it. A drum rings for as long as it does, whatever its LENGTH.
+- SYNTH and BASS play the note written, or whole octaves from it, and hold it for its LENGTH.
+- A new note cuts the last one. A CHORD has three voices.
+- Hold X on INST draws another sound from any recipe, or from the one chosen in [RECIPE](#recipe). FUNC + hold X varies each row's, and pitch stays.
+- Hold X on NOTE writes a rhythm for a drum, and a line for SYNTH and BASS.
+
+Shift + hold X on INST draws from the first fifteen instruments, and from MORPHINE too once its file is on the card. It never draws FIZMO or JD-990.
 
 ### Row variations
 
@@ -329,6 +362,7 @@ the notes play exactly as written.
 - A track holds up to 16 distinct variations; later rows of a longer column reuse their instrument's.
 - Hold X on INST draws a new sound and clears the column's variations. ERASE, or another instrument, clears a row's.
 - Variations are saved with sessions and patterns.
+- FIZMO and JD-990 have no row variations.
 
 ## Effects
 
@@ -365,12 +399,20 @@ real units (Hz, ms, dB, ratio, note divisions). Shift + Y again, or Back, return
 | ABRASION | DRIVE, CHARACTER, CROSSOVER, BODY, EDGE, FOLD, TONE, MIX |
 | CORROSION | BIT CRUSH, RATE REDUCE, JITTER, ASYMMETRY, SLEW, TONE, DRIVE, MIX |
 | MODULATION | FLANGE, PHASER, RATE, FEEDBACK, STEREO, COLOR, TONE, MIX |
-| COMPRESSOR | THRESHOLD, RATIO, ATTACK, RELEASE, MIX, SIDECHAIN, SOURCE |
+| COMPRESSOR | COMPRESSOR (OFF / ON), PROFILE, THRESHOLD, RATIO, ATTACK, RELEASE, MAKEUP, MIX, SIDECHAIN, SOURCE |
 | DELAY | SEND, TIME, FEEDBACK, TONE, MIX |
 | REVERB | RETURN, DECAY, LOW TONE, HIGH TONE, PREDELAY, WIDTH, LOW FREQ, HIGH FREQ, MIX |
 | OUTPUT LEVEL | LEVEL, BALANCE, CEILING, RELEASE, MIX |
 
-With **SIDECHAIN** ON, the track chosen as **SOURCE** (1–12) drives the compressor's detector and passes unducked,
+**COMPRESSOR** is OFF in every new session. **PROFILE** sets THRESHOLD, RATIO, ATTACK, RELEASE and MAKEUP at once, and leaves MIX, SIDECHAIN and SOURCE
+where they are. Turn one of those five and PROFILE reads CUSTOM. MAKEUP adds up to 18 dB after the compressor.
+
+- **In every appliance:** GLUE, CLEAN, PUNCH, TIGHT, LEVEL and LOUD.
+- **TRACKER's own:** CLASSIC, CLUB, JUNGLE, HOUSE, LO-FI and AMBIENT. CLASSIC is how TRACKER's compressor was set before build 274.
+
+A session saved before build 274 opens with its compressor ON, at the values it had.
+
+With COMPRESSOR and **SIDECHAIN** ON, the track chosen as **SOURCE** (1–12) drives the compressor's detector and passes unducked,
 while the rest of the mix ducks on its hits. Tails ring out after Stop.
 
 A new session's DELAY and REVERB start gentle: REVERB's RETURN at 35 with a decay of about three seconds,
@@ -444,6 +486,8 @@ new scale and root.
 
 F1 / F2 switch between SESSION and **SPEAKERS**: each output's channel, and ALIGN.
 [Manual](manual.html#speakers) explains it. SPEAKERS settings are saved with the session.
+
+A session saved by build 286 does not open in an older build. Sessions saved by older builds open as before.
 
 A session saved by build 192 or later holds 64 patterns and does not open in an older build. An older session opens
 with its patterns in the first 32 slots.

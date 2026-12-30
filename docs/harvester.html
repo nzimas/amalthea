@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Oxanium:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/site.css?v=badee6980f">
+<link rel="stylesheet" href="css/site.css?v=771bc27b50">
 </head>
 <body>
 <div class="layout">
@@ -64,6 +64,7 @@
 <a href="vault.html">VAULT</a>
 <a href="orchestra.html">ORCHESTRA</a>
 <a href="fireflies.html">FIREFLIES</a>
+<a href="seance.html">SEANCE</a>
 <a href="parliament.html">PARLIAMENT</a>
 </nav>
 <h1>HARVESTER</h1>
@@ -76,6 +77,7 @@
 <a href="#settings-y" class="sub">SETTINGS (Y)</a>
 <a href="#sources-shift-bank" class="sub">SOURCES (Shift + Bank)</a>
 <a href="#library-bank" class="sub">LIBRARY (Bank)</a>
+<a href="#stations">Stations</a>
 <a href="#archive-on-card">Archive on card</a>
 <a href="#youtube">YouTube</a>
 <a href="#undo-and-redo">Undo and redo</a>
@@ -104,7 +106,7 @@
 <p>"Hold" means 0.8 s. A held button acts once, and letting it go does not act again.</p>
 <h2 id="modes">Modes</h2>
 <p>HARVESTER has two modes, MUSIC and VOICES, chosen in SETTINGS.</p>
-<p><b>MUSIC</b> draws from YouTube (with yt-dlp on card), Internet Archive and Wikimedia Commons. Its TYPE is PASSAGES or ONE-SHOTS.</p>
+<p><b>MUSIC</b> draws from YouTube (<a href="#youtube">with yt-dlp on card</a>), Internet Archive, Wikimedia Commons and chosen radio <a href="#stations">stations</a>. Its TYPE is PASSAGES or ONE-SHOTS.</p>
 <ul>
 <li><b>PASSAGES</b> are stretches of recordings. Every candidate is gated against a beat, silence and speech, so what comes back has no pulse and no talking.</li>
 <li><b>ONE-SHOTS</b> are single sounds, an attack and its decay, of a <b>KIND</b>: ANY, PERCUSSIVE, METAL, GLASS, WOOD, MACHINES, FOUND, ELECTRONIC or NOISE. They come from sound-effect, foley and field-recording collections, and from sound-effect uploads on YouTube.</li>
@@ -149,9 +151,30 @@
 </ul>
 <p><b>COUNT</b> is how many samples a harvest brings: 4, 8 or 12. <b>Enter</b> on COUNT starts a harvest and returns to HARVEST page. Y, A or B return without harvesting.</p>
 <h3 id="sources-shift-bank">SOURCES (Shift + Bank)</h3>
-<p>Five switches: YOUTUBE, ARCHIVE and COMMONS (used by MUSIC) above, PODCASTS and RADIO (used by VOICES) below. Cross chooses one, <b>Enter</b> switches it on or off. YOUTUBE is marked NOT ON CARD when yt-dlp is missing. With no source left for the mode, a harvest says NO SOURCE. Shift + Bank again, Bank, A or B return to HARVEST.</p>
+<p><b>Shift + Bank</b> opens it from any page. Six tiles, lit when on: YOUTUBE, ARCHIVE and COMMONS above, STATIONS, PODCASTS and RADIO below. Cross chooses one, <b>Enter</b> switches it on or off.</p>
+<img src="assets/screens/harvester-sources.png" width="1024" height="768" alt="SOURCES: six tiles, YOUTUBE, ARCHIVE and COMMONS above, STATIONS, PODCASTS and RADIO below" loading="lazy">
+<table>
+<tr><th>Source</th><th>What it is</th><th>Used by</th></tr>
+<tr><td>YOUTUBE</td><td>YouTube, through yt-dlp</td><td>MUSIC and VOICES</td></tr>
+<tr><td>ARCHIVE</td><td>Internet Archive</td><td>MUSIC and VOICES</td></tr>
+<tr><td>COMMONS</td><td>Wikimedia Commons</td><td>MUSIC</td></tr>
+<tr><td>STATIONS</td><td>Chosen radio stations, heard live</td><td>MUSIC, PASSAGES only</td></tr>
+<tr><td>PODCASTS</td><td>Podcasts</td><td>VOICES</td></tr>
+<tr><td>RADIO</td><td>Live talk radio</td><td>VOICES</td></tr>
+</table>
+<p>YOUTUBE is marked NOT ON CARD until yt-dlp is on the card: <a href="#youtube">YouTube</a> says how to put it there. With no source left for the mode, a harvest says NO SOURCE. Shift + Bank again, Bank, A or B return to HARVEST.</p>
 <h3 id="library-bank">LIBRARY (Bank)</h3>
 <p>LIBRARY shows the samples kept in the archive. <b>F1 / F2</b> switch between MUSIC and VOICES shelves. Cross chooses a sample, and <b>Play</b> (or Enter) listens to it. <b>X</b> deletes it after a YES / NO question, which starts on NO. Deleting the last sample of a folder removes the folder. Bank, A or B return to HARVEST.</p>
+<h2 id="stations">Stations</h2>
+<p>STATIONS listens to 14 radio stations and networks of experimental, electroacoustic, drone and field-recording music: Resonance Extra, NAISA Radio, Wave Farm, Radio Tsonami, DriftConditions, The Lake Radio, electro-music, Noise Radio, ETX.FM, Dark Ambient Radio, NTS, Radio Caprice, radio aporee, and Locus Sonus' open microphones. Some play music and some carry the world. DRONE, TEXTURE, NOISE and SPARSE go to both, ANY and PITCHED mostly to music.</p>
+<p>What it hears passes the same tests as any other source: no beat, no speech, and the CHARACTER you chose. What you keep goes into that CHARACTER's folder.</p>
+<ul>
+<li><b>It plays in real time.</b> HARVESTER listens for 40 to 70 seconds, so one sample can take most of a minute.</li>
+<li><b>Each stream is heard once per harvest.</b> When all have been, they come round again.</li>
+<li><b>Titles</b> are kept in the sample's <code>.txt</code> when the station sends them.</li>
+<li><b>PASSAGES only.</b> ONE-SHOTS leaves STATIONS out, because a station can't be asked for a KIND.</li>
+</ul>
+<p>With every source on, about a quarter of MUSIC's attempts go to STATIONS. To harvest without them, switch the tile off in SOURCES.</p>
 <h2 id="archive-on-card">Archive on card</h2>
 <p>Kept samples live in <code>AMALTHEA/SAMPLES/MUSIC</code> and <code>AMALTHEA/SAMPLES/VOICES</code>, each in a folder named for the CHARACTER (MUSIC) or TOPIC (VOICES) it was harvested through:</p>
 <pre><code>AMALTHEA/SAMPLES/MUSIC/DRONE/M0012 DRONE.wav
@@ -159,13 +182,20 @@ AMALTHEA/SAMPLES/VOICES/HISTORY/V0007 HISTORY.wav</code></pre>
 <p>The numbers run across the whole shelf: M0012 is the twelfth MUSIC sample kept, whatever its folder. Each WAV has a <code>.txt</code> beside it saying where it came from: source, title, address, author and licence where the source gives them, and the point in the recording it was cut from.</p>
 <p>Samples kept by builds before 113 are moved into their folders the first time HARVESTER gets ready. A WAV you put on a shelf yourself stays where it is, and is measured once and given a <code>.txt</code> of its own.</p>
 <h2 id="youtube">YouTube</h2>
-<p>The Brick cannot run yt-dlp's Python version, so HARVESTER uses yt-dlp's standalone build for 64-bit ARM Linux. Put <code>yt-dlp_linux_aarch64</code> on card at <code>AMALTHEA/HARVESTER/yt-dlp</code>. HARVESTER copies it to the Brick's internal storage whenever the card's copy is newer. To update yt-dlp, replace the file on the card.</p>
+<p>YOUTUBE needs yt-dlp, a separate program that isn't part of Amalthea. Until it is on the card, SOURCES marks the tile NOT ON CARD. The Brick cannot run its Python version, so HARVESTER uses the standalone build for 64-bit ARM Linux.</p>
+<ol>
+<li>Download <code>yt-dlp_linux_aarch64</code> from <a href="https://github.com/yt-dlp/yt-dlp/releases/latest">yt-dlp's releases</a>.</li>
+<li>Put the SD card in a computer, or connect the Brick and switch on <b>USB DRIVE</b> in global <a href="manual.html#settings">SETTINGS</a>, USB tab.</li>
+<li>Copy the file into <code>AMALTHEA/HARVESTER</code> on the card, and rename it <code>yt-dlp</code>, without an extension.</li>
+<li>Eject the card and open HARVESTER.</li>
+</ol>
+<p>HARVESTER copies it to the Brick's internal storage whenever the card's copy is newer. To update yt-dlp, replace the file on the card.</p>
 <p>Without it, HARVESTER uses the other sources. HARVESTER never searches YouTube Music, whose catalogue answers sound searches with songs.</p>
 <h2 id="undo-and-redo">Undo and redo</h2>
 <p>HARVESTER remembers its last twenty changes to its settings. <b>FUNC + F1</b> undoes and <b>FUNC + F2</b> redoes. Or hold <b>Shift</b>, then also hold <b>FUNC</b>: F1 and F2 light green. <b>F1</b> undoes last change and <b>F2</b> redoes it. A popup names what came back. Keeping, giving back and deleting samples are file operations and are not undone.</p></div>
     </main>
     <footer>
-      <p>Amalthea build 273. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
+      <p>Amalthea build 286. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
         <a href="https://github.com/nzimas/amalthea/blob/main/LICENSE">GNU GPL v3</a>. Not affiliated with TRIMUI.</p>
       <form class="donate donate-foot" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_top">
         <input type="hidden" name="cmd" value="_xclick">
@@ -178,6 +208,6 @@ AMALTHEA/SAMPLES/VOICES/HISTORY/V0007 HISTORY.wav</code></pre>
     </footer>
   </div>
 </div>
-<script src="js/menu.js?v=badee6980f"></script>
+<script src="js/menu.js?v=771bc27b50"></script>
 </body>
 </html>

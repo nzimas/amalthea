@@ -2,7 +2,7 @@
 
 GRANOLA is a granular instrument of up to six tracks. Each track plays a cloud of grains drawn from a sample on SD card, through a BODY of strings tuned to the session's key. The waveform is the main picture: it shows playhead, each grain as it starts, and lit stretch where grains may start.
 
-A track can also take its sound from a synthesizer instead of a sample. There are fifteen sources: SAMPLE, SYNTH (six engines and [VAULT's synthesizers](#vaults-synthesizers)), LILLIPUT (no-input mixer), WEASEL (West Coast voice), HOLOS (whole synthesizer drawn as rack of modules), ATOMSMASH (glitch sequencer), CHOWN (clouds of short FM notes), TESTY (two signals joined by arithmetic), CIRCUITS (two feedback circuits played by touch), GARDEN (strings, contact microphones and processors), AUDREY (feedback drone), LYRA (eight-voice drone, played by touching its sensors), HUMUS (dual granular looper), KNOSSOS (oscillators and wavefolder with two generative sequencers) and METALBOX (tuned percussion). TESTY, CIRCUITS, GARDEN, AUDREY and LYRA can also process the track's sample or other tracks, and HUMUS plays only what it is given. A SAMPLE track can also be played by MANGLER instead of grains, and a SYNTH or METALBOX track by BALLSY or FUGITIVE. Each has its own section below.
+A track can also take its sound from a synthesizer instead of a sample. There are fifteen sources: SAMPLE, SYNTH (eight engines and [VAULT's synthesizers](#vaults-synthesizers)), LILLIPUT (no-input mixer), WEASEL (West Coast voice), HOLOS (whole synthesizer drawn as rack of modules), ATOMSMASH (glitch sequencer), CHOWN (clouds of short FM notes), TESTY (two signals joined by arithmetic), CIRCUITS (two feedback circuits played by touch), GARDEN (strings, contact microphones and processors), AUDREY (feedback drone), LYRA (eight-voice drone, played by touching its sensors), HUMUS (dual granular looper), KNOSSOS (oscillators and wavefolder with two generative sequencers) and METALBOX (tuned percussion). TESTY, CIRCUITS, GARDEN, AUDREY and LYRA can also process the track's sample or other tracks, and HUMUS plays only what it is given. A SAMPLE track can also be played by MANGLER instead of grains, and a SYNTH or METALBOX track by BALLSY or FUGITIVE. Each has its own section below.
 
 <img src="assets/screens/granola.png" width="1024" height="768" alt="GRANOLA: sample's waveform with its playhead and grains, and ten parameters as bars" loading="lazy">
 
@@ -117,13 +117,17 @@ Set track's SOURCE to SYNTH and it plays a melody through a synthesizer instead 
 - **ANIMA:** 28 families: hazes, choirs, bowls, bells, swarms, drifts, embers and others.
 - **RUSSOLO:** 43 families of glitch, noise, bits and logic-gate tones.
 - **OBRADOR:** analogue polysynth's 20 families: strings, brass, PWM pads, basses, sync leads, keys, drones, swells, metal.
-- **VAULT's ten:** see [VAULT's synthesizers](#vaults-synthesizers).
+- **PULL:** three swarms of sixteen oscillators that hear each other. Below a certain pull they slip past each other, above it they lock, and recipes sit around that edge. One oscillator leads each swarm and holds the note. 18 recipes.
+- **TURN:** a point turning on a sphere of eight dimensions. Its last cycle holds it back, more or less, so timbre moves between steady and wild while pitch stays. 18 recipes.
+- **VAULT's twelve:** see [VAULT's synthesizers](#vaults-synthesizers).
 
 Melodies come from VASCULAR. The sound and melody are drawn together in the background; track page shows only usual grain cells.
 
 **SYNTH** row in TRACK SETTINGS shows the recipe. Left / right choose another recipe of the engine; Enter draws the same recipe again with a new melody. On track page, Shift + hold X draws a new sound from any recipe of the engine and a new melody, while hold X alone still draws a new cloud.
 
 Each recipe plays its own kind of melody at its own tempo, in the session's key, so there is no tempo to set. Drones hold a note or so a bar at 40 to 66 BPM, pads breathe a few long notes, textures wander irregularly, keys play phrases, plucks run, bells ring out spaced strikes, basses riff, leads sing, and metals clatter at up to 170 BPM. A change is heard a moment later, once the melody has been rendered again. Switch SOURCE back to SAMPLE and the track plays its sample again; the synth is kept for later.
+
+Enter on SYNTH draws a PULL or TURN recipe a little differently each time. In BALLSY and FUGITIVE both play up to three voices.
 
 <img src="assets/screens/granola-settings-rings.png" width="1024" height="768" alt="SYNTH track's settings with ENGINE set to RINGS and DARK HARP family" loading="lazy">
 
@@ -770,11 +774,12 @@ A track keeps its SYNTH patch while METALBOX plays, and the other way round. Sna
 
 ## VAULT's synthesizers
 
-CS-80, ARP 2600, BIOFIELD, SYNCLAVIER, WAVESTATION, VIRUS C, FS1R, K5000, VCS3 and PLIANT, which [VAULT](vault.html) holds, are ENGINEs of SYNTH, after OBRADOR. They used to be SOURCEs of their own; saved sessions and snapshots play as before.
+CS-80, ARP 2600, BIOFIELD, SYNCLAVIER, WAVESTATION, VIRUS C, FS1R, K5000, VCS3, PLIANT, FIZMO and JD-990, which [VAULT](vault.html) holds, are ENGINEs of SYNTH, after TURN. The first ten used to be SOURCEs of their own; saved sessions and snapshots play as before.
 
 - **MODE at grains:** the synthesizer plays a line in the session's key, once, and the cloud reads that recording. While it plays it costs what
   any cloud costs.
 - **BALLSY and FUGITIVE** play the synthesizer itself, live. BIOFIELD then keeps to six voices, VIRUS C and FS1R to eight, K5000 to sixteen.
+  When live synthesizers together take 45% of the time there is for sound, new notes are left out until there is room.
 
 | To | Do this |
 | --- | --- |
@@ -788,8 +793,9 @@ CS-80, ARP 2600, BIOFIELD, SYNCLAVIER, WAVESTATION, VIRUS C, FS1R, K5000, VCS3 a
 A recipe's family decides the kind of line: pads, drones, basses, bells, leads or plucks. Their panels are in VAULT. Here you work on the
 track. Each synthesizer's patch waits while another ENGINE or SOURCE plays, and snapshots, sessions and undo hold it.
 
-WAVESTATION and VIRUS C are silent until their ROMs are on the SD card. You supply those: VAULT's manual says what goes where for
-[WAVESTATION](vault.html#wavestation) and [VIRUS C](vault.html#virus-c).
+WAVESTATION, VIRUS C, FIZMO and JD-990 are silent until their files are on the SD card. You supply those: VAULT's manual says what goes where for
+[WAVESTATION](vault.html#wavestation), [VIRUS C](vault.html#virus-c), [FIZMO](vault.html#fizmo) and [JD-990](vault.html#jd-990).
+JD-990's four ROMs can be obtained as dumps, or read from your own instrument.
 
 ## LFO page (A)
 
@@ -878,12 +884,32 @@ Up from the top row of slots reaches the **+**. Enter on it gives a new, blank s
 - **KEY:** ROOT, SCALE and TEMPO (10 to 300 BPM).
 - **DELAY:** TIME, FEEDBACK, TONE and LEVEL.
 - **REVERB:** DECAY, PREDELAY, WIDTH, LOW, HIGH and LEVEL.
-- **COMP:** THRESHOLD, RATIO, ATTACK and RELEASE. This is TRACKER's compressor, on the mix before DELAY and REVERB returns.
+- **COMP:** COMPRESSOR (OFF or ON), PROFILE, THRESHOLD, RATIO, ATTACK, RELEASE and MAKEUP (see Compressor below).
 - **SPEAKERS:** which channel each output plays, and ALIGN (see Speakers and outputs below).
 
 DELAY's **TONE** colours echoes. FLAT sits in the middle of its bar. To the left echoes turn DARK (low-pass, down to 200 Hz), to the right BRIGHT (low cut, up to 3 kHz). It works inside delay's feedback loop, as on tape and analogue delays: the first echo is coloured and each repeat a little more, so dark echoes keep darkening as they fade.
 
 <img src="assets/screens/granola-settings-delay.png" width="1024" height="768" alt="DELAY tab with TONE set to DARK, its bar growing left from the middle" loading="lazy">
+
+### Compressor
+
+COMP tab holds a compressor for the whole mix, before DELAY and REVERB return. It is OFF in every new session. Left and right get the same gain, taken from the louder of the two.
+
+**PROFILE** sets all five knobs beneath it at once. Turn one of them and PROFILE reads CUSTOM. MAKEUP adds up to 18 dB after the compressor.
+
+| PROFILE | What it does |
+| --- | --- |
+| GLUE | Holds mix together, lets peaks through |
+| CLEAN | Works on loudest moments alone |
+| PUNCH | Lets attack through, holds body |
+| TIGHT | Quick and short |
+| LEVEL | Slow; brings quiet and loud parts nearer |
+| LOUD | Dense, close to limiter |
+| BREATH, TAPE BED, DRONE, HAZE | GRANOLA's own, with slow releases, 0.4 to 1.5 s |
+| SPARKS, CRUSHED | GRANOLA's own, quick and hard |
+
+Sessions and snapshots keep ON / OFF and every knob. A session saved before build 274 opens with its compressor ON at the values it had. In a PARLIAMENT seat this compressor rests, and
+PARLIAMENT's works on the whole.
 
 ## Stopping
 

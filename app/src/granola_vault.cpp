@@ -27,7 +27,7 @@ struct GranolaFlush {   // denormals in the tails cost hundreds of cycles each o
   GranolaFlush() {}
 #endif
 };
-void dress(VaultEngine &e, const VaultPatch &p) { for (int k = 0; k < vaultMachine(p.machine).params; ++k) e.set(k, p.v[size_t(k)], true); e.clear(); }
+void dress(VaultEngine &e, const VaultPatch &p) { for (int k = 0; k < vaultMachine(p.machine).params; ++k) e.set(k, p.v[size_t(k)], true); e.clear(); e.settle(); }
 } // namespace
 
 // ---------------------------------------------------------------- the tone

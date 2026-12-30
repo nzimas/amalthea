@@ -120,6 +120,7 @@ struct BdsmCtx {
   std::array<float, BdsmMacros> macro{};   // the LFOs through the MOD MATRIX, -1 .. 1
   bool rewind = false;              // PERFORMANCE: the transport jumped back (a STUTTER, a REPEAT): its steps play again
   bool hush = false;                // GATE: the clock steps on, but no hit sounds
+  float swell = 0;                  // the FEEL's: how hard hits are, by smooth noise (habits.hpp)
   float complexity = 0;             // DRUMATIC's FEEL: how often a bar plays up (rhythm_feel.hpp)
   float ratchet = 0;                // ... and how often a hit repeats (0: never; the Metal Fetishist has no ratchets)
 };
@@ -141,8 +142,8 @@ struct BdsmVoice {
   double phase = 0, phase2 = 0;
   float ic1 = 0, ic2 = 0;           // the filter
   float held = 0, holdPhase = 1;    // the downsampler
-  float dcX = 0, dcY = 0;
-  float ms = 0, trim = 1, trimNow = 1;   // the level trim
+  float dcX = 0, dcY = 0, hard = 1, hardTo = 1;   // (hard: the swell's share of this hit)
+  float ms = 0, allMs = 0, highMs = 0, lowTone = 0, trim = 1, trimNow = 1;   // the level trim
   float modRaw = 0;                 // the step modulation, held through skipped steps
   int clockPulse = 0, trigPulse = 0;
   long long lastStep = -(1LL << 62);double lastStepLen = 0;

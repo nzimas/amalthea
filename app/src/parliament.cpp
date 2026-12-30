@@ -13,6 +13,7 @@
 #include "universe.hpp"
 #include "vault.hpp"
 #include "fireflies.hpp"
+#include "seance.hpp"
 #include "ui.hpp"
 #include <utility>
 #include <algorithm>
@@ -20,7 +21,7 @@
 namespace amalthea {
 
 const char *parliamentKindName(int kind) {
-  static const char *n[] = {"EMPTY", "TRACKER", "DRUMATIC", "GRANOLA", "ARSONIST", "ATTIC", "PLEXUS", "UNIVERSE", "VAULT", FirefliesName};
+  static const char *n[] = {"EMPTY", "TRACKER", "DRUMATIC", "GRANOLA", "ARSONIST", "ATTIC", "PLEXUS", "UNIVERSE", "VAULT", FirefliesName, SeanceName};
   static_assert(sizeof n / sizeof *n == ParliamentKinds, "a name for every kind");
   return n[std::clamp(kind, 0, ParliamentKinds - 1)];
 }
@@ -35,6 +36,7 @@ int parliamentCapacity(int kind) {
     case PkUniverse: return UniRackTracks;
     case PkVault: return VaultRackTracks;
     case PkFireflies: return FirefliesRackTracks;
+    case PkSeance: return 1;
     default: return 0;
   }
 }
@@ -49,6 +51,7 @@ uint32_t parliamentKindAccent(int kind) {
     case PkUniverse: return UniverseAccent;
     case PkVault: return VaultAccent;
     case PkFireflies: return FirefliesAccent;
+    case PkSeance: return SeanceAccent;
     default: return 0x3a4650;
   }
 }
@@ -68,7 +71,7 @@ const char *parliamentSettingsFieldName(int tab, int f) {
 std::string parliamentSettingsValue(const ParliamentState &p, int tab, int f) {
   if (tab == PtSpeakers) return "";
   if (tab == PtTempo) return f == 0 ? std::to_string(p.tempo) + " BPM" : f == 1 ? std::string(granolaRootName(p.root)) : std::string(scaleName(p.scale));
-  return granolaFxValue(p.fx, fxTab(tab), f);
+  return granolaFxValue(p.fx, fxTab(tab), f, ChParliament);
 }
 float parliamentSettingsBar(const ParliamentState &p, int tab, int f) {
   if (tab == PtSpeakers) return -1;
@@ -83,7 +86,7 @@ void parliamentSettingsStep(ParliamentState &p, int tab, int f, int d, bool coar
     else p.scale = (p.scale + d + Scales) % Scales;
     return;
   }
-  granolaFxStep(p.fx, fxTab(tab), f, d, coarse);
+  granolaFxStep(p.fx, fxTab(tab), f, d, coarse, ChParliament);
 }
 
 // ---------------------------------------------------------------- the seats' names
@@ -101,6 +104,7 @@ std::string parliamentSeatName(const Editor &e, int k) {
     case PkPlexus: return p.plexus[size_t(i)] ? p.plexus[size_t(i)]->now.game.name : "";
     case PkVault: return p.vault[size_t(i)] ? vaultRecipeName(p.vault[size_t(i)]->patch) : "";
     case PkFireflies: return p.fireflies[size_t(i)] ? firefliesRecipeName(p.fireflies[size_t(i)]->patch.recipe) : "";
+    case PkSeance: return p.seance ? seanceFormName(p.seance->plan.form) : "";
     case PkUniverse: return p.universe[size_t(i)] ? uniRecipeName(p.universe[size_t(i)]->patch.recipe) : "";
     default: return "";
   }
@@ -115,6 +119,7 @@ std::string parliamentSeatDetail(const Editor &e, int k) {
     case PkGranola: { if (!p.granola) return "";const auto &t = p.granola->track[size_t(i)];
                       return t.mangling() && !granolaSourceOf(t) ? "MANGLER" : t.vault() ? granolaEngineName(granolaEngineOf(t.syn)) : granolaSourceName(granolaSourceOf(t)); }
     case PkArsonist: return p.arsonist ? arsonistStyleName(arsTrackStyle(*p.arsonist, i)) : "";
+    case PkSeance: return p.seance ? seanceSetNames(p.seance->plan) : "";
     case PkFireflies: return p.fireflies[size_t(i)] ? firefliesFamilyName(firefliesRecipeFamily(p.fireflies[size_t(i)]->patch.recipe)) : "";
     case PkVault: return p.vault[size_t(i)] ? std::string(vaultMachineName(p.vault[size_t(i)]->patch.machine)) + (p.vault[size_t(i)]->midi.channel ? "  CH " + std::to_string(p.vault[size_t(i)]->midi.channel) : "  ALL CH") : "";
     case PkUniverse: return p.universe[size_t(i)] ? uniFamilyName(uniRecipeFamily(p.universe[size_t(i)]->patch.recipe)) : "";
@@ -175,7 +180,9 @@ void parliamentDrawSeat(Editor &e, int k, uint32_t seed) {
     }
     case PkDrumatic: {  // any drum machine, a whole row from any of its recipes (SHIFT + X)
       auto &d = *p.drumatic;
-      drumaticSetRowEngine(d, i, int(seed % uint32_t(DrumaticEngines)), mixSeed(seed, 1));
+      int engine = int(seed % uint32_t(DrumaticEngines));
+      if (engine == DeMorphine && !morphineThere()) engine = int(mixSeed(seed, 34) % uint32_t(DeMorphine));   // (without its waves it could not sound)
+      drumaticSetRowEngine(d, i, engine, mixSeed(seed, 1));
       drumaticDrawRow(d, i, mixSeed(seed, 2), -1);
       fitDrumaticRow(p, d, i, mixSeed(seed, 3));
       ++d.revision;
@@ -219,6 +226,7 @@ void parliamentDrawSeat(Editor &e, int k, uint32_t seed) {
       a->seed = mixSeed(seed, 53) | 1u;vaultDraw(a->patch, std::max(0, a->patch.machine), -1, a->seed);a->seq.targets = 0;++a->revision;
       break;
     }
+    case PkSeance: if (p.seance) { seanceBlank(*p.seance, mixSeed(seed, 61) | 1u);p.seance->mode = SmLive; } break;   // (a new piece)
     case PkFireflies: {  // a whole new system from any recipe (FIREFLIES' SHIFT + X)
       auto &a = p.fireflies[size_t(i)]; if (!a) break;
       int r = -1; a->seed = mixSeed(seed, 56) | 1u; { const auto was = a->patch; a->patch = firefliesDraw(r, a->seed); firefliesMixerKept(a->patch, was); } a->selected = 0; ++a->revision;
@@ -336,6 +344,7 @@ bool parliamentDrawSeatPart(Editor &e, int k, bool sound, uint32_t seed) {
       auto &a = *p.vault[size_t(i)]; if (sound) vaultVary(a.patch, mixSeed(seed, 54)); else vaultSeqRoll(a, VaAll, mixSeed(seed, 55));++a.revision;
       break;
     }
+    case PkSeance: return false;
     case PkFireflies: {  // its rhythm anew, or its colours; the other kept
       if (!p.fireflies[size_t(i)]) return false;
       auto &a = *p.fireflies[size_t(i)]; if (sound) firefliesDrawSound(a.patch, mixSeed(seed, 57)); else firefliesDrawRhythm(a.patch, mixSeed(seed, 58)); ++a.revision;
@@ -397,6 +406,7 @@ void parliamentEmptySeat(Editor &e, int k) {
     case PkAttic: if (auto &a = p.attic[size_t(i)]) { a->patch = AtticPatch{};a->playing = false;a->pan = a->delaySend = a->reverbSend = 0;a->level = 0.8f;++a->revision; } break;
     case PkPlexus: if (auto &a = p.plexus[size_t(i)]) plexusBlank(*a, a->seed);break;
     case PkVault: if (auto &a = p.vault[size_t(i)]) { const uint64_t born = a->born, rev = a->revision;*a = VaultState{};a->born = born;a->revision = rev + 1; } break;
+    case PkSeance: if (p.seance) { p.seance->playing = false;++p.seance->revision; } break;
     case PkFireflies: if (auto &a = p.fireflies[size_t(i)]) { a->playing = false;a->pan = a->delaySend = a->reverbSend = 0;a->level = .8f;a->clock = true;++a->revision; } break;
     case PkUniverse: if (auto &a = p.universe[size_t(i)]) { a->patch = UniPatch{};a->playing = a->building = false;a->pan = a->delaySend = a->reverbSend = 0;a->level = .8f;++a->revision; } break;
     default: break;
@@ -506,6 +516,11 @@ bool parliamentSync(Editor &e) {
   for (int i = 0; i < VaultRackTracks; ++i) if (auto &a = p.vault[size_t(i)]) { const int k = p.seatOf(PkVault, i); a->playing = k >= 0 && p.sounding(k); }
   // ---- FIREFLIES: each seated group plays while its seat sounds (the audio's gate keeps it to the bar)
   for (int i = 0; i < FirefliesRackTracks; ++i) if (auto &a = p.fireflies[size_t(i)]) { const int k = p.seatOf(PkFireflies, i); a->playing = k >= 0 && p.sounding(k); }
+  // ---- SEANCE: LIVE, in the session's key
+  if (auto &a = p.seance; a && p.seatOf(PkSeance, 0) >= 0) {
+    a->playing = p.sounding(p.seatOf(PkSeance, 0));
+    if (a->root != p.root || a->scale != p.scale || a->mode != SmLive) { a->root = p.root;a->scale = p.scale;a->mode = SmLive;++a->revision; }
+  }
   // ---- PLEXUS: each seated looper plays while its seat sounds
   for (int i = 0; i < PlexusRackTracks; ++i) {
     auto &a = p.plexus[size_t(i)];

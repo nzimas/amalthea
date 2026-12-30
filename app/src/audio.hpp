@@ -45,6 +45,8 @@ public:
   explicit Audio(size_t voiceBudget = 128);
   ~Audio() override;
   bool submit(const Project &, bool playing, int auditionTrack=-1, const Step *auditionStep=nullptr,const DeviceSettings *device=nullptr,bool endAudition=false,PatternSync sync={});
+  // MORPHINE's waves have come since the last submit: its sounds want another. (The same thread's; false while no track plays it.)
+  bool stale() const;
   // chans (SPEAKERS, else null): when a track plays off 1-2, every channel as the tracks' OUTs place them
   // (speakers.hpp), and true. (LIFEBLOOD on: its mix plays on 1-2.)
   bool render(float *stereo, int frames, float *chans = nullptr);

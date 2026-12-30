@@ -200,7 +200,7 @@ void VaultRackAudio::sends(float *delay, float *reverb, int frames) {
 }
 
 std::vector<float> vaultRenderOffline(const VaultPatch &p, const std::vector<VaultPlayed> &notes, double seconds, double *cpu) {
-  auto e = vaultEngine(p.machine); std::vector<float> o; if (!e) return o; FlushDenormals ftz; for (int k = 0; k < vaultMachine(p.machine).params; ++k) e->set(k, p.v[size_t(k)], true); const int blocks = int(seconds * VaultControlRate); o.reserve(size_t(blocks) * VaultBlock * 2); float l[VaultBlock], r[VaultBlock]; double spent = 0;
+  auto e = vaultEngine(p.machine); std::vector<float> o; if (!e) return o; FlushDenormals ftz; for (int k = 0; k < vaultMachine(p.machine).params; ++k) e->set(k, p.v[size_t(k)], true); e->settle(); const int blocks = int(seconds * VaultControlRate); o.reserve(size_t(blocks) * VaultBlock * 2); float l[VaultBlock], r[VaultBlock]; double spent = 0;
   for (int b = 0; b < blocks; ++b) {
     const double t = b / double(VaultControlRate), u = (b + 1) / double(VaultControlRate); for (auto &q : notes) { if (q.at + q.length >= t && q.at + q.length < u) e->off(q.note, .5f); if (q.at >= t && q.at < u) e->on(q.note, float(q.note), q.velocity); if (q.press > 0 && q.at + .3 >= t && q.at + .3 < u) e->touch(q.note, q.press); }
     e->beat(t * 8, 120); const auto c = std::chrono::steady_clock::now(); if (!e->render(l, r)) { std::fill(l, l + VaultBlock, 0.f); std::fill(r, r + VaultBlock, 0.f); } spent += std::chrono::duration<double>(std::chrono::steady_clock::now() - c).count(); for (int i = 0; i < VaultBlock; ++i) { o.push_back(l[i]); o.push_back(r[i]); }

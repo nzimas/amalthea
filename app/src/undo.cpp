@@ -23,6 +23,7 @@
 #include "plexus.hpp"
 #include "universe.hpp"
 #include "fireflies.hpp"
+#include "seance.hpp"
 #include "vault.hpp"
 #include "studio.hpp"
 #include "studio_master.hpp"
@@ -34,7 +35,7 @@
 
 namespace amalthea {
 
-enum UndoSubject : int { UsTracker, UsGranola, UsDrumatic, UsArsonist, UsParliament, UsLifeblood, UsFx, UsStudio, UsHarvest, UsAttic, UsAttic2, UsAttic3, UsAttic4, UsPlexus, UsPlexus2, UsUniverse, UsUniverse2, UsVault, UsVault2, UsVault3, UsVault4, UsOrchestra, UsFireflies, UsFireflies2, UndoSubjects };   // (UsAttic + k: PARLIAMENT's ATTIC k; UsPlexus likewise)
+enum UndoSubject : int { UsTracker, UsGranola, UsDrumatic, UsArsonist, UsParliament, UsLifeblood, UsFx, UsStudio, UsHarvest, UsAttic, UsAttic2, UsAttic3, UsAttic4, UsPlexus, UsPlexus2, UsUniverse, UsUniverse2, UsVault, UsVault2, UsVault3, UsVault4, UsOrchestra, UsFireflies, UsFireflies2, UsSeance, UndoSubjects };   // (UsAttic + k: PARLIAMENT's ATTIC k; UsPlexus likewise)
 constexpr size_t UndoLevels = 20, UniverseUndoLevels = 30;   // (UNIVERSE, ATTIC, DRUMATIC and VAULT: thirty, the owner's)
 constexpr double UndoRunSeconds = .4;   // a direction held (its repeats) on one value is one step
 
@@ -63,7 +64,7 @@ uint64_t mix(uint64_t h, uint64_t v) { return fnvOf(v, h); }
 
 // The appliance the history belongs to (-1: none, the home screen), and the parts of the machine it holds.
 struct UndoTarget {
-  OrchestraState *orchestra = nullptr;
+  OrchestraState *orchestra = nullptr;SeanceState *seance = nullptr;
   int appliance = -1;uint64_t scope = 0;
   bool tracker = false;
   GranolaState *granola = nullptr;DrumaticState *drumatic = nullptr;ArsonistState *arsonist = nullptr;ParliamentState *parliament = nullptr;
@@ -75,6 +76,7 @@ struct UndoTarget {
       case UsUniverse: case UsUniverse2: return universes[size_t(s - UsUniverse)];
       case UsVault: case UsVault2: case UsVault3: case UsVault4: return vaults[size_t(s - UsVault)];
       case UsFireflies: case UsFireflies2: return flies[size_t(s - UsFireflies)];
+      case UsSeance: return seance;
       case UsOrchestra: return orchestra;
       case UsTracker: return tracker;case UsGranola: return granola;case UsDrumatic: return drumatic;case UsArsonist: return arsonist;
       case UsParliament: return parliament;case UsLifeblood: return lifeblood;case UsFx: return fx;case UsStudio: return studio;
@@ -88,6 +90,7 @@ struct UndoTarget {
       case UsUniverse: case UsUniverse2: return universes[size_t(s - UsUniverse)];
       case UsVault: case UsVault2: case UsVault3: case UsVault4: return vaults[size_t(s - UsVault)];
       case UsFireflies: case UsFireflies2: return flies[size_t(s - UsFireflies)];
+      case UsSeance: return seance;
       case UsOrchestra: return orchestra;
       case UsTracker: return &e.project;case UsGranola: return granola;case UsDrumatic: return drumatic;case UsArsonist: return arsonist;
       case UsParliament: return parliament;case UsLifeblood: return lifeblood;case UsFx: return fx;case UsStudio: return studio;
@@ -108,6 +111,8 @@ UndoTarget target(Editor &e) {
     for (size_t k = 0; k < t.universes.size(); ++k) t.universes[k] = p.universe[k].get();
     for (size_t k = 0; k < t.vaults.size(); ++k) t.vaults[k] = p.vault[k].get();
     for (size_t k = 0; k < t.flies.size(); ++k) t.flies[k] = p.fireflies[k].get();
+    t.seance = p.seance.get();
+  } else if (e.seanceMode && e.seance) { id(15, e.seance.get(), e.seance->born);t.seance = e.seance.get();t.lifeblood = e.seanceLifeblood.get();
   } else if (e.firefliesMode && e.fireflies) { id(14, e.fireflies.get(), e.fireflies->born);t.flies[0] = e.fireflies.get();t.lifeblood = e.firefliesLifeblood.get();
   } else if (e.vaultMode && e.vault) { id(12, e.vault.get(), e.vault->born);t.vaults[0] = e.vault.get();t.lifeblood = e.vaultLifeblood.get();
   } else if (e.universeMode && e.universe) { id(11, e.universe.get(), e.universe->born);t.universes[0] = e.universe.get();
@@ -156,6 +161,7 @@ uint64_t stampOf(const Editor &e, const UndoTarget &t, int s) {
     case UsUniverse: case UsUniverse2: return t.universes[size_t(s - UsUniverse)]->revision;
     case UsVault: case UsVault2: case UsVault3: case UsVault4: return t.vaults[size_t(s - UsVault)]->revision;
     case UsFireflies: case UsFireflies2: return t.flies[size_t(s - UsFireflies)]->revision;
+    case UsSeance: return t.seance->revision;
     case UsOrchestra: return mix(t.orchestra->revision, uint64_t(int64_t(t.orchestra->cuedSnapshot)));
     case UsParliament: return mix(t.parliament->revision, uint64_t(int64_t(t.parliament->cuedSnapshot)));
     case UsLifeblood: return lifebloodStamp(*t.lifeblood);
@@ -179,6 +185,7 @@ std::shared_ptr<const void> take(const Editor &e, const UndoTarget &t, int s, co
     }
     case UsUniverse: case UsUniverse2: return uniKeep(*t.universes[size_t(s - UsUniverse)]);
     case UsFireflies: case UsFireflies2: return firefliesKeep(*t.flies[size_t(s - UsFireflies)]);
+    case UsSeance: return seanceStore(*t.seance);
     case UsVault: case UsVault2: case UsVault3: case UsVault4: { const auto &a = *t.vaults[size_t(s - UsVault)];auto u = std::make_shared<VaultState>(*vaultKeep(a));u->midi = a.midi;return u; }   // (the machine and its MIDI)
     case UsPlexus: case UsPlexus2: {   // (the Games, the panel and the settings; the loop has its own UNDO, a hundred levels of it)
       const auto &a = *t.plexuses[size_t(s - UsPlexus)];auto u = std::make_shared<PlexusState>();
@@ -223,6 +230,7 @@ uint64_t playMask(const Editor &e, const UndoTarget &t) {
   for (auto *a : t.universes) if (a) h = mix(h, a->playing);
   for (auto *a : t.vaults) if (a) h = mix(h, a->playing);
   for (auto *a : t.flies) if (a) h = mix(h, a->playing);
+  if (t.seance) h = mix(h, t.seance->playing);
   if (t.fx) h = mix(h, t.fx->running);
   if (t.orchestra) for (auto &s : t.orchestra->seat) h = mix(h, s.loop && s.playing);
   if (t.parliament) for (auto &s : t.parliament->seat) h = mix(h, s.playing && s.kind != PkEmpty);
@@ -286,6 +294,7 @@ void put(Editor &e, const UndoTarget &t, int s, const void *data, bool play) {
       a.cableGlow = 0;++a.revision;
       break;
     }
+    case UsSeance: { auto &a = *t.seance;const bool playing = a.playing;seanceTake(a, *static_cast<const SeanceState *>(data));if (!play || e.parliamentMode) a.playing = playing;break; }
     case UsFireflies: case UsFireflies2: {
       const auto &u = *static_cast<const FirefliesState *>(data);auto &a = *t.flies[size_t(s - UsFireflies)];
       const bool playing = a.playing;firefliesTake(a, u);if (!play || e.parliamentMode) a.playing = playing;

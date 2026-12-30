@@ -120,7 +120,7 @@ struct OrchestraAudio::Impl {
   float delayBus[512]{}, reverbBus[512]{}, throwBus[512]{};
   int ranFrames = 0;
   EffectBuses buses{false};GranolaFx fxSeen;bool fxConfigured = false;
-  float compEnvelope = 0, limitGain = 1, level = 0, ride = 1, side1 = 0, side2 = 0, sendLow[4]{};
+  MasterCompressor compressor;float limitGain = 1, level = 0, ride = 1, side1 = 0, side2 = 0, sendLow[4]{};
   SpeakerTracks spread;DjPartFilter dj;
 
   std::mutex reportMutex;
@@ -712,8 +712,7 @@ bool OrchestraAudio::render(float *out, int frames, float *chans) {
       for (int k = 0; k < OrchestraSeatsMax; ++k) if (m.strip[size_t(k)].sounded) for (int i = 0; i < n * 2; ++i) o[i] += m.lane[k][i];
     }
     const float clarity = m.patch.clarity;
-    const float threshold = granolaCompThreshold(x.compThreshold), ratio = granolaCompRatio(x.compRatio);
-    const float attack = smoothing(granolaCompAttackSeconds(x.compAttack)), release = smoothing(granolaCompReleaseSeconds(x.compRelease));
+    const McUnits units(x.comp(), x.compOn, float(Rate));
     for (int f = 0; f < n; ++f) {
       // CLARITY's hand on the whole: as loops pile up the mix is brought down slowly, before the limiter has to
       const float mean = (o[f * 2] * o[f * 2] + o[f * 2 + 1] * o[f * 2 + 1]) * .5f;
@@ -722,8 +721,7 @@ bool OrchestraAudio::render(float *out, int frames, float *chans) {
       const float ask = m.level > Aim ? 1 + (std::sqrt(Aim / m.level) - 1) * clarity : 1.f;
       m.ride += (ask < m.ride ? rideDown : rideUp) * (ask - m.ride);
       const float peak = std::max(std::fabs(o[f * 2]), std::fabs(o[f * 2 + 1])) * m.ride;
-      m.compEnvelope += (peak > m.compEnvelope ? attack : release) * (peak - m.compEnvelope);
-      const float gain = m.ride * (m.compEnvelope > threshold ? std::pow(threshold / std::max(m.compEnvelope, 1e-12f), 1 - 1 / ratio) : 1.f);
+      const float gain = m.ride * m.compressor.gain(peak, units);
       o[f * 2] *= gain;o[f * 2 + 1] *= gain;dryGain[f] = gain;
     }
     const float dLevel = x.delayLevel * .01f * 2.4f, rLevel = x.reverbLevel * .01f;

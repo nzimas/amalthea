@@ -93,7 +93,8 @@ PARLIAMENT's TEMPO (40–290), ROOT and SCALE are written into every appliance i
 - GRANOLA's key, with SYNTH lines rendered again in it, and the tempo its SYNTH players follow;
 - ARSONIST's key and its part's tempo.
 
-The master DELAY, REVERB and COMPRESSOR are PARLIAMENT's, with the same curves as GRANOLA's. Each seat's own DELAY
+The master DELAY, REVERB and COMPRESSOR are PARLIAMENT's, with the same curves as GRANOLA's. The COMPRESSOR
+is off by default and has profiles ([COMPRESSOR.md](COMPRESSOR.md)). Each seat's own DELAY
 and REVERB sends feed them. The mix ends in a limiter at -1 dBFS.
 
 ## Pages

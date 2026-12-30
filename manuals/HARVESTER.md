@@ -35,7 +35,7 @@ This manual names the Brick's buttons by what they do.
 
 HARVESTER has two modes, MUSIC and VOICES, chosen in SETTINGS.
 
-**MUSIC** draws from YouTube (with yt-dlp on card), Internet Archive and Wikimedia Commons. Its TYPE is PASSAGES or ONE-SHOTS.
+**MUSIC** draws from YouTube ([with yt-dlp on card](#youtube)), Internet Archive, Wikimedia Commons and chosen radio [stations](#stations). Its TYPE is PASSAGES or ONE-SHOTS.
 
 - **PASSAGES** are stretches of recordings. Every candidate is gated against a beat, silence and speech, so what comes back has no pulse and no talking.
 - **ONE-SHOTS** are single sounds, an attack and its decay, of a **KIND**: ANY, PERCUSSIVE, METAL, GLASS, WOOD, MACHINES, FOUND, ELECTRONIC or NOISE. They come from sound-effect, foley and field-recording collections, and from sound-effect uploads on YouTube.
@@ -92,11 +92,37 @@ Up / down choose row, left / right change its value. Each change shows its value
 
 ### SOURCES (Shift + Bank)
 
-Five switches: YOUTUBE, ARCHIVE and COMMONS (used by MUSIC) above, PODCASTS and RADIO (used by VOICES) below. Cross chooses one, **Enter** switches it on or off. YOUTUBE is marked NOT ON CARD when yt-dlp is missing. With no source left for the mode, a harvest says NO SOURCE. Shift + Bank again, Bank, A or B return to HARVEST.
+**Shift + Bank** opens it from any page. Six tiles, lit when on: YOUTUBE, ARCHIVE and COMMONS above, STATIONS, PODCASTS and RADIO below. Cross chooses one, **Enter** switches it on or off.
+
+<img src="assets/screens/harvester-sources.png" width="1024" height="768" alt="SOURCES: six tiles, YOUTUBE, ARCHIVE and COMMONS above, STATIONS, PODCASTS and RADIO below" loading="lazy">
+
+| Source | What it is | Used by |
+| --- | --- | --- |
+| YOUTUBE | YouTube, through yt-dlp | MUSIC and VOICES |
+| ARCHIVE | Internet Archive | MUSIC and VOICES |
+| COMMONS | Wikimedia Commons | MUSIC |
+| STATIONS | Chosen radio stations, heard live | MUSIC, PASSAGES only |
+| PODCASTS | Podcasts | VOICES |
+| RADIO | Live talk radio | VOICES |
+
+YOUTUBE is marked NOT ON CARD until yt-dlp is on the card: [YouTube](#youtube) says how to put it there. With no source left for the mode, a harvest says NO SOURCE. Shift + Bank again, Bank, A or B return to HARVEST.
 
 ### LIBRARY (Bank)
 
 LIBRARY shows the samples kept in the archive. **F1 / F2** switch between MUSIC and VOICES shelves. Cross chooses a sample, and **Play** (or Enter) listens to it. **X** deletes it after a YES / NO question, which starts on NO. Deleting the last sample of a folder removes the folder. Bank, A or B return to HARVEST.
+
+## Stations
+
+STATIONS listens to 14 radio stations and networks of experimental, electroacoustic, drone and field-recording music: Resonance Extra, NAISA Radio, Wave Farm, Radio Tsonami, DriftConditions, The Lake Radio, electro-music, Noise Radio, ETX.FM, Dark Ambient Radio, NTS, Radio Caprice, radio aporee, and Locus Sonus' open microphones. Some play music and some carry the world. DRONE, TEXTURE, NOISE and SPARSE go to both, ANY and PITCHED mostly to music.
+
+What it hears passes the same tests as any other source: no beat, no speech, and the CHARACTER you chose. What you keep goes into that CHARACTER's folder.
+
+- **It plays in real time.** HARVESTER listens for 40 to 70 seconds, so one sample can take most of a minute.
+- **Each stream is heard once per harvest.** When all have been, they come round again.
+- **Titles** are kept in the sample's `.txt` when the station sends them.
+- **PASSAGES only.** ONE-SHOTS leaves STATIONS out, because a station can't be asked for a KIND.
+
+With every source on, about a quarter of MUSIC's attempts go to STATIONS. To harvest without them, switch the tile off in SOURCES.
 
 ## Archive on card
 
@@ -113,7 +139,14 @@ Samples kept by builds before 113 are moved into their folders the first time HA
 
 ## YouTube
 
-The Brick cannot run yt-dlp's Python version, so HARVESTER uses yt-dlp's standalone build for 64-bit ARM Linux. Put `yt-dlp_linux_aarch64` on card at `AMALTHEA/HARVESTER/yt-dlp`. HARVESTER copies it to the Brick's internal storage whenever the card's copy is newer. To update yt-dlp, replace the file on the card.
+YOUTUBE needs yt-dlp, a separate program that isn't part of Amalthea. Until it is on the card, SOURCES marks the tile NOT ON CARD. The Brick cannot run its Python version, so HARVESTER uses the standalone build for 64-bit ARM Linux.
+
+1. Download `yt-dlp_linux_aarch64` from [yt-dlp's releases](https://github.com/yt-dlp/yt-dlp/releases/latest).
+2. Put the SD card in a computer, or connect the Brick and switch on **USB DRIVE** in global [SETTINGS](manual.html#settings), USB tab.
+3. Copy the file into `AMALTHEA/HARVESTER` on the card, and rename it `yt-dlp`, without an extension.
+4. Eject the card and open HARVESTER.
+
+HARVESTER copies it to the Brick's internal storage whenever the card's copy is newer. To update yt-dlp, replace the file on the card.
 
 Without it, HARVESTER uses the other sources. HARVESTER never searches YouTube Music, whose catalogue answers sound searches with songs.
 

@@ -18,7 +18,7 @@ tempo and key.
 | Appliance | What a seat holds | Seats at most | How it works |
 | --- | --- | --- | --- |
 | TRACKER | One track: its instrument and its notes | 12 | [TRACKER](tracker.html) |
-| DRUMATIC | One row, in any of its six engines | 8 | [DRUMATIC](drumatic.html) |
+| DRUMATIC | One row, in any of its seven engines | 8 | [DRUMATIC](drumatic.html) |
 | GRANOLA | One track | 6 | [GRANOLA](granola.html) |
 | ARSONIST | One member of the band, looping one part | 8 | [ARSONIST](arsonist.html) |
 | ATTIC | Whole ATTIC: its chain, modulators and settings | 4 | [ATTIC](attic.html) |
@@ -33,8 +33,8 @@ each a separate engine. Any mix of appliances can fill the eight seats.
 What a new seat gets:
 
 - **TRACKER:** track's instrument drawn anew, then its notes.
-- **DRUMATIC:** random drum machine (HOLOS, BDSM, GLEETCH, NEURAL, BYTEME or MEKANOS) and whole row from its
-  recipes.
+- **DRUMATIC:** random drum machine (HOLOS, BDSM, GLEETCH, NEURAL, BYTEME, MEKANOS or MORPHINE) and whole row from its
+  recipes. MORPHINE is drawn only when [its file](drumatic.html#morphine) is on the card.
 - **GRANOLA:** source that needs no sample (SYNTH, LILLIPUT, WEASEL, HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS,
   GARDEN, AUDREY, LYRA, KNOSSOS, METALBOX or one of VAULT's synthesizers) and whole patch. A TESTY or CIRCUITS seat is drawn to play by itself, with nothing fed in. SOURCE can still be set
   to SAMPLE on track's settings.
@@ -155,7 +155,8 @@ worked on the panel with Enter.
 
 Four VAULT seats listen on MIDI channels 1 to 4, so a sequencer plays each one by itself. Tempo, key and LIFEBLOOD are
 PARLIAMENT's. F1 / F2 in SETTINGS change the tab, not the seat. SETUP begins with SYNTH, which goes through all
-ten synthesizers. Each is found again as you left it. WAVESTATION and VIRUS C are silent until you [supply their ROMs](vault.html#wavestation).
+twelve synthesizers. Each is found again as you left it. [WAVESTATION](vault.html#wavestation),
+[VIRUS C](vault.html#virus-c), [FIZMO](vault.html#fizmo) and [JD-990](vault.html#jd-990) are silent until you supply their files.
 
 ### FIREFLIES seats
 
@@ -170,6 +171,12 @@ GRANOLA's ATOMSMASH tracks and ATTIC's CLONE follow the tempo.
 
 The master DELAY, REVERB and COMPRESSOR are PARLIAMENT's, with GRANOLA's curves, fed by every seat's DELAY and REVERB
 sends. The mix ends in a limiter at -1 dBFS.
+
+COMPRESSOR is OFF in every new session. Switch it ON in the COMP tab of SESSION SETTINGS, and it works on the mix of all seats, before DELAY and REVERB return. An appliance's own
+compressor rests while it is in a seat.
+
+PROFILE sets its five knobs at once, and reads CUSTOM when you turn one by hand. Six profiles are in every appliance: GLUE, CLEAN, PUNCH, TIGHT, LEVEL and LOUD. Six are
+PARLIAMENT's own: DESK, CLUB, SOUND SYSTEM, RADIO, CHAMBER and WALL. A session saved before this setting existed opens with its compressor ON, at the values it had.
 
 ## LIFEBLOOD (Y)
 
@@ -214,7 +221,7 @@ key). Enter opens SESSION SETTINGS, in five tabs that F1 / F2 change:
 | TEMPO | TEMPO (SHIFT: by ten), ROOT, SCALE |
 | DELAY | TIME, FEEDBACK, TONE, LEVEL |
 | REVERB | DECAY, PREDELAY, WIDTH, LOW, HIGH, LEVEL |
-| COMP | THRESHOLD, RATIO, ATTACK, RELEASE |
+| COMP | COMPRESSOR (ON / OFF), PROFILE, THRESHOLD, RATIO, ATTACK, RELEASE, MAKEUP (up to 18 dB) |
 | SPEAKERS | Each output's channel, and ALIGN (see the [manual](manual.html#speakers)) |
 
 UP / DOWN choose field, LEFT / RIGHT change it; Enter or B returns to the chamber.

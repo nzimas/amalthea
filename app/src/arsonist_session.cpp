@@ -24,7 +24,8 @@ namespace {
 void writeBody(std::ostream &o, const ArsonistState &s) {
     o << "key " << s.keyRoot << ' ' << s.keyScale << '\n';
     o << "fx";
-    for (int v : {s.fx.delayTime, s.fx.delayFeedback, s.fx.delayTone, s.fx.delayLevel, s.fx.reverbDecay, s.fx.reverbPredelay, s.fx.reverbWidth, s.fx.reverbLow, s.fx.reverbHigh, s.fx.reverbLevel}) o << ' ' << v;
+    for (int v : {s.fx.delayTime, s.fx.delayFeedback, s.fx.delayTone, s.fx.delayLevel, s.fx.reverbDecay, s.fx.reverbPredelay, s.fx.reverbWidth, s.fx.reverbLow, s.fx.reverbHigh, s.fx.reverbLevel,
+                  s.fx.compThreshold, s.fx.compRatio, s.fx.compAttack, s.fx.compRelease, s.fx.compMakeup, int(s.fx.compOn)}) o << ' ' << v;
     o << '\n';
     o << "state " << s.style << ' ' << s.tuning << ' ' << int(s.loop) << ' ' << s.master << ' ' << 0.7f << ' ' << 0.5f << ' ' << s.seed << ' ' << s.riffSelected << ' ' << s.selected << ' ' << s.any << ' ' << s.mode << '\n';
     for (int k = 0; k < ArsonistTracks; ++k) {
@@ -107,6 +108,7 @@ bool parseBody(std::istream &in, ArsonistState &s, const std::string &endWord, s
   std::string line;
   for (auto &r : s.riff) r = ArsRiff{};
   for (auto &sec : s.song) sec = ArsSection{};
+  s.fx.setComp({52, 11, 67, 61, 0});s.fx.compOn = true;   // (before build 274 a compressor of its own, always on: BAND)
   ArsRiff *riff = nullptr;ArsPart *part = nullptr;
   bool ended = false, keyed = false;
   // (sessions before build 148: six tracks, the last two now OFF; their riffs' modes become scales below)
@@ -126,7 +128,14 @@ bool parseBody(std::istream &in, ArsonistState &s, const std::string &endWord, s
     if (word == "fx") {
       GranolaFx x = s.fx;
       for (int *v : {&x.delayTime, &x.delayFeedback, &x.delayTone, &x.delayLevel, &x.reverbDecay, &x.reverbPredelay, &x.reverbWidth, &x.reverbLow, &x.reverbHigh, &x.reverbLevel}) { l >> *v; *v = std::clamp(*v, 0, 100); }
-      if (l) s.fx = x;
+      if (l) {
+        McValues c;int on = 0;   // the COMPRESSOR (build 274)
+        if (l >> c.threshold >> c.ratio >> c.attack >> c.release >> c.makeup >> on) {
+          for (int *v : {&c.threshold, &c.ratio, &c.attack, &c.release, &c.makeup}) *v = std::clamp(*v, 0, 100);
+          x.setComp(c);x.compOn = on == 1;
+        }
+        s.fx = x;
+      }
     } else if (word == "speakers") {
       std::string rest;std::getline(l, rest);speakerSettingsParse(rest, s.speakers);
     } else if (word == "key") {

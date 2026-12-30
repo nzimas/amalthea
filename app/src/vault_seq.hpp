@@ -12,7 +12,7 @@
 namespace amalthea {
 struct VaultMachine;
 enum VaultSeqScope : uint8_t { VqLead, VqBass, VqChords, VqArp, VqOstinato, VqPercussion, VqDrone, VqHands, VaultSeqScopes };
-enum VaultSeqHow : uint8_t { VhMutate, VhAnswer, VhMove, VhOctave, VhTurn, VhMirror, VhFree, VaultSeqHows };   // what a pitch variation does
+enum VaultSeqHow : uint8_t { VhMutate, VhAnswer, VhMove, VhOctave, VhTurn, VhMirror, VhFree, VhLearn, VaultSeqHows };   // what a pitch variation does
 enum VaultSeqMotion : uint8_t { VoSteps, VoGlides, VoWaves, VoRamps, VoPulses, VoBlocks, VoMixed, VaultSeqMotions };
 constexpr int VaultSeqSteps = 64, VaultSeqNotes = 256, VaultSeqLanesMax = 128, VaultSeqTouch = 0xffff;   // (TOUCH: a lane's target beside the controls)
 
@@ -27,6 +27,7 @@ struct VaultSeq {
   // RHYTHM
   uint8_t rhythm = 0, length = 16, clock = 5, density = 50, swing = 50, gate = 60, accent = 50, rhythmVary = 20, rhythmEvery = 1;
   uint32_t rhythmSeed = 1;
+  uint8_t swell = 0;        // 1: how hard notes are rises and falls smoothly, as far as ACCENT goes (habits.hpp). 0 in sessions from before build 276; every draw sets it
   // MODULATION
   uint8_t motion = VoMixed, targets = 0, depth = 40, pace = 2, smooth = 40, modVary = 30, modEvery = 1;
   uint32_t modSeed = 1;

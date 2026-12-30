@@ -1,8 +1,12 @@
 #include "audio.hpp"
 #include "effects.hpp"
+#include "tracker_vault.hpp"
+#include "morphine.hpp"
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <chrono>
+#include <thread>
 using namespace amalthea;
 static void require(bool ok,const char *s) { if(!ok){fprintf(stderr,"FAIL: %s\n",s);std::exit(1);} }
 int main() {
@@ -27,6 +31,7 @@ int main() {
   e.action(Action::ShiftDown);e.action(Action::ShiftUp);require(!e.shift,"modifier releases on settings pages");
   e.action(Action::Play);require(e.playing,"transport works on settings page");
   e.action(Action::Play);e.action(Action::Cancel);e.column=1;
+  for(int i=0;i<3000&&morphineWaves()==MwLoading;i++)std::this_thread::sleep_for(std::chrono::milliseconds(10));   // (MORPHINE's waves, when there are any: not between two renders)
   for(int engine=0;engine<Instruments;engine++) {
     // X redraws the TRACK SETTINGS instrument, whatever the column held, and writes it there.
     e.project.tracks[0].instrument=engine;e.project.tracks[0].steps[0].instrument=(engine+1)%Instruments;
@@ -45,6 +50,7 @@ int main() {
       std::vector<float> x(frames*2),y(x.size());a.render(x.data(),frames);b.render(y.data(),frames);
       require(x==y,"seeded patch audio repeats");
       double power=0;for(float v:x){require(std::isfinite(v)&&std::abs(v)<.951f,"family render finite and limited");power+=v*v;}
+      if(trackerVaultMachine(p.patches[engine].engine)>=0||p.patches[engine].engine==MorphineEngine)continue;   // (they need their files: vault_fizmo_tests, vault_jd990_tests, tracker_morphine_tests)
       if(power<=1e-10)fprintf(stderr,"silent engine=%d iteration=%d seed=%u\n",engine,iteration,p.patches[engine].seed);
       require(power>1e-10,"family patch produces audio");
     }
@@ -67,7 +73,7 @@ int main() {
   for(int t=0;t<Tracks;t++)require(!p.tracks[t].mute&&all.stats.triggers[t].load()==4,"every starter track plays");
   for(int module=7;module<MasterModules-1;module++) {
     MasterEffects dry,wet;MasterSettings a,b;a.amount.fill(0);a.amount[10]=100;a.extra[7][0]=0;b=a;b.amount[module]=85;
-    if(module==7){b.amount[7]=20;b.extra[7][0]=80;}
+    if(module==7){b.amount[7]=20;b.extra[7][0]=80;b.comp={1,0};}
     dry.configure(a,120);wet.configure(b,120);double difference=0;
     for(int n=0;n<44100;n++) {
       float l=.65f*std::sin(n*.071f),r=.6f*std::sin(n*.093f),dl=l,dr=r;

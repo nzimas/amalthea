@@ -29,7 +29,10 @@ void writeFx(std::ostream &o, const GranolaFx &x) {
 void readFx(std::istream &l, GranolaFx &x) {
   for (int *v : {&x.delayTime, &x.delayFeedback, &x.delayTone, &x.delayLevel, &x.reverbDecay, &x.reverbPredelay, &x.reverbWidth, &x.reverbLow, &x.reverbHigh, &x.reverbLevel,
                  &x.compThreshold, &x.compRatio, &x.compAttack, &x.compRelease}) { int n = *v;if (l >> n) *v = std::clamp(n, 0, 100); }
+  x.compOn = true;x.compMakeup = 0;   // (before build 274: always on; since, a line of its own after this one says)
 }
+void writeComp(std::ostream &o, const GranolaFx &x) { o << ' ' << int(x.compOn) << ' ' << x.compMakeup; }
+void readComp(std::istream &l, GranolaFx &x) { int on = 0, makeup = 0;if (l >> on >> makeup) { x.compOn = on == 1;x.compMakeup = std::clamp(makeup, 0, 100); } }
 // The seats' OUTs (build 189): a line of their own, so older builds pass it over.
 // (PARLIAMENT's eight, of a snapshot or of the state)
 template <class Seats> void writeOuts(std::ostream &o, const Seats &seats) { for (int k = 0; k < ParliamentSeats; ++k) o << ' ' << int(seats[size_t(k)].out); }
@@ -113,6 +116,7 @@ bool saveParliament(const Editor &e, const std::string &root, int slot, std::str
     o << Magic << '\n';
     o << "session " << p.tempo << ' ' << p.root << ' ' << p.scale << ' ' << int(p.lifeblood) << '\n';
     o << "fx";writeFx(o, p.fx);o << '\n';
+    o << "comp";writeComp(o, p.fx);o << '\n';   // the COMPRESSOR's ON / OFF and MAKEUP (build 274)
     o << "seats";writeSeats(o, p.seat);o << '\n';
     o << "outs";writeOuts(o, p.seat);o << '\n';
     o << speakerSettingsLine(p.speakers) << '\n';   // SPEAKERS (build 189)
@@ -120,6 +124,7 @@ bool saveParliament(const Editor &e, const std::string &root, int slot, std::str
       if (!p.stored[size_t(k)]) continue;
       const auto &n = p.snapshots[size_t(k)];
       o << "snapshot " << k << ' ' << n.tempo << ' ' << n.root << ' ' << n.scale << ' ' << int(n.lifeblood);writeFx(o, n.fx);writeSeats(o, n.seat);o << '\n';
+      o << "snapcomp " << k;writeComp(o, n.fx);o << '\n';
       o << "snapouts " << k;writeOuts(o, n.seat);o << '\n';
     }
     o << "end\n";
@@ -147,6 +152,8 @@ bool loadParliament(Editor &e, const std::string &root, int slot, std::string &e
       int lb = 0;l >> r.tempo >> r.root >> r.scale >> lb;r.lifeblood = lb;
       r.tempo = std::clamp(r.tempo, ParliamentTempoMin, ParliamentTempoMax);r.root = ((r.root % 12) + 12) % 12;r.scale = std::clamp(r.scale, 0, Scales - 1);
     } else if (word == "fx") readFx(l, r.fx);
+    else if (word == "comp") readComp(l, r.fx);
+    else if (word == "snapcomp") { int k = -1;l >> k;if (k >= 0 && k < ParliamentSnapshots) readComp(l, r.snapshots[size_t(k)].fx); }
     else if (word == "seats") seats = readSeats(l, r.seat);
     else if (word == "outs") readOuts(l, r.seat);
     else if (word == "speakers") { std::string rest;std::getline(l, rest);speakerSettingsParse(rest, r.speakers); }

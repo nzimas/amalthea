@@ -9,6 +9,7 @@
 // noise a snare takes, how short a hat's noise is); no sound and no network of theirs is copied.
 #include "neural.hpp"
 #include "rhythm_distance.hpp"
+#include "rhythm_shape.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -326,7 +327,7 @@ void drawVoice(NeuralPatch &p, int i, int role, uint32_t &s) {
     v[NvKlikTone] = I(un(s, 8, 60)); v[NvKlikLevel] = I(un(s, 30, 100));
     if (chance(s, .25f)) v[NvShaperX] = I(un(s, 5, 32)); if (chance(s, .15f)) v[NvShaperY] = I(un(s, 5, 35));
     v[NvFilterFreq] = I(lun(s, 900, 20000)); v[NvFilterRes] = I(un(s, 0, 30));
-    v[NvOscNoise] = I(un(s, 0, 12)); v[NvNoiseDecay] = I(lun(s, 10, 60)); v[NvLevel] = I(un(s, 86, 100));
+    v[NvOscNoise] = I(un(s, 0, 12)); v[NvNoiseDecay] = I(lun(s, 10, 60)); v[NvLevel] = I(un(s, 92, 100));
     break;
   case NrSnare:
     setHz(p, i, lun(s, 140, 320), chance(s, .3f)); v[NvWave] = chance(s, .4f);
@@ -335,7 +336,7 @@ void drawVoice(NeuralPatch &p, int i, int role, uint32_t &s) {
     v[NvOscNoise] = I(un(s, 45, 75)); v[NvNoiseMix] = I(un(s, 55, 100)); v[NvNoiseDecay] = I(lun(s, 120, 380)); v[NvNoiseShape] = I(un(s, -100, -40));
     if (chance(s, .5f)) { v[NvFilterType] = NfBand; v[NvFilterFreq] = I(lun(s, 1500, 5000)); v[NvFilterRes] = I(un(s, 10, 50)); }
     else { v[NvFilterType] = NfHigh; v[NvFilterFreq] = I(lun(s, 300, 1200)); v[NvFilterRes] = I(un(s, 0, 30)); }
-    v[NvRouting] = chance(s, .6f) ? 0 : 1; v[NvKlikLevel] = I(un(s, 30, 80)); v[NvKlikTone] = I(un(s, 50, 90)); v[NvLevel] = I(un(s, 75, 95));
+    v[NvRouting] = chance(s, .6f) ? 0 : 1; v[NvKlikLevel] = I(un(s, 30, 80)); v[NvKlikTone] = I(un(s, 50, 90)); v[NvLevel] = I(un(s, 58, 76));
     break;
   case NrHat: case NrOpenHat: {
     const bool open = role == NrOpenHat;
@@ -344,13 +345,13 @@ void drawVoice(NeuralPatch &p, int i, int role, uint32_t &s) {
     if (open && chance(s, .4f)) { v[NvFilterType] = NfBand; v[NvFilterFreq] = I(lun(s, 6000, 10000)); }
     else { v[NvFilterType] = NfHigh; v[NvFilterFreq] = open ? I(lun(s, 3000, 7000)) : I(lun(s, 4000, 9000)); }
     v[NvFilterRes] = I(un(s, 0, 35)); v[NvRouting] = 0; v[NvKlikLevel] = I(un(s, 0, 30)); v[NvKlikTone] = I(un(s, 60, 100));
-    v[NvOscDecay] = I(lun(s, 20, 80)); v[NvLevel] = open ? I(un(s, 48, 68)) : I(un(s, 52, 78)); v[NvPan] = I(un(s, -35, 35));
+    v[NvOscDecay] = I(lun(s, 20, 80)); v[NvLevel] = open ? I(un(s, 32, 46)) : I(un(s, 34, 52)); v[NvPan] = I(un(s, -35, 35));
     break;
   }
   case NrClap:
     v[NvOscNoise] = 100; v[NvNoiseMix] = I(un(s, 70, 100)); v[NvNoiseDecay] = I(lun(s, 100, 260)); v[NvNoiseShape] = I(un(s, -90, -40));
     v[NvFilterType] = NfBand; v[NvFilterFreq] = I(lun(s, 900, 2600)); v[NvFilterRes] = I(un(s, 20, 60)); v[NvRouting] = 0;
-    v[NvKlikLevel] = I(un(s, 0, 40)); v[NvLevel] = I(un(s, 70, 90));
+    v[NvKlikLevel] = I(un(s, 0, 40)); v[NvLevel] = I(un(s, 52, 68));
     p.n[size_t(i)][NnRatchetChance] = I(un(s, 60, 100)); p.n[size_t(i)][NnRatchets] = int16_t(2 + pick(s, 2)); p.n[size_t(i)][NnRatchetSize] = int16_t(pick(s, 2));
     break;
   case NrTom:
@@ -392,13 +393,13 @@ void drawVoice(NeuralPatch &p, int i, int role, uint32_t &s) {
     setHz(p, i, lun(s, 800, 1500), chance(s, .3f));
     v[NvOscDecay] = I(lun(s, 10, 30)); v[NvOscShape] = -100; v[NvKlikLevel] = I(un(s, 70, 100)); v[NvKlikTone] = I(un(s, 30, 100));
     v[NvOscNoise] = I(un(s, 0, 50)); v[NvNoiseDecay] = I(lun(s, 10, 25)); v[NvFilterType] = NfHigh; v[NvFilterFreq] = I(lun(s, 800, 3000));
-    v[NvLevel] = I(un(s, 50, 70)); v[NvPan] = I(un(s, -70, 70));
+    v[NvLevel] = I(un(s, 42, 60)); v[NvPan] = I(un(s, -70, 70));
     break;
   case NrMetal:
     setHz(p, i, lun(s, 200, 800), false);
     v[NvOscNoise] = I(un(s, 70, 100)); v[NvNoiseMix] = I(un(s, 0, 25)); v[NvNoisePitch] = I(un(s, -12, 12));
     v[NvNoiseDecay] = I(lun(s, 120, 600)); v[NvFilterType] = NfBand; v[NvFilterFreq] = I(lun(s, 2000, 8000)); v[NvFilterRes] = I(un(s, 40, 80));
-    v[NvRouting] = 0; v[NvAmIn] = I(un(s, 20, 60)); v[NvOscDecay] = I(lun(s, 60, 300)); v[NvLevel] = I(un(s, 50, 70)); v[NvPan] = I(un(s, -40, 40));
+    v[NvRouting] = 0; v[NvAmIn] = I(un(s, 20, 60)); v[NvOscDecay] = I(lun(s, 60, 300)); v[NvLevel] = I(un(s, 38, 54)); v[NvPan] = I(un(s, -40, 40));
     break;
   case NrRim:
     setHz(p, i, lun(s, 400, 900), false);
@@ -531,6 +532,63 @@ void network(NeuralPatch &p, int style, uint32_t &s) {
   reachAll(p, order, s);
 }
 
+// ---- the structured network: neuron 1 keeps the time and every other neuron counts it, each firing once every so many
+// sixteenths (its PERIOD: a kick every beat, a snare every other one, the rest on 3, 4, 6, 8, 12 or 16), from a place of
+// its own. The counts start again every bar, so what does not divide it leans against it and comes home on the one.
+constexpr int Periods[] = {1, 2, 3, 4, 6, 8, 12, 16};
+int periodOf(const NeuralPatch &p, int i) { return (p.n[size_t(i)][NnThreshold] + 1) * (i ? p.n[0][NnThreshold] + 1 : 1); }
+bool halfway(int role) { return role == NrSnare || role == NrClap || role == NrOpenHat; }   // (they answer: half a period late)
+bool periodFits(int role, int period, int rate) {   // whether a drum may take it, neuron 1 firing every `rate` sixteenths
+  if (period % rate || period / rate > NeuralMaxThreshold + 1) return false;
+  if (halfway(role)) return (period == 4 || period == 8 || period == 16) && (role == NrOpenHat || period >= 8) && (period / 2) % rate == 0;
+  if (role == NrKick) return period != 1 && period != 12;
+  return true;
+}
+void setPeriod(NeuralPatch &p, int i, int period, int late) {
+  const int rate = i ? p.n[0][NnThreshold] + 1 : 1;
+  const int threshold = std::clamp(period / rate - 1, 0, NeuralMaxThreshold);
+  p.n[size_t(i)][NnThreshold] = int16_t(threshold);
+  p.n[size_t(i)][NnOffset] = int16_t(std::clamp(threshold - late / rate, 0, threshold));
+}
+bool metric(const NeuralPatch &p) {   // whether a network is one of these, untouched in its bones
+  const int rate = p.n[0][NnThreshold] + 1;
+  if (p.reset != 1 || (p.to[0] & 0x7e) != 0x7e || (rate != 1 && rate != 2 && rate != 4 && rate != 6 && rate != 8)) return false;
+  for (int i = 0; i < NeuralNeurons; ++i) {
+    if ((i && p.to[size_t(i)]) || p.n[size_t(i)][NnLikelihood] != 100) return false;
+    const int period = periodOf(p, i);
+    if (std::find(std::begin(Periods), std::end(Periods), period) == std::end(Periods)) return false;
+  }
+  return true;
+}
+void meter(NeuralPatch &p, uint32_t &s, int avoid) {   // avoid: neuron 1's threshold until now
+  p.to.fill(0);
+  for (int i = 0; i < NeuralNeurons; ++i) {
+    auto &n = p.n[size_t(i)];
+    n[NnThreshold] = 0; n[NnOffset] = 0; n[NnLikelihood] = 100; n[NnVelocity] = int16_t(100 + pick(s, 28)); n[NnVelRand] = int16_t(pick(s, 3) * 5);
+    if (p.role[size_t(i)] != NrClap) { n[NnRatchetChance] = 0; n[NnRatchets] = 0; }
+    if (i) neuralToggle(p, 0, i);
+  }
+  p.reset = 1; p.shift = 0;
+  // neuron 1's own rate: the eighths, else the beat (or, for a light sound, the sixteenths); a kick or a bass the beat
+  const int lead = p.role[0];
+  const bool heavy = lead == NrKick || lead == NrBass || lead == NrSnare || lead == NrZap;
+  int rate = heavy ? 4 : 2;
+  if (rate - 1 == avoid || chance(s, .2f)) { const int other = heavy ? (chance(s, .6f) ? 2 : 6) : chance(s, .7f) ? 4 : 1; if (other - 1 != avoid) rate = other; }
+  p.n[0][NnThreshold] = int16_t(rate - 1); p.n[0][NnOffset] = int16_t(rate - 1);
+  for (int i = 1; i < NeuralNeurons; ++i) {
+    const int role = p.role[size_t(i)];
+    static const int kick[] = {4, 4, 4, 8, 6, 3}, back[] = {8, 8, 8, 16}, open[] = {4, 4, 8}, hat[] = {2, 2, 4, 3}, other[] = {16, 8, 12, 6, 6, 3};
+    int period = 0;
+    for (int tries = 0; tries < 16 && !period; ++tries) {
+      const int at = role == NrKick ? kick[pick(s, 6)] : role == NrSnare || role == NrClap ? back[pick(s, 4)] : role == NrOpenHat ? open[pick(s, 3)] : role == NrHat ? hat[pick(s, 4)] : other[pick(s, 6)];
+      if (periodFits(role, at, rate)) period = at;
+    }
+    if (!period) period = rate * 2;
+    const int places = std::max(1, std::min(period, 16) / rate);
+    setPeriod(p, i, period, halfway(role) ? period / 2 : role == NrKick || role == NrBass ? 0 : rate * pick(s, places));
+  }
+}
+
 // ---- the recipes: a name, its seven voices, a network style, the reset
 struct Recipe { const char *name;int style;int role[NeuralNeurons];int reset;int kitRole; };
 const Recipe Recipes[] = {
@@ -622,10 +680,33 @@ float playedShare(const NeuralPatch &p, float *each = nullptr) {
 }
 }
 void neuralApplyFeel(NeuralPatch &p, const HolosFeel &f, int avoid) {
-  const float want = std::clamp(f.density / 1000.f, .02f, 1.f), close = .25f / 16;
+  // a kit of seven: what each plays on average, a fifth of the sixteenths at 40 %
+  const float share = feelShare(f.density), want = std::clamp(share * (.8f + .2f * share), .02f, 1.f), close = .25f / 16;
+  if (metric(p)) {   // a structured network: the periods alone, each to another a drum may take, neuron 1 last
+    for (int round = 0; round < 32; ++round) {
+      const float off = std::fabs(playedShare(p) - want);
+      if (off <= close) break;
+      NeuralPatch best = p;float bestOff = off - 1e-4f;
+      for (int i = 1; i < NeuralNeurons; ++i) {
+        const int rate = p.n[0][NnThreshold] + 1, was = periodOf(p, i), late = (p.n[size_t(i)][NnThreshold] - p.n[size_t(i)][NnOffset]) * rate, role = p.role[size_t(i)];
+        const int at = int(std::find(std::begin(Periods), std::end(Periods), was) - std::begin(Periods));
+        for (int d : {-1, 1}) {
+          int k = at + d;
+          while (k >= 0 && k < int(std::size(Periods)) && !periodFits(role, Periods[k], rate)) k += d;
+          if (k < 0 || k >= int(std::size(Periods))) continue;
+          NeuralPatch q = p;setPeriod(q, i, Periods[k], halfway(role) ? Periods[k] / 2 : late % Periods[k]);
+          const float x = std::fabs(playedShare(q) - want);
+          if (x < bestOff) { bestOff = x; best = q; }
+        }
+      }
+      if (bestOff >= off - 1e-4f) break;
+      p = best;
+    }
+  }
+  const bool settled = metric(p) && std::fabs(playedShare(p) - want) <= .08f;   // (near enough: its counts stay whole)
   // the thresholds, a click at a time, while it comes nearer (neuron 1 never back to `avoid`: a new rhythm's rate)
   float now = playedShare(p);
-  for (int round = 0; round < 96 && std::fabs(now - want) > close; ++round) {
+  for (int round = 0; round < 96 && !settled && std::fabs(now - want) > close; ++round) {
     int bi = -1, bd = 0;float best = std::fabs(now - want);
     for (int i = 0; i < NeuralNeurons; ++i) for (int d : {-1, 1}) {
       const int t = p.n[size_t(i)][NnThreshold] + d;
@@ -640,7 +721,7 @@ void neuralApplyFeel(NeuralPatch &p, const HolosFeel &f, int avoid) {
     now = playedShare(p);
   }
   // then the LIKELIHOODs: the busiest voice heard less often, or the quietest more often
-  for (int round = 0; round < 80 && std::fabs(now - want) > close; ++round) {
+  for (int round = 0; round < 80 && !settled && std::fabs(now - want) > close; ++round) {
     float each[NeuralNeurons];playedShare(p, each);
     int pick = -1;
     for (int i = 0; i < NeuralNeurons; ++i) {
@@ -666,22 +747,23 @@ void neuralDrawRhythm(NeuralPatch &p, uint32_t seed, const HolosFeel *feel) {
   const Print was = print(p);
   uint32_t s = mix32(seed ? seed : 1) | 1;
   const int base = Recipes[std::clamp(int(p.recipe), 0, RecipeCount - 1)].style;
+  const bool structured = feel && feelStructured(feel->complexity, seed);
   // drawn until at least half of what is heard moves (the most different of the tries otherwise): never a near copy
   NeuralPatch best = p;float bestD = -1;
   for (int tries = 0; tries < 32; ++tries) {
     const int style = chance(s, .2f) ? pick(s, Styles) : base;
     NeuralPatch q = p;
-    network(q, style, s);
+    if (structured) meter(q, s, p.n[0][NnThreshold]); else network(q, style, s);
     // neuron 1 hears the clock and drives the rest: it always takes another rate (its threshold differs), so the
     // whole network re-counts. A groove keeps it to a sixteenth, an eighth, a dotted eighth or a quarter.
-    {
+    if (!structured) {
       const int old = p.n[0][NnThreshold], most = style == SGroove || style == SHouse ? 4 : 6;
       int t = pick(s, most - (old < most ? 1 : 0));
       if (old < most && t >= old) ++t;
       q.n[0][NnThreshold] = int16_t(t); q.n[0][NnOffset] = int16_t(pick(s, t + 1));
     }
     q.seed = mix32(s) | 1;
-    if (chance(s, .25f)) q.reset = int16_t(pick(s, NeuralResets));
+    if (!structured && chance(s, .25f)) q.reset = int16_t(pick(s, NeuralResets));
     if (feel) neuralApplyFeel(q, *feel, p.n[0][NnThreshold]);   // (the row's DENSITY and RATCHETS; neuron 1 still at another rate)
     const float d = distance(q, was, print(q));
     if (d >= RhythmNew) { p = q; return; }

@@ -1,6 +1,7 @@
 // The engines ORCHESTRA and PARLIAMENT host, played in blocks of any length: both cut a block at the bar line, so an
 // engine that works in groups of frames must keep what is left of one for the next block. Each is played twice from the
 // same state: in blocks of 256, and with some of them cut. Nothing may go missing: no hole, no slip of the clock.
+#include "morphine_waves.hpp"
 #include "parliament.hpp"
 #include "arsonist.hpp"
 #include "arsonist_dsp.hpp"
@@ -183,7 +184,7 @@ int main(int argc, char **argv) {
   auto want = [&](const std::string &n) { return only.empty() || n.find(only) != std::string::npos; };
   auto go = [&](const std::string &n, int kind, const Setup &s) { if (want(n)) engine(n, kind, s, draws); };
   go("TRACKER", PkTracker, nullptr);
-  const char *drum[] = {"HOLOS", "BDSM", "GLEETCH", "NEURAL", "BYTEME", "MEKANOS"};
+  const char *drum[] = {"HOLOS", "BDSM", "GLEETCH", "NEURAL", "BYTEME", "MEKANOS", "MORPHINE"};
   for (int k = 0; k < DrumaticEngines; ++k) go(std::string("DRUMATIC ") + drum[k], PkDrumatic, [k](Hall &r, uint32_t d) { drumaticSetRowEngine(*r.p().drumatic, r.index, k, d); });
   // GRANOLA's sources
   using T = GranolaTrackState;auto source = [&](const std::string &n, std::function<void(T &, GranolaState &, uint32_t)> f) { go("GRANOLA " + n, PkGranola, [f](Hall &r, uint32_t d) { auto &g = *r.p().granola;auto &t = g.track[size_t(r.index)];t = T{};f(t, g, d);t.playing = true;++g.heads[size_t(r.index)];++g.revision; }); };

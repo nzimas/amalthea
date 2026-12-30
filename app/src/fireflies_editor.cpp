@@ -15,6 +15,7 @@
 //   Bottom-middle    SNAPSHOTS, with SHIFT SESSIONS.
 #include "core.hpp"
 #include "fireflies.hpp"
+#include "habits.hpp"
 #include "fireflies_group.hpp"
 #include "fireflies_sound.hpp"
 #include "lifeblood.hpp"
@@ -177,6 +178,9 @@ void Editor::firefliesAction(Action a) {
       case PsThird: hundredth(p.third, by * (far ? 1 : 5), 0, 1); say("THIRD", percent(p.third)); break;
       case PsAir: hundredth(p.air, by * (far ? 1 : 5), 0, 1); say("AIR", percent(p.air)); break;
       case PsBloom: hundredth(p.bloom, by * (far ? 1 : 5), 0, 1); say("BLOOM", percent(p.bloom)); break;
+      case PsGrowth: p.growth = (p.growth + d + Growths) % Growths; say("GROWTH", growthName(p.growth)); break;
+      case PsHabit: hundredth(p.habit, by * (far ? 1 : 5), 0, 1); say("HABIT", percent(p.habit)); break;
+      case PsSwell: hundredth(p.swell, by * (far ? 1 : 5), 0, 1); say("SWELL", percent(p.swell)); break;
       case PsChords: p.chords = (p.chords + d + PulseChordSets) % PulseChordSets; say("CHORDS", firefliesChordsText(p.chords)); break;
       case PsVoice: { auto &b = p.body[size_t(g.selected)]; firefliesVoice(b, (b.voice + d * (far ? 8 : 1) + pulseTimbres()) % pulseTimbres()); const auto &t = pulseTimbre(b.voice); if (!b.own) b.note = int8_t(std::clamp<int>(b.note, t.low, t.high)); say(pulse(g.selected), t.name); break; }
       case PsNote:   // LEFT / RIGHT a note of the scale, SHIFT an octave, ENTER: its own note, or what the group's chord gives it

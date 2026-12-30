@@ -58,12 +58,12 @@ void Editor::harvestAction(Action a) {
   if (a == Action::Session) { if (page == Page::HarvestSources) toGrid(); else { toGrid(); page = Page::HarvestSources; } return; }
   if (page == Page::HarvestSources) {
     if (a == Action::Cancel || a == Action::ColumnSettings || a == Action::TrackSettings || a == Action::Patterns) { toGrid(); return; }
-    // Five switches: YOUTUBE, ARCHIVE, COMMONS above; PODCASTS, RADIO below.
+    // Six switches: YOUTUBE, ARCHIVE, COMMONS above; STATIONS, PODCASTS, RADIO below.
     int &item = h.sourceItem;
     const int n = HarvestSettings::Sources;
     if (a == Action::Left) item = (item + n - 1) % n;
     if (a == Action::Right) item = (item + 1) % n;
-    if (a == Action::Up || a == Action::Down) item = item < 3 ? std::min(item, 1) + 3 : item - 3;
+    if (a == Action::Up || a == Action::Down) item = (item + 3) % n;
     if (a == Action::Enter || a == Action::Play) { s.sources[size_t(item)] = !s.sources[size_t(item)]; say(harvestSourceName(item), s.sources[size_t(item)] ? "ON" : "OFF"); }
     return;
   }

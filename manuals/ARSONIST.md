@@ -271,7 +271,7 @@ right move along the bar, and down returns to the parts. F2 also goes straight t
 Sixty-four snapshots, eight rows of eight. Cross chooses a slot.
 
 - **Hold Bank** stores one: the part looping (the one chosen on SONG) and the whole sound as it is. That is the
-  members, their rigs, settings and LFOs, mix, DELAY and REVERB, style, tuning and key.
+  members, their rigs, settings and LFOs, mix, DELAY, REVERB and compressor, style, tuning and key.
 - **Tap Bank** (or Enter) recalls it and plays it. If something is already playing, the snapshot comes in at the
   next bar. Its part loops.
 
@@ -345,12 +345,31 @@ left / right change it. Back returns to BAND.
   where they sit on the neck when TUNING changes, so KEY moves with the strings.
 - **DELAY** (TIME, FEEDBACK, TONE, LEVEL) and **REVERB** (DECAY, PREDELAY, WIDTH, LOW, HIGH, LEVEL): master
   effects, fed by each member's sends.
+- **COMP:** COMPRESSOR (ON or OFF, OFF in a new session), PROFILE, THRESHOLD, RATIO, ATTACK, RELEASE and MAKEUP (up to
+  18 dB). It works on the band's mix, before DELAY and REVERB come back.
 - **SPEAKERS:** each output's channel, and ALIGN. The [manual](manual.html#speakers) explains it.
 - **CREDITS:** Enter shows samples' and amps' credits and licences.
 
 <img src="assets/screens/arsonist-session-style.png" width="1024" height="768" alt="SESSION SETTINGS, STYLE: GENRE POST-PUNK, STYLE GREY" loading="lazy">
 
 <img src="assets/screens/arsonist-session-song.png" width="1024" height="768" alt="SESSION SETTINGS, SONG: MODE, TUNING, TEMPO, SONG END and MASTER" loading="lazy">
+
+### COMP tab
+
+**PROFILE** sets the compressor's five knobs at once. Turn any of them by hand and it reads CUSTOM. Six profiles are in every
+appliance: GLUE, CLEAN, PUNCH, TIGHT, LEVEL and LOUD. Six are ARSONIST's own:
+
+| PROFILE | THRESHOLD | RATIO | ATTACK | RELEASE | MAKEUP |
+| --- | --- | --- | --- | --- | --- |
+| BAND | -6 dB | 3.1:1 | 10 ms | 253 ms | 0 dB |
+| GARAGE | -15 dB | 5.9:1 | 3 ms | 98 ms | 7.2 dB |
+| STAGE | -12 dB | 3.1:1 | 25 ms | 149 ms | 4 dB |
+| COLD WAVE | -14 dB | 4:1 | 5.1 ms | 205 ms | 5.4 dB |
+| DOOM | -18 dB | 3.1:1 | 50 ms | 693 ms | 6.8 dB |
+| WALL | -21 dB | 8:1 | 5.1 ms | 205 ms | 11.9 dB |
+
+BAND is the fixed compressor ARSONIST had before build 274. Sessions saved before then open with it ON, so they sound as they
+did. Snapshots and sessions hold every setting.
 
 ## Genres and styles
 

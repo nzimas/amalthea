@@ -87,7 +87,7 @@ void BdsmVoice::render(const BdsmPatch &p, const BdsmCtx &c, float *out, int n) 
         const double tk = t + later[k] * stepLen;
         bool hit = sk >= skips;
         bool fill = false;
-        if (c.complexity > 0) { hit = turns.flip(hit, c.complexity); fill = !k && turns.fill(st, len ? len : 16, len ? slot : int(((st % 16) + 16) % 16), c.complexity); }
+        if (c.complexity > 0) { hit = turns.flip(hit, c.complexity, 0); fill = !k && turns.fill(st, len ? len : 16, len ? slot : int(((st % 16) + 16) % 16), c.complexity); }
         // a step that does not trigger: sk below SKIPS (the CLOCK -> TRIGGER cable still triggers it)
         add(tk, hit || fill ? 1.f : 0.f, md, false, true);
         if (!(hit || fill || clockTrigger)) continue;
@@ -170,6 +170,7 @@ void BdsmVoice::render(const BdsmPatch &p, const BdsmCtx &c, float *out, int n) 
         if ((!skipped || (clockTrigger && E.led)) && !c.hush) {
           rising = true; trigPulse = PulseLen; view.trigLed = 1;
           if (sig.hits < 16) { sig.at[size_t(sig.hits)] = c.frame + f; sig.velocity[size_t(sig.hits)] = E.repeat ? .8f : 1; ++sig.hits; }
+          hardTo = swellHit(p.seed, (c.frame + f) * double(c.bpm) / 60 * 4 / Sr, .9f, c.swell) / .9f;
         }
       }
       if (manual && f == 0) { rising = true; trigPulse = PulseLen; view.trigLed = 1; manual = false; }
@@ -251,18 +252,22 @@ void BdsmVoice::render(const BdsmPatch &p, const BdsmCtx &c, float *out, int n) 
       default: break;
       }
       // VOLUME: the envelope, the level, the asymmetric clip; a DC block after it
-      const float v = asym(y * envV * volGain);
+      hard += (hardTo - hard) * .02f;   // (this hit's share of the swell)
+      const float v = asym(y * envV * volGain * hard);
       dcY = v - dcX + .995f * dcY; dcX = v;
-      ms += (dcY * dcY - ms) * (1 / (.3f * Sr));
+      // measured by ear: a kick's lows count for less, so the leveller leaves it its weight; how bright the drum is
+      lowTone += (dcY - lowTone) * .0309f;   // (about 220 Hz)
+      { const float heard = dcY - .65f * lowTone, high = dcY - lowTone;
+        ms += (heard * heard - ms) * (1 / (.3f * Sr)); allMs += (dcY * dcY - allMs) * (1 / (.3f * Sr)); highMs += (high * high - highMs) * (1 / (.3f * Sr)); }
       trimNow += (trim - trimNow) * .002f;
       const float outv = clampf(dcY * .58f * trimNow, -.98f, .98f);
       out[f] = outv;
       peak = std::max(peak, std::fabs(outv));
     }
   }
-  if (!std::isfinite(ic1) || !std::isfinite(ic2) || !std::isfinite(dcY)) { ic1 = ic2 = dcX = dcY = fb = 0; for (auto &z : apZ) z = 0; std::fill(std::begin(dl), std::end(dl), 0.f); for (int f = 0; f < n; ++f) out[f] = 0; }
+  if (!std::isfinite(ic1) || !std::isfinite(ic2) || !std::isfinite(dcY)) { ic1 = ic2 = dcX = dcY = fb = ms = allMs = highMs = lowTone = 0; trim = trimNow = 1; for (auto &z : apZ) z = 0; std::fill(std::begin(dl), std::end(dl), 0.f); for (int f = 0; f < n; ++f) out[f] = 0; }
   // the level found again when it runs dense and loud (a drone, a wall): down quickly, up slowly; a hit never touches it
-  { const float want = std::min(1.f, .22f / std::sqrt(ms + 1e-9f)); trim += (want - trim) * (want < trim ? .3f : .01f); }
+  { const float want = std::min(1.f, .22f / std::sqrt(ms + 1e-9f)) * (1.f - .4f * clampf((highMs + 1e-7f) / (allMs + 2e-7f), 0, 1)); trim += (want - trim) * (want < trim ? .3f : .01f); }
   // ---- what the screens and the other rows see
   sig.level = std::max(peak, sig.level * .9f); sig.env = envV;
   view.volume = envV; view.pitch = envP; view.cutoff = envC; view.modNow = modRaw * kv[BpModAmount]; view.out = peak;

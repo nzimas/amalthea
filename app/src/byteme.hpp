@@ -124,6 +124,7 @@ void byteDrawRhythm(BytePatch &, uint32_t seed, const HolosFeel * = nullptr);  /
 void byteDrawStates(BytePatch &, uint32_t seed);                               // the eight STATES as a cube of three features
 void byteVary(BytePatch &, uint32_t seed, float amount);                       // the tone moved, the rhythm kept
 void byteDrawSection(BytePatch &, int section, uint32_t seed);
+void byteCalm(BytePatch &);   // little EVOLVE, no WANDER: a structured row as it is drawn
 void byteApplyFeel(BytePatch &, const HolosFeel &);
 
 // ---- BITSTREAM: one pass of the loop. A GROOVE's skeleton (kicks and snares where a break puts them) cut into cells
@@ -155,7 +156,8 @@ struct ByteCtx {
   uint32_t trigger = 0;             // the TRIGGER button's serial: changed, the selected pad sounds
   int triggerPad = 0;
   int transpose = 0;                // TUNE, semitones
-  float density = .3f;              // the FEEL's DENSITY
+  float density = .3f;              // the share the FEEL's DENSITY asks for (feelBreakShare)
+  float swell = 0;
   float complexity = 0;bool noRatchets = true;float ratchet = 0;
   std::array<float, ByteMacros> macro{};
   bool rewind = false, hush = false;

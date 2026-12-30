@@ -18,7 +18,7 @@ namespace harvest { struct HelperFile { const char *name; const unsigned char *d
 using namespace harvest;
 
 const char *harvestSourceName(int source) {
-  static const char *n[HarvestSettings::Sources] = {"YOUTUBE", "ARCHIVE", "COMMONS", "PODCASTS", "RADIO"};
+  static const char *n[HarvestSettings::Sources] = {"YOUTUBE", "ARCHIVE", "COMMONS", "STATIONS", "PODCASTS", "RADIO"};
   return source >= 0 && source < HarvestSettings::Sources ? n[source] : "?";
 }
 
@@ -193,6 +193,7 @@ struct Harvester::Impl {
   std::mutex poolLock;                      // one search at a time per harvest (yt-dlp is heavy)
   std::set<std::string> used;
   std::map<std::string, int> uploaders;
+  std::deque<std::string> lastStations;     // the two listened to last (one may still be on)
   std::vector<std::array<double, 10>> chosen;
 
   void touch() { if (changes) ++*changes; }
@@ -278,7 +279,7 @@ void Harvester::start(const HarvestSettings &settings) {
   I.stop.assign(size_t(n), nullptr);
   {
     std::lock_guard<std::mutex> p(I.poolLock);
-    I.pools.clear(); I.used.clear(); I.uploaders.clear(); I.chosen.clear(); I.fared.clear();
+    I.pools.clear(); I.used.clear(); I.uploaders.clear(); I.lastStations.clear(); I.chosen.clear(); I.fared.clear();
   }
   for (int t = 0; t < n; ++t) {
     I.tiles[size_t(t)].state = HarvestTile::Waiting;
@@ -427,10 +428,15 @@ bool Harvester::Impl::nextCandidate(SourceKind kind, bool field, const HarvestSe
       break;
     case SourceKind::Commons: found = searchCommons(cx, shots ? oneShotQuery(s.kind, *cx.rng) : passageQuery(s.music.character, *cx.rng), shots, why); break;
     case SourceKind::Podcast: found = searchPodcasts(cx, voiceQuery(s.topic, *cx.rng), why); break;
+    case SourceKind::Station: found = searchStations(cx, s.music.character, field, why); break;
     case SourceKind::Radio: found = searchRadio(cx, radioTag(s.topic, *cx.rng), why); break;
     default: break;
     }
     if (cx.cancel && cx.cancel->load()) { error = "CANCELLED"; return false; }
+    // Stations are few, and always playing something else: once all have been heard, they come round again.
+    const bool live = kind == SourceKind::Station;
+    if (live && pool.items.empty() && std::all_of(found.begin(), found.end(), [&](const Candidate &c) { return used.count(c.id) > 0; }))
+      for (auto &c : found) if (std::find(lastStations.begin(), lastStations.end(), c.id) == lastStations.end()) used.erase(c.id);
     int added = 0;
     for (auto &c : found) {
       if (used.count(c.id)) continue;
@@ -440,7 +446,7 @@ bool Harvester::Impl::nextCandidate(SourceKind kind, bool field, const HarvestSe
       used.insert(c.id);
       ++added;
     }
-    if (!added) { error = why.empty() ? "NOTHING FOUND" : why; if (++pool.failures >= 3) pool.dead = true; }
+    if (!added) { error = why.empty() ? "NOTHING FOUND" : why; if (!live && ++pool.failures >= 3) pool.dead = true; }
   }
   if (pool.items.empty()) { if (error.empty()) error = "NOTHING FOUND"; return false; }
   // Qualified randomness, as the desktop's discovery: rank weighs (gently), and a channel already
@@ -454,6 +460,7 @@ bool Harvester::Impl::nextCandidate(SourceKind kind, bool field, const HarvestSe
   out = pool.items[size_t(k)];
   pool.items.erase(pool.items.begin() + k);
   if (!out.channel.empty()) ++uploaders[out.channel];
+  if (kind == SourceKind::Station) { lastStations.push_back(out.id); if (lastStations.size() > 2) lastStations.pop_front(); }
   return true;
 }
 
@@ -478,10 +485,13 @@ bool Harvester::Impl::harvestOne(const Job &job, Rng &rng, Http &http, HarvestSa
     if (yt) { routes.push_back({SourceKind::YouTube, true, 0.5 * (1 - musicShare)}); routes.push_back({SourceKind::YouTube, false, 0.5 * musicShare}); }
     if (on[HarvestSettings::Archive]) { routes.push_back({SourceKind::Archive, true, 0.3 * (1 - musicShare)}); routes.push_back({SourceKind::Archive, false, 0.3 * musicShare}); }
     if (on[HarvestSettings::Commons]) routes.push_back({SourceKind::Commons, true, 0.2});
+    if (on[HarvestSettings::Stations]) { routes.push_back({SourceKind::Station, true, 0.35 * (1 - musicShare)}); routes.push_back({SourceKind::Station, false, 0.35 * musicShare}); }
   } else {
     if (yt) routes.push_back({SourceKind::YouTube, false, shots ? 0.3 : music ? 0.6 : 0.45});
     if (on[HarvestSettings::Archive]) routes.push_back({SourceKind::Archive, false, shots ? 0.3 : music ? 0.3 : 0.2});
     if (music && on[HarvestSettings::Commons]) routes.push_back({SourceKind::Commons, !shots, shots ? 0.4 : 0.1});
+    // (Not for ONE-SHOTS: a station cannot be asked for a KIND.)
+    if (music && !shots && on[HarvestSettings::Stations]) { routes.push_back({SourceKind::Station, false, 0.25}); routes.push_back({SourceKind::Station, true, 0.1}); }
     if (!music && on[HarvestSettings::Podcasts]) routes.push_back({SourceKind::Podcast, false, 0.25});
     if (!music && on[HarvestSettings::Radio]) routes.push_back({SourceKind::Radio, false, 0.1});
   }
@@ -516,7 +526,9 @@ bool Harvester::Impl::harvestOne(const Job &job, Rng &rng, Http &http, HarvestSa
     setState(job.tile, job.generation, HarvestTile::Fetching);
     Fetched f;
     // MUSIC analyses a long stretch (the desktop's excerpt); VOICES a shorter one, cut at pauses.
-    if (!fetchCandidate(cx, c, s.mode, shots ? 60 : music ? 150 : 100, f, last)) continue;
+    // A station plays in real time: 40 s, or MIN and a little more.
+    const double stretch = kind == SourceKind::Station ? std::clamp(s.music.minSeconds + 10, 40.0, 70.0) : shots ? 60 : music ? 150 : 100;
+    if (!fetchCandidate(cx, c, s.mode, stretch, f, last)) continue;
     if (job.stop->load()) { error = "CANCELLED"; return false; }
     setState(job.tile, job.generation, HarvestTile::Cutting);
     const auto mono = resample(f.pcm, -1, AnalysisRate);
@@ -596,7 +608,7 @@ bool Harvester::Impl::harvestOne(const Job &job, Rng &rng, Http &http, HarvestSa
     sample.label = label;
     sample.voice = !music;
     sample.source = sourceName(c.kind);
-    sample.title = c.title;
+    sample.title = f.playing.empty() ? c.title : c.title + ": " + f.playing;
     sample.url = f.url.empty() ? c.url : f.url;
     sample.author = f.author;
     sample.license = f.license;

@@ -6,7 +6,7 @@
 #include <vector>
 using namespace amalthea;
 static void check(bool x,const char*s){if(!x){fprintf(stderr,"FAIL: %s\n",s);std::exit(1);}}
-int main(){for(int engine=0;engine<SynthEngines;engine++){
+int main(){for(int engine=0;engine<FizmoEngine;engine++){
  Editor e;e.project=blankProject();e.project.patches[0].engine=engine;auto before=e.project;e.action(Action::Enter);check(e.editing&&e.pending.note==60&&e.auditionSerial==1,"blank note starts at C4 and requests audition");
  e.action(Action::Up);check(e.pending.note==61&&e.auditionSerial==2,"up requests next note immediately");e.action(Action::Down);check(e.pending.note==60&&e.auditionSerial==3,"down requests audition");check(std::memcmp(&before,&e.project,sizeof(Project))==0,"preview does not commit note or change session");
  Audio a;check(a.submit(e.project,false,e.track,&e.pending),"queue note audition while stopped");std::vector<float>x(11025*2);a.render(x.data(),11025);double power=0;for(float v:x){check(std::isfinite(v)&&std::abs(v)<=.951f,"preview bounded");power+=v*v;}

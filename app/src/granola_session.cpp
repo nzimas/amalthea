@@ -111,14 +111,17 @@ void writeFx(std::ostream &o, const GranolaFx &x) {
   o << x.delayTime << ' ' << x.delayFeedback << ' ' << std::min(100, x.delayTone * 2) << ' ' << x.delayLevel << ' ' << x.reverbDecay << ' ' << x.reverbPredelay
     << ' ' << x.reverbWidth << ' ' << x.reverbLow << ' ' << x.reverbHigh << ' ' << x.reverbLevel
     << ' ' << x.compThreshold << ' ' << x.compRatio << ' ' << x.compAttack << ' ' << x.compRelease
-    << ' ' << x.delayTone;   // (build 115: TONE both ways; older builds read the darkening alone, third)
+    << ' ' << x.delayTone   // (build 115: TONE both ways; older builds read the darkening alone, third)
+    << ' ' << int(x.compOn) << ' ' << x.compMakeup;   // (build 274: the COMPRESSOR's ON / OFF and MAKEUP)
 }
 void readFx(std::istream &l, GranolaFx &x) {
   l >> x.delayTime >> x.delayFeedback >> x.delayTone >> x.delayLevel >> x.reverbDecay >> x.reverbPredelay >> x.reverbWidth >> x.reverbLow >> x.reverbHigh >> x.reverbLevel;
-  // The COMPRESSOR came later: a session without it keeps the defaults.
+  // The COMPRESSOR came later: a session without it keeps the ones of then, and it was always on.
+  x.setComp({100, 13, 43, 44, 0}); x.compOn = true;
   int c[4];if (l >> c[0] >> c[1] >> c[2] >> c[3]) { x.compThreshold = c[0]; x.compRatio = c[1]; x.compAttack = c[2]; x.compRelease = c[3]; }
   // TONE: before build 115 a darkening alone (100 flat), here the dark half of the new one.
   int tone = 0;if (l >> tone) x.delayTone = tone; else x.delayTone = std::clamp(x.delayTone, 0, 100) / 2;
+  int on = 0, makeup = 0;if (l >> on >> makeup) { x.compOn = on == 1; x.compMakeup = std::clamp(makeup, 0, 100); }
   for (int *v : {&x.delayTime, &x.delayFeedback, &x.delayTone, &x.delayLevel, &x.reverbDecay, &x.reverbPredelay, &x.reverbWidth, &x.reverbLow, &x.reverbHigh, &x.reverbLevel,
                  &x.compThreshold, &x.compRatio, &x.compAttack, &x.compRelease}) *v = std::clamp(*v, 0, 100);
 }

@@ -1,5 +1,6 @@
 #include "audio.hpp"
 #include "effects.hpp"
+#include "legacy_project.hpp"
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -30,7 +31,7 @@ int main() {
   require(loadProject(loaded,"roundtrip-v4.amalthea",error)&&loaded.master.value(8,1)==time+1,"v4 restores parameters");remove("roundtrip-v4.amalthea");
   {
     // SIDECHAIN: the source's hits duck the rest of the mix; the source itself passes unducked.
-    MasterSettings s;s.amount.fill(0);s.amount[10]=100;s.amount[7]=10;s.extra[7][0]=90;s.sidechain={1,0};s.busMix[3]=0;
+    MasterSettings s;s.amount.fill(0);s.amount[10]=100;s.amount[7]=10;s.extra[7][0]=90;s.sidechain={1,0};s.busMix[3]=0;s.comp={1,0};
     MasterEffects keyed,plain;keyed.configure(s,120);auto off=s;off.sidechain={0,0};plain.configure(off,120);
     double duckedHit=0,openGap=0,plainHit=0;
     for(int n=0;n<44100;n++){
@@ -41,11 +42,28 @@ int main() {
     require(duckedHit<plainHit*.6&&openGap>duckedHit*1.5,"sidechain ducks the mix on the source's hits and lets it open between them");
     require(masterValueText(7,5,1)=="ON"&&masterValueText(7,6,3)=="TRACK 4","sidechain settings read as ON/OFF and a track");
   }
+  {
+    // The COMPRESSOR: off at every start, its rows ON / OFF and PROFILE first; a profile sets the knobs and leaves MIX
+    // alone; off it is the mix to the bit; a project from before AMAL37 has it on.
+    Editor c;c.project=blankProject();c.page=Page::Master;c.masterModule=7;c.masterParameter=0;
+    require(!c.project.master.comp[0]&&masterRows(7)==10&&masterRowText(c.project.master,7,0)=="OFF"&&masterRowText(c.project.master,7,1)=="CLASSIC","the compressor starts off");
+    c.action(Action::Right);require(c.project.master.comp[0]==1,"RIGHT turns it on");c.action(Action::Left);require(!c.project.master.comp[0],"LEFT turns it off");
+    c.action(Action::Down);const int mix=c.project.master.value(7,4);c.action(Action::Right);
+    require(masterRowText(c.project.master,7,1)=="CLUB"&&c.project.master.value(7,4)==mix,"PROFILE: the next one, MIX left alone");
+    c.action(Action::Down);c.action(Action::Right);require(masterRowText(c.project.master,7,1)=="CUSTOM","a knob turned: CUSTOM");
+    MasterSettings quiet;quiet.amount.fill(0);quiet.amount[10]=100;quiet.amount[7]=5;quiet.extra[7][0]=100;quiet.busMix[3]=0;MasterEffects fx;fx.configure(quiet,120);bool same=true;
+    for(int n=0;n<4410;n++){const float x=.8f*std::sin(n*.05f);float l=x,r=x;fx.process(l,r);same&=l==x&&r==x;}
+    require(same,"off: the mix untouched");
+    quiet.comp={1,0};fx.configure(quiet,120);double was=0,now=0,jump=0,last=1;for(int n=0;n<44100;n++){const float x=.8f*std::sin(n*.05f);float l=x,r=x;fx.process(l,r);jump=std::max(jump,std::abs(fx.parts().gain-last));last=fx.parts().gain;if(n>22050){was+=x*x;now+=l*l;}}
+    require(now<was*.2&&jump<.05,"on: it compresses, and comes in without a step");
+    auto bytes=encodeProject(c.project);require(bytes[4]==40,"AMAL40");Project back;std::string why;require(decodeProject(back,bytes,why)&&back.master.comp==c.project.master.comp,"its switch and MAKEUP are saved");
+    bytes=fifteenSlotBytes(bytes);bytes.resize(bytes.size()-2);bytes[4]=36;legacyCrc(bytes);require(decodeProject(back,bytes,why)&&back.master.comp[0]==1&&back.master.comp[1]==0,"a project from before: on, as it was");
+  }
   for(int module=7;module<MasterModules;module++)for(int parameter=0;parameter<masterParameterCount(module);parameter++) {
-    if(module==7&&parameter>=5)continue;   // SIDECHAIN / SOURCE: switches, tested above with a key signal
+    if(module==7&&parameter>=5&&parameter!=8)continue;   // SIDECHAIN / SOURCE, ON / OFF: switches, tested above
     MasterSettings a,b;a.amount.fill(0);a.amount[10]=100;a.extra[7][0]=0;
     if(module<7)a.amount[module]=65;
-    if(module==7){a.amount[7]=30;a.extra[7][0]=65;}
+    if(module==7){a.amount[7]=30;a.extra[7][0]=65;a.comp={1,0};}
     if(module==8||module==9)a.amount[module]=80;
     a.value(module,parameter)=15;b=a;b.value(module,parameter)=85;
     MasterEffects low,high;low.configure(a,120);high.configure(b,120);

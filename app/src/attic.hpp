@@ -43,9 +43,12 @@ std::string atticValueText(const AtticParamDef &, float value);
 int atticModuleSetting(int kind, const char **name);
 // A source's (GEN, PLAY) REVERB SEND, the B panel's second row (UP / DOWN between them); -1 for the others.
 int atticModuleSend(int kind);
-// The kind picker's tiles in order: the modulator kinds, or the processor kinds offered (SPACE only where it is
-// available). Returns how many; the picker's pickItem is a kind, its place found here.
+// The kind picker's tiles in order: the modulator kinds, or the processor kinds offered, GENS first, then FX, then HYBRID (SPACE only
+// where it is available). Returns how many; the picker's pickItem is a kind, its place found here.
 int atticPickerKinds(bool mods, int *kinds);
+enum AtticGroup { AgGens, AgFx, AgHybrid, AtticGroups };   // the picker's tabs: what makes sound, what works on it, what does either
+int atticKindGroup(int kind);
+const char *atticGroupName(int group);
 // SETTINGS' fields: standalone OUTPUT, ROUTING (the MORPH times have a tab of their own); a PARLIAMENT seat its track:
 // LEVEL, PAN, DELAY, REVERB, its two MORPH times, PITCH GLIDE, ROUTING. With an OUTBOX 8 streaming (standalone) a second tab, OUTBOX: its eight outputs, the ones with speakers lit.
 enum AtticSettingField { AsfMorph, AsfOutput, AsfPan, AsfDelay, AsfReverb, AsfRouting, AsfRandomMorph, AsfPitchGlide };

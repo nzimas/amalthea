@@ -3,6 +3,8 @@
 #include "universe.hpp"
 #include "vault.hpp"
 #include "fireflies.hpp"
+#include "seance.hpp"
+#include "studio.hpp"
 #include "orchestra.hpp"
 #include "parliament.hpp"
 #include "param_units.hpp"
@@ -123,11 +125,11 @@ static void drawScreen(Canvas &c, const Editor &e, const AudioStats &audio, bool
   if((e.page==Page::Device||e.page==Page::Wifi)&&e.updateDialog()&&!e.poweringOff){drawUpdate(c,e);return;}
   // (The TRACKER's LIFEBLOOD pages are drawn as LIFEBLOOD's.)
   // (PARLIAMENT's TRACKER seat is drawn as the TRACKER, below.)
-  if((e.inAppliance()||e.inLifeblood())&&!e.parliamentTracker()&&e.exitStage==Editor::ExitStage::None&&!e.powerPrompt){if(e.inLifeblood())drawLifebloodUI(c,e,audio);else if(e.orchestraOwnPage())drawOrchestraUI(c,e);else if(e.inStudio())drawStudioUI(c,e);else if(e.inHarvest())drawHarvestUI(c,e);else if(e.inParliament()&&!e.inGranola()&&!e.inDrumatic()&&!e.inArsonist()&&!e.inAttic()&&!e.inPlexus()&&!e.inUniverse()&&!e.inVault()&&!e.inFireflies())drawParliamentUI(c,e);else if(e.inGranola())drawGranolaUI(c,e);else if(e.inDrumatic())drawDrumaticUI(c,e);else if(e.inArsonist())drawArsonistUI(c,e);else if(e.inAttic())drawAtticUI(c,e);else if(e.inUniverse())drawUniverseUI(c,e);else if(e.inVault())drawVaultUI(c,e);else if(e.inFireflies())drawFirefliesUI(c,e);else if(e.inPlexus())drawPlexusUI(c,e);else drawFxUI(c,e,audio);
+  if((e.inAppliance()||e.inLifeblood())&&!e.parliamentTracker()&&e.exitStage==Editor::ExitStage::None&&!e.powerPrompt){if(e.inLifeblood())drawLifebloodUI(c,e,audio);else if(e.orchestraOwnPage())drawOrchestraUI(c,e);else if(e.inStudio())drawStudioUI(c,e);else if(e.inHarvest())drawHarvestUI(c,e);else if(e.inParliament()&&!e.inGranola()&&!e.inDrumatic()&&!e.inArsonist()&&!e.inAttic()&&!e.inPlexus()&&!e.inUniverse()&&!e.inVault()&&!e.inFireflies()&&!e.inSeance())drawParliamentUI(c,e);else if(e.inGranola())drawGranolaUI(c,e);else if(e.inDrumatic())drawDrumaticUI(c,e);else if(e.inArsonist())drawArsonistUI(c,e);else if(e.inAttic())drawAtticUI(c,e);else if(e.inUniverse())drawUniverseUI(c,e);else if(e.inVault())drawVaultUI(c,e);else if(e.inFireflies())drawFirefliesUI(c,e);else if(e.inSeance())drawSeanceUI(c,e);else if(e.inPlexus())drawPlexusUI(c,e);else drawFxUI(c,e,audio);
     // Volume keys: the same overlay as the Tracker's, in the appliance's colour.
     if(e.volumeBanner&&e.notice.empty()){
       float k=c.w/1024.f;auto R=[&](int x,int y,int w,int h,uint32_t col){c.rect(int(x*k),int(y*k),int(w*k),int(h*k),col);};
-      uint32_t accent=e.inLifeblood()?0x3fd9d0:e.orchestraOwnPage()?OrchestraAccent:e.inParliament()&&!e.inGranola()&&!e.inDrumatic()&&!e.inArsonist()&&!e.inAttic()&&!e.inPlexus()&&!e.inUniverse()&&!e.inVault()&&!e.inFireflies()?ParliamentAccent:e.inStudio()?StudioAccent:e.inHarvest()?HarvestAccent:e.inGranola()?GranolaAccent:e.inDrumatic()?DrumaticAccent:e.inArsonist()?ArsonistAccent:e.inAttic()?AtticAccent:e.inPlexus()?PlexusAccent:e.inUniverse()?UniverseAccent:e.inVault()?VaultAccent:e.inFireflies()?FirefliesAccent:0xc4a0ff;
+      uint32_t accent=e.inLifeblood()?0x3fd9d0:e.orchestraOwnPage()?OrchestraAccent:e.inParliament()&&!e.inGranola()&&!e.inDrumatic()&&!e.inArsonist()&&!e.inAttic()&&!e.inPlexus()&&!e.inUniverse()&&!e.inVault()&&!e.inFireflies()&&!e.inSeance()?ParliamentAccent:e.inStudio()?StudioAccent:e.inHarvest()?HarvestAccent:e.inGranola()?GranolaAccent:e.inDrumatic()?DrumaticAccent:e.inArsonist()?ArsonistAccent:e.inAttic()?AtticAccent:e.inPlexus()?PlexusAccent:e.inUniverse()?UniverseAccent:e.inVault()?VaultAccent:e.inFireflies()?FirefliesAccent:e.inSeance()?SeanceAccent:0xc4a0ff;
       R(130,260,764,218,0x101822);R(130,260,764,4,accent);
       c.text(int(170*k),int(280*k),"VOLUME",std::max(15,int(40*k)),accent);
       c.text(int(640*k),int(280*k),std::to_string(e.volume)+"%",std::max(15,int(48*k)),0xf3f5fa);
@@ -135,7 +137,7 @@ static void drawScreen(Canvas &c, const Editor &e, const AudioStats &audio, bool
       return;
     }
     // GRANOLA draws its own popups (over the parameters, never over the waveform).
-    if((e.inGranola()||e.inDrumatic()||e.inArsonist()||e.inParliament()||e.inAttic()||e.inPlexus()||e.inUniverse()||e.inVault()||e.inFireflies())&&!e.inLifeblood())return;
+    if((e.inGranola()||e.inDrumatic()||e.inArsonist()||e.inParliament()||e.inAttic()||e.inPlexus()||e.inUniverse()||e.inVault()||e.inFireflies()||e.inSeance())&&!e.inLifeblood())return;
     // LIFEBLOOD keeps the field visible: plain notices sit in the bar beneath it.
     if(!e.notice.empty()&&e.inLifeblood()&&!(e.noticeDetailSerial==e.noticeSerial&&!e.noticeDetail.empty())){
       int y=c.h*702/768,h=c.h*62/768,size=std::max(18,c.w*34/1024);c.rect(0,y,c.w,h,0x07080b);c.rect(c.w*24/1024,y,c.w*976/1024,std::max(2,c.w/512),0xe8603c);
@@ -185,7 +187,7 @@ static void drawScreen(Canvas &c, const Editor &e, const AudioStats &audio, bool
     rect(64,242,896,322,0x101a20);rect(64,242,896,3,brand);
     bool save=e.exitStage==Editor::ExitStage::Save;
     bool saving=e.exitStage==Editor::ExitStage::Saving;
-    fit(108,281,808,saving?"SAVING SESSION":save?"SAVE BEFORE EXIT?":(e.inOrchestra()?"EXIT ORCHESTRA?":e.inParliament()?"EXIT PARLIAMENT?":e.inGranola()?"EXIT GRANOLA?":e.inDrumatic()?"EXIT DRUMATIC?":e.inArsonist()?"EXIT ARSONIST?":e.inAttic()?"EXIT ATTIC?":e.inPlexus()?"EXIT PLEXUS?":e.inUniverse()?"EXIT UNIVERSE?":e.inVault()?"EXIT VAULT?":e.inFireflies()?"EXIT FIREFLIES?":e.inHarvest()?"EXIT HARVESTER?":e.inStudio()?"EXIT RECORDER?":e.inLifeblood()?"EXIT LIFEBLOOD?":e.inFx()?"EXIT FX RACK?":"EXIT TRACKER?"),54,FG);
+    fit(108,281,808,saving?"SAVING SESSION":save?"SAVE BEFORE EXIT?":(e.inOrchestra()?"EXIT ORCHESTRA?":e.inParliament()?"EXIT PARLIAMENT?":e.inGranola()?"EXIT GRANOLA?":e.inDrumatic()?"EXIT DRUMATIC?":e.inArsonist()?"EXIT ARSONIST?":e.inAttic()?"EXIT ATTIC?":e.inPlexus()?"EXIT PLEXUS?":e.inUniverse()?"EXIT UNIVERSE?":e.inVault()?"EXIT VAULT?":e.inFireflies()?"EXIT FIREFLIES?":e.inSeance()?"EXIT SEANCE?":e.inHarvest()?"EXIT HARVESTER?":e.inStudio()?"EXIT RECORDER?":e.inLifeblood()?"EXIT LIFEBLOOD?":e.inFx()?"EXIT FX RACK?":"EXIT TRACKER?"),54,FG);
     if(!saving)for(int choice=0;choice<2;choice++){
       bool selected=e.exitChoice==bool(choice);int x=108+choice*420;
       rect(x,409,388,108,selected?brand:0x26333b);
@@ -303,13 +305,19 @@ static void drawScreen(Canvas &c, const Editor &e, const AudioStats &audio, bool
       rect(996,198,4,538,LINE);rect(996,198+first*538/GlobalInsertCount,4,538*8/GlobalInsertCount,accent);
     }else if(e.page==Page::Device&&e.deviceTab==SettingsUsb){
       settingsTabs();
-      // USB AUDIO, and what the port found
-      rect(24,196,976,86,accent);txt(48,220,"USB AUDIO IN",40,BG);txt(840,212,e.device.usbAudio?"ON":"OFF",56,BG);
-      if(e.device.usbAudio){
+      // USB AUDIO IN, USB DRIVE, and what the port found
+      const bool drive=e.studio&&e.studio->drive;
+      for(int row=0;row<2;row++){
+        const bool selected=e.usbItem==row;const int y=196+row*94;const auto ink=selected?BG:FG;
+        if(selected)rect(24,y,976,86,accent);
+        txt(48,y+24,row?"USB DRIVE":"USB AUDIO IN",40,ink);txt(840,y+16,(row?drive:e.device.usbAudio)?"ON":"OFF",56,ink);
+      }
+      if(drive)fit(48,430,928,"SD CARD ON COMPUTER",64,MINT);
+      else if(e.device.usbAudio){
         const auto &o=e.speakerMap.outboxStatus;
         const std::string name=!o.empty()?"OUTBOX 8":e.usbName;
-        fit(48,330,928,name.empty()?"NOTHING CONNECTED":name,64,name.empty()?DIM:MINT);
-        if(!name.empty())fit(48,414,928,o.empty()?e.usbDetail:o,40,DIM);
+        fit(48,430,928,name.empty()?"NOTHING CONNECTED":name,64,name.empty()?DIM:MINT);
+        if(!name.empty())fit(48,514,928,o.empty()?e.usbDetail:o,40,DIM);
       }
     }else if(e.page==Page::Device){
       settingsTabs();
@@ -607,15 +615,15 @@ static void drawScreen(Canvas &c, const Editor &e, const AudioStats &audio, bool
       txt(32,211,std::to_string(masterPageIndex(e.masterModule)+1)+" / "+std::to_string(MasterPages),30,DIM);
       txt(220,200,masterName(e.masterModule),42,FG);
       int first=e.masterParameter/MasterParameters*MasterParameters;
-      for(int parameter=first;parameter<std::min(first+MasterParameters,masterParameterCount(e.masterModule));parameter++) {
+      for(int parameter=first;parameter<std::min(first+MasterParameters,masterRows(e.masterModule));parameter++) {
         int y=282+(parameter-first)*114;
         bool selected=parameter==e.masterParameter;
         if(selected)rect(24,y,976,104,accent);
         uint32_t ink=selected?BG:FG;
-        txt(48,y+20,masterParameterName(e.masterModule,parameter),44,ink);
-        txt(760,y+12,masterValueText(e.masterModule,parameter,e.project.master.value(e.masterModule,parameter)),52,ink);
+        txt(48,y+20,masterParameterName(e.masterModule,masterRowParameter(e.masterModule,parameter)),44,ink);
+        {const auto value=masterRowText(e.project.master,e.masterModule,parameter);txt(value.size()>7?600:760,y+12,value,52,ink);}
       }
-      if(masterParameterCount(e.masterModule)>4)txt(900,211,std::to_string(first/4+1)+"/"+std::to_string((masterParameterCount(e.masterModule)+3)/4),26,DIM);
+      if(masterRows(e.masterModule)>4)txt(900,211,std::to_string(first/4+1)+"/"+std::to_string((masterRows(e.masterModule)+3)/4),26,DIM);
     }
     volumeOverlay();return;
   }

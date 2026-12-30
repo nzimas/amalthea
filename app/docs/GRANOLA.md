@@ -75,8 +75,8 @@ tracks with PITCH (and TUNE and FINE in TRACK SETTINGS). X never changes them.
 
 The banks work as in the TRACKER and LIFEBLOOD. SESSION SETTINGS has four tabs (F1 / F2): KEY
 (ROOT, SCALE), DELAY (TIME, FEEDBACK, TONE, LEVEL), REVERB (DECAY, PREDELAY, WIDTH, LOW, HIGH,
-LEVEL), COMP (THRESHOLD, RATIO, ATTACK, RELEASE: the TRACKER's compressor, on the dry mix
-before the DELAY and REVERB returns, as in the TRACKER; THRESHOLD 100 % barely touches it).
+LEVEL), COMP (COMPRESSOR ON / OFF, PROFILE, THRESHOLD, RATIO, ATTACK, RELEASE, MAKEUP: on the dry mix
+before the DELAY and REVERB returns, off by default; [COMPRESSOR.md](COMPRESSOR.md)).
 
 The DELAY's TONE (build 115) is the colour of the echoes against the source, its bar growing from the
 middle: FLAT in the middle, DARK to the left (a low-pass, 18 kHz down to 200 Hz), BRIGHT to the right
@@ -878,6 +878,17 @@ the three PATCH panels hold every input of the patch bay. It plays in GRANOLA's 
 are there by hand. A snapshot holds the pattern as it was at that moment. On the Brick Pro, SHIFT + the left stick moves BLEND, FOLD and
 CUTOFF. 125 recipes in fifteen families. See docs/KNOSSOS.md.
 
+## PULL and TURN
+
+Two ENGINEs of the SYNTH, after OBRADOR (build 276, `src/granola_heart.cpp`). 18 recipes each, and ENTER draws a recipe again a little otherwise.
+
+- **PULL:** three swarms of sixteen oscillators that hear each other. Below a certain pull they slip past each other, above it they lock, and
+  timbre lives at that edge. A leader in each swarm holds the note.
+- **TURN:** eight numbers on a sphere. Signals turn it plane by plane, so nothing can blow up. HOLD draws it towards what it was one cycle of the
+  note ago: between running wild and standing still, pitch stays while timbre moves.
+
+They play as the other ENGINEs do: a line read by the cloud, or live from BALLSY and FUGITIVE, with three voices at most.
+
 ## METALBOX
 
 Tuned percussion after Korg's phase8: kalimba, glockenspiel, celesta, vibraphone, xylophone, marimba, tubular bells and what lies
@@ -900,5 +911,5 @@ A recipe's family decides the kind of line: pads, drones, basses, bells, leads, 
 sound that is silent in its register is played an octave or two higher. Each machine's patch waits while another ENGINE or SOURCE plays. Snapshots, sessions and
 undo hold every control of the tone, and the patches that wait.
 
-**Cost.** Of a Mac core, played live: CS-80 0.8% at most, Synclavier 0.9%, ARP 2600 2.5%, Biofield 3.7%. On the Brick it is not measured yet. Live, Biofield keeps
+**Cost.** Of a Mac core, played live: CS-80 0.8% at most, Synclavier 0.9%, ARP 2600 2.5%, Biofield 3.7%, Fizmo 4%, JD-990 5.4%. On the Brick it is not measured yet. Live, Biofield keeps
 to six voices; when all live machines together take 45% of the time, new notes are refused until there is room. Six tracks of GRAINS have no such limit.

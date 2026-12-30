@@ -34,6 +34,7 @@ struct VaultEngine {
   virtual void clear() = 0;                                    // as just switched on
   virtual void beat(double sixteenth, float bpm) { (void)sixteenth; (void)bpm; }   // before a block: where the music is, in sixteenths since PLAY (under 0: stopped), and its tempo
   virtual void voices(int most) { (void)most; }                // before it is played, never on the audio thread: a host with little room (GRANOLA's tracks); an engine whose cost goes by its voices keeps to about so many
+  virtual void settle() {}                                     // after clear(), never on the audio thread: what an engine takes its time over once its controls are set, done at once
   virtual bool render(float *l, float *r) = 0;                 // VaultBlock frames; false: silent
   virtual void view(VaultState::View &) const = 0;
 };
@@ -41,7 +42,7 @@ std::unique_ptr<VaultEngine> vaultEngine(int machine);
 std::unique_ptr<VaultEngine> vaultCs80Engine();
 std::unique_ptr<VaultEngine> vaultArp2600Engine();
 std::unique_ptr<VaultEngine> vaultBiofieldEngine();
-std::unique_ptr<VaultEngine> vaultSynclavierEngine();
+std::unique_ptr<VaultEngine> vaultSynclavierEngine(int voices = 32);   // (fewer: a host with little room, ATTIC's SYNCLA; one note has all it needs whatever that is)
 
 // The phrase a recipe is heard with: notes in a pattern of steps, sixteenths, round and round.
 struct VaultPhraseNote { int16_t at, length; int8_t note; uint8_t velocity; uint8_t press; };   // (press: how hard it is leant on once down)

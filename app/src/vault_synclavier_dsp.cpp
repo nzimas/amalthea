@@ -95,7 +95,8 @@ struct Synclavier final : VaultEngine {
   float memory[SynPartials][SynFrames][Points + 1]{}; float reach[SynPartials][SynFrames]{}; bool ready[SynPartials][SynFrames]{};   // (reach: the highest harmonic that matters)
   float eight[2][8 * VaultBlock + 24]{}, four[2][4 * VaultBlock + 24]{}, two[2][2 * VaultBlock + 80]{}; float express = 1, gain = 0, gainTo = 0, wheeled = 0, sliding = .5f, dcL = 0, dcR = 0, lastL = 0, lastR = 0; bool sus = false, port = true; uint32_t ages = 0, rnd = 0x1f3a77c5u; int quietFor = 1 << 20, last = 0, side = 0, tail = 0;
   double now = 0, passAt = 0; std::array<int, SynPartials> panClock{};
-  Synclavier() { (void)T(); for (int k = 0; k < SynclavierParams; ++k) v[size_t(k)] = vaultSynclavier().param[k].def; for (int p = 0; p < SynPartials; ++p) read(p); give(); gain = gainTo; }
+  int most;   // voices
+  explicit Synclavier(int voices) : most(std::clamp(voices, 1, SynVoices)) { (void)T(); for (int k = 0; k < SynclavierParams; ++k) v[size_t(k)] = vaultSynclavier().param[k].def; for (int p = 0; p < SynPartials; ++p) read(p); give(); gain = gainTo; }
   uint32_t dice() { rnd ^= rnd << 13; rnd ^= rnd >> 17; rnd ^= rnd << 5; return rnd; }
   int whole(int k, int n) const { return synWhole(v[size_t(k)], n); }
   int place(int k) const { return vaultPlace(vaultSynclavier().param[k], v[size_t(k)]); }
@@ -130,7 +131,7 @@ struct Synclavier final : VaultEngine {
   int used() const { int n = 0; for (auto &o : voice) if (o.stage != Idle && !o.dropped) n += o.units; return n; }
   void drop(Voice &o) { o.stage = Release; o.dropped = true; for (auto &e : o.env) { e.to(0); e.rate(253, 71); } o.epass = o.ipass = 0; }   // (gives up its voice: down in eight milliseconds)
   void room(int units) {
-    while (used() + units > SynVoices) { Voice *w = nullptr; for (auto &o : voice) if (o.stage != Idle && !o.dropped) if (!w || (o.stage == Release) > (w->stage == Release) || ((o.stage == Release) == (w->stage == Release) && o.age < w->age)) w = &o; if (!w) return; const uint32_t age = w->age; for (auto &o : voice) if (o.stage != Idle && o.age == age) drop(o); }
+    while (used() + units > most) { Voice *w = nullptr; for (auto &o : voice) if (o.stage != Idle && !o.dropped) if (!w || (o.stage == Release) > (w->stage == Release) || ((o.stage == Release) == (w->stage == Release) && o.age < w->age)) w = &o; if (!w) return; const uint32_t age = w->age; for (auto &o : voice) if (o.stage != Idle && o.age == age) drop(o); }
   }
   void on(int id, float note, float velocity) override {
     Key *e = nullptr; for (auto &o : key) if (o.id == id) e = &o; if (e) release(*e); if (!e) for (auto &o : key) if (o.id < 0) { e = &o; break; } if (!e) { e = &key[0]; for (auto &o : key) if (o.age < e->age) e = &o; release(*e); }
@@ -290,5 +291,5 @@ struct Synclavier final : VaultEngine {
   }
 };
 } // namespace
-std::unique_ptr<VaultEngine> vaultSynclavierEngine() { return std::make_unique<Synclavier>(); }
+std::unique_ptr<VaultEngine> vaultSynclavierEngine(int voices) { return std::make_unique<Synclavier>(voices); }
 } // namespace amalthea

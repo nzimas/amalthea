@@ -212,7 +212,9 @@ static void kept() {
   const char *old = ARSONIST_OLD_SESSION;
   ArsonistState s;check(loadArsonist(s, old, 0, err), "build 260's session: " + err);
   check(saveArsonist(s, root.string(), 0, err), err);
-  const std::string was = slurp(arsonistSessionPath(old, 0)), now = slurp(arsonistSessionPath(root.string(), 0));
+  const std::string was = slurp(arsonistSessionPath(old, 0));std::string now = slurp(arsonistSessionPath(root.string(), 0));
+  // (but for the compressor it always had, written since build 274 at the end of the effects' line: BAND, on)
+  const std::string band = " 52 11 67 61 0 1\n";const size_t at = now.find(band, now.find("\nfx "));check(at != std::string::npos && s.fx.compOn, "its compressor: the one it had, on");if (at != std::string::npos) now.erase(at, band.size() - 1);
   check(!was.empty() && was == now, "build 260's session: every note, sound and style as saved");
   fs::remove_all(root);
 }

@@ -1,5 +1,6 @@
 #pragma once
 #include "core.hpp"
+#include "compressor.hpp"
 #include "nornios_insert.hpp"
 #include "lush_reverb.hpp"
 #include "biofield_reverb.hpp"
@@ -119,7 +120,8 @@ private:
   EffectBuses buses;
   std::array<float,2> outputGain{{1,1}};
   float outputCeiling=.95f;
-  float envelope=0,limiterGain=1,attack=.01f,release=.001f,ratio=1,threshold=.7f,limiterRelease=.001f;
+  float limiterGain=1,limiterRelease=.001f;
+  MasterCompressor compressor;McUnits compUnits;
   uint32_t randomState=0x12345678;
   Parts lastParts;
 };

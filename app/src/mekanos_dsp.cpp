@@ -164,7 +164,7 @@ void MekanosVoice::render(const MekanosPatch &p0, const MekanosCtx &c, float *ou
         bool on = mekanosPlays(p, slot) != bool(mutMask >> slot & 1);
         float vel = s.accent ? 1.f : .72f;
         if (c.complexity > 0) {
-          const bool now = turns.flip(on, c.complexity), fill = !k && turns.fill(st, len, slot, c.complexity);
+          const bool now = turns.flip(on, c.complexity, 0), fill = !k && turns.fill(st, len, slot, c.complexity);
           if (!on && (now || fill)) vel = fill ? .8f : .45f;
           on = now || fill;
         }
@@ -188,6 +188,7 @@ void MekanosVoice::render(const MekanosPatch &p0, const MekanosCtx &c, float *ou
           if (st < muteUntil) continue;
         }
         view.step = slot;
+        vel = swellHit(p.seed, double(st) + later[k], vel, c.swell);
         Hit h{};h.slot = int8_t(slot);h.velocity = vel;h.of = 1;h.j = 0;
         int roll = s.roll > 1 && rollOdds > 0 && chaosUni() < rollOdds ? s.roll : 0;
         if (rollNext) { roll = std::max(roll, 4 + int(chaosUni() * 5)); rollNext = false; }

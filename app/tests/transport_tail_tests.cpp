@@ -32,7 +32,7 @@ int main(){
  for(int module=7;module<MasterModules;module++){
   MasterSettings s;s.amount.fill(0);s.amount[10]=100;s.extra[7][0]=0;
   if(module<7)s.amount[module]=70;
-  if(module==7){s.amount[7]=10;s.extra[7][0]=90;}
+  if(module==7){s.amount[7]=10;s.extra[7][0]=90;s.comp={1,0};}
   if(module==8||module==9)s.amount[module]=80;
   if(module==10)s.amount[10]=20;
   else s.busMix[3]=0;   // (each module's Mix isolated: the driven output stage bypassed)

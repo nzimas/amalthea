@@ -77,7 +77,7 @@ struct Delay {
 };
 
 // ---------------------------------------------------------------- the SEQ
-struct Event { int at = -1;int note = 60;float velocity = .8f;int length = 0;bool legato = false; };
+struct Event { int at = -1;int note = 60;float velocity = .8f;int length = 0;bool legato = false;float share = 1; };   // share: of its loudness, what the FEEL's smooth noise leaves it
 
 // ---------------------------------------------------------------- a voice (also the partner)
 struct Voice {
@@ -163,7 +163,7 @@ struct HolosRack::Impl {
   Voice voice, partner;
   Delay phase;Svf crossSvf;
   // VCA
-  float vcaEnv = 0;int vcaStage = 0;float vcaVel = 1, colourL = 0, colourR = 0, gateLeft = 0;bool gate = false;
+  float vcaEnv = 0;int vcaStage = 0;float vcaVel = 1, share = 1, shareTo = 1, colourL = 0, colourR = 0, gateLeft = 0;bool gate = false;
   std::array<Stage, 3> stage{};
   std::array<Mod, HolosMods> mod{};
   // SEQ
@@ -174,7 +174,7 @@ struct HolosRack::Impl {
   float droneLeft = 0;
   bool wasRunning = false;
   // OUT
-  float trim = 1, ms = 0;uint32_t trimSerial = ~0u;int fast = 0;float tilt = 0;std::array<float, 2> dc{}, dcIn{};
+  float trim = 1, ms = 0, lowTone = 0, highMs = 0;uint32_t trimSerial = ~0u;int fast = 0;float tilt = 0;std::array<float, 2> dc{}, dcIn{};
   std::array<float, Sub * 2> loopBuf{};
   std::array<float, Sub * 2> spare{};int spareN = 0;double nextFrame = -1;   // what a sub-block made beyond the end of a host's block: the next one begins with it
   // Stopped, the SEQ and the voice let go and every tail (the processors' echoes, springs, rooms, the VCA's release)
@@ -192,9 +192,9 @@ struct HolosRack::Impl {
   // steps (made from its seed, its STYLE and LENGTH), what this row tells the others
   const HolosCtx *ctxNow = nullptr;float syncBpm = 0, drumBase = 110;
   AmaltheaWalk stepWalk{};int walkDirection = -1, walkAt = 0;   // a PATTERN's walk over its steps (DIRECTION)
-  struct Pending { double at;float velocity;int note, length; };
+  struct Pending { double at;float velocity;int note, length;float share = 1; };
   std::array<Pending, 24> pending{};int pendingN = 0;
-  std::array<float, HolosPatternMax> weight{}, accentW{};uint32_t weightSeed = 0;int weightStyle = -1, weightLen = 0;
+  std::array<float, HolosPatternMax> weight{}, accentW{};uint32_t weightSeed = 0;int weightStyle = -1, weightLen = 0, weightBeat = 0;
   FeelTurns turns;   // COMPLEXITY's turn this bar
   long long lastStep = LLONG_MIN;double lastHeard = -1, lastStepLen = 0;int followCount = 0;
   // the last step's number, kept on the clock when the step's length changes (a SHUFFLE's source, HALF or DOUBLE)
@@ -208,22 +208,23 @@ struct HolosRack::Impl {
   float val(int u, int p) const { return k[size_t(u)][size_t(p)]; }
   int stepped(int u, int p) const { const int s = holosParamSteps(built.unit[size_t(u)], p); return std::clamp(int(std::lround(k[size_t(u)][size_t(p)] * std::max(1, s - 1))), 0, std::max(0, s - 1)); }
   float bpm() const { return syncBpm > 0 ? syncBpm : 30.f + 170.f * val(HuSeq, 0); }
+  uint32_t patternSeed = 0;   // the live patch's: a PATTERN's new rhythm (X held) needs no new rack, so the one it was made with is no guide
   bool drumSeq() const { return built.unit[HuSeq].kind == HkPattern || built.unit[HuSeq].kind == HkFollow; }
   float voiceHz() const { return holosIsDrum(voice.kind) ? drumBase * voice.freq : voice.freq; }
 
   // ---- a PATTERN's steps (holosDrumWeights, holos.cpp)
-  void drumWeights(uint32_t seed, int style, int len) {
-    weightSeed = seed; weightStyle = style; weightLen = len;
-    holosDrumWeights(seed, style, len, weight.data(), accentW.data());
+  void drumWeights(uint32_t seed, int style, int len, int beat) {
+    weightSeed = seed; weightStyle = style; weightLen = len; weightBeat = beat;
+    holosDrumWeights(seed, style, len, weight.data(), accentW.data(), beat);
   }
   // ---- DRUMATIC's SEQ on the shared clock: this sub-block's events (p0: the transport's frame at its start)
   int eventsSynced(Event *ev, double p0) {
     int n = 0;
     const double p1 = p0 + Sub;
-    auto emit = [&](int at, int note, float vel, int length) { if (n < 8) ev[n++] = Event{std::clamp(at, 0, Sub - 1), note, clampf(vel, .1f, 1.f), std::max(32, length), false}; };
+    auto emit = [&](int at, int note, float vel, int length, float share = 1) { if (n < 8) ev[n++] = Event{std::clamp(at, 0, Sub - 1), note, clampf(vel, .1f, 1.f), std::max(32, length), false, share}; };
     for (int i = 0; i < pendingN;) {   // ratchets and echoes come due
       const auto &q = pending[size_t(i)];
-      if (q.at < p1) { if (q.at >= p0 - Sub * 8) emit(int(q.at - p0), q.note, q.velocity, q.length); pending[size_t(i)] = pending[size_t(--pendingN)]; }
+      if (q.at < p1) { if (q.at >= p0 - Sub * 8) emit(int(q.at - p0), q.note, q.velocity, q.length, q.share); pending[size_t(i)] = pending[size_t(--pendingN)]; }
       else ++i;
     }
     const auto &own = built.unit[HuSeq];
@@ -234,17 +235,19 @@ struct HolosRack::Impl {
     auto sv = [&](int p) { if (!from) return val(HuSeq, p); const int st = holosParamSteps(*from, p); return st > 1 ? from->v[size_t(p)] / float(st - 1) : from->v[size_t(p)] / float(HolosPMax); };
     auto ss = [&](int p) { if (!from) return stepped(HuSeq, p); const int st = holosParamSteps(*from, p); return std::clamp(int(from->v[size_t(p)]), 0, std::max(0, st - 1)); };
     if (s.kind == HkPattern) {
+      const uint32_t seed = from ? s.seed : patternSeed;
       const int division = ss(0);
       const double stepLen = sixteenth * holosDivisionSteps(division);
       restep(stepLen);
       const int len = std::clamp(3 + ss(1), 3, HolosPatternMax), style = ss(2), rot = ss(7);
-      if (weightSeed != s.seed || weightStyle != style || weightLen != len) drumWeights(s.seed, style, len);
+      const int beat = holosPatternBeat(division);
+      if (weightSeed != seed || weightStyle != style || weightLen != len || weightBeat != beat) drumWeights(seed, style, len, beat);
       const float density = sv(3), accent = sv(4), ratchet = sv(5), chaos = sv(6), gate = sv(9);
       const int note = degreeNote(stepped(HuSeq, 8), 0);   // (its own note: a FOLLOW's is at the same place)
       const double swing = (division == 1 || division == 3) && ctxNow ? clampf(ctxNow->swing, 0, .9f) * .5 * stepLen : 0;
       if (lastStep != LLONG_MIN && double(lastStep) * stepLen > p1 + stepLen) lastStep = LLONG_MIN;   // (the transport went back)
       const int direction = from ? 0 : ctxNow ? std::clamp(ctxNow->direction, 0, 18) : 0;
-      if (lastStep == LLONG_MIN || direction != walkDirection) { amalthea_walk_start(&stepWalk, s.seed ^ 0x51ed27u); walkDirection = direction; }
+      if (lastStep == LLONG_MIN || direction != walkDirection) { amalthea_walk_start(&stepWalk, seed ^ 0x51ed27u); walkDirection = direction; }
       for (long long st = (long long)std::floor((p0 - swing) / stepLen) - 1; double(st) * stepLen < p1; ++st) {
         const double t = double(st) * stepLen + ((st & 1) ? swing : 0.0);
         if (t < p0 || t >= p1 || st <= lastStep) continue;
@@ -258,15 +261,15 @@ struct HolosRack::Impl {
         for (int c = 0; c < plays; ++c) {
           const int j = direction == 0 ? int(((play[c] + rot) % len + len) % len) : int(((i + (play[c] - st)) % len + len) % len);
           const double tj = t + later[c] * stepLen;
-          bool hit = turns.flip(weight[size_t(j)] >= 1.f - density, chaos);
+          bool hit = turns.flip(weight[size_t(j)] >= 1.f - density, chaos, 0);
           const bool fill = !c && turns.fill(st, len, j, chaos);
           if (!hit && !fill) continue;
-          const float vel = accentW[size_t(j)] >= 1.f - accent ? 1.f : .5f + .25f * seqRng.uni();
+          const float vel = accentW[size_t(j)] >= 1.f - accent ? 1.f : .5f + .25f * seqRng.uni(), share = swellHit(seed, tj / stepLen, vel, ctxNow ? ctxNow->swell : 0.f) / vel;
           const int length = int(stepLen * (turns.rushing(st) ? .5 : 1.) * (.05 + .93 * gate));
-          if (tj < p1) emit(int(tj - p0), note, vel, length);
-          else if (pendingN < 24) pending[size_t(pendingN++)] = {tj, vel, note, std::max(32, length)};
+          if (tj < p1) emit(int(tj - p0), note, vel, length, share);
+          else if (pendingN < 24) pending[size_t(pendingN++)] = {tj, vel, note, std::max(32, length), share};
           const int rat = turns.repeats(ratchet, fill);
-          for (int k = 1; k < rat && pendingN < 24; ++k) pending[size_t(pendingN++)] = {tj + k * stepLen / rat, vel * std::pow(.8f, float(k)), note, std::max(32, int(stepLen / rat * (.05 + .9 * gate)))};
+          for (int k = 1; k < rat && pendingN < 24; ++k) pending[size_t(pendingN++)] = {tj + k * stepLen / rat, vel * std::pow(.8f, float(k)), note, std::max(32, int(stepLen / rat * (.05 + .9 * gate))), share};
         }
       }
       view.drumLength = len;
@@ -1074,6 +1077,7 @@ void HolosRack::render(const HolosPatch &live, const HolosCtx &c, float *out, in
   auto &m = *impl;
   std::memset(out, 0, sizeof(float) * size_t(n) * 2);
   m.ctxNow = &c; m.syncBpm = c.frame >= 0 && c.bpm > 0 ? c.bpm : 0.f;
+  m.patternSeed = (live.unit[HuSeq].kind == HkPattern ? live : m.built).unit[HuSeq].seed;
   m.sig.hits = 0; m.sig.level *= .9f; m.sig.env *= .9f;
   const bool start = c.running && !m.wasRunning;
   // A host's block is any length (ORCHESTRA cuts its own at the bar line); the sub-blocks go on across it, whole. Where
@@ -1143,7 +1147,7 @@ void HolosRack::render(const HolosPatch &live, const HolosCtx &c, float *out, in
         m.voice.target = hz;
         if (drum) m.voice.freq = hz;
         if (!x.legato || !m.gate) {
-          m.voice.trig(x.velocity); m.vcaStage = 1; m.vcaVel = x.velocity; trig = true; m.stage[0].ping = m.stage[1].ping = m.stage[2].ping = x.velocity;
+          m.voice.trig(x.velocity); m.vcaStage = 1; m.vcaVel = x.velocity; m.shareTo = x.share; trig = true; m.stage[0].ping = m.stage[1].ping = m.stage[2].ping = x.velocity;
           if (m.sig.hits < 16 && c.frame >= 0) { m.sig.at[size_t(m.sig.hits)] = c.frame + at + i; m.sig.velocity[size_t(m.sig.hits)] = x.velocity; ++m.sig.hits; }
         }
         m.gate = true; m.gateLeft = float(x.length); m.noteNow = x.note;
@@ -1174,7 +1178,8 @@ void HolosRack::render(const HolosPatch &live, const HolosCtx &c, float *out, in
       }
       vlevel = std::max(vlevel, std::fabs(l));
       // VELOCITY, DRIVE, COLOUR (a low pass that closes with the contour, the way a vactrol does)
-      const float amp = m.vcaEnv * (1.f - vq[4] + vq[4] * m.vcaVel);
+      m.share += (m.shareTo - m.share) * .02f;
+      const float amp = m.vcaEnv * (1.f - vq[4] + vq[4] * m.vcaVel) * m.share;
       const float drive = 1.f + vq[5] * vq[5] * 6.f;
       const float colourHz = 120.f * std::pow(150.f, 1.f - vq[6] + vq[6] * m.vcaEnv);
       const float cc = clampf(1.f - std::exp(-TwoPi * colourHz / Sr), .001f, 1.f);
@@ -1222,7 +1227,7 @@ void HolosRack::render(const HolosPatch &live, const HolosCtx &c, float *out, in
     const auto &oq = m.k[HuOut];
     const float tiltAmt = (oq[4] - .5f) * 2.f, drive = 1.f + oq[5] * oq[5] * 5.f, width = oq[1] * 2.f;
     const float level = std::pow(10.f, (oq[0] - .5f) * 12.f / 20.f);   // (6 dB each way)
-    float sum = 0;
+    float sum = 0, high = 0;
     for (int i = 0; i < Sub; ++i) {
       float l = buf[i * 2], r = buf[i * 2 + 1];
       m.tilt += ((l + r) * .5f - m.tilt) * .11f;   // (about 800 Hz)
@@ -1232,20 +1237,27 @@ void HolosRack::render(const HolosPatch &live, const HolosCtx &c, float *out, in
       const float mid = (l + r) * .5f, side = (l - r) * .5f * width;
       l = mid + side; r = mid - side;
       sum += l * l + r * r;
+      m.lowTone += (mid - m.lowTone) * .0309f;   // (what is above about 220 Hz: how bright the drum is)
+      high += (l - m.lowTone) * (l - m.lowTone) + (r - m.lowTone) * (r - m.lowTone);
       buf[i * 2] = l; buf[i * 2 + 1] = r;
     }
     // the trim: the patch brought near 0.1 RMS, slowly (quickly after it is new); silence never raised
     const float blockMs = sum / (Sub * 2);
     if (!std::isfinite(blockMs)) {   // something blew up: the rack starts again quiet
-      m.quiet(); m.ms = 0;
+      m.quiet(); m.ms = 0; m.highMs = 0; m.lowTone = 0;
       continue;
     }
     // (the level follows the loud passages: up at once, down slowly, so a burst after a rest is not raised into the ceiling)
     const float a = blockMs > m.ms ? (m.fast > 0 ? .1f : .03f) : (m.fast > 0 ? .004f : .0005f);
     m.ms += (blockMs - m.ms) * a;
+    m.highMs += (high / (Sub * 2) - m.highMs) * a;
     if (m.fast > 0) --m.fast;
     if (m.ms > 1e-7f && c.running) {
-      const float want = clampf((h.family == 1 ? .12f : .16f) / std::sqrt(m.ms), .01f, 10.f);
+      // DRUMATIC: at the same RMS a hat or a clap sounds far louder than a kick, so a kick stands higher and a bright
+      // drum lower, by how much of it lies above 220 Hz
+      float home = .16f;
+      if (h.family == 1) { const float bright = clampf(m.highMs / m.ms, 0, 1); home = .12f * (h.unit[HuVoice].kind == HkKick ? 1.6f - .45f * bright : 1.f - .4f * bright); }
+      const float want = clampf(home / std::sqrt(m.ms), .01f, 10.f);
       m.trim += (want - m.trim) * (want < m.trim ? .05f : m.fast > 0 ? .02f : .0015f);
     }
     if (m.fadeIn < 1) m.fadeIn = std::min(1.f, m.fadeIn + Sub / (.03f * Sr));

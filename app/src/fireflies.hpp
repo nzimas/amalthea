@@ -54,6 +54,9 @@ struct FirefliesPatch {
   int object = 0;                                // string, glass, bell, plate
   float shape = .6f;                             // how far the group shapes the sound: 0 the plain trains .. 1
   float memory = .3f, share = .5f, third = .4f, air = .3f;
+  // what keeps it alive (habits.hpp): each pulse's motif, growing by a rule; how often one takes the note that usually comes next in
+  // the group; how far smooth noise moves how hard they strike. All nothing in sessions from before build 276.
+  int growth = 0; float habit = 0, swell = 0;
 };
 bool firefliesSame(const FirefliesPatch &, const FirefliesPatch &);   // (to the last knob)
 
@@ -138,7 +141,7 @@ struct FirefliesState {
   int touched = 0; double touchedAt = -9;  // the control last moved (FirefliesTouch), shown large for a while
 };
 enum FirefliesTouch : int { PtNone, PtPull, PtAgreement, PtColour, PtOpen, PtShape, PtStand, PtObject, PtSpeed };
-enum FirefliesSetting : int { PsClock, PsTempo, PsRound, PsRoot, PsScale, PsBreath, PsBars, PsNet, PsBloom, PsLevel, PsPan, PsDelay, PsReverb, PsMidi, PsEcho, PsVerb, PsChords, PsVoice, PsStand, PsObject, PsColour, PsShape, PsMemory, PsShare, PsThird, PsAir, PsNote, PsSpeed, PsTone, PsLength, PsPulseLevel, PsPulsePan, PsPulseDelay, PsPulseReverb, PsFilter, PsCutoff, PsReso, PsSweep, PsDrive, PsAmount, PsBits, PsRate, PsChorus, FirefliesSettings };
+enum FirefliesSetting : int { PsClock, PsTempo, PsRound, PsRoot, PsScale, PsBreath, PsBars, PsNet, PsBloom, PsLevel, PsPan, PsDelay, PsReverb, PsMidi, PsEcho, PsVerb, PsChords, PsVoice, PsStand, PsObject, PsColour, PsShape, PsMemory, PsShare, PsThird, PsAir, PsNote, PsSpeed, PsTone, PsLength, PsPulseLevel, PsPulsePan, PsPulseDelay, PsPulseReverb, PsFilter, PsCutoff, PsReso, PsSweep, PsDrive, PsAmount, PsBits, PsRate, PsChorus, PsGrowth, PsHabit, PsSwell, FirefliesSettings };
 enum FirefliesTab : int { PtabPulse, PtabStages, PtabPlay, PtabGroup, PtabSound, PtabFx, PtabSpeakers, FirefliesTabs };
 const char *firefliesStageName(const PulseStages &, int setting);                       // (a comb's knobs have names of their own)
 std::string firefliesStageText(const PulseStages &, int setting);

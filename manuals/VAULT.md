@@ -1,7 +1,7 @@
 # VAULT
 
 VAULT holds classic synthesizers, recreated, and one of our own. Each session is one of them, played over MIDI from a hardware sequencer or
-keyboard, or by VAULT's own sequence generator. There are ten on its shelf:
+keyboard, or by VAULT's own sequence generator. There are twelve on its shelf:
 
 | Synthesizer | What it is | Voices | Recipes |
 | --- | --- | --- | --- |
@@ -15,9 +15,11 @@ keyboard, or by VAULT's own sequence generator. There are ten on its shelf:
 | [K5000](#k5000) | Kawai, 1996: additive | 32 | 595 |
 | [VCS3](#vcs3) | EMS, 1969, with its pin matrix | 1 | 277 |
 | [PLIANT](#pliant) | A body of springs read at the pitch of the key, with a pin matrix | 4 | 214 |
+| [FIZMO](#fizmo) | Ensoniq, 1998: transwaves. **Needs a free update from its maker and a wave ROM you supply** | 48 | 228 |
+| [JD-990](#jd-990) | Roland, 1993: four tones of sampled waves. **Needs ROMs you supply** | 24 | 226 |
 
 CS-80, ARP 2600 and VCS3 follow figures in makers' manuals and schematics. PLIANT is our own design. SYNCLAVIER follows source code New England Digital's heirs
-published. Part of BIOFIELD's DSP is translated from an existing instrument's. WAVESTATION, VIRUS C, FS1R and K5000 run or translate the makers' own programs, as far as those go, and each
+published. Part of BIOFIELD's DSP is translated from an existing instrument's. WAVESTATION, VIRUS C, FS1R, K5000, FIZMO and JD-990 run or translate the makers' own programs, as far as those go, and each
 section says what is genuine and what is inferred. Each panel is laid out as on the instrument, on black.
 
 <img src="assets/screens/vault-panel.png" width="1024" height="768" alt="CS-80's panel: levers of VCO, VCF and VCA in two rows, sub oscillator, feet and tone selector below" loading="lazy">
@@ -32,7 +34,7 @@ section says what is genuine and what is inferred. Each panel is laid out as on 
 
 To play it from a sequencer, see [MIDI](#midi).
 
-<img src="assets/screens/vault-shelf.png" width="1024" height="768" alt="VAULT's shelf: PLIANT, four voices, last of ten" loading="lazy">
+<img src="assets/screens/vault-shelf.png" width="1024" height="768" alt="VAULT's shelf: PLIANT, four voices" loading="lazy">
 
 ## Panel
 
@@ -78,7 +80,7 @@ LEVEL, REVERB, DELAY, foot switches and MIDI settings are yours: no draw moves t
 
 CS-80 has 309 recipes in eighteen families, from brass, strings, keys and basses to drum sounds, drones and effects. ARP 2600 has 258
 of its own in seventeen, BIOFIELD 484 in eighteen, SYNCLAVIER 252 in fourteen, WAVESTATION 189 in twelve, VIRUS C 606 in nine, FS1R 594 in twenty,
-K5000 595 in fourteen, VCS3 277 in seventeen and PLIANT 214 in seventeen. SHIFT + Y opens them:
+K5000 595 in fourteen, VCS3 277 in seventeen, PLIANT 214 in seventeen, FIZMO 228 in eight and JD-990 226 in eight. SHIFT + Y opens them:
 
 - Left / right, or F1 / F2, change the family. Up / down choose the recipe, five at a time with SHIFT.
 - Each is heard as you reach it, with **Play** on or over MIDI.
@@ -102,16 +104,19 @@ go from one to the next. Each has a die: **Enter** on it, or X, draws that side 
 | HARMONY, CHANGE | Progression, and how long each chord stands. FREE is a progression of the sequence's own |
 | KEY, SCALE | Root note and scale it stays in |
 | OCTAVE, RANGE | Where it lies, and how far it reaches |
-| CYCLES | What changes as it goes round: a note or two DRIFTS, its end ANSWERS, the line MOVES by degrees, leaps OCTAVES, TURNS or MIRRORS. FREE is any of these |
+| CYCLES | What changes as it goes round: a note or two DRIFTS, its end ANSWERS, the line MOVES by degrees, leaps OCTAVES, TURNS or MIRRORS. LEARNS finds another way through the same line, from which note usually follows which in it; first and last notes stay. FREE is any of these |
 | VARIATION, EVERY | How much changes, and every how many cycles |
 
 After eight variations it comes back to where it started.
+
+A drawn sequence stays in its register: RANGE is one octave, a note or two change or its end does, and chords move slowly. One draw in eight travels further, with a wider RANGE
+and any of CYCLES. You can set all of it by hand. Sequences saved before build 274 play as they did.
 
 <img src="assets/screens/vault-pitch.png" width="1024" height="768" alt="SEQ tab, PITCH side: die, notes of the cycle heard, and eleven settings with KEY and SCALE" loading="lazy">
 
 **RHYTHM** has TEMPO, RHYTHM (67 of them), LENGTH (1 to 64 steps), CLOCK (1/2 to 1/32, with triplets), DENSITY, SWING, GATE, ACCENT,
 and its own VARIATION and EVERY. A rhythm's name says how dense a bar is and where it leans. The bar itself is drawn,
-so the same name gives different bars. At 50% DENSITY the bar is as drawn; below it the weakest notes go first.
+so the same name gives different bars. Notes get louder and softer smoothly through eight cycles, and ACCENT sets how far. At 50% DENSITY the bar is as drawn; below it the weakest notes go first.
 
 **MODULATION** moves controls of the panel. It is off in a new sequence: TARGETS says how many, from none to
 all of them. MOTION is how they move (STEPS, GLIDES,
@@ -155,7 +160,7 @@ instrument definitions: [CS-80](app/docs/reference/VAULT-CS-80.oxiindef), [ARP 2
 [FS1R](app/docs/reference/VAULT-FS1R.oxiindef),
 [K5000](app/docs/reference/VAULT-K5000.oxiindef),
 [VCS3](app/docs/reference/VAULT-VCS3.oxiindef),
-[PLIANT](app/docs/reference/VAULT-PLIANT.oxiindef).
+[PLIANT](app/docs/reference/VAULT-PLIANT.oxiindef). FIZMO and JD-990 have none yet; the CC tab lists their controls.
 
 While MIDI comes in, the Brick does not power off by itself.
 
@@ -397,6 +402,78 @@ Readers, body and strike are on the first page, matrix on the second, envelope, 
 
 The matrix can push the body with anything, sound included, and bring back how it stands. SHIVER and SMEAR are on the matrix too, so their output can move the
 body. [Its technical page](app/docs/PLIANT.md) has the rest.
+
+## FIZMO
+
+> **You need to supply two files.** Amalthea contains neither. One is a free update from Ensoniq, the other is the wave ROM of a real instrument, which
+> nobody has published. Without both, FIZMO is silent and its panel says so.
+
+Both go to `AMALTHEA/FIZMO/` on the SD card:
+
+| File | Size | Where it comes from |
+| --- | --- | --- |
+| System, OS 1.10 | 877198 bytes | Ensoniq published it as a free update. Download [Ensoniq FIZMO OS v1.10 flash update](https://dbwbp.com/synthbin/Ensoniq%20FIZMO%20OS%20v1.10%20flash%20update.zip), unzip it and copy the .mid file |
+| Wave ROM | 4194304 bytes | A dump of your own instrument, in either byte order. The update doesn't contain it |
+
+File names don't matter, because VAULT recognises files by content. There is nothing to convert. Other versions of the system don't work.
+
+It is Ensoniq's Fizmo, of 1998: transwaves, which are waves of many frames that a note moves through while it sounds. 934 controls, 48 voices, and 228 recipes in
+eight families.
+
+<img src="assets/screens/vault-fizmo.png" width="1024" height="768" alt="FIZMO: red display, waves of oscillators drawn frame behind frame, five large knobs F, I, Z, M and O" loading="lazy">
+
+- A recipe has up to **four sounds of two oscillators**. Each oscillator has its own wave, filter, three envelopes and LFO.
+- The panel has PLAY, with knobs F, I, Z, M and O, EFFECT and REVERB, then four faces for an oscillator: WAVE, FILTER, ENVELOPES and LFO + KEYS.
+  **Enter** on an oscillator's control goes to the same control of the next one.
+- **Effects:** 41 of them, one at a time, then a reverb. They are part of the recipe, as on the instrument. EFFECT MIX and REVERB MIX at 0 leave it dry. Another
+  effect takes a third of a second to load.
+- It has no arpeggiator, because VAULT has a sequence generator. The VOCODER effect has no input, so it does little.
+
+Ensoniq's own system runs here as it is, on an interpreter of its processor, so envelopes, LFOs, modulation and movement through waves are decided by it. Its effects are
+translated from the system's own programs. The two sound chips are made again, at the instrument's 44.1 kHz. Processor and chips are ported from Gizmo by Zerosize Audio
+(MIT).
+
+The resonant filters are inferred, because their chip has no public specification. That is the largest open question about its tone. We never had a genuine wave ROM
+either, so FIZMO has not been tried with one.
+[Its technical page](app/docs/FIZMO.md) has the rest.
+
+## JD-990
+
+> **You need to supply four ROMs.** They aren't in Amalthea, but they can be obtained: dumps of these chips exist, or you can read them from your own JD-990.
+> Until all four are on the SD card, JD-990 is silent and its panel says so.
+
+Copy the four to `AMALTHEA/JD990/` on the SD card:
+
+| ROM | Chip | Bytes | sha256 |
+| --- | --- | --- | --- |
+| System, version 1.05 | IC31 | 524288 | `7a1a1c4363e526f02e75a633b1ae389a7ea2753fe93d0e86e655997184bcc1b2` |
+| Waves A | IC15 | 2097152 | `f2e6df9ee12ba1613ef54260063c34bc75f4cbf85874202dcd6899d31b3f6cff` |
+| Waves B | IC14 | 2097152 | `14289797c57e9b33aa17e33b484a2a2ce0a1f7054f7a324b53f14d443530c259` |
+| Waves C | IC13 | 2097152 | `15997168126e943a73a83a88600e21aff37d3fd77bc0294bc2c115bc221ffdb0` |
+
+Sizes and sha256 let you check that what you have is the right version. Amalthea recognises files by content, so names don't matter. The system may be in either byte order, and its
+sha256 then differs from the one above if bytes are swapped. There is nothing to convert, and other versions don't work.
+
+It is Roland's JD-990, of 1993: four tones to a patch, each a sampled wave with its own filter, envelopes and LFOs. 459 controls, 24 voices, and 226 recipes in eight families.
+
+<img src="assets/screens/vault-jd990.png" width="1024" height="768" alt="JD-990: blue display, buttons of faces and tones above, filter of tone A with its curve and envelope below" loading="lazy">
+
+- **Structures** join tones in pairs: added, ring modulated, or one bending the other (FXM).
+- The panel has eight faces: PLAY, FX A, FX B, WAVE, FILTER, LEVEL, LFO and CONTROL. The last five show one tone at a time, and **Enter** on a control goes to the same
+  one of the next tone.
+- **Effects:** distortion, phaser, spectrum and enhancer in FX A, chorus, delay and reverb in FX B. They are part of the recipe, as on the instrument, and all can be switched
+  off.
+- There are 195 waves. The last 88 are instruments, drums and loops: choose them by hand, because draws never bring them in.
+- A control being turned moves about twelve times a second, and a new patch takes 160 ms. That is the instrument's own pace.
+- Rhythm sets, performances, songs, expansion boards and cards aren't there.
+
+Roland's own system runs here as it is, on an interpreter of its processor, apart from one fault we mended: envelopes slowed to half speed when a control was turned over MIDI. Sample
+player, filters and effects chips are made again, at the instrument's 44.1 kHz. Processor and chips are ported from sound-carcass by Ian Karlsson (BSD).
+
+A second processor inside the first has a program nobody has read out. It hands out steps of LFOs and envelopes, and what it does is inferred from what the system expects of it. How
+the custom chips work inside is inferred too. We compared it with recordings of a real JD-990's demo songs, where tone agrees within about 0.5 dB between 200 Hz and 8 kHz, and never with
+an instrument in hand.
+[Its technical page](app/docs/JD-990.md) has the rest.
 
 ## LIFEBLOOD, reverb and delay
 

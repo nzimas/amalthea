@@ -1,7 +1,7 @@
 #pragma once
 // HARVESTER, the fifth appliance (docs/HARVESTER.md): finds sound on the open internet, cuts the
 // part worth having, and keeps what the player chooses in the card's sample archive.
-//   MUSIC   YouTube (through yt-dlp from the card), the Internet Archive and Commons; regions are
+//   MUSIC   YouTube (through yt-dlp from the card), the Internet Archive, Commons and chosen stations; regions are
 //           analysed, gated and drawn as in the macOS Sample Harvester (harvest_dsp.hpp).
 //   VOICES  spoken word on a TOPIC from YouTube, the Internet Archive, podcasts and live talk radio,
 //           cut at pauses so no word is ever split.
@@ -54,13 +54,13 @@ struct HarvestSettings {
   int topic = 0;
   harvest::VoiceLength voiceLength = harvest::VoiceLength::Sentence;
   int count = 8;
-  // SOURCES (Shift + bottom-middle): where to look. PODCASTS and RADIO serve VOICES only.
-  // COMMONS (Wikimedia Commons: recorded sounds, keyless) serves MUSIC only; PODCASTS and RADIO VOICES only.
-  enum Source : int { YouTube, Archive, Commons, Podcasts, Radio, Sources };
-  std::array<bool, Sources> sources{true, true, true, true, true};
+  // SOURCES (Shift + bottom-middle): where to look. COMMONS (Wikimedia Commons: recorded sounds,
+  // keyless) serves MUSIC only, STATIONS MUSIC's PASSAGES only; PODCASTS and RADIO VOICES only.
+  enum Source : int { YouTube, Archive, Commons, Stations, Podcasts, Radio, Sources };
+  std::array<bool, Sources> sources{true, true, true, true, true, true};
   bool anySource() const {
     return sources[YouTube] || sources[Archive] ||
-           (mode == HarvestMode::Music ? sources[Commons] : sources[Podcasts] || sources[Radio]);
+           (mode == HarvestMode::Music ? sources[Commons] || (sources[Stations] && type == MusicType::Passages) : sources[Podcasts] || sources[Radio]);
   }
 };
 const char *harvestSourceName(int source);

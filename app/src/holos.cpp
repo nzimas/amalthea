@@ -1,6 +1,7 @@
 // HOLOS (holos.hpp): the modules, the recipes and the draws. The sound is in holos_dsp.cpp.
 #include "holos.hpp"
 #include "rhythm_distance.hpp"
+#include "rhythm_shape.hpp"
 #include "granola.hpp"
 #include "granola_synth.h"
 #include "core.hpp"
@@ -93,12 +94,13 @@ const P pBounce[] = {{0, "GRAVITY", 450, 0, Mov, FPct}, {1, "DAMP", 300, 0, Mov,
 
 // ---- DRUMATIC's (docs/DRUMATIC.md): the drum patterns, the rows that answer others, the drums, the links
 const char *const kDivision[] = {"1/4", "1/8", "1/8 T", "1/16", "1/16 T", "1/32"};
-const char *const kStyle[] = {"FLOOR", "BACKBEAT", "OFFBEAT", "BROKEN", "GABBER", "ROLL", "SPARSE", "EUCLID", "STUTTER", "TRIBAL"};
+const char *const kStyle[] = {"FLOOR", "BACKBEAT", "OFFBEAT", "BROKEN", "GABBER", "ROLL", "SPARSE", "EUCLID", "STUTTER", "TRIBAL",
+                              "GROUND", "ANSWER", "STEADY", "MOTIF", "LONG"};
 const char *const kFollowMode[] = {"ECHO", "INVERT"};
 const char *const kSignal[] = {"CONTOUR", "HITS", "LEVEL"};
 const char *const kBurst[] = {"NOISE", "ZAP", "STATIC", "CRUNCH", "SPARK"};
 const char *const kClangRatio[] = {"1.41", "1.73", "2.76", "3.14", "3.5", "4.2", "5.19", "7.3"};
-const P pPattern[] = {{0, "DIVISION", 3, 6, 0, FChoice, kDivision}, {1, "LENGTH", 13, 30, 0, FCount, nullptr, 3}, {2, "STYLE", 0, 10, 0, FChoice, kStyle},
+const P pPattern[] = {{0, "DIVISION", 3, 6, 0, FChoice, kDivision}, {1, "LENGTH", 13, 30, 0, FCount, nullptr, 3}, {2, "STYLE", 0, HolosPatternStyles, 0, FChoice, kStyle},
                       {3, "DENSITY", 500, 0, Mov, FPct}, {4, "ACCENT", 450, 0, Mov, FPct}, {5, "RATCHET", 120, 0, Mov, FPct}, {6, "CHAOS", 120, 0, Mov, FPct},
                       {7, "ROTATE", 0, 16, 0, FCount}, {8, "PITCH", 0, 15, 0, FDeg}, {9, "GATE", 400, 0, Mov, FPct}};
 const P pFollow[] = {{0, "ROW", 0, 8, 0, FCount, nullptr, 1}, {1, "DELAY", 2, 16, 0, FCount}, {2, "DIVISION", 3, 6, 0, FChoice, kDivision},
@@ -396,7 +398,7 @@ constexpr uint32_t DV(int k) { return k <= HkEngine ? 1u << (k - HkComplex) : 1u
 struct DrumRecipe {
   const char *name;int role;
   uint32_t voices;uint8_t engines;
-  std::array<uint8_t, HolosPatternStyles> styles;   // FLOOR BACKBEAT OFFBEAT BROKEN GABBER ROLL SPARSE EUCLID STUTTER TRIBAL
+  std::array<uint8_t, HolosLooseStyles> styles;   // FLOOR BACKBEAT OFFBEAT BROKEN GABBER ROLL SPARSE EUCLID STUTTER TRIBAL
   std::array<uint8_t, HolosDivisions> divisions;    // 1/4 1/8 1/8T 1/16 1/16T 1/32
   uint8_t lenLo, lenHi, densLo, densHi, follow;
   uint32_t colour, motion;uint8_t harsh, nativeChance, space, distance;
@@ -764,18 +766,27 @@ int drumLength(Rng &r, const DrumRecipe &d, int division) {
   }
   return d.lenLo + r.below(d.lenHi - d.lenLo + 1);
 }
-void drumSeqValues(HolosModule &seq, Rng &r, const DrumRecipe &d, int row) {
+// The figure a drum of a role plays in a structured rhythm (rhythm_shape.hpp)
+int figureOf(int role) { return role == DrumKick ? RfGround : role == DrumSnare ? RfAnswer : role == DrumHats ? RfSteady : role == DrumTexture ? RfLong : RfMotif; }
+// structured: a figure in place of a STYLE, on sixteenths mostly, never on a clock that swarms; crowded: rolls allowed
+void drumSeqValues(HolosModule &seq, Rng &r, const DrumRecipe &d, int row, bool structured = false, bool crowded = true) {
   const float distance = d.distance / 100.f;
   if (seq.kind == HkPattern) {
     seq.v[0] = int16_t(r.weighted(d.divisions));
+    if (structured) {   // 1/32 is 1/16; a triplet clock now and then only
+      if (seq.v[0] == 5) seq.v[0] = 3;
+      if (seq.v[0] == 2 || seq.v[0] == 4) seq.v[0] = int16_t(r.chance(.25f) ? 2 : 3);
+    }
     const int len = drumLength(r, d, seq.v[0]);
     seq.v[1] = int16_t(std::clamp(len - 3, 0, 29));
-    seq.v[2] = int16_t(r.chance(.2f) ? r.below(HolosPatternStyles) : r.weighted(d.styles));   // (now and then a style from outside the recipe)
+    seq.v[2] = int16_t(r.chance(.2f) ? r.below(HolosLooseStyles) : r.weighted(d.styles));   // (now and then a style from outside the recipe)
+    if (!crowded && (seq.v[2] == 4 || seq.v[2] == 5 || seq.v[2] == 8)) seq.v[2] = int16_t(r.chance(.5f) ? 3 : 7);   // (GABBER, ROLL, STUTTER: BROKEN or EUCLID)
+    if (structured) seq.v[2] = int16_t(HolosLooseStyles + (d.role == DrumPulse && r.chance(.5f) ? int(RfGround) : figureOf(d.role)));
     seq.v[3] = int16_t((d.densLo + r.below(d.densHi - d.densLo + 1)) * 10);
     seq.v[4] = int16_t(r.range(250, 750));
     seq.v[5] = int16_t(r.chance(.55f) ? r.range(0, 120) : r.range(80, 200 + distance * 500));
     seq.v[6] = int16_t(r.chance(.5f) ? r.range(0, 90) : r.range(60, 120 + distance * 380));
-    seq.v[7] = int16_t(r.chance(.7f) ? 0 : r.below(std::min(16, len)));
+    seq.v[7] = int16_t(structured || r.chance(.7f) ? 0 : r.below(std::min(16, len)));
     seq.v[8] = int16_t(d.role == DrumPulse || d.role == DrumTexture ? r.below(5) : r.chance(.85f) ? 0 : r.below(4));
     seq.v[9] = int16_t(d.role == DrumTexture ? r.range(650, 950) : d.role == DrumPulse ? r.range(250, 600) : r.range(150, 500));
   } else {
@@ -832,8 +843,16 @@ float holosDrumHz(int kind, float t) {
 }
 // ---- a PATTERN's steps: the STYLE's shape, then the draw's own (a few steps anywhere, now and then an anchor dropped),
 // so that every seed is a rhythm of its own
-void holosDrumWeights(uint32_t seed, int style, int len, float *weight, float *accent) {
+int holosPatternBeat(int division) { return division == 2 || division == 4 ? 3 : 4; }
+void holosDrumWeights(uint32_t seed, int style, int len, float *weight, float *accent, int beat) {
   len = std::clamp(len, 1, HolosPatternMax);
+  if (style >= HolosLooseStyles) {   // a structured figure: its steps in their order, so DENSITY adds them one by one
+    static_assert(HolosPatternMax == RhythmShapeMax && HolosPatternStyles - HolosLooseStyles == RhythmFigures, "a STYLE for every figure");
+    const RhythmShape shape = rhythmShape(seed, style - HolosLooseStyles, len, beat);
+    for (int i = 0; i < HolosPatternMax; ++i) { weight[i] = 0; accent[i] = shape.accent[i]; }
+    for (int k = 0; k < len; ++k) weight[shape.order[k]] = 1.f - float(k) * .94f / float(len);
+    return;
+  }
   struct G { uint32_t s; float uni() { s ^= s << 13; s ^= s >> 17; s ^= s << 5; return (float(int32_t(s)) * (1.f / 2147483648.f)) * .5f + .5f; } } g{(seed ^ (0x9e3779b9u * uint32_t(style + 1))) | 1};
   for (int i = 0; i < 8; ++i) g.uni();
   auto u = [&] { return g.uni(); };
@@ -883,7 +902,7 @@ uint32_t holosPatternHits(const HolosModule &s, int *lenOut) {
   if (s.kind != HkPattern) { if (lenOut) *lenOut = 0; return 0; }
   const int len = std::clamp(3 + int(s.v[1]), 3, HolosPatternMax);
   float w[HolosPatternMax], a[HolosPatternMax];
-  holosDrumWeights(s.seed, std::clamp(int(s.v[2]), 0, HolosPatternStyles - 1), len, w, a);
+  holosDrumWeights(s.seed, std::clamp(int(s.v[2]), 0, HolosPatternStyles - 1), len, w, a, holosPatternBeat(s.v[0]));
   const float density = s.v[3] / 1000.f;uint32_t hits = 0;
   for (int i = 0; i < len; ++i) if (w[i] >= 1.f - density) hits |= 1u << i;
   if (lenOut) *lenOut = len;
@@ -973,7 +992,7 @@ int holosDensityFor(const HolosModule &seq, float share) {
   if (seq.kind != HkPattern) return seq.v[3];
   const int len = std::clamp(3 + int(seq.v[1]), 3, HolosPatternMax);
   float w[HolosPatternMax], a[HolosPatternMax];
-  holosDrumWeights(seq.seed, std::clamp(int(seq.v[2]), 0, HolosPatternStyles - 1), len, w, a);
+  holosDrumWeights(seq.seed, std::clamp(int(seq.v[2]), 0, HolosPatternStyles - 1), len, w, a, holosPatternBeat(seq.v[0]));
   const int want = std::clamp(int(std::lround(std::clamp(share, 0.f, 1.f) * float(len))), 1, len);
   // every DENSITY's count of steps (as the player counts them); the one nearest `want` (fewer on a tie), at the middle
   // of the values that give it (a modulator nudging it changes nothing)
@@ -991,10 +1010,11 @@ void holosApplyFeel(HolosPatch &h, const HolosFeel &f) {
   if (h.family != 1) return;
   auto &seq = h.unit[HuSeq];
   if (seq.kind == HkPattern) {
-    seq.v[3] = int16_t(holosDensityFor(seq, f.density / 1000.f));
+    const int figure = seq.v[2] >= HolosLooseStyles ? seq.v[2] - HolosLooseStyles : figureOf(drumOf(h).role);
+    seq.v[3] = int16_t(holosDensityFor(seq, feelShareOf(f.density, figure, 1.f / holosDivisionSteps(seq.v[0]))));
     seq.v[5] = int16_t(f.ratchets ? std::clamp<int>(f.ratchet, 0, HolosPMax) : 0);
-    seq.v[6] = int16_t(std::clamp<int>(f.complexity, 0, HolosPMax));
-  } else if (seq.kind == HkFollow) seq.v[3] = int16_t(std::clamp(f.density * 2, 150, HolosPMax));   // (30 %: answers 60 % of the hits)
+    seq.v[6] = int16_t(std::clamp(int(std::lround(feelTurns(f.complexity) * HolosPMax)), 0, HolosPMax));
+  } else if (seq.kind == HkFollow) seq.v[3] = int16_t(std::clamp(f.density * 3 / 2, 150, HolosPMax));   // (40 %: answers 60 % of the hits)
   if (!f.ratchets) {   // no ratchets at all: nothing moves the RATCHET knob up again
     for (auto &rt : h.macro) if (rt.unit == HuSeq && rt.param == 5) rt.unit = -1;
     for (int u = HuMod1; u <= HuMod4; ++u) { auto &m = h.unit[size_t(u)]; if (m.kind != HkNone && m.v[HolosTargetParam] == HuSeq * 16 + 5) m.v[HolosTargetParam] = int16_t(HuSeq * 16 + 9); }
@@ -1014,14 +1034,19 @@ void holosDrawRhythm(HolosPatch &h, uint32_t seed, int row, const HolosFeel *fee
     if (a.kind == HkFollow)   // another row answered, or ECHO / INVERT: all new; another DELAY or EVERY: the hits moved
       return a.v[0] != b.v[0] || a.v[5] != b.v[5] ? 1.f : a.v[1] != b.v[1] || a.v[4] != b.v[4] ? .6f : a.v[2] != b.v[2] ? .3f : 0.f;
     int la = 0, lb = 0;const uint32_t ha = holosPatternHits(a, &la), hb = holosPatternHits(b, &lb);
-    return std::min(1.f, rhythmDistance(ha, la, hb, lb) + (a.v[0] != b.v[0] ? .1f : 0.f));   // (another division helps a little: the hits must move)
+    return rhythmHeard({ha, la, float(holosDivisionSteps(a.v[0]))}, {hb, lb, float(holosDivisionSteps(b.v[0]))});
   };
+  // the row's COMPLEXITY says how often a draw is a loose one (rhythm_shape.hpp); without a FEEL: as the recipe draws
+  const bool structured = feel && feelStructured(feel->complexity, seed), crowded = !feel || feel->density >= FeelCrowded;
   HolosModule best{};float bestD = -1;
   for (int tries = 0; tries < 48; ++tries) {
     seq = HolosModule{};
-    seq.kind = int16_t(row >= 0 && r.below(100) < d.follow ? HkFollow : HkPattern); seq.seed = r.next() | 1;
+    seq.kind = int16_t(row >= 0 && !structured && r.below(100) < d.follow ? HkFollow : HkPattern); seq.seed = r.next() | 1;
     drawValuesOf(seq, r, d.distance / 100.f, asRecipe(d));
-    drumSeqValues(seq, r, d, row);
+    drumSeqValues(seq, r, d, row, structured, crowded);
+    if (before.kind == HkPattern || before.kind == HkFollow) {   // the sound stays: its note, and how long a hit is held
+      seq.v[8] = before.v[8]; seq.v[seq.kind == HkPattern ? 9 : 7] = before.v[before.kind == HkPattern ? 9 : 7];
+    }
     // a pattern that hits nearly every step sounds the same however its steps fall: past the first tries, thinner
     if (feel) { HolosPatch t = h;holosApplyFeel(t, *feel);seq.v = t.unit[HuSeq].v; }   // (its DENSITY, COMPLEXITY and RATCHETS: the row's)
     else if (tries >= 16 && seq.kind == HkPattern) seq.v[3] = int16_t(std::lround(seq.v[3] * (.4f + .45f * r.unit())));
@@ -1036,6 +1061,8 @@ void holosDrawRhythm(HolosPatch &h, uint32_t seed, int row, const HolosFeel *fee
   settle(h, r);
   holosFixRows(h, row);
   if (feel) holosApplyFeel(h, *feel);
+  if (structured)   // nothing swings its DENSITY or its CHAOS: a modulator on either turns to GATE
+    for (int u = HuMod1; u <= HuMod4; ++u) { auto &m = h.unit[size_t(u)]; if (m.kind != HkNone && (m.v[HolosTargetParam] == HuSeq * 16 + 3 || m.v[HolosTargetParam] == HuSeq * 16 + 6)) m.v[HolosTargetParam] = int16_t(HuSeq * 16 + 9); }
 }
 
 void holosFixRows(HolosPatch &h, int row) {

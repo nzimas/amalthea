@@ -22,7 +22,7 @@ constexpr uint32_t Ink = 0x07090c, Panel = 0x12161c, Lit = 0x1a212b, Well = 0x0b
 constexpr float Title = 46, Name = 42, Value = 38, Row = 34, Tab = 26, Small = 24;
 constexpr float Round = 6;   // (the corners')
 // Atelier's channel colours: 1 green, 2 red, 3 blue, 4 yellow, 5 cyan, 6 magenta, 7 orange, 8 white.
-constexpr uint32_t KindColour[AtticKinds] = {0x6ee7a0, 0xe8b04a, 0x7fb2ff, 0xd98cff, 0x5fd3e0, 0xff8a5c, 0xc8c8c8, 0xff6f91, 0xf2e35b, 0xb8ef5a, 0x8a7dff, 0xff3b1f, 0xff4fd8, 0x3fe0b0, 0x55c8ff, 0xbfe6ff, 0xe6c27a, 0xa0ff3c, 0x9a8cff, 0xff7a45, 0x46f0d0, 0xffa8b8, 0xd9a066, 0xc9a24a};
+constexpr uint32_t KindColour[AtticKinds] = {0x6ee7a0, 0xe8b04a, 0x7fb2ff, 0xd98cff, 0x5fd3e0, 0xff8a5c, 0xc8c8c8, 0xff6f91, 0xf2e35b, 0xb8ef5a, 0x8a7dff, 0xff3b1f, 0xff4fd8, 0x3fe0b0, 0x55c8ff, 0xbfe6ff, 0xe6c27a, 0xa0ff3c, 0x9a8cff, 0xff7a45, 0x46f0d0, 0xffa8b8, 0xd9a066, 0xc9a24a, 0x7dffb8, 0xff5a4a};
 constexpr uint32_t ModColour[AtticModsMax] = {0xff5d8f, 0x5dd0ff, 0xffd25d, 0x9dff5d, 0xc77dff, 0xff9f43, 0x4dffd2, 0xff6b6b,
                                                0x8fa8ff, 0xf5f17a, 0x7affb0, 0xffa6e1};
 uint32_t dimmed(uint32_t c, float f) {
@@ -805,21 +805,35 @@ popups:
     centre(362, 326, 300, std::string(atticKindName(q.kind)) + " " + std::to_string(g.selected + 1), 48, Bone);
     centre(124, 500, 776, "REMOVE?", 84, Danger);
   }
-  if (g.picking && e.page == (g.pickMods ? Page::AtticMods : Page::AtticChain)) {   // the kind picker: three across, as the home screen
+  if (g.picking && e.page == (g.pickMods ? Page::AtticMods : Page::AtticChain)) {   // the kind picker: three across, as the home screen; the processors in three tabs
     box(0, 560, 1024, 208, Ink, 0);   // (what shows under the panel's edge goes)
     box(24, 140, 976, 576, 0x0d0f13); frame(24, 140, 976, 576, 4, accent);
     int list[AtticKinds + AtticModKinds];
     const int kinds = atticPickerKinds(g.pickMods, list);   // (SPACE: the owner's Brick only)
     int at = 0;
     for (int k = 0; k < kinds; ++k) if (list[k] == g.pickItem) at = k;
-    const int rows = (kinds + 2) / 3, top = std::clamp(at / 3 - 2, 0, std::max(0, rows - 3));   // (three rows shown: they scroll)
-    if (rows > 3) {   // where the rows shown sit among them all
-      const float th = 536.f / float(rows);
-      box(988, 160, 6, 536, Line, 3); box(988, 160 + th * float(top), 6, th * 3, accent, 3);
+    int first = 0, last = kinds - 1;
+    float y0 = 160, h = 170;
+    if (!g.pickMods) {   // GENS, FX, HYBRID (F1 / F2)
+      const int tab = atticKindGroup(g.pickItem);
+      first = last = at;
+      while (first > 0 && atticKindGroup(list[first - 1]) == tab) --first;
+      while (last + 1 < kinds && atticKindGroup(list[last + 1]) == tab) ++last;
+      for (int t = 0; t < AtticGroups; ++t) {
+        const float x = 48 + float(t) * 312;
+        box(x, 160, 296, 64, t == tab ? accent : Panel);
+        centre(x, 206, 296, atticGroupName(t), 40, t == tab ? 0x0b0d11 : Ash);
+      }
+      y0 = 240; h = 142;
     }
-    for (int t = top * 3; t < std::min(kinds, (top + 3) * 3); ++t) {
-      const int k = list[t];
-      const float w = 296, h = 170, x = 48 + (t % 3) * (w + 16), y = 160 + (t / 3 - top) * (h + 16);
+    const int here = last - first + 1, rows = (here + 2) / 3, top = std::clamp((at - first) / 3 - 2, 0, std::max(0, rows - 3));   // (three rows shown: they scroll)
+    if (rows > 3) {   // where the rows shown sit among them all
+      const float all = 3 * h + 32, th = all / float(rows);
+      box(988, y0, 6, all, Line, 3); box(988, y0 + th * float(top), 6, th * 3, accent, 3);
+    }
+    for (int t = top * 3; t < std::min(here, (top + 3) * 3); ++t) {
+      const int k = list[first + t];
+      const float w = 296, x = 48 + float(t % 3) * (w + 16), y = y0 + float(t / 3 - top) * (h + 16);
       const bool on = k == g.pickItem;
       const uint32_t kc = g.pickMods ? ModColour[k] : KindColour[k];
       box(x, y, w, h, on ? dimmed(kc, .24f) : Panel);

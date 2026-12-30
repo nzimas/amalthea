@@ -132,6 +132,8 @@ struct AtticEngine::Impl final : ParamSource {
       case AkVibra: return makeVibra();
       case Ak914: return make914();
       case AkGong: return makeGong();
+      case AkPlaits: return makePlaits();
+      case AkSyncla: return makeSyncla();
       default: return nullptr;
     }
   }
@@ -362,7 +364,7 @@ void AtticEngine::process(float *const *io, int frames, float *const *send) {
       I.current = int(k);
       const bool fading = b > 0 || by;
       if (fading || partly) for (int c = 0; c < I.C; ++c) std::copy(bus.ch[c], bus.ch[c] + n, dry[c]);
-      const bool djHere = djModule >= 0 && (k < I.places.size() ? I.places[k] : int(k)) == djModule, djSource = djHere && (I.patch.chain[k].kind == AkGen || I.patch.chain[k].kind == AkPlay);
+      const bool djHere = djModule >= 0 && (k < I.places.size() ? I.places[k] : int(k)) == djModule, djSource = djHere && atticIsSource(I.patch.chain[k].kind);
       if (djSource) for (int c = 0; c < I.C; ++c) std::copy(bus.ch[c], bus.ch[c] + n, I.djBefore[c]);
       I.modules[k]->block(I, bus);
       I.route(k, bus);
@@ -388,10 +390,10 @@ void AtticEngine::process(float *const *io, int frames, float *const *send) {
       // A source's REVERB send: what leaves it (after its routing: the send goes with each channel to its speaker),
       // ramped across the block from its last value, faded with its bypass.
       const int kind = I.patch.chain[k].kind;
-      if (send && (kind == AkGen || kind == AkPlay)) {
+      if (send && atticIsSource(kind)) {
         const auto &def = atticKind(kind);
-        static const int sendGen = atticParamIndex(atticKind(AkGen), "send"), sendPlay = atticParamIndex(atticKind(AkPlay), "send");
-        const float to = std::clamp(I.value(atticSlot(def, kind == AkGen ? sendGen : sendPlay), 0), 0.f, 1.f);
+        static const std::array<int, AtticKinds> sends = [] { std::array<int, AtticKinds> a{}; for (int s = 0; s < AtticKinds; ++s) a[size_t(s)] = atticIsSource(s) ? atticParamIndex(atticKind(s), "send") : 0; return a; }();
+        const float to = std::clamp(I.value(atticSlot(def, sends[size_t(kind)]), 0), 0.f, 1.f);
         float &last = I.sendLast[k];
         const float from = last < 0 ? to : last;
         last = to;

@@ -11,6 +11,7 @@
 #include "lilliput.h"
 #include "weasel.h"
 #include "holos.hpp"
+#include "compressor.hpp"
 #include "speakers.hpp"
 #include "snapshot_bank.hpp"
 #include "atomsmash.hpp"
@@ -389,16 +390,19 @@ constexpr int GranolaSynthValues = 23;   // granola_synth.h's GranolaSynthParams
 constexpr int GranolaSynthMore = 5;      // METALBOX has more than the hybrid
 // The SYNTH's ENGINE: the HYBRID (4-OP + HIVE), or one of the TRACKER's (RINGS, FIBER, ANIMA, RUSSOLO,
 // their families the recipes; OBRADOR). Saved by number: append only.
+// PULL and TURN (granola_heart.hpp): from build 276.
 // METALBOX (metalbox.hpp) is played as they are, but it is a SOURCE of its own: the ENGINE row offers the first
 // GranolaSynthChoices, then VAULT's machines.
-enum GranolaSynthEngine : int { GeHybrid, GeRings, GeFiber, GeAnima, GeRussolo, GeObrador, GeMetalbox, GranolaSynthEngines };
-constexpr int GranolaSynthChoices = GeMetalbox;
+enum GranolaSynthEngine : int { GeHybrid, GeRings, GeFiber, GeAnima, GeRussolo, GeObrador, GeMetalbox, GePull, GeTurn, GranolaSynthEngines };
+constexpr int GranolaSynthChoices = GranolaSynthEngines - 1;   // (all of them but METALBOX, in their order)
+inline int granolaChoiceEngine(int choice) { return choice < GeMetalbox ? choice : choice + 1; }
 // VAULT's machines (granola_vault.hpp): ENGINEs of the SYNTH like the others; which one is in the tone. Past those, so that more of
 // them may be appended (saved by number).
 constexpr int GeVault = 100;
 struct VaultPatch;struct GranolaSynth;
 bool granolaSameTone(const GranolaSynth &, const GranolaSynth &);
 const char *granolaSynthEngineName(int);
+bool granolaEngineThere(int choice);   // an ENGINE of the list that can sound (VIRUS C, WAVESTATION: with their files)
 struct GranolaSynth {
   int engine = GeHybrid;
   int recipe = 0;   // the engine's
@@ -576,8 +580,11 @@ struct GranolaTrackState : GranolaSound {
 struct GranolaFx {
   int delayTime = 55, delayFeedback = 50, delayTone = 50, delayLevel = 80;   // TONE: 0 dark .. 50 flat .. 100 bright (build 115)
   int reverbDecay = 35, reverbPredelay = 10, reverbWidth = 100, reverbLow = 80, reverbHigh = 65, reverbLevel = 80;
-  // The master COMPRESSOR, the TRACKER's (same curves). THRESHOLD 100 barely touches the mix.
-  int compThreshold = 100, compRatio = 13, compAttack = 43, compRelease = 44;
+  // The master COMPRESSOR (compressor.hpp): off until the performer turns it on, then on GLUE.
+  int compThreshold = 36, compRatio = 6, compAttack = 83, compRelease = 51, compMakeup = 15;
+  bool compOn = false;
+  McValues comp() const { return {compThreshold, compRatio, compAttack, compRelease, compMakeup}; }
+  void setComp(const McValues &v) { compThreshold = v.threshold; compRatio = v.ratio; compAttack = v.attack; compRelease = v.release; compMakeup = v.makeup; }
   bool operator==(const GranolaFx &o) const;
   bool operator!=(const GranolaFx &o) const { return !(*this == o); }
 };
@@ -602,9 +609,10 @@ float granolaSettingsBar(const struct GranolaState &, int tab, int field);   // 
 bool granolaSettingsCentred(int tab, int field);   // its bar grows from the middle (the DELAY's TONE)
 void granolaSettingsStep(struct GranolaState &, int tab, int field, int d, bool coarse);
 // The master effects' fields alone (tab GtDelay, GtReverb or GtCompressor): DRUMATIC shares them.
-std::string granolaFxValue(const GranolaFx &, int tab, int field);
+// host: whose COMPRESSOR profiles (compressor.hpp).
+std::string granolaFxValue(const GranolaFx &, int tab, int field, int host = ChGranola);
 float granolaFxBar(const GranolaFx &, int tab, int field);
-void granolaFxStep(GranolaFx &, int tab, int field, int d, bool coarse);
+void granolaFxStep(GranolaFx &, int tab, int field, int d, bool coarse, int host = ChGranola);
 constexpr int GranolaSnapshots = 64, GranolaSessionSlots = 64;
 struct LifebloodState;struct LifebloodSession;
 // A SNAPSHOT: the whole machine as it was stored. Every track as it was set (its sound, its sample or

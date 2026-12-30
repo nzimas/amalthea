@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // FIREFLIES' systems (fireflies.hpp): the recipes, what is drawn from them, and the harmony.
 #include "fireflies.hpp"
+#include "habits.hpp"
 #include "core.hpp"
 #include "fireflies_group.hpp"
 #include "fireflies_sound.hpp"
@@ -49,6 +50,7 @@ void dress(PulseBody &o) {   // its voice's stages, each a little its own way
 void astray(FirefliesPatch &p, uint32_t seed) {   // a variation: the stages there are, elsewhere
   Rng r(seed ^ 0x3a9e11u); for (int b = 0; b < p.bodies; ++b) { auto &s = p.body[size_t(b)].stages; auto by = [&](float &v, float much, float lo, float hi) { v = std::clamp(v + r.in(-much, much), std::min(lo, v), std::max(hi, v)); }; if (s.filter) { by(s.cutoff, .1f, .25f, .95f); by(s.reso, .12f, .02f, .85f); if (s.filter < PfCombPlus && s.sweep != 0) by(s.sweep, .15f, -.7f, .7f); } if (s.drive) by(s.amount, .18f, .1f, .95f); if (s.bits > 0) by(s.bits, .1f, .08f, .9f); if (s.rate > 0) by(s.rate, .1f, .06f, .85f); if (s.chorus > 0) by(s.chorus, .2f, .15f, 1); }
 }
+void alive(FirefliesPatch &p, uint32_t seed) { Rng r(seed ^ 0x11fe11feu); p.growth = r.uni() < .75f ? 1 + r.below(Growths - 1) : 0; p.habit = r.uni() < .7f ? r.in(.15f, .55f) : 0; p.swell = r.in(.25f, .7f); }   // (dice of its own: what else a seed draws stays as it was)
 PulseBody bodyOf(const Recipe &q, const std::vector<int> &v, int b, int n, Rng &r) {
   PulseBody o; o.voice = int16_t(b == 0 ? v[0] : v[size_t(std::min(int(v.size()) - 1, 1 + int(float(b - 1) / float(std::max(1, n - 1)) * float(v.size() - 1) + r.uni() * .8f)))]);
   if (b && r.uni() < .22f) o.voice = int16_t(v[size_t(r.below(int(v.size())))]);
@@ -80,7 +82,7 @@ void mixerOf(PulseBody &o, const PulseBody &was) { o.level = was.level; o.pan = 
 bool allSent(const FirefliesPatch &p, float PulseBody::*send) { for (int b = 0; b < p.bodies; ++b) if (p.body[size_t(b)].*send < 1) return false; return !p.hand; }   // (a session of the days of one send for the whole group: a new pulse goes with the rest)
 } // namespace
 FirefliesPatch firefliesByHand(uint32_t seed, uint16_t mask, int root) {
-  Rng r(seed); FirefliesPatch p; p.hand = true; p.seed = seed ? seed : 1; p.bodies = 1; p.breath = 0; p.speed = r.in(.7f, 1.1f); p.beats = beatsFor(p.speed); p.object = r.below(PulseObjects); p.open = r.in(.35f, .55f); p.air = .15f;
+  Rng r(seed); FirefliesPatch p; p.hand = true; p.seed = seed ? seed : 1; p.bodies = 1; p.breath = 0; p.speed = r.in(.7f, 1.1f); p.beats = beatsFor(p.speed); p.object = r.below(PulseObjects); p.open = r.in(.35f, .55f); p.air = .15f; p.swell = .35f;
   for (auto &b : p.body) b.delay = b.reverb = 0; const auto was = p.body[0]; p.body[0] = handBody(p, 0, r); mixerOf(p.body[0], was); firefliesTune(p, 0, mask, root); firefliesCheck(p); return p;
 }
 void firefliesTune(FirefliesPatch &p, int b, uint16_t mask, int root) { static const int tones[FirefliesMost] = {0, 4, 2, 0, 4, 1, 2, 0}; auto &o = p.body[size_t(b & 7)]; if (o.own) o.note = int8_t(pulseNote(o.note, tones[b & 7], mask, root)); }
@@ -129,19 +131,19 @@ PulseLife firefliesLife(const FirefliesPatch &p, float seconds) {
   o.strums /= float(std::max(1, struck)); o.strikes /= std::max(.001f, float(n) * step); o.together /= float(std::max(1, n)); o.apart /= float(std::max(1, n)); o.even /= float(std::max(1, n)); return o;
 }
 bool firefliesAlive(const PulseLife &l) { return l.strums < .09f && ((l.together >= .1f && l.apart >= .1f) || (l.even >= .2f && l.even <= .9f)); }
-bool firefliesSame(const FirefliesPatch &a, const FirefliesPatch &b) { if (a.bodies != b.bodies) return false; for (int k = 0; k < a.bodies; ++k) if (!(a.body[size_t(k)] == b.body[size_t(k)])) return false; return a.recipe == b.recipe && a.hand == b.hand && a.seed == b.seed && a.net == b.net && a.stands == b.stands && a.object == b.object && a.shape == b.shape && a.memory == b.memory && a.share == b.share && a.third == b.third && a.air == b.air && a.agreement == b.agreement && a.pull == b.pull && a.breath == b.breath && a.bars == b.bars && a.speed == b.speed && a.beats == b.beats && a.colour == b.colour && a.open == b.open && a.bloom == b.bloom && a.chords == b.chords; }
+bool firefliesSame(const FirefliesPatch &a, const FirefliesPatch &b) { if (a.bodies != b.bodies) return false; for (int k = 0; k < a.bodies; ++k) if (!(a.body[size_t(k)] == b.body[size_t(k)])) return false; return a.recipe == b.recipe && a.hand == b.hand && a.seed == b.seed && a.net == b.net && a.stands == b.stands && a.object == b.object && a.shape == b.shape && a.memory == b.memory && a.share == b.share && a.third == b.third && a.air == b.air && a.agreement == b.agreement && a.pull == b.pull && a.breath == b.breath && a.bars == b.bars && a.speed == b.speed && a.beats == b.beats && a.colour == b.colour && a.open == b.open && a.bloom == b.bloom && a.chords == b.chords && a.growth == b.growth && a.habit == b.habit && a.swell == b.swell; }
 
 FirefliesPatch firefliesDraw(int &recipe, uint32_t seed) {
   Rng r(seed); if (recipe < 0 || recipe >= Recipes) { const int f = r.below(Families); int n = 0; for (auto &q : recipes) n += q.family == f; int k = r.below(n); recipe = 0; for (int i = 0; i < Recipes; ++i) if (recipes[i].family == f && k-- == 0) recipe = i; }   // (every family as often)
   const auto &q = recipes[recipe]; const auto v = voicesOf(q.voices); FirefliesPatch p; p.recipe = recipe; p.seed = seed ? seed : 1; p.bodies = q.least + r.below(q.most - q.least + 1); const int m = p.bodies;
   for (int b = 0; b < FirefliesMost; ++b) { p.body[size_t(b)] = bodyOf(q, v, b, m, r); const float side = b == 0 ? 0 : (b & 1 ? -1.f : 1.f) * (.25f + .7f * float(b) / float(std::max(2, m - 1))); p.body[size_t(b)].pan = std::clamp(std::round(side * 20) / 20, -.9f, .9f); }
-  apart(p); mind(p, q, r); p.chords = std::clamp(q.chords[r.below(int(std::strlen(q.chords)))] - 'a', 0, PulseChordSets - 1); rhythm(p, q, r); firefliesCheck(p); return p;
+  apart(p); mind(p, q, r); p.chords = std::clamp(q.chords[r.below(int(std::strlen(q.chords)))] - 'a', 0, PulseChordSets - 1); rhythm(p, q, r); alive(p, seed); firefliesCheck(p); return p;
 }
 void firefliesMixerKept(FirefliesPatch &p, const FirefliesPatch &was) { const bool d = allSent(was, &PulseBody::delay), v = allSent(was, &PulseBody::reverb); for (int b = 0; b < FirefliesMost; ++b) { auto &o = p.body[size_t(b)]; const bool had = b < was.bodies; o.delay = had ? was.body[size_t(b)].delay : d; o.reverb = had ? was.body[size_t(b)].reverb : v; } for (int b = 0; b < was.bodies; ++b) { p.body[size_t(b)].level = was.body[size_t(b)].level; p.body[size_t(b)].out = was.body[size_t(b)].out; if (b >= p.bodies) p.body[size_t(b)].pan = was.body[size_t(b)].pan; } }   // (a pulse the new system does not have rings out where it was)
 void firefliesVary(FirefliesPatch &p, uint32_t seed) {
   if (p.hand) { Rng r(seed); p.seed = seed | 1; for (int b = 0; b < p.bodies; ++b) { auto &o = p.body[size_t(b)]; o.tone = std::clamp(o.tone + r.in(-.5f, .5f), -1.f, 1.f); o.length = std::clamp(o.length + r.in(-.2f, .2f), 0.f, 1.f); } p.colour = std::clamp(p.colour + r.in(-.3f, .3f), -1.f, 1.f); p.open = std::clamp(p.open + r.in(-.1f, .1f), 0.f, 1.f); astray(p, seed); return; }   // (by hand: what was chosen stays, its tones move)
   Rng r(seed); const auto &q = recipes[std::clamp(p.recipe, 0, Recipes - 1)]; const auto was = p; p.seed = seed | 1;
-  astray(p, seed);
+  astray(p, seed); if (Rng z(seed ^ 0x5a5au); z.uni() < .5f) alive(p, seed);
   for (int b = 0; b < p.bodies; ++b) { auto &o = p.body[size_t(b)]; o.tone = std::clamp(o.tone + r.in(-.5f, .5f), -1.f, 1.f); o.length = std::clamp(o.length + r.in(-.2f, .2f), 0.f, 1.f); if (r.uni() < .3f) { const auto &t = pulseTimbre(o.voice); o.note = int8_t(std::clamp(int(o.note) + (r.uni() < .5f ? -5 : 7), t.low, t.high)); } }
   // its rhythm as well, as long as it lives; else as it was
   bool lives = false; for (int go = 0; go < 5 && !lives; ++go) {
@@ -162,7 +164,7 @@ void firefliesDrawSound(FirefliesPatch &p, uint32_t seed) {
   if (p.hand) { Rng r(seed); for (int b = 0; b < p.bodies; ++b) { auto &o = p.body[size_t(b)]; const auto was = o; o = handBody(p, b, r); mixerOf(o, was); o.drift = was.drift; o.own = was.own; const auto &t = pulseTimbre(o.voice); o.note = was.note; while (o.note < t.low && o.note + 12 <= t.high) o.note = int8_t(o.note + 12); while (o.note > t.high && o.note - 12 >= t.low) o.note = int8_t(o.note - 12); } p.object = r.below(PulseObjects); p.colour = r.in(-.6f, .6f); firefliesCheck(p); return; }   // (its notes stay, in the new voice's octave)
   Rng r(seed); const auto &q = recipes[std::clamp(p.recipe, 0, Recipes - 1)]; const auto v = voicesOf(q.voices); for (int b = 0; b < p.bodies; ++b) { auto &o = p.body[size_t(b)]; const auto was = o; o = bodyOf(q, v, b, p.bodies, r); o.drift = was.drift; mixerOf(o, was); } apart(p); mind(p, q, r); firefliesCheck(p);
 }
-void firefliesDrawRhythm(FirefliesPatch &p, uint32_t seed) { Rng r(seed); p.seed = seed | 1; if (p.hand) speeds(p, .6f, r); else rhythm(p, recipes[std::clamp(p.recipe, 0, Recipes - 1)], r); firefliesCheck(p); }
+void firefliesDrawRhythm(FirefliesPatch &p, uint32_t seed) { Rng r(seed); p.seed = seed | 1; if (p.hand) speeds(p, .6f, r); else { rhythm(p, recipes[std::clamp(p.recipe, 0, Recipes - 1)], r); alive(p, seed); } firefliesCheck(p); }
 bool firefliesAdd(FirefliesPatch &p, uint32_t seed) {
   if (p.bodies >= FirefliesMost) return false; Rng r(seed); const float d = allSent(p, &PulseBody::delay), v = allSent(p, &PulseBody::reverb);
   if (p.hand) { const int b = p.bodies; auto o = handBody(p, b, r); o.delay = o.reverb = 0; for (int go = 0; go < 12; ++go) { o.drift = r.in(-.35f, .35f); bool near = false; for (int j = 0; j < b; ++j) near |= std::fabs(p.body[size_t(j)].drift - o.drift) < .04f; if (!near) break; } p.body[size_t(b)] = o; ++p.bodies; firefliesCheck(p); return true; }   // (at a speed none of them has; everything else stays)
@@ -170,7 +172,7 @@ bool firefliesAdd(FirefliesPatch &p, uint32_t seed) {
 bool firefliesRemove(FirefliesPatch &p, int b) { if (p.bodies <= FirefliesLeast || b < 0 || b >= p.bodies) return false; std::rotate(p.body.begin() + b, p.body.begin() + b + 1, p.body.begin() + p.bodies); --p.bodies; return true; }   // (it goes to the end, where what it was playing rings out)
 void firefliesCheck(FirefliesPatch &p) {
   auto in = [](float &v, float lo, float hi, float other) { v = std::isfinite(v) ? std::clamp(v, lo, hi) : other; }; p.recipe = std::clamp(p.recipe, 0, Recipes - 1); p.bodies = std::clamp(p.bodies, FirefliesLeast, FirefliesMost); p.net = std::clamp(p.net, 0, PulseNets - 1); p.agreement = std::clamp(p.agreement, 0, PulseAgreements - 1); p.bars = std::clamp(p.bars, 0, PulseBarsMany - 1); p.beats = std::clamp(p.beats, 0, PulseBeats - 1); p.chords = std::clamp(p.chords, 0, PulseChordSets - 1);
-  in(p.pull, -1, 1, 0); in(p.breath, 0, 1, 1); in(p.speed, 0, 4, 1); if (p.speed < FirefliesSlowest) p.speed = 0; in(p.colour, -1, 1, 0); in(p.open, 0, 1, .35f); in(p.bloom, 0, 1, .8f); p.stands = std::clamp(p.stands, 1, PulseStands); p.object = std::clamp(p.object, 0, PulseObjects - 1); in(p.shape, 0, 1, .6f); in(p.memory, 0, .9f, .3f); in(p.share, 0, 1, .5f); in(p.third, 0, 1, .4f); in(p.air, 0, 1, .3f);
+  in(p.pull, -1, 1, 0); in(p.breath, 0, 1, 1); in(p.speed, 0, 4, 1); if (p.speed < FirefliesSlowest) p.speed = 0; in(p.colour, -1, 1, 0); in(p.open, 0, 1, .35f); in(p.bloom, 0, 1, .8f); p.stands = std::clamp(p.stands, 1, PulseStands); p.object = std::clamp(p.object, 0, PulseObjects - 1); in(p.shape, 0, 1, .6f); in(p.memory, 0, .9f, .3f); in(p.share, 0, 1, .5f); in(p.third, 0, 1, .4f); in(p.air, 0, 1, .3f); p.growth = std::clamp(p.growth, 0, Growths - 1); in(p.habit, 0, 1, 0); in(p.swell, 0, 1, 0);
   for (auto &b : p.body) { b.voice = int16_t(std::clamp<int>(b.voice, 0, pulseTimbres() - 1)); b.note = int8_t(std::clamp<int>(b.note, 20, 108)); in(b.drift, PulseHalt, 1, 0); pulseStagesCheck(b.stages); in(b.tone, -1, 1, 0); in(b.length, 0, 1, .5f); in(b.level, 0, 1, .8f); in(b.pan, -1, 1, 0); in(b.delay, 0, 1, 0); in(b.reverb, 0, 1, 0); if (b.out >= TrackOutValues) b.out = 0; if (!b.seed) b.seed = 1; }
 }
 } // namespace amalthea

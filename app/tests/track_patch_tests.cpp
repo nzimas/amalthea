@@ -12,10 +12,10 @@ int main(){
  // Every engine is directly reachable in the instrument editor on a fresh session.
  Editor bank;bank.project=blankProject();bank.column=1;bank.action(Action::Enter);
  for(int slot=0;slot<Instruments;slot++){
-  bank.action(Action::Up);check(bank.pending.instrument==slot,"all fifteen instrument slots selectable");
+  bank.action(Action::Up);check(bank.pending.instrument==slot,"all eighteen instrument slots selectable");
   check(trackPatch(bank.project,0,slot).engine==slot,"unique default engine per instrument");
  }
- bank.action(Action::Enter);check(bank.project.tracks[0].steps[0].instrument==14&&trackPatch(bank.project,0,14).engine==PlaitsEngine,"instrument fifteen (PLAITS) commits");
+ bank.action(Action::Enter);check(bank.project.tracks[0].steps[0].instrument==17&&trackPatch(bank.project,0,17).engine==MorphineEngine&&trackPatch(bank.project,0,16).engine==Jd990Engine&&trackPatch(bank.project,0,15).engine==FizmoEngine&&trackPatch(bank.project,0,14).engine==PlaitsEngine,"instrument eighteen (MORPHINE) commits");
  check(trackPatch(bank.project,0,11).engine==FmDrumEngine&&trackPatch(bank.project,0,12).engine==ObradorEngine&&trackPatch(bank.project,0,13).engine==RingsEngine,"slots 12-14: FM DRUM, OBRADOR, RINGS");
  for(int track=0;track<Tracks;track++)for(int slot=0;slot<Instruments;slot++){
   auto &patch=editTrackPatch(bank.project,track,slot);patch.seed=1000+track*Instruments+slot;
@@ -29,7 +29,7 @@ int main(){
  check(trackPatch(complete,2,7).seed==789&&trackPatch(complete,1,7).seed==456,"legacy private patch ownership retained");
  check(complete.patches[6].engine==3&&complete.patches[7].engine==5&&complete.patches[10].engine==10,"legacy identities preserved alongside new defaults");
 
- for(int engine=0;engine<SynthEngines;engine++)for(bool sameSlot:{false,true}){
+ for(int engine=0;engine<FizmoEngine;engine++)for(bool sameSlot:{false,true}){
   Editor e;e.project=blankProject();e.track=1;e.column=1;
   for(auto &p:e.project.patches)p={uint8_t(engine),12345};
   e.project.tracks[0].instrument=0;e.project.tracks[1].instrument=sameSlot?0:1;

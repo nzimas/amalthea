@@ -10,11 +10,16 @@
 #include "attic_recipes.hpp"
 #include "core.hpp"
 #include "ui.hpp"
+#include "plaits/dsp/engine2/chiptune_engine.h"
 #include <cctype>
+#include <cstring>
+#include <new>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include "vault.hpp"
+#include <set>
 #include <string>
 #include <unistd.h>
 #include <vector>
@@ -52,9 +57,9 @@ int main() {
   {
     Editor e;
     check(e.homeList().size() == HomeAppliances && e.homeList()[9] == 9, "ATTIC: the tenth appliance");
-    check(parseAppliances("tracker\nattic\n") == ((1u << 0) | (1u << 8) | (1u << 9) | (1u << 10) | (1u << 11) | (1u << 12) | (1u << 13) | (1u << 14)), "the installer's id");
-    check(parseAppliances("tracker\ngranola\n") == ((1u << 0) | (1u << 5) | (1u << 8) | (1u << 9) | (1u << 10) | (1u << 11) | (1u << 12) | (1u << 13) | (1u << 14)), "a file from before ATTIC: it shows");
-    check(parseAppliances("tracker\n!attic\n!parliament\n!plexus\n!universe\n!vault\n!orchestra\n!fireflies\n") == (1u << 0), "declined: hidden");
+    check(parseAppliances("tracker\nattic\n") == ((1u << 0) | (1u << 8) | (1u << 9) | (1u << 10) | (1u << 11) | (1u << 12) | (1u << 13) | (1u << 14) | (1u << 15)), "the installer's id");
+    check(parseAppliances("tracker\ngranola\n") == ((1u << 0) | (1u << 5) | (1u << 8) | (1u << 9) | (1u << 10) | (1u << 11) | (1u << 12) | (1u << 13) | (1u << 14) | (1u << 15)), "a file from before ATTIC: it shows");
+    check(parseAppliances("tracker\n!attic\n!parliament\n!plexus\n!universe\n!vault\n!orchestra\n!fireflies\n!seance\n") == (1u << 0), "declined: hidden");
   }
   // ---- a blank state draws a patch; entered again, blank again
   {
@@ -118,6 +123,24 @@ int main() {
     for (int z = 0; z < 50 && g.pickItem != to; ++z) e.action(Action::Right);check(g.pickItem == to, "picker reaches the kind");
     e.action(Action::Enter);check(!g.picking && g.patch.chain[0].kind == to, "replaced by the kind chosen");
     check(atticCost(g.patch, 8) <= g.budget.cost * 1.001f, "within the CPU");
+  }
+  // ---- the module picker: GENS, FX and HYBRID, a tab each
+  {
+    Editor e;e.entropy = 0x4141u;e.openAttic();
+    auto &g = *e.attic;
+    int list[AtticKinds + AtticModKinds]; const int n = atticPickerKinds(false, list);
+    std::set<int> seen; int last = 0; bool sorted = true; for (int k = 0; k < n; ++k) { seen.insert(list[k]); sorted = sorted && atticKindGroup(list[k]) >= last; last = atticKindGroup(list[k]); }
+    check(int(seen.size()) == n && n == AtticKinds - !atticSpaceAvailable() && sorted, "picker: every module once, by its tab");
+    check(atticKindGroup(AkGen) == AgGens && atticKindGroup(AkPlaits) == AgGens && atticKindGroup(AkSyncla) == AgGens && atticKindGroup(AkComb) == AgFx && atticKindGroup(AkMince) == AgHybrid && atticKindGroup(AkPlay) == AgHybrid, "picker: GENS, FX, HYBRID");
+    e.action(Action::Shift2Down);e.action(Action::Up);e.action(Action::Shift2Up);
+    if (!g.picking) { g.picking = g.pickAdd = true;g.pickItem = AkComb; }
+    e.action(Action::NextTrack);check(atticKindGroup(g.pickItem) == AgHybrid, "F2: HYBRID");
+    e.action(Action::NextTrack);check(g.pickItem == AkGen, "F2 again: round to GENS, its first");
+    e.action(Action::Down);check(atticKindGroup(g.pickItem) == AgGens, "DOWN stays in the tab");
+    e.action(Action::PrevTrack);check(atticKindGroup(g.pickItem) == AgHybrid, "F1: back");
+    e.action(Action::PrevTrack);check(g.pickItem == AkComb, "F1: FX, its first");
+    e.action(Action::Up);check(g.pickItem == AkComb, "UP at the top stays");
+    e.action(Action::Left);check(g.pickItem == AkSyncla, "LEFT goes on into the tab before");
   }
   // ---- SHIFT + F1 / F2: the selected module moved along the chain, its wires with it
   {
@@ -184,7 +207,7 @@ int main() {
   // ---- B on CHAIN: the module's LEVEL (sources) or MIX (effects)
   for (int k = 0; k < AtticKinds; ++k) {   // (every kind, whatever a draw holds)
     const char *word = ""; const int pi = atticModuleSetting(k, &word);
-    const bool level = k == AkGen || k == AkPlay || k == AkGain || k == AkClone || k == AkPhase || k == AkSpace;
+    const bool level = k == AkGen || k == AkPlay || k == AkPlaits || k == AkSyncla || k == AkGain || k == AkClone || k == AkPhase || k == AkSpace;
     check(pi >= 0 && std::string(word) == (level ? "LEVEL" : "MIX"), std::string(atticKindName(k)) + ": its one setting");
   }
   {
@@ -195,7 +218,7 @@ int main() {
       auto &q = g.patch.chain[size_t(k)];
       const char *word = "";const int pi = atticModuleSetting(q.kind, &word);
       check(pi >= 0, "every kind has its one setting");
-      check(std::string(word) == ((q.kind == AkGen || q.kind == AkPlay || q.kind == AkGain || q.kind == AkClone || q.kind == AkPhase || q.kind == AkSpace) ? "LEVEL" : "MIX"), "LEVEL for sources, GAIN, CLONE and PHASE; MIX for effects");
+      check(std::string(word) == ((q.kind == AkGen || q.kind == AkPlay || q.kind == AkPlaits || q.kind == AkSyncla || q.kind == AkGain || q.kind == AkClone || q.kind == AkPhase || q.kind == AkSpace) ? "LEVEL" : "MIX"), "LEVEL for sources, GAIN, CLONE and PHASE; MIX for effects");
       e.action(Action::TrackSettings);check(g.moduleOpen, "B: the panel");
       const float v0 = q.v[size_t(atticSlot(atticKind(q.kind), pi))];
       e.action(Action::Left);e.action(Action::Left);
@@ -569,15 +592,15 @@ int main() {
       bool ok = true;
       for (uint32_t sd = 1; sd < 40 && ok; ++sd) {
         int kk = -1; AtticPatch dp = atticDrawPatch(kk, sd);
-        if (!dp.chain.empty()) atticAddProcessor(dp, kk, AkGen, sd * 7);
-        for (size_t i = 0; i < dp.chain.size(); ++i) if (i > 0 && dp.chain[i].kind == AkGen) atticRedrawProcessor(dp, kk, int(i), sd * 13);
+        if (!dp.chain.empty()) atticAddProcessor(dp, kk, sd % 3 == 0 ? AkGen : sd % 3 == 1 ? AkPlaits : AkSyncla, sd * 7);
+        for (size_t i = 0; i < dp.chain.size(); ++i) if (i > 0 && (dp.chain[i].kind == AkGen || dp.chain[i].kind == AkPlaits || dp.chain[i].kind == AkSyncla)) atticRedrawProcessor(dp, kk, int(i), sd * 13);
         for (size_t i = 1; i < dp.chain.size(); ++i) {
           const auto &x = dp.chain[i]; const auto &dd = atticKind(x.kind);
           if (x.kind == AkGen) ok = ok && x.v[size_t(atticSlot(dd, atticParamIndex(dd, "drywet")))] < 0.8f;
-          if (x.kind == AkPlay) ok = ok && x.v[size_t(atticSlot(dd, atticParamIndex(dd, "mix")))] < 0.8f;
+          if (x.kind == AkPlay || x.kind == AkPlaits || x.kind == AkSyncla) ok = ok && x.v[size_t(atticSlot(dd, atticParamIndex(dd, "mix")))] < 0.8f;
         }
       }
-      check(ok, "a GEN or PLAY after the start keeps what reaches it");
+      check(ok, "a GEN, PLAY, PLAITS or SYNCLA after the start keeps what reaches it");
     }
     // HOLE's recipes: each draws a HOLE (or two), heard and settled; the drawn ones differ (presets, algorithms)
     for (int rec : {int(ArHoleDrone), int(ArHoleHits), int(ArHolePair)}) {
@@ -764,7 +787,7 @@ int main() {
   }
   // ---- FILTER, SHIFT, FREEZE, RINGS, WARPS, XR: kinds, names, the field, channels, silence, recipes
   {
-    check(AkFilter == 13 && AkShift == 14 && AkFreeze == 15 && AkRings == 16 && AkWarps == 17 && AkXr == 18 && AkMelt == 19 && AkMince == 20 && AkVibra == 21 && Ak914 == 22 && AkGong == 23 && AtticKinds == 24, "the six, MELT, MINCE, VIBRA, 914 and GONG: appended");
+    check(AkFilter == 13 && AkShift == 14 && AkFreeze == 15 && AkRings == 16 && AkWarps == 17 && AkXr == 18 && AkMelt == 19 && AkMince == 20 && AkVibra == 21 && Ak914 == 22 && AkGong == 23 && AkPlaits == 24 && AkSyncla == 25 && AtticKinds == 26, "the six, MELT, MINCE, VIBRA, 914, GONG, PLAITS and SYNCLA: appended");
     const char *names[] = {"FILTER", "SHIFT", "FREEZE", "RINGS", "WARPS", "XR", "MELT", "MINCE", "VIBRA"};
     for (int k = 0; k < 9; ++k) check(std::string(atticKindName(AkFilter + k)) == names[k], std::string(names[k]) + ": named");
     auto pd = [&](int kind, const char *id) -> const AtticParamDef & { const auto &d = atticKind(kind); return d.params[atticParamIndex(d, id)]; };
@@ -1123,6 +1146,134 @@ int main() {
         at(q, "stereo_on") = 1; at(q, "resonate_on") = 1; dp.chain.push_back(q);
         check(atticCost(dp, 8) > atticCostBudget, "GONG: four Gong Amps of three microphones, over the budget"); }
     }
+    { // CHIPTUNE set up on memory that was not clear: it sounds, and its fifth voice does not loop for ever
+      alignas(plaits::ChiptuneEngine) static unsigned char dirt[sizeof(plaits::ChiptuneEngine)]; static char room[16384];
+      std::memset(dirt, 0x7f, sizeof dirt); std::memset(room, 0x7f, sizeof room); vascular_stmlib::BufferAllocator a(room, sizeof room);
+      auto *e = new (dirt) plaits::ChiptuneEngine(); e->Init(&a); e->Reset(); e->set_envelope_shape(plaits::ChiptuneEngine::NO_ENVELOPE);
+      plaits::EngineParameters p{}; p.trigger = plaits::TRIGGER_UNPATCHED; p.note = 48; p.timbre = p.morph = p.harmonics = .5f; float o[12], x[12]; bool env = false, ok = true;
+      for (int k = 0; k < 4000; ++k) { e->Render(p, o, x, 12, &env); for (float v : o) ok &= std::isfinite(v) && std::fabs(v) < 8; }
+      check(ok, "PLAITS: CHIPTUNE sounds whatever the memory held before it");
+    }
+    { // PLAITS: a source, a whole Plaits a unit, each of its own model
+      const auto &d = atticKind(AkPlaits);
+      auto at = [&](AtticProcessor &q, const char *id, int u = 0) -> float & { return q.v[size_t(atticSlot(d, atticParamIndex(d, id), u))]; };
+      const AtticProcessor one = atticDefaultProcessor(AkPlaits);
+      const auto f = atticFieldParams(AkPlaits);
+      check(std::string(atticKindName(AkPlaits)) == "PLAITS" && std::string(atticKindTag(AkPlaits)) == "AmaltheaPlaits" && d.units == 8 && atticUnitsUsed(one) == 1, "PLAITS: eight units, one on");
+      check(f.x == atticParamIndex(d, "pitch_") && f.y == atticParamIndex(d, "gain_") && f.size == atticParamIndex(d, "decay_") && f.active == atticParamIndex(d, "active_"), "PLAITS: across PITCH, up GAIN");
+      check(atticValueText(pd(AkPlaits, "model_"), 0) == "VA VCF" && atticValueText(pd(AkPlaits, "model_"), 23) == "HI-HAT" && atticValueText(pd(AkVibra, "model_"), 0) == "KARPLUS"
+            && atticValueText(pd(AkPlaits, "decay_"), 0.5f) == "50%" && atticValueText(pd(AkPlaits, "output_"), 0) == "OUT" && atticValueText(pd(AkPlaits, "output_"), 1) == "AUX"
+            && atticValueText(pd(AkPlaits, "pitch_"), 48) == "C3" && atticValueText(pd(AkPlaits, "every_"), 0.5f) == "500 MS", "PLAITS: its values on screen");
+      for (int strike = 0; strike < 2; ++strike)   // every model, sounding on and struck, both outputs: heard, and near one level
+        for (int m = 0; m < 24; ++m) {
+          if (!strike && m >= 21) continue;   // (the drums are always struck)
+          AtticProcessor q = one; at(q, "model_") = float(m); at(q, "strike_") = float(strike); at(q, "every_") = 0.5f; at(q, "output_") = 0.5f;
+          std::vector<std::vector<float>> y; render(q, 2, true, y, 2);
+          double sum = 0; float peak = 0; bool finite = true;
+          for (const auto &c : y) for (float v : c) { finite = finite && std::isfinite(v); sum += double(v) * v; peak = std::max(peak, std::fabs(v)); }
+          const double rms = std::sqrt(sum / double(y[0].size() * 2));
+          check(finite && rms > 0.005 && peak < 2, "PLAITS: " + atticValueText(pd(AkPlaits, "model_"), float(m)) + (strike ? " struck" : " sounding on") + " (" + std::to_string(rms) + ", peak " + std::to_string(peak) + ")");
+        }
+      { AtticProcessor off = one, dry = one; at(off, "active_") = 0; at(dry, "mix") = 0;
+        std::vector<std::vector<float>> a, b, in; render(off, 2, true, a); render(dry, 2, false, b); AtticProcessor pass = one; pass.bypass = true; render(pass, 2, false, in);
+        double quiet = 0; for (float v : a[0]) quiet += std::fabs(v);
+        check(quiet == 0 && diff(b, in, 0) < 1e-2, "PLAITS: no unit, silence; MIX at 0, its input"); }
+      { AtticProcessor a = one, b = one; at(b, "timbre_") = 0.9f; check(atticSameProcessor(a, b), "PLAITS: its knobs glide"); }
+      { AtticPatch full; AtticProcessor q = one; for (int u = 0; u < 8; ++u) at(q, "active_", u) = 1; full.chain.push_back(q);
+        check(atticCost(full, 8) < AtticBudget{}.cost, "PLAITS: eight units on eight speakers, in the budget"); }
+      { // a channel added comes with a model of its own, whatever model
+        int k = ArPlaits, grown = 0; unsigned models = 0;
+        for (uint32_t sd = 1; sd <= 12; ++sd) {
+          k = ArPlaits; AtticPatch dp = atticDrawPatch(k, sd * 71); int w = -1;
+          for (size_t i = 0; i < dp.chain.size(); ++i) if (dp.chain[i].kind == AkPlaits) w = int(i);
+          if (w < 0) continue;
+          for (int more = 0; more < 3; ++more) {
+            const AtticProcessor before = dp.chain[size_t(w)];
+            if (!atticAddUnit(dp, k, w, sd * 101 + uint32_t(more))) continue;
+            ++grown;
+            for (int u = 0; u < 8; ++u) if (atticUnitOn(dp.chain[size_t(w)], u) && !atticUnitOn(before, u)) models |= 1u << int(at(dp.chain[size_t(w)], "model_", u));
+          }
+        }
+        check(grown == 36 && __builtin_popcount(models) >= 10, "PLAITS: channels added, their models drawn (" + std::to_string(__builtin_popcount(models)) + " of 24 in " + std::to_string(grown) + ")"); }
+      for (int rec : {int(ArPlaits), int(ArPlaitsChain)}) {
+        int here = 0, settled = 0; bool calm = true;
+        for (uint32_t sd = 1; sd <= 10; ++sd) {
+          int kk = rec; const AtticPatch dp = atticDrawPatch(kk, sd * 389);
+          bool has = false;
+          for (auto x : dp.chain) if (x.kind == AkPlaits) {
+            has = true; float strikes = 0;
+            for (int u = 0; u < 8; ++u) if (atticUnitOn(x, u) && at(x, "strike_", u) > 0) strikes += 1 / at(x, "every_", u);
+            calm = calm && strikes < 4;
+          }
+          here += has; settled += kk == rec && atticCost(dp, 8) <= atticCostBudget;
+        }
+        check(here == 10 && settled >= 8 && calm, std::string(atticRecipeName(rec)) + ": drawn, settled, in budget, no swarm of strikes (" + std::to_string(here) + ", " + std::to_string(settled) + ")");
+      }
+    }
+    { // SYNCLA: a source, a whole Synclavier a unit, each with a patch of its own
+      const auto &d = atticKind(AkSyncla);
+      auto at = [&](AtticProcessor &q, const char *id, int u = 0) -> float & { return q.v[size_t(atticSlot(d, atticParamIndex(d, id), u))]; };
+      const AtticProcessor one = atticDefaultProcessor(AkSyncla);
+      const auto f = atticFieldParams(AkSyncla);
+      check(std::string(atticKindName(AkSyncla)) == "SYNCLA" && std::string(atticKindTag(AkSyncla)) == "AmaltheaSyncla" && d.units == 8 && atticUnitsUsed(one) == 1, "SYNCLA: eight units, one on");
+      check(f.x == atticParamIndex(d, "pitch_") && f.y == atticParamIndex(d, "gain_") && f.size == atticParamIndex(d, "decay_") && f.active == atticParamIndex(d, "active_"), "SYNCLA: across PITCH, up GAIN");
+      check(vaultMachine(VmSynclavier).recipes == AtticSynclaPatches, "SYNCLA: every one of VAULT's recipes, and no other");
+      check(atticValueText(pd(AkSyncla, "patch_"), 0) == "BRONZE" && atticValueText(pd(AkSyncla, "variant_"), 0) == "OFF" && atticValueText(pd(AkSyncla, "variant_"), 12) == "12" && atticValueText(pd(AkSyncla, "length_"), 0.5f) == "500 MS"
+            && atticValueText(pd(AkSyncla, "fm_"), 0.5f) == "50%", "SYNCLA: its values on screen");
+      auto level = [](const std::vector<std::vector<float>> &y, bool &finite) { double sum = 0; for (const auto &c : y) for (float v : c) { finite = finite && std::isfinite(v) && std::fabs(v) < 3; sum += double(v) * v; } return std::sqrt(sum / double(y[0].size() * y.size())); };
+      for (int k = 0; k < AtticSynclaPatches; k += 9) {   // struck as it is; a variant of it held down
+        for (int held = 0; held < 2; ++held) {
+          AtticProcessor q = one; at(q, "patch_") = float(k); at(q, "variant_") = held ? float(k + 1) : 0.f; at(q, "strike_") = held ? 0.f : 1.f; at(q, "every_") = 1; at(q, "length_") = 0.9f;
+          std::vector<std::vector<float>> y; render(q, 2, true, y, 3); bool finite = true; const double rms = level(y, finite);
+          check(finite && rms > 0.004, std::string("SYNCLA: ") + atticSynclaPatch(k) + (held ? " held" : " struck") + " (" + std::to_string(rms) + ")");
+        }
+      }
+      { // several patches at once: eight channels, each its own, and none of them the same sound
+        AtticProcessor q = one; for (int u = 0; u < 8; ++u) { at(q, "active_", u) = 1; at(q, "patch_", u) = float(u * 31); at(q, "every_", u) = 0.5f; }
+        std::vector<std::vector<float>> y; render(q, 8, true, y, 3);
+        bool all = true, apart = true;
+        for (int a = 0; a < 8; ++a) { double e = 0; for (float v : y[size_t(a)]) e += double(v) * v; all = all && e > 0.1;
+          for (int b = a + 1; b < 8; ++b) { double xy = 0, xx = 0, yy = 0; for (size_t i = 0; i < y[0].size(); ++i) { xy += double(y[size_t(a)][i]) * y[size_t(b)][i]; xx += double(y[size_t(a)][i]) * y[size_t(a)][i]; yy += double(y[size_t(b)][i]) * y[size_t(b)][i]; } apart = apart && std::fabs(xy) < 0.9 * std::sqrt(xx * yy); } }
+        check(all && apart, "SYNCLA: eight patches at once, one a channel"); }
+      { AtticProcessor off = one, dry = one; at(off, "active_") = 0; at(dry, "mix") = 0;
+        std::vector<std::vector<float>> a, b, in; render(off, 2, true, a); render(dry, 2, false, b); AtticProcessor pass = one; pass.bypass = true; render(pass, 2, false, in);
+        double quiet = 0; for (float v : a[0]) quiet += std::fabs(v);
+        check(quiet == 0 && diff(b, in, 0) < 1e-2, "SYNCLA: no unit, silence; MIX at 0, its input"); }
+      { // PATCH turned while it plays: the same module goes on, the new patch comes, nothing jumps
+        AtticPatch p; AtticProcessor q = one; at(q, "patch_") = 40; at(q, "strike_") = 0; p.chain.push_back(q);
+        AtticPatch to = p; at(to.chain[0], "patch_") = 200; check(atticSameShape(p, to), "SYNCLA: PATCH turned, its module stays");
+        AtticEngine e, whole; e.prepare(44100, 2); e.setPatch(p); whole.prepare(44100, 2); whole.setPatch(to);
+        float l[256], r[256], *io[2] = {l, r}; double after = 0; bool finite = true;
+        auto run = [&](AtticEngine &x, int blocks) { double s = 0; for (int k = 0; k < blocks; ++k) { std::fill(l, l + 256, 0.f); std::fill(r, r + 256, 0.f); x.process(io, 256); for (float v : l) { s += double(v) * v; finite = finite && std::isfinite(v); } } return s; };
+        run(e, 60); e.setValues(to); for (int k = 0; k < 40; ++k) { run(e, 2); std::this_thread::sleep_for(std::chrono::milliseconds(5)); }
+        after = run(e, 200); check(finite && after > 0.01, "SYNCLA: the patch asked for is heard"); }
+      { AtticPatch full; AtticProcessor q = one; for (int u = 0; u < 8; ++u) at(q, "active_", u) = 1; full.chain.push_back(q);
+        check(atticCost(full, 8) < AtticBudget{}.cost, "SYNCLA: eight units on eight speakers, in the budget"); }
+      { // a channel added comes with a patch of its own, whatever patch, and never one that is there
+        int grown = 0, twice = 0; std::set<int> patches;
+        for (uint32_t sd = 1; sd <= 10; ++sd) {
+          int k = ArSyncla; AtticPatch dp = atticDrawPatch(k, sd * 71); int w = -1;
+          for (size_t i = 0; i < dp.chain.size(); ++i) if (dp.chain[i].kind == AkSyncla) w = int(i);
+          if (w < 0) continue;
+          for (int more = 0; more < 2; ++more) grown += atticAddUnit(dp, k, w, sd * 101 + uint32_t(more));
+          std::set<int> here; for (int u = 0; u < 8; ++u) if (atticUnitOn(dp.chain[size_t(w)], u)) { const int m = int(at(dp.chain[size_t(w)], "patch_", u)); twice += !here.insert(m).second; patches.insert(m); }
+        }
+        check(grown == 20 && patches.size() >= 35 && twice <= 1, "SYNCLA: channels added, their patches drawn (" + std::to_string(patches.size()) + " patches, " + std::to_string(twice) + " twice in a module, " + std::to_string(grown) + " added)"); }
+      for (int rec : {int(ArSyncla), int(ArSynclaChain)}) {
+        int here = 0, settled = 0; bool calm = true, several = true;
+        for (uint32_t sd = 1; sd <= 10; ++sd) {
+          int kk = rec; const AtticPatch dp = atticDrawPatch(kk, sd * 389);
+          bool has = false;
+          for (auto x : dp.chain) if (x.kind == AkSyncla) {
+            has = true; float strikes = 0; several = several && atticUnitsUsed(x) >= 2;
+            for (int u = 0; u < 8; ++u) if (atticUnitOn(x, u) && at(x, "strike_", u) > 0) strikes += 1 / at(x, "every_", u);
+            calm = calm && strikes < 4;
+          }
+          here += has; settled += kk == rec && atticCost(dp, 8) <= atticCostBudget;
+        }
+        check(here == 10 && settled >= 8 && calm && several, std::string(atticRecipeName(rec)) + ": drawn, several patches, in budget, no swarm (" + std::to_string(here) + ", " + std::to_string(settled) + ")");
+      }
+    }
     for (int rec = ArFilter; rec <= ArVibra; rec += 2) {
       const int want = AkFilter + (rec - ArFilter) / 2;
       int here = 0, settled = 0, units = 0, pairs = 0;
@@ -1178,7 +1329,7 @@ int main() {
   }
   // ---- the master REVERB: a SEND on every source, the return where it was sent
   {
-    check(atticModuleSend(AkGen) >= 0 && atticModuleSend(AkPlay) >= 0 && atticModuleSend(AkComb) < 0 && atticModuleSend(AkTime) < 0, "SEND: on GEN and PLAY only");
+    check(atticModuleSend(AkGen) >= 0 && atticModuleSend(AkPlay) >= 0 && atticModuleSend(AkPlaits) >= 0 && atticModuleSend(AkSyncla) >= 0 && atticModuleSend(AkComb) < 0 && atticModuleSend(AkTime) < 0, "SEND: on GEN, PLAY, PLAITS and SYNCLA only");
     { // the engine's sends: a GEN's output times its SEND, after its route; the effects send nothing
       AtticPatch p; AtticProcessor g = atticDefaultProcessor(AkGen);
       const auto &d = atticKind(AkGen);
@@ -1223,7 +1374,7 @@ int main() {
           AtticPatch q = p; sendOf(q.chain[i]) = 0.25f; atticRedrawProcessor(q, k, int(i), sd + 7); asked += 2; kept += sendOf(q.chain[i]) == 0.25f;
           q = atticVary(q, k, sd + 9); kept += sendOf(q.chain[i]) == 0.25f;
         }
-        for (const auto &x : p.chain) if (x.kind == AkGen || x.kind == AkPlay) { ++sources; sending += x.v[size_t(atticSlot(atticKind(x.kind), atticModuleSend(x.kind)))] > 0; } }
+        for (const auto &x : p.chain) if (atticIsSource(x.kind)) { ++sources; sending += x.v[size_t(atticSlot(atticKind(x.kind), atticModuleSend(x.kind)))] > 0; } }
       check(sources > 10 && sending == 0, "SEND: no recipe or variation sends to the master REVERB");
       check(asked > 4 && kept == asked, "SEND: set by hand, it stays as the module is drawn again or varied");
     }
@@ -1523,9 +1674,9 @@ int main() {
       for (size_t i = 0; i < cp.chain.size(); ++i) if (cp.chain[i].kind == AkPhase) { e.attic->patch = cp; e.attic->selected = int(i); e.attic->focus = int(i); }
       e.attic->row = 0; shot("phase-global"); e.attic->row = 1; shot("phase-unit"); e.attic->row = -1;
       e.attic->patch = keep; }
-    for (int rec : {int(ArDist), int(ArCrush), int(ArFilter), int(ArShift), int(ArFreeze), int(ArRings), int(ArWarps), int(ArXr), int(ArMelt), int(ArMince), int(ArVibra), int(Ar914)}) {
+    for (int rec : {int(ArDist), int(ArCrush), int(ArFilter), int(ArShift), int(ArFreeze), int(ArRings), int(ArWarps), int(ArXr), int(ArMelt), int(ArMince), int(ArVibra), int(Ar914), int(ArPlaits), int(ArSyncla)}) {
       const AtticPatch keep = e.attic->patch; int kk = rec; AtticPatch cp = atticDrawPatch(kk, 23);
-      const int want = rec == Ar914 ? Ak914 : rec == ArDist ? AkDist : rec == ArCrush ? AkCrush : AkFilter + (rec - ArFilter) / 2;
+      const int want = rec == ArPlaits ? AkPlaits : rec == ArSyncla ? AkSyncla : rec == Ar914 ? Ak914 : rec == ArDist ? AkDist : rec == ArCrush ? AkCrush : AkFilter + (rec - ArFilter) / 2;
       std::string nm = atticKindName(want); for (auto &ch : nm) ch = char(std::tolower(ch));
       for (size_t i = 0; i < cp.chain.size(); ++i) if (cp.chain[i].kind == want) { e.attic->patch = cp; e.attic->selected = int(i); e.attic->focus = int(i); }
       e.attic->row = 0; shot((nm + "-global").c_str()); e.attic->row = 1; shot((nm + "-unit").c_str()); e.attic->row = -1; shot((nm + "-chain").c_str());

@@ -349,11 +349,8 @@ void EffectBuses::reverb(float rl,float rr,float &ol,float &oright) {
 MasterEffects::MasterEffects(bool parallel) : buses(parallel) {}
 void MasterEffects::configure(const MasterSettings &s,int bpm) {
   settings=s;
-  threshold=.02f+.93f*s.amount[7]/100.f;
-  ratio=1+19*s.value(7,1)/100.f;
+  compUnits=McUnits({s.value(7,0),s.value(7,1),s.value(7,2),s.value(7,3),s.value(7,8)},s.value(7,7)!=0,44100.f);
   auto smoothing=[](float seconds) { return 1-std::exp(-1/(44100*seconds)); };
-  attack=smoothing(.0001f*std::pow(1000.f,s.value(7,2)/100.f));
-  release=smoothing(.01f*std::pow(200.f,s.value(7,3)/100.f));
   limiterRelease=smoothing(.01f*std::pow(100.f,s.value(10,3)/100.f));
   // OUTPUT LEVEL drives the output stage: 50 is unity (the former 100), 100 is +9 dB into the
   // limiter and the soft knee, 0 is silence.
@@ -362,14 +359,13 @@ void MasterEffects::configure(const MasterSettings &s,int bpm) {
   outputCeiling=.1f+.85f*s.value(10,2)/100.f;
   buses.configureMaster(s);
 }
-void MasterEffects::clear(int bpm){buses.clear();envelope=0;limiterGain=1;configure(settings,bpm);}
+void MasterEffects::clear(int bpm){buses.clear();compressor.clear();limiterGain=1;configure(settings,bpm);}
 void MasterEffects::process(float &l,float &r,float sendDL,float sendDR,float sendRL,float sendRR,float keyL,float keyR) {
   // Track-local macro returns arrive here already in Abrasion/Corrosion/Modulation order.
   // SIDECHAIN: the source track drives the detector and passes unducked; the rest of the mix ducks.
   const bool keyed=settings.sidechain[0];
   float peak=keyed?std::max(std::abs(keyL),std::abs(keyR)):std::max(std::abs(l),std::abs(r));
-  envelope+=(peak>envelope?attack:release)*(peak-envelope);
-  float gain=envelope>threshold?std::pow(threshold/std::max(envelope,1e-12f),1-1/ratio):1;
+  float gain=compressor.gain(peak,compUnits);
   gain=1+(gain-1)*settings.busMix[0]/100.f;
   if(keyed){l=(l-keyL)*gain+keyL;r=(r-keyR)*gain+keyR;}
   else {l*=gain;r*=gain;}

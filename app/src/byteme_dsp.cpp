@@ -109,9 +109,10 @@ void ByteVoice::render(const BytePatch &p, const ByteCtx &c, float *out, float *
           const auto &hh = pass.hit[size_t(j)];
           const bool play = c.complexity > 0 ? turns.flip(true, c.complexity) : true;
           const double when = t + (later[k] + double(hh.pos - float(slot))) * stepLen;
+          const float vel = swellHit(p.seed, double(st) + later[k] + double(hh.pos - float(slot)), hh.vel, c.swell);
           const bool glide = first && p.step[size_t(slot)].glide, sound = play && !c.hush;
-          if (when < p1) { if (evN < EvMax) ev[evN++] = {std::clamp(int(when - p0f), 0, n - 1), hh.vel, hh.state, glide, sound, stepLen * hh.dur, -1}; }
-          else if (pendN < 64) pend[size_t(pendN++)] = {when, hh.vel, hh.state, glide, sound, stepLen * hh.dur};
+          if (when < p1) { if (evN < EvMax) ev[evN++] = {std::clamp(int(when - p0f), 0, n - 1), vel, hh.state, glide, sound, stepLen * hh.dur, -1}; }
+          else if (pendN < 64) pend[size_t(pendN++)] = {when, vel, hh.state, glide, sound, stepLen * hh.dur};
           first = false;
         }
         if (h0 == h1 && c.complexity > 0 && !k && turns.fill(st, len, slot, c.complexity)) {

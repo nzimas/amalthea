@@ -23,10 +23,11 @@ std::string sessionDir(const std::string &card, int slot) { char b[16];std::snpr
 std::string file(const std::string &dir, const std::string &name) { return (fs::path(dir) / name).string(); }
 std::string networkName(int k) { return "lifeblood-snapshot-" + std::to_string(k + 1) + ".amalthea"; }
 void writeFx(std::ostream &o, const GranolaFx &x) {
-  for (int v : {x.delayTime, x.delayFeedback, x.delayTone, x.delayLevel, x.reverbDecay, x.reverbPredelay, x.reverbWidth, x.reverbLow, x.reverbHigh, x.reverbLevel, x.compThreshold, x.compRatio, x.compAttack, x.compRelease}) o << ' ' << v;
+  for (int v : {x.delayTime, x.delayFeedback, x.delayTone, x.delayLevel, x.reverbDecay, x.reverbPredelay, x.reverbWidth, x.reverbLow, x.reverbHigh, x.reverbLevel, x.compThreshold, x.compRatio, x.compAttack, x.compRelease, int(x.compOn), x.compMakeup}) o << ' ' << v;
 }
 void readFx(std::istream &l, GranolaFx &x) {
   for (int *v : {&x.delayTime, &x.delayFeedback, &x.delayTone, &x.delayLevel, &x.reverbDecay, &x.reverbPredelay, &x.reverbWidth, &x.reverbLow, &x.reverbHigh, &x.reverbLevel, &x.compThreshold, &x.compRatio, &x.compAttack, &x.compRelease}) { int n = *v;if (l >> n) *v = std::clamp(n, 0, 100); }
+  int on = 0, makeup = 0;if (l >> on >> makeup) { x.compOn = on == 1;x.compMakeup = std::clamp(makeup, 0, 100); } else { x.compOn = true;x.compMakeup = 0; }   // (before build 274: always on)
 }
 int hundredths(float v) { return int(std::lround(v * 100)); }
 void writeSeat(std::ostream &o, const OrchestraSeat &q) {

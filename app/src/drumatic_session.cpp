@@ -5,6 +5,7 @@
 #include "lifeblood.hpp"
 #include <algorithm>
 #include <cstdio>
+#include "rhythm_shape.hpp"
 #include <filesystem>
 #include <fstream>
 #include <sstream>
@@ -13,13 +14,14 @@ namespace {
 constexpr const char *Magic = "AMALTHEA DRUMATIC 1";
 void writeFx(std::ostream &o, const GranolaFx &x) {
   for (int v : {x.delayTime, x.delayFeedback, x.delayTone, x.delayLevel, x.reverbDecay, x.reverbPredelay, x.reverbWidth, x.reverbLow, x.reverbHigh, x.reverbLevel,
-                x.compThreshold, x.compRatio, x.compAttack, x.compRelease}) o << ' ' << v;
+                x.compThreshold, x.compRatio, x.compAttack, x.compRelease, int(x.compOn), x.compMakeup}) o << ' ' << v;
 }
 bool readFx(std::istream &l, GranolaFx &x) {
   GranolaFx r;
   for (int *v : {&r.delayTime, &r.delayFeedback, &r.delayTone, &r.delayLevel, &r.reverbDecay, &r.reverbPredelay, &r.reverbWidth, &r.reverbLow, &r.reverbHigh, &r.reverbLevel,
                  &r.compThreshold, &r.compRatio, &r.compAttack, &r.compRelease}) { l >> *v; *v = std::clamp(*v, 0, 100); }
   if (!l) return false;
+  { int on = 0, makeup = 0; if (l >> on >> makeup) { r.compOn = on == 1; r.compMakeup = std::clamp(makeup, 0, 100); } else { r.compOn = true; r.compMakeup = 0; } }   // (before build 274: always on)
   x = r;
   return true;
 }
@@ -33,8 +35,16 @@ void writeMix(std::ostream &o, const DrumaticRow &r) {
   o << ' ' << r.clock << ' ' << r.direction << ' ' << r.swing;   // RHYTHM
   for (auto dv : r.lfoDiv) o << ' ' << int(dv);                  // the LFOs' divisions (from build 130)
   o << ' ' << r.feel.density << ' ' << r.feel.complexity << ' ' << int(r.feel.ratchets) << ' ' << r.feel.ratchet;   // the FEEL (from build 140)
+  o << " 2 " << r.feel.swell;   // its curves (from build 274: rhythm_shape.hpp; without it the values are straight shares), its swell (from build 276)
 }
-bool readMix(std::istream &l, DrumaticRow &r) {
+// The FEEL of a session from before the curves, by the row's engine: the values that play as the old ones did. (The
+// patches keep their own steps and knobs; only what is read as it plays, and the next turn of a knob, go through these.)
+void feelFromBefore(DrumaticRow &r) {
+  const float d = r.feel.density / 1000.f;
+  r.feel.density = int16_t(r.engine == DeByteme ? feelBreakDensityOf(d) : feelDensityOf(r.engine == DeMekanos ? std::pow(.2f + .8f * d, 1 / .75f) : d));
+  r.feel.complexity = int16_t(feelComplexityOf(r.feel.complexity / 1000.f));
+}
+bool readMix(std::istream &l, DrumaticRow &r, bool &before) {
   int mute = 0, solo = 0, off = 0;
   l >> r.value[GLevel] >> r.tune >> r.pan >> r.width >> r.filter >> r.cutoff >> r.resonance >> r.delay >> r.reverb >> mute >> solo >> off >> r.seed;
   for (auto &f : r.lfo) { int shape = 0; l >> shape >> f.rate >> f.phase; f.shape = uint8_t(std::clamp(shape, 0, GranolaLfoShapes - 1)); f.rate = std::clamp(f.rate, GranolaRateMin, GranolaRateMax); f.phase = std::clamp(f.phase, 0.f, 1.f); }
@@ -46,7 +56,8 @@ bool readMix(std::istream &l, DrumaticRow &r) {
     else { l.clear(); drumaticSyncLfos(r); } }   // (build 129: from the rates)
   { int d = 0, c = 0, on = 0, rt = 0;   // (before build 140: none)
     if (l >> d >> c >> on >> rt) { r.feel.density = int16_t(std::clamp(d, 0, HolosPMax)); r.feel.complexity = int16_t(std::clamp(c, 0, HolosPMax)); r.feel.ratchets = on == 1; r.feel.ratchet = int16_t(std::clamp(rt, 0, HolosPMax)); }
-    else { l.clear(); r.feel = HolosFeel{}; r.feel.complexity = 0; r.feel.ratchets = true; r.feel.ratchet = 0; } }   // (a session from before: the engines play as they did)
+    else { l.clear(); r.feel = HolosFeel{}; r.feel.density = 300; r.feel.complexity = 0; r.feel.ratchets = true; r.feel.ratchet = 0; } }   // (a session from before: the engines play as they did)
+  { int curves = 0; before = !(l >> curves) || curves < 2; int sw = 0; r.feel.swell = !before && l >> sw ? int16_t(std::clamp(sw, 0, HolosPMax)) : int16_t(0); l.clear(); }   // (none before: every hit as hard as it was)
   r.clock = std::clamp(r.clock, 0, DrumaticClocks - 1); r.direction = std::clamp(r.direction, 0, DrumaticDirections - 1); r.swing = std::clamp(r.swing, -1, 100);
   r.mute = mute == 1; r.solo = solo == 1; r.lfoOff = off == 1;
   r.tune = std::clamp(r.tune, -24, 24); r.pan = std::clamp(r.pan, -1.f, 1.f); r.filter = std::clamp(r.filter, 0, GranolaFilterModes - 1);
@@ -262,6 +273,30 @@ bool readMk(std::istream &l, MekanosPatch &out) {
   out = p;
   return true;
 }
+// MORPHINE's row (from build 285): recipe, seed; how many values and each; how many steps, each its RANK, NOTE, accent.
+void writeMo(std::ostream &o, const MorphinePatch &p) {
+  o << ' ' << p.recipe << ' ' << p.seed << ' ' << MorphineParams;
+  for (int v : p.v) o << ' ' << v;
+  o << ' ' << MorphineLoopMax;
+  for (const auto &st : p.step) o << ' ' << int(st.rank) << ' ' << int(st.note) << ' ' << int(st.accent);
+}
+bool readMo(std::istream &l, MorphinePatch &out) {
+  MorphinePatch p; int recipe = 0, n = 0;
+  l >> recipe >> p.seed >> n;
+  if (!l || n < 0 || n > 256) return false;
+  for (int i = 0; i < n; ++i) { int x = 0; l >> x; if (i < MorphineParams) p.v[size_t(i)] = int16_t(std::clamp(x, -32768, 32767)); }
+  l >> n;
+  if (!l || n < 0 || n > 256) return false;
+  for (int i = 0; i < n; ++i) {
+    int rank = 0, note = 0, accent = 0; l >> rank >> note >> accent;
+    if (i < MorphineLoopMax) p.step[size_t(i)] = {int8_t(std::clamp(rank, 0, MorphineLoopMax - 1)), int8_t(std::clamp(note, -36, 36)), accent == 1};
+  }
+  if (!l) return false;
+  p.recipe = int16_t(std::clamp(recipe, 0, 32767));
+  morphineCheck(p);
+  out = p;
+  return true;
+}
 } // namespace
 
 std::string drumaticSessionPath(const std::string &root, int slot) { char b[32]; std::snprintf(b, sizeof b, "/slot-%02d.drumatic", slot + 1); return root + b; }
@@ -291,6 +326,7 @@ bool saveDrumatic(const DrumaticState &g, const LifebloodSession &network, const
       if (r.gl.seed) { o << "gleetch " << k;writeGl(o, r.gl);o << '\n'; }
       if (r.bt.seed) { o << "byteme " << k;writeBt(o, r.bt);o << '\n'; }
       if (r.mk.seed) { o << "mekanos " << k;writeMk(o, r.mk);o << '\n'; }
+      if (r.mo.seed) { o << "morphine " << k;writeMo(o, r.mo);o << '\n'; }
     }
     for (int s = 0; s < DrumaticSnapshots; ++s) {
       if (!g.stored[size_t(s)]) continue;
@@ -305,6 +341,7 @@ bool saveDrumatic(const DrumaticState &g, const LifebloodSession &network, const
         if (n.row[size_t(k)].ne.seed) { o << "snapneural " << s << ' ' << k;writeNe(o, n.row[size_t(k)].ne);o << '\n'; }
         if (n.row[size_t(k)].bt.seed) { o << "snapbyteme " << s << ' ' << k;writeBt(o, n.row[size_t(k)].bt);o << '\n'; }
         if (n.row[size_t(k)].mk.seed) { o << "snapmekanos " << s << ' ' << k;writeMk(o, n.row[size_t(k)].mk);o << '\n'; }
+        if (n.row[size_t(k)].mo.seed) { o << "snapmorphine " << s << ' ' << k;writeMo(o, n.row[size_t(k)].mo);o << '\n'; }
         o << "snaprowengine " << s << ' ' << k << ' ' << n.row[size_t(k)].engine << '\n';
       }
       o << "snaprows " << s << ' ' << n.rows << ' ' << int(n.bypass) << '\n';   // (build 139)
@@ -338,6 +375,7 @@ bool loadDrumatic(DrumaticState &g, LifebloodSession &network, const std::string
   int sessionEngine = DeHolos;std::array<int, DrumaticRows> rowEngine;rowEngine.fill(-1);
   std::array<int, DrumaticSnapshots> snapEngine;snapEngine.fill(DeHolos);
   std::array<std::array<int, DrumaticRows>, DrumaticSnapshots> snapRowEngine;for (auto &a : snapRowEngine) a.fill(-1);
+  std::array<bool, DrumaticRows> rowBefore{};std::array<std::array<bool, DrumaticRows>, DrumaticSnapshots> snapBefore{};   // (a FEEL from before its curves)
   auto engineOf = [](std::istream &l) { int e = 0; l >> e; return std::clamp(e, 0, DrumaticEngines - 1); };
   auto damaged = [&] { error = "DAMAGED SESSION"; return false; };
   while (std::getline(in, line)) {
@@ -351,6 +389,7 @@ bool loadDrumatic(DrumaticState &g, LifebloodSession &network, const std::string
     else if (word == "rowengine") { int k = -1; l >> k; if (k < 0 || k >= DrumaticRows) return damaged(); rowEngine[size_t(k)] = engineOf(l); }
     else if (word == "byteme") { int k = -1; l >> k; if (k < 0 || k >= DrumaticRows || !readBt(l, r.row[size_t(k)].bt)) return damaged(); }
     else if (word == "mekanos") { int k = -1; l >> k; if (k < 0 || k >= DrumaticRows || !readMk(l, r.row[size_t(k)].mk)) return damaged(); }
+    else if (word == "morphine") { int k = -1; l >> k; if (k < 0 || k >= DrumaticRows || !readMo(l, r.row[size_t(k)].mo)) return damaged(); }
     else if (word == "neural") { int k = -1; l >> k; if (k < 0 || k >= DrumaticRows || !readNe(l, r.row[size_t(k)].ne)) return damaged(); }
     else if (word == "gleetch") { int k = -1; l >> k; if (k < 0 || k >= DrumaticRows || !readGl(l, r.row[size_t(k)].gl)) return damaged(); }
     else if (word == "bdsm") { int k = -1; l >> k; if (k < 0 || k >= DrumaticRows || !readBd(l, r.row[size_t(k)].bd)) return damaged(); }
@@ -359,7 +398,7 @@ bool loadDrumatic(DrumaticState &g, LifebloodSession &network, const std::string
       int k = -1; l >> k;
       if (k < 0 || k >= DrumaticRows) return damaged();
       auto &row = r.row[size_t(k)];
-      if (word == "row" ? !readMix(l, row) : !readHol(l, row.hol)) return damaged();
+      if (word == "row" ? !readMix(l, row, rowBefore[size_t(k)]) : !readHol(l, row.hol)) return damaged();
     }
     else if (word.rfind("snap", 0) == 0) {
       int s = -1; l >> s;
@@ -373,6 +412,7 @@ bool loadDrumatic(DrumaticState &g, LifebloodSession &network, const std::string
       else if (word == "snaprowengine") { int k = -1; l >> k; if (k < 0 || k >= DrumaticRows) return damaged(); snapRowEngine[size_t(s)][size_t(k)] = engineOf(l); }
       else if (word == "snapbyteme") { int k = -1; l >> k; if (k < 0 || k >= DrumaticRows || !readBt(l, n.row[size_t(k)].bt)) return damaged(); }
       else if (word == "snapmekanos") { int k = -1; l >> k; if (k < 0 || k >= DrumaticRows || !readMk(l, n.row[size_t(k)].mk)) return damaged(); }
+      else if (word == "snapmorphine") { int k = -1; l >> k; if (k < 0 || k >= DrumaticRows || !readMo(l, n.row[size_t(k)].mo)) return damaged(); }
       else if (word == "snapneural") { int k = -1; l >> k; if (k < 0 || k >= DrumaticRows || !readNe(l, n.row[size_t(k)].ne)) return damaged(); }
       else if (word == "snapgleetch") { int k = -1; l >> k; if (k < 0 || k >= DrumaticRows || !readGl(l, n.row[size_t(k)].gl)) return damaged(); }
       else if (word == "snapbdsm") { int k = -1; l >> k; if (k < 0 || k >= DrumaticRows || !readBd(l, n.row[size_t(k)].bd)) return damaged(); }
@@ -392,7 +432,7 @@ bool loadDrumatic(DrumaticState &g, LifebloodSession &network, const std::string
         int k = -1; l >> k;
         if (k < 0 || k >= DrumaticRows) return damaged();
         auto &row = n.row[size_t(k)];
-        if (word == "snaprow" ? !readMix(l, row) : !readHol(l, row.hol)) return damaged();
+        if (word == "snaprow" ? !readMix(l, row, snapBefore[size_t(s)][size_t(k)]) : !readHol(l, row.hol)) return damaged();
       }
       else if (word == "snapnet") { std::string text; l >> text; LifebloodState st; if (!lifebloodStateFromText(text, st)) return damaged(); n.network = std::make_shared<const LifebloodState>(std::move(st)); }
     }
@@ -401,6 +441,9 @@ bool loadDrumatic(DrumaticState &g, LifebloodSession &network, const std::string
   for (int k = 0; k < DrumaticRows; ++k) r.row[size_t(k)].engine = rowEngine[size_t(k)] >= 0 ? rowEngine[size_t(k)] : sessionEngine;
   for (int s = 0; s < DrumaticSnapshots; ++s) if (r.snapshots.has(size_t(s)))
     for (int k = 0; k < DrumaticRows; ++k) r.snapshots[size_t(s)].row[size_t(k)].engine = snapRowEngine[size_t(s)][size_t(k)] >= 0 ? snapRowEngine[size_t(s)][size_t(k)] : snapEngine[size_t(s)];
+  for (int k = 0; k < DrumaticRows; ++k) if (rowBefore[size_t(k)]) feelFromBefore(r.row[size_t(k)]);
+  for (int s = 0; s < DrumaticSnapshots; ++s) if (r.snapshots.has(size_t(s)))
+    for (int k = 0; k < DrumaticRows; ++k) if (snapBefore[size_t(s)][size_t(k)]) feelFromBefore(r.snapshots[size_t(s)].row[size_t(k)]);
   auto tidy = [](int &tempo, int &swing, int &root, int &scale) {
     tempo = std::clamp(tempo, DrumaticTempoMin, DrumaticTempoMax); swing = std::clamp(swing, 0, 100);
     root = ((root % 12) + 12) % 12; scale = std::clamp(scale, 0, Scales - 1);

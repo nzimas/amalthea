@@ -6,6 +6,7 @@
 //   DRAG  half as fast
 // and a step now and then drops out (or, less often, is added), and the end of every fourth bar may get a fill. A
 // player asks map() which steps (absolute numbers on its clock) to play in a step's place, and plays those as its own.
+#include "habits.hpp"
 #include <climits>
 #include <cstdint>
 namespace amalthea {
@@ -15,6 +16,8 @@ struct FeelTurns {
   long long bar = LLONG_MIN, from = 0;
   int turn = None, len = 0, by = 1;
   uint32_t r = 0x2545f491u;
+  static constexpr int Lanes = 8;
+  struct Lane { float seen[8][2]{}; uint8_t past = 0, heard = 0; } habit[Lanes];
   float uni() { r ^= r << 13; r ^= r >> 17; r ^= r << 5; return float(r >> 8) * (1.f / 16777216.f); }
   static long long barOf(long long st, int loop) { return (st >= 0 ? st : st - loop + 1) / loop; }
   // Step `st` of a loop of `loop` steps: the steps to play in its place (up to two; the second `later` half a step on).
@@ -50,9 +53,14 @@ struct FeelTurns {
     return complexity > .05f && ((barOf(st, loop) % 4) + 4) % 4 == 3 && position >= loop - 2 && uni() < complexity;
   }
   // a step now and then otherwise: more often dropped than added (irregular, not busier)
-  bool flip(bool hit, float complexity) {
+  // What it does otherwise it has from the pattern itself: `lane` (a voice of the row) keeps what usually follows its last
+  // three steps, and a step changes most where the pattern goes both ways. lane -1: anywhere alike.
+  bool flip(bool hit, float complexity, int lane = -1) {
+    if (lane < 0 || lane >= Lanes) return complexity <= 0 ? hit : hit ? !(uni() < complexity * .12f) : uni() < complexity * .05f;
+    auto &l = habit[lane]; float *c = l.seen[l.past & 7]; const float all = c[0] + c[1], often = all > 0 ? c[1] / all : .5f; const bool knows = l.heard >= 16;
+    c[0] *= .98f; c[1] *= .98f; c[hit] += 1; l.past = uint8_t(l.past << 1 | int(hit)); if (l.heard < 255) ++l.heard;
     if (complexity <= 0) return hit;
-    return hit ? !(uni() < complexity * .12f) : uni() < complexity * .05f;
+    return hit ? !(uni() < complexity * (knows ? .04f + .2f * (1 - often) : .12f)) : uni() < complexity * (knows ? .015f + .09f * often : .05f);
   }
   // how many times a hit sounds in its step (1: once; RATCHETS off is 0: never more, a fill included)
   int repeats(float ratchet, bool fill) {

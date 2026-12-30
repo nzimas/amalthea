@@ -20,6 +20,7 @@ struct HttpReply {
   int status = 0;
   long long length = -1;         // Content-Length
   long long total = -1;          // the whole resource, from Content-Range (206)
+  long long titleEvery = 0;      // bytes of sound between a station's titles (icy-metaint), when asked for
   bool stopped = false;          // the sink asked to stop (not an error)
   std::string error;
 };
@@ -28,6 +29,7 @@ public:
   std::vector<uint32_t> dns;                       // IPv4 servers, host order
   const std::atomic<bool> *cancel = nullptr;
   int idleSeconds = 15;
+  std::string agent;                               // the client's name; empty: HARVESTER's own
   void setDns(const std::vector<std::string> &servers);
   // GET with extra header lines ("Range: bytes=0-"). The body goes to `sink`, which returns false to
   // stop early. Redirects are followed (up to 12). True on 200 or 206, or when the sink stopped.

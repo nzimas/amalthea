@@ -137,6 +137,7 @@ int mekanosRecipeOfRole(int role, uint32_t seed);
 // A whole row (-1: any recipe). `row`: which row it is (its CROSS and RULE listen to the rows next to it).
 void mekanosDraw(MekanosPatch &, uint32_t seed, int recipe, int row = -1);
 void mekanosDrawRhythm(MekanosPatch &, uint32_t seed, const HolosFeel * = nullptr);   // another rhythm, always
+void mekanosCalm(MekanosPatch &);   // no CHAIN, MUTATE, RULE, NUDGE or YIELD, on the row's own clock: a structured row as it is drawn
 void mekanosApplyFeel(MekanosPatch &, const HolosFeel &);   // DENSITY: HITS; RATCHETS: ROLL (off: none)
 void mekanosVary(MekanosPatch &, uint32_t seed, float amount);   // the tone moved, the rhythm kept
 void mekanosDrawSection(MekanosPatch &, int section, uint32_t seed, int row = -1);
@@ -155,6 +156,7 @@ struct MekanosCtx {
   uint32_t trigger = 0;             // the TRIGGER button's serial: changed, the voice is struck
   int transpose = 0;
   std::array<float, MekanosMacros> macro{};
+  float swell = 0;                  // the FEEL's: how hard hits are, by smooth noise (habits.hpp)
   float complexity = 0;bool noRatchets = false;
   int direction = 0;                // the row's DIRECTION: anything but forward starts the pointer reversed
   bool rewind = false, hush = false;

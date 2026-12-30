@@ -1,5 +1,6 @@
 // UNDO / REDO (build 166): SHIFT held, then FUNC held, F1 undoes and F2 redoes, in every appliance. Each appliance's
 // whole session (as it saves it) is compared before a change, after it, after UNDO and after REDO; PLAY is never undone.
+#include "morphine_waves.hpp"
 #include "attic.hpp"
 #include "arsonist.hpp"
 #include "core.hpp"

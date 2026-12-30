@@ -15,11 +15,12 @@ and Brick Pro are in the general [manual](manual.html).
 ## Instruments
 
 **[TRACKER](tracker.html).** Twelve tracks, each a pattern of six columns with their own lengths, clocks and
-directions, so they drift against each other. Fifteen instrument slots per track, two insert effects, sends into a
+directions, so they drift against each other. Eighteen instrument slots per track, two insert effects, sends into a
 master chain. Everything can be written by hand or drawn at random with X, always in the session's key.
 
 **[GRANOLA](granola.html).** Six tracks of granular sound. A track plays a cloud of grains from a sample on the card,
-through a body of strings tuned to the session's key. A track can take its sound from a synthesiser instead: SYNTH,
+through a body of strings tuned to the session's key. A track can take its sound from a synthesiser instead: SYNTH (among its
+engines are PULL, swarms of oscillators that fall in and out of step, and TURN, a point turning on a sphere of eight dimensions),
 LILLIPUT (no-input mixer), WEASEL (West Coast voice), HOLOS (synthesiser drawn as a rack of modules),
 ATOMSMASH (glitch sequencer), CHOWN (granular FM on one pad), TESTY (two signals joined by arithmetic, bent
 and filtered), CIRCUITS (two preamplifier circuits fed back into each other, played by touch), GARDEN (strings on
@@ -29,8 +30,8 @@ generative sequencers and patch bay), METALBOX (tuned percussion) or any of VAUL
 right stick moves a track's values by hand.
 
 **[DRUMATIC](drumatic.html).** Industrial drum machine of up to eight rows. Each row is a whole drum voice with its
-own sequencer, played by one of six engines: HOLOS, BDSM, GLEETCH, NEURAL, BYTEME or MEKANOS (kit of up to six
-sounds struck by a sequencer of rules). Rows can follow and modulate each other.
+own sequencer, played by one of seven engines: HOLOS, BDSM, GLEETCH, NEURAL, BYTEME, MEKANOS (kit of up to six
+sounds struck by a sequencer of rules) or MORPHINE (wavetable drums, which need a file you supply). Rows can follow and modulate each other.
 
 **[ARSONIST](arsonist.html).** Generative band of eight members: guitars and bass on a modelled neck through pedals,
 amp and cabinet, sampled and FM drums, orchestra, synthesisers. A style (black metal, doom, sludge, industrial,
@@ -39,8 +40,8 @@ sample packs that are downloaded separately.
 
 **[ATTIC](attic.html).** Chain of up to six modules that make and transform sound, moved by modulators wired to
 their values. You don't draw the wires: recipes and the X
-gestures build patches, and you edit what they made. Its modules include MELT and MINCE (spectral), VIBRA (eleven
-resonators) and 914 (fixed filter bank). MORPH glides from one snapshot or draw to the next, module by module. It
+gestures build patches, and you edit what they made. Its modules come in three groups: GENS make sound (GEN, PLAITS, SYNCLA), FX work
+on what reaches them (MELT, VIBRA's eleven resonators and 914's fixed filter bank among them), and HYBRID do either (PLAY, HOLE, FREEZE, MINCE). MORPH glides from one snapshot or draw to the next, module by module. It
 spreads its sound over up to eight channels. On the Brick Pro the right stick moves the patch by hand, and the side
 button works PERFORMANCE: change anything, then go back to where you started.
 
@@ -52,14 +53,19 @@ its functions and effects are set by ninety-nine Games. AUTO works the pedal whi
 Modules, knobs and cables are drawn from one of 646 recipes. You can draw again, vary it, or add and take out cables
 and modules one at a time, and a new cable never silences what you hear.
 
-**[VAULT](vault.html).** Classic synthesizers recreated, one a session. There are ten: Yamaha's CS-80 and FS1R,
+**[VAULT](vault.html).** Classic synthesizers recreated, one a session. There are twelve: Yamaha's CS-80 and FS1R,
 ARP 2600 with its patch cables, BIOFIELD with its wavetables, New England Digital's Synclavier, Korg's Wavestation, Access's Virus C and
-Kawai's K5000, EMS's VCS3 and PLIANT, our own. They have 3778 recipes between them. Wavestation and Virus C need the original ROMs, which you supply. Play them over MIDI from a hardware sequencer or keyboard, or by VAULT's own sequence
+Kawai's K5000, EMS's VCS3, Ensoniq's Fizmo, Roland's JD-990 and PLIANT, our own. They have 4232 recipes between them. Wavestation, Virus C, Fizmo and JD-990
+need files of the originals, which you supply. Play them over MIDI from a hardware sequencer or keyboard, or by VAULT's own sequence
 generator, which draws pitch, rhythm and modulation.
 
 **[FIREFLIES](fireflies.html).** One to eight pulses, each at its own speed, that hear each other. Pull them together, let them go or push
 them apart, and where they stand decides rhythm and sound: full in one place, hollow in two camps, uneven when scattered. Each pulse has its own
 input in LIFEBLOOD and its own OUT.
+
+**[SEANCE](seance.html).** Electroacoustic pieces that play themselves, three to six minutes each. A piece has one of 136 forms, up to four instruments or
+electronic sounds, and up to three of Amalthea's synth engines. LIVE makes it as you hear it, and RENDERED works it out beforehand in more layers. Fifteen instruments
+are inside the app, and 33 more are a [separate download](seance.html#instruments-for-the-card).
 
 ## Host
 
@@ -76,7 +82,7 @@ key.
 ## Loops
 
 **[ORCHESTRA](orchestra.html)** is a loop player for live performance. Open any instrument over one of its seats, record some bars, and the
-loop stays in the seat, played from the SD card. Seats go up to 64, because a recorded loop costs almost nothing. Each loop can be
+loop stays in the seat, played from the SD card. SEANCE can be recorded too, a section at a time. Seats go up to 64, because a recorded loop costs almost nothing. Each loop can be
 played backwards, slower or faster at the same pitch, by several playheads at once, or broken up on the grid.
 
 ## Effects and external instruments
@@ -86,7 +92,7 @@ its separate tracks, and sends each one through two insert slots. Every slot has
 locks.
 
 **[LIFEBLOOD](lifeblood.html).** Generated network of effects, drawn as nodes and vessels. On its own it processes an
-M-VAVE FM-1. It also works inside TRACKER, GRANOLA, DRUMATIC, VAULT, FIREFLIES, ORCHESTRA and PARLIAMENT, over their tracks.
+M-VAVE FM-1. It also works inside TRACKER, GRANOLA, DRUMATIC, VAULT, FIREFLIES, SEANCE, ORCHESTRA and PARLIAMENT, over their tracks.
 
 ## Tools
 
@@ -94,6 +100,6 @@ M-VAVE FM-1. It also works inside TRACKER, GRANOLA, DRUMATIC, VAULT, FIREFLIES, 
 device onto the card, as 32-bit float WAV. Then it measures, masters, remixes and exports takes. Mastering works
 on a copy and never changes the take.
 
-**[HARVESTER](harvester.html).** Finds sound on the open internet over Wi-Fi, cuts out the parts worth having, and
+**[HARVESTER](harvester.html).** Finds sound on the open internet and on live radio stations over Wi-Fi, cuts out the parts worth having, and
 keeps the ones you choose in the card's sample archive. GRANOLA's sample picker and ATTIC's PLAY module read from that
 archive.

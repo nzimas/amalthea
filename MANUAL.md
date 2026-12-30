@@ -32,7 +32,7 @@ Amalthea names the Brick's buttons by what they do. The same names are used thro
 Power on: after boot logo, the home screen, **AMALTHEA STUDIO**, shows appliances, six to a page in two
 rows of three: **TRACKER**, **FX RACK** and **LIFEBLOOD**, then **RECORDER**, **HARVESTER** and **GRANOLA**. Below
 them, on the second page, are **DRUMATIC**, **ARSONIST**, **PARLIAMENT**, **ATTIC**, **PLEXUS** and **UNIVERSE**: press down from bottom row to reach them. **VAULT**,
-**ORCHESTRA** and **FIREFLIES** are on the third. Left / right move within a
+**ORCHESTRA**, **FIREFLIES** and **SEANCE** are on the third. Left / right move within a
 row, up / down between rows (down from last row returns to the first); **Enter** opens the selected one. The battery charge is shown top right (red at 15 % or less, bolt while
 charging).
 
@@ -42,13 +42,13 @@ stay as they are), **NO** asks again at the next start. A build that needs a new
 installer instead.
 
 Every appliance **starts blank and stopped**. Nothing is recalled automatically and nothing is saved behind your
-back: you load and save sessions yourself, from bank pages. Leaving TRACKER, GRANOLA, DRUMATIC, ARSONIST, ATTIC, PLEXUS, UNIVERSE, VAULT, ORCHESTRA, FIREFLIES or PARLIAMENT
+back: you load and save sessions yourself, from bank pages. Leaving TRACKER, GRANOLA, DRUMATIC, ARSONIST, ATTIC, PLEXUS, UNIVERSE, VAULT, ORCHESTRA, FIREFLIES, SEANCE or PARLIAMENT
 and entering it again also starts blank: nothing of the last visit is kept. A blank TRACKER or DRUMATIC session starts
 at a random tempo between 10 and 300 BPM, in random root and scale; a blank GRANOLA session gets random root and
 scale (it has no tempo of its own); a blank ARSONIST session is one INTRO in a random style and key; a blank UNIVERSE has a patch drawn, stopped, and a blank FIREFLIES one pulse;
 a blank VAULT opens on its shelf, and a blank ORCHESTRA has four empty seats.
 
-For a blank slate without leaving, the SESSIONS page of TRACKER, GRANOLA, DRUMATIC, ARSONIST, ATTIC, PLEXUS, UNIVERSE, VAULT, ORCHESTRA, FIREFLIES and PARLIAMENT has a **+** above the
+For a blank slate without leaving, the SESSIONS page of TRACKER, GRANOLA, DRUMATIC, ARSONIST, ATTIC, PLEXUS, UNIVERSE, VAULT, ORCHESTRA, FIREFLIES, SEANCE and PARLIAMENT has a **+** above the
 slots. Up from top row of slots reaches it; down, left or right goes back to slots. **Enter** on + clears
 the appliance to how it is after a restart: nothing playing, no session loaded, LIFEBLOOD blank. No session is
 touched. While cursor is on +, save and load gestures do nothing.
@@ -250,6 +250,7 @@ Each appliance has its own manual. [Appliances page](appliances.html) says what 
 | [UNIVERSE](universe.html) | Modular system put together on the spot, which plays itself |
 | [VAULT](vault.html) | Classic synthesizers, played over MIDI or by their own sequence generator: CS-80, ARP 2600, BIOFIELD, SYNCLAVIER, WAVESTATION, VIRUS C, FS1R, K5000, VCS3 and PLIANT |
 | [ORCHESTRA](orchestra.html) | Loop player: up to 64 seats with loops recorded from the other appliances |
+| [SEANCE](seance.html) | Electroacoustic pieces, composed and played by the appliance |
 | [FIREFLIES](fireflies.html) | One to eight pulses that hear each other: pull them together, let them go or push them apart |
 | [PARLIAMENT](parliament.html) | Host: eight seats, each a part of another appliance |
 
@@ -376,9 +377,10 @@ some output plays, and 1-2 always. A track whose channels no output plays falls 
 | PARLIAMENT | Foot of each strip in MIXER |
 | ORCHESTRA | MIX tab of the seat's settings |
 | FIREFLIES | OUT, in MIXER |
+| SEANCE | SPEAKERS tab of settings, one for each part, or AUTO |
 
 Each track keeps its share of master DELAY and REVERB on its own channels, by how much it sends, and its tail
-stays there after it stops sending. The master compressor works on the whole mix and applies the same gain to every
+stays there after it stops sending. The master compressor, OFF until you switch it on, works on the whole mix and applies the same gain to every
 channel, and each channel has its own limiter. With [LIFEBLOOD](lifeblood.html) on, tracks stay on their OUTs, and an effect plays on the
 OUT of a track that feeds it. ATTIC has no tracks: it spreads its sound over the lowest channels
 any output plays, up to eight.
@@ -434,7 +436,8 @@ and adaptations: [native effects](app/docs/NATIVE-EFFECTS.md), [ported inserts](
   named the same way. Installer copies them all (and device and Bluetooth settings) on every update; you can also
   `adb pull /mnt/UDISK/tracker-linux` at any time.
 - **Takes:** RECORDER's takes, masters and exports are on SD card, under `AMALTHEA/RECORDER/`, never in
-  internal memory. Copy them with USB DRIVE (RECORDER, Shift + Bank) or by reading the card in a computer.
+  internal memory. Copy them with USB DRIVE (USB tab of [SETTINGS](#settings), or RECORDER, Shift + Bank) or by reading
+  the card in a computer.
 - **Older builds:** sessions saved by build 192 or later hold 64 snapshots (or patterns), and TRACKER, LIFEBLOOD
   and PARLIAMENT can't open them in an older build. Older sessions open in the new build as they were, their
   snapshots in first 32 slots.

@@ -1,5 +1,6 @@
 // ORCHESTRA (docs/ORCHESTRA.md): loops recorded, folded, streamed and stopped to the frame; the seats, the recorder,
 // snapshots, sessions, undo, LIFEBLOOD, and every screen. With a part's name as an argument, only that part runs.
+#include "morphine_waves.hpp"
 #include "orchestra.hpp"
 #include "speakers.hpp"
 #include "fx_audio.hpp"
@@ -385,7 +386,7 @@ static void snapshots() {
 static void hands() {
   Stage r;auto &s = r.s();auto &e = r.e;const int64_t bar = orchestraBarFrames(s.tempo);
   check(e.homeList().size() == HomeAppliances && e.homeList()[13] == 13, "ORCHESTRA: the fourteenth appliance");
-  check(parseAppliances("tracker\n!parliament\n!attic\n!plexus\n!universe\n!vault\n!fireflies\n") == (1u | 1u << 13) && parseAppliances("tracker\n!parliament\n!attic\n!plexus\n!universe\n!vault\n!orchestra\n!fireflies\n") == 1u, "declined: hidden");
+  check(parseAppliances("tracker\n!parliament\n!attic\n!plexus\n!universe\n!vault\n!fireflies\n!seance\n") == (1u | 1u << 13) && parseAppliances("tracker\n!parliament\n!attic\n!plexus\n!universe\n!vault\n!orchestra\n!fireflies\n!seance\n") == 1u, "declined: hidden");
   { Editor h;h.splash = false;h.page = Page::Appliances;h.applianceItem = 13;h.action(Action::Enter);check(h.inOrchestra() && h.inParliament() && h.page == Page::OrchestraHall, "ENTER opens it"); }
   check(e.page == Page::OrchestraHall && s.seats() == OrchestraSeatsBlank && !s.anyLoop() && !s.running, "blank and stopped");
   check(e.recordSource() == int(StudioSource::Orchestra), "SHIFT + A records ORCHESTRA");
@@ -552,7 +553,7 @@ static void rounds(const char *what, int kind, const std::function<bool(Stage &,
 static void lengths() {
   measures();
   rounds("TRACKER", PkTracker, [](Stage &r, int i, uint32_t) { auto &t = r.e.project.tracks[size_t(i)];t.length = 14;for (auto &c : t.columns) c.length = 0;return true; }, 14);
-  static const char *names[] = {"HOLOS", "BDSM", "GLEETCH", "NEURAL", "BYTEME", "MEKANOS"};
+  static const char *names[] = {"HOLOS", "BDSM", "GLEETCH", "NEURAL", "BYTEME", "MEKANOS", "MORPHINE"};
   for (int engine = 0; engine < DrumaticEngines; ++engine) {
     if (engine == DeNeural) continue;   // (its RESET is in bars)
     rounds(names[engine], PkDrumatic, [engine](Stage &r, int i, uint32_t seed) {

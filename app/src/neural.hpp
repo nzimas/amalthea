@@ -170,6 +170,7 @@ struct NeuralCtx {
   std::array<float, NeuralMacros> macro{};   // the LFOs through the MOD MATRIX, -1 .. 1
   bool rewind = false;              // PERFORMANCE: the transport jumped back
   bool hush = false;                // GATE: the clock steps on, but no hit sounds
+  float swell = 0;                  // the FEEL's: how hard hits are, by smooth noise (habits.hpp)
   float complexity = 0;             // DRUMATIC's FEEL: how often a bar plays up (rhythm_feel.hpp)
   bool noRatchets = false;          // ... and RATCHETS off: never a repeat
 };
@@ -212,7 +213,7 @@ struct NeuralVoices {
   long long lastStep = -(1LL << 62);double lastStepLen = 0;
   uint32_t seenTrigger = 0;bool triggerSeen = false;
   float fmBus = 0, amBus = 0;
-  float ms = 0, trim = 1, trimNow = 1;
+  float ms = 0, lowTone = 0, trim = 1, trimNow = 1;
   uint32_t seenSeed = 0;
 };
 } // namespace amalthea

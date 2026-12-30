@@ -11,7 +11,7 @@
 #include <vector>
 #include <memory>
 namespace amalthea {
-constexpr int Tracks = 12, MaxRows = 256, Instruments = 15, PatternRows = 16, Columns = 6;
+constexpr int Tracks = 12, MaxRows = 256, Instruments = 18, PatternRows = 16, Columns = 6;
 // The event conditions a Project payload holds in place: INST, FX 1, FX 2, MOD 1 (MOD 2's come in
 // its own AMAL32 section).
 constexpr int EventConditionBytes=Tracks*MaxRows*4*2;
@@ -346,11 +346,16 @@ struct Track {
 };
 constexpr int MasterModules = 11, MasterParameters = 4;
 // Instrument slots retain their identity while the contained engine patch changes.
-constexpr int SynthEngines = 15;
-constexpr int FmDrumEngine = 11, ObradorEngine = 12, RingsEngine = 13, PlaitsEngine = 14;
+constexpr int SynthEngines = 18;
+constexpr int FmDrumEngine = 11, ObradorEngine = 12, RingsEngine = 13, PlaitsEngine = 14, FizmoEngine = 15, Jd990Engine = 16, MorphineEngine = 17;
+constexpr bool wholeEngine(int e){return e==FizmoEngine||e==Jd990Engine;}
+// FIZMO and JD-990 are a whole machine a track (tracker_vault.hpp): two tracks at once, and files on the card. So no draw brings them in: a random
+// INSTRUMENT is one of those before it, as it always was; and MORPHINE (tracker_morphine.hpp), which any number of tracks play, once its waves are on the card.
+constexpr int DrawnInstruments = 15;
+constexpr int BankSlots = 15;   // the slots of a session's own layout, since AMAL26; the sixteenth follows at its end (AMAL38), the seventeenth after it (AMAL39), the eighteenth after that (AMAL40)
 // Vascular / Noisferatu engines, and the Mutable Instruments RINGS and PLAITS, run in their own
 // native voice storage: one running instrument per track / slot / patch, retriggered by its notes.
-constexpr bool nativeEngine(int e){return (e>=6&&e<=10)||e==RingsEngine||e==PlaitsEngine;}
+constexpr bool nativeEngine(int e){return (e>=6&&e<=10)||e==RingsEngine||e==PlaitsEngine||wholeEngine(e);}
 struct InstrumentPatch {
   uint8_t engine = 0;
   uint32_t seed = 0; // zero keeps the engine's original default patch
@@ -369,9 +374,10 @@ struct MasterSettings {
   std::array<uint8_t,4> reverbSpace{{10,100,20,75}}; // predelay, width, low frequency, high frequency
   std::array<uint8_t,4> busMix{{100,45,100,100}}; // compressor, delay, reverb, output
   std::array<uint8_t,2> sidechain{{0,0}}; // compressor SIDECHAIN (0 off, 1 on), SOURCE track (0 .. 11)
+  std::array<uint8_t,2> comp{{0,0}}; // the compressor's ON / OFF (off at every start) and MAKEUP (parameters 7 and 8)
   std::array<MacroSettings,3> macros=defaultMacros();
-  uint8_t &value(int module,int parameter) { if(macroIndex(module)>=0)return macros[macroIndex(module)].value[parameter];if(module==7&&parameter>=5)return sidechain[parameter-5];return module>=7&&parameter==(module==9?8:4) ? busMix[module-7] : module==9&&parameter>=4 ? reverbSpace[parameter-4] : parameter ? extra[module][parameter-1] : amount[module]; }
-  uint8_t value(int module,int parameter) const { if(macroIndex(module)>=0)return macros[macroIndex(module)].value[parameter];if(module==7&&parameter>=5)return sidechain[parameter-5];return module>=7&&parameter==(module==9?8:4) ? busMix[module-7] : module==9&&parameter>=4 ? reverbSpace[parameter-4] : parameter ? extra[module][parameter-1] : amount[module]; }
+  uint8_t &value(int module,int parameter) { if(macroIndex(module)>=0)return macros[macroIndex(module)].value[parameter];if(module==7&&parameter>=7)return comp[parameter-7];if(module==7&&parameter>=5)return sidechain[parameter-5];return module>=7&&parameter==(module==9?8:4) ? busMix[module-7] : module==9&&parameter>=4 ? reverbSpace[parameter-4] : parameter ? extra[module][parameter-1] : amount[module]; }
+  uint8_t value(int module,int parameter) const { if(macroIndex(module)>=0)return macros[macroIndex(module)].value[parameter];if(module==7&&parameter>=7)return comp[parameter-7];if(module==7&&parameter>=5)return sidechain[parameter-5];return module>=7&&parameter==(module==9?8:4) ? busMix[module-7] : module==9&&parameter>=4 ? reverbSpace[parameter-4] : parameter ? extra[module][parameter-1] : amount[module]; }
 };
 enum class Page { Pattern, Session, Master, Track, Randomizer, Sessions, Column, Macro, Patterns, PatternSettings, Mixer, Dashboard, GlobalInserts, Device, Appliances, FxAppliance, FxSequencer, FxParameters, FxPreferences, FxSessions, FxSessionSettings, FxRandomizer,
   LifebloodField, LifebloodNode, LifebloodSnapshots, LifebloodSessions, LifebloodSettings,
@@ -387,7 +393,8 @@ enum class Page { Pattern, Session, Master, Track, Randomizer, Sessions, Column,
   UniverseRack, UniverseSnapshots, UniverseSessions, UniverseSettings,
   VaultShelf, VaultPanel, VaultRecipes, VaultSnapshots, VaultSessions, VaultSettings,
   OrchestraHall, OrchestraStrip, OrchestraMixer, OrchestraSnapshots, OrchestraSessions, OrchestraSettings,
-  FirefliesRing, FirefliesMixer, FirefliesSnapshots, FirefliesSessions, FirefliesSettings };
+  FirefliesRing, FirefliesMixer, FirefliesSnapshots, FirefliesSessions, FirefliesSettings,
+  SeancePiece, SeanceSnapshots, SeanceSessions, SeanceSettings };
 struct Project {
   uint32_t seed = 0x414d414c;
   uint16_t bpm = 120, length = PatternRows;
@@ -399,7 +406,7 @@ struct Project {
   }();
   // Legacy bank supplies initial values; edits detach one track/slot.
   std::array<std::array<InstrumentPatch,Instruments>,Tracks> trackPatches{};
-  std::array<uint16_t,Tracks> localPatchMask{};
+  std::array<uint32_t,Tracks> localPatchMask{};
   uint8_t root = 0, scale = 1;
   MasterSettings master{};
   // Runtime clear notifications; intentionally excluded from the session format.
@@ -489,10 +496,10 @@ struct AtticState;
 struct PlexusState;
 struct UniverseState;
 struct VaultState;
-struct FirefliesState;
-constexpr int HomeAppliances=15;   // the home screen's appliances, six to a page
+struct FirefliesState;struct SeanceState;
+constexpr int HomeAppliances=16;   // the home screen's appliances, six to a page
 // appliances.amalthea (build 158, written by the installer): the ids installed, one a line (tracker, fx-rack,
-// lifeblood, recorder, harvester, granola, drumatic, arsonist, parliament, attic, plexus, universe, vault, orchestra, fireflies); the mask of HomeAppliances' bits, all when none is named.
+// lifeblood, recorder, harvester, granola, drumatic, arsonist, parliament, attic, plexus, universe, vault, orchestra, fireflies, seance); the mask of HomeAppliances' bits, all when none is named.
 uint32_t parseAppliances(const std::string &text);
 // Where a session goes when nobody has named a slot (SAVE BEFORE EXIT): back to its own, or, for a new one, to an empty slot:
 // the one the cursor is on, else the first. Never over another session; -1: all are full.
@@ -512,6 +519,7 @@ struct Editor {
   // USB (USB AUDIO) and WI-FI (its page: WI-FI, FIND UPDATE, the networks).
   int deviceItem=0;
   int deviceTab=0;
+  int usbItem=0,driveRequest=0;   // the USB tab: 0 USB AUDIO IN, 1 USB DRIVE; asked of the main loop: 1 the SD card to the computer, 2 back
   void settingsTab(int tab);   // to that tab, on its first row
   void leaveSettings();        // BACK from any tab: home, or the DASHBOARD it was opened from
   bool inSettings()const{return page==Page::Device||page==Page::Bluetooth||page==Page::Wifi;}
@@ -566,11 +574,12 @@ struct Editor {
   bool trackerNetwork=false;
   void openTrackerLifeblood();
   // LIFEBLOOD hosted by another appliance (GRANOLA, the TRACKER): no sessions or USB of its own.
-  bool lbPlugin()const{return parliamentMode||granolaMode||drumaticMode||vaultMode||firefliesMode||trackerNetwork;}
+  bool lbPlugin()const{return parliamentMode||granolaMode||drumaticMode||vaultMode||firefliesMode||seanceMode||trackerNetwork;}
   bool lbPulses()const{return firefliesMode&&!parliamentMode;}   // FIREFLIES' own LIFEBLOOD: its inputs are the pulses
+  bool lbParts()const{return seanceMode&&!parliamentMode;}   // SEANCE's: SOUNDS and its engines
   // SPEAKERS: the network shown gives its OUT back in a lane an input, each on that track's OUT (the TRACKER, DRUMATIC,
   // PARLIAMENT, ORCHESTRA, FIREFLIES; GRANOLA has six lanes of its own). lifebloodOuts: lbLanes and lbLaneNames from them.
-  bool lbTrackLanes()const{return lifeblood&&(lifeblood==trackerLifeblood||lifeblood==drumaticLifeblood||lifeblood==parliamentLifeblood||lifeblood==orchestraLifeblood||lifeblood==firefliesLifeblood);}
+  bool lbTrackLanes()const{return lifeblood&&(lifeblood==trackerLifeblood||lifeblood==drumaticLifeblood||lifeblood==parliamentLifeblood||lifeblood==orchestraLifeblood||lifeblood==firefliesLifeblood||lifeblood==seanceLifeblood);}
   void lifebloodOuts();bool lifebloodTrackLanes(bool anew);
   int fxVisibleChannels=6;
   int fxChannel=0,fxRow=0,fxStep=0,fxParameter=0,fxPage=0,fxPreference=0;
@@ -622,8 +631,8 @@ struct Editor {
   bool studioPlaying=false;double studioPosition=0,studioLength=0;
   // The appliance a Shift + A records: 0 TRACKER, 1 FX RACK, 2 LIFEBLOOD, 3 USB DIRECT (in STUDIO); -1 none (home).
   // (The TRACKER's LIFEBLOOD pages are the tracker's.)
-  int recordSource()const{return page==Page::Appliances||inHarvest()?-1:orchestraMode?12:parliamentMode?7:firefliesMode?13:vaultMode?11:universeMode?10:plexusMode?9:atticMode?8:arsonistMode?6:drumaticMode?5:granolaMode?4:inStudio()?3:inFx()?1:inLifeblood()&&!trackerNetwork?2:0;}   // (StudioSource)
-  bool inAppliance()const{return inFx()||(inLifeblood()&&!trackerNetwork)||inStudio()||inHarvest()||granolaMode||drumaticMode||arsonistMode||parliamentMode||atticMode||plexusMode||universeMode||vaultMode||firefliesMode;}
+  int recordSource()const{return page==Page::Appliances||inHarvest()?-1:orchestraMode?12:parliamentMode?7:seanceMode?14:firefliesMode?13:vaultMode?11:universeMode?10:plexusMode?9:atticMode?8:arsonistMode?6:drumaticMode?5:granolaMode?4:inStudio()?3:inFx()?1:inLifeblood()&&!trackerNetwork?2:0;}   // (StudioSource)
+  bool inAppliance()const{return inFx()||(inLifeblood()&&!trackerNetwork)||inStudio()||inHarvest()||granolaMode||drumaticMode||arsonistMode||parliamentMode||atticMode||plexusMode||universeMode||vaultMode||firefliesMode||seanceMode;}
   // HARVESTER appliance (harvest_editor.cpp): the state survives leaving it, like STUDIO's; the
   // main loop owns the engine, the card and the player (docs/HARVESTER.md).
   std::shared_ptr<HarvestState> harvest;
@@ -755,6 +764,17 @@ struct Editor {
   bool firefliesSticksHere()const;     // the Brick Pro's sticks play it (with SHIFT the left one is the DJ filter)
   bool firefliesSticks(const std::array<float,4>&stick,double dt);   // as granolaSticks: true when something moved
   void firefliesStickClick(int stick); // 0 left: scatter; 1 right: new colours
+  // SEANCE appliance (seance_editor.cpp): electroacoustic pieces that play themselves (docs/SEANCE.md). Not kept: entered again,
+  // it has a new piece, stopped.
+  std::shared_ptr<SeanceState> seance;
+  bool seanceMode=false;
+  bool inSeance()const{return seanceMode;}
+  void seanceAction(Action);
+  void openSeance();
+  std::shared_ptr<LifebloodSession> seanceLifeblood;   // as FIREFLIES'
+  void seanceNetwork();void seanceInputs();std::string seanceInputName(int input)const;
+  bool seanceSticksHere()const;
+  bool seanceSticks(const std::array<float,4>&stick,double dt);
   // PARLIAMENT appliance (parliament_editor.cpp): eight SEATS, each a track of the TRACKER, DRUMATIC, GRANOLA or
   // ARSONIST, worked with that appliance's own pages. While a seat is open its appliance's mode is set too (the
   // TRACKER's is the editor's own pages) and the hosted states below are the appliances'; PARLIAMENT's controls
@@ -1008,7 +1028,7 @@ uint32_t randomNext(uint32_t &);
 uint64_t pressMoment();              // the clock at a press, for the draws that never retrace the same path
 uint32_t chanceSeed();               // any number, for what sounds by chance (a noise, a wandering modulator)
 void pressMomentsFrom(uint64_t);     // tests: the moments follow from this number, and a run can be repeated (0: the clock)
-constexpr int TrackPatchBytes=Tracks*(2+Instruments*5);
+constexpr int TrackPatchBytes=Tracks*(2+BankSlots*5);
 const InstrumentPatch &trackPatch(const Project &,int track,int slot);
 InstrumentPatch &editTrackPatch(Project &,int track,int slot);
 Project blankProject();
@@ -1021,8 +1041,8 @@ struct SessionButton {
   void press(uint64_t now) { if(!down) {down=true;fired=false;pressedAt=now;} }
   void press(uint64_t now,const Editor &e) {
     if(down)return;
-    bool pattern=e.page==Page::Patterns||e.page==Page::PatternSettings||e.page==Page::FxSnapshots||e.page==Page::LifebloodSnapshots||e.page==Page::GranolaSnapshots||e.page==Page::DrumaticSnapshots||e.page==Page::ArsonistSnapshots||e.page==Page::ParliamentSnapshots||e.page==Page::AtticSnapshots||e.page==Page::PlexusSnapshots||e.page==Page::UniverseSnapshots||e.page==Page::VaultSnapshots||e.page==Page::OrchestraSnapshots||e.page==Page::FirefliesSnapshots;
-    bool session=e.page==Page::Sessions||e.page==Page::Session||e.page==Page::FxSessions||e.page==Page::FxSessionSettings||e.page==Page::LifebloodSessions||e.page==Page::StudioSessions||e.page==Page::GranolaSessions||e.page==Page::DrumaticSessions||e.page==Page::ArsonistSessions||e.page==Page::ParliamentSessions||e.page==Page::AtticSessions||e.page==Page::PlexusSessions||e.page==Page::UniverseSessions||e.page==Page::VaultSessions||e.page==Page::OrchestraSessions||e.page==Page::FirefliesSessions;
+    bool pattern=e.page==Page::Patterns||e.page==Page::PatternSettings||e.page==Page::FxSnapshots||e.page==Page::LifebloodSnapshots||e.page==Page::GranolaSnapshots||e.page==Page::DrumaticSnapshots||e.page==Page::ArsonistSnapshots||e.page==Page::ParliamentSnapshots||e.page==Page::AtticSnapshots||e.page==Page::PlexusSnapshots||e.page==Page::UniverseSnapshots||e.page==Page::VaultSnapshots||e.page==Page::OrchestraSnapshots||e.page==Page::FirefliesSnapshots||e.page==Page::SeanceSnapshots;
+    bool session=e.page==Page::Sessions||e.page==Page::Session||e.page==Page::FxSessions||e.page==Page::FxSessionSettings||e.page==Page::LifebloodSessions||e.page==Page::StudioSessions||e.page==Page::GranolaSessions||e.page==Page::DrumaticSessions||e.page==Page::ArsonistSessions||e.page==Page::ParliamentSessions||e.page==Page::AtticSessions||e.page==Page::PlexusSessions||e.page==Page::UniverseSessions||e.page==Page::VaultSessions||e.page==Page::OrchestraSessions||e.page==Page::FirefliesSessions||e.page==Page::SeanceSessions;
     tap=e.shift2?Action::Mixer:e.shift?Action::Session:pattern?Action::LoadPattern:session?Action::LoadSession:Action::Patterns;
     hold=e.shift2||e.shift?Action::Reserved:pattern?Action::SavePattern:session?Action::SaveSession:Action::Reserved;
     press(now);
@@ -1131,6 +1151,13 @@ const char *patchFamily(const InstrumentPatch &);
 const std::vector<std::string> &engineFamilies(int engine);
 const char *masterName(int);
 int masterParameterCount(int module);
+// The rows MASTER EFFECTS shows: the parameters in their order, but for the COMPRESSOR's (ON / OFF, PROFILE, its knobs).
+// Editor::masterParameter is a row.
+constexpr int MasterCompProfile = 9;   // PROFILE: worked out from the knobs, no value of its own
+int masterRows(int module);
+int masterRowParameter(int module,int row);
+std::string masterRowText(const MasterSettings &,int module,int row);
+void masterRowStep(MasterSettings &,int module,int row,int d,bool coarse);
 const char *masterParameterName(int module,int parameter);
 // A master parameter's value as shown: a percentage, or ON/OFF, TRACK n.
 std::string masterValueText(int module,int parameter,int value);

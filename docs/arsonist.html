@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Oxanium:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/site.css?v=badee6980f">
+<link rel="stylesheet" href="css/site.css?v=771bc27b50">
 </head>
 <body>
 <div class="layout">
@@ -64,6 +64,7 @@
 <a href="vault.html">VAULT</a>
 <a href="orchestra.html">ORCHESTRA</a>
 <a href="fireflies.html">FIREFLIES</a>
+<a href="seance.html">SEANCE</a>
 <a href="parliament.html">PARLIAMENT</a>
 </nav>
 <h1>ARSONIST</h1>
@@ -87,6 +88,7 @@
 <a href="#mixer-func-bank">Mixer (FUNC + Bank)</a>
 <a href="#sessions">Sessions</a>
 <a href="#session-settings">Session settings</a>
+<a href="#comp-tab" class="sub">COMP tab</a>
 <a href="#genres-and-styles">Genres and styles</a>
 <a href="#recording-shift-a">Recording (Shift + A)</a>
 <a href="#undo-and-redo">Undo and redo</a>
@@ -263,7 +265,7 @@
 <h2 id="snapshots-bank">Snapshots (Bank)</h2>
 <p>Sixty-four snapshots, eight rows of eight. Cross chooses a slot.</p>
 <ul>
-<li><b>Hold Bank</b> stores one: the part looping (the one chosen on SONG) and the whole sound as it is. That is the members, their rigs, settings and LFOs, mix, DELAY and REVERB, style, tuning and key.</li>
+<li><b>Hold Bank</b> stores one: the part looping (the one chosen on SONG) and the whole sound as it is. That is the members, their rigs, settings and LFOs, mix, DELAY, REVERB and compressor, style, tuning and key.</li>
 <li><b>Tap Bank</b> (or Enter) recalls it and plays it. If something is already playing, the snapshot comes in at the next bar. Its part loops.</li>
 </ul>
 <p>Recalling a snapshot leaves the song's arrangement as it is. In practice, you can keep several versions of a part and switch between them while the song stays put.</p>
@@ -298,11 +300,24 @@
 <li><b>KEY:</b> ROOT and SCALE (any of 38). Every part is drawn in the key. Changing it moves parts into the new key and keeps riffs. <b>Hold X</b> on this tab draws a random key that suits the genre.</li>
 <li><b>SONG:</b> MODE (AUTOMATIC or MANUAL); TUNING (E, E FLAT, D, C or B standard); TEMPO (every part's tempo moved together); SONG END (AGAIN plays the song again, STOP stops at its end); MASTER (master level). Riffs stay where they sit on the neck when TUNING changes, so KEY moves with the strings.</li>
 <li><b>DELAY</b> (TIME, FEEDBACK, TONE, LEVEL) and <b>REVERB</b> (DECAY, PREDELAY, WIDTH, LOW, HIGH, LEVEL): master effects, fed by each member's sends.</li>
+<li><b>COMP:</b> COMPRESSOR (ON or OFF, OFF in a new session), PROFILE, THRESHOLD, RATIO, ATTACK, RELEASE and MAKEUP (up to 18 dB). It works on the band's mix, before DELAY and REVERB come back.</li>
 <li><b>SPEAKERS:</b> each output's channel, and ALIGN. The <a href="manual.html#speakers">manual</a> explains it.</li>
 <li><b>CREDITS:</b> Enter shows samples' and amps' credits and licences.</li>
 </ul>
 <img src="assets/screens/arsonist-session-style.png" width="1024" height="768" alt="SESSION SETTINGS, STYLE: GENRE POST-PUNK, STYLE GREY" loading="lazy">
 <img src="assets/screens/arsonist-session-song.png" width="1024" height="768" alt="SESSION SETTINGS, SONG: MODE, TUNING, TEMPO, SONG END and MASTER" loading="lazy">
+<h3 id="comp-tab">COMP tab</h3>
+<p><b>PROFILE</b> sets the compressor's five knobs at once. Turn any of them by hand and it reads CUSTOM. Six profiles are in every appliance: GLUE, CLEAN, PUNCH, TIGHT, LEVEL and LOUD. Six are ARSONIST's own:</p>
+<table>
+<tr><th>PROFILE</th><th>THRESHOLD</th><th>RATIO</th><th>ATTACK</th><th>RELEASE</th><th>MAKEUP</th></tr>
+<tr><td>BAND</td><td>-6 dB</td><td>3.1:1</td><td>10 ms</td><td>253 ms</td><td>0 dB</td></tr>
+<tr><td>GARAGE</td><td>-15 dB</td><td>5.9:1</td><td>3 ms</td><td>98 ms</td><td>7.2 dB</td></tr>
+<tr><td>STAGE</td><td>-12 dB</td><td>3.1:1</td><td>25 ms</td><td>149 ms</td><td>4 dB</td></tr>
+<tr><td>COLD WAVE</td><td>-14 dB</td><td>4:1</td><td>5.1 ms</td><td>205 ms</td><td>5.4 dB</td></tr>
+<tr><td>DOOM</td><td>-18 dB</td><td>3.1:1</td><td>50 ms</td><td>693 ms</td><td>6.8 dB</td></tr>
+<tr><td>WALL</td><td>-21 dB</td><td>8:1</td><td>5.1 ms</td><td>205 ms</td><td>11.9 dB</td></tr>
+</table>
+<p>BAND is the fixed compressor ARSONIST had before build 274. Sessions saved before then open with it ON, so they sound as they did. Snapshots and sessions hold every setting.</p>
 <h2 id="genres-and-styles">Genres and styles</h2>
 <table>
 <tr><th>GENRE</th><th>STYLES</th><th>What it plays</th></tr>
@@ -364,7 +379,7 @@
 <p>The Brick Pro's left stick is a DJ filter: turned like a knob, counter-clockwise is low pass and clockwise band pass, then high pass. Unlocked, it filters the whole of ARSONIST. Clicking the left stick locks it to the member chosen. The member is filtered before its pan and sends. Click again to unlock; leaving ARSONIST unlocks it too. The <a href="manual.html#dj-filter">manual</a> has the details.</p></div>
     </main>
     <footer>
-      <p>Amalthea build 273. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
+      <p>Amalthea build 286. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
         <a href="https://github.com/nzimas/amalthea/blob/main/LICENSE">GNU GPL v3</a>. Not affiliated with TRIMUI.</p>
       <form class="donate donate-foot" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_top">
         <input type="hidden" name="cmd" value="_xclick">
@@ -377,6 +392,6 @@
     </footer>
   </div>
 </div>
-<script src="js/menu.js?v=badee6980f"></script>
+<script src="js/menu.js?v=771bc27b50"></script>
 </body>
 </html>

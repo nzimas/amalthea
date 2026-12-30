@@ -468,7 +468,7 @@ struct ArsonistAudio::Impl {
   double step = 0;
   int8_t lastRiff = -1;
   uint64_t seenStart = 0;
-  float compEnv = 0, limitGain = 1;
+  float limitGain = 1;MasterCompressor compressor;
   float hpL = 0, hpR = 0, hpXL = 0, hpXR = 0;
   std::atomic<StudioRecorder *> recorder{nullptr};
   float stem[ArsonistTracks][512]{};
@@ -1082,7 +1082,7 @@ struct ArsonistAudio::Impl {
       hpL = hp * (hpL + L - hpXL);hpXL = L;hpR = hp * (hpR + R - hpXR);hpXR = R;
       out[k * 2] = hpL;out[k * 2 + 1] = hpR;
     }
-    const float attack = 1 - std::exp(-1 / (Rate * 0.01f)), rel = 1 - std::exp(-1 / (Rate * 0.25f)), thr = 0.5f, ratio = 3.f;
+    const McUnits units(pp->fx.comp(), pp->fx.compOn, float(Rate));
     const float dLevel = pp->fx.delayLevel * 0.01f * 2.4f, rLevel = pp->fx.reverbLevel * 0.01f;
     // (no member sending, and the returns long rung out: the DELAY and REVERB rest, the CPU kept for the band)
     bool sending = false;for (const auto &ln : lane) sending |= ln.delayNow > 0 || ln.reverbNow > 0;
@@ -1090,9 +1090,7 @@ struct ArsonistAudio::Impl {
     const bool buses_ = busQuiet < int64_t(Rate) * 30;
     float compGain[Chunk], dRet[Chunk * 2], rRet[Chunk * 2];
     for (int k = 0; k < n; ++k) {
-      float pk = std::max(std::fabs(out[k * 2]), std::fabs(out[k * 2 + 1]));
-      compEnv += (pk > compEnv ? attack : rel) * (pk - compEnv);
-      float g = compEnv > thr ? std::pow(thr / std::max(compEnv, 1e-9f), 1 - 1 / ratio) : 1.f;
+      const float g = compressor.gain(std::max(std::fabs(out[k * 2]), std::fabs(out[k * 2 + 1])), units);
       float dl = 0, dr = 0, rl = 0, rr = 0;
       if (buses_) {
         buses.delay(delayBus[k * 2] * 0.7f, delayBus[k * 2 + 1] * 0.7f, dl, dr);

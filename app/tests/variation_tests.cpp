@@ -118,7 +118,7 @@ int main(){
   }
   // --- Engines: a variation changes the cooked sound, never the pitch -----------------------
   int compared=0,periodic=0,controls=0,caught=0;
-  for(int e=0;e<SynthEngines;e++){
+  for(int e=0;e<FizmoEngine;e++){
     auto E=bank[e];if(E->init)E->init();int differ=0,cases=0;
     for(uint32_t seed:{1u,2u,3u,5u,8u,13u}){
       int32_t base[ENG_NPAR]{},zero[ENG_NPAR]{},varied[ENG_NPAR]{};
@@ -174,7 +174,7 @@ int main(){
   require(caught*10>=controls*9,"the pitch check detects a transposition");
   require(periodic>=20,"enough note-following patches to check pitch");
   // --- Audio: varied rows play, deterministically, without changing a plain pattern --------
-  for(int e=0;e<SynthEngines;e++){
+  for(int e=0;e<FizmoEngine;e++){
     auto p=blankProject();for(auto &patch:p.patches)patch={uint8_t(e),7};
     for(int t=0;t<3;t++)for(int r=0;r<16;r++){p.tracks[t].steps[r].note=48+r%5;p.tracks[t].steps[r].instrument=uint8_t(r%2);}
     auto q=p;for(int t=0;t<3;t++)for(int r=0;r<16;r++)q.tracks[t].steps[r].variation=0x1000u+r*31u+t;

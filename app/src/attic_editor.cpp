@@ -229,6 +229,19 @@ std::string atticValueText(const AtticParamDef &p, float v) {
     std::snprintf(b, sizeof b, "%s %d%%", v > 0 ? "UP" : "DOWN", int(std::lround(std::fabs(v) * 100))); return b;
   }
   if (std::strcmp(id, "shift_") == 0) { std::snprintf(b, sizeof b, "%+.1f ST", double(v)); return b; }
+  if (std::strcmp(id, "model_") == 0 && p.max == 23) {   // PLAITS', in the module's order
+    static const char *n[] = {"VA VCF", "PHASE DIST", "SIX-OP A", "SIX-OP B", "SIX-OP C", "TERRAIN", "STRINGS", "CHIPTUNE", "VA PAIR", "FOLDER", "FM", "FORMANT",
+                              "HARMONIC", "WAVETABLE", "CHORDS", "SPEECH", "SWARM", "NOISE", "PARTICLE", "STRING", "MODAL", "KICK", "SNARE", "HI-HAT"};
+    return n[std::clamp(int(std::lround(v)), 0, 23)];
+  }
+  if (std::strcmp(id, "patch_") == 0) return atticSynclaPatch(int(std::lround(v)));   // SYNCLA's
+  if (std::strcmp(id, "variant_") == 0) { const int k = int(std::lround(v)); return k <= 0 ? "OFF" : std::to_string(k); }
+  if (std::strcmp(id, "output_") == 0) {   // PLAITS' two jacks, and between them
+    if (v < 0.01f) return "OUT";
+    if (v > 0.99f) return "AUX";
+    std::snprintf(b, sizeof b, "AUX %d%%", int(std::lround(v * 100))); return b;
+  }
+  if (std::strcmp(id, "decay_") == 0 && p.max == 1) { std::snprintf(b, sizeof b, "%d%%", int(std::lround(v * 100))); return b; }   // (PLAITS' and SYNCLA's: a knob, no time)
   if (std::strcmp(id, "model_") == 0) {   // VIBRA's
     static const char *n[] = {"KARPLUS", "STRING", "BAR", "TUNED BAR", "GLASS", "BOWL", "MEMBRANE", "BELL", "PLATE", "CLAMPED", "TUBE"};
     return n[std::clamp(int(std::lround(v)), 0, 10)];
@@ -350,7 +363,7 @@ int atticModuleSetting(int kind, const char **name) {
   const char *id = "mix";
   const char *word = "MIX";
   switch (kind) {
-    case AkGen: case AkPlay: id = "global_gain"; word = "LEVEL"; break;
+    case AkGen: case AkPlay: case AkPlaits: case AkSyncla: id = "global_gain"; word = "LEVEL"; break;
     case AkGain: id = "gain"; word = "LEVEL"; break;
     case AkComb: id = "drywet"; break;
     case AkClone: case AkPhase: case AkSpace: id = "level"; word = "LEVEL"; break;
@@ -360,7 +373,7 @@ int atticModuleSetting(int kind, const char **name) {
   return atticParamIndex(atticKind(kind), id);
 }
 
-int atticModuleSend(int kind) { return kind == AkGen || kind == AkPlay ? atticParamIndex(atticKind(kind), "send") : -1; }
+int atticModuleSend(int kind) { return atticIsSource(kind) ? atticParamIndex(atticKind(kind), "send") : -1; }
 
 void atticLoadCancel(AtticState &g) {
   if (!g.loading) return;
@@ -379,11 +392,19 @@ std::vector<std::pair<std::string, int>> atticShelfGroups(const std::vector<Atti
 
 int atticPickerKinds(bool mods, int *kinds) {
   int n = 0;
-  for (int k = 0; k < (mods ? int(AtticModKinds) : int(AtticKinds)); ++k) {
-    if (mods || k != AkSpace || atticSpaceAvailable()) kinds[n++] = k;
-  }
+  if (mods) { for (int k = 0; k < AtticModKinds; ++k) kinds[n++] = k; return n; }
+  for (int g = 0; g < AtticGroups; ++g)
+    for (int k = 0; k < AtticKinds; ++k) if (atticKindGroup(k) == g && (k != AkSpace || atticSpaceAvailable())) kinds[n++] = k;
   return n;
 }
+int atticKindGroup(int kind) {
+  switch (kind) {
+    case AkGen: case AkPlaits: case AkSyncla: return AgGens;
+    case AkPlay: case AkHole: case AkFreeze: case AkMince: return AgHybrid;   // (PLAY: a sound from the card, or a take of what reaches it. MINCE: what reaches it, a sound from the card, or both. HOLE and FREEZE: what they hold goes on by itself)
+    default: return AgFx;
+  }
+}
+const char *atticGroupName(int group) { static const char *n[] = {"GENS", "FX", "HYBRID"}; return n[std::clamp(group, 0, AtticGroups - 1)]; }
 
 int atticSettingFields(bool hosted, int *f) {
   if (hosted) { f[0] = AsfOutput; f[1] = AsfPan; f[2] = AsfDelay; f[3] = AsfReverb; f[4] = AsfMorph; f[5] = AsfRandomMorph; f[6] = AsfPitchGlide; f[7] = AsfRouting; return 8; }
@@ -746,7 +767,7 @@ void Editor::atticAction(Action a) {
     revision++;
     return;
   }
-  // the kind picker: the seven kinds three across (as the home screen); ENTER adds or replaces, CANCEL closes
+  // the kind picker: three across (as the home screen); ENTER adds or replaces, CANCEL closes
   if (g.picking) {
     if (page != (g.pickMods ? Page::AtticMods : Page::AtticChain)) { g.picking = false; }
     else {
@@ -754,10 +775,18 @@ void Editor::atticAction(Action a) {
       const int kinds = atticPickerKinds(g.pickMods, list);   // (SPACE: the owner's Brick only)
       int at = 0;
       for (int k = 0; k < kinds; ++k) if (list[k] == g.pickItem) at = k;
+      // the processors: GENS, FX and HYBRID, a tab each (F1 / F2). LEFT and RIGHT go on into the next one, UP and DOWN stay
+      auto group = [&](int k) { return g.pickMods ? 0 : atticKindGroup(list[k]); };
+      const int tab = group(at);
+      int first = at, last = at;
+      while (first > 0 && group(first - 1) == tab) --first;
+      while (last + 1 < kinds && group(last + 1) == tab) ++last;
       if (a == Action::Left) at = (at + kinds - 1) % kinds;
       else if (a == Action::Right) at = (at + 1) % kinds;
-      else if (a == Action::Up) { if (at >= 3) at -= 3; }
-      else if (a == Action::Down) { if (at + 3 < kinds) at += 3; else if (at / 3 < (kinds - 1) / 3) at = kinds - 1; }
+      else if (a == Action::Up) { if (at - 3 >= first) at -= 3; }
+      else if (a == Action::Down) { if (at + 3 <= last) at += 3; else if ((at - first) / 3 < (last - first) / 3) at = last; }
+      else if (a == Action::NextTrack && !g.pickMods) at = (last + 1) % kinds;
+      else if (a == Action::PrevTrack && !g.pickMods) { at = (first + kinds - 1) % kinds; const int to = group(at); while (at > 0 && group(at - 1) == to) --at; }
       g.pickItem = list[at];
       if (a == Action::Cancel) g.picking = false;
       else if (a == Action::Enter) {

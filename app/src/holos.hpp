@@ -110,13 +110,14 @@ int holosDrumRecipeOfRole(int role, uint32_t seed);              // one of the r
 // A whole row drawn from a drum recipe. `row`: which of DRUMATIC's rows it is (a FOLLOW or a LINK listens to another).
 void holosDrawDrum(HolosPatch &, uint32_t seed, int recipe, int row = -1);
 // DRUMATIC's FEEL of a row's rhythm (ROW SETTINGS, RHYTHM): DENSITY, the share of a PATTERN's steps that play (a
-// FOLLOW: how often it answers); COMPLEXITY, how often the rhythm plays up (a flipped step, a fill, a skip ahead, a
+// FOLLOW: how often it answers), slow at first (rhythm_shape.hpp); COMPLEXITY, how often the rhythm plays up (a flipped step, a fill, a skip ahead, a
 // stop and start, a little loop, a rush or a drag: a PATTERN's CHAOS); RATCHETS, whether hits repeat at all, and how
 // often (a PATTERN's RATCHET). Every new rhythm is drawn within it; changed, it moves the rhythm playing.
 struct HolosFeel {
-  int16_t density = 300, complexity = 200, ratchet = 250;   // 0 .. 1000
+  int16_t density = 400, complexity = 0, ratchet = 250;   // 0 .. 1000
   bool ratchets = false;
-  bool operator==(const HolosFeel &o) const { return density == o.density && complexity == o.complexity && ratchet == o.ratchet && ratchets == o.ratchets; }
+  int16_t swell = 500;                                    // how far smooth noise moves how hard its hits are (habits.hpp); 0 in sessions from before it
+  bool operator==(const HolosFeel &o) const { return swell == o.swell && density == o.density && complexity == o.complexity && ratchet == o.ratchet && ratchets == o.ratchets; }
 };
 void holosApplyFeel(HolosPatch &, const HolosFeel &);
 // The DENSITY a PATTERN needs for `share` of its steps (at least one), as near as its weights allow.
@@ -128,10 +129,13 @@ const char *holosNameOf(const HolosPatch &);                      // its recipe'
 // A drum voice's TUNE (0 .. 1) in Hz; a pattern's DIVISION in sixteenths (1/4 = 4).
 float holosDrumHz(int kind, float tune);
 float holosDivisionSteps(int division);
-constexpr int HolosPatternStyles = 10, HolosDivisions = 6, HolosPatternMax = 32;
+// STYLES: ten loose shapes, then the structured figures of rhythm_shape.hpp (append only: sessions keep a STYLE's number).
+constexpr int HolosLooseStyles = 10, HolosPatternStyles = 15, HolosDivisions = 6, HolosPatternMax = 32;
 const char *holosPatternStyleName(int style);
 // A PATTERN's steps for its seed, STYLE and length: each a weight (it plays where DENSITY reaches it) and an accent's.
-void holosDrumWeights(uint32_t seed, int style, int len, float *weight, float *accent);
+// beat: the steps in a beat (holosPatternBeat of its division), for the structured figures.
+void holosDrumWeights(uint32_t seed, int style, int len, float *weight, float *accent, int beat = 4);
+int holosPatternBeat(int division);
 // The steps a PATTERN plays at its DENSITY (bit i: step i), its length and division: what makes two rhythms the same.
 uint32_t holosPatternHits(const HolosModule &seq, int *len = nullptr);
 // DRUMATIC's clock divisions for anything that cycles (LFOs, UNCERTAIN): slowest (4 BARS) first. A cycle's length in
@@ -173,6 +177,7 @@ struct HolosCtx {
   // together; SWING delays the off sixteenths), and the rows' signals (the ones rendered before this one, this
   // render's; the rest, the last render's).
   double frame = -1;float bpm = 0, swing = 0;
+  float swell = 0;                  // the FEEL's: how hard hits are, by smooth noise
   int direction = 0;                // the order a PATTERN walks its steps (the TRACKER's directions: 0 FORWARD)
   const HolosRowSignal *rows = nullptr;int self = -1;
   int transpose = 0;                // semitones (TUNE, OCTAVE)

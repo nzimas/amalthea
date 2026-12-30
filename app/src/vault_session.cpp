@@ -20,7 +20,7 @@ void write(std::ostream &o, const VaultState &s) {
   const auto &q = s.seq; o << "seq " << int(q.on) << ' ' << int(q.want) << ' ' << int(q.scope) << ' ' << int(q.scale) << ' ' << int(q.root) << '\n';   // (a line and a rhythm by name: there may be more of them one day)
   o << "seqline " << vaultSeqLineName(q.line) << "\nseqrhythm " << vaultSeqRhythmName(q.rhythm) << "\nseqharmony " << vaultSeqHarmonyName(q.harmony) << '\n';
   o << "seqpitch " << int(q.change) << ' ' << int(q.octave) << ' ' << int(q.range) << ' ' << int(q.how) << ' ' << int(q.pitchVary) << ' ' << int(q.pitchEvery) << ' ' << q.pitchSeed << '\n';
-  o << "seqsteps " << int(q.length) << ' ' << int(q.clock) << ' ' << int(q.density) << ' ' << int(q.swing) << ' ' << int(q.gate) << ' ' << int(q.accent) << ' ' << int(q.rhythmVary) << ' ' << int(q.rhythmEvery) << ' ' << q.rhythmSeed << '\n';
+  o << "seqsteps " << int(q.length) << ' ' << int(q.clock) << ' ' << int(q.density) << ' ' << int(q.swing) << ' ' << int(q.gate) << ' ' << int(q.accent) << ' ' << int(q.rhythmVary) << ' ' << int(q.rhythmEvery) << ' ' << q.rhythmSeed << "\nseqswell " << int(q.swell) << '\n';
   o << "seqmotion " << int(q.motion) << ' ' << int(q.targets) << ' ' << int(q.depth) << ' ' << int(q.pace) << ' ' << int(q.smooth) << ' ' << int(q.modVary) << ' ' << int(q.modEvery) << ' ' << q.modSeed << '\n';
   const auto &k = vaultMachine(s.patch.machine); for (int p = 0; p < k.params; ++p) if (k.spare && k.spare(s.patch.v.data(), p)) continue; else if (k.param[p].control == VcJack) o << "cable " << k.param[p].id << ' ' << vaultPlace(k.param[p], s.patch.v[size_t(p)]) << '\n'; else o << "set " << k.param[p].id << ' ' << s.patch.v[size_t(p)] << '\n';   // (a cable by its output's number: outputs may be added)
   if (!s.patch.stick.empty()) o << "stick " << s.patch.stickTurn << '\n'; for (auto &t : s.patch.stick) o << "hold " << k.param[t.param].id << ' ' << t.base << ' ' << t.depth << ' ' << t.last << '\n';
@@ -47,6 +47,7 @@ void readLine(const std::string &word, std::istream &l, VaultState &s) {
   else if (word == "seqline") { const auto n = rest(l); for (int k = 0; k < vaultSeqLines(); ++k) if (n == vaultSeqLineName(k) && vaultSeqLineScope(k) == s.seq.scope) s.seq.line = uint8_t(k); }
   else if (word == "seqrhythm") { const auto n = rest(l); for (int k = 0; k < vaultSeqRhythms(); ++k) if (n == vaultSeqRhythmName(k)) s.seq.rhythm = uint8_t(k); }
   else if (word == "seqharmony") { const auto n = rest(l); for (int k = 0; k < vaultSeqHarmonies(); ++k) if (n == vaultSeqHarmonyName(k)) s.seq.harmony = uint8_t(k); }
+  else if (word == "seqswell") s.seq.swell = uint8_t(whole(l, 0, 1, 0));
   else if (word == "seqpitch" || word == "seqsteps" || word == "seqmotion") {
     auto &q = s.seq; auto b = [&](uint8_t &v) { v = uint8_t(whole(l, 0, 255, v)); }; uint32_t z; if (word == "seqpitch") { b(q.change); q.octave = int8_t(whole(l, -3, 3, 0)); for (auto *v : {&q.range, &q.how, &q.pitchVary, &q.pitchEvery}) b(*v); if (l >> z) q.pitchSeed = z; }
     else if (word == "seqsteps") { for (auto *v : {&q.length, &q.clock, &q.density, &q.swing, &q.gate, &q.accent, &q.rhythmVary, &q.rhythmEvery}) b(*v); if (l >> z) q.rhythmSeed = z; } else { for (auto *v : {&q.motion, &q.targets, &q.depth, &q.pace, &q.smooth, &q.modVary, &q.modEvery}) b(*v); if (l >> z) q.modSeed = z; } vaultSeqCheck(q, m);

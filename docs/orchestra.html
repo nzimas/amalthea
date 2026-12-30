@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Oxanium:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/site.css?v=badee6980f">
+<link rel="stylesheet" href="css/site.css?v=771bc27b50">
 </head>
 <body>
 <div class="layout">
@@ -64,6 +64,7 @@
 <a href="vault.html">VAULT</a>
 <a href="orchestra.html" aria-current="page">ORCHESTRA</a>
 <a href="fireflies.html">FIREFLIES</a>
+<a href="seance.html">SEANCE</a>
 <a href="parliament.html">PARLIAMENT</a>
 </nav>
 <h1>ORCHESTRA</h1>
@@ -73,6 +74,7 @@
 <a href="#recording-a-loop">Recording a loop</a>
 <a href="#how-a-loop-is-played">How a loop is played</a>
 <a href="#mixer-and-clarity">Mixer and CLARITY</a>
+<a href="#compressor">Compressor</a>
 <a href="#lifeblood">LIFEBLOOD</a>
 <a href="#snapshots-and-sessions">Snapshots and sessions</a>
 <a href="#limits">Limits</a>
@@ -107,13 +109,13 @@
 <tr><td>SNAPSHOTS, SESSIONS</td><td>Bank, SHIFT + Bank</td></tr>
 <tr><td>Undo, redo</td><td>FUNC + F1, FUNC + F2</td></tr>
 </table>
-<img src="assets/screens/orchestra-choose.png" width="1024" height="768" alt="Nine appliances to choose from, in two rows: TRACKER, DRUMATIC, GRANOLA, ARSONIST, ATTIC, PLEXUS, UNIVERSE, VAULT and FIREFLIES" loading="lazy">
-<p>Loops come from TRACKER, DRUMATIC, GRANOLA, ARSONIST, ATTIC, PLEXUS, UNIVERSE, VAULT and FIREFLIES.</p>
+<img src="assets/screens/orchestra-choose.png" width="1024" height="768" alt="Appliances to choose from, TRACKER, DRUMATIC and GRANOLA among them" loading="lazy">
+<p>Loops come from TRACKER, DRUMATIC, GRANOLA, ARSONIST, ATTIC, PLEXUS, UNIVERSE, VAULT, FIREFLIES and <a href="seance.html">SEANCE</a>.</p>
 <h2 id="recording-a-loop">Recording a loop</h2>
 <p>An open appliance keeps its pages and gestures, at ORCHESTRA's tempo and key. <b>Play</b> alone plays it without recording.</p>
 <ul>
 <li><b>FUNC + Play</b> raises LOOP RECORDER. Left / right halve or double the bars, up / down take one away or add one. A loop can be 120 seconds long.</li>
-<li><b>Bars have as many steps as the sequence.</b> With a sequence of 14 steps, LOOP RECORDER shows 14 STEPS and counts bars of 14, so the loop closes where the sequence does. ARSONIST in 7/8 gets bars of 7/8. A sequence of several bars is offered whole. ATTIC, PLEXUS, UNIVERSE and GRANOLA's clouds have no single sequence, so their bars have 16. FIREFLIES offers one breath, or one round.</li>
+<li><b>Bars have as many steps as the sequence.</b> With a sequence of 14 steps, LOOP RECORDER shows 14 STEPS and counts bars of 14, so the loop closes where the sequence does. ARSONIST in 7/8 gets bars of 7/8. A sequence of several bars is offered whole. ATTIC, PLEXUS, UNIVERSE and GRANOLA's clouds have no single sequence, so their bars have 16. FIREFLIES offers one breath, or one round. SEANCE offers as many bars as its section lasts.</li>
 <li><b>Play</b> starts the sequence on the next bar and records it. A small ring in the corner counts bars, and you can go on playing the appliance meanwhile.</li>
 <li>Recording ends with the last bar. The appliance stops, its seat plays the loop without a gap, and the small ring turns from red to green.</li>
 <li><b>Back</b> returns to HALL. <b>FUNC + Play</b> records another take in its place, and undo brings the earlier one back.</li>
@@ -124,6 +126,7 @@
 <p>A loop of 14-step bars goes round at its own length against loops of 16, and drifts against them as the sequence itself would. Started again, it starts on the bar. Its ring says how many bars and how many steps, as in 3 x 14.</p>
 <p><b>Tails.</b> There is no overdub. No note begins after the last bar, and only the release of notes already played is kept, up to 20 seconds. It is laid over the start of the loop, so it is heard from the second pass on. A sound that never dies away crosses into the start instead.</p>
 <p><b>Delay and reverb.</b> Loops are recorded without master DELAY and REVERB. The seat takes over the appliance's sends, so you can still change them afterwards. An appliance's own effects are part of the loop.</p>
+<p><b>SEANCE over a seat.</b> Choose a section, then <b>FUNC + Play</b> and <b>Play</b>. The take starts on the next bar, from that section. SEANCE is LIVE here, in ORCHESTRA's key, and goes round after its last section. Its ROOM becomes the seat's REVERB send, so the loop is dry of it.</p>
 <h2 id="how-a-loop-is-played">How a loop is played</h2>
 <p>A new session plays every loop as it was recorded. B on a seat opens five tabs that change it. SHIFT + F1 / F2 choose the tab, F1 / F2 the seat, up / down the setting, left / right its value. Hold X to draw the tab shown. In HALL, hold X draws one or two ideas from all of them.</p>
 <p>Every playhead is drawn on the ring, where it reads. All of it stays on the grid: switch it off and the loop is where it would have been.</p>
@@ -164,6 +167,17 @@
 </ul>
 <p>It starts at 60. At 0 it is off.</p>
 <img src="assets/screens/orchestra-mixer.png" width="1024" height="768" alt="MIXER: eight faders in each loop's colour, small rings above them" loading="lazy">
+<h2 id="compressor">Compressor</h2>
+<p>SESSION SETTINGS has a COMP tab, for the whole mix before DELAY and REVERB return. It is OFF in every new session, and loops are recorded without it.</p>
+<table>
+<tr><th>Setting</th><th>What it is</th></tr>
+<tr><td>COMPRESSOR</td><td>ON or OFF</td></tr>
+<tr><td>PROFILE</td><td>Sets the five knobs below. Turn one by hand and it reads CUSTOM</td></tr>
+<tr><td>THRESHOLD, RATIO</td><td>Level it starts from, -34 to -0.4 dB, and how far it holds back, 1:1 to 20:1</td></tr>
+<tr><td>ATTACK, RELEASE</td><td>0.1 to 100 ms, and 10 ms to 2 s</td></tr>
+<tr><td>MAKEUP</td><td>0 to 18 dB after it</td></tr>
+</table>
+<p>Six profiles are in every appliance: GLUE, CLEAN, PUNCH, TIGHT, LEVEL and LOUD. Six are ORCHESTRA's own: CHAMBER, HALL, FILM, TAPE LOOP, MINIMAL and TUTTI. Sessions and snapshots keep them. A session saved before this setting existed opens with its compressor ON, at the values it had.</p>
 <h2 id="lifeblood">LIFEBLOOD</h2>
 <p><b>Y</b> opens <a href="lifeblood.html">LIFEBLOOD</a> over the seats and switches it on. Its networks can cut and distort, so if loops sound rougher than you recorded them, look there first. Play on its pages is BYPASS. Seats keep their OUTs with it on, and an effect plays on the OUT of a seat that feeds it.</p>
 <h2 id="snapshots-and-sessions">Snapshots and sessions</h2>
@@ -175,7 +189,7 @@
 <p>We tested 64 loops at once on a computer. How many the Brick and your card can play together depends on the card and we haven't measured it. When a stretched loop doesn't fit in memory, the seat says TOO LONG and plays at its own speed.</p></div>
     </main>
     <footer>
-      <p>Amalthea build 273. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
+      <p>Amalthea build 286. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
         <a href="https://github.com/nzimas/amalthea/blob/main/LICENSE">GNU GPL v3</a>. Not affiliated with TRIMUI.</p>
       <form class="donate donate-foot" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_top">
         <input type="hidden" name="cmd" value="_xclick">
@@ -188,6 +202,6 @@
     </footer>
   </div>
 </div>
-<script src="js/menu.js?v=badee6980f"></script>
+<script src="js/menu.js?v=771bc27b50"></script>
 </body>
 </html>

@@ -33,6 +33,8 @@
 #include "vault_dsp.hpp"
 #include "fireflies.hpp"
 #include "fireflies_dsp.hpp"
+#include "seance.hpp"
+#include "seance_dsp.hpp"
 #include "orchestra.hpp"
 #include "orchestra_dsp.hpp"
 #include "parliament.hpp"
@@ -75,7 +77,7 @@ using namespace amalthea;
 static volatile sig_atomic_t running = 1;
 static void stop(int) { running = 0; }
 // (The TRACKER with LIFEBLOOD on runs the network itself: it comes before the FX appliance.)
-struct AudioRouter {Audio&tracker;FxAudio&fx;StudioPlayer&player;GranolaAudio&granola;DrumaticAudio&drumatic;ArsonistAudio&arsonist;OrchestraAudio&orchestra;ParliamentAudio&parliament;AtticAudio&attic;PlexusAudio&plexus;UniverseAudio&universe;VaultAudio&vault;FirefliesAudio&fireflies;void render(float*out,int n){if(player.active())player.render(out,n);else if(orchestra.active())orchestra.render(out,n);else if(parliament.active())parliament.render(out,n);else if(granola.active())granola.render(out,n);else if(drumatic.active())drumatic.render(out,n);else if(arsonist.active()){for(int at=0;at<n;at+=256)arsonist.render(out+at*2,std::min(256,n-at));}else if(attic.active())attic.render(out,n);else if(plexus.active())plexus.render(out,n);else if(universe.active())universe.render(out,n);else if(vault.active())vault.render(out,n);else if(fireflies.active())fireflies.render(out,n);else if(tracker.lifebloodOn())tracker.render(out,n);else if(fx.active())fx.render(out,n);else tracker.render(out,n);}};
+struct AudioRouter {Audio&tracker;FxAudio&fx;StudioPlayer&player;GranolaAudio&granola;DrumaticAudio&drumatic;ArsonistAudio&arsonist;OrchestraAudio&orchestra;ParliamentAudio&parliament;AtticAudio&attic;PlexusAudio&plexus;UniverseAudio&universe;VaultAudio&vault;FirefliesAudio&fireflies;SeanceAudio&seance;void render(float*out,int n){if(player.active())player.render(out,n);else if(orchestra.active())orchestra.render(out,n);else if(parliament.active())parliament.render(out,n);else if(granola.active())granola.render(out,n);else if(drumatic.active())drumatic.render(out,n);else if(arsonist.active()){for(int at=0;at<n;at+=256)arsonist.render(out+at*2,std::min(256,n-at));}else if(attic.active())attic.render(out,n);else if(plexus.active())plexus.render(out,n);else if(universe.active())universe.render(out,n);else if(vault.active())vault.render(out,n);else if(fireflies.active())fireflies.render(out,n);else if(seance.active())seance.render(out,n);else if(tracker.lifebloodOn())tracker.render(out,n);else if(fx.active())fx.render(out,n);else tracker.render(out,n);}};
 static void callback(void *p, Uint8 *stream, int len) {static_cast<AudioRouter*>(p)->render(reinterpret_cast<float*>(stream),len/8);}
 struct Button {
   int x, y, w, h;
@@ -235,6 +237,7 @@ struct Brick {
   UniverseAudio *universe=nullptr;
   VaultAudio *vault=nullptr;
   FirefliesAudio *fireflies=nullptr;
+  SeanceAudio *seance=nullptr;
   PlexusAudio *plexus=nullptr;   // PLEXUS: the loop and what is played into it
   std::thread thread;
   static constexpr const char *governorPath="/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor";
@@ -372,7 +375,7 @@ struct Brick {
         // 1-2 (routed); else its stereo mix is channels 1 and 2.
         float *ch=chans;
         static_assert(SpeakerBluetooth==BluetoothSpeakers,"a speaker's two lanes each");
-        if(player&&player->active())player->render(data,256);else if(orchestra&&orchestra->active())routed=orchestra->render(data,256,ch);else if(parliament&&parliament->active())routed=parliament->render(data,256,ch);else if(granola&&granola->active())routed=granola->render(data,256,ch);else if(drumatic&&drumatic->active())routed=drumatic->render(data,256,ch);else if(arsonist&&arsonist->active())routed=arsonist->render(data,256,ch);else if(attic&&attic->active())routed=attic->render(data,256,ch);else if(plexus&&plexus->active())routed=plexus->render(data,256,ch);else if(universe&&universe->active())routed=universe->render(data,256,ch);else if(vault&&vault->active())routed=vault->render(data,256,ch);else if(fireflies&&fireflies->active())routed=fireflies->render(data,256,ch);else if(audio.lifebloodOn())routed=audio.render(data,256,ch);else if(effects.active())effects.render(data,256);else routed=audio.render(data,256,ch);
+        if(player&&player->active())player->render(data,256);else if(orchestra&&orchestra->active())routed=orchestra->render(data,256,ch);else if(parliament&&parliament->active())routed=parliament->render(data,256,ch);else if(granola&&granola->active())routed=granola->render(data,256,ch);else if(drumatic&&drumatic->active())routed=drumatic->render(data,256,ch);else if(arsonist&&arsonist->active())routed=arsonist->render(data,256,ch);else if(attic&&attic->active())routed=attic->render(data,256,ch);else if(plexus&&plexus->active())routed=plexus->render(data,256,ch);else if(universe&&universe->active())routed=universe->render(data,256,ch);else if(vault&&vault->active())routed=vault->render(data,256,ch);else if(fireflies&&fireflies->active())routed=fireflies->render(data,256,ch);else if(seance&&seance->active())routed=seance->render(data,256,ch);else if(audio.lifebloodOn())routed=audio.render(data,256,ch);else if(effects.active())effects.render(data,256);else routed=audio.render(data,256,ch);
         // The Brick Pro's DJ filter, unlocked: on the whole output (and on each channel when the appliance
         // plays onto them). Locked to a part, it works inside the appliance; here it eases back to neutral.
         {static DjFilter djMix,djChans;auto &dj=djFilter();const float v=dj.locked()?0.f:dj.value.load(std::memory_order_relaxed);
@@ -627,9 +630,9 @@ int main(int argc, char **argv) {
     for (auto &t : editor.project.tracks)
       t.mute = false;
   // STUDIO: declared before the audio, so they outlive the audio thread.
-  StudioRecorder recorder;StudioPlayer player;GranolaAudio granola;DrumaticAudio drumatic;ArsonistAudio arsonist;AtticAudio attic;AtticRackAudio atticRack;PlexusAudio plexus;PlexusRackAudio plexusRack;UniverseAudio universe;UniverseRackAudio universeRack;VaultAudio vault;VaultRackAudio vaultRack;FirefliesAudio fireflies;FirefliesRackAudio firefliesRack;
-  Audio audio(budget);FxAudio effects(audio.stats);ParliamentAudio parliament(audio,drumatic,granola,arsonist,&atticRack,&plexusRack,&universeRack,&vaultRack,&firefliesRack);OrchestraAudio orchestra(parliament);AudioRouter router{audio,effects,player,granola,drumatic,arsonist,orchestra,parliament,attic,plexus,universe,vault,fireflies};
-  audio.setRecorder(&recorder);effects.setRecorder(&recorder);granola.setRecorder(&recorder);drumatic.setRecorder(&recorder);arsonist.setRecorder(&recorder);parliament.setRecorder(&recorder);orchestra.setRecorder(&recorder);attic.setRecorder(&recorder);plexus.setRecorder(&recorder);universe.setRecorder(&recorder);vault.setRecorder(&recorder);fireflies.setRecorder(&recorder);
+  StudioRecorder recorder;StudioPlayer player;GranolaAudio granola;DrumaticAudio drumatic;ArsonistAudio arsonist;AtticAudio attic;AtticRackAudio atticRack;PlexusAudio plexus;PlexusRackAudio plexusRack;UniverseAudio universe;UniverseRackAudio universeRack;VaultAudio vault;VaultRackAudio vaultRack;FirefliesAudio fireflies;FirefliesRackAudio firefliesRack;SeanceAudio seance;SeanceRackAudio seanceRack;
+  Audio audio(budget);FxAudio effects(audio.stats);ParliamentAudio parliament(audio,drumatic,granola,arsonist,&atticRack,&plexusRack,&universeRack,&vaultRack,&firefliesRack,&seanceRack);OrchestraAudio orchestra(parliament);AudioRouter router{audio,effects,player,granola,drumatic,arsonist,orchestra,parliament,attic,plexus,universe,vault,fireflies,seance};
+  audio.setRecorder(&recorder);effects.setRecorder(&recorder);granola.setRecorder(&recorder);drumatic.setRecorder(&recorder);arsonist.setRecorder(&recorder);parliament.setRecorder(&recorder);orchestra.setRecorder(&recorder);attic.setRecorder(&recorder);plexus.setRecorder(&recorder);universe.setRecorder(&recorder);vault.setRecorder(&recorder);fireflies.setRecorder(&recorder);seance.setRecorder(&recorder);
   plexus.setInput(&effects);   // (PLEXUS hears what is plugged into the USB port)
   // Bluetooth MIDI: the radio's thread and the audio meet in the port.
   MidiPort midiPort;audio.setMidi(&midiPort);plexus.setMidiPort(&midiPort);vault.setMidiPort(&midiPort);vaultRack.setMidiPort(&midiPort);fireflies.setMidiPort(&midiPort);
@@ -698,7 +701,7 @@ int main(int argc, char **argv) {
   SDL_AudioDeviceID device = 0;
 #ifdef AMALTHEA_BRICK
   loadI2cGuard();
-  Brick brick;brick.player=&player;brick.granola=&granola;brick.drumatic=&drumatic;brick.arsonist=&arsonist;brick.parliament=&parliament;brick.orchestra=&orchestra;brick.attic=&attic;brick.plexus=&plexus;brick.universe=&universe;brick.vault=&vault;brick.fireflies=&fireflies;
+  Brick brick;brick.player=&player;brick.granola=&granola;brick.drumatic=&drumatic;brick.arsonist=&arsonist;brick.parliament=&parliament;brick.orchestra=&orchestra;brick.attic=&attic;brick.plexus=&plexus;brick.universe=&universe;brick.vault=&vault;brick.fireflies=&fireflies;brick.seance=&seance;
   if (!brick.init(audio,effects, editor.device.brightness)) {
     fprintf(stderr, "Brick initialization failed\n");
     return 1;
@@ -855,6 +858,7 @@ int main(int argc, char **argv) {
   bool universeExitSave=false;  // UNIVERSE: likewise (universeWork)
   bool vaultExitSave=false;     // VAULT: likewise (vaultWork)
   bool firefliesExitSave=false; // FIREFLIES: likewise (firefliesWork)
+  bool seanceExitSave=false; // SEANCE: likewise (seanceWork)
   bool plexusExitSave=false;    // PLEXUS: likewise (plexusWork)
   bool drumaticExitSave=false;  // DRUMATIC: likewise (drumaticWork)
   bool granolaExitSave=false;   // GRANOLA: leave after saving (its file work is in granolaWork)
@@ -944,6 +948,7 @@ int main(int argc, char **argv) {
       if(editor.exitSaveRequested&&editor.inUniverse()){editor.exitSaveRequested=false;universeExitSave=true;}
       if(editor.exitSaveRequested&&editor.inVault()){editor.exitSaveRequested=false;vaultExitSave=true;}
       if(editor.exitSaveRequested&&editor.inFireflies()){editor.exitSaveRequested=false;firefliesExitSave=true;}
+      if(editor.exitSaveRequested&&editor.inSeance()){editor.exitSaveRequested=false;seanceExitSave=true;}
       if(editor.exitSaveRequested){editor.exitSaveRequested=false;exitAfterSave=savePending=true;savingFx=editor.inFx();savingLifeblood=editor.inLifeblood()&&!editor.trackerNetwork;savingStudio=editor.inStudio();
         saveSlot=leavingSlot();
         saveAt=std::chrono::steady_clock::now()+std::chrono::milliseconds(180);}
@@ -1036,6 +1041,16 @@ int main(int argc, char **argv) {
       if(editor.noticeSerial!=before){noticeUntil=std::chrono::steady_clock::now()+std::chrono::milliseconds(editor.noticeMs);editor.noticeMs=1200;}
       syncNeeded=true;return;
     }
+    // SEANCE' banks: SNAPSHOTS (the editor) and SESSIONS (seanceWork does the files).
+    if(editor.inSeance()&&!editor.inLifeblood()&&(a==Action::Save||a==Action::Load||a==Action::SaveSession||a==Action::LoadSession||a==Action::SavePattern||a==Action::LoadPattern)){
+      bool snaps=editor.page==Page::SeanceSnapshots;
+      if(a==Action::Save)a=snaps?Action::SavePattern:Action::SaveSession;
+      if(a==Action::Load)a=snaps?Action::LoadPattern:Action::LoadSession;
+      auto before=editor.noticeSerial;
+      if(snaps||editor.page==Page::SeanceSessions)editor.action(a);
+      if(editor.noticeSerial!=before){noticeUntil=std::chrono::steady_clock::now()+std::chrono::milliseconds(editor.noticeMs);editor.noticeMs=1200;}
+      syncNeeded=true;return;
+    }
     // UNIVERSE's banks: SNAPSHOTS (the editor) and SESSIONS (universeWork does the files).
     if(editor.inUniverse()&&(a==Action::Save||a==Action::Load||a==Action::SaveSession||a==Action::LoadSession||a==Action::SavePattern||a==Action::LoadPattern)){
       bool snaps=editor.page==Page::UniverseSnapshots;
@@ -1120,6 +1135,7 @@ int main(int argc, char **argv) {
       if(editor.exitSaveRequested&&editor.inUniverse()){editor.exitSaveRequested=false;universeExitSave=true;}
       if(editor.exitSaveRequested&&editor.inVault()){editor.exitSaveRequested=false;vaultExitSave=true;}
       if(editor.exitSaveRequested&&editor.inFireflies()){editor.exitSaveRequested=false;firefliesExitSave=true;}
+      if(editor.exitSaveRequested&&editor.inSeance()){editor.exitSaveRequested=false;seanceExitSave=true;}
     if(editor.exitSaveRequested){
       editor.exitSaveRequested=false;exitAfterSave=true;savePending=true;savingFx=editor.inFx();savingLifeblood=editor.inLifeblood()&&!editor.trackerNetwork;savingStudio=editor.inStudio();
       saveSlot=leavingSlot();
@@ -1440,12 +1456,13 @@ int main(int argc, char **argv) {
       :editor.inPlexus()&&editor.plexus?&editor.plexus->speakers:editor.inUniverse()&&editor.universe?&editor.universe->speakers
       :editor.inVault()&&editor.vault?&editor.vault->speakers
       :editor.inFireflies()&&editor.fireflies?&editor.fireflies->speakers
+      :editor.inSeance()&&editor.seance?&editor.seance->speakers
       :!editor.inAppliance()?&editor.trackerSpeakers:&none;
     // Every appliance offers the OUTBOX 8 (the bottom port turns host once no computer is attached; FX RACK and
     // LIFEBLOOD take the host role themselves, and so does PLEXUS: what it loops comes in there).
     // (USB AUDIO off: never, and the port stays a computer's.)
     effects.allowUsb(editor.device.usbAudio);
-    outboxDevice.want(editor.device.usbAudio&&(editor.inGranola()||editor.inDrumatic()||editor.inArsonist()||editor.inAttic()||editor.inUniverse()||editor.inVault()||editor.inFireflies()||editor.inParliament()||!editor.inAppliance()));
+    outboxDevice.want(editor.device.usbAudio&&(editor.inGranola()||editor.inDrumatic()||editor.inArsonist()||editor.inAttic()||editor.inUniverse()||editor.inVault()||editor.inFireflies()||editor.inSeance()||editor.inParliament()||!editor.inAppliance()));
     {   // SETTINGS > USB: whatever is on the port, by its name (an FM1 firmware, the 12-STEP, DUELER, another Brick)
       const bool shown=editor.page==Page::Device&&editor.deviceTab==SettingsUsb&&editor.device.usbAudio;
       outboxDevice.look(shown);
@@ -2108,6 +2125,48 @@ int main(int argc, char **argv) {
     if(s.lifeblood){effects.setSource(fireflies.source());if(!effects.active()||firefliesNetTempo!=s.bpm())granolaNetworkDue=true;firefliesNetTempo=s.bpm();fireflies.setLifeblood(effects.active()?&effects:nullptr);}
     else{fireflies.setLifeblood(nullptr);if(effects.active())effects.activate(false);effects.setSource(nullptr);}
   };
+  // SEANCE: the piece to its helpers whenever the hand moved, PLAY, what they say back, the files.
+  bool seanceActive=false;uint64_t seanceBorn=0;
+  const auto seanceBankRoot=(std::filesystem::path(projectPath).parent_path()/"seance-session-slots").string();
+  auto seanceWork=[&]{
+    if(!editor.inSeance()||!editor.seance||editor.inParliament()){if(seanceActive){seanceActive=false;seance.setLifeblood(nullptr);if(!editor.inParliament()){effects.setSource(nullptr);effects.activate(false);}seance.activate(false);}return;}
+    const auto keep=editor.seance;auto&s=*keep;
+    auto save=[&](int slot,std::string&why){const bool ok=(!editor.seanceLifeblood||saveSeanceNetwork(*editor.seanceLifeblood,seanceBankRoot,slot,why))&&saveSeance(s,seanceBankRoot,slot,why);if(ok)s.activeSession=slot;s.sessionState=scanSeance(seanceBankRoot);return ok;};
+    if(seanceExitSave){
+      seanceExitSave=false;std::string why=SessionsFull;const int slot=sessionSlotFor(s.activeSession,s.sessionSlot,scanSeance(seanceBankRoot));
+      if(slot>=0&&save(slot,why)){tell("SEANCE SESSION "+std::to_string(slot+1)+" SAVED");editor.leaveAppliance();uiDirty=syncNeeded=true;return;}
+      editor.exitStage=Editor::ExitStage::None;tell(why);
+    }
+    if(!seanceActive){seanceActive=true;seanceBorn=s.born;s.sessionState=scanSeance(seanceBankRoot);seance.activate(true);std::string status;const auto card=studioCardRoot(studioLocalCard,status);seance.folder(card.empty()?"":card+"/AMALTHEA/SAMPLES/SEANCE");}
+    if(s.born!=seanceBorn){seanceBorn=s.born;s.sessionState=scanSeance(seanceBankRoot);seance.restart();}
+    if(s.sessionRequest){
+      const int request=s.sessionRequest,slot=s.sessionSlot;s.sessionRequest=0;std::string why;
+      if(request==1){LifebloodSession net;if(loadSeanceNetwork(net,seanceBankRoot,slot,why)&&loadSeance(s,seanceBankRoot,slot,why)){editor.forgetUndo();editor.seanceNetwork();*editor.seanceLifeblood=std::move(net);editor.seanceLifeblood->network.generation=++editor.lbGeneration;editor.lbBypass=false;editor.seanceInputs();s.activeSession=slot;editor.page=Page::SeancePiece;seance.restart();tell("SEANCE SESSION "+std::to_string(slot+1)+" LOADED");}else tell(why);}
+      else if(save(slot,why))tell("SEANCE SESSION "+std::to_string(slot+1)+" SAVED");else tell(why);
+    }
+    if(s.keepRequest){s.keepRequest=0;if(!seance.keep())tell("NOTHING TO KEEP");}
+    if(s.saveRequest){s.saveRequest=0;seance.save();}
+    {static auto looked=std::chrono::steady_clock::time_point{};const auto at=std::chrono::steady_clock::now();if(at-looked>=std::chrono::seconds(2)){looked=at;std::string status;const auto card=studioCardRoot(studioLocalCard,status);seance.folder(card.empty()?"":card+"/AMALTHEA/SAMPLES/SEANCE");}}   // (a card put in meanwhile)
+    // CONTINUOUS: the next piece is drawn ahead, and follows a moment after this one's end, unless a hand did something meanwhile.
+    static uint64_t followsAt=0,followsRevision=0;if(!s.goesOn){s.next.reset();followsAt=0;}else if(!s.next){uint32_t seed=editor.entropy?randomNext(editor.entropy):uint32_t(millis())*2654435761u;s.next=std::make_shared<const SeancePlan>(seanceDraw(seed|1u));}
+    if(followsAt&&(s.playing||s.revision!=followsRevision))followsAt=0;if(followsAt&&uint64_t(millis())>=followsAt){followsAt=0;if(seanceNext(s)){s.playing=true;s.activeSnap=-1;editor.seanceInputs();uiDirty=true;}}
+    seance.submit(s);const bool was=s.playing;seance.report(s);if(s.view.ended&&!s.view.broke&&s.goesOn&&!s.hold){followsAt=uint64_t(millis())+2500;followsRevision=s.revision;}if(s.playing)idle.played=millis();if(was!=s.playing)uiDirty=true;
+    if(s.playing||s.view.making){static auto drawn=std::chrono::steady_clock::now();const auto at=std::chrono::steady_clock::now();if(at-drawn>=std::chrono::milliseconds(50)){drawn=at;uiDirty=true;}}
+    if(const auto news=seance.news();!news.empty())tell(news,2000);
+    // LIFEBLOOD (Y), LIVE: over SOUNDS and the engines, an input each, until SEANCE is left.
+    if(s.lifeblood&&s.mode==SmLive){effects.setSource(seance.source());if(!effects.active())granolaNetworkDue=true;seance.setLifeblood(effects.active()?&effects:nullptr);}
+    else{seance.setLifeblood(nullptr);if(effects.active())effects.activate(false);effects.setSource(nullptr);}
+  };
+  // ORCHESTRA's SEANCE: made when it is first opened over a seat.
+  bool seanceRackActive=false;uint64_t seanceRackBorn=0;
+  auto seanceRackWork=[&]{
+    auto&u=seanceRack.audio();
+    if(!editor.inOrchestra()||!editor.parliament||!editor.parliament->seance||editor.parliament->seatOf(PkSeance,0)<0){if(seanceRackActive){seanceRackActive=false;u.activate(false);}return;}
+    auto&a=*editor.parliament->seance;a.keepRequest=0;
+    if(!seanceRackActive){seanceRackActive=true;seanceRackBorn=a.born;u.activate(true);}
+    if(a.born!=seanceRackBorn){seanceRackBorn=a.born;u.restart();}
+    u.submit(a);u.report(a);if(a.playing&&editor.inSeance()){static auto drawn=std::chrono::steady_clock::now();const auto at=std::chrono::steady_clock::now();if(at-drawn>=std::chrono::milliseconds(50)){drawn=at;uiDirty=true;}}
+  };
   // PARLIAMENT's FIREFLIES: two groups at most, in PARLIAMENT's key and tempo.
   bool firefliesRackActive=false;uint64_t firefliesRackBorn=0;
   auto firefliesRackWork=[&]{
@@ -2378,6 +2437,7 @@ int main(int argc, char **argv) {
       if(playing!=editor.studioPlaying)uiDirty=true;
       editor.studioPlaying=playing;editor.studioPosition=player.position();editor.studioLength=player.length();
     }
+    if(editor.driveRequest){studioState().request=editor.driveRequest==1?StudioState::DriveOn:StudioState::DriveOff;editor.driveRequest=0;}   // (SETTINGS, USB)
     if(!editor.studio||!editor.studio->request)return;
     auto&s=*editor.studio;int request=s.request;s.request=StudioState::None;std::string why;
     if(request==StudioState::Refresh)studioRefresh();
@@ -2591,7 +2651,7 @@ int main(int argc, char **argv) {
     }
     if(editor.splash&&now-start>=std::chrono::milliseconds(1400)){editor.splash=false;uiDirty=true;}
 #ifdef AMALTHEA_BRICK
-    brick.lightKeys(idle.dark||editor.splash?Brick::Keys::Off:editor.undoKeysLit()?Brick::Keys::Undo:editor.universeKeysLit()?Brick::Keys::Universe:(editor.granolaMode||((editor.vaultMode||editor.firefliesMode)&&!editor.parliamentMode))&&editor.page==Page::LifebloodField?Brick::Keys::Back:
+    brick.lightKeys(idle.dark||editor.splash?Brick::Keys::Off:editor.undoKeysLit()?Brick::Keys::Undo:editor.universeKeysLit()?Brick::Keys::Universe:(editor.granolaMode||((editor.vaultMode||editor.firefliesMode||editor.seanceMode)&&!editor.parliamentMode))&&editor.page==Page::LifebloodField?Brick::Keys::Back:
                     editor.page!=Page::Appliances&&!editor.inAppliance()?Brick::Keys::Tracker:Brick::Keys::Off);
 #endif
     if(auto gesture=powerButton.tick(millis());gesture!=Action::Reserved)apply(gesture);
@@ -2647,7 +2707,7 @@ int main(int argc, char **argv) {
     }
     if(brickPro()){   // CHOWN's cursor moves while SHIFT + the left stick push it (its pad plays while touched), 50 times a second
       const auto at=std::chrono::steady_clock::now();const double dt=std::chrono::duration<double>(at-sticksAt).count();
-      if(dt>=.02){sticksAt=at;if(editor.granolaSticks(sticks,std::min(dt,.1))||editor.firefliesSticks(sticks,std::min(dt,.1)))uiDirty=true;}
+      if(dt>=.02){sticksAt=at;if(editor.granolaSticks(sticks,std::min(dt,.1))||editor.firefliesSticks(sticks,std::min(dt,.1))||editor.seanceSticks(sticks,std::min(dt,.1)))uiDirty=true;}
     }
     while (read(brick.input, &ev, sizeof ev) == sizeof ev) {
       // The Brick Pro's sticks: the left one turned like a knob is the DJ filter, its click locks the filter to
@@ -2659,6 +2719,7 @@ int main(int argc, char **argv) {
       if(brickPro()&&ev.type==EV_ABS&&(ev.code==ABS_X||ev.code==ABS_Y||ev.code==ABS_RX||ev.code==ABS_RY)){
         const float axis=std::clamp(float(ev.value)/32767.f,-1.f,1.f);
         sticks[size_t(ev.code==ABS_X?0:ev.code==ABS_Y?1:ev.code==ABS_RX?2:3)]=ev.code==ABS_Y||ev.code==ABS_RY?-axis:axis;
+        if(editor.seanceSticksHere()&&!editor.shift&&(ev.code==ABS_X||ev.code==ABS_Y)){djKnob.valid=false;if(std::fabs(axis)>.2f&&idle.touch(millis()))wake();continue;}   // (SEANCE: the left one is its DISTANCE and DENSITY, the loop above)
         if(editor.firefliesSticksHere()&&!((ev.code==ABS_X||ev.code==ABS_Y)&&editor.shift)){djKnob.valid=atticKnob.valid=granolaKnob.valid=false;if(std::fabs(axis)>.2f&&idle.touch(millis()))wake();continue;}   // (FIREFLIES: both play it, the loop above)
         if((ev.code==ABS_X||ev.code==ABS_Y)&&editor.granolaSticksHere()){djKnob.valid=false;if(idle.touch(millis()))wake();continue;}
         if(ev.code==ABS_X||ev.code==ABS_Y){
@@ -2869,12 +2930,14 @@ int main(int argc, char **argv) {
     universeRackWork();
     vaultRackWork();
     firefliesRackWork();
+    seanceRackWork();
     parliamentWork();
     orchestraWork();
     plexusWork();
     universeWork();
     vaultWork();
     firefliesWork();
+    seanceWork();
     // ---- Wi-Fi
     {
       const auto &s=editor.wifi;
@@ -2993,14 +3056,14 @@ int main(int argc, char **argv) {
     if(trackerNet){effects.setSource(&audio);if(!effects.active())trackerNetworkDue=true;audio.setLifeblood(effects.active()?&effects:nullptr);trackerNetworkActive=true;}
     else if(trackerNetworkActive){trackerNetworkActive=false;audio.setLifeblood(nullptr);effects.setSource(nullptr);effects.activate(false);syncNeeded=true;}
     const bool parliamentNet=editor.inOrchestra()?editor.orchestra&&editor.orchestra->lifeblood:editor.inParliament()&&editor.parliament&&editor.parliament->lifeblood;
-    const bool networkShown=editor.inLifeblood()||trackerNet||parliamentNet||(editor.inGranola()&&editor.granola&&editor.granola->lifeblood)||(editor.inDrumatic()&&editor.drumatic&&editor.drumatic->lifeblood)||(editor.inVault()&&!editor.inParliament()&&editor.vault&&editor.vault->lifeblood)||(editor.inFireflies()&&!editor.inParliament()&&editor.fireflies&&editor.fireflies->lifeblood);
+    const bool networkShown=editor.inLifeblood()||trackerNet||parliamentNet||(editor.inGranola()&&editor.granola&&editor.granola->lifeblood)||(editor.inDrumatic()&&editor.drumatic&&editor.drumatic->lifeblood)||(editor.inVault()&&!editor.inParliament()&&editor.vault&&editor.vault->lifeblood)||(editor.inFireflies()&&!editor.inParliament()&&editor.fireflies&&editor.fireflies->lifeblood)||(editor.inSeance()&&!editor.inParliament()&&editor.seance&&editor.seance->lifeblood&&editor.seance->mode==SmLive);
     if(networkShown){
       // USB inputs: a stereo firmware is one IN; separate tracks (3, 6, or the DUELER's 8) are track inputs.
       // In GRANOLA the inputs are its six tracks, in the TRACKER its twelve (at the tracker's tempo).
       int usb=audio.stats.usbState.load(),channels=audio.stats.usbChannels.load();
-      editor.lbInputs=trackerNet?Tracks:editor.inOrchestra()?OrchestraLanes:editor.inParliament()?ParliamentSeats:editor.inGranola()?GranolaTracks:editor.inDrumatic()?DrumaticRows:editor.inFireflies()&&editor.fireflies?editor.fireflies->patch.bodies:editor.inVault()?0:usb==4||(usb==1&&channels==1)?0:usb==1?std::min(channels,LifebloodUsbTracks):-1;
+      editor.lbInputs=trackerNet?Tracks:editor.inOrchestra()?OrchestraLanes:editor.inParliament()?ParliamentSeats:editor.inGranola()?GranolaTracks:editor.inDrumatic()?DrumaticRows:editor.inFireflies()&&editor.fireflies?editor.fireflies->patch.bodies:editor.inSeance()&&editor.seance?1+int(editor.seance->plan.engines.size()):editor.inVault()?0:usb==4||(usb==1&&channels==1)?0:usb==1?std::min(channels,LifebloodUsbTracks):-1;
       editor.lbHeard=audio.stats.lifebloodHeard.load();
-      editor.lbClockBpm=trackerNet?(editor.externalBpm>0?editor.externalBpm:int(editor.project.bpm)):editor.inParliament()&&editor.parliament?editor.parliament->tempo:editor.inVault()&&editor.vault?editor.vault->tempo:editor.inFireflies()&&editor.fireflies?editor.fireflies->bpm():editor.inGranola()||editor.inDrumatic()?0:audio.stats.usbClock.load()?int(audio.stats.usbBpm.load()+.5f):0;
+      editor.lbClockBpm=trackerNet?(editor.externalBpm>0?editor.externalBpm:int(editor.project.bpm)):editor.inParliament()&&editor.parliament?editor.parliament->tempo:editor.inVault()&&editor.vault?editor.vault->tempo:editor.inFireflies()&&editor.fireflies?editor.fireflies->bpm():editor.inGranola()||editor.inDrumatic()||editor.inSeance()?0:audio.stats.usbClock.load()?int(audio.stats.usbBpm.load()+.5f):0;
       // Animation and angiogenesis run on the UI thread; the audio only sees networks.
       static auto lastTick=now;float dt=std::chrono::duration<float>(now-lastTick).count();lastTick=now;
       // (In the TRACKER only the network changed: the pattern need not go to the audio again.)
@@ -3027,6 +3090,7 @@ int main(int argc, char **argv) {
         PatternSync{editor.queuedGeneration,true,false,editor.sessionDefaults.quantize});
     }
     // (PARLIAMENT hosts the TRACKER: its project still goes to the tracker's audio, which PARLIAMENT plays)
+    if(!syncNeeded&&(!editor.inAppliance()||editor.inParliament())&&audio.stale())syncNeeded=true;   // (MORPHINE's waves are read)
     if(syncNeeded&&(!editor.inAppliance()||editor.inParliament())&&(editor.queuedPattern<0||editor.queueSubmitted)){
       if(!trackerNet&&!editor.inParliament())effects.activate(false);
       auto preview=editor.previewProject();auto event=editor.previewStep();

@@ -14,6 +14,7 @@
 // slower, a pitch on each hit); a row may listen to the rows beside it. The recipes are MEKANOS's own.
 #include "mekanos.hpp"
 #include "rhythm_distance.hpp"
+#include "rhythm_shape.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -382,13 +383,13 @@ struct Kind {
 enum : int8_t { KKick, KSub, KSnare, KCrack, KHat, KClick, KMetal, KZap, KBlip, KPluck, KBass, KDrone, KPad, KStab, KGrain, KVox, KGlitch, KTom, KBowl, KSweep, Kinds };
 const Kind KindTable[Kinds] = {
   // pal, n, notes, TIMBRE, COLOR, DECAY, PITCH DECAY (.5 none; above: from above), PITCH TIME, ATTACK top, crush odds, level, tier, tonal
-  {{KICK, DRUM, FBFM}, 3, 24, 38, .20f, .70f, .20f, .60f, .40f, .62f, .60f, .80f, .15f, .40f, .00f, .05f, .85f, 0, false},   // KICK
-  {{SQSUB, S3SINE, KICK, S3SQ}, 4, 22, 34, .10f, .40f, .10f, .50f, .55f, .76f, .52f, .66f, .25f, .55f, .10f, .00f, .80f, 0, true},   // SUB
-  {{SNARE, NOISE, TWIN}, 3, 46, 64, .30f, .90f, .40f, 1.f, .28f, .50f, .50f, .60f, .05f, .25f, .05f, .10f, .75f, 1, false},   // SNARE
-  {{NOISE, FBP, CLOCKED}, 3, 50, 74, .50f, 1.f, .50f, 1.f, .16f, .38f, .50f, .56f, .05f, .20f, .00f, .25f, .70f, 1, false},   // CRACK
-  {{CYMBAL, CLOCKED, FHP}, 3, 80, 110, .50f, 1.f, .40f, 1.f, .04f, .28f, .50f, .52f, .05f, .15f, .00f, .15f, .60f, 2, false},  // HAT
-  {{DATA, PARTICLE, CLOCKED}, 3, 70, 110, .20f, 1.f, .20f, 1.f, .00f, .16f, .48f, .60f, .03f, .12f, .00f, .35f, .60f, 2, false},  // CLICK
-  {{BELL, RING, FM, HARM}, 4, 56, 86, .20f, .90f, .20f, .90f, .45f, .75f, .48f, .56f, .05f, .25f, .05f, .15f, .60f, 2, true},  // METAL
+  {{KICK, DRUM, FBFM}, 3, 24, 38, .20f, .70f, .20f, .60f, .40f, .62f, .60f, .80f, .15f, .40f, .00f, .05f, 1.f, 0, false},   // KICK
+  {{SQSUB, S3SINE, KICK, S3SQ}, 4, 22, 34, .10f, .40f, .10f, .50f, .55f, .76f, .52f, .66f, .25f, .55f, .10f, .00f, .95f, 0, true},   // SUB
+  {{SNARE, NOISE, TWIN}, 3, 46, 64, .30f, .90f, .40f, 1.f, .28f, .50f, .50f, .60f, .05f, .25f, .05f, .10f, .60f, 1, false},   // SNARE
+  {{NOISE, FBP, CLOCKED}, 3, 50, 74, .50f, 1.f, .50f, 1.f, .16f, .38f, .50f, .56f, .05f, .20f, .00f, .25f, .52f, 1, false},   // CRACK
+  {{CYMBAL, CLOCKED, FHP}, 3, 80, 110, .50f, 1.f, .40f, 1.f, .04f, .28f, .50f, .52f, .05f, .15f, .00f, .15f, .42f, 2, false},  // HAT
+  {{DATA, PARTICLE, CLOCKED}, 3, 70, 110, .20f, 1.f, .20f, 1.f, .00f, .16f, .48f, .60f, .03f, .12f, .00f, .35f, .42f, 2, false},  // CLICK
+  {{BELL, RING, FM, HARM}, 4, 56, 86, .20f, .90f, .20f, .90f, .45f, .75f, .48f, .56f, .05f, .25f, .05f, .15f, .50f, 2, true},  // METAL
   {{FM, FBFM, CHAOS, FOLD}, 4, 40, 76, .30f, 1.f, .30f, 1.f, .25f, .52f, .75f, .95f, .10f, .35f, .00f, .20f, .65f, 2, false},  // ZAP
   {{S3SINE, SQSUB, TOY, VOSIM}, 4, 60, 90, .20f, .80f, .20f, .80f, .15f, .42f, .50f, .56f, .05f, .20f, .05f, .20f, .60f, 2, true},  // BLIP
   {{PLUCK, COMB, BOWED, FLUTE}, 4, 40, 72, .20f, .80f, .20f, .80f, .45f, .72f, .50f, .54f, .05f, .20f, .00f, .05f, .70f, 2, true},   // PLUCK
@@ -398,7 +399,7 @@ const Kind KindTable[Kinds] = {
   {{MORPH, SAWSQ, BUZZ, SAWSYNC}, 4, 40, 64, .20f, .90f, .20f, .90f, .30f, .56f, .50f, .60f, .05f, .25f, .10f, .15f, .65f, 1, true},  // STAB
   {{PARTICLE, CLOUD, TWIN, FPK}, 4, 50, 90, .30f, 1.f, .30f, 1.f, .30f, .70f, .48f, .56f, .05f, .30f, .30f, .30f, .55f, 2, false},  // GRAIN
   {{VOWEL, FOF, VOSIM}, 3, 48, 72, .20f, .90f, .20f, .90f, .35f, .65f, .48f, .58f, .05f, .30f, .20f, .10f, .60f, 2, true},   // VOX
-  {{DATA, CHAOS, TWIN, CLOCKED}, 4, 40, 100, .20f, 1.f, .20f, 1.f, .08f, .45f, .40f, .70f, .03f, .20f, .00f, .65f, .60f, 2, false},  // GLITCH
+  {{DATA, CHAOS, TWIN, CLOCKED}, 4, 40, 100, .20f, 1.f, .20f, 1.f, .08f, .45f, .40f, .70f, .03f, .20f, .00f, .65f, .48f, 2, false},  // GLITCH
   {{DRUM, PLUCK, KICK, S3TRI}, 4, 36, 56, .30f, .70f, .30f, .70f, .38f, .60f, .56f, .70f, .10f, .30f, .00f, .05f, .70f, 1, true},   // TOM
   {{BELL, HARM, WPARA}, 3, 50, 80, .20f, .80f, .20f, .80f, .78f, .95f, .49f, .52f, .10f, .40f, .10f, .05f, .50f, 3, true},  // BOWL
   {{SAWSYNC, WLINE, FBP, SQSYNC}, 4, 36, 64, .20f, .90f, .20f, .90f, .60f, .86f, .20f, .34f, .55f, .90f, .30f, .15f, .55f, 3, true},  // SWEEP (from below)
@@ -533,10 +534,18 @@ void bones(uint32_t &s, int len, int gen, int role, float *score) {
   }
 }
 // The steps' ranks and accents from the scores; rolls, CHAIN's exits and nudges drawn beside them.
-void drawSteps(MekanosPatch &p, uint32_t &s, const Recipe &r) {
+// figure: a structured rhythm's (rhythm_shape.hpp), in place of the bones; -1: the bones
+int figureOf(int role) { return role == DrumKick ? RfGround : role == DrumSnare ? RfAnswer : role == DrumHats ? RfSteady : role == DrumTexture ? RfLong : RfMotif; }
+void drawSteps(MekanosPatch &p, uint32_t &s, const Recipe &r, int figure = -1) {
   const int len = mekanosLength(p);
   float score[MekanosLoopMax];
-  bones(s, len, r.gen, r.role, score);
+  if (figure < 0) bones(s, len, r.gen, r.role, score);
+  else {
+    const RhythmShape shape = rhythmShape(next(s), figure, len, 4);
+    for (int k = 0; k < len; ++k) score[shape.order[k]] = shape.accent[shape.order[k]] > .8f ? 1.9f - .01f * float(k) : 1.5f - .01f * float(k);
+    // (the order first of all: an accent never jumps it)
+    for (int k = 1; k < len; ++k) score[shape.order[k]] = std::min(score[shape.order[k]], score[shape.order[k - 1]] - .001f);
+  }
   int order[MekanosLoopMax];
   for (int i = 0; i < len; ++i) order[i] = i;
   std::stable_sort(order, order + len, [&](int a, int b) { return score[a] > score[b]; });
@@ -560,13 +569,13 @@ void drawSteps(MekanosPatch &p, uint32_t &s, const Recipe &r) {
         st.exits |= 1u << to;
       }
     }
-    st.nudge = int8_t(uni(s) < .2f ? 20 + pick(s, 80) : 0);   // (late only: a hit can be pushed back, never pulled ahead of its step)
+    st.nudge = int8_t(uni(s) < .2f && figure < 0 ? 20 + pick(s, 80) : 0);   // (late only: a hit can be pushed back, never pulled ahead of its step)
   }
 }
 // The kit's sounds handed to the steps by the order they play in: the first bones the anchors (on the downbeats), the
 // next the accents, the flesh the fills (a fill sound kept a few steps running), and one or two of the steps sure to
 // play a long sound (TIER 3) that rings under the rest.
-void assignSounds(MekanosPatch &p, uint32_t &s) {
+void assignSounds(MekanosPatch &p, uint32_t &s, bool structured = false) {
   const int len = mekanosLength(p);
   int byTier[4][MekanosSounds], nt[4] = {0, 0, 0, 0};
   for (int k = 0; k < p.sounds; ++k) { const int t = KindTable[kindOf(p, k)].tier; byTier[t][nt[t]++] = k; }
@@ -578,6 +587,7 @@ void assignSounds(MekanosPatch &p, uint32_t &s) {
     if (i >= len) { st.sound = int8_t(from(2)); continue; }
     int t = st.rank == 0 ? 0 : st.rank < 3 ? (i % 4 == 0 ? 0 : 1) : st.rank < 6 ? (uni(s) < .5f ? 1 : 2) : 2;
     if (t == 0 && i % 4 != 0 && uni(s) < .5f) t = 1;
+    if (structured) t = i % 8 == 0 ? 0 : i % 8 == 4 ? 1 : 2;   // (a beat: the anchors on 1 and 3, the accents on 2 and 4, the fills between)
     if (t == 2) { if (fill < 0 || uni(s) < .4f) fill = from(2); st.sound = int8_t(fill); }
     else st.sound = int8_t(from(t));
   }
@@ -606,6 +616,19 @@ void drawStepTones(MekanosPatch &p, uint32_t &s) {
     st.model = int8_t(i < len && uni(s) < .08f ? kd.pal[pick(s, kd.palN)] : -1);
     static const int8_t moves[] = {12, -12, 7, 5, -5, 3, -2, 24, 10, -7};
     st.note = int8_t(kd.tonal && uni(s) < .3f ? moves[pick(s, 10)] : 0);
+  }
+}
+// A new rhythm of the same kit: a step takes the touch of a step that played the same sound before (none: its sound as
+// it is), so X held never brings a tone that was not there.
+void keepStepTones(MekanosPatch &p, uint32_t &s, const MekanosPatch &was) {
+  const int len = mekanosLength(was);
+  for (auto &st : p.step) {
+    int from[MekanosLoopMax], n = 0;
+    for (int i = 0; i < len; ++i) if (was.step[size_t(i)].sound == st.sound) from[n++] = i;
+    const int at = n ? from[pick(s, n)] : -1;
+    if (at < 0) { st.decay = st.timbre = st.color = st.pitch = -1; st.model = -1; st.note = 0; continue; }
+    const auto &o = was.step[size_t(at)];
+    st.decay = o.decay; st.timbre = o.timbre; st.color = o.color; st.pitch = o.pitch; st.model = o.model; st.note = o.note;
   }
 }
 // The kit: each sound from its kind's ranges
@@ -720,33 +743,41 @@ void mekanosDraw(MekanosPatch &p, uint32_t seed, int recipe, int row) {
   mekanosShowSound(o, 0);
   p = o;
 }
-// DENSITY: a kit plays more of its steps than one sound would (30 % plays 44 % of the loop)
+void mekanosCalm(MekanosPatch &p) {
+  for (int k : {MpChain, MpMutate, MpRuleWhen, MpNudge, MpYield}) p.v[size_t(k)] = 0;
+  p.v[MpClock] = 3;
+  for (int k : {MpX1To, MpX2To}) if (p.v[size_t(k)] == MxAddress) p.v[size_t(k)] = MxTimbre;   // (no other row picks its steps)
+}
+// DENSITY: a kit plays more of its steps than one sound would (40 %: a third of the loop, half of it for the hats)
 void mekanosApplyFeel(MekanosPatch &p, const HolosFeel &f) {
   const int len = mekanosLength(p);
-  p.v[MpHits] = int16_t(std::clamp(int(std::lround((.2f + .8f * f.density / 1000.f) * len)), 1, len));
+  const int role = mekanosRecipeRole(p.recipe);
+  const float share = feelSpread(std::pow(feelShare(f.density), role == DrumHats ? .5f : role == DrumTexture ? 1.2f : .75f), mekanosClockRatio(p.v[MpClock]));
+  p.v[MpHits] = int16_t(std::clamp(int(std::lround(share * len)), 1, len));
   p.v[MpRoll] = int16_t(f.ratchets ? std::clamp<int>(f.ratchet, 0, MekanosKnob) : 0);
 }
 void mekanosDrawRhythm(MekanosPatch &p, uint32_t seed, const HolosFeel *feel) {
   uint32_t s = mix32(seed ? seed : 1) | 1;
   const Recipe &r = recipeOf(p);
   const MekanosHits before = mekanosHitsOf(p);
+  const bool structured = feel && feelStructured(feel->complexity, seed), crowded = !feel || feel->density >= FeelCrowded;
   MekanosPatch best = p;float bestD = -1;
   for (int tries = 0; tries < 64; ++tries) {
     MekanosPatch o = p;
     if (uni(s) < .35f) o.v[MpSteps] = int16_t(drawLength(s, r) - 1);
     Recipe g = r;if (tries >= 8) g.gen = int8_t(pick(s, 4));   // (past the first tries, any bones)
-    drawSteps(o, s, g);
-    assignSounds(o, s);
-    drawStepTones(o, s);
-    o.v[MpRotate] = int16_t(uni(s) < .6f ? 0 : pick(s, mekanosLength(o)));
+    if (!crowded && g.gen == GBounce) g.gen = GEuclid;   // (clusters: only with DENSITY high)
+    drawSteps(o, s, g, structured ? (tries < 24 ? figureOf(r.role) : pick(s, 2) ? RfMotif : RfGround) : -1);
+    assignSounds(o, s, structured);
+    keepStepTones(o, s, p);
+    o.v[MpRotate] = int16_t(structured || uni(s) < .6f ? 0 : pick(s, mekanosLength(o)));
     if (feel) mekanosApplyFeel(o, *feel);
     else o.v[MpHits] = int16_t(std::clamp(int(std::lround(mekanosHits(p) / float(mekanosLength(p)) * mekanosLength(o))), 1, mekanosLength(o)));
     if (tries >= 24) o.v[MpHits] = int16_t(std::clamp(int(o.v[MpHits]) + pick(s, 3) - 1, 1, mekanosLength(o)));
     o.seed = next(s) | 1;
     const MekanosHits now = mekanosHitsOf(o);
     if (!now.hits || now == before) continue;
-    RhythmCount c;rhythmCount(c, before.hits, before.length, now.hits, now.length);
-    const float d = rhythmDistance(c);
+    const float d = rhythmHeard({uint32_t(before.hits), before.length}, {uint32_t(now.hits), now.length});
     if (d >= RhythmNew) { p = o; return; }
     if (d > bestD) { bestD = d; best = o; }
   }

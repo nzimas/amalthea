@@ -21,6 +21,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <algorithm>
+#include <set>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
@@ -601,7 +602,7 @@ int main(int argc, char **argv) {
       GranolaSynth y;std::vector<std::string> names;
       for (int i = 0; i < GranolaSynthEngines; ++i) { names.push_back(granolaSynthEngineName(y.engine));granolaSetSynthEngine(y, (y.engine + 1) % GranolaSynthEngines);
         check(y.recipe >= 0 && y.recipe < granolaSynthRecipes(y.engine), "ENGINE: a recipe of the engine"); }
-      check(y.engine == GeHybrid && names == std::vector<std::string>{"HYBRID", "RINGS", "FIBER", "ANIMA", "RUSSOLO", "OBRADOR", "METALBOX"}, "the engines: HYBRID, RINGS, FIBER, ANIMA, RUSSOLO, OBRADOR, and METALBOX's");
+      check(y.engine == GeHybrid && names == std::vector<std::string>{"HYBRID", "RINGS", "FIBER", "ANIMA", "RUSSOLO", "OBRADOR", "METALBOX", "PULL", "TURN"}, "the engines in their order: HYBRID to METALBOX, then PULL and TURN");
     }
     check(granolaSynthRecipes(GeFiber) == 87 && granolaSynthRecipes(GeAnima) == 28 && granolaSynthRecipes(GeRussolo) == 43 && granolaSynthRecipes(GeObrador) == 20, "the families the TRACKER draws (FIBER's tonal ones)");
     for (int engine : {int(GeFiber), int(GeAnima), int(GeRussolo), int(GeObrador)}) {
@@ -2135,7 +2136,7 @@ int main(int argc, char **argv) {
   {
     auto dir = std::filesystem::temp_directory_path() / (std::string("granola-session-test") + "-" + std::to_string(getpid()));
     std::filesystem::remove_all(dir);
-    GranolaState g;g.root = 7;g.scale = 3;g.keySet = true;g.lifeblood = true;g.fx.reverbDecay = 61;g.fx.delayTone = 20;g.fx.compThreshold = 42;g.fx.compRatio = 77;
+    GranolaState g;g.root = 7;g.scale = 3;g.keySet = true;g.lifeblood = true;g.fx.reverbDecay = 61;g.fx.delayTone = 20;g.fx.compThreshold = 42;g.fx.compRatio = 77;g.fx.compOn = true;g.fx.compMakeup = 31;
     g.track[2].path = "/card/AMALTHEA/SAMPLES/MUSIC/M0007 TEXTURE.wav";g.track[2].value[GSize] = .123f;g.track[2].tune = -5;g.track[2].reverb = .4f;
     g.track[2].filter = GfBandPass;g.track[2].cutoff = .42f;g.track[2].resonance = .8f;
     g.track[2].lfo[0] = {GLfoSquare, 1.5f, .5f};g.track[2].mod[GdBody][0] = 25;g.track[2].mod[GdReverb][3] = -40;
@@ -2159,7 +2160,7 @@ int main(int argc, char **argv) {
     GranolaState back;LifebloodSession netBack;
     check(loadGranola(back, netBack, dir.string(), 3, error), "and loads");
     check(back.root == 7 && back.scale == 3 && back.keySet && back.lifeblood && back.fx.reverbDecay == 61, "key, LIFEBLOOD on, effects");
-    check(back.fx.compThreshold == 42 && back.fx.compRatio == 77, "the COMPRESSOR");
+    check(back.fx.compThreshold == 42 && back.fx.compRatio == 77 && back.fx.compOn && back.fx.compMakeup == 31, "the COMPRESSOR");
     check(back.fx.delayTone == 20, "the DELAY's TONE");
     { // before build 115 TONE darkened alone (100 flat): it becomes the dark half
       std::ifstream in(granolaSessionPath(dir.string(), 3));std::string all((std::istreambuf_iterator<char>(in)), {});
@@ -2367,16 +2368,23 @@ int main(int argc, char **argv) {
     const double open = highs(22050, 44100), shut = highs(22050 + 44100, 88200);   // square: up the first second, down the next
     check(open > shut * 4, "a route on CUTOFF opens and closes the filter");
   }
-  // ---- the COMPRESSOR pulls a loud cloud down; at its default it leaves it alone
+  // ---- the COMPRESSOR pulls a loud cloud down; OFF (as it starts) it leaves it alone
   {
+    for (int h = 0; h < McHosts; ++h) { std::set<std::string> names;for (int k = 0; k < McProfiles; ++k) { names.insert(mcProfile(h, k).name);const auto &v = mcProfile(h, k).v;
+        check(mcProfileOf(h, v) == k && std::min({v.threshold, v.ratio, v.attack, v.release, v.makeup}) >= 0 && std::max({v.threshold, v.ratio, v.attack, v.release, v.makeup}) <= 100, ("a profile is found again from its knobs: " + std::string(mcProfile(h, k).name)).c_str()); }
+      check(int(names.size()) == McProfiles, "every profile its own name"); }
+    { GranolaState g;check(!g.fx.compOn && granolaFxValue(g.fx, GtCompressor, 0) == "OFF" && granolaFxValue(g.fx, GtCompressor, 1) == "GLUE", "the COMPRESSOR starts off, on GLUE");
+      granolaSettingsStep(g, GtCompressor, 0, 1, false);granolaSettingsStep(g, GtCompressor, 1, -1, false);check(g.fx.compOn && granolaFxValue(g.fx, GtCompressor, 1) == "CRUSHED", "ON; LEFT from the first PROFILE: the last");
+      granolaSettingsStep(g, GtCompressor, 6, 1, false);check(granolaFxValue(g.fx, GtCompressor, 1) == "CUSTOM", "a knob turned: CUSTOM"); }
     auto s = granolaFromFrames(tone(3, {220, 330}, .8), 44100, "LOUD");
     std::array<std::shared_ptr<const GranolaSample>, GranolaTracks> samples{};samples[0] = s;
-    auto level = [&](int threshold) {
-      GranolaAudio a;a.activate(true);GranolaState st;st.playAll(true);st.track[0].reverb = 0;st.fx.compThreshold = threshold;st.fx.compRatio = 100;
+    auto level = [&](int threshold, bool on) {
+      GranolaAudio a;a.activate(true);GranolaState st;st.playAll(true);st.track[0].reverb = 0;st.fx.compThreshold = threshold;st.fx.compRatio = 100;st.fx.compMakeup = 0;st.fx.compOn = on;
       a.submit(st, samples);return rms(run(a, 2), 44100);
     };
-    const double open = level(100), squeezed = level(5);
+    const double open = level(100, true), squeezed = level(5, true), off = level(5, false);
     check(squeezed < open * .6, "a low THRESHOLD compresses");
+    check(off >= open * .999, "OFF: nothing is compressed, whatever the knobs say");
   }
   // ---- real sessions (GRANOLA_SESSIONS=<bank folder>, e.g. a backup): every saved slot still loads
   if (const char *bank = getenv("GRANOLA_SESSIONS")) {
@@ -2551,7 +2559,7 @@ int main(int argc, char **argv) {
     e.page = Page::GranolaSessionSettings;g.settingsTab = GtKey;shot("settings-key");
     g.settingsTab = GtDelay;g.settingsField = 2;g.fx.delayTone = 22;shot("settings-delay");g.fx.delayTone = 80;shot("settings-delay-bright");g.fx.delayTone = 50;
     g.settingsTab = GtReverb;g.settingsField = 2;shot("settings-reverb");
-    g.settingsTab = GtCompressor;g.settingsField = 0;g.fx.compThreshold = 60;shot("settings-compressor");g.fx.compThreshold = 100;
+    g.settingsTab = GtCompressor;g.settingsField = 0;g.fx.compOn = true;shot("settings-compressor");g.fx.compOn = false;
     // SPEAKERS: the BRICK, an OUTBOX 8 and a Bluetooth speaker; and LIFEBLOOD's OUT as six lanes to the tracks' OUTs.
     {
       SpeakerPresence there;there.outbox = true;there.btAddress[0] = "41:42:DA:4C:90:EA";there.btName[0] = "TRIBIT";

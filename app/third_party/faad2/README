@@ -1,0 +1,6 @@
+FAAD2 2.11.4 (https://github.com/knik0/faad2), GPL version 2 or later (COPYING).
+Code from FAAD2 is copyright (c) Nero AG, www.nero.com
+The library alone (libfaad, include/neaacdec.h), unmodified; the front end, the fuzzers and the build
+files are left out. Taken from the 2.11.4 tag's archive,
+SHA-256 ee479ccbae4a8387ab696e6f21a481bd83fe3881471cafa81b4ae59d7d3aed43.
+Decodes the AAC stations HARVESTER listens to (src/harvest_aac.cpp).

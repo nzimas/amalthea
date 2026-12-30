@@ -49,7 +49,8 @@ An open appliance keeps its own pages and gestures, as in a PARLIAMENT seat, at 
 | ARSONIST in 7/8, 5/4... | bars of its metre |
 
 CLOCK and DIRECTION count: 14 steps at 1/2 last 28 sixteenths, PING of 14 is 26 steps. TRACKER goes by its NOTE column, KNOSSOS by both sequencers together (up to 64 steps, else by the
-first), HOLOS in GRANOLA keeps its own tempo. ATTIC, PLEXUS, UNIVERSE and GRANOLA's clouds have no one sequence: 16.
+first), HOLOS in GRANOLA keeps its own tempo. ATTIC, PLEXUS, UNIVERSE, SEANCE and GRANOLA's clouds have no one sequence: 16.
+SEANCE starts from the section chosen, and the recorder offers as many bars as that section lasts ([SEANCE.md](SEANCE.md)).
 
 Such a take ends between two of the session's bar lines, and the seat takes over there, without a gap. The loop then runs at its own
 length against the others. Stopped and started again, it starts on the bar. The ring shows `3 x 14`. RANDOM, DRUNK, BELLS, GLITCH, OUTBURST and SLIP go by the loop's own bars and steps.
@@ -69,6 +70,8 @@ over the start of the loop, and is heard from second pass on; first pass is clea
 
 **Sends.** The seat takes over the appliance's DELAY and REVERB sends, as measured during the take. The loop itself is recorded dry of
 them: no master reverb is ever in it. An appliance's own effects are in the loop.
+
+**The master compressor** is in SETTINGS, COMP, off by default ([COMPRESSOR.md](COMPRESSOR.md)). It works on what is heard, and is never recorded in a loop.
 
 **Root and scale** are free until first loop is recorded. They stay locked while any seat holds a loop.
 

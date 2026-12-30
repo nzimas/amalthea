@@ -79,4 +79,28 @@ bool wavestationFromRoms(const std::string &folder, WavestationRom &r) {
   const auto m = wake(r.rom, WavestationWake, sizeof WavestationWake, 8192 + 131072 + 9448, "9bc3052cdf06826ec5a57ed64736dc7ec4f1dcbbb99fc817ee9451e014effe3d"); if (m.empty()) return false;
   r.first.assign(m.begin(), m.begin() + 8192); r.ram.assign(m.begin() + 8192, m.begin() + 8192 + 131072); r.start.assign(m.begin() + 8192 + 131072, m.end()); return true;
 }
+// The waves were never given out. Two sets made anew are known by their sums; a third file of that size is taken for the real ones, read out of an
+// instrument, if its words run on as waves do, and goes before both.
+bool fizmoFromFiles(const std::string &folder, FizmoFiles &r) {
+  static const char *const recorded = "ba861bb43ba8c27a35122b2f9ac3374db57626f7f4592929b3050f2eb0a6ceeb", *const generated = "d6cddc9196678b576f521908e696cbb94cca2686f6e4cb441bfc23a77179fe56";
+  for (auto &p : sized(folder, 877198, 877198)) { auto b = read(p); if (sum(b) == "62c48d4d98839a3987c202a913884c846a3abeab724725406df019efa72755f3") { r.system = std::move(b); break; } }
+  int best = 0; for (auto &p : sized(folder, 0x400000, 0x400000)) {
+    auto b = read(p); if (b.size() != 0x400000) continue; const auto s = sum(b); int rank = s == recorded ? 2 : s == generated ? 1 : 0;
+    if (!rank) {   // (how far one word is from the next, against how far from nothing: waves are small steps, the wrong half first is noise)
+      double step[2] = {}, size[2] = {}; for (size_t i = 0; i + 3 < b.size(); i += 2) for (int o = 0; o < 2; ++o) { const double x = int16_t(uint16_t(b[i + size_t(o)] << 8 | b[i + size_t(1 - o)])), y = int16_t(uint16_t(b[i + 2 + size_t(o)] << 8 | b[i + size_t(3 - o)])); step[o] += (x - y) * (x - y); size[o] += x * x; }
+      for (int o = 0; o < 2 && !rank; ++o) if (size[o] > 1e10 && step[o] < size[o] * .5) { rank = 3; if (o) for (size_t i = 0; i + 1 < b.size(); i += 2) std::swap(b[i], b[i + 1]); }
+    }
+    if (rank > best) { best = rank; r.own = rank == 3; r.wave = std::move(b); }
+  }
+  return !r.system.empty() && !r.wave.empty();
+}
+bool jd990FromFiles(const std::string &folder, Jd990Files &r) {
+  static const char *const known[3] = {"f2e6df9ee12ba1613ef54260063c34bc75f4cbf85874202dcd6899d31b3f6cff", "14289797c57e9b33aa17e33b484a2a2ce0a1f7054f7a324b53f14d443530c259", "15997168126e943a73a83a88600e21aff37d3fd77bc0294bc2c115bc221ffdb0"};
+  const auto program = sized(folder, 0x80000, 0x80000), waves = sized(folder, 0x200000, 0x200000); if (program.empty() || waves.size() < 3) return false;   // (nothing is read until there are enough)
+  for (auto &p : program) {   // (either byte first)
+    auto b = read(p); if (b.size() != 0x80000) continue; for (int turn = 0; turn < 2 && r.program.empty(); ++turn) { if (sum(b) == "7a1a1c4363e526f02e75a633b1ae389a7ea2753fe93d0e86e655997184bcc1b2") r.program = b; else for (size_t i = 0; i + 1 < b.size(); i += 2) std::swap(b[i], b[i + 1]); }
+  }
+  if (r.program.empty()) return false; Bytes got[3]; for (auto &p : waves) { auto b = read(p); const auto s = sum(b); for (int i = 0; i < 3; ++i) if (s == known[i]) got[i] = std::move(b); }
+  for (auto &g : got) { if (g.empty()) return false; r.wave.insert(r.wave.end(), g.begin(), g.end()); } return true;
+}
 } // namespace amalthea

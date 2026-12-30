@@ -91,7 +91,19 @@ Every draw is run ahead before you hear it. One that would lock for good, or nev
 **CLOCK** is off to begin with, and ROUND is then in seconds. With it on, a round is a quarter of a beat to 64 beats long, the pulses hear
 the beat too, and incoming MIDI clock leads tempo, start and stop.
 
-<img src="assets/screens/fireflies-group.png" width="1024" height="768" alt="SETTINGS, GROUP: GATHER, HEARS, BREATH, BREATH LENGTH and CHORDS" loading="lazy">
+<img src="assets/screens/fireflies-group.png" width="1024" height="768" alt="SETTINGS, GROUP: GATHER, HEARS, BREATH, BREATH LENGTH, CHORDS, GROWTH, HABIT and SWELL" loading="lazy">
+
+### What it remembers
+
+Three rows of SETTINGS, GROUP. None of them moves a strike in time, and none leaves the key.
+
+| GROUP | What it does |
+| --- | --- |
+| GROWTH | Each pulse starts with a motif of one or two notes, which grows by a rule every time it has been played through. Grown up, it starts again from a small one. Rules are BRANCHES, RABBITS, MIRROR, SPIRAL, HOLLOW, STAIRS and FERN, or OFF |
+| HABIT | The group learns which note usually follows which, from what it is playing, and takes some of its notes from that. From 0 to 100% |
+| SWELL | How hard strikes are rises and falls smoothly, each pulse in its own time. From 0 to 100% |
+
+A new group brings settings of its own for all three. Sessions saved before build 276 open with them off.
 
 ## Sound
 

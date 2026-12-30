@@ -155,7 +155,7 @@ audio output and in the same single rebind, the app adds a removable mass storag
 bind together, and the Mac lists all three. After a change to the set of functions, macOS asks
 once to allow the accessory.
 
-- **STUDIO settings › USB DRIVE (Enter):**
+- **STUDIO settings › USB DRIVE (Enter),** or since build 279 SETTINGS on the home page, USB tab, USB DRIVE:
   1. The card is synced and unmounted on the Brick.
   2. `/dev/mmcblk1p1` becomes the drive's media.
   3. The computer mounts it as an ordinary drive (`TB_EN_64` here), with no driver.

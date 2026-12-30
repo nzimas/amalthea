@@ -76,13 +76,16 @@ held does it for the seat chosen. FUNC + F1 / F2 undo and redo. With SHIFT or FU
 | KEY | root note, C to B. SETUP's ROOT when its SCALE is on, else the sequence's own, drawn with the session. A seat takes PARLIAMENT's |
 | SCALE | SETUP's when on, else the sequence's own, drawn with the session. A seat takes PARLIAMENT's |
 | OCTAVE, RANGE | where it lies, how far it reaches |
-| CYCLES | what a variation does. DRIFTS: a note or two change each time. ANSWERS: its end is another. MOVES: whole line up or down by degrees. OCTAVES: notes leap. TURNS: it starts elsewhere in itself. MIRRORS: its end upside down or backwards. FREE: any of these |
+| CYCLES | what a variation does. DRIFTS: a note or two change each time. ANSWERS: its end is another. MOVES: whole line up or down by degrees. OCTAVES: notes leap. TURNS: it starts elsewhere in itself. MIRRORS: its end upside down or backwards. LEARNS: another way through the line, from what usually follows what in it; first and last notes stay. FREE: any of these |
 | VARIATION, EVERY | how much, and every how many cycles |
+
+A drawn sequence stays in its register: RANGE at one octave, CYCLES at DRIFTS or ANSWERS, chords slower to move. One draw in eight travels: a wider
+RANGE, and any of CYCLES, MOVES and OCTAVES included. All of it can still be set by hand.
 
 **RHYTHM**: TEMPO (PARLIAMENT's in a seat), RHYTHM (67: bars written out, from SINGING to KOPANITSA, and four made by rule, EUCLID,
 SYNCOPATED, SIEVE, SCATTER), LENGTH 1 to 64 steps, CLOCK 1/2 to 1/32 with triplets, DENSITY (50% as written; under it weakest notes go
 first, over it strongest empty places fill first), SWING, GATE (95% and over: held to the next note), ACCENT, and its own VARIATION and
-EVERY.
+EVERY. How hard notes are rises and falls smoothly through eight cycles, further with ACCENT.
 
 **MODULATION** moves the panel's controls from lanes of events. It is OFF, with TARGETS at OFF, in every new sequence and with every new tone (SHIFT + X); its own die leaves TARGETS where it is. TARGETS: none, one, or all of them. MOTION: STEPS, GLIDES, WAVES,
 RAMPS, PULSES, BLOCKS or MIXED. DEPTH, PACE, SMOOTH, and its own VARIATION and EVERY. It moves around the values on the panel and never
@@ -1054,6 +1057,16 @@ The tenth machine, with its own page: docs/PLIANT.md. `more6` before any of `vau
 
 Its matrix has 1792 controls: seven for each hole. A machine like that tells the shelf which of them a session may leave out (`spare`), which stand in the CC list (`listed`), how the matrix and
 one pin are drawn (`redraw`, `redrawPin`), what the stick may take (`stick`), where SHIFT + LEFT / RIGHT and BACK go (`skip`, `back`). An engine that keeps time is told where the music is by `beat`.
+
+## FIZMO
+
+The eleventh machine, with its own page: docs/FIZMO.md. It needs two files on the card. `more7` before any of `vault_render`'s commands means it. An engine that has to wait before a sound is
+all there (its effects load for a third of a second) says how with `settle`, which is called where nothing is heard: in offline renderings and in GRANOLA's lines.
+
+## JD-990
+
+The twelfth machine, with its own page: docs/JD-990.md. It needs four files on the card. `more8` before any of `vault_render`'s commands means it. LEVEL for each recipe is written by the
+kit it was made with, not by `tools/vault_loudness.py`, as for Fizmo.
 
 ## For the next machine
 

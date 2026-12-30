@@ -113,6 +113,12 @@ void Editor::drumaticAction(Action a) {
       changed(); say(bdsmSectionName(section), "RANDOM");
       return;
     }
+    if (r.engine == DeMorphine) {   // the part drawn anew (the row's FEEL kept)
+      const int section = std::clamp(int(g.moSection[size_t(g.selected)]), 0, MorphineSections - 1);
+      morphineDrawSection(r.mo, section, fresh(0x2545f491u)); drumaticApplyFeel(r);
+      changed(); say(morphineSectionName(section), "RANDOM");
+      return;
+    }
     if (r.engine == DeMekanos) {   // the section drawn anew (the row's FEEL kept)
       const int section = std::clamp(int(g.mkSection[size_t(g.selected)]), 0, MekanosSections - 1);
       mekanosDrawSection(r.mk, section, fresh(0x2545f491u), g.selected); drumaticApplyFeel(r);
@@ -121,7 +127,9 @@ void Editor::drumaticAction(Action a) {
     }
     if (r.engine == DeGleetch) {   // Ephemere's die on the section
       const int section = std::clamp(int(g.glSection[size_t(g.selected)]), 0, GleetchSections - 1);
+      const int16_t pulses = r.gl.v[GpPulses], accents = r.gl.v[GpAccents];
       gleetchDrawSection(r.gl, section, fresh(0x2545f491u)); drumaticApplyFeel(r);   // (the row's FEEL kept)
+      if (section != GsecRhythm) { r.gl.v[GpPulses] = pulses; r.gl.v[GpAccents] = accents; }   // (a sound drawn anew: the rhythm as it was, a pulse more or fewer than DENSITY's count too)
       changed(); say(gleetchSectionName(section), "RANDOM");
       return;
     }
@@ -330,7 +338,7 @@ void Editor::drumaticAction(Action a) {
     if (a == Action::Enter && g.setting == DsRecipe) {   // ENTER on RECIPE: another row of the same recipe
       const int recipe = r.engine == DeBdsm ? (r.bd.seed ? int(r.bd.recipe) : -1) : r.engine == DeGleetch ? (r.gl.seed ? int(r.gl.recipe) : -1)
                        : r.engine == DeNeural ? (r.ne.seed ? int(r.ne.recipe) : -1) : r.engine == DeByteme ? (r.bt.seed ? int(r.bt.recipe) : -1)
-                       : r.engine == DeMekanos ? (r.mk.seed ? int(r.mk.recipe) : -1) : r.hol.family == 1 ? int(r.hol.recipe) : -1;
+                       : r.engine == DeMekanos ? (r.mk.seed ? int(r.mk.recipe) : -1) : r.engine == DeMorphine ? (r.mo.seed ? int(r.mo.recipe) : -1) : r.hol.family == 1 ? int(r.hol.recipe) : -1;
       drumaticDrawRow(g, g.selected, fresh(0x2545f491u), recipe);
       changed(); say("RECIPE", drumaticRowName(r)); return;
     }
@@ -507,6 +515,28 @@ void Editor::drumaticAction(Action a) {
     if (k == MpSteps) mekanosApplyFeel(r.mk, r.feel);   // (DENSITY: the same share)
     changed();
     say(mekanosParamName(k), mekanosParamText(r.mk, k, g.selected));
+    return;
+  }
+  // ---- the ROW page: MORPHINE's panel: ten parts in two lines of five, the chosen one's controls beneath
+  if (r.engine == DeMorphine) {
+    auto &section = g.moSection[size_t(g.selected)];
+    int list[MorphineCells];
+    if (section >= MorphineSections || !morphineSectionControls(r.mo, section, list)) section = MsWave1;   // (the STRUCTURE changed: a part it has not)
+    const int count = morphineSectionControls(r.mo, section, list);
+    auto &cell = g.moCell[size_t(g.selected)][size_t(section)];
+    if (cell >= count) cell = 0;
+    const int d = a == Action::Right ? 1 : a == Action::Left ? -1 : 0, k = list[cell];
+    if (a == Action::Enter) { ++r.bdTrigger; changed(); return; }   // TRIGGER
+    if (shift && d) { section = uint8_t(morphineSectionGo(r.mo, section, d)); plain(morphineSectionName(section), 600); revision++; return; }
+    if (a == Action::Up || a == Action::Down) {
+      if (shift) { section = uint8_t(morphineSectionOver(r.mo, section, a == Action::Down ? 1 : -1)); plain(morphineSectionName(section), 600); revision++; return; }
+      cell = uint8_t((cell + (a == Action::Down ? 1 : count - 1)) % count); revision++; return;
+    }
+    if (!d) return;
+    morphineStep(r.mo, k, d, false);
+    if (k == MqSteps || k == MqClock) morphineApplyFeel(r.mo, r.feel);   // (DENSITY: the same share)
+    changed();
+    say(morphineParamName(k), morphineParamText(r.mo, k));
     return;
   }
   // ---- the ROW page: GLEETCH's panel: OSC, FILTER, AMP ENV, PITCH ENV above; OUT, RHYTHM, GLITCH below

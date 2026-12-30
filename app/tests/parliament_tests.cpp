@@ -1,6 +1,7 @@
 // PARLIAMENT: the seats (each a track of the TRACKER, DRUMATIC, GRANOLA or ARSONIST), the gestures it keeps and the
 // ones it passes to a seat's appliance, the session written into every appliance, the transport (each seat on its
 // own, joining on the bar), SNAPSHOTS, SESSIONS, the audio and every screen.
+#include "morphine_waves.hpp"
 #include "parliament.hpp"
 #include "parliament_dsp.hpp"
 #include "arsonist.hpp"
@@ -50,9 +51,9 @@ int main() {
   {
     Editor e;
     check(e.homeList().size() == HomeAppliances && e.homeList()[8] == 8, "PARLIAMENT: the ninth appliance");
-    check(parseAppliances("tracker\nparliament\n!attic\n!plexus\n!universe\n!vault\n!orchestra\n!fireflies\n") == ((1u << 0) | (1u << 8)), "the installer's id");
-    check(parseAppliances("tracker\ngranola\n!attic\n!plexus\n!universe\n!vault\n!orchestra\n!fireflies\n") == ((1u << 0) | (1u << 5) | (1u << 8)), "a file from before PARLIAMENT: it shows");
-    check(parseAppliances("tracker\n!parliament\n!attic\n!plexus\n!universe\n!vault\n!orchestra\n!fireflies\n") == (1u << 0), "declined: hidden");
+    check(parseAppliances("tracker\nparliament\n!attic\n!plexus\n!universe\n!vault\n!orchestra\n!fireflies\n!seance\n") == ((1u << 0) | (1u << 8)), "the installer's id");
+    check(parseAppliances("tracker\ngranola\n!attic\n!plexus\n!universe\n!vault\n!orchestra\n!fireflies\n!seance\n") == ((1u << 0) | (1u << 5) | (1u << 8)), "a file from before PARLIAMENT: it shows");
+    check(parseAppliances("tracker\n!parliament\n!attic\n!plexus\n!universe\n!vault\n!orchestra\n!fireflies\n!seance\n") == (1u << 0), "declined: hidden");
   }
   Editor e;
   e.entropy = 0x1234567u;

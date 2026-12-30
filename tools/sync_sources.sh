@@ -25,7 +25,7 @@ copy "$APP" "$HERE/app" .clang-format .dockerignore CMakeLists.txt Dockerfile LI
   src tests third_party assets tools \
   docs/APPLIANCE-SHELL.md docs/ENGINE-PORTS.md docs/EFFECTS-AND-REFERENCES.md docs/FX-APPLIANCE.md \
   docs/INSERT-PORTS.md docs/LIFEBLOOD.md docs/MACRO-EFFECTS.md docs/NATIVE-EFFECTS.md \
-  docs/TAL-REVERB-AND-TAILS.md docs/USB-AUDIO.md docs/BLUETOOTH-MIDI.md docs/STUDIO.md docs/WIFI.md docs/UPDATES.md docs/HARVESTER.md docs/GRANOLA.md docs/OUTBOX8.md docs/DRUMATIC.md docs/ARSONIST.md docs/PARLIAMENT.md docs/DJ-FILTER.md docs/UNIVERSE.md docs/VAULT.md docs/reference/VAULT-CS-80.oxiindef docs/reference/VAULT-ARP-2600.oxiindef docs/reference/VAULT-BIOFIELD.oxiindef docs/reference/VAULT-SYNCLAVIER.oxiindef docs/reference/VAULT-WAVESTATION.oxiindef docs/reference/VAULT-VIRUS.oxiindef docs/reference/VAULT-FS1R.oxiindef docs/reference/VAULT-K5000.oxiindef docs/reference/VAULT-VCS3.oxiindef docs/reference/VAULT-PLIANT.oxiindef docs/VCS3.md docs/PLIANT.md docs/WAVESTATION.md docs/VIRUS-C.md docs/FS1R.md docs/K5000.md docs/FIREFLIES.md docs/ORCHESTRA.md docs/REVERB.md \
+  docs/TAL-REVERB-AND-TAILS.md docs/USB-AUDIO.md docs/BLUETOOTH-MIDI.md docs/STUDIO.md docs/WIFI.md docs/UPDATES.md docs/HARVESTER.md docs/GRANOLA.md docs/OUTBOX8.md docs/DRUMATIC.md docs/ARSONIST.md docs/PARLIAMENT.md docs/DJ-FILTER.md docs/UNIVERSE.md docs/VAULT.md docs/reference/VAULT-CS-80.oxiindef docs/reference/VAULT-ARP-2600.oxiindef docs/reference/VAULT-BIOFIELD.oxiindef docs/reference/VAULT-SYNCLAVIER.oxiindef docs/reference/VAULT-WAVESTATION.oxiindef docs/reference/VAULT-VIRUS.oxiindef docs/reference/VAULT-FS1R.oxiindef docs/reference/VAULT-K5000.oxiindef docs/reference/VAULT-VCS3.oxiindef docs/reference/VAULT-PLIANT.oxiindef docs/VCS3.md docs/PLIANT.md docs/WAVESTATION.md docs/VIRUS-C.md docs/FS1R.md docs/K5000.md docs/FIZMO.md docs/JD-990.md docs/SEANCE.md docs/FIREFLIES.md docs/ORCHESTRA.md docs/REVERB.md \
   docs/reference/STUDIO-DSP.md docs/reference/STUDIO-PROFILER.md
 # recipes that come from bought sound sets: never public (the app builds without them)
 rm -f "$HERE"/app/src/vault_biofield_*_more.inc
@@ -33,6 +33,10 @@ rm -f "$HERE"/app/src/vault_biofield_*_more.inc
 if find "$HERE/app" "$HERE/system" -type f \( -iname '*.pack' -o -iname 'first_c_*' -o -iname 'WS3P*' -o -iname 'WS4P*' -o -iname 'WSAD*' \) | grep .; then echo "a ROM is in the files above" >&2; exit 1; fi
 # sketches of synthesizers that were weighed up: not part of the app
 rm -rf "$HERE/app/tools/new_heart"
+# SEANCE's packs go on the SD card and are a release of their own (seance-instruments-N): not in the repository
+rm -rf "$HERE/app/assets/seance/packs"
+# system files and waves of FIZMO, JD-990 and MORPHINE: players bring their own
+if find "$HERE/app" "$HERE/system" -type f \( -iname 'SystemCore*' -o -iname 'os110*' -o -iname '*FIZMO OS*' -o -iname 'recorded.bin' -o -iname 'wa.bin' -o -iname 'wb.bin' -o -iname 'wc.bin' -o -iname 'program.bin' \) | grep .; then echo "a system file or waves of an instrument are in the files above" >&2; exit 1; fi
 # development-only device tools (they address the developer's own unit)
 rm -f "$HERE/app/tools/deploy_brick.py" "$HERE/app/tools/backup_sessions.py" "$HERE/app/tools/set_wifi.py"
 

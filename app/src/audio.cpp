@@ -7,6 +7,9 @@
 #include "walk.h"
 #include "effects.hpp"
 #include "track_macros.hpp"
+#include "tracker_vault.hpp"
+#include "tracker_morphine.hpp"
+#include "morphine.hpp"
 #include "fx_audio.hpp"
 #include <algorithm>
 #include <chrono>
@@ -23,13 +26,13 @@
 #endif
 extern "C" {
 #include "eng.h"
-extern const eng_t ENG_VAP, ENG_PERC, ENG_CHIP, ENG_FIBER, ENG_HIVE, ENG_OP4, ENG_ANIMA, ENG_RUSSOLO, ENG_BAYAREA, ENG_RESURGENT, ENG_CALIGULA, ENG_FMDRUM, ENG_OBRADOR, ENG_RINGS, ENG_PLAITS;
+extern const eng_t ENG_VAP, ENG_PERC, ENG_CHIP, ENG_FIBER, ENG_HIVE, ENG_OP4, ENG_ANIMA, ENG_RUSSOLO, ENG_BAYAREA, ENG_RESURGENT, ENG_CALIGULA, ENG_FMDRUM, ENG_OBRADOR, ENG_RINGS, ENG_PLAITS, ENG_FIZMO, ENG_JD990, ENG_MORPHINE;
 int32_t eng_bpm10 = 1200;
 void amalthea_patch(int, uint32_t, int32_t *);
 void amalthea_patch_variant(int, uint32_t, uint32_t, int32_t *);
 }
 namespace amalthea {
-static const eng_t *engines[] = {&ENG_VAP,&ENG_PERC,&ENG_CHIP,&ENG_FIBER,&ENG_HIVE,&ENG_OP4,&ENG_ANIMA,&ENG_RUSSOLO,&ENG_BAYAREA,&ENG_RESURGENT,&ENG_CALIGULA,&ENG_FMDRUM,&ENG_OBRADOR,&ENG_RINGS,&ENG_PLAITS};
+static const eng_t *engines[] = {&ENG_VAP,&ENG_PERC,&ENG_CHIP,&ENG_FIBER,&ENG_HIVE,&ENG_OP4,&ENG_ANIMA,&ENG_RUSSOLO,&ENG_BAYAREA,&ENG_RESURGENT,&ENG_CALIGULA,&ENG_FMDRUM,&ENG_OBRADOR,&ENG_RINGS,&ENG_PLAITS,&ENG_FIZMO,&ENG_JD990,&ENG_MORPHINE};
 struct Audio::Impl {
   struct Patch {
     alignas(16) uint8_t data[ENG_CK_MAX]{};
@@ -60,7 +63,7 @@ struct Audio::Impl {
   static constexpr int VariantRefs=2*VariationsPerTrack+ShuffleToneSlots*ShuffleTones;
   struct VariantRef { uint8_t slot=NoInstrument; uint32_t variation=0; const Patch *patch=nullptr; };
   using VariantTable=std::array<std::array<VariantRef,VariantRefs>,Tracks>;
-  struct VariantBuffer { std::unique_ptr<Patch> patch; uint8_t engine=0; uint32_t seed=0,variation=0; unsigned lastRef=0; bool valid=false; };
+  struct VariantBuffer { std::unique_ptr<Patch> patch; bool waves=false; uint8_t engine=0; uint32_t seed=0,variation=0; unsigned lastRef=0; bool valid=false; };
   static constexpr size_t VariantPoolMax=Tracks*VariantRefs*2;
   std::vector<VariantBuffer> variantPool;   // producer only
   // The oldest message sequence the audio may still read (its current one, or a queued swap).
@@ -137,7 +140,10 @@ struct Audio::Impl {
   std::array<Patch, Tracks*Instruments> patches{}, prepared{};
   std::array<InstrumentPatch, Tracks*Instruments> preparedIdentity{};
   bool preparedValid = false;
+  // MORPHINE: whether its patches were cooked with its waves there (they level a sound by playing it), and whether a track plays it.
+  bool preparedWaves = false, wavesWanted = false;
   std::vector<Voice> voices;
+  TrackerVault vault;   // FIZMO's and JD-990's machines
   Project project;
   DeviceSettings device;
   std::array<bool,Tracks> audible=[] {std::array<bool,Tracks>a{};a.fill(true);return a;}();
@@ -622,16 +628,17 @@ struct Audio::Impl {
       // instrument rather than stacking another full appliance on every row.
       auto it=voices.end();
       // PERC is a whole kit in one voice (its pieces ring over each other inside it): a note
-      // retriggers the track's kit voice instead of stacking another complete kit.
-      const bool kit=identity.engine==1;
+      // retriggers the track's kit voice instead of stacking another complete kit. MORPHINE likewise:
+      // a new hit cuts the last one inside its voice, as the instrument does.
+      const bool kit=identity.engine==1||identity.engine==MorphineEngine,whole=wholeEngine(identity.engine);   // (FIZMO and JD-990 play chords by themselves: one voice for all their notes)
       const Patch *varied=variantPatch(t,instrument,variation);
       if(!varied)variation=0;   // (not prepared: the row plays the instrument as it is)
-      if((nativeEngine(identity.engine)||kit)&&!preview)it=std::find_if(voices.begin(),voices.end(),[&](const Voice&v){return v.active&&!v.audition&&!v.fadeOut&&v.track==t&&v.instrumentSlot==instrument&&v.engine==identity.engine&&v.patchSeed==identity.seed&&v.variation==variation&&v.part==part;});
+      if((nativeEngine(identity.engine)||kit)&&!preview)it=std::find_if(voices.begin(),voices.end(),[&](const Voice&v){return v.active&&!v.audition&&!v.fadeOut&&v.track==t&&v.instrumentSlot==instrument&&v.engine==identity.engine&&v.patchSeed==identity.seed&&v.variation==variation&&(whole||v.part==part);});
       bool retrigger=it!=voices.end();
       // A different variation of a retriggered instrument is a fresh voice: the one playing
       // goes into its own release (its tail stays bounded by limitTails) instead of stacking.
       if(!retrigger&&!preview&&(nativeEngine(identity.engine)||kit))
-        for(auto &o:voices)if(o.active&&!o.audition&&!o.released&&!o.fadeOut&&o.track==t&&o.instrumentSlot==instrument&&o.engine==identity.engine&&o.part==part)release(o);
+        for(auto &o:voices)if(o.active&&!o.audition&&!o.released&&!o.fadeOut&&o.track==t&&o.instrumentSlot==instrument&&o.engine==identity.engine&&(whole||o.part==part))release(o);
       if(!retrigger)it=std::find_if(voices.begin(),voices.end(),[](const Voice&v){return !v.active;});
       if (it == voices.end()) {
         it = std::min_element(
@@ -661,9 +668,10 @@ struct Audio::Impl {
       stats.lastInstrument[t].store(instrument);
       if (v.engine < SynthEngines) {
         auto e = engines[v.engine];
-        if(retrigger&&kit)e->on(v.data,v.patch.data,v.note*65536,velocity);
+        if(whole){if(!retrigger)e->reset(v.data);vault.bind(v.data,t,part>0&&retrigger,preview);e->on(v.data,v.patch.data,v.note*65536,velocity);}
+        else if(retrigger&&kit)e->on(v.data,v.patch.data,v.note*65536,velocity);
         else if(retrigger)retriggerNativeVoice(v.data,v.note,velocity);
-        else {if(nativeEngine(v.engine))bindNativeVoice(v.data,v.native.get());e->reset(v.data);e->on(v.data,v.patch.data,v.note*65536,velocity);}
+        else {if(nativeEngine(v.engine))bindNativeVoice(v.data,v.native.get());e->reset(v.data);if(v.engine==MorphineEngine)morphineNoteTurn(v.data,uint32_t(v.age));e->on(v.data,v.patch.data,v.note*65536,velocity);}
       }
   }
   void triggerNote(int t,AudioStats &stats) {
@@ -963,7 +971,8 @@ struct Audio::Impl {
     for (auto &t : trackAudio)
       t.fill(0);
     int n = 0,nativeWeight=0;auditionActive.fill(false);
-    for(const auto &v:voices)if(v.active){n++;if(nativeEngine(v.engine))nativeWeight+=3;if(v.audition)auditionActive[v.track]=true;}
+    vault.block(float(project.bpm));
+    for(const auto &v:voices)if(v.active){n++;if(wholeEngine(v.engine))nativeWeight+=16;else if(nativeEngine(v.engine)||v.engine==MorphineEngine)nativeWeight+=3;if(v.audition)auditionActive[v.track]=true;}
     for(int tr=0;tr<Tracks;tr++)if(auditionMixActive[tr]&&!auditionActive[tr]){
       auditionMixActive[tr]=false;for(int slot=0;slot<2;slot++)inserts[tr][slot].configure(resolveRandom(tr,slot,resolvedStep(tr).fx[slot]),project.bpm);
     }
@@ -1055,10 +1064,13 @@ bool Audio::submit(const Project &p, bool play,int auditionTrack,const Step *aud
   auto h = a.head.load(std::memory_order_relaxed);
   if (h - a.tail.load(std::memory_order_acquire) >= a.messages.size())
     return false;
+  a.wavesWanted=trackerMorphineInUse(p,auditionTrack,auditionStep);
+  if(a.wavesWanted)morphineWaves();   // (read from the card on a thread of its own, once for every appliance; stale() then asks for another submit)
+  const bool waves=morphineReady(),wavesCame=waves!=a.preparedWaves;a.preparedWaves=waves;
   // Recipe generation and cooking stay on the producer/UI thread.
   for (int i=0;i<Tracks*Instruments;i++) {
     const auto &id=trackPatch(p,i/Instruments,i%Instruments);
-    if (!a.preparedValid || id.engine != a.preparedIdentity[i].engine || id.seed != a.preparedIdentity[i].seed) {
+    if (!a.preparedValid || (wavesCame && id.engine == MorphineEngine) || id.engine != a.preparedIdentity[i].engine || id.seed != a.preparedIdentity[i].seed) {
       bool copied=false;
       for(int j=0;j<i;j++)if(trackPatch(p,j/Instruments,j%Instruments).engine==id.engine&&trackPatch(p,j/Instruments,j%Instruments).seed==id.seed){a.prepared[i]=a.prepared[j];copied=true;break;}
       if (!copied && id.engine < SynthEngines) {
@@ -1124,6 +1136,7 @@ bool Audio::submit(const Project &p, bool play,int auditionTrack,const Step *aud
   }
   if(auditionStep&&auditionTrack>=0&&auditionTrack<Tracks)for(int slot=0;slot<2;slot++){auto type=auditionStep->fx[slot].type;int kind=portedIndex(type);if(kind>=0&&!a.preparedPorted[auditionTrack*2+slot][kind])a.preparedPorted[auditionTrack*2+slot][kind]=std::make_unique<PortedProcessor>(type);}
   a.preparedValid=true;
+  a.vault.want(p,auditionTrack,auditionStep);
   // Row variations: cook each varied (slot, variation) once into the pool, reusing a buffer
   // no message the audio may still read refers to. A full pool leaves a row as it is.
   Impl::VariantTable table{};
@@ -1136,9 +1149,10 @@ bool Audio::submit(const Project &p, bool play,int auditionTrack,const Step *aud
         if(!s.variation||s.instrument>=Instruments||n>=Impl::VariantRefs)return;
         for(int k=0;k<n;k++)if(refs[k].slot==s.instrument&&refs[k].variation==s.variation)return;
         const auto &id=trackPatch(p,tr,s.instrument);
-        if(id.engine>=SynthEngines)return;
+        if(id.engine>=SynthEngines||wholeEngine(id.engine))return;   // (another sound would be another machine)
         Impl::VariantBuffer *buffer=nullptr;
-        for(auto &b:a.variantPool)if(b.valid&&b.engine==id.engine&&b.seed==id.seed&&b.variation==s.variation){buffer=&b;break;}
+        const bool cooked=id.engine==MorphineEngine&&waves;
+        for(auto &b:a.variantPool)if(b.valid&&b.engine==id.engine&&b.seed==id.seed&&b.variation==s.variation&&b.waves==cooked){buffer=&b;break;}
         if(!buffer){
           for(auto &b:a.variantPool)if(!b.valid||int(b.lastRef-floor)<0){buffer=&b;break;}
           if(!buffer&&a.variantPool.size()<Impl::VariantPoolMax){a.variantPool.emplace_back();a.variantPool.back().patch=std::make_unique<Impl::Patch>();buffer=&a.variantPool.back();}
@@ -1147,7 +1161,7 @@ bool Audio::submit(const Project &p, bool play,int auditionTrack,const Step *aud
           amalthea_patch_variant(id.engine,id.seed,s.variation,parameters);
           engines[id.engine]->cook(buffer->patch->data,parameters);
           buffer->patch->used=engines[id.engine]->ck_size;
-          buffer->engine=id.engine;buffer->seed=id.seed;buffer->variation=s.variation;buffer->valid=true;
+          buffer->engine=id.engine;buffer->seed=id.seed;buffer->variation=s.variation;buffer->waves=cooked;buffer->valid=true;
         }
         buffer->lastRef=h;
         refs[n++]={s.instrument,s.variation,buffer->patch.get()};
@@ -1173,6 +1187,7 @@ bool Audio::submit(const Project &p, bool play,int auditionTrack,const Step *aud
   a.head.store(h + 1, std::memory_order_release);
   return true;
 }
+bool Audio::stale() const { return impl->wavesWanted && !impl->preparedWaves && morphineWaves() == MwReady; }
 // PARLIAMENT: the sends of the frames tracks() last handed out (the TRACKER's master reads them at full level).
 void Audio::hold(uint32_t mask) { impl->hostHeld.store(mask, std::memory_order_relaxed); }
 uint32_t Audio::struck() const { return impl->struckLive; }

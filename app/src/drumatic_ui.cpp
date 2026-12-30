@@ -326,6 +326,116 @@ void drawDrumaticUI(Canvas &c, const Editor &e) {
       for (int i = 0; i < count; ++i) control(list[i], z.x + (i % z.cols) * cw, z.y + 40 + (i / z.cols) * ch, cw, ch);
     }
   };
+  // ---- MORPHINE's panel (the ROW page when the row plays MORPHINE): its ten parts as pictures in two lines (the waves as
+  // they are scanned, the noise and tick, the envelopes, the filter's curve, the loop), and beneath them the controls of
+  // the chosen one, large.
+  auto morphinePanel = [&] {
+    const auto &mo = r.mo;const auto &mv = g.moView[size_t(sel)];
+    const auto &v = mo.v;
+    const int waves = morphineWaves();
+    int list[MorphineCells];
+    int section = std::clamp(int(g.moSection[size_t(sel)]), 0, MorphineSections - 1);
+    if (!morphineSectionControls(mo, section, list)) section = MsWave1;
+    const auto path = [&](float x, float y, const float (*pt)[2], int n, float t, uint32_t col) { for (int i = 1; i < n; ++i) thick(c, (x + pt[i - 1][0]) * S, (y + pt[i - 1][1]) * S, (x + pt[i][0]) * S, (y + pt[i][1]) * S, t * S, col); };
+    auto wave = [&](float x, float y, float w, float h, int at, int rows, uint32_t front) {   // the scan: START at the back, END in front
+      if (waves != MwReady) return;
+      const int a = v[size_t(at + 2)] * 2, b = std::min(255, v[size_t(at + 4)] * 2 + 1), points = w > 300 ? 72 : 40;
+      const float rise = h * .4f / float(rows), high = (h - rise * float(rows - 1)) * .5f;
+      for (int q = 0; q < rows; ++q) {
+        const int16_t *s = morphineWave(v[size_t(at)], a + (b - a) * q / std::max(1, rows - 1)); if (!s) return;
+        float pt[80][2]; for (int i = 0; i <= points; ++i) { pt[i][0] = w * float(i) / float(points); pt[i][1] = high + rise * float(q) - s[i * 2047 / points] / 32768.f * high; }
+        path(x, y, pt, points + 1, q == rows - 1 ? 3.f : 2.f, q == rows - 1 ? front : q * 2 < rows ? 0x3a3f45 : 0x62686f);
+      }
+    };
+    auto rise = [&](float x, float y, float w, float h, float at, float down, float high, uint32_t col) {   // up, down (0 .. 1 each), as high as it reaches
+      const float pt[3][2] = {{0, h}, {4 + at * w * .45f, h - high * h}, {std::min(w, 14 + (at * .45f + down * .52f) * w), h}}; path(x, y, pt, 3, 4, col);
+    };
+    const float tw = 192, th = 104, step = 196;
+    for (int q = 0; q < MorphineSections; ++q) {
+      const float x = 24 + step * float(q % 5), y = 182 + (th + 4) * float(q / 5), px = x + 14, py = y + 40, pw = tw - 28, ph = th - 54;
+      const bool on = q == section, has = morphineSectionControls(mo, q, list) > 0;
+      const uint32_t ink2 = !has ? line : on ? accent : 0xa8aeb5;
+      box(x, y, tw, th, on ? 0x221a14 : panel); frame(x, y, tw, th, on ? 4 : 2, on ? accent : line);
+      text(x + 12, y + 8, tw - 40, morphineSectionName(q), 24, !has ? line : on ? bright : dim);
+      if (!has) continue;
+      switch (q) {
+      case MsWave1: wave(px, py, pw, ph, MqWave1, 3, ink2); break;
+      case MsWave2: wave(px, py, pw, ph, MqWave2, 3, ink2); break;
+      case MsBody: centre(x + 6, py + 8, tw - 12, morphineParamText(mo, MqStructure), 32, on ? hazard : bright); break;
+      case MsHit: {
+        int l[MorphineCells];const int n = morphineSectionControls(mo, MsHit, l);const bool noise = l[0] == MqNoiseType, tick = l[n - 1] == MqTickTime;
+        if (noise) rise(px, py, pw, ph, 0, .2f + v[MqNoiseTime] / 160.f, v[MqNoise] / 127.f, 0x62686f);
+        if (tick) rise(px, py, pw, ph, 0, v[MqTickTime] / 400.f, v[MqTick] / 127.f, ink2);
+        break;
+      }
+      case MsAmp: {
+        const float at = v[MqAttack] / 127.f, dc = v[MqDecay] / 127.f, br = v[MqBreak] / 127.f, rl = v[MqRelease] / 127.f, x1 = 4 + at * pw * .3f, x2 = x1 + dc * (1 - br) * pw * .4f;
+        const float pt[4][2] = {{0, ph}, {x1, 0}, {x2, ph * (1 - br)}, {std::min(pw, x2 + 6 + rl * br * pw * .4f), ph}}; path(px, py, pt, 4, 4, mv.amp > .05f && r.playing ? hazard : ink2);
+        break;
+      }
+      case MsFilter: {
+        const int kind = v[MqFilter];const float f = v[MqCutoff] / 127.f, top = v[MqResonance] / 127.f, gain = v[MqGain] / 63.f;
+        float pt[25][2];
+        for (int i = 0; i < 25; ++i) {
+          const float d = (i / 24.f - f) * 6, bell = std::exp(-d * d * 3);float a = .5f;
+          if (kind == 1) a = .5f / (1 + std::exp(d * 4)) + bell * top * .4f; else if (kind == 2) a = .5f / (1 + std::exp(-d * 4)) + bell * top * .4f; else if (kind == 3) a = .7f * std::exp(-d * d * (1 + top * 4));
+          else if (kind == 4) a = .5f + .42f * gain / (1 + std::exp(d * 4)); else if (kind == 5) a = .5f + .42f * gain / (1 + std::exp(-d * 4)); else if (kind == 6) a = .5f + .42f * gain * std::exp(-d * d * (1 + top * 4));
+          pt[i][0] = pw * i / 24.f; pt[i][1] = ph * (1 - std::min(a, 1.f));
+        }
+        path(px, py, pt, 25, 4, kind ? ink2 : line);
+        break;
+      }
+      case MsFilterEnv: case MsModEnv: {
+        const bool f = q == MsFilterEnv;const int depth = v[size_t(f ? MqFilterEnv : MqEnvDepth)], a = v[size_t(f ? MqFilterAttack : MqEnvAttack)], d = v[size_t(f ? MqFilterDecay : MqEnvDecay)];
+        const bool live = f ? v[MqFilter] && depth : v[MqEnvTo] > 0;const float high = std::fabs(depth / 63.f);
+        if (!live) { box(px, py + ph / 2, pw, 3, line); break; }
+        const float s = depth < 0 ? -1.f : 1.f, mid = ph / 2, pt[3][2] = {{0, mid}, {4 + a / 127.f * pw * .45f, mid - s * high * mid}, {std::min(pw, 14 + (a / 127.f * .45f + d / 127.f * .52f) * pw), mid}};
+        box(px, py + mid, pw, 2, line); path(px, py, pt, 3, 4, ink2);
+        break;
+      }
+      case MsVelocity:
+        for (int l = 0; l < 2; ++l) {   // each velocity: from which strength on, and how far it moves its value
+          const int to = v[size_t(MqVelTo1 + 3 * l)];const float from = v[size_t(MqVelFrom1 + 3 * l)] / 127.f, by = v[size_t(MqVelAmount1 + 3 * l)] / 63.f, mid = ph / 2;
+          const float pt[3][2] = {{0, mid}, {from * pw, mid}, {pw, mid - by * mid}}; path(px, py, pt, 3, 4, !to ? line : l ? 0x7f868d : ink2);
+        }
+        break;
+      case MsRhythm: {
+        const int n = morphineLength(mo), across = n > 16 ? 16 : n;const float cw = pw / float(across);
+        for (int i = 0; i < n; ++i) {
+          const int st = morphinePlays(mo, i) ? 1 + morphineStepAt(mo, i).accent : 0;const float h = n > 16 ? ph / 2 - 3 : ph, tall = h * (st == 2 ? 1 : st ? .66f : .16f), bx = px + cw * float(i % across), by = py + float(i / across) * (h + 6);
+          box(bx, by + h - tall, std::max(3.f, cw - 3), tall, i == mv.step && r.playing ? 0xffffff : st == 2 ? hazard : st ? accent : 0x3a3f45);
+        }
+        break;
+      }
+      }
+      if (q == MsAmp) disc(c, X(x + tw - 20), X(y + 20), X(9), mv.trigLed > .1f ? 0xff4020 : 0x3a1a14);   // the TRIGGER lamp
+    }
+    // ---- the chosen part's controls
+    const float top = 402, high = 302;
+    box(24, top, 976, high, panel); box(24, top, 976, 4, accent);
+    const int count = morphineSectionControls(mo, section, list), at = std::clamp(int(g.moCell[size_t(sel)][size_t(section)]), 0, count - 1);
+    const bool scan = section == MsWave1 || section == MsWave2;const int cols = scan ? 3 : count > 8 ? 5 : count > 6 ? 4 : count > 4 ? 3 : count, lines = (count + cols - 1) / cols;
+    const float wide = scan ? 976 * .62f : 976, cw = wide / float(cols), ch = (high - 8) / float(lines);
+    if (waves != MwReady) {   // (said where the waves would be)
+      const float mx = scan ? 24 + wide : 24, mw = scan ? 976 - wide : 392;
+      if (scan) { centre(mx + 8, top + 96, mw - 16, waves == MwMissing ? "NEEDS ITS WAVES" : "READING WAVES", 34, hazard); if (waves == MwMissing) { centre(mx + 8, top + 146, mw - 16, "AMALTHEA / MORPHINE", 26, bright); centre(mx + 8, top + 180, mw - 16, "SystemCore.bin", 26, bright); } }
+      else centre(24, 216, mw, waves == MwMissing ? "NEEDS ITS WAVES" : "READING WAVES", 34, hazard);
+    } else if (scan) wave(24 + wide + 12, top + 28, 976 - wide - 34, high - 56, section == MsWave1 ? MqWave1 : MqWave2, 7, accent);
+    for (int i = 0; i < count; ++i) {
+      const int k = list[i];const bool on = i == at, quiet = morphineQuiet(mo, k);const float x = 24 + float(i % cols) * cw, y = top + 6 + float(i / cols) * ch;
+      if (on) { box(x + 4, y + 2, cw - 8, ch - 6, 0x221a14); frame(x + 4, y + 2, cw - 8, ch - 6, 3, accent); }
+      const std::string t = morphineParamText(mo, k);const uint32_t col = quiet ? line : on ? hazard : bright;
+      const float my = y + (ch - 40) / 2;
+      if (morphineParamListed(k) || k == MqNote) chip(x + 14, my - 28, cw - 28, 60, "", on && !quiet, false), centre(x + 18, my - 12, cw - 36, t, t.size() > 14 ? 20 : t.size() > 10 ? 24 : 32, col);
+      else {
+        const float rad = std::min(cw * .2f, ch * .27f);
+        float glow = 0;if (k == MqDecay && r.playing) glow = mv.amp; else if (k == MqTick || k == MqNoise) glow = mv.trigLed * .6f;
+        knob(x + cw * .32f, my + 4, rad, morphineBar(mo, k), on && !quiet, quiet ? 0 : glow);
+        text(x + cw * .32f + rad + 18, my - 14, cw * .68f - rad - 24, t, 36, col);
+      }
+      centre(x + 6, y + ch - 38, cw - 12, morphineParamLabel(k), 24, quiet ? line : on ? bright : dim);
+    }
+  };
   auto gleetchPanel = [&] {
     const auto &gl = r.gl;const auto &gv = g.glView[size_t(sel)];
     const int section = std::clamp(int(g.glSection[size_t(sel)]), 0, GleetchSections - 1);
@@ -722,7 +832,7 @@ void drawDrumaticUI(Canvas &c, const Editor &e) {
       drawSpeakersTab(c, e.speakerMap, g.settingsField, accent, meters);
       goto popups;
     }
-    const int fields = drumaticSettingsFields(g.settingsTab), rowH = g.settingsTab == DtTempo ? 150 : 104;
+    const int fields = drumaticSettingsFields(g.settingsTab), rowH = g.settingsTab == DtTempo ? 150 : fields > 6 ? 91 : 104;
     for (int f = 0; f < fields; ++f) {
       const int y = 112 + f * rowH;
       const bool on = g.settingsField == f;
@@ -737,6 +847,7 @@ void drawDrumaticUI(Canvas &c, const Editor &e) {
         continue;
       }
       text(52, y + 26, 300, drumaticSettingsFieldName(g.settingsTab, f), 40, on ? accent : dim);
+      if (bar < 0) { text(360, y + 13, 620, value, 60, on ? bright : dim); continue; }   // (ON / OFF, a PROFILE)
       box(360, y + 38, 420, 18, line);
       if (drumaticSettingsCentred(g.settingsTab, f)) {
         const float mid = 360 + 210, to = 360 + 420 * bar;
@@ -887,6 +998,7 @@ void drawDrumaticUI(Canvas &c, const Editor &e) {
     else if (r.engine == DeNeural) neuralPanel();
     else if (r.engine == DeByteme) bytemePanel();
     else if (r.engine == DeMekanos) mekanosPanel();
+    else if (r.engine == DeMorphine) morphinePanel();
     else drawHolosRack(c, r.hol, g.view[size_t(sel)], g.holRow[size_t(sel)], g.holPanel[size_t(sel)], g.holCell[size_t(sel)], accent, wx, wy, ww, wh);
     // the foot: hazard ends, the recipe's name, the bar's four beats
     stripes(24, 712, 60, 44); stripes(940, 712, 60, 44);
@@ -967,7 +1079,23 @@ popups:
       const int k = l[std::clamp(int(g.mkCell[size_t(sel)][size_t(sc)]), 0, ln - 1)];
       if (e.notice == mekanosParamName(k)) mkk = k;
     }
-    if (mkk >= 0) {
+    int mok = -1;   // a control of MORPHINE's panel just turned: the same
+    if (detail && r.engine == DeMorphine && e.page == Page::DrumaticRow) {
+      const int sc = std::clamp(int(g.moSection[size_t(sel)]), 0, MorphineSections - 1);
+      int l[MorphineCells];const int ln = morphineSectionControls(r.mo, sc, l);
+      if (ln) { const int k = l[std::clamp(int(g.moCell[size_t(sel)][size_t(sc)]), 0, ln - 1)]; if (e.notice == morphineParamName(k)) mok = k; }
+    }
+    if (mok >= 0) {
+      text(60, y + 34, 900, e.notice, 40, dim);
+      text(60, y + 84, 900, e.noticeDetail, e.noticeDetail.size() > 12 ? 72 : 96, bright);
+      const int bx = 60, by = y + 214, bw = 904, bh = 30, choices = morphineParamListed(mok) ? morphineParamMax(mok) + 1 : 0;
+      const float bar = morphineBar(r.mo, mok);
+      box(bx, by, bw, bh, line);
+      if (choices && choices <= 16) { const int now = r.mo.v[size_t(mok)]; for (int k = 0; k < choices; ++k) box(bx + k * bw / choices + 2, by, bw / choices - 4, bh, k == now ? accent : 0x3a3f45); }
+      else if (morphineParamCentred(mok)) { box(bx + bw / 2 + std::min(0.f, (bar - .5f) * bw), by, std::max(6.f, std::fabs(bar - .5f) * bw), bh, accent); box(bx + bw / 2 - 2, by - 8, 4, bh + 16, dim); }
+      else box(bx, by, std::max(6.f, bar * bw), bh, accent);
+    }
+    else if (mkk >= 0) {
       text(60, y + 34, 900, e.notice, 40, dim);
       text(60, y + 84, 900, e.noticeDetail, e.noticeDetail.size() > 12 ? 72 : 96, bright);
       const int bx = 60, by = y + 214, bw = 904, bh = 30, steps = mekanosParamSteps(mkk);

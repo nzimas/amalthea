@@ -92,7 +92,7 @@ int main() {
   for(int i=0;i<2048;i++)energy+=out[i]*out[i];
   require(energy==0,"zero step volume silences nonzero track level in the actual DSP");
   // Generate from an empty track and check the actual engines, not only the UI cells.
-  for(int slot=0;slot<Instruments;slot++) {
+  for(int slot=0;slot<DrawnInstruments;slot++) {   // (FIZMO, JD-990 and MORPHINE need files: vault_fizmo_tests, vault_jd990_tests, tracker_morphine_tests)
     Editor generated;generated.project=blankProject();generated.track=5;
     auto &track=generated.project.tracks[5];track.instrument=slot;track.length=7;
     track.steps[7].note=73;track.steps[7].instrument=(slot+1)%Instruments;

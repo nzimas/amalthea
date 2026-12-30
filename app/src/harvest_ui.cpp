@@ -100,19 +100,19 @@ void drawHarvestUI(Canvas &c, const Editor &e) {
     }
     return;
   }
-  // ================= SOURCES: four switches, lit when on.
+  // ================= SOURCES: six switches, lit when on.
   if (e.page == Page::HarvestSources) {
     text(28, 112, 600, "SOURCES", 38, accent);
     box(24, 172, 976, 3, line);
     for (int i = 0; i < HarvestSettings::Sources; ++i) {
-      const int w = 309, ht = 250, row = i < 3 ? 0 : 1, column = row ? i - 3 : i;
-      const int x = (row ? 24 + (976 - 2 * w - 24) / 2 : 24) + column * (w + 24), y = 200 + row * (ht + 30);
+      const int w = 309, ht = 250, row = i / 3, column = i % 3;
+      const int x = 24 + column * (w + 24), y = 200 + row * (ht + 30);
       const bool on = s.sources[size_t(i)], selected = h.sourceItem == i;
       box(x, y, w, ht, on ? accent : panel);
       centre(x, y + 74, w, harvestSourceName(i), 54, on ? ink : dim);
       std::string tag;
       if (i == HarvestSettings::YouTube && !h.youtube) tag = "NOT ON CARD";
-      else if (i == HarvestSettings::Commons) tag = "MUSIC";
+      else if (i == HarvestSettings::Commons || i == HarvestSettings::Stations) tag = "MUSIC";
       else if (i >= HarvestSettings::Podcasts) tag = "VOICES";
       if (!tag.empty()) centre(x, y + 166, w, tag, 30, on ? ink : i == HarvestSettings::YouTube ? warn : dim);
       if (selected) frame(x - 6, y - 6, w + 12, ht + 12, 5, bright);

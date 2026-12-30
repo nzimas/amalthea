@@ -366,12 +366,13 @@ void arsSettingStep(ArsTrack &t, int k, int d, bool coarse) {
 }
 
 // ------------------------------------------------------------------------------------------------ SESSION SETTINGS
-const char *arsSettingsTabName(int t) { static const char *const n[] = {"STYLE", "KEY", "SONG", "DELAY", "REVERB", "SPEAKERS", "CREDITS"}; return n[std::clamp(t, 0, ArsSettingsTabs - 1)]; }
-int arsSettingsTabFields(int t) { static const int n[] = {2, 2, 5, 4, 6, 1, 1}; return n[std::clamp(t, 0, ArsSettingsTabs - 1)]; }
+const char *arsSettingsTabName(int t) { static const char *const n[] = {"STYLE", "KEY", "SONG", "DELAY", "REVERB", "COMP", "SPEAKERS", "CREDITS"}; return n[std::clamp(t, 0, ArsSettingsTabs - 1)]; }
+int arsSettingsTabFields(int t) { static const int n[] = {2, 2, 5, 4, 6, 7, 1, 1}; return n[std::clamp(t, 0, ArsSettingsTabs - 1)]; }
 int arsSettingsTabField(int t, int row) {
-  static const int f[ArsSettingsTabs][6] = {{AxsGenre, AxsStyle}, {AxsRoot, AxsScale}, {AxsMode, AxsTuning, AxsTempo, AxsLoop, AxsMaster},
+  static const int f[ArsSettingsTabs][7] = {{AxsGenre, AxsStyle}, {AxsRoot, AxsScale}, {AxsMode, AxsTuning, AxsTempo, AxsLoop, AxsMaster},
                                             {AxsDelayTime, AxsDelayFeedback, AxsDelayTone, AxsDelayLevel},
-                                            {AxsReverbDecay, AxsReverbPredelay, AxsReverbWidth, AxsReverbLow, AxsReverbHigh, AxsReverbLevel}, {AxsCredits}, {AxsCredits}};
+                                            {AxsReverbDecay, AxsReverbPredelay, AxsReverbWidth, AxsReverbLow, AxsReverbHigh, AxsReverbLevel},
+                                            {AxsCompOn, AxsCompProfile, AxsCompThreshold, AxsCompRatio, AxsCompAttack, AxsCompRelease, AxsCompMakeup}, {AxsCredits}, {AxsCredits}};
   t = std::clamp(t, 0, ArsSettingsTabs - 1);
   return f[t][std::clamp(row, 0, arsSettingsTabFields(t) - 1)];
 }
@@ -379,6 +380,7 @@ const char *arsSessionSettingName(int k) {
   static const char *const n[] = {"GENRE", "STYLE", "ROOT", "SCALE", "TUNING", "TEMPO", "SONG END", "MASTER", "CREDITS"};
   if (k >= AxsDelayTime && k <= AxsDelayLevel) return granolaSettingsFieldName(GtDelay, k - AxsDelayTime);
   if (k >= AxsReverbDecay && k <= AxsReverbLevel) return granolaSettingsFieldName(GtReverb, k - AxsReverbDecay);
+  if (k >= AxsCompOn && k <= AxsCompMakeup) return granolaSettingsFieldName(GtCompressor, k - AxsCompOn);
   if (k == AxsMode) return "MODE";
   return n[std::clamp(k, 0, int(AxsCredits))];
 }
@@ -389,6 +391,7 @@ const char *arsonistRootName(int r) {
 std::string arsSessionSettingText(const ArsonistState &s, int k) {
   if (k >= AxsDelayTime && k <= AxsDelayLevel) return granolaFxValue(s.fx, GtDelay, k - AxsDelayTime);
   if (k >= AxsReverbDecay && k <= AxsReverbLevel) return granolaFxValue(s.fx, GtReverb, k - AxsReverbDecay);
+  if (k >= AxsCompOn && k <= AxsCompMakeup) return granolaFxValue(s.fx, GtCompressor, k - AxsCompOn, ChArsonist);
   switch (k) {
     case AxsMode: return s.manual() ? "MANUAL" : "AUTOMATIC";
     case AxsGenre: return s.any >= 2 ? "ANY" : arsonistGenreName(arsonistGenreOf(s.style));
@@ -434,6 +437,7 @@ void arsSessionSettingStep(ArsonistState &s, int k, int d, bool coarse) {
     default:
       if (k >= AxsDelayTime && k <= AxsDelayLevel) granolaFxStep(s.fx, GtDelay, k - AxsDelayTime, d, coarse);
       else if (k >= AxsReverbDecay && k <= AxsReverbLevel) granolaFxStep(s.fx, GtReverb, k - AxsReverbDecay, d, coarse);
+      else if (k >= AxsCompOn && k <= AxsCompMakeup) granolaFxStep(s.fx, GtCompressor, k - AxsCompOn, d, coarse, ChArsonist);
       break;
   }
   ++s.revision;

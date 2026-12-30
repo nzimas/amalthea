@@ -37,7 +37,9 @@ using namespace vascular_stmlib;
 
 void ChiptuneEngine::Init(BufferAllocator* allocator) {
   bass_.Init();
-  for (int i = 0; i < kChordNumNotes; ++i) {
+  // (Amalthea: all five voices; the original sets up four, and the fifth, never set up, could loop for ever on memory
+  // that was not clear)
+  for (int i = 0; i < kChordNumVoices; ++i) {
     voice_[i].Init();
   }
 

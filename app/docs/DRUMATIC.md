@@ -21,11 +21,13 @@ Each row plays its own drum machine, its ENGINE
 - **MEKANOS** (from build 197): the row is a kit of up to six sounds on Mutable Instruments' macro oscillator (47
   models), struck by a sequencer of rules: a Markov walk through the loop, counters that listen to other rows, shaped rolls and per-step
   locks. It is built after the idea of the Spherical Sound Society's ONO-SENDAI and aimed at the music Autechre have
-  made since Confield, and Richard Devine's (see [MEKANOS](#mekanos) below).
+  made since Confield, and Richard Devine's (see [MEKANOS](#mekanos) below);
+- **MORPHINE** (from build 285): the row is one wavetable drum voice of 22 structures, modeled after Sonicware's CyDrums (see
+  [MORPHINE](#morphine) below).
 
 Each row keeps a patch of each engine, so switching back and forth loses nothing; switching to an engine the row never
 played draws it a patch. Any mix is allowed: four NEURAL rows beside two HOLOS and two GLEETCH rows, for instance.
-The rows, their mix, the LFOs, the transport, SNAPSHOTS, SESSIONS and LIFEBLOOD work the same way in all six.
+The rows, their mix, the LFOs, the transport, SNAPSHOTS, SESSIONS and LIFEBLOOD work the same way in all seven.
 
 In HOLOS each row is a whole HOLOS rack:
 
@@ -67,7 +69,7 @@ The row plates show a cable between rows that listen to each other. A gesture fo
 
 | Control | What it does |
 |---------|--------------|
-| X held | a new rhythm for the row (its SEQ drawn again), in every ENGINE: at least half of its hits move (drawn again until they do; a NEURAL row's voices weighted by how loud they are). A row that FOLLOWS answers another row, or answers otherwise (DELAY, EVERY, ECHO / INVERT) |
+| X held | a new rhythm for the row (its SEQ drawn again) and the same sound, note and gate included, in every ENGINE: at least half of its hits move (drawn again until they do; a NEURAL row's voices weighted by how loud they are). A row that FOLLOWS answers another row, or answers otherwise (DELAY, EVERY, ECHO / INVERT) |
 | SHIFT + X held | a new patch: a whole row from any drum recipe |
 | FUNC + X held | a sharp variation in the row's tone; the rhythm is kept and the popup says VARIATION |
 | SHIFT + B held | on the ROW page: the selected module's values drawn anew, its kind and every other module kept; the popup says RANDOM |
@@ -108,18 +110,31 @@ ROW SETTINGS has three tabs:
   - LENGTH and SHIFT apply to a PATTERN only. A FOLLOW row shows FOLLOWS n.
   - The FEEL, in every engine (HOLOS from build 140, the others from 141). Every new rhythm (X held, a new row, a
     variation, SHIFT + B held on a rhythm section) is drawn within it, and changing it moves the rhythm playing:
-    - DENSITY: the share of the steps that play (30 % by default: 5 of 16).
-      - HOLOS: the PATTERN's DENSITY knob, fitted to the step. A FOLLOW answers twice that share of the other row's
-        hits.
+    - **What a new rhythm is** (from build 274, `src/rhythm_shape.hpp`): a structured pattern, whatever its length or clock.
+      The loop is cut into beats (four steps, three on a triplet clock; 7 steps are 4 + 3), and the beats go in pairs.
+      Each kind of drum has its own figure: a kick stands on the one and on strong places, a snare answers between, hats
+      keep an even stream, a texture takes long gaps, everything else a short motif. The same places come back in every
+      pair, and the last pair may turn round. Which places, and the turn, are drawn anew each time. In NEURAL the neurons
+      count neuron 1, each firing once in so many sixteenths, and start again every bar.
+    - DENSITY: how much of the pattern plays, 40 % by default. It adds steps one by one in the figure's order. Its first
+      half is slow: at 40 % a kick takes about 4 steps of 16, a snare 2, hats 8, a texture 1. At 60 % nearly half the
+      steps play, at 80 % seven in ten, at 100 % all. A BYTEME row plays a whole break, so it thins
+      sooner: at 40 % its kicks and snares are there and about half its hats. A clock faster than sixteenths does not make a row
+      busier until DENSITY is high, and rolls and clusters are drawn only from 60 % up.
+      - HOLOS: the PATTERN's DENSITY knob, fitted to the step. A FOLLOW answers one and a half times DENSITY of the
+        other row's hits.
       - BDSM: SKIPS, fitted to the loop's own values. A CLOCK -> TRIGGER cable is removed, because it plays every step.
       - GLEETCH: PULSES. Past the first tries a new rhythm may take one pulse more or fewer, for a new figure.
       - NEURAL: the voices' average share of the pulses, reached by the thresholds (neuron 1's last, and never back to
         its old rate on X held), then the LIKELIHOODs.
-      - MEKANOS: HITS. The steps play by RANK, so a thinner pattern keeps its strongest hits.
+      - MEKANOS and MORPHINE: HITS. The steps play by RANK, so a thinner pattern keeps its strongest hits.
     - COMPLEXITY: how often a bar plays up, over a few steps, the same in every engine (src/rhythm_feel.hpp).
       - It may stop and start again, skip ahead, loop the last steps, rush (twice as fast) or drag (half as fast).
       - Now and then a step drops out (less often, one is added), and the fourth bar may get a fill.
-      - 0 % plays the rhythm strictly; 20 % is the default. In HOLOS it is the PATTERN's CHAOS knob.
+      - 0 % plays the rhythm strictly, and is the default. It rises slowly: 20 % is about one bar in twenty, 50 % one in
+        five. In HOLOS it is the PATTERN's CHAOS knob.
+      - It is also how often a new rhythm is a loose one, drawn the way they all were before build 274: never at 0 %, half
+        of them at 45 %, always from about 70 %.
     - RATCHETS: OFF (the default) or ON, with their share. ENTER switches them on or off; RIGHT from OFF switches
       them on. OFF means no hit ever repeats, fills included, whatever the knobs, macros or modulators say.
       - HOLOS: the PATTERN's RATCHET knob.
@@ -127,6 +142,12 @@ ROW SETTINGS has three tabs:
       - NEURAL: each neuron's RATCHET chance.
       - BDSM: new repeats inside the step (the Metal Fetishist has none of its own).
       - MEKANOS: ROLL, the odds that a step's roll plays. A RULE set to ROLL swaps the model instead.
+      - MORPHINE: repeats inside the step.
+    - What COMPLEXITY drops or adds is learnt from the row (from build 276): each voice keeps what usually follows its last three steps, so a hit that
+      always comes is rarely lost, and changes fall where the pattern goes both ways.
+    - How hard hits are rises and falls smoothly over a few steps (`src/habits.hpp`). A bar's first beat never gives way, an accent hardly.
+      Sessions saved before build 276 play every hit as hard as they did.
+    - Sessions saved before build 274 open with DENSITY and COMPLEXITY moved to where they play as they did.
     - Sessions saved before build 140 load with COMPLEXITY 0 and RATCHETS ON at 0 %, so their rows play as they did.
 - **MIX:** LEVEL, PAN, WIDTH, DELAY send, REVERB send, OUT (build 189: the channels the row plays on, docs/SPEAKERS.md).
 
@@ -137,7 +158,7 @@ SESSION SETTINGS has these tabs:
   140, it is drawn again between 140 and 180 (a PARLIAMENT seat keeps the house tempo);
 - DELAY;
 - REVERB;
-- COMP;
+- COMP: the master compressor, off by default, with profiles ([COMPRESSOR.md](COMPRESSOR.md));
 - SPEAKERS (build 189): every output there is and the channel it plays (docs/SPEAKERS.md).
 
 The ROW page foot also shows the tempo.
@@ -300,7 +321,8 @@ ROW SETTINGS' SOUND tab draws BDSM's recipes. The RHYTHM tab's CLOCK, LENGTH and
 The MOD MATRIX's nine MACROS move PITCH, PITCH AMOUNT, NOISE, CUTOFF, RESONANCE, CUTOFF AMOUNT, DECAY, the effect's
 AMOUNT and STEP MOD.
 
-A row whose sound runs dense and loud (a drone, a wall of noise) has its level trimmed: down quickly, up slowly. A
+A kick stands higher than the other drums, and a bright drum lower (build 274): at the same measured level a hat or a clap
+sounds far louder than a kick. A row whose sound runs dense and loud (a drone, a wall of noise) has its level trimmed: down quickly, up slowly. A
 hit never touches it.
 
 ### Recipes
@@ -775,7 +797,7 @@ VOX, GLITCH), a fill kept a few steps running. One or two steps sure to play tak
 SWEEP) that rings under the rest. Each step then gets its own touch on its sound: decay, TIMBRE and COLOR drawn
 together from its energy (a shorter hit is a brighter one), now and then another note or another model of its kind.
 
-DENSITY plays more of a MEKANOS loop than one sound would: 30 % plays 44 % of the steps (20 % plus 80 % of DENSITY).
+DENSITY plays more of a MEKANOS loop than one sound would: at 40 % about a third of the steps, half of them for hats.
 
 CROSS and the RULE listen to the rows next to the row drawn. SHIFT + B held on VOICE or ENVELOPE draws every sound of
 the kit anew in its kind.
@@ -792,6 +814,95 @@ the kit anew in its kind.
 - **What it holds:** a MEKANOS row is saved as `mekanos k` (and `snapmekanos s k` in a snapshot): recipe, seed, the
   controls, each step's eleven values, then (from build 198) `kit` with the sounds, `sounds` with each step's sound,
   and `bent` with its preset and every value. A row saved before build 198 loads as a kit of one sound.
+
+## MORPHINE
+
+A MORPHINE row (from build 285) is one voice modeled after Sonicware's CyDrums, its sound engine translated from the unit's
+own program. 22 structures: kicks, snares, hats, cymbals, rim, clap, toms, cowbell, percussion, SYNTH and BASS. Each scans
+one or two wavetables while it sounds. How close it is, structure by structure, is in
+[docs/research/cydrums](research/cydrums/README.md).
+
+**It needs its waves:** `SystemCore.bin`, from CyDrums' own card (`CyDrums/System`), in `AMALTHEA/MORPHINE/` on the SD
+card. They are read once, into 64 MB of memory, when a row or a TRACKER track first plays MORPHINE. Without them the row is silent and its panel
+says so; PARLIAMENT then draws its DRUMATIC seats another engine.
+
+### The panel
+
+Ten parts as pictures, the chosen one's controls large beneath. A part the structure lacks is dark, and passed over.
+
+- **WAVE 1, WAVE 2:** which of 64 tables, and how it is scanned: START, END, SPEED, CURVE, and sixteen ways through it.
+- **BODY:** STRUCTURE, NOTE, and what that structure alone has.
+- **NOISE, TICK:** five noises and ten clicks at the start of a hit.
+- **AMP:** VOLUME, ATTACK, DECAY, BREAK (the level where RELEASE takes over), RELEASE, SHAPE, DISTORTION.
+- **FILTER, FILTER ENV:** low, high and band pass, two shelves and a peak, with an envelope.
+- **VELOCITY:** how hard a hit is moves two values, each from a threshold up.
+- **ENVELOPE:** one more envelope, on any value.
+- **RHYTHM:** STEPS, HITS, ROTATE, CLOCK, GATE (how long SYNTH and BASS hold a note).
+
+| Control | Does |
+|---------|------|
+| SHIFT + LEFT / RIGHT | the part |
+| SHIFT + UP / DOWN | the part above or below |
+| UP / DOWN | the control |
+| LEFT / RIGHT | turn it |
+| ENTER | TRIGGER |
+| X held | a new rhythm (at least half the hits move); the sound kept |
+| SHIFT + X held | a whole new row from any MORPHINE recipe |
+| FUNC + X held | a variation: the sound moved, the rhythm kept |
+| SHIFT + B held | the part drawn anew |
+
+STEPS, ROTATE and CLOCK are also the RHYTHM tab's LENGTH, SHIFT and CLOCK. The LFO macros on a MORPHINE row are WAVE, WAVE
+SPEED, NOTE, DECAY, SWEEP, NOISE, TICK, CUTOFF and DISTORTION. SYNTH and BASS play in the session's key.
+
+### Recipes
+
+There are 72, nine per role:
+
+- KICK: BLACKOUT, HEAVY LIDS, SANDMAN, KNOCKOUT, LAUDANUM, DEAD WEIGHT, UNDERTOW, BEDROCK, ANVIL;
+- SNARE: COLD SNAP, TOURNIQUET, GAUZE, SCALPEL, SLAP, SHIVER, PAPER GOWN, LINT, WAKE UP;
+- HATS: PINS, DRIP, EYELASH, NEEDLES, PHIAL, TICKING, STERILE, INHALE, POWDER;
+- METAL: BEDPAN, SILVER NITRATE, GURNEY, BELL JAR, MERCURY, FORCEPS, TRAY, COPPER DOSE, SPOON;
+- NOISE: APPLAUSE, COUGH, COTTON, CRUMBS, HISS, VAPOUR, FEVER, SEDIMENT, BREATH;
+- PERC: KNUCKLES, PILL BOX, THIMBLE, MORTAR, PESTLE, KNEE JERK, CAPSULE, BONE SAW, REFLEX;
+- TEXTURE: POPPY FIELD, LETHE, HAZE, IRON LUNG, SLOW DRIP, ANAESTHESIA, SOMNUS, DEEP SLEEP, FOG BANK;
+- PULSE: HEARTBEAT, THETA, DOSAGE, SLEEPWALKER, MONITOR, REM, NARCOTIC, TWITCH, LUCID.
+
+A recipe names a structure, its waves and the ranges of what matters to it; the rest is drawn within what suits that
+structure. Each draw then plays one hit to itself and sets VOLUME, so recipes of a role are equally loud. No draw puts
+velocity or the envelope on pitch.
+
+### In TRACKER
+
+Instrument 18, MORPHINE (from build 286). Its sound is a recipe and a draw of it, both from the instrument's seed. TRACKER does the
+sequencing: a row's own loop, steps, clock and gate stay in DRUMATIC.
+
+- **Notes:** C4 plays a drum as its recipe has it; other notes tune it. SYNTH and BASS play the note written, or whole octaves from it.
+  Their second wave is moved to the nearest whole or half multiple of the first, so it brings no third of its own into the key.
+- **Length:** a drum rings as long as it does. SYNTH and BASS are let go when their note ends.
+- **A new note cuts the last one** inside the voice, as on a DRUMATIC row. CHORD has three voices.
+- **Velocity** is MORPHINE's own: notes from MIDI, and the softer strikes of a ratchet or a flam, change the sound as the recipe says.
+- **Draws:**
+  - X held on INST: another sound, of any recipe, or of the one chosen in RECIPE (SHIFT + RIGHT).
+  - FUNC + X held on INST: each row's own variation. The pitch stays.
+  - SHIFT + X held on INST: MORPHINE is among the instruments drawn once its waves are on the card.
+  - X held on NOTE: a rhythm for a drum, a line for SYNTH and BASS.
+- **Tracks:** all twelve at once. A voice costs what one of PLAITS does and needs no memory of its own beyond a voice's, so there is no limit.
+- **The waves** are DRUMATIC's, the same 64 MB, read once for both. Without them it is silent: choosing it says MORPHINE NEEDS ITS
+  WAVES, and its family reads NO WAVES. When they are read while a song plays, it joins in.
+- **Sessions** are AMAL40. Older ones load as they were; older versions of Amalthea don't read new ones.
+
+Cost, on a Mac core: 0.15 to 0.3% a voice, below 1% at worst. On the Brick it is not measured yet. It is as loud as FM DRUM.
+
+### The code
+
+- **Files:**
+  - the controls, the recipes and the draws: `src/morphine.{hpp,cpp}`, `src/morphine_ground.inc`;
+  - the voices, at 32 kHz in blocks of 64: `src/morphine/*.hpp`;
+  - the clock, the waves and the way up to 44.1 kHz: `src/morphine_dsp.cpp` (compiled without fast math, or it is no longer exact);
+  - tests: `tests/morphine_tests.cpp`, `tests/drumatic_tests.cpp`. They make waves of their own (`tests/morphine_waves.hpp`), or
+    use the real ones where `MORPHINE_WAVES` names their folder. In TRACKER: `src/tracker_morphine.{hpp,cpp}`, `tests/tracker_morphine_tests.cpp`.
+- **What it holds:** `morphine k` (and `snapmorphine s k` in a snapshot): recipe, seed, 118 values, then each step's rank, note and
+  accent. An older build does not know the engine.
 
 ## The audio
 

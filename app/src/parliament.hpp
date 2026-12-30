@@ -14,15 +14,16 @@
 #include <memory>
 #include <string>
 namespace amalthea {
-struct LifebloodState;struct LifebloodSession;struct DrumaticState;struct ArsonistState;struct AtticState;struct PlexusState;struct UniverseState;struct VaultState;struct FirefliesState;struct Editor;
+struct LifebloodState;struct LifebloodSession;struct DrumaticState;struct ArsonistState;struct AtticState;struct PlexusState;struct UniverseState;struct VaultState;struct FirefliesState;struct SeanceState;struct Editor;
 
 constexpr int ParliamentSeats = 8, ParliamentSnapshots = 64, ParliamentSessionSlots = 64;
-// ORCHESTRA's booth keeps a place for every kind of appliance, one more than PARLIAMENT has seats: what plays there is PARLIAMENT's
+// ORCHESTRA's booth keeps a place for every kind of appliance, two more than PARLIAMENT has seats: what plays there is PARLIAMENT's
 // state with that place besides. PARLIAMENT itself never fills it, shows it or saves it.
-constexpr int ParliamentPlaces = 9;
+constexpr int ParliamentPlaces = 10;
 constexpr int ParliamentTempoMin = 40, ParliamentTempoMax = 290;   // (ARSONIST's parts play from 40 to 290)
 // What a seat holds. (Saved by number: append only.)
-enum ParliamentKind : int { PkEmpty, PkTracker, PkDrumatic, PkGranola, PkArsonist, PkAttic, PkPlexus, PkUniverse, PkVault, PkFireflies, ParliamentKinds };
+enum ParliamentKind : int { PkEmpty, PkTracker, PkDrumatic, PkGranola, PkArsonist, PkAttic, PkPlexus, PkUniverse, PkVault, PkFireflies, PkSeance, ParliamentKinds };
+constexpr int ParliamentChoices = PkFireflies;   // what PARLIAMENT offers a seat: all but SEANCE, which keeps no bar and is ORCHESTRA's to record
 const char *parliamentKindName(int kind);
 int parliamentCapacity(int kind);   // the tracks each appliance offers: 12, 8, 6, 8, 4, 2, 2, 4
 uint32_t parliamentKindAccent(int kind);
@@ -82,6 +83,8 @@ struct ParliamentState {
   std::array<std::shared_ptr<VaultState>, 4> vault{};
   // FIREFLIES: two groups, in PARLIAMENT's key and tempo; each keeps PARLIAMENT's snapshots.
   std::array<std::shared_ptr<FirefliesState>, 2> fireflies{};
+  // SEANCE: one, in ORCHESTRA only, LIVE, in its key.
+  std::shared_ptr<SeanceState> seance;
   // The transport: running while any seat plays (every engine's clock runs from the same moment).
   bool running = false;
   uint32_t starts = 0;      // changed each time the transport starts (the audio's bar count begins again)

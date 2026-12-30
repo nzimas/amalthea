@@ -117,6 +117,7 @@ void gleetchDrawRhythm(GleetchPatch &, uint32_t seed, const HolosFeel * = nullpt
 // DRUMATIC's FEEL: DENSITY sets PULSES (its share of the STEPS); RATCHETS sets RATCHET (off: 0); GHOST kept under half
 // the COMPLEXITY. COMPLEXITY's turns are the player's (GleetchCtx).
 void gleetchApplyFeel(GleetchPatch &, const HolosFeel &);
+void gleetchCalm(GleetchPatch &);   // every hit passes, nothing mutates, no ghosts: a structured row as it is drawn
 void gleetchVary(GleetchPatch &, uint32_t seed, float amount); // the tone moved, the rhythm kept
 // One section drawn anew (SHIFT + B held), the rest kept: Ephemere's die on its five (each knob anywhere along its own
 // law; the ranges kept); RHYTHM: always another rhythm; GLITCH: new glitches.
@@ -148,6 +149,7 @@ struct GleetchCtx {
   uint32_t trigger = 0;             // the TRIGGER button's serial: changed, the voice is struck
   int transpose = 0;                // TUNE, semitones
   std::array<float, GleetchMacros> macro{};   // the LFOs through the MOD MATRIX, -1 .. 1
+  float swell = 0;                  // the FEEL's: how hard hits are, by smooth noise (habits.hpp)
   float complexity = 0;             // DRUMATIC's FEEL: how often a bar plays up (rhythm_feel.hpp)
   bool noRatchets = false;          // ... and RATCHETS off: never a roll, whatever moves the RATCHET knob
   bool rewind = false;              // PERFORMANCE: the transport jumped back (a STUTTER, a REPEAT): its steps play again
@@ -179,7 +181,7 @@ struct GleetchVoice {
   Pending pending[16];int pendingN = 0;     // a roll's hits still to come
   FeelTurns turns;                          // COMPLEXITY's turn this bar
   float level = -1;                          // LEVEL, gliding (-1: not yet)
-  float ms = 0, trim = 1, trimNow = 1;
+  float ms = 0, allMs = 0, highMs = 0, lowTone = 0, trim = 1, trimNow = 1;
   long long lastStep = -(1LL << 62);double lastStepLen = 0;
   uint32_t seenTrigger = 0;bool triggerSeen = false;
   AmaltheaWalk walk{};int walkDirection = -1;uint32_t walkSeed = 0;

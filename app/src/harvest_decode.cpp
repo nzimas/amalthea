@@ -113,7 +113,7 @@ double webmSeconds(const std::string &bytes) {
   return s.packets.empty() ? 0 : s.packets.back().time - s.packets.front().time;
 }
 
-bool decodeWebmOpus(const std::string &bytes, double from, double seconds, Pcm &out, std::string &error) {
+bool decodeWebmOpus(const std::string &bytes, double from, double seconds, Pcm &out, std::string &error, size_t least) {
   out = Pcm{};
   const auto s = scan(bytes);
   if (!s.opus || s.packets.empty()) { error = "NOT OPUS"; return false; }
@@ -143,7 +143,7 @@ bool decodeWebmOpus(const std::string &bytes, double from, double seconds, Pcm &
     }
   }
   opus_decoder_destroy(dec);
-  if (out.frames() < 48000) { error = "TOO SHORT"; return false; }
+  if (out.frames() < least) { error = "TOO SHORT"; return false; }
   return true;
 }
 

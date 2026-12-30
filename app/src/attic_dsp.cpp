@@ -42,7 +42,7 @@ struct FlushDenormals {
 
 // One continuous (or switch) value of the patch, as the audio moves it: a processor's slot (what 0), a modulator's (1), a
 // wire's depth (2), the patch's gains (3: input, output, level; dB).
-struct AtticEntry { int8_t what = 0; int16_t index = 0, slot = 0; const AtticParamDef *def = nullptr; bool sw = false, active = false, list = false; };   // list: VIBRA's MODEL, a choice with nothing between two of them
+struct AtticEntry { int8_t what = 0; int16_t index = 0, slot = 0; const AtticParamDef *def = nullptr; bool sw = false, active = false, list = false; };   // list: VIBRA's and PLAITS' MODEL, SYNCLA's PATCH and VARIANT, a choice with nothing between two of them
 
 struct AtticAudio::Packet {
   AtticPatch target, work;               // the patch asked for, laid out as the engine is; what the engine has now
@@ -86,7 +86,8 @@ void buildEntries(AtticAudio::Packet &p) {
         AtticEntry e;
         e.what = 0; e.index = int16_t(k); e.slot = int16_t(atticSlot(d, i, u)); e.def = &d.params[i];
         e.sw = d.params[i].flags & ApfBool; e.active = std::string(d.params[i].id).rfind("active", 0) == 0;
-        e.list = q.chain[k].kind == AkVibra && std::string(d.params[i].id) == "model_";
+        e.list = (q.chain[k].kind == AkVibra || q.chain[k].kind == AkPlaits) && std::string(d.params[i].id) == "model_";
+        if (q.chain[k].kind == AkSyncla) e.list = std::string(d.params[i].id) == "patch_" || std::string(d.params[i].id) == "variant_";
         p.entries.push_back(e);
       }
   }
@@ -150,7 +151,7 @@ float moduleCost(const AtticProcessor &q, int channels) {
   one.chain.push_back(q);
   return atticCost(one, channels) - none;
 }
-bool isSource(int kind) { return kind == AkGen || kind == AkPlay; }
+bool isSource(int kind) { return atticIsSource(kind); }
 // ---- MORPH with PITCH GLIDE off. A value that, moved slowly, slides a pitch: a note, a transposition, a playing rate, a
 // frequency shift, the tuning of a resonator's partials, a delay read like tape. (Filters' cutoffs are not among them:
 // they sweep the colour, not the notes.)
@@ -170,6 +171,8 @@ bool slidesPitch(int kind, const std::string &id) {
     case AkFreeze: return any({"shift_"});
     case AkRings: return any({"pitch_", "transpose", "structure"});
     case AkVibra: return any({"pitch_", "transpose", "stiffness"});
+    case AkPlaits: return any({"pitch_", "transpose", "harmonics_"});   // (HARMONICS: a ratio, a detune, a chord in some models)
+    case AkSyncla: return any({"pitch_", "transpose"});
     case Ak914: return any({"transpose"});
     case AkXr: return any({"time_"});
     case AkSpace: return any({"pitch1_", "pitch2_", "pitch3_", "rate1", "rate2", "rate3", "reverb_pitch"});

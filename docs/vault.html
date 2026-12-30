@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Oxanium:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/site.css?v=badee6980f">
+<link rel="stylesheet" href="css/site.css?v=771bc27b50">
 </head>
 <body>
 <div class="layout">
@@ -64,6 +64,7 @@
 <a href="vault.html" aria-current="page">VAULT</a>
 <a href="orchestra.html">ORCHESTRA</a>
 <a href="fireflies.html">FIREFLIES</a>
+<a href="seance.html">SEANCE</a>
 <a href="parliament.html">PARLIAMENT</a>
 </nav>
 <h1>VAULT</h1>
@@ -86,12 +87,14 @@
 <a href="#k5000">K5000</a>
 <a href="#vcs3">VCS3</a>
 <a href="#pliant">PLIANT</a>
+<a href="#fizmo">FIZMO</a>
+<a href="#jd-990">JD-990</a>
 <a href="#lifeblood-reverb-and-delay">LIFEBLOOD, reverb and delay</a>
 <a href="#snapshots-and-sessions">Snapshots and sessions</a>
 <a href="#vault-in-parliament">VAULT in PARLIAMENT</a>
 <a href="#on-brick-pro">On Brick Pro</a>
 </nav>
-<p>VAULT holds classic synthesizers, recreated, and one of our own. Each session is one of them, played over MIDI from a hardware sequencer or keyboard, or by VAULT's own sequence generator. There are ten on its shelf:</p>
+<p>VAULT holds classic synthesizers, recreated, and one of our own. Each session is one of them, played over MIDI from a hardware sequencer or keyboard, or by VAULT's own sequence generator. There are twelve on its shelf:</p>
 <table>
 <tr><th>Synthesizer</th><th>What it is</th><th>Voices</th><th>Recipes</th></tr>
 <tr><td><a href="#cs-80">CS-80</a></td><td>Yamaha, 1977</td><td>8</td><td>309</td></tr>
@@ -104,8 +107,10 @@
 <tr><td><a href="#k5000">K5000</a></td><td>Kawai, 1996: additive</td><td>32</td><td>595</td></tr>
 <tr><td><a href="#vcs3">VCS3</a></td><td>EMS, 1969, with its pin matrix</td><td>1</td><td>277</td></tr>
 <tr><td><a href="#pliant">PLIANT</a></td><td>A body of springs read at the pitch of the key, with a pin matrix</td><td>4</td><td>214</td></tr>
+<tr><td><a href="#fizmo">FIZMO</a></td><td>Ensoniq, 1998: transwaves. <b>Needs a free update from its maker and a wave ROM you supply</b></td><td>48</td><td>228</td></tr>
+<tr><td><a href="#jd-990">JD-990</a></td><td>Roland, 1993: four tones of sampled waves. <b>Needs ROMs you supply</b></td><td>24</td><td>226</td></tr>
 </table>
-<p>CS-80, ARP 2600 and VCS3 follow figures in makers' manuals and schematics. PLIANT is our own design. SYNCLAVIER follows source code New England Digital's heirs published. Part of BIOFIELD's DSP is translated from an existing instrument's. WAVESTATION, VIRUS C, FS1R and K5000 run or translate the makers' own programs, as far as those go, and each section says what is genuine and what is inferred. Each panel is laid out as on the instrument, on black.</p>
+<p>CS-80, ARP 2600 and VCS3 follow figures in makers' manuals and schematics. PLIANT is our own design. SYNCLAVIER follows source code New England Digital's heirs published. Part of BIOFIELD's DSP is translated from an existing instrument's. WAVESTATION, VIRUS C, FS1R, K5000, FIZMO and JD-990 run or translate the makers' own programs, as far as those go, and each section says what is genuine and what is inferred. Each panel is laid out as on the instrument, on black.</p>
 <img src="assets/screens/vault-panel.png" width="1024" height="768" alt="CS-80's panel: levers of VCO, VCF and VCA in two rows, sub oscillator, feet and tone selector below" loading="lazy">
 <h2 id="first-sound">First sound</h2>
 <ol>
@@ -116,7 +121,7 @@
 <li><b>FUNC + F1</b> takes back the last thing done, up to thirty steps.</li>
 </ol>
 <p>To play it from a sequencer, see <a href="#midi">MIDI</a>.</p>
-<img src="assets/screens/vault-shelf.png" width="1024" height="768" alt="VAULT's shelf: PLIANT, four voices, last of ten" loading="lazy">
+<img src="assets/screens/vault-shelf.png" width="1024" height="768" alt="VAULT's shelf: PLIANT, four voices" loading="lazy">
 <h2 id="panel">Panel</h2>
 <p>The panel is wider than the screen and scrolls with the control chosen. Top line shows the recipe, the control and its value. Performance levers rest at the top and are pulled down for more, as on the instrument.</p>
 <table>
@@ -149,7 +154,7 @@
 <p>A new tone starts from a recipe and crosses its rows, oscillators, filters, envelopes, ring modulator and sub oscillator with those of others, then moves them. VAULT listens to the result, sets VOLUME so that it is as loud as the recipe it began from, and makes it again if it comes out silent. The tone is named by its family and a number, such as BRASS 4821.</p>
 <p>LEVEL, REVERB, DELAY, foot switches and MIDI settings are yours: no draw moves them.</p>
 <h2 id="recipes">Recipes</h2>
-<p>CS-80 has 309 recipes in eighteen families, from brass, strings, keys and basses to drum sounds, drones and effects. ARP 2600 has 258 of its own in seventeen, BIOFIELD 484 in eighteen, SYNCLAVIER 252 in fourteen, WAVESTATION 189 in twelve, VIRUS C 606 in nine, FS1R 594 in twenty, K5000 595 in fourteen, VCS3 277 in seventeen and PLIANT 214 in seventeen. SHIFT + Y opens them:</p>
+<p>CS-80 has 309 recipes in eighteen families, from brass, strings, keys and basses to drum sounds, drones and effects. ARP 2600 has 258 of its own in seventeen, BIOFIELD 484 in eighteen, SYNCLAVIER 252 in fourteen, WAVESTATION 189 in twelve, VIRUS C 606 in nine, FS1R 594 in twenty, K5000 595 in fourteen, VCS3 277 in seventeen, PLIANT 214 in seventeen, FIZMO 228 in eight and JD-990 226 in eight. SHIFT + Y opens them:</p>
 <ul>
 <li>Left / right, or F1 / F2, change the family. Up / down choose the recipe, five at a time with SHIFT.</li>
 <li>Each is heard as you reach it, with <b>Play</b> on or over MIDI.</li>
@@ -167,12 +172,13 @@
 <tr><td>HARMONY, CHANGE</td><td>Progression, and how long each chord stands. FREE is a progression of the sequence's own</td></tr>
 <tr><td>KEY, SCALE</td><td>Root note and scale it stays in</td></tr>
 <tr><td>OCTAVE, RANGE</td><td>Where it lies, and how far it reaches</td></tr>
-<tr><td>CYCLES</td><td>What changes as it goes round: a note or two DRIFTS, its end ANSWERS, the line MOVES by degrees, leaps OCTAVES, TURNS or MIRRORS. FREE is any of these</td></tr>
+<tr><td>CYCLES</td><td>What changes as it goes round: a note or two DRIFTS, its end ANSWERS, the line MOVES by degrees, leaps OCTAVES, TURNS or MIRRORS. LEARNS finds another way through the same line, from which note usually follows which in it; first and last notes stay. FREE is any of these</td></tr>
 <tr><td>VARIATION, EVERY</td><td>How much changes, and every how many cycles</td></tr>
 </table>
 <p>After eight variations it comes back to where it started.</p>
+<p>A drawn sequence stays in its register: RANGE is one octave, a note or two change or its end does, and chords move slowly. One draw in eight travels further, with a wider RANGE and any of CYCLES. You can set all of it by hand. Sequences saved before build 274 play as they did.</p>
 <img src="assets/screens/vault-pitch.png" width="1024" height="768" alt="SEQ tab, PITCH side: die, notes of the cycle heard, and eleven settings with KEY and SCALE" loading="lazy">
-<p><b>RHYTHM</b> has TEMPO, RHYTHM (67 of them), LENGTH (1 to 64 steps), CLOCK (1/2 to 1/32, with triplets), DENSITY, SWING, GATE, ACCENT, and its own VARIATION and EVERY. A rhythm's name says how dense a bar is and where it leans. The bar itself is drawn, so the same name gives different bars. At 50% DENSITY the bar is as drawn; below it the weakest notes go first.</p>
+<p><b>RHYTHM</b> has TEMPO, RHYTHM (67 of them), LENGTH (1 to 64 steps), CLOCK (1/2 to 1/32, with triplets), DENSITY, SWING, GATE, ACCENT, and its own VARIATION and EVERY. A rhythm's name says how dense a bar is and where it leans. The bar itself is drawn, so the same name gives different bars. Notes get louder and softer smoothly through eight cycles, and ACCENT sets how far. At 50% DENSITY the bar is as drawn; below it the weakest notes go first.</p>
 <p><b>MODULATION</b> moves controls of the panel. It is off in a new sequence: TARGETS says how many, from none to all of them. MOTION is how they move (STEPS, GLIDES, WAVES, RAMPS, PULSES, BLOCKS or MIXED), with DEPTH, PACE and SMOOTH. They move around the values on the panel and never change them, so Stop gives the panel back as you set it. VOLUME, PITCH and the foot switches are never targets.</p>
 <img src="assets/screens/vault-modulation.png" width="1024" height="768" alt="SEQ tab, MODULATION side: 24 targets, each with its name and where it stands" loading="lazy">
 <h2 id="midi">MIDI</h2>
@@ -194,7 +200,7 @@
 <tr><td>KEEP</td><td>Keeps this setup for new sessions</td></tr>
 </table>
 <p>SCALE and ROOT, in SETTINGS, SETUP, hold incoming notes to a key, nearest note first. They are OFF to begin with.</p>
-<p>Each control has a CC from the start and an NRPN of fourteen bits. ARP 2600's jacks have their NRPN, and a CC once you give them one with A. The CC tab lists controls from A to Z, and SHIFT + up / down go to the next letter. Charts of <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/VAULT.md#chart">CS-80</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/VAULT.md#chart-1">ARP 2600</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/VAULT.md#chart-2">BIOFIELD</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/VAULT.md#chart-3">SYNCLAVIER</a> and <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/WAVESTATION.md#chart">WAVESTATION</a> have all of them. For OXI One there are instrument definitions: <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-CS-80.oxiindef">CS-80</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-ARP-2600.oxiindef">ARP 2600</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-BIOFIELD.oxiindef">BIOFIELD</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-SYNCLAVIER.oxiindef">SYNCLAVIER</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-WAVESTATION.oxiindef">WAVESTATION</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-VIRUS.oxiindef">VIRUS C</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-FS1R.oxiindef">FS1R</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-K5000.oxiindef">K5000</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-VCS3.oxiindef">VCS3</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-PLIANT.oxiindef">PLIANT</a>.</p>
+<p>Each control has a CC from the start and an NRPN of fourteen bits. ARP 2600's jacks have their NRPN, and a CC once you give them one with A. The CC tab lists controls from A to Z, and SHIFT + up / down go to the next letter. Charts of <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/VAULT.md#chart">CS-80</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/VAULT.md#chart-1">ARP 2600</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/VAULT.md#chart-2">BIOFIELD</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/VAULT.md#chart-3">SYNCLAVIER</a> and <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/WAVESTATION.md#chart">WAVESTATION</a> have all of them. For OXI One there are instrument definitions: <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-CS-80.oxiindef">CS-80</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-ARP-2600.oxiindef">ARP 2600</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-BIOFIELD.oxiindef">BIOFIELD</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-SYNCLAVIER.oxiindef">SYNCLAVIER</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-WAVESTATION.oxiindef">WAVESTATION</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-VIRUS.oxiindef">VIRUS C</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-FS1R.oxiindef">FS1R</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-K5000.oxiindef">K5000</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-VCS3.oxiindef">VCS3</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-PLIANT.oxiindef">PLIANT</a>. FIZMO and JD-990 have none yet; the CC tab lists their controls.</p>
 <p>While MIDI comes in, the Brick does not power off by itself.</p>
 <h2 id="cs-80">CS-80</h2>
 <p>Eight notes, two channels each. A channel has sawtooth, pulse with its own width modulation, and noise, then high-pass and low-pass filters, a sine added after them, and an amplifier. After all of them come ring modulator and tremolo or chorus.</p>
@@ -339,6 +345,48 @@
 <tr><td>RHYTHM</td><td>Pattern of sixteenths in which the pin is there, at session tempo</td></tr>
 </table>
 <p>The matrix can push the body with anything, sound included, and bring back how it stands. SHIVER and SMEAR are on the matrix too, so their output can move the body. <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/PLIANT.md">Its technical page</a> has the rest.</p>
+<h2 id="fizmo">FIZMO</h2>
+<blockquote><p><b>You need to supply two files.</b> Amalthea contains neither. One is a free update from Ensoniq, the other is the wave ROM of a real instrument, which nobody has published. Without both, FIZMO is silent and its panel says so.</p></blockquote>
+<p>Both go to <code>AMALTHEA/FIZMO/</code> on the SD card:</p>
+<table>
+<tr><th>File</th><th>Size</th><th>Where it comes from</th></tr>
+<tr><td>System, OS 1.10</td><td>877198 bytes</td><td>Ensoniq published it as a free update. Download <a href="https://dbwbp.com/synthbin/Ensoniq%20FIZMO%20OS%20v1.10%20flash%20update.zip">Ensoniq FIZMO OS v1.10 flash update</a>, unzip it and copy the .mid file</td></tr>
+<tr><td>Wave ROM</td><td>4194304 bytes</td><td>A dump of your own instrument, in either byte order. The update doesn't contain it</td></tr>
+</table>
+<p>File names don't matter, because VAULT recognises files by content. There is nothing to convert. Other versions of the system don't work.</p>
+<p>It is Ensoniq's Fizmo, of 1998: transwaves, which are waves of many frames that a note moves through while it sounds. 934 controls, 48 voices, and 228 recipes in eight families.</p>
+<img src="assets/screens/vault-fizmo.png" width="1024" height="768" alt="FIZMO: red display, waves of oscillators drawn frame behind frame, five large knobs F, I, Z, M and O" loading="lazy">
+<ul>
+<li>A recipe has up to <b>four sounds of two oscillators</b>. Each oscillator has its own wave, filter, three envelopes and LFO.</li>
+<li>The panel has PLAY, with knobs F, I, Z, M and O, EFFECT and REVERB, then four faces for an oscillator: WAVE, FILTER, ENVELOPES and LFO + KEYS. <b>Enter</b> on an oscillator's control goes to the same control of the next one.</li>
+<li><b>Effects:</b> 41 of them, one at a time, then a reverb. They are part of the recipe, as on the instrument. EFFECT MIX and REVERB MIX at 0 leave it dry. Another effect takes a third of a second to load.</li>
+<li>It has no arpeggiator, because VAULT has a sequence generator. The VOCODER effect has no input, so it does little.</li>
+</ul>
+<p>Ensoniq's own system runs here as it is, on an interpreter of its processor, so envelopes, LFOs, modulation and movement through waves are decided by it. Its effects are translated from the system's own programs. The two sound chips are made again, at the instrument's 44.1 kHz. Processor and chips are ported from Gizmo by Zerosize Audio (MIT).</p>
+<p>The resonant filters are inferred, because their chip has no public specification. That is the largest open question about its tone. We never had a genuine wave ROM either, so FIZMO has not been tried with one. <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/FIZMO.md">Its technical page</a> has the rest.</p>
+<h2 id="jd-990">JD-990</h2>
+<blockquote><p><b>You need to supply four ROMs.</b> They aren't in Amalthea, but they can be obtained: dumps of these chips exist, or you can read them from your own JD-990. Until all four are on the SD card, JD-990 is silent and its panel says so.</p></blockquote>
+<p>Copy the four to <code>AMALTHEA/JD990/</code> on the SD card:</p>
+<table>
+<tr><th>ROM</th><th>Chip</th><th>Bytes</th><th>sha256</th></tr>
+<tr><td>System, version 1.05</td><td>IC31</td><td>524288</td><td><code>7a1a1c4363e526f02e75a633b1ae389a7ea2753fe93d0e86e655997184bcc1b2</code></td></tr>
+<tr><td>Waves A</td><td>IC15</td><td>2097152</td><td><code>f2e6df9ee12ba1613ef54260063c34bc75f4cbf85874202dcd6899d31b3f6cff</code></td></tr>
+<tr><td>Waves B</td><td>IC14</td><td>2097152</td><td><code>14289797c57e9b33aa17e33b484a2a2ce0a1f7054f7a324b53f14d443530c259</code></td></tr>
+<tr><td>Waves C</td><td>IC13</td><td>2097152</td><td><code>15997168126e943a73a83a88600e21aff37d3fd77bc0294bc2c115bc221ffdb0</code></td></tr>
+</table>
+<p>Sizes and sha256 let you check that what you have is the right version. Amalthea recognises files by content, so names don't matter. The system may be in either byte order, and its sha256 then differs from the one above if bytes are swapped. There is nothing to convert, and other versions don't work.</p>
+<p>It is Roland's JD-990, of 1993: four tones to a patch, each a sampled wave with its own filter, envelopes and LFOs. 459 controls, 24 voices, and 226 recipes in eight families.</p>
+<img src="assets/screens/vault-jd990.png" width="1024" height="768" alt="JD-990: blue display, buttons of faces and tones above, filter of tone A with its curve and envelope below" loading="lazy">
+<ul>
+<li><b>Structures</b> join tones in pairs: added, ring modulated, or one bending the other (FXM).</li>
+<li>The panel has eight faces: PLAY, FX A, FX B, WAVE, FILTER, LEVEL, LFO and CONTROL. The last five show one tone at a time, and <b>Enter</b> on a control goes to the same one of the next tone.</li>
+<li><b>Effects:</b> distortion, phaser, spectrum and enhancer in FX A, chorus, delay and reverb in FX B. They are part of the recipe, as on the instrument, and all can be switched off.</li>
+<li>There are 195 waves. The last 88 are instruments, drums and loops: choose them by hand, because draws never bring them in.</li>
+<li>A control being turned moves about twelve times a second, and a new patch takes 160 ms. That is the instrument's own pace.</li>
+<li>Rhythm sets, performances, songs, expansion boards and cards aren't there.</li>
+</ul>
+<p>Roland's own system runs here as it is, on an interpreter of its processor, apart from one fault we mended: envelopes slowed to half speed when a control was turned over MIDI. Sample player, filters and effects chips are made again, at the instrument's 44.1 kHz. Processor and chips are ported from sound-carcass by Ian Karlsson (BSD).</p>
+<p>A second processor inside the first has a program nobody has read out. It hands out steps of LFOs and envelopes, and what it does is inferred from what the system expects of it. How the custom chips work inside is inferred too. We compared it with recordings of a real JD-990's demo songs, where tone agrees within about 0.5 dB between 200 Hz and 8 kHz, and never with an instrument in hand. <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/JD-990.md">Its technical page</a> has the rest.</p>
 <h2 id="lifeblood-reverb-and-delay">LIFEBLOOD, reverb and delay</h2>
 <p><b>Y</b> opens <a href="lifeblood.html">LIFEBLOOD</a> over the synthesizer, at VAULT's tempo. Back or F1 return to the panel. Play on its pages is BYPASS.</p>
 <p>The FX tab has REVERB and DELAY; SHIFT + F1 / F2 go from one to the other. Both start at 0% in every session.</p>
@@ -363,7 +411,7 @@
 <p>The left stick is the <a href="manual.html#dj-filter">DJ filter</a>.</p></div>
     </main>
     <footer>
-      <p>Amalthea build 273. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
+      <p>Amalthea build 286. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
         <a href="https://github.com/nzimas/amalthea/blob/main/LICENSE">GNU GPL v3</a>. Not affiliated with TRIMUI.</p>
       <form class="donate donate-foot" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_top">
         <input type="hidden" name="cmd" value="_xclick">
@@ -376,6 +424,6 @@
     </footer>
   </div>
 </div>
-<script src="js/menu.js?v=badee6980f"></script>
+<script src="js/menu.js?v=771bc27b50"></script>
 </body>
 </html>

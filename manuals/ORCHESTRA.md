@@ -41,9 +41,9 @@ waits for its bar.
 | SNAPSHOTS, SESSIONS | Bank, SHIFT + Bank |
 | Undo, redo | FUNC + F1, FUNC + F2 |
 
-<img src="assets/screens/orchestra-choose.png" width="1024" height="768" alt="Nine appliances to choose from, in two rows: TRACKER, DRUMATIC, GRANOLA, ARSONIST, ATTIC, PLEXUS, UNIVERSE, VAULT and FIREFLIES" loading="lazy">
+<img src="assets/screens/orchestra-choose.png" width="1024" height="768" alt="Appliances to choose from, TRACKER, DRUMATIC and GRANOLA among them" loading="lazy">
 
-Loops come from TRACKER, DRUMATIC, GRANOLA, ARSONIST, ATTIC, PLEXUS, UNIVERSE, VAULT and FIREFLIES.
+Loops come from TRACKER, DRUMATIC, GRANOLA, ARSONIST, ATTIC, PLEXUS, UNIVERSE, VAULT, FIREFLIES and [SEANCE](seance.html).
 
 ## Recording a loop
 
@@ -54,6 +54,7 @@ An open appliance keeps its pages and gestures, at ORCHESTRA's tempo and key. **
 - **Bars have as many steps as the sequence.** With a sequence of 14 steps, LOOP RECORDER shows 14 STEPS and counts bars of 14, so the loop closes
   where the sequence does. ARSONIST in 7/8 gets bars of 7/8. A sequence of several bars is offered whole. ATTIC, PLEXUS, UNIVERSE and GRANOLA's
   clouds have no single sequence, so their bars have 16. FIREFLIES offers one breath, or one round.
+  SEANCE offers as many bars as its section lasts.
 - **Play** starts the sequence on the next bar and records it. A small ring in the corner counts bars, and you can go on playing the
   appliance meanwhile.
 - Recording ends with the last bar. The appliance stops, its seat plays the loop without a gap, and the small ring turns from red
@@ -74,6 +75,9 @@ start instead.
 
 **Delay and reverb.** Loops are recorded without master DELAY and REVERB. The seat takes over the appliance's sends, so you can still
 change them afterwards. An appliance's own effects are part of the loop.
+
+**SEANCE over a seat.** Choose a section, then **FUNC + Play** and **Play**. The take starts on the next bar, from that section. SEANCE is LIVE here, in
+ORCHESTRA's key, and goes round after its last section. Its ROOM becomes the seat's REVERB send, so the loop is dry of it.
 
 ## How a loop is played
 
@@ -133,6 +137,21 @@ several play:
 It starts at 60. At 0 it is off.
 
 <img src="assets/screens/orchestra-mixer.png" width="1024" height="768" alt="MIXER: eight faders in each loop's colour, small rings above them" loading="lazy">
+
+## Compressor
+
+SESSION SETTINGS has a COMP tab, for the whole mix before DELAY and REVERB return. It is OFF in every new session, and loops are recorded without it.
+
+| Setting | What it is |
+| --- | --- |
+| COMPRESSOR | ON or OFF |
+| PROFILE | Sets the five knobs below. Turn one by hand and it reads CUSTOM |
+| THRESHOLD, RATIO | Level it starts from, -34 to -0.4 dB, and how far it holds back, 1:1 to 20:1 |
+| ATTACK, RELEASE | 0.1 to 100 ms, and 10 ms to 2 s |
+| MAKEUP | 0 to 18 dB after it |
+
+Six profiles are in every appliance: GLUE, CLEAN, PUNCH, TIGHT, LEVEL and LOUD. Six are ORCHESTRA's own: CHAMBER, HALL, FILM, TAPE LOOP, MINIMAL and TUTTI.
+Sessions and snapshots keep them. A session saved before this setting existed opens with its compressor ON, at the values it had.
 
 ## LIFEBLOOD
 

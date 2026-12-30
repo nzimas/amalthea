@@ -8,6 +8,7 @@
 // is Bref's grown up, and plays it).
 #include "gleetch.hpp"
 #include "rhythm_distance.hpp"
+#include "rhythm_shape.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -500,18 +501,23 @@ void gleetchDraw(GleetchPatch &p, uint32_t seed, int recipe) {
   o.seed = next(s) | 1;
   p = o;
 }
+namespace { int figureOf(int role) { return role == DrumKick ? RfGround : role == DrumSnare ? RfAnswer : role == DrumHats ? RfSteady : role == DrumTexture ? RfLong : RfMotif; } }
+void gleetchCalm(GleetchPatch &p) { p.v[GpTrigProb] = GleetchKnob; p.v[GpMutate] = 0; p.v[GpGhost] = 0; }
 void gleetchApplyFeel(GleetchPatch &p, const HolosFeel &f) {
   const int len = gleetchLength(p);
-  p.v[GpPulses] = int16_t(std::clamp(int(std::lround(f.density / 1000.f * len)), 1, len));
+  const float share = feelShareOf(f.density, figureOf(gleetchRecipeRole(p.recipe)), gleetchClockRatio(p.v[GpClock]));
+  p.v[GpPulses] = int16_t(std::clamp(int(std::lround(share * len)), 1, len));
   p.v[GpAccents] = int16_t(std::min(p.v[GpAccents], p.v[GpPulses]));
   p.v[GpRatchet] = int16_t(f.ratchets ? std::clamp<int>(f.ratchet, 0, GleetchKnob) : 0);
-  p.v[GpGhost] = int16_t(std::min<int>(p.v[GpGhost], f.complexity / 2));   // (ghosts are notes too: never past half the COMPLEXITY)
+  p.v[GpGhost] = int16_t(std::min<int>(p.v[GpGhost], int(std::lround(feelTurns(f.complexity) * 500))));   // (ghosts are notes too: never past half the COMPLEXITY)
 }
 void gleetchDrawRhythm(GleetchPatch &p, uint32_t seed, const HolosFeel *feel) {
   uint32_t s = mix32(seed ? seed : 1) | 1;
   const GleetchHits before = gleetchHits(p);
   // the lengths that meet the bar mostly (8, 16, 12 on a triplet clock); now and then any
   // drawn until at least half the hits move (the most different of the tries otherwise): never a near copy
+  const bool structured = feel && feelStructured(feel->complexity, seed);
+  const int figure = figureOf(gleetchRecipeRole(p.recipe));
   GleetchPatch best = p;float bestD = -1;
   for (int tries = 0; tries < 64; ++tries) {
     GleetchPatch q = p;
@@ -534,11 +540,18 @@ void gleetchDrawRhythm(GleetchPatch &p, uint32_t seed, const HolosFeel *feel) {
       if (tries >= 16) q.v[GpPulses] = int16_t(std::clamp(int(q.v[GpPulses]) + int(next(s) % 3u) - 1, 1, len));
     }
     q.v[GpRotate] = int16_t(uni(s) < .5f ? 0 : next(s) % uint32_t(len));
+    if (structured) {   // the pulses as even as they go, turned to where the drum belongs: a kick on 1, a snare a beat
+      // later, hats on any place of the beat, the rest anywhere; a pulse more or fewer now and then (3 or 5 for a kick's 4)
+      if (figure != RfSteady && len >= 8 && uni(s) < .4f) q.v[GpPulses] = int16_t(std::clamp(int(q.v[GpPulses]) + (uni(s) < .5f ? -1 : 1), 1, len));
+      const int beat = std::min(triplet ? 3 : 4, len), half = std::max(1, len / 2);
+      const int turn = figure == RfGround ? (uni(s) < .6f ? 0 : 2 * int(next(s) % uint32_t(half)))
+                     : figure == RfAnswer ? (uni(s) < .6f ? beat : beat + 2 * (int(next(s) % 3u) - 1)) : figure == RfSteady ? int(next(s) % uint32_t(beat)) : int(next(s) % uint32_t(len));
+      q.v[GpRotate] = int16_t(((turn % len) + len) % len);
+    }
     q.v[GpAccents] = int16_t(std::clamp(int(p.v[GpAccents]) + int(next(s) % 3u) - 1, 0, int(q.v[GpPulses])));
     const GleetchHits now = gleetchHits(q);
     if (!now.hits || now == before) continue;
-    RhythmCount c;rhythmCount(c, before.hits, before.length, now.hits, now.length);
-    const float d = rhythmDistance(c);
+    const float d = rhythmHeard({uint32_t(before.hits), before.length}, {uint32_t(now.hits), now.length});
     if (d >= RhythmNew) { p = q; return; }
     if (d > bestD) { bestD = d; best = q; }
   }

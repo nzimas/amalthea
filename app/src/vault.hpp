@@ -22,7 +22,7 @@ constexpr int VaultParamsMax = 1864, VaultSnapshots = 64, VaultSessionSlots = 64
 constexpr int VaultOctaves = 3;
 constexpr uint32_t VaultAccent = 0x9cc4e4;   // steel
 
-enum VaultMachineId : int { VmCs80, VmArp2600, VmBiofield, VmSynclavier, VmMore, VaultMachinesMost = VmMore + 6 };   // (saved by name: vaultMachineName)
+enum VaultMachineId : int { VmCs80, VmArp2600, VmBiofield, VmSynclavier, VmMore, VaultMachinesMost = VmMore + 8 };   // (saved by name: vaultMachineName)
 enum VaultControl : uint8_t { VcLever, VcSwitch, VcButton, VcKnob, VcPaddle, VcJack, VcPin };   // (a PIN is a place on a matrix: UP and DOWN go on to the next, ENTER puts one in; a JACK is an input: its places are what is plugged into it, 0 nothing, else one more than the SOURCE)
 enum VaultUnit : uint8_t { VuPercent, VuBipolar, VuHz, VuSeconds, VuCents, VuWords, VuSemis };
 struct VaultParam {

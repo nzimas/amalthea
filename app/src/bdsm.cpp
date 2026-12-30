@@ -2,6 +2,7 @@
 // envelopes' falls up to 3 s, the pitch envelope up to +600 Hz, the STEPS knob's seven positions, the four menus.
 #include "bdsm.hpp"
 #include "rhythm_distance.hpp"
+#include "rhythm_shape.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -107,6 +108,24 @@ void apply(BdsmPatch &p, const Recipe &r, uint32_t &s) {
     if (Steps[k]) { p.v[size_t(k)] = int16_t(std::clamp(int(std::lround(f[k])), 0, Steps[k] - 1)); continue; }
     const float j = k == BpFxMix ? 0.f : r.jitter * (uni(s) * 2 - 1);
     p.v[size_t(k)] = int16_t(std::clamp(int(std::lround((f[k] + j) * BdsmKnob)), 0, BdsmKnob));
+  }
+}
+int figureOf(int role) { return role == DrumKick ? RfGround : role == DrumSnare ? RfAnswer : role == DrumHats ? RfSteady : role == DrumTexture ? RfLong : RfMotif; }
+// A loop in a structured figure: each step thrown until its own value lands where the figure ranks it, so RANDOM SKIPS
+// takes the steps away in the figure's order. (The steps stay the seed's own: only their generations are chosen.)
+void shapeLoop(BdsmPatch &p, uint32_t seed, int figure) {
+  const int n = bdsmLoopLength(p);
+  if (!n) return;
+  const RhythmShape shape = rhythmShape(seed, figure, n, 4);
+  for (int k = 0; k < n; ++k) {
+    const int slot = shape.order[k];const float want = 1.f - (float(k) + .5f) / float(n);
+    int best = 0;float far = 2;
+    for (int g = 0; g < 256; ++g) {
+      p.gen[size_t(slot)] = uint8_t(g);
+      float skip, mod;bdsmStepValues(p, slot, skip, mod);
+      if (std::fabs(skip - want) < far) { far = std::fabs(skip - want); best = g; }
+    }
+    p.gen[size_t(slot)] = uint8_t(best);
   }
 }
 void discard(BdsmPatch &p, int from) { for (int i = std::max(0, from); i < BdsmLoopMax; ++i) ++p.gen[size_t(i)]; }
@@ -226,7 +245,7 @@ void bdsmDraw(BdsmPatch &p, uint32_t seed, int recipe) {
   p = out;
 }
 void bdsmApplyFeel(BdsmPatch &p, const HolosFeel &f) {
-  const float share = std::clamp(f.density / 1000.f, 0.f, 1.f);
+  const float share = feelShareOf(f.density, figureOf(bdsmRecipeRole(p.recipe)), bdsmTempoRatio(p.v[BpTempo]));
   const int n = bdsmLoopLength(p);
   if (!n) p.v[BpSkips] = int16_t(std::lround((1 - share) * BdsmKnob));   // OFF: the chance a step is skipped
   else {   // a loop: SKIPS between the steps' own values, so the share asked for triggers (at least one)
@@ -243,9 +262,10 @@ void bdsmApplyFeel(BdsmPatch &p, const HolosFeel &f) {
 void bdsmDrawRhythm(BdsmPatch &p, uint32_t seed, const HolosFeel *feel) {
   uint32_t s = mix32(seed ? seed : 1) | 1;
   int was = 0;const uint32_t before = bdsmHits(p, &was);
-  const float skipsWas = knob(p, BpSkips);
+  const float skipsWas = knob(p, BpSkips), stepWas = 1 / bdsmTempoRatio(p.v[BpTempo]);
   // the lengths that meet the bar mostly; one draw in eight any position
   static const int likely[] = {3, 3, 3, 5, 5, 5, 5, 2, 2, 6};
+  const bool structured = feel && feelStructured(feel->complexity, seed);
   // drawn until at least half the hits move (the most different of the tries otherwise): never a near copy
   BdsmPatch best = p;float bestD = -1;
   for (int tries = 0; tries < 48; ++tries) {
@@ -253,16 +273,25 @@ void bdsmDrawRhythm(BdsmPatch &p, uint32_t seed, const HolosFeel *feel) {
     q.seed = next(s) | 1;
     q.gen.fill(0);
     int pos = int(q.v[BpSteps]);
-    if (!pos || uni(s) < .35f) pos = uni(s) < .125f ? 1 + int(next(s) % 6u) : likely[next(s) % 10u];
+    if (!pos || uni(s) < (tries < 8 ? .35f : .8f)) pos = uni(s) < .125f ? 1 + int(next(s) % 6u) : likely[next(s) % 10u];
     q.v[BpSteps] = int16_t(pos);
     // the skips keep the row's character, moved; never none (a loop of every step is the same for every seed)
     const float reach = uni(s) < .3f ? .35f : .2f;
     const float skips = std::clamp(skipsWas + (uni(s) * 2 - 1) * reach, .12f, .8f);
     q.v[BpSkips] = int16_t(std::lround(skips * BdsmKnob));
+    // a loop of a step or two on a fast TEMPO is a swarm whatever its SKIPS: the TEMPO comes down till it is none
+    if (structured && feel->density < FeelCrowded)
+      while (q.v[BpTempo] > 3) {
+        const int n = std::max(1, bdsmLoopLength(q));
+        const float ratio = bdsmTempoRatio(q.v[BpTempo]), share = feelShareOf(feel->density, figureOf(bdsmRecipeRole(q.recipe)), ratio);
+        if (std::max(1.f, std::round(share * float(n))) / float(n) * ratio <= .5f) break;
+        --q.v[BpTempo];
+      }
+    if (structured) shapeLoop(q, next(s), figureOf(bdsmRecipeRole(q.recipe)));
     if (feel) bdsmApplyFeel(q, *feel);   // (the row's DENSITY: its share of the loop's steps)
     int len = 0;const uint32_t hits = bdsmHits(q, &len);
     if (!hits) continue;
-    const float d = rhythmDistance(before, was, hits, len);
+    const float d = rhythmHeard({before, was, stepWas}, {hits, len, 1 / bdsmTempoRatio(q.v[BpTempo])});
     if (d >= RhythmNew) { p = q; return; }
     if (d > bestD) { bestD = d; best = q; }
   }

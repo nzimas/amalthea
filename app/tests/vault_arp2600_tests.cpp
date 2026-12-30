@@ -63,7 +63,7 @@ static void sound() {
 }
 static void recipes() {
   for (int r = From; r < M.recipes; r += Every) {
-    VaultState s; vaultBlank(s, K, 1); vaultRecall(s.patch, K, r); VaultAudio a; a.activate(true); a.submit(s, -1, 0); a.transport(true); std::vector<float> b(512); double sum = 0, peak = 0, late = 0, most = 0; bool whole = true;
+    VaultState s; vaultBlank(s, K, 1); s.seq.on = false; /* its own phrase */ vaultRecall(s.patch, K, r); VaultAudio a; a.activate(true); a.submit(s, -1, 0); a.transport(true); std::vector<float> b(512); double sum = 0, peak = 0, late = 0, most = 0; bool whole = true;
     for (int k = 0; k < 1300; ++k) { if (k == 1000) a.transport(false); a.render(b.data(), 256); double q = 0; for (float v : b) { whole &= std::isfinite(v); q += v * v; peak = std::max(peak, double(std::fabs(v))); } sum += q; most = std::max(most, q); } a.submit(s, -1, 0); for (int k = 0; k < 4200; ++k) { a.render(b.data(), 256); if (k > 4100) for (float v : b) late = std::max(late, double(std::fabs(v))); }
     const std::string n = M.recipe[r].name; check(whole && std::sqrt(most / 512) > .02 && peak < .995, n + ": heard, and whole: " + std::to_string(std::sqrt(most / 512)) + ", " + std::to_string(peak)); check(late < .002, n + ": silent in the end (" + std::to_string(late) + ")");
   }

@@ -8,6 +8,7 @@
 #include "drumatic.hpp"
 #include "vault.hpp"
 #include "fireflies.hpp"
+#include "seance.hpp"
 #include "vault_dsp.hpp"
 #include "walk.h"
 #include <algorithm>
@@ -49,6 +50,7 @@ OrchestraMeasure drumaticMeasure(const DrumaticRow &r) {
     case DeGleetch: n = walks(gleetchLength(r.gl));by = gleetchClockRatio(r.gl.v[GpClock]);break;
     case DeByteme: n = walks(byteLength(r.bt));by = clock;break;
     case DeMekanos: n = mekanosLength(r.mk);by = mekanosClockRatio(r.mk.v[MpClock]);break;
+    case DeMorphine: n = walks(morphineLength(r.mo));by = morphineClockRatio(r.mo.v[MqClock]);break;
     case DeNeural: n = 16 * neuralResetBars(r.ne.reset);break;
     default: {
       const auto &q = r.hol.unit[HuSeq];
@@ -93,7 +95,7 @@ OrchestraMeasure orchestraMeasure(const Editor &e, int kind) {
         m = orchestraMeasureOf(n, std::max(1, int(n)));
       }
       break;
-    default: break;   // (ATTIC, PLEXUS and UNIVERSE have no one sequence)
+    default: break;   // (ATTIC, PLEXUS, UNIVERSE and SEANCE have no one sequence)
   }
   return m.sixteenths * orchestraBarFrames(tempo) / 16 > OrchestraTakeSeconds * 44100 ? OrchestraMeasure{} : m;
 }
@@ -118,7 +120,7 @@ const char *orchestraSettingsFieldName(int tab, int f) {
 std::string orchestraSettingsValue(const OrchestraState &s, int tab, int f) {
   if (tab == OtTempo) return f == 0 ? std::to_string(s.tempo) : f == 1 ? std::string(granolaRootName(s.root)) : std::string(scaleName(s.scale));
   if (tab == OtMix) return s.clarity ? std::to_string(s.clarity) : "OFF";
-  return fxTabbed(tab) ? granolaFxValue(s.fx, fxTab(tab), f) : "";
+  return fxTabbed(tab) ? granolaFxValue(s.fx, fxTab(tab), f, ChOrchestra) : "";
 }
 float orchestraSettingsBar(const OrchestraState &s, int tab, int f) { return tab == OtMix ? s.clarity * .01f : fxTabbed(tab) ? granolaFxBar(s.fx, fxTab(tab), f) : -1; }
 bool orchestraSettingsLocked(const OrchestraState &s, int tab, int f) { return tab == OtTempo && (f == 0 ? s.recording() : s.locked()); }
@@ -130,7 +132,7 @@ bool orchestraSettingsStep(OrchestraState &s, int tab, int f, int d, bool coarse
     else if (f == 1) s.root = (s.root + d + 12) % 12;
     else s.scale = (s.scale + d + Scales) % Scales;
   } else if (tab == OtMix) s.clarity = std::clamp(s.clarity + d * (coarse ? 10 : 1), 0, 100);
-  else if (fxTabbed(tab)) granolaFxStep(s.fx, fxTab(tab), f, d, coarse);
+  else if (fxTabbed(tab)) granolaFxStep(s.fx, fxTab(tab), f, d, coarse, ChOrchestra);
   return true;
 }
 const char *orchestraStripName(int f) { static const char *n[] = {"LEVEL", "PAN", "DELAY", "REVERB", "OUT"};return n[std::clamp(f, 0, OrchestraStripFields - 1)]; }

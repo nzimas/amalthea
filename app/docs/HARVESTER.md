@@ -12,8 +12,8 @@ harmonisation. A sample is shown as its waveform.
 
 **MUSIC** draws from all of YouTube (through yt-dlp; never the YouTube Music catalogue, whose "songs"
 answer "granular texture" with ambient songs), from the Internet Archive's
-netlabel, open-audio and 78 rpm collections, and, for field recordings and soundscapes, from Wikimedia
-Commons. The desktop's QueryGenerator composes the queries from
+netlabel, open-audio and 78 rpm collections, for field recordings and soundscapes from Wikimedia
+Commons, and from chosen radio stations (STATIONS, below). The desktop's QueryGenerator composes the queries from
 its term pools. Results are filtered on metadata before any audio is fetched (wrong repertoire, talk
 shapes, talk channels), ranked, and drawn with qualified randomness. A channel already heard in the
 harvest counts against itself.
@@ -92,6 +92,37 @@ The cut works on the samples, not the 93 ms analysis frames:
 - Clean, naturally decaying hits score highest.
 - One-shots fade in over 1 ms, so the attack is kept.
 
+### STATIONS
+
+Radio stations chosen one by one, listened to live. They serve MUSIC's PASSAGES. ONE-SHOTS leave them
+out, since a station cannot be asked for a KIND.
+
+| Station | Streams |
+|---|---|
+| Resonance Extra, NAISA Radio, Radio Tsonami, DriftConditions, The Lake Radio, Noise Radio, ETX.FM, Dark Ambient Radio | one each |
+| Wave Farm | Standing Wave, Here Goes; from the world: Listening Apiary, Pond Station, Solar Radio, Traffic Sax, Weather Warlock |
+| electro-music | Experimental, Ambience, Chez Mosc, Mk II |
+| NTS | Slow Focus; from the world: Field Recordings |
+| Radio Caprice | Musique Concrete, Avant-garde Classical, Drone, Experimental, Improvisation, Dark Ambient; from the world: Field Recording |
+| radio aporee | field recordings |
+| Locus Sonus | open microphones on now, six at random per search, from its own list |
+
+- **Two kinds:** stations that play music, and those that carry the world. DRONE, TEXTURE, NOISE and SPARSE
+  go to both; ANY and PITCHED mostly to music. About a quarter of MUSIC's attempts go to STATIONS while
+  every source is on.
+- **Same tests:** a stretch passes the common gates and its CHARACTER's test, or is dropped. CHARACTERs a
+  station passed when it was tried make it likelier to be asked, nothing more.
+- **Real time:** a station sends a burst, then plays as it plays. HARVESTER takes 40 s (MIN + 10 s when that
+  is longer, 70 s at most), so a sample from a station can take most of a minute.
+- **Turns:** each stream is heard once per harvest. When all have been, they come round again.
+- **Titles:** where a station sends what is playing, the sidecar has it: `title=NOISE RADIO: artist - piece`.
+  When the piece changes while HARVESTER listens, both are there.
+- **Credit:** Locus Sonus asks to be named, and the sidecar's `author` does so.
+- **Client name:** stations see `stream-client/1.0`.
+
+The list is `Table` in `src/harvest_stations.cpp`. Pond Station and Solar Radio run on daylight and are
+silent at night. SomaFM is left out: its terms forbid recording.
+
 **VOICES** draws on spoken word about a TOPIC:
 
 - YouTube: lectures, speeches, interviews, oral histories.
@@ -126,7 +157,7 @@ Every sample is rendered the same way:
 |---|---|
 | HARVEST | Arrows choose a sample. ENTER keeps it (again: gives it back), or harvests when there is nothing yet. PLAY auditions. X replaces the chosen sample; hold X for a whole new harvest. Y opens SETTINGS. Bottom-middle opens the LIBRARY. |
 | SETTINGS (Y) | Up / down for a row, left / right for its value. PASSAGES: MODE, TYPE, CHARACTER, MIN, MAX, COUNT. ONE-SHOTS: MODE, TYPE, KIND, MIN, MAX, COUNT. VOICES: MODE, TOPIC, LENGTH, COUNT. ENTER on COUNT harvests. |
-| SOURCES (Shift + bottom-middle, from any page) | Arrows choose; ENTER switches a source on or off: YOUTUBE, ARCHIVE, COMMONS (MUSIC), PODCASTS and RADIO (VOICES). YOUTUBE is marked NOT ON CARD without yt-dlp. With nothing left for the mode, a harvest says NO SOURCE. |
+| SOURCES (Shift + bottom-middle, from any page) | Arrows choose; ENTER switches a source on or off: YOUTUBE, ARCHIVE, COMMONS and STATIONS (MUSIC), PODCASTS and RADIO (VOICES). YOUTUBE is marked NOT ON CARD without yt-dlp. With nothing left for the mode, a harvest says NO SOURCE. |
 | LIBRARY | F1 / F2 switch between the MUSIC and VOICES shelves. Arrows choose. PLAY auditions. X deletes (YES / NO, NO first). |
 
 A, B and HOME go back to HARVEST. The exit (R1 + L1) asks once and goes straight home: kept samples
@@ -179,14 +210,16 @@ own DNS, then passes yt-dlp `--proxy`.
 - **Downloads:** yt-dlp writes the Opus/WebM stream to stdout. HARVESTER closes the pipe once it has
   enough (3.5 MB for MUSIC, itag 251; 4.5 MB for VOICES, itag 249, which reaches several times further
   into a long talk).
-- **Decoding:** a flat EBML scan and libopus, linked statically. MP3 sources use minimp3.
+- **Decoding:** a flat EBML scan and libopus, linked statically. MP3 sources use minimp3; AAC stations use FAAD2
+  (`third_party/faad2`, GPL).
 
 yt-dlp client choice is left to yt-dlp. Forcing the `android_vr` client stopped working in late 2026.
 Without yt-dlp on the card, HARVESTER still harvests from the other sources.
 
 ## Tools
 
-- `harvest_tests`: analysis, gates, phrase cuts, render, WAV, URL / JSON / RSS, and the controls.
+- `harvest_tests`: analysis, gates, phrase cuts, render, WAV, URL / JSON / RSS,
+  AAC, station titles, the station list, and the controls.
 - `harvest_cli <music|shots|voices> <count> <card> <helper-root> [yt-dlp|-] [topic|kind|character]`: a live
   end-to-end harvest without the screen (Mac, or the Brick over adb). With `HARVEST_DEBUG=1` it prints
   every source tried, how many regions passed the CHARACTER's test, and the measures.

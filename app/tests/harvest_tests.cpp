@@ -2,6 +2,10 @@
 // plus the URL, JSON and RSS readers the sources depend on.
 #include "harvest_dsp.hpp"
 #include "harvest_net.hpp"
+#include "harvest_decode.hpp"
+#include "harvest_sources.hpp"
+#include "harvest_aac_tone.hpp"
+#include <set>
 #include "core.hpp"
 #include "harvester.hpp"
 #include "ui.hpp"
@@ -363,6 +367,66 @@ int main() {
     check(std::fabs(eps[0].seconds - 3723) < 1e-6 && eps[0].bytes == 1234, "RSS duration and size");
     check(parseDuration("04:00") == 240 && std::fabs(parseDuration("240.42") - 240.42) < 1e-9, "durations");
   }
+  // AAC as stations send it: entered in the middle of a frame, cut off in another.
+  {
+    const std::string tone(reinterpret_cast<const char *>(AacTone), sizeof AacTone);
+    const std::string joined = tone.substr(tone.size() / 3 + 5) + tone + tone.substr(0, tone.size() / 2 + 3);
+    Pcm p; std::string err;
+    check(decodeAac(joined, 0, 60, p, err), "AAC decodes");
+    check(p.rate == 44100 && p.channels == 2, "at its own rate, in stereo");
+    check(p.seconds() > 1.8 && p.seconds() < 2.4, "every whole frame of it");
+    // Pitch by counting upward crossings, inside the whole tone in the middle.
+    auto hz = [&](size_t channel) {
+      const size_t from = size_t(0.9 * p.rate), to = size_t(1.4 * p.rate);
+      int up = 0;
+      for (size_t i = from; i < to; ++i) up += p.data[(i - 1) * 2 + channel] < 0 && p.data[i * 2 + channel] >= 0;
+      return up / 0.5;
+    };
+    check(std::fabs(hz(0) - 440) < 8 && std::fabs(hz(1) - 660) < 8, "left and right keep their notes");
+    check(decodeAac(joined, 0, 0.5, p, err) && p.seconds() < 0.6, "no more than asked for");
+    check(!decodeAac(std::string(5000, 'x'), 0, 5, p, err) && !decodeAac("", 0, 5, p, err), "what is not AAC is refused");
+  }
+  // A station's titles come out of its sound, however the bytes arrive.
+  {
+    std::string sound, sent;
+    for (int i = 0; i < 1000; ++i) sound += char('a' + i % 26);
+    auto title = [](std::string t) { while (t.size() % 16) t += '\0'; return char(t.size() / 16) + t; };
+    sent = sound.substr(0, 300) + title("StreamTitle='Parmegiani - L'Oeil \xe9';StreamUrl='';") + sound.substr(300, 300) + std::string(1, '\0') +
+           sound.substr(600, 300) + title("StreamTitle='Two';") + sound.substr(900);
+    for (size_t step : {size_t(1), size_t(7), size_t(299), size_t(5000)}) {
+      IcyReader r; r.interval = 300;
+      for (size_t at = 0; at < sent.size(); at += step) r.feed(sent.data() + at, std::min(step, sent.size() - at));
+      check(r.audio == sound, "the sound is whole, and only sound");
+      check(r.titles.size() == 2 && r.titles[0] == "Parmegiani - L'Oeil \xc3\xa9" && r.titles[1] == "Two", "each title once, in UTF-8");
+    }
+    IcyReader plain; plain.feed(sound.data(), sound.size());
+    check(plain.audio == sound && plain.titles.empty(), "a station without titles is sound alone");
+  }
+  // STATIONS: each address once, music and world both there, and hand-picked names are not refused.
+  {
+    std::set<std::string> urls;
+    int field = 0, music = 0;
+    for (auto &s : stations()) {
+      Url u;
+      check(parseUrl(s.url, u) && s.kbps > 0 && *s.name && *s.title, "a station has an address, a rate and a name");
+      check(urls.insert(s.url).second, "no station twice");
+      ++(s.field ? field : music);
+      Candidate c; c.kind = SourceKind::Station; c.title = s.title; c.channel = s.name;
+      check(musicPasses(c), "a station is never refused for calling itself radio");
+    }
+    check(music >= 15 && field >= 5, "stations for music and for the world");
+    Rng rng(3); SourceContext cx; cx.rng = &rng;
+    std::string err;
+    auto found = searchStations(cx, Character::Drone, false, err);   // (music: nothing is asked of the network)
+    check(int(found.size()) == music, "all of the music stations");
+    int leaning = 0; for (auto &c : found) { check(!c.field && c.kind == SourceKind::Station, "music stations"); leaning += c.lean > 0; }
+    check(leaning > 0 && leaning < music, "some are known for DRONE");
+    auto mics = locusMicrophones(R"({"icestats":{"source":[{"listenurl":"http://a.example/1.mp3","server_name":"quay","server_type":"audio/mpeg","bitrate":0},
+{"listenurl":"http://a.example/2.ogg","server_name":"wood","server_type":"application/ogg"}]}})");
+    check(mics.size() == 1 && mics[0].field && !mics[0].credit.empty() && mics[0].title == "LOCUS SONUS quay", "open microphones: MP3 only, credited");
+    check(locusMicrophones(R"({"icestats":{"source":{"listenurl":"http://a.example/1.mp3","server_type":"audio/mpeg"}}})").size() == 1, "one microphone alone");
+    check(locusMicrophones("<html>").empty(), "no list, no microphones");
+  }
   // Controls.
   {
     using amalthea::Editor; using amalthea::Page; using amalthea::Action; using amalthea::HarvestState; using amalthea::HarvestTile; using amalthea::HarvestMode;
@@ -426,8 +490,12 @@ int main() {
     e.action(Action::Right); e.action(Action::Enter); check(!h.settings.sources[amalthea::HarvestSettings::Archive], "ARCHIVE off");
     check(h.settings.anySource(), "VOICES still has PODCASTS and RADIO");
     h.settings.mode = HarvestMode::Music; check(h.settings.anySource(), "MUSIC still has COMMONS");
-    e.action(Action::Right); e.action(Action::Enter); check(!h.settings.anySource(), "and then none");
-    e.action(Action::Down); check(h.sourceItem == 4 || h.sourceItem == 3, "down to the second row");
+    e.action(Action::Right); e.action(Action::Enter); check(h.settings.anySource(), "and STATIONS");
+    h.settings.type = amalthea::MusicType::OneShots; check(!h.settings.anySource(), "which ONE-SHOTS cannot use");
+    h.settings.type = amalthea::MusicType::Passages;
+    e.action(Action::Right); e.action(Action::Enter); check(h.sourceItem == amalthea::HarvestSettings::Stations && !h.settings.anySource(), "and then none");
+    e.action(Action::Up); check(h.sourceItem == 0, "up to the first row");
+    e.action(Action::Down); check(h.sourceItem == 3, "down to the second row");
     h.settings.mode = HarvestMode::Voices;
     e.action(Action::Session); check(e.page == Page::HarvestGrid, "and closes it");
     e.action(Action::Master); e.action(Action::Session); check(e.page == Page::HarvestSources, "from SETTINGS too");

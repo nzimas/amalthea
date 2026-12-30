@@ -700,7 +700,7 @@ void drawArsonistUI(Canvas &c, const Editor &e) {
     for (int k = 0; k < ArsSettingsTabs; ++k) {
       const bool on = k == tab;
       box(24 + k * tabW, 14, tabW - 6, 78, on ? blood : coal);
-      centre(24 + k * tabW, 34, tabW - 6, arsSettingsTabName(k), 32, on ? bone : ash);
+      centre(24 + k * tabW, 34, tabW - 6, arsSettingsTabName(k), 28, on ? bone : ash);
     }
     const int rows = arsSettingsTabFields(tab);
     if (tab == AstSpeakers) {   // SPEAKERS: every output there is and the channel it plays (every appliance's)

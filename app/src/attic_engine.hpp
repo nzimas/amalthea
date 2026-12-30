@@ -11,7 +11,8 @@
 namespace amalthea {
 
 // The processors (saved by number: append only) and the modulators.
-enum AtticKind : int { AkGen, AkComb, AkBand, AkPitch, AkTime, AkPlay, AkGain, AkHole, AkClone, AkPhase, AkSpace, AkDist, AkCrush, AkFilter, AkShift, AkFreeze, AkRings, AkWarps, AkXr, AkMelt, AkMince, AkVibra, Ak914, AkGong, AtticKinds };   // AkHole: HOLE (docs/HOLE.md); AkDist: DIST (docs/DIST.md); AkCrush: CRUSH (docs/CRUSH.md); FILTER, SHIFT, FREEZE, RINGS, WARPS, XR, MELT, MINCE, VIBRA, 914, GONG: docs/<NAME>.md
+enum AtticKind : int { AkGen, AkComb, AkBand, AkPitch, AkTime, AkPlay, AkGain, AkHole, AkClone, AkPhase, AkSpace, AkDist, AkCrush, AkFilter, AkShift, AkFreeze, AkRings, AkWarps, AkXr, AkMelt, AkMince, AkVibra, Ak914, AkGong, AkPlaits, AkSyncla, AtticKinds };   // AkHole: HOLE (docs/HOLE.md); AkDist: DIST (docs/DIST.md); AkCrush: CRUSH (docs/CRUSH.md); FILTER, SHIFT, FREEZE, RINGS, WARPS, XR, MELT, MINCE, VIBRA, 914, GONG: docs/<NAME>.md; AkPlaits, AkSyncla: PLAITS, SYNCLA (docs/ATTIC.md)
+inline bool atticIsSource(int kind) { return kind == AkGen || kind == AkPlay || kind == AkPlaits || kind == AkSyncla; }   // (the modules that make sound: a REVERB send, a LEVEL)
 // After Atelier's three (DRIFT, STRIKE, MACRO: AGITATION, PEAK, CONTROL by plainer names), Attic for iOS's own: LFO,
 // FOLLOW, STEPS, CHAOS (attic_mod.cpp). Saved by number: append only. (Attic for iOS's TILT, eighth there, needs a device
 // that leans.)
@@ -21,6 +22,13 @@ constexpr int Atti914Bands = 14;
 float atti914Hz(int band);                // 80, 125, 175 ... 5600, 8000
 const char *atticKindName(int kind);      // GEN, COMB ...
 bool atticSpaceAvailable();               // SPACE: offered (retired: only with AMALTHEA_SPACE, and SpaceFields' data here)
+// SYNCLA: its patches (VAULT's Synclavier recipes, by their numbers there) and how far VARIANT goes. Whether a patch sounds on
+// under a held key, and the seconds it takes to rise.
+constexpr int AtticSynclaPatches = 252, AtticSynclaVariants = 999;
+const char *atticSynclaPatch(int patch);
+const char *atticSynclaFamily(int patch);
+bool atticSynclaHolds(int patch);
+float atticSynclaRise(int patch);
 // GONG (docs/GONG.md): its recorded responses, read from the card on a thread of their own. nullptr: ready (or none asked
 // for); "LOADING GONG" while they are read; "NO GONG FILES" when one is missing (the module then passes its input).
 const char *atticGongStatus();

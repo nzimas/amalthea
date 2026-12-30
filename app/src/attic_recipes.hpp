@@ -15,7 +15,7 @@ enum AtticRecipe : int { ArSwarm, ArCascade, ArStrike, ArCloud, ArSequence, ArTa
                          ArSpace, ArSpaceSample, ArDist, ArDistSample, ArCrush, ArCrushSample,
                          ArFilter, ArFilterSample, ArShift, ArShiftSample, ArFreeze, ArFreezeSample, ArRings, ArRingsSample,
                          ArWarps, ArWarpsSample, ArXr, ArXrSample, ArMelt, ArMeltSample, ArMince, ArMinceSample, ArVibra, ArVibraSample, Ar914, Ar914Sample, Ar914Chase,
-                         ArGong, ArGongSample, ArGongFactory,
+                         ArGong, ArGongSample, ArGongFactory, ArPlaits, ArPlaitsChain, ArSyncla, ArSynclaChain,
                          AtticRecipes };   // (appended: sessions keep the index)
 const char *atticRecipeName(int recipe);   // SWARM, CASCADE ...
 bool atticRecipeReady(int recipe);         // its processors are built (the others are skipped by "any")
@@ -56,7 +56,7 @@ bool atticAddUnit(AtticPatch &, int recipe, int index, uint32_t seed, AtticBudge
 // More than two speakers (two Bluetooth speakers, an OUTBOX 8): each module's units switched on until every speaker
 // has one of its own (CLONE, PHASE and XR: a unit a pair of channels), as far as the kind holds units and the CPU budget
 // allows. A new unit takes a neighbour's values with its place moved a little, and its modulation (threadUnit). In
-// stereo nothing changes. only: that processor alone (-1: all). Sources (GEN, PLAY) given more units are trimmed to
+// stereo nothing changes. only: that processor alone (-1: all). Sources (GEN, PLAY, PLAITS) given more units are trimmed to
 // keep their loudness. Every draw does it (b.speakers); the main loop too when speakers are added.
 void atticCoverSpeakers(AtticPatch &, int speakers, uint32_t seed, AtticBudget = {}, int only = -1);
 bool atticRemoveUnit(AtticPatch &, int index, uint32_t seed);

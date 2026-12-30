@@ -369,7 +369,7 @@ struct GranolaAudio::Impl {
   // Audition voice.
   const GranolaSample *aud = nullptr;double audPos = 0;float audGain = 0;bool audFading = false;const GranolaSample *audNext = nullptr;
   // Output limiter: instant attack on a peak above -1 dBFS, 200 ms release.
-  float limitGain = 1, compEnvelope = 0;
+  float limitGain = 1;MasterCompressor compressor;
   // The master DELAY and REVERB (the TRACKER's buses), fed by each track's sends.
   EffectBuses buses;GranolaFx fxSeen;bool fxConfigured = false;
   float delayBus[512]{}, reverbBus[512]{};
@@ -1300,21 +1300,14 @@ bool GranolaAudio::render(float *out, int frames, float *chans) {
       }
     }
     // The COMPRESSOR, as in the TRACKER: on the dry mix, before the DELAY and REVERB returns, so
-    // their tails stay natural. A stereo-linked peak follower, hard knee.
+    // their tails stay natural (compressor.hpp).
     const auto &x = m.patch.fx;
-    const float threshold = granolaCompThreshold(x.compThreshold), ratio = granolaCompRatio(x.compRatio);
-    auto smoothing = [](float seconds) { return 1 - std::exp(-1 / (GranolaRate * seconds)); };
-    const float attack = smoothing(granolaCompAttackSeconds(x.compAttack)), release = smoothing(granolaCompReleaseSeconds(x.compRelease));
-    auto compress = [&](float *b, float &envelope) {
-      for (int f = 0; f < n; ++f) {
-        float peak = std::max(std::fabs(b[f * 2]), std::fabs(b[f * 2 + 1]));
-        envelope += (peak > envelope ? attack : release) * (peak - envelope);
-        float gain = envelope > threshold ? std::pow(threshold / std::max(envelope, 1e-12f), 1 - 1 / ratio) : 1.f;
-        b[f * 2] *= gain; b[f * 2 + 1] *= gain;
-        m.compGain[f] = gain;
-      }
-    };
-    compress(o, m.compEnvelope);
+    const McUnits units(x.comp(), x.compOn, float(GranolaRate));
+    for (int f = 0; f < n; ++f) {
+      const float gain = m.compressor.gain(std::max(std::fabs(o[f * 2]), std::fabs(o[f * 2 + 1])), units);
+      o[f * 2] *= gain; o[f * 2 + 1] *= gain;
+      m.compGain[f] = gain;
+    }
     // The master DELAY and REVERB returns, after LIFEBLOOD: the tracks' sends at the same .7 as the mix.
     // The shared delay bus returns at .65 for the TRACKER's mix; under a dense cloud its echoes
     // vanished, so GRANOLA lifts the return: at a full send the echo is as loud as the dry track.
