@@ -3,6 +3,7 @@
 // screen, and nothing else. A panel's face is drawn once a kind and kept; the rack with its cables is kept until
 // something in it moves place; over it, every time, what lives: the knobs' pointers as they are moved, lamps, pictures.
 #include "core.hpp"
+#include "kept_canvas.hpp"
 #include "smooth.hpp"
 #include "ui.hpp"
 #include "universe.hpp"
@@ -64,8 +65,8 @@ void jack(Canvas &c, const Spot &s, uint8_t type, bool out) {
 }
 // A panel as its maker left it, nothing turned, nothing lit.
 const Canvas &face(int kind) {
-  static std::array<std::unique_ptr<Canvas>, UniKinds> kept; static Outlets drawn; auto &slot = kept[size_t(kind)]; if (kind == UkOut && !(drawn == outlets)) { drawn = outlets; slot.reset(); } if (slot) return *slot;
-  const auto &d = uniKind(kind); const int w = uniPanelWidth(kind); slot = std::make_unique<Canvas>(w, RowHigh); Canvas &c = *slot; const float W = float(w); static const uint32_t paint[] = {0x101215, 0x0d0f12, 0x14161a, 0x110f0d, 0x0a0b0d}; const uint32_t base = paint[d.look % 5];
+  static std::array<KeptCanvas, UniKinds> kept; static Outlets drawn; auto &slot = kept[size_t(kind)]; if (kind == UkOut && !(drawn == outlets)) { drawn = outlets; slot.drop(); } if (slot.there()) return slot.c;
+  const auto &d = uniKind(kind); const int w = uniPanelWidth(kind); Canvas &c = slot.sized(w, RowHigh); const float W = float(w); static const uint32_t paint[] = {0x101215, 0x0d0f12, 0x14161a, 0x110f0d, 0x0a0b0d}; const uint32_t base = paint[d.look % 5];
   c.rect(0, 0, w, RowHigh, base); c.rect(0, 0, 2, RowHigh, 0x2b3036); c.rect(w - 2, 0, 2, RowHigh, 0x000000); c.rect(0, 0, w, 2, 0x2b3036); c.rect(0, RowHigh - 2, w, 2, 0x000000);
   const uint32_t ink = blend(d.colour, 0xffffff, .12f);
   switch (d.look) {   // each maker's hand
@@ -129,7 +130,7 @@ void drawRack(Canvas &c, const Editor &e, UniverseState &g) {
   // the chosen module in the middle, the rack's ends at the screen's
   float want = 0; if (n) want = float(rack.x[size_t(sel)]) + float(rack.w[size_t(sel)]) / 2 - Wide / 2; want = rack.length <= Wide ? float(rack.length - Wide) / 2 : std::clamp(want, 0.f, float(rack.length - Wide));
   if (g.scroll < -2000 || g.scroll == -1) g.scroll = want; g.scroll += (want - g.scroll) * .4f; if (std::fabs(want - g.scroll) < 1.5f) g.scroll = want; const int sx = int(std::lround(g.scroll));
-  static Canvas still(Wide, High); static uint64_t kept = 0; uint64_t key = mix(mix(mix(14695981039346656037ull, uint64_t(uint32_t(sx))), uint64_t(n)), uint64_t(g.cables) << 8 | uint64_t(g.cableGlow > 0) << 4); if (g.cables == 1) key = mix(key, uint64_t(sel) + 99); key = mix(key, uint64_t(outlets.jacks) << 8 | uint64_t(outlets.speakers)); for (int q : outlets.channel) key = mix(key, uint64_t(q)); for (auto &m : p.mod) key = mix(key, uint64_t(m.kind) << 33 | uint64_t(m.row) << 32 | m.uid); for (auto &q : p.cable) key = mix(key, uint64_t(uint8_t(q.from)) << 24 | uint64_t(uint8_t(q.out)) << 16 | uint64_t(uint8_t(q.to)) << 8 | uint8_t(q.in));
+  static KeptCanvas ground; static uint64_t kept = 0; if (!ground.there()) kept = 0; Canvas &still = ground.sized(Wide, High); uint64_t key = mix(mix(mix(14695981039346656037ull, uint64_t(uint32_t(sx))), uint64_t(n)), uint64_t(g.cables) << 8 | uint64_t(g.cableGlow > 0) << 4); if (g.cables == 1) key = mix(key, uint64_t(sel) + 99); key = mix(key, uint64_t(outlets.jacks) << 8 | uint64_t(outlets.speakers)); for (int q : outlets.channel) key = mix(key, uint64_t(q)); for (auto &m : p.mod) key = mix(key, uint64_t(m.kind) << 33 | uint64_t(m.row) << 32 | m.uid); for (auto &q : p.cable) key = mix(key, uint64_t(uint8_t(q.from)) << 24 | uint64_t(uint8_t(q.out)) << 16 | uint64_t(uint8_t(q.to)) << 8 | uint8_t(q.in));
   auto at = [&](int k, const Spot &s) { return Spot{float(rack.x[size_t(k)] - sx) + s.x, float(Top + (p.mod[size_t(k)].row ? RowHigh : 0)) + s.y, s.r}; };
   auto seen = [&](int k) { const int x = rack.x[size_t(k)] - sx; return x < Wide && x + rack.w[size_t(k)] > 0; };
   auto from = [&](const UniCable &q) { return at(q.from, jackSpot(p.mod[size_t(q.from)].kind, true, q.out)); }; auto to = [&](const UniCable &q) { const int k = p.mod[size_t(q.to)].kind; return at(q.to, q.in >= UniKnob ? cvSpot(k, q.in - UniKnob) : jackSpot(k, false, q.in)); };
@@ -199,7 +200,7 @@ void drawSettings(Canvas &c, const Editor &e, const UniverseState &g) {
 
 void drawUniverseUI(Canvas &screen, const Editor &e) {
   if (!e.universe) { screen.rect(0, 0, screen.w, screen.h, Ink); return; }
-  static Canvas own(Wide, High); const bool same = screen.w == Wide && screen.h == High; Canvas &c = same ? screen : own; auto &g = *e.universe;
+  static KeptCanvas sheet; const bool same = screen.w == Wide && screen.h == High; Canvas &own = same ? sheet.c : sheet.sized(Wide, High); Canvas &c = same ? screen : own; auto &g = *e.universe;
   if (e.page == Page::UniverseRack) drawRack(c, e, g); else { c.rect(0, 0, Wide, High, 0x07090c); if (e.page == Page::UniverseSettings) drawSettings(c, e, g); else drawBank(c, g, e.page == Page::UniverseSnapshots); }
   const bool rack = e.page == Page::UniverseRack, stick = e.universeStickBig && !g.patch.stick.empty(); int row = 0; if (rack && !g.patch.mod.empty()) row = g.patch.mod[size_t(std::clamp(g.selected, 0, int(g.patch.mod.size()) - 1))].row;
   if (rack && g.confirmRemove && !g.patch.mod.empty()) { const float y = row ? 130 : 494; smoothBox(c, 152, y, 720, 190, 8, 0x0b0d10); smoothFrame(c, 152, y, 720, 190, 8, 5, Danger); centre(c, 512, y + 74, 660, "REMOVE", 40, Ash); centre(c, 512, y + 144, 660, std::string(uniKind(g.patch.mod[size_t(std::clamp(g.selected, 0, int(g.patch.mod.size()) - 1))].kind).name) + "?", 62, Bone); }

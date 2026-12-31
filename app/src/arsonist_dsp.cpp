@@ -1195,8 +1195,11 @@ static std::shared_ptr<Bank> build(const ArsonistState &s, const std::shared_ptr
 
 ArsonistAudio::ArsonistAudio() : impl(std::make_unique<Impl>()) {}
 ArsonistAudio::~ArsonistAudio() = default;
+void ArsonistAudio::rest() { enabled.store(false);impl.reset(); }
+void ArsonistAudio::wake() { if (impl) return;impl = std::make_unique<Impl>();impl->recorder.store(recorder); }
 void ArsonistAudio::activate(bool on) { enabled.store(on, std::memory_order_release); }
 void ArsonistAudio::setPacks(std::shared_ptr<ArsonistPacks> p) {
+  if (!impl) return;
   if (!p) p = std::make_shared<ArsonistPacks>();
   std::shared_ptr<ArsonistPacks> old;
   std::lock_guard<std::mutex> lock(impl->pendingMutex);
@@ -1244,7 +1247,7 @@ void ArsonistAudio::sends(float *delay, float *reverb, int frames) {
 }
 bool ArsonistAudio::running() const { return impl->running; }
 ArsonistProfile ArsonistAudio::profile() const { return impl->prof; }
-void ArsonistAudio::setRecorder(StudioRecorder *r) { impl->recorder.store(r, std::memory_order_release); }
+void ArsonistAudio::setRecorder(StudioRecorder *r) { recorder = r;if (impl) impl->recorder.store(r, std::memory_order_release); }
 
 std::string arsonistPackDir() {
   if (const char *e = std::getenv("ARSONIST_PACKS")) return e;

@@ -24,7 +24,7 @@ namespace amalthea {
 class GranolaInstrument {
 public:
   // `gain`: what brings the recipe to the level its rendered line has (granolaRenderSynth's).
-  static std::shared_ptr<GranolaInstrument> make(const GranolaSynth &, int root, float gain);
+  static std::shared_ptr<GranolaInstrument> make(const GranolaSynth &, int root, float gain, int scale = -1);   // scale: the session's, for an engine that tunes by it
   ~GranolaInstrument();
   bool note(int delay, int length, int note, int velocity);
   void render(float *stereo, int n);   // adds n frames (any number), stereo interleaved
@@ -42,6 +42,7 @@ private:
   std::unique_ptr<Metalbox> tines;
   std::unique_ptr<GranolaHeart> heart;        // PULL, TURN
   std::unique_ptr<GranolaVaultVoice> vault;   // one of VAULT's machines
+  std::unique_ptr<CorpusVoices> creature;     // CORPUS
   std::array<float, 64> spare{};int spareN = 0;   // frames the engine made beyond the last block, 31 at most
 };
 

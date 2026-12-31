@@ -620,6 +620,15 @@ struct FxAudio::Impl {
 FxAudio::FxAudio(AudioStats&s):impl(std::make_unique<Impl>(s)){}
 FxAudio::~FxAudio()=default;
 void FxAudio::activate(bool v){if(v&&!impl->enabled.load()){impl->resetRequested=true;impl->freshStart=true;}impl->enabled=v;}
+void FxAudio::rest(){
+ auto&p=*impl;p.enabled=false;p.source.store(nullptr);p.resetRequested=true;
+ // what is on its way, what plays and what fades: nothing points at a processor any more
+ p.tail.store(p.head.load());p.completed.store(p.head.load());
+ for(auto&m:p.messages){m.dsp={};m.netDsp={};}
+ p.dsp={};p.graph={};p.fadingGraph={};p.clearedNet={};p.crossfading=p.leaving=p.networkMode=false;p.crossfade=1;p.rack=FxRack{};
+ for(auto&o:p.owners)o.reset();for(auto&o:p.netOwners)o.reset();p.retired.clear();p.retired.shrink_to_fit();
+ p.settledEpoch.store(p.netEpochCounter);
+}
 bool FxAudio::active()const{return impl->enabled;}
 int FxAudio::capture(float (*lanes)[512],int frames){return impl->capture(lanes,std::min(frames,256));}
 void FxAudio::hostBar(double&bar,double&at){impl->hostBar(bar,at);}

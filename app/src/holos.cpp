@@ -1189,6 +1189,35 @@ void holosVary(HolosPatch &h, uint32_t seed, float amount) {
 
 void holosDrawMacros(HolosPatch &h, uint32_t seed) { Rng r(seed ^ 0x3acu); drawMacrosOf(h, r); }
 
+void holosKeep(HolosPatch &h, const HolosPatch &was, const std::vector<std::pair<int, int>> &knobs) {
+  std::array<bool, HolosUnits> held{};bool back = false;
+  for (const auto &k : knobs) {
+    auto &m = h.unit[size_t(k.first)];const auto &o = was.unit[size_t(k.first)];
+    if (o.kind == HkNone) continue;
+    held[size_t(k.first)] = true;
+    if (m.kind == o.kind && m.sub == o.sub && m.sub2 == o.sub2) continue;
+    m = o;back = true;
+    if (k.first == HuPartner) h.layout = HlCrossed;
+  }
+  if (back) {
+    int cost = 0;for (int u = HuStageA; u <= HuStageC; ++u) if (h.unit[size_t(u)].kind == HkNative) cost += nativeInfo(h.unit[size_t(u)].sub).cost;
+    for (int u = HuStageC; u >= HuStageA && cost > 6; --u) if (!held[size_t(u)] && h.unit[size_t(u)].kind == HkNative) { cost -= nativeInfo(h.unit[size_t(u)].sub).cost;h.unit[size_t(u)] = HolosModule{}; }   // (no more than a draw may cost)
+    Rng r(h.unit[HuVoice].seed ^ 0x4b1u);settle(h, r);
+  }
+  for (const auto &k : knobs) {
+    const auto &o = was.unit[size_t(k.first)];auto &m = h.unit[size_t(k.first)];
+    if (o.kind == HkNone) continue;
+    const int v = o.v[size_t(k.second)];
+    if (holosIsMod(o.kind) && k.second == HolosTargetParam) {   // (a lead to a knob that is gone finds another)
+      const int u = v / 16;
+      if (u < 0 || u >= HolosUnits || h.unit[size_t(u)].kind == HkNone || !holosParamMovable(h.unit[size_t(u)], v % 16)) continue;
+    }
+    m.v[size_t(k.second)] = int16_t(v);
+    auto moves = [&](const HolosRoute &q) { return q.unit == k.first && q.param == k.second; };   // the macros: the one that moved it, and no new one
+    for (int i = 0; i < HolosMacros; ++i) if (moves(was.macro[size_t(i)])) h.macro[size_t(i)] = was.macro[size_t(i)]; else if (moves(h.macro[size_t(i)])) h.macro[size_t(i)].unit = -1;
+  }
+}
+
 void holosCheck(HolosPatch &h) {
   h.layout = int16_t(std::clamp(int(h.layout), 0, HolosLayouts - 1));
   h.family = int16_t(std::clamp(int(h.family), 0, 1));

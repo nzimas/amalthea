@@ -8,6 +8,7 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include "corpus.hpp"
 #include "lilliput.h"
 #include "weasel.h"
 #include "holos.hpp"
@@ -51,28 +52,48 @@ constexpr bool granolaIsBallsy(int p) { return p >= BySpeed && p < BallsyEnd; }
 // (DIRECTION, SPEED, an answer TRANSPOSEd in the key, OCTAVE) with its own ornaments (RATCHET, LOOP, ORNAMENT, ECHO).
 // The first eight are the selected head's (HEAD: at() reaches that head's), the rest the subject's.
 enum FugitiveParam : int { FgDirection = BallsyEnd, FgSpeed, FgTranspose, FgOctave, FgRatchet, FgLoop, FgOrnament, FgEcho,
-                           FgHead, FgHeads, FgChord, FgPattern, FgRate, FgRoot, FgSpan, FgRegister, FgGate, GranolaAllParams };
-constexpr int FugitiveHeads = 4, FugitiveHeadParams = int(FgHead) - int(FgDirection), FugitiveSubjectParams = int(GranolaAllParams) - int(FgHead);
-constexpr bool granolaIsFugitive(int p) { return p >= FgDirection && p < GranolaAllParams; }
+                           FgHead, FgHeads, FgChord, FgPattern, FgRate, FgRoot, FgSpan, FgRegister, FgGate, FugitiveEnd };
+constexpr int FugitiveHeads = 4, FugitiveHeadParams = int(FgHead) - int(FgDirection), FugitiveSubjectParams = int(FugitiveEnd) - int(FgHead);
+constexpr bool granolaIsFugitive(int p) { return p >= FgDirection && p < FugitiveEnd; }
 constexpr bool granolaIsFugitiveHead(int p) { return p >= FgDirection && p < FgHead; }
-constexpr int FugitiveDirections = 4, FugitiveSpeeds = 9, FugitiveTransposes = 15, FugitiveOctaves = 5, FugitiveChords = 8,
-              FugitivePatterns = 8, FugitiveRates = 5, FugitiveRoots = 7, FugitiveSpans = 3, FugitiveRegisters = 4;
+constexpr int FugitiveDirections = 4, FugitiveSpeeds = 8, FugitiveTransposes = 15, FugitiveOctaves = 5, FugitiveChords = 8,
+              FugitivePatterns = 8, FugitiveRates = 6, FugitiveRoots = 7, FugitiveSpans = 3, FugitiveRegisters = 4;
 constexpr int FugitiveSubjectMax = 32;   // the most notes a subject has (a ninth over three octaves, up and down)
 // A stepped parameter's choice (0 .. count-1) and back: how many choices each has (0: continuous).
 int granolaFugitiveSteps(int param);
 constexpr int granolaFugitiveStep(float v, int count) { return count > 1 ? (int(v * float(count - 1) + .5f) < 0 ? 0 : int(v * float(count - 1) + .5f) > count - 1 ? count - 1 : int(v * float(count - 1) + .5f)) : 0; }
 constexpr float granolaFugitiveValue(int step, int count) { return count > 1 ? float(step) / float(count - 1) : 0.f; }
-constexpr int FugitiveUnison = 4;   // SPEED's step that is the subject's own pace
-double granolaFugitiveSpeed(int step);          // x1/4 .. x4
-int granolaFugitiveRateTicks(int step);         // 1/4 .. 1/16 T, in ticks (24 a beat)
+constexpr int FugitiveUnison = 5;   // SPEED's step that is the subject's own pace
+double granolaFugitiveSpeed(int step);          // x1/32 .. x4, halves and doubles only
+int granolaFugitiveRateTicks(int step);         // RESOLUTION: 1/4 .. 1/32, in ticks (24 a beat)
 float granolaFugitiveGate(float v);             // a note's share of its step: .1 .. 1
 // The subject's notes as degrees of the key above its root, in the order they are played (their count returned).
 int granolaFugitiveSubject(int chord, int pattern, int root, int span, int scaleSize, int8_t *out);
 uint32_t granolaFugitiveColour(int head);
-// A track's play mode: the cloud, MANGLER (a SAMPLE track's), BALLSY or FUGITIVE (a SYNTH track's), LILLIPUT, WEASEL, HOLOS or
+// BRICKLAYER (a SYNTH track's fourth play mode, docs/GRANOLA.md): a sequence laid a note at a time on a keyboard of the
+// key's notes, spread over LENGTH steps as evenly as can be. All nine are what an LFO may move.
+enum BricksParam : int { BrLength = FugitiveEnd, BrSpeed, BrRate, BrDirection, BrClimb, BrHarmony, BrVariation, BrStutter, BrGate, GranolaAllParams };
+constexpr int BricksParams = int(GranolaAllParams) - int(FugitiveEnd), BricksMax = 32;   // (the most notes, and steps)
+constexpr bool granolaIsBricks(int p) { return p >= BrLength && p < GranolaAllParams; }
+struct BrickNote {   // a step of the scale and its octave: it follows the key
+  int8_t step = 0, octave = 0;
+  bool operator==(const BrickNote &o) const { return step == o.step && octave == o.octave; }
+};
+struct BrickPress { uint32_t serial = 0;int8_t degree = 0; };   // a note heard by hand (X): live, never saved
+int granolaBricksSteps(int param);                               // a stepped one's choices (0: continuous)
+int granolaBrickAt(int count, int length, int step);             // the note on a step (-1: none)
+int granolaBrickDegree(BrickNote, int scaleSize);                // degrees above the key's root
+int granolaBrickSemitones(int degree, int scale);                // and semitones
+BrickNote granolaBrickOfKey(int degree, int scaleSize);
+int granolaScaleSize(int scale);
+// The page: the notes laid, the keyboard (two octaves and the root above them), the cells. UP and DOWN go round them.
+enum BricksArea : uint8_t { BaKeys, BaCells, BaNotes };
+constexpr int BricksKeyOctaves = 2;
+// A track's play mode: the cloud, MANGLER (a SAMPLE track's), BALLSY, FUGITIVE or BRICKLAYER (a SYNTH track's), LILLIPUT, WEASEL, HOLOS or
 // ATOMSMASH (their own SOURCEs).
 // (A bool `mangler` passed where a mode is asked for reads as GRAINS or MANGLER.)
-enum GranolaPlay : int { PlayGrains, PlayMangler, PlayBallsy, PlayLilliput, PlayWeasel, PlayFugitive, PlayHolos, PlayAtom, PlayChown, PlayTesty, PlayCircuits, PlayGarden, PlayAudrey, PlayLyra, PlayHumus, PlayKnossos };
+// (sessions keep locks by these numbers: append only)
+enum GranolaPlay : int { PlayGrains, PlayMangler, PlayBallsy, PlayLilliput, PlayWeasel, PlayFugitive, PlayHolos, PlayAtom, PlayChown, PlayTesty, PlayCircuits, PlayGarden, PlayAudrey, PlayLyra, PlayHumus, PlayKnossos, PlayBricks };
 constexpr int BallsyMaxBalls = 8, BallsyWallShapes = 7, BallsyRanges = 4;   // WALLS: 3 .. 8 sides, then a circle
 constexpr int granolaBallsyBalls(float v) { return 1 + int(v * (BallsyMaxBalls - 1) + .5f); }
 constexpr int granolaBallsySides(float v) { return 3 + int(v * (BallsyWallShapes - 1) + .5f); }   // 9: the circle
@@ -102,15 +123,17 @@ constexpr int granolaCellParam(int cell, int play = PlayGrains) {
   // BALLSY: the box above (BALLS, SPEED, GRAVITY, SPIN, CHAOS), the notes below (LENGTH, ECHO, HARMONY, SCATTER, LEVEL)
   constexpr int balls[GranolaCells] = {ByBalls, BySpeed, ByGravity, BySpin, ByChaos, ByLength, ByEcho, ByHarmony, ByScatter, GLevel};
   // FUGITIVE: the selected head (HEAD) and how it walks (DIRECTION, SPEED, TRANSPOSE, OCTAVE), what it adds (RATCHET,
-  // LOOP, ORNAMENT, ECHO), LEVEL. SHIFT on them: the subject (HEADS, CHORD, BROKEN, RATE, ROOT, SPAN, REGISTER, GATE).
+  // LOOP, ORNAMENT, ECHO), LEVEL. SHIFT on them: the subject (HEADS, CHORD, RESOLUTION, BROKEN, ROOT, SPAN, REGISTER, GATE).
   constexpr int fugue[GranolaCells] = {FgHead, FgDirection, FgSpeed, FgTranspose, FgOctave, FgRatchet, FgLoop, FgOrnament, FgEcho, GLevel};
+  // BRICKLAYER: the steps above, what each note becomes below
+  constexpr int brick[GranolaCells] = {BrLength, BrSpeed, BrRate, BrDirection, BrClimb, BrHarmony, BrVariation, BrStutter, BrGate, GLevel};
   if (cell < 0 || cell >= GranolaCells) cell = 0;
-  return play == PlayFugitive ? fugue[cell] : play == PlayBallsy ? balls[cell] : play == PlayMangler ? mangle[cell] : order[cell];
+  return play == PlayBricks ? brick[cell] : play == PlayFugitive ? fugue[cell] : play == PlayBallsy ? balls[cell] : play == PlayMangler ? mangle[cell] : order[cell];
 }
 // The cell a parameter sits in (in any mode's order: a track of another mode keeps the place).
 constexpr int granolaCellOf(int param) {
   for (int k = 0; k < GranolaCells; ++k)
-    if (granolaCellParam(k) == param || granolaCellParam(k, PlayMangler) == param || granolaCellParam(k, PlayBallsy) == param || granolaCellParam(k, PlayFugitive) == param) return k;
+    if (granolaCellParam(k) == param || granolaCellParam(k, PlayMangler) == param || granolaCellParam(k, PlayBallsy) == param || granolaCellParam(k, PlayFugitive) == param || granolaCellParam(k, PlayBricks) == param) return k;
   return 0;
 }
 // What a cell edits and shows with SHIFT held (`param` is the cell's own parameter).
@@ -118,7 +141,7 @@ constexpr int granolaShifted(int param, bool shift, int play = PlayGrains) {
   return !shift ? param : param == GBody ? int(GTone) : param == GLevel ? GranolaPanCell : param == GSpray ? GranolaWidthCell
        : param == MgEcho ? int(MgEchoTime) : (play == PlayMangler && param == GPitch) ? int(MgVoices)
        : param == ByBalls ? int(ByWalls) : param == ByGravity ? int(ByBounce) : param == ByEcho ? int(ByEchoTime) : param == ByScatter ? int(ByRange)
-       : param == FgHead ? int(FgHeads) : param == FgDirection ? int(FgChord) : param == FgSpeed ? int(FgPattern) : param == FgTranspose ? int(FgRate)
+       : param == FgHead ? int(FgHeads) : param == FgDirection ? int(FgChord) : param == FgSpeed ? int(FgRate) : param == FgTranspose ? int(FgPattern)
        : param == FgOctave ? int(FgRoot) : param == FgRatchet ? int(FgSpan) : param == FgLoop ? int(FgRegister) : param == FgOrnament ? int(FgGate) : param;
 }
 int granolaPitchSemitones(float value);   // PITCH: -24 .. 24 semitones, 0 at the centre
@@ -127,7 +150,7 @@ const char *granolaParamName(int);
 std::string granolaParamValue(int param, float value);   // as the popup shows it ("120 MS", "x0.5 >")
 float granolaParamDefault(int);
 // What an LFO may move: every parameter but LEVEL and PITCH (and MANGLER's VOICES).
-constexpr bool granolaLfoTarget(int p) { return (p >= 0 && p < GLevel) || (p >= MgPosition && p <= MgEchoTime) || (p >= BySpeed && p <= ByBounce) || (p >= FgDirection && p <= FgEcho) || p == FgGate; }
+constexpr bool granolaLfoTarget(int p) { return (p >= 0 && p < GLevel) || (p >= MgPosition && p <= MgEchoTime) || (p >= BySpeed && p <= ByBounce) || (p >= FgDirection && p <= FgEcho) || p == FgGate || granolaIsBricks(p); }
 
 // TRACK SETTINGS (B): the rows, top to bottom. SOURCE: SAMPLE or SYNTH; the next row opens the picker
 // or the SYNTH page.
@@ -141,10 +164,13 @@ float granolaMinLoopSeconds(int step);
 // the sample: 0 for none) and its pieces (SPLICE's, never shorter than MIN LOOP).
 double granolaMangleLoopSeconds(float length, float minLoop, double sampleSeconds);
 int granolaManglePiecesFit(float splice, float length, float minLoop, double sampleSeconds);
-enum GranolaSetting : int { GsSource, GsSample, GsMode, GsTune, GsFine, GsPan, GsWidth, GsRing, GsFilter, GsCutoff, GsResonance, GsDelay, GsReverb, GsMinLoop, GsEngine, GsFadeIn, GsFadeOut, GsTape, GsOut, GsInputA, GsInputB, GsLevel, GsTape2, GsFamily, GranolaSettings };   // (GsTape2: a HUMUS track's SAMPLE 2)
+enum GranolaSetting : int { GsSource, GsSample, GsMode, GsTune, GsFine, GsPan, GsWidth, GsRing, GsFilter, GsCutoff, GsResonance, GsDelay, GsReverb, GsMinLoop, GsEngine, GsFadeIn, GsFadeOut, GsTape, GsOut, GsInputA, GsInputB, GsLevel, GsTape2, GsFamily, GsCreature, GsCurate, GsPartA, GsPartB, GsPartC, GranolaSettings };   // (GsTape2: a HUMUS track's SAMPLE 2; GsCreature on: CORPUS's)
 // TRACK SETTINGS' tabs (SHIFT + F1 / F2): SOURCE (SOURCE, ENGINE, SAMPLE or SYNTH, MODE, MIN LOOP), TONE
 // (TUNE, FINE, RING, the filter), MIX (PAN, WIDTH, the sends, OUT), FADE (FADE IN, FADE OUT).
-enum GranolaTrackTab : int { TtSource, TtTone, TtMix, TtFade, GranolaTrackTabs };
+// CORPUS has one more, PARENTS (what each part came from, and its lock).
+enum GranolaTrackTab : int { TtSource, TtTone, TtMix, TtFade, TtParents, GranolaTrackTabs };
+bool granolaHasTab(const struct GranolaTrackState &, int tab);
+void granolaFitSetting(struct GranolaState &);   // the row chosen is CORPUS's and the track shown has it not: the first of its own
 int granolaSettingTab(int setting);
 const char *granolaTrackTabName(int tab);
 // FADE IN / FADE OUT: how long a track takes to rise when PLAY starts it and to fall when PLAY stops it
@@ -188,12 +214,13 @@ constexpr int granolaDestOfParam(int p) {
   if (p >= GPosition && p <= GTone) return p;
   if (p >= MgPosition && p <= MgEchoTime) return p - MgPosition;
   if (p >= BySpeed && p <= ByBounce) return p - BySpeed;
+  if (granolaIsBricks(p)) return p - BrLength;
   for (int d = 0; d < 9; ++d) if (granolaFugitiveDest(d) == p) return d;
   return -1;
 }
 constexpr int granolaParamOfDest(int d, int play) {
   return d >= 0 && d <= GdTone && play != PlayLilliput && play != PlayWeasel && play != PlayHolos && play != PlayAtom && play != PlayChown && play != PlayTesty && play != PlayCircuits && play != PlayGarden && play != PlayAudrey && play != PlayLyra && play != PlayHumus && play != PlayKnossos
-       ? (play == PlayFugitive ? granolaFugitiveDest(d) : play == PlayBallsy ? BySpeed + d : play == PlayMangler ? MgPosition + d : d) : -1;
+       ? (play == PlayBricks ? BrLength + d : play == PlayFugitive ? granolaFugitiveDest(d) : play == PlayBallsy ? BySpeed + d : play == PlayMangler ? MgPosition + d : d) : -1;
 }
 // Each cell: how far an LFO moves a destination, -100 .. 100 (% of half its travel, each way).
 using GranolaMatrix = std::array<std::array<int8_t, GranolaLfos>, GranolaDests>;
@@ -261,6 +288,7 @@ float granolaAtomCellBar(const AtomPatch &, int cell);   // 0 .. 1
 void granolaAtomStep(AtomPatch &, int cell, int dir);    // LEFT / RIGHT (an envelope: its change point)
 bool granolaAtomShape(AtomPatch &, int cell, int dir);   // ENTER on an envelope's cell: its next shape (false: not an envelope)
 int granolaAtomDestOfCell(int cell);                     // the MOD MATRIX destination that moves it (-1: none)
+constexpr int GranolaBlankTempo = 76;   // a blank session's TEMPO
 constexpr int GranolaTempoMin = 10, GranolaTempoMax = 300;   // (the TRACKER's reach)
 // What ATOMSMASH plays at: PARLIAMENT's tempo when it hosts GRANOLA, else the session's TEMPO.
 int granolaAtomTempo(const struct GranolaState &);
@@ -391,10 +419,10 @@ constexpr int GranolaSynthMore = 5;      // METALBOX has more than the hybrid
 // The SYNTH's ENGINE: the HYBRID (4-OP + HIVE), or one of the TRACKER's (RINGS, FIBER, ANIMA, RUSSOLO,
 // their families the recipes; OBRADOR). Saved by number: append only.
 // PULL and TURN (granola_heart.hpp): from build 276.
-// METALBOX (metalbox.hpp) is played as they are, but it is a SOURCE of its own: the ENGINE row offers the first
-// GranolaSynthChoices, then VAULT's machines.
-enum GranolaSynthEngine : int { GeHybrid, GeRings, GeFiber, GeAnima, GeRussolo, GeObrador, GeMetalbox, GePull, GeTurn, GranolaSynthEngines };
-constexpr int GranolaSynthChoices = GranolaSynthEngines - 1;   // (all of them but METALBOX, in their order)
+// METALBOX (metalbox.hpp) and CORPUS (corpus.hpp) are played as they are, but each is a SOURCE of its own: the ENGINE row offers
+// the first GranolaSynthChoices, then VAULT's machines. (An engine after GeCorpus: granolaChoiceEngine and granolaEngineOf pass it over too.)
+enum GranolaSynthEngine : int { GeHybrid, GeRings, GeFiber, GeAnima, GeRussolo, GeObrador, GeMetalbox, GePull, GeTurn, GeCorpus, GranolaSynthEngines };
+constexpr int GranolaSynthChoices = GranolaSynthEngines - 2;   // (all of them but METALBOX and CORPUS, in their order)
 inline int granolaChoiceEngine(int choice) { return choice < GeMetalbox ? choice : choice + 1; }
 // VAULT's machines (granola_vault.hpp): ENGINEs of the SYNTH like the others; which one is in the tone. Past those, so that more of
 // them may be appended (saved by number).
@@ -410,8 +438,10 @@ struct GranolaSynth {
   std::array<int16_t, GranolaSynthValues> value{};   // the hybrid's exposed parameters (granola_synth.h); METALBOX's first (metalbox.hpp's MetalboxValue)
   std::array<int16_t, GranolaSynthMore> more{};       // and the rest of METALBOX's (the others': 0)
   GranolaLineDesign line;
+  CorpusWish wish;                          // CORPUS: the creature asked for (corpus.hpp); its locks and CURATION for the next draw
+  uint8_t partLocks = 0;bool curate = true;
   std::shared_ptr<const VaultPatch> tone;   // one of VAULT's machines: its recipe and every control (the others': none)
-  bool operator==(const GranolaSynth &o) const { return engine == o.engine && recipe == o.recipe && seed == o.seed && lineSeed == o.lineSeed && value == o.value && more == o.more && line == o.line && granolaSameTone(*this, o); }
+  bool operator==(const GranolaSynth &o) const { return engine == o.engine && recipe == o.recipe && seed == o.seed && lineSeed == o.lineSeed && value == o.value && more == o.more && line == o.line && wish == o.wish && partLocks == o.partLocks && curate == o.curate && granolaSameTone(*this, o); }
   bool operator!=(const GranolaSynth &o) const { return !(*this == o); }
 };
 // New draws, deterministic for a seed: the sound (in `recipe`, or any when it is -1), the line (in the
@@ -433,7 +463,12 @@ void granolaStepSynthRecipe(GranolaSynth &, int dir);
 // The track's synth made one of another kind (granolaSynthKind's), with the patch it had; true: it never had one (draw it).
 struct GranolaTrackState;
 bool granolaTakeSynth(GranolaTrackState &, int kind);
-int granolaSynthKind(const GranolaSynth &);           // 0: the SYNTH's own engines, 1: METALBOX, 2 + m: VAULT's machine m
+constexpr int GranolaCorpusKind = 1000;
+int granolaSynthKind(const GranolaSynth &);           // 0: the SYNTH's own engines, 1: METALBOX, 2 + m: VAULT's machine m, GranolaCorpusKind: CORPUS
+// CORPUS: another creature (recipe -1: any; with parts locked, of the same way), or one part of the one heard drawn anew.
+void granolaDrawCorpus(GranolaTrackState &, int recipe, uint32_t seed);
+void granolaBreedCorpus(GranolaTrackState &, uint32_t seed, int role = -1);   // role -1: any that is free
+std::vector<uint64_t> granolaCorpusKeys(const struct GranolaState &);   // every creature the state and its snapshots name
 bool granolaToSynth(GranolaTrackState &);             // SOURCE: SYNTH, with the ENGINE it had last; true as above
 // ENGINE's choices in their order: HYBRID .. OBRADOR, then VAULT's machines, as many as there are.
 int granolaEngines();
@@ -446,8 +481,8 @@ void granolaStepVaultFamily(GranolaSynth &, int dir, uint32_t seed);   // FAMILY
 std::string granolaVaultFamily(const GranolaSynth &);
 void granolaWriteTone(std::ostream &, const GranolaSynth &);
 bool granolaReadTone(std::istream &, GranolaSynth &);
-// The SOURCEs in SOURCE's order: SAMPLE, SYNTH, .. METALBOX.
-constexpr int GranolaSources = 15;
+// The SOURCEs in SOURCE's order: SAMPLE, SYNTH, .. METALBOX, CORPUS.
+constexpr int GranolaSources = 16;
 int granolaSourceOf(const GranolaTrackState &);
 const char *granolaSourceName(int source);
 // FUNC + X held: a variation in the synth's recipe, `amount` 0 (the same) .. 1 (as far as a new draw of it).
@@ -463,6 +498,9 @@ struct GranolaSound {
   std::array<std::array<float, FugitiveHeadParams>, FugitiveHeads> fugHead{};   // FUGITIVE's heads (at(): the selected one's)
   std::array<float, FugitiveSubjectParams> fugSubject{};                        // FUGITIVE's subject, HEAD and HEADS
   uint32_t fugitiveSeed = 0;   // FUGITIVE's ornaments (each head's own stream; 0: never drawn)
+  std::array<float, BricksParams> brick{};   // BRICKLAYER's values
+  std::array<BrickNote, BricksMax> brickNote{};uint8_t brickCount = 0;   // its notes, in the order they were laid
+  uint32_t brickSeed = 0;   // its chances (0: never opened)
   int fugSelected() const { return granolaFugitiveStep(fugSubject[0], FugitiveHeads); }
   int tune = 0;          // semitones, -24 .. 24 (tuning a sample to the others, by ear)
   int fine = 0;          // cents, -50 .. 50
@@ -486,11 +524,11 @@ struct GranolaSound {
   bool routed(int dest) const;      // an LFO that runs reaches it, switched on or not (the stick keeps off it)
   int stickTargets() const;         // how many destinations the stick moves
   float &at(int p) {
-    return granolaIsFugitiveHead(p) ? fugHead[size_t(fugSelected())][size_t(p - FgDirection)] : granolaIsFugitive(p) ? fugSubject[size_t(p - FgHead)]
+    return granolaIsBricks(p) ? brick[size_t(p - BrLength)] : granolaIsFugitiveHead(p) ? fugHead[size_t(fugSelected())][size_t(p - FgDirection)] : granolaIsFugitive(p) ? fugSubject[size_t(p - FgHead)]
          : granolaIsBallsy(p) ? balls[size_t(p - BySpeed)] : granolaIsMangler(p) ? mangle[size_t(p - MgPosition)] : value[size_t(p)];
   }
   float at(int p) const {
-    return granolaIsFugitiveHead(p) ? fugHead[size_t(fugSelected())][size_t(p - FgDirection)] : granolaIsFugitive(p) ? fugSubject[size_t(p - FgHead)]
+    return granolaIsBricks(p) ? brick[size_t(p - BrLength)] : granolaIsFugitiveHead(p) ? fugHead[size_t(fugSelected())][size_t(p - FgDirection)] : granolaIsFugitive(p) ? fugSubject[size_t(p - FgHead)]
          : granolaIsBallsy(p) ? balls[size_t(p - BySpeed)] : granolaIsMangler(p) ? mangle[size_t(p - MgPosition)] : value[size_t(p)];
   }
   GranolaSound();
@@ -501,9 +539,11 @@ struct GranolaTrackState : GranolaSound {
   bool mangler = false;   // MODE: the sample through MANGLER instead of the cloud (a SAMPLE track only)
   bool mangling() const { return mangler && !synth && !lilliput && !weasel && !holos && !atom && !chown && !testy && !circuits && !garden && !audrey && !lyra && !humus && !knossos; }
   bool ballsy = false;    // MODE on a SYNTH track: BALLSY, the SYNTH played live by the balls instead of granulated
-  bool bouncing() const { return ballsy && synth && !fugitive; }
+  bool bouncing() const { return ballsy && synth && !fugitive && !bricks; }
   bool fugitive = false;  // MODE on a SYNTH track: FUGITIVE, the SYNTH played live by the fugue's heads (never with `ballsy`)
-  bool fleeing() const { return fugitive && synth; }
+  bool fleeing() const { return fugitive && synth && !bricks; }
+  bool bricks = false;    // MODE on a SYNTH track: BRICKLAYER, the SYNTH played live by the sequence laid (never with the others)
+  bool laying() const { return bricks && synth; }
   bool lilliput = false;  // SOURCE: LILLIPUT, the no-input mixer (never with `synth`)
   lil_patch_t lil{};      // its patch (all zero until first drawn)
   uint32_t lilSeed = 0;   // the last draw's (0: never drawn)
@@ -553,7 +593,7 @@ struct GranolaTrackState : GranolaSound {
   std::string path2;      // SAMPLE 2: the second looper's (SAMPLE 1 is `path`)
   // it has something to play: a sample, the SYNTH or one of the engines (FUNC + the right stick moves these)
   bool sourced() const { return synth || lilliput || weasel || holos || atom || chown || testy || circuits || garden || audrey || lyra || humus || knossos || !path.empty(); }
-  int play() const { return knossos ? PlayKnossos : humus ? PlayHumus : lyra ? PlayLyra : audrey ? PlayAudrey : garden ? PlayGarden : circuits ? PlayCircuits : testy ? PlayTesty : chown ? PlayChown : atom ? PlayAtom : holos ? PlayHolos : weasel ? PlayWeasel : lilliput ? PlayLilliput : fleeing() ? PlayFugitive : bouncing() ? PlayBallsy : mangling() ? PlayMangler : PlayGrains; }
+  int play() const { return knossos ? PlayKnossos : humus ? PlayHumus : lyra ? PlayLyra : audrey ? PlayAudrey : garden ? PlayGarden : circuits ? PlayCircuits : testy ? PlayTesty : chown ? PlayChown : atom ? PlayAtom : holos ? PlayHolos : weasel ? PlayWeasel : lilliput ? PlayLilliput : laying() ? PlayBricks : fleeing() ? PlayFugitive : bouncing() ? PlayBallsy : mangling() ? PlayMangler : PlayGrains; }
   int octave = 0;   // OCTAVE, -3 .. 3
   int minLoop = GranolaMinLoopDefault;   // MANGLER's MIN LOOP (a step of granolaMinLoopSeconds)
   int fadeIn = 0, fadeOut = 0;   // FADE IN and FADE OUT (steps of granolaFadeSeconds)
@@ -561,17 +601,23 @@ struct GranolaTrackState : GranolaSound {
   // METALBOX, the fifteenth SOURCE, and VAULT's machines among the SYNTH's ENGINEs: a synth of theirs. The patches of those not
   // playing wait in synAside (one a kind, granolaSynthKind's order), for a return to them.
   std::vector<GranolaSynth> synAside;
-  int synthKind = 0;   // while METALBOX plays: the kind the SYNTH had
+  int synthKind = 0;   // while METALBOX or CORPUS plays: the kind the SYNTH had
   const GranolaSynth *aside(int kind) const;   // (null: none waits)
   void setAside(const GranolaSynth &);
   bool metalbox() const { return synth && syn.engine == GeMetalbox; }
   bool vault() const { return synth && syn.engine == GeVault; }
+  bool corpus() const { return synth && syn.engine == GeCorpus; }   // CORPUS, the sixteenth SOURCE
+  // CORPUS: the creature heard now (its key and recipe; 0: none yet) and its parents' names, by part. The main loop's.
+  uint64_t heard = 0;int heardRecipe = 0;std::array<std::string, CorpusRoles> parents;
   uint64_t synthSerial = 0;   // the SYNTH changed: render it again
   std::vector<GranolaNote> steps;int stepTicks = 0;   // the rendered line, for the screen
   bool filled() const { return synth || lilliput || weasel || holos || atom || chown || testy || circuits || garden || audrey || lyra || humus || knossos || !path.empty(); }
   bool playing = false;   // PLAY starts and stops this track; SHIFT + PLAY every track
   bool mute = false, solo = false;   // PARLIAMENT's (its seats' silence): GRANOLA has no control for them, and its sessions load without
   uint8_t out = 0;   // OUT: the channels it plays on (speakers.hpp's trackOut: 0 is 1-2)
+  // LOCKS (ENTER on a parameter): what no draw touches, in order (granolaLockOfParam, granolaLockOfCell). By hand it still turns.
+  std::vector<uint16_t> locks;
+  bool locked(int lock) const;
   double seconds = 0;
   std::vector<float> peaks;   // the waveform, 0 .. 1, a column each
 };
@@ -644,7 +690,7 @@ struct GranolaState {
   std::array<GranolaTrackState, GranolaTracks> track{};
   int root = 0, scale = 2;    // the session's key (scale numbers as the TRACKER's: 2 MINOR, 3 MAJOR)
   bool keySet = false;        // the key was chosen (by hand; samples are tuned to it with PITCH)
-  int tempo = 120;            // TEMPO (SESSION SETTINGS' KEY): what the ATOMSMASH tracks' sequences run at
+  int tempo = 120;            // TEMPO (SESSION SETTINGS' KEY): what ATOMSMASH's sequences and FUGITIVE's heads run at (a blank session: GranolaBlankTempo)
   // The tracks shown (build 217, as DRUMATIC's rows): a blank session shows one (the editor's openGranola); the + after
   // the last adds the next, up to six. The tracks past them are empty and never play. (A session saved before build
   // 217 shows every track with a sound.)
@@ -665,6 +711,9 @@ struct GranolaState {
   int octaveMove = 0;         // the last OCTAVE move: 1 up, -1 down, 0 at its limit (the popup's arrow)
   int setting = GsSource;     // TRACK SETTINGS' row
   bool rendering = false;     // a SYNTH render is under way (the main loop sets it)
+  // CORPUS: the samples counted and measured, the tracks waiting for a creature (a bit each), nothing to breed from. The main loop's.
+  // progress: how far the one each track waits for has come, 0 .. 100.
+  struct Corpus { int files = 0, measured = 0;uint8_t waiting = 0;bool barren = false;std::array<uint8_t, GranolaTracks> progress{};bool operator==(const Corpus &o) const { return files == o.files && measured == o.measured && waiting == o.waiting && barren == o.barren && progress == o.progress; } } corpus;
   // The LFO page (A): tab 0 LFOS (rows: an LFO's SHAPE, RATE, PHASE, four times), tab 1 MATRIX
   // (rows: destinations, columns: LFOs; ENTER edits the cell). Row -1 is the die.
   int lfoTab = 0, lfoRow = 0, lfoColumn = 0;bool lfoEdit = false;
@@ -724,6 +773,16 @@ struct GranolaState {
     std::array<Note, 64> notes{};int noteAt = 0;
   };
   std::array<Fugitive, GranolaTracks> fugitive{};
+  // BRICKLAYER: the page's area and cursors (the key: a degree, the note: which one, brickCount: CLEAR; the keyboard's
+  // lowest octave), the note heard by hand; its picture: the step playing, the note on it, and the notes played lately.
+  std::array<uint8_t, GranolaTracks> brickArea{}, brickAt{};std::array<int8_t, GranolaTracks> brickKey{}, brickLow{};
+  std::array<BrickPress, GranolaTracks> brickPress{};
+  struct Bricks {
+    float now = 0;bool running = false;int step = -1, note = -1;
+    struct Note { float at = -100, length = 0;int8_t degree = 0; };
+    std::array<Note, 32> notes{};int noteAt = 0;
+  };
+  std::array<Bricks, GranolaTracks> bricks{};
   // LILLIPUT: the channel the cells show (per track; 0 .. 3 the left rack, 4 .. 7 the right) and the cell; what
   // the audio reports: each channel's level, whether it is in the patch, its parameters as moved now, the output.
   std::array<uint8_t, GranolaTracks> lilChannel{};int lilCell = LcGain;
@@ -817,6 +876,14 @@ void granolaRandomize(GranolaSound &, uint32_t &seed);
 void granolaRandomizeMangler(GranolaSound &, uint32_t &seed);   // X on a MANGLER track
 void granolaRandomizeBallsy(GranolaSound &, uint32_t &seed);    // X on a BALLSY track
 void granolaRandomizeFugitive(GranolaSound &, uint32_t &seed);  // X on a FUGITIVE track: a new subject and new heads
+void granolaRandomizeBricks(GranolaSound &, uint32_t &seed, int scaleSize);   // X on a BRICKLAYER track: a new sequence
+int granolaBrickLength(const GranolaSound &);                   // LENGTH as played: never fewer steps than notes
+bool granolaBrickAdd(GranolaSound &, BrickNote);                // at the end (false: full)
+void granolaBrickRemove(GranolaSound &, int which);
+void granolaBrickClear(GranolaSound &);
+int granolaBrickArea(const struct GranolaState &, int track);   // the area the hand is in (no notes: never on them)
+int granolaBrickKey(const struct GranolaState &, int track);    // the chosen key, as a degree of the key
+int granolaBrickLow(const struct GranolaState &, int track);    // the octave the keyboard starts at
 void granolaVaryCloud(GranolaSound &, uint32_t &seed, float amount);     // FUNC + X on a SAMPLE track: the cloud varied
 void granolaVaryMangler(GranolaSound &, uint32_t &seed, float amount);   // FUNC + X on a MANGLER track: the mangle varied
 // LILLIPUT's draws: a whole patch from recipe `fam` (-1: any; its SPACE becomes the REVERB send), one channel.
@@ -880,6 +947,21 @@ std::string granolaHumusName(const GranolaTrackState &);
 // sharp; elsewhere mostly a nudge, sometimes a turn, now and then nearly a new draw.
 float granolaVary(GranolaTrackState &, uint32_t seed, int tempo = 120);   // (tempo: ATOMSMASH's, granolaAtomTempo)
 float granolaVariationAmount(uint32_t seed);
+// LOCKS (granola_locks.cpp). A lock's number: of a parameter of the cloud, MANGLER, BALLSY or FUGITIVE (GranolaPanCell and
+// GranolaWidthCell too; a head's parameter: the selected head's); of a cell of another page (`play`: whose); -1: none.
+int granolaLockOfParam(const GranolaTrackState &, int param);
+int granolaLockOfCell(int play, int cell);
+int granolaLockOfNotes();                                 // a BRICKLAYER track's notes, all together
+int granolaLockOfLil(int channel, int cell);
+int granolaLockOfPin(int source, int dest);            // WEASEL's PATCH
+int granolaLockOfHolos(int unit, int param);
+bool granolaLockable(int lock);                        // one there is
+int granolaLockHere(const GranolaState &, bool shift); // the track page's chosen parameter's (-1: nothing to lock there)
+bool granolaEnterPlays(const GranolaState &);          // ENTER plays there (HUMUS's footswitch, KNOSSOS's lights): FUNC + ENTER locks
+void granolaToggleLock(GranolaTrackState &, int lock);
+void granolaUnlockModule(GranolaTrackState &, int unit);   // a HOLOS module taken out by hand
+// After any draw: what is locked as it was in `was`, with the LFO routes and the stick that move it.
+void granolaKeepLocked(GranolaTrackState &, const GranolaTrackState &was);
 void granolaRandomizeLfos(GranolaSound &, uint32_t &seed);   // the die: the four LFOs and the matrix
 // X held on the LFO page: its tab alone (the LFOs, keeping every routed LFO running; or the matrix, from the running LFOs).
 void granolaRandomizeLfoShapes(GranolaSound &, uint32_t &seed);

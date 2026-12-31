@@ -18,6 +18,7 @@ class FxAudio {
 public:
  explicit FxAudio(AudioStats&);~FxAudio();
  void activate(bool);bool active()const;
+  void rest();   // off, and every processor let go: main thread, with the audio thread kept out (audio_door.hpp)
  void allowUsb(bool);   // USB AUDIO: off, the port never turns host for USB gear
  bool submit(const FxRack&,const DeviceSettings&);
  // LIFEBLOOD: the summed stereo input through a network. A new generation

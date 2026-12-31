@@ -2,6 +2,7 @@
 // The Biofield's panel, the black one: its display with the two dials under it, the matrix of parameters with its lamps and its
 // four dials. As on the instrument a control is either in the matrix, on the dial under its column, or on a page of the display.
 #include "vault_biofield.hpp"
+#include "kept_canvas.hpp"
 #include "vault_ui.hpp"
 #include <cstring>
 namespace amalthea {
@@ -17,7 +18,7 @@ void tag(Canvas &c, float mid, float y, const char *s, float x0, float x1) { con
 void metal(Canvas &c, float x, float y, float r) { smoothDisc(c, x + 2, y + 5, r + 3, 0x040405); smoothDisc(c, x, y, r + 2, 0x3a3d41); smoothDisc(c, x, y, r, 0x8f9499); smoothDisc(c, x, y, r - 4, 0xb9bec3); smoothDisc(c, x, y, r - 9, 0xa3a8ad); }
 void key(Canvas &c, float x, float y) { smoothBox(c, x - 27, y - 14, 54, 28, 14, 0x55595e); smoothBox(c, x - 24, y - 11, 48, 22, 11, 0x24262a); smoothRing(c, x, y, 8, 1.6f, 0x6a6f75); }
 const Canvas &still() {
-  static const Canvas face = [] {
+  static KeptCanvas drawn; const Canvas &face = drawn.of([] {
     Canvas c(Wide, High); c.rect(0, 0, Wide, High, 0x000000); smoothBox(c, 4, 48, 1016, 716, 12, Face); smoothFrame(c, 4, 48, 1016, 716, 12, 2, Edge); smoothBox(c, 16, 60, 484, 344, 6, Inset); smoothFrame(c, 16, 60, 484, 344, 6, 1.6f, Edge);
     smoothBox(c, Lx - 8, Ly - 8, Lw + 16, Lh + 16, 6, 0x050606); smoothBox(c, Lx - 2, Ly - 2, Lw + 4, Lh + 4, 3, Glass); smoothFrame(c, 118, 402, 382, 162, 8, 2, Edge); smoothBox(c, 124, 396, 370, 12, 0, Inset);
     metal(c, 70, 158, 33); text(c, 84, 104, 40, "MIDI", 15, Print); key(c, 70, 270); centre(c, 70, 310, 90, "Play", 19, Print); centre(c, 70, 668, 112, "System Volume", 17, Print);
@@ -25,7 +26,7 @@ const Canvas &still() {
     tag(c, 805, 78, "Oscillators", 516, 1010); tag(c, 805, 194, "Filters", 516, 1010); tag(c, 805, 300, "Modulation", 516, 1010); tag(c, 703, 470, "Effects", 516, 800); tag(c, 907, 470, "Arpeggiator", 812, 1010);
     for (float y : {128.f, 244.f, 376.f, 504.f}) key(c, 526, y); for (int r = 0; r < 6; ++r) for (int k = 0; k < 3; ++k) smoothLine(c, (Col[k] + Col[k + 1]) / 2, Rows[r] - 15, (Col[k] + Col[k + 1]) / 2, Rows[r] + 15, 1.6f, dimmed(Sage, .45f)); smoothLine(c, 604, 376, 1010, 376, 1.4f, dimmed(Sage, .35f)); smoothLine(c, 604, 421, 1010, 421, 1.4f, dimmed(Sage, .35f)); centre(c, 526, 542, 80, "Shift", 17, Sage);
     for (float x : Col) metal(c, x, DialY, 36); return c;
-  }();
+  });
   return face;
 }
 const char *const Names[6][4] = {{"Shape", "Semitone", "Detune", "Level"}, {"Cutoff", "Resonance", "Type", "Env Amount"}, {"Attack", "Decay", "Sustain", "Release"}, {"Shape 1", "Speed 1", "Shape 2", "Speed 2"}, {"Select", "Source", "Amount", "Destination"}, {"Mix 1", "Mix 2", "Mode", "Clock"}};
@@ -130,8 +131,8 @@ void panel(Canvas &c, const Editor &, VaultState &g) {
   for (int i = 0; i < 16; ++i) { const float l = std::sqrt(std::clamp(g.view.voice[size_t(i)], 0.f, 1.f)), x = 24 + float(i) * 45; smoothBox(c, x, 722, 40, 28, 3, blend(0x17191c, VaultAccent, l)); if (l > .05f && g.view.note[size_t(i)] >= 0) centre(c, x + 20, 743, 36, noteName(g.view.note[size_t(i)]), 17, l > .6f ? 0x0b0d11 : Bone); }
 }
 void portrait(Canvas &c, float x, float y, float w, float h) {   // the whole of it, small, with a sound on it
-  static Canvas small(1, 1); if (small.w != int(w)) {
-    VaultState g; g.patch.machine = VmBiofield; vaultRecall(g.patch, VmBiofield, 0); g.at = BoShape; static Canvas big(Wide, High); Editor e; panel(big, e, g); small = Canvas(int(w), int(h)); const float top = 48, tall = 656, scale = std::min(w / 1024.f, h / tall), ox = (w - 1024 * scale) / 2, oy = (h - tall * scale) / 2, step = 1 / scale;
+  static KeptCanvas card; Canvas &small = card.c; if (small.w != int(w)) {
+    VaultState g; g.patch.machine = VmBiofield; vaultRecall(g.patch, VmBiofield, 0); g.at = BoShape; Canvas big(Wide, High); Editor e; panel(big, e, g); small = Canvas(int(w), int(h)); const float top = 48, tall = 656, scale = std::min(w / 1024.f, h / tall), ox = (w - 1024 * scale) / 2, oy = (h - tall * scale) / 2, step = 1 / scale;
     for (int j = 0; j < int(h); ++j) for (int i = 0; i < int(w); ++i) { const float u = (float(i) - ox) * step, t = (float(j) - oy) * step; uint32_t &o = small.pixels[size_t(j) * size_t(small.w) + size_t(i)]; o = 0xff07090c; if (u < 0 || t < 0 || u >= 1024 || t >= tall) continue; float s[3]{}, n = 0; for (float b = 0; b < step; b += 1) for (float a = 0; a < step; a += 1) { const int px = std::min(1023, int(u + a)), py = std::min(767, int(top + t + b)); const uint32_t q = big.pixels[size_t(py) * Wide + size_t(px)]; for (int k = 0; k < 3; ++k) s[k] += float(q >> (8 * k) & 255); n += 1; } o = 0xff000000u | uint32_t(s[2] / n) << 16 | uint32_t(s[1] / n) << 8 | uint32_t(s[0] / n); }
   }
   for (int j = 0; j < small.h; ++j) std::memcpy(&c.pixels[size_t(int(y) + j) * Wide + size_t(x)], &small.pixels[size_t(j) * size_t(small.w)], size_t(small.w) * 4);

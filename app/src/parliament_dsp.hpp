@@ -6,6 +6,7 @@
 // limiter. Every engine renders every block, so all their clocks run together from the moment the transport starts.
 #include "fx_source.hpp"
 #include "parliament.hpp"
+#include <array>
 #include <atomic>
 #include <memory>
 namespace amalthea {
@@ -16,6 +17,9 @@ public:
   // The hosted engines, by kind (ParliamentKind): they outlive this.
   ParliamentAudio(FxTrackSource &tracker, FxTrackSource &drumatic, FxTrackSource &granola, FxTrackSource &arsonist, FxTrackSource *attic = nullptr, FxTrackSource *plexus = nullptr, FxTrackSource *universe = nullptr, FxTrackSource *vault = nullptr, FxTrackSource *fireflies = nullptr, FxTrackSource *seance = nullptr);
   ~ParliamentAudio() override;
+  // Main thread, with the audio thread kept out (audio_door.hpp): all it holds is let go; and made again, blank.
+  void rest();
+  void wake();
   void activate(bool);
   bool active() const { return enabled.load(std::memory_order_acquire); }
   // UI thread: the seats, the tempo and the master effects.
@@ -41,6 +45,7 @@ public:
   struct Impl;
 private:
   std::unique_ptr<Impl> impl;
+  std::array<FxTrackSource *, ParliamentKinds> hosted{};StudioRecorder *recorder = nullptr;   // (kept while it rests)
   std::atomic<bool> enabled{false};
 };
 } // namespace amalthea

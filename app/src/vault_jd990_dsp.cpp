@@ -24,8 +24,10 @@ std::shared_ptr<const Kit> awake() {
   go(30000); for (int key : {6, 5}) { b.isp.keys[1] |= u8(1 << key); go(8820); b.isp.keys[1] = 0; go(13230); } go(80000);   // an empty memory: F6 and F5 fill it as the factory did
   b.reset(); go(160000); const auto was = b.ep.born; const u8 on[3] = {0x90, 60, 100}, off[3] = {0x90, 60, 0}; b.midi(on, 3); go(3000); if (b.ep.born == was) return nullptr; b.midi(off, 3); go(3000); b.reset(); go(160000); return k;
 }
+struct Shelf { std::mutex mutex; std::shared_ptr<const Kit> have; std::chrono::steady_clock::time_point last{}; };
+Shelf &shelf() { static Shelf s; return s; }
 std::shared_ptr<const Kit> kit() {   // read once, shared by every one of them; while it is not there, asked for again every three seconds at most
-  static std::mutex mutex; static std::shared_ptr<const Kit> have; static auto last = std::chrono::steady_clock::time_point{}; std::lock_guard lock(mutex); if (have) return have;
+  auto &[mutex, have, last] = shelf(); std::lock_guard lock(mutex); if (have) return have;
   const auto now = std::chrono::steady_clock::now(); if (last != std::chrono::steady_clock::time_point{} && now - last < std::chrono::seconds(3)) return nullptr; last = now; return have = awake();
 }
 struct Key { int key = -1, note = 60; float bend = 0; uint32_t age = 0; bool kept = false, up = false; };
@@ -136,6 +138,7 @@ struct Jd990 final : VaultEngine {
   }
 };
 } // namespace
+void jd990Rest() { auto &s = shelf(); std::lock_guard lock(s.mutex); s.have.reset(); s.last = {}; }
 bool jd990There() { static bool there = false; if (!there) there = kit() != nullptr; return there; }
 bool jd990Shape(int wave, std::array<float, JdShape> &o) {   // for a key in the middle; the wave ROM's own tables say where it lies
   o.fill(0); if (wave < 0 || wave >= JdWaves || !jd990There()) return false; const auto k = kit(); const auto &w = k->rom->wave; auto at = [&](u32 a) { return u32(a < w.size() ? w[a] : 0); }; const u32 r = 0x5fd24c + 60 * u32(wave); int z = 0; while (z < 15 && at(r + 12 + u32(z)) < 60) ++z;

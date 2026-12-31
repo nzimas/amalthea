@@ -202,11 +202,14 @@ struct ParliamentAudio::Impl {
 
 ParliamentAudio::ParliamentAudio(FxTrackSource &tracker, FxTrackSource &drumatic, FxTrackSource &granola, FxTrackSource &arsonist, FxTrackSource *attic, FxTrackSource *plexus, FxTrackSource *universe, FxTrackSource *vault, FxTrackSource *fireflies, FxTrackSource *seance) : impl(std::make_unique<Impl>()) {
   impl->engine[PkTracker] = &tracker;impl->engine[PkDrumatic] = &drumatic;impl->engine[PkGranola] = &granola;impl->engine[PkArsonist] = &arsonist;impl->engine[PkAttic] = attic;impl->engine[PkPlexus] = plexus;impl->engine[PkUniverse] = universe;impl->engine[PkVault] = vault;impl->engine[PkFireflies] = fireflies;impl->engine[PkSeance] = seance;
+  hosted = impl->engine;
 }
 ParliamentAudio::~ParliamentAudio() = default;
+void ParliamentAudio::rest() { enabled.store(false);impl.reset(); }
+void ParliamentAudio::wake() { if (impl) return;impl = std::make_unique<Impl>();impl->engine = hosted;impl->recorder.store(recorder); }
 void ParliamentAudio::activate(bool on) { enabled.store(on, std::memory_order_release); }
-void ParliamentAudio::setLifeblood(FxAudio *net) { impl->network.store(net, std::memory_order_release); }
-void ParliamentAudio::setRecorder(StudioRecorder *r) { impl->recorder.store(r, std::memory_order_release); }
+void ParliamentAudio::setLifeblood(FxAudio *net) { if (impl) impl->network.store(net, std::memory_order_release); }
+void ParliamentAudio::setRecorder(StudioRecorder *r) { recorder = r;if (impl) impl->recorder.store(r, std::memory_order_release); }
 
 void ParliamentAudio::submit(const ParliamentState &st) {
   Patch p;

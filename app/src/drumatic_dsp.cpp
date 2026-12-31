@@ -739,9 +739,11 @@ struct DrumaticAudio::Impl {
 
 DrumaticAudio::DrumaticAudio() : impl(std::make_unique<Impl>()) {}
 DrumaticAudio::~DrumaticAudio() = default;
+void DrumaticAudio::rest() { enabled.store(false);impl.reset(); }
+void DrumaticAudio::wake() { if (impl) return;impl = std::make_unique<Impl>();impl->recorder.store(recorder); }
 void DrumaticAudio::activate(bool on) { enabled.store(on, std::memory_order_release); }
-void DrumaticAudio::setRecorder(StudioRecorder *rec) { impl->recorder.store(rec, std::memory_order_release); }
-void DrumaticAudio::setLifeblood(FxAudio *net) { impl->network.store(net, std::memory_order_release); }
+void DrumaticAudio::setRecorder(StudioRecorder *rec) { recorder = rec;if (impl) impl->recorder.store(rec, std::memory_order_release); }
+void DrumaticAudio::setLifeblood(FxAudio *net) { if (impl) impl->network.store(net, std::memory_order_release); }
 void DrumaticAudio::tracks(float (*lanes)[512], int frames) {
   FlushDenormals ftz; impl->lanes(lanes, frames); impl->keepStems(lanes, frames);
   if (impl->measure) impl->measureSends(lanes, frames);

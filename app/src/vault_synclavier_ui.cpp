@@ -2,6 +2,7 @@
 // The Synclavier II's panel after its keyboard unit: a red digital display, one large silver knob, rows of black buttons with a
 // red lamp each, and four PARTIAL SELECT buttons. One partial timbre at a time, the one in hand; what is common to all below it.
 #include "vault_synclavier.hpp"
+#include "kept_canvas.hpp"
 #include "vault_ui.hpp"
 #include <cstring>
 namespace amalthea {
@@ -22,13 +23,13 @@ const char *const EnvNames[] = {"Delay", "Attack", "Decay", "Final", "Peak", "Su
 const char *name(int k) { if (k >= ScVelVolume) return CommonNames[k - ScVelVolume]; const int q = k % SpCount; return q < SpRatio ? EnvNames[q % 6] : q < SpVibWave ? TuneNames[q - SpRatio] : q < SpHarmonic ? MoveNames[q - SpVibWave] : ""; }
 void head(Canvas &c, float x0, float x1, float y, const char *s) { const float w = smoothWidth(s, 19); smoothLine(c, x0, y, x1, y, 1.6f, Edge); smoothBox(c, x0 + 12, y - 9, w + 16, 18, 0, Face); smoothText(c, x0 + 20, y + 7, s, 19, Print); }
 const Canvas &still() {
-  static const Canvas face = [] {
+  static KeptCanvas drawn; const Canvas &face = drawn.of([] {
     Canvas c(Wide, High); c.rect(0, 0, Wide, High, 0x000000); smoothBox(c, 4, 48, 1016, 716, 8, Face); smoothFrame(c, 4, 48, 1016, 716, 8, 2, Edge);
     smoothBox(c, 14, 58, 560, 108, 6, 0x000000); smoothFrame(c, 14, 58, 560, 108, 6, 2, Edge); smoothBox(c, 584, 58, 148, 108, 6, 0x000000); smoothFrame(c, 584, 58, 148, 108, 6, 2, Edge);
     text(c, 838, 162, 172, "Synclavier II", 27, Print);
     head(c, 12, 502, 181, "VOLUME ENVELOPE"); head(c, 524, 1012, 181, "HARMONIC ENVELOPE"); head(c, 12, 676, 356, "TUNING"); head(c, 684, 1012, 356, "LEVEL"); head(c, 12, 370, 436, "VIBRATO"); head(c, 378, 736, 436, "STEREO"); head(c, 744, 1012, 436, "TIMBRE FRAMES"); head(c, 12, 1012, 516, "HARMONICS"); head(c, 12, 392, 669, "REAL TIME EFFECTS"); head(c, 400, 1012, 669, "TIMBRE");
     for (float x : {14.f, 526.f}) smoothBox(c, x, 193, 486, 90, 4, 0x000000); return c;
-  }();
+  });
   return face;
 }
 void knob(Canvas &c, float x, float y, float r, float v, bool hot) {
@@ -67,8 +68,8 @@ void panel(Canvas &c, const Editor &, VaultState &g) {
   }
 }
 void portrait(Canvas &c, float x, float y, float w, float h) {   // the whole of it, small, with a sound on it
-  static Canvas small(1, 1); if (small.w != int(w) || small.h != int(h)) {
-    VaultState g; g.patch.machine = VmSynclavier; vaultRecall(g.patch, VmSynclavier, 0); g.at = SpHPeak; const int was = shown; static Canvas big(Wide, High); Editor e; panel(big, e, g); shown = was; small = Canvas(int(w), int(h)); const float top = 48, tall = 720, scale = std::min(w / 1024.f, h / tall), ox = (w - 1024 * scale) / 2, oy = (h - tall * scale) / 2, step = 1 / scale;
+  static KeptCanvas card; Canvas &small = card.c; if (small.w != int(w) || small.h != int(h)) {
+    VaultState g; g.patch.machine = VmSynclavier; vaultRecall(g.patch, VmSynclavier, 0); g.at = SpHPeak; const int was = shown; Canvas big(Wide, High); Editor e; panel(big, e, g); shown = was; small = Canvas(int(w), int(h)); const float top = 48, tall = 720, scale = std::min(w / 1024.f, h / tall), ox = (w - 1024 * scale) / 2, oy = (h - tall * scale) / 2, step = 1 / scale;
     for (int j = 0; j < int(h); ++j) for (int i = 0; i < int(w); ++i) { const float u = (float(i) - ox) * step, t = (float(j) - oy) * step; uint32_t &o = small.pixels[size_t(j) * size_t(small.w) + size_t(i)]; o = 0xff07090c; if (u < 0 || t < 0 || u >= 1024 || t >= tall) continue; float s[3]{}, n = 0; for (float b = 0; b < step; b += 1) for (float a = 0; a < step; a += 1) { const int px = std::min(1023, int(u + a)), py = std::min(767, int(top + t + b)); const uint32_t q = big.pixels[size_t(py) * Wide + size_t(px)]; for (int k = 0; k < 3; ++k) s[k] += float(q >> (8 * k) & 255); n += 1; } o = 0xff000000u | uint32_t(s[2] / n) << 16 | uint32_t(s[1] / n) << 8 | uint32_t(s[0] / n); }
   }
   for (int j = 0; j < small.h; ++j) std::memcpy(&c.pixels[size_t(int(y) + j) * Wide + size_t(x)], &small.pixels[size_t(j) * size_t(small.w)], size_t(small.w) * 4);

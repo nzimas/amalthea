@@ -30,6 +30,7 @@ bool virusDest(const float *v, int number);    // the matrix moves that control
 void virusPlace(int param, float &x, float &y);
 int virusRow(int param, int d);
 int virusPress(int param);
+void virusRest();   // what was read of them is let go once nobody plays it (read again when next asked for)
 bool virusThere();                             // its ROM is on the card
 unsigned virusSkipped();                       // how often the program went where no translation is (0, always)
 void virusSound(const float *v, uint8_t *out256);   // the whole sound as the instrument is sent it

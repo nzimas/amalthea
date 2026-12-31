@@ -56,6 +56,9 @@ class AtticAudio {
  public:
   AtticAudio();
   ~AtticAudio();
+  // Main thread, with the audio thread kept out (audio_door.hpp): all it holds is let go; and made again, blank.
+  void rest();
+  void wake();
   void activate(bool);
   bool active() const { return enabled.load(std::memory_order_acquire); }
   // Main thread: the patch to play (call when revision, morphSerial or the channels change). morph: glide to it over
@@ -104,6 +107,7 @@ class AtticAudio {
   struct Packet;
  private:
   std::unique_ptr<Impl> impl;
+  StudioRecorder *recorder = nullptr;   // (kept while it rests)
   std::atomic<bool> enabled{false}, gateOpen{true};
   std::atomic<uint16_t> outputs{0x3};
   std::atomic<int> gateMode{-1};std::atomic<float> gatePace{.5f};std::atomic<uint32_t> gateSerial{0};std::atomic<uint16_t> gateHeld{0};
@@ -119,6 +123,8 @@ class AtticRackAudio : public FxTrackSource {
  public:
   AtticRackAudio() { for (auto &a : rack) a.setHosted(true); }
   AtticAudio &track(int t) { return rack[size_t(t)]; }
+  void rest() { for (auto &a : rack) a.rest(); now = {}; lastLanes = nullptr; lastFrames = 0; }
+  void wake() { for (auto &a : rack) a.wake(); }
   void activate(bool on) { for (auto &a : rack) a.activate(on); }
   void tracks(float (*lanes)[512], int frames) override;
   int inputs() const override { return AtticRackTracks; }

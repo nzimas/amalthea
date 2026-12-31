@@ -64,6 +64,13 @@ int main(int argc,char**argv){
     double dry=run(FxType::None),space=run(FxType::Space);
     check(space>dry*2+1e-9,"the reverb tail outlives its one-step effect");
   }
+  // LUSH is large: the TRACKER makes one only for a slot that uses it, wherever the row's effect comes from.
+  {
+    const int before=LushReverb::there();Audio audio;Project p=blankProject();audio.submit(p,true);tick(audio,1);check(LushReverb::there()==before,"a blank TRACKER makes no LUSH");
+    p.tracks[3].steps[2].fx[1]={FxType::Space,60,1};audio.submit(p,true);tick(audio,4);check(LushReverb::there()==before+1,"one slot with LUSH: one");
+    audio.submit(p,true);p.tracks[3].steps[2].fx[1]={};audio.submit(p,true);tick(audio,8);check(LushReverb::there()==before+1,"and it stays, for its tail");
+    Step s;s.note=60;s.instrument=0;s.fx[0]={FxType::Space,100,1};audio.submit(p,false,5,&s);power(audio);check(LushReverb::there()==before+2,"a note tried out with it brings its own");
+  }
   // Built-in inserts: the step value is their dry/wet mix.
   {
     InsertEffect fx;float dry[64],wet[64];for(int i=0;i<64;i++)dry[i]=wet[i]=.4f*std::sin(i*.3f);

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // VAULT's machines as ENGINEs of GRANOLA's SYNTH (granola_vault.hpp).
 #include "granola_vault.hpp"
+#include "vault_acxel.hpp"
 #include "granola_synth.h"
 #include "granola_dsp.hpp"
 #include <algorithm>
@@ -27,20 +28,20 @@ struct GranolaFlush {   // denormals in the tails cost hundreds of cycles each o
   GranolaFlush() {}
 #endif
 };
-void dress(VaultEngine &e, const VaultPatch &p) { for (int k = 0; k < vaultMachine(p.machine).params; ++k) e.set(k, p.v[size_t(k)], true); e.clear(); e.settle(); }
+void dress(VaultEngine &e, const VaultPatch &p, int root, int scale) { for (int k = 0; k < VaultSounds; ++k) e.sound(k, p.sound[size_t(k)].get()); e.key(scale >= 0 ? scaleMask(scale) : 0, root); for (int k = 0; k < vaultMachine(p.machine).params; ++k) e.set(k, p.v[size_t(k)], true); e.clear(); e.settle(); }
 } // namespace
 
 // ---------------------------------------------------------------- the tone
 bool granolaSameTone(const GranolaSynth &a, const GranolaSynth &b) {
   if (a.tone == b.tone) return true; if (!a.tone || !b.tone) return false; const auto &x = *a.tone, &y = *b.tone;
-  return x.machine == y.machine && x.recipe == y.recipe && x.made == y.made && std::equal(x.v.begin(), x.v.begin() + vaultMachine(x.machine).params, y.v.begin());
+  return x.machine == y.machine && x.recipe == y.recipe && x.made == y.made && x.sound == y.sound && std::equal(x.v.begin(), x.v.begin() + vaultMachine(x.machine).params, y.v.begin());
 }
-int granolaSynthKind(const GranolaSynth &s) { return s.engine == GeVault ? 2 + (s.tone ? s.tone->machine : 0) : s.engine == GeMetalbox ? 1 : 0; }
+int granolaSynthKind(const GranolaSynth &s) { return s.engine == GeVault ? 2 + (s.tone ? s.tone->machine : 0) : s.engine == GeMetalbox ? 1 : s.engine == GeCorpus ? GranolaCorpusKind : 0; }
 int granolaVaultMachine(const GranolaSynth &s) { return s.engine == GeVault && s.tone ? s.tone->machine : -1; }
 void granolaSetTone(GranolaSynth &s, VaultPatch p) { p.stick.clear(); p.stickTurn = 0; s.recipe = p.recipe; s.tone = std::make_shared<const VaultPatch>(std::move(p)); }
 int granolaVaultStyle(const GranolaSynth &s) {
   if (!s.tone) return GsyKeys;
-  const std::string f = vaultRecipeFamily(s.tone->machine, s.recipe); auto has = [&](std::initializer_list<const char *> l) { for (auto *w : l) if (f.find(w) != std::string::npos) return true; return false; };
+  const std::string f = vaultRecipeFamily(s.tone->machine, s.recipe); if (s.tone->machine == VmAcxel) { if (f == "STRUCK") return GsyMetal; if (f == "INNER RHYTHM") return GsyDrone; if (f == "SEQUENCES") return GsyPluck; } auto has = [&](std::initializer_list<const char *> l) { for (auto *w : l) if (f.find(w) != std::string::npos) return true; return false; };
   if (has({"BASS"})) return GsyBass; if (has({"DRONE", "PLAYS ITSELF"})) return GsyDrone; if (has({"PAD", "STRING", "VOICE", "CHOIR"})) return GsyPad;
   if (has({"BELL", "GLASS", "CHIME", "GONG", "PLATE", "METAL", "RING"})) return GsyBell; if (has({"LEAD", "SOLO", "WIND", "BRASS"})) return GsyLead;
   if (has({"PERCUSSION", "DRUM"})) return GsyMetal; if (has({"PLUCK", "FUNK", "SEQUENCE", "SAMPLE AND HOLD", "ARPEGGIO"})) return GsyPluck;
@@ -51,10 +52,10 @@ int granolaVaultOctave(const GranolaSynth &s) {
   return std::clamp(int(std::lround((low - 48) / 12.)), -2, 2);
 }
 
-GranolaVaultFit granolaVaultFit(const GranolaSynth &s, int root) {
+GranolaVaultFit granolaVaultFit(const GranolaSynth &s, int root, int scale) {
   GranolaVaultFit f; if (!s.tone) return f; GranolaFlush flush; const bool told = vaultMachine(s.tone->machine).rise; f.hold = std::max(1, int(riseOf(*s.tone) * 1.15f * VaultRate)); const int base = 48 + root + 12 * (granolaVaultOctave(s) + s.line.octave), window = int(VaultControlRate / 20);
   for (int up = 0; up < 3; ++up) {
-    auto e = vaultEngine(s.tone->machine); if (!e) return f; dress(*e, *s.tone); for (int k = 0; k < 2; ++k) e->on(k, float(std::clamp(base + 12 * up + 7 * k, 24, 108)), .7f);
+    auto e = vaultEngine(s.tone->machine); if (!e) return f; dress(*e, *s.tone, root, scale); for (int k = 0; k < 2; ++k) e->on(k, float(std::clamp(base + 12 * up + 7 * k, 24, 108)), .7f);
     std::vector<float> level; float l[VaultBlock], r[VaultBlock], most = 0; const int blocks = told ? std::min(f.hold / VaultBlock, int(VaultControlRate * 4)) + int(VaultControlRate) : int(VaultControlRate * 4);
     for (int b = 0; b < blocks; ++b) { if (b % window == 0) level.push_back(0); if (e->render(l, r)) for (int i = 0; i < VaultBlock; ++i) level.back() = std::max(level.back(), std::fabs(l[i]) + std::fabs(r[i])); most = std::max(most, level.back()); }
     if (most < .02f) continue; f.lift = up; if (!told) { size_t k = 0; while (level[k] < most * .5f) ++k; if (k > 2) f.hold = std::max(f.hold, int(float(k + 1) / 20 * VaultRate)); } return f;
@@ -63,9 +64,9 @@ GranolaVaultFit granolaVaultFit(const GranolaSynth &s, int root) {
 }
 
 // ---------------------------------------------------------------- the line, for the grains
-void granolaVaultRender(const GranolaSynth &s, int root, const std::vector<GranolaVaultNote> &notes, float *stereo, int frames) {
-  std::fill(stereo, stereo + size_t(frames) * 2, 0.f); if (!s.tone) return; GranolaFlush flush; auto e = vaultEngine(s.tone->machine); if (!e) return; dress(*e, *s.tone);
-  struct Turn { int at; int id; float note, velocity; }; std::vector<Turn> turn; const auto fit = granolaVaultFit(s, root); const int hold = fit.hold; int id = 0;
+void granolaVaultRender(const GranolaSynth &s, int root, const std::vector<GranolaVaultNote> &notes, float *stereo, int frames, int scale) {
+  std::fill(stereo, stereo + size_t(frames) * 2, 0.f); if (!s.tone) return; GranolaFlush flush; auto e = vaultEngine(s.tone->machine); if (!e) return; dress(*e, *s.tone, root, scale);
+  struct Turn { int at; int id; float note, velocity; }; std::vector<Turn> turn; const auto fit = granolaVaultFit(s, root, scale); const int hold = fit.hold; int id = 0;
   for (const auto &n : notes) { const int len = std::max({n.length, hold, 1}); turn.push_back({n.start, id, float(std::min(n.note + 12 * fit.lift, 120)), float(n.velocity) / 127}); turn.push_back({n.start + len, id, -1, 0}); id = (id + 1) % 2048; }
   std::stable_sort(turn.begin(), turn.end(), [](const Turn &a, const Turn &b) { return a.at != b.at ? a.at < b.at : a.note < b.note; });   // (a key comes up before the next goes down)
   size_t k = 0; float l[VaultBlock], r[VaultBlock];
@@ -80,7 +81,7 @@ void granolaVaultRender(const GranolaSynth &s, int root, const std::vector<Grano
 }
 
 // ---------------------------------------------------------------- played live
-GranolaVaultVoice::GranolaVaultVoice(const GranolaSynth &s, int root) { if (!s.tone) return; engine = vaultEngine(s.tone->machine); if (!engine) return; engine->voices(LiveVoices); dress(*engine, *s.tone); const auto fit = granolaVaultFit(s, root); hold = fit.hold; lift = fit.lift; }
+GranolaVaultVoice::GranolaVaultVoice(const GranolaSynth &s, int root, int scale) { if (!s.tone) return; engine = vaultEngine(s.tone->machine); if (!engine) return; engine->voices(LiveVoices); tone = s.tone; dress(*engine, *s.tone, root, scale); const auto fit = granolaVaultFit(s, root, scale); hold = fit.hold; lift = fit.lift; }
 GranolaVaultVoice::~GranolaVaultVoice() { taken.fetch_sub(share, std::memory_order_relaxed); }
 void GranolaVaultVoice::push(const Event &e) { int i = events++; while (i > 0 && (queue[size_t(i - 1)].at > e.at || (queue[size_t(i - 1)].at == e.at && queue[size_t(i - 1)].note >= 0 && e.note < 0 && queue[size_t(i - 1)].id != e.id))) { queue[size_t(i)] = queue[size_t(i - 1)]; --i; } queue[size_t(i)] = e; }
 bool GranolaVaultVoice::note(int delay, int length, int note, int velocity) {
@@ -101,7 +102,7 @@ void GranolaVaultVoice::quiet() { events = 0; if (engine && sounding) engine->qu
 // ---------------------------------------------------------------- in a session: by names, so that machines and recipes may be added and moved
 void granolaWriteTone(std::ostream &o, const GranolaSynth &s) {
   const auto &p = *s.tone; const auto &m = vaultMachine(p.machine); int n = 0; for (int k = 0; k < m.params; ++k) n += p.v[size_t(k)] != m.param[k].def; const auto was = o.precision(9);
-  o << ' ' << std::quoted(std::string(m.name)) << ' ' << std::quoted(std::string(vaultRecipeNameOf(p.machine, p.recipe))) << ' ' << p.seed << ' ' << p.made << ' ' << n; for (int k = 0; k < m.params; ++k) if (p.v[size_t(k)] != m.param[k].def) o << ' ' << m.param[k].id << ' ' << p.v[size_t(k)]; o.precision(was);
+  o << ' ' << std::quoted(std::string(m.name)) << ' ' << std::quoted(std::string(vaultRecipeNameOf(p.machine, p.recipe))) << ' ' << p.seed << ' ' << p.made << ' ' << n; for (int k = 0; k < m.params; ++k) if (p.v[size_t(k)] != m.param[k].def) o << ' ' << m.param[k].id << ' ' << (p.v[size_t(k)] < 1e-30f ? 0.f : p.v[size_t(k)]); o.precision(was);
 }
 bool granolaReadTone(std::istream &l, GranolaSynth &s) {   // a machine this build does not have: false (the track loads without it)
   std::string machine, recipe, id; int n = 0; VaultPatch p; if (!(l >> std::quoted(machine) >> std::quoted(recipe) >> p.seed >> p.made >> n)) return false; const int m = vaultMachineOf(machine); if (m < 0) return false; const auto &t = vaultMachine(m);

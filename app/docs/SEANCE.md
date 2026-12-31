@@ -35,11 +35,17 @@ To copy files to a computer: SETTINGS on the home page, USB, USB DRIVE. The SD c
 
 Not saved, it is gone once another piece is rendered, or when you leave SEANCE.
 
+### Saving a live performance
+
+A in LIVE saves what you hear, whole, from PLAY until it has died away: jumps, turns of the stick, LIFEBLOOD and all. Press it at any time while it plays; the file is there once the piece ends or you press STOP. Or press it after the end. It is a stereo WAV in the same folder, as long as the performance was. IN SAVED FILE decides about master effects here too.
+
+Not saved, it is gone with the next PLAY, or when you leave SEANCE. In CONTINUOUS the next piece is another performance: press A before this one ends. It takes an SD card.
+
 ### One piece after another
 
-CONTINUOUS, in the PLAY tab, off at first. When a piece ends, another one is drawn and follows two or three seconds later, in both modes, until you press STOP. The next piece is prepared while the present one plays: LIVE has its sounds ready, RENDERED renders it. LEVEL, key and everything else you set stay. In RENDERED, save a piece you like before the next one begins.
+CONTINUOUS, in the PLAY tab, off at first. When a piece ends, another one is drawn and follows two or three seconds later, in both modes, until you press STOP. The next piece is prepared while the present one plays: LIVE has its sounds ready, RENDERED renders it. It is drawn within what the settings ask for, as with FUNC + A. LEVEL, key and everything else you set stay. Save a piece you like before the next one begins.
 
-HOLD keeps a section going, so nothing follows. Sessions and snapshots hold the setting. ORCHESTRA's seats have none: they go round.
+Sessions and snapshots hold the setting. ORCHESTRA's seats have none: they go round.
 
 ## Piece
 
@@ -51,28 +57,51 @@ HOLD keeps a section going, so nothing follows. Sessions and snapshots hold the 
 | UP / DOWN | DENSITY |
 | SHIFT + UP / DOWN | DISTANCE: from the recording itself to what hardly resembles it |
 | SHIFT + LEFT / RIGHT | LENGTH of every section |
-| A | LIVE: keep the section playing, from its start until now, 120 s at most. RENDERED: save the finished piece |
-| FUNC + A | HOLD: the section goes on until you press it again (LIVE) |
+| A | Save it as a file. LIVE: the performance, from PLAY to its end. RENDERED: the finished piece |
 | X held | That section otherwise |
-| SHIFT + X held | A new piece |
+| SHIFT + X held | A new piece, from anything |
+| FUNC + A held | A new piece within what the settings ask for |
 | FUNC + X held | A variation |
 | Left stick (Brick Pro) | LIVE: DISTANCE across, DENSITY up and down |
 | Y | LIFEBLOOD (LIVE). BACK or F1 returns |
 | B | Settings |
 
-Kept sections and saved pieces go to `AMALTHEA/SAMPLES/SEANCE`, where GRANOLA and ATTIC find them.
+Saved performances and pieces go to `AMALTHEA/SAMPLES/SEANCE`, where GRANOLA and ATTIC find them.
 
 Settings, F1 / F2 between tabs:
 
 | | |
 |---|---|
-| PIECE | MODE, FORM, MANNER, three ENGINEs |
-| SOUNDS | One to four instruments or electronic sounds, NONE past either end of the list. ROOM, EFFECTS |
+| PIECE | MODE. Of the next piece: KIND, FORM, MANNER, three ENGINEs |
+| SOUNDS | Of the next piece: up to four instruments or electronic sounds. ROOM, EFFECTS |
 | PLAY | LEVEL, LENGTH, DENSITY, DISTANCE, COMPLEXITY, ROOT, SCALE, CONTINUOUS |
 | FX | Master REVERB, DELAY and COMPRESSOR, and IN SAVED FILE |
 | SPEAKERS | AUTO, or an OUT each for SOUNDS and every ENGINE. Then which speaker plays which channels ([SPEAKERS.md](SPEAKERS.md)) |
 
+Only what does something is shown. A form without effects has no EFFECTS row, a written one that takes no notice of DENSITY no DENSITY, on the page either. REVERB, DELAY and COMPRESSOR show the rest of their rows once they are heard, OUTs come with a second place to put them, ALIGN with a Bluetooth speaker.
+
 COMPLEXITY is how much goes on at once. At 50% a piece is as it was composed, below it thins out, above it gains strands.
+
+## Asking for a piece
+
+KIND, FORM, MANNER, ENGINE 1 to 3 and SOUNDS 1 to 4 say what the next piece is to be. Each starts at ANY. Changing one leaves the piece that is there alone; its own form, engines and sounds are on its page.
+
+FUNC + A held draws a piece: what you set is in it, what is ANY is drawn, and you are back on the page. Hold again for another. A tap does nothing.
+
+| | |
+|---|---|
+| KIND | GESTURES, PROCESSES, ELECTRONIC, WRITTEN: narrows FORM to its own |
+| FORM | One form. Rows it has no use for go |
+| MANNER | Only forms that have one are drawn |
+| ENGINE 1-3 | It plays, in gestures or as the piece's tones and passages. NONE: no more engines than those before it. ENGINE 1 may be NONE in ELECTRONIC, which leaves processes alone |
+| SOUNDS 1-4 | It is among the piece's sounds. NONE: no more than those before it |
+
+- LEFT and RIGHT go round, with ANY between last and first. With SHIFT or FUNC, five at a time.
+- LENGTH, DENSITY, DISTANCE, COMPLEXITY, ROOM, EFFECTS, ROOT, SCALE and LEVEL hold for the new piece too.
+- With an instrument asked for and KIND and FORM at ANY, no written piece is drawn: those are for their own instruments. Choose WRITTEN, or a written FORM, and it takes a part there. Only instruments that can play notes are offered, and only as many as the form has parts.
+- Harpsichord comes where you ask for it, and otherwise in its four pieces alone.
+- SHIFT + X takes no notice of any of this, and leaves it as it is.
+- Snapshots, undo and sessions hold it. Older sessions open with all at ANY.
 
 ## Master effects
 
@@ -113,7 +142,7 @@ A hundred and thirty-six, in four groups. Where packs are on the card, one new p
 
 **Fifty tables of sections:** ARCH, LOSS, BLOCKS, RITUAL, TALK, SPARE, FLOOD, PLACE, FURNACE, EROSION, MICROSCOPE, TECTONIC, ANTIPHON, CATHEDRAL, SHATTER, UNDERTOW, GLASSHOUSE, TRANSMISSION, FRACTURE, LABORATORY, PALIMPSEST, INTERIOR, STORM, VIGIL, ABYSS, PRISM, COLLISION, GHOSTS, MIRAGE, MONOLITH, CONSTELLATION, DEBRIS, THRESHOLD, RELIC, MIGRATION, ARCHIVE, VACUUM, ECLIPSE, ORACLE, TWO ROOMS, AFTERMATH, RADIO, MANUSCRIPT, FOUNDRY, THAW, LABYRINTH, EMBERS, SOLITUDE, ANATOMY, WEATHER.
 
-**Twenty-one with a process running through the piece,** played by recordings and engines, between sections of the first kind:
+**Twenty-one with a process running through the piece,** played by recordings and engines, between sections of the first kind. Tones that are not recordings are engines' notes:
 
 | | |
 |---|---|
@@ -139,7 +168,7 @@ A hundred and thirty-six, in four groups. Where packs are on the card, one new p
 | MODULES | Many short sections, none preparing the next |
 | TWO WORLDS | A form of the first group whose middle turns electronic |
 
-**Twenty without recordings,** made of electronic sounds alone: RESTLESS, GOLDEN, ISLANDS, SPARKS, SLITS, ORBITS, SELF, MUTATIONS, SWITCHBOARD, CREATURES, FAMILY TREE, NERVES, GENERATIONS, STATES, CROWDS, WEAR, MACHINE ROOMS, DRIVEN, UNITS, OTHER BODY. ENGINE 1 may be NONE in these.
+**Twenty without recordings,** made by engines and by processes, about three to two; CREATURES, FAMILY TREE and GOLDEN are mostly processes: RESTLESS, GOLDEN, ISLANDS, SPARKS, SLITS, ORBITS, SELF, MUTATIONS, SWITCHBOARD, CREATURES, FAMILY TREE, NERVES, GENERATIONS, STATES, CROWDS, WEAR, MACHINE ROOMS, DRIVEN, UNITS, OTHER BODY. ENGINE 1 may be NONE in these: ENGINEs are for gestures there, two in a new piece.
 
 **Forty-five written ones.** Every note is composed: lines, harmony, exact returns. They are played by instruments of the packs, no engines, no effects but ROOM, no surprises, nothing keeps to one chord. From FILLING to HELD NOTES and from DRIFT to CALM AND TORRENT they have a pulse, shared by all parts, with the few milliseconds a player is off.
 
@@ -205,9 +234,9 @@ A harpsichord has much presence, so four pieces play one, each in a section or t
 In a written piece:
 
 - X on a section writes all of it anew for the same players, since its lines run through every section.
-- LENGTH gives more or fewer rounds to those with a pulse, never another speed. DENSITY and COMPLEXITY set how many voices double or accompany. DISTANCE moves all of it away.
+- LENGTH gives more or fewer rounds to those with a pulse, never another speed. DENSITY and COMPLEXITY set how many voices double or accompany, where there are such voices. DISTANCE moves all of it away.
 - SCALE is used as it is where it has seven notes and a triad on its first. Otherwise a piece has a mode of its own.
-- SOUNDS may be changed by hand: the nearest of what is there plays each part. MANNER and ENGINE do nothing.
+- SOUNDS may be asked for: the parts go round the instruments, so that each is heard. There is no MANNER, ENGINE or EFFECTS.
 - Without packs, tones play it, and no new piece is one of these.
 - Only recordings its notes need are loaded, up to about 60 MB. Notes longer than their recording are taken up again under their own end.
 - Patterns and chord cycles are compared with a list of known ones and drawn again if they match.
@@ -237,6 +266,21 @@ Most pieces have one to three, in sections nobody can guess: all of it stops; on
 Every ENGINE of GRANOLA's SYNTH, METALBOX and all of VAULT's machines play phrases. FIREFLIES' synth plays too, struck by SEANCE instead of its pulses. UNIVERSE is never heard as it plays: it is material for grains and held sounds. What an engine has just played becomes material for grains and held sounds, as a recording does.
 
 Fizmo and JD-990, if their files are on the card, take the place of another synth now and then, never with a rhythm, and never of each other. That is decided by dice of its own, after everything else, so a seed's piece is otherwise what it was.
+
+### Engines as material
+
+In forms with a process, and those without recordings, engines also play tones and passages the piece is made of (from build 287).
+
+- A piece has eight engines for it, out of a shuffled bag that holds every engine that plays notes. Those that play its gestures, and those of the last three pieces, come last.
+- Four of them are its timbres. One in ten stays a plain tone. At a new section, half the time, one timbre gives way to the next engine.
+- Without recordings, four stretches in five are an engine left to itself for up to 28 seconds, some of them cut to waves. The rest are processes.
+- Every engine has recipes that have been listened to beforehand: none that is silent, slides, keeps time or sings. There are 3858, each with what it can do: hold a note, be struck, play low, have a pitch. The list is `src/seance_voice.inc`, made on a Mac with `tools/seance/listen.cpp` and `make_voices.py`, so a device never has to look for one.
+- VIRUS C, WAVESTATION, FIZMO and JD-990 take part where their files are on the card. Where they are not, a new piece passes over them; a piece that was made with one plays a plain tone or a process in its place.
+- A section asks for no more than a certain amount of work, less in LIVE. Beyond it, notes there are play again at other pitches. Slow engines hold fewer notes at once.
+
+Pieces in sessions and snapshots from before stay as they were: they have no such engines, and nothing is drawn for them. In a session file a piece's are the lines `voice`.
+
+While a piece plays, the line under its form names an engine that is heard and its recipe. Stopped, it names the piece's engines.
 
 ## Effects
 
@@ -289,4 +333,4 @@ More instruments come as packs on the SD card, one file each in `AMALTHEA/SEANCE
 
 Sources and licences: `assets/seance/packs/README.md`. Packs are made with `tools/seance/pack_notes.py`; `tools/seance/tour.py` plays some notes of each, announced by name; `tools/seance/install_packs.py` copies them to a device's card.
 
-Electronic sounds are computed on the machine, from a seed, by 17 processes, each a name in the SOUNDS tab after the instruments. Each gives six sounds: one long, one shorter, four struck. Any form can have them. Processes also make sounds of their own as a section needs them: a passage heard through a room, one sound moving as another did. LIVE makes them a section ahead, and shows SOUNDS while the first are being made.
+Electronic sounds are computed on the machine, from a seed, by 17 processes, each a name in the SOUNDS tab after the instruments. Each gives six sounds: one long, one shorter, four struck. Any form can have them. In forms without recordings each has one or two, beside five sounds each of two engines. Processes also make sounds of their own as a section needs them: a passage heard through a room, one sound moving as another did. LIVE makes them a section ahead, and shows SOUNDS while the first are being made.

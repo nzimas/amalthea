@@ -59,6 +59,7 @@ MetalboxSound metalboxOf(const GranolaSynth &s) { return granolaMetalboxSound(s)
 void setMetalbox(GranolaSynth &s, const MetalboxSound &v) { std::copy_n(v.begin(), s.value.size(), s.value.begin());std::copy_n(v.begin() + GranolaSynthValues, s.more.size(), s.more.begin()); }
 int recipesOf(int engine) {
   if (engine == GeMetalbox) return metalboxRecipes();
+  if (engine == GeCorpus) return corpusRecipes();
   if (heart(engine)) return granolaHeartRecipes(engine);
   if (tracker(engine)) return granola_engine_families(engine);
   return engine == GeRings ? std::min(RingsRecipes, granola_rings_families()) : granola_synth_recipes();
@@ -66,6 +67,7 @@ int recipesOf(int engine) {
 int styleOf(const GranolaSynth &s) {
   if (s.engine == GeVault) return granolaVaultStyle(s);
   if (s.engine == GeMetalbox) return metalboxRecipeStyle(s.recipe);
+  if (s.engine == GeCorpus) return corpusRecipeStyle(s.recipe);
   if (heart(s.engine)) return granolaHeartStyle(s.engine, s.recipe);
   if (tracker(s.engine)) return granola_engine_family_style(s.engine, s.recipe);
   return s.engine == GeRings ? ringsRecipes[std::clamp(s.recipe, 0, RingsRecipes - 1)].style : granola_synth_recipe_style(s.recipe);
@@ -73,6 +75,7 @@ int styleOf(const GranolaSynth &s) {
 int octaveOf(const GranolaSynth &s) {
   if (s.engine == GeVault) return granolaVaultOctave(s);
   if (s.engine == GeMetalbox) return metalboxRecipeOctave(s.recipe);
+  if (s.engine == GeCorpus) return corpusRecipeOctave(s.recipe);
   if (heart(s.engine)) return granolaHeartOctave(s.engine, s.recipe);
   if (tracker(s.engine)) return granola_engine_family_octave(s.engine, s.recipe);
   return s.engine == GeRings ? ringsRecipes[std::clamp(s.recipe, 0, RingsRecipes - 1)].octave : granola_synth_recipe_octave(s.recipe);
@@ -81,7 +84,7 @@ int octaveOf(const GranolaSynth &s) {
 
 MetalboxSound granolaMetalboxSound(const GranolaSynth &s) { MetalboxSound v;std::copy(s.value.begin(), s.value.end(), v.begin());std::copy(s.more.begin(), s.more.end(), v.begin() + GranolaSynthValues);return v; }
 const char *granolaSynthEngineName(int e) {
-  static const char *const names[GranolaSynthEngines] = {"HYBRID", "RINGS", "FIBER", "ANIMA", "RUSSOLO", "OBRADOR", "METALBOX", "PULL", "TURN"};
+  static const char *const names[GranolaSynthEngines] = {"HYBRID", "RINGS", "FIBER", "ANIMA", "RUSSOLO", "OBRADOR", "METALBOX", "PULL", "TURN", "CORPUS"};
   return names[std::clamp(e, 0, GranolaSynthEngines - 1)];
 }
 int granolaSynthRecipes(int engine) { return recipesOf(engine); }
@@ -89,6 +92,7 @@ std::string granolaSynthRecipeName(int r) { return granola_synth_recipe_name(r);
 std::string granolaSynthRecipeName(const GranolaSynth &s) {
   if (s.engine == GeVault) return s.tone ? vaultRecipeName(*s.tone) : "";
   if (s.engine == GeMetalbox) return metalboxRecipeName(s.recipe);
+  if (s.engine == GeCorpus) return corpusRecipeName(s.recipe);
   if (heart(s.engine)) return granolaHeartName(s.engine, s.recipe);
   if (tracker(s.engine)) return granola_engine_family_name(s.engine, s.recipe);
   return s.engine == GeRings ? granola_rings_family_name(s.recipe) : granola_synth_recipe_name(s.recipe);
@@ -103,10 +107,15 @@ void granolaDrawSynthSound(GranolaSynth &s, int recipe, uint32_t seed) {
     s.seed = seed;s.value.fill(0);s.more.fill(0);
     return;
   }
+  if (s.engine == GeCorpus) {   // a creature asked for: CorpusStore breeds it, and it plays when it is there
+    s.recipe = recipe < 0 ? corpusDrawRecipe(seed) : std::clamp(recipe, 0, corpusRecipes() - 1);s.seed = seed;s.value.fill(0);s.more.fill(0);
+    s.wish = CorpusWish();s.wish.seed = seed;s.wish.recipe = int16_t(s.recipe);s.wish.curated = s.curate;
+    return;
+  }
   const int n = recipesOf(s.engine);
   if (recipe < 0) recipe = int((uint64_t(seed) * 2654435761u >> 16) % uint32_t(n));
   s.recipe = std::clamp(recipe, 0, n - 1);
-  s.seed = seed;s.more.fill(0);
+  s.seed = seed;s.more.fill(0);s.wish = CorpusWish();
   if (s.engine == GeMetalbox) setMetalbox(s, metalboxDraw(s.recipe, seed));
   else if (s.engine != GeHybrid) s.value.fill(0);   // the TRACKER's engines draw their sound from the seed at render
   else granola_synth_draw(s.recipe, seed, s.value.data());
@@ -119,7 +128,39 @@ void granolaDrawSynthLine(GranolaSynth &s, uint32_t seed) {
 }
 int granolaSynthTempo(const GranolaSynth &s) { return granolaStyleTempo(granolaSynthStyle(s), s.lineSeed); }
 
+namespace {
+// One part of `parent` drawn anew, the others inherited.
+void breedFrom(GranolaSynth &s, uint64_t parent, int recipe, uint32_t seed, int role) {
+  if (!seed) seed = 1;
+  std::vector<int> open;for (int k = 0; k < corpusRecipeRoles(recipe); ++k) if (!(s.partLocks >> k & 1)) open.push_back(k);
+  if (role < 0 && open.empty()) return;
+  if (role < 0) role = open[(uint64_t(seed) * 2654435761u >> 16) % open.size()];
+  s.recipe = recipe;s.seed = seed;
+  s.wish = CorpusWish();s.wish.seed = seed;s.wish.recipe = int16_t(recipe);s.wish.curated = s.curate;s.wish.parent = parent;s.wish.locks = uint8_t(((1 << CorpusRoles) - 1) & ~(1 << role));
+}
+} // namespace
+void granolaDrawCorpus(GranolaTrackState &t, int recipe, uint32_t seed) {
+  auto &s = t.syn;const uint8_t locks = t.heard ? uint8_t(s.partLocks & ((1 << corpusRecipeRoles(t.heardRecipe)) - 1)) : 0;   // (those it shows)
+  if (locks && recipe < 0) recipe = corpusDrawRecipe(seed ? seed : 1, t.heardRecipe);
+  granolaDrawSynthSound(s, recipe, seed);
+  if (locks) { s.wish.parent = t.heard;s.wish.locks = locks; }
+}
+void granolaBreedCorpus(GranolaTrackState &t, uint32_t seed, int role) {
+  if (!t.heard) { granolaDrawSynthSound(t.syn, t.syn.recipe, seed);return; }   // (nothing heard yet to breed from)
+  breedFrom(t.syn, t.heard, t.heardRecipe, seed, role);
+}
+std::vector<uint64_t> granolaCorpusKeys(const GranolaState &g) {
+  std::vector<uint64_t> keys;
+  auto add = [&](const GranolaSynth &s) { if (s.engine == GeCorpus && s.wish.seed) keys.push_back(s.wish.key()); };
+  auto all = [&](const GranolaTrackState &t) { add(t.syn);for (const auto &s : t.synAside) add(s); };
+  for (const auto &t : g.track) all(t);
+  for (int k = 0; k < GranolaSnapshots; ++k) if (g.stored[size_t(k)]) for (const auto &t : g.snapshots[size_t(k)].track) all(t);
+  std::sort(keys.begin(), keys.end());keys.erase(std::unique(keys.begin(), keys.end()), keys.end());
+  return keys;
+}
+
 void granolaVarySynth(GranolaSynth &s, uint32_t seed, float amount) {
+  if (s.engine == GeCorpus) { breedFrom(s, s.wish.key(), s.recipe, seed, -1);return; }
   const float a = std::clamp(amount, 0.f, 1.f);
   uint32_t r = seed ? seed : 1;
   auto next = [&] { r ^= r << 13; r ^= r >> 17; r ^= r << 5; return r; };
@@ -162,16 +203,16 @@ bool granolaTakeSynth(GranolaTrackState &t, int kind) {
   t.synth = true;
   if (granolaSynthKind(t.syn) == kind) return !t.syn.seed;
   if (t.syn.seed) t.setAside(t.syn);
-  if (kind == 1) t.synthKind = granolaSynthKind(t.syn);
+  if ((kind == 1 || kind == GranolaCorpusKind) && t.syn.engine != GeMetalbox && t.syn.engine != GeCorpus) t.synthKind = granolaSynthKind(t.syn);
   const auto at = std::find_if(t.synAside.begin(), t.synAside.end(), [&](const GranolaSynth &s) { return granolaSynthKind(s) == kind; });
   if (at != t.synAside.end()) { t.syn = *at;t.synAside.erase(at); }
   else {   // (nothing waited there)
-    t.syn = GranolaSynth();t.syn.engine = kind == 0 ? GeHybrid : kind == 1 ? GeMetalbox : GeVault;
-    if (kind > 1) { VaultPatch p;p.machine = kind - 2;granolaSetTone(t.syn, std::move(p)); }
+    t.syn = GranolaSynth();t.syn.engine = kind == 0 ? GeHybrid : kind == 1 ? GeMetalbox : kind == GranolaCorpusKind ? GeCorpus : GeVault;
+    if (kind > 1 && kind != GranolaCorpusKind) { VaultPatch p;p.machine = kind - 2;granolaSetTone(t.syn, std::move(p)); }
   }
   return !t.syn.seed;
 }
-bool granolaToSynth(GranolaTrackState &t) { return granolaTakeSynth(t, t.syn.engine == GeMetalbox ? t.synthKind : granolaSynthKind(t.syn)); }
+bool granolaToSynth(GranolaTrackState &t) { return granolaTakeSynth(t, t.syn.engine == GeMetalbox || t.syn.engine == GeCorpus ? t.synthKind : granolaSynthKind(t.syn)); }
 int granolaEngines() { return GranolaSynthChoices + vaultMachines(); }
 int granolaEngineOf(const GranolaSynth &s) { return s.engine == GeVault ? GranolaSynthChoices + std::max(0, granolaVaultMachine(s)) : s.engine > GeMetalbox ? s.engine - 1 : s.engine; }
 const char *granolaEngineName(int e) { return e < GranolaSynthChoices ? granolaSynthEngineName(granolaChoiceEngine(e)) : vaultMachineName(std::min(e - GranolaSynthChoices, vaultMachines() - 1)); }
@@ -184,11 +225,11 @@ void granolaTakeEngine(GranolaTrackState &t, int engine, uint32_t seed) {
   } else if (engine < GranolaSynthChoices) granolaSetSynthEngine(t.syn, granolaChoiceEngine(engine));
 }
 int granolaSourceOf(const GranolaTrackState &t) {
-  if (t.synth) return t.metalbox() ? 14 : 1;
+  if (t.synth) return t.metalbox() ? 14 : t.corpus() ? 15 : 1;
   return t.knossos ? 13 : t.humus ? 12 : t.lyra ? 11 : t.audrey ? 10 : t.garden ? 9 : t.circuits ? 8 : t.testy ? 7 : t.chown ? 6 : t.atom ? 5 : t.holos ? 4 : t.weasel ? 3 : t.lilliput ? 2 : 0;
 }
 const char *granolaSourceName(int s) {
-  static const char *const names[GranolaSources] = {"SAMPLE", "SYNTH", "LILLIPUT", "WEASEL", "HOLOS", "ATOMSMASH", "CHOWN", "TESTY", "CIRCUITS", "GARDEN", "AUDREY", "LYRA", "HUMUS", "KNOSSOS", "METALBOX"};
+  static const char *const names[GranolaSources] = {"SAMPLE", "SYNTH", "LILLIPUT", "WEASEL", "HOLOS", "ATOMSMASH", "CHOWN", "TESTY", "CIRCUITS", "GARDEN", "AUDREY", "LYRA", "HUMUS", "KNOSSOS", "METALBOX", "CORPUS"};
   return names[std::clamp(s, 0, GranolaSources - 1)];
 }
 // FAMILY (one of VAULT's machines): the next or previous family's first recipe, or (0) another of the same.
@@ -234,9 +275,18 @@ std::shared_ptr<GranolaSample> granolaRenderSynth(const GranolaSynth &s, int roo
     notes.push_back({int32_t(std::lround(n.tick * perTick)), int32_t(std::lround(n.duration * perTick)), int16_t(std::clamp(base + n.semitones, 24, 108)), uint8_t(std::clamp(n.velocity, 1, 127))});
   // Rendered with a tail; what rings on past the end comes round to the start: the buffer loops as the line does.
   std::vector<float> stereo(size_t(frames + tail) * 2);
-  if (s.engine == GeVault) {
+  if (s.engine == GeCorpus) {
+    auto creature = CorpusStore::get().find(s.wish.key());if (!creature) return nullptr;   // (not bred yet: the track plays on as it was)
+    CorpusVoices voices(creature, int(notes.size()) + 2);size_t next = 0;float b[CorpusVoices::Block * 2];
+    for (int at = 0; at < frames + tail; at += CorpusVoices::Block) {
+      for (; next < notes.size() && notes[next].start < at + CorpusVoices::Block; ++next) voices.note(notes[next].start - at, notes[next].length, notes[next].note, notes[next].velocity);
+      voices.block(b);
+      std::copy(b, b + std::min(CorpusVoices::Block, frames + tail - at) * 2, stereo.begin() + std::ptrdiff_t(at) * 2);
+    }
+  }
+  else if (s.engine == GeVault) {
     std::vector<GranolaVaultNote> play;for (const auto &n : notes) play.push_back({n.start, n.length, n.note, n.velocity});
-    granolaVaultRender(s, root, play, stereo.data(), frames + tail);
+    granolaVaultRender(s, root, play, stereo.data(), frames + tail, scale);
   }
   else if (tracker(s.engine)) granola_engine_render(s.engine, s.recipe, s.seed, notes.data(), int(notes.size()), stereo.data(), frames + tail);
   else if (heart(s.engine)) {

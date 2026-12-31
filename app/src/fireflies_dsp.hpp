@@ -16,6 +16,9 @@ class FirefliesAudio {
   FirefliesAudio();
   ~FirefliesAudio();
   // ---- main thread
+  // Main thread, with the audio thread kept out (audio_door.hpp): all it holds is let go; and made again, blank.
+  void rest();
+  void wake();
   void activate(bool on) { enabled.store(on, std::memory_order_release); }
   bool active() const { return enabled.load(std::memory_order_acquire); }
   void restart();                                     // a new session: all silent
@@ -48,6 +51,8 @@ class FirefliesRackAudio : public FxTrackSource {     // PARLIAMENT's seats, two
  public:
   FirefliesRackAudio() { for (auto &u : rack) u.setHosted(true); for (auto &t : trims) t = 1; }
   FirefliesAudio &track(int t) { return rack[size_t(t)]; }
+  void rest() { for (auto &u : rack) u.rest(); gl = {}; gr = {}; lastLanes = nullptr; lastFrames = 0; }
+  void wake() { for (auto &u : rack) u.wake(); }
   void activate(bool on) { for (auto &u : rack) u.activate(on); }
   void mix(int t, float pan, float delay, float reverb) { pans[size_t(t)].store(pan, std::memory_order_relaxed); delays[size_t(t)].store(delay, std::memory_order_relaxed); reverbs[size_t(t)].store(reverb, std::memory_order_relaxed); }
   void tracks(float (*lanes)[512], int frames) override;

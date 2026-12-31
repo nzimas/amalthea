@@ -15,6 +15,9 @@ class OrchestraAudio : public FxTrackSource {
 public:
   explicit OrchestraAudio(ParliamentAudio &booth);
   ~OrchestraAudio() override;
+  // Main thread, with the audio thread kept out (audio_door.hpp): all it holds is let go; and made again, blank.
+  void rest();
+  void wake();
   void activate(bool);   // off: every take and stream let go
   bool active() const { return enabled.load(std::memory_order_acquire); }
   // Main thread, every turn of its loop: takes begun and landed, loops written and made ready, the state sent to the
@@ -31,6 +34,7 @@ public:
   struct Impl;
 private:
   std::unique_ptr<Impl> impl;
+  ParliamentAudio &hall;StudioRecorder *recorder = nullptr;   // (kept while it rests)
   std::atomic<bool> enabled{false}, inside{false};
 };
 } // namespace amalthea

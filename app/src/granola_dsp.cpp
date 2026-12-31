@@ -4,6 +4,7 @@
 #include "granola_dsp.hpp"
 #include "granola_mangler.hpp"
 #include "granola_ballsy.hpp"
+#include "granola_bricks.hpp"
 #include "granola_fugitive.hpp"
 #include "speakers.hpp"
 #include "core.hpp"
@@ -243,6 +244,7 @@ struct Patch {
     std::array<float, ManglerParams> mangle{};uint32_t mangleSeed = 1;bool mangler = false;float minLoop = .05f;
     std::array<float, BallsyParams> balls{};uint32_t ballsySeed = 1;bool ballsy = false;   // BALLSY (a SYNTH track's)
     FugitiveHeadValues fugHead{};FugitiveSubjectValues fugSubject{};uint32_t fugitiveSeed = 1;bool fugitive = false;   // FUGITIVE (likewise)
+    std::array<float, BricksParams> brick{};std::array<BrickNote, BricksMax> brickNote{};int brickCount = 0;uint32_t brickSeed = 1;bool bricks = false;BrickPress brickPress{};   // BRICKLAYER (likewise)
     GranolaInstrument *instrument = nullptr;double tempo = 100;int lowest = 48;
     bool lilliput = false;lil_patch_t lil{};uint32_t lilTrim = 0;   // LILLIPUT: its patch, and the trim's serial
     bool weasel = false;wsl_patch_t wsl{};uint32_t wslTrim = 0;     // WEASEL: likewise (its REELS read `sample`)
@@ -283,6 +285,7 @@ struct Report {
   std::array<GranolaState::Mangle, GranolaTracks> mangle{};
   std::array<GranolaState::Ballsy, GranolaTracks> ballsy{};
   std::array<GranolaState::Fugitive, GranolaTracks> fugitive{};
+  std::array<GranolaState::Bricks, GranolaTracks> bricks{};
   std::array<GranolaState::Lil, GranolaTracks> lil{};
   std::array<wsl_view_t, GranolaTracks> wsl{};
   std::array<HolosView, GranolaTracks> hol{};
@@ -333,6 +336,7 @@ struct GranolaAudio::Impl {
     Mangler mangler;bool mangling = false;
     Ballsy ballsy;bool bouncing = false;
     Fugitive fugitive;bool fleeing = false;
+    Bricks bricks;bool laying = false, trying = false;   // trying: a note heard by hand while stopped
     lil_t *lil = nullptr;bool lilOn = false;   // LILLIPUT: its own mixer (made with the audio, never on its thread)
     wsl_t *wsl = nullptr;bool wslOn = false;   // WEASEL: its own voice (likewise)
     // Stopped, LILLIPUT's send effects and WEASEL's space ring out: rendered on until four seconds under -90 dB (at
@@ -486,6 +490,10 @@ struct GranolaAudio::Impl {
     else if (p.fadeOut > 0) { tr.playFade = std::max(0.f, tr.playFade - float(dt / p.fadeOut)); tr.fadeGain = tr.playFade * tr.playFade; }
     else tr.playFade = 0;
     const bool running = p.playing || tr.playFade > 0;
+    // BRICKLAYER's X while stopped: heard, whatever FADE OUT left the track at
+    if (p.bricks && p.brickPress.serial && p.brickPress.serial != tr.bricks.pressed()) tr.trying = true;
+    if (running || !p.bricks) tr.trying = false;
+    if (tr.trying) tr.fadeGain = 1;
     // ---- LFOs, at the block's start, through the MOD MATRIX
     std::array<float, GranolaAllParams> v{};
     std::copy(p.value.begin(), p.value.end(), v.begin());std::copy(p.mangle.begin(), p.mangle.end(), v.begin() + MgPosition);
@@ -493,6 +501,7 @@ struct GranolaAudio::Impl {
     { const int h = granolaFugitiveStep(p.fugSubject[0], FugitiveHeads);   // (FUGITIVE: the selected head's, as at() reads them)
       std::copy(p.fugHead[size_t(h)].begin(), p.fugHead[size_t(h)].end(), v.begin() + FgDirection);
       std::copy(p.fugSubject.begin(), p.fugSubject.end(), v.begin() + FgHead); }
+    std::copy(p.brick.begin(), p.brick.end(), v.begin() + BrLength);
     std::array<float, GranolaLfos> lv{};
     for (int l = 0; l < GranolaLfos; ++l) {
       const auto &lfo = p.lfoOff ? GranolaLfo{} : p.lfo[size_t(l)];
@@ -523,15 +532,15 @@ struct GranolaAudio::Impl {
     // On a MANGLER track the first nine destinations are MANGLER's parameters, on a BALLSY track BALLSY's (the
     // first, SPEED, included: POSITION's offset is the playhead's).
     // On a FUGITIVE track they move every head (the picture shows the selected one's).
-    const int play = p.fugitive ? PlayFugitive : p.ballsy ? PlayBallsy : p.mangler ? PlayMangler : PlayGrains;
-    for (int dd = p.ballsy || p.fugitive ? GdPosition : GdScan; dd <= GdTone; ++dd) { auto &x = v[size_t(granolaParamOfDest(dd, play))]; x = std::clamp(x + off[size_t(dd)], 0.f, 1.f); }
+    const int play = p.bricks ? PlayBricks : p.fugitive ? PlayFugitive : p.ballsy ? PlayBallsy : p.mangler ? PlayMangler : PlayGrains;
+    for (int dd = p.ballsy || p.fugitive || p.bricks ? GdPosition : GdScan; dd <= GdTone; ++dd) { auto &x = v[size_t(granolaParamOfDest(dd, play))]; x = std::clamp(x + off[size_t(dd)], 0.f, 1.f); }
     const float panNow = std::clamp(p.pan + off[GdPan] * 2, -1.f, 1.f), widthNow = std::clamp(p.width + off[GdWidth], 0.f, 1.f);
     const float cutoffNow = std::clamp(p.cutoff + off[GdCutoff], 0.f, 1.f), resonanceNow = std::clamp(p.resonance + off[GdResonance], 0.f, 1.f);
     tr.delayNow = std::clamp(p.delay + off[GdDelay], 0.f, 1.f); tr.reverbNow = std::clamp(p.reverb + off[GdReverb], 0.f, 1.f);
     const GranolaSample *s = tr.sample;
     const int frames = s ? s->frames : 0;
     // ---- the playhead: set by hand, else it travels at SCAN while playing
-    if (p.heads != tr.heads) { tr.heads = p.heads; tr.tape = 0; tr.head = double(p.value[GPosition]) * frames; tr.mangler.restart(); tr.ballsy.reset(p.ballsySeed ^ uint32_t(p.heads * 0x9e3779b9u)); tr.fugitive.reset(); }
+    if (p.heads != tr.heads) { tr.heads = p.heads; tr.tape = 0; tr.head = double(p.value[GPosition]) * frames; tr.mangler.restart(); tr.ballsy.reset(p.ballsySeed ^ uint32_t(p.heads * 0x9e3779b9u)); tr.fugitive.reset(); tr.bricks.reset(); }
     if (running && frames > 0) {
       tr.head += granolaScanSpeed(v[GScan]) * n;
       tr.head = std::fmod(tr.head, double(frames));
@@ -544,7 +553,7 @@ struct GranolaAudio::Impl {
     // ---- new grains (only while playing)
     const float size = granolaSizeSeconds(v[GSize]), density = granolaDensityHz(v[GDensity]);
     const float overlap = size * density, norm = 1.15f / std::sqrt(std::max(1.f, overlap));
-    if (running && s && !tr.swapping && !p.mangler && !p.ballsy && !p.fugitive && !p.weasel && !p.holos && !p.atom && !p.chown && !p.testy && !p.circuits && !p.garden && !p.audrey && !p.lyra && !p.humus && !p.knossos) {
+    if (running && s && !tr.swapping && !p.mangler && !p.ballsy && !p.fugitive && !p.bricks && !p.weasel && !p.holos && !p.atom && !p.chown && !p.testy && !p.circuits && !p.garden && !p.audrey && !p.lyra && !p.humus && !p.knossos) {
       const double interval = GranolaRate / density;
       const float spray = granolaSpraySeconds(v[GSpray]) * GranolaRate;
       const float shape = v[GShape];
@@ -650,9 +659,19 @@ struct GranolaAudio::Impl {
     if (p.ballsy != tr.bouncing) { tr.bouncing = p.ballsy; if (p.ballsy) tr.ballsy.reset(p.ballsySeed ^ uint32_t(p.heads * 0x9e3779b9u)); }
     // ---- FUGITIVE: the heads play the SYNTH live (likewise)
     if (p.fugitive != tr.fleeing) { tr.fleeing = p.fugitive; if (p.fugitive) tr.fugitive.reset(); }
-    if (p.fugitive) {
+    // ---- BRICKLAYER: the sequence plays the SYNTH live (likewise)
+    if (p.bricks != tr.laying) { tr.laying = p.bricks; if (p.bricks) tr.bricks.reset(); }
+    if (p.bricks) {
+      BricksControls bc = granolaBricksControls(v.data() + BrLength);
+      bc.note = p.brickNote; bc.count = p.brickCount;
+      bc.tempo = patch.atomTempo; bc.seed = p.brickSeed ? p.brickSeed : 1; bc.playing = running && p.playing; bc.press = p.brickPress;
+      bc.lowest = p.lowest + 12 * p.octave + p.tune;
+      bc.scale = patch.scaleSteps; bc.scaleSize = patch.scaleSize;
+      tr.bricks.render(out, n, bc, p.instrument);
+      if (tr.trying && !(p.instrument && p.instrument->active())) tr.trying = false;
+    } else if (p.fugitive) {
       FugitiveControls fc = granolaFugitiveControls(p.fugHead, p.fugSubject, off.data());
-      fc.tempo = p.tempo; fc.seed = p.fugitiveSeed ? p.fugitiveSeed : 1; fc.playing = running && p.playing;
+      fc.tempo = patch.atomTempo; fc.seed = p.fugitiveSeed ? p.fugitiveSeed : 1; fc.playing = running && p.playing;
       // The subject an octave under the recipe's register (VASCULAR's: the heads' octaves and the chord's span stack up), OCTAVE and TUNE.
       fc.lowest = p.lowest - 12 + 12 * p.octave + p.tune;
       fc.scale = patch.scaleSteps; fc.scaleSize = patch.scaleSize;
@@ -1009,7 +1028,7 @@ struct GranolaAudio::Impl {
       }
     }
     // ---- BODY
-    const float mix = p.mangler || p.ballsy || p.fugitive || p.lilliput || p.weasel || p.holos || p.atom || p.chown || p.testy || p.circuits || p.garden || p.audrey || p.lyra || p.humus || p.knossos ? 0.f : v[GBody];   // BODY and TONE are the cloud's
+    const float mix = p.mangler || p.ballsy || p.fugitive || p.bricks || p.lilliput || p.weasel || p.holos || p.atom || p.chown || p.testy || p.circuits || p.garden || p.audrey || p.lyra || p.humus || p.knossos ? 0.f : v[GBody];   // BODY and TONE are the cloud's
     const float lpCoef = .535f;   // the strings' loop low-pass (their brightness), fixed
     if (mix > .001f || tr.bodyMix > .001f) {
       tr.body.tune(granolaBodyNotes(patch.root, patch.scale), p.ring, lpCoef);
@@ -1019,7 +1038,7 @@ struct GranolaAudio::Impl {
     // ---- TONE
     {
       // The square root makes the first steps either side of the centre already audible.
-      float d = p.mangler || p.ballsy || p.fugitive || p.lilliput || p.weasel || p.holos || p.atom || p.chown || p.testy || p.circuits || p.garden || p.audrey || p.lyra || p.humus || p.knossos ? 0.f : (v[GTone] - .5f) * 2, a = std::fabs(d), s = std::sqrt(a);
+      float d = p.mangler || p.ballsy || p.fugitive || p.bricks || p.lilliput || p.weasel || p.holos || p.atom || p.chown || p.testy || p.circuits || p.garden || p.audrey || p.lyra || p.humus || p.knossos ? 0.f : (v[GTone] - .5f) * 2, a = std::fabs(d), s = std::sqrt(a);
       float lpTarget = d < 0 ? 16000.f * std::pow(150.f / 16000.f, s) : 20000.f;
       float hpTarget = d > 0 ? 60.f * std::pow(6000.f / 60.f, s) : 20.f;
       tr.lpHz += (lpTarget - tr.lpHz) * .35f; tr.hpHz += (hpTarget - tr.hpHz) * .35f;
@@ -1076,6 +1095,7 @@ struct GranolaAudio::Impl {
       report.mangle[size_t(k)] = tr.mangler.view();
       report.ballsy[size_t(k)] = tr.ballsy.view();
       report.fugitive[size_t(k)] = tr.fugitive.view();
+      report.bricks[size_t(k)] = tr.bricks.view();
       if (tr.lilOn && tr.lil) {
         auto &l = report.lil[size_t(k)];
         const float heard = patch.track[size_t(k)].playing || tr.playFade > 0 ? 1.f : 0.f;   // (stopped, it waits: no levels shown)
@@ -1171,6 +1191,8 @@ struct GranolaAudio::Impl {
 
 GranolaAudio::GranolaAudio() : impl(std::make_unique<Impl>()) {}
 GranolaAudio::~GranolaAudio() = default;
+void GranolaAudio::rest() { enabled.store(false);auditionOn.store(false);impl.reset(); }
+void GranolaAudio::wake() { if (impl) return;impl = std::make_unique<Impl>();impl->recorder.store(recorder); }
 void GranolaAudio::activate(bool on) { enabled.store(on, std::memory_order_release); }
 
 void GranolaAudio::submit(const GranolaState &st, const std::array<std::shared_ptr<const GranolaSample>, GranolaTracks> &samples,
@@ -1215,6 +1237,7 @@ void GranolaAudio::submit(const GranolaState &st, const std::array<std::shared_p
     if (m.held2[size_t(k)] != samples2[size_t(k)]) { if (m.held2[size_t(k)]) m.retired.push_back({m.held2[size_t(k)], now, serial}); m.held2[size_t(k)] = samples2[size_t(k)]; }
     d.balls = s.balls; d.ballsySeed = s.ballsySeed ? s.ballsySeed : 1; d.ballsy = s.bouncing();
     d.fugHead = s.fugHead; d.fugSubject = s.fugSubject; d.fugitiveSeed = s.fugitiveSeed ? s.fugitiveSeed : 1; d.fugitive = s.fleeing();
+    d.brick = s.brick; d.brickNote = s.brickNote; d.brickCount = s.brickCount; d.brickSeed = s.brickSeed; d.bricks = s.laying(); d.brickPress = st.brickPress[size_t(k)];
     d.instrument = s.synth ? instruments[size_t(k)].get() : nullptr;
     if (s.synth) { d.tempo = st.hostTempo > 0 ? st.hostTempo : granolaSynthTempo(s.syn); d.lowest = 48 + st.root + 12 * granolaSynthOctave(s.syn); }
     if (m.instruments[size_t(k)] != instruments[size_t(k)]) { if (m.instruments[size_t(k)]) m.retired.push_back({nullptr, now, serial, m.instruments[size_t(k)]}); m.instruments[size_t(k)] = instruments[size_t(k)]; }
@@ -1234,6 +1257,7 @@ void GranolaAudio::submit(const GranolaState &st, const std::array<std::shared_p
 }
 
 void GranolaAudio::audition(std::shared_ptr<const GranolaSample> s) {
+  if (!impl) return;
   auto &m = *impl;
   if (m.auditionHeld) m.retired.push_back({m.auditionHeld, std::chrono::steady_clock::now(), m.submitted + 1});
   m.auditionHeld = s;
@@ -1244,7 +1268,7 @@ void GranolaAudio::audition(std::shared_ptr<const GranolaSample> s) {
 void GranolaAudio::report(GranolaState &st) {
   auto &m = *impl;
   std::lock_guard<std::mutex> lock(m.reportMutex);
-  st.ballsy = m.report.ballsy;st.fugitive = m.report.fugitive;st.lil = m.report.lil;st.wsl = m.report.wsl;st.hol = m.report.hol;st.atom = m.report.atom;st.chw = m.report.chw;st.tst = m.report.tst;st.crc = m.report.crc;st.gdn = m.report.gdn;st.audView = m.report.aud;st.lyrView = m.report.lyr;st.knoView = m.report.kno;
+  st.ballsy = m.report.ballsy;st.fugitive = m.report.fugitive;st.bricks = m.report.bricks;st.lil = m.report.lil;st.wsl = m.report.wsl;st.hol = m.report.hol;st.atom = m.report.atom;st.chw = m.report.chw;st.tst = m.report.tst;st.crc = m.report.crc;st.gdn = m.report.gdn;st.audView = m.report.aud;st.lyrView = m.report.lyr;st.knoView = m.report.kno;
   // KNOSSOS: what CORRUPT (and the patched BIT FLIPs) made of the sequencers comes back into the track, so a snapshot or
   // a session holds them as they play (no edit: the voice has them already)
   for (int k = 0; k < GranolaTracks; ++k) if (st.track[size_t(k)].knossos) knossosFold(st.track[size_t(k)].kno, st.knoView[size_t(k)]);
@@ -1270,8 +1294,8 @@ void GranolaAudio::sendLevels(float *delay, float *reverb) { for (int k = 0; k <
 void GranolaAudio::sends(float *delay, float *reverb, int frames) {
   for (int i = 0; i < std::min(frames, 256) * 2; ++i) { delay[i] += impl->delayBus[i]; reverb[i] += impl->reverbBus[i]; }
 }
-void GranolaAudio::setRecorder(StudioRecorder *r) { impl->recorder.store(r, std::memory_order_release); }
-void GranolaAudio::setLifeblood(FxAudio *network) { impl->network.store(network, std::memory_order_release); }
+void GranolaAudio::setRecorder(StudioRecorder *r) { recorder = r;if (impl) impl->recorder.store(r, std::memory_order_release); }
+void GranolaAudio::setLifeblood(FxAudio *network) { if (impl) impl->network.store(network, std::memory_order_release); }
 
 bool GranolaAudio::render(float *out, int frames, float *chans) {
   FlushDenormals ftz;

@@ -32,7 +32,7 @@ struct SeanceSound {   // never changed once made
   float make() const { return .1f / loud < .7f / peak ? .1f / loud : .7f / peak; }   // what brings it to the level of the others: by what is heard of it, but no stroke past its share
   std::vector<SeancePartial> partials;                              // its strongest, what RING is tuned to
   float pitch = 0;                                                  // Hz; 0: none to speak of
-  bool electronic = false;
+  bool electronic = false; const char *engine = nullptr, *recipe = nullptr;   // engine, recipe: which of Amalthea's made it, if one did (seanceWord: they stay)
   int key = 0, layer = 0; float raised = 0;                         // of a pack: the note it is, how hard it was played (0 the softest), and by how many dB it was raised
   bool held() const { return attack > .12f; }
 };
@@ -111,10 +111,13 @@ struct SeancePlan {
   int manner = MnAcousmatic; std::vector<SeanceTurn> turns;
   int form = KfArch; std::vector<int> sets; uint32_t seed = 1; std::vector<SeanceEngine> engines;   // sets: its instruments; they take turns, section by section
   std::vector<SeanceSection> sections;
-  bool operator==(const SeancePlan &o) const { return manner == o.manner && turns == o.turns && form == o.form && sets == o.sets && seed == o.seed && engines == o.engines && sections == o.sections; }
+  std::vector<SeanceEngine> voices;   // from build 287, in the forms with a process: the engines whose notes are its tones and passages (seance_voice.hpp), the first four its timbres at the beginning. None: a piece from before, or of another kind: plain tones and processes, as it always was
+  bool shared = false;   // a written piece whose instruments were asked for by hand: its parts go round them, so that each is heard
+  bool operator==(const SeancePlan &o) const { return shared == o.shared && voices == o.voices && manner == o.manner && turns == o.turns && form == o.form && sets == o.sets && seed == o.seed && engines == o.engines && sections == o.sections; }
   bool operator!=(const SeancePlan &o) const { return !(*this == o); }
 };
-SeancePlan seanceDraw(uint32_t seed, int form = -1, int set = -1);    // -1: any; a set given: that one alone
+SeancePlan seanceDraw(uint32_t seed, int form = -1, int set = -1, const std::vector<int> &lately = {});    // -1: any; a set given: that one alone; lately: engines (choices) that others are taken before
+constexpr int SeanceMostVoices = 8, SeanceVoiceSets = 1 << 16;           // a SeancePick's set from SeanceVoiceSets on: sounds of voice n
 std::string seanceSetNames(const SeancePlan &, const char *between = " + ");
 struct SeancePick { int set = 0, sound = 0; uint32_t seed = 0; bool operator==(const SeancePick &o) const { return set == o.set && sound == o.sound && seed == o.seed; } };   // seed: an electronic one's
 std::vector<SeancePick> seancePicks(const SeancePlan &, int root = 0, int scale = 2);   // the sounds it is made of: all of one set, or some of each of several; a written piece's: those its notes need, in its key (seed: how many seconds of it)
@@ -146,9 +149,9 @@ struct SeanceEvent {
 };
 constexpr int SeanceHeard = 1000, SeanceMadeFrom = 500;   // sound: under SeanceMadeFrom one of the piece's, from there on one of the section's own
 // A sound a section makes for itself: how long it is is known at once, the rest when it is wanted (not on the audio thread)
-struct SeanceOwn { int frames = 0; std::function<std::shared_ptr<const SeanceSound>()> how; std::shared_ptr<const SeanceSound> get() { std::lock_guard<std::mutex> l(m); if (!got) got = how(); return got; } private: std::mutex m; std::shared_ptr<const SeanceSound> got; };
+struct SeanceOwn { int frames = 0; const char *by = nullptr; std::function<std::shared_ptr<const SeanceSound>()> how; std::shared_ptr<const SeanceSound> get() { std::lock_guard<std::mutex> l(m); if (!got) got = how(); return got; } private: std::mutex m; std::shared_ptr<const SeanceSound> got; };
 using SeanceOwns = std::vector<std::shared_ptr<SeanceOwn>>;
-struct SeanceEntry { bool cold = false, stays = false; int root = 0, scale = 2; bool live = false; };   // cold: nothing sounds that leads into the section, so it brings its own bed; stays: it goes round (HOLD), nothing leads out of it; root, scale: the key; live: few voices
+struct SeanceEntry { bool cold = false; int root = 0, scale = 2; bool live = false; };   // cold: nothing sounds that leads into the section, so it brings its own bed; root, scale: the key; live: few voices
 std::vector<SeanceEvent> seanceCompose(const SeancePlan &, int section, const SeanceSteer &, const std::vector<std::shared_ptr<const SeanceSound>> &, SeanceEntry = {}, SeanceOwns *own = nullptr);   // in order of `at`, from the section's start; what begins in it may end in the next
 std::vector<std::array<double, 2>> seanceHoles(const SeancePlan &, int section, const SeanceSteer &);   // where a section's surprises leave nothing sounding: from, to
 
@@ -158,7 +161,15 @@ inline GranolaFx seanceFx() { GranolaFx x; x.delayLevel = x.reverbLevel = 0; ret
 inline bool seanceFxHeard(const GranolaFx &x) { return x.compOn || x.delayLevel > 0 || x.reverbLevel > 0; }
 // RENDERED, while it is made: what it is at, and every sound ordered so far. section, from, to: where it lies (parts of its section; to goes past 1 where it rings into the next)
 enum SeanceStage : int { SgNone, SgSounds, SgEngines, SgRender };
-struct SeanceMark { int section = 0; float from = 0, to = 0, pan = 0, loud = 0, high = 0; bool engine = false, treated = false; };   // high: where between its neighbours it is drawn
+struct SeanceMark { int section = 0; float from = 0, to = 0, pan = 0, loud = 0, high = 0; bool engine = false, treated = false; const char *by = nullptr, *recipe = nullptr; };   // high: where between its neighbours it is drawn
+// What the hand asks of the next piece: FUNC + A held draws one within it, and CONTINUOUS does. ANY is left to the dice; NONE: that engine or
+// instrument, and those after it, are not to be. A wish whose row is not shown (seanceRows) asks nothing.
+enum SeanceFormKind : int { FkGestures, FkProcesses, FkElectronic, FkWritten, SeanceFormKinds };
+int seanceFormKind(int form); const char *seanceFormKindName(int);
+struct SeanceWish {
+  static constexpr int Any = -1, None = -2; int kind = Any, form = Any, manner = Any; std::array<int, SeanceMostEngines> engine{Any, Any, Any}; std::array<int, SeanceMostSets> sounds{Any, Any, Any, Any};   // engine: choices (seanceEngineAt); sounds: sets
+  bool operator==(const SeanceWish &o) const { return kind == o.kind && form == o.form && manner == o.manner && engine == o.engine && sounds == o.sounds; }
+};
 struct SeanceState {
   int mode = SmLive;
   SeancePlan plan; SeanceSteer steer; int root = 0, scale = 2; std::array<uint8_t, SeanceOuts> out{};   // out: each part's OUT, when the hand sets them
@@ -166,21 +177,22 @@ struct SeanceState {
   bool goesOn = false; std::shared_ptr<const SeancePlan> next;   // CONTINUOUS: when a piece has ended another one follows; next: which, drawn beforehand so that its sounds are there
   GranolaFx fx = seanceFx(); bool fxInFile = true;   // fxInFile: what is kept as a file has them in it
   SpeakerSettings speakers;                   // the session's: no snapshot holds it
-  bool playing = false, hold = false;         // hold: the section goes on until it is let go
+  bool playing = false; SeanceWish wish;
   bool lifeblood = false;                     // Y was pressed: LIVE, it plays through LIFEBLOOD (a seat has ORCHESTRA's)
   std::shared_ptr<const LifebloodState> network; bool bypass = false;   // a snapshot's
   float level = .8f; int section = 0;         // section: where the cursor is
   uint64_t revision = 1, born = 0; uint32_t skips = 0; int skipTo = 0;
-  struct View { int section = 0; float at = 0, seconds = 1; bool ready = false, ended = false, broke = false, making = false, savable = false, saved = false, saving = false; float made = 0; std::array<const char *, 6> say{}; std::array<float, 6> meter{}; std::array<float, 96> wave{}; float left = 0, right = 0;
-    bool waiting = false; int stage = SgNone, loaded = 0, toLoad = 0; float waited = 0, startsIn = -1; std::shared_ptr<const std::vector<SeanceMark>> marks; } view;   // ended: it has just come to its end by itself (broke: because it could not be made); waiting: PLAY was pressed and nothing is heard yet; startsIn: seconds until it is, by how fast it has gone so far (-1: not known)
+  struct View { int section = 0; float at = 0, seconds = 1; bool ready = false, ended = false, broke = false, making = false, savable = false, saved = false, saving = false; int keeping = 0; float made = 0; std::array<const char *, 6> say{}, by{}, recipe{}; std::array<float, 6> meter{}; const char *engine = nullptr, *sounds = nullptr; std::array<float, 96> wave{}; float left = 0, right = 0;
+    bool waiting = false; int stage = SgNone, loaded = 0, toLoad = 0; float waited = 0, startsIn = -1; std::shared_ptr<const std::vector<SeanceMark>> marks; } view;   // by, recipe: the engine and its recipe, of what is an engine's; engine, sounds: the one of them to be named; ended: it has just come to its end by itself (broke: because it could not be made); waiting: PLAY was pressed and nothing is heard yet; startsIn: seconds until it is, by how fast it has gone so far (-1: not known)
   int settingsTab = 0, settingsField = 0, speakersField = 0;
   std::array<std::shared_ptr<const SeanceState>, SeanceSnapshots> snap{}; int snapSlot = 0, activeSnap = -1;
   int sessionSlot = 0, activeSession = -1, sessionRequest = 0; bool sessionNew = false; std::array<uint8_t, SeanceSessionSlots> sessionState{};
+  std::vector<std::vector<int>> lately;       // the engines of the last three pieces drawn: the next has others, while there are any
   int saveRequest = 0;                        // RENDERED: 1: the finished piece into its folder
-  int keepRequest = 0;                        // 1: the section just heard into the archive of samples
+  int keepRequest = 0;                        // 1: LIVE, the performance as a file
 };
 constexpr uint32_t SeanceAccent = 0xd7c4ff; constexpr const char *SeanceName = "SEANCE";   // the only place its name is written for the screen
-enum SeanceField : int { SnMode, SnForm, SnManner, SnEngine1, SnEngine2, SnEngine3, SnSounds1, SnSounds2, SnSounds3, SnSounds4, SnRoom, SnEffects, SnLevel, SnLength, SnDensity, SnDistance, SnComplexity, SnRoot, SnScale, SnGoesOn, SnFx, SnInFile = SnFx + 17, SeanceFields };
+enum SeanceField : int { SnMode, SnKind, SnForm, SnManner, SnEngine1, SnEngine2, SnEngine3, SnSounds1, SnSounds2, SnSounds3, SnSounds4, SnRoom, SnEffects, SnLevel, SnLength, SnDensity, SnDistance, SnComplexity, SnRoot, SnScale, SnGoesOn, SnFx, SnInFile = SnFx + 17, SeanceFields };
 enum SeanceTab : int { StPiece, StSounds, StPlay, StFx, StSpeakers, SeanceTabs };
 constexpr int SeanceTabFrom[SeanceTabs + 1] = {SnMode, SnSounds1, SnLevel, SnFx, SeanceFields, SeanceFields};
 struct SeanceFxPlace { int tab, field; };   // FX: REVERB, DELAY, COMPRESSOR, each with its LEVEL or ON first, as GranolaFx knows them
@@ -188,13 +200,21 @@ constexpr SeanceFxPlace seanceFxPlace(int f) { const int k = f - SnFx; return k 
 // SPEAKERS is all there is about where things come out: first AUTO, then an OUT each for SOUNDS and the engines there are, then every appliance's own page (speakers.hpp)
 // In a seat of ORCHESTRA it is LIVE, in the session's key, and comes out where its strip says: MODE, ROOT, SCALE, CONTINUOUS, FX and SPEAKERS are not shown.
 inline int seanceTabs(bool seated) { return seated ? StFx : SeanceTabs; }
-inline int seanceTabFirst(int tab, bool seated) { return SeanceTabFrom[tab] + (seated && tab == StPiece); }
-inline int seanceTabFields(int tab, bool seated = false) { return SeanceTabFrom[tab + 1] - seanceTabFirst(tab, seated) - (seated && tab == StPlay ? 3 : 0); }
+inline bool seanceWished(int field) { return field >= SnKind && field <= SnSounds4; }   // asked of the next piece; every other one is heard in this one
+bool seanceFormUses(int form, int field);            // that setting changes something in such a piece (seance_uses.inc; tests/seance_tests.cpp hears whether it is so)
+bool seanceFormGestures(int form);                   // engines play gestures in it; else only its tones and passages
+bool seanceWishShown(const SeanceWish &, int field);
+std::vector<int> seanceRows(const SeanceState &, int tab, bool seated = false);   // the fields a tab shows, from the top: none that does nothing
+bool seanceWishStep(SeanceWish &, int field, int dx, bool far); void seanceWishAgree(SeanceWish &);
+SeancePlan seanceWithin(const SeanceWish &, uint32_t seed, const std::vector<int> &lately = {});
 const char *seanceFieldName(int); std::string seanceFieldText(const SeanceState &, int field); float seanceFieldBar(const SeanceState &, int field);   // -1: no bar
+SeancePlan seanceFresh(SeanceState &, uint32_t seed, bool within = false);   // another piece, with other engines than the last ones; within: what is asked of it
 void seanceBlank(SeanceState &, uint32_t seed);      // a new piece, stopped
 void seanceVary(SeancePlan &, uint32_t seed);        // its engines' sounds and some of its sections otherwise
 // The speakers there are, as OUTs: every pair both of whose channels some output plays, and every single channel without its other half. One at least
 std::vector<int> seancePlaces(uint16_t present);
+inline int seanceSpeakerOutputs(const SpeakerMap &m) { return int(m.outputs.size()) + m.bluetooth; }   // the outputs' fields: ALIGN only where a Bluetooth speaker plays
+inline int seanceSpeakerParts(const SeanceState &s, uint16_t present) { return seancePlaces(present).size() < 2 ? 0 : 2 + int(s.plan.engines.size()); }   // SPEAKERS: AUTO, SOUNDS and the engines, where there is a choice of places at all
 uint8_t seancePartOut(const SeanceState &, int part, uint16_t present);   // where a part comes out now: 0 SOUNDS, 1 .. the engines
 std::array<uint8_t, SeanceLanes> seanceLaneOuts(const SeanceState &, uint16_t present);
 bool seanceNext(SeanceState &);                      // CONTINUOUS: the next piece in place of this one, from its beginning, everything else as the hand left it

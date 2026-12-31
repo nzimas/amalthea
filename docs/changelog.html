@@ -49,6 +49,68 @@
   <div class="content">
     <main>
 <h1>Changelog</h1>
+<h2 id="build-293-acxel">Build 293 — ACXEL</h2>
+<ul>
+<li><b>ACXEL is VAULT's thirteenth machine:</b> Technos Acxel, an additive synthesizer from Quebec, 1987. 285 recipes, forty sounds of its own. It needs no file on the SD card.</li>
+<li><b>Its Grapher is the page:</b> 64 by 32 red lights to draw levels, waves and envelopes on.</li>
+<li><b>It takes your samples apart.</b> ENTER on SOUND A or SOUND B lists samples on the card. The one you choose is rebuilt from up to 128 cells, and kept in the session.</li>
+<li><b>MORPH</b> between two sounds: SWAP, SWEEP, DRIFT, GRAFT. <b>BREED</b> lets cells take on what their neighbours do. <b>TUNING</b> pulls cells onto harmonics, or onto notes of the session's key.</li>
+<li><b>In GRANOLA</b> it is an ENGINE of the SYNTH.</li>
+<li><b>In TRACKER</b> it is instrument 19. FIZMO, JD-990 and ACXEL share two tracks. Sessions saved from this build do not open in earlier ones.</li>
+</ul>
+<h2 id="build-292-granola-bricklayer-fugitive-in-time">Build 292 — GRANOLA: BRICKLAYER, FUGITIVE in time</h2>
+<ul>
+<li><b>BRICKLAYER is a new MODE</b> for SYNTH, METALBOX and CORPUS tracks: a sequence laid a note at a time, up to 32 notes. The keyboard shows two octaves of the session's key, only keys in scale. LEFT and RIGHT choose a key, SHIFT with them moves an octave, ENTER adds it to the end, a short X plays it.</li>
+<li><b>Notes spread evenly over LENGTH steps,</b> 32 at most, and follow ROOT and SCALE.</li>
+<li><b>Up from the keyboard are the notes laid.</b> ENTER takes the chosen one out, CLEAR empties the sequence. Down from the keyboard are the parameters: LENGTH, SPEED, RESOLUTION, DIRECTION, CLIMB, HARMONY, VARIATION, STUTTER, GATE, LEVEL.</li>
+<li><b>X held draws a new sequence.</b> FUNC + ENTER on the notes or the keyboard locks the notes, so X only draws the rest.</li>
+<li><b>FUGITIVE keeps to the session's TEMPO.</b> It used to play at its recipe's own tempo, whatever TEMPO said.</li>
+<li><b>SPEED</b> goes x1/32, x1/16, x1/8, x1/4, x1/2, x1, x2, x4.</li>
+<li><b>RESOLUTION,</b> SHIFT on SPEED: 1/4, 1/8, 1/8 T, 1/16, 1/16 T, 1/32. It was called RATE, and sat on TRANSPOSE, where BROKEN is now.</li>
+<li><b>A blank GRANOLA session starts at 76 BPM</b> instead of a random tempo.</li>
+</ul>
+<h2 id="build-291-seance-saves-live-performances">Build 291 — SEANCE saves live performances</h2>
+<ul>
+<li><b>A in LIVE saves the whole performance</b> as a stereo WAV, from PLAY until it has died away. Press it while it plays or after it ends. It used to keep the section playing, 120 seconds at most.</li>
+</ul>
+<h2 id="build-290-nothing-runs-on-the-home-screen">Build 290 — Nothing runs on the home screen</h2>
+<ul>
+<li><b>Fixed: build 289 hung on its first home screen</b> on the device, waiting for the sound thread.</li>
+</ul>
+<h2 id="build-289-nothing-runs-on-the-home-screen">Build 289 — Nothing runs on the home screen</h2>
+<ul>
+<li><b>An appliance is made when you open it and let go when you leave it</b>, with its samples and whatever it read from the SD card. The home screen holds none of them. TRACKER used to be there from the start, whatever was open.</li>
+<li><b>Fixed: Amalthea could restart while SEANCE played in RENDERED</b>, once memory ran out.</li>
+<li><b>LUSH</b> is made only for a TRACKER slot that uses it.</li>
+<li><b>SETTINGS opened from the home screen</b> no longer answers to TRACKER's buttons: PLAY, Y, X, B, SHIFT + A, FUNC + SHIFT, saving and loading a session.</li>
+</ul>
+<h2 id="build-288-granola-locks-breeding">Build 288 — GRANOLA: locks, BREEDING</h2>
+<ul>
+<li><b>ENTER locks a parameter</b> on the track page, and frees it again. A locked one turns blue with a padlock, and no draw touches it: X, SHIFT + X, FUNC + X, RECIPE, new LFOs or the right stick. SHIFT + ENTER locks the second parameter of a cell. By hand it still turns.</li>
+<li><b>Sessions, snapshots and undo keep locks.</b> Older sessions open without any.</li>
+<li><b>FUNC + ENTER</b> does what ENTER did before on the track page: WEASEL's PATCH, another HOLOS module, the next shape of an ATOMSMASH envelope, a switch the other way.</li>
+<li><b>HUMUS and KNOSSOS lights</b> are still played with ENTER; there FUNC + ENTER locks. HUMUS CLEAR is now SHIFT + FUNC + ENTER, SHIFT pressed first.</li>
+<li><b>CORPUS shows BREEDING</b> with a progress bar while a new sound is on its way, over the one still playing.</li>
+</ul>
+<h2 id="build-287-granola-corpus-seance-settings-that-work-engines-in-front">Build 287 — GRANOLA: CORPUS; SEANCE: settings that work, engines in front</h2>
+<p>GRANOLA</p>
+<ul>
+<li><b>CORPUS is GRANOLA's sixteenth SOURCE.</b> It breeds instruments out of samples kept by HARVESTER, or your own WAVs in <code>AMALTHEA/SAMPLES/MUSIC</code> and <code>VOICES</code>. Samples are never altered.</li>
+<li><b>Four ways, 19 recipes:</b> GRAFT, BODY, GESTURE and SPLICE. MODE plays them as GRAINS, BALLSY or FUGITIVE.</li>
+<li><b>CURATION</b> in TRACK SETTINGS: ON makes several and offers the best three, OFF plays the first as soon as it is ready.</li>
+<li><b>PARENTS</b> tab shows which sample each part came from. Lock a part to keep it, or draw it alone. SHIFT + X held is another creature, FUNC + X held changes one part.</li>
+<li><b>Saved sessions keep their creatures</b> on the SD card, about 3.3 MB each, so they come back the same when your samples change.</li>
+</ul>
+<p>SEANCE</p>
+<ul>
+<li><b>Settings ask for the next piece.</b> KIND (new), FORM, MANNER, ENGINE 1 to 3 and SOUNDS 1 to 4 start at ANY. Changing one leaves the present piece alone.</li>
+<li><b>FUNC + A held</b> draws a piece with what you set. SHIFT + X held draws from everything, as before. CONTINUOUS follows your settings.</li>
+<li><b>Rows that do nothing are gone</b> from the screen, form by form and in both modes.</li>
+<li><b>Engines play most of the electronic sound</b> in new pieces, each with a recipe of its own; those of the last pieces wait their turn.</li>
+<li><b>HOLD is gone.</b></li>
+<li>Saved pieces come back as they were.</li>
+<li>Older sessions open as before.</li>
+</ul>
 <h2 id="build-286-tracker-morphine">Build 286 — TRACKER: MORPHINE</h2>
 <ul>
 <li><b>MORPHINE is TRACKER's instrument 18.</b> All 72 recipes, on any of the twelve tracks, all at once if you want.</li>
@@ -2286,7 +2348,7 @@
 </ul>
     </main>
     <footer>
-      <p>Amalthea build 286. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
+      <p>Amalthea build 293. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
         <a href="https://github.com/nzimas/amalthea/blob/main/LICENSE">GNU GPL v3</a>. Not affiliated with TRIMUI.</p>
       <form class="donate donate-foot" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_blank" rel="noopener">
         <input type="hidden" name="cmd" value="_xclick">

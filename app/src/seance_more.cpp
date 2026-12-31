@@ -7,6 +7,7 @@
 #include "seance_dsp.hpp"
 #include "seance_electron.hpp"
 #include "seance_engine.hpp"
+#include "seance_voice.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -41,6 +42,11 @@ std::shared_ptr<SeanceOwn> toneOwn(int colour, int k, uint32_t seed) {
 }
 std::shared_ptr<SeanceOwn> seanceTone(int octave, uint32_t seed) { return toneOwn(CoBreath, octave, seed); }
 namespace {
+// A note of an engine, the same for every section of a piece while one of them has it. (Only the first to ask for it waits for it.)
+std::shared_ptr<SeanceOwn> noteOwn(const SeanceEngine &e, const Voice &v, int key, float held, float seconds, float velocity) {
+  static std::mutex m; static std::map<std::array<uint32_t, 5>, std::weak_ptr<SeanceOwn>> all; std::lock_guard<std::mutex> l(m); for (auto i = all.begin(); i != all.end();) i = i->second.expired() ? all.erase(i) : std::next(i);
+  auto &w = all[{{uint32_t(e.engine), e.seed, uint32_t(key), uint32_t(held * 100), uint32_t(velocity * 100)}}]; if (auto o = w.lock()) return o; auto o = std::make_shared<SeanceOwn>(); o->frames = int(seconds * Sr); o->by = v.engine; o->how = [=] { return voiceNote(v, key, held, seconds, velocity); }; w = o; return o;
+}
 std::vector<float> lengthsOf(Dice &d, int n, float lo, float hi) {   // no two alike, no three in a row growing or shrinking
     std::vector<float> v; const float by = std::pow(hi / lo, 1.f / float(std::max(1, n - 1))); float x = lo; for (int k = 0; k < n; ++k) { v.push_back(x * d.u(.94f, 1.06f)); x *= by; } for (int t = 0; t < 200; ++t) { d.shuffle(v); bool ok = true; for (size_t k = 3; k < v.size(); ++k) ok &= !((v[k] > v[k - 1] && v[k - 1] > v[k - 2] && v[k - 2] > v[k - 3]) || (v[k] < v[k - 1] && v[k - 1] < v[k - 2] && v[k - 2] < v[k - 3])); if (ok) break; } return v; }
 
@@ -49,6 +55,27 @@ struct Work {
   Work(const SeancePlan &plan, int k, const SeanceSteer &st, const Sounds &a, const SeanceEntry &e) : p(plan), which(k), s(plan.sections[size_t(k)]), q(st), all(a), entry(e), cx(st.complexity * (e.live ? .6f : 1.f)), dense(std::exp2((st.density - .5f) * 2.2f) * (e.live ? .7f : 1.f)), away((st.distance - .5f) * 1.1f), d(s.seed), tuning(std::make_shared<const Tuning>(tuningOf(plan, e.root, e.scale))), key(*tuning), L(seanceSeconds(s, st)), root(e.root), scale(e.scale) {
     const uint16_t c = seanceChord(p.seed, scale); for (int n = 0; n < 12; ++n) if (c >> n & 1) chord.push_back((root + n) % 12); bool any_ = false; for (int n = 0; n < int(all.size()); ++n) if (all[size_t(n)]) { any_ |= !all[size_t(n)]->electronic; (all[size_t(n)]->held() ? held : hit).push_back(n); }
     tones = any_ ? Dice(p.seed ^ 0x70e5u).u(.15f, .75f) : 1; for (int n : p.sets) if (seanceElectronic(n)) procs.push_back(n - seanceSets()); if (procs.empty()) { Dice t(p.seed ^ 0x3e3b3u); procs = seanceTemper(t); }
+    if (!p.voices.empty()) timbres();
+  }
+  // ---- the engines of the piece: one plays each of the four tones, and now and then, at a new section, another takes over
+  struct Timbre { SeanceEngine e; Voice v; float velocity = .7f; }; std::array<Timbre, Colours> timbre; float asked = 0;   // asked: what has been asked of the engines in this section, in thousandths of a second where they were listened to
+  void timbres() {
+    Dice t(p.seed ^ 0x71b2e5u); const int n = int(p.voices.size()); int next = Colours; std::array<std::pair<int, uint32_t>, Colours> at; auto one = [&](int k) { const uint32_t more = t.next(); return std::pair<int, uint32_t>(t.chance(.1f) ? -1 : k % n, more); };   // (one in ten is a plain tone)
+    for (int c = 0; c < Colours; ++c) at[size_t(c)] = one(c); for (int k = 1; k <= which; ++k) if (t.chance(.5f)) { const int c = t.below(Colours); at[size_t(c)] = one(next++); }
+    for (int c = 0; c < Colours; ++c) if (at[size_t(c)].first >= 0) { auto &q = timbre[size_t(c)]; q.e = p.voices[size_t(at[size_t(c)].first)]; if (at[size_t(c)].first >= Colours || next > Colours) q.e.seed ^= at[size_t(c)].second & ~1u; q.v = voiceOf(q.e, VkLong); q.velocity = .5f + .4f * float(at[size_t(c)].second >> 24) / 255; }
+  }
+  float allowed() const { return entry.live ? 700.f : 2400.f; }
+  // a tone of that timbre near hz, long enough for `sec`: which sound, and at what pitch it is. False: a plain one
+  bool engineTone(int colour, float hz, float sec, int &k, float &ref) {
+    const auto &t = timbre[size_t(colour)]; if (!t.v) return false; const float at = 69 + 12 * std::log2(hz / 440); const int g = std::clamp(int(std::lround(at / 4)) * 4, 24, 96); ref = hzOf(float(g)); const bool holds = t.v.kinds & VkLong; static const float held[] = {3, 8, 16, 26}; const float need = sec * hz / ref; int size = 0; if (holds) while (size < (entry.live ? 2 : 3) && held[size] < need) ++size;
+    auto id = [&](int key, int s) { return 1000 + colour * 1000 + key * 4 + s; }; for (int s = size; s < 4; ++s) if (const auto f = bank.find(id(g, s)); f != bank.end()) { k = f->second; return true; }
+    const float seconds = holds ? held[size] + .4f : std::clamp(t.v.stays + .3f, .4f, 8.f); if (asked + seconds * t.v.cost > allowed()) { int least = 99; for (const auto &b : bank) if (b.first >= 1000 && (b.first - 1000) / 1000 == colour) { const int key = (b.first - 1000) % 1000 / 4, off = std::abs(key - g) * 4 - b.first % 4; if (std::abs(key - g) <= 12 && off < least) { least = off; k = b.second; ref = hzOf(float(key)); } } return least < 99; }   // (enough has been asked for: one there is, farther off)
+    asked += seconds * t.v.cost; k = bank[id(g, size)] = add(noteOwn(t.e, t.v, g, holds ? held[size] : std::min(seconds - .2f, 5.f), seconds, t.velocity)); return true;
+  }
+  // a stretch of an engine left to itself, sometimes cut to waves; else the process
+  int matter(int what, float seconds) {
+    if (p.voices.empty() || !d.chance(.8f)) return process(what, seconds); auto e = p.voices[size_t(d.below(int(p.voices.size())))]; e.seed = d.next() | 1u; const uint32_t seed = d.next(), other = d.next(); const bool cut = d.chance(.2f); const float sec = std::min(seconds, entry.live ? 16.f : 28.f); auto t = tuning;
+    const int k = add(std::max(2000, int(sec * Sr)), [=] { auto s = voicePassage(e, seed, sec, *t); if (!s) return electron(what, other, sec, *t); if (!cut) return s; auto c = std::make_shared<SeanceSound>(*electron(EpWavesets, other, sec, *t, s.get())); c->engine = s->engine; c->recipe = s->recipe; return std::shared_ptr<const SeanceSound>(c); }); const char *n = seanceWord(seanceEngineName(e)); own.back()->by = n; says[k] = n; return k;
   }
   int layers(float n) const { return std::max(1, int(std::lround(n * (.4f + 1.2f * cx)))); }
   int add(std::shared_ptr<SeanceOwn> o) { own.push_back(std::move(o)); return SeanceMadeFrom + int(own.size()) - 1; }
@@ -72,6 +99,7 @@ struct Work {
   int bankTone(int colour, float hz) { const int k = std::clamp(int(std::lround(std::log2(hz / 82.4f))), -1, 5), id = colour * 16 + k + 1; if (const auto f = bank.find(id); f != bank.end()) return f->second; return bank[id] = add(toneOwn(colour, k, p.seed)); }
   SeanceEvent note(double at, float sec, float hz, float g, float a, int colour) {
     int best = -1; float by = 1; if (!held.empty() && !d.chance(tones)) { float least = .85f; for (int k : held) if (pitch(k) > 20) { const float o = std::fabs(std::log2(hz / pitch(k))) + d.u(0, .3f) + (len(k) * pitch(k) / hz < sec * .6f ? .4f : 0); if (o < least) { least = o; best = k; } } }
+    int k = 0; float ref = 0; if (best < 0 && engineTone(colour, hz, sec, k, ref)) { const auto &t = timbre[size_t(colour)]; const bool holds = t.v.kinds & VkLong; by = hz / ref; const float has = (holds ? len(k) : std::min(len(k), t.v.stays)) / by; SeanceEvent e; e.at = at; e.sound = k; e.plain = true; e.rate = by; if (holds && sec > 1.5f && has > sec) e.start = d.u(0, (has - sec) / has) * .5f; e.seconds = std::min(sec, has * (1 - e.start)); e.gain = g - (hz > 900 ? 5 * std::log2(hz / 900) : 0); e.pan = d.u(-.85f, .85f); e.in = holds ? std::min(.4f * e.seconds, std::max(.03f, e.seconds * .3f)) : .01f; e.out = e.seconds * .45f; e.say = "TONE"; place(e, a); return e; }
     const bool sine = best < 0; if (sine) { best = bankTone(colour, hz); by = hz / (82.4f * std::exp2(float(std::clamp(int(std::lround(std::log2(hz / 82.4f))), -1, 5)))); } else by = hz / pitch(best);
     const float has = len(best) / by; SeanceEvent e; e.at = at; e.sound = best; e.plain = true; e.rate = by; if (sine) e.start = d.u(0, std::max(0.f, 1 - std::min(1.f, sec / has)) * .9f); e.seconds = std::min(sec, has * (1 - e.start)); e.gain = g - (hz > 900 ? 5 * std::log2(hz / 900) : 0); e.pan = d.u(-.85f, .85f); e.in = std::min(.4f * e.seconds, std::max(.03f, e.seconds * .3f)); e.out = e.seconds * .45f; e.say = sine ? "TONE" : "ITS PITCH"; place(e, a); return e;
   }
@@ -82,7 +110,7 @@ struct Work {
   // a sound for its own sake: as long as it is wanted, wherever it is in it
   void run(double at, float sec, int k, float g, float a, float in, float out, float pan = 0) { if (const float has = len(k); sec > has + 1.5f && has > .4f) { const float lap = std::min(1.5f, has * .2f); double x = at; bool begun = false; while (x < at + sec - lap) { const float s_ = std::min(has * d.u(.7f, 1), float(at + sec - x)); run(x, s_, k, g, a, begun ? lap : in, x + s_ >= at + sec - lap ? out : lap, pan); x += s_ - lap; begun = true; if (s_ <= lap * 1.1f) break; } return; }   // (shorter than it is wanted: other stretches of it, one into the next)
     SeanceEvent e; e.at = at; e.sound = k; e.seconds = std::min(sec, len(k)); e.start = d.u(0, std::max(0.f, 1 - e.seconds / len(k))) * .98f; e.gain = g; e.in = in; e.out = out; e.pan = pan; const auto n = says.find(k); e.say = n == says.end() ? "ITSELF" : n->second; place(e, a); put(e); }
-  int any(float struck = .5f) { auto &a = d.chance(struck) ? hit : held; auto &b = a.empty() ? (&a == &hit ? held : hit) : a; return b.empty() ? bankTone(CoPure, 220) : d.of(b); }
+  int any(float struck = .5f) { auto &a = d.chance(struck) ? hit : held; auto &b = a.empty() ? (&a == &hit ? held : hit) : a; if (!b.empty()) return d.of(b); int k = 0; float ref = 0; return engineTone(CoPure, 220, 8, k, ref) ? k : bankTone(CoPure, 220); }
   // ---- what the piece has had
   int before(std::initializer_list<int> parts) const { int n = 0; for (int k = 0; k < which; ++k) for (int x : parts) n += p.sections[size_t(k)].part == x; return n; }
   bool last() const { return which + 1 == int(p.sections.size()); }
@@ -164,14 +192,14 @@ void goldenSpace(Work &w, double t, float T, float from, float to) {   // from, 
 }
 // ---- electronic sections
 void field(Work &w, double t, float T, const std::vector<int> &procs, bool cuts) {   // processes side by side, each let in and shut out; or one cut straight into the next
-  auto &d = w.d; std::vector<int> k; for (int p : procs) k.push_back(w.process(p, std::min(cuts ? 40.f : 60.f, T * d.u(.7f, 1) + 6)));
+  auto &d = w.d; std::vector<int> k; for (int p : procs) k.push_back(w.matter(p, std::min(cuts ? 40.f : 60.f, T * d.u(.7f, 1) + 6)));
   if (cuts) { double x = t; size_t at = 0; while (x < t + T - .3) { float sec = std::min(d.ex(.35f, 13), float(t + T - x)); if (t + T - x - sec < .5) sec = float(t + T - x); at = k.size() > 1 ? (at + 1 + size_t(d.below(int(k.size()) - 1))) % k.size() : 0; const float a = d.chance(.7f) ? d.u(0, .25f) : d.u(.6f, .9f); w.run(x, sec, k[at], w.lv(x) - 1, a, .004f, .006f, d.u(-.3f, .3f)); if (w.cx > .3f && d.chance(.35f * w.cx * 2)) w.run(x, std::min(sec * 1.2f, float(t + T - x) + 2), d.of(k), w.lv(x) - 9, .7f, sec * .3f, sec * .4f, d.u(-.8f, .8f)); x += sec; if (d.chance(.14f)) x += d.u(.2f, 2.2f); } }
   else for (size_t l = 0; l < k.size(); ++l) { double x = t + (l ? d.u(0, T * .25f) : 0); while (x < t + T - 3) { const float sec = std::min(d.u(.3f, .8f) * T, float(t + T - x) + 5); w.run(x, sec, k[l], w.lv(x) - 1 - 2.2f * float(l), l ? d.u(.2f, .75f) : d.u(0, .3f), std::min(5.f, sec * .3f), std::min(7.f, sec * .4f), l ? (l % 2 ? .5f : -.5f) : 0); x += sec * d.u(.8f, 1.2f) + d.u(0, 5); } }
   // what happens beside it: the same sounds in splinters, held, or struck through an effect
-  for (double x = t + d.u(2, 7); x < t + T - 1; x += d.gap(7 / w.dense) + 1) { const int s = d.of(k); const int what = d.below(4); if (what == 0) { auto e = w.cloud(x, d.u(2, 8), s, w.lv(x) - 5, d.u(.2f, .7f), d.ex(.012f, .2f), d.u(8, 24)); if (d.chance(.4f)) e.rate = d.chance(.5f) ? .5f : 2; e.in = d.chance(.4f) ? .01f : e.in; w.treat(e, .3f); w.put(e); } else if (what == 1) { auto e = w.hold(x, d.u(4, 11), s, w.lv(x) - 7, .5f, d.chance(.6f) ? .9f : 0, 0); if (e.tones <= 0) e.breath = .9f; w.put(e); } else { auto e = w.take(x, s, w.lv(x) - 1, d.u(0, .4f), d.chance(.3f) ? .5f : d.chance(.2f) ? 2 : 1); e.start = d.u(0, .85f); e.seconds = std::min(d.ex(.05f, 2.2f), w.len(s) * (1 - e.start) / e.rate); e.back = false; e.out = e.seconds * .6f; w.treat(e, .7f, .6f); e.say = "CUT OUT"; w.put(e); } }
+  for (double x = t + d.u(2, 7); x < t + T - 1; x += d.gap(7 / w.dense) + 1) { const int s = d.of(k); const int what = d.below(w.p.voices.empty() ? 4 : 5); if (what == 4) w.phrase(x, d.u(2.5f, 7), w.lv(x) - 5, d.u(.1f, .6f), d.below(3)); else if (what == 0) { auto e = w.cloud(x, d.u(2, 8), s, w.lv(x) - 5, d.u(.2f, .7f), d.ex(.012f, .2f), d.u(8, 24)); if (d.chance(.4f)) e.rate = d.chance(.5f) ? .5f : 2; e.in = d.chance(.4f) ? .01f : e.in; w.treat(e, .3f); w.put(e); } else if (what == 1) { auto e = w.hold(x, d.u(4, 11), s, w.lv(x) - 7, .5f, d.chance(.6f) ? .9f : 0, 0); if (e.tones <= 0) e.breath = .9f; w.put(e); } else { auto e = w.take(x, s, w.lv(x) - 1, d.u(0, .4f), d.chance(.3f) ? .5f : d.chance(.2f) ? 2 : 1); e.start = d.u(0, .85f); e.seconds = std::min(d.ex(.05f, 2.2f), w.len(s) * (1 - e.start) / e.rate); e.back = false; e.out = e.seconds * .6f; w.treat(e, .7f, .6f); e.say = "CUT OUT"; w.put(e); } }
 }
 void fields(Work &w, bool cuts) {   // its processes are the electronic ones among the piece's SOUNDS
-  auto &d = w.d; const float T = w.L; auto v = w.procs; if (v.size() == 1) v.assign(3, v[0]); d.shuffle(v); v.resize(size_t(std::clamp(w.layers(cuts ? 3 : 2), 1, int(v.size())))); field(w, 0, T, v, cuts);
+  auto &d = w.d; const float T = w.L; auto v = w.procs; if (v.size() == 1) { const int one = v[0]; v.assign(3, one); } d.shuffle(v); v.resize(size_t(std::clamp(w.layers(cuts ? 3 : 2), 1, int(v.size())))); field(w, 0, T, v, cuts);
   if (T > 24 && d.chance(.25f)) { static void (*const f[])(Work &, double, float) = {screens, push, erosion, hourglass, crossing}; const auto keep = w.ev.size(); f[d.below(5)](w, T * d.u(.2f, .5f), T * .4f); for (size_t q = keep; q < w.ev.size(); ++q) w.ev[q].gain -= 5; }
 }
 void creature(Work &w) {   // a circuit that wakes, grows restless, breaks out and dies, others beside it
@@ -247,12 +275,12 @@ void kin(Work &w) {   // ancestors and their descendants, each a little changed 
   while (x < w.L - 1.5) { const int s = mine[k++ % mine.size()]; const float sec = std::min(d.u(.5f, 1) * w.len(s), float(w.L - x) + 3); w.run(x, sec, s, w.lv(x) - 1, d.u(0, .3f), .01f, sec * .25f, d.u(-.4f, .4f)); if (gen && d.chance(.5f + .3f * w.cx)) w.put(w.cloud(x + d.u(0, sec * .5f), sec, d.of(olds), w.lv(x) - 8, .7f, d.ex(.03f, .2f), 10)); x += sec * d.u(.7f, 1.05f) + (d.chance(.2f) ? d.u(.5f, 3) : 0); }
 }
 void nerves(Work &w) {   // one sound moves as another did
-  std::vector<int> a; { Shared s(w, 0x4e2e5u); for (int k = 0; k < 4; ++k) a.push_back(k < 2 && !w.held.empty() && !w.electronic(w.held[0]) ? w.any(0) : w.process(w.d.of(w.procs), 24)); }
+  std::vector<int> a; { Shared s(w, 0x4e2e5u); for (int k = 0; k < 4; ++k) a.push_back(k < 2 && !w.held.empty() && !w.electronic(w.held[0]) ? w.any(0) : w.matter(w.d.of(w.procs), 24)); }
   auto &d = w.d; const float T = w.L; const int k = w.before({KpNerves}), b = a[size_t(k % 4)], n = a[size_t((k + 1 + d.below(3)) % 4)]; std::vector<int> v; for (int q = std::clamp(w.layers(2), 1, 3); q > 0; --q) { const auto body = w.sound(q % 2 ? b : n), moves = w.sound(q % 2 ? n : b); const uint32_t seed = d.next(); const float sec = std::min(60.f, T); v.push_back(w.add(std::max(8192, int(sec * Sr)), [=] { return borrowed(seed, sec, *body(), *moves()); })); w.says[v.back()] = "BORROWED"; w.run(v.size() > 1 ? d.u(2, 12) : 0, T + 3, v.back(), w.lv(0) - 1 - 1.5f * float(v.size() - 1), v.size() > 1 ? .5f : .1f, 1, 4, v.size() > 1 ? d.u(-.7f, .7f) : 0); }
   v.push_back(b); v.push_back(n); for (double x = d.u(3, 8); x < T; x += d.gap(8 / w.dense) + 1) { auto e = w.take(x, d.of(v), w.lv(x) - 2, d.u(0, .5f)); e.start = d.u(0, .8f); e.seconds = std::min(d.ex(.06f, 3), w.len(e.sound) * (1 - e.start)); e.out = e.seconds * .6f; w.treat(e, .6f); w.put(e); }
 }
 void matter(Work &w) {   // one matter, cut up, and what came of it cut up again; near the end, once, as it was
-  const int k = w.s.part == KpMatterAgain ? 0 : w.before({KpMatter}); int first, s; { Shared z(w, 0x3a77e2u); const bool own = w.d.chance(.4f) || w.held.empty() || w.electronic(w.held[0]); first = s = own ? w.process(w.d.of(w.procs), 40) : w.any(0); for (int n = 0; n < k; ++n) s = w.wavesets(s, w.d.next(), 40); }
+  const int k = w.s.part == KpMatterAgain ? 0 : w.before({KpMatter}); int first, s; { Shared z(w, 0x3a77e2u); const bool own = w.d.chance(.4f) || w.held.empty() || w.electronic(w.held[0]); first = s = own ? w.matter(w.d.of(w.procs), 40) : w.any(0); for (int n = 0; n < k; ++n) s = w.wavesets(s, w.d.next(), 40); }
   auto &d = w.d; const float T = w.L; if (w.s.part == KpMatterAgain) { w.run(.5, T, first, w.lv(0), .05f, .02f, 5); return; }
   w.run(0, T + 2, s, w.lv(0) - 1, .05f, .3f, 2); for (int q = w.layers(4); q > 0; --q) { auto e = w.cloud(d.u(2, T * .8f), d.u(3, 12), d.chance(.7f) ? s : first, w.lv(0) - 7, d.u(.3f, .8f), d.ex(.015f, .25f), 14); if (d.chance(.4f)) e.rate = .5f; w.treat(e, .4f); w.put(e); }
 }
@@ -284,7 +312,7 @@ std::vector<SeanceEvent> seanceWorkOut(const SeancePlan &p, int k, const SeanceS
   }
   farOff(w);
   // into the next section as far as the join lets it
-  const bool last = w.last(); const double most = entry.stays ? T + 9 : last ? T + 7 : w.s.join == KjCut ? T + .02 : w.s.join == KjStrike ? T + 9 : T + 15; const float trim = !seanceProcess(w.s.part) ? 0 : seancePartTrim(w.s.part); std::vector<SeanceEvent> out; std::vector<int> to(w.own.size(), -1); SeanceOwns used;
+  const bool last = w.last(); const double most = last ? T + 7 : w.s.join == KjCut ? T + .02 : w.s.join == KjStrike ? T + 9 : T + 15; const float trim = !seanceProcess(w.s.part) ? 0 : seancePartTrim(w.s.part); std::vector<SeanceEvent> out; std::vector<int> to(w.own.size(), -1); SeanceOwns used;
   for (auto e : w.ev) { if (e.at >= T) continue; if (e.at + e.seconds > most) { e.seconds = float(most - e.at); if (w.s.join == KjCut && !last) e.out = std::min(e.out, .02f); else e.out = std::max(e.out, std::min(4.f, e.seconds * .6f)); if (e.seconds < .015f) continue; e.in = std::min(e.in, e.seconds * .5f); } if (e.at + e.seconds > T + 1 && last && e.out < 1) e.out = std::min(2.f, e.seconds * .5f);
     for (int *n : {&e.sound, &e.other}) if (w.made(*n)) { int &i = to[size_t(*n - SeanceMadeFrom)]; if (i < 0) { i = int(used.size()); used.push_back(w.own[size_t(*n - SeanceMadeFrom)]); } *n = SeanceMadeFrom + i; } e.gain += trim; out.push_back(e); }
   if (own) *own = std::move(used); std::stable_sort(out.begin(), out.end(), [](const SeanceEvent &a, const SeanceEvent &b) { return a.at < b.at; }); return out;
@@ -353,8 +381,14 @@ void seanceRedrawMore(SeancePlan &p, int k, uint32_t seed) {   // a section that
 // ---- the electronic sets
 int seanceFirstPack() { return seanceSets() + Processes; }
 std::shared_ptr<const SeanceSound> seanceLoad(const SeancePlan &p, const SeancePick &k, int root, int scale) {
-  if (!seanceElectronic(k.set)) { auto o = seanceDecode(k.set, k.sound); const int most = k.seed && k.seed < 60 ? int(k.seed) * 44100 : 0; if (!o || !most || o->frames <= most) return o;   // (a written piece's: no more of it than is played)
+  if (!seanceElectronic(k.set) && k.set < SeanceVoiceSets) { auto o = seanceDecode(k.set, k.sound); const int most = k.seed && k.seed < 60 ? int(k.seed) * 44100 : 0; if (!o || !most || o->frames <= most) return o;   // (a written piece's: no more of it than is played)
     auto c = std::make_shared<SeanceSound>(); c->set = o->set; c->name = o->name; c->frames = most; c->pcm.assign(o->pcm.begin(), o->pcm.begin() + long(most) * 2); for (int i = 0; i < 1764; ++i) for (int h = 0; h < 2; ++h) { auto &z = c->pcm[size_t(most - 1 - i) * 2 + size_t(h)]; z = int16_t(int(z) * i / 1764); } c->attack = o->attack; c->loud = o->loud; c->peak = o->peak; c->partials = o->partials; c->pitch = o->pitch; c->key = o->key; c->layer = o->layer; c->raised = o->raised; return c; }
+  if (k.set >= SeanceVoiceSets) {   // an engine's: a passage, a long note, three short ones
+    if (p.voices.empty()) return nullptr; const auto e = p.voices[size_t(k.set - SeanceVoiceSets) % p.voices.size()]; Dice d(k.seed); const auto key = tuningOf(p, root, scale); const int n = k.sound; auto other = [&] { auto t = k; t.set = seanceSets() + d.below(Processes); return seanceLoad(p, t, root, scale); }; std::shared_ptr<SeanceSound> o;
+    if (n == 0) { const auto s = voicePassage(e, d.next(), d.u(14, 24), key); if (!s) return other(); o = std::make_shared<SeanceSound>(*s); }
+    else { const auto v = voiceOf(e, n == 1 ? VkLong : VkStruck); if (!v) return other(); const float held = n == 1 ? d.u(4, 9) : d.ex(.2f, 1.6f); auto x = perform(v, {{0, held, std::clamp(int(std::lround(69 + 12 * std::log2(key.near(d.ex(70, 900)) / 440))), 26, 96), d.u(.45f, .95f)}}, held + 2.5f); float pk = 0; for (float y : x) pk = std::max(pk, std::fabs(y)); if (pk < .002f) return other(); size_t z = x.size(); while (z > 8820 && std::fabs(x[z - 1]) < pk * .003f) --z; x.resize((z + 1) / 2 * 2); o = std::make_shared<SeanceSound>(*asSound(x, v.engine, v.recipe)); o->engine = v.engine; o->recipe = v.recipe; }
+    o->attack = n > 1 ? std::min(o->attack, .1f) : std::max(o->attack, .2f); o->electronic = true; return o;
+  }
   Dice d(k.seed); const int n = k.sound; const float sec = n == 0 ? d.u(16, 26) : n == 1 ? d.u(4, 9) : d.ex(.25f, 2.2f); const auto made = electron(k.set - seanceSets(), d.next(), sec, tuningOf(p, root, scale)); auto o = std::make_shared<SeanceSound>(*made);
   if (n > 1) { const float dec = d.u(2.5f, 6); for (int i = 0; i < o->frames; ++i) { const float g = std::exp(-dec * float(i) / float(o->frames)); for (int c = 0; c < 2; ++c) { auto &z = o->pcm[size_t(i) * 2 + size_t(c)]; z = int16_t(z * g); } } seanceMeasure(*o); o->pitch = 0; o->attack = std::min(o->attack, .1f); } else o->attack = std::max(o->attack, .2f);
   o->electronic = true; return o;

@@ -15,6 +15,7 @@ const VaultMachine &vaultFizmo();
 std::unique_ptr<VaultEngine> vaultFizmoEngine();
 const VaultPhrase &vaultFizmoPhrase(int recipe);
 extern const VaultLook vaultFizmoLook;
+void fizmoRest();   // what was read of them is let go once nobody plays it (read again when next asked for)
 bool fizmoThere();                                    // its two files are on the card
 const std::vector<std::string> &fizmoRecipeFaults();
 constexpr int FzOscs = 8, FzShape = 96;

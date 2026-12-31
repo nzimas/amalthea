@@ -44,9 +44,14 @@ class Audio : public FxTrackSource {
 public:
   explicit Audio(size_t voiceBudget = 128);
   ~Audio() override;
+  // Main thread, with the audio thread kept out (audio_door.hpp): all it holds is let go; and made again, blank.
+  void rest();
+  void wake();
+  bool made() const { return there.load(std::memory_order_acquire); }   // (else it is silent, and takes no project)
   bool submit(const Project &, bool playing, int auditionTrack=-1, const Step *auditionStep=nullptr,const DeviceSettings *device=nullptr,bool endAudition=false,PatternSync sync={});
   // MORPHINE's waves have come since the last submit: its sounds want another. (The same thread's; false while no track plays it.)
   bool stale() const;
+  bool settled(int milliseconds);   // tests: until FIZMO's, JD-990's and ACXEL's machines that the last submit asked for are there (they are made on a thread of their own)
   // chans (SPEAKERS, else null): when a track plays off 1-2, every channel as the tracks' OUTs place them
   // (speakers.hpp), and true. (LIFEBLOOD on: its mix plays on 1-2.)
   bool render(float *stereo, int frames, float *chans = nullptr);
@@ -73,6 +78,8 @@ public:
 private:
   struct Impl;
   std::unique_ptr<Impl> impl;
+  size_t budget;StudioRecorder *recorder = nullptr;MidiPort *port = nullptr;   // (kept while it rests)
+  std::atomic<bool> there{false};
 };
 void writeWav(const std::string &, const float *, size_t frames);
 } // namespace amalthea

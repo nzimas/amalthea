@@ -34,6 +34,9 @@ class ArsonistAudio : public FxTrackSource {
  public:
   ArsonistAudio();
   ~ArsonistAudio() override;
+  // Main thread, with the audio thread kept out (audio_door.hpp): all it holds is let go; and made again, blank.
+  void rest();
+  void wake();
   void activate(bool);
   bool active() const { return enabled.load(std::memory_order_acquire); }
   void setPacks(std::shared_ptr<ArsonistPacks>);
@@ -58,6 +61,7 @@ class ArsonistAudio : public FxTrackSource {
   struct Impl;
  private:
   std::unique_ptr<Impl> impl;
+  StudioRecorder *recorder = nullptr;   // (kept while it rests)
   std::atomic<bool> enabled{false};
 };
 

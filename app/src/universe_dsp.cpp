@@ -194,6 +194,8 @@ struct UniverseAudio::Impl {
 
 UniverseAudio::UniverseAudio() : impl(new Impl) {}
 UniverseAudio::~UniverseAudio() = default;
+void UniverseAudio::rest() { enabled.store(false); playing.store(false); gateOpen.store(true); impl.reset(); }
+void UniverseAudio::wake() { if (!impl) impl.reset(new Impl); }
 void UniverseAudio::activate(bool on) { enabled.store(on, std::memory_order_release); }
 void UniverseAudio::restart() { delete impl->pending.exchange(nullptr); impl->any = false; impl->clear.store(true, std::memory_order_release); }
 void UniverseAudio::setKey(int root, uint16_t mask) { key.store(uint32_t(root & 15) | uint32_t(mask ? mask : 0xfff) << 8, std::memory_order_relaxed); }

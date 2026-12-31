@@ -755,6 +755,8 @@ struct AtticAudio::Impl {
 
 AtticAudio::AtticAudio() : impl(std::make_unique<Impl>()) {}
 AtticAudio::~AtticAudio() = default;
+void AtticAudio::rest() { enabled.store(false);impl.reset();builtChannels = 2;gateOpen.store(true);gateReport.store(~0ull); }
+void AtticAudio::wake() { if (impl) return;impl = std::make_unique<Impl>();impl->recorder.store(recorder); }
 void AtticAudio::activate(bool on) {
   if (on && !enabled.load()) impl->restartGain.store(true);
   enabled.store(on, std::memory_order_release);
@@ -762,7 +764,7 @@ void AtticAudio::activate(bool on) {
 void AtticAudio::restart() { impl->fresh = true; }
 void AtticAudio::setKey(int root, uint16_t mask) { impl->key.store(mask ? (uint32_t(((root % 12) + 12) % 12) << 16) | (mask & 0xfff) : 0u, std::memory_order_relaxed); }
 void AtticAudio::setTempo(float bpm) { impl->tempo.store(bpm > 0 ? bpm : 0.f, std::memory_order_relaxed); }
-void AtticAudio::setRecorder(StudioRecorder *r) { impl->recorder.store(r, std::memory_order_release); }
+void AtticAudio::setRecorder(StudioRecorder *r) { recorder = r;if (impl) impl->recorder.store(r, std::memory_order_release); }
 bool AtticAudio::running() const { return impl->sounding.load(std::memory_order_relaxed); }
 void AtticAudio::transport(bool playing, float level) {
   impl->playing.store(playing, std::memory_order_relaxed);

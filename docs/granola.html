@@ -74,12 +74,14 @@
 <a href="#track-page">Track page</a>
 <a href="#octave" class="sub">Octave</a>
 <a href="#random-draws-with-x" class="sub">Random draws with X</a>
+<a href="#locks">Locks</a>
 <a href="#track-settings-b">TRACK SETTINGS (B)</a>
 <a href="#sample-picker" class="sub">Sample picker</a>
 <a href="#synth">SYNTH</a>
 <a href="#mangler">MANGLER</a>
 <a href="#ballsy">BALLSY</a>
 <a href="#fugitive">FUGITIVE</a>
+<a href="#bricklayer">BRICKLAYER</a>
 <a href="#lilliput">LILLIPUT</a>
 <a href="#weasel">WEASEL</a>
 <a href="#holos">HOLOS</a>
@@ -119,6 +121,7 @@
 <a href="#voice" class="sub">Voice</a>
 <a href="#recipes-and-draws" class="sub">Recipes and draws</a>
 <a href="#metalbox">METALBOX</a>
+<a href="#corpus">CORPUS</a>
 <a href="#vaults-synthesizers">VAULT&#x27;s synthesizers</a>
 <a href="#lfo-page-a">LFO page (A)</a>
 <a href="#variations-func-hold-x">Variations (FUNC + hold X)</a>
@@ -145,18 +148,18 @@
 <a href="#right-stick" class="sub">Right stick</a>
 </nav>
 <p>GRANOLA is a granular instrument of up to six tracks. Each track plays a cloud of grains drawn from a sample on SD card, through a BODY of strings tuned to the session's key. The waveform is the main picture: it shows playhead, each grain as it starts, and lit stretch where grains may start.</p>
-<p>A track can also take its sound from a synthesizer instead of a sample. There are fifteen sources: SAMPLE, SYNTH (eight engines and <a href="#vaults-synthesizers">VAULT's synthesizers</a>), LILLIPUT (no-input mixer), WEASEL (West Coast voice), HOLOS (whole synthesizer drawn as rack of modules), ATOMSMASH (glitch sequencer), CHOWN (clouds of short FM notes), TESTY (two signals joined by arithmetic), CIRCUITS (two feedback circuits played by touch), GARDEN (strings, contact microphones and processors), AUDREY (feedback drone), LYRA (eight-voice drone, played by touching its sensors), HUMUS (dual granular looper), KNOSSOS (oscillators and wavefolder with two generative sequencers) and METALBOX (tuned percussion). TESTY, CIRCUITS, GARDEN, AUDREY and LYRA can also process the track's sample or other tracks, and HUMUS plays only what it is given. A SAMPLE track can also be played by MANGLER instead of grains, and a SYNTH or METALBOX track by BALLSY or FUGITIVE. Each has its own section below.</p>
+<p>A track can also take its sound from a synthesizer instead of a sample. There are sixteen sources: SAMPLE, SYNTH (eight engines and <a href="#vaults-synthesizers">VAULT's synthesizers</a>), LILLIPUT (no-input mixer), WEASEL (West Coast voice), HOLOS (whole synthesizer drawn as rack of modules), ATOMSMASH (glitch sequencer), CHOWN (clouds of short FM notes), TESTY (two signals joined by arithmetic), CIRCUITS (two feedback circuits played by touch), GARDEN (strings, contact microphones and processors), AUDREY (feedback drone), LYRA (eight-voice drone, played by touching its sensors), HUMUS (dual granular looper), KNOSSOS (oscillators and wavefolder with two generative sequencers), METALBOX (tuned percussion) and CORPUS (instruments bred out of your samples). TESTY, CIRCUITS, GARDEN, AUDREY and LYRA can also process the track's sample or other tracks, and HUMUS plays only what it is given. A SAMPLE track can also be played by MANGLER instead of grains, and a SYNTH, METALBOX or CORPUS track by BALLSY, FUGITIVE or BRICKLAYER. Each has its own section below.</p>
 <img src="assets/screens/granola.png" width="1024" height="768" alt="GRANOLA: sample's waveform with its playhead and grains, and ten parameters as bars" loading="lazy">
 <h2 id="opening-and-leaving">Opening and leaving</h2>
 <p>GRANOLA is on the first home page, third icon of bottom row. Select it and press <b>Enter</b>.</p>
-<p>It always opens blank and stopped: one empty track, no session loaded, LIFEBLOOD blank. A blank session gets a random root and scale, and random TEMPO between 10 and 300 BPM (tempo only matters to ATOMSMASH tracks and to what is synced on TESTY, CIRCUITS, GARDEN and KNOSSOS). Nothing of a previous visit is kept, and nothing is saved unless you save it.</p>
+<p>It always opens blank and stopped: one empty track, no session loaded, LIFEBLOOD blank. A blank session gets a random root and scale, and starts at 76 BPM. Nothing of a previous visit is kept, and nothing is saved unless you save it.</p>
 <p>To leave, hold <b>FUNC</b> first, then also hold <b>Shift</b>. The reverse order is undo, described at the end. A prompt asks CANCEL / OK; OK then asks SAVE BEFORE EXIT?, NO / YES. YES saves into loaded session slot, or an empty one if the session has none, and returns home; NO discards workspace.</p>
 <h2 id="buttons">Buttons</h2>
 <p>This manual names the Brick's buttons by what they do.</p>
 <table>
 <tr><th>Button</th><th>Name here</th><th>In GRANOLA</th></tr>
 <tr><td>D-pad</td><td>Cross</td><td>Choose cell; change its value</td></tr>
-<tr><td>Start</td><td>Enter</td><td>Open, confirm, or source's own action</td></tr>
+<tr><td>Start</td><td>Enter</td><td>Lock a parameter; open, confirm</td></tr>
 <tr><td>Menu</td><td>Play</td><td>Start or stop track</td></tr>
 <tr><td>Select</td><td>Bank</td><td>Snapshots; with Shift, sessions; with FUNC, mixer</td></tr>
 <tr><td>L1</td><td>Shift</td><td>Hold for second parameter, larger steps and other gestures</td></tr>
@@ -190,19 +193,31 @@
 </table>
 <p><b>Play</b> starts and stops the track you are on; its tab at the top shows a triangle while it plays. <b>Shift + Play</b> starts every track shown, or stops them all if any is playing.</p>
 <h3 id="octave">Octave</h3>
-<p><b>Shift + up / down</b> moves the track an octave up or down, three octaves at most either way. It works on a sample, a MANGLER track, a SYNTH or METALBOX track (whole melody moves), ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN (every string moves), LYRA (every voice moves) and HUMUS (both loopers' speed moves), and it is heard at once. It does not apply to LILLIPUT, WEASEL, HOLOS, AUDREY or KNOSSOS, where Shift and the cross choose a module or a section instead. On AUDREY and KNOSSOS, TUNE in TRACK SETTINGS reaches two octaves either way. Large overlay shows arrow and octave for a moment, and the track's tab keeps a small +1 or −2 while it is moved. Sessions and snapshots keep it.</p>
+<p><b>Shift + up / down</b> moves the track an octave up or down, three octaves at most either way. It works on a sample, a MANGLER track, a SYNTH, METALBOX or CORPUS track (whole melody moves), ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN (every string moves), LYRA (every voice moves) and HUMUS (both loopers' speed moves), and it is heard at once. It does not apply to LILLIPUT, WEASEL, HOLOS, AUDREY or KNOSSOS, where Shift and the cross choose a module or a section instead. On AUDREY and KNOSSOS, TUNE in TRACK SETTINGS reaches two octaves either way. Large overlay shows arrow and octave for a moment, and the track's tab keeps a small +1 or −2 while it is moved. Sessions and snapshots keep it.</p>
 <img src="assets/screens/granola-octave.png" width="1024" height="768" alt="OCTAVE overlay: arrow up and +1, track's tab marked +1" loading="lazy">
 <h3 id="random-draws-with-x">Random draws with X</h3>
-<p>X has three gestures. Each one draws from the track's recipes, never at random over every value.</p>
+<p>X has three gestures. Each one draws from the track's recipes, never at random over every value. <a href="#locks">Locked</a> parameters stay as they are.</p>
 <ul>
-<li><b>Hold X:</b> new cloud for the track (LEVEL, TUNE and FINE are kept). On MANGLER track it draws a new mangle, on BALLSY a new box, on FUGITIVE a new fugue, on LILLIPUT the selected channel, on WEASEL and HOLOS the chosen module, on ATOMSMASH, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS and KNOSSOS the part on the panel shown, and on CHOWN the pad's cursor.</li>
-<li><b>Shift + hold X:</b> whole new patch from any recipe. On a SYNTH or METALBOX track that is a new sound and a new line; on LILLIPUT, WEASEL, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS and KNOSSOS a new patch; on HOLOS a new synthesizer. On SAMPLE track it acts as hold X.</li>
+<li><b>Hold X:</b> new cloud for the track (LEVEL, TUNE and FINE are kept). On MANGLER track it draws a new mangle, on BALLSY a new box, on FUGITIVE a new fugue, on BRICKLAYER a new sequence, on LILLIPUT the selected channel, on WEASEL and HOLOS the chosen module, on ATOMSMASH, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS and KNOSSOS the part on the panel shown, and on CHOWN the pad's cursor.</li>
+<li><b>Shift + hold X:</b> whole new patch from any recipe. On a SYNTH, METALBOX or CORPUS track that is a new sound and a new line; on LILLIPUT, WEASEL, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS and KNOSSOS a new patch; on HOLOS a new synthesizer. On SAMPLE track it acts as hold X.</li>
 <li><b>FUNC + hold X:</b> variation inside the track's recipe, on any source (see Variations below).</li>
 </ul>
-<h2 id="track-settings-b">TRACK SETTINGS (B)</h2>
-<p><b>B</b> opens TRACK SETTINGS for selected track; B again returns. The settings are in four tabs. <b>Shift + F1 / F2</b> move between tabs, while F1 / F2 alone still change track. Up / down choose row, left / right change it (Shift: ten times further).</p>
+<h2 id="locks">Locks</h2>
+<p><b>Enter</b> on a parameter locks it. Its cell turns blue and shows a padlock, and no draw touches it: hold X, Shift + hold X, FUNC + hold X, another RECIPE, new LFOs or a click of the right stick. By hand it still turns. Enter again frees it.</p>
+<img src="assets/screens/granola-locks.png" width="1024" height="768" alt="POSITION and DENSITY locked, in blue with a padlock each; small padlock on SPRAY for its WIDTH" loading="lazy">
 <ul>
-<li><b>SOURCE:</b> SOURCE (SAMPLE, SYNTH, LILLIPUT, WEASEL, HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS, KNOSSOS or METALBOX), then what the source needs: ENGINE on SYNTH track, and FAMILY when it is one of VAULT's; SAMPLE, SYNTH or RECIPE; TAPE on WEASEL and ATOMSMASH; INPUT A, INPUT B and, when an input reads it, SAMPLE on TESTY and CIRCUITS; INPUT and, when it reads it, SAMPLE on GARDEN, AUDREY and LYRA; INPUT 1, INPUT 2, SAMPLE 1 and SAMPLE 2 on HUMUS; MODE (GRAINS or MANGLER on SAMPLE track, GRAINS, BALLSY or FUGITIVE on SYNTH and METALBOX tracks); MIN LOOP on MANGLER track.</li>
+<li><b>Shift + Enter</b> locks second parameter of a cell (WIDTH, TONE, PAN). A small padlock marks it.</li>
+<li>LFOs that already move a locked parameter go on moving it, and no draw adds another.</li>
+<li>On HOLOS a locked knob keeps its module too. In WEASEL's PATCH, Enter locks a pin. FUGITIVE has locks for each head.</li>
+<li>On KNOSSOS lights and on HUMUS, Enter plays, so <b>FUNC + Enter</b> locks there.</li>
+<li>A locked POSITION also keeps the playhead where it is when you hold X.</li>
+</ul>
+<p>Each track has its locks, a set for each SOURCE. Sessions, snapshots and undo keep them.</p>
+<p><b>FUNC + Enter</b> does what Enter did on the track page before build 288: opens WEASEL's PATCH, puts another HOLOS module in place, gives next shape of an ATOMSMASH envelope, steps a switch.</p>
+<h2 id="track-settings-b">TRACK SETTINGS (B)</h2>
+<p><b>B</b> opens TRACK SETTINGS for selected track; B again returns. The settings are in four tabs, five on a CORPUS track (PARENTS). <b>Shift + F1 / F2</b> move between tabs, while F1 / F2 alone still change track. Up / down choose row, left / right change it (Shift: ten times further).</p>
+<ul>
+<li><b>SOURCE:</b> SOURCE (SAMPLE, SYNTH, LILLIPUT, WEASEL, HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS, KNOSSOS, METALBOX or CORPUS), then what the source needs: ENGINE on SYNTH track, and FAMILY when it is one of VAULT's; SAMPLE, SYNTH or RECIPE; TAPE on WEASEL and ATOMSMASH; INPUT A, INPUT B and, when an input reads it, SAMPLE on TESTY and CIRCUITS; INPUT and, when it reads it, SAMPLE on GARDEN, AUDREY and LYRA; INPUT 1, INPUT 2, SAMPLE 1 and SAMPLE 2 on HUMUS; MODE (GRAINS or MANGLER on SAMPLE track, GRAINS, BALLSY, FUGITIVE or BRICKLAYER on SYNTH, METALBOX and CORPUS tracks); CREATURE and CURATION on CORPUS; MIN LOOP on MANGLER track.</li>
 <li><b>TONE:</b> TUNE (semitones, −24 to +24; Shift moves octave), FINE (cents, −50 to +50), RING (how long strings ring), and FILTER (OFF, LOW PASS, HIGH PASS, BAND PASS, NOTCH) with its CUTOFF and RESONANCE.</li>
 <li><b>MIX:</b> LEVEL, PAN, WIDTH, DELAY and REVERB sends, and OUT, channels the track plays on (see Speakers and outputs below). LEVEL is the same as track page's LEVEL and mixer's fader.</li>
 <li><b>FADE:</b> FADE IN and FADE OUT (see below).</li>
@@ -232,12 +247,12 @@
 <li><b>OBRADOR:</b> analogue polysynth's 20 families: strings, brass, PWM pads, basses, sync leads, keys, drones, swells, metal.</li>
 <li><b>PULL:</b> three swarms of sixteen oscillators that hear each other. Below a certain pull they slip past each other, above it they lock, and recipes sit around that edge. One oscillator leads each swarm and holds the note. 18 recipes.</li>
 <li><b>TURN:</b> a point turning on a sphere of eight dimensions. Its last cycle holds it back, more or less, so timbre moves between steady and wild while pitch stays. 18 recipes.</li>
-<li><b>VAULT's twelve:</b> see <a href="#vaults-synthesizers">VAULT's synthesizers</a>.</li>
+<li><b>VAULT's thirteen:</b> see <a href="#vaults-synthesizers">VAULT's synthesizers</a>.</li>
 </ul>
 <p>Melodies come from VASCULAR. The sound and melody are drawn together in the background; track page shows only usual grain cells.</p>
 <p><b>SYNTH</b> row in TRACK SETTINGS shows the recipe. Left / right choose another recipe of the engine; Enter draws the same recipe again with a new melody. On track page, Shift + hold X draws a new sound from any recipe of the engine and a new melody, while hold X alone still draws a new cloud.</p>
-<p>Each recipe plays its own kind of melody at its own tempo, in the session's key, so there is no tempo to set. Drones hold a note or so a bar at 40 to 66 BPM, pads breathe a few long notes, textures wander irregularly, keys play phrases, plucks run, bells ring out spaced strikes, basses riff, leads sing, and metals clatter at up to 170 BPM. A change is heard a moment later, once the melody has been rendered again. Switch SOURCE back to SAMPLE and the track plays its sample again; the synth is kept for later.</p>
-<p>Enter on SYNTH draws a PULL or TURN recipe a little differently each time. In BALLSY and FUGITIVE both play up to three voices.</p>
+<p>Each recipe plays its own kind of melody at its own tempo, in the session's key, so there is no tempo to set in GRAINS. Drones hold a note or so a bar at 40 to 66 BPM, pads breathe a few long notes, textures wander irregularly, keys play phrases, plucks run, bells ring out spaced strikes, basses riff, leads sing, and metals clatter at up to 170 BPM. A change is heard a moment later, once the melody has been rendered again. Switch SOURCE back to SAMPLE and the track plays its sample again; the synth is kept for later.</p>
+<p>Enter on SYNTH draws a PULL or TURN recipe a little differently each time. In BALLSY, FUGITIVE and BRICKLAYER both play up to three voices.</p>
 <img src="assets/screens/granola-settings-rings.png" width="1024" height="768" alt="SYNTH track's settings with ENGINE set to RINGS and DARK HARP family" loading="lazy">
 <img src="assets/screens/granola-settings-obrador.png" width="1024" height="768" alt="SYNTH track's ENGINE set to OBRADOR, DARK STRINGS family" loading="lazy">
 <h2 id="mangler">MANGLER</h2>
@@ -279,14 +294,14 @@
 <img src="assets/screens/granola-ballsy.png" width="1024" height="768" alt="BALLSY: balls with trails in a turning box whose walls are lit by note, notes flowing out to the right" loading="lazy">
 <p>Hold X for new box, with balls thrown again. Every note stays in the key. On LFO page the first nine destinations become BALLSY's. Stop lets notes ring out and fade.</p>
 <h2 id="fugitive">FUGITIVE</h2>
-<p>Set SYNTH track's MODE to FUGITIVE and it becomes a fugue machine. Up to four playheads, the heads, walk the same subject and play the track's synth live, with its engine and recipe. The subject is an arpeggio of a chord of the key, built on one of its degrees, spread over one to three octaves and broken in a pattern. Each head walks it its own way, at its own pace, and answers it in the key. Every eight bars the heads meet at the top and play the same eight bars again.</p>
+<p>Set SYNTH track's MODE to FUGITIVE and it becomes a fugue machine. Up to four playheads, the heads, walk the same subject and play the track's synth live, with its engine and recipe. The subject is an arpeggio of a chord of the key, built on one of its degrees, spread over one to three octaves and broken in a pattern. Each head walks it its own way, at its own pace, and answers it in the key. All of it keeps to session's TEMPO. Every eight bars the heads meet at the top and play the same bars again; with a head at x1/8 or slower it takes 16 to 64.</p>
 <p>The track page draws subject as a row of notes, high notes high, each lit in the colour of the head playing it, with heads sliding over it as they walk. Cells are the chosen head's (HEAD picks it), and Shift reaches the subject's own settings.</p>
 <table>
 <tr><th>Cell</th><th>What it does</th></tr>
 <tr><td>HEAD (HEADS with Shift)</td><td>Which head cells show; how many heads play, 1 to 4</td></tr>
 <tr><td>DIRECTION (CHORD with Shift)</td><td>Head's way through the subject: FORWARD, REVERSE, PENDULUM, RANDOM; subject's chord: TRIAD, SEVENTH, NINTH, SIXTH, SUS 2, SUS 4, QUARTAL, POWER</td></tr>
-<tr><td>SPEED (BROKEN with Shift)</td><td>Head's pace, x1/4 to x4; subject's pattern: UP, DOWN, UP-DOWN, DOWN-UP, CONVERGE, DIVERGE, PEDAL, LEAP</td></tr>
-<tr><td>TRANSPOSE (RATE with Shift)</td><td>Head's answer in the key; subject's step, 1/4 to 1/16 T</td></tr>
+<tr><td>SPEED (RESOLUTION with Shift)</td><td>Head's pace: x1/32, x1/16, x1/8, x1/4, x1/2, x1, x2 or x4; subject's step at x1: 1/4, 1/8, 1/8 T, 1/16, 1/16 T or 1/32</td></tr>
+<tr><td>TRANSPOSE (BROKEN with Shift)</td><td>Head's answer in the key; subject's pattern: UP, DOWN, UP-DOWN, DOWN-UP, CONVERGE, DIVERGE, PEDAL, LEAP</td></tr>
 <tr><td>OCTAVE (ROOT with Shift)</td><td>Head's octave; degree the chord is built on</td></tr>
 <tr><td>RATCHET (SPAN with Shift)</td><td>Chance a step is struck two to four times; subject's span, 1 to 3 octaves</td></tr>
 <tr><td>LOOP (REGISTER with Shift)</td><td>Chance the last two or three notes play again; LOW, MIDDLE, HIGH or TOP</td></tr>
@@ -296,6 +311,36 @@
 </table>
 <img src="assets/screens/granola-fugitive.png" width="1024" height="768" alt="FUGITIVE: four heads reading one line, each in its own colour" loading="lazy">
 <p>Hold X for new fugue: subject, then two to four heads, the first leading the subject and the others answering it at the fifth or fourth, reversed, slower or faster. The first switch to FUGITIVE draws one. BODY, TONE and RING belong to the cloud and do nothing here. On LFO page the first nine destinations move every head at once. Play starts heads at the top of the subject; Stop lets notes go and ring out. Snapshots and sessions keep the fugue.</p>
+<h2 id="bricklayer">BRICKLAYER</h2>
+<p>Set MODE of a SYNTH, METALBOX or CORPUS track to BRICKLAYER and lay a sequence yourself, a note at a time, up to 32. It plays the track's synth live. The first time, it is empty.</p>
+<img src="assets/screens/granola-bricklayer.png" width="1024" height="768" alt="BRICKLAYER: four notes spread over sixteen steps, keyboard of the key below, ten cells beneath" loading="lazy">
+<p>Page has three areas, one above the other, and up / down go from one to the next. You start on the keyboard, which shows two octaves of the session's key, with only keys in scale.</p>
+<table>
+<tr><th>To</th><th>Do this</th></tr>
+<tr><td>Choose a key</td><td>Left / right; past either end the next octave comes</td></tr>
+<tr><td>Move an octave</td><td>Shift + left / right</td></tr>
+<tr><td>Add chosen key to the end of the sequence</td><td>Enter</td></tr>
+<tr><td>Hear a key or a note, also when stopped</td><td>Tap X</td></tr>
+<tr><td>Take a note out</td><td>Up to the notes, left / right, then Enter</td></tr>
+<tr><td>Empty the sequence</td><td>CLEAR, after last note, then Enter</td></tr>
+<tr><td>Draw a sequence of three to nine notes</td><td>Hold X</td></tr>
+<tr><td>Lock the notes, so that draws leave them</td><td>FUNC + Enter on notes or keyboard</td></tr>
+</table>
+<p>Notes play in the order you added them, spread evenly over LENGTH steps: three over eight fall on steps 1, 4 and 7. They follow ROOT and SCALE when you change key.</p>
+<table>
+<tr><th>Cell</th><th>What it does</th></tr>
+<tr><td>LENGTH</td><td>1 to 32 steps, never fewer than there are notes</td></tr>
+<tr><td>SPEED</td><td>x1/32 to x4</td></tr>
+<tr><td>RESOLUTION</td><td>Step at x1: 1/4, 1/8, 1/8 T, 1/16, 1/16 T or 1/32 at session's TEMPO</td></tr>
+<tr><td>DIRECTION</td><td>FORWARD, REVERSE, PENDULUM or RANDOM</td></tr>
+<tr><td>CLIMB</td><td>After each run the sequence moves a step of the scale up or down, and starts over after an octave</td></tr>
+<tr><td>HARMONY</td><td>Chance a note becomes a third, a fifth or a triad</td></tr>
+<tr><td>VARIATION</td><td>Spread of levels and lengths, ghost notes, repeated strikes, echoes, and now and then a rest, a rush or a drag</td></tr>
+<tr><td>STUTTER</td><td>Chance a step repeats, goes back or is skipped</td></tr>
+<tr><td>GATE</td><td>Length of each note, 10 to 100 % of a step</td></tr>
+<tr><td>LEVEL (PAN with Shift)</td><td>As for cloud</td></tr>
+</table>
+<p>BODY, TONE and RING belong to the cloud and do nothing here. On LFO page the first nine destinations are the first nine cells. Play starts from first step. Snapshots, sessions and undo keep the notes.</p>
 <h2 id="lilliput">LILLIPUT</h2>
 <p>Set track's SOURCE to LILLIPUT and it becomes an eight-channel no-input mixer, from Lilliput firmware for the FM-1. Nothing goes in. Each channel's output is wired back into an input (its own, another channel's, or a bus), and the loops sing, scream, beat and click through tubes, op-amps, filters and brickwall limiters, with a rack of 23 effects on sends.</p>
 <p>The track page is the mixer: channels 1 to 4 on left, 5 to 8 on right, each a module with its number, meter and input. Between the two racks is a patch bay of buses (MIX L, MIX R, SEND 1, SEND 2, RTN 1, RTN 2). Each channel's input is drawn as a lead: into a jack, looped back into itself, or to another channel. Leads glow as their channel sounds.</p>
@@ -335,7 +380,7 @@
 <tr><td>Choose module</td><td>Shift + cross (four tiles across, two rows)</td></tr>
 <tr><td>Choose one of its cells</td><td>Up / down</td></tr>
 <tr><td>Change it</td><td>Left / right</td></tr>
-<tr><td>Open PATCH</td><td>Enter (Enter or Back closes it)</td></tr>
+<tr><td>Open PATCH</td><td>FUNC + Enter (FUNC + Enter or Back closes it)</td></tr>
 <tr><td>Draw chosen module anew (in PATCH: pins)</td><td>Hold X</td></tr>
 <tr><td>Draw whole new patch from any of 37 recipes</td><td>Shift + hold X</td></tr>
 </table>
@@ -358,7 +403,7 @@
 <tr><td>Go to the other row</td><td>Shift + up / down</td></tr>
 <tr><td>Choose knob</td><td>Up / down</td></tr>
 <tr><td>Turn it</td><td>Left / right (Shift: five times as far)</td></tr>
-<tr><td>Put another module of the same kind in its place</td><td>Enter</td></tr>
+<tr><td>Put another module of the same kind in its place</td><td>FUNC + Enter</td></tr>
 <tr><td>Draw chosen module's values anew (on MACROS: macros)</td><td>Hold X</td></tr>
 <tr><td>Draw whole new synthesizer from any of 30 recipes</td><td>Shift + hold X</td></tr>
 </table>
@@ -383,7 +428,7 @@
 <li><b>LOOP and STREAM</b> read the sample chosen in TAPE. LOOP replays a stretch of it from each pulse (TYPE sets its length, 0.5 to 6 s); STREAM plays it through. With no sample, both play NOISE.</li>
 <li><b>FREQ</b> and <b>RANGE</b> set pitch. On TONE, RANGE chooses one of five octaves between about 65 Hz and 2 kHz, and FREQ the place within it; on NOISE and LOOP they set playback speed. PITCH envelope, scaled by MOD, only ever raises pitch.</li>
 <li><b>GLITCH</b> (OFF, 1 to 6), <b>COMB</b> (OFF, 1 to 3) and <b>FILTER</b> (OFF, LOW PASS, HIGH PASS, BAND PASS, with F RANGE and RESONANCE each LOW, MID or HIGH) are each driven by their own envelope. <b>PHASER</b> is OFF or one of seven kinds; <b>CHORUS</b> is OFF, LOW, MIDDLE, HIGH or OVER.</li>
-<li>On an <b>envelope</b> cell, left / right move its change point, and <b>Enter</b> gives the next shape (Shift + Enter the one before): PEAK, RISE / DROP, SWELL / FALL, OPEN / SHUT, SHUT / OPEN, HOLD / DROP, SWELL / HOLD, HOLD / FALL, RISE / HOLD, TWO STEPS, THREE STEPS, FOUR STEPS.</li>
+<li>On an <b>envelope</b> cell, left / right move its change point, and <b>FUNC + Enter</b> gives the next shape: PEAK, RISE / DROP, SWELL / FALL, OPEN / SHUT, SHUT / OPEN, HOLD / DROP, SWELL / HOLD, HOLD / FALL, RISE / HOLD, TWO STEPS, THREE STEPS, FOUR STEPS.</li>
 <li><b>MAKE</b> options each have three settings: PULSES (FREQUENT, REGULAR, RARE), LENGTH (SHORT, MEDIUM, LONG), COUNTS (POWER, PRIME, ALL), PITCH (LOW, MIDDLE, HIGH), TONE (SMOOTH, ROUGH, SCRATCHY), EFFECTS (FLAT, REPEAT, SPACEY).</li>
 </ul>
 <p>Shift + up / down still moves the track an octave, as on a sample track.</p>
@@ -507,7 +552,7 @@
 </ul>
 <h3 id="track-page">Track page</h3>
 <p>The track page draws four sprouts with their strings, each string glowing as it moves and each root with its microphone. Hands are discs on strings they play, as large as they press: the first orange, the second blue, the stick's white. Against right edge are three processors, drawn as flowers of seven petals, chosen program lit and glowing with what it puts out, and a line between two where sound goes on.</p>
-<p>Cells are in seven panels. <b>Shift + left / right</b> choose panel, up / down cell, left / right change it. On a choice, Enter steps it too.</p>
+<p>Cells are in seven panels. <b>Shift + left / right</b> choose panel, up / down cell, left / right change it. On a choice, FUNC + Enter steps it too.</p>
 <table>
 <tr><th>Panel</th><th>Cells</th></tr>
 <tr><td>HAND 1, HAND 2</td><td>SPROUT, GESTURE, FORCE, PLACE, SPREAD, RATE, SYNC, CHANCE</td></tr>
@@ -545,7 +590,7 @@
 <li><b>KEY</b> is ours. IN KEY rounds FREQUENCY to the nearest note of the session's key, and left / right on FREQUENCY then step a semitone. FREE leaves it continuous, as on the panel.</li>
 </ul>
 <p>The track page is a panel between two wooden cheeks: FEEDBACK the big knob in its spiral, FREQUENCY below it, LOWPASS, BODY and HIGHPASS along the bottom, DRY/WET and DECAY above BODY, REPEATS, MIX and TIME at the right with !! switch, and VOLUME by the jacks. Knobs turn as patch, LFOs and stick turn them. The spiral lights with the loop, TIME's arcs with echoes and VOLUME's with what comes out, and the lower jack lights when something is fed.</p>
-<p>The panel takes the whole page, and each control is chosen on it. <b>Up / down</b> go to the next control of the section, <b>left / right</b> turn it, faster while held, and <b>Shift + cross</b> goes to the section that way. On a switch, left / right or Enter flip it. The chosen control has a ring, and the strip along the bottom says its name and where it stands.</p>
+<p>The panel takes the whole page, and each control is chosen on it. <b>Up / down</b> go to the next control of the section, <b>left / right</b> turn it, faster while held, and <b>Shift + cross</b> goes to the section that way. On a switch, left / right or FUNC + Enter flip it. The chosen control has a ring, and the strip along the bottom says its name and where it stands.</p>
 <table>
 <tr><th>Section</th><th>Controls</th></tr>
 <tr><td>LOOP</td><td>FEEDBACK, KEY, FREQUENCY, LOWPASS, BODY, HIGHPASS</td></tr>
@@ -605,7 +650,7 @@
 <p>A hand lifts all its fingers before it lands on other sensors or changes its gesture. On SLOW a voice would ring on long after each tap, so a rhythmic gesture (TAP, STROKE, ROLL, SLIDE, CHORD or GRAZE) turns pairs under the hand to FAST, as a player would. REST and SWELL leave them as they are.</p>
 <h3 id="track-page">Track page</h3>
 <p>The track page is LYRA's black face. Along the top are HYPER LFO, MOD DELAY and DISTORTION boxes, then two HOLDs, TOTAL FB and VIBRATO, logo with recipe beneath it, source switches with lines to MODs they feed, four pair boxes and, along the bottom, eight sensors. A finger is drawn lying across a sensor as wide as the skin on it, the first hand warm, the second cold, and a sensor glows as its voice opens.</p>
-<p>Cells are in nine panels. <b>Shift + left / right</b> choose panel, up / down cell and left / right value (Shift: further). TUNE steps a quarter tone (Shift: a fifth), or a semitone with IN KEY (Shift: an octave). Enter flips a switch.</p>
+<p>Cells are in nine panels. <b>Shift + left / right</b> choose panel, up / down cell and left / right value (Shift: further). TUNE steps a quarter tone (Shift: a fifth), or a semitone with IN KEY (Shift: an octave). FUNC + Enter flips a switch.</p>
 <table>
 <tr><th>Panel</th><th>Cells</th></tr>
 <tr><td>HAND 1, HAND 2</td><td>PLATE, REACH, GESTURE, PRESSURE, PLACE, RATE, SYNC, CHANCE</td></tr>
@@ -643,7 +688,8 @@
 <ul>
 <li><b>Enter</b> is LOOP. On an empty looper it starts recording; pressed again it closes the loop and plays it. From then on each press starts or ends an overdub. On a stopped looper it plays from the start.</li>
 <li><b>Shift + Enter</b> is STOP.</li>
-<li><b>FUNC + Enter</b> is CLEAR.</li>
+<li><b>Shift + FUNC + Enter</b> is CLEAR. Press Shift first.</li>
+<li><b>FUNC + Enter</b> <a href="#locks">locks</a> the chosen parameter.</li>
 </ul>
 <p>Undo and snapshots leave these presses alone, and recorded loops are never saved. A session keeps patch, inputs and samples, so after loading one the loopers are empty except for their samples.</p>
 <h3 id="panels">Panels</h3>
@@ -667,7 +713,7 @@
 <tr><th>Control</th><th>What it does</th></tr>
 <tr><td>Shift + cross</td><td>Section that way: OSCILLATORS, MIXER, WAVEFOLDER, FILTER and OUTPUT along the top; CLOCK, BUTTONS, SEQUENCERS, BITS and ENVELOPES along the bottom; PATCH 1 to 3 at the right</td></tr>
 <tr><td>Up / down</td><td>Next control of the section</td></tr>
-<tr><td>Left / right</td><td>Turn it, faster while held. On a switch Enter steps it too</td></tr>
+<tr><td>Left / right</td><td>Turn it, faster while held. On a switch FUNC + Enter steps it too</td></tr>
 <tr><td>BITS</td><td>Cross walks two rows of lights, and Enter flips one</td></tr>
 <tr><td>BUTTONS</td><td>Enter presses button</td></tr>
 <tr><td>PATCH</td><td>Left / right choose which output goes into this input. Name in brackets is what is wired there with no cable</td></tr>
@@ -722,11 +768,33 @@
 <p>Its values are drawn and not shown. There are 151 recipes: each of the instruments above, mixtures of two or three of them (KALIMBASPIEL, VIBRALESTA, MARIMBALIMBA), then rattling bolts, folded basses and drones held by the coil. Some change while they ring: wood turns to steel (WOOD INTO STEEL), or a clang settles into a chord (FALLS INTO PLACE).</p>
 <p>How long overtones last, and where a mallet lands, follow published measurements of real instruments, except for kalimba, xylophone and celesta decays. We found none of those and estimated them.</p>
 <p>A track keeps its SYNTH patch while METALBOX plays, and the other way round. Snapshots and sessions hold both.</p>
+<h2 id="corpus">CORPUS</h2>
+<p>Set SOURCE to CORPUS and GRANOLA breeds an instrument out of your samples: a creature. Parts of different recordings become one sound, tuned and playable. MODE plays it as grains, BALLSY, FUGITIVE or BRICKLAYER.</p>
+<p>It reads <code>AMALTHEA/SAMPLES/MUSIC</code> and <code>AMALTHEA/SAMPLES/VOICES</code>, where <a href="harvester.html">HARVESTER</a> keeps what you choose. Your own WAVs work there too, up to 48 MB each. Samples are never changed. With nothing there, the track says NO SAMPLES.</p>
+<table>
+<tr><th>Way</th><th>What it does</th><th>Recipes</th></tr>
+<tr><td>GRAFT</td><td>Attack of one recording, body of another, noise of a third</td><td>PLUCK, MALLET, KEYS, BOW, PIPE, BASS, HUSK</td></tr>
+<tr><td>BODY</td><td>One recording excites resonances measured in another</td><td>STRUCK, GONG, WOOD, RUBBED, BREATHED, SPOKEN</td></tr>
+<tr><td>GESTURE</td><td>Loudness and brightness of one recording steer pieces of others, with pitch in steps</td><td>PHRASE, MURMUR, TURNING</td></tr>
+<tr><td>SPLICE</td><td>Rough cuts, left audible</td><td>CUT, PATCHWORK, SHARDS</td></tr>
+</table>
+<p>Making one happens in the background. BREEDING and a bar show how far it is, and the creature you have plays on until the next is ready. Each sample is measured once, so the first creatures of a new collection take longest.</p>
+<img src="assets/screens/granola-corpus.png" width="1024" height="768" alt="CORPUS track while a new creature is made: BREEDING with its progress bar, recipe SHARDS below" loading="lazy">
+<table>
+<tr><th>To</th><th>Do this</th></tr>
+<tr><td>Another creature from any recipe, with a new line</td><td>Shift + hold X</td></tr>
+<tr><td>One part drawn again, rest kept</td><td>FUNC + hold X</td></tr>
+<tr><td>Next recipe</td><td>RECIPE in TRACK SETTINGS, left / right</td></tr>
+<tr><td>Another creature of the same recipe</td><td>Enter on RECIPE</td></tr>
+</table>
+<p><b>CURATION</b>, in TRACK SETTINGS, ON makes several candidates, turns down those that click, come out silent or have no clear pitch, and offers the best three as CREATURE 1 to 3. OFF makes one and plays it, whatever it is like, and is quicker.</p>
+<p><b>PARENTS</b> tab shows each part with the sample it came from. Left / right lock a part, so that draws keep it. Enter draws that part alone.</p>
+<p>A saved session keeps its creatures on the SD card, in <code>AMALTHEA/CORPUS</code>, about 3.3 MB each. They come back the same if you add, change or delete samples later. Deleting a session leaves its creatures there.</p>
 <h2 id="vaults-synthesizers">VAULT's synthesizers</h2>
-<p>CS-80, ARP 2600, BIOFIELD, SYNCLAVIER, WAVESTATION, VIRUS C, FS1R, K5000, VCS3, PLIANT, FIZMO and JD-990, which <a href="vault.html">VAULT</a> holds, are ENGINEs of SYNTH, after TURN. The first ten used to be SOURCEs of their own; saved sessions and snapshots play as before.</p>
+<p>CS-80, ARP 2600, BIOFIELD, SYNCLAVIER, WAVESTATION, VIRUS C, FS1R, K5000, VCS3, PLIANT, FIZMO, JD-990 and ACXEL, which <a href="vault.html">VAULT</a> holds, are ENGINEs of SYNTH, after TURN. The first ten used to be SOURCEs of their own; saved sessions and snapshots play as before.</p>
 <ul>
 <li><b>MODE at grains:</b> the synthesizer plays a line in the session's key, once, and the cloud reads that recording. While it plays it costs what any cloud costs.</li>
-<li><b>BALLSY and FUGITIVE</b> play the synthesizer itself, live. BIOFIELD then keeps to six voices, VIRUS C and FS1R to eight, K5000 to sixteen. When live synthesizers together take 45% of the time there is for sound, new notes are left out until there is room.</li>
+<li><b>BALLSY, FUGITIVE and BRICKLAYER</b> play the synthesizer itself, live. BIOFIELD then keeps to six voices, VIRUS C and FS1R to eight, K5000 to sixteen. When live synthesizers together take 45% of the time there is for sound, new notes are left out until there is room.</li>
 </ul>
 <table>
 <tr><th>To</th><th>Do this</th></tr>
@@ -739,6 +807,7 @@
 </table>
 <p>A recipe's family decides the kind of line: pads, drones, basses, bells, leads or plucks. Their panels are in VAULT. Here you work on the track. Each synthesizer's patch waits while another ENGINE or SOURCE plays, and snapshots, sessions and undo hold it.</p>
 <p>WAVESTATION, VIRUS C, FIZMO and JD-990 are silent until their files are on the SD card. You supply those: VAULT's manual says what goes where for <a href="vault.html#wavestation">WAVESTATION</a>, <a href="vault.html#virus-c">VIRUS C</a>, <a href="vault.html#fizmo">FIZMO</a> and <a href="vault.html#jd-990">JD-990</a>. JD-990's four ROMs can be obtained as dumps, or read from your own instrument.</p>
+<p>ACXEL needs no file. Its TUNING, set to KEY, follows session's ROOT and SCALE. Samples of your own are taken apart in VAULT alone.</p>
 <h2 id="lfo-page-a">LFO page (A)</h2>
 <p><b>A</b> opens track's LFO page; A again returns to the track. Its two tabs, LFOS and MATRIX, are chosen with <b>F1 / F2</b>.</p>
 <ul>
@@ -753,7 +822,8 @@
 <p>Hold <b>FUNC</b> and hold <b>X</b> for a variation: new patch inside the track's recipe. It sits between hold X (one module, channel or cloud) and Shift + hold X (whole new patch from any recipe). Each variation goes a different distance: on HOLOS always a large one; elsewhere mostly a small move, sometimes a larger one, now and then nearly a new draw. Popup names the recipe and says VARIATION. It works on track page and in TRACK SETTINGS.</p>
 <ul>
 <li>HOLOS, WEASEL and LILLIPUT vary their patch.</li>
-<li>A SYNTH or METALBOX track varies its sound and line; in BALLSY and FUGITIVE the box or fugue stays.</li>
+<li>A SYNTH or METALBOX track varies its sound and line; in BALLSY, FUGITIVE and BRICKLAYER the box, fugue or sequence stays.</li>
+<li>CORPUS draws one part of its creature again.</li>
 <li>ATOMSMASH moves towards another recipe of its family.</li>
 <li>CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS and KNOSSOS vary their patch inside the recipe's family. A CHOWN variation always goes some way, never only a nudge.</li>
 <li>A SAMPLE track varies its cloud or, in MANGLER, its mangle.</li>
@@ -764,9 +834,9 @@
 <p>A snapshot stored during PERF keeps what you hear. A session saved during PERF saves the state from before it. Leaving GRANOLA ends PERF.</p>
 <img src="assets/screens/granola-perf.png" width="1024" height="768" alt="Track page with PERF lit beside LB" loading="lazy">
 <h2 id="key-and-tempo">Key and tempo</h2>
-<p>Every session has one ROOT and SCALE, set in SESSION SETTINGS. A blank session starts in a random one. SYNTH tracks (BALLSY and FUGITIVE included) and HOLOS's sequencers play in it, and TESTY brings its oscillators and ringing filters to it. GARDEN's strings follow it with TUNING on IN KEY, AUDREY's FREQUENCY with KEY on IN KEY, and LYRA's TUNEs with IN KEY. KNOSSOS's quantizer stands at session's key. CHOWN and CIRCUITS sit in no key.</p>
+<p>Every session has one ROOT and SCALE, set in SESSION SETTINGS. A blank session starts in a random one. SYNTH tracks (BALLSY, FUGITIVE and BRICKLAYER included) and HOLOS's sequencers play in it, and TESTY brings its oscillators and ringing filters to it. GARDEN's strings follow it with TUNING on IN KEY, AUDREY's FREQUENCY with KEY on IN KEY, and LYRA's TUNEs with IN KEY. KNOSSOS's quantizer stands at session's key. CHOWN and CIRCUITS sit in no key.</p>
 <p>Samples are not analysed when they load, so GRANOLA does not know their pitch. Tune each one by ear with PITCH, TUNE and FINE to fit what SYNTH tracks play. Strings and HARMONY only ever use the key's root, fifth, octaves and third, so they stay in key whatever the sample.</p>
-<p>The session's TEMPO, on the same tab, drives ATOMSMASH tracks, a synced LFO on a TESTY track, a synced MOTION on a CIRCUITS track, a synced hand on a GARDEN track and KNOSSOS's sequencers with SYNC on. Every other source keeps its own time: a SYNTH recipe has its own tempo, and grains have none.</p>
+<p>The session's TEMPO, on the same tab, is 76 BPM in a blank session. It drives FUGITIVE, BRICKLAYER, ATOMSMASH tracks, a synced LFO on a TESTY track, a synced MOTION on a CIRCUITS track, a synced hand on a GARDEN track and KNOSSOS's sequencers with SYNC on. Everything else keeps its own time: a SYNTH recipe in GRAINS has its own tempo, and a cloud has none.</p>
 <h2 id="fade-in-and-fade-out">Fade in and fade out</h2>
 <p>FADE tab in TRACK SETTINGS sets how long a track takes to rise to its level when Play starts it (FADE IN) and to fall to silence when Play stops it (FADE OUT). Both go from OFF to a minute (left / right a step, Shift four steps). They follow a gentle curve, so material enters and leaves smoothly.</p>
 <p>A fading track keeps playing until it is silent, and Play pressed in the middle of a fade turns it round without a jump. At OFF a track starts and stops at once. Sessions and snapshots keep both settings.</p>
@@ -779,7 +849,7 @@
 <p><b>Bank</b> opens SNAPSHOTS, 64 slots in an 8 × 8 grid, laid out as SESSIONS is. Cross chooses a slot; tap Bank to recall it, hold Bank to store into it. An empty slot takes no memory.</p>
 <p>A snapshot holds the whole machine as it was when stored:</p>
 <ul>
-<li>every track: its sound and level, its sample or SYNTH with engine, recipe and melody, its LILLIPUT, WEASEL, HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS or KNOSSOS patch, the TESTY, CIRCUITS, GARDEN, AUDREY, LYRA and HUMUS inputs (but not HUMUS's recorded loops), MODE, MIN LOOP, octave, OUT, right stick's targets and turn, and whether it plays;</li>
+<li>every track: its sound and level, its sample or SYNTH with engine, recipe and melody, its LILLIPUT, WEASEL, HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS or KNOSSOS patch, its CORPUS creature, BRICKLAYER notes, locks, the TESTY, CIRCUITS, GARDEN, AUDREY, LYRA and HUMUS inputs (but not HUMUS's recorded loops), MODE, MIN LOOP, octave, OUT, right stick's targets and turn, and whether it plays;</li>
 <li>key and TEMPO;</li>
 <li>delay, reverb and compressor;</li>
 <li>whether LIFEBLOOD is on, and LIFEBLOOD's network with its settings.</li>
@@ -788,7 +858,7 @@
 <h2 id="sessions-shift-bank">Sessions (Shift + Bank)</h2>
 <p><b>Shift + Bank</b> opens SESSIONS, 64 slots in an 8 × 8 grid. Tap Bank to load selected slot, hold Bank to save into it. Loading a session starts nothing.</p>
 <p>A session keeps samples, every track, snapshots, effects, SPEAKERS settings and LIFEBLOOD. LIFEBLOOD's part of a session saved by build 192 or later does not open in older builds, because its SNAPSHOTS bank grew to 64. Leaving GRANOLA offers to save it, and coming back starts blank.</p>
-<p>Up from the top row of slots reaches the <b>+</b>. Enter on it gives a new, blank session, as after a restart: nothing playing, no session loaded, LIFEBLOOD blank, a new random key and tempo. No saved session is touched. Down, left or right return to slots.</p>
+<p>Up from the top row of slots reaches the <b>+</b>. Enter on it gives a new, blank session, as after a restart: nothing playing, no session loaded, LIFEBLOOD blank, a new random key, 76 BPM. No saved session is touched. Down, left or right return to slots.</p>
 <h3 id="session-settings">Session settings</h3>
 <p><b>Enter</b> on SNAPSHOTS or SESSIONS page opens SESSION SETTINGS. F1 / F2 move between tabs, up / down choose a row, left / right change it (Shift: ten times further). Enter, B or Back return to the track.</p>
 <ul>
@@ -862,7 +932,7 @@
 <p>With LIFEBLOOD playing (not bypassed), its OUT becomes six lanes, and lane 1 plays where track 1 plays, lane 2 where track 2 plays, and so on. While any track is off 1-2, the field draws OUT as six ports on the right, each named after its track's OUT. A track passing straight through keeps its own lane. Every other vessel into OUT is given a lane at random, drawn again whenever the network grows (X) or rewires (A). This means the network's effects wander across channels. Bypassed, each track plays its own OUT again.</p>
 <img src="assets/screens/granola-lifeblood-lanes.png" width="1024" height="768" alt="LIFEBLOOD inside GRANOLA with OUT split into six lanes" loading="lazy">
 <h2 id="granola-in-parliament">GRANOLA in PARLIAMENT</h2>
-<p>A GRANOLA track can also sit in a seat of <a href="parliament.html">PARLIAMENT</a>, which hosts several appliances at once. A seat draws any source that needs no sample, ATOMSMASH, CHOWN, GARDEN, AUDREY, LYRA, KNOSSOS, METALBOX and SYNTH with VAULT's synthesizers among them. ATOMSMASH, a synced TESTY LFO, a synced CIRCUITS MOTION, a synced GARDEN hand and KNOSSOS with SYNC on play at PARLIAMENT's tempo. With no sample chosen, an ATOMSMASH seat's LOOP and STREAM play NOISE. On a TESTY, CIRCUITS, GARDEN, AUDREY or LYRA seat, TRACK inputs are the other GRANOLA seats.</p>
+<p>A GRANOLA track can also sit in a seat of <a href="parliament.html">PARLIAMENT</a>, which hosts several appliances at once. A seat draws any source that needs no sample, ATOMSMASH, CHOWN, GARDEN, AUDREY, LYRA, KNOSSOS, METALBOX and SYNTH with VAULT's synthesizers among them. FUGITIVE, BRICKLAYER, ATOMSMASH, a synced TESTY LFO, a synced CIRCUITS MOTION, a synced GARDEN hand and KNOSSOS with SYNC on play at PARLIAMENT's tempo. With no sample chosen, an ATOMSMASH seat's LOOP and STREAM play NOISE. On a TESTY, CIRCUITS, GARDEN, AUDREY or LYRA seat, TRACK inputs are the other GRANOLA seats.</p>
 <h2 id="on-the-brick-pro">On the Brick Pro</h2>
 <h3 id="left-stick">Left stick</h3>
 <p>Brick Pro's left stick is a DJ filter: turned like a knob, counter-clockwise is low pass and clockwise band pass, then high pass. Unlocked, it filters the whole of GRANOLA. Clicking the left stick locks it to the track chosen. The track is filtered before its sends, so its delay and reverb hear it filtered. Click again to unlock; leaving GRANOLA unlocks it too. The <a href="manual.html#dj-filter">manual</a> has details.</p>
@@ -883,7 +953,7 @@
 </ul></div>
     </main>
     <footer>
-      <p>Amalthea build 286. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
+      <p>Amalthea build 293. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
         <a href="https://github.com/nzimas/amalthea/blob/main/LICENSE">GNU GPL v3</a>. Not affiliated with TRIMUI.</p>
       <form class="donate donate-foot" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_blank" rel="noopener">
         <input type="hidden" name="cmd" value="_xclick">

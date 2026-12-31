@@ -11,7 +11,7 @@
 #include <vector>
 #include <memory>
 namespace amalthea {
-constexpr int Tracks = 12, MaxRows = 256, Instruments = 18, PatternRows = 16, Columns = 6;
+constexpr int Tracks = 12, MaxRows = 256, Instruments = 19, PatternRows = 16, Columns = 6;
 // The event conditions a Project payload holds in place: INST, FX 1, FX 2, MOD 1 (MOD 2's come in
 // its own AMAL32 section).
 constexpr int EventConditionBytes=Tracks*MaxRows*4*2;
@@ -346,13 +346,13 @@ struct Track {
 };
 constexpr int MasterModules = 11, MasterParameters = 4;
 // Instrument slots retain their identity while the contained engine patch changes.
-constexpr int SynthEngines = 18;
-constexpr int FmDrumEngine = 11, ObradorEngine = 12, RingsEngine = 13, PlaitsEngine = 14, FizmoEngine = 15, Jd990Engine = 16, MorphineEngine = 17;
-constexpr bool wholeEngine(int e){return e==FizmoEngine||e==Jd990Engine;}
-// FIZMO and JD-990 are a whole machine a track (tracker_vault.hpp): two tracks at once, and files on the card. So no draw brings them in: a random
+constexpr int SynthEngines = 19;
+constexpr int FmDrumEngine = 11, ObradorEngine = 12, RingsEngine = 13, PlaitsEngine = 14, FizmoEngine = 15, Jd990Engine = 16, MorphineEngine = 17, AcxelEngine = 18;
+constexpr bool wholeEngine(int e){return e==FizmoEngine||e==Jd990Engine||e==AcxelEngine;}
+// FIZMO, JD-990 and ACXEL are a whole machine a track (tracker_vault.hpp): two tracks at once, and the first two need files on the card. So no draw brings them in: a random
 // INSTRUMENT is one of those before it, as it always was; and MORPHINE (tracker_morphine.hpp), which any number of tracks play, once its waves are on the card.
 constexpr int DrawnInstruments = 15;
-constexpr int BankSlots = 15;   // the slots of a session's own layout, since AMAL26; the sixteenth follows at its end (AMAL38), the seventeenth after it (AMAL39), the eighteenth after that (AMAL40)
+constexpr int BankSlots = 15;   // the slots of a session's own layout, since AMAL26; the sixteenth follows at its end (AMAL38), the seventeenth after it (AMAL39), the eighteenth after that (AMAL40), the nineteenth last (AMAL41)
 // Vascular / Noisferatu engines, and the Mutable Instruments RINGS and PLAITS, run in their own
 // native voice storage: one running instrument per track / slot / patch, retriggered by its notes.
 constexpr bool nativeEngine(int e){return (e>=6&&e<=10)||e==RingsEngine||e==PlaitsEngine||wholeEngine(e);}
@@ -631,8 +631,11 @@ struct Editor {
   bool studioPlaying=false;double studioPosition=0,studioLength=0;
   // The appliance a Shift + A records: 0 TRACKER, 1 FX RACK, 2 LIFEBLOOD, 3 USB DIRECT (in STUDIO); -1 none (home).
   // (The TRACKER's LIFEBLOOD pages are the tracker's.)
-  int recordSource()const{return page==Page::Appliances||inHarvest()?-1:orchestraMode?12:parliamentMode?7:seanceMode?14:firefliesMode?13:vaultMode?11:universeMode?10:plexusMode?9:atticMode?8:arsonistMode?6:drumaticMode?5:granolaMode?4:inStudio()?3:inFx()?1:inLifeblood()&&!trackerNetwork?2:0;}   // (StudioSource)
+  int recordSource()const{return page==Page::Appliances||homeSettings||inHarvest()?-1:orchestraMode?12:parliamentMode?7:seanceMode?14:firefliesMode?13:vaultMode?11:universeMode?10:plexusMode?9:atticMode?8:arsonistMode?6:drumaticMode?5:granolaMode?4:inStudio()?3:inFx()?1:inLifeblood()&&!trackerNetwork?2:0;}   // (StudioSource)
   bool inAppliance()const{return inFx()||(inLifeblood()&&!trackerNetwork)||inStudio()||inHarvest()||granolaMode||drumaticMode||arsonistMode||parliamentMode||atticMode||plexusMode||universeMode||vaultMode||firefliesMode||seanceMode;}
+  // The TRACKER is open: not the home screen, nor the SETTINGS opened from it. (In PARLIAMENT it is a seat's.)
+  bool inTracker()const{return !inAppliance()&&!atHome();}
+  bool atHome()const{return page==Page::Appliances||homeSettings;}   // no appliance is open
   // HARVESTER appliance (harvest_editor.cpp): the state survives leaving it, like STUDIO's; the
   // main loop owns the engine, the card and the player (docs/HARVESTER.md).
   std::shared_ptr<HarvestState> harvest;
@@ -769,6 +772,7 @@ struct Editor {
   std::shared_ptr<SeanceState> seance;
   bool seanceMode=false;
   bool inSeance()const{return seanceMode;}
+  bool seanceDrawsHere()const;   // FUNC + A held draws a piece
   void seanceAction(Action);
   void openSeance();
   std::shared_ptr<LifebloodSession> seanceLifeblood;   // as FIREFLIES'
@@ -1067,10 +1071,10 @@ struct RandomizerButton {
 };
 // GRANOLA's A and B: a tap on release or, held 800 ms, the held action (fires while held).
 struct PerfButton {
-  bool down=false, fired=false;int code=-1;
+  bool down=false, fired=false, onlyHeld=false;int code=-1;   // onlyHeld: a tap of it is nothing
   Action tap=Action::Reserved;uint64_t pressedAt=0;
   static Action lockOf(Action a){return a==Action::TrackSettings?Action::LockParams:a==Action::ColumnSettings?Action::LockFxLfos:a==Action::Master?Action::LockEngineLfos:Action::Reserved;}
-  void press(uint64_t now,Action a,int key) {if(!down){down=true;fired=false;pressedAt=now;tap=a;code=key;}}
+  void press(uint64_t now,Action a,int key,bool held=false) {if(!down){down=true;fired=false;onlyHeld=held;pressedAt=now;tap=a;code=key;}}
   Action tick(uint64_t now) {
     if(down && !fired && now-pressedAt>=800){fired=true;return lockOf(tap);}
     return Action::Reserved;
@@ -1078,7 +1082,7 @@ struct PerfButton {
   Action release(uint64_t now,int key) {
     if(!down||key!=code)return Action::Reserved;
     auto a=tick(now);down=false;
-    return a!=Action::Reserved?a:!fired?tap:Action::Reserved;
+    return a!=Action::Reserved?a:!fired&&!onlyHeld?tap:Action::Reserved;
   }
 };
 // A long press opens the prompt. Its release never confirms it.

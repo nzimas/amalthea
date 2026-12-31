@@ -45,8 +45,10 @@ std::shared_ptr<const Pack> awake(const std::vector<uint8_t> &d) {   // its memo
   S.most = Voices; S.r7 = (uint32_t(yAt(S, 0x2c02b)) & 0xffffff) + 0x400; if (S.r7 >= 0x3ac00) S.r7 -= 0xc00; static constexpr int first[][2] = {{122, 0}, {106, 1}, {124, 0}, {94, 1}, {95, 0}, {127, 64}, {92, 64}, {93, 16}}; block(S); next(S); for (auto &p : first) one(S, 0x72, 0, p[0], p[1]); for (int i = 0; i < 4; ++i) { block(S); next(S); }
   whole(S, VirusStart); for (int i = 0; i < 400; ++i) { block(S); for (int j = 0; j < Frames * 8; j += 4) yAt(S, S.r7 + uint32_t(j)) = 0; next(S); } if (S.lost) return nullptr; return k;
 }
+struct Shelf { std::mutex one; std::shared_ptr<const Pack> k; std::chrono::steady_clock::time_point next{}; };
+Shelf &shelf() { static Shelf s; return s; }
 std::shared_ptr<const Pack> pack() {   // read once, shared by every one of them; while it is not there, asked for again every three seconds at most
-  static std::mutex one; static std::shared_ptr<const Pack> k; static std::chrono::steady_clock::time_point next{}; std::lock_guard<std::mutex> hold(one); const auto now = std::chrono::steady_clock::now(); if (!k && now >= next) { k = awake(virusFromUpdate(vaultRomFolder("VIRUS", "VIRUS_ROM"))); next = now + std::chrono::seconds(3); } return k;
+  auto &[one, k, next] = shelf(); std::lock_guard<std::mutex> hold(one); const auto now = std::chrono::steady_clock::now(); if (!k && now >= next) { k = awake(virusFromUpdate(vaultRomFolder("VIRUS", "VIRUS_ROM"))); next = now + std::chrono::seconds(3); } return k;
 }
 
 // ---- 46875 to 44100: 588 new samples for every 625
@@ -133,8 +135,9 @@ struct Virus final : VaultEngine {
   }
 };
 } // namespace
+void virusRest() { auto &s = shelf(); std::lock_guard<std::mutex> hold(s.one); s.k.reset(); s.next = {}; }
 bool virusThere() { return pack() != nullptr; }
 unsigned virusSkipped() { return virus::skipped.load(std::memory_order_relaxed); }
-const float *virusWave(int w) { static std::shared_ptr<const Pack> k; if (!k) k = pack(); return k ? k->wave[size_t(std::clamp(w, 0, 63))].data() : nullptr; }
+const float *virusWave(int w) { const auto k = pack(); return k ? k->wave[size_t(std::clamp(w, 0, 63))].data() : nullptr; }
 std::unique_ptr<VaultEngine> vaultVirusEngine() { return std::make_unique<Virus>(); }
 } // namespace amalthea

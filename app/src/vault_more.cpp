@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // VAULT's machines from the fifth on, in the order of the shelf.
+#include "vault_acxel.hpp"
 #include "vault_fizmo.hpp"
 #include "vault_fs1r.hpp"
 #include "vault_jd990.hpp"
@@ -17,5 +18,6 @@ static const VaultMore &vcs3More() { static const VaultMore m{vaultVcs3, vaultVc
 static const VaultMore &pliantMore() { static const VaultMore m{vaultPliant, vaultPliantEngine, vaultPliantPhrase, &vaultPliantLook, pliantThere, pliantRecipeFaults}; return m; }
 static const VaultMore &fizmoMore() { static const VaultMore m{vaultFizmo, vaultFizmoEngine, vaultFizmoPhrase, &vaultFizmoLook, fizmoThere, fizmoRecipeFaults}; return m; }
 static const VaultMore &jd990More() { static const VaultMore m{vaultJd990, vaultJd990Engine, vaultJd990Phrase, &vaultJd990Look, jd990There, jd990RecipeFaults}; return m; }
-const VaultMore *vaultMore(int k) { return k == VmWavestation - VmMore ? &vaultWavestationMore() : k == VmVirus - VmMore ? &virusMore() : k == VmFs1r - VmMore ? &fs1rMore() : k == VmK5000 - VmMore ? &k5000More() : k == VmVcs3 - VmMore ? &vcs3More() : k == VmPliant - VmMore ? &pliantMore() : k == VmFizmo - VmMore ? &fizmoMore() : k == VmJd990 - VmMore ? &jd990More() : nullptr; }
+static const VaultMore &acxelMore() { static const VaultMore m{vaultAcxel, vaultAcxelEngine, vaultAcxelPhrase, &vaultAcxelLook, acxelThere, acxelRecipeFaults}; return m; }
+const VaultMore *vaultMore(int k) { return k == VmWavestation - VmMore ? &vaultWavestationMore() : k == VmVirus - VmMore ? &virusMore() : k == VmFs1r - VmMore ? &fs1rMore() : k == VmK5000 - VmMore ? &k5000More() : k == VmVcs3 - VmMore ? &vcs3More() : k == VmPliant - VmMore ? &pliantMore() : k == VmFizmo - VmMore ? &fizmoMore() : k == VmJd990 - VmMore ? &jd990More() : k == VmAcxel - VmMore ? &acxelMore() : nullptr; }
 } // namespace amalthea

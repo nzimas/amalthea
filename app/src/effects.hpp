@@ -26,6 +26,7 @@ public:
   explicit InsertEffect(bool enableSpace);
   void release();
   void attachPorted(PortedPointers p){ported=p;}
+  void attachSpace(LushReverb *p){if(p)space=p;}   // LUSH, when somebody else owns it: the TRACKER makes one only for a slot that uses it (8.9 MB each)
   void configure(Effect, int bpm);
   void setGrainLimit(int limit){nornios.setGrainLimit(limit);}
   void setSpaceLineLimit(int lines){if(space)space->setLineLimit(lines);}
@@ -43,7 +44,7 @@ public:
   int tailCount() const;
 
 private:
-  std::unique_ptr<LushReverb> space;
+  std::unique_ptr<LushReverb> ownSpace;LushReverb *space=nullptr;
   void configureSpace();
   // Input-follow guard: output may exceed a decaying memory of the input by at most 6 dB.
   struct Guard {

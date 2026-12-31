@@ -37,8 +37,10 @@ std::shared_ptr<const Kit> awake() {
     // (a bend is ours, voice by voice; the wheel stays a source of its own)
   for (u32 o = 0; o < FzOscs; ++o) m.ram[SoundAt + SoundSize * (o / 2) + SecondOsc * (o & 1) + place(1)] = 0; return k;
 }
+struct Shelf { std::mutex mutex; std::shared_ptr<const Kit> have; std::chrono::steady_clock::time_point last{}; };
+Shelf &shelf() { static Shelf s; return s; }
 std::shared_ptr<const Kit> kit() {   // read once, shared by every one of them; while it is not there, asked for again every three seconds at most
-  static std::mutex mutex; static std::shared_ptr<const Kit> have; static auto last = std::chrono::steady_clock::time_point{}; std::lock_guard lock(mutex); if (have) return have;
+  auto &[mutex, have, last] = shelf(); std::lock_guard lock(mutex); if (have) return have;
   const auto now = std::chrono::steady_clock::now(); if (last != std::chrono::steady_clock::time_point{} && now - last < std::chrono::seconds(3)) return nullptr; last = now; return have = awake();
 }
 struct Key { int key = -1, note = 60; float cents = 0, bend = 0; uint32_t age = 0; };
@@ -149,6 +151,7 @@ struct Fizmo final : VaultEngine {
   void view(VaultState::View &q) const override { q.voice.fill(0); q.note.fill(-1); if (!m) return; int c = 0; for (int i = 0; i < fizmo::Voices && c < int(q.voice.size()); ++i) if (m->otto.a.run[i]) { const float x = strength(i) * m->otto.louder[i]; if (x < .02f) continue; const int note = m->key(i) & 127; int at = 0; while (at < c && q.note[size_t(at)] != note) ++at; if (at == c) { q.note[size_t(c++)] = int8_t(note); } q.voice[size_t(at)] = std::max(q.voice[size_t(at)], std::clamp(x * x * 1.2f, .05f, 1.f)); } }
 };
 } // namespace
+void fizmoRest() { auto &s = shelf(); std::lock_guard lock(s.mutex); s.have.reset(); s.last = {}; }
 bool fizmoThere() { static bool there = false; if (!there) there = kit() != nullptr; return there; }
 bool fizmoShape(int wave, float at, std::array<float, FzShape> &o) {   // one turn of a wave, `at` of the way through it, for a key in the middle; the screen's
   o.fill(0); if (wave < 0 || wave >= FzWaves || !fizmoThere()) return false; const auto k = kit(); const auto &f = k->rom->flash; u32 z = word(f, WaveFirst + u32(2 * k->group[wave])); while (f[WaveZones + 16 * z] < 48 && f[WaveZones + 16 * z] < 127) ++z;

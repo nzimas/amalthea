@@ -14,7 +14,7 @@ there, and each is found again as it was left.
 | --- | --- |
 | LEFT / RIGHT | next control on panel |
 | UP / DOWN | moves its cap, held it goes faster |
-| ENTER | a switch's next place. On a jack (ARP 2600): a cable in hand, see there. On VCS3's matrix: the next pin, and there UP / DOWN go from hole to hole (docs/VCS3.md). On PLIANT's: a pin, then its settings (docs/PLIANT.md) |
+| ENTER | a switch's next place. On a jack (ARP 2600): a cable in hand, see there. On VCS3's matrix: the next pin, and there UP / DOWN go from hole to hole (docs/VCS3.md). On PLIANT's: a pin, then its settings (docs/PLIANT.md). On ACXEL's SOUND A and B: the card's samples (docs/ACXEL.md) |
 | SHIFT + UP / DOWN | OCTAVE, -3 to +3: everything it plays from the next note on, MIDI and sequence alike. Also in SETTINGS, SEQ |
 | SHIFT + LEFT / RIGHT | next section |
 | FUNC + UP / DOWN | row above or below |
@@ -1067,6 +1067,11 @@ all there (its effects load for a third of a second) says how with `settle`, whi
 
 The twelfth machine, with its own page: docs/JD-990.md. It needs four files on the card. `more8` before any of `vault_render`'s commands means it. LEVEL for each recipe is written by the
 kit it was made with, not by `tools/vault_loudness.py`, as for Fizmo.
+
+## ACXEL
+
+The thirteenth machine, with its own page: docs/ACXEL.md. It needs no file on the card. `more9` before any of `vault_render`'s commands means it. A machine whose controls can take a sample of the
+player's says which with `takes`; ENTER there lists the card's samples, `src/vault_takes.cpp` takes the chosen one apart on its own thread, and the patch keeps what it found (`VaultPatch::sound`).
 
 ## For the next machine
 

@@ -85,7 +85,7 @@
 <a href="#track-settings-b">Track settings (B)</a>
 <a href="#column-settings-a">Column settings (A)</a>
 <a href="#instruments">Instruments</a>
-<a href="#fizmo-jd-990-and-morphine" class="sub">FIZMO, JD-990 and MORPHINE</a>
+<a href="#fizmo-jd-990-morphine-and-acxel" class="sub">FIZMO, JD-990, MORPHINE and ACXEL</a>
 <a href="#row-variations" class="sub">Row variations</a>
 <a href="#effects">Effects</a>
 <a href="#master-effects-shift-y">Master effects (Shift + Y)</a>
@@ -245,7 +245,7 @@
 <h2 id="track-settings-b">Track settings (B)</h2>
 <p>Up / down select row, left / right change it (Shift: larger steps), F1 / F2 change track. B again returns to the pattern.</p>
 <ul>
-<li><b>INSTRUMENT:</b> track's default slot, 1–18. When FIZMO, JD-990 or MORPHINE lacks its files, a notice says so.</li>
+<li><b>INSTRUMENT:</b> track's default slot, 1–19. When FIZMO, JD-990 or MORPHINE lacks its files, a notice says so.</li>
 <li><b>LENGTH:</b> 1–16 steps. Shortening keeps hidden notes.</li>
 <li><b>CLOCK:</b> 1/8, 1/4, 1/2, 1X, 2X or 4X of session's sixteenth-note clock.</li>
 <li><b>DIRECTION:</b> forward, reverse, ping-pong, pendulum, odd-even, rocking, cascade, pairs, blocks reverse, blocks retro, converge, diverge, double, stride, drunk, meander, shuffle, random or fragments.</li>
@@ -257,7 +257,7 @@
 <h2 id="column-settings-a">Column settings (A)</h2>
 <p>LENGTH, CLOCK and DIRECTION for column under the cursor. Each starts at TRACK, which follows the track's setting; a value of its own overrides it for that column only. Columns with the same length, clock and direction stay in step. A or Enter returns to the pattern.</p>
 <h2 id="instruments">Instruments</h2>
-<p>Each track has its own eighteen instrument slots, one engine each, so editing a sound on one track never changes another track.</p>
+<p>Each track has its own nineteen instrument slots, one engine each, so editing a sound on one track never changes another track.</p>
 <table>
 <tr><th>Slot</th><th>Engine</th><th>Character</th></tr>
 <tr><td>01</td><td>VAP</td><td>Analogue-style voice: 18 families (sub pressure, EBM bass, acid wound, mourning pad, noise wall, impact ...)</td></tr>
@@ -278,10 +278,11 @@
 <tr><td>16</td><td>FIZMO</td><td>Ensoniq's transwaves, with their own effects (8 families). <b>Needs files you supply</b></td></tr>
 <tr><td>17</td><td>JD-990</td><td>Roland's four tones of sampled waves, with their own effects (8 families). <b>Needs files you supply</b></td></tr>
 <tr><td>18</td><td>MORPHINE</td><td>Wavetable drums, with SYNTH and BASS for lines (72 recipes). <b>Needs a file you supply</b></td></tr>
+<tr><td>19</td><td>ACXEL</td><td>Additive synthesizer of 1987, on up to 128 cells (16 families)</td></tr>
 </table>
 <p>How engines were ported, with sources and licences: <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/ENGINE-PORTS.md">ENGINE-PORTS.md</a>.</p>
-<h3 id="fizmo-jd-990-and-morphine">FIZMO, JD-990 and MORPHINE</h3>
-<p>These three read files from the SD card, which Amalthea doesn't contain:</p>
+<h3 id="fizmo-jd-990-morphine-and-acxel">FIZMO, JD-990, MORPHINE and ACXEL</h3>
+<p>The first three read files from the SD card, which Amalthea doesn't contain:</p>
 <table>
 <tr><th>Instrument</th><th>Folder</th><th>What goes there</th></tr>
 <tr><td>FIZMO</td><td><code>AMALTHEA/FIZMO/</code></td><td><a href="vault.html#fizmo">Two files</a></td></tr>
@@ -289,11 +290,11 @@
 <tr><td>MORPHINE</td><td><code>AMALTHEA/MORPHINE/</code></td><td><a href="drumatic.html#morphine"><code>SystemCore.bin</code></a></td></tr>
 </table>
 <p>Without its files an instrument is silent. Choosing it, in TRACK SETTINGS or in an INST cell, says what is missing: FIZMO NEEDS ITS TWO FILES, JD-990 NEEDS ITS FOUR FILES or MORPHINE NEEDS ITS WAVES. RECIPE reads NO FILES or NO WAVES.</p>
-<p><b>FIZMO and JD-990</b> play recipes of <a href="vault.html">VAULT</a>. Each track that uses one runs a whole synthesizer, so two tracks at most can have them, counting both together. A third is silent, and TRACKER says FIZMO AND JD-990: TWO TRACKS AT MOST.</p>
+<p><b>FIZMO, JD-990 and ACXEL</b> play recipes of <a href="vault.html">VAULT</a>. Each track that uses one runs a whole synthesizer, so two tracks at most can have them, counting all three together. A third is silent, and TRACKER says so. ACXEL needs no file.</p>
 <ul>
 <li>Hold X on INST draws another of its sounds. It is made beside the music, and the old one plays until it is ready.</li>
 <li>Chords, volume and sends work as on other instruments.</li>
-<li>A track plays one FIZMO or JD-990 sound at a time. Row variations and SHUFFLE's TONE leave it as it is.</li>
+<li>A track plays one sound of these three at a time. Row variations and SHUFFLE's TONE leave it as it is.</li>
 </ul>
 <p><b>MORPHINE</b> plays on any number of tracks, all twelve at once if you want.</p>
 <ul>
@@ -303,7 +304,7 @@
 <li>Hold X on INST draws another sound from any recipe, or from the one chosen in <a href="#recipe">RECIPE</a>. FUNC + hold X varies each row's, and pitch stays.</li>
 <li>Hold X on NOTE writes a rhythm for a drum, and a line for SYNTH and BASS.</li>
 </ul>
-<p>Shift + hold X on INST draws from the first fifteen instruments, and from MORPHINE too once its file is on the card. It never draws FIZMO or JD-990.</p>
+<p>Shift + hold X on INST draws from the first fifteen instruments, and from MORPHINE too once its file is on the card. It never draws FIZMO, JD-990 or ACXEL.</p>
 <h3 id="row-variations">Row variations</h3>
 <p><b>FUNC + hold X</b> on INST gives every row that holds an instrument its own variation of that instrument's sound. Family stays, and timbre, filter, envelopes, modulation and effect amounts are redrawn for that row. Pitch, tuning, detune, FM ratios, glide, pitch envelopes and modulation, drum tuning and output level never change, so the notes play exactly as written.</p>
 <ul>
@@ -312,7 +313,7 @@
 <li>A track holds up to 16 distinct variations; later rows of a longer column reuse their instrument's.</li>
 <li>Hold X on INST draws a new sound and clears the column's variations. ERASE, or another instrument, clears a row's.</li>
 <li>Variations are saved with sessions and patterns.</li>
-<li>FIZMO and JD-990 have no row variations.</li>
+<li>FIZMO, JD-990 and ACXEL have no row variations.</li>
 </ul>
 <h2 id="effects">Effects</h2>
 <p>FX columns offer these effects (same as FX RACK's slots and LIFEBLOOD's nodes). Every parameter is shown in its real unit.</p>
@@ -404,7 +405,7 @@
 <p>The Brick Pro's left stick is a DJ filter: turned like a knob, counter-clockwise is a low pass and clockwise a band pass, then a high pass. Unlocked, it filters the whole of TRACKER. Clicking the left stick locks it to the track chosen. The track is filtered after its insert effects and before its sends. Click again to unlock; leaving TRACKER unlocks it too. <a href="manual.html#dj-filter">Manual</a> has details.</p></div>
     </main>
     <footer>
-      <p>Amalthea build 286. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
+      <p>Amalthea build 293. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
         <a href="https://github.com/nzimas/amalthea/blob/main/LICENSE">GNU GPL v3</a>. Not affiliated with TRIMUI.</p>
       <form class="donate donate-foot" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_blank" rel="noopener">
         <input type="hidden" name="cmd" value="_xclick">

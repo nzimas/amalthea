@@ -2,6 +2,7 @@
 // The CS-80's panel: all that is above its keys, in its own order and proportions, its left-hand panel brought up beside the
 // rows. Wider than the screen: it slides under the cursor. What never moves is drawn once and kept; caps, lights, over it.
 #include "vault_cs80.hpp"
+#include "kept_canvas.hpp"
 #include "vault_ui.hpp"
 #include <cstring>
 namespace amalthea {
@@ -28,7 +29,7 @@ void bracket(Canvas &c, float x0, float x1, float y, const std::string &s, float
 constexpr float ToneX = 1124, ToneW = 51, ToneY = 538, ToneH = 60;
 uint32_t toneColour(int row, int t) { static const uint32_t y = 0xd9bf2e, r = 0xb5202a, g = 0x0a7a62, w = 0xe8e6e2; static const uint32_t a[2][12] = {{y, y, r, w, y, y, y, w, y, g, g, w}, {y, y, r, r, y, y, y, w, y, g, g, w}}; return a[row][t]; }
 const Canvas &still() {
-  static const Canvas face = [] {
+  static KeptCanvas drawn; const Canvas &face = drawn.of([] {
     const auto &m = vaultCs80(); Canvas c(Length, High); c.rect(0, 0, Length, High, 0x000000);
     auto plate = [&](float x, float y, float w, float h) { smoothBox(c, x, y, w, h, 12, Face); smoothFrame(c, x + 4, y + 4, w - 8, h - 8, 9, 2, Edge); };
     plate(4, Top + 2, 596, 430); plate(606, Top + 2, Length - 610, 430); plate(4, Top + 436, Length - 8, 236); smoothBox(c, 4, 722, Length - 8, 46, 8, Face);
@@ -51,7 +52,7 @@ const Canvas &still() {
     static const char *const feet[] = {"16", "8", "5 1/3", "4", "2 2/3", "2"}; for (int i = 0; i < 6; ++i) centre(c, 1032, RowTop + (RowEnd - RowTop) * float(i) / 5 + 6, 30, feet[i], 16, Mark);
     for (int i = 0; i < 4; ++i) wave(c, 690, RowTop + (RowEnd - RowTop) * float(i) / 5, i == 1 ? 2 : i == 2 ? 3 : i == 3 ? 1 : 0, Mark, .55f); text(c, 682, RowTop + (RowEnd - RowTop) * .8f + 5, 20, "N", 15, Mark); text(c, 682, RowEnd + 5, 20, "E", 15, Mark);
     return c;
-  }();
+  });
   return face;
 }
 void cap(Canvas &c, float x, float y, uint32_t col, float glow) {
@@ -95,7 +96,7 @@ void panel(Canvas &c, const Editor &e, VaultState &g) {
   const float press = v.touch; smoothBox(c, 1012, 728, 8, 34, 3, 0x050505); if (press > .01f) smoothBox(c, 1012, 728 + 34 * (1 - press), 8, 34 * press, 3, VaultAccent);
 }
 void portrait(Canvas &c, float x, float y, float w, float h) {   // the whole panel with a recipe on it, drawn once, made small
-  static Canvas small(1, 1); if (small.w != int(w)) {
+  static KeptCanvas card; Canvas &small = card.c; if (small.w != int(w)) {
     VaultPatch p; vaultRecall(p, VmCs80, 0); Canvas all = still(); centre(all, float(Length) / 2, 757, 300, "CS-80", 36, Mark); for (int k = 0; k < Cs80Params; ++k) { Canvas *a = &all; const auto &m = vaultCs80(); float px, py; m.place(k, px, py); Canvas part(Wide, High); const int sx = std::clamp(int(px) - Wide / 2, 0, Length - Wide); if (m.param[k].control == VcButton || px < 1e9f) { for (int r = 0; r < High; ++r) std::memcpy(&part.pixels[size_t(r) * Wide], &a->pixels[size_t(r) * Length + size_t(sx)], Wide * 4); live(part, p, k, float(sx), 0); for (int r = 0; r < High; ++r) std::memcpy(&a->pixels[size_t(r) * Length + size_t(sx)], &part.pixels[size_t(r) * Wide], Wide * 4); } }
     small = Canvas(int(w), int(h)); const float ux = float(Length) / w, uy = float(High - Top) / h; for (int j = 0; j < int(h); ++j) for (int i = 0; i < int(w); ++i) { float s[3]{}, n = 0; for (float v = 0; v < uy; v += 1) for (float u = 0; u < ux; u += 1) { const uint32_t q = all.pixels[std::min(size_t(High - 1), size_t(Top + (float(j) * uy + v))) * Length + std::min(size_t(Length - 1), size_t(float(i) * ux + u))]; for (int b = 0; b < 3; ++b) s[b] += float(q >> (8 * b) & 255); n += 1; } small.pixels[size_t(j) * size_t(small.w) + size_t(i)] = 0xff000000u | uint32_t(s[2] / n) << 16 | uint32_t(s[1] / n) << 8 | uint32_t(s[0] / n); }
   }

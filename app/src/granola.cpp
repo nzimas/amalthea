@@ -20,7 +20,8 @@ const char *granolaParamName(int p) {
                                 "POSITION", "TRAVEL", "LENGTH", "SPLICE", "GLITCH", "DIRECTION", "CRUSH", "ECHO", "ECHO TIME", "VOICES",
                                 "SPEED", "GRAVITY", "SPIN", "CHAOS", "LENGTH", "ECHO", "HARMONY", "SCATTER", "BOUNCE", "BALLS", "WALLS", "ECHO TIME", "RANGE",
                                 "DIRECTION", "SPEED", "TRANSPOSE", "OCTAVE", "RATCHET", "LOOP", "ORNAMENT", "ECHO",
-                                "HEAD", "HEADS", "CHORD", "BROKEN", "RATE", "ROOT", "SPAN", "REGISTER", "GATE"};
+                                "HEAD", "HEADS", "CHORD", "BROKEN", "RESOLUTION", "ROOT", "SPAN", "REGISTER", "GATE",
+                                "LENGTH", "SPEED", "RESOLUTION", "DIRECTION", "CLIMB", "HARMONY", "VARIATION", "STUTTER", "GATE"};
   static_assert(sizeof names / sizeof *names == GranolaAllParams, "a name for every parameter");
   return p >= 0 && p < GranolaAllParams ? names[p] : "";
 }
@@ -31,8 +32,10 @@ float granolaParamDefault(int p) {
                             // BALLSY at its defaults: three balls in a square over two octaves, weightless, a little restless
                             .45f, 0.f, .5f, .2f, .45f, 0.f, 0.f, 0.f, 1.f, 2 / 7.f, 1 / 6.f, 2 / 9.f, 1 / 3.f,
                             // FUGITIVE at its defaults: two heads walking a triad up over two octaves in eighths, in unison, plain
-                            0.f, .5f, .5f, .5f, 0.f, 0.f, 0.f, 0.f,
-                            0.f, 1 / 3.f, 0.f, 0.f, .25f, 0.f, .5f, 1 / 3.f, .5f / .9f};
+                            0.f, 5 / 7.f, .5f, .5f, 0.f, 0.f, 0.f, 0.f,
+                            0.f, 1 / 3.f, 0.f, 0.f, .2f, 0.f, .5f, 1 / 3.f, .5f / .9f,
+                            // BRICKLAYER at its defaults: as many steps as notes, in sixteenths, forwards, plain
+                            0.f, 5 / 7.f, .6f, 0.f, .5f, 0.f, 0.f, 0.f, .6f / .9f};
   static_assert(sizeof d / sizeof *d == GranolaAllParams, "a default for every parameter");
   return p >= 0 && p < GranolaAllParams ? d[p] : 0.f;
 }
@@ -50,8 +53,8 @@ int granolaFugitiveSteps(int p) {
   default: return 0;
   }
 }
-double granolaFugitiveSpeed(int s) { static const double v[FugitiveSpeeds] = {.25, 1 / 3., .5, 2 / 3., 1, 1.5, 2, 3, 4}; return v[std::clamp(s, 0, FugitiveSpeeds - 1)]; }
-int granolaFugitiveRateTicks(int s) { static const int v[FugitiveRates] = {24, 12, 8, 6, 4}; return v[std::clamp(s, 0, FugitiveRates - 1)]; }
+double granolaFugitiveSpeed(int s) { static const double v[FugitiveSpeeds] = {1 / 32., 1 / 16., .125, .25, .5, 1, 2, 4}; return v[std::clamp(s, 0, FugitiveSpeeds - 1)]; }
+int granolaFugitiveRateTicks(int s) { static const int v[FugitiveRates] = {24, 12, 8, 6, 4, 3}; return v[std::clamp(s, 0, FugitiveRates - 1)]; }
 float granolaFugitiveGate(float v) { return .1f + .9f * std::clamp(v, 0.f, 1.f); }
 uint32_t granolaFugitiveColour(int h) { static const uint32_t c[FugitiveHeads] = {0xf2b25c, 0x7fb0e0, 0xe0784c, 0x8fc9a8}; return c[std::clamp(h, 0, FugitiveHeads - 1)]; }
 int granolaFugitiveSubject(int chord, int pattern, int root, int span, int scaleSize, int8_t *out) {
@@ -144,8 +147,8 @@ std::string granolaParamValue(int p, float v) {
   case ByBounce: return std::to_string(int(std::lround(granolaBallsyBounce(v) * 100))) + "%";
   case ByLength: { float s = granolaBallsyLength(v); return s < 1 ? std::to_string(int(std::lround(s * 1000))) + " MS" : number("%.1f S", s); }
   case ByChaos: case ByEcho: case ByHarmony: case ByScatter: return v < .005f ? "OFF" : std::to_string(int(std::lround(v * 100))) + "%";
-  case FgDirection: { static const char *d[] = {"FORWARD", "REVERSE", "PENDULUM", "RANDOM"}; return d[granolaFugitiveStep(v, FugitiveDirections)]; }
-  case FgSpeed: { static const char *d[] = {"x1/4", "x1/3", "x1/2", "x2/3", "x1", "x1.5", "x2", "x3", "x4"}; return d[granolaFugitiveStep(v, FugitiveSpeeds)]; }
+  case FgDirection: case BrDirection: { static const char *d[] = {"FORWARD", "REVERSE", "PENDULUM", "RANDOM"}; return d[granolaFugitiveStep(v, FugitiveDirections)]; }
+  case FgSpeed: case BrSpeed: { static const char *d[] = {"x1/32", "x1/16", "x1/8", "x1/4", "x1/2", "x1", "x2", "x4"}; return d[granolaFugitiveStep(v, FugitiveSpeeds)]; }
   case FgTranspose: {   // degrees of the key, as intervals
     const int t = granolaFugitiveStep(v, FugitiveTransposes) - 7;
     static const char *in[] = {"UNISON", "2ND", "3RD", "4TH", "5TH", "6TH", "7TH", "OCTAVE"};
@@ -157,16 +160,19 @@ std::string granolaParamValue(int p, float v) {
   case FgHeads: { const int n = granolaFugitiveStep(v, FugitiveHeads) + 1; return n == 1 ? "1 HEAD" : std::to_string(n) + " HEADS"; }
   case FgChord: { static const char *d[] = {"TRIAD", "SEVENTH", "NINTH", "SIXTH", "SUS 2", "SUS 4", "QUARTAL", "POWER"}; return d[granolaFugitiveStep(v, FugitiveChords)]; }
   case FgPattern: { static const char *d[] = {"UP", "DOWN", "UP-DOWN", "DOWN-UP", "CONVERGE", "DIVERGE", "PEDAL", "LEAP"}; return d[granolaFugitiveStep(v, FugitivePatterns)]; }
-  case FgRate: { static const char *d[] = {"1/4", "1/8", "1/8 T", "1/16", "1/16 T"}; return d[granolaFugitiveStep(v, FugitiveRates)]; }
+  case FgRate: case BrRate: { static const char *d[] = {"1/4", "1/8", "1/8 T", "1/16", "1/16 T", "1/32"}; return d[granolaFugitiveStep(v, FugitiveRates)]; }
   case FgRoot: { static const char *d[] = {"I", "II", "III", "IV", "V", "VI", "VII"}; return d[granolaFugitiveStep(v, FugitiveRoots)]; }
   case FgSpan: { const int n = granolaFugitiveStep(v, FugitiveSpans) + 1; return n == 1 ? "1 OCTAVE" : std::to_string(n) + " OCTAVES"; }
   case FgRegister: { static const char *d[] = {"LOW", "MIDDLE", "HIGH", "TOP"}; return d[granolaFugitiveStep(v, FugitiveRegisters)]; }
-  case FgGate: return std::to_string(int(std::lround(granolaFugitiveGate(v) * 100))) + "%";
+  case BrLength: { const int n = granolaFugitiveStep(v, BricksMax) + 1; return n == 1 ? "1 STEP" : std::to_string(n) + " STEPS"; }
+  case BrClimb: { static const char *d[] = {"DOWN", "OFF", "UP"}; return d[granolaFugitiveStep(v, 3)]; }
+  case BrHarmony: case BrVariation: case BrStutter: return v < .005f ? "OFF" : std::to_string(int(std::lround(v * 100))) + "%";
+  case FgGate: case BrGate: return std::to_string(int(std::lround(granolaFugitiveGate(v) * 100))) + "%";
   default: return std::to_string(int(std::lround(v * 100))) + "%";
   }
 }
 const char *granolaSettingName(int s) {
-  static const char *names[] = {"SOURCE", "SAMPLE", "MODE", "TUNE", "FINE", "PAN", "WIDTH", "RING", "FILTER", "CUTOFF", "RESONANCE", "DELAY", "REVERB", "MIN LOOP", "ENGINE", "FADE IN", "FADE OUT", "TAPE", "OUT", "INPUT A", "INPUT B", "LEVEL", "SAMPLE 2", "FAMILY"};
+  static const char *names[] = {"SOURCE", "SAMPLE", "MODE", "TUNE", "FINE", "PAN", "WIDTH", "RING", "FILTER", "CUTOFF", "RESONANCE", "DELAY", "REVERB", "MIN LOOP", "ENGINE", "FADE IN", "FADE OUT", "TAPE", "OUT", "INPUT A", "INPUT B", "LEVEL", "SAMPLE 2", "FAMILY", "CREATURE", "CURATION", "PART 1", "PART 2", "PART 3"};
   return s >= 0 && s < GranolaSettings ? names[s] : "";
 }
 int granolaSettingRows(const GranolaTrackState &t, std::array<int, GranolaSettings> &rows) {
@@ -221,15 +227,18 @@ int granolaSettingRows(const GranolaTrackState &t, std::array<int, GranolaSettin
       rows[size_t(n++)] = s;
     return n;
   }
-  for (int s : {int(GsSource), int(GsEngine), int(GsFamily), int(GsSample), int(GsMode), int(GsMinLoop), int(GsTune), int(GsFine), int(GsLevel), int(GsPan), int(GsWidth), int(GsRing),
+  for (int s : {int(GsSource), int(GsEngine), int(GsFamily), int(GsSample), int(GsCreature), int(GsCurate), int(GsMode), int(GsMinLoop), int(GsTune), int(GsFine), int(GsLevel), int(GsPan), int(GsWidth), int(GsRing),
                 int(GsFilter), int(GsCutoff), int(GsResonance), int(GsDelay), int(GsReverb), int(GsOut)}) {
-    if (s == GsEngine && (!t.synth || t.metalbox())) continue;   // (METALBOX is its own)
+    if (s == GsEngine && (!t.synth || t.metalbox() || t.corpus())) continue;   // (METALBOX and CORPUS are their own)
+    if (s == GsCurate && !t.corpus()) continue;
+    if (s == GsCreature && !(t.corpus() && t.syn.wish.curated)) continue;   // (without CURATION there is one)
     if (s == GsFamily && !t.vault()) continue;
     if ((s == GsMinLoop) != t.mangling() && (s == GsMinLoop || s == GsRing)) continue;
-    if (s == GsRing && (t.bouncing() || t.fleeing())) continue;   // (RING is the cloud's BODY)
+    if (s == GsRing && (t.bouncing() || t.fleeing() || t.laying())) continue;   // (RING is the cloud's BODY)
     rows[size_t(n++)] = s;
   }
   rows[size_t(n++)] = GsFadeIn; rows[size_t(n++)] = GsFadeOut;
+  if (t.corpus()) for (int k = 0; k < corpusRecipeRoles(t.heard ? t.heardRecipe : t.syn.recipe); ++k) rows[size_t(n++)] = GsPartA + k;
   return n;
 }
 int granolaSettingRows(const GranolaTrackState &t, int tab, std::array<int, GranolaSettings> &rows) {
@@ -238,15 +247,22 @@ int granolaSettingRows(const GranolaTrackState &t, int tab, std::array<int, Gran
   for (int i = 0; i < count; ++i) if (granolaSettingTab(all[size_t(i)]) == tab) rows[size_t(n++)] = all[size_t(i)];
   return n;
 }
+bool granolaHasTab(const GranolaTrackState &t, int tab) { return tab != TtParents || t.corpus(); }
+void granolaFitSetting(GranolaState &g) {
+  if (g.setting < GsCreature) return;
+  const auto &t = g.track[size_t(g.selected)];std::array<int, GranolaSettings> rows{};const int count = granolaSettingRows(t, rows);
+  if (std::find(rows.begin(), rows.begin() + count, g.setting) == rows.begin() + count) g.setting = t.corpus() && g.setting >= GsPartA ? GsPartA : GsSource;
+}
 int granolaSettingTab(int s) {
   switch (s) {
-  case GsSource: case GsEngine: case GsFamily: case GsSample: case GsMode: case GsMinLoop: case GsTape: case GsTape2: case GsInputA: case GsInputB: return TtSource;
+  case GsSource: case GsEngine: case GsFamily: case GsSample: case GsMode: case GsMinLoop: case GsTape: case GsTape2: case GsInputA: case GsInputB: case GsCreature: case GsCurate: return TtSource;
+  case GsPartA: case GsPartB: case GsPartC: return TtParents;
   case GsTune: case GsFine: case GsRing: case GsFilter: case GsCutoff: case GsResonance: return TtTone;
   case GsLevel: case GsPan: case GsWidth: case GsDelay: case GsReverb: case GsOut: return TtMix;
   default: return TtFade;
   }
 }
-const char *granolaTrackTabName(int tab) { static const char *n[] = {"SOURCE", "TONE", "MIX", "FADE"}; return n[std::clamp(tab, 0, GranolaTrackTabs - 1)]; }
+const char *granolaTrackTabName(int tab) { static const char *n[] = {"SOURCE", "TONE", "MIX", "FADE", "PARENTS"}; return n[std::clamp(tab, 0, GranolaTrackTabs - 1)]; }
 float granolaFadeSeconds(int step) {
   static const float s[GranolaFadeSteps] = {0, .05f, .1f, .25f, .5f, .75f, 1, 1.5f, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60};
   return s[std::clamp(step, 0, GranolaFadeSteps - 1)];
@@ -296,6 +312,7 @@ std::string granolaParamValue(const GranolaState &g, int track, int p, float v) 
   const float least = granolaMinLoopSeconds(t.minLoop);
   if (p == MgSplice) { int n = granolaManglePiecesFit(v, t.at(MgLength), least, t.seconds); return n == 1 ? "WHOLE" : std::to_string(n) + " PIECES"; }
   if (p == MgLength) { double s = granolaMangleLoopSeconds(v, least, t.seconds); return s < 1 ? std::to_string(int(std::lround(s * 1000))) + " MS" : number(s < 10 ? "%.1f S" : "%.0f S", s); }
+  if (p == BrLength) v = std::max(v, granolaFugitiveValue(t.brickCount - 1, BricksMax));   // (never fewer steps than notes)
   if (p == FgRoot) {   // the degree, and the note it is in the session's key
     const uint16_t mask = scaleMask(g.scale);int steps[12], n = 0;for (int i = 0; i < 12; ++i) if (mask >> i & 1) steps[n++] = i;
     const int d = granolaFugitiveStep(v, FugitiveRoots);
@@ -494,7 +511,7 @@ void granolaRandomizeFugitive(GranolaSound &t, uint32_t &seed) {
       continue;
     }
     setH(FgDirection, pick({{0, 3}, {1, 2.5f}, {2, 2.5f}, {3, 1}}));
-    setH(FgSpeed, pick({{2, 2.5f}, {3, 1.5f}, {4, 1.5f}, {5, 1.5f}, {6, 2.5f}, {0, .5f}, {1, .5f}, {7, .6f}, {8, .4f}}));
+    setH(FgSpeed, pick({{4, 3}, {5, 2.5f}, {6, 2}, {3, 1.5f}, {2, .5f}, {7, .3f}}));
     setH(FgTranspose, 7 + pick({{4, 3}, {3, 2.5f}, {-3, 2}, {-4, 2}, {2, 1.5f}, {-2, 1}, {0, 1.2f}, {7, 1}, {-7, 1}, {5, .5f}}));
     setH(FgOctave, 2 + pick({{0, 3}, {-1, 1.5f}, {1, 1.5f}}));
     v[size_t(FgRatchet - FgDirection)] = effect(.4f); v[size_t(FgLoop - FgDirection)] = effect(.35f);

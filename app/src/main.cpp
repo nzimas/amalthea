@@ -1,5 +1,11 @@
 #include "dj_filter.hpp"
 #include "audio.hpp"
+#include "audio_door.hpp"
+#include "attic_gong.hpp"
+#include "attic_recipes.hpp"
+#include "corpus.hpp"
+#include "kept_canvas.hpp"
+#include "morphine.hpp"
 #include "fx_audio.hpp"
 #include "lifeblood.hpp"
 #include "usb_audio_out.hpp"
@@ -57,6 +63,9 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#ifdef __GLIBC__
+#include <malloc.h>
+#endif
 #include <map>
 #include <optional>
 #include <sstream>
@@ -77,7 +86,7 @@ using namespace amalthea;
 static volatile sig_atomic_t running = 1;
 static void stop(int) { running = 0; }
 // (The TRACKER with LIFEBLOOD on runs the network itself: it comes before the FX appliance.)
-struct AudioRouter {Audio&tracker;FxAudio&fx;StudioPlayer&player;GranolaAudio&granola;DrumaticAudio&drumatic;ArsonistAudio&arsonist;OrchestraAudio&orchestra;ParliamentAudio&parliament;AtticAudio&attic;PlexusAudio&plexus;UniverseAudio&universe;VaultAudio&vault;FirefliesAudio&fireflies;SeanceAudio&seance;void render(float*out,int n){if(player.active())player.render(out,n);else if(orchestra.active())orchestra.render(out,n);else if(parliament.active())parliament.render(out,n);else if(granola.active())granola.render(out,n);else if(drumatic.active())drumatic.render(out,n);else if(arsonist.active()){for(int at=0;at<n;at+=256)arsonist.render(out+at*2,std::min(256,n-at));}else if(attic.active())attic.render(out,n);else if(plexus.active())plexus.render(out,n);else if(universe.active())universe.render(out,n);else if(vault.active())vault.render(out,n);else if(fireflies.active())fireflies.render(out,n);else if(seance.active())seance.render(out,n);else if(tracker.lifebloodOn())tracker.render(out,n);else if(fx.active())fx.render(out,n);else tracker.render(out,n);}};
+struct AudioRouter {Audio&tracker;FxAudio&fx;StudioPlayer&player;GranolaAudio&granola;DrumaticAudio&drumatic;ArsonistAudio&arsonist;OrchestraAudio&orchestra;ParliamentAudio&parliament;AtticAudio&attic;PlexusAudio&plexus;UniverseAudio&universe;VaultAudio&vault;FirefliesAudio&fireflies;SeanceAudio&seance;void render(float*out,int n){AudioDoor::Pass pass(audioDoor());if(player.active())player.render(out,n);else if(!pass.open)std::fill(out,out+n*2,0.f);else if(orchestra.active())orchestra.render(out,n);else if(parliament.active())parliament.render(out,n);else if(granola.active())granola.render(out,n);else if(drumatic.active())drumatic.render(out,n);else if(arsonist.active()){for(int at=0;at<n;at+=256)arsonist.render(out+at*2,std::min(256,n-at));}else if(attic.active())attic.render(out,n);else if(plexus.active())plexus.render(out,n);else if(universe.active())universe.render(out,n);else if(vault.active())vault.render(out,n);else if(fireflies.active())fireflies.render(out,n);else if(seance.active())seance.render(out,n);else if(tracker.lifebloodOn())tracker.render(out,n);else if(fx.active())fx.render(out,n);else tracker.render(out,n);}};
 static void callback(void *p, Uint8 *stream, int len) {static_cast<AudioRouter*>(p)->render(reinterpret_cast<float*>(stream),len/8);}
 struct Button {
   int x, y, w, h;
@@ -368,6 +377,7 @@ struct Brick {
               rt ? "unavailable" : "enabled");
       while (audioRun) {
         bool fxMode=effects.active();
+        AudioDoor::Pass pass(audioDoor());   // (the home screen: the engines are let go, or being made)
         auto renderStart=std::chrono::steady_clock::now();
         const SpeakerRoute route=speakerNow();
         const bool outboxOn=outbox.present();bool routed=false;
@@ -375,7 +385,7 @@ struct Brick {
         // 1-2 (routed); else its stereo mix is channels 1 and 2.
         float *ch=chans;
         static_assert(SpeakerBluetooth==BluetoothSpeakers,"a speaker's two lanes each");
-        if(player&&player->active())player->render(data,256);else if(orchestra&&orchestra->active())routed=orchestra->render(data,256,ch);else if(parliament&&parliament->active())routed=parliament->render(data,256,ch);else if(granola&&granola->active())routed=granola->render(data,256,ch);else if(drumatic&&drumatic->active())routed=drumatic->render(data,256,ch);else if(arsonist&&arsonist->active())routed=arsonist->render(data,256,ch);else if(attic&&attic->active())routed=attic->render(data,256,ch);else if(plexus&&plexus->active())routed=plexus->render(data,256,ch);else if(universe&&universe->active())routed=universe->render(data,256,ch);else if(vault&&vault->active())routed=vault->render(data,256,ch);else if(fireflies&&fireflies->active())routed=fireflies->render(data,256,ch);else if(seance&&seance->active())routed=seance->render(data,256,ch);else if(audio.lifebloodOn())routed=audio.render(data,256,ch);else if(effects.active())effects.render(data,256);else routed=audio.render(data,256,ch);
+        if(player&&player->active())player->render(data,256);else if(!pass.open)std::fill(data,data+512,0.f);else if(orchestra&&orchestra->active())routed=orchestra->render(data,256,ch);else if(parliament&&parliament->active())routed=parliament->render(data,256,ch);else if(granola&&granola->active())routed=granola->render(data,256,ch);else if(drumatic&&drumatic->active())routed=drumatic->render(data,256,ch);else if(arsonist&&arsonist->active())routed=arsonist->render(data,256,ch);else if(attic&&attic->active())routed=attic->render(data,256,ch);else if(plexus&&plexus->active())routed=plexus->render(data,256,ch);else if(universe&&universe->active())routed=universe->render(data,256,ch);else if(vault&&vault->active())routed=vault->render(data,256,ch);else if(fireflies&&fireflies->active())routed=fireflies->render(data,256,ch);else if(seance&&seance->active())routed=seance->render(data,256,ch);else if(audio.lifebloodOn())routed=audio.render(data,256,ch);else if(effects.active())effects.render(data,256);else routed=audio.render(data,256,ch);
         // The Brick Pro's DJ filter, unlocked: on the whole output (and on each channel when the appliance
         // plays onto them). Locked to a part, it works inside the appliance; here it eases back to neutral.
         {static DjFilter djMix,djChans;auto &dj=djFilter();const float v=dj.locked()?0.f:dj.value.load(std::memory_order_relaxed);
@@ -832,6 +842,12 @@ int main(int argc, char **argv) {
     for(auto&s:cardShelves(card)){AtticShelf a;a.name=s.name;a.group=s.group;for(auto&en:s.entries)a.entries.push_back({en.path,en.name,{}});out.push_back(std::move(a));}
     return out;
   });
+  vaultSetShelfLister([studioLocalCard]{   // (ACXEL's SOUND A and B: the same)
+    std::vector<VaultShelf> out;std::string status;const auto card=studioCardRoot(studioLocalCard,status);
+    if(card.empty())return out;
+    for(auto&s:cardShelves(card)){VaultShelf a;a.name=s.name;for(auto&en:s.entries)a.entries.push_back({en.path,en.name});out.push_back(std::move(a));}
+    return out;
+  });
   atticSetSoundLoader([](const std::string&path)->std::shared_ptr<const AtticSample>{
     std::vector<float> st;int rate=0;std::string err;
     if(!harvest::readWav(path,st,rate,err)||rate<=0||st.size()<2)return nullptr;
@@ -890,12 +906,14 @@ int main(int argc, char **argv) {
   auto vaultSeqB=[&]{return editor.vaultMode&&editor.vault&&editor.vault->patch.machine>=0&&!editor.inLifeblood()&&(editor.page==Page::VaultPanel||editor.page==Page::VaultSettings||editor.page==Page::VaultSnapshots);};
   // FIREFLIES, alone or in its seat: A held is FREEZE (a tap stays where they gather).
   auto firefliesFreeze=[&]{return editor.firefliesMode&&editor.fireflies&&!editor.inLifeblood()&&int(editor.page)>=int(Page::FirefliesRing)&&int(editor.page)<=int(Page::FirefliesSettings);};
-  auto perfKey=[&](Action a){return (firefliesFreeze()&&!editor.shift&&!editor.shift2&&a==Action::ColumnSettings)||(vaultSeqB()&&editor.shift&&a==Action::TrackSettings)||(perfPage()&&a==Action::ColumnSettings)||(granolaPerfPage()&&a==Action::TrackSettings)||(drumaticRowPage()&&editor.shift&&a==Action::TrackSettings)
+  // SEANCE's A with FUNC: held, a piece within what the settings ask for; tapped, or with FUNC let go first, nothing.
+  auto seanceDraws=[&]{return editor.seanceDrawsHere();};
+  auto perfKey=[&](Action a){return (seanceDraws()&&a==Action::ColumnSettings)||(firefliesFreeze()&&!editor.shift&&!editor.shift2&&a==Action::ColumnSettings)||(vaultSeqB()&&editor.shift&&a==Action::TrackSettings)||(perfPage()&&a==Action::ColumnSettings)||(granolaPerfPage()&&a==Action::TrackSettings)||(drumaticRowPage()&&editor.shift&&a==Action::TrackSettings)
                                     ||(arsonistShiftB()&&editor.shift&&a==Action::TrackSettings)
                                     ||(atticChainB()&&editor.shift&&a==Action::TrackSettings)
                                     ||(parliamentSeats()&&editor.shift&&a==Action::ColumnSettings)
                                     ||(arsonistTrackPage()&&a==Action::ColumnSettings)||(universeVary()&&editor.shift2&&!editor.shift&&a==Action::ColumnSettings);};
-  auto perfOrGranola=[&]{return (firefliesFreeze()&&perfButton.tap==Action::ColumnSettings)||(vaultSeqB()&&perfButton.tap==Action::TrackSettings)||perfPage()||granolaPerfPage()||(drumaticRowPage()&&perfButton.tap==Action::TrackSettings)
+  auto perfOrGranola=[&]{if(perfButton.onlyHeld)return seanceDraws();return (firefliesFreeze()&&perfButton.tap==Action::ColumnSettings)||(vaultSeqB()&&perfButton.tap==Action::TrackSettings)||perfPage()||granolaPerfPage()||(drumaticRowPage()&&perfButton.tap==Action::TrackSettings)
                                 ||(arsonistShiftB()&&perfButton.tap==Action::TrackSettings)||(atticChainB()&&perfButton.tap==Action::TrackSettings)||(parliamentSeats()&&perfButton.tap==Action::ColumnSettings)
                                 ||(arsonistTrackPage()&&perfButton.tap==Action::ColumnSettings)||(universeVary()&&perfButton.tap==Action::ColumnSettings);};
   PowerButton powerButton;
@@ -955,6 +973,8 @@ int main(int argc, char **argv) {
       syncNeeded=true;return;
     }
     if(savePending){if(a==Action::ShiftUp||a==Action::Shift2Up)editor.action(a);return;}
+    // SETTINGS opened from the home screen: no appliance is open whose session could be saved or loaded
+    if(editor.homeSettings&&(a==Action::Save||a==Action::Load||a==Action::SaveSession||a==Action::LoadSession||a==Action::SavePattern||a==Action::LoadPattern))return;
     // STUDIO bank: tap loads, hold saves the selected slot (the work is done below, with the files).
     if(editor.inStudio()&&(a==Action::Save||a==Action::Load||a==Action::SaveSession||a==Action::LoadSession||a==Action::SavePattern||a==Action::LoadPattern)){
       if(editor.page==Page::StudioSessions&&editor.studio)editor.studio->request=a==Action::Save||a==Action::SaveSession||a==Action::SavePattern?StudioState::SaveSession:StudioState::LoadSession;
@@ -1333,9 +1353,11 @@ int main(int argc, char **argv) {
   struct GranolaJob { std::thread thread; std::atomic<bool> done{false}; std::shared_ptr<GranolaSample> sample; std::string path,error; bool keep=false; int track=0; uint64_t reload=0; ~GranolaJob(){if(thread.joinable())thread.join();} };
   std::unique_ptr<GranolaJob> granolaJob;
   // SYNTH tracks: their line rendered by the hybrid on a thread, one track at a time, a moment after the last edit.
-  struct GranolaSynthJob { std::thread thread; std::atomic<bool> done{false}; std::shared_ptr<GranolaSample> sample; std::shared_ptr<GranolaInstrument> instrument; std::vector<GranolaNote> steps; int ticks=0,track=0; uint64_t serial=0; ~GranolaSynthJob(){if(thread.joinable())thread.join();} };
+  struct GranolaSynthJob { std::thread thread; std::atomic<bool> done{false}; std::shared_ptr<GranolaSample> sample; std::shared_ptr<GranolaInstrument> instrument; std::vector<GranolaNote> steps; int ticks=0,track=0; uint64_t serial=0; std::shared_ptr<const CorpusCreature> creature; bool whole=false; int root=0; ~GranolaSynthJob(){if(thread.joinable())thread.join();} };
   std::unique_ptr<GranolaSynthJob> granolaSynthJob;
   std::array<uint64_t,GranolaTracks> granolaSynthWanted{},granolaSynthDone{};std::array<bool,GranolaTracks> granolaWasSynth{},granolaWasLil{};
+  // CORPUS: the creature each track's sound was rendered from, whether all its notes were there, the key then; whether the store was asked.
+  std::array<std::shared_ptr<const CorpusCreature>,GranolaTracks> granolaBred{};std::array<bool,GranolaTracks> granolaBredWhole{},granolaAsked{};std::array<int,GranolaTracks> granolaBredRoot{};
   std::array<std::chrono::steady_clock::time_point,GranolaTracks> granolaSynthAt{};
   // Loads waiting their turn, one at a time: a session brings up to six; a newer audition
   // replaces one still waiting.
@@ -1421,7 +1443,7 @@ int main(int argc, char **argv) {
      for(int k=0;k<GranolaSnapshots;k++)if(g.stored[size_t(k)])for(auto&tr:g.snapshots[size_t(k)].track)granolaFind(tr.path,index,indexed);}
     granolaQueue.clear();granolaPicked.reset();granola.audition(nullptr);
     for(int t=0;t<GranolaTracks;t++){
-      granolaSamples[size_t(t)].reset();granolaSamples2[size_t(t)].reset();granolaFailed2[size_t(t)].clear();g.heads[size_t(t)]++;
+      granolaSamples[size_t(t)].reset();granolaSamples2[size_t(t)].reset();granolaFailed2[size_t(t)].clear();granolaBred[size_t(t)].reset();granolaBredWhole[size_t(t)]=false;g.heads[size_t(t)]++;
       auto&tr=g.track[size_t(t)];granolaWasSynth[size_t(t)]=tr.synth;granolaSynthWanted[size_t(t)]=granolaSynthDone[size_t(t)]=~0ull;
       tr.steps.clear();tr.stepTicks=0;
       granolaWasLil[size_t(t)]=tr.lilliput;
@@ -1457,7 +1479,7 @@ int main(int argc, char **argv) {
       :editor.inVault()&&editor.vault?&editor.vault->speakers
       :editor.inFireflies()&&editor.fireflies?&editor.fireflies->speakers
       :editor.inSeance()&&editor.seance?&editor.seance->speakers
-      :!editor.inAppliance()?&editor.trackerSpeakers:&none;
+      :editor.inTracker()?&editor.trackerSpeakers:&none;
     // Every appliance offers the OUTBOX 8 (the bottom port turns host once no computer is attached; FX RACK and
     // LIFEBLOOD take the host role themselves, and so does PLEXUS: what it loops comes in there).
     // (USB AUDIO off: never, and the port stays a computer's.)
@@ -1500,7 +1522,8 @@ int main(int argc, char **argv) {
   auto granolaForget=[&]{
     granolaJob.reset();granolaSynthJob.reset();granolaRackJob.reset();granolaQueue.clear();granolaPicked.reset();
     granolaSamples={};granolaSamples2={};granolaFailed2={};granolaInstruments={};granolaRacks={};granolaRackBuilt={};
-    granolaSynthWanted={};granolaSynthDone={};granolaWasSynth={};granolaWasLil={};granolaAuditionDue=false;
+    granolaSynthWanted={};granolaSynthDone={};granolaWasSynth={};granolaWasLil={};granolaAuditionDue=false;granolaBred={};granolaBredWhole={};granolaBredRoot={};
+    for(int k=0;k<GranolaTracks;k++)if(granolaAsked[size_t(k)]){granolaAsked[size_t(k)]=false;CorpusStore::get().rest(k);}
   };
   auto granolaWork=[&]{
     // GRANOLA offers the OUTBOX 8: the bottom port turns host once no computer is attached.
@@ -1591,7 +1614,7 @@ int main(int argc, char **argv) {
     for(int k=0;k<GranolaTracks;k++){
       auto&tr=g.track[size_t(k)];const size_t i=size_t(k);
       if(tr.synth!=granolaWasSynth[i]||tr.lilliput!=granolaWasLil[i]){   // (SOURCE: SAMPLE, SYNTH or LILLIPUT, which needs neither)
-        granolaWasSynth[i]=tr.synth;granolaWasLil[i]=tr.lilliput;granolaSamples[i].reset();granolaInstruments[i].reset();tr.peaks.clear();tr.seconds=0;++g.revision;
+        granolaWasSynth[i]=tr.synth;granolaWasLil[i]=tr.lilliput;granolaSamples[i].reset();granolaInstruments[i].reset();granolaBred[i].reset();tr.peaks.clear();tr.seconds=0;++g.revision;
         if(tr.synth)granolaSynthDone[i]=~0ull;else if(!tr.lilliput&&!tr.path.empty())granolaWant(tr.path,true,k);
       }
       if(tr.synth&&tr.synthSerial!=granolaSynthWanted[i]){granolaSynthWanted[i]=tr.synthSerial;granolaSynthAt[i]=now+std::chrono::milliseconds(160);}
@@ -1599,16 +1622,47 @@ int main(int argc, char **argv) {
     if(granolaSynthJob&&granolaSynthJob->done){
       granolaSynthJob->thread.join();auto job=std::move(granolaSynthJob);auto&tr=g.track[size_t(job->track)];
       if(tr.synth&&job->sample){
-        granolaSamples[size_t(job->track)]=job->sample;granolaInstruments[size_t(job->track)]=job->instrument;tr.seconds=job->sample->seconds();tr.peaks=job->sample->peaks;
+        // CORPUS: the same creature with more of its notes ready: what plays it goes on (it finds them by itself).
+        const uint64_t bred=job->creature?job->creature->key:0;const auto&before=granolaBred[size_t(job->track)];const bool same=bred&&before&&before->key==bred&&granolaSynthDone[size_t(job->track)]==job->serial&&granolaInstruments[size_t(job->track)]&&granolaBredRoot[size_t(job->track)]==job->root;
+        granolaSamples[size_t(job->track)]=job->sample;if(!same)granolaInstruments[size_t(job->track)]=job->instrument;
+        granolaBred[size_t(job->track)]=job->creature;granolaBredWhole[size_t(job->track)]=job->whole;granolaBredRoot[size_t(job->track)]=job->root;
+        tr.seconds=job->sample->seconds();tr.peaks=job->sample->peaks;
         tr.steps=std::move(job->steps);tr.stepTicks=job->ticks;granolaSynthDone[size_t(job->track)]=job->serial;++g.revision;
       }
+    }
+    // CORPUS: what its tracks wait for (its thread starts with the first of them, and only then looks at the samples).
+    {
+      GranolaState::Corpus c;bool any=false;auto&store=CorpusStore::get();
+      for(int k=0;k<GranolaTracks;k++){
+        auto&tr=g.track[size_t(k)];auto&bred=granolaBred[size_t(k)];if(!tr.corpus())bred.reset();
+        if(tr.heard!=(bred?bred->key:0)){   // (undo and snapshots bring back a track, not what it plays now)
+          tr.heard=bred?bred->key:0;tr.heardRecipe=bred?bred->recipe:0;for(int r=0;r<CorpusRoles;r++)tr.parents[size_t(r)]=bred?bred->parent(r):std::string();uiDirty=true;
+        }
+        if(!tr.corpus()||!tr.syn.wish.seed){if(granolaAsked[size_t(k)]){granolaAsked[size_t(k)]=false;store.rest(k);}continue;}
+        any=true;store.open();store.want(k,tr.syn.wish);granolaAsked[size_t(k)]=true;
+        if(tr.heard!=tr.syn.wish.key())c.waiting|=uint8_t(1u<<k);
+      }
+      if(any){
+        const auto v=store.view();c.files=v.files;c.measured=v.measured;c.barren=v.barren;
+        for(int k=0;k<GranolaTracks;k++)if(c.waiting>>k&1){const auto key=g.track[size_t(k)].syn.wish.key();c.progress[size_t(k)]=uint8_t(store.find(key)?94:v.key==key?int(v.progress*90):0);}   // (bred: its line is being rendered)
+      }
+      if(!(c==g.corpus)){g.corpus=c;uiDirty=true;}
+      granolaFitSetting(g);
+      if(any&&store.lost())tell("A CREATURE COULD NOT BE KEPT",1800);
     }
     if(!granolaSynthJob)
       for(int k=0;k<GranolaTracks;k++){
         auto&tr=g.track[size_t(k)];const size_t i=size_t(k);
-        if(!tr.synth||granolaSynthDone[i]==granolaSynthWanted[i]||now<granolaSynthAt[i])continue;
-        granolaSynthJob=std::make_unique<GranolaSynthJob>();auto*job=granolaSynthJob.get();job->track=k;job->serial=granolaSynthWanted[i];
-        job->thread=std::thread([job,syn=tr.syn,root=g.root,scale=g.scale]{float level=1;job->sample=granolaRenderSynth(syn,root,scale,job->steps,job->ticks,&level);if(job->sample)job->instrument=GranolaInstrument::make(syn,root,level);job->done=true;});
+        // CORPUS: its creature first; until it is there the track plays on as it was, and others render.
+        std::shared_ptr<const CorpusCreature> creature;
+        if(tr.corpus()){
+          const bool wanted=granolaSynthDone[i]!=granolaSynthWanted[i]||(granolaBred[i]&&!granolaBredWhole[i]&&granolaBred[i]->whole());
+          if(!wanted||now<granolaSynthAt[i])continue;
+          creature=CorpusStore::get().find(tr.syn.wish.key());if(!creature)continue;
+        }
+        else if(!tr.synth||granolaSynthDone[i]==granolaSynthWanted[i]||now<granolaSynthAt[i])continue;
+        granolaSynthJob=std::make_unique<GranolaSynthJob>();auto*job=granolaSynthJob.get();job->track=k;job->serial=granolaSynthWanted[i];job->creature=creature;job->whole=creature&&creature->whole();job->root=g.root;
+        job->thread=std::thread([job,syn=tr.syn,root=g.root,scale=g.scale]{float level=1;job->sample=granolaRenderSynth(syn,root,scale,job->steps,job->ticks,&level);if(job->sample)job->instrument=GranolaInstrument::make(syn,root,level,scale);job->done=true;});
         break;
       }
     // HOLOS: a rack for each HOLOS track whose structure (or the key) is not the rack's
@@ -1733,6 +1787,10 @@ int main(int argc, char **argv) {
         arsonistActive=false;
         ArsonistState stopped;if(editor.arsonist){stopped=*editor.arsonist;stopped.playing=false;}
         arsonist.submit(stopped);arsonist.activate(false);
+      }
+      if(!editor.arsonist){   // (left: its samples too)
+        if(arsonistPackJob&&arsonistPackJob->done)arsonistPackJob.reset();
+        arsonistPacks.reset();
       }
       return;
     }
@@ -2144,13 +2202,13 @@ int main(int argc, char **argv) {
       if(request==1){LifebloodSession net;if(loadSeanceNetwork(net,seanceBankRoot,slot,why)&&loadSeance(s,seanceBankRoot,slot,why)){editor.forgetUndo();editor.seanceNetwork();*editor.seanceLifeblood=std::move(net);editor.seanceLifeblood->network.generation=++editor.lbGeneration;editor.lbBypass=false;editor.seanceInputs();s.activeSession=slot;editor.page=Page::SeancePiece;seance.restart();tell("SEANCE SESSION "+std::to_string(slot+1)+" LOADED");}else tell(why);}
       else if(save(slot,why))tell("SEANCE SESSION "+std::to_string(slot+1)+" SAVED");else tell(why);
     }
-    if(s.keepRequest){s.keepRequest=0;if(!seance.keep())tell("NOTHING TO KEEP");}
+    if(s.keepRequest){s.keepRequest=0;const int k=seance.keep();if(k==SkNothing)tell("NOTHING TO SAVE");else if(k==SkWhenOver)tell("SAVED WHEN IT ENDS",1600);else if(k==SkSaved)tell("SAVED ALREADY");}
     if(s.saveRequest){s.saveRequest=0;seance.save();}
     {static auto looked=std::chrono::steady_clock::time_point{};const auto at=std::chrono::steady_clock::now();if(at-looked>=std::chrono::seconds(2)){looked=at;std::string status;const auto card=studioCardRoot(studioLocalCard,status);seance.folder(card.empty()?"":card+"/AMALTHEA/SAMPLES/SEANCE");}}   // (a card put in meanwhile)
     // CONTINUOUS: the next piece is drawn ahead, and follows a moment after this one's end, unless a hand did something meanwhile.
-    static uint64_t followsAt=0,followsRevision=0;if(!s.goesOn){s.next.reset();followsAt=0;}else if(!s.next){uint32_t seed=editor.entropy?randomNext(editor.entropy):uint32_t(millis())*2654435761u;s.next=std::make_shared<const SeancePlan>(seanceDraw(seed|1u));}
+    static uint64_t followsAt=0,followsRevision=0;if(!s.goesOn){s.next.reset();followsAt=0;}else if(!s.next){uint32_t seed=editor.entropy?randomNext(editor.entropy):uint32_t(millis())*2654435761u;s.next=std::make_shared<const SeancePlan>(seanceFresh(s,seed|1u,true));}
     if(followsAt&&(s.playing||s.revision!=followsRevision))followsAt=0;if(followsAt&&uint64_t(millis())>=followsAt){followsAt=0;if(seanceNext(s)){s.playing=true;s.activeSnap=-1;editor.seanceInputs();uiDirty=true;}}
-    seance.submit(s);const bool was=s.playing;seance.report(s);if(s.view.ended&&!s.view.broke&&s.goesOn&&!s.hold){followsAt=uint64_t(millis())+2500;followsRevision=s.revision;}if(s.playing)idle.played=millis();if(was!=s.playing)uiDirty=true;
+    seance.submit(s);const bool was=s.playing;seance.report(s);if(s.view.ended&&!s.view.broke&&s.goesOn){followsAt=uint64_t(millis())+2500;followsRevision=s.revision;}if(s.playing)idle.played=millis();if(was!=s.playing)uiDirty=true;
     if(s.playing||s.view.making){static auto drawn=std::chrono::steady_clock::now();const auto at=std::chrono::steady_clock::now();if(at-drawn>=std::chrono::milliseconds(50)){drawn=at;uiDirty=true;}}
     if(const auto news=seance.news();!news.empty())tell(news,2000);
     // LIFEBLOOD (Y), LIVE: over SOUNDS and the engines, an input each, until SEANCE is left.
@@ -2251,6 +2309,48 @@ int main(int argc, char **argv) {
       parliamentSeenRevision=p.revision;parliamentSeenStarts=p.starts;parliamentSeenRunning=p.running;parliament.submit(p);syncNeeded=true;
     }
     if(s.running&&(s.focus<0||s.recorder!=OrOff)){static auto drawn=at;if(at-drawn>=std::chrono::milliseconds(50)){drawn=at;uiDirty=true;}}   // (the donuts turn)
+  };
+  // Made when opened, let go when left. PARLIAMENT and ORCHESTRA host the others. (All are there at the start, untouched;
+  // the home screen's first turn lets them go.)
+  bool enginesThere=true,storesThere=true;
+  auto wakeEngines=[&]{
+    const bool host=editor.inParliament();
+    if((host||editor.inTracker())&&!audio.made()){audio.wake();syncNeeded=true;}
+    if(host||editor.inGranola())granola.wake();
+    if(host||editor.inDrumatic())drumatic.wake();
+    if(host||editor.inArsonist())arsonist.wake();
+    if(host){atticRack.wake();plexusRack.wake();universeRack.wake();vaultRack.wake();firefliesRack.wake();parliament.wake();if(editor.inOrchestra())orchestra.wake();}
+    else{
+      if(editor.inAttic())attic.wake();
+      if(editor.inPlexus())plexus.wake();
+      if(editor.inUniverse())universe.wake();
+      if(editor.inVault())vault.wake();
+      if(editor.inFireflies())fireflies.wake();
+    }
+    storesThere=true;
+    if(!enginesThere){enginesThere=true;audioDoor().open();}
+  };
+  auto restEngines=[&]{
+    syncNeeded=false;
+    if(enginesThere){
+      enginesThere=false;audioDoor().close();
+      effects.rest();
+      orchestra.rest();parliament.rest();audio.rest();granola.rest();drumatic.rest();arsonist.rest();attic.rest();atticRack.rest();
+      plexus.rest();plexusRack.rest();universe.rest();universeRack.rest();vault.rest();vaultRack.rest();fireflies.rest();firefliesRack.rest();
+      granolaForget();drumaticRackJob.reset();drumaticRacks={};drumaticRackBuilt={};
+    }
+    {MidiEvent e;while(midiPort.in.pop(e));while(midiPort.usb.pop(e));}   // (nobody is there to play them: they do not wait for the next appliance)
+    // What the appliances share: ROMs, waves, samples. Some may still be on their way from the card: asked again next turn.
+    if(storesThere){
+      dropKeptCanvases();vaultRest();atticSoundsRest();attic::gongRest();
+      const bool waves=morphineRest(),creatures=CorpusStore::get().letGo();
+      if(waves&&creatures){
+        storesThere=false;
+#ifdef __GLIBC__
+        malloc_trim(0);   // back to the machine, not kept for later
+#endif
+      }
+    }
   };
   auto parliamentWork=[&]{
     if(!editor.inParliament()||!editor.parliament||editor.inOrchestra()){
@@ -2652,7 +2752,7 @@ int main(int argc, char **argv) {
     if(editor.splash&&now-start>=std::chrono::milliseconds(1400)){editor.splash=false;uiDirty=true;}
 #ifdef AMALTHEA_BRICK
     brick.lightKeys(idle.dark||editor.splash?Brick::Keys::Off:editor.undoKeysLit()?Brick::Keys::Undo:editor.universeKeysLit()?Brick::Keys::Universe:(editor.granolaMode||((editor.vaultMode||editor.firefliesMode||editor.seanceMode)&&!editor.parliamentMode))&&editor.page==Page::LifebloodField?Brick::Keys::Back:
-                    editor.page!=Page::Appliances&&!editor.inAppliance()?Brick::Keys::Tracker:Brick::Keys::Off);
+                    editor.inTracker()?Brick::Keys::Tracker:Brick::Keys::Off);
 #endif
     if(auto gesture=powerButton.tick(millis());gesture!=Action::Reserved)apply(gesture);
     if(auto gesture=sessionButton.tick(millis());gesture!=Action::Reserved)apply(gesture);
@@ -2792,7 +2892,7 @@ int main(int argc, char **argv) {
         continue;
       }
       if(ev.type==EV_KEY && (ev.value==0||ev.value==1) && physical.count(ev.code) && (perfKey(physical[ev.code])||(ev.value==0&&perfButton.down&&perfButton.code==ev.code))) {
-        if(ev.value==1)perfButton.press(millis(),physical[ev.code],ev.code);
+        if(ev.value==1)perfButton.press(millis(),physical[ev.code],ev.code,seanceDraws());
         else {auto gesture=perfButton.release(millis(),ev.code);if(gesture!=Action::Reserved&&perfOrGranola())apply(gesture);}
         continue;
       }
@@ -2880,7 +2980,7 @@ int main(int argc, char **argv) {
         auto k = ev.key.keysym.sym;
         if(k==SDLK_F12 || k==SDLK_POWER){if(!ev.key.repeat)powerButton.press(millis());}
         else if(ev.key.repeat && editor.shift && ((editor.page==Page::Pattern && !editor.mixer) || editor.page==Page::GranolaTrack) && (k==SDLK_UP || k==SDLK_DOWN))continue;
-        else if((k==SDLK_a||k==SDLK_b||k==SDLK_y)&&perfKey(*key(k))){if(!ev.key.repeat)perfButton.press(millis(),*key(k),int(k));}
+        else if((k==SDLK_a||k==SDLK_b||k==SDLK_y)&&perfKey(*key(k))){if(!ev.key.repeat)perfButton.press(millis(),*key(k),int(k),seanceDraws());}
         else if(k==SDLK_a){if(!ev.key.repeat)apply(Action::ColumnSettings);}
         else if(k==SDLK_x){if(!ev.key.repeat)randomizerButton.press(millis());}
         else if(k==SDLK_p) {if(!ev.key.repeat)sessionButton.press(millis(),editor);}
@@ -2913,10 +3013,13 @@ int main(int argc, char **argv) {
             my = int((ev.button.y - (hh - h * sc) / 2) / sc);
         for (auto b : buttons(w, h))
           if (mx >= b.x && mx < b.x + b.w && my >= b.y && my < b.y + b.h)
-            {if(b.action==Action::Session)sessionButton.press(millis(),editor);else if(b.action==Action::RandomizeColumn)randomizerButton.press(millis());else if(perfKey(b.action))perfButton.press(millis(),b.action,-2);else{apply(b.action);if(b.action==Action::Enter)enterPressed();}}
+            {if(b.action==Action::Session)sessionButton.press(millis(),editor);else if(b.action==Action::RandomizeColumn)randomizerButton.press(millis());else if(perfKey(b.action))perfButton.press(millis(),b.action,-2,seanceDraws());else{apply(b.action);if(b.action==Action::Enter)enterPressed();}}
       }
     }
 #endif
+    // An appliance's engines are made when it opens; on the home screen none is kept (below, once every part has stopped).
+    const bool homeBefore=editor.atHome();
+    if(!homeBefore)wakeEngines();
     studioWork();
     harvestWork();
     speakersWork();
@@ -3034,7 +3137,7 @@ int main(int argc, char **argv) {
         }
       }
       // Incoming notes play the selected track; an incoming clock leads the tracker (tempo, start, stop).
-      const bool tracker=!editor.inAppliance()&&editor.page!=Page::Appliances&&!editor.homeSettings;
+      const bool tracker=editor.inTracker();
       midiPort.liveTrack=tracker?editor.track:-1;
       int follow=0;float incoming=midiPort.clockBpm.load();
       if(b.followClock&&incoming>0)follow=std::abs(incoming-float(editor.externalBpm))<.75f&&editor.externalBpm?editor.externalBpm:std::clamp(int(std::lround(incoming)),20,300);
@@ -3052,7 +3155,7 @@ int main(int argc, char **argv) {
     }
     // The TRACKER's LIFEBLOOD (Y): the FX audio runs the network over the tracker's twelve tracks
     // (the tracker's own audio is its source and plays the result) while the tracker is shown.
-    const bool trackerNet=editor.trackerNetwork&&editor.trackerLifeblood&&!editor.inAppliance()&&editor.page!=Page::Appliances;
+    const bool trackerNet=editor.trackerNetwork&&editor.trackerLifeblood&&editor.inTracker();
     if(trackerNet){effects.setSource(&audio);if(!effects.active())trackerNetworkDue=true;audio.setLifeblood(effects.active()?&effects:nullptr);trackerNetworkActive=true;}
     else if(trackerNetworkActive){trackerNetworkActive=false;audio.setLifeblood(nullptr);effects.setSource(nullptr);effects.activate(false);syncNeeded=true;}
     const bool parliamentNet=editor.inOrchestra()?editor.orchestra&&editor.orchestra->lifeblood:editor.inParliament()&&editor.parliament&&editor.parliament->lifeblood;
@@ -3084,14 +3187,14 @@ int main(int argc, char **argv) {
       editor.say("PATTERN "+std::to_string(slot+1)+" PLAYING");noticeUntil=std::chrono::steady_clock::now()+std::chrono::milliseconds(1200);
       uiDirty=syncNeeded=true;
     }
-    if(syncNeeded&&!editor.inAppliance()&&editor.queuedPattern>=0&&!editor.queueSubmitted){
+    if(syncNeeded&&editor.inTracker()&&editor.queuedPattern>=0&&!editor.queueSubmitted){
       auto queued=*editor.queuedProject;if(editor.externalBpm>0)queued.bpm=uint16_t(editor.externalBpm);
       editor.queueSubmitted=audio.submit(queued,true,-1,nullptr,&editor.device,false,
         PatternSync{editor.queuedGeneration,true,false,editor.sessionDefaults.quantize});
     }
     // (PARLIAMENT hosts the TRACKER: its project still goes to the tracker's audio, which PARLIAMENT plays)
-    if(!syncNeeded&&(!editor.inAppliance()||editor.inParliament())&&audio.stale())syncNeeded=true;   // (MORPHINE's waves are read)
-    if(syncNeeded&&(!editor.inAppliance()||editor.inParliament())&&(editor.queuedPattern<0||editor.queueSubmitted)){
+    if(!syncNeeded&&(editor.inTracker()||editor.inParliament())&&audio.stale())syncNeeded=true;   // (MORPHINE's waves are read)
+    if(syncNeeded&&(editor.inTracker()||editor.inParliament())&&(editor.queuedPattern<0||editor.queueSubmitted)){
       if(!trackerNet&&!editor.inParliament())effects.activate(false);
       auto preview=editor.previewProject();auto event=editor.previewStep();
       if(audio.submit(preview,editor.playing,editor.auditionSerial!=auditionSeen?editor.track:-1,
@@ -3100,6 +3203,7 @@ int main(int argc, char **argv) {
         syncNeeded=false;auditionSeen=editor.auditionSerial;
       }
     }
+    if(homeBefore&&editor.atHome()&&!savePending)restEngines();
     if(savePending && now>=saveAt) {
       bool saved=saveSlot<0?(err=SessionsFull,false):savingStudio?studioSave(saveSlot,err):savingLifeblood?saveLifeblood(*editor.lifeblood,lifebloodPath(lifebloodBankRoot,saveSlot),err):savingFx?saveFxRack(*editor.fxRack,fxSessionPath(fxBankRoot,saveSlot),err,editor.fxBank.get()):trackerSave(saveSlot,err);
       if(saved) {

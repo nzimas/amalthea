@@ -46,6 +46,9 @@ class GranolaAudio : public FxTrackSource {
 public:
   GranolaAudio();
   ~GranolaAudio() override;
+  // Main thread, with the audio thread kept out (audio_door.hpp): all it holds is let go; and made again, blank.
+  void rest();
+  void wake();
   void activate(bool);
   bool active() const { return enabled.load(std::memory_order_acquire); }
   // UI thread: what to play. The samples are kept alive here until the audio has let go of them.
@@ -78,6 +81,7 @@ public:
   struct Impl;
 private:
   std::unique_ptr<Impl> impl;
+  StudioRecorder *recorder = nullptr;   // (kept while it rests)
   std::atomic<bool> enabled{false}, auditionOn{false};
 };
 } // namespace amalthea

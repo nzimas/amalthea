@@ -42,3 +42,13 @@ return to home. Boot PNG display was verified through the real pic2fb helper.
 The device binary and boot image checksums match their local release artifacts.
 Existing live-bank files were neither saved nor loaded during QA; their checksums
 remain unchanged. Save-before-exit was exercised using a separate temporary fixture.
+
+## Engines come and go with their appliance
+
+An appliance's audio is made when it opens and let go when it is left; the home screen, and SETTINGS opened from it, hold none (`Editor::atHome`). Each audio class has `wake()` (make what it needs, blank) and `rest()` (let all of it go; what the main loop gave it once, such as the recorder and the MIDI port, stays). `wakeEngines` and `restEngines` in `src/main.cpp` call them: PARLIAMENT and ORCHESTRA wake everything they host.
+
+- `rest()` is only safe while the audio thread is out: `audio_door.hpp`. Closed, the audio thread plays silence.
+- The home screen lets go one turn of the main loop after an appliance was left, so every `...Work` has stopped its own first.
+- What appliances share goes too: ROMs (`vaultRest`), MORPHINE's waves (`morphineRest`), ATTIC's samples and GONG's responses, CORPUS (`CorpusStore::letGo`, once a creature under way is finished). They are read again when next asked for.
+- A drawing kept from frame to frame is a `KeptCanvas` (`src/kept_canvas.hpp`), never a `static Canvas`: the home screen drops them all.
+- A new appliance, or a new store that outlives a call, needs its own line in both functions and in `tests/engine_rest_tests.cpp`.

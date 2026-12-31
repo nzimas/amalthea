@@ -23,13 +23,13 @@
 #include <sstream>
 #include <unistd.h>
 namespace amalthea {
-// FIZMO, JD-990 or MORPHINE chosen for a track: what may keep it from sounding (nullptr: nothing)
+// FIZMO, JD-990, ACXEL or MORPHINE chosen for a track: what may keep it from sounding (nullptr: nothing)
 static const char *wholeWord(const Project &p,int track,int slot){
   if(slot<0||slot>=Instruments)return nullptr;const int engine=trackPatch(p,track,slot).engine;
   if(engine==MorphineEngine)return morphineThere()?nullptr:"MORPHINE NEEDS ITS WAVES";
   if(!wholeEngine(engine))return nullptr;
-  if(engine==FizmoEngine?!fizmoThere():!jd990There())return engine==FizmoEngine?"FIZMO NEEDS ITS TWO FILES":"JD-990 NEEDS ITS FOUR FILES";
-  return trackerVaultInUse(p,track)>=TrackerVaultTracks?"FIZMO AND JD-990: TWO TRACKS AT MOST":nullptr;
+  if(engine==FizmoEngine?!fizmoThere():engine==Jd990Engine&&!jd990There())return engine==FizmoEngine?"FIZMO NEEDS ITS TWO FILES":"JD-990 NEEDS ITS FOUR FILES";
+  return trackerVaultInUse(p,track)>=TrackerVaultTracks?"FIZMO, JD-990, ACXEL: TWO TRACKS AT MOST":nullptr;
 }
 // A random INSTRUMENT, from a random number (core.hpp, DrawnInstruments)
 static uint8_t drawnInstrument(uint32_t r){return uint8_t(morphineThere()?(r%=DrawnInstruments+1,r<uint32_t(DrawnInstruments)?r:uint32_t(MorphineEngine)):r%DrawnInstruments);}
@@ -208,7 +208,7 @@ const std::vector<FxType>&selectableEffects(){static const std::vector<FxType> l
 const InstrumentPatch &trackPatch(const Project&p,int track,int slot){return p.localPatchMask[track]&(1u<<slot)?p.trackPatches[track][slot]:p.patches[slot];}
 InstrumentPatch &editTrackPatch(Project&p,int track,int slot){if(!(p.localPatchMask[track]&(1u<<slot))){p.trackPatches[track][slot]=p.patches[slot];p.localPatchMask[track]|=1u<<slot;}return p.trackPatches[track][slot];}
 const char *instrumentName(int i) {
-  static const char *n[] = {"VAP", "PERC", "CHIP", "FIBER", "HIVE", "OP4", "ANIMA", "RUSSOLO", "BAY AREA", "RESURGENT", "CALIGULA", "FM DRUM", "OBRADOR", "RINGS", "PLAITS", "FIZMO", "JD-990", "MORPHINE"};
+  static const char *n[] = {"VAP", "PERC", "CHIP", "FIBER", "HIVE", "OP4", "ANIMA", "RUSSOLO", "BAY AREA", "RESURGENT", "CALIGULA", "FM DRUM", "OBRADOR", "RINGS", "PLAITS", "FIZMO", "JD-990", "MORPHINE", "ACXEL"};
   return n[std::clamp(i, 0, SynthEngines-1)];
 }
 std::string noteName(int n) {
@@ -1297,6 +1297,15 @@ void Editor::dispatch(Action a) {
     if(a==Action::Shift2Up)shift2=false;
     return;
   }
+  // SETTINGS opened from the home screen: no appliance is open behind it, so what its pages use is all there is.
+  if(homeSettings)switch(a){
+    case Action::ShiftDown:case Action::ShiftUp:shift=a==Action::ShiftDown;return;
+    case Action::Shift2Down:case Action::Shift2Up:shift2=a==Action::Shift2Down;return;
+    case Action::Up:case Action::Down:case Action::Left:case Action::Right:case Action::Enter:case Action::Cancel:
+    case Action::PrevTrack:case Action::NextTrack:break;
+    case Action::ColumnSettings:a=Action::Cancel;break;
+    default:return;
+  }
   if (a == Action::ShiftDown || a == Action::ShiftUp) {
     if(a==Action::ShiftDown&&!shift&&shift2){
       exitStage=ExitStage::Confirm;exitChoice=false;trackBanner=effectBanner=volumeBanner=false;notice.clear();
@@ -2141,10 +2150,10 @@ std::vector<uint8_t> encodeProject(const Project &p) {
   for(const auto&t:p.tracks)put(b,t.out,1);
   // AMAL37: the master compressor's ON / OFF and MAKEUP.
   for(auto v:p.master.comp)put(b,v,1);
-  // AMAL38: the sixteenth instrument slot (FIZMO), every track's after it. AMAL39: the seventeenth (JD-990) likewise, AMAL40: the eighteenth (MORPHINE); then which tracks have their own of the last two.
+  // AMAL38: the sixteenth instrument slot (FIZMO), every track's after it. AMAL39: the seventeenth (JD-990) likewise, AMAL40: the eighteenth (MORPHINE), AMAL41: the nineteenth (ACXEL); then which tracks have their own of those past the sixteenth.
   for(int slot=BankSlots;slot<Instruments;slot++){put(b,p.patches[size_t(slot)].engine,1);put(b,p.patches[size_t(slot)].seed,4);for(const auto &own:p.trackPatches){put(b,own[size_t(slot)].engine,1);put(b,own[size_t(slot)].seed,4);}}
   for(uint32_t mask:p.localPatchMask)put(b,mask>>16,1);
-  std::vector<uint8_t> h={'A','M','A','L',40,0,0,0};put(h,crc(b),4);h.insert(h.end(),b.begin(),b.end());return h;
+  std::vector<uint8_t> h={'A','M','A','L',41,0,0,0};put(h,crc(b),4);h.insert(h.end(),b.begin(),b.end());return h;
 }
 bool saveProject(const Project &p,const std::string &path,std::string &err){
   auto b=encodeProject(p);
@@ -2198,13 +2207,13 @@ bool decodeProject(Project &out,const std::vector<uint8_t>&b,std::string &err){
     err="INVALID PROJECT SIZE";return false;
   }
   if (b.size() != size || std::string(b.begin(), b.begin() + 4) != "AMAL" ||
-      (b[4] < 1 || b[4] > 40) || b[5] || b[6] || b[7]) {
+      (b[4] < 1 || b[4] > 41) || b[5] || b[6] || b[7]) {
     err = "INVALID PROJECT OR VERSION";
     return false;
   }
   // AMAL26: 15 instrument slots (OBRADOR, RINGS, PLAITS); AMAL18..25: 12 (FM DRUM); AMAL15..17: 11; older: 8.
   const int storedInstruments=b[4]>=26?BankSlots:b[4]>=18?12:b[4]>=15?11:8;
-  const int knownInstruments=b[4]>=40?Instruments:b[4]>=39?BankSlots+2:b[4]>=38?BankSlots+1:storedInstruments;   // (AMAL38: a sixteenth, AMAL39: a seventeenth, AMAL40: an eighteenth, their patches at the end)
+  const int knownInstruments=b[4]>=41?Instruments:b[4]>=40?BankSlots+3:b[4]>=39?BankSlots+2:b[4]>=38?BankSlots+1:storedInstruments;   // (AMAL38: a sixteenth, AMAL39: a seventeenth, AMAL40: an eighteenth, AMAL41: a nineteenth, their patches at the end)
   const size_t storedExtra=2+storedInstruments*5+MasterModules;
   const size_t storedTrackPatchBytes=Tracks*((b[4]>=15?2:1)+storedInstruments*5);
   const size_t versionSize=legacySize + (b[4] >= 3 ? storedExtra : 0) + (b[4] >= 4 ? MasterModules*3 : 0) + (b[4] >= 5 ? Tracks*6 : 0) + (b[4] >= 6 ? Tracks*2*InsertSettingsBytes : 0) + (b[4] >= 7 ? Tracks*6*3 : 0) + (b[4] >= 9 ? 4 : 0) + (b[4] >= 10 ? Tracks*2*7+4 : 0) + (b[4] >= 11 ? macroBytes : 0)+(b[4]>=13?EventConditionBytes:0)+(b[4]>=14?storedTrackPatchBytes:0)+(b[4]>=16?NoteLockBytes+FilterSettingsBytes:0)+(b[4]>=17?PortSettingsBytes:0)+(b[4]>=19?2:0)+(b[4]>=20?Tracks*MaxRows:0)+(b[4]>=21?Tracks*MaxRows*2:0)+(b[4]>=22?ModulationSettingsBytes:0);
@@ -2448,7 +2457,7 @@ bool decodeProject(Project &out,const std::vector<uint8_t>&b,std::string &err){
   // AMAL37: the compressor's ON / OFF and MAKEUP; before, it was always on.
   if(b[4]>=37){p.master.comp[0]=get(1);p.master.comp[1]=get(1);ok&=p.master.comp[0]<=1&&p.master.comp[1]<=100;}
   else p.master.comp={{1,0}};
-  // AMAL38: the sixteenth instrument slot, AMAL39: the seventeenth, AMAL40: the eighteenth; before, FIZMO, JD-990 and MORPHINE as a new session has them.
+  // AMAL38: the sixteenth instrument slot, AMAL39: the seventeenth, AMAL40: the eighteenth, AMAL41: the nineteenth; before, FIZMO, JD-990, MORPHINE and ACXEL as a new session has them.
   if(b[4]>=38)for(int slot=BankSlots;slot<knownInstruments;slot++){auto one=[&](InstrumentPatch &patch){patch.engine=uint8_t(get(1));patch.seed=get(4);ok&=patch.engine<SynthEngines;};one(p.patches[size_t(slot)]);for(auto &own:p.trackPatches)one(own[size_t(slot)]);}
   if(b[4]>=39)for(auto &mask:p.localPatchMask){const uint32_t high=get(1);ok&=high<(1u<<(knownInstruments-16));mask|=high<<16;}
   if (!ok) {

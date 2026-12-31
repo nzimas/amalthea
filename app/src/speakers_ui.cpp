@@ -22,7 +22,7 @@ std::vector<std::pair<std::string, std::vector<int>>> deviceRows(const SpeakerMa
   return rows;
 }
 // The tab in the REFINED look: the same rows and cells
-void drawRefinedTab(Canvas &c, const SpeakerMap &m, int field, uint32_t accent, const float *meter, int top) {
+void drawRefinedTab(Canvas &c, const SpeakerMap &m, int field, uint32_t accent, const float *meter, int top, bool align) {
   const float S = c.w / 1024.f;
   auto box = [&](float x, float y, float w, float h, float r, uint32_t col) { smoothBox(c, x * S, y * S, w * S, h * S, r * S, col); };
   auto frame = [&](float x, float y, float w, float h, float t, uint32_t col) { smoothFrame(c, x * S, y * S, w * S, h * S, 6 * S, t * S, col); };
@@ -70,17 +70,19 @@ void drawRefinedTab(Canvas &c, const SpeakerMap &m, int field, uint32_t accent, 
     y += rowH;
   }
   // ALIGN
-  const bool on = field == int(m.outputs.size());
-  box(24, y, 976, 88, 6, on ? lit : panel);
-  if (on) frame(24, y, 976, 88, 3, accent);
-  text(44, y + 56, 200, "ALIGN", 34, on ? accent : ash);
-  text(250, y + 58, 280, m.alignSet ? std::to_string(m.alignSet) + " ms" : "OFF", 42, on ? bone : ash);
-  ending(976, y + 53, 430, m.bluetooth ? (m.alignSet ? "WIRED WAITS FOR BLUETOOTH" : "WIRED PLAYS AT ONCE") : "NO BLUETOOTH SPEAKER", 22, ash);
+  if (align) {
+    const bool on = field == int(m.outputs.size());
+    box(24, y, 976, 88, 6, on ? lit : panel);
+    if (on) frame(24, y, 976, 88, 3, accent);
+    text(44, y + 56, 200, "ALIGN", 34, on ? accent : ash);
+    text(250, y + 58, 280, m.alignSet ? std::to_string(m.alignSet) + " ms" : "OFF", 42, on ? bone : ash);
+    ending(976, y + 53, 430, m.bluetooth ? (m.alignSet ? "WIRED WAITS FOR BLUETOOTH" : "WIRED PLAYS AT ONCE") : "NO BLUETOOTH SPEAKER", 22, ash);
+  }
   if (!m.outboxStatus.empty() && !tight) text(44, 756, 930, "OUTBOX 8  " + m.outboxStatus, 24, says);
 }
 } // namespace
-void drawSpeakersTab(Canvas &c, const SpeakerMap &m, int field, uint32_t accent, const float *meter, int top, bool refined) {
-  if (refined) { drawRefinedTab(c, m, field, accent, meter, top); return; }
+void drawSpeakersTab(Canvas &c, const SpeakerMap &m, int field, uint32_t accent, const float *meter, int top, bool refined, bool align) {
+  if (refined) { drawRefinedTab(c, m, field, accent, meter, top, align); return; }
   const float S = c.w / 1024.f;
   auto X = [&](float n) { return int(n * S); };
   auto box = [&](float x, float y, float w, float h, uint32_t col) { c.rect(X(x), X(y), std::max(1, X(w)), std::max(1, X(h)), col); };

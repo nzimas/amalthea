@@ -11,6 +11,7 @@
 #include <vector>
 namespace amalthea {
 class StudioRecorder; class FxAudio;
+enum SeanceKeep : int { SkNothing, SkWhenOver, SkNow, SkSaved };   // nothing played yet; once it is over; at once; it was already
 class SeanceAudio {
  public:
   SeanceAudio();
@@ -20,10 +21,10 @@ class SeanceAudio {
   void activate(bool);                             // off: its helpers end, everything it held is let go
   bool active() const { return enabled.load(std::memory_order_acquire); }
   void restart();                                  // another piece altogether: silent, from its beginning
-  void folder(const std::string &path);            // where rendered pieces and kept segments go
+  void folder(const std::string &path);            // where rendered pieces and saved performances go
   void submit(const SeanceState &);
   void report(SeanceState &);
-  bool keep();                                     // the section that plays, from its beginning until now (120 s at most), as a file; false: nothing to keep
+  int keep();                                      // LIVE: the performance, from PLAY until it has died away, as a file: a SeanceKeep. What came of it: news()
   void save();                                     // RENDERED: the finished piece, a file of its own from now on; with the master effects, if they are heard and wanted in it, it is written anew by another thread. Until then it is a hidden one, gone with the next piece
   std::string news();                              // once: what was written, or why not
   void setLifeblood(FxAudio *n) { network.store(n, std::memory_order_release); }   // LIVE: what it plays through (null: nothing), whose source is

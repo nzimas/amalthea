@@ -2,6 +2,7 @@
 // The Virus C's panel, black with white lettering: seven rows of its knobs. As on the instrument several units share a place, and SELECT
 // (ENTER here) shows the next of them: its three oscillators, its LFOs and the matrix, its patch and its effects.
 #include "vault_virus.hpp"
+#include "kept_canvas.hpp"
 #include "vault_ui.hpp"
 #include <cstring>
 namespace amalthea {
@@ -72,8 +73,8 @@ void panel(Canvas &c, const Editor &, VaultState &g) {
   for (int i = 0; i < m.params; ++i) if (visible(i) && i != k) control(c, g, i, false, stuck(i)); control(c, g, k, true, stuck(k));
 }
 void portrait(Canvas &c, float x, float y, float w, float h) {   // the whole of it, small, with a sound on it
-  static Canvas small(1, 1); static bool there = false; if (small.w != int(w) || small.h != int(h) || there != virusThere()) {
-    there = virusThere(); VaultState g; g.patch.machine = VmVirus; vaultRecall(g.patch, VmVirus, 0); g.at = virusOf(40); int was[ViGroups]; std::copy(std::begin(shown), std::end(shown), was); static Canvas big(Wide, High); Editor e; panel(big, e, g); std::copy(std::begin(was), std::end(was), shown); small = Canvas(int(w), int(h)); const float top = 48, tall = 720, scale = std::min(w / 1024.f, h / tall), ox = (w - 1024 * scale) / 2, oy = (h - tall * scale) / 2, step = 1 / scale;
+  static KeptCanvas card; Canvas &small = card.c; static bool there = false; if (small.w != int(w) || small.h != int(h) || there != virusThere()) {
+    there = virusThere(); VaultState g; g.patch.machine = VmVirus; vaultRecall(g.patch, VmVirus, 0); g.at = virusOf(40); int was[ViGroups]; std::copy(std::begin(shown), std::end(shown), was); Canvas big(Wide, High); Editor e; panel(big, e, g); std::copy(std::begin(was), std::end(was), shown); small = Canvas(int(w), int(h)); const float top = 48, tall = 720, scale = std::min(w / 1024.f, h / tall), ox = (w - 1024 * scale) / 2, oy = (h - tall * scale) / 2, step = 1 / scale;
     for (int j = 0; j < int(h); ++j) for (int i = 0; i < int(w); ++i) { const float u = (float(i) - ox) * step, t = (float(j) - oy) * step; uint32_t &o = small.pixels[size_t(j) * size_t(small.w) + size_t(i)]; o = 0xff07090c; if (u < 0 || t < 0 || u >= 1024 || t >= tall) continue; float s[3]{}, n = 0; for (float b = 0; b < step; b += 1) for (float a = 0; a < step; a += 1) { const int px = std::min(1023, int(u + a)), py = std::min(767, int(top + t + b)); const uint32_t q = big.pixels[size_t(py) * Wide + size_t(px)]; for (int k = 0; k < 3; ++k) s[k] += float(q >> (8 * k) & 255); n += 1; } o = 0xff000000u | uint32_t(s[2] / n) << 16 | uint32_t(s[1] / n) << 8 | uint32_t(s[0] / n); }
   }
   for (int j = 0; j < small.h; ++j) std::memcpy(&c.pixels[size_t(int(y) + j) * Wide + size_t(x)], &small.pixels[size_t(j) * size_t(small.w)], size_t(small.w) * 4);

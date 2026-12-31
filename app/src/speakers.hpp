@@ -86,7 +86,7 @@ void speakerStep(SpeakerSettings &, const SpeakerMap &, int field, int d);
 // Drawn from y = top down: a row a device, its outputs across (each its channel, in the channel's colour, its
 // level under it), then ALIGN. refined: in the REFINED look (docs/LOOK.md). meter: each output's level (SpeakerOutputs, by kind and index: speakerMeterIndex).
 inline int speakerMeterIndex(int kind, int index) { return kind == SkBrick ? index : kind == SkOutbox ? 2 + index : 10 + index; }
-void drawSpeakersTab(Canvas &, const SpeakerMap &, int field, uint32_t accent, const float *meter, int top = 108, bool refined = false);
+void drawSpeakersTab(Canvas &, const SpeakerMap &, int field, uint32_t accent, const float *meter, int top = 108, bool refined = false, bool align = true);   // align: false leaves ALIGN's row out
 // A track's OUT as its row shows it, from (x, y), h tall: a swatch a channel in the channel's colour, its number on it
 // (grey, and PLAYS ON 1-2 beside them, when no output plays them).
 void drawTrackOut(Canvas &, int out, uint16_t present, int x, int y, int h);

@@ -154,7 +154,9 @@ static void engine(const std::string &name, int kind, const Setup &set, int draw
     if (is("ATTIC") && same.close < .99) continue;   // (a patch that does not repeat itself: nothing to compare)
     check(cut.close > .5 || std::fabs(cut.slip) < 4000, name + ": its clock runs off in cut blocks, draw " + std::to_string(draw));
     check(cut.loud > .85 && cut.loud < 1.18, name + ": another loudness in cut blocks, draw " + std::to_string(draw));
-    if (!is("LYRA") && !is("ATTIC")) check(cut.close > same.close - .3, name + ": it plays otherwise in cut blocks, draw " + std::to_string(draw));
+    // (RUSSOLO played live by FUGITIVE or BRICKLAYER: a note a few frames off is other noise. Their notes are compared in granola_tests)
+    const bool noise = is("RUSSOLO") && (is("FUGITIVE") || is("BRICKLAYER"));
+    if (!is("LYRA") && !is("ATTIC") && !noise) check(cut.close > same.close - .3, name + ": it plays otherwise in cut blocks, draw " + std::to_string(draw));
   }
 }
 
@@ -190,8 +192,8 @@ int main(int argc, char **argv) {
   using T = GranolaTrackState;auto source = [&](const std::string &n, std::function<void(T &, GranolaState &, uint32_t)> f) { go("GRANOLA " + n, PkGranola, [f](Hall &r, uint32_t d) { auto &g = *r.p().granola;auto &t = g.track[size_t(r.index)];t = T{};f(t, g, d);t.playing = true;++g.heads[size_t(r.index)];++g.revision; }); };
   source("CLOUD", [](T &t, GranolaState &, uint32_t) { t.path = "x"; });
   source("MANGLER", [](T &t, GranolaState &, uint32_t) { t.path = "x";t.mangler = true; });
-  for (int e = 0; e < GranolaSynthEngines; ++e) for (int m = 0; m < 3; ++m)
-    source(std::string(m == 0 ? "SYNTH " : m == 1 ? "BALLSY " : "FUGITIVE ") + granolaSynthEngineName(e), [e, m](T &t, GranolaState &, uint32_t d) { t.synth = true;t.syn.engine = e;granolaDrawSynthSound(t.syn, int(d % uint32_t(granolaSynthRecipes(e))), d);granolaDrawSynthLine(t.syn, d + 1);t.ballsy = m == 1;t.fugitive = m == 2;t.ballsySeed = t.fugitiveSeed = d; });
+  for (int e = 0; e < GranolaSynthEngines; ++e) for (int m = 0; m < 4; ++m) if (e != GeCorpus)   // (it needs samples)
+    source(std::string(m == 0 ? "SYNTH " : m == 1 ? "BALLSY " : m == 2 ? "FUGITIVE " : "BRICKLAYER ") + granolaSynthEngineName(e), [e, m](T &t, GranolaState &, uint32_t d) { t.synth = true;t.syn.engine = e;granolaDrawSynthSound(t.syn, int(d % uint32_t(granolaSynthRecipes(e))), d);granolaDrawSynthLine(t.syn, d + 1);t.ballsy = m == 1;t.fugitive = m == 2;t.ballsySeed = t.fugitiveSeed = d;if (m == 3) { t.bricks = true;uint32_t s = d | 1u;granolaRandomizeBricks(t, s, 7); } });
   source("LILLIPUT", [](T &t, GranolaState &, uint32_t d) { t.lilliput = true;granolaLilDraw(t, d, -1); });
   source("WEASEL", [](T &t, GranolaState &, uint32_t d) { t.weasel = true;granolaWslDraw(t, d, -1); });
   source("HOLOS", [](T &t, GranolaState &, uint32_t d) { t.holos = true;granolaHolDraw(t, d, -1); });

@@ -967,6 +967,12 @@ std::shared_ptr<GongAsset> gongAsset(const GongKey &key, bool load) {
   return a;
 }
 
+void gongRest() {
+  auto &b = bank();
+  std::lock_guard<std::mutex> l(b.lock);
+  b.held.erase(std::remove_if(b.held.begin(), b.held.end(), [](const Bank::Held &h) { return h.asset.use_count() == 1; }), b.held.end());   // (one still waiting to be read is in the queue too)
+}
+
 int gongBankState() {
   auto &b = bank();
   if (b.pending.load(std::memory_order_relaxed) > 0) return 1;

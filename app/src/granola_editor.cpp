@@ -20,18 +20,20 @@
 //                X held: the channel drawn anew; SHIFT + X held: a whole new patch, any recipe. RECIPE (TRACK
 //                SETTINGS): LEFT / RIGHT a patch of the next recipe, ENTER another of the same.
 //   WEASEL       (SOURCE's fourth choice) a West Coast voice: eight modules. SHIFT + the cross chooses a module; UP / DOWN
-//                a cell, LEFT / RIGHT change it. ENTER: the PATCH (SHIFT + LEFT / RIGHT the source, UP / DOWN the
-//                destination, LEFT / RIGHT the amount); ENTER or BACK closes it. X held: the module (in the PATCH, the
+//                a cell, LEFT / RIGHT change it. FUNC + ENTER: the PATCH (SHIFT + LEFT / RIGHT the source, UP / DOWN the
+//                destination, LEFT / RIGHT the amount); FUNC + ENTER or BACK closes it. X held: the module (in the PATCH, the
 //                pins) drawn anew; SHIFT + X held: a whole new patch. RECIPE as LILLIPUT's; TAPE: the sample its REELS read.
 //   HOLOS        (SOURCE's fifth choice) a whole synthesizer drawn from every engine's pieces, as a two-row rack. SHIFT +
 //                LEFT / RIGHT chooses a module along the row, SHIFT + UP / DOWN the other row; UP / DOWN a knob, LEFT /
-//                RIGHT turn it. X held: the module's values anew; ENTER: another module of its kind in its place; SHIFT
+//                RIGHT turn it. X held: the module's values anew; FUNC + ENTER: another module of its kind in its place; SHIFT
 //                + X held: a whole new synthesizer. RECIPE as LILLIPUT's. A modulator's TARGET re-patches its lead.
 //   ATOMSMASH    (SOURCE's sixth choice) our GlitchScaper channel: a two-layer Euclidean sequencer firing five envelopes
 //                over a tone, noise or tape, a glitch, a comb and a filter. SHIFT + LEFT / RIGHT: the panel (SEQUENCE,
-//                SOUND, GLITCH, MAKE); UP / DOWN a cell, LEFT / RIGHT change it; on an envelope ENTER steps its shape.
+//                SOUND, GLITCH, MAKE); UP / DOWN a cell, LEFT / RIGHT change it; on an envelope FUNC + ENTER steps its shape.
 //                X held: GlitchScaper's MAKE for the panel (GUIDED by MAKE's options); SHIFT + X held: a whole patch made
 //                RANDOM; FUNC + X held: MINIMAL. RECIPE: a factory preset's channel (ENTER: it again, as it was).
+//   ENTER        locks the parameter chosen (a padlock): no draw touches it until ENTER again. On HUMUS and KNOSSOS's
+//                lights ENTER plays, and FUNC + ENTER locks.
 //   Y            LIFEBLOOD with the six tracks as its inputs; BACK (L2) or F1 (lit amber) returns to the track.
 //   FUNC + bottom-middle  the MIXER: a fader per track. LEFT / RIGHT the track, UP / DOWN its LEVEL.
 //   Bottom-middle  SNAPSHOTS (tap loads, hold stores); SHIFT + bottom-middle SESSIONS (tap loads,
@@ -43,17 +45,18 @@
 #include <cctype>
 #include <chrono>
 #include <cmath>
+#include <optional>
 namespace amalthea {
 
 void Editor::openGranola() {
   static uint64_t births = 0;
-  if (!granola) {   // a blank session: a random root and scale, and a random TEMPO (ATOMSMASH's)
+  if (!granola) {   // a blank session: a random root and scale, TEMPO at 76
     granola = std::make_shared<GranolaState>(); granola->born = ++births;
     uint32_t s = project.seed ^ 0x3c6ef372u;
     if (entropy) s ^= randomNext(entropy);
     if (!s) s = 1;
     granola->root = int(randomNext(s) % 12u); granola->scale = int(randomNext(s) % uint32_t(Scales)); granola->keySet = true;
-    granola->tempo = std::clamp(blankTempo(s), GranolaTempoMin, GranolaTempoMax);
+    granola->tempo = GranolaBlankTempo;
     granola->tracks = 1;   // one track; the + after it adds the next (as DRUMATIC's rows)
   }
   if (!granolaLifeblood) {
@@ -75,6 +78,7 @@ void Editor::openGranola() {
 void Editor::granolaAction(Action a) {
   if (!granola) openGranola();
   auto &g = *granola;
+  granolaFitSetting(g);
   auto &t = g.track[size_t(g.selected)];
   auto say = [&](const std::string &name, const std::string &value) { notice = name; noticeDetail = value; noticeMs = 900; noticeDetailSerial = ++noticeSerial; };
   auto plain = [&](const std::string &text, int ms = 1300) { notice = text; noticeDetail.clear(); noticeMs = ms; ++noticeSerial; };
@@ -85,6 +89,26 @@ void Editor::granolaAction(Action a) {
     return seed ? seed : 1u;
   };
   auto resynth = [&] { t.name = granolaSynthRecipeName(t.syn); ++t.synthSerial; changed(); };
+  // ---- LOCKS: ENTER on the track page locks the parameter chosen, and frees it again. Where ENTER had work of its own FUNC +
+  // ENTER does that now; where it plays (HUMUS's footswitch, KNOSSOS's lights) it still does, and FUNC + ENTER locks.
+  if (a == Action::Enter && page == Page::GranolaTrack && !g.plus && (granolaEnterPlays(g) ? shift2 && !shift : !shift2)) {
+    if (const int lock = granolaLockHere(g, shift); lock >= 0) {
+      granolaToggleLock(t, lock);
+      notice.clear();   // (no popup over the padlock)
+      changed();
+      return;
+    }
+  }
+  // Whatever this press draws, what is locked is put back after it.
+  struct Keep {
+    GranolaTrackState &t;std::optional<GranolaTrackState> was;
+    ~Keep() { if (was) granolaKeepLocked(t, *was); }
+  } keep{t, {}};
+  if (!t.locks.empty()) {
+    const bool step = a == Action::Enter || a == Action::Left || a == Action::Right;
+    if ((a == Action::RandomizeColumn && (page == Page::GranolaTrack || page == Page::GranolaSettings || page == Page::GranolaLfo)) || (page == Page::GranolaLfo && a == Action::Enter && g.lfoRow < 0)
+        || (page == Page::GranolaSettings && step && (g.setting == GsSource || g.setting == GsEngine || g.setting == GsMode || g.setting == GsSample || g.setting == GsFamily))) keep.was = t;
+  }
   // ---- PERFORMANCE: B held (on the track, its settings or the LFOs). On: everything may be changed, for
   // now. Off: the machine returns to how it was when PERF began; the tracks keep playing (or not).
   if (a == Action::LockParams) {
@@ -145,7 +169,7 @@ void Editor::granolaAction(Action a) {
     std::array<int, GranolaSettings> rows{};
     for (int i = 0; i < GranolaTrackTabs; ++i) {   // (a tab with no rows for this track is passed over)
       tab = (tab + (a == Action::NextTrack ? 1 : GranolaTrackTabs - 1)) % GranolaTrackTabs;
-      if (granolaSettingRows(t, tab, rows) > 0) break;
+      if (granolaHasTab(t, tab) && granolaSettingRows(t, tab, rows) > 0) break;
     }
     g.setting = rows[0];
     revision++;
@@ -160,6 +184,7 @@ void Editor::granolaAction(Action a) {
     g.plus = next >= g.tracks;
     if (g.plus) { notice.clear(); revision++; return; }
     g.selected = next;
+    granolaFitSetting(g);
     say("TRACK " + std::to_string(g.selected + 1), g.track[size_t(g.selected)].name.empty() ? "EMPTY" : g.track[size_t(g.selected)].name);
     revision++;
     return;
@@ -358,6 +383,14 @@ void Editor::granolaAction(Action a) {
     say(t.knossos || t.humus || t.lyra || t.audrey || t.garden || t.circuits || t.testy || t.chown || t.atom || t.holos || t.weasel || t.lilliput || t.synth ? t.name : t.mangling() ? "MANGLE" : "CLOUD", "VARIATION");
     return;
   }
+  // ---- SHIFT + X held on a CORPUS track: another creature (its locked parts kept) and a new line; the one heard plays until it is there
+  if (a == Action::RandomizeColumn && shift && t.corpus() && (page == Page::GranolaTrack || page == Page::GranolaSettings)) {
+    granolaDrawCorpus(t, -1, fresh(2654435761u));
+    granolaDrawSynthLine(t.syn, fresh(40503u));
+    resynth();
+    say("CORPUS", t.name);
+    return;
+  }
   // ---- SHIFT + X held, anywhere on a SYNTH track: a new sound (any recipe) and a new line
   if (a == Action::RandomizeColumn && shift && t.synth && (page == Page::GranolaTrack || page == Page::GranolaSettings)) {
     granolaDrawSynthSound(t.syn, -1, fresh(2654435761u));
@@ -465,16 +498,17 @@ void Editor::granolaAction(Action a) {
       return;
     }
     if (std::find(rows.begin(), rows.begin() + count, g.setting) == rows.begin() + count) return;   // a row this track does not show
-    if (g.setting == GsMode && t.synth) {   // a SYNTH track: GRAINS, BALLSY or FUGITIVE (a box or a fugue never drawn is drawn now)
+    if (g.setting == GsMode && t.synth) {   // a SYNTH track: GRAINS, BALLSY, FUGITIVE or BRICKLAYER (a box or a fugue never drawn is drawn now; a sequence starts empty, to be laid)
       if (a == Action::Enter) { toTrack(); return; }   // (chosen already: ENTER returns to the track, as BACK does)
       if (a != Action::Left && a != Action::Right) return;
-      const int now = t.fugitive ? 2 : t.ballsy ? 1 : 0, to = (now + (a == Action::Left ? 2 : 1)) % 3;
-      t.ballsy = to == 1; t.fugitive = to == 2;
+      const int now = t.bricks ? 3 : t.fugitive ? 2 : t.ballsy ? 1 : 0, to = (now + (a == Action::Left ? 3 : 1)) % 4;
+      t.ballsy = to == 1; t.fugitive = to == 2; t.bricks = to == 3;
+      if (t.bricks && !t.brickSeed) t.brickSeed = fresh(0x4cf5ad43u) | 1u;
       if (t.ballsy && !t.ballsySeed) { uint32_t seed = fresh(0x165667b1u); granolaRandomizeBallsy(t, seed); }
       if (t.fugitive && !t.fugitiveSeed) { uint32_t seed = fresh(0x1b873593u); granolaRandomizeFugitive(t, seed); }
       g.param = granolaCellParam(granolaCellOf(g.param), t.play());
       changed();
-      say("MODE", t.fugitive ? "FUGITIVE" : t.ballsy ? "BALLSY" : "GRAINS");
+      say("MODE", t.bricks ? "BRICKLAYER" : t.fugitive ? "FUGITIVE" : t.ballsy ? "BALLSY" : "GRAINS");
       return;
     }
     if (g.setting == GsMode) {   // GRAINS or MANGLER (a mangle never drawn is drawn now)
@@ -503,11 +537,11 @@ void Editor::granolaAction(Action a) {
       say(granolaEngineName(granolaEngineOf(t.syn)), granolaSynthRecipeName(t.syn));
       return;
     }
-    if (g.setting == GsSource) {   // SAMPLE, SYNTH, LILLIPUT, WEASEL, HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS, KNOSSOS or METALBOX (one never drawn is drawn now)
+    if (g.setting == GsSource) {   // SAMPLE, SYNTH, LILLIPUT, WEASEL, HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS, KNOSSOS, METALBOX or CORPUS (one never drawn is drawn now)
       if (a == Action::Enter) { toTrack(); return; }   // (chosen already: ENTER returns to the track, as BACK does)
       if (a != Action::Left && a != Action::Right) return;
       const int to = (granolaSourceOf(t) + (a == Action::Left ? GranolaSources - 1 : 1)) % GranolaSources;
-      t.synth = to == 1 || to == 14;
+      t.synth = to == 1 || to >= 14;
       t.lilliput = to == 2;
       t.weasel = to == 3;
       t.holos = to == 4;
@@ -581,7 +615,7 @@ void Editor::granolaAction(Action a) {
         t.steps.clear(); t.stepTicks = 0;
         changed();
       } else if (t.synth) {
-        if (to == 1 ? granolaToSynth(t) : granolaTakeSynth(t, 1)) { granolaDrawSynthSound(t.syn, -1, fresh(2654435761u)); granolaDrawSynthLine(t.syn, fresh(40503u)); }
+        if (to == 1 ? granolaToSynth(t) : granolaTakeSynth(t, to == 15 ? GranolaCorpusKind : 1)) { granolaDrawSynthSound(t.syn, -1, fresh(2654435761u)); granolaDrawSynthLine(t.syn, fresh(40503u)); }
         resynth();
       } else {
         t.name.clear();
@@ -790,6 +824,45 @@ void Editor::granolaAction(Action a) {
       say(granolaVaultFamily(t.syn), t.name);
       return;
     }
+    if (g.setting == GsSample && t.corpus()) {   // RECIPE: LEFT / RIGHT another, ENTER another creature of this one
+      if (a != Action::Left && a != Action::Right && a != Action::Enter) return;
+      const int kind = granolaSynthStyle(t.syn), n = corpusRecipes();
+      granolaDrawCorpus(t, (t.syn.recipe + (a == Action::Right ? 1 : a == Action::Left ? n - 1 : 0)) % n, fresh(2654435761u));
+      if (granolaSynthStyle(t.syn) != kind) granolaDrawSynthLine(t.syn, t.syn.lineSeed);
+      resynth();
+      say(corpusMethodName(t.syn.recipe), t.name);
+      return;
+    }
+    if (g.setting == GsCreature) {   // the brood CURATION offers: LEFT / RIGHT the next, ENTER another brood
+      auto &w = t.syn.wish;
+      if (a == Action::Left || a == Action::Right) w.pick = uint8_t((w.pick + (a == Action::Right ? 1 : CorpusBrood - 1)) % CorpusBrood);
+      else if (a == Action::Enter) granolaDrawCorpus(t, t.syn.recipe, fresh(2654435761u));
+      else return;
+      resynth();
+      say("CREATURE", std::to_string(w.pick + 1) + " / " + std::to_string(CorpusBrood));
+      return;
+    }
+    if (g.setting == GsCurate) {   // CURATION: how the next creatures are made (the one there stays)
+      if (a == Action::Enter) { toTrack(); return; }
+      if (a != Action::Left && a != Action::Right) return;
+      t.syn.curate = !t.syn.curate;
+      changed();
+      say("CURATION", t.syn.curate ? "ON" : "OFF");
+      return;
+    }
+    if (g.setting >= GsPartA && g.setting <= GsPartC) {   // a part: LEFT / RIGHT its lock, ENTER this part alone from another sample
+      const int role = g.setting - GsPartA;
+      if (a == Action::Left || a == Action::Right) {
+        t.syn.partLocks ^= uint8_t(1 << role);
+        changed();
+        say(corpusRoleName(t.heard ? t.heardRecipe : t.syn.recipe, role), t.syn.partLocks >> role & 1 ? "LOCKED" : "FREE");
+      } else if (a == Action::Enter) {
+        granolaBreedCorpus(t, fresh(0x7feb352du), role);
+        resynth();
+        say(corpusRoleName(t.syn.recipe, role), "NEW");
+      }
+      return;
+    }
     if (g.setting == GsSample && t.synth) {   // the recipe: LEFT / RIGHT another, ENTER the same one drawn again
       if (a == Action::Left || a == Action::Right) granolaStepSynthRecipe(t.syn, a == Action::Right ? 1 : -1);
       else if (a == Action::Enter) { granolaDrawSynthSound(t.syn, t.syn.recipe, fresh(2654435761u)); granolaDrawSynthLine(t.syn, fresh(40503u)); }
@@ -866,8 +939,11 @@ void Editor::granolaAction(Action a) {
     }
     const int unit = panel;
     auto &mod = t.hol.unit[size_t(unit)];
-    if (a == Action::Enter) {   // another module of its kind in its place
+    if (a == Action::Enter && shift2) {   // FUNC + ENTER: another module of its kind in its place (its own locks go with it)
+      granolaUnlockModule(t, unit);
+      const GranolaTrackState before = t;
       granolaHolSwap(t, unit, fresh(0x1d872b41u));
+      granolaKeepLocked(t, before);
       changed();
       say(holosUnitName(unit), holosKindName(t.hol.unit[size_t(unit)].kind, t.hol.unit[size_t(unit)].sub));
       return;
@@ -900,7 +976,7 @@ void Editor::granolaAction(Action a) {
     return;
   }
   // ---- the TRACK page of a HUMUS track: the panels (SHIFT + LEFT / RIGHT), the panel's cells; ENTER the panel's
-  // looper's LOOP footswitch, SHIFT + ENTER its STOP, FUNC + ENTER clears it; X held draws the panel anew
+  // looper's LOOP footswitch, SHIFT + ENTER its STOP, SHIFT + FUNC + ENTER clears it (FUNC + ENTER: a lock); X held draws the panel anew
   if (t.humus) {
     auto &panel = g.humPanel[size_t(g.selected)];
     if (panel >= HumusPanels) panel = 0;
@@ -914,7 +990,7 @@ void Editor::granolaAction(Action a) {
       auto &feet = g.humFeet[size_t(g.selected)];
       const auto &lv = g.humView[size_t(g.selected)].looper[size_t(l)];
       std::string what;
-      if (shift2 && !shift) { ++feet.clear[size_t(l)]; what = "CLEAR"; }
+      if (shift2) { ++feet.clear[size_t(l)]; what = "CLEAR"; }
       else if (shift) { ++feet.stop[size_t(l)]; what = "STOP"; }
       else {
         ++feet.loop[size_t(l)];
@@ -1049,7 +1125,7 @@ void Editor::granolaAction(Action a) {
       return;
     }
     if (a == Action::Up || a == Action::Down) { cell = uint8_t((cell + (a == Action::Down ? 1 : count - 1)) % count); revision++; return; }
-    if (d || (a == Action::Enter && lyraSteps(c))) {   // (a switch: ENTER flips it too)
+    if (d || (a == Action::Enter && lyraSteps(c))) {   // (a switch: FUNC + ENTER flips it too)
       lyraStep(t.lyr, c, d ? d : 1, shift);
       changed();
       say(lyraValueName(c), lyraValueText(t.lyr, c)); if (lyraSteps(c)) noticeMs = 1600;
@@ -1074,7 +1150,7 @@ void Editor::granolaAction(Action a) {
     }
     if (shift && (d || dy)) { panel = uint8_t(audreyPanelBeside(panel, d, dy));g.turned = 0;revision++;return; }
     if (dy) { cell = uint8_t((cell + dy + count) % count); g.turned = 0; revision++; return; }
-    if (d || (a == Action::Enter && audreySteps(c))) {   // (a switch: ENTER flips it too)
+    if (d || (a == Action::Enter && audreySteps(c))) {   // (a switch: FUNC + ENTER flips it too)
       const int by = turn(d);
       for (int k = audreySteps(c) ? 1 : by; k > 0; --k) audreyStep(t.aud, c, d ? d : 1, false);
       changed();
@@ -1108,7 +1184,7 @@ void Editor::granolaAction(Action a) {
       return;
     }
     if (a == Action::Up || a == Action::Down) { cell = uint8_t((cell + (a == Action::Down ? 1 : count - 1)) % count); revision++; return; }
-    if (d || (a == Action::Enter && gardenSteps(c))) {   // (a choice: ENTER steps it too)
+    if (d || (a == Action::Enter && gardenSteps(c))) {   // (a choice: FUNC + ENTER steps it too)
       gardenStep(t.gdn, c, d ? d : 1, shift);
       changed();
       say(gardenValueName(c), gardenValueText(t.gdn, c)); if (gardenSteps(c)) noticeMs = 1600;
@@ -1141,7 +1217,7 @@ void Editor::granolaAction(Action a) {
       return;
     }
     if (a == Action::Up || a == Action::Down) { cell = uint8_t((cell + (a == Action::Down ? 1 : count - 1)) % count); revision++; return; }
-    if (d || (a == Action::Enter && circuitsSteps(c))) {   // (a choice: ENTER steps it too)
+    if (d || (a == Action::Enter && circuitsSteps(c))) {   // (a choice: FUNC + ENTER steps it too)
       circuitsStep(t.crc, c, d ? d : 1, shift);
       changed();
       say(circuitsValueName(c), circuitsValueText(t.crc, c)); if (circuitsSteps(c)) noticeMs = 1600;
@@ -1174,7 +1250,7 @@ void Editor::granolaAction(Action a) {
       return;
     }
     if (a == Action::Up || a == Action::Down) { cell = uint8_t((cell + (a == Action::Down ? 1 : count - 1)) % count); revision++; return; }
-    if (d || (a == Action::Enter && testySteps(c))) {   // (a choice: ENTER steps it too)
+    if (d || (a == Action::Enter && testySteps(c))) {   // (a choice: FUNC + ENTER steps it too)
       testyStep(t.tst, c, d ? d : 1, shift);
       changed();
       say(testyValueName(c), testyValueText(t.tst, c)); if (testySteps(c)) noticeMs = 1600;
@@ -1207,7 +1283,7 @@ void Editor::granolaAction(Action a) {
       return;
     }
     if (a == Action::Up || a == Action::Down) { cell = uint8_t((cell + (a == Action::Down ? 1 : count - 1)) % count); revision++; return; }
-    if (a == Action::Enter && chownRange(c).steps > 0) {   // a choice: ENTER steps it too (a switch turns)
+    if (a == Action::Enter && chownRange(c).steps > 0) {   // a choice: FUNC + ENTER steps it too (a switch turns)
       const float before = t.chw.v[size_t(c)];chownStep(t.chw, c, shift ? -1 : 1, false);
       if (t.chw.v[size_t(c)] == before) t.chw.v[size_t(c)] = shift ? chownRange(c).hi : chownRange(c).lo;   // round from the end
       if (c == CvYTarget) chownScrubY(t.chw);
@@ -1252,7 +1328,7 @@ void Editor::granolaAction(Action a) {
       return;
     }
     if (a == Action::Up || a == Action::Down) { cell = uint8_t((cell + (a == Action::Down ? 1 : count - 1)) % count); revision++; return; }
-    if (a == Action::Enter && granolaAtomShape(t.atm, c, shift ? -1 : 1)) {   // an envelope: its next shape
+    if (a == Action::Enter && granolaAtomShape(t.atm, c, shift ? -1 : 1)) {   // an envelope: FUNC + ENTER its next shape (with SHIFT the one before)
       changed();
       say(granolaAtomCellName(c), atomShapeName(t.atm.v[size_t(AvGateShape + 2 * (c - GranolaAtomEnv))]));
       g.shown = GranolaAtomShown; g.shownSerial = noticeSerial;
@@ -1266,7 +1342,7 @@ void Editor::granolaAction(Action a) {
     }
     return;
   }
-  // ---- the TRACK page of a WEASEL track: the modules (SHIFT + the cross), the chosen module's cells; ENTER the PATCH
+  // ---- the TRACK page of a WEASEL track: the modules (SHIFT + the cross), the chosen module's cells; FUNC + ENTER the PATCH
   if (t.weasel) {
     auto &mod = g.wslModule[size_t(g.selected)];
     if (mod >= WSL_MODULES) mod = 0;
@@ -1274,7 +1350,7 @@ void Editor::granolaAction(Action a) {
     auto &cell = g.wslCell[mod];
     if (cell >= count) cell = 0;
     const int d = a == Action::Right ? 1 : a == Action::Left ? -1 : 0;
-    if (a == Action::Enter) {   // the PATCH: opened on a source of the chosen module, where it has one
+    if (a == Action::Enter) {   // FUNC + ENTER: the PATCH, opened on a source of the chosen module, where it has one
       g.wslPatch = !g.wslPatch;
       if (g.wslPatch && wsl_src_module(g.wslSrc) != mod)
         for (int s = 0; s < WSL_NSRC; ++s) if (wsl_src_module(s) == mod) { g.wslSrc = s; break; }
@@ -1338,15 +1414,75 @@ void Editor::granolaAction(Action a) {
     return;
   }
   // ---- the TRACK page
-  const bool mangling = t.mangling(), bouncing = t.bouncing(), fleeing = t.fleeing();
+  const bool mangling = t.mangling(), bouncing = t.bouncing(), fleeing = t.fleeing(), laying = t.laying();
   const int play = t.play();
+  // ---- BRICKLAYER: the notes laid, the keyboard, the cells (UP and DOWN go round them). On the keyboard ENTER lays the
+  // key chosen at the end; on the notes it takes the one chosen out (CLEAR: all of them). X tapped is heard, never a change.
+  if (laying) {
+    const size_t k = size_t(g.selected);
+    const int size = granolaScaleSize(g.scale), key = granolaBrickKey(g, g.selected), area = granolaBrickArea(g, g.selected);
+    auto &note = g.brickAt[k];
+    if (note > t.brickCount) note = t.brickCount;
+    if (a == Action::RandomizerOptions) {
+      const bool laid = area == BaNotes && note < t.brickCount;
+      auto &press = g.brickPress[k];
+      press.degree = int8_t(laid ? granolaBrickDegree(t.brickNote[note], size) : key);
+      if (!++press.serial) ++press.serial;
+      undoQuiet = true;
+      changed();
+      return;
+    }
+    if (area != BaCells) {
+      const int d = a == Action::Right ? 1 : a == Action::Left ? -1 : 0;
+      if (!shift && (a == Action::Up || a == Action::Down)) {   // the notes, the keyboard, the cells, and round
+        const bool down = a == Action::Down;
+        if (area == BaNotes) { g.brickArea[k] = down ? BaKeys : BaCells; if (!down) g.param = granolaCellParam(GranolaCells - 1, play); }
+        else if (!down && t.brickCount) { g.brickArea[k] = BaNotes; note = uint8_t(t.brickCount - 1); }   // (the last one laid)
+        else { g.brickArea[k] = BaCells; g.param = granolaCellParam(down ? 0 : GranolaCells - 1, play); }
+        revision++;
+        return;
+      }
+      if (area == BaNotes) {
+        if (d) { note = uint8_t((note + d + t.brickCount + 1) % (t.brickCount + 1)); revision++; return; }
+        if (a == Action::Enter) {
+          if (note < t.brickCount) granolaBrickRemove(t, note); else granolaBrickClear(t);
+          if (note > 0 && note >= t.brickCount) note = uint8_t(std::max(0, t.brickCount - 1));
+          if (!t.brickCount) { g.brickArea[k] = BaKeys; note = 0; }
+          notice.clear();
+          changed();
+          return;
+        }
+      } else {
+        if (d) {   // a key along (SHIFT: an octave); past an end the keyboard moves on
+          g.brickLow[k] = int8_t(granolaBrickLow(g, g.selected));
+          g.brickKey[k] = int8_t(key + d * (shift ? size : 1));
+          g.brickKey[k] = int8_t(granolaBrickKey(g, g.selected));
+          g.brickLow[k] = int8_t(granolaBrickLow(g, g.selected));
+          revision++;
+          return;
+        }
+        if (a == Action::Enter) {
+          if (!granolaBrickAdd(t, granolaBrickOfKey(key, size))) { plain(std::to_string(BricksMax) + " NOTES AT MOST", 900); return; }
+          notice.clear();
+          changed();
+          return;
+        }
+      }
+    } else if (!shift && ((a == Action::Up && granolaCellOf(g.param) == 0) || (a == Action::Down && granolaCellOf(g.param) == GranolaCells - 1))) {
+      const bool up = a == Action::Up;
+      g.brickArea[k] = up || !t.brickCount ? BaKeys : BaNotes;
+      if (!up) note = 0;
+      revision++;
+      return;
+    }
+  }
   if (a == Action::RandomizeColumn) {   // X held
     uint32_t seed = project.seed ^ uint32_t(g.revision * 0x9e3779b9u) ^ uint32_t(g.selected * 7919);
     if (entropy) seed ^= randomNext(entropy);
     if (!seed) seed = 1;
-    if (fleeing) granolaRandomizeFugitive(t, seed); else if (bouncing) granolaRandomizeBallsy(t, seed); else if (mangling) granolaRandomizeMangler(t, seed); else granolaRandomize(t, seed);
-    g.heads[size_t(g.selected)]++;   // the playhead (MANGLER: the loop) jumps to the new POSITION; the balls are thrown again; the heads start the subject
-    changed(); plain(fleeing ? "NEW FUGUE" : bouncing ? "NEW BALLS" : mangling ? "NEW MANGLE" : "NEW CLOUD", 900);
+    if (laying) granolaRandomizeBricks(t, seed, granolaScaleSize(g.scale)); else if (fleeing) granolaRandomizeFugitive(t, seed); else if (bouncing) granolaRandomizeBallsy(t, seed); else if (mangling) granolaRandomizeMangler(t, seed); else granolaRandomize(t, seed);
+    if (laying || fleeing || bouncing || !t.locked(granolaLockOfParam(t, mangling ? int(MgPosition) : int(GPosition)))) g.heads[size_t(g.selected)]++;   // the playhead (MANGLER: the loop) jumps to the new POSITION, unless that is locked; the balls are thrown again; the heads start the subject
+    changed(); plain(laying ? "NEW BRICKS" : fleeing ? "NEW FUGUE" : bouncing ? "NEW BALLS" : mangling ? "NEW MANGLE" : "NEW CLOUD", 900);
     return;
   }
   // The cell keeps its place across tracks of either mode; its parameter is this mode's.
@@ -1387,6 +1523,17 @@ void Editor::granolaAction(Action a) {
       v = .5f + float(s) * granolaPitchStep;
       changed();
       show(GPitch, "PITCH", granolaParamValue(GPitch, v));
+      return;
+    }
+    if (granolaIsBricks(edited)) {
+      auto &v = t.at(edited);
+      const int count = granolaBricksSteps(edited);
+      if (count) {   // a step a click (LENGTH: never fewer than the notes)
+        const int least = edited == BrLength ? std::max(1, int(t.brickCount)) - 1 : 0, now = std::max(least, granolaFugitiveStep(v, count));
+        v = granolaFugitiveValue(std::clamp(now + dir * (coarse ? edited == BrLength ? 4 : count > 6 ? 3 : 1 : 1), least, count - 1), count);
+      } else v = std::clamp(std::round((v + float(dir) * (coarse ? .1f : .01f)) * 1000) / 1000, 0.f, 1.f);
+      changed();
+      show(edited, granolaParamName(edited), granolaParamValue(g, g.selected, edited, v));
       return;
     }
     if (granolaIsFugitive(edited)) {
@@ -1503,7 +1650,10 @@ void Editor::granolaStickClick() {
       auto &t = g.track[size_t(i)];
       if (clear) { granolaClearStick(t);continue; }
       const uint32_t seed = base ^ uint32_t((i + 1) * 0x5bd1e995u);
-      const int n = granolaDrawStick(t, seed ? seed : 1);
+      std::optional<GranolaTrackState> was;if (!t.locks.empty()) was = t;
+      granolaDrawStick(t, seed ? seed : 1);
+      if (was) granolaKeepLocked(t, *was);   // (what is locked stays as it was)
+      const int n = t.stickTargets();
       drawn += n;tracks += n > 0;
     }
     ++g.revision;

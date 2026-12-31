@@ -27,10 +27,10 @@ Top of the page shows form, instruments, engines and manner. Sections are drawn 
 | Set DENSITY, how much happens | Up / down |
 | Set DISTANCE, from the recording itself to what hardly resembles it | SHIFT + up / down |
 | Set LENGTH of every section | SHIFT + left / right |
-| Keep the section playing as a file (LIVE), or save the finished piece (RENDERED) | A |
-| HOLD: section goes on until you press it again (LIVE) | FUNC + A |
+| Save whole performance (LIVE) or finished piece (RENDERED) | A |
+| New piece with what you asked for in SETTINGS | Hold FUNC + A |
 | Chosen section drawn anew | Hold X |
-| New piece | SHIFT + hold X |
+| New piece, drawn from everything | SHIFT + hold X |
 | Variation of this one | FUNC + hold X |
 | LIFEBLOOD (LIVE) | Y |
 | SETTINGS | B |
@@ -74,25 +74,25 @@ There are 136, in four groups.
 | --- | --- | --- | --- |
 | Tables of sections | 50 | Gestures and textures in an order that makes a shape | ARCH, RITUAL, EROSION, CATHEDRAL, GLASSHOUSE, STORM, EMBERS |
 | With a process | 21 | One rule runs through the piece, between sections of the first kind | HIDDEN CANON, WORN AWAY, HOURGLASS, WINDOWS, ROOM IN A ROOM |
-| Electronic | 20 | Made of electronic sounds alone. ENGINE 1 may be NONE | GOLDEN, SPARKS, SWITCHBOARD, CREATURES, MACHINE ROOMS |
+| Electronic | 20 | Made by engines and electronic processes, without recordings. ENGINE 1 may be NONE | GOLDEN, SPARKS, SWITCHBOARD, CREATURES, MACHINE ROOMS |
 | Written | 45 | Every note is composed, for the [instruments on the card](#instruments-for-the-card) | LONG SHADOWS, BIRDS AT DAYBREAK, FILLING, LITANY, WHEELS |
 
 Processes are easiest to hear by name. In WORN AWAY a passage repeats and loses a little each time. In ROOM IN A ROOM a passage is played into a room, recorded, and played
 into it again. In WINDOWS two pieces run at once, and one is heard only when a window opens.
 
 With the instruments on the card, one new piece in four is a written one. Of the others, four in ten come from the first group and three in ten from each of the next two.
-FORM, in SETTINGS, chooses any of them by hand.
+KIND and FORM, in SETTINGS, [ask for one](#asking-for-a-piece).
 
 ### Written pieces
 
 They have melody, harmony and exact returns: slow canons, mirrored lines, drones, returning chorales. In 17 of the 45 all parts share a pulse, with the few milliseconds a
 player is off.
 
-- No engines, manner, surprises or effects but ROOM. MANNER and ENGINE do nothing.
+- No engines, manner, surprises or effects but ROOM.
 - Hold X on a section writes the whole piece anew for the same players, because its lines run through every section.
 - LENGTH gives more or fewer rounds to pieces with a pulse, at the same speed. DENSITY and COMPLEXITY set how many voices double or accompany. DISTANCE moves all of it away.
 - SCALE is used as it is when it has seven notes and a major or minor triad on its first. Otherwise the piece has a mode of its own.
-- Change SOUNDS by hand, and the nearest of what is there plays each part.
+- Ask for SOUNDS, and parts go round those instruments, so that each is heard.
 
 ## MANNER
 
@@ -117,9 +117,9 @@ breaks in. All of it falls an octave. One instrument is left alone. A rush runs 
 
 ## Sounds
 
-SOUNDS, in SETTINGS, has four places. The first is always taken, and left / right go through the list; past either end the others are NONE.
+SOUNDS, in SETTINGS, has four places for what [next piece](#asking-for-a-piece) should have. All start at ANY.
 
-<img src="assets/screens/seance-sounds.png" width="1024" height="768" alt="SETTINGS, SOUNDS: four places for instruments, then ROOM and EFFECTS" loading="lazy">
+<img src="assets/screens/seance-sounds.png" width="1024" height="768" alt="SETTINGS, SOUNDS: four places at ANY, then ROOM and EFFECTS" loading="lazy">
 
 - **Fifteen instruments inside the app,** 160 recordings: PIANO, HARP, ORGAN, FLUTE, CLARINET, BASSOON, BRASS, VIOLAS, CELLOS, CONTRABASS, GLASS, GONGS, SKINS, WOOD and
   CHAINS.
@@ -134,6 +134,8 @@ go, or one more joining at each section.
 ENGINE 1 to 3, in the PIECE tab, are synths that play phrases: every ENGINE of [GRANOLA](granola.html)'s SYNTH, METALBOX, [VAULT](vault.html)'s machines and
 [FIREFLIES](fireflies.html)' synth, struck by SEANCE. [UNIVERSE](universe.html) plays by itself, so it is heard only as material for grains and held sounds.
 What any engine has just played becomes such material too.
+
+In electronic forms, and those with a process, engines also play most tones and passages the piece is made of, each with a recipe of its own. Engines of the last pieces wait their turn.
 
 VAULT machines that need files are offered only when their files are on the card.
 
@@ -150,16 +152,35 @@ EFFECTS sets how often, down to none. ROOM is one dark reverb for all layers, an
 
 | Tab | What is in it |
 | --- | --- |
-| PIECE | MODE, FORM, MANNER, ENGINE 1 to 3 |
-| SOUNDS | Four instruments or electronic sounds, ROOM, EFFECTS |
+| PIECE | MODE, then what next piece should be: KIND, FORM, MANNER, ENGINE 1 to 3 |
+| SOUNDS | Up to four instruments or electronic sounds for next piece, then ROOM and EFFECTS |
 | PLAY | LEVEL, LENGTH, DENSITY, DISTANCE, COMPLEXITY, ROOT, SCALE, CONTINUOUS |
 | FX | Master REVERB, DELAY and COMPRESSOR, and IN SAVED FILE |
 | SPEAKERS | AUTO, or an OUT for SOUNDS and each ENGINE, then every output's channel |
 
+Rows that would do nothing are left out, form by form.
+
+### Asking for a piece
+
+KIND, FORM, MANNER, ENGINE 1 to 3 and SOUNDS 1 to 4 say what the next piece should be. All start at ANY, and changing one leaves the present piece alone.
+
+Hold **FUNC + A** to draw it. What you set is in it, and whatever is at ANY is drawn. Hold again for another.
+
+| Setting | What it asks for |
+| --- | --- |
+| KIND | GESTURES, PROCESSES, ELECTRONIC or WRITTEN. FORM then offers only that kind |
+| FORM | One form |
+| MANNER | Only forms that have one are drawn |
+| ENGINE 1 to 3 | This engine plays. NONE means no more engines than those before it |
+| SOUNDS 1 to 4 | This instrument or electronic sound is heard. NONE means no more than those before it |
+
+LEFT and RIGHT go round, five at a time with SHIFT or FUNC. LENGTH, DENSITY, DISTANCE, COMPLEXITY, ROOM, EFFECTS, key and LEVEL hold for the new piece too. SHIFT + hold X takes no notice of
+your wishes and leaves them as they are.
+
 **COMPLEXITY** is how much goes on at once. At 50% a piece is as it was composed. Below, it thins out, and above, it gains strands.
 
-**CONTINUOUS** starts another piece two or three seconds after one ends, in both modes, until you press Stop. It is off to begin with. HOLD keeps a section going, so nothing
-follows. In RENDERED, save a piece you like before the next one begins.
+**CONTINUOUS** starts another piece two or three seconds after one ends, in both modes, until you press Stop. It is off to begin with. Next piece is drawn
+within what you asked for. Save a piece you like before the next one begins.
 
 **FX** works over the whole piece in both modes, and is silent until you turn it up. You hear it as you turn it, and nothing is rendered again. COMPRESSOR is ON or OFF, with
 PROFILE, THRESHOLD, RATIO, ATTACK, RELEASE and MAKEUP. PROFILE has six settings common to every appliance (GLUE, CLEAN, PUNCH, TIGHT, LEVEL, LOUD) and six of SEANCE's own:
@@ -190,7 +211,8 @@ and Back or F1 returns. RENDERED plays without it.
 
 **A** does it in both modes. Files are stereo WAV, in `AMALTHEA/SAMPLES/SEANCE`, where GRANOLA and [ATTIC](attic.html) find them.
 
-- **LIVE:** the section playing, from its start until now, last 120 seconds at most. LIFEBLOOD is in it.
+- **LIVE:** whole performance, from Play until it has died away, with every jump, turn of the stick and LIFEBLOOD in it. Press A at any time while it plays, and the file is there once the piece ends or you press Stop. Or press it
+  after the end. Unsaved, it is gone with the next Play, or when you leave SEANCE. It needs an SD card.
 - **RENDERED:** the whole piece, once it is finished. An unsaved piece is gone when another one is rendered, or when you leave SEANCE.
 
 IN SAVED FILE decides whether master effects are in the file, with what they leave ringing. Change them, and A saves another file.
@@ -229,7 +251,7 @@ the stick leaves the piece alone, so a nudge can't have it rendered again.
 3. Copy the `.snd` files into `AMALTHEA/SEANCE` on the card. Make the folder if it isn't there.
 4. Eject the card and restart Amalthea. It looks for instruments once, when it starts.
 
-Without them SEANCE plays with its built-in and electronic sounds, and new pieces are drawn from the other 91 forms. You can still choose a written form by hand, and plain tones play it.
+Without them SEANCE plays with its built-in and electronic sounds, and new pieces are drawn from the other 91 forms. You can still ask for a written form, and plain tones play it.
 
 With them, one instrument of a new piece gives its place to one of these three times in ten. You can copy only some: a written piece is drawn when every part
 has an instrument it was written for. A session that uses a missing instrument opens without it.
@@ -270,15 +292,15 @@ has an instrument it was written for. A session that uses a missing instrument o
 | VOICES | Twenty solo singers: held, very soft, breathing in, creaking | 240 |
 | WINE GLASSES | Rubbed, slow and fast | 8 |
 
-A harpsichord has much presence, so new pieces play one only in four written forms (MIRRORS, GROUND, CADENCE and CELL AND TAG), in a section or two. In SOUNDS you can choose
-one for any piece.
+A harpsichord has much presence, so new pieces play one only in four written forms (MIRRORS, GROUND, CADENCE and CELL AND TAG), in a section or two. In SOUNDS you can ask for
+one in any piece.
 
 Credits and licences of all 33 are in the download's `CREDITS.txt`.
 
 ## Limits
 
 - RENDERED needs an SD card, with room for the piece.
-- LIFEBLOOD, HOLD and keeping a section work in LIVE.
+- LIFEBLOOD works in LIVE.
 - A saved piece is stereo, even when it plays on several speakers.
 - A piece takes up to 13 sounds of one instrument from the card, to save memory. A written piece takes those its notes need, up to about 60 MB.
 - RECORDER records SEANCE's mix, without stems.

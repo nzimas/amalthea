@@ -6,6 +6,7 @@
 #include "fx_audio.hpp"
 #include "granola.hpp"
 #include "granola_ballsy.hpp"
+#include "granola_bricks.hpp"
 #include "granola_fugitive.hpp"
 #include "granola_dsp.hpp"
 #include "granola_mangler.hpp"
@@ -47,6 +48,7 @@ static double goertzel(const std::vector<float> &stereo, size_t from, double hz)
   for (size_t i = from; i < stereo.size() / 2; ++i) { double s = (stereo[i * 2] + stereo[i * 2 + 1]) * .5 + k * s1 - s2; s2 = s1; s1 = s; }
   return std::sqrt(std::max(0.0, s1 * s1 + s2 * s2 - k * s1 * s2));
 }
+static void funcEnter(Editor &e) { e.action(Action::Shift2Down);e.action(Action::Enter);e.action(Action::Shift2Up); }
 static std::vector<float> run(GranolaAudio &a, double seconds) {
   std::vector<float> out(size_t(seconds * 44100) * 2);
   for (size_t at = 0; at < out.size() / 2; at += 256) a.render(out.data() + at * 2, int(std::min<size_t>(256, out.size() / 2 - at)));
@@ -602,7 +604,7 @@ int main(int argc, char **argv) {
       GranolaSynth y;std::vector<std::string> names;
       for (int i = 0; i < GranolaSynthEngines; ++i) { names.push_back(granolaSynthEngineName(y.engine));granolaSetSynthEngine(y, (y.engine + 1) % GranolaSynthEngines);
         check(y.recipe >= 0 && y.recipe < granolaSynthRecipes(y.engine), "ENGINE: a recipe of the engine"); }
-      check(y.engine == GeHybrid && names == std::vector<std::string>{"HYBRID", "RINGS", "FIBER", "ANIMA", "RUSSOLO", "OBRADOR", "METALBOX", "PULL", "TURN"}, "the engines in their order: HYBRID to METALBOX, then PULL and TURN");
+      check(y.engine == GeHybrid && names == std::vector<std::string>{"HYBRID", "RINGS", "FIBER", "ANIMA", "RUSSOLO", "OBRADOR", "METALBOX", "PULL", "TURN", "CORPUS"}, "the engines in their order: HYBRID to METALBOX, then PULL and TURN, CORPUS");
     }
     check(granolaSynthRecipes(GeFiber) == 87 && granolaSynthRecipes(GeAnima) == 28 && granolaSynthRecipes(GeRussolo) == 43 && granolaSynthRecipes(GeObrador) == 20, "the families the TRACKER draws (FIBER's tonal ones)");
     for (int engine : {int(GeFiber), int(GeAnima), int(GeRussolo), int(GeObrador)}) {
@@ -801,12 +803,14 @@ int main(int argc, char **argv) {
       e.action(Action::PrevTrack);e.action(Action::TrackSettings);
       e.action(Action::TrackSettings);g.setting = GsSource;e.action(Action::Right);check(t.synth && !t.mangling(), "a SYNTH track is never mangled");
       e.action(Action::Down);e.action(Action::Down);check(g.setting == GsSample, "ENGINE and the recipe");
-      e.action(Action::Down);check(g.setting == GsMode, "and MODE: GRAINS, BALLSY or FUGITIVE");
+      e.action(Action::Down);check(g.setting == GsMode, "and MODE: GRAINS, BALLSY, FUGITIVE or BRICKLAYER");
       { const bool was = t.ballsy;t.ballsy = false;t.fugitive = false;t.fugitiveSeed = 0;
         e.action(Action::Right);check(t.bouncing() && t.play() == PlayBallsy && e.noticeDetail == "BALLSY", "MODE: BALLSY");
         e.action(Action::Right);check(t.fleeing() && !t.ballsy && t.play() == PlayFugitive && e.noticeDetail == "FUGITIVE" && t.fugitiveSeed, "then FUGITIVE (drawn)");
-        e.action(Action::Right);check(!t.fugitive && !t.ballsy && t.play() == PlayGrains, "then GRAINS again");
-        e.action(Action::Left);check(t.fleeing(), "LEFT: the other way round");
+        e.action(Action::Right);check(t.laying() && !t.fugitive && t.play() == PlayBricks && e.noticeDetail == "BRICKLAYER" && t.brickSeed && !t.brickCount, "then BRICKLAYER (empty, to be laid)");
+        e.action(Action::Right);check(!t.bricks && !t.fugitive && !t.ballsy && t.play() == PlayGrains, "then GRAINS again");
+        e.action(Action::Left);check(t.laying(), "LEFT: the other way round");
+        e.action(Action::Left);check(t.fleeing() && !t.bricks, "to FUGITIVE");
         e.action(Action::Left);check(t.bouncing() && !t.fugitive, "to BALLSY");
         e.action(Action::Left);check(t.play() == PlayGrains, "and back");
         t.ballsy = was; }
@@ -863,6 +867,7 @@ int main(int argc, char **argv) {
       check(hard > soft * 2, "a hard hit is louder than a glancing one"); }
     // Each engine played live by the balls: notes reach it and it sounds, bounded; stopping lets it ring out.
     for (int engine = 0; engine < GranolaSynthEngines; ++engine) {
+      if (engine == GeCorpus) continue;   // (tests/granola_corpus_tests.cpp: it needs samples)
       GranolaSynth syn;granolaSetSynthEngine(syn, engine);granolaDrawSynthSound(syn, 1, 40 + uint32_t(engine));
       std::vector<GranolaNote> steps;int ticks = 0;float level = 0;
       auto line = granolaRenderSynth(syn, 0, 0, steps, ticks, &level);
@@ -912,9 +917,9 @@ int main(int argc, char **argv) {
     { GranolaSound s;bool same = true;for (auto &h : s.fugHead) same &= h == s.fugHead[0];
       check(same && s.fugSelected() == 0 && granolaFugitiveStep(s.at(FgSpeed), FugitiveSpeeds) == FugitiveUnison, "every head starts plain, in unison");
       s.at(FgHead) = granolaFugitiveValue(2, FugitiveHeads);s.at(FgSpeed) = 1;
-      check(s.fugSelected() == 2 && s.fugHead[2][FgSpeed - FgDirection] == 1 && s.fugHead[0][FgSpeed - FgDirection] == .5f, "HEAD: the cells reach the selected head's");
+      check(s.fugSelected() == 2 && s.fugHead[2][FgSpeed - FgDirection] == 1 && granolaFugitiveStep(s.fugHead[0][FgSpeed - FgDirection], FugitiveSpeeds) == FugitiveUnison, "HEAD: the cells reach the selected head's");
       check(granolaParamValue(FgTranspose, granolaFugitiveValue(11, FugitiveTransposes)) == "+5TH" && granolaParamValue(FgTranspose, granolaFugitiveValue(4, FugitiveTransposes)) == "-4TH"
-            && granolaParamValue(FgSpeed, 1) == "x4" && granolaParamValue(FgRate, granolaFugitiveValue(4, FugitiveRates)) == "1/16 T", "its values as music reads them"); }
+            && granolaParamValue(FgSpeed, 1) == "x4" && granolaParamValue(FgRate, granolaFugitiveValue(4, FugitiveRates)) == "1/16 T" && granolaParamValue(FgSpeed, 0) == "x1/32" && granolaParamValue(FgRate, 0) == "1/4" && granolaShifted(FgSpeed, true, PlayFugitive) == FgRate, "its values as music reads them"); }
     { GranolaSound a, b;uint32_t sa = 99, sb = 99;granolaRandomizeFugitive(a, sa);granolaRandomizeFugitive(b, sb);
       check(a.fugHead == b.fugHead && a.fugSubject == b.fugSubject && a.fugitiveSeed == b.fugitiveSeed && a.fugitiveSeed, "a draw is the same for a seed");
       bool leader = true, heads = true;
@@ -948,7 +953,7 @@ int main(int argc, char **argv) {
       for (int i = 0; i < 400; ++i) a.render(o.data(), 256, q, nullptr);
       check(a.notesQueued() == 0 && a.notesHeard() == heard && !a.view().running, "stopped: silent"); }
     { // the cycle: eight bars, then the heads meet at the top and play them again
-      Fugitive a;auto q = k;q.heads = 3;q.head[1].speed = 6;q.head[1].direction = 1;q.head[2].speed = 2;q.head[2].transpose = 4;q.head[2].ratchet = .5f;q.head[1].echo = .5f;q.seed = 7;
+      Fugitive a;auto q = k;q.heads = 3;q.head[1].speed = 6;q.head[1].direction = 1;q.head[2].speed = 4;q.head[2].transpose = 4;q.head[2].ratchet = .5f;q.head[1].echo = .5f;q.seed = 7;
       std::vector<float> o(512);const int cycle = int(std::lround(Fugitive::Total * 44100.0 * 60 / (120 * 24)));
       int done = 0;auto to = [&](int frames) { while (done + 256 <= frames) { a.render(o.data(), 256, q, nullptr);done += 256; } };
       to(cycle);const auto first = a.notesHeard();to(2 * cycle);auto both = a.notesHeard();
@@ -965,6 +970,36 @@ int main(int argc, char **argv) {
       check(finite && a.notesPlayed() > 30 && r > .01 && peak < 2.9f, "the heads play the engine, under its ceiling");
       q.playing = false;for (int i = 0; i < 44100 * 30 / 256; ++i) { std::fill(o.begin(), o.end(), 0.f);a.render(o.data(), 256, q, inst.get()); }
       check(inst->active() == 0, "stopped, it rings out and falls quiet"); }
+    { // in time: RESOLUTION's notes at the tempo, times SPEED, none lost at the fastest, and a slow head walks on
+      auto count = [&](int rate, int speed, double tempo, double seconds) {
+        Fugitive a;auto q = k;q.heads = 1;q.rate = rate;q.head[0].speed = speed;q.tempo = tempo;std::vector<float> o(512);
+        for (int i = 0; i < int(44100 * seconds / 256); ++i) a.render(o.data(), 256, q, nullptr);
+        int n = 0;for (uint32_t x : a.notesHeard()) n += int(x);
+        return n; };
+      const double beats = 30 * 76 / 60.0;bool right = true;
+      for (int rate = 0; rate < FugitiveRates; ++rate) for (int speed = 0; speed < FugitiveSpeeds; ++speed) {
+        const double want = beats * 24 / granolaFugitiveRateTicks(rate) * granolaFugitiveSpeed(speed);const int got = count(rate, speed, 76, 30);
+        if (std::fabs(got - want) > 1.6) { right = false;printf("rate %d speed %d: %d notes, %.1f wanted\n", rate, speed, got, want); } }
+      check(right, "every RESOLUTION and SPEED keeps to the tempo");
+      check(std::abs(count(0, FugitiveUnison, 10, 60) - 10) <= 1, "at 10 BPM too");
+      Fugitive a;auto q = k;q.heads = 1;q.rate = 0;q.head[0].speed = 0;q.tempo = 300;std::vector<float> o(512);
+      for (int i = 0; i < 44100 * 30 / 256; ++i) a.render(o.data(), 256, q, nullptr);
+      int different = 0;for (uint32_t x : a.notesHeard()) different += x > 0;
+      check(different >= 4, "x1/32: the head walks the subject"); }
+    { // on a track: the session's TEMPO, whatever the recipe's
+      GranolaAudio au;au.activate(true);GranolaState st;st.playAll(false);st.tempo = 60;
+      auto &t = st.track[0];t.synth = true;t.fugitive = true;t.fugitiveSeed = 5;granolaDrawSynthSound(t.syn, 2, 12);t.playing = true;
+      t.fugSubject[FgHeads - FgHead] = 0;t.fugSubject[FgRate - FgHead] = granolaFugitiveValue(3, FugitiveRates);
+      std::vector<GranolaNote> steps;int ticks = 0;float level = 0;
+      std::array<std::shared_ptr<const GranolaSample>, GranolaTracks> samples{};samples[0] = granolaRenderSynth(t.syn, st.root, st.scale, steps, ticks, &level);
+      std::array<std::shared_ptr<GranolaInstrument>, GranolaTracks> inst{};inst[0] = GranolaInstrument::make(t.syn, st.root, level);
+      auto spaced = [&](double gap) { au.submit(st, samples, inst);run(au, 5);au.report(st);
+        std::vector<double> at;for (const auto &n : st.fugitive[0].notes) if (n.at > st.fugitive[0].now - 2) at.push_back(n.at);
+        std::sort(at.begin(), at.end());bool ok = at.size() >= 3;for (size_t i = 1; i < at.size(); ++i) ok &= std::fabs(at[i] - at[i - 1] - gap) < .002;
+        return ok; };
+      check(spaced(.25), "FUGITIVE at 60 BPM: sixteenths a quarter of a second apart");
+      st.tempo = 120;check(spaced(.125), "TEMPO turned while it plays: it follows");
+      st.hostTempo = 90;check(spaced(60 / 90. / 4), "in a PARLIAMENT seat, PARLIAMENT's"); }
     // Through GRANOLA's engine: a SYNTH track switched to FUGITIVE plays live, and reports its heads.
     { GranolaAudio au;au.activate(true);GranolaState st;st.playAll(false);
       auto &t = st.track[0];t.synth = true;t.fugitive = true;uint32_t fs = 12;granolaRandomizeFugitive(t, fs);granolaDrawSynthSound(t.syn, 2, 12);t.reverb = 0;t.playing = true;
@@ -980,6 +1015,103 @@ int main(int argc, char **argv) {
       check(rms(out, 22050) > .01 && notes > 5 && st.fugitive[0].running && st.fugitive[0].count > 1, "a FUGITIVE track plays its SYNTH and shows its heads");
       check(std::fabs(st.live[0][FgDirection] - t.at(FgDirection)) > 1e-4f || std::fabs(st.live[0][FgGate] - t.at(FgGate)) < 1e-6f, "the matrix moves its heads (the picture: the selected one's)");
       t.fugitive = false;au.submit(st, samples, inst);auto grains = run(au, 2);check(rms(grains, 44100) > .01, "back to GRAINS: the cloud again"); }
+  }
+  // ---- BRICKLAYER: the notes laid, the steps, the SYNTH played live, the page
+  {
+    auto spread = [](int count, int length) { std::string s;for (int i = 0; i < length; ++i) s += granolaBrickAt(count, length, i) < 0 ? '.' : char('0' + granolaBrickAt(count, length, i));return s; };
+    check(spread(3, 8) == "0..1..2." && spread(4, 4) == "0123" && spread(1, 4) == "0..." && spread(0, 4) == "....", "BRICKLAYER: the notes spread as evenly as can be, the first on the first step");
+    { bool each = true;for (int length = 1; length <= BricksMax; ++length) for (int count = 1; count <= length; ++count) { int next = 0;for (int i = 0; i < length; ++i) { const int k = granolaBrickAt(count, length, i);if (k >= 0) each &= k == next++; } each &= next == count; }
+      check(each, "every note once a run, in the order it was laid, at any LENGTH"); }
+    { GranolaSound s;check(granolaBrickLength(s) == 1 && !s.brickCount, "empty at first");
+      for (int k = 0; k < BricksMax; ++k) check(granolaBrickAdd(s, {int8_t(k % 7), 0}) && granolaBrickLength(s) == k + 1, "a note laid: LENGTH never shorter than the notes");
+      check(!granolaBrickAdd(s, {}) && s.brickCount == BricksMax, "32 at most");
+      granolaBrickRemove(s, 1);check(s.brickCount == 31 && s.brickNote[1].step == 2 && s.brickNote[0].step == 0, "one taken out, wherever it is");
+      granolaBrickClear(s);check(!s.brickCount, "all of them"); }
+    { const BrickNote low = granolaBrickOfKey(-1, 7);check(low.step == 6 && low.octave == -1 && granolaBrickDegree(low, 7) == -1 && granolaBrickSemitones(7, 3) == 12 && granolaBrickSemitones(-1, 3) == -1, "a note is a step of the scale and an octave"); }
+    check(granolaParamOfDest(GdPosition, PlayBricks) == BrLength && granolaParamOfDest(GdTone, PlayBricks) == BrGate && granolaDestOfParam(BrClimb) == 4 && granolaCellParam(9, PlayBricks) == GLevel && granolaCellOf(BrGate) == 8, "the cells and the matrix");
+    check(granolaParamValue(BrClimb, .5f) == "OFF" && granolaParamValue(BrLength, 1) == "32 STEPS" && granolaParamValue(BrRate, granolaParamDefault(BrRate)) == "1/16" && granolaParamValue(BrSpeed, granolaParamDefault(BrSpeed)) == "x1" && granolaParamValue(BrGate, granolaParamDefault(BrGate)) == "70%", "the values as shown");
+    BricksControls k;k.scaleSize = 7;{ const int8_t major[7] = {0, 2, 4, 5, 7, 9, 11};for (int i = 0; i < 7; ++i) k.scale[size_t(i)] = major[i]; }
+    k.lowest = 48;k.tempo = 60;k.playing = true;k.count = 3;k.length = 8;k.note[0] = {0, 0};k.note[1] = {4, 0};k.note[2] = {2, 1};
+    std::vector<float> o(512);
+    auto play = [&](Bricks &b, const BricksControls &q, double seconds) { for (int i = 0; i < int(44100 * seconds / 256); ++i) b.render(o.data(), 256, q, nullptr); };
+    auto total = [](const Bricks &b) { int n = 0;for (uint32_t x : b.notesHeard()) n += int(x);return n; };
+    { Bricks b;play(b, k, 7.99);const auto &h = b.notesHeard();check(h[48] == 4 && h[55] == 4 && h[64] == 4 && total(b) == 12, "sixteenths at 60 BPM: eight steps in two seconds, each note once"); }
+    { bool right = true;auto q = k;q.count = q.length = 1;q.tempo = 76;
+      for (int rate = 0; rate < FugitiveRates; ++rate) for (int speed = 0; speed < FugitiveSpeeds; ++speed) {
+        q.rate = rate;q.speed = speed;Bricks b;play(b, q, 30);
+        const double want = 38. * 24 / granolaFugitiveRateTicks(rate) * granolaFugitiveSpeed(speed);
+        if (std::fabs(total(b) - want) > 1.1) { right = false;printf("BRICKLAYER rate %d speed %d: %d notes, %.1f wanted\n", rate, speed, total(b), want); } }
+      check(right, "every RESOLUTION and SPEED keeps to the tempo"); }
+    { auto q = k;q.climb = 1;Bricks b;play(b, q, 3.99);const auto &h = b.notesHeard();check(h[48] && h[50] && h[55] && h[57] && !h[52], "CLIMB: each run a step of the scale on");
+      q.climb = 0;q.direction = 3;q.count = q.length = 3;Bricks r;play(r, q, 20);check(r.notesHeard()[48] && r.notesHeard()[55] && r.notesHeard()[64], "RANDOM reaches them all"); }
+    { auto q = k;q.harmony = q.variation = q.stutter = .8f;q.climb = -1;q.seed = 77;Bricks a, b;play(a, q, 20);play(b, q, 20);
+      bool key = true;for (int n = 0; n < 128; ++n) if (a.notesHeard()[size_t(n)]) { const int pc = n % 12;key &= pc == 0 || pc == 2 || pc == 4 || pc == 5 || pc == 7 || pc == 9 || pc == 11; }
+      check(a.notesHeard() == b.notesHeard() && key && total(a) > 40, "all of it at once: in the key, and the same twice");
+      // the pace always comes back onto the beat: every step played starts on half a step of the grid
+      q.harmony = 0;q.gate = .1f;Bricks c;bool grid = true;int last = -1, moved = 0;
+      for (int i = 0; i < 44100 * 60 / 256; ++i) { c.render(o.data(), 256, q, nullptr);const auto &v = c.view();
+        if (v.step != last) { last = v.step;++moved;const double half = (double(v.now) - 128. / 44100) / .125;grid &= std::fabs(half - std::round(half)) < .05; } }
+      check(grid && moved > 60, "VARIATION's rests, rushes and drags stay on the beat"); }
+    { // however the audio is cut, the same notes at the same moments
+      bool same = true;
+      for (uint32_t s = 1; s <= 12; ++s) { auto q = k;q.seed = s * 7919;q.harmony = .4f;q.variation = .6f;q.stutter = .3f;q.direction = int(s % 4);q.climb = int(s % 3) - 1;q.tempo = 76 + s * 7;
+        Bricks a, b;std::vector<std::array<float, 3>> na, nb;uint32_t w = s;
+        auto take = [&](Bricks &x, std::vector<std::array<float, 3>> &to, int n) { const int was = x.view().noteAt;x.render(o.data(), n, q, nullptr);const auto &v = x.view();
+          for (int j = was; j != v.noteAt; j = (j + 1) % int(v.notes.size())) to.push_back({v.notes[size_t(j)].at, float(v.notes[size_t(j)].degree), v.notes[size_t(j)].length}); };
+        for (int i = 0; i < 44100 * 20 / 256; ++i) { take(a, na, 256);w = w * 1664525u + 1013904223u;const int part = i % 3 == 1 ? 1 + int((w >> 16) % 255) : 256;take(b, nb, part);if (part < 256) take(b, nb, 256 - part); }
+        bool as = na.size() == nb.size() && na.size() > 20 && a.notesHeard() == b.notesHeard();
+        for (size_t j = 0; as && j < na.size(); ++j) as = std::fabs(na[j][0] - nb[j][0]) < 1e-4f && na[j][1] == nb[j][1] && std::fabs(na[j][2] - nb[j][2]) < 1e-4f;
+        same &= as; }
+      check(same, "in cut blocks: the same notes at the same moments"); }
+    { auto q = k;q.playing = false;Bricks b;play(b, q, .5);check(!total(b), "stopped: silent");q.press = {1, 9};play(b, q, .5);check(total(b) == 1 && b.notesHeard()[64], "X: the note heard, though stopped");
+      play(b, q, 1);check(total(b) == 1, "once");q.press = {0, 0};play(b, q, .1);q.press = {1, 0};play(b, q, .1);check(total(b) == 2, "a new session's first note is heard too");
+      q.playing = true;q.count = 0;play(b, q, 1);check(total(b) == 2 && b.view().step < 0, "nothing laid, nothing played"); }
+    { bool ok = true;for (uint32_t s = 1; s < 300; ++s) for (int size : {5, 7, 12}) { GranolaSound z;z.value[GLevel] = .33f;uint32_t sz = s;granolaRandomizeBricks(z, sz, size);
+        ok &= z.brickCount >= 3 && z.brickCount <= 9 && granolaBrickLength(z) >= 8 && z.brickSeed && z.value[GLevel] == .33f;
+        for (int j = 0; j < z.brickCount; ++j) ok &= z.brickNote[size_t(j)].step >= 0 && z.brickNote[size_t(j)].step < size; }
+      check(ok, "a draw: three to nine notes over eight steps or more, of the scale"); }
+    { // the page: the keyboard, ENTER, X, the notes, the cells, undo, locks
+      Editor e;e.openGranola();auto &g = *e.granola;auto &t = g.track[0];g.root = 2;g.scale = 3;   // D MAJOR
+      granolaTakeSynth(t, 0);granolaDrawSynthSound(t.syn, 1, 5);t.bricks = true;t.brickSeed = 3;e.page = Page::GranolaTrack;
+      check(granolaBrickArea(g, 0) == BaKeys && granolaBrickKey(g, 0) == 0, "the hand starts on the keyboard, on the root");
+      e.action(Action::Enter);e.action(Action::Right);e.action(Action::Right);e.action(Action::Enter);
+      check(t.brickCount == 2 && t.brickNote[0] == BrickNote{0, 0} && t.brickNote[1] == BrickNote{2, 0} && t.locks.empty(), "ENTER lays the key chosen at the end");
+      e.action(Action::Left);e.action(Action::Left);e.action(Action::Left);check(granolaBrickKey(g, 0) == -1 && granolaBrickLow(g, 0) == -1, "past the end the keyboard goes an octave down");
+      e.action(Action::ShiftDown);e.action(Action::Right);e.action(Action::ShiftUp);check(granolaBrickKey(g, 0) == 6, "SHIFT + RIGHT: an octave");
+      for (int j = 0; j < 60; ++j) e.action(Action::Right);
+      check(granolaBrickKey(g, 0) == 28 && granolaBrickKey(g, 0) <= (granolaBrickLow(g, 0) + BricksKeyOctaves) * 7, "it stops at its top");
+      const auto kept = t.brickNote;const auto serial = g.brickPress[0].serial;e.action(Action::RandomizerOptions);
+      check(g.brickPress[0].serial == serial + 1 && g.brickPress[0].degree == 28 && t.brickNote == kept && t.brickCount == 2, "X tapped: the key heard, nothing laid");
+      e.action(Action::Up);check(granolaBrickArea(g, 0) == BaNotes && g.brickAt[0] == 1, "UP: the notes, at the last");
+      e.action(Action::RandomizerOptions);check(g.brickPress[0].degree == 2, "X there: that note");
+      e.action(Action::Left);e.action(Action::Enter);check(t.brickCount == 1 && t.brickNote[0] == BrickNote{2, 0}, "ENTER there takes it out");
+      e.action(Action::Shift2Down);e.action(Action::PrevTrack);e.action(Action::Shift2Up);check(t.brickCount == 2 && t.brickNote[0] == BrickNote{0, 0}, "undo puts it back (X was no step)");
+      g.brickAt[0] = 2;e.action(Action::Enter);check(!t.brickCount && granolaBrickArea(g, 0) == BaKeys, "CLEAR: all of them, and back to the keyboard");
+      t.at(BrLength) = 0;e.action(Action::Enter);e.action(Action::Down);check(granolaBrickArea(g, 0) == BaCells && g.param == BrLength, "DOWN: the cells");
+      e.action(Action::Right);check(granolaBrickLength(t) == 2 && e.noticeDetail == "2 STEPS", "LENGTH");e.action(Action::Left);e.action(Action::Left);check(granolaBrickLength(t) == 1, "and never fewer than the notes");
+      e.action(Action::Enter);check(t.locked(granolaLockOfParam(t, BrLength)), "ENTER on a cell locks it");e.action(Action::Enter);
+      e.action(Action::Up);check(granolaBrickArea(g, 0) == BaKeys, "UP: the keyboard again");
+      funcEnter(e);check(t.locked(granolaLockOfNotes()) && t.brickCount == 1, "FUNC + ENTER locks the notes");
+      const auto notes = t.brickNote;const auto heads = g.heads[0];e.action(Action::RandomizeColumn);check(t.brickNote == notes && t.brickCount == 1 && g.heads[0] != heads, "X held: they stay, the rest is drawn");
+      funcEnter(e);e.action(Action::RandomizeColumn);check(t.brickCount >= 3, "freed, X held draws a new sequence");
+      const auto drawn = t.brickNote;granolaStoreSnapshot(g, 2, nullptr);granolaBrickClear(t);t.bricks = false;granolaRecallSnapshot(g, 2, nullptr);check(t.laying() && t.brickNote == drawn && t.brickCount >= 3, "a snapshot holds it");
+      g.scale = 1;check(granolaBrickDegree(t.brickNote[0], granolaScaleSize(1)) >= -12, "another scale: the same steps of it"); }
+    { // on a track: the session's TEMPO, and X heard while stopped, whatever FADE OUT left
+      GranolaAudio au;au.activate(true);GranolaState st;st.playAll(false);st.tempo = 60;
+      auto &t = st.track[0];t.synth = true;t.bricks = true;t.brickSeed = 5;granolaDrawSynthSound(t.syn, 2, 12);t.fadeOut = 3;
+      std::vector<GranolaNote> steps;int ticks = 0;float level = 0;
+      std::array<std::shared_ptr<const GranolaSample>, GranolaTracks> samples{};samples[0] = granolaRenderSynth(t.syn, st.root, st.scale, steps, ticks, &level);
+      std::array<std::shared_ptr<GranolaInstrument>, GranolaTracks> inst{};inst[0] = GranolaInstrument::make(t.syn, st.root, level);
+      au.submit(st, samples, inst);auto quiet = run(au, 1);check(rms(quiet, 22050) < 1e-4, "stopped and empty: silent");
+      st.brickPress[0] = {1, 4};au.submit(st, samples, inst);auto heard = run(au, 1);check(rms(heard, 0) > .001, "X while stopped is heard");
+      granolaBrickAdd(t, {0, 0});granolaBrickAdd(t, {4, 0});t.playing = true;
+      auto spaced = [&](double gap) { au.submit(st, samples, inst);run(au, 5);au.report(st);
+        std::vector<double> at;for (const auto &n : st.bricks[0].notes) if (n.at > st.bricks[0].now - 2) at.push_back(n.at);
+        std::sort(at.begin(), at.end());bool ok = at.size() >= 3;for (size_t i = 1; i < at.size(); ++i) ok &= std::fabs(at[i] - at[i - 1] - gap) < .002;
+        return ok; };
+      check(spaced(.25) && st.bricks[0].running, "BRICKLAYER at 60 BPM: sixteenths a quarter of a second apart");
+      st.tempo = 120;check(spaced(.125), "TEMPO turned while it plays: it follows");
+      st.hostTempo = 90;check(spaced(60 / 90. / 4), "in a PARLIAMENT seat, PARLIAMENT's"); }
   }
   // ---- LILLIPUT: the no-input mixer, eight channels in one track
   {
@@ -1052,7 +1184,7 @@ int main(int argc, char **argv) {
       check(std::memcmp(&t.lil.ch[3], &mine, sizeof mine) && !std::memcmp(&t.lil.ch[2], &others, sizeof others), "X held: the channel alone drawn anew");
       const uint32_t was = t.lilSeed;e.action(Action::ShiftDown);e.action(Action::RandomizeColumn);e.action(Action::ShiftUp);
       check(t.lilSeed != was, "SHIFT + X held: a whole patch");
-      e.action(Action::TrackSettings);g.setting = GsSource;for (int i = 0; i < 13; ++i) e.action(Action::Right);check(!t.lilliput && !t.synth && !t.weasel && !t.holos && !t.atom && !t.chown && !t.testy && !t.circuits && !t.garden && !t.audrey && !t.lyra && !t.humus && !t.knossos && t.lilSeed, "on (past WEASEL, HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS, KNOSSOS, METALBOX and VAULT) to SAMPLE: LILLIPUT kept for later"); }
+      e.action(Action::TrackSettings);g.setting = GsSource;for (int i = 0; i < 14; ++i) e.action(Action::Right);check(!t.lilliput && !t.synth && !t.weasel && !t.holos && !t.atom && !t.chown && !t.testy && !t.circuits && !t.garden && !t.audrey && !t.lyra && !t.humus && !t.knossos && t.lilSeed, "on (past WEASEL, HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS, KNOSSOS, METALBOX and VAULT) to SAMPLE: LILLIPUT kept for later"); }
   }
   // ---- WEASEL: the West Coast voice, eight modules and a pin matrix in one track
   {
@@ -1152,7 +1284,7 @@ int main(int argc, char **argv) {
       { const auto before = t.wsl;const uint32_t tr = t.wslTrim;e.action(Action::RandomizeColumn);
         bool reels = false;for (int k = WP_TAPE; k <= WP_RLEVEL; ++k) reels |= t.wsl.v[k] != before.v[k];
         check(reels && t.wsl.v[WP_PITCH] == before.v[WP_PITCH] && t.wsl.v[WP_FOLDER] == before.v[WP_FOLDER] && t.wsl.v[WP_S3] == before.v[WP_S3] && t.wslTrim != tr, "X held: the module alone drawn anew"); }
-      e.action(Action::Enter);check(g.wslPatch && g.wslSrc == WS_FOLLOW, "ENTER: the PATCH, on the module's source (FOLLOW)");
+      funcEnter(e);check(g.wslPatch && g.wslSrc == WS_FOLLOW, "FUNC + ENTER: the PATCH, on the module's source (FOLLOW)");
       g.wslDst = WD_PITCH;t.wsl.pin[WS_FOLLOW][WD_PITCH] = 0;e.action(Action::Right);
       check(t.wsl.pin[WS_FOLLOW][WD_PITCH] == 5 && g.shown == GranolaWslShown && e.noticeDetail == "+5", "RIGHT: the pin's amount");
       e.action(Action::Left);check(t.wsl.pin[WS_FOLLOW][WD_PITCH] == 0 && e.noticeDetail == "OFF", "LEFT: out again");
@@ -1161,11 +1293,11 @@ int main(int argc, char **argv) {
       { std::array<std::array<int8_t, WSL_NDST>, WSL_NSRC> before{};std::memcpy(&before, t.wsl.pin, sizeof t.wsl.pin);const auto v0 = t.wsl.v[WP_PITCH];
         e.action(Action::RandomizeColumn);check(std::memcmp(&before, t.wsl.pin, sizeof t.wsl.pin) && t.wsl.v[WP_PITCH] == v0, "X held in the PATCH: the pins drawn anew"); }
       e.action(Action::Back);check(!g.wslPatch && e.page == Page::GranolaTrack, "BACK closes the PATCH");
-      e.action(Action::Enter);e.action(Action::Enter);check(!g.wslPatch, "and ENTER");
+      funcEnter(e);funcEnter(e);check(!g.wslPatch, "and FUNC + ENTER");
       const uint32_t was = t.wslSeed;e.action(Action::ShiftDown);e.action(Action::RandomizeColumn);e.action(Action::ShiftUp);
       check(t.wslSeed != was, "SHIFT + X held: a whole patch");
-      e.action(Action::TrackSettings);g.setting = GsSource;for (int i = 0; i < 12; ++i) e.action(Action::Right);check(!t.weasel && !t.synth && !t.lilliput && !t.holos && !t.atom && !t.chown && !t.testy && !t.circuits && !t.garden && !t.audrey && !t.lyra && !t.humus && !t.knossos && t.wslSeed, "on (past HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS, KNOSSOS, METALBOX and VAULT) to SAMPLE: WEASEL kept for later");
-      for (int i = 0; i < 12; ++i) e.action(Action::Left);check(t.weasel && t.name == wsl_family_name(t.wsl.family), "and back to it, as it was"); }
+      e.action(Action::TrackSettings);g.setting = GsSource;for (int i = 0; i < 13; ++i) e.action(Action::Right);check(!t.weasel && !t.synth && !t.lilliput && !t.holos && !t.atom && !t.chown && !t.testy && !t.circuits && !t.garden && !t.audrey && !t.lyra && !t.humus && !t.knossos && t.wslSeed, "on (past HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS, KNOSSOS, METALBOX and VAULT) to SAMPLE: WEASEL kept for later");
+      for (int i = 0; i < 13; ++i) e.action(Action::Left);check(t.weasel && t.name == wsl_family_name(t.wsl.family), "and back to it, as it was"); }
   }
   // ---- HOLOS: a whole synthesizer drawn from every engine's pieces, as a two-row rack
   {
@@ -1264,11 +1396,11 @@ int main(int argc, char **argv) {
         check(m.v[size_t(p)] > v0 && e.notice == holosParamName(m, p) && g.shown == GranolaHolosShown, "RIGHT turns the knob, its popup shows it");
         const auto other = t.hol.unit[HuOut];const auto kind = m.kind;const auto before = m.v;e.action(Action::RandomizeColumn);
         check(m.kind == kind && before != m.v && other.v == t.hol.unit[HuOut].v && other.kind == t.hol.unit[HuOut].kind, "X held: the module's values alone drawn anew");
-        const uint64_t b0 = t.holBuild;e.action(Action::Enter);check(t.holBuild != b0 && holosKindRole(t.hol.unit[size_t(u)].kind) == holosKindRole(kind), "ENTER: another module of its kind"); }
+        const uint64_t b0 = t.holBuild;funcEnter(e);check(t.holBuild != b0 && holosKindRole(t.hol.unit[size_t(u)].kind) == holosKindRole(kind), "FUNC + ENTER: another module of its kind"); }
       const uint32_t was = t.holSeed;e.action(Action::ShiftDown);e.action(Action::RandomizeColumn);e.action(Action::ShiftUp);
       check(t.holSeed != was, "SHIFT + X held: a whole new synthesizer");
-      e.action(Action::TrackSettings);g.setting = GsSource;for (int i = 0; i < 11; ++i) e.action(Action::Right);check(!t.holos && !t.weasel && !t.atom && !t.chown && !t.testy && !t.circuits && !t.garden && !t.audrey && !t.lyra && !t.humus && !t.knossos && t.holSeed, "on (past ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS, KNOSSOS, METALBOX and VAULT) to SAMPLE: HOLOS kept for later");
-      for (int i = 0; i < 11; ++i) e.action(Action::Left);check(t.holos && t.name == holosRecipeName(t.hol.recipe), "and back to it, as it was"); }
+      e.action(Action::TrackSettings);g.setting = GsSource;for (int i = 0; i < 12; ++i) e.action(Action::Right);check(!t.holos && !t.weasel && !t.atom && !t.chown && !t.testy && !t.circuits && !t.garden && !t.audrey && !t.lyra && !t.humus && !t.knossos && t.holSeed, "on (past ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS, KNOSSOS, METALBOX and VAULT) to SAMPLE: HOLOS kept for later");
+      for (int i = 0; i < 12; ++i) e.action(Action::Left);check(t.holos && t.name == holosRecipeName(t.hol.recipe), "and back to it, as it was"); }
   }
   // ---- the sends are the performer's: a track starts with none, and no draw of any SOURCE writes them (owner)
   {
@@ -1302,7 +1434,7 @@ int main(int argc, char **argv) {
       check(g.chwPanel[0] == CpnGrid, "SHIFT + RIGHT: the next panel");
       g.chwPanel[0] = CpnPad1;g.chwCell[0][CpnPad1] = 2;const float rate = t.chw.v[CvRate1];e.action(Action::Right);
       check(t.chw.v[CvRate1] > rate && g.shown == GranolaChownShown, "RIGHT on RATE: faster");
-      g.chwCell[0][CpnPad1] = 0;const float hold = t.chw.v[CvHold1];e.action(Action::Enter);check(t.chw.v[CvHold1] != hold, "ENTER on HOLD: switched");
+      g.chwCell[0][CpnPad1] = 0;const float hold = t.chw.v[CvHold1];funcEnter(e);check(t.chw.v[CvHold1] != hold, "FUNC + ENTER on HOLD: switched");
       for (int pn = 0; pn < GranolaChownPanels; ++pn) { int list[10];const int n = granolaChownCells(t.chw, pn, list);check(n >= 4 && n <= 10, "every panel: four to ten cells"); }
       bool every[ChownValues] = {};
       for (int grid = 0; grid < ChownGrids; ++grid) { ChownPatch q = t.chw;q.v[CvGrid] = float(grid);for (int pn = 0; pn < GranolaChownPanels; ++pn) { int list[10];const int n = granolaChownCells(q, pn, list);for (int i = 0; i < n; ++i) every[list[i]] = true; } }
@@ -1423,7 +1555,7 @@ int main(int argc, char **argv) {
       auto shot = [&](const char *name) { drawUI(c, e, as);if (dir) writePPM(c, std::string(dir) + "/" + name + ".ppm"); };
       e.page = Page::GranolaTrack;e.notice.clear();
       for (int k = 0; k < GranolaTestyPanels; ++k) { g.tstPanel[0] = uint8_t(k);shot((std::string("testy-") + granolaTestyPanelName(k)).c_str()); }
-      g.tstPanel[0] = TpnArgument;g.tstCell[0][TpnArgument] = 0;e.action(Action::Enter);shot("testy-popup");e.notice.clear();
+      g.tstPanel[0] = TpnArgument;g.tstCell[0][TpnArgument] = 0;funcEnter(e);shot("testy-popup");e.notice.clear();
       e.page = Page::GranolaSettings;g.setting = GsInputA;shot("testy-settings");e.page = Page::GranolaTrack;t.playing = false; }
   }
   // ---- CIRCUITS: the touch-plate circuits (tests/circuits_tests.cpp tests its engine; here, the track that plays it)
@@ -1523,8 +1655,8 @@ int main(int argc, char **argv) {
       check(std::all_of(every, every + AudreyValues, [](bool x) { return x; }), "every knob of the engine has its cell");
       g.audPanel[0] = ApLoop;g.audCell[0][ApLoop] = 0;t.aud.v[AvFeedback] = .5f;e.action(Action::Right);
       check(std::fabs(t.aud.v[AvFeedback] - .51f) < 1e-4f && g.shown == GranolaAudreyShown, "RIGHT on FEEDBACK: up, its popup");
-      g.audPanel[0] = ApDelay;g.audCell[0][ApDelay] = 3;const int half = t.aud.choice(AvHalf);e.action(Action::Enter);
-      check(t.aud.choice(AvHalf) == 1 - half, "ENTER on !!: flipped");
+      g.audPanel[0] = ApDelay;g.audCell[0][ApDelay] = 3;const int half = t.aud.choice(AvHalf);funcEnter(e);
+      check(t.aud.choice(AvHalf) == 1 - half, "FUNC + ENTER on !!: flipped");
       g.audPanel[0] = ApLoop;g.audCell[0][ApLoop] = 0;e.action(Action::Down);check(g.audCell[0][ApLoop] == 1, "DOWN: the next control");e.action(Action::Up);check(g.audCell[0][ApLoop] == 0, "UP: back");
       const int oct = t.octave;e.action(Action::ShiftDown);e.action(Action::Right);check(g.audPanel[0] == ApReverb, "SHIFT + RIGHT: the section at the right");
       e.action(Action::Right);e.action(Action::Up);check(g.audPanel[0] == ApOut, "then DELAY, and OUT above it");e.action(Action::ShiftUp);check(t.octave == oct, "the OCTAVE left alone");
@@ -1598,8 +1730,8 @@ int main(int argc, char **argv) {
       check(std::all_of(every, every + LyraValues, [](bool x) { return x; }), "every knob, switch and hand of the engine has its cell");
       g.lyrPanel[0] = LyDelay;g.lyrCell[0][LyDelay] = 0;t.lyr.v[LvTime1] = .5f;e.action(Action::Right);
       check(t.lyr.v[LvTime1] > .5f && g.shown == GranolaLyraShown, "RIGHT on TIME 1: up, its popup");
-      g.lyrPanel[0] = LyLfo;g.lyrCell[0][LyLfo] = 2;const int andOr = t.lyr.choice(LvAndOr);e.action(Action::Enter);
-      check(t.lyr.choice(LvAndOr) == 1 - andOr, "ENTER on AND/OR: flipped"); }
+      g.lyrPanel[0] = LyLfo;g.lyrCell[0][LyLfo] = 2;const int andOr = t.lyr.choice(LvAndOr);funcEnter(e);
+      check(t.lyr.choice(LvAndOr) == 1 - andOr, "FUNC + ENTER on AND/OR: flipped"); }
     { int dest = 0;for (int v = 0; v < LyraValues; ++v) dest += granolaLyraDestOfValue(v) >= 0;check(dest >= LyraMacros, "the macros reach the panel");
       check(granolaDestName(GdPosition, PlayLyra) == std::string(lyraMacroName(0)), "the MOD MATRIX names LYRA's macros"); }
     { // LYRA plays, another track fed through it, and it stops ringing
@@ -1670,11 +1802,12 @@ int main(int argc, char **argv) {
       check(t.hum != was && t.humA == fedA, "SHIFT + X held: a whole new patch, INPUT kept"); }
     { e.action(Action::Shift2Down);const HumusPatch was = t.hum;e.action(Action::RandomizeColumn);e.action(Action::Shift2Up);
       check(t.hum != was && humusFamilyOf(t.hum) == humusFamilyOf(was) && t.humA == fedA, "FUNC + X held: a variation in its family"); }
-    { // the footswitches: ENTER the panel's looper's LOOP, SHIFT + ENTER its STOP, FUNC + ENTER its CLEAR; never undone
+    { // the footswitches: ENTER the panel's looper's LOOP, SHIFT + ENTER its STOP, SHIFT + FUNC + ENTER its CLEAR; never undone
       g.humPanel[0] = KpLooper2;auto undo = granolaUndoTake(g, nullptr);
       e.action(Action::Enter);check(g.humFeet[0].loop[1] == 1 && g.humFeet[0].loop[0] == 0 && e.notice == "LOOPER 2" && e.noticeDetail == "RECORD", "ENTER: looper 2 records");
       e.action(Action::ShiftDown);e.action(Action::Enter);e.action(Action::ShiftUp);check(g.humFeet[0].stop[1] == 1 && e.noticeDetail == "STOP", "SHIFT + ENTER: STOP");
-      e.action(Action::Shift2Down);e.action(Action::Enter);e.action(Action::Shift2Up);check(g.humFeet[0].clear[1] == 1 && e.noticeDetail == "CLEAR", "FUNC + ENTER: CLEAR");
+      funcEnter(e);check(g.humFeet[0].clear[1] == 0 && t.locks.size() == 1, "FUNC + ENTER: a lock");funcEnter(e);
+      e.action(Action::ShiftDown);e.action(Action::Shift2Down);e.action(Action::Enter);e.action(Action::Shift2Up);e.action(Action::ShiftUp);check(g.humFeet[0].clear[1] == 1 && t.locks.empty() && e.noticeDetail == "CLEAR", "SHIFT + FUNC + ENTER: CLEAR");
       granolaUndoPut(g, undo.get(), false);check(g.humFeet[0].loop[1] == 1 && g.humFeet[0].clear[1] == 1, "undo leaves the presses"); }
     { g.humPanel[0] = KpLooper1;g.humCell[0][KpLooper1] = 0;int list[HumusMaxCells];humusPanelCells(KpLooper1, list);
       const float was = t.hum.v[size_t(list[0])];e.action(Action::Left);check(t.hum.v[size_t(list[0])] != was || was == 0, "LEFT on the cell: down");
@@ -1723,21 +1856,21 @@ int main(int argc, char **argv) {
     Editor e;e.openGranola();auto &g = *e.granola;g.tracks = GranolaTracks;auto &t = g.track[0];
     e.action(Action::TrackSettings);g.setting = GsSource;
     e.action(Action::Right);check(t.synth && !t.metalbox(), "(the SYNTH first)");const GranolaSynth synth = t.syn;e.action(Action::Left);
-    const uint64_t serial = t.synthSerial;e.action(Action::Left);
-    check(t.metalbox() && t.synth && t.syn.seed && t.syn.lineSeed && t.synthSerial != serial && e.notice == "SOURCE" && e.noticeDetail == "METALBOX" && t.name == granolaSynthRecipeName(t.syn), "SOURCE: METALBOX, LEFT of SAMPLE, a recipe and a line drawn");
+    e.action(Action::Left);check(t.corpus() && e.noticeDetail == "CORPUS", "(CORPUS between SAMPLE and it)");const uint64_t serial = t.synthSerial;e.action(Action::Left);
+    check(t.metalbox() && t.synth && t.syn.seed && t.syn.lineSeed && t.synthSerial != serial && e.notice == "SOURCE" && e.noticeDetail == "METALBOX" && t.name == granolaSynthRecipeName(t.syn), "SOURCE: METALBOX, a recipe and a line drawn");
     const GranolaSynth kept = t.syn;
     e.action(Action::Left);check(t.knossos && !t.synth && !t.metalbox(), "LEFT: KNOSSOS before it");e.action(Action::Right);check(t.metalbox() && t.syn == kept, "and back to it, as it was");
-    e.action(Action::Right);check(!t.synth && e.noticeDetail == "SAMPLE", "RIGHT: SAMPLE");e.action(Action::Right);check(t.synth && !t.metalbox() && t.syn == synth, "then the SYNTH, its own patch untouched");
-    for (int m = 0; m < 2; ++m) e.action(Action::Left);check(t.metalbox() && t.syn == kept, "METALBOX again");
+    e.action(Action::Right);check(t.corpus(), "RIGHT: CORPUS");e.action(Action::Right);check(!t.synth && e.noticeDetail == "SAMPLE", "RIGHT: SAMPLE");e.action(Action::Right);check(t.synth && !t.metalbox() && t.syn == synth, "then the SYNTH, its own patch untouched");
+    for (int m = 0; m < 3; ++m) e.action(Action::Left);check(t.metalbox() && t.syn == kept, "METALBOX again");
     auto has = [&](int row) { std::array<int, GranolaSettings> rows{};const int n = granolaSettingRows(t, rows);for (int i = 0; i < n; ++i) if (rows[size_t(i)] == row) return true;return false; };
     check(has(GsSample) && has(GsMode) && has(GsTune) && !has(GsEngine), "its rows: RECIPE and MODE, no ENGINE");
     g.setting = GsSample;const int recipe = t.syn.recipe;e.action(Action::Right);check(t.metalbox() && t.syn.recipe == (recipe + 1) % granolaSynthRecipes(GeMetalbox) && e.notice == "RECIPE", "RECIPE steps through its own");
     { const auto was = t.syn;e.action(Action::ShiftDown);e.action(Action::RandomizeColumn);e.action(Action::ShiftUp);check(t.metalbox() && t.syn.seed != was.seed && e.notice == "METALBOX" && e.noticeDetail == t.name, "SHIFT + X held: a new recipe and line"); }
     { const auto was = t.syn;e.action(Action::Shift2Down);e.action(Action::RandomizeColumn);e.action(Action::Shift2Up);check(t.metalbox() && t.syn != was && t.syn.recipe == was.recipe && e.noticeDetail == "VARIATION", "FUNC + X held: a variation in the recipe"); }
     t.syn.more = {11, 22, 33, 44, 55};   // (its values past the SYNTH's: saved, and in snapshots, with the rest)
-    g.setting = GsMode;e.action(Action::Right);check(t.bouncing() && t.metalbox(), "MODE: BALLSY");e.action(Action::Right);check(t.fleeing() && t.metalbox(), "FUGITIVE");e.action(Action::Right);check(!t.ballsy && !t.fugitive, "and GRAINS");
+    g.setting = GsMode;e.action(Action::Right);check(t.bouncing() && t.metalbox(), "MODE: BALLSY");e.action(Action::Right);check(t.fleeing() && t.metalbox(), "FUGITIVE");e.action(Action::Right);check(t.laying() && t.metalbox(), "BRICKLAYER");e.action(Action::Right);check(!t.ballsy && !t.fugitive && !t.bricks, "and GRAINS");
     const GranolaSynth now = t.syn;granolaStoreSnapshot(g, 3, nullptr);
-    g.setting = GsSource;for (int m = 0; m < 2; ++m) e.action(Action::Right);check(!t.metalbox() && t.synth && t.aside(1) && *t.aside(1) == now, "(the SYNTH, METALBOX aside)");
+    g.setting = GsSource;for (int m = 0; m < 3; ++m) e.action(Action::Right);check(!t.metalbox() && t.synth && t.aside(1) && *t.aside(1) == now, "(the SYNTH, METALBOX aside)");
     granolaRecallSnapshot(g, 3, nullptr);check(t.metalbox() && t.syn == now && t.aside(0) && *t.aside(0) == synth, "a snapshot holds METALBOX, and the SYNTH waiting behind it");
     auto dir = std::filesystem::temp_directory_path() / (std::string("granola-metalbox-test") + "-" + std::to_string(getpid()));std::filesystem::remove_all(dir);
     std::string error;LifebloodSession net;check(saveGranola(g, net, dir.string(), 0, error), "a session with METALBOX saves");
@@ -1986,7 +2119,7 @@ int main(int argc, char **argv) {
       st.hostTempo = 133;check(granolaAtomTempo(st) == 133, "in a PARLIAMENT seat, at PARLIAMENT's"); }
     // The controls
     { Editor e;e.openGranola();auto &g = *e.granola;g.tracks = GranolaTracks;auto &t = g.track[0];
-      check(g.tempo >= GranolaTempoMin && g.tempo <= GranolaTempoMax, "a blank session: a TEMPO in reach");
+      check(g.tempo == 76, "a blank session: TEMPO at 76");
       e.action(Action::TrackSettings);g.setting = GsSource;for (int i = 0; i < 5; ++i) e.action(Action::Right);
       check(t.atom && !t.holos && !t.weasel && !t.lilliput && !t.synth && t.atmSeed && t.play() == PlayAtom && t.name == granolaAtomName(t), "SOURCE: SAMPLE, SYNTH, LILLIPUT, WEASEL, HOLOS, ATOMSMASH (made)");
       e.action(Action::Down);check(g.setting == GsSample, "then its RECIPE");
@@ -2003,8 +2136,8 @@ int main(int argc, char **argv) {
       e.action(Action::ShiftDown);e.action(Action::Right);e.action(Action::ShiftUp);check(g.atomPanel[0] == ApnSound, "SHIFT + RIGHT: SOUND");
       { int list[10];const int n = granolaAtomCells(ApnSound, list);int at = 0;while (at < n && list[at] != GranolaAtomEnv) ++at;
         check(at < n, "SOUND holds the GATE envelope");
-        g.atomCell[0][ApnSound] = uint8_t(at);const int was = t.atm.v[AvGateShape];e.action(Action::Enter);
-        check(t.atm.v[AvGateShape] != was && g.shown == GranolaAtomShown, "ENTER on an envelope: its next shape");
+        g.atomCell[0][ApnSound] = uint8_t(at);const int was = t.atm.v[AvGateShape];funcEnter(e);
+        check(t.atm.v[AvGateShape] != was && g.shown == GranolaAtomShown, "FUNC + ENTER on an envelope: its next shape");
         const auto seqWas = std::vector<uint8_t>(t.atm.v.begin() + AvBeats, t.atm.v.begin() + AvBeats + 4);
         const AtomPatch before = t.atm;e.action(Action::RandomizeColumn);
         check(!atomEq(before, t.atm) && std::vector<uint8_t>(t.atm.v.begin() + AvBeats, t.atm.v.begin() + AvBeats + 4) == seqWas && atomFamilyOf(t.atm) == atomFamilyOf(before), "X held on SOUND: the sound from its family, the sequence kept"); }
@@ -2042,11 +2175,11 @@ int main(int argc, char **argv) {
         auto shot = [&](const char *name) { drawUI(c, e, as); if (dir) writePPM(c, std::string(dir) + "/" + name + ".ppm"); };
         e.notice.clear();
         for (int k = 0; k < GranolaAtomPanels; ++k) { g.atomPanel[0] = uint8_t(k);shot((std::string("atom-") + granolaAtomPanelName(k)).c_str()); }
-        g.atomPanel[0] = ApnSound;e.action(Action::Enter);shot("atom-popup");e.notice.clear();
+        g.atomPanel[0] = ApnSound;funcEnter(e);shot("atom-popup");e.notice.clear();
         e.action(Action::Session);e.action(Action::Enter);shot("atom-key");
         e.page = Page::GranolaTrack;e.notice.clear();t.playing = false; }
-      e.action(Action::TrackSettings);g.setting = GsSource;for (int i = 0; i < 10; ++i) e.action(Action::Right);check(!t.atom && !t.chown && !t.testy && !t.circuits && !t.garden && !t.audrey && !t.lyra && !t.humus && !t.knossos && t.atmSeed, "on (past CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS, KNOSSOS, METALBOX and VAULT) to SAMPLE: ATOMSMASH kept for later");
-      for (int i = 0; i < 10; ++i) e.action(Action::Left);check(t.atom && t.name == granolaAtomName(t), "and back (past them) to it, as it was"); }
+      e.action(Action::TrackSettings);g.setting = GsSource;for (int i = 0; i < 11; ++i) e.action(Action::Right);check(!t.atom && !t.chown && !t.testy && !t.circuits && !t.garden && !t.audrey && !t.lyra && !t.humus && !t.knossos && t.atmSeed, "on (past CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS, KNOSSOS, METALBOX and VAULT) to SAMPLE: ATOMSMASH kept for later");
+      for (int i = 0; i < 11; ++i) e.action(Action::Left);check(t.atom && t.name == granolaAtomName(t), "and back (past them) to it, as it was"); }
   }
   // ---- FUNC + X held: a variation inside the recipe, on every kind of track
   {
@@ -2152,6 +2285,7 @@ int main(int argc, char **argv) {
     g.track[4].ballsy = true;g.track[4].ballsySeed = 777;g.track[4].at(ByEcho) = .35f;g.track[4].at(ByWalls) = 1;g.snapshots[4].track[4].at(ByScatter) = .6f;
     g.track[1].mangler = true;g.track[1].mangleSeed = 4242;g.track[1].at(MgSplice) = .4f;g.track[1].at(MgEcho) = .3f;g.snapshots[4].track[1].at(MgGlitch) = .6f;
     g.track[0].lilliput = true;granolaLilDraw(g.track[0], 555, 7);g.track[0].lil.ch[2].level = 333;g.snapshots[4].whole = true;g.snapshots[4].track[3].lilliput = true;granolaLilDraw(g.snapshots[4].track[3], 556, 9);
+    { auto &q = g.track[3];uint32_t qs = 321;granolaRandomizeBricks(q, qs, 7);q.bricks = true;q.at(BrHarmony) = .37f;auto &z = g.snapshots[4].track[3];granolaBrickClear(z);granolaBrickAdd(z, {3, -2});z.bricks = true; }
     LifebloodSession net;uint32_t seed = 9;
     net.network = growLifeblood({CharacterAny, 4, PathAny, GranolaTracks, 0x3f}, seed, DeviceSettings{});net.mix = 66;net.tempo = 97;
     std::string error;
@@ -2172,6 +2306,17 @@ int main(int argc, char **argv) {
       all.replace(at, std::string("fx 55 50 60 80 35 10 100 80 65 80 100 13 43 44").size(), "fx 55 50 100 80 35 10 100 80 65 80 100 13 43 44");
       std::ofstream(granolaSessionPath(dir.string(), 5)) << all;
       check(loadGranola(old, oldNet, dir.string(), 5, error) && old.fx.delayTone == 50, "an older session's TONE 100: FLAT");
+      // before build 292 SPEED had nine steps and RESOLUTION five: no "pace" on the line
+      { GranolaState h;h.track[0].fugitiveSeed = 3;const int was[4] = {0, 4, 5, 8}, now[4] = {3, FugitiveUnison, 6, 7};
+        for (int k = 0; k < 4; ++k) h.track[0].fugHead[size_t(k)][FgSpeed - FgDirection] = granolaFugitiveValue(was[k], 9);
+        h.track[0].fugSubject[FgRate - FgHead] = granolaFugitiveValue(3, 5);
+        check(saveGranola(h, net, dir.string(), 5, error), "FUGITIVE's old steps written");
+        std::ifstream one(granolaSessionPath(dir.string(), 5));std::string text((std::istreambuf_iterator<char>(one)), {});one.close();
+        for (size_t p; (p = text.find(" pace 1")) != std::string::npos;) text.erase(p, 7);
+        std::ofstream(granolaSessionPath(dir.string(), 5)) << text;
+        bool right = loadGranola(old, oldNet, dir.string(), 5, error);
+        for (int k = 0; k < 4; ++k) right &= granolaFugitiveStep(old.track[0].fugHead[size_t(k)][FgSpeed - FgDirection], FugitiveSpeeds) == now[k];
+        check(right && granolaParamValue(FgRate, old.track[0].fugSubject[FgRate - FgHead]) == "1/16", "an older session's SPEEDs at the nearest, its RESOLUTION as it was"); }
       std::filesystem::remove(granolaSessionPath(dir.string(), 5)); }
     check(back.track[2].path == g.track[2].path && back.track[2].name == "M0007 TEXTURE", "the sample's path and name");
     check(std::fabs(back.track[2].value[GSize] - .123f) < 1e-5f && back.track[2].tune == -5 && std::fabs(back.track[2].reverb - .4f) < 1e-5f, "the track's sound");
@@ -2221,6 +2366,8 @@ int main(int argc, char **argv) {
       for (int p = 0; p < FugitiveSubjectParams; ++p) same &= std::fabs(f.fugSubject[size_t(p)] - o.fugSubject[size_t(p)]) < 1e-5f;
       check(f.fleeing() && same && f.fugSelected() == 3 && std::fabs(f.at(FgOrnament) - .42f) < 1e-5f, "FUGITIVE: the mode, the subject, every head");
       check(back.snapshots[4].track[5].fugitive && std::fabs(back.snapshots[4].track[5].fugHead[1][FgEcho - FgDirection] - .61f) < 1e-5f && !back.track[4].fugitive, "a snapshot holds FUGITIVE's"); }
+    { const auto &q = back.track[3], &w = g.track[3];check(q.bricks && q.brickCount == w.brickCount && q.brickNote == w.brickNote && q.brickSeed == w.brickSeed && std::fabs(q.at(BrHarmony) - .37f) < 1e-5f && granolaBrickLength(q) == granolaBrickLength(w), "BRICKLAYER: the mode, the notes, the values");
+      const auto &z = back.snapshots[4].track[3];check(z.bricks && z.brickCount == 1 && z.brickNote[0] == BrickNote{3, -2} && !back.track[2].bricks, "a snapshot holds BRICKLAYER's"); }
     check(back.track[2].octave == -2 && back.track[0].octave == 0, "OCTAVE");
     check(back.track[4].fadeIn == 5 && back.track[4].fadeOut == 0 && back.track[2].fadeOut == 19 && back.track[0].fadeIn == 0, "FADE IN and FADE OUT");
     check(back.track[1].minLoop == 11 && back.track[2].minLoop == GranolaMinLoopDefault, "MANGLER's MIN LOOP, per track");
@@ -2501,6 +2648,16 @@ int main(int argc, char **argv) {
         check(clear == 0, "FUGITIVE's page and cells: every pixel opaque");
       }
       e.shift = false;t.fugitive = false; }
+    { t.bricks = true;uint32_t bs = 5;granolaRandomizeBricks(t, bs, granolaScaleSize(g.scale));
+      auto q = granolaBricksControls(t.brick.data());q.note = t.brickNote;q.count = t.brickCount;q.playing = true;
+      Bricks b;for (int i = 0; i < 44100 * 2 / 256; ++i) { b.render(o.data(), 256, q, nullptr);if (i % 6 == 0) { g.bricks[0] = b.view();Canvas c(1024, 768);drawUI(c, e, st); } }
+      const int was = g.scale;
+      for (int scale : {was, 0, 5}) for (int area : {int(BaKeys), int(BaCells), int(BaNotes)}) for (int length : {8, 32}) {
+        g.scale = scale;g.brickArea[0] = uint8_t(area);t.at(BrLength) = granolaFugitiveValue(length - 1, BricksMax);g.param = length == 8 ? BrDirection : BrClimb;
+        Canvas c(1024, 768);drawUI(c, e, st);int clear = 0;for (uint32_t px : c.pixels) clear += (px >> 24) != 0xff;
+        check(clear == 0, "BRICKLAYER's page: every pixel opaque");
+      }
+      g.scale = was;t.bricks = false; }
     t.ballsy = false;t.synth = false;t.lilliput = true;granolaLilDraw(t, 8, -1);
     for (int c = 0; c < LIL_NCH; ++c) { g.lil[0].meter[size_t(c)] = .1f * float(c);g.lil[0].alive[size_t(c)] = c % 3 != 0;g.lil[0].now[size_t(c)] = t.lil.ch[c]; }
     for (int ch : {0, 5}) { g.lilChannel[0] = uint8_t(ch);Canvas c(1024, 768);drawUI(c, e, st);int clear = 0;for (uint32_t px : c.pixels) clear += (px >> 24) != 0xff;check(clear == 0, "LILLIPUT's racks and cells: every pixel opaque"); }
@@ -2628,11 +2785,25 @@ int main(int argc, char **argv) {
       for (int i = 0; i < 44100 * 6 / 256; ++i) f.render(o.data(), 256, q, nullptr);
       g.fugitive[3] = f.view();liveFrom(g.live[3], y);g.param = FgDirection;shot("fugitive");
       g.param = FgHead;y.fugSubject[0] = granolaFugitiveValue(2, FugitiveHeads);shot("fugitive-head");y.fugSubject[0] = granolaFugitiveValue(1, FugitiveHeads);
-      e.shift = true;shot("fugitive-heads");g.param = FgSpeed;shot("fugitive-broken");g.param = FgTranspose;e.shift = false;shot("fugitive-transpose");
+      e.shift = true;shot("fugitive-heads");g.param = FgSpeed;shot("fugitive-resolution");g.param = FgTranspose;e.shift = false;shot("fugitive-transpose");
       g.param = FgSpeed;e.action(Action::Right);shot("fugitive-popup");e.notice.clear();
       e.page = Page::GranolaSettings;g.setting = GsMode;shot("settings-fugitive");
       e.page = Page::GranolaLfo;g.lfoTab = 1;g.lfoRow = GdSize;shot("fugitive-matrix");
       y.fugitive = false;y.synth = false;y.playing = false;g.selected = 0;
+    }
+    { // BRICKLAYER: the keyboard, the notes, the cells, two rows of steps, the notes locked
+      auto &y = g.track[3];y.synth = true;y.bricks = true;uint32_t bs = 4242;granolaRandomizeBricks(y, bs, granolaScaleSize(g.scale));granolaDrawSynthSound(y.syn, 0, 5);y.playing = true;
+      y.at(BrLength) = granolaFugitiveValue(15, BricksMax);
+      auto q = granolaBricksControls(y.brick.data());q.note = y.brickNote;q.count = y.brickCount;q.playing = true;q.scaleSize = 0;{ const uint16_t m = scaleMask(g.scale);for (int i = 0; i < 12; ++i) if (m >> i & 1) q.scale[size_t(q.scaleSize++)] = int8_t(i); }
+      Bricks b;std::vector<float> o(512);for (int i = 0; i < 44100 * 6 / 256; ++i) b.render(o.data(), 256, q, nullptr);
+      g.bricks[3] = b.view();liveFrom(g.live[3], y);y.name = granolaSynthRecipeName(y.syn);g.selected = 3;g.brickKey[3] = 3;e.page = Page::GranolaTrack;shot("bricklayer");
+      g.brickArea[3] = BaNotes;g.brickAt[3] = 1;shot("bricklayer-notes");g.brickAt[3] = y.brickCount;shot("bricklayer-clear");
+      y.at(BrLength) = 1;g.brickArea[3] = BaCells;g.param = BrLength;shot("bricklayer-cells");
+      g.brickArea[3] = BaKeys;const int was = g.scale;for (int s = 0; s < Scales; ++s) if (granolaScaleSize(s) == 12) g.scale = s;
+      shot("bricklayer-chromatic");g.scale = was;
+      granolaToggleLock(y, granolaLockOfNotes());shot("bricklayer-locked");y.locks.clear();
+      e.page = Page::GranolaSettings;g.setting = GsMode;shot("settings-bricklayer");
+      y.bricks = false;y.synth = false;y.playing = false;g.selected = 0;
     }
     { // LILLIPUT: the racks, the buses, the selected channel's cells; its RECIPE
       auto &l = g.track[4];l.lilliput = true;granolaLilDraw(l, 3, 6);l.playing = true;
@@ -2745,6 +2916,79 @@ int main(int argc, char **argv) {
       granolaPerfStart(h, nullptr);f.action(Action::Shift2Down);f.granolaStickTurn(-.3f);f.action(Action::ShiftDown);f.granolaStickClick();f.action(Action::ShiftUp);f.action(Action::Shift2Up);
       check(!h.track[0].stickTargets() && !h.track[5].stickTargets() && f.noticeDetail == "ALL CLEARED", "FUNC + SHIFT + click: all let go");
       granolaPerfEnd(h, nullptr);check(h.track[0].stickTargets() && std::fabs(h.track[0].stickTurn - .6f) < 1e-6f && h.track[5].stickTurn == .4f, "in PERFORMANCE all of it was for the moment"); }
+  }
+  { // LOCKS: ENTER locks the parameter chosen, no draw touches it, ENTER frees it
+    Editor e;e.splash = false;e.openGranola();e.page = Page::GranolaTrack;auto &g = *e.granola;auto &t = g.track[0];
+    auto shot = [&](const char *name) { Canvas c(1024, 768);AudioStats as;e.notice.clear();drawUI(c, e, as);if (const char *dir = getenv("GRANOLA_SCREENSHOTS")) writePPM(c, std::string(dir) + "/" + name + ".ppm"); };
+    auto draws = [&] {   // every X on the page
+      for (int k = 0; k < 6; ++k) {
+        e.action(Action::RandomizeColumn);
+        e.action(Action::ShiftDown);e.action(Action::RandomizeColumn);e.action(Action::ShiftUp);
+        e.action(Action::Shift2Down);e.action(Action::RandomizeColumn);e.action(Action::Shift2Up);
+      }
+    };
+    { // the cloud
+      t.path = "/card/x.wav";t.name = "X";g.param = GDensity;t.value[GDensity] = .37f;t.value[GPosition] = .21f;const auto rev = g.revision;
+      e.action(Action::Enter);check(t.locks.size() == 1 && t.locked(granolaLockOfParam(t, GDensity)) && e.notice.empty() && g.revision != rev, "ENTER locks the parameter, no popup over its padlock");
+      g.param = GSpray;t.width = .43f;e.action(Action::ShiftDown);e.action(Action::Enter);e.action(Action::ShiftUp);check(t.locked(granolaLockOfParam(t, GranolaWidthCell)) && !t.locked(granolaLockOfParam(t, GSpray)), "SHIFT + ENTER: its second one, WIDTH");
+      g.param = GPosition;e.action(Action::Enter);const int heads = int(g.heads[0]);const auto was = t.value;draws();
+      check(t.value[GDensity] == .37f && t.value[GPosition] == .21f && t.width == .43f, "no draw touches what is locked");check(t.value != was, "and the rest is drawn");check(int(g.heads[0]) == heads, "a locked POSITION: the playhead stays");
+      g.param = GDensity;e.action(Action::Right);check(t.value[GDensity] > .37f, "by hand it still turns");
+      shot("locks-cloud");e.action(Action::Enter);check(!t.locked(granolaLockOfParam(t, GDensity)), "ENTER again frees it");const float free = t.value[GDensity];draws();check(t.value[GDensity] != free, "and it is drawn again");
+      e.action(Action::Enter);e.action(Action::Undo);check(!t.locked(granolaLockOfParam(t, GDensity)), "undo takes a lock back"); }
+    { // the LFOs' routes and the right stick
+      t.locks.clear();g.param = GDensity;e.action(Action::Enter);const int d = granolaDestOfParam(GDensity);const auto row = t.mod[size_t(d)];const auto stick = t.stick[size_t(d)];
+      e.page = Page::GranolaLfo;for (int k = 0; k < 12; ++k) { e.action(Action::RandomizeColumn);for (int j = 0; j < GranolaLfos; ++j) check(!t.mod[size_t(d)][size_t(j)] || t.mod[size_t(d)][size_t(j)] == row[size_t(j)], "no new route to a locked parameter"); }
+      e.page = Page::GranolaTrack;for (int k = 0; k < 12; ++k) { e.granolaStickClick();check(t.stick[size_t(d)] == stick, "nor the stick"); } }
+    { // sessions, snapshots; older ones have none
+      const auto locks = t.locks;granolaStoreSnapshot(g, 2, nullptr);t.locks = {uint16_t(GPitch), uint16_t(granolaLockOfCell(PlayLyra, 3))};
+      auto dir = std::filesystem::temp_directory_path() / (std::string("granola-locks-test") + "-" + std::to_string(getpid()));std::filesystem::remove_all(dir);
+      std::string error;LifebloodSession net, nb;check(saveGranola(g, net, dir.string(), 0, error), "a session with locks saves");
+      GranolaState back;check(loadGranola(back, nb, dir.string(), 0, error), "and loads");check(back.track[0].locks == t.locks && back.snapshots[2].track[0].locks == locks && back.track[1].locks.empty(), "with its locks, and its snapshots'");
+      granolaRecallSnapshot(g, 2, nullptr);check(t.locks == locks, "a snapshot recalls its locks");
+      { const auto path = granolaSessionPath(dir.string(), 0);std::ifstream in(path);std::string text, line;while (std::getline(in, line)) text += line.rfind("locks ", 0) ? line + "\n" : "locks 0 3 999 64000\n";in.close();std::ofstream(path, std::ios::trunc) << text; }
+      GranolaState odd;check(loadGranola(odd, nb, dir.string(), 0, error) && odd.track[0].locks == std::vector<uint16_t>{3}, "a lock this build does not know is left out");
+      std::filesystem::remove_all(dir); }
+    // every instrument: each parameter of each panel locked in turn, drawn over, the same
+    auto all = [&](const char *name, int play, int values, auto &patch) {
+      check(t.play() == play, name);
+      for (int v = 0; v < values; ++v) { t.locks.clear();granolaToggleLock(t, granolaLockOfCell(play, v));const auto was = patch.v[size_t(v)];draws();if (patch.v[size_t(v)] != was) fprintf(stderr, "%s, value %d\n", name, v);check(patch.v[size_t(v)] == was, "a locked value of an instrument is not drawn"); }
+      t.locks.clear();const std::vector<float> was(std::begin(patch.v), std::end(patch.v));draws();check(std::vector<float>(std::begin(patch.v), std::end(patch.v)) != was, "without locks everything is"); };
+    auto only = [&](bool GranolaTrackState::*on) { t.path.clear();t.synth = t.lilliput = t.weasel = t.holos = t.atom = t.chown = t.testy = t.circuits = t.garden = t.audrey = t.lyra = t.humus = t.knossos = false;t.*on = true;t.locks.clear(); };
+    only(&GranolaTrackState::lyra);granolaLyraDraw(t, -1, 5);all("LYRA", PlayLyra, LyraValues, t.lyr);shot("locks-lyra");
+    only(&GranolaTrackState::audrey);granolaAudreyDraw(t, -1, 5);all("AUDREY", PlayAudrey, AudreyValues, t.aud);
+    g.audPanel[0] = ApLoop;for (int v = 0; v < AudreyValues; ++v) if (v % 2 == 0) granolaToggleLock(t, granolaLockOfCell(PlayAudrey, v));shot("locks-audrey");
+    only(&GranolaTrackState::garden);granolaGardenDraw(t, -1, 5);all("GARDEN", PlayGarden, GardenValues, t.gdn);
+    only(&GranolaTrackState::circuits);granolaCircuitsDraw(t, -1, 5);all("CIRCUITS", PlayCircuits, CircuitsValues, t.crc);
+    only(&GranolaTrackState::testy);granolaTestyDraw(t, -1, 5, g.root, g.scale);all("TESTY", PlayTesty, TestyValues, t.tst);
+    only(&GranolaTrackState::chown);granolaChownDraw(t, -1, 5);all("CHOWN", PlayChown, ChownValues, t.chw);
+    only(&GranolaTrackState::atom);granolaAtomDraw(t, -1, 5);all("ATOMSMASH", PlayAtom, AtomValues, t.atm);
+    { // an envelope's cell is its shape and where it changes
+      g.atomPanel[0] = ApnSound;int list[10];const int n = granolaAtomCells(ApnSound, list);for (int i = 0; i < n; ++i) if (list[i] == GranolaAtomEnv) g.atomCell[0][ApnSound] = uint8_t(i);
+      e.action(Action::Enter);const int shape = t.atm.v[AvGateShape], at = t.atm.v[AvGateAt];check(t.locks.size() == 1, "ENTER on an envelope locks it");draws();check(t.atm.v[AvGateShape] == shape && t.atm.v[AvGateAt] == at, "whole"); }
+    only(&GranolaTrackState::knossos);granolaKnossosDraw(t, -1, 5);all("KNOSSOS", PlayKnossos, KnossosValues, t.kno);
+    { // a light: ENTER flips it, FUNC + ENTER locks it, with its voltage; a jack
+      g.knoPanel[0] = KpBits;g.knoCell[0][KpBits] = 10;const bool on = t.kno.seq.on(1, 2);e.action(Action::Enter);check(t.kno.seq.on(1, 2) != on && t.locks.empty(), "ENTER flips the light");funcEnter(e);check(t.locks.size() == 1, "FUNC + ENTER locks it");
+      granolaToggleLock(t, granolaLockOfCell(PlayKnossos, KnossosCellIn + 2));const float cv = t.kno.seq.cv[1][2];const int cable = t.kno.cable[2];draws();check(t.kno.seq.on(1, 2) != on && t.kno.seq.cv[1][2] == cv && t.kno.cable[2] == cable, "a step and a cable stay");shot("locks-knossos");
+      g.knoPanel[0] = KpButtons;check(granolaLockHere(g, false) == -1 || granolaLockable(granolaLockHere(g, false)), "a button is pressed, not locked"); }
+    only(&GranolaTrackState::humus);granolaHumusDraw(t, -1, 5);all("HUMUS", PlayHumus, HumusValues, t.hum);
+    only(&GranolaTrackState::weasel);granolaWslDraw(t, 5, -1);all("WEASEL", PlayWeasel, WSL_NPARAM, t.wsl);
+    { // a pin of the PATCH
+      funcEnter(e);g.wslSrc = 1;g.wslDst = 2;t.wsl.pin[1][2] = 35;e.action(Action::Enter);check(g.wslPatch && t.locks.size() == 1, "in the PATCH ENTER locks the pin");draws();e.action(Action::Back);draws();check(t.wsl.pin[1][2] == 35, "and it stays");shot("locks-weasel"); }
+    only(&GranolaTrackState::lilliput);granolaLilDraw(t, 5, -1);
+    for (int cell = 0; cell < GranolaLilCells; ++cell) { t.locks.clear();g.lilChannel[0] = uint8_t(cell % LIL_NCH);g.lilCell = cell;e.action(Action::Enter);const int ch = cell % LIL_NCH;const auto was = granolaLilCellValue(t.lil.ch[ch], cell);draws();check(t.locks.size() == 1 && granolaLilCellValue(t.lil.ch[ch], cell) == was, "LILLIPUT: a locked cell stays"); }
+    only(&GranolaTrackState::holos);
+    for (uint32_t seed = 1; seed < 40; ++seed) {   // whatever is drawn, the module comes back with its locked knob
+      t.locks.clear();granolaHolDraw(t, seed, -1);int unit = int(seed % HolosUnits);while (t.hol.unit[size_t(unit)].kind == HkNone) unit = (unit + 1) % HolosUnits;
+      int kn[16];const int n = holosShown(t.hol.unit[size_t(unit)], kn);if (!n || kn[0] == HolosTargetParam) continue;
+      g.holPanel[0] = uint8_t(unit);g.holRow[0] = 0;{ int row[16];const int many = granolaHolosRowUnits(t.hol, 0, row);if (std::find(row, row + many, unit) == row + many) g.holRow[0] = 1; }g.holCell[0][size_t(unit)] = 0;e.action(Action::Enter);check(t.locked(granolaLockOfHolos(unit, kn[0])), "HOLOS: ENTER locks the knob");
+      const auto module = t.hol.unit[size_t(unit)];
+      for (int k = 0; k < 4; ++k) {
+        const HolosPatch before = t.hol;const uint64_t build = t.holBuild;draws();const auto &m = t.hol.unit[size_t(unit)];
+        check(m.kind == module.kind && m.sub == module.sub && m.v[size_t(kn[0])] == module.v[size_t(kn[0])], "HOLOS: the knob stays, in its module");check(holosSameStructure(before, t.hol) || t.holBuild != build, "a new rack is built");
+        HolosPatch whole = t.hol;holosCheck(whole);check(holosSameStructure(whole, t.hol), "the rack is a sound one"); }
+      if (seed == 7) shot("locks-holos");
+      funcEnter(e);check(!t.locked(granolaLockOfHolos(unit, kn[0])), "another module by hand: its locks go"); }
   }
   (void)argc;(void)argv;
   puts("granola ok");

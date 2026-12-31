@@ -2,7 +2,7 @@
 #include <algorithm>
 #include <cmath>
 namespace amalthea {
-InsertEffect::InsertEffect(bool enableSpace){if(enableSpace)space=std::make_unique<LushReverb>();}
+InsertEffect::InsertEffect(bool enableSpace){if(enableSpace){ownSpace=std::make_unique<LushReverb>();space=ownSpace.get();}}
 void InsertEffect::configureSpace(){
  if(!space)return;MasterSettings s;
  s.extra[9]={settings.space[0],settings.space[1],settings.space[2]};

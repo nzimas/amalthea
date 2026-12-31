@@ -6,6 +6,11 @@
 // its place; a control takes the place another recipe gives it.
 #include "vault.hpp"
 #include "vault_dsp.hpp"
+#include "vault_fizmo.hpp"
+#include "vault_jd990.hpp"
+#include "vault_acxel.hpp"
+#include "vault_virus.hpp"
+#include "vault_wavestation.hpp"
 #include "core.hpp"
 #include <algorithm>
 #include <cmath>
@@ -246,4 +251,5 @@ void vaultSwap(VaultState &s, int machine, uint32_t seed) {
   s.shelf = machine; s.at = vaultMachine(machine).start; s.learning = false; s.cable = -1; s.came.clear(); s.hear.reset(); s.lit.fill(0);
 }
 std::shared_ptr<const VaultState> vaultKeep(const VaultState &s) { auto k = std::make_shared<VaultState>(); vaultTake(*k, s); return k; }
+void vaultRest() { axRest(); fizmoRest(); jd990Rest(); virusRest(); wavestationRest(); }
 } // namespace amalthea

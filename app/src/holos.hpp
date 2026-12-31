@@ -148,6 +148,8 @@ int holosSyncOfHz(float hz);
 void holosDrawValues(HolosPatch &, int unit, uint32_t seed);      // one module's values anew (its kind kept)
 void holosSwap(HolosPatch &, int unit, uint32_t seed);            // another module of its kind in its place
 void holosDrawMacros(HolosPatch &, uint32_t seed);
+// After a draw: these knobs (unit, parameter) as they were in `was`; a module that left comes back with its locked knob.
+void holosKeep(HolosPatch &, const HolosPatch &was, const std::vector<std::pair<int, int>> &knobs);
 // A variation within the patch's recipe: `amount` 0 (the same) .. 1 (as far as a new draw of the recipe); the
 // sharper, the likelier the shape itself changes.
 void holosVary(HolosPatch &, uint32_t seed, float amount);

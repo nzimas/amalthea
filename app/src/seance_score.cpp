@@ -78,11 +78,15 @@ struct Score {
   bool inTriad(int key, int third_) const { const int c = ((key - tonic) % 12 + 12) % 12; return c == 0 || c == 7 || c == third_; }
   int T(int key, int pos, int third_ = -1) const { if (third_ < 0) third_ = third(); const int by = pos < 0 ? -1 : 1; for (int k = 0; k < std::abs(pos); ++k) do key += by; while (!inTriad(key, third_)); return key; }   // the pos-th note of the triad above or below, never the note itself
   // ---- instruments
+  std::vector<int> given;   // (shared: whose the parts so far are)
   const std::vector<int> &sets() const { return grow ? *grow : p.sets; }
   bool had(int set) const { return std::find(sets().begin(), sets().end(), set) != sets().end(); }
   int part(std::initializer_list<int> likes, float pan, float gain, float room = .2f, bool loud = false, float ring = 2.5f) {
     std::vector<int> v(likes); const bool held = Stops[v[0]].held; Dice d(p.seed ^ uint32_t(0x51a7u + 977u * uint32_t(++asked))); d.shuffle(v); int got = -1, set = -1;
-    for (int s : v) { const int n = packOf(Stops[s].pack); if (grow && seanceHarpsichord(n) && !seanceHarpsichordForm(p.form)) continue; if (n >= 0 && (had(n) || (grow && int(grow->size()) < SeanceMostSets))) { got = s; set = n; break; } }
+    if (p.shared && !grow) {   // the one that has the fewest parts: of those one it was written for, or else one that sounds as long
+      auto rank = [&](int s, int n) { int has = 0; for (int x : given) has += x == n; return has * 4 + (std::find(v.begin(), v.end(), s) != v.end() ? 0 : Stops[s].held == held ? 1 : 2); }; int best = 0;
+      for (int s = 0; s < StopNames; ++s) { const int n = packOf(Stops[s].pack); if (n >= 0 && had(n)) if (const int r = rank(s, n); got < 0 || r < best) { got = s; set = n; best = r; } } given.push_back(set);
+    } else for (int s : v) { const int n = packOf(Stops[s].pack); if (grow && seanceHarpsichord(n) && !seanceHarpsichordForm(p.form)) continue; if (n >= 0 && (had(n) || (grow && int(grow->size()) < SeanceMostSets))) { got = s; set = n; break; } }
     if (got < 0) { bool any = false; for (int s : v) any |= packOf(Stops[s].pack) >= 0; missing += !any; for (int s = 0; s < StopNames; ++s) { const int n = packOf(Stops[s].pack); if (n >= 0 && had(n) && (got < 0 || (Stops[s].held == held && Stops[got].held != held))) { got = s; set = n; } } }   // (it has four sets, or the hand has chosen others: what is nearest to it among them)
     Part r; r.held = got < 0 ? held : Stops[got].held; r.pan = pan; r.gain = gain; r.room = room; r.ring = ring;
     if (got >= 0) {
@@ -732,7 +736,7 @@ std::vector<SeancePick> kept(const SeancePlan &p, int root, int scale) {   // (a
 std::vector<SeanceEvent> playIt(const SeancePlan &p, int k, const SeanceSteer &q, const std::vector<std::shared_ptr<const SeanceSound>> &all, const SeanceEntry &entry, SeanceOwns *own) {
   std::vector<SeanceEvent> out; if (k < 0 || k >= int(p.sections.size())) return out; Score s(p, q, entry.root, entry.scale); write(s);
   for (auto &r : s.parts) { std::vector<Rec> v; for (auto c : r.recs) for (size_t i = 0; i < all.size(); ++i) if (const auto &o = all[i]; o && o->key == c.key && o->name == c.name && o->set == seanceSetName(c.set)) { c.is = o.get(); c.at = int(i); v.push_back(c); break; } r.recs = std::move(v); }   // (those that are there)
-  const double a = s.A(k), T = s.len(k), most = entry.stays ? T + 9 : k + 1 == s.count() ? T + 6.5 : T + 15; std::map<int, int> tone; SeanceOwns made; uint32_t seed = p.sections[size_t(k)].seed;
+  const double a = s.A(k), T = s.len(k), most = k + 1 == s.count() ? T + 6.5 : T + 15; std::map<int, int> tone; SeanceOwns made; uint32_t seed = p.sections[size_t(k)].seed;
   for (auto &x : s.sung(entry.live)) {
     auto e = x.e; e.at -= a; if (e.at >= T) break; if (e.at < 0) { if (!entry.cold || !k || !x.held || e.at + e.seconds < 1.5) continue; x.from += float(-e.at) * e.rate; e.seconds += float(e.at); e.at = 0; e.in = std::min(.4f, e.seconds * .4f); }   // (begun in the middle: what holds is there)
     if (e.at + e.seconds > most) { e.seconds = float(most - e.at); e.out = std::max(e.out, std::min(2.f, e.seconds * .5f)); } if (e.seconds < .02f) continue; e.in = std::min(e.in, e.seconds * .6f); e.out = std::min(e.out, e.seconds * .9f); seed = seed * 1664525u + 1013904223u; e.seed = seed | 1u;
@@ -745,6 +749,7 @@ std::vector<SeanceEvent> playIt(const SeancePlan &p, int k, const SeanceSteer &q
 }
 SeancePlan seanceDrawWritten(uint32_t seed, int form, int set) { return seance_written::drawIt(seed, form, set); }
 bool seanceWrittenThere(const SeancePlan &p) { return seance_written::isThere(p); }
+bool seanceWrittenSet(int set) { for (int s = 0; s < seance_written::StopNames; ++s) if (seance_written::packOf(seance_written::Stops[s].pack) == set) return set >= 0; return false; }
 std::vector<SeancePick> seanceWrittenPicks(const SeancePlan &p, int root, int scale) { return seance_written::kept(p, root, scale); }
 std::vector<SeanceEvent> seanceWrittenOut(const SeancePlan &p, int k, const SeanceSteer &q, const std::vector<std::shared_ptr<const SeanceSound>> &all, const SeanceEntry &entry, SeanceOwns *own) { return seance_written::playIt(p, k, q, all, entry, own); }
 } // namespace amalthea

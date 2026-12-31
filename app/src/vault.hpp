@@ -22,7 +22,7 @@ constexpr int VaultParamsMax = 1864, VaultSnapshots = 64, VaultSessionSlots = 64
 constexpr int VaultOctaves = 3;
 constexpr uint32_t VaultAccent = 0x9cc4e4;   // steel
 
-enum VaultMachineId : int { VmCs80, VmArp2600, VmBiofield, VmSynclavier, VmMore, VaultMachinesMost = VmMore + 8 };   // (saved by name: vaultMachineName)
+enum VaultMachineId : int { VmCs80, VmArp2600, VmBiofield, VmSynclavier, VmMore, VaultMachinesMost = VmMore + 12 };   // (saved by name: vaultMachineName)
 enum VaultControl : uint8_t { VcLever, VcSwitch, VcButton, VcKnob, VcPaddle, VcJack, VcPin };   // (a PIN is a place on a matrix: UP and DOWN go on to the next, ENTER puts one in; a JACK is an input: its places are what is plugged into it, 0 nothing, else one more than the SOURCE)
 enum VaultUnit : uint8_t { VuPercent, VuBipolar, VuHz, VuSeconds, VuCents, VuWords, VuSemis };
 struct VaultParam {
@@ -45,6 +45,14 @@ struct VaultSection { const char *name = ""; int first = 0, count = 0; };
 // far and which way a whole turn takes it, and where the stick last left it (elsewhere since: on from there).
 struct VaultStick { int param = -1; float base = 0, depth = 0, last = 0; };
 constexpr int VaultStickLeast = 5, VaultStickMost = 20;
+// What a machine made out of a sample of the player's (ACXEL): cells by frames, never changed once made, so that a patch, its snapshots and its undo share it.
+struct VaultSound {
+  std::string name; int cells = 0, frames = 0; float seconds = 0;
+  std::vector<uint8_t> level;     // [cell * frames + frame], 0 silent
+  std::vector<int16_t> pitch;     // 256 a semitone, from the note it plays as it was
+  uint64_t key = 0;               // which it is, by all that is in it
+};
+constexpr int VaultSounds = 2;
 struct VaultPatch {
   int machine = -1;               // -1: none (the shelf; an empty seat)
   int recipe = 0;
@@ -53,6 +61,7 @@ struct VaultPatch {
   std::array<float, VaultParamsMax> v{};
   std::vector<VaultStick> stick;  // never a control MODULATION moves
   float stickTurn = 0;            // -1 .. 1
+  std::array<std::shared_ptr<const VaultSound>, VaultSounds> sound;   // the player's own, on a machine that takes them
 };
 // What a new tone is put together from: other recipes' values, of its own family or of any, and chance.
 struct VaultParents { std::function<const float *(bool family)> other; std::function<float()> chance; };
@@ -97,6 +106,8 @@ struct VaultMachine {
   VaultSway (*stick)(const float *v, int param) = nullptr;        // how far the right stick may take it (null: `sway`)
   int (*skip)(const float *v, int param, int d) = nullptr;        // SHIFT + LEFT / RIGHT there (-1: the next section, as ever)
   int (*back)(int param) = nullptr;                               // where BACK takes the hand (-1: off the panel, as ever)
+  void (*taken)(float *v, int param) = nullptr;                   // and once it is that control's: what else is set so that it is heard as it is
+  int (*takes)(int param) = nullptr;                              // a sample of the player's may be made into this control's sound: which of the patch's (-1: none). ENTER opens the list
 };
 const VaultMachine &vaultMachine(int machine);            // (out of range: one with nothing in it)
 const VaultMachine &vaultCs80();
@@ -198,6 +209,8 @@ struct VaultState {
   std::array<uint8_t, VaultSessionSlots> sessionState{};
   SpeakerSettings speakers;
   int turned = 0; double turnedAt = 0; int turns = 0;
+  int taking = -1, takeParam = 0, takeShelf = 0, takeAt = 0; std::shared_ptr<const std::vector<struct VaultShelf>> shelves;   // the list of samples open, for which of the patch's sounds; where the hand is in it
+  uint64_t takeId = 0; int takeFor = 0;           // a sample being taken apart (0: none), and for which
   uint64_t touched = 0;                           // the controls moved by hand (shown large for a while)
   // from the audio (VaultAudio::report)
   std::vector<std::pair<uint16_t, float>> came;    // controls a CC or NRPN moved
@@ -213,6 +226,13 @@ struct VaultState {
     std::array<int8_t, 64> form{};                // the shape of what sounds, on a machine that has one (PLIANT's body)
   } view;
 };
+// The player's samples, by folder, and one of them made into a sound: read and taken apart on a thread of its own (vault_takes.cpp)
+struct VaultShelf { struct Entry { std::string path, name; }; std::string name; std::vector<Entry> entries; };
+struct VaultTaken { uint64_t id = 0; std::shared_ptr<const VaultSound> sound; std::string fault; };
+void vaultSetShelfLister(std::function<std::vector<VaultShelf>()>);
+std::vector<VaultShelf> vaultShelves();
+uint64_t vaultTakeStart(const std::string &path, const std::string &name);
+bool vaultTakeDone(uint64_t id, VaultTaken &);
 enum VaultSetting : int { VsRecipe, VsLevel, VsScale, VsRoot, VsTempo, VsReverb, VsPan, VsDelay, VsSend, VsEcho, VsSynth };
 enum VaultMidiSetting : int { VmChannel, VmBend, VmPressure, VmTouch, VmProgram, VmMpe, VmPickup, VmUsb, VmKeep, VaultMidiSettings };
 enum VaultSettingsTab : int { VtSetup, VtSeq, VtMidi, VtCc, VtFx, VtSpeakers, VaultSettingsTabs };
@@ -244,4 +264,5 @@ std::array<uint8_t, VaultSessionSlots> scanVault(const std::string &root);
 bool saveVaultMidi(const VaultMidi &, int machine, const std::string &path);  // KEEP: what the next sessions start from
 bool loadVaultMidi(VaultMidi &, int machine, const std::string &path);
 std::shared_ptr<const VaultMidi> &vaultMidiKept(int machine);   // the setup KEPT, in hand (null: the machine's own); the main thread's
+void vaultRest();   // nobody plays any machine: what was read of the ROMs is let go (read again when next asked for)
 } // namespace amalthea

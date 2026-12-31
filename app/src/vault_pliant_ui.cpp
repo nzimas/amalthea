@@ -2,6 +2,7 @@
 // PLIANT's panel on black: the VCS3's chassis again, a page of modules, the pin matrix with the stick, and a page of what follows. The body is drawn as
 // it moves. A pin's colour is what it is made of, its size how deep it goes, a hollow one turns the signal over. The page goes with the hand.
 #include "vault_pliant.hpp"
+#include "kept_canvas.hpp"
 #include "vault_ui.hpp"
 #include <cstdio>
 #include <cstring>
@@ -26,7 +27,7 @@ void ticks(Canvas &c, float x, float y, float r) { for (int i = 0; i <= 10; ++i)
 const char *const Rows[PlRows] = {"READER 1", "SLOPE 1", "READER 2", "SLOPE 2", "READER 3", "NOISE", "TIDE", "INPUT", "BODY A", "BODY B", "ENVELOPE", "RING", "FILTER", "SHIVER", "SMEAR", "STICK"};
 const char *const Columns[PlColumns] = {"OUT 1", "OUT 2", "PUSH A", "PUSH B", "RING A", "RING B", "FILTER", "SHIVER", "SMEAR", "READ 1", "READ 2", "READ 3", "BEND", "TENSION", "FRICTION", "CUTOFF"};
 const Canvas &still() {
-  static const Canvas face = [] {
+  static KeptCanvas drawn; const Canvas &face = drawn.of([] {
     Canvas c(Wide, Tall); c.rect(0, 0, Wide, Tall, 0x000000); for (float y : {float(Top) + 2, 770.f, 1492.f}) smoothBox(c, 2, y, Wide - 4, 674, 8, Face);
     auto rule = [&](float a, float b, float d, float e) { smoothLine(c, a, b, d, e, 1.8f, Rule); }; auto title = [&](float x, float y, const char *s) { const float w = smoothWidth(s, 20) + 20; smoothBox(c, x, y, w, 27, 3, 0x2b2f35); text(c, x + 10, y + 21, w, s, 20, Print); };
     for (float y : {216.f, 385.f}) rule(8, y, 504, y); rule(8, 554, Wide - 8, 554); rule(504, 52, 504, 554); rule(504, 396, Wide - 8, 396); for (float x : {222.f, 562.f, 846.f}) rule(x, 554, x, 716);
@@ -43,7 +44,7 @@ const Canvas &still() {
     for (int r = 0; r < PlRows; ++r) ending(c, PinX - 29, PinY + Step * float(r) + 7, 116, Rows[r], 21, Print); for (int k = 0; k < PlColumns; ++k) upright(c, PinX + Step * float(k), PinY - 25, 72, Columns[k], 20, k < PcPhase1 ? Print : Amber);
     rule(728, 776, 728, 1440); rule(728, 1100, 1016, 1100); { float x, y; plPlace(PlStick, x, y); ticks(c, x, y, 27); centre(c, x, y + 61, 100, "LEVEL", 20, Print); }
     return c;
-  }();
+  });
   return face;
 }
 void knob(Canvas &c, int k, float v, float glow, float dy) {
@@ -115,7 +116,7 @@ void panel(Canvas &c, const Editor &, VaultState &g) {
   if (plIsPin(g.at)) names(c, g, dy); else ringed(c, g.at, dy, VaultAccent, 4, 16); std::copy(head.begin(), head.end(), c.pixels.begin()); strip(c, g);
 }
 void portrait(Canvas &c, float x, float y, float w, float h) {   // the modules and the matrix with a patch on it, side by side, drawn once, made small
-  static Canvas small(1, 1); if (small.w != int(w)) {
+  static KeptCanvas card; Canvas &small = card.c; if (small.w != int(w)) {
     VaultState g; vaultRecall(g.patch, VmPliant, std::max(0, vaultRecipeOf(VmPliant, "TIDAL GLASS"))); g.at = -1; for (int k = 0; k < 64; ++k) g.view.form[size_t(k)] = int8_t(70 * std::sin(float(k) / 32 * Pi) + 40 * std::sin(float(k) / 32 * 3 * Pi + 1) + 14 * std::sin(float(k) / 32 * 7 * Pi)); const auto &face = still(); std::vector<uint32_t> all(size_t(2 * Wide) * 676); Canvas part(Wide, High);
     for (int n = 0; n < 2; ++n) { onto(part, face, n * Page); everything(part, g, float(n * Page)); for (int q = 0; q < 676; ++q) std::memcpy(&all[size_t(q) * 2 * Wide + size_t(n * Wide)], &part.pixels[size_t(q + Top) * Wide], Wide * 4); }
     small = Canvas(int(w), int(h)); const float ux = float(2 * Wide) / w, uy = 676 / h; for (int j = 0; j < int(h); ++j) for (int i = 0; i < int(w); ++i) { float s[3]{}, n = 0; for (float v = 0; v < uy; v += 1) for (float u = 0; u < ux; u += 1) { const uint32_t q = all[std::min(size_t(675), size_t(float(j) * uy + v)) * 2 * Wide + std::min(size_t(2 * Wide - 1), size_t(float(i) * ux + u))]; for (int b = 0; b < 3; ++b) s[b] += float(q >> (8 * b) & 255); n += 1; } small.pixels[size_t(j) * size_t(small.w) + size_t(i)] = 0xff000000u | uint32_t(s[2] / n) << 16 | uint32_t(s[1] / n) << 8 | uint32_t(s[0] / n); }

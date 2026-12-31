@@ -15,6 +15,7 @@ const VaultMachine &vaultJd990();
 std::unique_ptr<VaultEngine> vaultJd990Engine();
 const VaultPhrase &vaultJd990Phrase(int recipe);
 extern const VaultLook vaultJd990Look;
+void jd990Rest();   // what was read of them is let go once nobody plays it (read again when next asked for)
 bool jd990There();                                    // its four files are on the card
 const std::vector<std::string> &jd990RecipeFaults();
 constexpr int JdTones = 4, JdShape = 128, JdWaves = 195;

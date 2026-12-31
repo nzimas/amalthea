@@ -20,6 +20,7 @@ struct FlushDenormals {
 constexpr int PhraseKeys = 16 * 128;   // (the phrase's keys, beside MIDI's sixteen channels)
 struct Set { uint16_t param; bool now; float v; };
 struct Keys { VaultMidi midi; int scale = -1, root = 0; };
+struct Mine { int place; const VaultSound *sound; uint32_t serial; };   // (a sound of the player's: the main thread keeps it until another has been taken in its place)
 struct Tune { VaultSeq seq; int scale = 1, root = 0; };
 } // namespace
 std::unique_ptr<VaultEngine> vaultEngine(int machine) { switch (machine) { case VmCs80: return vaultCs80Engine(); case VmArp2600: return vaultArp2600Engine(); case VmBiofield: return vaultBiofieldEngine(); case VmSynclavier: return vaultSynclavierEngine(); default: { const auto *q = machine >= VmMore ? vaultMore(machine - VmMore) : nullptr; return q ? q->engine() : nullptr; } } }
@@ -28,14 +29,16 @@ const VaultPhrase &vaultPhrase(int machine, int recipe) { return machine >= VmMo
 struct VaultAudio::Impl {
   // main thread
   std::array<float, VaultParamsMax> sent{}; std::array<bool, VaultParamsMax> known{}; int machine = -1; Keys keysSent; bool keysKnown = false; Tune tuneSent; bool tuneKnown = false;
+  std::array<std::shared_ptr<const VaultSound>, VaultSounds> mineSent; std::vector<std::pair<uint32_t, std::shared_ptr<const VaultSound>>> mineOld; uint32_t mineSerial = 0;
   // between them
   std::atomic<int> octave{0};
   std::atomic<VaultEngine *> pending{nullptr}, spent{nullptr}; std::atomic<int> machineWant{-1}, recipe{0};
-  SpscRing<Set, 1024> sets; SpscRing<VaultEar::Move, 512> came; std::atomic<int> learned{-1}, program{-1};
+  SpscRing<Set, 1024> sets; SpscRing<Mine, 16> mines; std::atomic<uint32_t> mineTaken{0}; SpscRing<VaultEar::Move, 512> came; std::atomic<int> learned{-1}, program{-1};
   std::mutex keysMutex; Keys keysNext; std::atomic<bool> keysFresh{false}, clear{false}; std::mutex tuneMutex; Tune tuneNext; std::atomic<bool> tuneFresh{false};
   std::mutex viewMutex; VaultState::View view; std::atomic<bool> viewFresh{false};
   std::unique_ptr<EffectBuses> buses; std::atomic<EffectBuses *> busesReady{nullptr}; std::atomic<uint64_t> verbWant{0}; std::atomic<uint32_t> echoWant{0};   // (FX: the master DELAY and REVERB the other appliances have)
   // audio thread
+  std::array<const VaultSound *, VaultSounds> mine{};
   std::unique_ptr<VaultEngine> engine; VaultEar ear; VaultInbox own; int playedMachine = -1;
   std::array<MidiEvent, 320> queue{}; std::array<int, 320> due{}; int queued = 0;
   bool running = false; double step = 0; int phraseAt = -1; float yield = 0; std::array<int16_t, 24> ring{}; std::array<int, 24> ringLeft{}; std::array<uint8_t, 24> lean{}; std::array<int, 24> leanIn{}; int rings = 0;
@@ -57,13 +60,14 @@ struct VaultAudio::Impl {
   }
   ~Impl() { delete pending.exchange(nullptr); delete spent.exchange(nullptr); }
   void arrivals() {
-    if (spent.load(std::memory_order_acquire) == nullptr) if (auto *e = pending.exchange(nullptr, std::memory_order_acq_rel)) { spent.store(engine.release(), std::memory_order_release); engine.reset(e); playedMachine = machineWant.load(std::memory_order_relaxed); ear.reset(); ear.params = vaultMachine(playedMachine).params; rings = 0; keysFresh = true; laneEpoch = -1; lanes = 0; swayed.fill(false); }
+    if (spent.load(std::memory_order_acquire) == nullptr) if (auto *e = pending.exchange(nullptr, std::memory_order_acq_rel)) { spent.store(engine.release(), std::memory_order_release); engine.reset(e); playedMachine = machineWant.load(std::memory_order_relaxed); ear.reset(); ear.params = vaultMachine(playedMachine).params; rings = 0; keysFresh = true; laneEpoch = -1; lanes = 0; swayed.fill(false); if (engine) { for (int k = 0; k < VaultSounds; ++k) engine->sound(k, mine[size_t(k)]); engine->key(scaleMask(tune.scale), tune.root); } }
     if (clear.exchange(false, std::memory_order_acq_rel)) { if (engine) engine->clear(); ear.reset(); rings = 0; queued = 0; running = seqRuns = false; keysFresh = true; }
     if (keysFresh.load(std::memory_order_relaxed) && keysMutex.try_lock()) { keysFresh = false; const bool other = ear.params && keysNext.midi.channel != heard.midi.channel; heard = keysNext; keysMutex.unlock(); if (other && engine) { ear.reset(); engine->letGo(); rings = 0; } ear.setup(heard.midi, heard.scale, heard.root); }
     if (tuneFresh.load(std::memory_order_relaxed) && tuneMutex.try_lock()) {
-      tuneFresh = false; const Tune was = tune; tune = tuneNext; tuneMutex.unlock(); partOf = -1; laneEpoch = -1; const double a = vaultSeqStepsPerBeat(was.seq.clock), b = vaultSeqStepsPerBeat(tune.seq.clock); seqStep *= b / a;
+      tuneFresh = false; const Tune was = tune; tune = tuneNext; tuneMutex.unlock(); if (engine) engine->key(scaleMask(tune.scale), tune.root); partOf = -1; laneEpoch = -1; const double a = vaultSeqStepsPerBeat(was.seq.clock), b = vaultSeqStepsPerBeat(tune.seq.clock); seqStep *= b / a;
       if (was.seq.pitchSeed != tune.seq.pitchSeed && was.seq.rhythmSeed != tune.seq.rhythmSeed) seqStep = std::fmod(seqStep, b * 4);   // (a new sequence begins at home, in time with the bar that is going)
     }
+    for (Mine q; mines.pop(q);) { mine[size_t(q.place)] = q.sound; if (engine) engine->sound(q.place, q.sound); mineTaken.store(q.serial, std::memory_order_release); }
     Set s; while (engine && sets.pop(s)) { if (vaultMachine(playedMachine).modulate) laneEpoch = -1;   // (what may be moved is chosen by the patch)
       laid[s.param] = -9; engine->set(s.param, s.v, s.now); ear.value[s.param] = s.v; ear.start[s.param] = -1; ear.caught[s.param] = false; }
   }
@@ -129,6 +133,8 @@ struct VaultAudio::Impl {
 
 VaultAudio::VaultAudio() : impl(new Impl) {}
 VaultAudio::~VaultAudio() = default;
+void VaultAudio::rest() { enabled.store(false); playingWant.store(false); gateOpen.store(true); impl.reset(); }
+void VaultAudio::wake() { if (!impl) impl.reset(new Impl); }
 uint64_t VaultAudio::notes() const { return impl->noteCount.load(std::memory_order_relaxed); }
 int64_t VaultAudio::lastNote() const { return impl->noteLast.load(std::memory_order_relaxed); }
 void VaultAudio::restart() { impl->known.fill(false); impl->keysKnown = impl->tuneKnown = false; impl->clear.store(true, std::memory_order_release); }
@@ -147,6 +153,8 @@ void VaultAudio::submit(const VaultState &s, int scale, int root, int keyScale, 
   if (I.machine < 0) return; const VaultPatch &patch = s.hear && s.hear->machine == s.patch.machine ? *s.hear : s.patch; I.recipe.store(patch.recipe, std::memory_order_relaxed);
   if (!I.keysKnown || !(I.keysSent.midi == s.midi) || I.keysSent.scale != scale || I.keysSent.root != root) { std::lock_guard<std::mutex> l(I.keysMutex); I.keysSent = I.keysNext = Keys{s.midi, scale, root}; I.keysKnown = true; I.keysFresh = true; }
   { vaultSeqTargets(I.machine); const Tune t{s.seq, scale >= 0 ? scale : keyScale >= 0 ? keyScale : int(s.seq.scale), scale >= 0 ? root : keyScale >= 0 ? keyRoot : int(s.seq.root)}; if (!I.tuneKnown || t.seq != I.tuneSent.seq || t.scale != I.tuneSent.scale || t.root != I.tuneSent.root) { std::lock_guard<std::mutex> l(I.tuneMutex); I.tuneSent = I.tuneNext = t; I.tuneKnown = true; I.tuneFresh = true; } }
+  { const uint32_t had = I.mineTaken.load(std::memory_order_acquire); while (!I.mineOld.empty() && int32_t(had - I.mineOld.front().first) >= 0) I.mineOld.erase(I.mineOld.begin()); }
+  for (int k = 0; k < VaultSounds; ++k) { auto &was = I.mineSent[size_t(k)]; const auto &now = patch.sound[size_t(k)]; if (was == now || !I.mines.push({k, now.get(), I.mineSerial + 1})) continue; ++I.mineSerial; if (was) I.mineOld.push_back({I.mineSerial, was}); was = now; }
   const int n = vaultMachine(I.machine).params; for (int p = 0; p < n; ++p) { const size_t i = size_t(p); if (I.known[i] && I.sent[i] == patch.v[i]) continue; if (!I.sets.push({uint16_t(p), !I.known[i], patch.v[i]})) break; I.sent[i] = patch.v[i]; I.known[i] = true; }
 }
 void VaultAudio::report(VaultState &s) {
@@ -155,7 +163,7 @@ void VaultAudio::report(VaultState &s) {
   if (I.viewFresh.exchange(false, std::memory_order_acq_rel)) { std::lock_guard<std::mutex> l(I.viewMutex); const bool sounding = I.view.left > 1e-4f || s.view.left > 1e-4f || I.view.events != s.view.events; s.view = I.view; s.moved |= sounding; }
 }
 void VaultAudio::hear(const MidiEvent *e, const int *at, int n) { auto &I = *impl; for (int k = 0; k < n && I.queued < int(I.queue.size()); ++k) { I.queue[size_t(I.queued)] = e[k]; I.due[size_t(I.queued++)] = at[k]; } }
-void VaultAudio::setLifeblood(FxAudio *n) { impl->network.store(n, std::memory_order_release); }
+void VaultAudio::setLifeblood(FxAudio *n) { if (impl) impl->network.store(n, std::memory_order_release); }
 FxTrackSource *VaultAudio::source() { return &impl->lane; }
 bool VaultAudio::render(float *o, int frames, float *chans) {
   FlushDenormals ftz; auto &I = *impl; if (!hosted) { I.own.gather(port.load(std::memory_order_acquire), frames); hear(I.own.event.data(), I.own.at.data(), I.own.n); }
@@ -200,7 +208,7 @@ void VaultRackAudio::sends(float *delay, float *reverb, int frames) {
 }
 
 std::vector<float> vaultRenderOffline(const VaultPatch &p, const std::vector<VaultPlayed> &notes, double seconds, double *cpu) {
-  auto e = vaultEngine(p.machine); std::vector<float> o; if (!e) return o; FlushDenormals ftz; for (int k = 0; k < vaultMachine(p.machine).params; ++k) e->set(k, p.v[size_t(k)], true); e->settle(); const int blocks = int(seconds * VaultControlRate); o.reserve(size_t(blocks) * VaultBlock * 2); float l[VaultBlock], r[VaultBlock]; double spent = 0;
+  auto e = vaultEngine(p.machine); std::vector<float> o; if (!e) return o; FlushDenormals ftz; for (int k = 0; k < vaultMachine(p.machine).params; ++k) e->set(k, p.v[size_t(k)], true); for (int k = 0; k < VaultSounds; ++k) e->sound(k, p.sound[size_t(k)].get()); e->settle(); const int blocks = int(seconds * VaultControlRate); o.reserve(size_t(blocks) * VaultBlock * 2); float l[VaultBlock], r[VaultBlock]; double spent = 0;
   for (int b = 0; b < blocks; ++b) {
     const double t = b / double(VaultControlRate), u = (b + 1) / double(VaultControlRate); for (auto &q : notes) { if (q.at + q.length >= t && q.at + q.length < u) e->off(q.note, .5f); if (q.at >= t && q.at < u) e->on(q.note, float(q.note), q.velocity); if (q.press > 0 && q.at + .3 >= t && q.at + .3 < u) e->touch(q.note, q.press); }
     e->beat(t * 8, 120); const auto c = std::chrono::steady_clock::now(); if (!e->render(l, r)) { std::fill(l, l + VaultBlock, 0.f); std::fill(r, r + VaultBlock, 0.f); } spent += std::chrono::duration<double>(std::chrono::steady_clock::now() - c).count(); for (int i = 0; i < VaultBlock; ++i) { o.push_back(l[i]); o.push_back(r[i]); }

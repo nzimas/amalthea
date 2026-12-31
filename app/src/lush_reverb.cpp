@@ -4,6 +4,7 @@
 #include "core.hpp"
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <cstring>
 #include <thread>
@@ -64,8 +65,10 @@ struct LushReverb::Impl {
   }
   ~Impl(){if(parallel){finish();{std::lock_guard<std::mutex> lock(mutex);exit=true;}ready.notify_one();worker.join();}}
 };
-LushReverb::LushReverb(bool parallel):impl(std::make_unique<Impl>(parallel)){configure(MasterSettings{});clear();}
-LushReverb::~LushReverb()=default;
+static std::atomic<int> made{0};
+LushReverb::LushReverb(bool parallel):impl(std::make_unique<Impl>(parallel)){configure(MasterSettings{});clear();++made;}
+LushReverb::~LushReverb(){--made;}
+int LushReverb::there(){return made;}
 void LushReverb::configure(const MasterSettings&s){
   using namespace Cloudseed::Parameter;
   auto &a=*impl;a.finish();

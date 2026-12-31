@@ -26,7 +26,7 @@ ATOMSMASH (glitch sequencer), CHOWN (granular FM on one pad), TESTY (two signals
 and filtered), CIRCUITS (two preamplifier circuits fed back into each other, played by touch), GARDEN (strings on
 contact microphones, played by two hands), AUDREY (feedback drone), LYRA (eight-voice drone, played
 by touching its sensors), HUMUS (dual looper fed by the other tracks), KNOSSOS (wavefolder, two
-generative sequencers and patch bay), METALBOX (tuned percussion) or any of VAULT's synthesizers. On the Brick Pro the
+generative sequencers and patch bay), METALBOX (tuned percussion), CORPUS (instruments bred out of your samples) or any of VAULT's synthesizers. A SYNTH track can also play a sequence you lay on a keyboard, BRICKLAYER, and any parameter can be locked against draws. On the Brick Pro the
 right stick moves a track's values by hand.
 
 **[DRUMATIC](drumatic.html).** Industrial drum machine of up to eight rows. Each row is a whole drum voice with its
@@ -53,9 +53,9 @@ its functions and effects are set by ninety-nine Games. AUTO works the pedal whi
 Modules, knobs and cables are drawn from one of 646 recipes. You can draw again, vary it, or add and take out cables
 and modules one at a time, and a new cable never silences what you hear.
 
-**[VAULT](vault.html).** Classic synthesizers recreated, one a session. There are twelve: Yamaha's CS-80 and FS1R,
+**[VAULT](vault.html).** Classic synthesizers recreated, one a session. There are thirteen: Yamaha's CS-80 and FS1R,
 ARP 2600 with its patch cables, BIOFIELD with its wavetables, New England Digital's Synclavier, Korg's Wavestation, Access's Virus C and
-Kawai's K5000, EMS's VCS3, Ensoniq's Fizmo, Roland's JD-990 and PLIANT, our own. They have 4232 recipes between them. Wavestation, Virus C, Fizmo and JD-990
+Kawai's K5000, EMS's VCS3, Ensoniq's Fizmo, Roland's JD-990, Technos Acxel, which takes your samples apart, and PLIANT, our own. They have 4517 recipes between them. Wavestation, Virus C, Fizmo and JD-990
 need files of the originals, which you supply. Play them over MIDI from a hardware sequencer or keyboard, or by VAULT's own sequence
 generator, which draws pitch, rhythm and modulation.
 
@@ -64,7 +64,7 @@ them apart, and where they stand decides rhythm and sound: full in one place, ho
 input in LIFEBLOOD and its own OUT.
 
 **[SEANCE](seance.html).** Electroacoustic pieces that play themselves, three to six minutes each. A piece has one of 136 forms, up to four instruments or
-electronic sounds, and up to three of Amalthea's synth engines. LIVE makes it as you hear it, and RENDERED works it out beforehand in more layers. Fifteen instruments
+electronic sounds, and up to three of Amalthea's synth engines. LIVE makes it as you hear it, and RENDERED works it out beforehand in more layers. Either is saved whole as a file. Fifteen instruments
 are inside the app, and 33 more are a [separate download](seance.html#instruments-for-the-card).
 
 ## Host

@@ -152,6 +152,16 @@ int main(){
     h.action(Action::Patterns);h.action(Action::Home);check(h.page==Page::Appliances&&!h.homeSettings,"Home returns home");
     h.action(Action::Patterns);h.action(Action::Cancel);check(h.page==Page::Appliances,"Cancel returns home");
     h.action(Action::Enter);check(h.page==Page::Pattern&&!h.homeSettings,"the tracker still opens with Enter");
+    // Nothing of the TRACKER is behind these settings, nor behind the home screen.
+    Editor g;g.page=Page::Appliances;g.splash=false;check(g.atHome()&&!g.inTracker()&&g.recordSource()<0,"home: no appliance is open");
+    g.action(Action::Patterns);check(g.atHome()&&!g.inTracker()&&g.recordSource()<0,"its SETTINGS: neither");
+    for(auto a:{Action::Play,Action::Master,Action::Mixer,Action::Session,Action::TrackSettings,Action::RandomizeColumn,Action::Undo,Action::Redo,Action::Rows})
+      {g.action(a);check(g.page==Page::Device&&g.homeSettings&&!g.playing&&g.exitStage==Editor::ExitStage::None&&!g.inLifeblood(),"no button of the TRACKER's works in SETTINGS from home");}
+    g.action(Action::Shift2Down);g.action(Action::ShiftDown);check(g.exitStage==Editor::ExitStage::None,"FUNC + SHIFT: nothing to leave");
+    g.action(Action::ShiftUp);g.action(Action::Shift2Up);g.action(Action::ShiftDown);g.action(Action::ColumnSettings);check(g.recordRequests==0,"SHIFT + A arms no recorder");g.action(Action::ShiftUp);
+    if(g.page!=Page::Appliances)g.action(Action::Back);
+    g.action(Action::PowerPrompt);g.action(Action::Home);check(g.page==Page::Appliances&&!g.powerPrompt,"HOME closes the power menu where it opened");
+    g.action(Action::Enter);check(g.inTracker()&&!g.atHome(),"opened, it is the TRACKER");
     Editor d;d.page=Page::Device;d.action(Action::Cancel);check(d.page==Page::Dashboard,"from the tracker's dashboard, Cancel still returns there");
     Editor v;v.page=Page::Appliances;v.splash=false;v.action(Action::Patterns);Canvas c(1024,768);drawUI(c,v,stats);
     if(shots)writePPM(c,std::string(shots)+"/home-settings.ppm");

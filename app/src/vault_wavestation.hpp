@@ -49,6 +49,7 @@ int wavestationPress(int param);
 void wavestationPlace(int param, float &x, float &y);
 constexpr int WsShape = 120;
 const float *wavestationShape(int wave);                              // WsShape points of it, -1 .. 1 (null: no file)
+void wavestationRest();   // what was read of them is let go once nobody plays it (read again when next asked for)
 bool wavestationThere();                                              // its ROMs are on the card
 const std::vector<std::string> &wavestationRecipeFaults();
 } // namespace amalthea

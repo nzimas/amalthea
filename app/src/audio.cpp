@@ -26,18 +26,21 @@
 #endif
 extern "C" {
 #include "eng.h"
-extern const eng_t ENG_VAP, ENG_PERC, ENG_CHIP, ENG_FIBER, ENG_HIVE, ENG_OP4, ENG_ANIMA, ENG_RUSSOLO, ENG_BAYAREA, ENG_RESURGENT, ENG_CALIGULA, ENG_FMDRUM, ENG_OBRADOR, ENG_RINGS, ENG_PLAITS, ENG_FIZMO, ENG_JD990, ENG_MORPHINE;
+extern const eng_t ENG_VAP, ENG_PERC, ENG_CHIP, ENG_FIBER, ENG_HIVE, ENG_OP4, ENG_ANIMA, ENG_RUSSOLO, ENG_BAYAREA, ENG_RESURGENT, ENG_CALIGULA, ENG_FMDRUM, ENG_OBRADOR, ENG_RINGS, ENG_PLAITS, ENG_FIZMO, ENG_JD990, ENG_MORPHINE, ENG_ACXEL;
 int32_t eng_bpm10 = 1200;
 void amalthea_patch(int, uint32_t, int32_t *);
 void amalthea_patch_variant(int, uint32_t, uint32_t, int32_t *);
 }
 namespace amalthea {
-static const eng_t *engines[] = {&ENG_VAP,&ENG_PERC,&ENG_CHIP,&ENG_FIBER,&ENG_HIVE,&ENG_OP4,&ENG_ANIMA,&ENG_RUSSOLO,&ENG_BAYAREA,&ENG_RESURGENT,&ENG_CALIGULA,&ENG_FMDRUM,&ENG_OBRADOR,&ENG_RINGS,&ENG_PLAITS,&ENG_FIZMO,&ENG_JD990,&ENG_MORPHINE};
+static const eng_t *engines[] = {&ENG_VAP,&ENG_PERC,&ENG_CHIP,&ENG_FIBER,&ENG_HIVE,&ENG_OP4,&ENG_ANIMA,&ENG_RUSSOLO,&ENG_BAYAREA,&ENG_RESURGENT,&ENG_CALIGULA,&ENG_FMDRUM,&ENG_OBRADOR,&ENG_RINGS,&ENG_PLAITS,&ENG_FIZMO,&ENG_JD990,&ENG_MORPHINE,&ENG_ACXEL};
 struct Audio::Impl {
   struct Patch {
-    alignas(16) uint8_t data[ENG_CK_MAX]{};
+    // Not cleared: there are some 2400 of these, 60 KB each, and most engines use little of theirs. Memory never written to is
+    // never taken from the machine (it was 143 MB, in every appliance). What an engine is given to cook in is cleared (fresh).
+    alignas(16) uint8_t data[ENG_CK_MAX];
     size_t used=0;
-    Patch()=default;
+    Patch(){}
+    uint8_t *fresh(size_t n){used=n;std::memset(data,0,n);return data;}
     Patch(const Patch&o){*this=o;}
     Patch &operator=(const Patch&o){if(this!=&o){used=o.used;std::memcpy(data,o.data,used);}return *this;}
   };
@@ -54,6 +57,7 @@ struct Audio::Impl {
     float volume = 1, pan = 0;
     Patch patch;
     uint32_t patchSeed=0,variation=0;
+    Voice(){}   // (written out, here and in Message: else all of it is cleared first, the patches too)
   };
   // Row variations (FUNC + hold X on the INSTRUMENT column): each varied (slot, variation)
   // of a track points at a patch cooked on the producer thread into the variant pool. The
@@ -90,12 +94,13 @@ struct Audio::Impl {
     bool playing = false;
     int auditionTrack=-1;Step auditionStep{};bool endAudition=false;
     std::array<Patch, Tracks*Instruments> patches{};
-    std::array<PortedPointers,Tracks*2> ported{};
+    std::array<PortedPointers,Tracks*2> ported{};std::array<LushReverb*,Tracks*2> space{};
     std::array<RandomPool,Tracks*2> random{};
     ParamPool params{};
     VariantTable variants{};
     unsigned seq=0;
     PatternSync sync{};
+    Message(){}
   };
   std::array<Message, 8> messages{};
   // A queued pattern: held here until the quantized bar, then applied like a message.
@@ -105,6 +110,12 @@ struct Audio::Impl {
   uint8_t quantize=QuantizeLongest;
   // Only the producer constructs these. Owners outlive every callback pointer.
   std::array<std::array<std::unique_ptr<PortedProcessor>,PortedTypes>,Tracks*2> preparedPorted{};
+  std::array<std::unique_ptr<LushReverb>,Tracks*2> preparedSpace{};
+  // The producer's: whatever large processor an effect in that slot needs, made once. The audio gets it with the message.
+  void prepareInsert(int slot,FxType type){
+    const int kind=portedIndex(type);if(kind>=0&&!preparedPorted[slot][kind])preparedPorted[slot][kind]=std::make_unique<PortedProcessor>(type);
+    if(type==FxType::Space&&!preparedSpace[slot])preparedSpace[slot]=std::make_unique<LushReverb>();
+  }
   std::array<RandomPool,Tracks*2> preparedRandom{},random{};
   std::array<uint32_t,Tracks*2> preparedRandomSeed{};
   std::array<InsertSettings,Tracks*2> insertKeep{};   // a RANDOM row's current draw (kept across edits)
@@ -143,7 +154,7 @@ struct Audio::Impl {
   // MORPHINE: whether its patches were cooked with its waves there (they level a sound by playing it), and whether a track plays it.
   bool preparedWaves = false, wavesWanted = false;
   std::vector<Voice> voices;
-  TrackerVault vault;   // FIZMO's and JD-990's machines
+  TrackerVault vault;   // FIZMO's, JD-990's and ACXEL's machines
   Project project;
   DeviceSettings device;
   std::array<bool,Tracks> audible=[] {std::array<bool,Tracks>a{};a.fill(true);return a;}();
@@ -355,7 +366,8 @@ struct Audio::Impl {
   }
   MasterEffects master{true};
   std::array<TrackMacros,Tracks> macros{};
-  std::array<std::array<InsertEffect, 2>, Tracks> inserts{};
+  struct Insert:InsertEffect{Insert():InsertEffect(false){}};   // (LUSH comes with a message: prepareInsert)
+  std::array<std::array<Insert, 2>, Tracks> inserts{};
   // LIFEBLOOD (Y): the FX audio running the network over the tracks (null: off). A block's tracks
   // are handed to it as they are (tracks()); the sends to the master DELAY and REVERB and the
   // sidechain key wait, each frame, for the network's output, which the master then processes.
@@ -630,7 +642,7 @@ struct Audio::Impl {
       // PERC is a whole kit in one voice (its pieces ring over each other inside it): a note
       // retriggers the track's kit voice instead of stacking another complete kit. MORPHINE likewise:
       // a new hit cuts the last one inside its voice, as the instrument does.
-      const bool kit=identity.engine==1||identity.engine==MorphineEngine,whole=wholeEngine(identity.engine);   // (FIZMO and JD-990 play chords by themselves: one voice for all their notes)
+      const bool kit=identity.engine==1||identity.engine==MorphineEngine,whole=wholeEngine(identity.engine);   // (FIZMO, JD-990 and ACXEL play chords by themselves: one voice for all their notes)
       const Patch *varied=variantPatch(t,instrument,variation);
       if(!varied)variation=0;   // (not prepared: the row plays the instrument as it is)
       if((nativeEngine(identity.engine)||kit)&&!preview)it=std::find_if(voices.begin(),voices.end(),[&](const Voice&v){return v.active&&!v.audition&&!v.fadeOut&&v.track==t&&v.instrumentSlot==instrument&&v.engine==identity.engine&&v.patchSeed==identity.seed&&v.variation==variation&&(whole||v.part==part);});
@@ -873,7 +885,7 @@ struct Audio::Impl {
       for(int tr=0;tr<Tracks;tr++)audible[tr]=!project.tracks[tr].mute&&(!anySolo||project.tracks[tr].solo);
       patches = m.patches;random=m.random;params=m.params;variants=m.variants;appliedSeq=m.seq;
       for(int tr=0;tr<Tracks;tr++){bool any=false;const auto&tk=project.tracks[tr];for(int row=0;row<columnLength(tk,0)&&!any;row++)any=tk.steps[row].note>=0;material[tr]=any;}
-      for(int tr=0;tr<Tracks;tr++)for(int slot=0;slot<2;slot++)inserts[tr][slot].attachPorted(m.ported[tr*2+slot]);
+      for(int tr=0;tr<Tracks;tr++)for(int slot=0;slot<2;slot++){inserts[tr][slot].attachPorted(m.ported[tr*2+slot]);inserts[tr][slot].attachSpace(m.space[tr*2+slot]);}
       for(int tr=0;tr<Tracks;tr++)for(int slot=0;slot<2;slot++){
         auto &insert=inserts[tr][slot];insert.setSettings(project.tracks[tr].inserts[slot]);
         if(!device.insertEnabled(insert.setting().type))insert.configure({},project.bpm);
@@ -1057,9 +1069,22 @@ struct Audio::Impl {
   }
 };
 Audio::Audio(size_t n)
-    : impl(std::make_unique<Impl>(std::max<size_t>(n, 12))) {for(auto &r:stats.trackRow)r.store(-1); }
+    : budget(std::max<size_t>(n, 12)) {wake();}
 Audio::~Audio() = default;
+void Audio::rest() {
+  there.store(false);impl.reset();
+  // what the screen reads of it: nothing plays
+  stats.row=-1;stats.voices=0;stats.auditionNote=-1;stats.patternGeneration=0;
+  for(int t=0;t<Tracks;t++){stats.meters[t]=0;stats.trackRow[t]=-1;for(auto &r:stats.columnRow[t])r.store(-1);}
+}
+void Audio::wake() {
+  if(impl)return;
+  for(auto &r:stats.trackRow)r.store(-1);
+  impl=std::make_unique<Impl>(budget);impl->recorder.store(recorder);impl->midiPort.store(port);
+  there.store(true,std::memory_order_release);
+}
 bool Audio::submit(const Project &p, bool play,int auditionTrack,const Step *auditionStep,const DeviceSettings *device,bool endAudition,PatternSync sync) {
+  if(!impl)return true;
   auto &a = *impl;
   auto h = a.head.load(std::memory_order_relaxed);
   if (h - a.tail.load(std::memory_order_acquire) >= a.messages.size())
@@ -1076,8 +1101,7 @@ bool Audio::submit(const Project &p, bool play,int auditionTrack,const Step *aud
       if (!copied && id.engine < SynthEngines) {
         int32_t parameters[ENG_NPAR]{};
         amalthea_patch(id.engine,id.seed,parameters);
-        engines[id.engine]->cook(a.prepared[i].data,parameters);
-        a.prepared[i].used=engines[id.engine]->ck_size;
+        engines[id.engine]->cook(a.prepared[i].fresh(engines[id.engine]->ck_size),parameters);
       }
       a.preparedIdentity[i]=id;
     }
@@ -1085,8 +1109,7 @@ bool Audio::submit(const Project &p, bool play,int auditionTrack,const Step *aud
   // Discover processors used by each active lane before publishing any message.
   // Large delay stores are never constructed by the audio callback.
   for(int tr=0;tr<Tracks;tr++)for(int slot=0;slot<2;slot++)for(int row=0;row<columnLength(p.tracks[tr],slot+2);row++){
-    auto type=p.tracks[tr].steps[row].fx[slot].type;int kind=portedIndex(type);
-    if(kind>=0&&(!device||device->insertEnabled(type))&&!a.preparedPorted[tr*2+slot][kind])a.preparedPorted[tr*2+slot][kind]=std::make_unique<PortedProcessor>(type);
+    auto type=p.tracks[tr].steps[row].fx[slot].type;if(!device||device->insertEnabled(type))a.prepareInsert(tr*2+slot,type);
   }
   // RANDOM pools: drawn here (allocation and parameter naming stay off the audio thread),
   // redrawn when the project seed changes (any randomize action), processors prepared.
@@ -1104,8 +1127,7 @@ bool Audio::submit(const Project &p, bool play,int auditionTrack,const Step *aud
       Effect e{types[randomNext(seed)%types.size()],0};InsertSettings cfg=p.tracks[tr].inserts[slot];
       randomizeFxParameters(e,cfg,seed);
       pool.effect[k]=e;pool.settings[k]=cfg;pool.count++;
-      int kind=portedIndex(e.type);
-      if(kind>=0&&!a.preparedPorted[tr*2+slot][kind])a.preparedPorted[tr*2+slot][kind]=std::make_unique<PortedProcessor>(e.type);
+      a.prepareInsert(tr*2+slot,e.type);
     }
   }
   // RANDOM cells: one key per (track, slot, effect) in use, the pool shared out between them
@@ -1134,7 +1156,7 @@ bool Audio::submit(const Project &p, bool play,int auditionTrack,const Step *aud
       }
     }
   }
-  if(auditionStep&&auditionTrack>=0&&auditionTrack<Tracks)for(int slot=0;slot<2;slot++){auto type=auditionStep->fx[slot].type;int kind=portedIndex(type);if(kind>=0&&!a.preparedPorted[auditionTrack*2+slot][kind])a.preparedPorted[auditionTrack*2+slot][kind]=std::make_unique<PortedProcessor>(type);}
+  if(auditionStep&&auditionTrack>=0&&auditionTrack<Tracks)for(int slot=0;slot<2;slot++)a.prepareInsert(auditionTrack*2+slot,auditionStep->fx[slot].type);
   a.preparedValid=true;
   a.vault.want(p,auditionTrack,auditionStep);
   // Row variations: cook each varied (slot, variation) once into the pool, reusing a buffer
@@ -1159,8 +1181,7 @@ bool Audio::submit(const Project &p, bool play,int auditionTrack,const Step *aud
           if(!buffer)return;
           int32_t parameters[ENG_NPAR]{};
           amalthea_patch_variant(id.engine,id.seed,s.variation,parameters);
-          engines[id.engine]->cook(buffer->patch->data,parameters);
-          buffer->patch->used=engines[id.engine]->ck_size;
+          engines[id.engine]->cook(buffer->patch->fresh(engines[id.engine]->ck_size),parameters);
           buffer->engine=id.engine;buffer->seed=id.seed;buffer->variation=s.variation;buffer->waves=cooked;buffer->valid=true;
         }
         buffer->lastRef=h;
@@ -1181,23 +1202,26 @@ bool Audio::submit(const Project &p, bool play,int auditionTrack,const Step *aud
   }
   auto &m=a.messages[h % a.messages.size()];
   m.project=p; m.playing=play; m.patches=a.prepared;m.random=a.preparedRandom;m.params=a.preparedParams;m.device=device?*device:DeviceSettings{};
-  for(int slot=0;slot<Tracks*2;slot++)for(int kind=0;kind<PortedTypes;kind++)m.ported[slot][kind]=a.preparedPorted[slot][kind].get();
+  for(int slot=0;slot<Tracks*2;slot++){for(int kind=0;kind<PortedTypes;kind++)m.ported[slot][kind]=a.preparedPorted[slot][kind].get();m.space[slot]=a.preparedSpace[slot].get();}
   m.endAudition=endAudition;m.sync=sync;m.variants=table;m.seq=h;
   m.auditionTrack=auditionStep?auditionTrack:-1;if(auditionStep)m.auditionStep=*auditionStep;
   a.head.store(h + 1, std::memory_order_release);
   return true;
 }
-bool Audio::stale() const { return impl->wavesWanted && !impl->preparedWaves && morphineWaves() == MwReady; }
+bool Audio::settled(int milliseconds) { return impl->vault.wait(milliseconds); }
+bool Audio::stale() const { return impl && impl->wavesWanted && !impl->preparedWaves && morphineWaves() == MwReady; }
 // PARLIAMENT: the sends of the frames tracks() last handed out (the TRACKER's master reads them at full level).
-void Audio::hold(uint32_t mask) { impl->hostHeld.store(mask, std::memory_order_relaxed); }
-uint32_t Audio::struck() const { return impl->struckLive; }
-void Audio::trim(const float *gain) { for (int t = 0; t < Tracks; ++t) impl->hostGain[size_t(t)] = gain[t]; }
+void Audio::hold(uint32_t mask) { if (made()) impl->hostHeld.store(mask, std::memory_order_relaxed); }
+uint32_t Audio::struck() const { return made() ? impl->struckLive : 0; }
+void Audio::trim(const float *gain) { if (made()) for (int t = 0; t < Tracks; ++t) impl->hostGain[size_t(t)] = gain[t]; }
 void Audio::sends(float *delay, float *reverb, int frames) {
+  if (!made()) return;
   auto &a = *impl;const int n = std::min(frames, a.netFrames);
   for (int i = 0; i < n; i++) { delay[i*2] += a.netSend[i][0]; delay[i*2+1] += a.netSend[i][1]; reverb[i*2] += a.netSend[i][2]; reverb[i*2+1] += a.netSend[i][3]; }
 }
-void Audio::sendLevels(float *delay, float *reverb) { for (int tr = 0; tr < Tracks; tr++) { delay[tr] = impl->currentMix[tr].delay; reverb[tr] = impl->currentMix[tr].reverb; } }
+void Audio::sendLevels(float *delay, float *reverb) { if (!made()) { std::fill(delay, delay + Tracks, 0.f);std::fill(reverb, reverb + Tracks, 0.f);return; } for (int tr = 0; tr < Tracks; tr++) { delay[tr] = impl->currentMix[tr].delay; reverb[tr] = impl->currentMix[tr].reverb; } }
 bool Audio::render(float *stereo, int frames, float *chans) {
+  if (!made()) { std::fill(stereo, stereo + frames * 2, 0.f);return false; }
   impl->hostHeld.store(0, std::memory_order_relaxed);impl->hostGain.fill(1.f);
 #if defined(__aarch64__)
   // Subnormal filter/reverb tails can stall Cortex-A53 audio. Scope FTZ to this
@@ -1242,11 +1266,11 @@ bool Audio::render(float *stereo, int frames, float *chans) {
 #endif
   return spreads;
 }
-void Audio::setRecorder(StudioRecorder *r) { impl->recorder.store(r, std::memory_order_release); }
-void Audio::setLifeblood(FxAudio *net) { impl->lifeblood.store(net, std::memory_order_release); }
-bool Audio::lifebloodOn() const { return impl->lifeblood.load(std::memory_order_acquire) != nullptr; }
-void Audio::tracks(float (*lanes)[512], int frames) { impl->networkTracks(lanes, frames, stats); }
-void Audio::setMidi(MidiPort *port) { impl->midiPort.store(port, std::memory_order_release); }
+void Audio::setRecorder(StudioRecorder *r) { recorder = r;if (impl) impl->recorder.store(r, std::memory_order_release); }
+void Audio::setLifeblood(FxAudio *net) { if (impl) impl->lifeblood.store(net, std::memory_order_release); }
+bool Audio::lifebloodOn() const { return made() && impl->lifeblood.load(std::memory_order_acquire) != nullptr; }
+void Audio::tracks(float (*lanes)[512], int frames) { if (!made()) { for (int t = 0; t < Tracks; ++t) std::fill(lanes[t], lanes[t] + frames * 2, 0.f);return; } impl->networkTracks(lanes, frames, stats); }
+void Audio::setMidi(MidiPort *p) { port = p;if (impl) impl->midiPort.store(p, std::memory_order_release); }
 void writeWav(const std::string &path, const float *data, size_t n) {
   std::ofstream f(path, std::ios::binary);
   auto put = [&](uint32_t v, int count) {

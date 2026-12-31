@@ -3,6 +3,7 @@
 // goes through. A face for the whole (its knobs, all its sources), four for a source: its harmonics with their envelopes, its formant filter
 // with what moves it, filter, amplifier and LFO, and where it lies. ENTER on a source's control goes to the same control of the next source.
 #include "vault_k5000.hpp"
+#include "kept_canvas.hpp"
 #include "vault_k5000_core.hpp"
 #include "vault_ui.hpp"
 namespace amalthea {
@@ -137,8 +138,8 @@ void panel(Canvas &c, const Editor &, VaultState &g) {
   for (auto &i : items(face)) { const int id = key(i.kind == KsPlay ? int(KsPlay) : k5Sec(s, i.kind), i.control); const bool hot = id == k, dead = m.idle(v, id); const float glow = g.lit[size_t(id)]; if (i.shape == Dial) dial(c, g, id, i, hot, glow, dead, col); else if (i.shape == Plate) plate(c, g, id, i, hot, glow, dead, col); else if (i.shape == Zone) zone(c, g, id, i, hot, col); if (stuck(id)) { if (i.shape == Spot) smoothBox(c, i.x - 12, i.y - 3, 24, 5, 2, Bone); else smoothFrame(c, i.x - i.w / 2 - 2, i.y - i.h / 2 - 2, i.w + 4, i.h + 4, 7, 3, Bone); } }
 }
 void portrait(Canvas &c, float x, float y, float w, float h) {   // the whole of it, small, with a sound on it
-  static Canvas small(1, 1); if (small.w != int(w) || small.h != int(h)) {
-    VaultState g; g.patch.machine = VmK5000; vaultRecall(g.patch, VmK5000, 0); g.at = k5At(KsPlay, KpCutoff); const int was = shown; static Canvas big(Wide, High); Editor e; panel(big, e, g); shown = was; small = Canvas(int(w), int(h)); const float top = 48, tall = 720, scale = std::min(w / 1024.f, h / tall), ox = (w - 1024 * scale) / 2, oy = (h - tall * scale) / 2, step = 1 / scale;
+  static KeptCanvas card; Canvas &small = card.c; if (small.w != int(w) || small.h != int(h)) {
+    VaultState g; g.patch.machine = VmK5000; vaultRecall(g.patch, VmK5000, 0); g.at = k5At(KsPlay, KpCutoff); const int was = shown; Canvas big(Wide, High); Editor e; panel(big, e, g); shown = was; small = Canvas(int(w), int(h)); const float top = 48, tall = 720, scale = std::min(w / 1024.f, h / tall), ox = (w - 1024 * scale) / 2, oy = (h - tall * scale) / 2, step = 1 / scale;
     for (int j = 0; j < int(h); ++j) for (int i = 0; i < int(w); ++i) { const float u = (float(i) - ox) * step, t = (float(j) - oy) * step; uint32_t &o = small.pixels[size_t(j) * size_t(small.w) + size_t(i)]; o = 0xff07090c; if (u < 0 || t < 0 || u >= 1024 || t >= tall) continue; float s[3]{}, n = 0; for (float b = 0; b < step; b += 1) for (float a = 0; a < step; a += 1) { const int px = std::min(1023, int(u + a)), py = std::min(767, int(top + t + b)); const uint32_t q = big.pixels[size_t(py) * Wide + size_t(px)]; for (int k = 0; k < 3; ++k) s[k] += float(q >> (8 * k) & 255); n += 1; } o = 0xff000000u | uint32_t(s[2] / n) << 16 | uint32_t(s[1] / n) << 8 | uint32_t(s[0] / n); }
   }
   for (int j = 0; j < small.h; ++j) std::memcpy(&c.pixels[size_t(int(y) + j) * Wide + size_t(x)], &small.pixels[size_t(j) * size_t(small.w)], size_t(small.w) * 4);

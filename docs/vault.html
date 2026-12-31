@@ -89,12 +89,15 @@
 <a href="#pliant">PLIANT</a>
 <a href="#fizmo">FIZMO</a>
 <a href="#jd-990">JD-990</a>
+<a href="#acxel">ACXEL</a>
+<a href="#samples-of-your-own" class="sub">Samples of your own</a>
+<a href="#beyond-the-original" class="sub">Beyond the original</a>
 <a href="#lifeblood-reverb-and-delay">LIFEBLOOD, reverb and delay</a>
 <a href="#snapshots-and-sessions">Snapshots and sessions</a>
 <a href="#vault-in-parliament">VAULT in PARLIAMENT</a>
 <a href="#on-brick-pro">On Brick Pro</a>
 </nav>
-<p>VAULT holds classic synthesizers, recreated, and one of our own. Each session is one of them, played over MIDI from a hardware sequencer or keyboard, or by VAULT's own sequence generator. There are twelve on its shelf:</p>
+<p>VAULT holds classic synthesizers, recreated, and one of our own. Each session is one of them, played over MIDI from a hardware sequencer or keyboard, or by VAULT's own sequence generator. There are thirteen on its shelf:</p>
 <table>
 <tr><th>Synthesizer</th><th>What it is</th><th>Voices</th><th>Recipes</th></tr>
 <tr><td><a href="#cs-80">CS-80</a></td><td>Yamaha, 1977</td><td>8</td><td>309</td></tr>
@@ -109,8 +112,9 @@
 <tr><td><a href="#pliant">PLIANT</a></td><td>A body of springs read at the pitch of the key, with a pin matrix</td><td>4</td><td>214</td></tr>
 <tr><td><a href="#fizmo">FIZMO</a></td><td>Ensoniq, 1998: transwaves. <b>Needs a free update from its maker and a wave ROM you supply</b></td><td>48</td><td>228</td></tr>
 <tr><td><a href="#jd-990">JD-990</a></td><td>Roland, 1993: four tones of sampled waves. <b>Needs ROMs you supply</b></td><td>24</td><td>226</td></tr>
+<tr><td><a href="#acxel">ACXEL</a></td><td>Technos, 1987: additive, takes your samples apart</td><td>8</td><td>285</td></tr>
 </table>
-<p>CS-80, ARP 2600 and VCS3 follow figures in makers' manuals and schematics. PLIANT is our own design. SYNCLAVIER follows source code New England Digital's heirs published. Part of BIOFIELD's DSP is translated from an existing instrument's. WAVESTATION, VIRUS C, FS1R, K5000, FIZMO and JD-990 run or translate the makers' own programs, as far as those go, and each section says what is genuine and what is inferred. Each panel is laid out as on the instrument, on black.</p>
+<p>CS-80, ARP 2600 and VCS3 follow figures in makers' manuals and schematics. PLIANT is our own design. ACXEL is built from published descriptions and recordings. SYNCLAVIER follows source code New England Digital's heirs published. Part of BIOFIELD's DSP is translated from an existing instrument's. WAVESTATION, VIRUS C, FS1R, K5000, FIZMO and JD-990 run or translate the makers' own programs, as far as those go, and each section says what is genuine and what is inferred. Each panel is laid out as on the instrument, on black.</p>
 <img src="assets/screens/vault-panel.png" width="1024" height="768" alt="CS-80's panel: levers of VCO, VCF and VCA in two rows, sub oscillator, feet and tone selector below" loading="lazy">
 <h2 id="first-sound">First sound</h2>
 <ol>
@@ -154,7 +158,7 @@
 <p>A new tone starts from a recipe and crosses its rows, oscillators, filters, envelopes, ring modulator and sub oscillator with those of others, then moves them. VAULT listens to the result, sets VOLUME so that it is as loud as the recipe it began from, and makes it again if it comes out silent. The tone is named by its family and a number, such as BRASS 4821.</p>
 <p>LEVEL, REVERB, DELAY, foot switches and MIDI settings are yours: no draw moves them.</p>
 <h2 id="recipes">Recipes</h2>
-<p>CS-80 has 309 recipes in eighteen families, from brass, strings, keys and basses to drum sounds, drones and effects. ARP 2600 has 258 of its own in seventeen, BIOFIELD 484 in eighteen, SYNCLAVIER 252 in fourteen, WAVESTATION 189 in twelve, VIRUS C 606 in nine, FS1R 594 in twenty, K5000 595 in fourteen, VCS3 277 in seventeen, PLIANT 214 in seventeen, FIZMO 228 in eight and JD-990 226 in eight. SHIFT + Y opens them:</p>
+<p>CS-80 has 309 recipes in eighteen families, from brass, strings, keys and basses to drum sounds, drones and effects. ARP 2600 has 258 of its own in seventeen, BIOFIELD 484 in eighteen, SYNCLAVIER 252 in fourteen, WAVESTATION 189 in twelve, VIRUS C 606 in nine, FS1R 594 in twenty, K5000 595 in fourteen, VCS3 277 in seventeen, PLIANT 214 in seventeen, FIZMO 228 in eight, JD-990 226 in eight and ACXEL 285 in sixteen. SHIFT + Y opens them:</p>
 <ul>
 <li>Left / right, or F1 / F2, change the family. Up / down choose the recipe, five at a time with SHIFT.</li>
 <li>Each is heard as you reach it, with <b>Play</b> on or over MIDI.</li>
@@ -200,7 +204,7 @@
 <tr><td>KEEP</td><td>Keeps this setup for new sessions</td></tr>
 </table>
 <p>SCALE and ROOT, in SETTINGS, SETUP, hold incoming notes to a key, nearest note first. They are OFF to begin with.</p>
-<p>Each control has a CC from the start and an NRPN of fourteen bits. ARP 2600's jacks have their NRPN, and a CC once you give them one with A. The CC tab lists controls from A to Z, and SHIFT + up / down go to the next letter. Charts of <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/VAULT.md#chart">CS-80</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/VAULT.md#chart-1">ARP 2600</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/VAULT.md#chart-2">BIOFIELD</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/VAULT.md#chart-3">SYNCLAVIER</a> and <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/WAVESTATION.md#chart">WAVESTATION</a> have all of them. For OXI One there are instrument definitions: <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-CS-80.oxiindef">CS-80</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-ARP-2600.oxiindef">ARP 2600</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-BIOFIELD.oxiindef">BIOFIELD</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-SYNCLAVIER.oxiindef">SYNCLAVIER</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-WAVESTATION.oxiindef">WAVESTATION</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-VIRUS.oxiindef">VIRUS C</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-FS1R.oxiindef">FS1R</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-K5000.oxiindef">K5000</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-VCS3.oxiindef">VCS3</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-PLIANT.oxiindef">PLIANT</a>. FIZMO and JD-990 have none yet; the CC tab lists their controls.</p>
+<p>Each control has a CC from the start and an NRPN of fourteen bits. ARP 2600's jacks have their NRPN, and a CC once you give them one with A. The CC tab lists controls from A to Z, and SHIFT + up / down go to the next letter. Charts of <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/VAULT.md#chart">CS-80</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/VAULT.md#chart-1">ARP 2600</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/VAULT.md#chart-2">BIOFIELD</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/VAULT.md#chart-3">SYNCLAVIER</a> and <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/WAVESTATION.md#chart">WAVESTATION</a> have all of them. For OXI One there are instrument definitions: <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-CS-80.oxiindef">CS-80</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-ARP-2600.oxiindef">ARP 2600</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-BIOFIELD.oxiindef">BIOFIELD</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-SYNCLAVIER.oxiindef">SYNCLAVIER</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-WAVESTATION.oxiindef">WAVESTATION</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-VIRUS.oxiindef">VIRUS C</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-FS1R.oxiindef">FS1R</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-K5000.oxiindef">K5000</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-VCS3.oxiindef">VCS3</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-PLIANT.oxiindef">PLIANT</a>. FIZMO, JD-990 and ACXEL have none yet; the CC tab lists their controls.</p>
 <p>While MIDI comes in, the Brick does not power off by itself.</p>
 <h2 id="cs-80">CS-80</h2>
 <p>Eight notes, two channels each. A channel has sawtooth, pulse with its own width modulation, and noise, then high-pass and low-pass filters, a sine added after them, and an amplifier. After all of them come ring modulator and tremolo or chorus.</p>
@@ -387,6 +391,39 @@
 </ul>
 <p>Roland's own system runs here as it is, on an interpreter of its processor, apart from one fault we mended: envelopes slowed to half speed when a control was turned over MIDI. Sample player, filters and effects chips are made again, at the instrument's 44.1 kHz. Processor and chips are ported from sound-carcass by Ian Karlsson (BSD).</p>
 <p>A second processor inside the first has a program nobody has read out. It hands out steps of LFOs and envelopes, and what it does is inferred from what the system expects of it. How the custom chips work inside is inferred too. We compared it with recordings of a real JD-990's demo songs, where tone agrees within about 0.5 dB between 200 Hz and 8 kHz, and never with an instrument in hand. <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/JD-990.md">Its technical page</a> has the rest.</p>
+<h2 id="acxel">ACXEL</h2>
+<p>Technos Acxel was made in Quebec in 1987, in small numbers. It is an additive synthesizer that takes a sample apart and plays what it found with many small oscillators, its cells. 285 recipes in sixteen families. It needs no file.</p>
+<img src="assets/screens/vault-acxel.png" width="1024" height="768" alt="ACXEL: AMP of each cell drawn on 64 by 32 red lights, display with the recipe below" loading="lazy">
+<p>Its <b>Grapher</b> is the page: 64 by 32 red lights on which you draw levels, waves and envelopes. F1 / F2 go through seventeen displays: SOUND, CELLS, AMP, INT, BEAT, PHASE, WAVE, DRAWN WAVE, CELL VOLUME, CELL PITCH, VOL, FILTER, FM, COLOR, LFO 1, LFO 2 and PLAY.</p>
+<table>
+<tr><th>To</th><th>Do this</th></tr>
+<tr><td>Next column of lights, or next key</td><td>Left / right</td></tr>
+<tr><td>Draw: light up or down, or a key's value</td><td>Up / down</td></tr>
+<tr><td>From keys above to lights, to keys below</td><td>FUNC + up / down</td></tr>
+<tr><td>Next curve of this display: soft, hard, next group of cells</td><td>Enter in the lights</td></tr>
+<tr><td>List samples on the card</td><td>Enter on SOUND A or SOUND B</td></tr>
+</table>
+<p>An envelope has two shapes, soft and hard, and how hard you strike goes between them. Shape in hand is bright, the other dim behind it.</p>
+<h3 id="samples-of-your-own">Samples of your own</h3>
+<p>Enter on SOUND A or SOUND B lists folders and samples on the SD card. Enter on one takes it apart while the music goes on. Up to 128 cells then play it at any pitch, and it keeps its length.</p>
+<ul>
+<li>It uses the first 4.2 seconds after any silence. Files can be up to 96 MB.</li>
+<li>One melody note, one voice or one struck object gives most. A dense mix becomes something else.</li>
+<li>What was found is kept in snapshots and sessions, so the sample isn't needed again.</li>
+<li>Recipes and draws leave it where it is.</li>
+</ul>
+<h3 id="beyond-the-original">Beyond the original</h3>
+<table>
+<tr><th>Key</th><th>What it does</th></tr>
+<tr><td>MORPH</td><td>Goes between SOUND A and SOUND B: cells SWAP one by one, SWEEP over, DRIFT, or GRAFT pitches of one onto levels of the other</td></tr>
+<tr><td>BREED</td><td>Cells take on what their neighbours do</td></tr>
+<tr><td>DIRECTION, PLACE</td><td>Sound runs FORWARD, BACKWARD, PENDULUM or SCRAMBLE, or stands STILL at one place</td></tr>
+<tr><td>TUNING, PULL</td><td>Pulls cells onto harmonics, or onto notes of the key</td></tr>
+<tr><td>STRETCH, TILT, STAGGER, WIDTH</td><td>Space between partials, balance of low and high, order in which cells enter, stereo</td></tr>
+<tr><td>CEILING</td><td>Cells that are too high pile up at the top, as on the original, fall silent, or fold back</td></tr>
+</table>
+<p>At their starting places these leave the original as it was.</p>
+<p>We had no instrument, manual or firmware: only published descriptions, photographs, and recordings of nine sounds before and after what is most likely an original. Cells that pile up at 13.7 kHz, and sound that changes about thirty times a second, come from those recordings. Ranges, curves and shapes of its 32 waves are ours. <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/ACXEL.md">Its technical page</a> says what is known, inferred and new.</p>
 <h2 id="lifeblood-reverb-and-delay">LIFEBLOOD, reverb and delay</h2>
 <p><b>Y</b> opens <a href="lifeblood.html">LIFEBLOOD</a> over the synthesizer, at VAULT's tempo. Back or F1 return to the panel. Play on its pages is BYPASS.</p>
 <p>The FX tab has REVERB and DELAY; SHIFT + F1 / F2 go from one to the other. Both start at 0% in every session.</p>
@@ -411,7 +448,7 @@
 <p>The left stick is the <a href="manual.html#dj-filter">DJ filter</a>.</p></div>
     </main>
     <footer>
-      <p>Amalthea build 286. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
+      <p>Amalthea build 293. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
         <a href="https://github.com/nzimas/amalthea/blob/main/LICENSE">GNU GPL v3</a>. Not affiliated with TRIMUI.</p>
       <form class="donate donate-foot" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_blank" rel="noopener">
         <input type="hidden" name="cmd" value="_xclick">

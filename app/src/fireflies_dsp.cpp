@@ -89,6 +89,8 @@ struct FirefliesAudio::Impl {
 
 FirefliesAudio::FirefliesAudio() : impl(new Impl) {}
 FirefliesAudio::~FirefliesAudio() = default;
+void FirefliesAudio::rest() { enabled.store(false); playingWant.store(false); gateOpen.store(true); impl.reset(); }
+void FirefliesAudio::wake() { if (!impl) impl.reset(new Impl); }
 void FirefliesAudio::restart() { impl->known = false; impl->clear.store(true, std::memory_order_release); }
 void FirefliesAudio::submit(const FirefliesState &s, int root, int scale, int bpm) {
   auto &I = *impl; level.store(s.level, std::memory_order_relaxed);
@@ -99,7 +101,7 @@ void FirefliesAudio::submit(const FirefliesState &s, int root, int scale, int bp
   if (s.scatters != I.scattersSent) { I.scattersSent = s.scatters; I.throwSeed.store(s.scatterSeed, std::memory_order_relaxed); I.throws.fetch_add(1, std::memory_order_release); }
 }
 void FirefliesAudio::report(FirefliesState &s) { auto &I = *impl; if (I.viewFresh.exchange(false, std::memory_order_acq_rel)) { std::lock_guard<std::mutex> l(I.viewMutex); s.view = I.view; s.midiHeld = I.view.held > 0; if (I.foundFresh.exchange(false, std::memory_order_acq_rel) && s.frozen && !s.loop && I.found.serial == s.freezes) { s.loop = std::make_shared<const PulseLoop>(I.found); } } }
-void FirefliesAudio::setLifeblood(FxAudio *n) { impl->network.store(n, std::memory_order_release); }
+void FirefliesAudio::setLifeblood(FxAudio *n) { if (impl) impl->network.store(n, std::memory_order_release); }
 FxTrackSource *FirefliesAudio::source() { return &impl->source; }
 bool FirefliesAudio::render(float *o, int frames, float *chans) {
   FlushDenormals ftz; auto &I = *impl; I.out = hosted ? nullptr : port.load(std::memory_order_acquire); if (!hosted) { I.inbox.gather(I.out, frames); for (int k = 0; k < I.inbox.n; ++k) I.hear(I.inbox.event[size_t(k)]); }

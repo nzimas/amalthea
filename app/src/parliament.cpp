@@ -188,8 +188,9 @@ void parliamentDrawSeat(Editor &e, int k, uint32_t seed) {
       ++d.revision;
       break;
     }
-    case PkGranola: {   // a source that needs no sample (SYNTH, LILLIPUT, WEASEL, HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, KNOSSOS, METALBOX, VAULT's machines), a whole new patch (SHIFT + X)
+    case PkGranola: {   // a source that needs no sample (SYNTH, LILLIPUT, WEASEL, HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, KNOSSOS, METALBOX, VAULT's machines), a whole new patch (SHIFT + X); not CORPUS or HUMUS, which need some
       auto &g = *p.granola;auto &t = g.track[size_t(i)];
+      const GranolaTrackState was = t;   // (what is locked on its page stays)
       int source = 1 + int(seed % uint32_t(13 + vaultMachines()));   // (14 and on: VAULT's)
       if (source >= 14 && !vaultThere(source - 14)) source = 14 + int(mixSeed(seed, 33) % uint32_t(VmMore));   // (it could not sound)
       t.synth = source == 1 || source >= 13;t.lilliput = source == 2;t.weasel = source == 3;t.holos = source == 4;t.atom = source == 5;t.chown = source == 6;t.testy = source == 7;t.circuits = source == 8;t.garden = source == 9;t.audrey = source == 10;t.lyra = source == 11;t.knossos = source == 12;t.humus = false;   // (HUMUS needs something to loop: never drawn into an empty seat)
@@ -206,6 +207,7 @@ void parliamentDrawSeat(Editor &e, int k, uint32_t seed) {
       else if (t.weasel) granolaWslDraw(t, mixSeed(seed, 5), -1);
       else if (t.lilliput) { granolaLilDraw(t, mixSeed(seed, 6), -1);t.width = .5f; }
       else { granolaTakeSynth(t, source == 1 ? 0 : source - 12);granolaDrawSynthSound(t.syn, -1, mixSeed(seed, 7));granolaDrawSynthLine(t.syn, mixSeed(seed, 8));t.name = granolaSynthRecipeName(t.syn);++t.synthSerial; }
+      granolaKeepLocked(t, was);
       g.heads[size_t(i)]++;++g.revision;
       break;
     }
@@ -280,9 +282,13 @@ bool parliamentDrawSeatPart(Editor &e, int k, bool sound, uint32_t seed) {
     }
     case PkGranola: {
       auto &g = *p.granola;auto &t = g.track[size_t(i)];
+      const GranolaTrackState was = t;   // (what is locked on its page stays)
       if (t.synth) {
-        if (sound) { granolaDrawSynthSound(t.syn, -1, mixSeed(seed, 1));t.name = granolaSynthRecipeName(t.syn); }
-        else granolaDrawSynthLine(t.syn, mixSeed(seed, 2));
+        if (sound) { if (t.corpus()) granolaBreedCorpus(t, mixSeed(seed, 1)); else granolaDrawSynthSound(t.syn, -1, mixSeed(seed, 1));t.name = granolaSynthRecipeName(t.syn); }
+        else {
+          granolaDrawSynthLine(t.syn, mixSeed(seed, 2));
+          if (t.laying()) { uint32_t s = mixSeed(seed, 47u) | 1u;granolaRandomizeBricks(t, s, granolaScaleSize(g.scale));++g.heads[size_t(i)]; }   // (BRICKLAYER's is its sequence)
+        }
         ++t.synthSerial;
       } else if (t.humus) {   // a looper's panel, or a sharp variation
         if (sound) { humusVary(t.hum, mixSeed(seed, 45u), .75f); t.name = granolaHumusName(t); }
@@ -325,6 +331,7 @@ bool parliamentDrawSeatPart(Editor &e, int k, bool sound, uint32_t seed) {
         if (!sound) return false;
         granolaLilDraw(t, mixSeed(seed, 40), -1);t.width = .5f;
       } else return false;
+      granolaKeepLocked(t, was);
       ++g.revision;
       break;
     }

@@ -3,6 +3,7 @@
 //   SHELF   LEFT / RIGHT a synthesizer, ENTER takes it.
 //   PANEL   LEFT / RIGHT  a control.    UP / DOWN  moves it (held, it goes faster).    ENTER  a switch's next place.
 //           ENTER on a control that is no switch: the same one of the next partial timbre (SYNCLAVIER II).
+//           ENTER on ACXEL's SOUND A or B  the card's samples: LEFT / RIGHT a folder, UP / DOWN a sample, ENTER takes it apart, BACK leaves all as it was.
 //           On a pin matrix UP / DOWN go on to the next row; ENTER puts a pin in: white, red, green, out again.
 //           ENTER on a jack  a cable in hand: the arrows take it to an output, ENTER plugs it in (there already: out), BACK puts it down.
 //           SHIFT + UP / DOWN  OCTAVE: all it plays, up or down (in SETTINGS, SEQ as well).
@@ -66,6 +67,13 @@ void Editor::vaultStickClick() {
 void Editor::vaultHeard() {
   if (vault && vault->hear && (page != Page::VaultRecipes || !vaultMode)) vault->hear.reset();   // (RECIPES left: what is on the panel)
   if (vaultMode && !parliamentMode && vault && inLifeblood() && !vault->lifeblood) { page = vault->patch.machine < 0 ? Page::VaultShelf : Page::VaultPanel; revision++; }   // (undone, or a snapshot without it came)
+  if (vault && vault->takeId) {   // a sample taken apart: into the patch, a step of the undo history where the hand is on it
+    VaultTaken t; if (vaultTakeDone(vault->takeId, t)) {
+      auto &s = *vault; s.takeId = 0; const auto &m = vaultMachine(s.patch.machine); const int at = s.takeParam; const bool fits = at >= 0 && at < m.params && m.takes && m.takes(at) == s.takeFor, here = vaultMode && (!parliamentMode || (parliament && parliament->focus >= 0 && parliament->seat[size_t(parliament->focus)].kind == PkVault && parliament->vault[size_t(parliament->seat[size_t(parliament->focus)].index)] == vault));
+      auto give = [&] { s.patch.sound[size_t(s.takeFor)] = t.sound; s.patch.v[size_t(at)] = vaultAt(m.param[at], m.param[at].steps - 1); vaultMoved(s.patch, at); if (m.taken) m.taken(s.patch.v.data(), at); ++s.revision; ++s.touched; };
+      if (t.sound && fits) { if (here) { ++undoDepth; recorded(Action::Enter, give); --undoDepth; } else give(); } if (here) { notice = t.sound ? m.param[std::clamp(at, 0, std::max(0, m.params - 1))].name : t.fault; noticeDetail = t.sound ? t.sound->name : ""; noticeMs = 1400; ++noticeSerial; if (t.sound) noticeDetailSerial = noticeSerial; } revision++;
+    }
+  }
   if (!vault || vault->patch.machine < 0) { if (vault) { vault->came.clear(); vault->heardCc = vault->heardProgram = -1; } return; }
   auto &g = *vault; const auto &k = vaultMachine(g.patch.machine);
   auto say = [&](const std::string &name, const std::string &value) { notice = name; noticeDetail = value; noticeMs = 1200; noticeDetailSerial = ++noticeSerial; };
@@ -96,6 +104,15 @@ void Editor::vaultAction(Action a) {
   auto fresh = [&](uint32_t salt) { uint32_t s = g.seed ^ uint32_t(g.revision * 0x9e3779b9u) ^ salt; if (entropy) { const uint64_t now = pressMoment(); entropy ^= uint32_t(now ^ now >> 32); if (!entropy) entropy = 0x6d2b79f5u; s ^= randomNext(entropy); } return s ? s : 1u; };   // (and the moment of the press)
   if (a == Action::ShiftDown || a == Action::ShiftUp) { shift = a == Action::ShiftDown; revision++; return; }
   if (a == Action::Shift2Down || a == Action::Shift2Up) { shift2 = a == Action::Shift2Down; revision++; return; }
+  if (g.taking >= 0 && (page != Page::VaultPanel || !g.shelves || g.shelves->empty())) { g.taking = -1; g.shelves.reset(); }
+  if (g.taking >= 0 && a != Action::Play) {   // the list of samples
+    const auto &f = *g.shelves; const int n = int(f.size()), far = shift || shift2 ? 8 : 1, sx = a == Action::Right || a == Action::NextTrack ? 1 : a == Action::Left || a == Action::PrevTrack ? -1 : 0, sy = a == Action::Down ? 1 : a == Action::Up ? -1 : 0; g.takeShelf = std::clamp(g.takeShelf, 0, n - 1);
+    if (sx) { g.takeShelf = (g.takeShelf + sx + n) % n; g.takeAt = 0; revision++; return; } const int m = int(f[size_t(g.takeShelf)].entries.size());
+    if (sy) { g.takeAt = far == 1 ? (g.takeAt + sy + m) % std::max(1, m) : std::clamp(g.takeAt + sy * far, 0, std::max(0, m - 1)); revision++; return; }
+    if (a == Action::Enter && g.takeAt < m) { const auto e = f[size_t(g.takeShelf)].entries[size_t(g.takeAt)]; g.takeFor = g.taking; g.takeId = vaultTakeStart(e.path, e.name); g.taking = -1; g.shelves.reset(); plain("TAKING IT APART", 1600); revision++; return; }
+    if (a == Action::Cancel || a == Action::Back || a == Action::TrackSettings) { g.taking = -1; g.shelves.reset(); revision++; return; }
+    if (a != Action::Home && a != Action::Session && a != Action::Patterns && a != Action::Mixer) return; g.taking = -1; g.shelves.reset();
+  }
   if (parliamentMode && g.patch.machine < 0) { vaultBlank(g, 0, fresh(0x71u), parliament && parliament->focus >= 0 ? parliament->seat[size_t(parliament->focus)].index + 1 : 1); page = Page::VaultPanel; }
   const bool has = g.patch.machine >= 0; auto home = [&] { page = has ? Page::VaultPanel : Page::VaultShelf; g.sessionNew = g.learning = false; g.cable = -1; };
   if (a == Action::Play) { if (!has) return; g.playing = !g.playing; ++g.revision; plain(g.playing ? "PLAY" : "STOP", 600); revision++; return; }
@@ -258,6 +275,7 @@ void Editor::vaultAction(Action a) {
   const auto &q = k.param[g.at]; float &v = p.v[size_t(g.at)];
   if (a == Action::Enter && q.control == VcJack && k.sources) { int s = vaultPlace(q, v) - 1; if (s < 0) { float x, y, near = 1e9f; k.place(g.at, x, y); for (int o = 0; o < k.sources; ++o) { const float far = std::hypot(k.source[o].x - x, k.source[o].y - y); if (far < near) { near = far; s = o; } } } g.learning = false; g.cable = g.at; g.cableAt = s; revision++; say(q.name, k.source[s].name); return; }   // (the cable there, or one at the nearest output)
   if (a == Action::Enter && q.control == VcPin && k.press && vaultPlace(q, v)) { go(std::clamp(k.press(g.at), 0, k.params - 1)); return; }   // (a pin with settings of its own: into them)
+  if (a == Action::Enter && k.takes && k.takes(g.at) >= 0) { auto s = std::make_shared<std::vector<VaultShelf>>(vaultShelves()); s->erase(std::remove_if(s->begin(), s->end(), [](const VaultShelf &x) { return x.entries.empty(); }), s->end()); if (s->empty()) { plain("NO SAMPLES ON THE CARD", 1400); revision++; return; } g.learning = false; g.taking = k.takes(g.at); g.takeParam = g.at; g.takeShelf = std::clamp(g.takeShelf, 0, int(s->size()) - 1); g.takeAt = std::clamp(g.takeAt, 0, int((*s)[size_t(g.takeShelf)].entries.size()) - 1); g.shelves = s; notice.clear(); revision++; return; }
   if (a == Action::Enter && q.steps) { v = vaultAt(q, (vaultPlace(q, v) + 1) % q.steps); vaultMoved(p, g.at); ++g.touched; changed(); say(q.name, vaultValueText(p, g.at)); return; }
   if (a == Action::Enter && k.press) { go(std::clamp(k.press(g.at), 0, k.params - 1)); return; }
   if (dy) {

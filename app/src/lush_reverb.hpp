@@ -14,6 +14,7 @@ public:
   void setLineLimit(int lines);
   void process(float inL,float inR,float &outL,float &outR);
   size_t memoryBytes() const;
+  static int there();   // (tests: how many exist)
 private:
   struct Impl;
   std::unique_ptr<Impl> impl;

@@ -19,6 +19,11 @@ struct FlushDenormals {
 
 PlexusUnit::PlexusUnit() : eng(std::make_unique<PlexusEngine>()), scratchDry(512) {}
 PlexusUnit::~PlexusUnit() = default;
+void PlexusUnit::rest() {
+  eng.reset(); kept.clear(); ring = {}; head.store(0); tail.store(0); freshAt.store(0); fresh.store(false); busy.store(false); gateOpen.store(true);
+  setupFresh = false; rep = PlexusReport{}; playing = wasOpen = asked = false; sent = ~0ull; sentOf = nullptr; barLeft = 0; pulses = 0;
+}
+void PlexusUnit::wake() { if (!eng) eng = std::make_unique<PlexusEngine>(); }
 
 void PlexusUnit::restart() { freshAt.store(head.load(std::memory_order_relaxed), std::memory_order_relaxed); fresh.store(true, std::memory_order_release); sent = ~0ull; sentOf = nullptr; asked = false; }
 

@@ -1,3 +1,66 @@
+## Build 293 — ACXEL
+
+- **ACXEL is VAULT's thirteenth machine:** Technos Acxel, an additive synthesizer from Quebec, 1987. 285 recipes, forty sounds of its own. It needs no file on the SD card.
+- **Its Grapher is the page:** 64 by 32 red lights to draw levels, waves and envelopes on.
+- **It takes your samples apart.** ENTER on SOUND A or SOUND B lists samples on the card. The one you choose is rebuilt from up to 128 cells, and kept in the session.
+- **MORPH** between two sounds: SWAP, SWEEP, DRIFT, GRAFT. **BREED** lets cells take on what their neighbours do. **TUNING** pulls cells onto harmonics, or onto notes of the session's key.
+- **In GRANOLA** it is an ENGINE of the SYNTH.
+- **In TRACKER** it is instrument 19. FIZMO, JD-990 and ACXEL share two tracks. Sessions saved from this build do not open in earlier ones.
+
+## Build 292 — GRANOLA: BRICKLAYER, FUGITIVE in time
+
+- **BRICKLAYER is a new MODE** for SYNTH, METALBOX and CORPUS tracks: a sequence laid a note at a time, up to 32 notes. The keyboard shows two octaves of the session's key, only keys in scale. LEFT and RIGHT choose a key, SHIFT with them moves an octave, ENTER adds it to the end, a short X plays it.
+- **Notes spread evenly over LENGTH steps,** 32 at most, and follow ROOT and SCALE.
+- **Up from the keyboard are the notes laid.** ENTER takes the chosen one out, CLEAR empties the sequence. Down from the keyboard are the parameters: LENGTH, SPEED, RESOLUTION, DIRECTION, CLIMB, HARMONY, VARIATION, STUTTER, GATE, LEVEL.
+- **X held draws a new sequence.** FUNC + ENTER on the notes or the keyboard locks the notes, so X only draws the rest.
+- **FUGITIVE keeps to the session's TEMPO.** It used to play at its recipe's own tempo, whatever TEMPO said.
+- **SPEED** goes x1/32, x1/16, x1/8, x1/4, x1/2, x1, x2, x4.
+- **RESOLUTION,** SHIFT on SPEED: 1/4, 1/8, 1/8 T, 1/16, 1/16 T, 1/32. It was called RATE, and sat on TRANSPOSE, where BROKEN is now.
+- **A blank GRANOLA session starts at 76 BPM** instead of a random tempo.
+
+## Build 291 — SEANCE saves live performances
+
+- **A in LIVE saves the whole performance** as a stereo WAV, from PLAY until it has died away. Press it while it plays or after it ends. It used to keep the section playing, 120 seconds at most.
+
+## Build 290 — Nothing runs on the home screen
+
+- **Fixed: build 289 hung on its first home screen** on the device, waiting for the sound thread.
+
+## Build 289 — Nothing runs on the home screen
+
+- **An appliance is made when you open it and let go when you leave it**, with its samples and whatever it read from the SD card. The home screen holds none of them. TRACKER used to be there from the start, whatever was open.
+- **Fixed: Amalthea could restart while SEANCE played in RENDERED**, once memory ran out.
+- **LUSH** is made only for a TRACKER slot that uses it.
+- **SETTINGS opened from the home screen** no longer answers to TRACKER's buttons: PLAY, Y, X, B, SHIFT + A, FUNC + SHIFT, saving and loading a session.
+
+## Build 288 — GRANOLA: locks, BREEDING
+
+- **ENTER locks a parameter** on the track page, and frees it again. A locked one turns blue with a padlock, and no draw touches it: X, SHIFT + X, FUNC + X, RECIPE, new LFOs or the right stick. SHIFT + ENTER locks the second parameter of a cell. By hand it still turns.
+- **Sessions, snapshots and undo keep locks.** Older sessions open without any.
+- **FUNC + ENTER** does what ENTER did before on the track page: WEASEL's PATCH, another HOLOS module, the next shape of an ATOMSMASH envelope, a switch the other way.
+- **HUMUS and KNOSSOS lights** are still played with ENTER; there FUNC + ENTER locks. HUMUS CLEAR is now SHIFT + FUNC + ENTER, SHIFT pressed first.
+- **CORPUS shows BREEDING** with a progress bar while a new sound is on its way, over the one still playing.
+
+## Build 287 — GRANOLA: CORPUS; SEANCE: settings that work, engines in front
+
+GRANOLA
+
+- **CORPUS is GRANOLA's sixteenth SOURCE.** It breeds instruments out of samples kept by HARVESTER, or your own WAVs in `AMALTHEA/SAMPLES/MUSIC` and `VOICES`. Samples are never altered.
+- **Four ways, 19 recipes:** GRAFT, BODY, GESTURE and SPLICE. MODE plays them as GRAINS, BALLSY or FUGITIVE.
+- **CURATION** in TRACK SETTINGS: ON makes several and offers the best three, OFF plays the first as soon as it is ready.
+- **PARENTS** tab shows which sample each part came from. Lock a part to keep it, or draw it alone. SHIFT + X held is another creature, FUNC + X held changes one part.
+- **Saved sessions keep their creatures** on the SD card, about 3.3 MB each, so they come back the same when your samples change.
+
+SEANCE
+
+- **Settings ask for the next piece.** KIND (new), FORM, MANNER, ENGINE 1 to 3 and SOUNDS 1 to 4 start at ANY. Changing one leaves the present piece alone.
+- **FUNC + A held** draws a piece with what you set. SHIFT + X held draws from everything, as before. CONTINUOUS follows your settings.
+- **Rows that do nothing are gone** from the screen, form by form and in both modes.
+- **Engines play most of the electronic sound** in new pieces, each with a recipe of its own; those of the last pieces wait their turn.
+- **HOLD is gone.**
+- Saved pieces come back as they were.
+- Older sessions open as before.
+
 ## Build 286 — TRACKER: MORPHINE
 
 - **MORPHINE is TRACKER's instrument 18.** All 72 recipes, on any of the twelve tracks, all at once if you want.

@@ -128,6 +128,7 @@ std::string gongFileName(const GongKey &);   // p1-h0-d0-m0.f32 ... chain-loop.f
 constexpr std::size_t GongIdleBytes = std::size_t(48) << 20;
 void gongSetFolder(std::string (*folder)());
 std::shared_ptr<GongAsset> gongAsset(const GongKey &, bool load);
+void gongRest();       // the responses no module holds are let go
 int gongBankState();   // 0 idle or ready, 1 loading, 2 a file a module asked for is missing
 // Synchronous (tools): the asset made from `folder` on this thread. False: missing or malformed.
 bool gongLoad(GongAsset &, const std::string &folder);

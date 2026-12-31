@@ -95,6 +95,7 @@ std::vector<AtticShelf> atticShelfList();
 // How PLAY's sounds are loaded for the level check every draw makes (the appliance's loader).
 void atticSetSoundLoader(std::function<std::shared_ptr<const AtticSample>(const std::string &path)>);
 // A sound by path through that loader, kept (the last few) so engines built again share it.
+void atticSoundsRest();   // the samples kept at hand are let go
 std::shared_ptr<const AtticSample> atticSound(const std::string &path);
 // The rate draws are heard at for their level check (the appliance's).
 void atticSetDrawRate(double sampleRate);

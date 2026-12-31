@@ -105,6 +105,7 @@ const MorphineStep &morphineStepAt(const MorphinePatch &, int slot);   // (ROTAT
 // ---- the waves: read once from the card by a thread of their own, then shared by every row
 enum MorphineWavesState : int { MwLoading, MwMissing, MwReady };
 int morphineWaves();                                  // (starts reading them when first asked; never from the audio)
+bool morphineRest();                                 // the waves are let go, 64 MB: nothing may play them any more. false: they are being read, ask again
 bool morphineThere();                                 // the file is on the card
 void morphineUseWaves(const int16_t *);               // (the tests: 64 tables of 256 waves of 2048 samples)
 bool morphineLoudness(const MorphinePatch &, float &loud, float &peak);   // one hit of it, played to itself; false: no waves (yet)

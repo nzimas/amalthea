@@ -1,8 +1,8 @@
 #pragma once
 // SPDX-License-Identifier: GPL-3.0-or-later
-// FIZMO and JD-990 as TRACKER instruments (docs/FIZMO.md, "TRACKER"). What VAULT plays is a whole machine: a running program, its memory and its
+// FIZMO, JD-990 and ACXEL as TRACKER instruments (docs/FIZMO.md, "TRACKER"). What VAULT plays is a whole machine: a running program, its memory and its
 // effects. An instrument of the TRACKER's is a few bytes copied with every edit. So the machines are kept here, made and thrown away on a
-// thread of their own, never the callback's: two tracks' at once, of either, and a third for a note auditioned, or for a new sound while the old one
+// thread of their own, never the callback's: two tracks' at once, of any, and a third for a note auditioned, or for a new sound while the old one
 // still plays. A track without a machine is silent; one whose new sound is not ready yet plays the old one.
 #include "core.hpp"
 #include <memory>

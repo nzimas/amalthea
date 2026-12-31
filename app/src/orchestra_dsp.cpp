@@ -659,11 +659,13 @@ struct OrchestraAudio::Impl {
   }
 };
 
-OrchestraAudio::OrchestraAudio(ParliamentAudio &b) : impl(std::make_unique<Impl>(b)) {}
+OrchestraAudio::OrchestraAudio(ParliamentAudio &b) : impl(std::make_unique<Impl>(b)), hall(b) {}
 OrchestraAudio::~OrchestraAudio() = default;
+void OrchestraAudio::rest() { if (!impl) return;activate(false);impl.reset(); }
+void OrchestraAudio::wake() { if (impl) return;impl = std::make_unique<Impl>(hall);impl->recorder.store(recorder); }
 OrchestraDeck &OrchestraAudio::deck() { return impl->deck; }
-void OrchestraAudio::setLifeblood(FxAudio *net) { impl->network.store(net, std::memory_order_release); }
-void OrchestraAudio::setRecorder(StudioRecorder *r) { impl->recorder.store(r, std::memory_order_release); }
+void OrchestraAudio::setLifeblood(FxAudio *net) { if (impl) impl->network.store(net, std::memory_order_release); }
+void OrchestraAudio::setRecorder(StudioRecorder *r) { recorder = r;if (impl) impl->recorder.store(r, std::memory_order_release); }
 void OrchestraAudio::activate(bool on) {
   if (on == enabled.load()) return;
   enabled.store(on);

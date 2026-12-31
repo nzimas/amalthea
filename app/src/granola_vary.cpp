@@ -74,6 +74,10 @@ float granolaVary(GranolaTrackState &t, uint32_t seed, int tempo) {
   } else if (t.lilliput) {
     lil_vary(&t.lil, s, int(std::lround(a * 1000)));
     ++t.lilTrim;
+  } else if (t.corpus()) {   // CORPUS: one part of the creature heard drawn anew, the others and the line kept
+    granolaBreedCorpus(t, s);
+    t.name = granolaSynthRecipeName(t.syn);
+    ++t.synthSerial;
   } else if (t.synth) {   // (whatever its MODE plays it: GRAINS, BALLSY, FUGITIVE)
     granolaVarySynth(t.syn, s, a);
     t.name = granolaSynthRecipeName(t.syn);

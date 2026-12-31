@@ -34,6 +34,13 @@ float Fugitive::rand(Voice &v) {
   return float(v.rng >> 8) * (1.f / 16777216.f);
 }
 
+// Eight bars, or as many times that as the slowest head playing needs for the steps x1/4 has in them.
+double Fugitive::cycleOf(const FugitiveControls &c) {
+  double slowest = .25;
+  for (int h = 0; h < c.heads; ++h) slowest = std::min(slowest, granolaFugitiveSpeed(c.head[size_t(h)].speed));
+  return Total * .25 / slowest;
+}
+
 void Fugitive::restart(const FugitiveControls &c) {
   tick = 0;
   for (int h = 0; h < FugitiveHeads; ++h) {
@@ -58,10 +65,10 @@ int Fugitive::position(Voice &v, int direction) {
 }
 
 void Fugitive::place(int h, const FugitiveControls &c, double t, int k, int degree, double velocity, double length, double startTick, double base, double fpt) {
-  if (h >= c.heads || t >= Total || t < 0) return;
+  if (h >= c.heads || t >= end || t < 0) return;
   auto &v = voice[size_t(h)];
-  const int at = int(std::lround(t));
-  for (int x : v.taken) if (x == at) return;   // never two notes of one head on one tick
+  const int at = int(std::lround(t * 4));
+  for (int x : v.taken) if (x == at) return;   // never two notes of one head at once: a 1/32 at x4 is three quarters of a tick
   v.taken[size_t(v.takenAt++ % int(v.taken.size()))] = at;
   if (queued >= int(queue.size())) return;
   const auto &hd = c.head[size_t(h)];
@@ -90,14 +97,14 @@ void Fugitive::stepVoice(int h, const FugitiveControls &c, double startTick, dou
   // LOOP: the last two or three notes again, now and then.
   if (hd.loop > 0 && v.cooled > 4 && v.count >= 3 && rand(v) < hd.loop * .22f) {
     const int length = rand(v) < .5f ? 2 : 3;
-    for (int b = std::min(v.count, 8) - length; b < std::min(v.count, 8) && v.t < Total; ++b) {
+    for (int b = std::min(v.count, 8) - length; b < std::min(v.count, 8) && v.t < end; ++b) {
       put(v.t, v.history[size_t(b)] % std::max(1, count), 84, step * gate);
       v.t += step;
     }
     v.cooled = 0;
     k = position(v, hd.direction);
   }
-  if (h < c.heads && v.t < Total) {   // the picture: the head on its note
+  if (h < c.heads && v.t < end) {   // the picture: the head on its note
     auto &ph = picture.head[size_t(h)];
     if (ph.at != k) { ph.from = ph.at; ph.at = k; ph.moved = float((base + (v.t - startTick) * fpt) / GranolaRate); }
   }
@@ -136,17 +143,20 @@ void Fugitive::render(float *out, int n, const FugitiveControls &c, GranolaInstr
   }
   if (fresh) { fresh = false; queued = 0; restart(k); }
   if (c.playing) {
-    const double fpt = double(GranolaRate) * 60.0 / (std::clamp(c.tempo, 30.0, 300.0) * GranolaTicksPerBeat);   // frames a tick
+    const double fpt = double(GranolaRate) * 60.0 / (std::clamp(c.tempo, double(GranolaTempoMin), double(GranolaTempoMax)) * GranolaTicksPerBeat);   // frames a tick
     double startTick = tick, endTick = tick + double(n) / fpt, base = double(clock);
+    const double cycle = cycleOf(k);
     while (true) {
-      const double stop = std::min(endTick, double(Total));
+      // The cycle ends on an eight-bar line, also when a slow head was made faster half way through a long one.
+      end = std::max(cycle, std::ceil(startTick / Total) * Total);
+      const double stop = std::min(endTick, end);
       for (int h = 0; h < FugitiveHeads; ++h) {   // (the resting heads walk too, silent: one let in joins in step)
         auto &v = voice[size_t(h)];
         for (int guard = 0; v.t < stop && guard < 64; ++guard) stepVoice(h, k, startTick, base, fpt);
       }
-      if (endTick < Total) { tick = endTick; break; }
-      // Eight bars: the heads meet at the top again.
-      base += (Total - startTick) * fpt; endTick -= Total; startTick = 0;
+      if (endTick < end) { tick = endTick; break; }
+      // The cycle is over: the heads meet at the top again.
+      base += (end - startTick) * fpt; endTick -= end; startTick = 0;
       restart(k);
     }
   }

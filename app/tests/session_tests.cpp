@@ -44,13 +44,13 @@ int main() {
       require(e.notice=="INSTRUMENT "+std::to_string(engine+1)+" RANDOMIZED"&&e.noticeDetailSerial==e.noticeSerial,"X shows the instrument overlay");
       for(int row=0;row<16;row++)require(e.project.tracks[0].steps[row].instrument==engine,"patch draw writes the track instrument on every row");
       Project p;p.patches[engine]=trackPatch(e.project,0,engine);p.tracks[0].steps[0].instrument=engine;p.tracks[0].steps[0].note=engine==6?36:60;
-      Audio a,b;a.submit(p,true);b.submit(p,true);
+      Audio a,b;a.submit(p,true);b.submit(p,true);require(a.settled(20000)&&b.settled(20000),"its machine is made");   // (FIZMO, JD-990, ACXEL: on a thread of their own)
       // Caligula can place its complete output behind an internal delay.
       int frames=engine>=6?88200:22050;
       std::vector<float> x(frames*2),y(x.size());a.render(x.data(),frames);b.render(y.data(),frames);
       require(x==y,"seeded patch audio repeats");
       double power=0;for(float v:x){require(std::isfinite(v)&&std::abs(v)<.951f,"family render finite and limited");power+=v*v;}
-      if(trackerVaultMachine(p.patches[engine].engine)>=0||p.patches[engine].engine==MorphineEngine)continue;   // (they need their files: vault_fizmo_tests, vault_jd990_tests, tracker_morphine_tests)
+      if((trackerVaultMachine(p.patches[engine].engine)>=0&&engine!=AcxelEngine)||p.patches[engine].engine==MorphineEngine)continue;   // (they need their files: vault_fizmo_tests, vault_jd990_tests, tracker_morphine_tests)
       if(power<=1e-10)fprintf(stderr,"silent engine=%d iteration=%d seed=%u\n",engine,iteration,p.patches[engine].seed);
       require(power>1e-10,"family patch produces audio");
     }

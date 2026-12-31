@@ -2,6 +2,7 @@
 // The ARP 2600's panel after ARP's own drawing, in the black of its last years: every slider, jack and box at its place, the
 // keyboard's controls where the left speaker was. Its cables hang over it. Wider than the screen: it slides under the cursor.
 #include "vault_arp2600.hpp"
+#include "kept_canvas.hpp"
 #include "vault_ui.hpp"
 #include <cstring>
 namespace amalthea {
@@ -28,7 +29,7 @@ void line(Canvas &c, float u0, float v0, float u1, float v1, uint32_t col = 0x78
 void arrow(Canvas &c, float u0, float v0, float u1, float v1) { line(c, u0, v0, u1, v1); const float a = std::atan2(Y(v1) - Y(v0), X(u1) - X(u0)); for (float d : {2.6f, -2.6f}) smoothLine(c, X(u1), Y(v1), X(u1) + std::cos(a + d) * 8, Y(v1) + std::sin(a + d) * 8, 1.6f, 0x787c82); }
 void bracket(Canvas &c, int n0, int n1, const char *s) { const float a = X(13.5f + 26.1f * float(n0)), b = X(13.5f + 26.1f * float(n1)), y = Y(277), w = smoothWidth(s, 16), m = (a + b) / 2; if (b - a > w + 20) { smoothLine(c, a, y, m - w / 2 - 6, y, 1.6f, Edge); smoothLine(c, m + w / 2 + 6, y, b, y, 1.6f, Edge); smoothLine(c, a, y, a, y + 7, 1.6f, Edge); smoothLine(c, b, y, b, y + 7, 1.6f, Edge); } centre(c, m, y + 6, b - a + 60, s, 16, Orange); }
 const Canvas &still() {
-  static const Canvas face = [] {
+  static KeptCanvas drawn; const Canvas &face = drawn.of([] {
     const auto &m = M(); Canvas c(Length, High); c.rect(0, 0, Length, High, 0x000000); smoothBox(c, 2, Top + 2, Length - 4, 674, 8, Face); smoothFrame(c, 5, Top + 5, Length - 10, 668, 6, 1.6f, 0x3a3d41); smoothBox(c, 2, 724, Length - 4, 44, 6, Face);
     for (float u : {130.f, 235.f, 365.f, 468.f, 680.f, 786.f, 891.f}) smoothLine(c, X(u), Y(4), X(u), Y(343), 1.6f, 0x50545a); for (float u : {286.f, 366.f, 573.f, 669.f, 721.f, 768.f}) smoothLine(c, X(u), Y(351), X(u), Y(484), 1.6f, 0x50545a); smoothLine(c, X(0) + 4, Y(347), X(1000) - 4, Y(347), 1.6f, 0x50545a);
     // the signal's ways, as printed
@@ -73,7 +74,7 @@ const Canvas &still() {
       if (!q.label[0]) continue; const bool low = arpSpot(k).y == 410; centre(c, a.x, low ? Y(464) : k == ArArA || k == ArArR ? y1 + 22 : y0 - 15, low && k <= ArVibJ && k >= ArPorta ? 46 : 64, q.label, k == ArA || k == ArD || k == ArS || k == ArR ? 13 : 15, Print);
     }
     return c;
-  }();
+  });
   return face;
 }
 void cap(Canvas &c, const At &a, float v, uint32_t col, float glow) {
@@ -114,7 +115,7 @@ void panel(Canvas &c, const Editor &, VaultState &g) {
   strip(c, g);
 }
 void portrait(Canvas &c, float x, float y, float w, float h) {   // the whole of it with a patch on it, drawn once, made small
-  static Canvas small(1, 1); if (small.w != int(w)) {
+  static KeptCanvas card; Canvas &small = card.c; if (small.w != int(w)) {
     VaultState g; int r = 0; for (int k = 0; k < M().recipes; ++k) if (std::string(M().recipe[k].name) == "POLYRHYTHM ENGINE") r = k; vaultRecall(g.patch, VmArp2600, r); g.at = -1; const auto &face = still(); std::vector<uint32_t> all(size_t(Length) * High); Canvas part(Wide, High);
     for (int sx = 0; sx < Length; sx += Wide) { const int from = std::min(sx, Length - Wide); for (int q = 0; q < High; ++q) std::memcpy(&part.pixels[size_t(q) * Wide], &face.pixels[size_t(q) * Length + size_t(from)], Wide * 4); for (int k = 0; k < Arp2600Params; ++k) live(part, g.patch, k, float(from), 0); cables(part, g, float(from)); for (int q = 0; q < High; ++q) std::memcpy(&all[size_t(q) * Length + size_t(from)], &part.pixels[size_t(q) * Wide], Wide * 4); }
     small = Canvas(int(w), int(h)); const float ux = float(Length) / w, uy = float(724 - Top) / h; for (int j = 0; j < int(h); ++j) for (int i = 0; i < int(w); ++i) { float s[3]{}, n = 0; for (float v = 0; v < uy; v += 1) for (float u = 0; u < ux; u += 1) { const uint32_t q = all[std::min(size_t(High - 1), size_t(float(Top) + (float(j) * uy + v))) * Length + std::min(size_t(Length - 1), size_t(float(i) * ux + u))]; for (int b = 0; b < 3; ++b) s[b] += float(q >> (8 * b) & 255); n += 1; } small.pixels[size_t(j) * size_t(small.w) + size_t(i)] = 0xff000000u | uint32_t(s[2] / n) << 16 | uint32_t(s[1] / n) << 8 | uint32_t(s[0] / n); }

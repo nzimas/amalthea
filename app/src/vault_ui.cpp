@@ -2,6 +2,7 @@
 // VAULT's screen (docs/VAULT.md): the shelf, the banks, the settings. A machine's panel is the machine's own drawing
 // (vault_cs80_ui.cpp); the strip on top, with what is chosen and where it stands, is every machine's.
 #include "core.hpp"
+#include "kept_canvas.hpp"
 #include "smooth.hpp"
 #include "ui.hpp"
 #include "vault.hpp"
@@ -135,6 +136,12 @@ void drawRecipes(Canvas &c, const VaultState &g) {   // families on the left, th
     VaultPatch p; vaultRecall(p, g.patch.machine, r); smoothBox(c, 374, y + 11, 150, 65, 5, Well); vaultThumb(c, p, 380, y + 15, 138, 58); text(c, 544, y + 57, now ? 396 : 430, vaultRecipeNameOf(g.patch.machine, r), 36, on ? Bone : Pale); if (now) smoothDisc(c, 964, y + 43, 8, accent);
   } bar(996, b, Rows, m);
 }
+void drawTaking(Canvas &c, const VaultState &g) {   // the card's samples: folders on the left, what is in the one chosen on the right
+  const auto &f = *g.shelves; const int n = int(f.size()), at = std::clamp(g.takeShelf, 0, n - 1), m = int(f[size_t(at)].entries.size()), e = std::clamp(g.takeAt, 0, std::max(0, m - 1)); const uint32_t accent = VaultAccent; const auto &k = vaultMachine(g.patch.machine);
+  text(c, 24, 64, 600, k.param[std::clamp(g.takeParam, 0, std::max(0, k.params - 1))].name, 46, accent); ending(c, 1000, 64, 260, std::to_string(m ? e + 1 : 0) + " / " + std::to_string(m), 40, Pale); constexpr int Shown = 9; constexpr float High_ = 72.4f; auto from = [](int q, int count) { return std::clamp(q - Shown / 2, 0, std::max(0, count - Shown)); };
+  for (int r = 0, a = from(at, n); r < std::min(Shown, n); ++r) { const bool on = a + r == at; const float y = 100 + float(r) * High_; smoothBox(c, 24, y, 352, 66, 6, on ? accent : Panel); text(c, 42, y + 44, 316, f[size_t(a + r)].name, 30, on ? 0x0b0d11 : Pale); }
+  for (int r = 0, b = from(e, m); r < std::min(Shown, m); ++r) { const bool on = b + r == e; const float y = 100 + float(r) * High_; smoothBox(c, 392, y, 608, 66, 6, on ? Lit : Panel); if (on) smoothFrame(c, 392, y, 608, 66, 6, 4, accent); text(c, 414, y + 45, 564, f[size_t(at)].entries[size_t(b + r)].name, 33, on ? Bone : Pale); }
+}
 void drawStrip(Canvas &c, const VaultState &g) {   // what plays, the recipe; the control chosen and where it stands
   const auto &m = vaultMachine(g.patch.machine); c.rect(0, 0, Wide, 46, 0x000000); if (g.playing) smoothShape(c, {{14, 10}, {14, 36}, {38, 23}}, VaultAccent); else smoothBox(c, 14, 12, 22, 22, 3, Ash);
   text(c, 52, 33, 400, vaultRecipeName(g.patch), 28, Bone); const auto &q = m.param[std::clamp(g.at, 0, std::max(0, m.params - 1))];
@@ -145,8 +152,8 @@ void drawStrip(Canvas &c, const VaultState &g) {   // what plays, the recipe; th
 
 void drawVaultUI(Canvas &screen, const Editor &e) { if (e.vault) drawVaultPage(screen, e, *e.vault, e.page); else screen.rect(0, 0, screen.w, screen.h, Ink); }
 void drawVaultPage(Canvas &screen, const Editor &e, VaultState &g, Page page) {
-  static Canvas own(Wide, High); const bool same = screen.w == Wide && screen.h == High; Canvas &c = same ? screen : own; const bool panel = page == Page::VaultPanel && g.patch.machine >= 0;
-  if (panel) { vaultPanel(c, e, g); drawStrip(c, g); } else { c.rect(0, 0, Wide, High, 0x07090c); if (page == Page::VaultSettings && g.patch.machine >= 0) drawSettings(c, e, g); else if (page == Page::VaultRecipes && g.patch.machine >= 0) drawRecipes(c, g); else if (page == Page::VaultSnapshots || page == Page::VaultSessions) drawBank(c, g, page == Page::VaultSnapshots); else drawShelf(c, g); }
+  static KeptCanvas sheet; const bool same = screen.w == Wide && screen.h == High; Canvas &own = same ? sheet.c : sheet.sized(Wide, High); Canvas &c = same ? screen : own; const bool taking = page == Page::VaultPanel && g.patch.machine >= 0 && g.taking >= 0 && g.shelves && !g.shelves->empty(), panel = page == Page::VaultPanel && g.patch.machine >= 0 && !taking;
+  if (panel) { vaultPanel(c, e, g); drawStrip(c, g); } else { c.rect(0, 0, Wide, High, 0x07090c); if (taking) drawTaking(c, g); else if (page == Page::VaultSettings && g.patch.machine >= 0) drawSettings(c, e, g); else if (page == Page::VaultRecipes && g.patch.machine >= 0) drawRecipes(c, g); else if (page == Page::VaultSnapshots || page == Page::VaultSessions) drawBank(c, g, page == Page::VaultSnapshots); else drawShelf(c, g); }
   for (float &l : g.lit) l = std::max(0.f, l - .06f);
   const bool moving = panel && e.noticeDetailSerial == e.noticeSerial && g.patch.machine >= 0 && e.notice == vaultMachine(g.patch.machine).param[std::clamp(g.at, 0, vaultMachine(g.patch.machine).params - 1)].name;   // (the strip says it already; the lever is under the eye)
   if (e.vaultStickBig && g.patch.machine >= 0 && !g.patch.stick.empty()) {   // the right stick being turned: its knob, big, over the half the cursor is not on

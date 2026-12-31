@@ -1,7 +1,7 @@
 # VAULT
 
 VAULT holds classic synthesizers, recreated, and one of our own. Each session is one of them, played over MIDI from a hardware sequencer or
-keyboard, or by VAULT's own sequence generator. There are twelve on its shelf:
+keyboard, or by VAULT's own sequence generator. There are thirteen on its shelf:
 
 | Synthesizer | What it is | Voices | Recipes |
 | --- | --- | --- | --- |
@@ -17,8 +17,9 @@ keyboard, or by VAULT's own sequence generator. There are twelve on its shelf:
 | [PLIANT](#pliant) | A body of springs read at the pitch of the key, with a pin matrix | 4 | 214 |
 | [FIZMO](#fizmo) | Ensoniq, 1998: transwaves. **Needs a free update from its maker and a wave ROM you supply** | 48 | 228 |
 | [JD-990](#jd-990) | Roland, 1993: four tones of sampled waves. **Needs ROMs you supply** | 24 | 226 |
+| [ACXEL](#acxel) | Technos, 1987: additive, takes your samples apart | 8 | 285 |
 
-CS-80, ARP 2600 and VCS3 follow figures in makers' manuals and schematics. PLIANT is our own design. SYNCLAVIER follows source code New England Digital's heirs
+CS-80, ARP 2600 and VCS3 follow figures in makers' manuals and schematics. PLIANT is our own design. ACXEL is built from published descriptions and recordings. SYNCLAVIER follows source code New England Digital's heirs
 published. Part of BIOFIELD's DSP is translated from an existing instrument's. WAVESTATION, VIRUS C, FS1R, K5000, FIZMO and JD-990 run or translate the makers' own programs, as far as those go, and each
 section says what is genuine and what is inferred. Each panel is laid out as on the instrument, on black.
 
@@ -80,7 +81,7 @@ LEVEL, REVERB, DELAY, foot switches and MIDI settings are yours: no draw moves t
 
 CS-80 has 309 recipes in eighteen families, from brass, strings, keys and basses to drum sounds, drones and effects. ARP 2600 has 258
 of its own in seventeen, BIOFIELD 484 in eighteen, SYNCLAVIER 252 in fourteen, WAVESTATION 189 in twelve, VIRUS C 606 in nine, FS1R 594 in twenty,
-K5000 595 in fourteen, VCS3 277 in seventeen, PLIANT 214 in seventeen, FIZMO 228 in eight and JD-990 226 in eight. SHIFT + Y opens them:
+K5000 595 in fourteen, VCS3 277 in seventeen, PLIANT 214 in seventeen, FIZMO 228 in eight, JD-990 226 in eight and ACXEL 285 in sixteen. SHIFT + Y opens them:
 
 - Left / right, or F1 / F2, change the family. Up / down choose the recipe, five at a time with SHIFT.
 - Each is heard as you reach it, with **Play** on or over MIDI.
@@ -160,7 +161,7 @@ instrument definitions: [CS-80](app/docs/reference/VAULT-CS-80.oxiindef), [ARP 2
 [FS1R](app/docs/reference/VAULT-FS1R.oxiindef),
 [K5000](app/docs/reference/VAULT-K5000.oxiindef),
 [VCS3](app/docs/reference/VAULT-VCS3.oxiindef),
-[PLIANT](app/docs/reference/VAULT-PLIANT.oxiindef). FIZMO and JD-990 have none yet; the CC tab lists their controls.
+[PLIANT](app/docs/reference/VAULT-PLIANT.oxiindef). FIZMO, JD-990 and ACXEL have none yet; the CC tab lists their controls.
 
 While MIDI comes in, the Brick does not power off by itself.
 
@@ -474,6 +475,51 @@ A second processor inside the first has a program nobody has read out. It hands 
 the custom chips work inside is inferred too. We compared it with recordings of a real JD-990's demo songs, where tone agrees within about 0.5 dB between 200 Hz and 8 kHz, and never with
 an instrument in hand.
 [Its technical page](app/docs/JD-990.md) has the rest.
+
+## ACXEL
+
+Technos Acxel was made in Quebec in 1987, in small numbers. It is an additive synthesizer that takes a sample apart and plays what it found with many small oscillators, its cells. 285 recipes in
+sixteen families. It needs no file.
+
+<img src="assets/screens/vault-acxel.png" width="1024" height="768" alt="ACXEL: AMP of each cell drawn on 64 by 32 red lights, display with the recipe below" loading="lazy">
+
+Its **Grapher** is the page: 64 by 32 red lights on which you draw levels, waves and envelopes. F1 / F2 go through seventeen displays: SOUND, CELLS, AMP, INT, BEAT, PHASE, WAVE, DRAWN WAVE, CELL VOLUME,
+CELL PITCH, VOL, FILTER, FM, COLOR, LFO 1, LFO 2 and PLAY.
+
+| To | Do this |
+| --- | --- |
+| Next column of lights, or next key | Left / right |
+| Draw: light up or down, or a key's value | Up / down |
+| From keys above to lights, to keys below | FUNC + up / down |
+| Next curve of this display: soft, hard, next group of cells | Enter in the lights |
+| List samples on the card | Enter on SOUND A or SOUND B |
+
+An envelope has two shapes, soft and hard, and how hard you strike goes between them. Shape in hand is bright, the other dim behind it.
+
+### Samples of your own
+
+Enter on SOUND A or SOUND B lists folders and samples on the SD card. Enter on one takes it apart while the music goes on. Up to 128 cells then play it at any pitch, and it keeps its length.
+
+- It uses the first 4.2 seconds after any silence. Files can be up to 96 MB.
+- One melody note, one voice or one struck object gives most. A dense mix becomes something else.
+- What was found is kept in snapshots and sessions, so the sample isn't needed again.
+- Recipes and draws leave it where it is.
+
+### Beyond the original
+
+| Key | What it does |
+| --- | --- |
+| MORPH | Goes between SOUND A and SOUND B: cells SWAP one by one, SWEEP over, DRIFT, or GRAFT pitches of one onto levels of the other |
+| BREED | Cells take on what their neighbours do |
+| DIRECTION, PLACE | Sound runs FORWARD, BACKWARD, PENDULUM or SCRAMBLE, or stands STILL at one place |
+| TUNING, PULL | Pulls cells onto harmonics, or onto notes of the key |
+| STRETCH, TILT, STAGGER, WIDTH | Space between partials, balance of low and high, order in which cells enter, stereo |
+| CEILING | Cells that are too high pile up at the top, as on the original, fall silent, or fold back |
+
+At their starting places these leave the original as it was.
+
+We had no instrument, manual or firmware: only published descriptions, photographs, and recordings of nine sounds before and after what is most likely an original. Cells that pile up at 13.7 kHz, and
+sound that changes about thirty times a second, come from those recordings. Ranges, curves and shapes of its 32 waves are ours. [Its technical page](app/docs/ACXEL.md) says what is known, inferred and new.
 
 ## LIFEBLOOD, reverb and delay
 

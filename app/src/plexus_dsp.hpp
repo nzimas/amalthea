@@ -5,6 +5,7 @@
 #include "fx_source.hpp"
 #include "plexus_engine.hpp"
 #include "speakers.hpp"
+#include <algorithm>
 #include <atomic>
 #include <deque>
 #include <memory>
@@ -17,6 +18,8 @@ class PlexusUnit {
   PlexusUnit();
   ~PlexusUnit();
   // ---- main thread
+  void rest();                                           // with the audio thread kept out (audio_door.hpp): the engine and every loop let go
+  void wake();                                           // .. and made again, blank
   void restart();                                        // a new PLEXUS: no loop, no UNDO, stopped
   void submit(PlexusState &);                            // the setup when it changed, and the commands it holds
   void report(PlexusState &);
@@ -51,6 +54,8 @@ class PlexusUnit {
 class PlexusAudio {
  public:
   PlexusAudio() = default;
+  void rest() { enabled.store(false); one.rest(); }      // (audio_door.hpp)
+  void wake() { one.wake(); }
   void activate(bool);
   bool active() const { return enabled.load(std::memory_order_acquire); }
   void setInput(FxAudio *f) { input.store(f, std::memory_order_release); }
@@ -79,6 +84,8 @@ class PlexusAudio {
 class PlexusRackAudio : public FxTrackSource {
  public:
   PlexusUnit &unit(int t) { return rack[size_t(t)]; }
+  void rest() { enabled.store(false); for (auto &u : rack) u.rest(); std::fill(&ring[0][0], &ring[0][0] + PlexusRackTracks * Late * 2, 0.f); gNow = {}; lastLanes = nullptr; lastFrames = 0; }   // (audio_door.hpp)
+  void wake() { for (auto &u : rack) u.wake(); }
   void activate(bool on) { enabled.store(on, std::memory_order_release); }
   bool active() const { return enabled.load(std::memory_order_acquire); }
   void mix(int t, const PlexusScene &);                  // main thread: the seat's input, PAN and sends

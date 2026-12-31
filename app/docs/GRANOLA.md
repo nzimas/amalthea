@@ -54,15 +54,17 @@ tracks with PITCH (and TUNE and FINE in TRACK SETTINGS). X never changes them.
 | SHIFT on SPRAY / BODY / LEVEL | The cell becomes WIDTH / TONE / PAN (its name changes); LEFT / RIGHT change that |
 | F1 / F2 | Previous / next track; past the last, the + |
 | ENTER on the + | One track more (up to six) |
-| ENTER (HUMUS) | The shown looper's LOOP footswitch; SHIFT + ENTER its STOP, FUNC + ENTER its CLEAR |
+| ENTER | Lock the chosen parameter, or free it: no draw touches it while locked (see Locks below). SHIFT + ENTER: the second parameter of its cell |
+| ENTER (HUMUS) | The shown looper's LOOP footswitch; SHIFT + ENTER its STOP, SHIFT + FUNC + ENTER its CLEAR (SHIFT first: FUNC then SHIFT leaves), FUNC + ENTER a lock |
 | PLAY | Start / stop this track (a triangle on its tab while it plays) |
 | SHIFT + PLAY | Every track: stops them all if any plays, else starts them all |
-| X held | A new cloud for this track (LEVEL, TUNE and FINE kept); on a MANGLER track, a new mangle; on a BALLSY track, a new box (and the balls thrown again); on a FUGITIVE track, a new fugue (the heads start the subject again); on a LILLIPUT track, the selected channel drawn anew; on a WEASEL track, the chosen module (in its PATCH, the pins); on a HOLOS track, the chosen module's values; on an ATOMSMASH track, the panel's part from its family's recipes (on MAKE: Glitchscaper's GUIDED make); on a CHOWN track, the cursor placed anew; on a TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS or KNOSSOS track, the panel's part from its family's recipes |
-| SHIFT + X held | (SYNTH, METALBOX) A new sound, from any recipe, and a new line; the cloud kept. (LILLIPUT, WEASEL) A whole new patch, from any recipe. (HOLOS) A whole new synthesizer. (ATOMSMASH) A whole new channel, from any recipe. (CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS, KNOSSOS) A whole new patch, from any recipe |
-| FUNC + X held | (FUNC: the rear right button.) A variation inside the recipe, on any track, whatever its MODE: HOLOS, WEASEL and LILLIPUT a new patch of the same recipe; the SYNTH (in GRAINS, BALLSY or FUGITIVE) its sound and line (the box or the fugue kept); a SAMPLE track its cloud or, MANGLER, its mangle. Each time it goes a different way and a different distance (on HOLOS always a sharp one); the popup names the recipe and says VARIATION. Also in TRACK SETTINGS. See Variations below |
+| X held | A new cloud for this track (LEVEL, TUNE and FINE kept); on a MANGLER track, a new mangle; on a BALLSY track, a new box (and the balls thrown again); on a FUGITIVE track, a new fugue (the heads start the subject again); on a BRICKLAYER track, a new sequence (from its first step); on a LILLIPUT track, the selected channel drawn anew; on a WEASEL track, the chosen module (in its PATCH, the pins); on a HOLOS track, the chosen module's values; on an ATOMSMASH track, the panel's part from its family's recipes (on MAKE: Glitchscaper's GUIDED make); on a CHOWN track, the cursor placed anew; on a TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS or KNOSSOS track, the panel's part from its family's recipes |
+| X tapped (BRICKLAYER) | Plays the key chosen on the keyboard, or the note chosen in the sequence. Nothing is changed |
+| SHIFT + X held | (CORPUS) Another creature and a new line, locked parts kept. (SYNTH, METALBOX) A new sound, from any recipe, and a new line; the cloud kept. (LILLIPUT, WEASEL) A whole new patch, from any recipe. (HOLOS) A whole new synthesizer. (ATOMSMASH) A whole new channel, from any recipe. (CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS, KNOSSOS) A whole new patch, from any recipe |
+| FUNC + X held | (FUNC: the rear right button.) A variation inside the recipe, on any track, whatever its MODE: HOLOS, WEASEL and LILLIPUT a new patch of the same recipe; the SYNTH (in GRAINS, BALLSY, FUGITIVE or BRICKLAYER) its sound and line (the box, the fugue or the sequence kept); a SAMPLE track its cloud or, MANGLER, its mangle. Each time it goes a different way and a different distance (on HOLOS always a sharp one); the popup names the recipe and says VARIATION. Also in TRACK SETTINGS. See Variations below |
 | A | The LFO page (A again returns): LFOS and MATRIX tabs (F1 / F2), the die top right. On the page, X held draws only the tab shown (NEW LFOS, or NEW MATRIX, routed from the LFOs there); the die draws both |
 | A held | The LFOs and their routes off, kept as they are; held again, on as they were (only the die replaces them). The LFO page shows OFF and draws them still |
-| B | TRACK SETTINGS, in four tabs (SHIFT + F1 / F2 between them; F1 / F2 alone still choose the track). SOURCE: SOURCE (SAMPLE / SYNTH / LILLIPUT / WEASEL / HOLOS / ATOMSMASH / CHOWN / TESTY / CIRCUITS / GARDEN / AUDREY / LYRA / HUMUS / KNOSSOS / METALBOX), ENGINE (a SYNTH track: HYBRID / RINGS / FIBER / ANIMA / RUSSOLO / OBRADOR and VAULT's machines), FAMILY (VAULT's machines), SAMPLE (the picker) or SYNTH (the recipe), MODE (GRAINS / MANGLER on a SAMPLE track, GRAINS / BALLSY / FUGITIVE on a SYNTH or METALBOX track), MIN LOOP (MANGLER), INPUT A and INPUT B (TESTY, CIRCUITS), INPUT (GARDEN, AUDREY, LYRA), INPUT 1, INPUT 2, SAMPLE 1 and SAMPLE 2 (HUMUS). TONE: TUNE, FINE, RING (not MANGLER), FILTER (OFF, LOW PASS, HIGH PASS, BAND PASS, NOTCH), CUTOFF (20 Hz to 20 kHz), RESONANCE. MIX: LEVEL, PAN, WIDTH, DELAY and REVERB sends. FADE: FADE IN and FADE OUT |
+| B | TRACK SETTINGS, in four tabs, five on a CORPUS track (SHIFT + F1 / F2 between them; F1 / F2 alone still choose the track). SOURCE: SOURCE (SAMPLE / SYNTH / LILLIPUT / WEASEL / HOLOS / ATOMSMASH / CHOWN / TESTY / CIRCUITS / GARDEN / AUDREY / LYRA / HUMUS / KNOSSOS / METALBOX / CORPUS), ENGINE (a SYNTH track: HYBRID / RINGS / FIBER / ANIMA / RUSSOLO / OBRADOR and VAULT's machines), FAMILY (VAULT's machines), SAMPLE (the picker) or SYNTH (the recipe), MODE (GRAINS / MANGLER on a SAMPLE track, GRAINS / BALLSY / FUGITIVE / BRICKLAYER on a SYNTH, METALBOX or CORPUS track), CREATURE and CURATION (CORPUS), MIN LOOP (MANGLER), INPUT A and INPUT B (TESTY, CIRCUITS), INPUT (GARDEN, AUDREY, LYRA), INPUT 1, INPUT 2, SAMPLE 1 and SAMPLE 2 (HUMUS). TONE: TUNE, FINE, RING (not MANGLER), FILTER (OFF, LOW PASS, HIGH PASS, BAND PASS, NOTCH), CUTOFF (20 Hz to 20 kHz), RESONANCE. MIX: LEVEL, PAN, WIDTH, DELAY and REVERB sends. FADE: FADE IN and FADE OUT. PARENTS (CORPUS): each part's sample and its lock |
 | B held | PERFORMANCE on / off (on the track page, in TRACK SETTINGS or on the LFO page; see below) |
 | Y | LIFEBLOOD over the six tracks |
 | Bottom-middle | SNAPSHOTS: the cross picks a slot, a tap loads, a hold stores |
@@ -72,6 +74,24 @@ tracks with PITCH (and TUNE and FINE in TRACK SETTINGS). X never changes them.
 | FUNC + bottom-middle | MIXER: a fader per track, opened on the track last shown. LEFT / RIGHT choose the track, UP / DOWN move its LEVEL (SHIFT ten times further); CANCEL, BACK or the gesture again returns. No MUTE, no SOLO, no edit. TRACK SETTINGS' MIX tab has the same LEVEL. Sessions saved with a track muted or soloed (up to build 196) load with every track heard |
 | SHIFT + A | The STUDIO recorder, armed / disarmed, as in the TRACKER (see below) |
 | FUNC then SHIFT | Leave, with the save prompt |
+
+### Locks
+
+ENTER on a parameter locks it: its cell turns blue and shows a padlock. No draw touches it, whether X, SHIFT + X, FUNC + X,
+a RECIPE chosen in TRACK SETTINGS, new LFOs or a click of the right stick. LFO routes to it stay as they were, and no new one
+is drawn. ENTER again frees it. By hand it still turns.
+
+- SHIFT + ENTER locks the second parameter of a cell (WIDTH, TONE, PAN). A small padlock shows on the cell.
+- HOLOS: a locked knob holds its module. A draw that would replace that module leaves it in place.
+- KNOSSOS lights and HUMUS footswitches are played with ENTER, so FUNC + ENTER locks there. KNOSSOS buttons are not locked.
+- WEASEL: in the PATCH, ENTER locks a pin.
+- FUGITIVE: each head has its own locks.
+- BRICKLAYER: ENTER lays and takes out notes, so FUNC + ENTER on the notes or the keyboard locks the sequence as a whole.
+- A locked POSITION also keeps the playhead where it is when X is held.
+
+Where ENTER had other work on the track page, FUNC + ENTER does it now: WEASEL's PATCH, another HOLOS module, the next shape
+of an ATOMSMASH envelope, the next step of a switch. Each track keeps its locks, a set for each SOURCE. Sessions, snapshots
+and undo hold them.
 
 The banks work as in the TRACKER and LIFEBLOOD. SESSION SETTINGS has four tabs (F1 / F2): KEY
 (ROOT, SCALE), DELAY (TIME, FEEDBACK, TONE, LEVEL), REVERB (DECAY, PREDELAY, WIDTH, LOW, HIGH,
@@ -304,15 +324,17 @@ up to four playheads walk the same subject on one track and play its SYNTH live,
 - **The subject** is an arpeggio: a chord of the key (TRIAD, SEVENTH, NINTH, SIXTH, SUS 2, SUS 4, QUARTAL,
   POWER) built on one of its degrees (ROOT, I to VII), spread over SPAN octaves with the top note added,
   then broken in a pattern (BROKEN: UP, DOWN, UP-DOWN, DOWN-UP, CONVERGE, DIVERGE, PEDAL, LEAP). It steps at
-  RATE (1/4, 1/8, 1/8 T, 1/16, 1/16 T) at the recipe's tempo; each note sounds for GATE of its step.
+  RESOLUTION (1/4, 1/8, 1/8 T, 1/16, 1/16 T, 1/32) at the session's TEMPO (since build 292; before it, at the
+  recipe's), PARLIAMENT's in a seat; each note sounds for GATE of its step.
 - **The heads** (HEADS: one to four) each walk it their own way: DIRECTION (FORWARD, REVERSE, PENDULUM,
-  RANDOM), SPEED (x1/4 to x4 of the subject's pace), TRANSPOSE (an answer in the key, a 7th down to an
+  RANDOM), SPEED (x1/32, x1/16, x1/8, x1/4, x1/2, x1, x2, x4 of the subject's pace: x1 at 1/16 is
+  sixteenths), TRANSPOSE (an answer in the key, a 7th down to an
   octave up, counted in degrees so it never leaves the key), OCTAVE (two down to two up).
 - **Each head's ornaments** are chances, VASCULAR's: RATCHET (a step struck two to four times), LOOP (the
   last two or three notes again), ORNAMENT (a grace note from the degree above or below; steps of a 1/16
   or longer), ECHO (one or two dotted repeats, softer each time). The first note of the subject is accented.
-- **The cycle**: every eight bars the heads meet at the top of the subject and play the same eight bars
-  again (each head has its own random stream, seeded the same each time round). A head left out by HEADS
+- **The cycle**: every eight bars (16 with a head at x1/8, 32 at x1/16, 64 at x1/32, or it would never get past
+  its first notes) the heads meet at the top of the subject and play the same bars again (each head has its own random stream, seeded the same each time round). A head left out by HEADS
   walks on in silence, so letting it in joins it in step.
 
 Every note is a degree of the session's key, the ornaments' too; the subject sits an octave under the
@@ -326,10 +348,10 @@ crowd of ratchets and echoes back to a track's level.
 | HEADS (SHIFT on HEAD) | How many play, 1 to 4 |
 | DIRECTION | The head's way through the subject. Drawn as an arrow. |
 | CHORD (SHIFT on DIRECTION) | The subject's chord |
-| SPEED | The head's pace, x1/4 to x4 |
-| BROKEN (SHIFT on SPEED) | The subject's pattern |
+| SPEED | The head's pace, x1/32 to x4 |
+| RESOLUTION (SHIFT on SPEED) | The subject's step, 1/4 to 1/32 |
 | TRANSPOSE | The head's answer in the key (its bar grows from UNISON in the middle) |
-| RATE (SHIFT on TRANSPOSE) | The subject's step |
+| BROKEN (SHIFT on TRANSPOSE) | The subject's pattern |
 | OCTAVE | The head's octave |
 | ROOT (SHIFT on OCTAVE) | The degree the chord is built on, shown with its note in the key (V E) |
 | RATCHET, LOOP, ORNAMENT, ECHO | The head's ornaments, OFF to 100 % |
@@ -352,7 +374,51 @@ lighter), each lit in the colour of the head that plays it; each head is a line 
 its tab above and a disc on its note, sliding from note to note as it walks (the chosen head's ringed).
 
 Snapshots and sessions hold MODE, the subject, every head and the seed (build 125 adds them to the lines
-older builds read; an older session loads with FUGITIVE off at its defaults).
+older builds read; an older session loads with FUGITIVE off at its defaults). A session from before build 292
+loads with its RESOLUTION, and SPEEDs of x1/3, x2/3, x1.5 and x3 at the nearest x1/4, x1/2, x2 and x4. A blank
+session starts at 76 BPM.
+
+## BRICKLAYER
+
+A SYNTH track's fourth play mode (build 292; TRACK SETTINGS, MODE). It is TONITOR's BRICKLAYER
+(`firmware/src/bricks.c` in tonitor-smk37): a sequence laid a note at a time, playing the track's SYNTH live as
+BALLSY and FUGITIVE do. Code: `src/granola_bricks.{hpp,cpp}`.
+
+- **The notes,** up to 32, are kept as steps of the scale and an octave, so they follow ROOT and SCALE. They play in
+  the order they were added, spread over LENGTH steps as evenly as can be (three over eight: steps 1, 4 and 7). LENGTH
+  is never shorter than the number of notes, and grows as notes are added.
+- **The steps** are a division of the session's TEMPO, or PARLIAMENT's in a seat: RESOLUTION, times SPEED.
+- **The page** has three areas, and UP and DOWN go round them. The hand starts on the keyboard.
+
+| Area | Buttons |
+| --- | --- |
+| The notes, top | LEFT / RIGHT choose a note, or CLEAR after the last. ENTER takes the note out; on CLEAR, all of them |
+| The keyboard | Two octaves and the root above them, only keys in scale, roots numbered. LEFT / RIGHT a key, past an end the next octave (six in all); SHIFT + LEFT / RIGHT an octave. ENTER adds the key to the end. A mark shows keys already in the sequence, and keys light while they sound |
+| The cells | UP / DOWN choose, LEFT / RIGHT change, ENTER locks |
+
+X tapped plays the chosen key or note, also while the track is stopped. FUNC + ENTER on the notes or the keyboard locks
+the notes. SHIFT + UP / DOWN is still the track's OCTAVE.
+
+| Cell | What it does |
+| --- | --- |
+| LENGTH | 1 to 32 steps |
+| SPEED | x1/32 to x4 |
+| RESOLUTION | 1/4 to 1/32, as FUGITIVE's |
+| DIRECTION | FORWARD, REVERSE, PENDULUM, RANDOM |
+| CLIMB | After each run the whole sequence moves a step of the scale DOWN or UP, and starts over after an octave |
+| HARMONY | How often a note becomes a third, a fifth or a triad |
+| VARIATION | Levels and lengths spread, ghost notes on empty steps, notes struck two to four times, echoes, the last steps repeated, and now and then a rest, a rush or a drag |
+| STUTTER | How often the sequence wanders: a step again, the one before, or one skipped |
+| GATE | 10 to 100 % of a step |
+| LEVEL (SHIFT: PAN) | As in GRAINS |
+
+TONITOR's rate is free and its VARIATION bends the pace in milliseconds. Here rests, rushes and drags last whole steps, so
+the sequence always comes back onto the beat; and STUTTER, a switch there, is an amount.
+
+A track switched to BRICKLAYER the first time is empty. X held draws a sequence of three to nine notes. The MOD MATRIX's
+first nine destinations are the first nine cells. BODY, TONE and RING are the cloud's: a BRICKLAYER track has none. PLAY
+starts from the first step; STOP lets every note go. Snapshots, sessions and undo hold the notes, the values and MODE;
+older sessions load with BRICKLAYER off and empty.
 
 ## LILLIPUT
 
@@ -498,7 +564,8 @@ the tiles: PLAY, the recipe's name, LB and PERF.
 | X held | The chosen module drawn anew, in the recipe's manner |
 | SHIFT + X held | A whole new patch, from any recipe |
 | FUNC + X held | A variation of the patch, in its recipe (see Variations) |
-| ENTER | The PATCH (ENTER again or BACK closes it) |
+| FUNC + ENTER | The PATCH (FUNC + ENTER again or BACK closes it) |
+| ENTER | Lock the cell, or free it |
 
 The chosen module's cells (up to ten), its colour along their tops: the name, a bar (from the middle for
 PITCH, FINE, DETUNE, SYMMETRY, BALANCE, SPEED, the CURVEs, BIAS and TUNE) and the value, or a choice written
@@ -514,9 +581,10 @@ from the middle, the number, OFF). The panel above draws that source's leads, th
 | UP / DOWN | Choose a destination |
 | LEFT / RIGHT | Its amount, 5 a click (-100 .. 100) |
 | X held | The pins drawn anew, in the recipe's manner |
-| ENTER, BACK | Close it |
+| ENTER | Lock the pin, or free it |
+| FUNC + ENTER, BACK | Close it |
 
-ENTER opens it on a source of the chosen module where it has one (ENVELOPES: ENV 1).
+FUNC + ENTER opens it on a source of the chosen module where it has one (ENVELOPES: ENV 1).
 
 **The recipes** (37: BONGO EASEL, FOLD DRONE, VACTROL RAIN, TAPE GHOST, SPLICE MACHINE, LOCOMOTIVE, BELL
 GARDEN, SINE CHOIR, SHORTWAVE, GRANITE, INSECTS, WIND ORGAN, PULSE BASS, RITUAL, FROZEN REEL, REVERSE BLOOM,
@@ -600,7 +668,8 @@ what the rack is (its voice, its stages and its layout).
 | UP / DOWN | Choose a knob of the chosen module |
 | LEFT / RIGHT | Turn it (SHIFT: five times as far); a choice steps one at a time. On a modulator's TARGET: its lead to the next / previous knob |
 | X held | The chosen module's values drawn anew, in the recipe's manner (on MACROS: the macros) |
-| ENTER | Another module of its kind in its place (another voice, another processor of its role, another modulator) |
+| ENTER | Lock the knob, or free it; its module stays with it |
+| FUNC + ENTER | Another module of its kind in its place (another voice, another processor of its role, another modulator) |
 | SHIFT + X held | A whole new synthesizer, from any recipe |
 | FUNC + X held | A variation of it, in its recipe (see Variations) |
 
@@ -671,7 +740,7 @@ the varied patch as any other.
 
 The right stick is a fifth modulator for the selected track, turned by hand. It moves only destinations of the
 MOD MATRIX that no LFO moves, so it works on every SOURCE: through the first nine destinations it reaches the
-cloud, SYNTH, MANGLER, BALLSY, FUGITIVE and each source's macros, and below them PAN, WIDTH, CUTOFF, RESONANCE and
+cloud, SYNTH, MANGLER, BALLSY, FUGITIVE, BRICKLAYER and each source's macros, and below them PAN, WIDTH, CUTOFF, RESONANCE and
 the DELAY and REVERB sends.
 
 - Its click draws 3 to 10 targets among the free destinations, each with its own depth, some up and some down.
@@ -865,7 +934,7 @@ delay and distortion the track's SAMPLE or another track. 161 recipes in sixteen
 
 drolo FX's Kanopi dual granular looper: two loopers of up to a minute each, fed by INPUT 1 and INPUT 2 (other tracks)
 or holding SAMPLE 1 and SAMPLE 2. On the track page ENTER is the shown looper's LOOP footswitch (record, play, overdub),
-SHIFT + ENTER its STOP and FUNC + ENTER its CLEAR. Each looper has its speed (eight steps, backwards too), slice and one
+SHIFT + ENTER its STOP and SHIFT + FUNC + ENTER its CLEAR (FUNC + ENTER locks the chosen parameter). Each looper has its speed (eight steps, backwards too), slice and one
 of five effects (STRETCH, FILTER, LOFI, REVERB, PITCH); they can record each other, LINK and WAIT tie them together and
 SYNC closes recordings on the beat. The loops are never saved. 74 recipes in fourteen families. See docs/HUMUS.md.
 
@@ -887,13 +956,20 @@ Two ENGINEs of the SYNTH, after OBRADOR (build 276, `src/granola_heart.cpp`). 18
 - **TURN:** eight numbers on a sphere. Signals turn it plane by plane, so nothing can blow up. HOLD draws it towards what it was one cycle of the
   note ago: between running wild and standing still, pitch stays while timbre moves.
 
-They play as the other ENGINEs do: a line read by the cloud, or live from BALLSY and FUGITIVE, with three voices at most.
+They play as the other ENGINEs do: a line read by the cloud, or live from BALLSY, FUGITIVE and BRICKLAYER, with three voices at most.
 
 ## METALBOX
 
 Tuned percussion after Korg's phase8: kalimba, glockenspiel, celesta, vibraphone, xylophone, marimba, tubular bells and what lies
-between them, struck, or held by a coil. It plays as the SYNTH does, and looks like it: a line in the key under the cloud, BALLSY or FUGITIVE by MODE. 151 recipes, some of which change while they ring. The SYNTH's patch waits
+between them, struck, or held by a coil. It plays as the SYNTH does, and looks like it: a line in the key under the cloud, BALLSY, FUGITIVE or BRICKLAYER by MODE. 151 recipes, some of which change while they ring. The SYNTH's patch waits
 while METALBOX plays, and the other way round. See docs/METALBOX.md.
+
+## CORPUS
+
+Instruments bred out of the samples HARVESTER kept: attack of one with the body of another, one recording exciting another's resonances, a phrase
+led by one and told in pieces of others, or rough cuts. 19 recipes. Breeding runs in the background, and the creature playing goes on until the next is
+ready. CURATION ON offers the best three of several, OFF plays the first. FUNC + X draws one part anew, and PARENTS locks those to keep. It plays
+as the SYNTH does, by the cloud, BALLSY, FUGITIVE or BRICKLAYER. A saved session keeps its creatures on the card, about 3.3 MB each. See docs/CORPUS.md.
 
 ## VAULT's machines
 
@@ -901,7 +977,7 @@ ENGINEs of the SYNTH, after OBRADOR: CS-80, ARP 2600 and whatever else VAULT's s
 do. MODE chooses:
 
 - **GRAINS:** a line in the key, rendered once through the machine, then read by the cloud. While it plays it costs what any cloud costs.
-- **BALLSY, FUGITIVE:** the machine itself, played live by balls or by a fugue.
+- **BALLSY, FUGITIVE, BRICKLAYER:** the machine itself, played live by balls, by a fugue or by a sequence.
 
 TRACK SETTINGS has ENGINE, FAMILY and SYNTH (the recipe), in the order of VAULT's browser. FAMILY: LEFT / RIGHT the next family, ENTER another recipe of the same.
 SYNTH: LEFT / RIGHT the next one, to the letter; ENTER draws it again, a little moved. SHIFT + X held: any recipe of that machine and a new line.
@@ -911,5 +987,7 @@ A recipe's family decides the kind of line: pads, drones, basses, bells, leads, 
 sound that is silent in its register is played an octave or two higher. Each machine's patch waits while another ENGINE or SOURCE plays. Snapshots, sessions and
 undo hold every control of the tone, and the patches that wait.
 
-**Cost.** Of a Mac core, played live: CS-80 0.8% at most, Synclavier 0.9%, ARP 2600 2.5%, Biofield 3.7%, Fizmo 4%, JD-990 5.4%. On the Brick it is not measured yet. Live, Biofield keeps
+ACXEL's TUNING at KEY follows the session's ROOT and SCALE. It needs no file (docs/ACXEL.md).
+
+**Cost.** Of a Mac core, played live: CS-80 0.8% at most, ACXEL 0.9%, Synclavier 0.9%, ARP 2600 2.5%, Biofield 3.7%, Fizmo 4%, JD-990 5.4%. On the Brick it is not measured yet. Live, Biofield keeps
 to six voices; when all live machines together take 45% of the time, new notes are refused until there is room. Six tracks of GRAINS have no such limit.

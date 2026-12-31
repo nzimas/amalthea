@@ -3,6 +3,7 @@
 // front: a face for what is played and its formant sequence, one for what the operators share, one for the filter, one for an operator at
 // a time, eight voiced and eight unvoiced. ENTER on an operator's control goes to the same control of the next one.
 #include "vault_fs1r.hpp"
+#include "kept_canvas.hpp"
 #include "vault_fs1r_core.hpp"
 #include "vault_ui.hpp"
 #include <cstring>
@@ -103,8 +104,8 @@ void panel(Canvas &c, const Editor &, VaultState &g) {
   (void)local; for (auto &a : Runs[face]) { const int section = a.section == FsVoiced || a.section == FsUnvoiced ? s : a.section; head(c, a.x0, a.x1, RowY[a.row] - 43, a.head); for (int i = 0; i < a.count; ++i) { const int id = fs1rAt(section, a.first + i); button(c, g, id, id == k, g.lit[size_t(id)], stuck(id), m.idle(v, id)); } }
 }
 void portrait(Canvas &c, float x, float y, float w, float h) {   // the whole of it, small, with a sound on it
-  static Canvas small(1, 1); static bool there = false; if (small.w != int(w) || small.h != int(h) || there != fs1rThere()) {
-    there = fs1rThere(); VaultState g; g.patch.machine = VmFs1r; vaultRecall(g.patch, VmFs1r, 0); g.at = fs1rAt(FsPlay, FpFormant); const int was[2] = {shown[0], shown[1]}; static Canvas big(Wide, High); Editor e; panel(big, e, g); shown[0] = was[0]; shown[1] = was[1]; small = Canvas(int(w), int(h)); const float top = 48, tall = 720, scale = std::min(w / 1024.f, h / tall), ox = (w - 1024 * scale) / 2, oy = (h - tall * scale) / 2, step = 1 / scale;
+  static KeptCanvas card; Canvas &small = card.c; static bool there = false; if (small.w != int(w) || small.h != int(h) || there != fs1rThere()) {
+    there = fs1rThere(); VaultState g; g.patch.machine = VmFs1r; vaultRecall(g.patch, VmFs1r, 0); g.at = fs1rAt(FsPlay, FpFormant); const int was[2] = {shown[0], shown[1]}; Canvas big(Wide, High); Editor e; panel(big, e, g); shown[0] = was[0]; shown[1] = was[1]; small = Canvas(int(w), int(h)); const float top = 48, tall = 720, scale = std::min(w / 1024.f, h / tall), ox = (w - 1024 * scale) / 2, oy = (h - tall * scale) / 2, step = 1 / scale;
     for (int j = 0; j < int(h); ++j) for (int i = 0; i < int(w); ++i) { const float u = (float(i) - ox) * step, t = (float(j) - oy) * step; uint32_t &o = small.pixels[size_t(j) * size_t(small.w) + size_t(i)]; o = 0xff07090c; if (u < 0 || t < 0 || u >= 1024 || t >= tall) continue; float s[3]{}, n = 0; for (float b = 0; b < step; b += 1) for (float a = 0; a < step; a += 1) { const int px = std::min(1023, int(u + a)), py = std::min(767, int(top + t + b)); const uint32_t q = big.pixels[size_t(py) * Wide + size_t(px)]; for (int k = 0; k < 3; ++k) s[k] += float(q >> (8 * k) & 255); n += 1; } o = 0xff000000u | uint32_t(s[2] / n) << 16 | uint32_t(s[1] / n) << 8 | uint32_t(s[0] / n); }
   }
   for (int j = 0; j < small.h; ++j) std::memcpy(&c.pixels[size_t(int(y) + j) * Wide + size_t(x)], &small.pixels[size_t(j) * size_t(small.w)], size_t(small.w) * 4);

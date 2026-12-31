@@ -34,6 +34,8 @@ struct VaultEngine {
   virtual void clear() = 0;                                    // as just switched on
   virtual void beat(double sixteenth, float bpm) { (void)sixteenth; (void)bpm; }   // before a block: where the music is, in sixteenths since PLAY (under 0: stopped), and its tempo
   virtual void voices(int most) { (void)most; }                // before it is played, never on the audio thread: a host with little room (GRANOLA's tracks); an engine whose cost goes by its voices keeps to about so many
+  virtual void sound(int place, const VaultSound *s) { (void)place; (void)s; }   // a sound of the player's (null: none); the host keeps it until another has come
+  virtual void key(int mask, int root) { (void)mask; (void)root; }   // the key the music is in, a bit a semitone from its root, for an engine that tunes by it
   virtual void settle() {}                                     // after clear(), never on the audio thread: what an engine takes its time over once its controls are set, done at once
   virtual bool render(float *l, float *r) = 0;                 // VaultBlock frames; false: silent
   virtual void view(VaultState::View &) const = 0;
@@ -99,6 +101,9 @@ class VaultAudio {
   VaultAudio();
   ~VaultAudio();
   // ---- main thread
+  // Main thread, with the audio thread kept out (audio_door.hpp): all it holds is let go; and made again, blank.
+  void rest();
+  void wake();
   void activate(bool on) { enabled.store(on, std::memory_order_release); }
   bool active() const { return enabled.load(std::memory_order_acquire); }
   void restart();                                     // another machine, or the same just taken from the shelf: all silent
@@ -137,6 +142,8 @@ class VaultRackAudio : public FxTrackSource {         // PARLIAMENT's seats: eac
   VaultRackAudio() { for (auto &u : rack) u.setHosted(true); for (auto &t : trims) t = 1; }
   VaultAudio &track(int t) { return rack[size_t(t)]; }
   void setMidiPort(MidiPort *p) { port.store(p, std::memory_order_release); }
+  void rest() { for (auto &u : rack) u.rest(); gl = {}; gr = {}; lastLanes = nullptr; lastFrames = 0; }
+  void wake() { for (auto &u : rack) u.wake(); }
   void activate(bool on) { for (auto &u : rack) u.activate(on); }
   void mix(int t, float pan, float delay, float reverb) { pans[size_t(t)].store(pan, std::memory_order_relaxed); delays[size_t(t)].store(delay, std::memory_order_relaxed); reverbs[size_t(t)].store(reverb, std::memory_order_relaxed); }
   void tracks(float (*lanes)[512], int frames) override;

@@ -19,7 +19,7 @@ int segmentsOf(const BallsyControls &c) {
 } // namespace
 
 // ---------------------------------------------------------------- the instrument
-std::shared_ptr<GranolaInstrument> GranolaInstrument::make(const GranolaSynth &s, int root, float gain) {
+std::shared_ptr<GranolaInstrument> GranolaInstrument::make(const GranolaSynth &s, int root, float gain, int scale) {
   std::shared_ptr<GranolaInstrument> i(new GranolaInstrument);
   i->engine = s.engine;
   i->gain = gain * .75f;   // (many notes overlap where the line has one or two: about as loud as its cloud)
@@ -30,7 +30,8 @@ std::shared_ptr<GranolaInstrument> GranolaInstrument::make(const GranolaSynth &s
     i->tines = std::make_unique<Metalbox>(granolaMetalboxSound(s), s.seed ? s.seed : 1, root, granolaSynthTempo(s), Capacity * 2);
   }
   else if (s.engine == GePull || s.engine == GeTurn) i->heart = std::make_unique<GranolaHeart>(s.engine, s.recipe, s.seed ? s.seed : 1, Capacity);
-  else if (s.engine == GeVault) i->vault = std::make_unique<GranolaVaultVoice>(s, root);
+  else if (s.engine == GeCorpus) { if (auto c = CorpusStore::get().find(s.wish.key())) i->creature = std::make_unique<CorpusVoices>(c, Capacity); }
+  else if (s.engine == GeVault) i->vault = std::make_unique<GranolaVaultVoice>(s, root, scale);
   else i->other = granola_engine_new(s.engine, s.recipe, s.seed ? s.seed : 1, Capacity);
   return i;
 }
@@ -48,6 +49,7 @@ bool GranolaInstrument::note(int delay, int length, int note, int velocity) {
   if (tines) return tines->note(delay, length, note, velocity);
   if (heart) return heart->note(delay, length, note, velocity);
   if (vault) return vault->note(delay, length, note, velocity);
+  if (creature) return creature->note(delay, length, note, velocity);
   if (other) { auto *h = static_cast<granola_engine *>(other); return granola_engine_note(h, granola_engine_clock(h) + delay, length, note, velocity); }
   return false;
 }
@@ -73,6 +75,7 @@ void GranolaInstrument::render(float *out, int n) {
     else if (tines) tines->block(b);
     else if (heart) heart->block(b);
     else if (vault) vault->block(b);
+    else if (creature) creature->block(b);
     else if (other) granola_engine_block(static_cast<granola_engine *>(other), b);
     else return;
     const int fit = std::min(Chunk, n - at);
@@ -87,6 +90,7 @@ void GranolaInstrument::release() {
   if (tines) tines->release();
   if (heart) heart->release();
   if (vault) vault->release();
+  if (creature) creature->release();
   if (other) granola_engine_release(static_cast<granola_engine *>(other));
 }
 void GranolaInstrument::tempo(double bpm) { if (tines) tines->tempo(bpm); if (vault) vault->tempo(bpm); }
@@ -97,6 +101,7 @@ int GranolaInstrument::active() const {
   if (tines) return tines->active();
   if (heart) return heart->active();
   if (vault) return vault->active();
+  if (creature) return creature->active();
   if (other) return granola_engine_active(static_cast<const granola_engine *>(other));
   return 0;
 }

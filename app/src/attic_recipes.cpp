@@ -1890,9 +1890,13 @@ void atticSetShelfLister(std::function<std::vector<AtticShelf>()> f) { shelfList
 std::vector<AtticShelf> atticShelfList() { return shelfLister ? shelfLister() : std::vector<AtticShelf>{}; }
 void atticSetSoundLoader(std::function<std::shared_ptr<const AtticSample>(const std::string &)> f) { soundLoader = std::move(f); }
 void atticSetDrawRate(double r) { drawRate = r; }
+namespace {
+struct KeptSounds { std::vector<std::pair<std::string, std::shared_ptr<const AtticSample>>> kept;std::mutex lock; };   // (draws hear patches on a worker thread; engines are built on the main one)
+KeptSounds &keptSounds() { static KeptSounds k;return k; }
+}
+void atticSoundsRest() { auto &k = keptSounds();std::lock_guard<std::mutex> hold(k.lock);k.kept.clear();k.kept.shrink_to_fit(); }
 std::shared_ptr<const AtticSample> atticSound(const std::string &path) {
-  static std::vector<std::pair<std::string, std::shared_ptr<const AtticSample>>> kept;
-  static std::mutex lock;   // (draws hear patches on a worker thread; engines are built on the main one)
+  auto &[kept, lock] = keptSounds();
   std::lock_guard<std::mutex> hold(lock);
   if (path.empty() || !soundLoader) return nullptr;
   for (auto &k : kept) if (k.first == path) return k.second;

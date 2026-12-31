@@ -3,6 +3,7 @@
 // that hear each other, brighter the more they are pulled and agree. In the middle a flower: a petal for each partial of the
 // last strike, so a full sound looks full and a hollow one hollow; and the control being moved. Two that make a third sound are joined by a flash. Above, what the hands hold; below, the pulses, the chosen one lit.
 #include "core.hpp"
+#include "kept_canvas.hpp"
 #include "fireflies.hpp"
 #include "fireflies_group.hpp"
 #include "fireflies_sound.hpp"
@@ -166,7 +167,7 @@ void drawFirefliesMark(Canvas &c, int x, int y, int size, uint32_t accent) {   /
 }
 void drawFirefliesUI(Canvas &screen, const Editor &e) {
   if (!e.fireflies) { screen.rect(0, 0, screen.w, screen.h, Ink); return; }
-  static Canvas own(Wide, High); const bool same = screen.w == Wide && screen.h == High; Canvas &c = same ? screen : own; auto &g = *e.fireflies; c.rect(0, 0, Wide, High, 0x050608); const bool ring = e.page == Page::FirefliesRing;
+  static KeptCanvas sheet; const bool same = screen.w == Wide && screen.h == High; Canvas &own = same ? sheet.c : sheet.sized(Wide, High); Canvas &c = same ? screen : own; auto &g = *e.fireflies; c.rect(0, 0, Wide, High, 0x050608); const bool ring = e.page == Page::FirefliesRing;
   if (e.page == Page::FirefliesMixer) drawMixer(c, e, g); else if (e.page == Page::FirefliesSettings) drawSettings(c, e, g); else if (e.page == Page::FirefliesSnapshots || e.page == Page::FirefliesSessions) drawBank(c, g, e.page == Page::FirefliesSnapshots); else drawRing(c, e, g);
   if (!e.notice.empty() && e.page != Page::FirefliesSettings && e.page != Page::FirefliesMixer) {
     const bool detail = e.noticeDetailSerial == e.noticeSerial && !e.noticeDetail.empty(); const float h = ring ? detail ? 150 : 96 : detail ? 170 : 108, w = ring ? 440 : 976, x = (Wide - w) / 2, y = ring ? 368 - h / 2 : High - h - 14;

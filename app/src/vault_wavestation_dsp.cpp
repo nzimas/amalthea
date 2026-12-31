@@ -23,8 +23,10 @@ std::shared_ptr<const Pack> awake() {   // its owner's ROMs, and its memory afte
   auto k = std::make_shared<Pack>(); k->rom = std::move(r.rom); k->wave.resize(wavestation::WaveWords); for (size_t i = 0; i < 0x80000; ++i) { k->wave[i] = int16_t(uint16_t(r.wave[0][i] << 8)); k->wave[0x80000 + i] = int16_t(uint16_t(r.wave[1][i] << 8)); k->wave[0x100000 + i] = int16_t(uint16_t(r.wave[3][i] << 8 | r.wave[2][i])); }
   k->first.resize(r.first.size() / 2); std::memcpy(k->first.data(), r.first.data(), r.first.size()); k->ram = std::move(r.ram); k->start.resize(r.start.size() / 4); std::memcpy(k->start.data(), r.start.data(), r.start.size()); return k;
 }
+struct Shelf { std::mutex one; std::shared_ptr<const Pack> k; std::chrono::steady_clock::time_point next{}; };
+Shelf &shelf() { static Shelf s; return s; }
 std::shared_ptr<const Pack> pack() {   // read once, shared by every one of them; while it is not there, asked for again every three seconds at most
-  static std::mutex one; static std::shared_ptr<const Pack> k; static std::chrono::steady_clock::time_point next{}; std::lock_guard<std::mutex> hold(one); const auto now = std::chrono::steady_clock::now(); if (!k && now >= next) { k = awake(); next = now + std::chrono::seconds(3); } return k;
+  auto &[one, k, next] = shelf(); std::lock_guard<std::mutex> hold(one); const auto now = std::chrono::steady_clock::now(); if (!k && now >= next) { k = awake(); next = now + std::chrono::seconds(3); } return k;
 }
 
 // ---- where things stand in its memory: a byte in every second place. Patch 1 and performance 1 of RAM 1, its wave sequences' block.
@@ -176,9 +178,11 @@ struct Wavestation final : VaultEngine {
   void view(VaultState::View &q) const override { q.voice.fill(0); q.note.fill(-1); if (!m) return; int c = 0; auto *t = m->tones(); for (int i = 0; i < wavestation::Voices && c < 16; ++i) if (t[i].on && t[i].amp > 60) { q.voice[size_t(c)] = std::clamp(t[i].amp * t[i].mix / (32767.f * 32767.f) * 2, .05f, 1.f); q.note[size_t(c++)] = int8_t(m->who(i).key); } }
 };
 } // namespace
+std::unique_ptr<Machine> &shapesOf() { static std::unique_ptr<Machine> m; return m; }   // (what wavestationShape plays its waves on)
+void wavestationRest() { auto &s = shelf(); std::lock_guard<std::mutex> hold(s.one); s.k.reset(); s.next = {}; shapesOf().reset(); }
 bool wavestationThere() { static bool there = false; if (!there) there = pack() != nullptr; return there; }
 const float *wavestationShape(int w) {   // read out of the waves themselves, as the program finds them for a low note; the screen's (one thread)
-  static std::array<std::unique_ptr<std::array<float, WsShape>>, WsSounds> have; static std::unique_ptr<Machine> m; if (w < 0 || w >= WsSounds || !wavestationThere()) return nullptr; auto &o = have[size_t(w)]; if (o) return o->data();
+  static std::array<std::unique_ptr<std::array<float, WsShape>>, WsSounds> have; auto &m = shapesOf(); if (w < 0 || w >= WsSounds || !wavestationThere()) return nullptr; auto &o = have[size_t(w)]; if (o) return o->data();
   const auto k = pack(); if (!m) m = std::make_unique<Machine>(k); else m->again(); auto put = [&](int i, int x) { m->ram()[PatchAt + u32(2 * i)] = u8(x); }; const int a = 397 + w; put(86, 0); put(FirstOsc + 2, 2); put(FirstOsc + 3, a >> 8); put(FirstOsc + 4, a); put(FirstOsc + 83, a - 396); put(FirstOsc + 73, 99); put(FirstOsc + 34, 0); put(FirstOsc + 38, 99); put(FirstOsc + 39, 99);
   const u8 note[3] = {0x90, 40, 110}; m->midi(note, 3); const wavestation::Tone *t = nullptr; for (int i = 0; i < 60 && !t; ++i) { m->cpu(20000); for (int q = 0; q < wavestation::Voices; ++q) if (m->tones()[q].on) t = &m->tones()[q]; }
   o = std::make_unique<std::array<float, WsShape>>(); o->fill(0); if (!t || t->start < wavestation::WaveAt) return o->data();

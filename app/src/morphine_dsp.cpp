@@ -26,6 +26,7 @@ uint32_t mix32(uint32_t h) { h ^= h >> 16; h *= 0x85ebca6bu; h ^= h >> 13; h *= 
 // ---------------------------------------------------------------- the waves
 constexpr size_t WaveSamples = size_t(MorphineWaves) << 19, FileHead = 0x1e00, FileBytes = 67116544;
 static_assert(FileHead + WaveSamples * 2 == FileBytes, "a header, then 64 tables of a megabyte");
+std::atomic<int16_t *> mine{nullptr};   // the waves read here
 std::atomic<int> state{-1};   // -1: never asked for
 std::atomic<int64_t> askedAt{0};
 int64_t seconds() { return std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
@@ -39,7 +40,7 @@ void readWaves() {
     for (size_t at = 0; ok && at < WaveSamples; at += 1u << 19) ok = std::fread(to + at, 2, 1u << 19, in) == 1u << 19;
     std::fclose(in);
   }
-  if (ok) mor::wavesNow.store(to, std::memory_order_release); else delete[] to;   // (once there they stay: every row reads them)
+  if (ok) { mine.store(to);mor::wavesNow.store(to, std::memory_order_release); } else delete[] to;   // (they stay until morphineRest: every row reads them)
   state.store(ok ? MwReady : MwMissing, std::memory_order_release);
 }
 
@@ -69,6 +70,15 @@ int morphineWaves() {
   if (now == MwMissing && seconds() - askedAt.load() < 4) return now;   // (a card put in later is found)
   if (state.compare_exchange_strong(now, MwLoading)) { askedAt.store(seconds()); try { std::thread(readWaves).detach(); } catch (...) { state.store(MwMissing); return MwMissing; } }
   return now == MwMissing ? MwMissing : MwLoading;
+}
+bool morphineRest() {
+  const int now = state.load(std::memory_order_acquire);
+  if (now == MwLoading) return false;
+  if (int16_t *was = mine.exchange(nullptr)) {
+    if (now == MwReady && mor::wavesNow.load() == was) { mor::wavesNow.store(nullptr);state.store(-1); }
+    delete[] was;
+  }
+  return true;
 }
 bool morphineReady() { return state.load(std::memory_order_acquire) == MwReady; }
 bool morphineThere() { return state.load(std::memory_order_acquire) == MwReady || onCard(); }

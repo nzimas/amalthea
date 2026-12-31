@@ -276,6 +276,7 @@ const char *amalthea_plaits_family(unsigned);
 const char *amalthea_fizmo_family(unsigned);
 const char *amalthea_jd990_family(unsigned);
 const char *amalthea_morphine_family(unsigned);
+const char *amalthea_acxel_family(unsigned);
 /* Whether a note of `seconds` is heard. VAP's slow triangle on a low-pass's cutoff starts at its lowest: a deep one shuts
  * the filter until it has risen, and a note that ends before then is silence. */
 int amalthea_note_speaks(int engine, uint32_t seed, double hz, double seconds) {
@@ -295,6 +296,7 @@ const char *amalthea_family(int engine,uint32_t seed) {
   if(engine==15)return amalthea_fizmo_family(seed);
   if(engine==16)return amalthea_jd990_family(seed);
   if(engine==17)return amalthea_morphine_family(seed);
+  if(engine==18)return amalthea_acxel_family(seed);
   if(engine>=6)return amalthea_native_family(engine,seed);
   if(engine==3)return amalthea_fiber_family(seed);
   if(engine>=4)return amalthea_bigorna_family(engine==4,seed);

@@ -7,6 +7,7 @@
 #include "fireflies_sound.hpp"
 #include "granola_ballsy.hpp"
 #include "granola_dsp.hpp"
+#include "seance_voice.hpp"
 #include "universe_dsp.hpp"
 #include "vault_fizmo.hpp"
 #include "vault_jd990.hpp"
@@ -46,11 +47,12 @@ std::shared_ptr<SeanceCast> SeanceCast::make(const SeancePlan &p, int root, int 
   auto in = [&](int key) { return c->chord >> (((key - root) % 12 + 12) % 12) & 1; };
   for (const auto &q : sounds) { float by = 1; if (q && q->pitch > 20) { const float at = 69 + 12 * std::log2(q->pitch / 440); float near = 99; for (int n = int(at) - 6; n <= int(at) + 7; ++n) if (in(n) && std::fabs(float(n) - at) < std::fabs(near)) near = float(n) - at; if (std::fabs(near) <= 3) by = std::exp2(near / 12); } c->tune.push_back(by); }
   for (const auto &e : p.engines) {
-    auto q = std::make_unique<Player>(); q->kind = e.kind; int high = 127;
+    auto q = std::make_unique<Player>(); q->kind = e.kind; q->name = seanceWord(seanceEngineName(e)); int high = 127;
     if (e.kind == KkSynth) {
       GranolaTrackState t; t.synth = true; const int metal = granolaEngines(); if (e.engine >= metal) { granolaTakeSynth(t, 1); granolaDrawSynthSound(t.syn, -1, e.seed); } else granolaTakeEngine(t, e.engine, e.seed);
       for (const int m : {int(VmFizmo), int(VmJd990)}) if (e.engine == GranolaSynthChoices + m) { auto beats = [&] { return std::string(vaultRecipeFamily(m, t.syn.recipe)) == "RHYTHM" || std::string(vaultRecipeNameOf(m, t.syn.recipe)).find("RHYTHM") != std::string::npos; }; for (uint32_t k = 1; k < 40 && t.syn.tone && beats(); ++k) granolaDrawSynthSound(t.syn, -1, (e.seed + k * 2654435761u) | 1u); }   // (nothing here keeps time)
-      q->synth = GranolaInstrument::make(t.syn, root, 1); q->low = std::clamp(48 + root + 12 * granolaSynthOctave(t.syn), 24, 84);
+      if (!p.voices.empty()) if (const auto v = seance_make::voiceOf(e, seance_make::VkPitched)) t.syn = *v.synth;   // (from build 287: one that has been listened to)
+      q->name = seanceWord(seanceEngineName(e)); q->recipe = seanceWord(granolaSynthRecipeName(t.syn)); q->synth = GranolaInstrument::make(t.syn, root, 1); q->low = std::clamp(48 + root + 12 * granolaSynthOctave(t.syn), 24, 84);
     } else if (e.kind == KkUniverse) {
       UniverseState s; int r = -1; s.limits = uniSeatLimits; s.patch = uniDraw(r, e.seed, s.limits); s.fade = .02f; q->universe = std::make_unique<UniverseAudio>(); q->universe->setHosted(true); q->universe->activate(true); q->universe->setKey(root, c->chord); q->universe->submit(s); q->universe->transport(true, .8f);
     } else {   // FIREFLIES' synth: one of its voices that need nothing after them, struck in turn so that notes ring over each other
@@ -148,7 +150,9 @@ void SeancePlayer::tend() { for (auto &h : hold) if (h->state.load(std::memory_o
 void SeancePlayer::begin(std::shared_ptr<const SeanceScore> &s) { score.swap(s); clock = 0; next = 0; for (auto &q : late) q.left = 0; }
 void SeancePlayer::letGo(float seconds) { for (auto &v : voice) if (v.on) v.letBy = 1 / std::max(.01f, seconds) / Sr; }
 void SeancePlayer::quiet() { for (auto &v : voice) if (v.on) { if (v.p && (v.e.voice == KvPhrase || v.e.voice == KvWorld)) { v.p->busy = false; v.p->release(); } if (v.fx) { v.fx->busy = false; v.fx = nullptr; } if (v.hold) v.hold->state.store(3, std::memory_order_release); v.on = false; v.cast.reset(); v.of.reset(); v.hold = nullptr; } for (auto &q : late) q.left = 0; room->clear(); roomPeak = 0; roomHeld.fill(0); }
-int SeancePlayer::sounding(const char **say, float *meter, int space) const { int n = 0; for (const auto &v : voice) if (v.on && n < space && *v.e.say && v.meter > .0005f) { say[n] = v.e.say; meter[n++] = v.meter; } return n; }
+int SeancePlayer::sounding(const char **say, float *meter, int space, const char **by, const char **recipe) const {
+  int n = 0; for (const auto &v : voice) if (v.on && n < space && *v.e.say && v.meter > .0005f) { say[n] = v.e.say; if (by) { by[n] = v.p ? v.p->name : v.a ? v.a->engine : nullptr; recipe[n] = v.p ? v.p->recipe : v.a ? v.a->recipe : nullptr; } meter[n++] = v.meter; } return n;
+}
 
 int SeancePlayer::start(const SeanceEvent &order) {
   SeanceEvent e = order; const auto &cast = score->cast; if (!cast || cast->sound.empty()) return Refused; if (strained > .85f && !e.bed && (e.voice == KvCloud || e.voice == KvRing)) return Refused;
