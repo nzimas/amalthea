@@ -87,6 +87,7 @@
 <a href="#panel" class="sub">Panel</a>
 <a href="#morphine-recipes" class="sub">MORPHINE recipes</a>
 <a href="#file-it-needs" class="sub">File it needs</a>
+<a href="#thrifty">THRIFTY</a>
 <a href="#row-settings-b">ROW SETTINGS (B)</a>
 <a href="#feel" class="sub">FEEL</a>
 <a href="#new-rhythms">New rhythms</a>
@@ -106,7 +107,7 @@
 <a href="#drumatic-in-parliament">DRUMATIC in PARLIAMENT</a>
 </nav>
 <p>DRUMATIC is an industrial drum machine of up to eight rows. Each row is a whole drum voice with its own sequencer, and rows can follow and modulate each other. Rows sit side by side along the top of the screen as plates, and the selected row's panel fills the rest.</p>
-<p>Each row plays one of seven drum machines, its ENGINE: HOLOS, BDSM, GLEETCH, NEURAL, BYTEME, MEKANOS or MORPHINE. MORPHINE needs <a href="#file-it-needs">a file you supply</a>; the others need nothing. Any mix is allowed, for instance four NEURAL rows beside two HOLOS and two GLEETCH rows. Rows, their mix, LFOs, transport, snapshots, sessions and LIFEBLOOD work the same way whatever the engine.</p>
+<p>Each row plays one of eight drum machines, its ENGINE: HOLOS, BDSM, GLEETCH, NEURAL, BYTEME, MEKANOS, MORPHINE or THRIFTY. MORPHINE needs <a href="#file-it-needs">a file you supply</a>; the others need nothing. Any mix is allowed, for instance four NEURAL rows beside two HOLOS and two GLEETCH rows. Rows, their mix, LFOs, transport, snapshots, sessions and LIFEBLOOD work the same way whatever the engine.</p>
 <img src="assets/screens/drumatic.png" width="1024" height="768" alt="DRUMATIC: eight drum rows as plates above one row's rack of modules and patch cables" loading="lazy">
 <h2 id="opening-and-leaving">Opening and leaving</h2>
 <p>DRUMATIC is the first icon of the second home page: press down from bottom row of the first page, then <b>Enter</b>.</p>
@@ -154,7 +155,7 @@
 <tr><td>Snapshots / sessions / mixer</td><td>Bank / Shift + Bank / FUNC + Bank</td></tr>
 </table>
 <p>The three X gestures work on row page and in ROW SETTINGS.</p>
-<p>Shift + hold B keeps what makes the module itself. A HOLOS module keeps its kind (SEQ keeps its tempo, LINK the row it listens to). A BDSM, GLEETCH, NEURAL, BYTEME, MEKANOS or MORPHINE section draws within ranges that always sound, and a rhythm section always gives another rhythm.</p>
+<p>Shift + hold B keeps what makes the module itself. A HOLOS module keeps its kind (SEQ keeps its tempo, LINK the row it listens to). A BDSM, GLEETCH, NEURAL, BYTEME, MEKANOS, MORPHINE or THRIFTY section draws within ranges that always sound, and a rhythm section always gives another rhythm.</p>
 <h2 id="holos">HOLOS</h2>
 <p>HOLOS is the default engine. Each row is a whole HOLOS rack, as on a GRANOLA HOLOS track:</p>
 <ul>
@@ -304,6 +305,28 @@
 </ol>
 <p>The waves are read when a row first plays MORPHINE, and take 64 MB of memory while in use, however many rows play them. Until they are read the panel says READING WAVES. Without the file a MORPHINE row is silent and its panel says NEEDS ITS WAVES. All other engines work as usual.</p>
 <p><a href="tracker.html">TRACKER</a> plays MORPHINE too, from the same file.</p>
+<h2 id="thrifty">THRIFTY</h2>
+<p>Each row is a kit of five voices: KICK, HAT, SNARE, BLIP and BASS, each with a loop of its own. All five drink from one supply. A heavy kick leaves less for the hat after it, which thins out or doesn't speak at all. A gap lets the supply fill again, and the next hit is whole. In other words, rhythm shapes the sound of the kit. It is a rule and not chance, so a loop sounds the same each time round once the supply has settled.</p>
+<img src="assets/screens/drumatic-thrifty.png" width="1024" height="768" alt="THRIFTY row: supply as a tank that empties and fills, five voices with curve, volts and loop, chosen voice's controls large beneath" loading="lazy">
+<p>The supply is drawn as a tank, with a mark at its lowest of late. Beside it each voice shows the curve of its step, the volts it gets and its loop.</p>
+<table>
+<tr><th>Part</th><th>Controls</th></tr>
+<tr><td>SUPPLY</td><td>THRIFT (how slowly it fills: up to a second at the top), TANK (how much it holds), SPREAD (how far steps of a loop differ), CLOCK, VOLUME</td></tr>
+<tr><td>Every voice</td><td>ON, TUNE, LEVEL, and THIRST: how much it takes. A voice at LEVEL 0 isn't heard and still drinks</td></tr>
+<tr><td>Its colour</td><td>BODY for KICK, METAL for HAT, RATTLE for SNARE, FLUTTER for BLIP, BITE for BASS</td></tr>
+<tr><td>Its step</td><td>GATE (how long), TILT (falling, flat or rising), POKE (how many volts it asks for), MELT (curve breaks up), CHOP (switched on and off, from a buzz to repeats)</td></tr>
+<tr><td>Its loop</td><td>STEPS, HITS, ROTATE, TIME (how late in the step), CHANCE</td></tr>
+</table>
+<table>
+<tr><th>To</th><th>Do this</th></tr>
+<tr><td>Supply or voice</td><td>Shift + left / right</td></tr>
+<tr><td>Line of controls above or below</td><td>Shift + up / down</td></tr>
+<tr><td>Choose control, turn it</td><td>Up / down, left / right</td></tr>
+<tr><td>Strike voice</td><td>Enter</td></tr>
+</table>
+<p>Hold X draws new rhythm and keeps sounds. FUNC + hold X moves sounds and supply and keeps rhythm. Shift + hold X draws a whole new row from any THRIFTY recipe. Shift + hold B draws the supply, or the voice chosen.</p>
+<p>On LFO page a THRIFTY row's macros are THRIFT, TANK, TUNE, GATE, POKE, TILT, MELT, COLOUR and THIRST.</p>
+<p>There are 45 recipes. The fourteen under KICK are whole kits (POOR HOUSE, LAST COIN, COLD RADIATOR, DRIPPING TAP and others), and the rest leave room for rows beside them. It needs no file. <a href="granola.html#thrifty">GRANOLA</a> has it as a SOURCE.</p>
 <h2 id="row-settings-b">ROW SETTINGS (B)</h2>
 <p><b>B</b> opens ROW SETTINGS for selected row; B again returns. There are three tabs, and four on a MEKANOS row. <b>Shift + F1 / F2</b> move between them, while F1 / F2 alone still choose the row. Up / down choose a row of the tab, left / right change it.</p>
 <ul>
@@ -315,7 +338,7 @@
 <p>Some engines rename RHYTHM rows for their own sequencer:</p>
 <ul>
 <li>In BDSM, CLOCK, LENGTH and SHIFT become TEMPO, STEPS and SKIPS.</li>
-<li>In GLEETCH, BYTEME, MEKANOS and MORPHINE, LENGTH and SHIFT become STEPS and ROTATE. CLOCK of a MEKANOS or MORPHINE row is a ratio, 1/2X to 2X.</li>
+<li>In GLEETCH, BYTEME, MEKANOS, MORPHINE and THRIFTY, LENGTH and SHIFT become STEPS and ROTATE. On a THRIFTY row they move all five loops at once. CLOCK of a MEKANOS, MORPHINE or THRIFTY row is a ratio, 1/2X to 2X.</li>
 <li>NEURAL row has CLOCK, RESET (NEVER, or every 1, 2, 4 or 8 bars), THRESHOLDS (every threshold except neuron 1's moved one up or one down, for a sparser or denser pattern), SHIFT (pattern moved along) and SWING.</li>
 </ul>
 <img src="assets/screens/drumatic-rhythm.png" width="1024" height="768" alt="ROW SETTINGS, RHYTHM: CLOCK, DIRECTION, LENGTH, SHIFT, SWING" loading="lazy">
@@ -359,7 +382,7 @@
 <p><b>FUNC + Bank</b> opens mixer: LEVEL, MUTE and SOLO for each row shown. Left / right choose the row, up / down the control. <b>Enter</b> begins and ends an edit: on LEVEL up / down move fader (Shift: ten times further), on MUTE or SOLO any direction switches it. FUNC + Bank again, Back, A or B return to the row.</p>
 <h2 id="snapshots-bank">Snapshots (Bank)</h2>
 <p><b>Bank</b> opens SNAPSHOTS, 64 slots in eight rows of eight. Cross chooses a slot; tap Bank to recall it, hold Bank to store into it. Sessions saved with 32 snapshots open with them in the first 32 slots.</p>
-<p>A snapshot holds the whole machine: every row (its ENGINE, its patches of all seven engines, its loop, its LFOs and matrix, its OUT) with whether it plays, its mute and solo; rows shown; clock; key; effects; and LIFEBLOOD's network and whether it is bypassed. Whatever a HOLOS rack's SEQ has made up while playing is given back on recall. Recalling a snapshot starts and stops rows as they were, and rows still playing keep their place on the clock.</p>
+<p>A snapshot holds the whole machine: every row (its ENGINE, its patches of all eight engines, its loop, its LFOs and matrix, its OUT) with whether it plays, its mute and solo; rows shown; clock; key; effects; and LIFEBLOOD's network and whether it is bypassed. Whatever a HOLOS rack's SEQ has made up while playing is given back on recall. Recalling a snapshot starts and stops rows as they were, and rows still playing keep their place on the clock.</p>
 <h2 id="sessions-shift-bank">Sessions (Shift + Bank)</h2>
 <p><b>Shift + Bank</b> opens SESSIONS, 64 slots. Tap Bank to load selected slot, hold Bank to save into it. Loading a session never starts or stops a row. Leaving DRUMATIC offers to save the session, and coming back starts blank.</p>
 <p>Up from top row of slots reaches <b>+</b>. Enter on it gives a new, blank session, as after a restart: one row, nothing playing, LIFEBLOOD blank, new random tempo and key. No saved session is touched.</p>
@@ -409,10 +432,10 @@
 <li>Entering DRUMATIC, loading a session or starting a blank one begins a new history. Saving and loading are not steps.</li>
 </ul>
 <h2 id="drumatic-in-parliament">DRUMATIC in PARLIAMENT</h2>
-<p>A DRUMATIC row can also sit in a seat of <a href="parliament.html">PARLIAMENT</a>, which hosts several appliances at once and plays them at one tempo and in one key. Its drummer seats can draw MEKANOS too, and MORPHINE once its file is on the card. A seat keeps the house tempo rather than lifting it.</p></div>
+<p>A DRUMATIC row can also sit in a seat of <a href="parliament.html">PARLIAMENT</a>, which hosts several appliances at once and plays them at one tempo and in one key. Its drummer seats can draw MEKANOS and THRIFTY too, and MORPHINE once its file is on the card. A seat keeps the house tempo rather than lifting it.</p></div>
     </main>
     <footer>
-      <p>Amalthea build 293. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
+      <p>Amalthea build 297. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
         <a href="https://github.com/nzimas/amalthea/blob/main/LICENSE">GNU GPL v3</a>. Not affiliated with TRIMUI.</p>
       <form class="donate donate-foot" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_blank" rel="noopener">
         <input type="hidden" name="cmd" value="_xclick">

@@ -26,12 +26,12 @@ ATOMSMASH (glitch sequencer), CHOWN (granular FM on one pad), TESTY (two signals
 and filtered), CIRCUITS (two preamplifier circuits fed back into each other, played by touch), GARDEN (strings on
 contact microphones, played by two hands), AUDREY (feedback drone), LYRA (eight-voice drone, played
 by touching its sensors), HUMUS (dual looper fed by the other tracks), KNOSSOS (wavefolder, two
-generative sequencers and patch bay), METALBOX (tuned percussion), CORPUS (instruments bred out of your samples) or any of VAULT's synthesizers. A SYNTH track can also play a sequence you lay on a keyboard, BRICKLAYER, and any parameter can be locked against draws. On the Brick Pro the
+generative sequencers and patch bay), METALBOX (tuned percussion), CORPUS (instruments bred out of your samples), LUNA (logic gates and oscillators with patch cables), THRIFTY (drum kit on one weak supply) or any of VAULT's synthesizers. A SYNTH track can also play a sequence you lay on a keyboard, BRICKLAYER, and any parameter can be locked against draws. On the Brick Pro the
 right stick moves a track's values by hand.
 
 **[DRUMATIC](drumatic.html).** Industrial drum machine of up to eight rows. Each row is a whole drum voice with its
-own sequencer, played by one of seven engines: HOLOS, BDSM, GLEETCH, NEURAL, BYTEME, MEKANOS (kit of up to six
-sounds struck by a sequencer of rules) or MORPHINE (wavetable drums, which need a file you supply). Rows can follow and modulate each other.
+own sequencer, played by one of eight engines: HOLOS, BDSM, GLEETCH, NEURAL, BYTEME, MEKANOS (kit of up to six
+sounds struck by a sequencer of rules), MORPHINE (wavetable drums, which need a file you supply) or THRIFTY (kit of five voices that share one weak supply). Rows can follow and modulate each other.
 
 **[ARSONIST](arsonist.html).** Generative band of eight members: guitars and bass on a modelled neck through pedals,
 amp and cabinet, sampled and FM drums, orchestra, synthesisers. A style (black metal, doom, sludge, industrial,
@@ -40,7 +40,7 @@ sample packs that are downloaded separately.
 
 **[ATTIC](attic.html).** Chain of up to six modules that make and transform sound, moved by modulators wired to
 their values. You don't draw the wires: recipes and the X
-gestures build patches, and you edit what they made. Its modules come in three groups: GENS make sound (GEN, PLAITS, SYNCLA), FX work
+gestures build patches, and you edit what they made. Its modules come in three groups: GENS make sound (GEN, PLAITS, SYNCLA, GENDYN), FX work
 on what reaches them (MELT, VIBRA's eleven resonators and 914's fixed filter bank among them), and HYBRID do either (PLAY, HOLE, FREEZE, MINCE). MORPH glides from one snapshot or draw to the next, module by module. It
 spreads its sound over up to eight channels. On the Brick Pro the right stick moves the patch by hand, and the side
 button works PERFORMANCE: change anything, then go back to where you started.
@@ -53,9 +53,9 @@ its functions and effects are set by ninety-nine Games. AUTO works the pedal whi
 Modules, knobs and cables are drawn from one of 646 recipes. You can draw again, vary it, or add and take out cables
 and modules one at a time, and a new cable never silences what you hear.
 
-**[VAULT](vault.html).** Classic synthesizers recreated, one a session. There are thirteen: Yamaha's CS-80 and FS1R,
+**[VAULT](vault.html).** Classic synthesizers recreated, one a session. There are seventeen: Yamaha's CS-80 and FS1R,
 ARP 2600 with its patch cables, BIOFIELD with its wavetables, New England Digital's Synclavier, Korg's Wavestation, Access's Virus C and
-Kawai's K5000, EMS's VCS3, Ensoniq's Fizmo, Roland's JD-990, Technos Acxel, which takes your samples apart, and PLIANT, our own. They have 4517 recipes between them. Wavestation, Virus C, Fizmo and JD-990
+Kawai's K5000, EMS's VCS3, Ensoniq's Fizmo, Roland's JD-990, Technos Acxel, which takes your samples apart, GENDYN after Iannis Xenakis, Neutral Labs' Luna with its patch cables, Erica Synths' Steampipe, Kodamo's MASK1, and PLIANT, our own. They have 5286 recipes between them. Wavestation, Virus C, Fizmo and JD-990
 need files of the originals, which you supply. Play them over MIDI from a hardware sequencer or keyboard, or by VAULT's own sequence
 generator, which draws pitch, rhythm and modulation.
 
@@ -63,8 +63,8 @@ generator, which draws pitch, rhythm and modulation.
 them apart, and where they stand decides rhythm and sound: full in one place, hollow in two camps, uneven when scattered. Each pulse has its own
 input in LIFEBLOOD and its own OUT.
 
-**[SEANCE](seance.html).** Electroacoustic pieces that play themselves, three to six minutes each. A piece has one of 136 forms, up to four instruments or
-electronic sounds, and up to three of Amalthea's synth engines. LIVE makes it as you hear it, and RENDERED works it out beforehand in more layers. Either is saved whole as a file. Fifteen instruments
+**[SEANCE](seance.html).** Electroacoustic pieces that play themselves, three to six minutes each. A piece has one of 266 forms, up to four instruments or
+electronic sounds, and up to three of Amalthea's synth engines. Every sound is made as you hear it, and A saves the performance as a file. Some pieces are made of places, things and voices that SEANCE collects over Wi-Fi. Fifteen instruments
 are inside the app, and 33 more are a [separate download](seance.html#instruments-for-the-card).
 
 ## Host

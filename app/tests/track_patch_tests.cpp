@@ -12,10 +12,10 @@ int main(){
  // Every engine is directly reachable in the instrument editor on a fresh session.
  Editor bank;bank.project=blankProject();bank.column=1;bank.action(Action::Enter);
  for(int slot=0;slot<Instruments;slot++){
-  bank.action(Action::Up);check(bank.pending.instrument==slot,"all nineteen instrument slots selectable");
+  bank.action(Action::Up);check(bank.pending.instrument==slot,"all twenty-one instrument slots selectable");
   check(trackPatch(bank.project,0,slot).engine==slot,"unique default engine per instrument");
  }
- bank.action(Action::Enter);check(bank.project.tracks[0].steps[0].instrument==18&&trackPatch(bank.project,0,18).engine==AcxelEngine&&trackPatch(bank.project,0,17).engine==MorphineEngine&&trackPatch(bank.project,0,16).engine==Jd990Engine&&trackPatch(bank.project,0,15).engine==FizmoEngine&&trackPatch(bank.project,0,14).engine==PlaitsEngine,"instrument nineteen (ACXEL) commits");
+ bank.action(Action::Enter);check(bank.project.tracks[0].steps[0].instrument==20&&trackPatch(bank.project,0,20).engine==SteamEngine&&trackPatch(bank.project,0,19).engine==GendynEngine&&trackPatch(bank.project,0,18).engine==AcxelEngine&&trackPatch(bank.project,0,17).engine==MorphineEngine&&trackPatch(bank.project,0,16).engine==Jd990Engine&&trackPatch(bank.project,0,15).engine==FizmoEngine&&trackPatch(bank.project,0,14).engine==PlaitsEngine,"instrument twenty-one (STEAMPIPE) commits");
  check(trackPatch(bank.project,0,11).engine==FmDrumEngine&&trackPatch(bank.project,0,12).engine==ObradorEngine&&trackPatch(bank.project,0,13).engine==RingsEngine,"slots 12-14: FM DRUM, OBRADOR, RINGS");
  for(int track=0;track<Tracks;track++)for(int slot=0;slot<Instruments;slot++){
   auto &patch=editTrackPatch(bank.project,track,slot);patch.seed=1000+track*Instruments+slot;

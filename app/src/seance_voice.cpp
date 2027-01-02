@@ -3,7 +3,10 @@
 #include "seance_voice.hpp"
 #include "granola.hpp"
 #include "granola_ballsy.hpp"
+#include "granola_vault.hpp"
 #include "vault.hpp"
+#include "vault_luna.hpp"
+#include "vault_steam.hpp"
 #include <algorithm>
 #include <cmath>
 #include <map>
@@ -18,7 +21,7 @@ struct Row { uint16_t recipe; uint8_t take; uint16_t name; uint8_t kinds, stays;
 struct Table { const char *engine; const Row *row; int rows; };
 #include "seance_voice.inc"
 uint16_t hashOf(const std::string &s) { uint32_t h = 2166136261u; for (unsigned char c : s) h = (h ^ c) * 16777619u; return uint16_t(h ^ h >> 16); }
-int machineOf(const SeanceEngine &e) { return e.kind == KkSynth && e.engine >= GranolaSynthChoices && e.engine < granolaEngines() ? e.engine - GranolaSynthChoices : -1; }
+int machineOf(const SeanceEngine &e) { return e.kind != KkSynth ? -1 : e.engine == seanceLuna() ? int(VmLuna) : e.engine >= GranolaSynthChoices && e.engine < granolaEngines() ? granolaEngineMachine(e.engine) : -1; }
 const std::map<std::string, Table> &tables() { static const std::map<std::string, Table> k = [] { std::map<std::string, Table> m; for (const auto &t : Heard) m[t.engine] = t; return m; }(); return k; }
 // of an engine, the rows whose recipes there are, each with the recipe's number here (-1: gone)
 struct Fit { std::vector<std::pair<Row, int>> row; };
@@ -30,10 +33,20 @@ const Fit &fitOf(const SeanceEngine &e) {
 }
 uint32_t seedOf(int recipe, int take) { return (uint32_t(recipe + 1) * 2654435761u + uint32_t(take) * 40503u) | 1u; }
 }
-bool playsNotes(const SeanceEngine &e) { return e.kind == KkSynth && seanceEngineThere(e); }
+// (LUNA plays gestures, as an engine of a piece; its notes and passages wait until tools/seance/make_voices.py has listened to it)
+bool playsNotes(const SeanceEngine &e) { return e.kind == KkSynth && seanceEngineThere(e) && (e.engine != seanceLuna() || tables().count("LUNA")); }
 int voiceRecipes(const SeanceEngine &e) { const int v = machineOf(e); return v >= 0 ? vaultMachine(v).recipes : e.engine >= granolaEngines() ? granolaSynthRecipes(GeMetalbox) : granolaSynthRecipes(granolaChoiceEngine(e.engine)); }
 Voice voiceMade(const SeanceEngine &e, int recipe, uint32_t seed) {
-  Voice o; if (!playsNotes(e)) return o; GranolaTrackState t; t.synth = true; if (e.engine >= granolaEngines()) granolaTakeSynth(t, 1); else { granolaTakeSynth(t, e.engine < GranolaSynthChoices ? 0 : 2 + machineOf(e)); if (e.engine < GranolaSynthChoices) t.syn.engine = granolaChoiceEngine(e.engine); }
+  Voice o; if (e.kind != KkSynth || !seanceEngineThere(e)) return o; GranolaTrackState t; t.synth = true;
+  if (e.engine == seanceLuna()) {   // only what keeps no time of its own; its sequences and clocks stay out of SEANCE (-1: any such recipe)
+    VaultPatch p; if (!lunaStillDraw(p, recipe, seed)) return o; granolaTakeSynth(t, 2 + VmLuna); granolaSetTone(t.syn, std::move(p)); t.syn.seed = seed ? seed : 1;
+    o.synth = std::make_shared<const GranolaSynth>(t.syn); o.engine = seanceWord(seanceEngineName(e)); o.recipe = seanceWord(granolaSynthRecipeName(t.syn)); o.stays = 1; return o;
+  }
+  if (e.engine == seanceSteam()) {   // likewise: what no oscillator keeps time in
+    VaultPatch p; if (!steamStillDraw(p, recipe, seed)) return o; granolaTakeSynth(t, 2 + VmSteam); granolaSetTone(t.syn, std::move(p)); t.syn.seed = seed ? seed : 1;
+    o.synth = std::make_shared<const GranolaSynth>(t.syn); o.engine = seanceWord(seanceEngineName(e)); o.recipe = seanceWord(granolaSynthRecipeName(t.syn)); o.stays = 1; return o;
+  }
+  if (e.engine >= granolaEngines()) granolaTakeSynth(t, 1); else { granolaTakeSynth(t, e.engine < GranolaSynthChoices ? 0 : 2 + machineOf(e)); if (e.engine < GranolaSynthChoices) t.syn.engine = granolaChoiceEngine(e.engine); }
   granolaDrawSynthSound(t.syn, recipe, seed); o.synth = std::make_shared<const GranolaSynth>(t.syn); o.engine = seanceWord(seanceEngineName(e)); o.recipe = seanceWord(granolaSynthRecipeName(t.syn)); o.stays = 1; return o;
 }
 bool hasKind(const SeanceEngine &e, int kinds) { if (!playsNotes(e)) return false; for (const auto &r : fitOf(e).row) if (r.first.kinds & kinds) return true; return false; }

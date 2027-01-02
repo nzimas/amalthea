@@ -1,3 +1,70 @@
+## Build 297 — SEANCE: sixty-three new forms, found sounds, phrases that change
+
+- **SEANCE has 266 forms, 63 of them new.** Twenty-one are made of found sounds.
+- **FOUND, a new KIND:** places, things and voices reading aloud, collected from the Internet Archive while SEANCE is open.
+- **Collecting needs Wi-Fi,** playing does not. Sounds stay on the SD card, 500 MB at most. HARVESTER's own files and SAMPLES are left alone.
+- **Fourteen other forms** may have one found sound as a guest.
+- **Saved performances** get a text file that names the found sounds in them.
+- **The other 42:** Thirty-two are hybrids: several ways of composing at work in every note, all through a piece. Ten use one-bit sounds, prepared strings, or throws made before the first sound.
+- **Thirty-three of the new ones keep time,** and are under PULSE. About one new piece in eight now does. To leave them out, choose another KIND.
+- **Phrases no longer go round unchanged.** After about three hearings a note of a phrase becomes another, then another one.
+- **Players join as a piece goes on,** each with something of its own to do.
+- **No single note leads for long** where music repeats: after about half a minute at most it hands over. HELD NOTES too, whose weave now changes as it goes.
+- **CARRIER is rewritten:** its plain notes move, and its unseen tone makes more of them.
+- **DENSITY, DISTANCE, COMPLEXITY, LENGTH and EFFECTS are gone.** Each piece decides them. ROOM, ROOT, SCALE, LEVEL, SOUNDS and FX stay. The left stick is the DJ filter here too.
+- **Saved pieces open,** and old values of those settings are passed over. Gestures and written pieces, HELD NOTES apart, play as they did with those settings in the middle. Processes, electronic forms and those of build 294 keep their shape and sound different. In an earlier build, a session with a new form opens as another piece.
+
+## Build 296 — THRIFTY, STEAMPIPE, MASK1; ATTIC: 266 recipes
+
+- **ATTIC has 266 new recipes,** on top of 53 it had: struck things, rhythms, figures of notes, broken machines, gestures, near-voices, bells and plates, clouds of grains, sounds from the card, duets, and a few drones.
+- **Every module takes part,** PLAITS, SYNCLA, GENDYN, GONG, VIBRA, 914, MELT and MINCE included, and LFO, FOLLOW, STEPS and CHAOS with them.
+- **SHIFT + X keeps off what it drew of late:** none of the last 24 recipes, another family each time, other modules than the patch there is.
+- **Drones are rare,** a few draws in a hundred. Sparse patches are no longer thrown away for being louder at the end.
+- **FUNC + X keeps a figure in time and in tune.**
+- **THRIFTY,** DRUMATIC's eighth ENGINE: a kit of five voices in one row, all fed by one weak supply. A heavy kick leaves less for the next hat; a gap gives it back. Rhythm shapes the sound of the kit.
+- **THRIFT, TANK and THIRST** set how slowly the supply fills, how much it holds, and how much each voice takes.
+- **Each step** has GATE, POKE, TILT, MELT, CHOP, TIME and CHANCE, which make its curve.
+- **45 recipes,** 14 of them whole kits. It needs no file on the SD card.
+- **THRIFTY is GRANOLA's eighteenth SOURCE,** with its panel as the page, locks, MOD MATRIX and both sticks, at the session's tempo. LEFT of SAMPLE in SOURCE.
+- **STEAMPIPE is VAULT's sixteenth machine,** modeled after Erica Synths' Steampipe of 2024: steam blown into a pipe that bends what goes round in it and pushes it back. 138 recipes, from flutes and organs to bells, drums and wind. It needs no file on the SD card.
+- **Its page is the pipe** as it sounds. A second page has five slow oscillators and what wheel, pressure and slide move.
+- **Every draw is tuned** before it is heard.
+- **In GRANOLA** it is an ENGINE of the SYNTH. **In SEANCE** it is an engine of a piece, without its timed oscillators.
+- **In TRACKER** it is instrument 21, and shares two tracks with FIZMO, JD-990, ACXEL and GENDYN. Sessions saved from this build do not open in earlier ones.
+- **MASK1 is VAULT's seventeenth machine,** after the Kodamo MASK1 of 2022. One number from 0 to 511 decides which bits of a counter read a sine, and that is the wave. Two such oscillators, noise, two filters, four envelopes, two LFOs, four effects and a distortion. 298 recipes. It needs no file on the SD card.
+- **Its page is the wave** as it sounds, over the nine bits that make it.
+- **New masks keep the note.** A mask has an octave of its own, and draws make up for it.
+- **In GRANOLA** it is an ENGINE of the SYNTH.
+
+## Build 295 — LUNA; GENDYN in ATTIC
+
+- **LUNA is VAULT's fifteenth machine,** after Neutral Labs' Luna of 2026: five square oscillators, gates, counters, shift registers, a multiplexer, three low-pass gate channels, two effects. 109 recipes. It needs no file on the SD card.
+- **Every socket takes a cable.** ENTER picks one up, arrows carry it to an output, ENTER plugs it in. Lamps show what is high.
+- **Hold a key and it plays by itself,** in time: slow oscillators keep to note values. LOW OSC at FREE lets them go.
+- **Thirteen effects,** in two slots, with two sequences of up to 64 steps.
+- **LUNA is GRANOLA's seventeenth SOURCE,** with its panel as the page, cables by hand, locks, MOD MATRIX and both sticks. LEFT of SAMPLE in SOURCE.
+- **LUNA plays in SEANCE,** as an engine of a piece: only its textures, noises and slow logic, never its clocks or sequences.
+- **GENDYN is a module of ATTIC,** in GENS. Each channel is a whole GENDYN with a random patch of its own, up to eight at once.
+- **STEPS** sets how far its waves wander, from nearly still to wild. **TEAR** breaks them up into noise.
+- **Two new recipes:** GENDYN, and GENDYN CHAIN through one more module.
+- **SEANCE: KNOTS** no longer falls silent for up to nine seconds after a meeting.
+- An ATTIC session with GENDYN opens in earlier builds without it, and without modules after it.
+
+## Build 294 — GENDYN, SEANCE: sixty-seven forms
+
+- **GENDYN is VAULT's fourteenth machine,** after Iannis Xenakis's dynamic stochastic synthesis of 1991. A wave is a few points joined by lines, and every point takes a random step each time round, between two barriers. 224 recipes. It needs no file on the SD card.
+- **Pitch holds** while the wave goes on changing. TEAR lets it break up into noise.
+- **Four STRANDS a note,** together or one after another, each with time fields of sound and silence that can leap by steps of the key.
+- **Its page is the wave** as it sounds, with its points and barriers.
+- **In GRANOLA** it is an ENGINE of the SYNTH.
+- **In TRACKER** it is instrument 20. FIZMO, JD-990, ACXEL and GENDYN share two tracks. Sessions saved from this build do not open in earlier ones.
+- **SEANCE has 203 forms, 67 of them new.** Each new one follows one idea from first section to last: a line laid over itself up to ten times, chords that last one unit longer each time, a piano answered before it speaks.
+- **PULSE is a new KIND** with seven forms where something keeps time. About one new piece in twenty is one. To leave it out, choose another KIND.
+- **Twelve new forms are for Fizmo and JD-990.** They are drawn only where those files are on the SD card.
+- **Pieces in sessions and snapshots play as they did.** In an earlier build, a session with a new form opens as another piece.
+- **One way to play.** MODE is gone, and RENDERED with it. A piece plays as it did in LIVE, and A saves what you hear. Sessions and snapshots left in RENDERED open with the same piece, stopped. WAVs already saved stay where they are.
+- **COMPLEXITY above its middle** brings swells into strokes, an octave below, and a held sound that grows into the next section. At its middle and below, pieces are as they were.
+
 ## Build 293 — ACXEL
 
 - **ACXEL is VAULT's thirteenth machine:** Technos Acxel, an additive synthesizer from Quebec, 1987. 285 recipes, forty sounds of its own. It needs no file on the SD card.

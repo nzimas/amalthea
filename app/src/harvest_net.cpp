@@ -171,6 +171,11 @@ bool Http::get(const std::string &start, const std::vector<std::string> &headers
   for (int hop = 0; hop < 12; hop++) {
     Url u;
     if (!parseUrl(url, u)) { reply.error = "BAD ADDRESS"; return false; }
+    if (!within.empty()) {
+      const std::string under = "." + within;
+      if (u.host != within && (u.host.size() <= under.size() || u.host.compare(u.host.size() - under.size(), under.size(), under) != 0)) { reply.error = "LED ELSEWHERE"; return false; }
+      if (!u.tls) { u.tls = true; u.port = 443; }
+    }
     uint32_t ip = resolve(u.host, reply.error);
     if (!ip) return false;
     Wire w; w.cancel = cancel; w.idle = idleSeconds;

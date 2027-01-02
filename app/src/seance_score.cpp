@@ -14,6 +14,7 @@
 #include <cstring>
 #include <functional>
 #include <map>
+#include <set>
 #include <mutex>
 namespace amalthea {
 using namespace seance_make;
@@ -48,7 +49,7 @@ Beat beatOf(uint32_t seed, int form) {
     case KfDrift: { static const int n[] = {10, 12, 14, 16}; b.step = 22 + d.below(7); b.n = n[d.below(4)]; break; } case KfStep: b.step = 21 + d.below(6); b.n = 14 + 2 * d.below(3); break; case KfLongChord: b.step = 31 + d.below(8); b.n = 4; break; case KfSlowerBusier: b.step = 22 + d.below(7); b.n = d.chance(.5f) ? 12 : 16; break; case KfSentences: b.step = 26 + d.below(8); b.n = 4; break;
     case KfOneMoreNote: b.step = 26 + d.below(5); b.n = 4; break; case KfMirrors: b.step = 26 + d.below(6); b.n = 4; break; case KfWheels: b.step = 25 + d.below(6); b.n = 12; break; case KfGroundPiece: b.step = 9 + d.below(3); b.n = 36 * (4 + d.below(2)); break; case KfTwoKeys: b.step = 28 + d.below(7); b.n = 8; break; case KfCalmAndTorrent: b.step = 8 + d.below(3); b.n = 48; break;
     default: b.step = 26 + d.below(6); b.n = 8; break; }
-  while (b.step * b.n % 4) ++b.step;   // (a round is a whole number of RENDERED's blocks too, four times as long)
+  while (b.step * b.n % 4) ++b.step;   // (a round is a whole number of blocks of 1024 too)
   return b;
 }
 
@@ -110,7 +111,7 @@ struct Score {
     Dice d(uint32_t(k * 4099 + step_ * 31 + part_ * 7 + 1) * 2654435761u ^ p.sections[size_t(k)].seed); const double t = A(k) + step_ * step() + double(d.bell()) * .0028; auto *n = note(part_, std::max(0., t), ring, key, gain + d.bell() * .6f, need, say); n->pan += d.u(-.04f, .04f); }
 
   // ---- played: every note by a recording, or by a tone where there is none
-  std::vector<Sung> sung(bool live) {
+  std::vector<Sung> sung() {
     std::vector<Sung> v; std::stable_sort(notes.begin(), notes.end(), [](const Note &a, const Note &b) { return a.at < b.at; }); std::map<std::array<int, 2>, size_t> last; const float far_ = std::clamp((q.distance - .5f) * .9f, -.4f, .45f);
     for (const auto &n : notes) {
       const auto &r = parts[size_t(n.part)]; const int key = fit(n.part, n.key); const Rec *c = nullptr; for (const auto &x : r.recs) if (!c || std::abs(x.key - key) < std::abs(c->key - key)) c = &x; if (c && std::abs(c->key - key) > 6) c = nullptr;
@@ -128,7 +129,7 @@ struct Score {
     }
     for (auto &s : v) { s.e.in = std::clamp(s.e.in, .002f, s.e.seconds * .6f); s.e.out = std::clamp(s.e.out, .003f, s.e.seconds * .9f); }
     std::stable_sort(v.begin(), v.end(), [](const Sung &a, const Sung &b) { return a.e.at < b.e.at; });
-    std::vector<size_t> on; const size_t most = live ? 23 : 96; for (size_t i = 0; i < v.size(); ++i) { const double t = v[i].e.at; on.erase(std::remove_if(on.begin(), on.end(), [&](size_t k) { return v[k].e.at + v[k].e.seconds <= t; }), on.end());
+    std::vector<size_t> on; const size_t most = 23; for (size_t i = 0; i < v.size(); ++i) { const double t = v[i].e.at; on.erase(std::remove_if(on.begin(), on.end(), [&](size_t k) { return v[k].e.at + v[k].e.seconds <= t; }), on.end());
       if (on.size() >= most) { size_t gone = 0; for (size_t k = 1; k < on.size(); ++k) if (v[on[k]].held < v[on[gone]].held) gone = k; auto &e = v[on[gone]].e; e.seconds = std::max(.03f, float(t - e.at)); e.out = std::min(e.out, .06f); on.erase(on.begin() + long(gone)); } on.push_back(i); }   // (more than there are voices: the oldest that only rings is damped)
     return v;
   }
@@ -381,9 +382,16 @@ void cadence(Score &s) {   // a turn of harmony that arrives a little wrong and 
 }
 void heldNotes(Score &s) {   // three players weave one stream; long notes come out of what is in it already; at a sign they change places
   Dice d = s.dice(18); const int k1 = s.part({Harp, DanTranh, ViolinPlucked}, -.55f, -4, .06f, true, .45f), k2 = s.part({Marimba, SoftVibraphone, Lyre, Steinway}, .55f, -4, .06f, true, .45f), w1 = s.part({AltoFlute, BassClarinet, Oboe, Saxophone}, -.2f, -2, .25f), w2 = s.part({Violas, Altos, Tenors, AltoRecorder}, .25f, -4, .3f); if (s.grow) return; const int k3 = again(s, k1, .05f, -1); int who[3] = {k1, k2, k3};
-  std::vector<int> set{0, 1, 2, 4, 5}, other{0, 1, 3, 4, 6}; if (d.chance(.5f)) set = {0, 2, 3, 4, 6}; if (d.chance(.5f)) other = {1, 2, 4, 5, 6}; struct Hand { int n, off; std::vector<int> g; std::vector<int> on; }; auto weave = [&](const std::vector<int> &from) { std::vector<Hand> v; for (int h = 0; h < 3; ++h) { Hand x; x.n = h == 1 ? 8 : 4; x.off = h; for (int k = 0; k < x.n; ++k) { x.g.push_back(from[size_t(d.below(3) + h)] + (h == 2 ? 7 : 0)); x.on.push_back(h == 0 ? k % 2 == 0 : h == 1 ? (k % 2 == 1 || d.chance(.3f)) : d.chance(.45f)); } v.push_back(x); } return v; }; const auto first = weave(set), second = weave(other);
-  for (int k = 0; k < 6; ++k) { const auto &w = k == 3 || k == 4 ? second : first; if (k == 2 || k == 4) { const int was = who[0]; who[0] = who[1]; who[1] = who[2]; who[2] = was; } const int n = s.steps(k); for (int t = 0; t < n; ++t) for (int h = 0; h < 3; ++h) { if (k == 4 && h == 2) continue; const auto &x = w[size_t(h)]; const int i = t % x.n; if (x.on[size_t(i)]) s.hit(who[h], k, t, s.deg(x.g[size_t(i)]), h == 2 ? -1.5f : 0, 0, "WEAVE"); }
-    if (k == 0 || k == 5) continue; Dice z = s.local(k); for (int v = 0; v < 3; ++v) { double t = s.A(k) + (k == 1 ? 3 + 7 * v : 1.5 + 2.4 * v); const int by = v == 0 ? w1 : v == 1 ? w2 : again(s, w1, .7f, -2); while (t < s.Z(k) - 4) { const auto &x = w[size_t(z.below(k == 4 ? 2 : 3))]; const int g = x.g[size_t(z.below(int(x.g.size())))]; const double dur = std::min<double>(z.u(5, 9), s.Z(k) + 1 - t); auto *e = s.note(by, t, dur, s.deg(g) + (z.chance(.3f) ? 12 : 0), 0, v == 2 ? 3 : 0, "HELD NOTE"); e->in = float(dur * .4); e->out = float(dur * .45); t += dur + z.u(2, 3.5f); } } }
+  std::vector<int> set{0, 1, 2, 4, 5}, other{0, 1, 3, 4, 6}; if (d.chance(.5f)) set = {0, 2, 3, 4, 6}; if (d.chance(.5f)) other = {1, 2, 4, 5, 6}; struct Hand { int n; std::vector<int> g; std::vector<int> on; };
+  auto notesOf = [&](Hand &x, int h, const std::vector<int> &from, const std::vector<Hand> &rest) {   // none twice running, and rather those that nobody else has
+    std::map<int, int> had; for (const auto &r : rest) for (size_t i = 0; i < r.g.size(); ++i) if (r.on[i]) had[r.g[i]] += 8 / r.n; x.g.assign(size_t(x.n), 0); int was = -99, first = -99; size_t last = 0; for (size_t i = 0; i < x.g.size(); ++i) if (x.on[i]) last = i;
+    for (size_t i = 0; i < x.g.size(); ++i) { int best = 0; float least = 1e9f; for (int c = 0; c < 5; ++c) for (int o : {0, 7}) { if (h == 0 && o && c > 1) continue; if (h == 2 && !o && c < 3) continue; const int g = from[size_t(c)] + o; const float cost = float(had[g]) + d.u(0, 2.5f) + (g == was || (i == last && g == first) ? 50.f : 0.f) + (h == 1 && o && c > 1 ? 3.f : 0.f); if (cost < least) { least = cost; best = g; } } x.g[i] = best; if (x.on[i]) { if (first == -99) first = best; was = best; had[best] += 8 / x.n; } } };
+  auto weave = [&](const std::vector<int> &from) { std::vector<Hand> v; for (int h = 0; h < 3; ++h) { Hand x; x.n = 8; for (int k = 0; k < x.n; ++k) x.on.push_back(h == 0 ? k % 2 == 0 : h == 1 ? (k % 2 == 1 || d.chance(.3f)) : d.chance(.45f)); if (std::count(x.on.begin(), x.on.end(), 1) < 2) x.on[1] = x.on[6] = 1; notesOf(x, h, from, v); v.push_back(x); } return v; };
+  struct Turn { double at; std::vector<Hand> w; }; std::vector<Turn> turn; int next = d.below(3);   // the weave from each time on
+  for (int k = 0; k < 6; ++k) { const auto &from = k == 3 || k == 4 ? other : set; if (k == 0 || k == 3 || k == 5) turn.push_back({s.A(k), weave(from)}); if (k == 2 || k == 4) { const int was = who[0]; who[0] = who[1]; who[1] = who[2]; who[2] = was; } const int n = s.steps(k), spans = std::max(1, int(std::lround(n * s.step() / 14))); for (int q = 0; q < spans; ++q) { const int a = (q * n / spans + 4) / 8 * 8, b = q + 1 == spans ? n : ((q + 1) * n / spans + 4) / 8 * 8;
+      if (q || k == 1 || k == 2 || k == 4) { auto w = turn.back().w; const int h = next++ % 3; auto rest = w; rest.erase(rest.begin() + h); notesOf(w[size_t(h)], h, from, rest); turn.push_back({s.A(k) + a * s.step(), w}); } const auto &w = turn.back().w;
+      for (int t = a; t < b; ++t) for (int h = 0; h < 3; ++h) { if (k == 4 && h == 2) continue; const auto &x = w[size_t(h)]; const size_t i = size_t(t % x.n); if (x.on[i]) s.hit(who[h], k, t, s.deg(x.g[i]), h == 2 ? -1.5f : 0, 0, "WEAVE"); } }
+    if (k == 0 || k == 5) continue; Dice z = s.local(k); for (int v = 0; v < 3; ++v) { double t = s.A(k) + (k == 1 ? 3 + 7 * v : 1.5 + 2.4 * v); const int by = v == 0 ? w1 : v == 1 ? w2 : again(s, w1, .7f, -2); while (t < s.Z(k) - 4) { size_t now = 0; while (now + 1 < turn.size() && turn[now + 1].at <= t) ++now; const auto &x = turn[now].w[size_t(z.below(k == 4 ? 2 : 3))]; const int g = x.g[size_t(z.below(int(x.g.size())))]; const double dur = std::min<double>(z.u(5, 9), s.Z(k) + 1 - t); auto *e = s.note(by, t, dur, s.deg(g) + (z.chance(.3f) ? 12 : 0), 0, v == 2 ? 3 : 0, "HELD NOTE"); e->in = float(dur * .4); e->out = float(dur * .45); t += dur + z.u(2, 3.5f); } } }
 }
 
 // ================ the second round. Without a pulse first
@@ -660,8 +668,32 @@ void writeNotes(Score &s) {
     default: longShadows(s); break;
   }
 }
+// ---- HELD NOTES goes round and round, so no note leads in it for more than half a minute (docs/SEANCE.md). One that would hands over: what it would have played goes to others
+// of the harmony that is there, two at a time and others after a while. LEADS: more than a quarter of all that is struck in 16 s; or held with hardly a gap
+struct Anchor { double from = 0, to = 0; int key = 0; bool held = false; double long_() const { return to - from; } };
+Anchor anchor(const Score &s, const std::vector<int> &key, double lies_, float from_, int part_, const std::vector<std::pair<int, double>> &past) {   // lies_: how much longer a held one may be than a struck one; from_: seconds from which it is one; part_: leads from one in so many; past: those that cannot be shortened
+    // the longest there is. key: each note's, as it will sound; notes in order of time
+  Anchor best; double length = 0; const auto &v = s.notes; struct Run { double from = 0, to = -99; }; auto take = [&](const Run &r, int k, bool h) { const double l = (r.to - r.from) / (h ? lies_ : 1); if (l <= length) return; for (const auto &q : past) if (q.first == k + 1000 * h && std::fabs(q.second - r.from) < 1.5) return; length = l; best = {r.from, r.to, k, h}; };
+  std::map<int, Run> run; std::array<int, 160> n{}; int all = 0; size_t in = 0, out = 0; for (double t = 0; t < s.edge.back(); t += 1) { while (in < v.size() && v[in].at < t + 8) { ++n[size_t(std::clamp(key[in], 0, 159))]; ++all; ++in; } while (out < in && v[out].at < t - 8) { --n[size_t(std::clamp(key[out], 0, 159))]; --all; ++out; } for (int k = 0; k < 160; ++k) if (n[size_t(k)] >= 5 && n[size_t(k)] * part_ > all * 2) { auto &r = run[k]; if (t - r.to > 6) r.from = t; r.to = t; take(r, k, false); } }
+  { std::map<int, Run> lies; for (size_t i = 0; i < v.size(); ++i) { const auto &q = s.parts[size_t(v[i].part)]; const double rings = v[i].dur + (q.held ? 0 : q.ring); if (rings <= from_) continue; auto &r = lies[key[i]]; if (v[i].at - r.to > 4) r = {v[i].at, v[i].at}; r.to = std::max(r.to, v[i].at + rings); take(r, key[i], true); } }
+  return best;
+}
+void noAnchor(Score &s) {
+  const double most = 24, lies = 1; auto order = [&] { std::stable_sort(s.notes.begin(), s.notes.end(), [](const Note &a, const Note &b) { return a.at < b.at; }); };
+  { const float longest = 26, piece = 20; const size_t were = s.notes.size(); for (size_t i = 0; i < were; ++i) while (s.notes[i].dur > longest) { Note b = s.notes[i]; const float keeps = b.dur - piece; const float in = .8f; b.at += keeps; b.dur = piece; b.in = in; s.notes[i].dur = keeps + in; s.notes[i].out = in; s.notes.push_back(b); } }   // (a very long one in several, each of which may be another)
+  order(); std::vector<int> key(s.notes.size()); for (size_t i = 0; i < key.size(); ++i) key[i] = s.fit(s.notes[i].part, s.notes[i].key);
+  std::vector<std::pair<int, double>> past; for (int go = 0; go < 160; ++go) {
+    const auto a = anchor(s, key, lies, 2.5f, 9, past); bool done = false; if (a.long_() <= most) return; const double span = 13; Dice d(s.p.seed ^ uint32_t(a.key * 131 + go) * 2654435761u); std::vector<int> recent;
+    for (double x = a.from + span; x < a.to + 8; x += span) {
+      const double y = x + span; std::map<int, int> there; std::map<int, double> near_; std::set<int> classes; int all = 0; std::vector<size_t> mine; for (size_t i = 0; i < key.size() && s.notes[i].at < y; ++i) { if (s.notes[i].at < x) { if (s.notes[i].at + s.notes[i].dur > x + 1) classes.insert(key[i] % 12); continue; } ++there[key[i]]; ++all; if (key[i] == a.key) mine.push_back(i); else classes.insert(key[i] % 12); } if (mine.empty()) continue; for (size_t i = 0; i < key.size() && s.notes[i].at < y + 14; ++i) if (s.notes[i].at + s.notes[i].dur > x - 14) near_[key[i]] += s.notes[i].dur > 2.5f ? std::min(1., s.notes[i].dur / span) : 0;   // (nor what lies there already, before and after)
+      std::vector<std::pair<float, int>> may; for (int by = -9; by <= 9; ++by) { const int c = a.key + by; if (!by || c < 24 || c > 108) continue; const bool sounds = classes.count(c % 12), scale = std::find(s.sc.begin(), s.sc.end(), ((c - s.tonic) % 12 + 12) % 12) != s.sc.end(); if (!sounds && !scale) continue; int rubs = 0; for (size_t i : mine) for (size_t j = i > 24 ? i - 24 : 0; j < key.size() && s.notes[j].at < s.notes[i].at + .05; ++j) if (key[j] != a.key && s.notes[j].at + s.notes[j].dur > s.notes[i].at - .02) { const int z = std::abs(key[j] - c) % 12; rubs += z == 1 || z == 11; }
+        may.push_back({4.f * float(there.count(c) ? there[c] : 0) / float(std::max(1, all)) + .6f * float(std::min(2., near_.count(c) ? near_[c] : 0.)) + 1.5f * std::min(1.f, float(rubs) / float(mine.size())) + .045f * float(std::abs(by)) + (sounds ? 0 : .12f) + (std::find(recent.begin(), recent.end(), c) != recent.end() ? .5f : 0) + d.u(0, .12f), c}); }
+      if (may.empty()) continue; std::sort(may.begin(), may.end()); const int one = may[0].second, two = may.size() > 1 ? may[1].second : one; recent = {one, two}; std::map<int, int> nth; for (size_t i : mine) { auto &n = s.notes[i]; const int c = nth[n.part]++ % 2 ? two : one; n.key += c - a.key; key[i] = s.fit(n.part, n.key); done |= key[i] != a.key; } } if (!done) past.push_back({a.key + 1000 * a.held, a.from});
+    if ((go >= 60 || !done) && !a.held) {   // (it goes from one pitch to another and back: then it is struck half as often)
+      size_t to = 0; int nth = 0; for (size_t i = 0; i < key.size(); ++i) { const bool its = key[i] == a.key && s.notes[i].at > a.from + 6 && s.notes[i].at < a.to + 8; if (its && nth++ % 2) continue; s.notes[to] = s.notes[i]; key[to++] = key[i]; } if (to < key.size()) { s.notes.resize(to); key.resize(to); if (!done && !past.empty()) past.pop_back(); } } }
+}
 void write(Score &s) {   // each part's octave is the piece's own: found from all of its notes at LENGTH 100%, so that no turn of LENGTH, DENSITY or COMPLEXITY moves a part to where no recording is kept
-  writeNotes(s); if (s.grow) return; SeanceSteer full; full.density = full.complexity = 1; Score whole(s.p, full, 0, 2); whole.tonic = s.tonic; whole.sc = s.sc; writeNotes(whole); whole.settle(); s.move(whole.moved);
+  writeNotes(s); if (s.grow) return; SeanceSteer full; full.density = full.complexity = 1; Score whole(s.p, full, 0, 2); whole.tonic = s.tonic; whole.sc = s.sc; writeNotes(whole); whole.settle(); s.move(whole.moved); if (s.p.form == KfHeldNotes) noAnchor(s);
 }
 struct Row { int part; float seconds, from, to; };
 std::vector<Row> rowsOf(const SeancePlan &p, Dice &d) {
@@ -717,14 +749,14 @@ std::vector<Row> rowsOf(const SeancePlan &p, Dice &d) {
 // The recordings a piece needs, as few as will do: a note may be a semitone from its recording, two where they would not fit into memory
 struct Need { int set, sound; float seconds; };
 std::vector<SeancePick> picksOf(const SeancePlan &p, int root, int scale) {
-  std::vector<std::vector<std::pair<int, float>>> keys; std::vector<Part> parts; float longest = 10; for (int step = 0; step <= 42; ++step) { SeanceSteer q; q.length = .4f + .05f * float(step); q.density = q.complexity = 1; Score s(p, q, root, scale); write(s); if (parts.empty()) { parts = s.parts; keys.resize(parts.size()); } if (keys.size() < s.parts.size()) { parts = s.parts; keys.resize(parts.size()); } for (const auto &n : s.notes) { const int key = s.fit(n.part, n.key); auto &v = keys[size_t(n.part)]; const float sec = n.dur + (parts[size_t(n.part)].held ? .5f : parts[size_t(n.part)].ring + .3f); auto f = std::find_if(v.begin(), v.end(), [&](const auto &x) { return x.first == key; }); if (f == v.end()) v.push_back({key, sec}); else f->second = std::max(f->second, sec); } }
+  std::vector<std::vector<std::pair<int, float>>> keys; std::vector<Part> parts; float longest = 10; const bool one = p.form == KfHeldNotes; for (int step = 0; step <= (one ? 0 : 42); ++step) { SeanceSteer q; if (!one) { q.length = .4f + .05f * float(step); q.density = q.complexity = 1; } Score s(p, q, root, scale); write(s); if (parts.empty()) { parts = s.parts; keys.resize(parts.size()); } if (keys.size() < s.parts.size()) { parts = s.parts; keys.resize(parts.size()); } for (const auto &n : s.notes) { const int key = s.fit(n.part, n.key); auto &v = keys[size_t(n.part)]; const float sec = n.dur + (parts[size_t(n.part)].held ? .5f : parts[size_t(n.part)].ring + .3f); auto f = std::find_if(v.begin(), v.end(), [&](const auto &x) { return x.first == key; }); if (f == v.end()) v.push_back({key, sec}); else f->second = std::max(f->second, sec); } }
   std::vector<Need> need; for (int go = 0; go < 6; ++go) {
     need.clear(); const int off = go < 2 ? 1 : 2; for (size_t i = 0; i < parts.size(); ++i) { const auto &r = parts[i].recs; auto v = keys[i]; std::sort(v.begin(), v.end()); std::vector<const Rec *> had; for (const auto &k : v) { const Rec *c = nullptr; for (const auto *x : had) if (std::abs(x->key - k.first) <= off && (!c || std::abs(x->key - k.first) < std::abs(c->key - k.first))) c = x; if (!c) { for (const auto &x : r) if (!c || std::abs(x.key - k.first - (off > 1)) < std::abs(c->key - k.first - (off > 1))) c = &x; if (!c) continue; had.push_back(c); } const float sec = std::min({k.second * 1.13f, longest, c->seconds}); bool there = false; for (auto &n : need) if (n.set == c->set && n.sound == c->sound) { n.seconds = std::max(n.seconds, sec); there = true; } if (!there) need.push_back({c->set, c->sound, sec}); } }
     float all = 0; for (const auto &n : need) all += std::ceil(n.seconds); if (all <= 340) break; if (go) longest *= .72f; }
   std::vector<SeancePick> out; for (const auto &n : need) out.push_back({n.set, n.sound, uint32_t(std::max(1.f, std::ceil(n.seconds)))}); if (out.empty()) out.push_back({0, 0, 0}); return out;   // (without packs it is all tones; but there is always a sound)
 }
 SeancePlan drawIt(uint32_t seed, int form, int set) {
-  SeancePlan p; p.seed = seed ? seed : 1; p.form = std::clamp(form, int(SeanceWrittenForms), SeanceForms - 1); p.manner = MnChamber; Dice d(p.seed ^ 0x5c0a3e1u); const Beat b = beatOf(p.seed, p.form); const auto rows = rowsOf(p, d); const float whole = d.u(.9f, 1.12f);
+  SeancePlan p; p.seed = seed ? seed : 1; p.form = std::clamp(form, int(SeanceWrittenForms), SeanceStudyForms - 1); p.manner = MnChamber; Dice d(p.seed ^ 0x5c0a3e1u); const Beat b = beatOf(p.seed, p.form); const auto rows = rowsOf(p, d); const float whole = d.u(.9f, 1.12f);
   for (const auto &r : rows) { SeanceSection s; s.part = r.part; s.join = KjOver; s.seconds = std::max(8.f, r.seconds * whole); s.near = r.part == KpAfar ? .5f : .05f; s.far = r.part == KpAfar ? .7f : .25f; s.from = r.from; s.to = r.to; s.dark = s.light = 18000; if (seancePulsed(r.part)) { const int round = b.step * (p.form == KfSelves && r.part == KpSlow ? 2 * b.slow : b.n); s.dark = float(round); s.seconds = std::max(1.f, std::round(s.seconds / (float(round) * Unit))) * float(round) * Unit; } s.seed = d.next() | 1u; p.sections.push_back(s); }
   if (set >= 0) p.sets = {set}; else { std::vector<int> v; Score s(p, {}, 0, 2); s.grow = &v; write(s); p.sets = v.empty() ? std::vector<int>{0} : v; } return p;
 }
@@ -737,7 +769,7 @@ std::vector<SeanceEvent> playIt(const SeancePlan &p, int k, const SeanceSteer &q
   std::vector<SeanceEvent> out; if (k < 0 || k >= int(p.sections.size())) return out; Score s(p, q, entry.root, entry.scale); write(s);
   for (auto &r : s.parts) { std::vector<Rec> v; for (auto c : r.recs) for (size_t i = 0; i < all.size(); ++i) if (const auto &o = all[i]; o && o->key == c.key && o->name == c.name && o->set == seanceSetName(c.set)) { c.is = o.get(); c.at = int(i); v.push_back(c); break; } r.recs = std::move(v); }   // (those that are there)
   const double a = s.A(k), T = s.len(k), most = k + 1 == s.count() ? T + 6.5 : T + 15; std::map<int, int> tone; SeanceOwns made; uint32_t seed = p.sections[size_t(k)].seed;
-  for (auto &x : s.sung(entry.live)) {
+  for (auto &x : s.sung()) {
     auto e = x.e; e.at -= a; if (e.at >= T) break; if (e.at < 0) { if (!entry.cold || !k || !x.held || e.at + e.seconds < 1.5) continue; x.from += float(-e.at) * e.rate; e.seconds += float(e.at); e.at = 0; e.in = std::min(.4f, e.seconds * .4f); }   // (begun in the middle: what holds is there)
     if (e.at + e.seconds > most) { e.seconds = float(most - e.at); e.out = std::max(e.out, std::min(2.f, e.seconds * .5f)); } if (e.seconds < .02f) continue; e.in = std::min(e.in, e.seconds * .6f); e.out = std::min(e.out, e.seconds * .9f); seed = seed * 1664525u + 1013904223u; e.seed = seed | 1u;
     if (x.rec) { e.sound = x.rec->at; e.start = std::clamp(x.from * Sr / float(std::max(1, x.rec->is->frames)), 0.f, .95f); }

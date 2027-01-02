@@ -56,7 +56,7 @@ int main() {
     require(same,"off: the mix untouched");
     quiet.comp={1,0};fx.configure(quiet,120);double was=0,now=0,jump=0,last=1;for(int n=0;n<44100;n++){const float x=.8f*std::sin(n*.05f);float l=x,r=x;fx.process(l,r);jump=std::max(jump,std::abs(fx.parts().gain-last));last=fx.parts().gain;if(n>22050){was+=x*x;now+=l*l;}}
     require(now<was*.2&&jump<.05,"on: it compresses, and comes in without a step");
-    auto bytes=encodeProject(c.project);require(bytes[4]==41,"AMAL41");Project back;std::string why;require(decodeProject(back,bytes,why)&&back.master.comp==c.project.master.comp,"its switch and MAKEUP are saved");
+    auto bytes=encodeProject(c.project);require(bytes[4]==43,"AMAL43");Project back;std::string why;require(decodeProject(back,bytes,why)&&back.master.comp==c.project.master.comp,"its switch and MAKEUP are saved");
     bytes=fifteenSlotBytes(bytes);bytes.resize(bytes.size()-2);bytes[4]=36;legacyCrc(bytes);require(decodeProject(back,bytes,why)&&back.master.comp[0]==1&&back.master.comp[1]==0,"a project from before: on, as it was");
   }
   for(int module=7;module<MasterModules;module++)for(int parameter=0;parameter<masterParameterCount(module);parameter++) {

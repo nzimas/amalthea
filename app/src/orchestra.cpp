@@ -51,6 +51,7 @@ OrchestraMeasure drumaticMeasure(const DrumaticRow &r) {
     case DeByteme: n = walks(byteLength(r.bt));by = clock;break;
     case DeMekanos: n = mekanosLength(r.mk);by = mekanosClockRatio(r.mk.v[MpClock]);break;
     case DeMorphine: n = walks(morphineLength(r.mo));by = morphineClockRatio(r.mo.v[MqClock]);break;
+    case DeThrifty: n = r.direction ? walks(thriftyLongest(r.th)) : thriftyWhole(r.th);by = thriftyClockRatio(r.th.v[TqClock]);break;
     case DeNeural: n = 16 * neuralResetBars(r.ne.reset);break;
     default: {
       const auto &q = r.hol.unit[HuSeq];

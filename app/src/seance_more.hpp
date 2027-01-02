@@ -5,6 +5,9 @@
 #include "seance_electron.hpp"
 namespace amalthea {
 SeancePlan seanceDrawMore(uint32_t seed, int form, int set);                 // a form from SeanceTableForms on
+SeancePlan seanceDrawStudy(uint32_t seed, int form, int set);                // a form from SeanceStudyForms on: its instruments and sections, not yet its engines
+std::vector<SeanceEvent> seanceStudyOut(const SeancePlan &, int section, const SeanceSteer &, const std::vector<std::shared_ptr<const SeanceSound>> &, const SeanceEntry &, SeanceOwns *own);
+const char *seanceStudyPart(int part);
 void seanceRedrawMore(SeancePlan &, int section, uint32_t seed);
 std::vector<SeanceEvent> seanceWorkOut(const SeancePlan &, int section, const SeanceSteer &, const std::vector<std::shared_ptr<const SeanceSound>> &, const SeanceEntry &, SeanceOwns *own);   // a process's own events
 const std::vector<int> &seanceTemper(seance_make::Dice &);                   // processes that belong together

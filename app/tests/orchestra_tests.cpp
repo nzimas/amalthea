@@ -553,7 +553,7 @@ static void rounds(const char *what, int kind, const std::function<bool(Stage &,
 static void lengths() {
   measures();
   rounds("TRACKER", PkTracker, [](Stage &r, int i, uint32_t) { auto &t = r.e.project.tracks[size_t(i)];t.length = 14;for (auto &c : t.columns) c.length = 0;return true; }, 14);
-  static const char *names[] = {"HOLOS", "BDSM", "GLEETCH", "NEURAL", "BYTEME", "MEKANOS", "MORPHINE"};
+  static const char *names[] = {"HOLOS", "BDSM", "GLEETCH", "NEURAL", "BYTEME", "MEKANOS", "MORPHINE", "THRIFTY"};
   for (int engine = 0; engine < DrumaticEngines; ++engine) {
     if (engine == DeNeural) continue;   // (its RESET is in bars)
     rounds(names[engine], PkDrumatic, [engine](Stage &r, int i, uint32_t seed) {

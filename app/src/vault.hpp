@@ -19,10 +19,10 @@
 namespace amalthea {
 struct LifebloodState; struct LifebloodSession;
 constexpr int VaultParamsMax = 1864, VaultSnapshots = 64, VaultSessionSlots = 64, VaultRackTracks = 4;   // (PARLIAMENT seats four)
-constexpr int VaultOctaves = 3;
+constexpr int VaultOctaves = 3, VaultViewWave = 200;
 constexpr uint32_t VaultAccent = 0x9cc4e4;   // steel
 
-enum VaultMachineId : int { VmCs80, VmArp2600, VmBiofield, VmSynclavier, VmMore, VaultMachinesMost = VmMore + 12 };   // (saved by name: vaultMachineName)
+enum VaultMachineId : int { VmCs80, VmArp2600, VmBiofield, VmSynclavier, VmMore, VaultMachinesMost = VmMore + 13 };   // (saved by name: vaultMachineName)
 enum VaultControl : uint8_t { VcLever, VcSwitch, VcButton, VcKnob, VcPaddle, VcJack, VcPin };   // (a PIN is a place on a matrix: UP and DOWN go on to the next, ENTER puts one in; a JACK is an input: its places are what is plugged into it, 0 nothing, else one more than the SOURCE)
 enum VaultUnit : uint8_t { VuPercent, VuBipolar, VuHz, VuSeconds, VuCents, VuWords, VuSemis };
 struct VaultParam {
@@ -107,6 +107,7 @@ struct VaultMachine {
   int (*skip)(const float *v, int param, int d) = nullptr;        // SHIFT + LEFT / RIGHT there (-1: the next section, as ever)
   int (*back)(int param) = nullptr;                               // where BACK takes the hand (-1: off the panel, as ever)
   void (*taken)(float *v, int param) = nullptr;                   // and once it is that control's: what else is set so that it is heard as it is
+  void (*tuned)(float *v, const float *was) = nullptr;            // after every draw: what has to be set again so that it is in tune, as it `was` if it is a variation (STEAMPIPE's pipe). Main thread's, some milliseconds
   int (*takes)(int param) = nullptr;                              // a sample of the player's may be made into this control's sound: which of the patch's (-1: none). ENTER opens the list
 };
 const VaultMachine &vaultMachine(int machine);            // (out of range: one with nothing in it)
@@ -224,6 +225,7 @@ struct VaultState {
     int lastChannel = 0, lastNote = -1;
     double step = -1;                             // where the sequence is, in its steps since it began (-1: stopped)
     std::array<int8_t, 64> form{};                // the shape of what sounds, on a machine that has one (PLIANT's body)
+    std::array<int8_t, VaultViewWave> wave{};     // and its waves, point by point (GENDYN's four strands)
   } view;
 };
 // The player's samples, by folder, and one of them made into a sound: read and taken apart on a thread of its own (vault_takes.cpp)

@@ -359,9 +359,17 @@ const AtticParamDef plaitsParams[] = {
 // (0 the recipe, else how it is moved), FM (how deep, by its half: twice either way), DECAY (a quarter .. four times); STRIKE (a key
 // pressed every EVERY seconds, by CHANCE, held for LENGTH; off: held down), GAIN and SPREAD. The rest as PLAITS.
 const AtticParamDef synclaParams[] = {
-  {"active_", 0, 1, 0, 1, U | B}, {"pitch_", 24, 108, 48, 1, U}, {"patch_", 0, AtticSynclaPatches - 1, 0, 1, U | I}, {"variant_", 0, AtticSynclaVariants, 0, 1, U | I},
+  {"active_", 0, 1, 0, 1, U | B}, {"pitch_", 24, 108, 48, 1, U}, {"patch_", 0, AtticSynclaPatches - 1, 0, 1, U | I}, {"variant_", 0, AtticVaultVariants, 0, 1, U | I},
   {"fm_", 0, 1, 0.5f, 1, U}, {"decay_", 0, 1, 0.5f, 1, U}, {"strike_", 0, 1, 1, 1, U | B}, {"every_", 0.1f, 20, 2, 1, U | S | Lg}, {"chance_", 0, 1, 1, 1, U},
   {"length_", 0.02f, 20, 1, 1, U | S | Lg}, {"gain_", -40, 6, 0, 1, U}, {"spread_", 0, 1, 0, 1, U},
+  {"transpose", -48, 48, 0, 1, 0}, {"global_gain", -120, 12, 0, 4, 0}, {"mix", 0, 1, 1, 1, 0}, {"send", 0, 1, 0, 1, 0},
+};
+// GENDYN (docs/ATTIC.md): likewise a whole GENDYN, with STEPS (how far its points walk, by its half: sixteen times either way) and TEAR (more
+// than the patch has: periods torn, up to noise) in FM's place.
+const AtticParamDef gendynParams[] = {
+  {"active_", 0, 1, 0, 1, U | B}, {"pitch_", 24, 108, 48, 1, U}, {"patch_", 0, AtticGendynPatches - 1, 0, 1, U | I}, {"variant_", 0, AtticVaultVariants, 0, 1, U | I},
+  {"steps_", 0, 1, 0.5f, 1, U}, {"tear_", 0, 1, 0, 1, U}, {"decay_", 0, 1, 0.5f, 1, U}, {"strike_", 0, 1, 1, 1, U | B}, {"every_", 0.1f, 20, 2, 1, U | S | Lg},
+  {"chance_", 0, 1, 1, 1, U}, {"length_", 0.02f, 20, 1, 1, U | S | Lg}, {"gain_", -40, 6, 0, 1, U}, {"spread_", 0, 1, 0, 1, U},
   {"transpose", -48, 48, 0, 1, 0}, {"global_gain", -120, 12, 0, 4, 0}, {"mix", 0, 1, 1, 1, 0}, {"send", 0, 1, 0, 1, 0},
 };
 
@@ -432,6 +440,7 @@ const AtticKindDef &atticKind(int kind) {
     make(gongParams, int(std::size(gongParams)), 4),
     make(plaitsParams, int(std::size(plaitsParams)), 8),
     make(synclaParams, int(std::size(synclaParams)), 8),
+    make(gendynParams, int(std::size(gendynParams)), 8),
   };
   return defs[std::clamp(kind, 0, AtticKinds - 1)];
 }
@@ -452,11 +461,11 @@ float atti914Hz(int band) {
   return hz[std::clamp(band, 0, Atti914Bands - 1)];
 }
 const char *atticKindName(int k) {
-  static const char *n[] = {"GEN", "COMB", "BAND", "PITCH", "TIME", "PLAY", "GAIN", "HOLE", "CLONE", "PHASE", "SPACE", "DIST", "CRUSH", "FILTER", "SHIFT", "FREEZE", "RINGS", "WARPS", "XR", "MELT", "MINCE", "VIBRA", "914", "GONG", "PLAITS", "SYNCLA"};
+  static const char *n[] = {"GEN", "COMB", "BAND", "PITCH", "TIME", "PLAY", "GAIN", "HOLE", "CLONE", "PHASE", "SPACE", "DIST", "CRUSH", "FILTER", "SHIFT", "FREEZE", "RINGS", "WARPS", "XR", "MELT", "MINCE", "VIBRA", "914", "GONG", "PLAITS", "SYNCLA", "GENDYN"};
   return n[std::clamp(k, 0, AtticKinds - 1)];
 }
 const char *atticKindTag(int k) {
-  static const char *n[] = {"GRMGen", "GRMComb", "GRMBand", "GRMPitch", "GRMTime", "GRMPlay", "GRMGain", "AmaltheaHole", "AmaltheaClone", "AmaltheaPhase", "AmaltheaSpace", "AmaltheaDist", "AmaltheaCrush", "AmaltheaFilter", "AmaltheaShift", "AmaltheaFreeze", "AmaltheaRings", "AmaltheaWarps", "AmaltheaXr", "AmaltheaMelt", "AmaltheaMince", "AmaltheaVibra", "Amalthea914", "AmaltheaGong", "AmaltheaPlaits", "AmaltheaSyncla"};
+  static const char *n[] = {"GRMGen", "GRMComb", "GRMBand", "GRMPitch", "GRMTime", "GRMPlay", "GRMGain", "AmaltheaHole", "AmaltheaClone", "AmaltheaPhase", "AmaltheaSpace", "AmaltheaDist", "AmaltheaCrush", "AmaltheaFilter", "AmaltheaShift", "AmaltheaFreeze", "AmaltheaRings", "AmaltheaWarps", "AmaltheaXr", "AmaltheaMelt", "AmaltheaMince", "AmaltheaVibra", "Amalthea914", "AmaltheaGong", "AmaltheaPlaits", "AmaltheaSyncla", "AmaltheaGendyn"};
   return n[std::clamp(k, 0, AtticKinds - 1)];
 }
 const char *atticModName(int k) {
@@ -520,7 +529,7 @@ AtticProcessor atticDefaultProcessor(int kind) {
   const auto &d = atticKind(kind);
   for (int i = 0; i < d.count; ++i)
     for (int u = 0; u < ((d.params[i].flags & ApfUnit) ? d.units : 1); ++u) p.v[size_t(atticSlot(d, i, u))] = d.params[i].def;
-  if (kind == AkClone || kind == AkPhase || kind == AkDist || kind == AkCrush || kind == AkFilter || kind == AkShift || kind == AkFreeze || kind == AkRings || kind == AkWarps || kind == AkXr || kind == AkMelt || kind == AkMince || kind == AkVibra || kind == AkGong || kind == AkPlaits || kind == AkSyncla) {   // Replicant's, PhaseThree's birth: one (the effects after them: one)
+  if (kind == AkClone || kind == AkPhase || kind == AkDist || kind == AkCrush || kind == AkFilter || kind == AkShift || kind == AkFreeze || kind == AkRings || kind == AkWarps || kind == AkXr || kind == AkMelt || kind == AkMince || kind == AkVibra || kind == AkGong || kind == AkPlaits || atticIsVault(kind)) {   // Replicant's, PhaseThree's birth: one (the effects after them: one)
     const int a = atticParamIndex(d, "active_");
     for (int u = 0; u < d.units; ++u) p.v[size_t(atticSlot(d, a, u))] = u == 0 ? 1.f : 0.f;
   }

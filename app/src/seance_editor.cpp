@@ -1,16 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SEANCE's controls (docs/SEANCE.md).
-//   PIECE   PLAY. LEFT / RIGHT a section, ENTER goes there. UP / DOWN DENSITY. SHIFT + UP / DOWN DISTANCE from the source. SHIFT + LEFT / RIGHT LENGTH.
-//           A  LIVE: the whole performance as a file, once it is over.
-//           RENDERED, once it is finished: A keeps the piece as a file. Unsaved, it goes with the next one. What the arrows set would have it
-//           rendered again, so there they only choose a section: LENGTH, DENSITY and DISTANCE are in the settings.
+//   PIECE   PLAY. LEFT / RIGHT a section, ENTER goes there. How dense, far off, treated and complex a piece is, it decides itself.
+//           A  the whole performance as a file, once it is over.
 //           X held  the section otherwise.    SHIFT + X held  a new piece.    FUNC + X held  a variation.
 //           FUNC + A held  a new piece within what PIECE and SOUNDS ask for. Tapped it is nothing. From every page but LIFEBLOOD's.
-//   B       PIECE (MODE; of the next piece KIND, FORM, MANNER, ENGINEs), SOUNDS (its instruments; ROOM, EFFECTS), PLAY (COMPLEXITY and CONTINUOUS among it), FX (the master REVERB, DELAY and COMPRESSOR,
+//   B       PIECE (of the next piece KIND, FORM, MANNER, ENGINEs), SOUNDS (its instruments; ROOM), PLAY (LEVEL, ROOT, SCALE, CONTINUOUS), FX (the master REVERB, DELAY and COMPRESSOR,
 //           in saved files or not) and SPEAKERS (AUTO: the parts share themselves out among the speakers there are, X otherwise; or an OUT for SOUNDS and each ENGINE; then the outputs); F1 / F2 between them.
-//   Y       LIFEBLOOD (LIVE), an input for SOUNDS and one for each ENGINE; BACK or F1 returns.
-//   Bottom-middle    SNAPSHOTS, with SHIFT SESSIONS.    The left stick (Brick Pro), LIVE: DISTANCE across, DENSITY up and down. (RENDERED: a nudge
-//           of it would have the whole piece rendered again.)
+//   Y       LIFEBLOOD, an input for SOUNDS and one for each ENGINE; BACK or F1 returns.
+//   Bottom-middle    SNAPSHOTS, with SHIFT SESSIONS.
 #include "core.hpp"
 #include "lifeblood.hpp"
 #include "seance.hpp"
@@ -34,11 +31,6 @@ void Editor::seanceInputs() {
   if (n.inputs != many) { lifebloodMoveInputs(n, many, s.seed); lifebloodInputLanes(n, s.seed); revision++; } if (!n.live(lbVertex)) lbVertex = LifebloodTrackBase;
 }
 std::string Editor::seanceInputName(int k) const { return k == 0 || !seance ? "SOUNDS" : k <= int(seance->plan.engines.size()) ? seanceEngineName(seance->plan.engines[size_t(k - 1)]) : "ENGINE " + std::to_string(k); }
-bool Editor::seanceSticksHere() const { return seanceMode && seance && seance->mode == SmLive && page == Page::SeancePiece && !(shift && shift2) && exitStage == ExitStage::None && !powerPrompt; }
-bool Editor::seanceSticks(const std::array<float, 4> &s, double dt) {
-  if (!seanceSticksHere() || shift) return false; auto &q = seance->steer; auto push = [](float v) { const float a = std::fabs(v), k = std::clamp((a - .22f) / .78f, 0.f, 1.f); return (v < 0 ? -1.f : 1.f) * k; }; const auto was = q; const float x = push(s[0]), y = push(s[1]);
-  if (std::fabs(x) > std::fabs(y)) q.distance = std::clamp(q.distance + x * float(dt) * .7f, 0.f, 1.f); else if (y != 0) q.density = std::clamp(q.density + y * float(dt) * .7f, 0.f, 1.f); if (q == was) return false; ++seance->revision; revision++; return true;
-}
 bool Editor::seanceDrawsHere() const { return seanceMode && seance && !inLifeblood() && shift2 && !shift && int(page) >= int(Page::SeancePiece) && int(page) <= int(Page::SeanceSettings) && exitStage == ExitStage::None && !powerPrompt; }
 void Editor::seanceAction(Action a) {
   if (!seance) openSeance(); auto &g = *seance; const bool seated = parliamentMode;   // (ORCHESTRA's: PLAY, the banks and the way out are its own)
@@ -52,14 +44,15 @@ void Editor::seanceAction(Action a) {
   if (a == Action::Shift2Down || a == Action::Shift2Up) { shift2 = a == Action::Shift2Down; revision++; return; }
   if (a == Action::Play) { g.playing = !g.playing; ++g.revision; plain(g.playing ? "PLAY" : "STOP", 600); revision++; return; }
   if ((a == Action::Back || a == Action::Home) && inLifeblood()) { if (page == Page::LifebloodField) home(); else page = Page::LifebloodField; revision++; return; }
-  if (a == Action::Master) { if (seated) return; if (g.mode == SmRendered) { plain("LIFEBLOOD IS LIVE", 1100); return; } seanceNetwork(); if (!g.lifeblood) { g.lifeblood = true; changed(); } page = Page::LifebloodField; lbVertex = LifebloodTrackBase; revision++; return; }
-  if (a == Action::Back || a == Action::Home) { home(); revision++; return; }
+  if (a == Action::Master) { if (seated) return; seanceNetwork(); if (!g.lifeblood) { g.lifeblood = true; changed(); } page = Page::LifebloodField; lbVertex = LifebloodTrackBase; revision++; return; }
+  if (a == Action::Back || a == Action::Home) { g.foundAsked = false; home(); revision++; return; }
   if (int(page) < int(Page::SeancePiece) || int(page) > int(Page::SeanceSettings)) page = Page::SeancePiece;
   auto toggle = [&](Page to) { const bool in = page == to; home(); if (!in) page = to; revision++; };
   if (a == Action::Session) { toggle(Page::SeanceSessions); return; } if (a == Action::Patterns) { toggle(Page::SeanceSnapshots); return; }
   const int dx = a == Action::Right ? 1 : a == Action::Left ? -1 : 0, dy = a == Action::Down ? 1 : a == Action::Up ? -1 : 0, wheel = a == Action::NextTrack ? 1 : a == Action::PrevTrack ? -1 : 0;
-  const bool canSave = !seated && g.mode == SmRendered && g.view.savable, made = !seated && g.mode == SmRendered && (g.view.making || g.view.savable || g.view.saved || g.view.saving);   // made: there is a render, or one on its way
-  auto another = [&](bool within) { p = seanceFresh(g, fresh(0x5a17c3e9u), within); g.section = 0; if (g.playing) jump(0); home(); changed(); say(seanceFormName(p.form), seanceSetNames(p)); };
+  auto another = [&](bool within) {
+    auto q = seanceFresh(g, fresh(0x5a17c3e9u), within); if (q.sections.empty()) { const auto &c = g.collecting; g.foundAsked = true; home(); revision++; say(g.wish.form >= 0 ? seanceFormName(g.wish.form) : seanceFormKindName(FkFound), c.why ? c.why : "COLLECTING  " + std::to_string(c.forms) + " / " + std::to_string(KfLastFound - KfFound + 1)); return; }   // (the piece that is there stays; the page shows how far it is)
+    g.foundAsked = false; p = std::move(q); g.section = 0; if (g.playing) jump(0); home(); changed(); say(seanceFormName(p.form), seanceSetNames(p)); };
   if (a == Action::LockFxLfos) { if (shift2 && !shift) another(true); return; }   // FUNC + A held: a piece within what the settings ask for
   if (a == Action::RandomizeColumn) {   // the draws: no level, key or hand's setting is touched
     if (shift && shift2) return; if (shift) { another(false); return; } const uint32_t s = fresh(0x5a17c3e9u);
@@ -95,9 +88,8 @@ void Editor::seanceAction(Action a) {
     if (dy) { g.settingsField = (g.settingsField + dy + all) % all; revision++; return; } if (!dx) return; const bool far = shift || shift2; const float by = float(dx) * (far ? .1f : .01f); const int f = rows[size_t(g.settingsField)];
     if (seanceWished(f)) { if (seanceWishStep(g.wish, f, dx, far)) { g.next.reset(); changed(); } return; }   // (the piece that is there stays as it is)
     switch (f) {
-      case SnMode: g.mode = g.mode == SmLive ? SmRendered : SmLive; g.playing = false; break;
       case SnInFile: g.fxInFile = dx > 0; break;
-      case SnLevel: part(g.level, by, 0, 1); break; case SnLength: part(g.steer.length, by * 5, .4f, 2.5f); break; case SnDensity: part(g.steer.density, by * (far ? 1 : 5), 0, 1); break; case SnDistance: part(g.steer.distance, by * (far ? 1 : 5), 0, 1); break; case SnComplexity: part(g.steer.complexity, by * (far ? 1 : 5), 0, 1); break; case SnGoesOn: g.goesOn = dx > 0; if (!g.goesOn) g.next.reset(); break; case SnRoom: part(g.steer.room, by * (far ? 1 : 5), 0, 1); break; case SnEffects: part(g.steer.effects, by * (far ? 1 : 5), 0, 1); break;
+      case SnLevel: part(g.level, by, 0, 1); break; case SnGoesOn: g.goesOn = dx > 0; if (!g.goesOn) g.next.reset(); break; case SnRoom: part(g.steer.room, by * (far ? 1 : 5), 0, 1); break;
       case SnRoot: g.root = (g.root + dx + 12) % 12; break; case SnScale: g.scale = (g.scale + dx + Scales) % Scales; break;
       default: if (f >= SnFx) { const auto o = seanceFxPlace(f); granolaFxStep(g.fx, o.tab, o.field, dx, far, ChSeance); } break;
     }
@@ -105,12 +97,8 @@ void Editor::seanceAction(Action a) {
   }
   // ---- the piece
   if (a == Action::TrackSettings) { page = Page::SeanceSettings; g.settingsField = 0; revision++; return; }
-  if (a == Action::ColumnSettings) { if (shift || shift2) return; if (seated) { plain("FUNC + PLAY RECORDS", 1100); return; } if (g.mode == SmRendered) { if (canSave) { g.saveRequest = 1; undoQuiet = true; revision++; } else plain(g.view.saving ? "STILL SAVING" : g.view.saved ? "SAVED ALREADY" : g.view.making ? "STILL RENDERING" : "NOT RENDERED YET", 1100); return; } g.keepRequest = 1; revision++; return; }
+  if (a == Action::ColumnSettings) { if (shift || shift2) return; if (seated) { plain("FUNC + PLAY RECORDS", 1100); return; } g.keepRequest = 1; revision++; return; }
   if (wheel || (dx && !shift && !shift2)) { const int all = std::max(1, many); g.section = (g.section + (wheel ? wheel : dx) + all) % all; revision++; return; }
   if (a == Action::Enter) { if (shift || shift2) return; const bool was = g.playing; if (!seated) g.playing = true; if (was) jump(g.section); ++g.revision; undoQuiet = true; say("SECTION " + std::to_string(g.section + 1), seancePartName(p.sections[size_t(g.section)].part)); revision++; return; }
-  if (made && (dx || dy)) { plain("IN SETTINGS", 900); return; }   // (a finished piece is not thrown away by an arrow)
-  if (dx && shift) { part(g.steer.length, float(dx) * .1f, .4f, 2.5f); changed(); say("LENGTH", seanceFieldText(g, SnLength)); return; }
-  if (dy && !seanceFormUses(p.form, shift ? SnDistance : SnDensity)) return;
-  if (dy) { if (shift) { part(g.steer.distance, -float(dy) * .05f, 0, 1); say("DISTANCE", seanceFieldText(g, SnDistance)); } else { part(g.steer.density, -float(dy) * .05f, 0, 1); say("DENSITY", seanceFieldText(g, SnDensity)); } changed(); return; }
 }
 } // namespace amalthea

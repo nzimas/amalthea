@@ -14,7 +14,7 @@ there, and each is found again as it was left.
 | --- | --- |
 | LEFT / RIGHT | next control on panel |
 | UP / DOWN | moves its cap, held it goes faster |
-| ENTER | a switch's next place. On a jack (ARP 2600): a cable in hand, see there. On VCS3's matrix: the next pin, and there UP / DOWN go from hole to hole (docs/VCS3.md). On PLIANT's: a pin, then its settings (docs/PLIANT.md). On ACXEL's SOUND A and B: the card's samples (docs/ACXEL.md) |
+| ENTER | a switch's next place. On a jack (ARP 2600, LUNA): a cable in hand, see there. On VCS3's matrix: the next pin, and there UP / DOWN go from hole to hole (docs/VCS3.md). On PLIANT's: a pin, then its settings (docs/PLIANT.md). On ACXEL's SOUND A and B: the card's samples (docs/ACXEL.md) |
 | SHIFT + UP / DOWN | OCTAVE, -3 to +3: everything it plays from the next note on, MIDI and sequence alike. Also in SETTINGS, SEQ |
 | SHIFT + LEFT / RIGHT | next section |
 | FUNC + UP / DOWN | row above or below |
@@ -1072,6 +1072,26 @@ kit it was made with, not by `tools/vault_loudness.py`, as for Fizmo.
 
 The thirteenth machine, with its own page: docs/ACXEL.md. It needs no file on the card. `more9` before any of `vault_render`'s commands means it. A machine whose controls can take a sample of the
 player's says which with `takes`; ENTER there lists the card's samples, `src/vault_takes.cpp` takes the chosen one apart on its own thread, and the patch keeps what it found (`VaultPatch::sound`).
+
+## GENDYN
+
+The fourteenth machine, with its own page: docs/GENDYN.md. It needs no file on the card. `more10` before any of `vault_render`'s commands means it. Its waves as they sound are in
+`VaultState::View::wave`, point by point, for the page.
+
+## LUNA
+
+The fifteenth machine. It needs no file on the card. `more11` before any of `vault_render`'s commands means it. Its sockets take cables as the ARP 2600's do. Its lamps, and
+where its two sequences stand, are in `VaultState::View::form`.
+
+## STEAMPIPE
+
+The sixteenth machine. It needs no file on the card. `more12` before any of `vault_render`'s commands means it. A draw can put its pipe out of tune, so it says with `tuned` what is set
+again after one. What is in the pipe is in `VaultState::View::form`.
+
+## MASK1
+
+The seventeenth machine. It needs no file on the card. `more13` before any of `vault_render`'s commands means it. `src/mask1_core.*` is its sound by itself, held against
+the instrument's own code by `tools/mask1_check.cpp`; the newest note's masks, LFOs and envelopes are in `VaultState::View::voice`, from the ninth on.
 
 ## For the next machine
 

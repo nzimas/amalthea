@@ -89,6 +89,18 @@ void Editor::granolaAction(Action a) {
     return seed ? seed : 1u;
   };
   auto resynth = [&] { t.name = granolaSynthRecipeName(t.syn); ++t.synthSerial; changed(); };
+  // ---- LUNA: a cable in hand goes from output to output with the cross; ENTER plugs it in (into where it came from: out it comes), BACK
+  // puts it down. Whatever else is pressed puts it down too, but for the keys held and PLAY.
+  if (g.lunCable >= 0) {
+    if (!t.luna || page != Page::GranolaTrack || g.plus || !granolaLunaSocket(g.lunCable)) g.lunCable = -1;
+    else {
+      const int cx = a == Action::Right ? 1 : a == Action::Left ? -1 : 0, cy = a == Action::Down ? 1 : a == Action::Up ? -1 : 0;
+      if (cx || cy) { g.lunCableAt = granolaLunaCarry(g.lunCableAt, cx, cy); revision++; return; }
+      if (a == Action::Enter) { const int to = g.lunCable;g.lunCable = -1;granolaLunaPlug(t, to, g.lunCableAt);changed();say(granolaLunaCellName(to), granolaLunaCellText(t, to));noticeMs = 1200;g.shown = GranolaLunaShown;g.shownSerial = noticeSerial;return; }
+      if (a == Action::Back || a == Action::Cancel || a == Action::TrackSettings) { g.lunCable = -1; revision++; return; }
+      if (a != Action::ShiftDown && a != Action::ShiftUp && a != Action::Shift2Down && a != Action::Shift2Up && a != Action::Play) { g.lunCable = -1; revision++; }
+    }
+  }
   // ---- LOCKS: ENTER on the track page locks the parameter chosen, and frees it again. Where ENTER had work of its own FUNC +
   // ENTER does that now; where it plays (HUMUS's footswitch, KNOSSOS's lights) it still does, and FUNC + ENTER locks.
   if (a == Action::Enter && page == Page::GranolaTrack && !g.plus && (granolaEnterPlays(g) ? shift2 && !shift : !shift2)) {
@@ -380,7 +392,7 @@ void Editor::granolaAction(Action a) {
   if (a == Action::RandomizeColumn && shift2 && !shift && (page == Page::GranolaTrack || page == Page::GranolaSettings)) {
     granolaVary(t, fresh(0x7feb352du), granolaAtomTempo(g));
     changed();
-    say(t.knossos || t.humus || t.lyra || t.audrey || t.garden || t.circuits || t.testy || t.chown || t.atom || t.holos || t.weasel || t.lilliput || t.synth ? t.name : t.mangling() ? "MANGLE" : "CLOUD", "VARIATION");
+    say(t.thrifty || t.luna || t.knossos || t.humus || t.lyra || t.audrey || t.garden || t.circuits || t.testy || t.chown || t.atom || t.holos || t.weasel || t.lilliput || t.synth ? t.name : t.mangling() ? "MANGLE" : "CLOUD", "VARIATION");
     return;
   }
   // ---- SHIFT + X held on a CORPUS track: another creature (its locked parts kept) and a new line; the one heard plays until it is there
@@ -418,6 +430,20 @@ void Editor::granolaAction(Action a) {
     granolaHumusDraw(t, -1, fresh(0x2d1b5a73u));
     changed();
     say("HUMUS", t.name);
+    return;
+  }
+  // ---- SHIFT + X held on a THRIFTY track: a whole new kit, from any recipe
+  if (a == Action::RandomizeColumn && shift && t.thrifty && (page == Page::GranolaTrack || page == Page::GranolaSettings)) {
+    granolaThriftyDraw(t, -1, fresh(0x54485249u));
+    changed();
+    say("THRIFTY", t.name);
+    return;
+  }
+  // ---- SHIFT + X held on a LUNA track: a whole new patch, from any recipe
+  if (a == Action::RandomizeColumn && shift && t.luna && (page == Page::GranolaTrack || page == Page::GranolaSettings)) {
+    granolaLunaDraw(t, -1, fresh(0x4c756e61u));
+    changed();
+    say("LUNA", t.name);
     return;
   }
   // ---- SHIFT + X held on a KNOSSOS track: a whole new patch, from any recipe
@@ -537,11 +563,11 @@ void Editor::granolaAction(Action a) {
       say(granolaEngineName(granolaEngineOf(t.syn)), granolaSynthRecipeName(t.syn));
       return;
     }
-    if (g.setting == GsSource) {   // SAMPLE, SYNTH, LILLIPUT, WEASEL, HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS, KNOSSOS, METALBOX or CORPUS (one never drawn is drawn now)
+    if (g.setting == GsSource) {   // SAMPLE, SYNTH, LILLIPUT, WEASEL, HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS, KNOSSOS, METALBOX, CORPUS, LUNA or THRIFTY (one never drawn is drawn now)
       if (a == Action::Enter) { toTrack(); return; }   // (chosen already: ENTER returns to the track, as BACK does)
       if (a != Action::Left && a != Action::Right) return;
       const int to = (granolaSourceOf(t) + (a == Action::Left ? GranolaSources - 1 : 1)) % GranolaSources;
-      t.synth = to == 1 || to >= 14;
+      t.synth = to == 1 || to == 14 || to == 15;
       t.lilliput = to == 2;
       t.weasel = to == 3;
       t.holos = to == 4;
@@ -554,7 +580,19 @@ void Editor::granolaAction(Action a) {
       t.lyra = to == 11;
       t.humus = to == 12;
       t.knossos = to == 13;
-      if (t.knossos) {
+      t.luna = to == 16;
+      t.thrifty = to == 17;
+      if (t.thrifty) {
+        if (!t.thrSeed) granolaThriftyDraw(t, DrumKick, fresh(0x54485249u));   // (the first: a whole kit)
+        else t.name = granolaThriftyName(t);
+        t.steps.clear(); t.stepTicks = 0;
+        changed();
+      } else if (t.luna) {
+        if (!t.lunSeed || !t.lun) granolaLunaDraw(t, -1, fresh(0x4c756e61u));
+        else t.name = granolaLunaName(t);
+        t.steps.clear(); t.stepTicks = 0;
+        changed();
+      } else if (t.knossos) {
         if (!t.knoSeed) granolaKnossosDraw(t, -1, fresh(0x7a1c93e5u));
         else t.name = granolaKnossosName(t);
         t.steps.clear(); t.stepTicks = 0;
@@ -716,6 +754,20 @@ void Editor::granolaAction(Action a) {
       if (bool(now) != bool(was) && (now ? t.tst.choice(TvArgument) == TaB : t.tst.recipe >= 0 && !testyAlone(t.tst.recipe))) granolaTestyDraw(t, -1, fresh(0x1b873593u), g.root, g.scale);
       changed();
       say(b ? "INPUT B" : "INPUT A", granolaTestyInputName(*this, in, b)); noticeMs = 1600;
+      return;
+    }
+    if (g.setting == GsSample && t.thrifty) {   // RECIPE: LEFT / RIGHT one of the next / previous family, ENTER another of this one
+      if (a != Action::Left && a != Action::Right && a != Action::Enter) return;
+      granolaThriftyStep(t, a == Action::Right ? 1 : a == Action::Left ? -1 : 0, fresh(0x3b9aca07u));
+      changed();
+      say("RECIPE", t.name);
+      return;
+    }
+    if (g.setting == GsSample && t.luna) {   // RECIPE: LEFT / RIGHT one of the next / previous family, ENTER another of this one
+      if (a != Action::Left && a != Action::Right && a != Action::Enter) return;
+      granolaLunaStep(t, a == Action::Right ? 1 : a == Action::Left ? -1 : 0, fresh(0x3b9aca07u));
+      changed();
+      say("RECIPE", t.name);
       return;
     }
     if (g.setting == GsSample && t.knossos) {   // RECIPE: LEFT / RIGHT one of the next / previous family, ENTER another of this one
@@ -1034,6 +1086,52 @@ void Editor::granolaAction(Action a) {
     g.turns = g.turned == d && now - g.turnedAt < .22 ? g.turns + 1 : 0;g.turned = d;g.turnedAt = now;
     return g.turns > 7 ? 4 : 1;
   };
+  // ---- the TRACK page of a THRIFTY track, as its ROW page in DRUMATIC: SHIFT + LEFT / RIGHT the SUPPLY or a voice, UP / DOWN its
+  // controls (SHIFT: a line of five), LEFT / RIGHT turns the one chosen; ENTER locks it; X held draws the part anew, its rhythm too
+  if (t.thrifty) {
+    auto &section = g.thrSection[size_t(g.selected)];
+    if (section >= ThriftySections) section = 0;
+    int list[ThriftyCells];const int count = thriftySectionControls(section, list);
+    auto &cell = g.thrCell[size_t(g.selected)][size_t(section)];
+    if (cell >= count) cell = 0;
+    const int d = a == Action::Right ? 1 : a == Action::Left ? -1 : 0, dy = a == Action::Down ? 1 : a == Action::Up ? -1 : 0, k = list[cell];
+    if (a == Action::RandomizeColumn) {
+      granolaThriftyPart(t, section, fresh(0x6d2b79f5u));
+      changed();
+      say(thriftySectionName(section), "ANEW"); noticeMs = 1600;
+      return;
+    }
+    if (shift && d) { section = uint8_t((section + d + ThriftySections) % ThriftySections); g.turned = 0; revision++; return; }
+    if (dy) { const int by = shift && count > 5 ? 5 : 1; cell = uint8_t((cell + dy * by + count) % count); g.turned = 0; revision++; return; }
+    if (d) {
+      for (int by = thriftyParamListed(k) ? 1 : turn(d); by > 0; --by) thriftyStep(t.thr, k, d);
+      changed();
+      say(thriftyParamName(k), thriftyParamText(t.thr, k));
+      g.shown = GranolaThriftyShown; g.shownSerial = noticeSerial;
+    }
+    return;
+  }
+  // ---- the TRACK page of a LUNA track: likewise. ENTER on a socket takes a cable, on anything else it locks; X held draws the section anew
+  if (t.luna) {
+    auto &at = g.lunAt[size_t(g.selected)];at = int16_t(std::clamp(int(at), 0, granolaLunaCells() - 1));
+    const int d = a == Action::Right ? 1 : a == Action::Left ? -1 : 0, dy = a == Action::Down ? 1 : a == Action::Up ? -1 : 0;
+    if (a == Action::RandomizeColumn) {
+      granolaLunaPart(t, granolaLunaSection(at), fresh(0x6d2b79f5u));
+      changed();
+      say(granolaLunaSectionName(at), "ANEW"); noticeMs = 1600;
+      return;
+    }
+    if (shift && (d || dy)) { at = int16_t(granolaLunaBeside(at, d, dy));g.turned = 0;revision++;return; }
+    if (dy) { at = int16_t(granolaLunaWithin(at, dy));g.turned = 0;revision++;return; }
+    if (a == Action::Enter && granolaLunaSocket(at)) { g.lunCable = at;g.lunCableAt = granolaLunaNearest(t, at);notice.clear();revision++;return; }
+    if (d) {
+      granolaLunaTurn(t, at, d, turn(d));
+      changed();
+      say(granolaLunaCellName(at), granolaLunaCellText(t, at));
+      g.shown = GranolaLunaShown; g.shownSerial = noticeSerial;
+    }
+    return;
+  }
   // ---- the TRACK page of a KNOSSOS track: on BITS the cross walks the two rows of lights and ENTER flips one; ENTER presses a
   // button, SHIFT + ENTER its held press; X held draws the section anew
   if (t.knossos) {
@@ -1666,7 +1764,7 @@ void Editor::granolaStickClick() {
 // ---- the Brick Pro's sticks on a CHOWN track page: SHIFT held, the left stick plays CHOWN's pad (the DJ filter steps
 // aside while SHIFT is held); the right stick stays the modulator it is on every track.
 bool Editor::granolaPadHere() const {
-  return granola && page == Page::GranolaTrack && (granola->track[size_t(granola->selected)].chown || granola->track[size_t(granola->selected)].garden || granola->track[size_t(granola->selected)].audrey || granola->track[size_t(granola->selected)].lyra || granola->track[size_t(granola->selected)].knossos);
+  return granola && page == Page::GranolaTrack && (granola->track[size_t(granola->selected)].chown || granola->track[size_t(granola->selected)].garden || granola->track[size_t(granola->selected)].audrey || granola->track[size_t(granola->selected)].lyra || granola->track[size_t(granola->selected)].knossos || granola->track[size_t(granola->selected)].luna || granola->track[size_t(granola->selected)].thrifty);
 }
 bool Editor::granolaSticksHere() const { return shift && granolaPadHere(); }
 bool Editor::granolaSticks(const std::array<float, 4> &stick, double dt) {
@@ -1686,6 +1784,20 @@ bool Editor::granolaSticks(const std::array<float, 4> &stick, double dt) {
       push.x = dz(stick[0]);push.y = dz(-stick[1]);
     } else push.x = push.y = 0;
     if (push != g.knoStick[size_t(k)]) { g.knoStick[size_t(k)] = push; moved = true; }
+    // THRIFTY: across THRIFT (right: the supply starves), up and down GATE, from where they stand
+    ThriftyStick lean = g.thrStick[size_t(k)];lean.on = here && k == g.selected && g.track[size_t(k)].thrifty;
+    if (lean.on) {
+      auto dz = [](float v) { const float m = std::max(0.f, std::fabs(v) - .08f) / .92f;return std::clamp(v < 0 ? -m : m, -1.f, 1.f); };
+      lean.x = dz(stick[0]);lean.y = dz(-stick[1]);
+    } else lean.x = lean.y = 0;
+    if (lean != g.thrStick[size_t(k)]) { g.thrStick[size_t(k)] = lean; moved = true; }
+    // LUNA: across CTL1 of effect A, up and down its CTL2, from where they stand
+    LunaStick reach = g.lunStick[size_t(k)];reach.on = here && k == g.selected && g.track[size_t(k)].luna;
+    if (reach.on) {
+      auto dz = [](float v) { const float m = std::max(0.f, std::fabs(v) - .08f) / .92f;return std::clamp(v < 0 ? -m : m, -1.f, 1.f); };
+      reach.x = dz(stick[0]);reach.y = dz(-stick[1]);
+    } else reach.x = reach.y = 0;
+    if (reach != g.lunStick[size_t(k)]) { g.lunStick[size_t(k)] = reach; moved = true; }
     // LYRA: the stick is the player's finger over the eight plates (lyra.hpp's LyraStick): across, the plate (between two,
     // a little of each); pushed up, how much skin presses on it; down or let go, it lifts. The latch stays as it was.
     LyraStick finger = g.lyrStick[size_t(k)];finger.on = here && k == g.selected && g.track[size_t(k)].lyra;
@@ -1718,6 +1830,8 @@ void Editor::granolaStickClick(int stick) {
   if (!granolaSticksHere() || stick) return;
   auto &g = *granola;
   auto &t = g.track[size_t(g.selected)];
+  if (t.thrifty) { auto &s = g.thrStick[size_t(g.selected)];s.voice = std::max(0, int(g.thrSection[size_t(g.selected)]) - 1);++s.strikes;++g.revision;revision++;return; }   // THRIFTY: the voice chosen struck (on the SUPPLY: the kick)
+  if (t.luna) return;   // (LUNA's stick has no click)
   if (t.garden) { ++g.gdnStick[size_t(g.selected)].knocks; ++g.revision; revision++; return; }
   if (t.knossos) {   // KNOSSOS: BUFFER, the pattern saved comes back
     const bool had = knossosRecall(t.kno);

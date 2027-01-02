@@ -12,6 +12,7 @@
 #include "byteme.hpp"
 #include "mekanos.hpp"
 #include "morphine.hpp"
+#include "thrifty.hpp"
 #include <array>
 #include <cstdint>
 #include <memory>
@@ -22,9 +23,10 @@ constexpr int DrumaticRows = 8;
 // The drum machines a row can be (ROW SETTINGS, SOUND, ENGINE): HOLOS (a HOLOS rack), BDSM (a Metal Fetishist, bdsm.hpp),
 // GLEETCH (an Ephemere part, gleetch.hpp), NEURAL (a whole Axon 3: seven neurons, seven voices, neural.hpp) and BYTEME
 // (a Relic Waves of twelve generated sounds on the BITSTREAM sequencer, byteme.hpp) and MEKANOS (a macro oscillator on
-// a sequencer of rules, chains and rows heard, mekanos.hpp). Each row
+// a sequencer of rules, chains and rows heard, mekanos.hpp), MORPHINE (a wavetable drum voice, morphine.hpp) and THRIFTY
+// (a kit of five voices on one weak supply, thrifty.hpp). Each row
 // plays its own; it keeps a patch of each, so switching back and forth loses nothing. (Saved by number: append only.)
-enum DrumaticEngine : int { DeHolos, DeBdsm, DeGleetch, DeNeural, DeByteme, DeMekanos, DeMorphine, DrumaticEngines };
+enum DrumaticEngine : int { DeHolos, DeBdsm, DeGleetch, DeNeural, DeByteme, DeMekanos, DeMorphine, DeThrifty, DrumaticEngines };
 const char *drumaticEngineName(int engine);
 // A row: its rack and its mix. GranolaSound gives it GRANOLA's mix and LFO parts: LEVEL (value[GLevel]), TUNE, PAN,
 // WIDTH, the filter, the sends, four LFOs and the MOD MATRIX (its first nine destinations: the rack's MACROS).
@@ -60,6 +62,9 @@ struct DrumaticRow : GranolaSound {
   // SHIFT); the TRIGGER button strikes it.
   MorphinePatch mo{};
   MekanosPatch mk{};
+  // THRIFTY: the row's supply, its five voices and their steps (the RHYTHM tab's LENGTH and SHIFT move all five loops);
+  // the TRIGGER button strikes the voice chosen on the panel.
+  ThriftyPatch th{};
   int engine = DeHolos;     // the drum machine this row plays
   // A snapshot's HOLOS SEQ memory (a TURING's register, a walk, the last degree): taken from the audio when it is
   // stored, put back into the rack when it is recalled (seqRestore changes; seqHeld: there is one).
@@ -169,6 +174,8 @@ struct DrumaticState {
   std::array<std::array<uint8_t, MekanosSections>, DrumaticRows> mkCell{};
   std::array<uint8_t, DrumaticRows> moSection{};   // MORPHINE: each row's part, and its control in each
   std::array<std::array<uint8_t, MorphineSections>, DrumaticRows> moCell{};
+  std::array<uint8_t, DrumaticRows> thSection{};   // THRIFTY: each row's part (the SUPPLY, then the voices), and its control in each
+  std::array<std::array<uint8_t, ThriftySections>, DrumaticRows> thCell{};
   int setting = DsEngine;                     // ROW SETTINGS' row
   int lfoTab = 0, lfoRow = 0, lfoColumn = 0;bool lfoEdit = false;   // the LFO page (A), as GRANOLA's
   int mixerField = 0;bool mixerEdit = false;  // the MIXER (FUNC + bottom-middle)
@@ -203,6 +210,7 @@ struct DrumaticState {
   std::array<ByteView, DrumaticRows> btView{};
   std::array<ByteThumbs, DrumaticRows> btThumbs{};
   std::array<MorphineView, DrumaticRows> moView{};
+  std::array<ThriftyView, DrumaticRows> thView{};
   std::array<MekanosView, DrumaticRows> mkView{};   // each BYTEME row's twelve sounds, pictured (serial: the kit)
   double beat = 0;                         // the transport, in beats (0 while stopped)
   uint64_t revision = 0;

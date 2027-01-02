@@ -24,7 +24,7 @@ void drawShelf(Canvas &c, const VaultState &g) {
   const auto &m = vaultMachine(g.shelf); text(c, 40, 78, 500, "VAULT", 46, VaultAccent); if (vaultMachines() > 1) ending(c, 984, 78, 300, std::to_string(g.shelf + 1) + " / " + std::to_string(vaultMachines()), 40, Ash);
   vaultPortrait(c, g.shelf, 40, 130, 944, 330);
   const bool in = g.patch.machine == g.shelf; smoothFrame(c, 32, 122, 960, 346, 10, 5, VaultAccent);
-  text(c, 40, 600, 640, m.name, 130, Bone); ending(c, 984, 560, 320, std::string(m.maker) + " " + m.years, 40, Pale); ending(c, 984, 612, 320, m.voices, 40, Pale);
+  text(c, 40, 600, 600, m.name, 130, Bone); ending(c, 984, 560, 320, std::string(m.maker) + " " + m.years, 40, Pale); ending(c, 984, 612, 320, m.voices, 40, Pale);
   if (in) { smoothBox(c, 40, 660, 944, 70, 8, dimmed(VaultAccent, .3f)); text(c, 64, 708, 890, vaultRecipeName(g.patch), 38, Bone); }
   if (vaultMachines() > 1) for (int k = 0; k < vaultMachines(); ++k) smoothDisc(c, 512 + (float(k) - float(vaultMachines() - 1) / 2) * 34, 490, k == g.shelf ? 9 : 6, k == g.shelf ? VaultAccent : Line);
 }

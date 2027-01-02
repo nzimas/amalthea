@@ -78,7 +78,7 @@ ENGINE of the SYNTH, for GRAINS, BALLSY, FUGITIVE and BRICKLAYER. TUNING at KEY 
 
 ## In TRACKER
 
-Instrument 19, a whole machine a track. FIZMO, JD-990 and ACXEL share two tracks between them. No draw brings it in. Sessions are AMAL41; older ones load, and earlier builds do not open new ones.
+Instrument 19, a whole machine a track. FIZMO, JD-990, ACXEL, GENDYN and STEAMPIPE share two tracks between them. No draw brings it in. Sessions are AMAL41, AMAL42 with GENDYN, or AMAL43 with STEAMPIPE; older ones load, and earlier builds do not open new ones.
 
 ## Cost
 

@@ -1,8 +1,8 @@
 # SEANCE
 
-Electroacoustic pieces that play themselves, three to six minutes each. Press PLAY and leave it alone, or steer it.
+Electroacoustic pieces that play themselves, three to six minutes each. Press PLAY and leave it alone, or choose where it goes.
 
-A piece has a form, a manner, one to four orchestral instruments or electronic sounds, and up to three of Amalthea's engines. Its sections each lean on a different kind of material. Twenty-six are gestures and textures: calls, grain, tolls, slow masses, a place, near silence, splinters, tides, one sound from the inside. Thirty-nine are processes: a rule set going, heard until it has run its course. Written forms are another matter: melody, harmony and, in some, a pulse.
+A piece has a form, a manner, one to four orchestral instruments or electronic sounds, and up to three of Amalthea's engines. Its sections each lean on a different kind of material. Twenty-six are gestures and textures: calls, grain, tolls, slow masses, a place, near silence, splinters, tides, one sound from the inside. Thirty-nine are processes: a rule set going, heard until it has run its course. A hundred and nine more are each thought out as a whole, from first section to last; forty of them keep time. Written forms are another matter: melody, harmony and, in some, a pulse.
 
 ## How a piece holds together
 
@@ -10,40 +10,27 @@ A piece has a form, a manner, one to four orchestral instruments or electronic s
 - **Four ways across.** OVER: one bed rises as the other sinks. STRIKE: grain gathers, and one stroke belongs to both sections. CUT: a cover ends, and the next section was under it already. SILENCE: it thins to a thread, and the next section comes out of it.
 - **Layers answer each other.** A stroke may set off grain, a ringing, an engine's gesture or a held sound, up to half a second later. Never the same answer twice running.
 - **One chord.** Engines play five notes of the key, and every recording with a pitch is tuned to the nearest of them.
-- **No rhythm.** Distances between events are drawn afresh, never alike in a row, and no gesture comes back with the same outline.
+- **No rhythm.** Distances between events are drawn afresh, never alike in a row, and no gesture comes back with the same outline. Exceptions are KIND PULSE and some WRITTEN pieces, which keep time, two of KIND FOUND (MEETING POINTS, and bridges in THREE PLANES), and forms whose idea is an exact return.
 - **Instruments take turns.** Each piece picks one of four ways: a section each; struck sounds changing faster than held ones; one instrument holding all through while others come and go; or one more joining at each section, until the first is back at the end.
 - **Memory.** The first strong sound of a piece returns once along the way, changed, and again near the end as itself.
 
-## Modes
+## Playing
 
-- LIVE. Every sound is made as you hear it. Playing starts within seconds, and what your hands change is heard from the next section on.
-- RENDERED. Same plan, by many more hands, up to 128 voices:
-  - What a section lies on is divided: an octave below, another held sound opposite, its air above.
-  - A second strand, composed like the first from other seeds, fills the gaps the first one leaves.
-  - Strokes are led into, doubled below, scattered, rung on another sound, or burst into splinters that cross from one side to the other.
-  - Long grains travel. Effects lie over effects. Each section is carried into the next.
+Every sound is made as you hear it. Playing starts within seconds, and what your hands change is heard from the next section on. Until the first sound the page shows recordings as they load, then engines being made.
 
-  The piece starts playing once twenty seconds are ready and the rest will be in time. Until then the page shows it being made: sounds as they load or are made, engines, then every sound as a line under its section, lit once it is rendered, and a countdown to the first one. The playhead waits where the piece begins. After STOP or a new piece, nothing of the last one is heard again.
+How dense a piece is, how far from its source, how much treated and how complex, each piece decides. There is no setting for it.
 
-  LENGTH, DENSITY, DISTANCE, COMPLEXITY, ROOM and EFFECTS are read when rendering starts; change one and the piece is rendered again. They are in the settings: arrows on the page only choose a section, so a finished piece is not lost to a slip. Stop and PLAY again plays what was rendered. The left stick is off in this mode: a nudge of it would change the piece.
+### Saving a performance
 
-### Saving a rendered piece
-
-Once a RENDERED piece is finished, A saves it: the whole piece as a stereo WAV in `AMALTHEA/SAMPLES/SEANCE`. With master effects heard and IN SAVED FILE on, it is written with them and what they leave ringing. Change them, and A saves another file.
-
-To copy files to a computer: SETTINGS on the home page, USB, USB DRIVE. The SD card shows up as a drive ([STUDIO.md](STUDIO.md)).
-
-Not saved, it is gone once another piece is rendered, or when you leave SEANCE.
-
-### Saving a live performance
-
-A in LIVE saves what you hear, whole, from PLAY until it has died away: jumps, turns of the stick, LIFEBLOOD and all. Press it at any time while it plays; the file is there once the piece ends or you press STOP. Or press it after the end. It is a stereo WAV in the same folder, as long as the performance was. IN SAVED FILE decides about master effects here too.
+A saves what you hear, whole, from PLAY until it has died away: jumps, LIFEBLOOD and all. Press it at any time while it plays; the file is there once the piece ends or you press STOP. Or press it after the end. It is a stereo WAV in `AMALTHEA/SAMPLES/SEANCE`, as long as the performance was. With master effects heard and IN SAVED FILE on, they are in it.
 
 Not saved, it is gone with the next PLAY, or when you leave SEANCE. In CONTINUOUS the next piece is another performance: press A before this one ends. It takes an SD card.
 
+To copy files to a computer: SETTINGS on the home page, USB, USB DRIVE. The SD card shows up as a drive ([STUDIO.md](STUDIO.md)).
+
 ### One piece after another
 
-CONTINUOUS, in the PLAY tab, off at first. When a piece ends, another one is drawn and follows two or three seconds later, in both modes, until you press STOP. The next piece is prepared while the present one plays: LIVE has its sounds ready, RENDERED renders it. It is drawn within what the settings ask for, as with FUNC + A. LEVEL, key and everything else you set stay. Save a piece you like before the next one begins.
+CONTINUOUS, in the PLAY tab, off at first. When a piece ends, another one is drawn and follows two or three seconds later, until you press STOP. The next piece is prepared while the present one plays. It is drawn within what the settings ask for, as with FUNC + A. LEVEL, key and everything else you set stay. Save a piece you like before the next one begins.
 
 Sessions and snapshots hold the setting. ORCHESTRA's seats have none: they go round.
 
@@ -54,16 +41,13 @@ Sessions and snapshots hold the setting. ORCHESTRA's seats have none: they go ro
 | PLAY | Play, stop. What sounds dies away |
 | LEFT / RIGHT | Choose a section |
 | ENTER | Go to it |
-| UP / DOWN | DENSITY |
-| SHIFT + UP / DOWN | DISTANCE: from the recording itself to what hardly resembles it |
-| SHIFT + LEFT / RIGHT | LENGTH of every section |
-| A | Save it as a file. LIVE: the performance, from PLAY to its end. RENDERED: the finished piece |
+| A | Save the performance as a file, from PLAY to its end |
 | X held | That section otherwise |
 | SHIFT + X held | A new piece, from anything |
 | FUNC + A held | A new piece within what the settings ask for |
 | FUNC + X held | A variation |
-| Left stick (Brick Pro) | LIVE: DISTANCE across, DENSITY up and down |
-| Y | LIFEBLOOD (LIVE). BACK or F1 returns |
+| Left stick (Brick Pro) | DJ filter, as in other appliances: turned like a knob |
+| Y | LIFEBLOOD. BACK or F1 returns |
 | B | Settings |
 
 Saved performances and pieces go to `AMALTHEA/SAMPLES/SEANCE`, where GRANOLA and ATTIC find them.
@@ -72,15 +56,13 @@ Settings, F1 / F2 between tabs:
 
 | | |
 |---|---|
-| PIECE | MODE. Of the next piece: KIND, FORM, MANNER, three ENGINEs |
-| SOUNDS | Of the next piece: up to four instruments or electronic sounds. ROOM, EFFECTS |
-| PLAY | LEVEL, LENGTH, DENSITY, DISTANCE, COMPLEXITY, ROOT, SCALE, CONTINUOUS |
+| PIECE | Of the next piece: KIND, FORM, MANNER, three ENGINEs |
+| SOUNDS | Of the next piece: up to four instruments or electronic sounds. ROOM |
+| PLAY | LEVEL, ROOT, SCALE, CONTINUOUS |
 | FX | Master REVERB, DELAY and COMPRESSOR, and IN SAVED FILE |
 | SPEAKERS | AUTO, or an OUT each for SOUNDS and every ENGINE. Then which speaker plays which channels ([SPEAKERS.md](SPEAKERS.md)) |
 
-Only what does something is shown. A form without effects has no EFFECTS row, a written one that takes no notice of DENSITY no DENSITY, on the page either. REVERB, DELAY and COMPRESSOR show the rest of their rows once they are heard, OUTs come with a second place to put them, ALIGN with a Bluetooth speaker.
-
-COMPLEXITY is how much goes on at once. At 50% a piece is as it was composed, below it thins out, above it gains strands.
+Only what does something is shown. A form that takes no notice of SCALE has no SCALE row. REVERB, DELAY and COMPRESSOR show the rest of their rows once they are heard, OUTs come with a second place to put them, ALIGN with a Bluetooth speaker.
 
 ## Asking for a piece
 
@@ -90,14 +72,14 @@ FUNC + A held draws a piece: what you set is in it, what is ANY is drawn, and yo
 
 | | |
 |---|---|
-| KIND | GESTURES, PROCESSES, ELECTRONIC, WRITTEN: narrows FORM to its own |
+| KIND | GESTURES, PROCESSES, ELECTRONIC, PULSE, WRITTEN, FOUND: narrows FORM to its own. Choose any other than PULSE and WRITTEN for a piece without a pulse |
 | FORM | One form. Rows it has no use for go |
 | MANNER | Only forms that have one are drawn |
 | ENGINE 1-3 | It plays, in gestures or as the piece's tones and passages. NONE: no more engines than those before it. ENGINE 1 may be NONE in ELECTRONIC, which leaves processes alone |
 | SOUNDS 1-4 | It is among the piece's sounds. NONE: no more than those before it |
 
 - LEFT and RIGHT go round, with ANY between last and first. With SHIFT or FUNC, five at a time.
-- LENGTH, DENSITY, DISTANCE, COMPLEXITY, ROOM, EFFECTS, ROOT, SCALE and LEVEL hold for the new piece too.
+- ROOM, ROOT, SCALE and LEVEL hold for the new piece too.
 - With an instrument asked for and KIND and FORM at ANY, no written piece is drawn: those are for their own instruments. Choose WRITTEN, or a written FORM, and it takes a part there. Only instruments that can play notes are offered, and only as many as the form has parts.
 - Harpsichord comes where you ask for it, and otherwise in its four pieces alone.
 - SHIFT + X takes no notice of any of this, and leaves it as it is.
@@ -105,7 +87,7 @@ FUNC + A held draws a piece: what you set is in it, what is ANY is drawn, and yo
 
 ## Master effects
 
-REVERB, DELAY and COMPRESSOR over the whole piece, in both modes, all silent until turned up. They are heard as you turn them, and nothing is rendered again. COMPRESSOR has six profiles of its own ([COMPRESSOR.md](COMPRESSOR.md)).
+REVERB, DELAY and COMPRESSOR over the whole piece, all silent until turned up. They are heard as you turn them. COMPRESSOR has six profiles of its own ([COMPRESSOR.md](COMPRESSOR.md)).
 
 IN SAVED FILE decides whether files kept with A have them in. Snapshots, undo and sessions hold them; new pieces leave them alone. ORCHESTRA has its own instead.
 
@@ -122,23 +104,23 @@ The page shows where each part is, in its channels' colours. Move a part with LE
 
 An engine's OUT carries what it plays, and grains and held sounds made from it. ROOM follows each part to its speakers. Snapshots, undo and sessions hold every OUT; new pieces leave them alone.
 
-A saved piece is always stereo. With parts on several speakers, RENDERED keeps eight of them apart in a hidden file on the card, about 85 MB a minute, removed when another piece is rendered or SEANCE closes. A piece rendered while there was one pair plays whole on every speaker that joins later; the next one is shared out. Moving a part by hand away from 1-2 renders the piece again.
+A saved performance is always stereo.
 
 ## LIFEBLOOD
 
-Y, in LIVE. SOUNDS is input 1, engines are 2 to 4, as many as the piece has. Each goes in at LEVEL with its share of ROOM, and comes out where SPEAKERS has it. X, A, PLAY for BYPASS and the rest work as everywhere. Snapshots, undo and sessions hold the network, and what A keeps has it in.
+Y. SOUNDS is input 1, engines are 2 to 4, as many as the piece has. Each goes in at LEVEL with its share of ROOM, and comes out where SPEAKERS has it. X, A, PLAY for BYPASS and the rest work as everywhere. Snapshots, undo and sessions hold the network, and what A keeps has it in.
 
-RENDERED plays without it. In ORCHESTRA, LIFEBLOOD is ORCHESTRA's.
+In ORCHESTRA, LIFEBLOOD is ORCHESTRA's.
 
 ## In ORCHESTRA
 
 SEANCE opens over a seat, to be recorded as a loop. Choose a section, then FUNC + PLAY and PLAY: it starts on the bar, from that section, and the recorder already offers as many bars as the section lasts, up to 120 seconds.
 
-It is LIVE there, in ORCHESTRA's key, and goes round after its last section. ROOM becomes the seat's REVERB send, so no reverb is in the loop. PARLIAMENT does not offer SEANCE.
+There it is in ORCHESTRA's key, and goes round after its last section. ROOM becomes the seat's REVERB send, so no reverb is in the loop. PARLIAMENT does not offer SEANCE.
 
 ## Forms
 
-A hundred and thirty-six, in four groups. Where packs are on the card, one new piece in four is a written one. Of the others four in ten come from the first group, three in ten from each of the next two.
+Two hundred and sixty-six, in six kinds: 50 GESTURES, 75 PROCESSES, 35 ELECTRONIC, 40 PULSE, 45 WRITTEN, 21 FOUND. Once there are sounds for it, one new piece in nine is FOUND; shares below are of the rest. Where packs are on the card, one new piece in four is a written one. Of the others a little under four in ten are GESTURES, about a quarter PROCESSES, as many ELECTRONIC, and one in eight PULSE. Twelve forms need Fizmo or JD-990 files; without them they are neither drawn nor offered.
 
 **Fifty tables of sections:** ARCH, LOSS, BLOCKS, RITUAL, TALK, SPARE, FLOOD, PLACE, FURNACE, EROSION, MICROSCOPE, TECTONIC, ANTIPHON, CATHEDRAL, SHATTER, UNDERTOW, GLASSHOUSE, TRANSMISSION, FRACTURE, LABORATORY, PALIMPSEST, INTERIOR, STORM, VIGIL, ABYSS, PRISM, COLLISION, GHOSTS, MIRAGE, MONOLITH, CONSTELLATION, DEBRIS, THRESHOLD, RELIC, MIGRATION, ARCHIVE, VACUUM, ECLIPSE, ORACLE, TWO ROOMS, AFTERMATH, RADIO, MANUSCRIPT, FOUNDRY, THAW, LABYRINTH, EMBERS, SOLITUDE, ANATOMY, WEATHER.
 
@@ -220,6 +202,185 @@ A hundred and thirty-six, in four groups. Where packs are on the card, one new p
 | TWO KEYS | A figure in one key, a tune in another, a long note that belongs to both |
 | CALM AND TORRENT | Same chords slow and as a torrent, at one speed, cut from one to the other |
 
+**A hundred and nine thought out as a whole.** One idea each, followed from first section to last. Of a first fifty-five, forty-four are PROCESSES:
+
+| | |
+|---|---|
+| HEARD AGAIN | Every sound comes back twice: as a narrow ghost on the other side, and whole, when it seems new |
+| DOORS | Four memories, each with a door in and a door out, until the room plays by itself |
+| SCATTERED CHOIRS | One pitch in seven places. Murmurs go between them, blows fall, nothing leaves the note |
+| BEFORE ITSELF | A piano is answered before it speaks: its shadow plays what it will play |
+| HARD CLIMB | A dark mass that cannot rise. At last it climbs, block by block |
+| HALTS | Fragments that stop as they begin to live. Stops grow longer than what they interrupt |
+| LEANING | A chord is held, and a line appears in it, because one finger at a time leans in |
+| CUT TAILS | What rings after a chord is the music, and the next touch destroys it |
+| JUNCTION | Something restless and high, something slow and low. They meet in a narrow band and part with each other's colour |
+| TEN PASSES | One player lays the same line over itself, up to ten times. Small disagreements become the music |
+| GREAT ROOM | A heavy stroke lights a huge space. Only while it is lit can anything else be heard |
+| OTHER MODE | Over a bass that never moves, a figure keeps its outline while the scale around it changes, note by note |
+| TURNED TAPE | A slow passage is played, then comes back from its end, and something new grows on it |
+| NINE HANDS | Waves of chords pass through one another. The key is always changing, and no moment of change is to be found |
+| TWENTY METRES | A passage comes again and again, exactly the same, and everything round it changes what it means |
+| LATE GUEST | A cold place, long without anyone in it. Then one instrument enters in scraps, and finds its line |
+| ROUGH WEATHER | Electrical violence grows until it breaks, and a plain chord is found to have been there all along |
+| LAST FIRST | The whole picture, then each of its layers alone, until the picture is understood |
+| TWELVE LENGTHS | Chords that last one unit, two, three, up to twelve. A hole where the next should be, then the same law, low and quiet |
+| SEATED ECHO | A simple line passes from seat to seat and thickens to a cloud of seconds. Between the clouds, a few players nearby |
+| ONE FURTHER | A low voice begins the same sentence again and again, and dares one step more each time |
+| HAND ON | Someone speaks, its reversed copy answers, and that answer pushes a held chord to grow |
+| FIVE SEVEN | Three breaths: quick with few harmonies, slow with more, quick again with the first ones seen from elsewhere |
+| WRITTEN ECHO | One voice stays on a tone, shades it, and lets it repeat itself away, until metal takes it over |
+| ABSENT HAND | A deep gong is switched off and on by one small gesture, until the gesture fails to come |
+| SAME PHRASE | One rushing phrase, four times, on an instrument whose body is changed. Someone else interrupts in a time of their own |
+| THREE BOXES | Three small worlds, alone, then on top of one another, none giving way |
+| FAR SECONDS | A few notes go round. The gap between neighbours opens until they stand at opposite ends of the keyboard |
+| ONLY OPENINGS | It begins, is cut, begins otherwise. The last beginning proves to be the first |
+| UNMOVED | A plucked bass follows its own thoughts. Blocks bury it, and when they stop it is there, further on |
+| NOBODY PLAYING | Near players and their recorded shadow play the same. Players leave, and the music goes on growing without them |
+| SOFT ROOM | Every sound opens a room of its own: the softer the sound, the longer the room |
+| ONE FINGER | One trembling note is taken up by ten others until it is a mass, turns to light, and is given back to one |
+| TWO HANDS | A note is pressed until it breaks, against bright torrents. Each shortens the other, and the slow side wins |
+| LONGER ROUNDS | Same six things in the same order, each round longer and larger inside, until a round cannot be recognised |
+| OUTER NOTES | Two far notes stand still. Between them one voice finds more and more notes, loses them again, and leaves the frame changed |
+| BELL UNDONE | One great bell chord. Its parts are lifted out singly, it breaks, and at the end all of it passes again in seconds |
+| SAME WAVE | One gesture is made again and again from the dark. Each goes farther, tears, draws back. What it leaves becomes the piece |
+| EVERY NOTE KEPT | Someone speaks, and every note it has used goes on sounding behind it, until it is walled in by its own past |
+| LAST THE THEME | Quiet textures that seem unrelated. At the end a plain line explains them all |
+| ONE THIRD | Plain chords change under one unmoved note, near enough to be wrong, then are pressed together until no chord is left |
+| FOURTEEN TIMES | A small figure repeats exactly. Behind it pass the remains of violent things. Then the figure itself loses its tone |
+| THREE COATS | Three musics from different worlds interrupt one another, and prove to be the same few notes |
+| FEW THINGS | A long lone voice, then hard blocks with emptiness between. At the end a simple scale climbs and stays lit |
+
+Four are ELECTRONIC, without recordings:
+
+| | |
+|---|---|
+| LATCH | Bands that sound only while something else sounds. Later the servant commands |
+| CARRIER | A few plain notes again and again. One unseen tone, changed in steps, turns them from trembling to metal and back |
+| STANDING TONE | One tone never moves, yet restless figures run in it: its filter jumps from partial to partial |
+| SIXTEEN STEPS | The hidden scale of one low tone climbs in many voices, fills everything, and is turned upside down |
+
+Seven are PULSE. Something in them keeps time, by itself or against all the rest:
+
+| | |
+|---|---|
+| DEAF COMPANY | Something small repeats itself and never listens. Everything around it tries, leaves, and comes back |
+| RETURN POINT | One short pattern runs throughout. Its length, root and brightness change, its notes never |
+| OTHER EAR | Glassy notes repeat without change, and melodies appear in them that nobody plays |
+| STEADY KEY | One note ticks, unchanged, while the world round it turns it from home to stranger. Then it is gone |
+| MISSING STEPS | A small regular figure loses its notes one by one. Whoever is left stays exactly where it was |
+| EVENED OUT | A limping figure is smoothed until it runs even. Another group breaks the even run into a new limp |
+| STRETTO | Two play a neat duet. Copies arrive, one unit apart, until it is a swarm. It snaps back to two, less intact each time |
+
+**Twelve for Fizmo and JD-990,** played by one of them or both, whichever has its files on the card. The first four are PROCESSES, with recordings. The rest are ELECTRONIC:
+
+| | |
+|---|---|
+| SECOND SKIN | Every recording has a note laid over it at its own pitch. It is taken away from beneath, and the skin stays |
+| TRANSPLANT | The beginning of one sound goes on as another: recording into note, note into recording |
+| EXCHANGE | A recording that moves as a note does, and a note that moves as the recording did |
+| OTHER HANDS | Processes that are at home elsewhere, given to these notes |
+| OTHER LIGHT | Pitches stay. What plays them is another each time, never all at once |
+| STRATA | One great sound of several layers: whole, then with some of them gone |
+| PEALS | Strokes far apart and never evenly. What stays of each is held until long after the next |
+| PLACES | Odd sounds as places, each with something living in it. One fades before the next is fully there |
+| FALLING KEYS | Very many short notes. Which of them can be heard is decided by a few windows over the keyboard |
+| ONE KEY | One key is pressed, once. Everything after is taken from that |
+| LOW KEYS | The lowest keys: slow masses, and what shines out at the top of them |
+| TWO MACHINES | One says something. The other says it back in its own way, sooner each time, until neither waits |
+
+**Ten with one-bit sounds, prepared strings, or throws made before the first sound.** A one-bit sound is a wire that is on or off, with no loudness of its own. Three are PULSE:
+
+| | |
+|---|---|
+| TWO AND A REST | Two hands divide a chord so that it never stops. Small speakers take up the gaps, until nobody can say who is playing |
+| NOTCHES | A wall of quick notes gets a hole one note wide, then another. At last holes are the music |
+| TAKEN OVER | Players weave quiet lines. Each is replaced by a speaker in mid-line, and comes back four times slower |
+
+Three are ELECTRONIC:
+
+| | |
+|---|---|
+| CARVED | Tones on one wire cut each other into shapes. Noise comes in bursts of two seconds at most, then thins to single clicks |
+| ONE WIRE | A clear chord is forced through a single wire, and its tones eat one another. Let out again, it has lost nothing |
+| FILLED INTERVAL | Space between two tones is filled until it is noise. Then a listener walks along that wall and hears single tones |
+
+Four are PROCESSES:
+
+| | |
+|---|---|
+| LEFT ON | A chord dies away, and still tones are found to have been under it. Only another chord can switch them off |
+| SAME INSIDE | Metal, struck and rubbed. The whole has the proportions of each of its breaths |
+| BOLT AND FELT | One keyboard on which every key is somebody else. Each page comes twice, once without its clear tones |
+| EIGHT BY EIGHT | Sixty-four squares of sound and silence. Coins choose, and also choose whether anything can return |
+
+**Thirty-two hybrids.** Each joins seven laws in every note, all through the piece: two for time, side by side in different voices, and one each for line, pitches, players, what a note leaves behind, and how the whole goes. One of them steers another, so none can be taken out. Thirty have a law on a fixed unit, and are PULSE:
+
+PARTIALS OUT OF STEP, BELLS THROUGH A SIEVE, PATIENT MACHINE, CANON FOR LUNGS, CHORALE IN DUST, HEAVY LIGHT, KNOTTED PULSE, TWELVE LAMPS, SWARM WITH A PSALM, GROWING WEB, STEEL PRAYER, CROWD IN ORBIT, CRACKED HYMNAL, COUNTING IN COLOURS, TIDES OF RATIOS, HAMMER AND MOSS, WINDOWS ON A LOOP, SPOKEN BY METAL, OLD MODE NEW GRAVITY, UNEVEN CHOIR, THIN RITUAL, PENDULUM FIELD, RUST ON A SCALE, FOLDED PROCESSION, THREE CLOCKS ONE LUNG, ARITHMETIC OF BELLS, LEANING TOWERS, GRAMMAR OF EMBERS, DISTANT ENGINES NEAR BREATH, LATTICE WITH WEATHER.
+
+Two have none, and are PROCESSES: SLOW DICE, LIGHT BY SUBTRACTION. One new piece in ten or so is a hybrid.
+
+### Found sounds
+
+Twenty-one forms, KIND FOUND, are made of places, things and voices that read aloud. SEANCE collects them by itself from the Internet Archive, with HARVESTER's search, download and analysis, and keeps them on the SD card.
+
+| | |
+|---|---|
+| OPENED BY SPEECH | A great place is heard only in the rhythm of somebody who is not heard. When they are, it falls silent |
+| TWO KINDS OF BREATH | Speech is taken apart into what is sung and what is noise. At the end somebody is speaking |
+| LENT TONE | A speaker leaves off on some tone. An instrument takes it, and gives it back where the next one begins |
+| BEHIND AND BEFORE | One group is clear, another its blurred background. Unnoticed, they change places |
+| CROSSED LINES | People on other lines, in other languages, seem to answer one another. Nobody has heard anybody |
+| SAID UNTIL SUNG | A phrase is repeated, exactly, until it is no longer speech. Then instruments play it |
+| WHERE IT STOPPED | A lecture is interrupted again and again, and goes on where it stopped. Interruptions learn from it |
+| CALM INSTRUCTION | An even voice explains something. All that it stands in contradicts it |
+| CUT TO PATTERN | Sounds cut to one paper pattern on eight tapes. The angle of a cut is how it begins and ends |
+| SIX CURVES | A straight line laid across six curves settles what is heard, how loud, how torn, from where, for how long |
+| TWELVE DIALS | Twelve receivers, most of them too soft. Stations go on whether or not anybody is tuned to them |
+| THE READER LEADS | Each word calls up a place. Every time fewer words are left, and more of the world |
+| ANYWHERE BETWEEN | A few single tones, each free to begin and end within its own span, in some place |
+| ONE HINGE | One door is an instrument: a crack of wood, a gait, somebody who seems to speak, nearly a song |
+| ONE WORD LEFT | Somebody talks at length, backwards, and is answered. Late on a single word comes out the right way round |
+| SEVEN ROOMS | A person reads on without hurry. The room changes at each paragraph |
+| MEETING POINTS | A dry beat of small noises that never stops, and a voice in nine appearances |
+| BEFORE SIX | The same few things happen, as every day. Then the busiest stops, and what was under it is enormous |
+| NIGHT WALKER | Someone goes through the dark and says a few words. Later the place goes on inside the head |
+| THREE PLANES | Places, each found through one sound of it, electronic bridges, and somebody chatting about something else |
+| STRONG AND FAINT | Rounds of unequal length, vivid moments in much that is hardly there. Whoever meets is changed by it |
+
+Of a voice you hear either a whole phrase, from pause to pause, or less than a syllable. No sentence is made that nobody said.
+
+**Guests.** Fourteen other forms, CAUSE, ROOM IN A ROOM, WINDOWS, CUT TAILS, DOORS, HOURGLASS, WORN AWAY, HEARD AGAIN, TEN PASSES, FEW THINGS, MODULES, KNOTS, JUNCTION and LATE GUEST, have one found sound four times in ten: a harbour, trains, water, ice, machines, bells, a door, birds, insects, something under water, humming wires. Instruments you choose by hand leave it out.
+
+**What it needs.** Wi-Fi and the Internet Archive, archive.org, and only to collect. While SEANCE is open, here or over a seat of ORCHESTRA, it fetches one sound after another, at the lowest priority and more slowly while a piece plays. Without Wi-Fi, or with the Archive away, pieces are made from what is on the card. With nothing on the card, no FOUND piece is drawn and everything else works as ever.
+
+**Asking for one.** KIND FOUND and its forms are always in the list. If sounds for it are not there yet, the piece you have stays, and the page shows how many of the twenty-one can be made, what is being fetched, or why nothing is: NO WI-FI, NO SD CARD, USB DRIVE IS ON, NO ANSWER, STORE FULL. A word tells you when it is ready.
+
+**Store.** `AMALTHEA/SEANCE/FOUND` on the SD card: at most 90 sounds and 500 MB, and at least 1 GB of the card stays free. When it is full, sounds played longest ago go, never one that a saved session names, and never one of this visit. Nothing else on the card is touched: what you harvested in HARVESTER and your SAMPLES stay as they are. Sessions you keep only as copies on a computer are not known to it.
+
+**Titles.** Each sound has a text file beside it with title, author and address. The page shows title and author by turns while a piece plays. A performance saved with A gets a `.txt` of the same name that lists the found sounds in it. A loop recorded in ORCHESTRA gets no such file.
+
+**Sessions and snapshots** name their sounds. If one has gone from the card the page says MISSING and its title, and the piece plays without it: a form that cannot do without is played by its instruments alone.
+
+### Phrases, players and leading notes
+
+This holds for everything thought out as a whole, FOUND included, and for forms with a process. Gestures and written forms stay as they were, but for HELD NOTES.
+
+- **A phrase changes.** After about three hearings one of its notes becomes another, and stays so; then another note. Notes that sound with it change too.
+- **Players join.** A piece begins with what its form asks for. Others come in on the way: a second line, something low, chords, memories of earlier bars, sparks, grains, held glow, an engine alone, single strokes. None does the same twice, and each rests in between.
+- **No note leads for long.** Where something repeats, a note that is more than a quarter of all that is struck hands over after about 24 seconds, elsewhere after about 42. HELD NOTES keeps to the first.
+- **Forms with a process are composed a section at a time,** so this is done inside each section, with shorter limits, and a phrase may be heard again after a change of section.
+- **Nobody is pushed out.** Who joins gives way where there is no voice left.
+
+In all hundred and nine, and in FOUND:
+
+- X on a section draws all its notes anew, in every section, since they come from one another. Sections stay as they are, in number, order and length.
+- Tones and passages are engines' notes and recordings with a pitch. A part written for an instrument that is not in the piece goes to the nearest there is.
+- There is no MANNER, no surprise, and no ENGINE that plays gestures: ENGINE 1 to 3 choose who plays the tones. The twelve for Fizmo and JD-990 have no ENGINE rows.
+- ROOT, SCALE and SOUNDS are shown where a form uses them. Many have intervals of their own and take no notice of SCALE.
+- A section makes no more than 500 sounds of its own. Beyond that, notes there are play again at other pitches.
+- Where a passage has to come back as it was, its notes are kept and played again. Nothing is recorded, so it costs no memory.
+
 ### Harpsichord
 
 A harpsichord has much presence, so four pieces play one, each in a section or two, and nothing else does. That holds for every pack with one: BARTON 1709, HARPSICHORDS, PLUCKED KEYS. New pieces never draw one otherwise, neither now and then nor as a stand-in. By hand, in the SOUNDS tab, it can be chosen anywhere. It is heard for about a fifth of MIRRORS and an eighth to a seventh of the other three.
@@ -234,9 +395,8 @@ A harpsichord has much presence, so four pieces play one, each in a section or t
 In a written piece:
 
 - X on a section writes all of it anew for the same players, since its lines run through every section.
-- LENGTH gives more or fewer rounds to those with a pulse, never another speed. DENSITY and COMPLEXITY set how many voices double or accompany, where there are such voices. DISTANCE moves all of it away.
 - SCALE is used as it is where it has seven notes and a triad on its first. Otherwise a piece has a mode of its own.
-- SOUNDS may be asked for: the parts go round the instruments, so that each is heard. There is no MANNER, ENGINE or EFFECTS.
+- SOUNDS may be asked for: the parts go round the instruments, so that each is heard. There is no MANNER and no ENGINE.
 - Without packs, tones play it, and no new piece is one of these.
 - Only recordings its notes need are loaded, up to about 60 MB. Notes longer than their recording are taken up again under their own end.
 - Patterns and chord cycles are compared with a list of known ones and drawn again if they match.
@@ -263,7 +423,7 @@ Most pieces have one to three, in sections nobody can guess: all of it stops; on
 
 ## Engines
 
-Every ENGINE of GRANOLA's SYNTH, METALBOX and all of VAULT's machines play phrases. FIREFLIES' synth plays too, struck by SEANCE instead of its pulses. UNIVERSE is never heard as it plays: it is material for grains and held sounds. What an engine has just played becomes material for grains and held sounds, as a recording does.
+Every ENGINE of GRANOLA's SYNTH, METALBOX, LUNA and VAULT's other machines play phrases. LUNA and STEAMPIPE play only what keeps no time of its own. FIREFLIES' synth plays too, struck by SEANCE instead of its pulses. UNIVERSE is never heard as it plays: it is material for grains and held sounds. What an engine has just played becomes material for grains and held sounds, as a recording does.
 
 Fizmo and JD-990, if their files are on the card, take the place of another synth now and then, never with a rhythm, and never of each other. That is decided by dice of its own, after everything else, so a seed's piece is otherwise what it was.
 
@@ -276,7 +436,7 @@ In forms with a process, and those without recordings, engines also play tones a
 - Without recordings, four stretches in five are an engine left to itself for up to 28 seconds, some of them cut to waves. The rest are processes.
 - Every engine has recipes that have been listened to beforehand: none that is silent, slides, keeps time or sings. There are 3858, each with what it can do: hold a note, be struck, play low, have a pitch. The list is `src/seance_voice.inc`, made on a Mac with `tools/seance/listen.cpp` and `make_voices.py`, so a device never has to look for one.
 - VIRUS C, WAVESTATION, FIZMO and JD-990 take part where their files are on the card. Where they are not, a new piece passes over them; a piece that was made with one plays a plain tone or a process in its place.
-- A section asks for no more than a certain amount of work, less in LIVE. Beyond it, notes there are play again at other pitches. Slow engines hold fewer notes at once.
+- A section asks for no more than a certain amount of work. Beyond it, notes there are play again at other pitches. Slow engines hold fewer notes at once.
 
 Pieces in sessions and snapshots from before stay as they were: they have no such engines, and nothing is drawn for them. In a session file a piece's are the lines `voice`.
 
@@ -284,7 +444,7 @@ While a piece plays, the line under its form names an engine that is heard and i
 
 ## Effects
 
-Comb, fold, valve, crush, frequency shift, scatter, ring modulation, tear (holes, no two alike) and mirror (its last moments, backwards). A piece has two of them, and scatter: four echoes at unequal distances. Each is given to one sound for a reason: a far recording, a stroke at the crest, the last sound of a gesture. LIVE gives them to few sounds in a section, RENDERED to more. EFFECTS sets how often, down to none.
+Comb, fold, valve, crush, frequency shift, scatter, ring modulation, tear (holes, no two alike) and mirror (its last moments, backwards). A piece has two of them, and scatter: four echoes at unequal distances. Each is given to one sound for a reason: a far recording, a stroke at the crest, the last sound of a gesture. Each piece decides how often.
 
 ROOM is one dark reverb for all layers. Near sounds send little to it, far ones more.
 
@@ -333,4 +493,4 @@ More instruments come as packs on the SD card, one file each in `AMALTHEA/SEANCE
 
 Sources and licences: `assets/seance/packs/README.md`. Packs are made with `tools/seance/pack_notes.py`; `tools/seance/tour.py` plays some notes of each, announced by name; `tools/seance/install_packs.py` copies them to a device's card.
 
-Electronic sounds are computed on the machine, from a seed, by 17 processes, each a name in the SOUNDS tab after the instruments. Each gives six sounds: one long, one shorter, four struck. Any form can have them. In forms without recordings each has one or two, beside five sounds each of two engines. Processes also make sounds of their own as a section needs them: a passage heard through a room, one sound moving as another did. LIVE makes them a section ahead, and shows SOUNDS while the first are being made.
+Electronic sounds are computed on the machine, from a seed, by 17 processes, each a name in the SOUNDS tab after the instruments. Each gives six sounds: one long, one shorter, four struck. Any form can have them. In forms without recordings each has one or two, beside five sounds each of two engines. Processes also make sounds of their own as a section needs them: a passage heard through a room, one sound moving as another did. They are made a section ahead, and the page shows SOUNDS while the first are being made.

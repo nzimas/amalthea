@@ -45,8 +45,8 @@ int main() {
   for (int k = 0; k < 13; ++k) sample(root / "SAMPLES" / "MUSIC" / ("s" + std::to_string(k) + ".wav"), k);
   auto &store = CorpusStore::get(); store.open((root / "CORPUS").string(), (root / "SAMPLES").string());
   Editor e; e.splash = false; e.openGranola(); auto &g = *e.granola; g.tracks = GranolaTracks; auto &t = g.track[0]; const float delay = t.delay, reverb = t.reverb;
-  e.action(Action::TrackSettings); g.setting = GsSource; e.action(Action::Left);
-  check(t.corpus() && t.synth && !t.metalbox() && !t.vault() && t.syn.wish.seed && t.syn.lineSeed && granolaSourceOf(t) == 15 && e.notice == "SOURCE" && e.noticeDetail == "CORPUS" && t.name == corpusRecipeName(t.syn.recipe), "SOURCE: CORPUS, left of SAMPLE, a creature and a line asked for");
+  e.action(Action::TrackSettings); g.setting = GsSource; e.action(Action::Left); e.action(Action::Left); e.action(Action::Left);   // (past THRIFTY and LUNA)
+  check(t.corpus() && t.synth && !t.metalbox() && !t.vault() && t.syn.wish.seed && t.syn.lineSeed && granolaSourceOf(t) == 15 && e.notice == "SOURCE" && e.noticeDetail == "CORPUS" && t.name == corpusRecipeName(t.syn.recipe), "SOURCE: CORPUS, left of LUNA, a creature and a line asked for");
   check(!granolaRenderSynth(t.syn, 0, 2, t.steps, t.stepTicks) || store.find(t.syn.wish.key()), "nothing is played before it is there");
   { std::array<int, GranolaSettings> rows{}; const int n = granolaSettingRows(t, TtSource, rows); check(n == 5 && rows[1] == GsSample && rows[2] == GsCreature && rows[3] == GsCurate && rows[4] == GsMode, "its rows: SOURCE, RECIPE, CREATURE, CURATION, MODE"); }
   hear(g, 0); const auto first = t.syn; check(!t.parents[1].empty(), "its parents have names");

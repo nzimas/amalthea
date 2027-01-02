@@ -92,12 +92,16 @@
 <a href="#acxel">ACXEL</a>
 <a href="#samples-of-your-own" class="sub">Samples of your own</a>
 <a href="#beyond-the-original" class="sub">Beyond the original</a>
+<a href="#gendyn">GENDYN</a>
+<a href="#luna">LUNA</a>
+<a href="#steampipe">STEAMPIPE</a>
+<a href="#mask1">MASK1</a>
 <a href="#lifeblood-reverb-and-delay">LIFEBLOOD, reverb and delay</a>
 <a href="#snapshots-and-sessions">Snapshots and sessions</a>
 <a href="#vault-in-parliament">VAULT in PARLIAMENT</a>
 <a href="#on-brick-pro">On Brick Pro</a>
 </nav>
-<p>VAULT holds classic synthesizers, recreated, and one of our own. Each session is one of them, played over MIDI from a hardware sequencer or keyboard, or by VAULT's own sequence generator. There are thirteen on its shelf:</p>
+<p>VAULT holds classic synthesizers, recreated, and one of our own. Each session is one of them, played over MIDI from a hardware sequencer or keyboard, or by VAULT's own sequence generator. There are seventeen on its shelf:</p>
 <table>
 <tr><th>Synthesizer</th><th>What it is</th><th>Voices</th><th>Recipes</th></tr>
 <tr><td><a href="#cs-80">CS-80</a></td><td>Yamaha, 1977</td><td>8</td><td>309</td></tr>
@@ -113,8 +117,12 @@
 <tr><td><a href="#fizmo">FIZMO</a></td><td>Ensoniq, 1998: transwaves. <b>Needs a free update from its maker and a wave ROM you supply</b></td><td>48</td><td>228</td></tr>
 <tr><td><a href="#jd-990">JD-990</a></td><td>Roland, 1993: four tones of sampled waves. <b>Needs ROMs you supply</b></td><td>24</td><td>226</td></tr>
 <tr><td><a href="#acxel">ACXEL</a></td><td>Technos, 1987: additive, takes your samples apart</td><td>8</td><td>285</td></tr>
+<tr><td><a href="#gendyn">GENDYN</a></td><td>After Iannis Xenakis's stochastic synthesis, 1991</td><td>8</td><td>224</td></tr>
+<tr><td><a href="#luna">LUNA</a></td><td>Neutral Labs, 2026: logic gates and square oscillators, with patch cables</td><td>1</td><td>109</td></tr>
+<tr><td><a href="#steampipe">STEAMPIPE</a></td><td>Erica Synths, 2024: steam blown into a pipe</td><td>8</td><td>138</td></tr>
+<tr><td><a href="#mask1">MASK1</a></td><td>Kodamo, 2022: one sine read through a mask of nine bits</td><td>12</td><td>298</td></tr>
 </table>
-<p>CS-80, ARP 2600 and VCS3 follow figures in makers' manuals and schematics. PLIANT is our own design. ACXEL is built from published descriptions and recordings. SYNCLAVIER follows source code New England Digital's heirs published. Part of BIOFIELD's DSP is translated from an existing instrument's. WAVESTATION, VIRUS C, FS1R, K5000, FIZMO and JD-990 run or translate the makers' own programs, as far as those go, and each section says what is genuine and what is inferred. Each panel is laid out as on the instrument, on black.</p>
+<p>CS-80, ARP 2600 and VCS3 follow figures in makers' manuals and schematics. PLIANT is our own design. ACXEL is built from published descriptions and recordings, and GENDYN from published descriptions. SYNCLAVIER follows source code New England Digital's heirs published. Part of BIOFIELD's DSP is translated from an existing instrument's. WAVESTATION, VIRUS C, FS1R, K5000, FIZMO, JD-990 and MASK1 run or translate the makers' own programs, as far as those go, and each section says what is genuine and what is inferred. Each panel is laid out as on the instrument, on black.</p>
 <img src="assets/screens/vault-panel.png" width="1024" height="768" alt="CS-80's panel: levers of VCO, VCF and VCA in two rows, sub oscillator, feet and tone selector below" loading="lazy">
 <h2 id="first-sound">First sound</h2>
 <ol>
@@ -125,7 +133,7 @@
 <li><b>FUNC + F1</b> takes back the last thing done, up to thirty steps.</li>
 </ol>
 <p>To play it from a sequencer, see <a href="#midi">MIDI</a>.</p>
-<img src="assets/screens/vault-shelf.png" width="1024" height="768" alt="VAULT's shelf: PLIANT, four voices" loading="lazy">
+<img src="assets/screens/vault-shelf.png" width="1024" height="768" alt="VAULT's shelf: MASK1, twelve voices" loading="lazy">
 <h2 id="panel">Panel</h2>
 <p>The panel is wider than the screen and scrolls with the control chosen. Top line shows the recipe, the control and its value. Performance levers rest at the top and are pulled down for more, as on the instrument.</p>
 <table>
@@ -133,7 +141,7 @@
 <tr><td>Next control</td><td>Left / right</td></tr>
 <tr><td>Move it (faster when held)</td><td>Up / down</td></tr>
 <tr><td>Next place of a switch</td><td>Enter</td></tr>
-<tr><td>Take a cable in hand, on a jack of ARP 2600</td><td>Enter (see <a href="#patch-cables">patch cables</a>)</td></tr>
+<tr><td>Take a cable in hand, on a jack of ARP 2600 or LUNA</td><td>Enter (see <a href="#patch-cables">patch cables</a>)</td></tr>
 <tr><td>Next section</td><td>SHIFT + left / right, or F1 / F2</td></tr>
 <tr><td>Row above or below</td><td>FUNC + up / down</td></tr>
 <tr><td>Shift octave, three either way</td><td>SHIFT + up / down</td></tr>
@@ -158,7 +166,7 @@
 <p>A new tone starts from a recipe and crosses its rows, oscillators, filters, envelopes, ring modulator and sub oscillator with those of others, then moves them. VAULT listens to the result, sets VOLUME so that it is as loud as the recipe it began from, and makes it again if it comes out silent. The tone is named by its family and a number, such as BRASS 4821.</p>
 <p>LEVEL, REVERB, DELAY, foot switches and MIDI settings are yours: no draw moves them.</p>
 <h2 id="recipes">Recipes</h2>
-<p>CS-80 has 309 recipes in eighteen families, from brass, strings, keys and basses to drum sounds, drones and effects. ARP 2600 has 258 of its own in seventeen, BIOFIELD 484 in eighteen, SYNCLAVIER 252 in fourteen, WAVESTATION 189 in twelve, VIRUS C 606 in nine, FS1R 594 in twenty, K5000 595 in fourteen, VCS3 277 in seventeen, PLIANT 214 in seventeen, FIZMO 228 in eight, JD-990 226 in eight and ACXEL 285 in sixteen. SHIFT + Y opens them:</p>
+<p>CS-80 has 309 recipes in eighteen families, from brass, strings, keys and basses to drum sounds, drones and effects. ARP 2600 has 258 of its own in seventeen, BIOFIELD 484 in eighteen, SYNCLAVIER 252 in fourteen, WAVESTATION 189 in twelve, VIRUS C 606 in nine, FS1R 594 in twenty, K5000 595 in fourteen, VCS3 277 in seventeen, PLIANT 214 in seventeen, FIZMO 228 in eight, JD-990 226 in eight, ACXEL 285 in sixteen, GENDYN 224 in fourteen, LUNA 109 in nine, STEAMPIPE 138 in fifteen and MASK1 298 in eleven. SHIFT + Y opens them:</p>
 <ul>
 <li>Left / right, or F1 / F2, change the family. Up / down choose the recipe, five at a time with SHIFT.</li>
 <li>Each is heard as you reach it, with <b>Play</b> on or over MIDI.</li>
@@ -204,7 +212,7 @@
 <tr><td>KEEP</td><td>Keeps this setup for new sessions</td></tr>
 </table>
 <p>SCALE and ROOT, in SETTINGS, SETUP, hold incoming notes to a key, nearest note first. They are OFF to begin with.</p>
-<p>Each control has a CC from the start and an NRPN of fourteen bits. ARP 2600's jacks have their NRPN, and a CC once you give them one with A. The CC tab lists controls from A to Z, and SHIFT + up / down go to the next letter. Charts of <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/VAULT.md#chart">CS-80</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/VAULT.md#chart-1">ARP 2600</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/VAULT.md#chart-2">BIOFIELD</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/VAULT.md#chart-3">SYNCLAVIER</a> and <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/WAVESTATION.md#chart">WAVESTATION</a> have all of them. For OXI One there are instrument definitions: <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-CS-80.oxiindef">CS-80</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-ARP-2600.oxiindef">ARP 2600</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-BIOFIELD.oxiindef">BIOFIELD</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-SYNCLAVIER.oxiindef">SYNCLAVIER</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-WAVESTATION.oxiindef">WAVESTATION</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-VIRUS.oxiindef">VIRUS C</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-FS1R.oxiindef">FS1R</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-K5000.oxiindef">K5000</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-VCS3.oxiindef">VCS3</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-PLIANT.oxiindef">PLIANT</a>. FIZMO, JD-990 and ACXEL have none yet; the CC tab lists their controls.</p>
+<p>Each control has a CC from the start and an NRPN of fourteen bits. ARP 2600's jacks have their NRPN, and a CC once you give them one with A. The CC tab lists controls from A to Z, and SHIFT + up / down go to the next letter. Charts of <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/VAULT.md#chart">CS-80</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/VAULT.md#chart-1">ARP 2600</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/VAULT.md#chart-2">BIOFIELD</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/VAULT.md#chart-3">SYNCLAVIER</a> and <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/WAVESTATION.md#chart">WAVESTATION</a> have all of them. For OXI One there are instrument definitions: <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-CS-80.oxiindef">CS-80</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-ARP-2600.oxiindef">ARP 2600</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-BIOFIELD.oxiindef">BIOFIELD</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-SYNCLAVIER.oxiindef">SYNCLAVIER</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-WAVESTATION.oxiindef">WAVESTATION</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-VIRUS.oxiindef">VIRUS C</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-FS1R.oxiindef">FS1R</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-K5000.oxiindef">K5000</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-VCS3.oxiindef">VCS3</a>, <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/reference/VAULT-PLIANT.oxiindef">PLIANT</a>. FIZMO, JD-990, ACXEL, GENDYN, LUNA, STEAMPIPE and MASK1 have none yet; the CC tab lists their controls.</p>
 <p>While MIDI comes in, the Brick does not power off by itself.</p>
 <h2 id="cs-80">CS-80</h2>
 <p>Eight notes, two channels each. A channel has sawtooth, pulse with its own width modulation, and noise, then high-pass and low-pass filters, a sine added after them, and an amplifier. After all of them come ring modulator and tremolo or chorus.</p>
@@ -424,6 +432,62 @@
 </table>
 <p>At their starting places these leave the original as it was.</p>
 <p>We had no instrument, manual or firmware: only published descriptions, photographs, and recordings of nine sounds before and after what is most likely an original. Cells that pile up at 13.7 kHz, and sound that changes about thirty times a second, come from those recordings. Ranges, curves and shapes of its 32 waves are ours. <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/ACXEL.md">Its technical page</a> says what is known, inferred and new.</p>
+<h2 id="gendyn">GENDYN</h2>
+<p>GENDYN follows dynamic stochastic synthesis, which Iannis Xenakis programmed in 1991. A wave is a few points joined by lines. Each time it goes round, every point takes a random step in height and in length, between two barriers that throw it back. Narrow barriers and small steps give a tone that breathes, wide ones give noise. 224 recipes in fourteen families. It needs no file.</p>
+<img src="assets/screens/vault-gendyn.png" width="1024" height="768" alt="GENDYN: wave of one strand as it stands, each point between its two barriers, controls in two rows below" loading="lazy">
+<ul>
+<li><b>Pitch holds</b> while the wave goes on changing, because lengths are shares of the note's period. In 1991 pitch moved together with timbre. TEAR lets periods differ, up to noise.</li>
+<li><b>A note has up to four strands,</b> A, B, C and D, each a wave of its own. They sound together or one after another: in SERIES, by CHANCE, by WALK or by MARKOV chain.</li>
+<li><b>FIELDS</b> cuts each strand into stretches of sound and silence. LEAP moves a stretch by steps of the key, and KEEP TO holds lengths to note values.</li>
+<li><b>F1 / F2</b> go through the strands, FIELDS, VOICE, BODY and MOTION. <b>Enter</b> on a strand's knob goes to the same knob of the next strand.</li>
+</ul>
+<table>
+<tr><th>On a strand</th><th>It is</th></tr>
+<tr><td>POINTS</td><td>2 to 24</td></tr>
+<tr><td>SHAPE</td><td>What points begin as: eight with a name, 24 by chance</td></tr>
+<tr><td>LAW, STEP, WALLS</td><td>Heights: kind of chance, size of a step, distance between barriers</td></tr>
+<tr><td>LAW, STEP, SPREAD</td><td>The same for lengths</td></tr>
+<tr><td>JOIN</td><td>LINE, HOLD, ARC or SPIKE</td></tr>
+<tr><td>SYMMETRY</td><td>WHOLE, HOLLOW or MIRROR</td></tr>
+<tr><td>EVERY</td><td>Steps are taken every 1 to 64 periods</td></tr>
+<tr><td>CLOCK</td><td>Points fall anywhere, or on every 1, 2, 4, 8 or 16 samples, which is rougher</td></tr>
+</table>
+<p>Filter, ring modulation, fold, envelope and motions are ours, and so are all recipes. <a href="https://github.com/nzimas/amalthea/blob/main/app/docs/GENDYN.md">Its technical page</a> says what is Xenakis's and what isn't.</p>
+<h2 id="luna">LUNA</h2>
+<p>Neutral Labs' Luna, of 2026: five square oscillators, logic gates, counter, two shift registers, multiplexer and three channels with low-pass gates, all joined by patch cables. Two effects follow. One voice, and 109 recipes in nine families. It needs no file.</p>
+<img src="assets/screens/vault-luna.png" width="1024" height="768" alt="LUNA: sockets joined by coloured cables, lamps lit beside outputs, three channels on the right" loading="lazy">
+<ul>
+<li><b>Every socket takes a cable,</b> as on <a href="#patch-cables">ARP 2600</a>: <b>Enter</b> picks one up, arrows carry it to an output, Enter plugs it in, Back puts it down. Lamps show what is high now.</li>
+<li><b>Hold a key and it plays by itself,</b> in time. Slow oscillators keep to note values, from 2 bars to 1/32. LOW OSC at FREE gives them back their own speed.</li>
+<li><b>Keys work its three pads.</b> KEYS chooses between ALL three, SPLIT and TURN, one after another. AFTER says how long its clocks go on once the last key is up.</li>
+<li><b>OSC 1 and 2 are tuned to a scale,</b> out of nine, some with 5, 7, 9, 15 or 17 notes to an octave.</li>
+<li><b>Thirteen effects</b> in two slots: drive, delay, reverb, filters, comb, crush, chorus and phaser. Two sequences have up to 64 steps each.</li>
+<li><b>X</b> on a socket draws another cable, hold X draws its section. A draw is kept only if something in it still sounds.</li>
+</ul>
+<p>We had no instrument. Its thirteen effects give the same result as the original's in all 37 cases we ran. How far TILT goes, how low-pass gates close and how loud knobs are is inferred.</p>
+<h2 id="steampipe">STEAMPIPE</h2>
+<p>Erica Synths' Steampipe, of 2024: a physical model of a pipe. Steam, which is pressure or noise, is blown in, goes round in a loop as long as one period, is bent on the way and pushed back. Eight voices, and 138 recipes in fifteen families, from flutes, organs and reeds to bells, drums and wind. It needs no file.</p>
+<img src="assets/screens/vault-steampipe.png" width="1024" height="768" alt="STEAMPIPE: pipe in the middle with what goes round in it, steam coming in from the left" loading="lazy">
+<ul>
+<li><b>PUSH</b> is how hard the pipe is driven back into itself, <b>RING</b> how long it goes on, <b>SOFT</b> how much each turn darkens. SPLIT cuts the pipe in two, OVERTONES moves partials off their places, END is OPEN or STOPPED.</li>
+<li><b>The picture is the pipe as it sounds.</b> A second page has five slow oscillators, free or in note values, and what wheel, pressure and slide move.</li>
+<li><b>Every draw is tuned before you hear it,</b> because nearly everything in a pipe moves its pitch. Turning a knob by hand retunes nothing.</li>
+<li><b>VOICES</b> is POLY, MONO or UNISON, all eight on one key.</li>
+<li>It has no glide and no reverb of its own: VAULT's REVERB does that.</li>
+</ul>
+<p>Against the original's voice, over 380 notes, the difference lies about 57 dB below the sound in the middling case. A few plucked recipes are up to two thirds of a semitone off on some keys, as a real pipe or string can be.</p>
+<h2 id="mask1">MASK1</h2>
+<p>Kodamo's MASK1, of 2022. A sine is stored as 512 steps, and a counter walks through them. MASK, a number from 0 to 511, says which of the counter's nine bits get through. Where one is missing the counter misses steps, repeats them or goes back, so one sine becomes hundreds of waves. Twelve voices, and 298 recipes in eleven families. It needs no file.</p>
+<img src="assets/screens/vault-mask1.png" width="1024" height="768" alt="MASK1: wave of oscillator 1 as it stands, nine bits of its mask under it, knobs below" loading="lazy">
+<ul>
+<li><b>Two such oscillators,</b> noise, two filters, four envelopes, two LFOs, one of four effects, and distortion at the end.</li>
+<li><b>The picture is the wave as it sounds,</b> over the nine bits that make it.</li>
+<li><b>WALK</b> lets a mask begin up to SETS OUT numbers away and go to its place: once, again and again, or there and back.</li>
+<li><b>F1 / F2</b> go through OSC 1, OSC 2, FILTER, ENVS, LFOS, EFFECTS and HAND. <b>Enter</b> goes to the same knob of the other oscillator, envelope or LFO.</li>
+<li><b>A new mask keeps the note.</b> Each has an octave of its own, and draws make up for it. Turn MASK by hand and the octave moves, as on the instrument.</li>
+<li>Its delay, reverb, arpeggiator and portamento aren't there.</li>
+</ul>
+<p>Waves, envelopes, filters, LFOs and effects follow its own program, at its own rate. How its analogue output colours the sound isn't known.</p>
 <h2 id="lifeblood-reverb-and-delay">LIFEBLOOD, reverb and delay</h2>
 <p><b>Y</b> opens <a href="lifeblood.html">LIFEBLOOD</a> over the synthesizer, at VAULT's tempo. Back or F1 return to the panel. Play on its pages is BYPASS.</p>
 <p>The FX tab has REVERB and DELAY; SHIFT + F1 / F2 go from one to the other. Both start at 0% in every session.</p>
@@ -448,7 +512,7 @@
 <p>The left stick is the <a href="manual.html#dj-filter">DJ filter</a>.</p></div>
     </main>
     <footer>
-      <p>Amalthea build 293. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
+      <p>Amalthea build 297. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
         <a href="https://github.com/nzimas/amalthea/blob/main/LICENSE">GNU GPL v3</a>. Not affiliated with TRIMUI.</p>
       <form class="donate donate-foot" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_blank" rel="noopener">
         <input type="hidden" name="cmd" value="_xclick">

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // GRANOLA's SYNTH source (docs/GRANOLA.md): the hybrid's sound (granola_synth.h, in engine_bigorna.c) and
 // VASCULAR's line (granola_line.cpp), drawn, edited, and rendered into the buffer the grains read.
+#include "vault_luna.hpp"
 #include "granola.hpp"
 #include "granola_dsp.hpp"
 #include "granola_vault.hpp"
@@ -213,23 +214,26 @@ bool granolaTakeSynth(GranolaTrackState &t, int kind) {
   return !t.syn.seed;
 }
 bool granolaToSynth(GranolaTrackState &t) { return granolaTakeSynth(t, t.syn.engine == GeMetalbox || t.syn.engine == GeCorpus ? t.synthKind : granolaSynthKind(t.syn)); }
-int granolaEngines() { return GranolaSynthChoices + vaultMachines(); }
-int granolaEngineOf(const GranolaSynth &s) { return s.engine == GeVault ? GranolaSynthChoices + std::max(0, granolaVaultMachine(s)) : s.engine > GeMetalbox ? s.engine - 1 : s.engine; }
-const char *granolaEngineName(int e) { return e < GranolaSynthChoices ? granolaSynthEngineName(granolaChoiceEngine(e)) : vaultMachineName(std::min(e - GranolaSynthChoices, vaultMachines() - 1)); }
-bool granolaEngineThere(int e) { return e < GranolaSynthChoices || vaultThere(e - GranolaSynthChoices); }
+// VAULT's machines follow in the shelf's order, but for LUNA, which is a SOURCE of its own here.
+int granolaEngineMachine(int e) { const int m = e - GranolaSynthChoices;return m < 0 ? -1 : m < VmLuna ? m : m + 1; }
+int granolaMachineEngine(int m) { return m < 0 || m == VmLuna ? -1 : GranolaSynthChoices + (m < VmLuna ? m : m - 1); }
+int granolaEngines() { return GranolaSynthChoices + vaultMachines() - 1; }
+int granolaEngineOf(const GranolaSynth &s) { return s.engine == GeVault ? std::max(0, granolaMachineEngine(std::max(0, granolaVaultMachine(s)))) : s.engine > GeMetalbox ? s.engine - 1 : s.engine; }
+const char *granolaEngineName(int e) { return e < GranolaSynthChoices ? granolaSynthEngineName(granolaChoiceEngine(e)) : vaultMachineName(granolaEngineMachine(std::min(e, granolaEngines() - 1))); }
+bool granolaEngineThere(int e) { return e < GranolaSynthChoices || vaultThere(granolaEngineMachine(e)); }
 void granolaTakeEngine(GranolaTrackState &t, int engine, uint32_t seed) {
   engine = std::clamp(engine, 0, granolaEngines() - 1);
-  if (granolaTakeSynth(t, engine < GranolaSynthChoices ? 0 : 2 + engine - GranolaSynthChoices)) {   // (never drawn)
+  if (granolaTakeSynth(t, engine < GranolaSynthChoices ? 0 : 2 + granolaEngineMachine(engine))) {   // (never drawn)
     if (engine < GranolaSynthChoices) t.syn.engine = granolaChoiceEngine(engine);
     granolaDrawSynthSound(t.syn, -1, seed);granolaDrawSynthLine(t.syn, seed * 40503u + 1);
   } else if (engine < GranolaSynthChoices) granolaSetSynthEngine(t.syn, granolaChoiceEngine(engine));
 }
 int granolaSourceOf(const GranolaTrackState &t) {
   if (t.synth) return t.metalbox() ? 14 : t.corpus() ? 15 : 1;
-  return t.knossos ? 13 : t.humus ? 12 : t.lyra ? 11 : t.audrey ? 10 : t.garden ? 9 : t.circuits ? 8 : t.testy ? 7 : t.chown ? 6 : t.atom ? 5 : t.holos ? 4 : t.weasel ? 3 : t.lilliput ? 2 : 0;
+  return t.thrifty ? 17 : t.luna ? 16 : t.knossos ? 13 : t.humus ? 12 : t.lyra ? 11 : t.audrey ? 10 : t.garden ? 9 : t.circuits ? 8 : t.testy ? 7 : t.chown ? 6 : t.atom ? 5 : t.holos ? 4 : t.weasel ? 3 : t.lilliput ? 2 : 0;
 }
 const char *granolaSourceName(int s) {
-  static const char *const names[GranolaSources] = {"SAMPLE", "SYNTH", "LILLIPUT", "WEASEL", "HOLOS", "ATOMSMASH", "CHOWN", "TESTY", "CIRCUITS", "GARDEN", "AUDREY", "LYRA", "HUMUS", "KNOSSOS", "METALBOX", "CORPUS"};
+  static const char *const names[GranolaSources] = {"SAMPLE", "SYNTH", "LILLIPUT", "WEASEL", "HOLOS", "ATOMSMASH", "CHOWN", "TESTY", "CIRCUITS", "GARDEN", "AUDREY", "LYRA", "HUMUS", "KNOSSOS", "METALBOX", "CORPUS", "LUNA", "THRIFTY"};
   return names[std::clamp(s, 0, GranolaSources - 1)];
 }
 // FAMILY (one of VAULT's machines): the next or previous family's first recipe, or (0) another of the same.

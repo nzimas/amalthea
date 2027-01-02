@@ -2,8 +2,10 @@
 #include "core.hpp"
 namespace amalthea {
 inline void legacyCrc(std::vector<uint8_t> &b){uint32_t crc=~0u;for(size_t i=12;i<b.size();i++){crc^=b[i];for(int j=0;j<8;j++)crc=(crc>>1)^(0xedb88320u&uint32_t(-int(crc&1)));}crc=~crc;for(int j=0;j<4;j++)b[8+j]=(crc>>(8*j))&255;}
-// A current payload as AMAL40 wrote it, without the nineteenth slot (AMAL41), as AMAL39 did, without the eighteenth slot (AMAL40), as AMAL38 did, without the seventeenth either, and as AMAL37 did, without the sixteenth (fixtures that need these play none of them).
-inline std::vector<uint8_t> eighteenSlotBytes(std::vector<uint8_t> b){if(b[4]==41){b.erase(b.end()-Tracks-5*(1+Tracks),b.end()-Tracks);b[4]=40;legacyCrc(b);}return b;}   // (the tracks' ownership bytes follow it)
+// A current payload as AMAL42 wrote it, without the twenty-first slot (AMAL43), as AMAL41 did, without the twentieth (AMAL42), as AMAL40 did, without the nineteenth (AMAL41), as AMAL39 did, without the eighteenth slot (AMAL40), as AMAL38 did, without the seventeenth either, and as AMAL37 did, without the sixteenth (fixtures that need these play none of them).
+inline std::vector<uint8_t> twentySlotBytes(std::vector<uint8_t> b){if(b[4]==43){b.erase(b.end()-Tracks-5*(1+Tracks),b.end()-Tracks);b[4]=42;legacyCrc(b);}return b;}   // (the tracks' ownership bytes follow it)
+inline std::vector<uint8_t> nineteenSlotBytes(std::vector<uint8_t> b){b=twentySlotBytes(std::move(b));if(b[4]==42){b.erase(b.end()-Tracks-5*(1+Tracks),b.end()-Tracks);b[4]=41;legacyCrc(b);}return b;}   // (the tracks' ownership bytes follow it)
+inline std::vector<uint8_t> eighteenSlotBytes(std::vector<uint8_t> b){b=nineteenSlotBytes(std::move(b));if(b[4]==41){b.erase(b.end()-Tracks-5*(1+Tracks),b.end()-Tracks);b[4]=40;legacyCrc(b);}return b;}
 inline std::vector<uint8_t> seventeenSlotBytes(std::vector<uint8_t> b){b=eighteenSlotBytes(std::move(b));if(b[4]==40){b.erase(b.end()-Tracks-5*(1+Tracks),b.end()-Tracks);b[4]=39;legacyCrc(b);}return b;}
 inline std::vector<uint8_t> sixteenSlotBytes(std::vector<uint8_t> b){b=seventeenSlotBytes(std::move(b));if(b[4]==39){b.resize(b.size()-5*(1+Tracks)-Tracks);b[4]=38;legacyCrc(b);}return b;}
 inline std::vector<uint8_t> fifteenSlotBytes(std::vector<uint8_t> b){b=sixteenSlotBytes(std::move(b));if(b[4]==38){b.resize(b.size()-5*(1+Tracks));b[4]=37;legacyCrc(b);}return b;}

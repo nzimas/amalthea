@@ -814,4 +814,61 @@ bool fetchCandidate(const SourceContext &cx, const Candidate &c, HarvestMode mod
   default: error = "?"; return false;
   }
 }
+
+// ---- what anybody may use
+namespace {
+std::string plainWords(const Json &j) {   // one line, whatever it was; at most 160 bytes, and no character cut in two
+  std::string all; if (j.type == Json::Array) for (size_t i = 0; i < j.size(); ++i) all += (i ? " " : "") + j[i].str(); else all = j.str();
+  std::string out; for (unsigned char c : all) { if (c < 32 || c == 127 || c == ' ') { if (!out.empty() && out.back() != ' ') out += ' '; } else out += char(c); }
+  if (out.size() > 160) { size_t n = 160; while (n && (static_cast<unsigned char>(out[n]) & 0xc0) == 0x80) --n; out.resize(n); } while (!out.empty() && out.back() == ' ') out.pop_back(); return out;
+}
+bool freeEntry(const std::string &kind, const Json &d) {   // all that LibriVox's volunteers read they give to the public domain, whether its page says so or not
+  if (kind == "voice") { const Json &c = d["collection"]; if (c.type == Json::Array) { for (size_t i = 0; i < c.size(); ++i) if (c[i].str() == "librivoxaudio") return true; } else if (c.str() == "librivoxaudio") return true; }
+  return freeLicence(plainWords(d["licenseurl"]));
+}
+bool archiveId(const std::string &s) { if (s.empty() || s.size() > 120) return false; for (unsigned char c : s) if (!std::isalnum(c) && c != '_' && c != '.' && c != '-') return false; return true; }
+}
+bool freeLicence(const std::string &address) {
+  std::string s; for (unsigned char c : address) s += char(std::tolower(c)); for (const char *p : {"https://", "http://"}) if (s.rfind(p, 0) == 0) { s = s.substr(std::string(p).size()); if (s.rfind("www.", 0) == 0) s = s.substr(4);
+      for (const char *q : {"creativecommons.org/publicdomain/mark/", "creativecommons.org/publicdomain/zero/", "creativecommons.org/licenses/publicdomain"}) if (s.rfind(q, 0) == 0) return true;
+      const std::string by = "creativecommons.org/licenses/by/"; return s.rfind(by, 0) == 0 && s.size() > by.size() && std::isdigit(static_cast<unsigned char>(s[by.size()])); }
+  return false;
+}
+bool freeForAll(const std::string &words) {
+  // '^': a word begins there; '$': it ends there
+  static const char *const no[] = {"hitler", "nazi", "fascis", "jihad", "^isis$", "terror", "massacre", "genocid", "holocaust", "auschwitz", "murder", "suicid", "^rape", "porn", "erotic", "^sex", "nude", "kkk", "klan", "racis", "execution", "torture", "sermon", "preach", "^bible", "^biblia", "^bibel", "testament", "apost", "ap\xc3\xb3st", "evangel", "evang\xc3\xa9l", "epistle", "psalm", "catechis", "quran", "koran", "gospel", "crypto", "forex", "asmr", "hypnos", "conspirac", "vaccin", "test upload", "deleted", "remix", "album", "concert", "orchestra", "^band$", "^song$", "^songs$", "^music$", "^dj$"};
+  std::string s; for (unsigned char c : words) s += char(c < 128 ? std::tolower(c) : c); auto letter = [&](size_t k) { const unsigned char c = static_cast<unsigned char>(s[k]); return std::isalnum(c) || c == '_' || c > 127; };
+  for (const char *n : no) { std::string w = n; const bool first = w[0] == '^', last = w.back() == '$'; if (first) w.erase(0, 1); if (last) w.pop_back(); for (size_t k = s.find(w); k != std::string::npos; k = s.find(w, k + 1)) if (!(first && k && letter(k - 1)) && !(last && k + w.size() < s.size() && letter(k + w.size()))) return false; }
+  return true;
+}
+std::string freeQuery(const std::string &kind, const std::string &term) {
+  if (kind == "voice") {
+    static const struct { const char *name, *codes; } tongues[] = {{"Italian", "ita"}, {"French", "fre OR fra"}, {"German", "ger OR deu"}, {"Spanish", "spa"}, {"Portuguese", "por"}, {"Russian", "rus"}, {"Polish", "pol"}, {"Dutch", "dut OR nld"}, {"Greek", "gre OR ell"}, {"Finnish", "fin"}, {"Japanese", "jpn"}, {"Chinese", "chi OR zho"}, {"Latin", "lat"}, {"Hebrew", "heb"}, {"Arabic", "ara"}, {"Hungarian", "hun"}, {"Esperanto", "epo"}, {"Ukrainian", "ukr"}, {"Swedish", "swe"}, {"Danish", "dan"}, {"Czech", "cze OR ces"}, {"English", "eng"}};
+    const size_t at = term.find(' '); const std::string tongue = term.substr(0, at), about = at == std::string::npos ? "" : term.substr(at + 1); std::string q = tongue; for (const auto &t : tongues) if (tongue == t.name) q += std::string(" OR ") + t.codes;
+    return "collection:librivoxaudio AND language:(" + q + ")" + (about.empty() ? "" : " AND subject:(\"" + about + "\")");
+  }
+  return "mediatype:audio AND (collection:radio-aporee-maps OR subject:(\"field recording\" OR \"field recordings\" OR soundscape)) AND (title:(\"" + term + "\") OR subject:(\"" + term + "\")) AND licenseurl:(*publicdomain* OR *\\/by\\/*)";
+}
+std::vector<FreeSound> readFree(const Json &answer, const std::string &kind) {
+  std::vector<FreeSound> v; const Json &docs = answer["response"]["docs"];
+  for (size_t i = 0; i < docs.size(); ++i) { const Json &d = docs[i]; FreeSound s; s.id = d["identifier"].str(); s.title = plainWords(d["title"]); s.who = plainWords(d["creator"]); s.licence = plainWords(d["licenseurl"]); if (archiveId(s.id) && freeEntry(kind, d) && freeForAll(s.title)) v.push_back(s); }
+  return v;
+}
+std::vector<FreeSound> searchFree(const SourceContext &cx, const std::string &kind, const std::string &term, std::string &error) {
+  auto ask = [&](int page, Json &j) { std::string text, url = "https://archive.org/advancedsearch.php?q=" + urlEncode(freeQuery(kind, term)); for (const char *f : {"identifier", "title", "creator", "licenseurl", "collection"}) url += std::string("&fl%5B%5D=") + f; return cx.http->text(url + "&rows=40&page=" + std::to_string(page) + "&output=json", text, 1 << 20, error) && parseJson(text, j); };
+  Json j; if (!ask(1, j)) { if (error.empty()) error = "ARCHIVE FAILED"; return {}; } const int pages = std::min(15, (int(j["response"]["numFound"].num()) + 39) / 40); if (pages > 1) if (const int n = 1 + cx.rng->below(pages); n > 1) { Json k; if (ask(n, k)) j = k; }
+  auto v = readFree(j, kind); for (size_t k = v.size(); k > 1; --k) std::swap(v[k - 1], v[size_t(cx.rng->below(int(k)))]); if (v.empty()) error = "NOTHING FOUND"; return v;
+}
+bool fetchFree(const SourceContext &cx, FreeSound &s, const std::string &kind, double seconds, Fetched &f, std::string &error) {
+  if (!archiveId(s.id)) { error = "NO SUCH THING"; return false; } const bool voice = kind == "voice", shot = kind == "shot"; std::string text; Json j;
+  if (!cx.http->text("https://archive.org/metadata/" + s.id, text, 6 << 20, error) || !parseJson(text, j)) { if (error.empty()) error = "ARCHIVE FAILED"; return false; }
+  const Json &meta = j["metadata"]; if (!freeEntry(kind, meta) || !freeForAll(plainWords(meta["title"]))) { error = "NOT FREE"; return false; }
+  const Json &subject = meta["subject"]; if (subject.type == Json::Array) { for (size_t i = 0; i < subject.size(); ++i) if (!freeForAll(subject[i].str())) { error = "NOT FOR THIS"; return false; } } else if (!freeForAll(subject.str())) { error = "NOT FOR THIS"; return false; }
+  struct File { std::string name; double length; long long size; }; std::vector<File> files, better; const Json &list = j["files"];
+  for (size_t i = 0; i < list.size(); ++i) { if (list[i]["format"].str().find("MP3") == std::string::npos || list[i]["private"].str() == "true" || list[i]["private"].boolean) continue; const double length = parseDuration(list[i]["length"].str()); const long long size = (long long)list[i]["size"].num(); if (length < (shot ? 1 : voice ? 90 : 12) || length > 4 * 3600 || size <= 8000) continue; files.push_back({list[i]["name"].str(), length, size}); if (double(size) / length > 12000) better.push_back(files.back()); }
+  if (voice && !better.empty()) files = better; if (files.empty()) { error = "NO AUDIO"; return false; }   // (the same reading is there at 64 and at 128 kbit/s)
+  const File &file = files[size_t(cx.rng->below(int(files.size())))]; const double rate = double(file.size) / file.length, window = std::min(file.length, seconds), room = std::max(0., file.length - window), lead = std::min(room, voice ? 45. : 2.);   // (a reading begins by saying who reads it, and what for)
+  f.offset = lead + cx.rng->uniform() * (room - lead); const long long from = (long long)(f.offset * rate), bytes = std::min<long long>({6ll << 20, (long long)(window * rate) + 32000, std::max(1ll, file.size - from)}); if (!fetchMp3(cx, "https://archive.org/download/" + s.id + "/" + encodePath(file.name), from, bytes, window, 0, f, error)) return false;
+  if (const auto t = plainWords(meta["title"]); !t.empty()) s.title = t; if (s.title.empty()) s.title = s.id; if (const auto w = plainWords(meta["creator"]); !w.empty()) s.who = w; if (s.who.empty()) s.who = "unknown"; if (const auto l = plainWords(meta["licenseurl"]); freeLicence(l)) s.licence = l; else s.licence = "http://creativecommons.org/publicdomain/mark/1.0/"; s.url = "https://archive.org/details/" + s.id; return true;
+}
 } // namespace amalthea::harvest

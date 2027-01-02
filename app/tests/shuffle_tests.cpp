@@ -125,7 +125,7 @@ int main(){
    for(int r=0;r<4;r++)require(f.project.tracks[0].steps[r].modifier.type==ModifierType::Shuffle,"every selected row gets the SHUFFLE");}
   // Older sessions load; a damaged depth is refused.
   {Project p=blankProject();p.tracks[2].steps[7].modifier=plain(RecipeChop);p.tracks[2].steps[7].modifier.depth[DepthFlam]=55;auto b=encodeProject(p);
-   require(b[4]==41,"sessions are AMAL41");b=fifteenSlotBytes(b);
+   require(b[4]==43,"sessions are AMAL43");b=fifteenSlotBytes(b);
    b.resize(b.size()-2-Tracks);b[4]=35;legacyCrc(b);   // (as AMAL35: the compressor's two bytes and the tracks' OUT off the end)
    const size_t mod2=Tracks*3+4+2+2+2;   // (the AMAL32 MOD 2 column, without cells, AMAL33's REPEATS and AMAL34's FX LFOs)
    Project q;std::string err;

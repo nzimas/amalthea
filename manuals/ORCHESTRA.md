@@ -76,7 +76,7 @@ start instead.
 **Delay and reverb.** Loops are recorded without master DELAY and REVERB. The seat takes over the appliance's sends, so you can still
 change them afterwards. An appliance's own effects are part of the loop.
 
-**SEANCE over a seat.** Choose a section, then **FUNC + Play** and **Play**. The take starts on the next bar, from that section. SEANCE is LIVE here, in
+**SEANCE over a seat.** Choose a section, then **FUNC + Play** and **Play**. The take starts on the next bar, from that section. SEANCE plays in
 ORCHESTRA's key, and goes round after its last section. Its ROOM becomes the seat's REVERB send, so the loop is dry of it.
 
 ## How a loop is played

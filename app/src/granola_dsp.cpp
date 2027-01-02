@@ -1,5 +1,7 @@
 // GRANOLA's audio: the grain clouds, the BODY strings, the TONE filter and the mix
 // (granola_dsp.hpp; docs/GRANOLA.md for the reasons behind each choice).
+#include "granola_luna.hpp"
+#include "granola_thrifty.hpp"
 #include "dj_filter.hpp"
 #include "granola_dsp.hpp"
 #include "granola_mangler.hpp"
@@ -36,6 +38,8 @@ constexpr float CircuitsGain = .62f;   // CIRCUITS's, likewise (each recipe's tr
 constexpr float GardenGain = .85f;   // GARDEN's (its leveller holds it near .12 RMS)
 constexpr float AudreyGain = .72f;   // AUDREY's (its recipes play at -17 dB RMS, about .14)
 constexpr float HumusGain = 1.f;     // HUMUS's (its loops are what it was fed, at unity with LOOP at noon)
+constexpr float LunaGain = 1;        // LUNA's (not measured yet: its recipes' own VOLUME is vault_luna_loudness.inc's)
+constexpr float ThriftyGain = 1.6f;  // THRIFTY's (each draw sets its own VOLUME: whole kits then play near -18 dB RMS, their peaks under .9)
 constexpr float KnossosGain = 1;     // KNOSSOS's (its recipes are levelled to -17 dB RMS, about .14)
 constexpr float LyraGain = .72f;     // LYRA's (its recipes play near -17 dB RMS, about .14)
 constexpr float TapGain = 1.6f;     // another track's lane into TESTY or CIRCUITS (near a sample's level: its operators bend by level)
@@ -256,6 +260,8 @@ struct Patch {
     bool garden = false;GardenPatch gdn{};GardenStick hand{};   // GARDEN: its patch, the player's hand (its input: inA)
     bool audrey = false;AudreyPatch aud{};AudreyStick bend{};   // AUDREY: likewise
     bool knossos = false;KnossosPatch kno{};KnossosStick knoStick{};KnossosPress knoPress{};   // KNOSSOS: likewise
+    bool thrifty = false;ThriftyPatch thr{};ThriftyStick thrStick{};   // THRIFTY: likewise
+    bool luna = false;GranolaLunaValues lun{};int lunRecipe = 0;LunaStick lunStick{};GranolaLunaVoice *lunVoice = nullptr;   // LUNA: its controls, and its voice
     bool lyra = false;LyraPatch lyr{};LyraStick finger{};      // LYRA: likewise
     bool humus = false;HumusPatch hum{};HumusFeet feet{};HumusTape *humTape = nullptr;   // HUMUS: its patch, the footswitches, the loops' memory
     const GranolaSample *sample2 = nullptr;   // (its second looper's SAMPLE; its inputs: inA and inB, B off as A)
@@ -298,6 +304,8 @@ struct Report {
   std::array<LyraView, GranolaTracks> lyr{};
   std::array<KnossosView, GranolaTracks> kno{};
   std::array<HumusView, GranolaTracks> hum{};
+  std::array<LunaGlance, GranolaTracks> lun{};
+  std::array<ThriftyView, GranolaTracks> thr{};
   std::array<std::array<float, GranolaLfos>, GranolaTracks> lfo{};
   std::array<std::array<GranolaState::Grain, 24>, GranolaTracks> grains{};
   float audition = -1;
@@ -309,9 +317,10 @@ struct GranolaAudio::Impl {
   std::mutex pendingMutex;Patch pending;bool fresh = false;uint64_t submitted = 0;
   std::array<std::shared_ptr<const GranolaSample>, GranolaTracks> held{};
   std::shared_ptr<const GranolaSample> auditionHeld;
-  struct Retired { std::shared_ptr<const GranolaSample> sample; std::chrono::steady_clock::time_point at; uint64_t serial; std::shared_ptr<GranolaInstrument> instrument; std::shared_ptr<HolosRack> rack; std::shared_ptr<HumusTape> tape; };
+  struct Retired { std::shared_ptr<const GranolaSample> sample; std::chrono::steady_clock::time_point at; uint64_t serial; std::shared_ptr<GranolaInstrument> instrument; std::shared_ptr<HolosRack> rack; std::shared_ptr<HumusTape> tape; std::shared_ptr<GranolaLunaVoice> luna; };
   std::array<std::shared_ptr<const GranolaSample>, GranolaTracks> held2{};   // HUMUS's SAMPLE 2s
   std::array<std::shared_ptr<HumusTape>, GranolaTracks> tapes{};             // HUMUS's loops, made here (never on the audio thread)
+  std::array<std::shared_ptr<GranolaLunaVoice>, GranolaTracks> lunas{};       // LUNA's voices, likewise
   std::array<std::shared_ptr<GranolaInstrument>, GranolaTracks> instruments{};
   std::array<std::shared_ptr<HolosRack>, GranolaTracks> racks{};
   std::deque<Retired> retired;
@@ -351,7 +360,7 @@ struct GranolaAudio::Impl {
         quiet = peak < 3e-5f ? quiet + float(dt) : 0.f; stopped += float(dt);
         if (quiet > 4 || stopped >= 20) ringing = false;
       }
-    } lilTail, wslTail, atomTail, chownTail, testyTail, circuitsTail, gardenTail, audreyTail, lyraTail, humusTail, knossosTail;
+    } lilTail, wslTail, atomTail, chownTail, testyTail, circuitsTail, gardenTail, audreyTail, lyraTail, humusTail, knossosTail, lunaTail, thriftyTail;
     AtomVoice *atomVoice = nullptr;bool atomOn = false;   // ATOMSMASH: its own voice (made with the audio)
     ChownVoice *chownVoice = nullptr;bool chownOn = false;   // CHOWN: likewise
     ChownLeveller chownLevel;int chownRecipe = -2;           // (its level, from the recipe's trim when the recipe changes)
@@ -359,6 +368,8 @@ struct GranolaAudio::Impl {
     CircuitsVoice circuitsVoice;bool circuitsOn = false;float circuitsTrim = 0;   // CIRCUITS: likewise (`tape` and `feed` are its too)
     GardenVoice gardenVoice;bool gardenOn = false;   // GARDEN: likewise (`tape` and `feed` too)
     AudreyVoice audreyVoice;bool audreyOn = false;   // AUDREY: likewise
+    GranolaThriftyVoice thriftyVoice;bool thriftyOn = false;uint32_t thriftyStrikes = 0;   // THRIFTY: its voice
+    GranolaLunaVoice *lunaVoice = nullptr;           // LUNA: the one playing (made in submit)
     KnossosVoice knossosVoice;bool knossosOn = false;   // KNOSSOS: likewise
     LyraVoice lyraVoice;bool lyraOn = false;         // LYRA: likewise
     HumusVoice humusVoice;bool humusOn = false;      // HUMUS: likewise (`feed` too)
@@ -553,7 +564,7 @@ struct GranolaAudio::Impl {
     // ---- new grains (only while playing)
     const float size = granolaSizeSeconds(v[GSize]), density = granolaDensityHz(v[GDensity]);
     const float overlap = size * density, norm = 1.15f / std::sqrt(std::max(1.f, overlap));
-    if (running && s && !tr.swapping && !p.mangler && !p.ballsy && !p.fugitive && !p.bricks && !p.weasel && !p.holos && !p.atom && !p.chown && !p.testy && !p.circuits && !p.garden && !p.audrey && !p.lyra && !p.humus && !p.knossos) {
+    if (running && s && !tr.swapping && !p.mangler && !p.ballsy && !p.fugitive && !p.bricks && !p.weasel && !p.holos && !p.atom && !p.chown && !p.testy && !p.circuits && !p.garden && !p.audrey && !p.lyra && !p.humus && !p.knossos && !p.luna && !p.thrifty) {
       const double interval = GranolaRate / density;
       const float spray = granolaSpraySeconds(v[GSpray]) * GranolaRate;
       const float shape = v[GShape];
@@ -955,6 +966,41 @@ struct GranolaAudio::Impl {
         out[f * 2] += (mid + sd) * KnossosGain; out[f * 2 + 1] += (mid - sd) * KnossosGain;
       }
     }
+    // ---- THRIFTY: its kit (from silence, its supply full, each time the track turns THRIFTY). The MOD MATRIX's first nine on its
+    // knobs, TUNE on its voices, WIDTH on its sides. Stopped, what sounds ends its step; struck by hand it sounds then too.
+    if (p.thrifty != tr.thriftyOn) { tr.thriftyOn = p.thrifty; tr.thriftyStrikes = p.thrStick.strikes; if (p.thrifty) { tr.thriftyVoice.reset(p.thrStick.strikes); tr.thriftyTail.ringing = false; } }
+    if (p.thrifty && (running || p.thrStick.strikes != tr.thriftyStrikes)) tr.thriftyTail.playing();
+    tr.thriftyStrikes = p.thrStick.strikes;
+    if (p.thrifty && (running || tr.thriftyTail.ringing)) {
+      GranolaThriftyCtx ctx;float buf[512];
+      ctx.running = running; ctx.tempo = patch.atomTempo; ctx.beat = atomBeat; ctx.transpose = p.tune; ctx.root = patch.root; ctx.scale = patch.scale; ctx.stick = p.thrStick;
+      for (int m = 0; m < GranolaThriftyDests; ++m) ctx.macro[size_t(m)] = std::clamp(off[size_t(GdPosition + m)], -1.f, 1.f);
+      tr.thriftyVoice.render(p.thr, ctx, buf, n);
+      if (!running) { const float g = tr.thriftyTail.gain(); for (int i = 0; i < n * 2; ++i) buf[i] *= g; tr.thriftyTail.after(buf, n, dt); }
+      const float side = widthNow * 2;
+      for (int f = 0; f < n; ++f) {
+        const float mid = (buf[f * 2] + buf[f * 2 + 1]) * .5f, sd = (buf[f * 2] - buf[f * 2 + 1]) * .5f * side;
+        out[f * 2] += (mid + sd) * ThriftyGain; out[f * 2 + 1] += (mid - sd) * ThriftyGain;
+      }
+    }
+    // ---- LUNA: its voice (from silence each time the track turns LUNA). The MOD MATRIX's first nine on its knobs, WIDTH on its
+    // sides; what it is tuned to stands on its panel. Stopped, its key is let go, and what it has for after the keys is heard out.
+    if (p.luna && p.lunVoice) {
+      if (tr.lunaVoice != p.lunVoice) { tr.lunaVoice = p.lunVoice; p.lunVoice->reset(); tr.lunaTail.ringing = false; }
+      if (running) tr.lunaTail.playing();
+      if (running || tr.lunaTail.ringing) {
+        GranolaLunaCtx ctx;float buf[512];
+        ctx.running = running; ctx.tempo = patch.atomTempo; ctx.beat = atomBeat; ctx.root = patch.root; ctx.stick = p.lunStick;
+        for (int m = 0; m < GranolaLunaDests; ++m) ctx.macro[size_t(m)] = std::clamp(off[size_t(GdPosition + m)], -1.f, 1.f);
+        p.lunVoice->render(p.lun, p.lunRecipe, ctx, buf, n);
+        if (!running) { const float g = tr.lunaTail.gain(); for (int i = 0; i < n * 2; ++i) buf[i] *= g; tr.lunaTail.after(buf, n, dt); }
+        const float side = widthNow * 2;
+        for (int f = 0; f < n; ++f) {
+          const float mid = (buf[f * 2] + buf[f * 2 + 1]) * .5f, sd = (buf[f * 2] - buf[f * 2 + 1]) * .5f * side;
+          out[f * 2] += (mid + sd) * LunaGain; out[f * 2 + 1] += (mid - sd) * LunaGain;
+        }
+      }
+    } else tr.lunaVoice = nullptr;
     // ---- LYRA: its voice (from silence each time the track turns LYRA). INPUT into its delay and distortion; the MOD
     // MATRIX's first nine on its knobs, TUNE on every voice, WIDTH on its sides. Stopped, the hands lift and what is fed
     // closes: the voices fall as their envelopes let them, the delay rings out.
@@ -1028,7 +1074,7 @@ struct GranolaAudio::Impl {
       }
     }
     // ---- BODY
-    const float mix = p.mangler || p.ballsy || p.fugitive || p.bricks || p.lilliput || p.weasel || p.holos || p.atom || p.chown || p.testy || p.circuits || p.garden || p.audrey || p.lyra || p.humus || p.knossos ? 0.f : v[GBody];   // BODY and TONE are the cloud's
+    const float mix = p.mangler || p.ballsy || p.fugitive || p.bricks || p.lilliput || p.weasel || p.holos || p.atom || p.chown || p.testy || p.circuits || p.garden || p.audrey || p.lyra || p.humus || p.knossos || p.luna || p.thrifty ? 0.f : v[GBody];   // BODY and TONE are the cloud's
     const float lpCoef = .535f;   // the strings' loop low-pass (their brightness), fixed
     if (mix > .001f || tr.bodyMix > .001f) {
       tr.body.tune(granolaBodyNotes(patch.root, patch.scale), p.ring, lpCoef);
@@ -1038,7 +1084,7 @@ struct GranolaAudio::Impl {
     // ---- TONE
     {
       // The square root makes the first steps either side of the centre already audible.
-      float d = p.mangler || p.ballsy || p.fugitive || p.bricks || p.lilliput || p.weasel || p.holos || p.atom || p.chown || p.testy || p.circuits || p.garden || p.audrey || p.lyra || p.humus || p.knossos ? 0.f : (v[GTone] - .5f) * 2, a = std::fabs(d), s = std::sqrt(a);
+      float d = p.mangler || p.ballsy || p.fugitive || p.bricks || p.lilliput || p.weasel || p.holos || p.atom || p.chown || p.testy || p.circuits || p.garden || p.audrey || p.lyra || p.humus || p.knossos || p.luna || p.thrifty ? 0.f : (v[GTone] - .5f) * 2, a = std::fabs(d), s = std::sqrt(a);
       float lpTarget = d < 0 ? 16000.f * std::pow(150.f / 16000.f, s) : 20000.f;
       float hpTarget = d > 0 ? 60.f * std::pow(6000.f / 60.f, s) : 20.f;
       tr.lpHz += (lpTarget - tr.lpHz) * .35f; tr.hpHz += (hpTarget - tr.hpHz) * .35f;
@@ -1113,6 +1159,8 @@ struct GranolaAudio::Impl {
       report.gdn[size_t(k)] = tr.gardenOn ? tr.gardenVoice.view() : GardenView{};
       report.aud[size_t(k)] = tr.audreyOn ? tr.audreyVoice.view() : AudreyView{};
       report.kno[size_t(k)] = tr.knossosOn ? tr.knossosVoice.view() : KnossosView{};
+      report.thr[size_t(k)] = tr.thriftyOn && (patch.track[size_t(k)].playing || tr.thriftyTail.ringing) ? tr.thriftyVoice.view() : ThriftyView{};
+      report.lun[size_t(k)] = tr.lunaVoice && (patch.track[size_t(k)].playing || tr.lunaTail.ringing) ? tr.lunaVoice->view() : LunaGlance{};   // (at rest: no lamps)
       report.lyr[size_t(k)] = tr.lyraOn ? tr.lyraVoice.view() : LyraView{};
       report.hum[size_t(k)] = tr.humusOn ? tr.humusVoice.view() : HumusView{};
       report.tst[size_t(k)] = tr.testyOn ? tr.testyVoice.view() : TestyView{};
@@ -1136,13 +1184,13 @@ struct GranolaAudio::Impl {
       patch.track[size_t(k)].playing = asked[size_t(k)] && !held;
       if (held) t[size_t(k)].heads = ~0ull;
       // (released: LILLIPUT and WEASEL from silence, their sequences from the top)
-      else if (wasHeld >> k & 1) { t[size_t(k)].lilOn = false;t[size_t(k)].wslOn = false;t[size_t(k)].atomOn = false;t[size_t(k)].testyOn = false;t[size_t(k)].circuitsOn = false;t[size_t(k)].gardenOn = false;t[size_t(k)].audreyOn = false;t[size_t(k)].lyraOn = false;t[size_t(k)].knossosOn = false; }
+      else if (wasHeld >> k & 1) { t[size_t(k)].lilOn = false;t[size_t(k)].wslOn = false;t[size_t(k)].atomOn = false;t[size_t(k)].testyOn = false;t[size_t(k)].circuitsOn = false;t[size_t(k)].gardenOn = false;t[size_t(k)].audreyOn = false;t[size_t(k)].lyraOn = false;t[size_t(k)].knossosOn = false;t[size_t(k)].lunaVoice = nullptr;t[size_t(k)].thriftyOn = false; }
     }
     wasHeld = hostHeld;
     for (int at = 0; at < frames; at += 256) {
       int n = std::min(256, frames - at);
       // ATOMSMASH's clock (TESTY's synced LFOs and CIRCUITS's synced fingers keep it too): from 0 when the first of their tracks starts
-      bool atomRunning = false;for (const auto &tk : patch.track) atomRunning |= (tk.atom || tk.testy || tk.circuits || tk.garden || tk.audrey || tk.lyra || tk.knossos) && tk.playing;
+      bool atomRunning = false;for (const auto &tk : patch.track) atomRunning |= (tk.atom || tk.testy || tk.circuits || tk.garden || tk.audrey || tk.lyra || tk.knossos || tk.luna || tk.thrifty) && tk.playing;
       if (atomRunning && !atomClock) atomBeat = 0;
       atomClock = atomRunning;
       // The six tracks shared out between this thread and the two workers, a track at a time.
@@ -1210,7 +1258,7 @@ void GranolaAudio::submit(const GranolaState &st, const std::array<std::shared_p
     d.audible = st.audible(k); d.octave = s.octave;
     d.delay = s.delay; d.reverb = s.reverb;
     d.mangle = s.mangle; d.mangleSeed = s.mangleSeed; d.mangler = s.mangling(); d.minLoop = granolaMinLoopSeconds(s.minLoop);
-    d.sample = s.lilliput || s.holos || s.chown || s.knossos ? nullptr : samples[size_t(k)].get();
+    d.sample = s.lilliput || s.holos || s.chown || s.knossos || s.luna || s.thrifty ? nullptr : samples[size_t(k)].get();
     d.holos = s.holos && racks[size_t(k)]; d.hol = s.hol; d.holTrim = s.holTrim; d.rack = s.holos ? racks[size_t(k)].get() : nullptr;
     if (m.racks[size_t(k)] != racks[size_t(k)]) { if (m.racks[size_t(k)]) m.retired.push_back({nullptr, now, serial, nullptr, m.racks[size_t(k)]}); m.racks[size_t(k)] = racks[size_t(k)]; }
     d.lilliput = s.lilliput; d.lil = s.lil; d.lilTrim = s.lilTrim;
@@ -1225,6 +1273,13 @@ void GranolaAudio::submit(const GranolaState &st, const std::array<std::shared_p
     d.audrey = s.audrey && !s.garden && !s.circuits && !s.testy && !s.chown && !s.atom && !s.weasel && !s.lilliput && !s.synth && !s.holos; d.aud = s.aud; d.bend = st.audStick[size_t(k)];
     if (d.audrey) { d.inA = s.audIn; d.inB = TinOff; }
     d.knossos = s.knossos && !s.humus && !s.lyra && !s.audrey && !s.garden && !s.circuits && !s.testy && !s.chown && !s.atom && !s.weasel && !s.lilliput && !s.synth && !s.holos; d.kno = s.kno; d.knoStick = st.knoStick[size_t(k)]; d.knoPress = st.knoPress[size_t(k)];
+    d.thrifty = s.thrifty && !s.luna && !s.knossos && !s.humus && !s.lyra && !s.audrey && !s.garden && !s.circuits && !s.testy && !s.chown && !s.atom && !s.weasel && !s.lilliput && !s.synth && !s.holos; d.thr = s.thr; d.thrStick = st.thrStick[size_t(k)];
+    d.luna = s.luna && s.lun && !s.knossos && !s.humus && !s.lyra && !s.audrey && !s.garden && !s.circuits && !s.testy && !s.chown && !s.atom && !s.weasel && !s.lilliput && !s.synth && !s.holos; d.lunStick = st.lunStick[size_t(k)];
+    if (d.luna) {
+      std::copy_n(s.lun->v.begin(), d.lun.size(), d.lun.begin()); d.lunRecipe = s.lun->recipe;
+      if (!m.lunas[size_t(k)]) m.lunas[size_t(k)] = std::make_shared<GranolaLunaVoice>();
+      d.lunVoice = m.lunas[size_t(k)].get();
+    } else if (m.lunas[size_t(k)]) { m.retired.push_back({nullptr, now, serial, nullptr, nullptr, nullptr, m.lunas[size_t(k)]}); m.lunas[size_t(k)].reset(); }
     d.lyra = s.lyra && !s.audrey && !s.garden && !s.circuits && !s.testy && !s.chown && !s.atom && !s.weasel && !s.lilliput && !s.synth && !s.holos; d.lyr = s.lyr; d.finger = st.lyrStick[size_t(k)];
     if (d.lyra) { d.inA = s.lyrIn; d.inB = TinOff; }
     d.humus = s.humus && !s.lyra && !s.audrey && !s.garden && !s.circuits && !s.testy && !s.chown && !s.atom && !s.weasel && !s.lilliput && !s.synth && !s.holos; d.hum = s.hum; d.feet = st.humFeet[size_t(k)];
@@ -1268,7 +1323,7 @@ void GranolaAudio::audition(std::shared_ptr<const GranolaSample> s) {
 void GranolaAudio::report(GranolaState &st) {
   auto &m = *impl;
   std::lock_guard<std::mutex> lock(m.reportMutex);
-  st.ballsy = m.report.ballsy;st.fugitive = m.report.fugitive;st.bricks = m.report.bricks;st.lil = m.report.lil;st.wsl = m.report.wsl;st.hol = m.report.hol;st.atom = m.report.atom;st.chw = m.report.chw;st.tst = m.report.tst;st.crc = m.report.crc;st.gdn = m.report.gdn;st.audView = m.report.aud;st.lyrView = m.report.lyr;st.knoView = m.report.kno;
+  st.ballsy = m.report.ballsy;st.fugitive = m.report.fugitive;st.bricks = m.report.bricks;st.lil = m.report.lil;st.wsl = m.report.wsl;st.hol = m.report.hol;st.atom = m.report.atom;st.chw = m.report.chw;st.tst = m.report.tst;st.crc = m.report.crc;st.gdn = m.report.gdn;st.audView = m.report.aud;st.lyrView = m.report.lyr;st.knoView = m.report.kno;st.lunView = m.report.lun;st.thrView = m.report.thr;
   // KNOSSOS: what CORRUPT (and the patched BIT FLIPs) made of the sequencers comes back into the track, so a snapshot or
   // a session holds them as they play (no edit: the voice has them already)
   for (int k = 0; k < GranolaTracks; ++k) if (st.track[size_t(k)].knossos) knossosFold(st.track[size_t(k)].kno, st.knoView[size_t(k)]);
@@ -1357,7 +1412,7 @@ bool GranolaAudio::render(float *out, int frames, float *chans) {
       bool running = false;
       for (const auto &tr : m.patch.track) running |= tr.playing;
       const float *stems[StudioStemSlots]{};
-      if (rec->armed()) for (int k = 0; k < GranolaTracks; ++k) if (m.patch.track[size_t(k)].sample || m.patch.track[size_t(k)].lilliput || m.patch.track[size_t(k)].weasel || m.patch.track[size_t(k)].holos || m.patch.track[size_t(k)].atom || m.patch.track[size_t(k)].chown || m.patch.track[size_t(k)].testy || m.patch.track[size_t(k)].circuits || m.patch.track[size_t(k)].garden || m.patch.track[size_t(k)].audrey || m.patch.track[size_t(k)].lyra || m.patch.track[size_t(k)].humus || m.patch.track[size_t(k)].knossos) stems[k] = m.stem[k];   // (tracks with a sample, a synth, LILLIPUT or WEASEL)
+      if (rec->armed()) for (int k = 0; k < GranolaTracks; ++k) if (m.patch.track[size_t(k)].sample || m.patch.track[size_t(k)].lilliput || m.patch.track[size_t(k)].weasel || m.patch.track[size_t(k)].holos || m.patch.track[size_t(k)].atom || m.patch.track[size_t(k)].chown || m.patch.track[size_t(k)].testy || m.patch.track[size_t(k)].circuits || m.patch.track[size_t(k)].garden || m.patch.track[size_t(k)].audrey || m.patch.track[size_t(k)].lyra || m.patch.track[size_t(k)].humus || m.patch.track[size_t(k)].knossos || m.patch.track[size_t(k)].luna || m.patch.track[size_t(k)].thrifty) stems[k] = m.stem[k];   // (tracks with a sample, a synth, LILLIPUT or WEASEL)
       rec->block(o, n, stems, running);
     }
     // SPEAKERS: each track on its OUT with its share of the DELAY and REVERB (speakers.hpp), the COMPRESSOR's

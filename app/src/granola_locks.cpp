@@ -50,6 +50,8 @@ int destOf(const GranolaTrackState &t, int lock) {
   case PlayLyra: return granolaLyraDestOfValue(id);
   case PlayHumus: return granolaHumusDestOfValue(id);
   case PlayKnossos: return id < KnossosCellIn ? granolaKnossosDestOfValue(id) : -1;
+  case PlayLuna: return granolaLunaDestOfValue(id);
+  case PlayThrifty: return granolaThriftyDestOfValue(id);
   }
   return -1;
 }
@@ -85,6 +87,8 @@ bool granolaLockable(int lock) {
   case PlayAudrey: return id < AudreyValues;
   case PlayLyra: return id < LyraValues;
   case PlayHumus: return id < HumusValues;
+  case PlayLuna: return id < granolaLunaCells();
+  case PlayThrifty: return id < ThriftyParams;
   case PlayKnossos: return id < KnossosValues || (id >= KnossosCellIn && id < KnossosCellIn + KnossosIns) || (id >= KnossosCellBit && id < KnossosCellBit + KnossosSeqs * KnossosBits);
   }
   return false;
@@ -120,6 +124,8 @@ int granolaLockHere(const GranolaState &g, bool shift) {
   case PlayLyra: { const int pn = g.lyrPanel[k] < LyraPanels ? g.lyrPanel[k] : 0; cell = pick(list, lyraPanelCells(pn, list), g.lyrCell[k][size_t(pn)]); break; }
   case PlayHumus: { const int pn = g.humPanel[k] < HumusPanels ? g.humPanel[k] : 0; cell = pick(list, humusPanelCells(pn, list), g.humCell[k][size_t(pn)]); break; }
   case PlayKnossos: { const int pn = g.knoPanel[k] < KnossosPanels ? g.knoPanel[k] : 0; cell = pick(list, knossosPanelCells(pn, list), g.knoCell[k][size_t(pn)]); break; }
+  case PlayLuna: cell = g.lunAt[k]; break;
+  case PlayThrifty: { const int q = g.thrSection[k] < ThriftySections ? g.thrSection[k] : 0; cell = pick(list, thriftySectionControls(q, list), g.thrCell[k][size_t(q)]); break; }
   default: return granolaLockOfParam(t, granolaShifted(granolaCellParam(granolaCellOf(g.param), play), shift, play));
   }
   const int lock = granolaLockOfCell(play, cell);
@@ -127,7 +133,7 @@ int granolaLockHere(const GranolaState &g, bool shift) {
 }
 bool granolaEnterPlays(const GranolaState &g) {
   const auto &t = g.track[size_t(g.selected)];
-  return t.humus || (t.laying() && granolaBrickArea(g, g.selected) != BaCells) || (t.knossos && g.knoPanel[size_t(g.selected)] == KpBits);
+  return t.humus || (t.laying() && granolaBrickArea(g, g.selected) != BaCells) || (t.knossos && g.knoPanel[size_t(g.selected)] == KpBits) || (t.luna && granolaLunaSocket(g.lunAt[size_t(g.selected)]));   // (LUNA's sockets: a cable is taken)
 }
 
 void granolaToggleLock(GranolaTrackState &t, int lock) {
@@ -142,7 +148,7 @@ void granolaUnlockModule(GranolaTrackState &t, int unit) {
 void granolaKeepLocked(GranolaTrackState &t, const GranolaTrackState &was) {
   if (t.locks.empty()) return;
   std::vector<std::pair<int, int>> knobs;   // HOLOS's: a module goes with its knob
-  bool bits = false;
+  std::vector<int> luna, thrifty;bool bits = false;
   for (const int lock : t.locks) {
     if (!granolaLockable(lock)) continue;
     const size_t id = size_t(lock % Span);
@@ -177,6 +183,8 @@ void granolaKeepLocked(GranolaTrackState &t, const GranolaTrackState &was) {
     case PlayAudrey: t.aud.v[id] = was.aud.v[id]; break;
     case PlayLyra: t.lyr.v[id] = was.lyr.v[id]; break;
     case PlayHumus: t.hum.v[id] = was.hum.v[id]; break;
+    case PlayLuna: luna.push_back(int(id)); break;
+    case PlayThrifty: thrifty.push_back(int(id)); break;
     case PlayKnossos:
       if (id >= size_t(KnossosCellBit)) {
         const size_t s = (id - KnossosCellBit) / KnossosBits, b = (id - KnossosCellBit) % KnossosBits;
@@ -188,6 +196,8 @@ void granolaKeepLocked(GranolaTrackState &t, const GranolaTrackState &was) {
     }
   }
   if (bits && !(t.kno.seq == was.kno.seq)) t.kno.stamp = knossosStamp();   // (the voice takes the steps up)
+  granolaThriftyKeep(t, was, thrifty);
+  granolaLunaKeep(t, was, luna);   // (one new patch for them all)
   if (!knobs.empty()) {
     const HolosPatch drawn = t.hol;
     holosKeep(t.hol, was.hol, knobs);

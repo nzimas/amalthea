@@ -82,6 +82,7 @@
 <a href="#gen" class="sub">GEN</a>
 <a href="#plaits" class="sub">PLAITS</a>
 <a href="#syncla" class="sub">SYNCLA</a>
+<a href="#gendyn" class="sub">GENDYN</a>
 <a href="#play" class="sub">PLAY</a>
 <a href="#comb" class="sub">COMB</a>
 <a href="#band" class="sub">BAND</a>
@@ -122,7 +123,7 @@
 <h2 id="chain">Chain</h2>
 <p>A patch is a chain of <b>modules</b> run in series, left to right, and a set of <b>modulators</b>. The first module usually makes the sound; the ones after it transform what reaches them.</p>
 <ul>
-<li><b>Sources</b> make sound: <b>GEN</b> (oscillators), <b>PLAITS</b> (macro oscillators), <b>SYNCLA</b> (whole synthesizers) and <b>PLAY</b> (sound from card). A source further down the chain is never fully wet: it is drawn to layer over what reaches it, ride it (its oscillators follow or duck the sound coming in) or lead with the chain under it.</li>
+<li><b>Sources</b> make sound: <b>GEN</b> (oscillators), <b>PLAITS</b> (macro oscillators), <b>SYNCLA</b> and <b>GENDYN</b> (whole synthesizers) and <b>PLAY</b> (sound from card). A source further down the chain is never fully wet: it is drawn to layer over what reaches it, ride it (its oscillators follow or duck the sound coming in) or lead with the chain under it.</li>
 <li><b>Processors</b> transform sound: COMB, BAND, PITCH, TIME, GAIN, HOLE, CLONE, PHASE, DIST, CRUSH, FILTER, SHIFT, FREEZE, RINGS, WARPS, XR, MELT, MINCE, VIBRA and 914 (see <a href="#modules">Modules</a>).</li>
 <li><b>Modulators</b> make control signals: DRIFT, STRIKE, MACRO, LFO, FOLLOW, STEPS and CHAOS, up to twelve in a patch. Their wires reach values of the modules and of other modulators.</li>
 </ul>
@@ -172,7 +173,7 @@
 <h3 id="level-mix-send-and-sample-b">LEVEL, MIX, SEND and SAMPLE (B)</h3>
 <p><b>B</b> opens the selected module's one setting as a big slider:</p>
 <ul>
-<li><b>LEVEL</b> for sources (GEN, PLAITS, SYNCLA, PLAY), GAIN, CLONE and PHASE;</li>
+<li><b>LEVEL</b> for sources (GEN, PLAITS, SYNCLA, GENDYN, PLAY), GAIN, CLONE and PHASE;</li>
 <li><b>MIX</b>, dry against wet, for other processors.</li>
 </ul>
 <p>LEFT / RIGHT change it (FUNC: ten times further). On a source the panel has a second row, <b>SEND</b>, the source's send into master REVERB. UP / DOWN move between the rows. B, Enter, Back or Home close the panel.</p>
@@ -182,7 +183,7 @@
 <p>FUNC + UP (add) and SHIFT + hold B (replace) open the kind picker: kinds as cards, three across, the rows scrolling, in three tabs. <b>F1 / F2</b> go between tabs, and LEFT / RIGHT go on from the last card of one into the next.</p>
 <table>
 <tr><th>Tab</th><th>Modules in it</th></tr>
-<tr><td>GENS</td><td>What makes sound: GEN, PLAITS, SYNCLA</td></tr>
+<tr><td>GENS</td><td>What makes sound: GEN, PLAITS, SYNCLA, GENDYN</td></tr>
 <tr><td>FX</td><td>What works on sound reaching it: COMB, BAND, PITCH, TIME, GAIN, CLONE, PHASE, DIST, CRUSH, FILTER, SHIFT, RINGS, WARPS, XR, MELT, VIBRA, 914</td></tr>
 <tr><td>HYBRID</td><td>What does either: PLAY, HOLE, FREEZE, MINCE. PLAY and MINCE can play a sound from card, and HOLE and FREEZE go on by themselves with what they hold</td></tr>
 </table>
@@ -211,7 +212,7 @@
 <tr><td>STEPS</td><td>Up to eight values in turn</td><td>RATE, COUNT (2 to 8), GLIDE, AMP, STEP 1 to 8, POLYADIC</td></tr>
 <tr><td>CHAOS</td><td>Swing that never repeats itself (Lorenz's attractor)</td><td>SPEED, AMP, CHAOS (steady swing to wild one), POLYADIC</td></tr>
 </table>
-<p>DRIFT, STRIKE and MACRO were called AGITATION, PEAK and CONTROL before build 219. Recipes draw only those three. The other four come in when you add one with +, or when you draw a modulator anew with X held.</p>
+<p>DRIFT, STRIKE and MACRO were called AGITATION, PEAK and CONTROL before build 219. Recipes draw all of them except MACRO. Any of the seven comes in when you add one with +, or when you draw a modulator anew with X held.</p>
 <p><b>POLYADIC</b> is what makes ATTIC's patches swarm rather than pulse together. With it on, a modulator wired to several destinations runs a separate copy for each: one DRIFT on the levels of six oscillators gives six different movements, sharing only its rate and shape. With it off, every destination moves as one.</p>
 <p>Each wire has its own depth, from -200 % to +200 %. Several wires into one value add up, and the sum is kept within the value's range. Wires are not edited by hand: they come from draws, and FUNC + hold X on this page draws their depths again.</p>
 <p>Modulation is worked out once every 64 samples, about 690 times a second. This is why a fast DRIFT (tens of Hz and up) on a level gives grit rather than a tremolo: it moves in small steps.</p>
@@ -229,6 +230,24 @@
 <p>Draws are undo steps, like any edit. Undoing while the screen still says DRAWING drops that draw.</p>
 <h3 id="recipes">Recipes</h3>
 <p>A recipe sets the chain, how many units each module has, the ranges of their values, and which modulators wire to which values at which depths. The recipe of the patch is named on chain row's strip.</p>
+<p>There are 319 recipes, in twelve families. A draw picks a family, then a recipe in it. It keeps off the last 24 recipes and the last two families, and prefers modules the patch doesn't have.</p>
+<table>
+<tr><th>Family</th><th>In a hundred draws, about</th><th>What it is</th></tr>
+<tr><td>RHYTHM</td><td>13</td><td>Patterns in time</td></tr>
+<tr><td>LINES</td><td>12</td><td>Figures of notes and rests</td></tr>
+<tr><td>STRUCK</td><td>10</td><td>One blow and what answers it</td></tr>
+<tr><td>BROKEN</td><td>9</td><td>Cut, misread, overloaded</td></tr>
+<tr><td>GESTURE</td><td>9</td><td>Something happens, then nothing</td></tr>
+<tr><td>SOUNDS</td><td>9</td><td>From the card, and left out when there is nothing on it</td></tr>
+<tr><td>DUETS</td><td>9</td><td>Two sources against each other</td></tr>
+<tr><td>STUDIES</td><td>7</td><td>One module at work: recipes listed below</td></tr>
+<tr><td>METALS</td><td>6</td><td>Bells, plates, gongs</td></tr>
+<tr><td>GRAINS</td><td>6</td><td>Clouds, dust, noise</td></tr>
+<tr><td>VOICES</td><td>5</td><td>Near to speech</td></tr>
+<tr><td>DRONES</td><td>3</td><td>What is held</td></tr>
+</table>
+<p>Notes change in steps, and no pitch slides. A variation keeps a figure in time and in tune: clocks and notes stay, and two notes of the figure change places.</p>
+<p>These are the STUDIES:</p>
 <table>
 <tr><th>Recipe</th><th>What it draws</th></tr>
 <tr><td>SWARM</td><td>GEN alone: many oscillators, polyadic DRIFTs on nearly everything</td></tr>
@@ -250,6 +269,8 @@
 <tr><td>PLAITS CHAIN</td><td>The same through one other module, now and then a space after it</td></tr>
 <tr><td>SYNCLA</td><td>Two to six SYNCLA units, each with a patch of its own, FM and decays breathing slowly</td></tr>
 <tr><td>SYNCLA CHAIN</td><td>The same through one other module, now and then a space after it</td></tr>
+<tr><td>GENDYN</td><td>Two to six GENDYN units, each with a patch of its own</td></tr>
+<tr><td>GENDYN CHAIN</td><td>The same through one other module</td></tr>
 </table>
 <p>A space, in these recipes, is TIME, HOLE or XR closing the chain. Where CASCADE, CLOUD, TAPE, RESONANT SAMPLE and HOLE recipes end in BAND, about a third draw 914 there instead, and DIST, CRUSH, PHASE, VIBRA and FREEZE SAMPLE now and then get 914 before their module. Recipes that need a sound (RESONANT SAMPLE and every SAMPLE recipe) are drawn only when there are HARVESTER sounds on card.</p>
 <h2 id="modules">Modules</h2>
@@ -283,6 +304,14 @@
 </ul>
 <p>A morph changes PATCH and VARIANT once, half way. A unit with several channels to itself plays in stereo over them. On an OUTBOX 8 its envelopes run 9 % faster than on the jack; its pitch is the same.</p>
 <img src="assets/screens/attic-syncla.png" width="1024" height="768" alt="SYNCLA on CHAIN page: units on field, each with a patch of its own" loading="lazy">
+<h3 id="gendyn">GENDYN</h3>
+<p>Up to eight whole synthesizers, each with a patch of its own. It is VAULT's <a href="vault.html#gendyn">GENDYN</a>, whose waves are redrawn by chance each time they go round.</p>
+<p><b>PATCH</b> is one of VAULT's 224 recipes, and <b>VARIANT</b> moves it a little away, as on SYNCLA. <b>STEPS</b> sets how far its waves wander, from nearly still to wild, with the patch's own at 50%. <b>TEAR</b> breaks them up, as far as noise. DECAY, STRIKE, EVERY, CHANCE and LENGTH work as on SYNCLA.</p>
+<ul>
+<li>Units: up to 8: PITCH, PATCH, VARIANT, STEPS, TEAR, DECAY, STRIKE, EVERY, CHANCE, LENGTH, GAIN, SPREAD.</li>
+<li>B: LEVEL and SEND.</li>
+</ul>
+<p>Every unit is drawn at random. About one in five is torn. FUNC + hold X keeps patches and varies the rest.</p>
 <h3 id="play">PLAY</h3>
 <p>Up to 16 playheads over one region of a sound from card's HARVESTER library (up to 60 s of it is loaded). Each head has its own START and PITCH and plays the region at the module's <b>RATE</b> (negative: backwards). <b>REGION POSITION</b> and <b>REGION DURATION</b> set the stretch played; the <b>ENVELOPE</b> values (FADE, SLANT, EASING, DECLICK) shape each pass; <b>LOOP</b> repeats it.</p>
 <ul>
@@ -453,7 +482,7 @@
 <li>B: MIX.</li>
 </ul>
 <h2 id="master-reverb">Master REVERB</h2>
-<p>One reverb serves the whole ATTIC (the master reverb of every appliance, BIOFIELD's, with GRANOLA's settings). The sources feed it through their <b>SEND</b> (B on GEN, PLAITS, SYNCLA or PLAY); the processors have no send. A source's send is taken after its routing, so the reverb comes back from the speakers the sound went to. After STOP the reverb rings on until its tail is gone.</p>
+<p>One reverb serves the whole ATTIC (the master reverb of every appliance, BIOFIELD's, with GRANOLA's settings). The sources feed it through their <b>SEND</b> (B on GEN, PLAITS, SYNCLA, GENDYN or PLAY); the processors have no send. A source's send is taken after its routing, so the reverb comes back from the speakers the sound went to. After STOP the reverb rings on until its tail is gone.</p>
 <p>Nothing drawn sends to the reverb: every source in a new patch starts with SEND at 0, and the reverb is added by hand. A SEND you have set stays when its module is drawn again or the patch is varied. A whole new patch (SHIFT + hold X) starts with none.</p>
 <p>Its controls are on SETTINGS page's <b>VERB</b> tab: DECAY, PREDELAY, WIDTH, LOW, HIGH and LEVEL, 0 to 100 %. UP / DOWN choose one, LEFT / RIGHT change it (SHIFT or FUNC: by ten). The reverb is saved with the session and held in every snapshot.</p>
 <img src="assets/screens/attic-settings-reverb.png" width="1024" height="768" alt="SETTINGS, REVERB tab: DECAY, PREDELAY, WIDTH, LOW, HIGH and LEVEL" loading="lazy">
@@ -509,7 +538,7 @@
 <p>Every module costs a measured share of the Brick's processor, per unit and per channel. Every draw (new patch, variation, hold X, module added or replaced) is kept within about half of the Brick's audio time, counted at eight channels whatever the speakers, with the master REVERB's share taken off first. Where a draw would go over, units are switched off until it fits. A 914 is first shared out over the channels, and loses bands only after that.</p>
 <p>Units you add yourself (FUNC + RIGHT, or Enter on a unit that is off) are not checked against that budget. A module filled by hand can ask for more than the Brick has, and the sound will then break up: take a few units off, or bypass a module, to bring it back.</p>
 <p>A morph runs the modules of one patch and only the one or two that are changing, never two whole patches. It is kept within a limit too, so a module coming in may wait for another to leave.</p>
-<p>The heaviest modules for their size are FREEZE (FFT analysis and resynthesis on every channel), RINGS in MODAL with many MODES, WARPS (four times oversampled), XR, CLONE, MELT and MINCE (most at its shortest frames). GEN, TIME, filters and 914 are cheap per unit. SYNCLA's share is an estimate: we timed it on a computer beside PLAITS, and haven't measured it on the Brick.</p>
+<p>The heaviest modules for their size are FREEZE (FFT analysis and resynthesis on every channel), RINGS in MODAL with many MODES, WARPS (four times oversampled), XR, CLONE, MELT and MINCE (most at its shortest frames). GEN, TIME, filters and 914 are cheap per unit. Shares of SYNCLA and GENDYN are estimates: we timed them on a computer beside PLAITS, and haven't measured them on the Brick.</p>
 <h2 id="dj-filter-brick-pro">DJ filter (Brick Pro)</h2>
 <p>The Brick Pro's left stick is a DJ filter: turned like a knob, counter-clockwise is a low pass and clockwise a band pass, then a high pass. Unlocked, it filters the whole of ATTIC. Clicking the left stick locks it to the module chosen. A source has only the sound it adds filtered; a processor has everything that leaves it filtered. Click again to unlock; leaving ATTIC unlocks it too. <a href="manual.html#dj-filter">Manual</a> has the details.</p>
 <h2 id="right-stick-brick-pro">Right stick (Brick Pro)</h2>
@@ -556,7 +585,7 @@
 <p>The right stick works on gate page as on ATTIC's others. Gates and hand mutes are never saved, in a session or in a snapshot.</p></div>
     </main>
     <footer>
-      <p>Amalthea build 293. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
+      <p>Amalthea build 297. Developed by <a href="https://nunozimas.com">Nuno Zimas</a>. Free software under the
         <a href="https://github.com/nzimas/amalthea/blob/main/LICENSE">GNU GPL v3</a>. Not affiliated with TRIMUI.</p>
       <form class="donate donate-foot" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_blank" rel="noopener">
         <input type="hidden" name="cmd" value="_xclick">

@@ -38,7 +38,7 @@ The platform is AMALTHEA STUDIO; each instrument has a card on its home screen:
 
 - **TRACKER** — 12-track generative tracker. Each track has six independently clocked columns (NOTE, INST,
   MOD1, MOD2, FX1, FX2), its own length, clock and one of 19 playback directions, a condition for every parameter of
-  a step, per-step effects, random redraws and its own nineteen sounds from synthesis engines. PERFORMANCE mode
+  a step, per-step effects, random redraws and its own twenty-one sounds from synthesis engines. PERFORMANCE mode
   plays effect chains and LFOs over the pattern without changing it. Every column can be drawn at random (or euclidean) at the density you choose;
   melodies follow 38 scales. 32 patterns per session, 64 sessions.
 - **FX RACK** — twelve-slot effect rack for multitrack USB audio of an M-VAVE FM-1 (running Bigorna, Tonitor,
@@ -52,16 +52,16 @@ The platform is AMALTHEA STUDIO; each instrument has a card on its home screen:
   and each track's stem, to the SD card; measures each take and masters it from that evidence; mixes and exports
   stems. The card opens on a computer as a USB drive. See [app/docs/STUDIO.md](app/docs/STUDIO.md).
 - **HARVESTER**: finds sound on the open internet, cuts out parts worth having and keeps them on the card.
-- **GRANOLA**: up to six granular tracks; a track can also take its sound from fifteen other sources, one of which breeds instruments out of your samples, and from VAULT's synthesizers.
-- **DRUMATIC**: industrial drum machine of up to eight rows, in seven engines.
+- **GRANOLA**: up to six granular tracks; a track can also take its sound from seventeen other sources, one of which breeds instruments out of your samples, and from VAULT's synthesizers.
+- **DRUMATIC**: industrial drum machine of up to eight rows, in eight engines.
 - **ARSONIST**: generative band of eight members.
 - **ATTIC**: chain of modules that make and transform sound, moved by modulators.
 - **PLEXUS**: performance looper with a second player, AUTO.
 - **UNIVERSE**: modular system put together on the spot, from 646 recipes, which plays itself.
-- **VAULT**: classic synthesizers recreated, played over MIDI or by their own sequence generator. Yamaha's CS-80, ARP 2600 with its patch cables, BIOFIELD with its wavetables, New England Digital's Synclavier, Korg's Wavestation, Access's Virus C, Yamaha's FS1R, Kawai's K5000, EMS's VCS3, Ensoniq's Fizmo, Roland's JD-990 and Technos Acxel, and PLIANT, our own. Wavestation, Virus C, Fizmo and JD-990 need the original ROMs, which aren't included: [the manual](https://nzimas.github.io/amalthea/vault.html) says which files and where they go.
+- **VAULT**: classic synthesizers recreated, played over MIDI or by their own sequence generator. Yamaha's CS-80, ARP 2600 with its patch cables, BIOFIELD with its wavetables, New England Digital's Synclavier, Korg's Wavestation, Access's Virus C, Yamaha's FS1R, Kawai's K5000, EMS's VCS3, Ensoniq's Fizmo, Roland's JD-990, Technos Acxel, GENDYN after Iannis Xenakis, Neutral Labs' Luna, Erica Synths' Steampipe and Kodamo's MASK1, and PLIANT, our own. Wavestation, Virus C, Fizmo and JD-990 need the original ROMs, which aren't included: [the manual](https://nzimas.github.io/amalthea/vault.html) says which files and where they go.
 - **ORCHESTRA**: loop player for live performance. Up to 64 seats, each with a loop recorded from another appliance.
 - **FIREFLIES**: one to eight pulses that hear each other. Where they stand decides rhythm and sound.
-- **SEANCE**: electroacoustic pieces in 136 forms, composed and played by the appliance.
+- **SEANCE**: electroacoustic pieces in 266 forms, composed and played by the appliance.
 - **PARLIAMENT**: host with eight seats, each a part of another appliance.
 
 Each one has its own manual on [the website](https://nzimas.github.io/amalthea/appliances.html).

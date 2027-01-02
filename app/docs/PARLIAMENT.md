@@ -38,7 +38,7 @@ page, after DRUMATIC and ARSONIST.
 What a new seat gets:
 
 - TRACKER: the track's instrument drawn anew, then its notes (X held on the instrument column, then the note column).
-- DRUMATIC: a random drum machine (HOLOS, BDSM, GLEETCH, NEURAL, BYTEME) and a whole row from any of its recipes.
+- DRUMATIC: a random drum machine (any ENGINE of its eight; MORPHINE only with its waves on the card) and a whole row from any of its recipes.
 - GRANOLA: a random source that needs no sample (SYNTH, LILLIPUT, WEASEL, HOLOS) and a whole patch. SOURCE can still be
   set to SAMPLE on the track's settings.
 - ARSONIST: a member in MANUAL mode with ANY style, so the genre and style are picked quietly per draw. It gets a random

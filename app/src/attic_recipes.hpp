@@ -9,16 +9,22 @@
 #include <functional>
 #include <string>
 namespace amalthea {
+constexpr int AtticBookSize = 266;
 // Saved by number: append only.
 enum AtticRecipe : int { ArSwarm, ArCascade, ArStrike, ArCloud, ArSequence, ArTape, ArResonantSample, ArHole,
                          ArHoleDrone, ArHoleHits, ArHolePair, ArHoleSample, ArClone, ArCloneSample, ArClonePair, ArPhase, ArPhaseSample,
                          ArSpace, ArSpaceSample, ArDist, ArDistSample, ArCrush, ArCrushSample,
                          ArFilter, ArFilterSample, ArShift, ArShiftSample, ArFreeze, ArFreezeSample, ArRings, ArRingsSample,
                          ArWarps, ArWarpsSample, ArXr, ArXrSample, ArMelt, ArMeltSample, ArMince, ArMinceSample, ArVibra, ArVibraSample, Ar914, Ar914Sample, Ar914Chase,
-                         ArGong, ArGongSample, ArGongFactory, ArPlaits, ArPlaitsChain, ArSyncla, ArSynclaChain,
-                         AtticRecipes };   // (appended: sessions keep the index)
+                         ArGong, ArGongSample, ArGongFactory, ArPlaits, ArPlaitsChain, ArSyncla, ArSynclaChain, ArGendyn, ArGendynChain,
+                         ArBook, AtticRecipes = ArBook + AtticBookSize };   // (ArBook on: attic_recipe_book.inc, in its order. Sessions keep the index)
+// What a patch is about. A draw picks a family first: STRUCK .. DUETS are the book's; STUDIES (one module at work) and most DRONES came before it.
+enum AtticFamily : int { AfStruck, AfRhythm, AfLines, AfBroken, AfGesture, AfVoices, AfMetals, AfGrains, AfSounds, AfDuets, AfStudies, AfDrones, AtticFamilies };
 const char *atticRecipeName(int recipe);   // SWARM, CASCADE ...
 bool atticRecipeReady(int recipe);         // its processors are built (the others are skipped by "any")
+int atticRecipeFamily(int recipe);         // AtticFamily
+const char *atticFamilyName(int family);
+bool atticRecipeReads(int recipe);         // the book's: every word of its score is known
 
 // ROUTING (SESSION SETTINGS; saved by number: append only): how each processor's channels are sent to the speakers
 // when it is drawn. FIXED: channel c on speaker c (Atelier's own); NEAR: channels trade places with a neighbouring
@@ -35,7 +41,10 @@ void atticDrawRoutes(AtticPatch &, int routing, int channels, uint32_t seed);
 struct AtticBudget { float cost = 0.494f; int channels = 8; int speakers = 2; };   // speakers: there now (the draws cover them)
 constexpr AtticBudget atticSeatBudget{0.15f, 2};
 // SHIFT + X held: a whole new patch (recipe -1: any ready recipe; `recipe` receives the one drawn).
-AtticPatch atticDrawPatch(int &recipe, uint32_t seed, AtticBudget = {});
+// `past`: the recipes drawn of late, the last one last, and the kinds of the patch there is: a draw by chance keeps off them.
+struct AtticPast { std::vector<int> recipes, kinds; };
+constexpr size_t AtticPastRecipes = 24;
+AtticPatch atticDrawPatch(int &recipe, uint32_t seed, AtticBudget = {}, const AtticPast &past = {});
 // FUNC + X held: the same recipe and chain, its values, modulators and wires drawn again around what they are.
 AtticPatch atticVary(const AtticPatch &, int recipe, uint32_t seed);
 // The modulators only (their values and their wires' depths); the processors as they are. Loudness kept as atticVary.

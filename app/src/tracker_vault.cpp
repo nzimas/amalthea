@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// FIZMO, JD-990 and ACXEL as TRACKER instruments (tracker_vault.hpp).
+// FIZMO, JD-990, ACXEL, GENDYN and STEAMPIPE as TRACKER instruments (tracker_vault.hpp).
 #include "tracker_vault.hpp"
 #include "granola_vault.hpp"
 #include "vault_acxel.hpp"
 #include "vault_fizmo.hpp"
+#include "vault_gendyn.hpp"
 #include "vault_jd990.hpp"
+#include "vault_steam.hpp"
 extern "C" {
 #include "eng.h"
 }
@@ -22,7 +24,7 @@ static_assert(ENG_BLK == VaultBlock, "a voice's block is the machine's");
 namespace {
 // What an instrument is made with. known: recipes a seed chooses from, never more, or saved seeds would mean other sounds.
 struct Behind { int engine, machine, known; uint32_t salt; bool (*there)(); };
-constexpr Behind Machines[] = {{FizmoEngine, VmFizmo, 228, 0x46495a4du, fizmoThere}, {Jd990Engine, VmJd990, 226, 0x4a443939u, jd990There}, {AcxelEngine, VmAcxel, 285, 0x4143584cu, acxelThere}};
+constexpr Behind Machines[] = {{FizmoEngine, VmFizmo, 228, 0x46495a4du, fizmoThere}, {Jd990Engine, VmJd990, 226, 0x4a443939u, jd990There}, {AcxelEngine, VmAcxel, 285, 0x4143584cu, acxelThere}, {GendynEngine, VmGendyn, 224, 0x47454e44u, gendynThere}, {SteamEngine, VmSteam, 138, 0x53544541u, steamThere}};
 const Behind &behind(int machine) { for (const auto &b : Machines) if (b.machine == machine) return b; return Machines[0]; }
 constexpr int Fade = 8;         // blocks a machine takes to fall silent before it is thrown away
 constexpr int Patience = 4000;  // blocks an auditioned note waits for its machine
@@ -133,5 +135,9 @@ extern "C" const eng_t ENG_FIZMO = {"FIZMO", "ENSONIQ TRANSWAVES", 0, 1, 0, 0, n
 extern "C" const eng_t ENG_JD990 = {"JD-990", "ROLAND JD-990", 0, 1, 0, 0, nullptr, nullptr, nullptr, nullptr, sizeof(amalthea::TrackerVaultVoice), sizeof(amalthea::Cooked), nullptr, amalthea::cook<amalthea::VmJd990>, amalthea::reset, amalthea::on, amalthea::off, amalthea::render};
 extern "C" const eng_t ENG_ACXEL = {"ACXEL", "TECHNOS ACXEL", 0, 1, 0, 0, nullptr, nullptr, nullptr, nullptr, sizeof(amalthea::TrackerVaultVoice), sizeof(amalthea::Cooked), nullptr, amalthea::cook<amalthea::VmAcxel>, amalthea::reset, amalthea::on, amalthea::off, amalthea::render};
 extern "C" const char *amalthea_acxel_family(unsigned seed) { return amalthea::families(amalthea::VmAcxel).name[size_t(amalthea::familyOf(amalthea::VmAcxel, seed))].c_str(); }
+extern "C" const eng_t ENG_GENDYN = {"GENDYN", "GENDYN", 0, 1, 0, 0, nullptr, nullptr, nullptr, nullptr, sizeof(amalthea::TrackerVaultVoice), sizeof(amalthea::Cooked), nullptr, amalthea::cook<amalthea::VmGendyn>, amalthea::reset, amalthea::on, amalthea::off, amalthea::render};
+extern "C" const char *amalthea_gendyn_family(unsigned seed) { return amalthea::families(amalthea::VmGendyn).name[size_t(amalthea::familyOf(amalthea::VmGendyn, seed))].c_str(); }
+extern "C" const eng_t ENG_STEAM = {"STEAMPIPE", "STEAMPIPE", 0, 1, 0, 0, nullptr, nullptr, nullptr, nullptr, sizeof(amalthea::TrackerVaultVoice), sizeof(amalthea::Cooked), nullptr, amalthea::cook<amalthea::VmSteam>, amalthea::reset, amalthea::on, amalthea::off, amalthea::render};
+extern "C" const char *amalthea_steam_family(unsigned seed) { return amalthea::families(amalthea::VmSteam).name[size_t(amalthea::familyOf(amalthea::VmSteam, seed))].c_str(); }
 extern "C" const char *amalthea_fizmo_family(unsigned seed) { return amalthea::fizmoThere() ? amalthea::families(amalthea::VmFizmo).name[size_t(amalthea::familyOf(amalthea::VmFizmo, seed))].c_str() : "NO FILES"; }
 extern "C" const char *amalthea_jd990_family(unsigned seed) { return amalthea::jd990There() ? amalthea::families(amalthea::VmJd990).name[size_t(amalthea::familyOf(amalthea::VmJd990, seed))].c_str() : "NO FILES"; }

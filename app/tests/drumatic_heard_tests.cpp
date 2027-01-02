@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // DRUMATIC as it is heard: X held on a row that plays gives another rhythm in the audio (not only in the patch) with the
-// same sound, UNDO gives the last one back, and SHIFT + X held another of both. drumatic_heard_tests ENGINE (0 .. 5).
+// same sound, UNDO gives the last one back, and SHIFT + X held another of both. drumatic_heard_tests ENGINE (0 .. 7).
 #include "morphine_waves.hpp"
 #include "core.hpp"
 #include "drumatic.hpp"
@@ -46,6 +46,9 @@ std::string soundMoved(const DrumaticRow &a, const DrumaticRow &b) {   // what o
     return a.gl.range == b.gl.range ? "" : "a range";
   case DeNeural: return a.ne.v == b.ne.v && a.ne.role == b.ne.role ? "" : "a voice";
   case DeByteme: return a.bt.code == b.bt.code && a.bt.lockCode == b.bt.lockCode && a.bt.st == b.bt.st ? "" : "its sounds";
+  case DeThrifty:
+    for (int k = 0; k < ThriftyParams; ++k) { const int kind = thriftyParamKind(k); if ((thriftyParamVoice(k) < 0 || (kind != TvSteps && kind != TvHits && kind != TvRotate)) && a.th.v[size_t(k)] != b.th.v[size_t(k)]) return thriftyParamName(k); }
+    return "";
   case DeMorphine: return std::equal(a.mo.v.begin(), a.mo.v.begin() + MorphineValues, b.mo.v.begin()) && a.mo.v[MqGate] == b.mo.v[MqGate] ? "" : "its voice";
   default:
     if (a.mk.kit != b.mk.kit || a.mk.sounds != b.mk.sounds || !(a.mk.bent == b.mk.bent)) return "its kit";

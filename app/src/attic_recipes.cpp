@@ -14,8 +14,10 @@
 #include "space/space_data.hpp"
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 #include <functional>
+#include <iterator>
 #include <mutex>
 #include <random>
 
@@ -52,6 +54,13 @@ struct GongPreset {
 const GongPreset gongPresets[] = {
 #include "attic_gong_presets.inc"
 };
+using namespace amalthea;
+// The recipe book: what it says is read by Draw::fromBook.
+struct BookRecipe { const char *name; int family; const char *score; };
+const BookRecipe recipeBook[] = {
+#include "attic_recipe_book.inc"
+};
+static_assert(std::size(recipeBook) == size_t(AtticBookSize), "attic_recipe_book.inc and AtticBookSize");
 } // namespace
 namespace amalthea {
 static void coverSpeakers(AtticPatch &p, int speakers, uint32_t seed, int only);
@@ -112,13 +121,14 @@ struct Draw {
   float root = 48;   // the patch's tonal centre (MIDI)
 
   int mod(int kind) {
-    if (int(p.mods.size()) >= AtticModsMax) return int(r.pick(int(p.mods.size())));
+    if (int(p.mods.size()) >= AtticModsMax) return -1;   // (full: what is set on it goes nowhere, and no wire leaves it)
     AtticModulator m = atticDefaultModulator(kind);
     m.id = int(p.mods.size()) + 1;
     p.mods.push_back(m);
     return int(p.mods.size()) - 1;
   }
-  AtticModulator &M(int i) { return p.mods[size_t(i)]; }
+  AtticModulator none{};
+  AtticModulator &M(int i) { return i < 0 ? none : p.mods[size_t(i)]; }
   void wire(int m, int proc, int slot, float scale) {
     if (slot < 0 || m < 0 || int(p.wires.size()) >= AtticWiresMax || stickHolds(p, proc, slot)) return;   // (the right stick's are its own)
     AtticWire w;
@@ -126,7 +136,7 @@ struct Draw {
     p.wires.push_back(w);
   }
   void wireMod(int m, int target, const char *id, float scale) {
-    if (m == target || int(p.wires.size()) >= AtticWiresMax) return;
+    if (m < 0 || target < 0 || m == target || int(p.wires.size()) >= AtticWiresMax) return;
     const auto &d = atticModKindDef(M(target).kind);
     const int i = atticParamIndex(d, id);
     if (i < 0) return;
@@ -634,38 +644,44 @@ struct Draw {
     set(q, "global_gain", r.uni(-6, 0));
     return q;
   }
-  // SYNCLA: unit u of a module of about n, a Synclavier with a patch of its own: any family, any patch of it, moved a little from
+  // SYNCLA, GENDYN: unit u of a module of about n, an instrument with a patch of its own: any family, any patch of it, moved a little from
   // its recipe. Pads and drones are held down more often than struck, what dies away always struck. Strikes as PLAITS'.
-  void synclaUnit(AtticProcessor &q, int u, int n) {
-    static const std::vector<std::vector<int>> families = [] {
-      std::vector<std::vector<int>> f;
+  void vaultUnit(AtticProcessor &q, int u, int n) {
+    using Families = std::vector<std::vector<int>>;
+    static const auto sorted = [](int kind) {
+      Families f;
       std::vector<std::string> names;
-      for (int k = 0; k < AtticSynclaPatches; ++k) {
-        const std::string name = atticSynclaFamily(k);
+      for (int k = 0; k < atticVaultPatches(kind); ++k) {
+        const std::string name = atticVaultFamily(kind, k);
         size_t at = 0;
         while (at < names.size() && names[at] != name) ++at;
         if (at == names.size()) { names.push_back(name); f.push_back({}); }
         f[at].push_back(k);
       }
       return f;
-    }();
+    };
+    static const Families all[2] = {sorted(AkSyncla), sorted(AkGendyn)};
+    const Families &families = all[q.kind == AkGendyn];
     int m = 0;
     for (int tries = 0; tries < 8; ++tries) {   // (no two units of a module the same patch)
       const auto &f = families[size_t(r.pick(int(families.size())))];
       m = f[size_t(r.pick(int(f.size())))];
       bool had = false;
-      for (int k = 0; k < atticKind(AkSyncla).units; ++k) had |= k != u && atticUnitOn(q, k) && int(std::lround(get(q, "patch_", k))) == m;
+      for (int k = 0; k < atticKind(q.kind).units; ++k) had |= k != u && atticUnitOn(q, k) && int(std::lround(get(q, "patch_", k))) == m;
       if (!had) break;
     }
-    const std::string family = atticSynclaFamily(m);
-    const bool holds = atticSynclaHolds(m), slow = atticSynclaRise(m) > 0.3f;
+    const std::string family = atticVaultFamily(q.kind, m);
+    const bool holds = atticVaultHolds(q.kind, m), slow = atticVaultRise(q.kind, m) > 0.3f;
     const bool strike = !holds || r.chance(slow ? 0.15f : 0.5f);
     const float quick = 0.3f * float(std::max(1, n)), every = r.logUni(quick, std::max(slow ? 6.f : 3.f, quick));
     const bool low = family == "BASS" || family == "DRONES", high = family == "BELLS" || family == "CHIMES" || family == "GLASS";
     set(q, "patch_", float(m), u);
-    set(q, "variant_", float(r.range(1, AtticSynclaVariants)), u);
+    set(q, "variant_", float(r.range(1, AtticVaultVariants)), u);
     set(q, "pitch_", std::round(low ? fold(note(0.f) - 12, 28, 48) : high ? fold(note(0.f), 48, 84) : fold(note(0.f) - 12.f * float(r.pick(2)), 34, 72)), u);
-    set(q, "fm_", r.uni(0.25f, 0.75f), u);
+    if (q.kind == AkGendyn) {   // (torn now and then: most of them keep their note)
+      set(q, "steps_", r.uni(0.3f, 0.75f), u);
+      set(q, "tear_", r.chance(0.2f) ? r.uni(0.08f, 0.35f) : 0.f, u);
+    } else set(q, "fm_", r.uni(0.25f, 0.75f), u);
     set(q, "decay_", r.uni(0.3f, 0.75f), u);
     set(q, "strike_", strike ? 1.f : 0.f, u);
     set(q, "every_", every, u);
@@ -674,12 +690,12 @@ struct Draw {
     set(q, "gain_", r.uni(-7, -1) - (n > 1 ? 1.5f * std::log2(float(n)) : 0.f), u);
     set(q, "spread_", r.chance(0.5f) ? 0.f : r.uni(0, 0.6f), u);
   }
-  AtticProcessor syncla() {   // two to six Synclaviers, each its own patch
-    AtticProcessor q = atticDefaultProcessor(AkSyncla);
+  AtticProcessor instruments(int kind) {   // SYNCLA, GENDYN: two to six, each its own patch
+    AtticProcessor q = atticDefaultProcessor(kind);
     static const int counts[] = {2, 2, 3, 3, 4, 4, 5, 6};
     const int n = counts[r.pick(int(std::size(counts)))];
-    for (int u = 0; u < atticKind(AkSyncla).units; ++u) set(q, "active_", 0, u);
-    for (int u = 0; u < n; ++u) { synclaUnit(q, u, n); set(q, "active_", 1, u); }
+    for (int u = 0; u < atticKind(kind).units; ++u) set(q, "active_", 0, u);
+    for (int u = 0; u < n; ++u) { vaultUnit(q, u, n); set(q, "active_", 1, u); }
     set(q, "global_gain", r.uni(-6, 0));
     return q;
   }
@@ -1071,6 +1087,548 @@ struct Draw {
     return q;
   }
 
+  // ---- the recipe book (attic_recipe_book.inc): a source played one way or another, and what it goes through ----
+  // Notes never slide: what moves a pitch here moves it in steps, and what moves it in time shares one rate with what opens it.
+  float grid = 0.15f;   // a step of the patch's time, seconds
+  int mode = 0;         // its scale
+  bool spare(int n) const { return int(p.mods.size()) + n <= AtticModsMax; }   // (that many modulators still to be had)
+  void clock() {
+    static const float cut[] = {2, 3, 4, 4, 4, 6};
+    grid = std::clamp(60.f / r.uni(70, 150) / cut[r.pick(6)], 0.08f, 0.4f);
+    mode = r.pick(9);
+  }
+  int degree(int k) const {   // the scale's degree k above the root, in semitones
+    static const int size[9] = {5, 7, 7, 7, 5, 6, 8, 5, 4};
+    static const int st[9][8] = {{0, 3, 5, 7, 10}, {0, 2, 3, 5, 7, 9, 10}, {0, 1, 3, 5, 7, 8, 10}, {0, 2, 4, 6, 7, 9, 11}, {0, 1, 5, 7, 8},
+                                 {0, 2, 4, 6, 8, 10}, {0, 1, 3, 4, 6, 7, 9, 10}, {0, 2, 5, 7, 9}, {0, 5, 7, 10}};
+    const int n = size[mode], octave = k >= 0 ? k / n : -((n - 1 - k) / n);
+    return st[mode][k - octave * n] + 12 * octave;
+  }
+  static const char *pitchOf(int kind) { return kind == AkGen ? "freq_" : "pitch_"; }   // (a source's notes)
+  std::vector<int> unitsOn(int i) const {
+    std::vector<int> on;
+    for (int u = 0; u < atticKind(p.chain[size_t(i)].kind).units; ++u) if (atticUnitOn(p.chain[size_t(i)], u)) on.push_back(u);
+    return on;
+  }
+  // Any modulator, for a colour (never for a note): a DRIFT, an LFO, STEPS in time, CHAOS, or the patch's own loudness. -1: none left.
+  int mover(float lo, float hi) {
+    if (!spare(1)) return -1;
+    const float x = r.uni(0, 1);
+    if (x < 0.4f) return agitation(lo, hi);
+    const int m = mod(x < 0.62f ? AmLfo : x < 0.8f ? AmSteps : x < 0.92f ? AmChaos : AmFollow);
+    auto &a = M(m);
+    switch (a.kind) {
+      case AmLfo:
+        setMod(a, "rate", r.logUni(lo, hi)); setMod(a, "wave", float(r.pick(5))); setMod(a, "phase", r.uni(0, 1));
+        setMod(a, "spread", r.chance(0.5f) ? r.uni(0.2f, 1) : 0.f);
+        break;
+      case AmSteps:
+        setMod(a, "rate", 1 / grid / float(1 << r.pick(3))); setMod(a, "count", float(r.range(3, 8))); setMod(a, "glide", r.chance(0.6f) ? 0.f : r.uni(0.1f, 0.6f));
+        for (int k = 0; k < 8; ++k) setStep(a, k, r.uni(-1, 1));
+        break;
+      case AmChaos: setMod(a, "speed", r.logUni(std::max(0.05f, lo * 2), std::max(0.3f, hi * 2))); setMod(a, "chaos", r.uni(0, 1)); break;
+      default: setMod(a, "amp", r.chance(0.3f) ? -r.uni(0.5f, 1) : r.uni(0.5f, 1)); setMod(a, "floor", r.uni(-54, -30)); setMod(a, "attack", r.logUni(0.003f, 0.1f)); setMod(a, "release", r.logUni(0.06f, 1)); break;
+    }
+    return m;
+  }
+  static void setStep(AtticModulator &m, int k, float v) { char id[8]; std::snprintf(id, sizeof id, "step_%d", k + 1); setMod(m, id, v); }
+  void wireAll(int m, int i, const char *id, float depth) {   // (every unit's, or the one the module has)
+    const int at = paramIdx(p.chain[size_t(i)].kind, id);
+    if (m < 0 || at < 0) return;
+    if (atticKind(p.chain[size_t(i)].kind).params[at].flags & ApfUnit) wireUnits(m, i, id, depth, 0.1f * std::fabs(depth));
+    else wire(m, i, slotOf(p.chain[size_t(i)].kind, id), depth);
+  }
+  // A module's main value moved in steps, in time (a stage's !).
+  void stepped(int i) {
+    struct What { int kind; const char *id; float lo, hi; };
+    static const What what[] = {
+      {AkComb, "inharmonicity", 0.4f, 0.9f}, {AkBand, "transpose", 0.15f, 0.4f}, {AkPitch, "window", 0.3f, 0.7f}, {AkTime, "cutoff_", 0.25f, 0.6f}, {AkGain, "gain", 0.2f, 0.5f},
+      {AkHole, "mix", 0.4f, 0.9f}, {AkClone, "selected_", 0.3f, 0.8f}, {AkPhase, "depth_a_", 0.4f, 0.9f}, {AkDist, "drive_", 0.4f, 0.9f}, {AkCrush, "rate_", 0.25f, 0.6f},
+      {AkFilter, "pitch_", 0.2f, 0.5f}, {AkShift, "hz_", 0.12f, 0.4f}, {AkFreeze, "mix", 0.3f, 0.6f}, {AkRings, "brightness_", 0.4f, 0.8f}, {AkWarps, "algo_", 0.3f, 0.7f}, {AkXr, "mix_", 0.3f, 0.6f},
+      {AkMelt, "freq_", 0.15f, 0.4f}, {AkMince, "freq_", 0.3f, 0.8f}, {AkVibra, "brightness_", 0.4f, 0.8f}, {Ak914, "transpose", 0.2f, 0.5f}, {AkGong, "drive_", 0.2f, 0.5f}};
+    if (!spare(1)) return;
+    for (const auto &w : what) {
+      if (w.kind != p.chain[size_t(i)].kind) continue;
+      const int m = mod(AmSteps);
+      setMod(M(m), "rate", 1 / grid / float(1 + r.pick(2)));
+      setMod(M(m), "count", float(r.range(3, 8)));
+      const bool few = r.chance(0.5f);   // (a figure of a few values, or a scatter)
+      for (int k = 0; k < 8; ++k) setStep(M(m), k, few ? float(r.range(-2, 2)) / 2 : r.uni(-1, 1));
+      wireAll(m, i, w.id, r.uni(w.lo, w.hi));
+      return;
+    }
+  }
+
+  // ---- what a source is made of
+  static bool oneOf(const char *name, std::initializer_list<const char *> list) { for (const char *x : list) if (std::strcmp(name, x) == 0) return true; return false; }
+  static bool oneOf(int m, std::initializer_list<int> list) { for (int x : list) if (x == m) return true; return false; }
+  // Unit u has what was asked: made of it, sounding on (`on`), and quick to speak (`quick`).
+  static bool suits(const AtticProcessor &q, int u, const std::string &tag, bool on, bool quick) {
+    if (q.kind == AkPlaits) {
+      const int m = int(std::lround(get(q, "model_", u)));
+      if (on && m >= 21) return false;
+      if (tag == "metal") return oneOf(m, {2, 3, 4, 10, 20});
+      if (tag == "bell") return oneOf(m, {2, 3, 4, 12, 20});
+      if (tag == "drum") return m >= (on ? 19 : 20);
+      if (tag == "noise") return oneOf(m, {16, 17, 18});
+      if (tag == "voice") return oneOf(m, {11, 15});
+      if (tag == "bass") return oneOf(m, {0, 1, 8, 9, 19});
+      if (tag == "pluck") return oneOf(m, {2, 3, 4, 10, 19, 20});
+      if (tag == "lead") return oneOf(m, {0, 1, 5, 8, 9, 13});
+      if (tag == "pad") return oneOf(m, {5, 6, 12, 13, 14});
+      if (tag == "chord") return oneOf(m, {6, 7, 14});
+      if (tag == "torn") return oneOf(m, {5, 9, 16, 17, 18});
+      return true;
+    }
+    const int m = int(std::lround(get(q, "patch_", u)));
+    if (on && !atticVaultHolds(q.kind, m)) return false;
+    if (quick && atticVaultRise(q.kind, m) > 0.15f) return false;
+    if (tag.empty()) return true;
+    const char *f = atticVaultFamily(q.kind, m);
+    if (q.kind == AkSyncla) {
+      if (tag == "metal") return oneOf(f, {"STRUCK METAL", "PLATES", "GONGS"});
+      if (tag == "bell") return oneOf(f, {"BELLS", "CHIMES", "GLASS"});
+      if (tag == "drum" || tag == "noise") return oneOf(f, {"STRUCK METAL", "PLATES"});
+      if (tag == "voice") return oneOf(f, {"FRAMES", "LEADS"});
+      if (tag == "bass") return oneOf(f, {"BASS"});
+      if (tag == "pluck") return oneOf(f, {"KEYS", "GLASS", "STRUCK METAL"});
+      if (tag == "lead") return oneOf(f, {"LEADS", "KEYS", "SEQUENCES"});
+      if (tag == "pad") return oneOf(f, {"PADS", "FROZEN", "FRAMES"});
+      if (tag == "chord") return oneOf(f, {"PADS", "KEYS"});
+      return oneOf(f, {"FRAMES", "SEQUENCES", "PLATES"});
+    }
+    if (tag == "metal") return oneOf(f, {"PLATES", "BELLS"});
+    if (tag == "bell") return oneOf(f, {"BELLS"});
+    if (tag == "drum") return oneOf(f, {"PERCUSSION"});
+    if (tag == "noise") return oneOf(f, {"TORN", "SWARMS", "PERCUSSION"});
+    if (tag == "voice") return oneOf(f, {"VOICES"});
+    if (tag == "bass") return oneOf(f, {"BASS"});
+    if (tag == "pluck") return oneOf(f, {"PLUCKS", "KEYS"});
+    if (tag == "lead") return oneOf(f, {"LEADS", "CHAINS", "OSTINATI"});
+    if (tag == "pad") return oneOf(f, {"PADS", "DRONES"});
+    if (tag == "chord") return oneOf(f, {"PADS", "KEYS"});
+    return oneOf(f, {"TORN", "SWARMS"});
+  }
+  // GEN as a material: partials of a bell or a bar, noise and a low sine, a narrow wave, a stack of octaves and fifths ...
+  AtticProcessor tones(const std::string &tag, int n) {
+    const bool bell = tag == "bell", metal = tag == "metal", low = tag == "bass";
+    if (bell || metal) n = std::max(n, r.range(5, 9));
+    AtticProcessor g = gen(n, low ? 26 : 36, low ? 50 : 96, false);
+    auto waves = [&](int lead, float other) {
+      static const char *w[] = {"gain_sine", "gain_triangle", "gain_rectangle", "gain_noise"};
+      for (int k = 0; k < 4; ++k) set(g, w[k], k == lead ? r.uni(-4, 0) : r.chance(other) ? r.uni(-30, -14) : -120.f);
+    };
+    if (bell || metal) {
+      static const float partials[3][11] = {{0.56f, 0.563f, 0.92f, 0.927f, 1.19f, 1.7f, 2, 2.74f, 3, 3.76f, 4.07f},   // a bell's
+                                            {1, 2.756f, 5.404f, 8.933f, 1.003f, 2.77f, 5.43f, 0.5f, 3.3f, 7.1f, 11},   // a bar's
+                                            {1, 1.593f, 2.135f, 2.295f, 2.653f, 2.917f, 3.155f, 3.5f, 3.598f, 3.652f, 4.06f}};   // a skin's, or a plate's
+      const int which = bell ? 0 : r.pick(3);
+      const float base = fold(root + 12, 46, 67);
+      for (int u = 0; u < n; ++u) {
+        const float ratio = partials[which][u % 11];
+        set(g, "freq_", base + 12 * std::log2(ratio) + r.uni(-0.05f, 0.05f), u);
+        set(g, "gain_", r.uni(-11, -9) - 2.5f * std::max(0.f, ratio - 1), u);
+      }
+      waves(0, metal ? 0.3f : 0.1f);
+      set(g, "morph_sine", r.chance(0.6f) ? 0.f : r.uni(0.1f, 0.4f));
+    } else if (tag == "drum") {
+      waves(3, 0);
+      set(g, "gain_sine", r.uni(-8, 0));
+      set(g, "morph_noise", r.uni(0, 0.8f));
+      for (int u = 0; u < n; ++u) set(g, "freq_", u == 0 ? r.uni(32, 46) : r.uni(50, 110), u);
+    } else if (tag == "noise") {
+      waves(3, 0.2f);
+      set(g, "morph_noise", r.uni(0, 1));
+      for (int u = 0; u < n; ++u) set(g, "freq_", r.uni(44, 122), u);
+    } else if (tag == "torn") { waves(0, 0.4f); set(g, "morph_sine", r.uni(0.5f, 1)); }
+    else if (tag == "voice") { waves(2, 0.3f); set(g, "morph_rectangle", r.uni(0.6f, 0.95f)); }
+    else if (tag == "bass" || tag == "lead" || tag == "pluck") waves(1 + r.pick(2), 0.4f);
+    else if (tag == "pad" || tag == "chord") waves(r.pick(2), 0.4f);
+    set(g, "global_gain", r.uni(-5, 0));
+    return g;
+  }
+
+  // ---- how it is played
+  // A unit that plays itself (PLAITS, SYNCLA, GENDYN): struck every `every` seconds.
+  void struck(AtticProcessor &q, int u, float every, float chance) {
+    set(q, "strike_", 1, u); set(q, "every_", every, u); set(q, "chance_", chance, u);
+    if (atticIsVault(q.kind)) set(q, "length_", std::max(0.04f, every * r.uni(0.15f, 0.7f)), u);
+    else set(q, "decay_", r.uni(0.15f, 0.65f), u);
+  }
+  // The units a modulator may open: they sound on, their keys down. What only ever dies away goes on striking, in time.
+  std::vector<int> opened(int i) {
+    auto &q = p.chain[size_t(i)];
+    std::vector<int> out;
+    for (int u : unitsOn(i)) {
+      if (q.kind == AkPlaits || atticIsVault(q.kind)) {
+        if (!suits(q, u, "", true, false)) { struck(q, u, grid * float(r.range(3, 8)), r.uni(0.6f, 1)); continue; }
+        set(q, "strike_", 0, u);
+      }
+      out.push_back(u);
+    }
+    return out;
+  }
+  // Those units shut, and pk the one that opens them, each as loud beside the others as it was drawn.
+  void gate(int i, int pk, const std::vector<int> &which) {
+    auto &q = p.chain[size_t(i)];
+    const auto &d = atticKind(q.kind).params[paramIdx(q.kind, "gain_")];
+    float most = -200;
+    for (int u : which) most = std::max(most, get(q, "gain_", u));
+    setMod(M(pk), "amplitude", 1);   // (all the way: these gains are in dB, and seven tenths of the way up is a whisper)
+    for (int u : which) {
+      const float top = (q.kind == AkPlaits || atticIsVault(q.kind) ? 4.f : q.kind == AkPlay ? 2.f : -1.f) + std::max(-10.f, get(q, "gain_", u) - most) - 1.2f * std::log2(float(which.size()));
+      wire(pk, i, slotOf(q.kind, "gain_", u), atticToNorm(d, top));
+      set(q, "gain_", d.min, u);
+    }
+  }
+  // A PEAK struck by `clock` where a row of `count` steps lets it: one shot a step, and some steps left out. Two modulators.
+  int pattern(int clock, float rate, int count, float density, float time) {
+    const int row = mod(AmSteps);
+    setMod(M(row), "rate", rate); setMod(M(row), "count", float(count)); setMod(M(row), "polyadic", 1);
+    const bool even = r.chance(0.5f);   // (spread as evenly as they go, or by chance)
+    const int hits = std::clamp(int(std::lround(density * float(count))), 1, count), turn = r.pick(count);
+    bool any = false;
+    for (int k = 0; k < 8; ++k) {
+      const bool on = even ? ((k + turn) * hits) % count < hits : r.chance(density);
+      any = any || (on && k < count);
+      setStep(M(row), k, on ? 0.5f : -1.f);
+    }
+    if (!any) setStep(M(row), 0, 0.5f);
+    const int pk = peak(time, time, 1, r.chance(0.12f) ? r.range(2, 3) : 1, false);
+    setMod(M(pk), "slant", r.uni(-1, -0.85f));
+    setMod(M(pk), "ease", r.uni(-0.5f, 0.5f));
+    wireMod(clock, pk, "trigger", 1);      // (half up, half down: an edge a step)
+    wireMod(row, pk, "trigger", 1.5f);     // (on: a quarter and more, not enough by itself; off: enough to hold it down)
+    return pk;
+  }
+  int ticks(float rate) { const int m = mod(AmLfo); setMod(M(m), "rate", rate); setMod(M(m), "wave", 2); return m; }
+  void hits(int i) {
+    auto &q = p.chain[size_t(i)];
+    if (q.kind == AkPlaits || atticIsVault(q.kind)) { for (int u : unitsOn(i)) struck(q, u, r.logUni(0.4f, 2), r.uni(0.55f, 1)); return; }
+    if (!spare(1)) return;
+    const int pk = peak(0.03f, 0.9f, r.uni(0.5f, 0.95f), r.chance(0.7f) ? 1 : r.range(2, 3), true);
+    setMod(M(pk), "delay", r.logUni(0.15f, 1.4f));
+    gate(i, pk, unitsOn(i));
+    if (spare(1)) wireMod(agitation(0.1f, 2), pk, "delay", r.uni(0.05f, 0.25f));
+  }
+  void beat(int i) {
+    auto &q = p.chain[size_t(i)];
+    const auto on = unitsOn(i);
+    if (q.kind == AkPlaits || atticIsVault(q.kind)) {   // (each its own number of steps: they fall together and apart)
+      static const int steps[] = {2, 3, 3, 4, 4, 5, 6, 7, 8};
+      for (int u : on) struck(q, u, grid * float(std::max(steps[r.pick(9)], int(std::ceil(float(on.size()) / (7 * grid))))), r.chance(0.6f) ? 1.f : r.uni(0.7f, 1));
+      return;
+    }
+    int rows = std::min(int(on.size()), r.range(1, 3));
+    while (rows > 0 && !spare(1 + 2 * rows)) --rows;
+    if (rows == 0) { hits(i); return; }
+    const float rate = 1 / grid;
+    const int clock = ticks(rate);
+    for (int k = 0; k < rows; ++k) {
+      std::vector<int> mine;
+      for (size_t u = size_t(k); u < on.size(); u += size_t(rows)) mine.push_back(on[u]);
+      gate(i, pattern(clock, rate, r.range(3, 8), r.uni(0.3f, 0.7f), grid * r.uni(0.6f, 3)), mine);
+    }
+  }
+  // A figure of notes and a row of rests, of lengths of their own, so that it takes a while to come round. voices 2: two such, apart.
+  void line(int i, int voices, const std::string &tag) {
+    auto &q = p.chain[size_t(i)];
+    const bool whole = q.kind == AkGen && (tag == "bell" || tag == "metal");   // (partials of one body: they move together)
+    const auto on = opened(i);
+    voices = whole ? 1 : std::min(voices, int(on.size()));
+    while (voices > 1 && !spare(4 * voices)) --voices;
+    if (voices < 1) return;   // (everything there strikes itself)
+    if (!spare(4)) { if (spare(1)) gate(i, peak(0.08f, 0.6f, r.uni(0.5f, 0.9f), r.range(1, 3), true), on); return; }
+    static const float ratio[] = {0.5f, 0.6666667f, 0.75f, 1.25f, 1.5f, 2};
+    const char *pitch = pitchOf(q.kind);
+    const auto &d = atticKind(q.kind).params[paramIdx(q.kind, pitch)];
+    const float base = 1 / grid / (r.chance(0.35f) ? 2.f : 1.f);
+    for (int v = 0; v < voices; ++v) {
+      std::vector<int> mine;
+      for (size_t u = size_t(v); u < on.size(); u += size_t(voices)) mine.push_back(on[u]);
+      const float rate = std::clamp(v == 0 ? base : base * ratio[r.pick(6)], 0.6f, 12.f);
+      if (!whole && q.kind != AkPlay)   // the voice's octave, and octaves and fifths on it
+        for (size_t k = 0; k < mine.size(); ++k) {
+          static const float stack[] = {0, 12, 7, -12, 19};
+          const float n = fold(root + 12.f * float(v) + stack[k % 5], tag == "bass" ? 26.f : 36.f, tag == "bass" ? 50.f : 78.f);
+          set(q, pitch, q.kind == AkGen ? n + r.uni(-0.06f, 0.06f) : std::round(n), mine[k]);
+        }
+      const int clock = ticks(rate), notes = mod(AmSteps), count = r.range(3, 8), span = r.range(3, tag == "bass" ? 5 : 9);
+      float st[8], reach = 1;
+      for (int k = 0, at = r.pick(3); k < 8; ++k) {
+        st[k] = float(degree(at));
+        if (q.kind == AkPlay) while (st[k] > 12) st[k] -= 12;
+        reach = std::max(reach, std::fabs(st[k]));
+        at = r.chance(0.3f) ? r.range(-1, span) : std::clamp(at + r.range(-2, 2), -2, span);
+      }
+      setMod(M(notes), "rate", rate); setMod(M(notes), "count", float(count)); setMod(M(notes), "polyadic", 1);
+      for (int k = 0; k < 8; ++k) setStep(M(notes), k, st[k] / reach);
+      for (int u : mine) wire(notes, i, slotOf(q.kind, pitch, u), 2 * reach / (d.max - d.min));   // (to the semitone)
+      gate(i, pattern(clock, rate, r.range(3, 8), r.uni(0.5f, 0.95f), r.uni(0.5f, 1.8f) / rate), mine);
+    }
+  }
+  void phrase(int i) {   // a run, then nothing
+    if (!spare(1)) { hits(i); return; }
+    const int pk = peak(0.8f, 3.5f, r.uni(0.92f, 1), r.range(4, 14), true);
+    setMod(M(pk), "delay", r.uni(0, 1.2f));
+    gate(i, pk, opened(i));
+    if (spare(1)) { const int w = agitation(0.1f, 0.8f); wireMod(w, pk, "repeats", r.uni(0.3f, 0.9f)); wireMod(w, pk, "time", r.uni(0.05f, 0.25f)); }
+    scattered(i, 0.03f, 0.15f);
+  }
+  void swell(int i) {   // it grows, and is cut
+    if (!spare(1)) { hits(i); return; }
+    const int pk = peak(0.35f, 2.4f, r.uni(0.92f, 1), 1, true);
+    setMod(M(pk), "slant", r.uni(0.5f, 1)); setMod(M(pk), "ease", r.uni(-0.7f, 0.1f)); setMod(M(pk), "delay", r.uni(0.1f, 1.2f));
+    gate(i, pk, opened(i));
+    if (spare(1)) wireMod(agitation(0.1f, 0.8f), pk, "time", r.uni(0.05f, 0.25f));
+  }
+  void burst(int i) {   // ratchets
+    if (!spare(1)) { hits(i); return; }
+    const int pk = peak(0.12f, 0.8f, r.uni(0.75f, 1), r.range(4, 16), true);
+    setMod(M(pk), "delay", r.uni(0.2f, 1.2f));
+    gate(i, pk, opened(i));
+    if (spare(1)) { const int w = agitation(0.2f, 2); wireMod(w, pk, "repeats", r.uni(0.3f, 1)); wireMod(w, pk, "delay", r.uni(0.03f, 0.15f)); }
+    scattered(i, 0.03f, 0.12f);
+  }
+  void grain(int i) {   // short ones, many, each somewhere else
+    if (!spare(1)) { hits(i); return; }
+    const int pk = peak(0.012f, 0.1f, r.uni(0.1f, 0.45f), 1, true);
+    setMod(M(pk), "slant", r.uni(-0.9f, 0.2f)); setMod(M(pk), "ease", r.uni(0, 0.6f));
+    gate(i, pk, opened(i));
+    if (spare(1)) { const int w = agitation(0.5f, 5); setMod(M(w), "jitter", 1); wireMod(w, pk, "delay", r.uni(0.04f, 0.15f)); }
+    if (spare(1)) { const int w = agitation(0.05f, 0.4f); setMod(M(w), "ease", -0.98f); wireMod(w, pk, "chance", r.uni(0.3f, 0.7f)); }   // (thick and thin, a stretch at a time)
+    scattered(i, 0.08f, 0.35f);
+  }
+  void chop(int i) {   // held, and cut in time
+    const auto on = opened(i);
+    if (on.empty()) return;
+    if (!spare(3)) { if (spare(1)) gate(i, peak(0.1f, 0.5f, r.uni(0.6f, 0.9f), r.range(1, 4), true), on); return; }
+    const float rate = 1 / grid;
+    const int pk = pattern(ticks(rate), rate, r.range(5, 8), r.uni(0.4f, 0.8f), grid * r.uni(0.7f, 1.4f));
+    setMod(M(pk), "slant", -0.95f); setMod(M(pk), "ease", r.uni(0.5f, 0.95f));   // (up at once, and up till it is over)
+    gate(i, pk, on);
+  }
+  void held(int i) {
+    const auto on = opened(i);
+    if (!spare(1)) return;
+    const int a = mover(0.05f, 1.5f);
+    for (int u : on) wire(a, i, slotOf(p.chain[size_t(i)].kind, "gain_", u), r.uni(0.1f, 0.4f));
+  }
+  // The notes thrown about: held, then somewhere else at once (never a slide). PLAY: where it reads from.
+  void scattered(int i, float lo, float hi) {
+    if (!spare(1)) return;
+    const int a = agitation(4, 16);
+    setMod(M(a), "ease", -0.98f); setMod(M(a), "slant", 0); setMod(M(a), "jitter", r.uni(0.3f, 1));
+    const int kind = p.chain[size_t(i)].kind;
+    wireUnits(a, i, kind == AkPlay ? "start_" : pitchOf(kind), r.uni(lo, hi));
+  }
+  // The source's own colour, moving.
+  void alive(int i) {
+    const int kind = p.chain[size_t(i)].kind;
+    if (kind == AkGen) {
+      static const char *w[4][2] = {{"gain_sine", "morph_sine"}, {"gain_triangle", "morph_triangle"}, {"gain_rectangle", "morph_rectangle"}, {"gain_noise", "morph_noise"}};
+      const int m = mover(0.05f, 3);
+      for (const auto &x : w) if (get(p.chain[size_t(i)], x[0]) > -60) wireAll(m, i, x[1], r.uni(0.2f, 0.8f));
+      return;
+    }
+    if (kind == AkPlay) {
+      if (r.chance(0.6f)) wireAll(mover(0.05f, 2), i, "region_position", r.uni(0.1f, 0.5f));
+      if (r.chance(0.3f)) wireAll(mover(0.05f, 1), i, "region_duration", r.uni(0.1f, 0.3f));
+      return;
+    }
+    const char *first = kind == AkPlaits ? "timbre_" : kind == AkGendyn ? "steps_" : "fm_", *second = kind == AkPlaits ? "morph_" : kind == AkGendyn && r.chance(0.3f) ? "tear_" : "decay_";
+    if (r.chance(0.8f)) wireAll(mover(0.05f, 3), i, first, r.uni(0.2f, 0.6f));
+    if (r.chance(0.4f)) wireAll(mover(0.05f, 2), i, second, r.uni(0.1f, 0.35f));
+  }
+  // An instrument (-1: any of them), how it is played and what it is made of; added to the chain.
+  int sound(int kind, const std::string &manner, const std::string &tag) {
+    static const int any[] = {AkGen, AkGen, AkGen, AkPlaits, AkPlaits, AkPlaits, AkSyncla, AkSyncla, AkSyncla, AkGendyn, AkGendyn, AkGendyn, AkPlay, AkPlay};
+    if (kind < 0) kind = any[r.pick(atticSoundsAvailable() ? 14 : 12)];
+    const bool alone = manner == "hit" || manner == "beat", on = !alone, quick = on && manner != "swell" && manner != "phrase" && manner != "held";
+    const bool few = kind == AkPlaits || atticIsVault(kind);   // (a unit: a whole instrument)
+    const int n = manner == "line" ? r.range(1, few ? 2 : 3) : manner == "weave" ? r.range(2, few ? 3 : 4) : manner == "grain" ? (few ? r.range(3, 4) : r.range(6, 11))
+                : manner == "beat" ? r.range(2, few ? 4 : 5) : manner == "held" ? (few ? r.range(2, 4) : r.range(3, 7)) : r.range(1, 4);
+    AtticProcessor q = atticDefaultProcessor(kind);
+    if (kind == AkGen) q = tones(tag, n);
+    else if (kind == AkPlay) {
+      q = play(std::min(n, 7));
+      if (manner == "grain") set(q, "region_duration", r.logUni(0.01f, 0.1f));
+    } else {
+      for (int u = 0; u < atticKind(kind).units; ++u) set(q, "active_", 0, u);
+      for (int u = 0; u < n; ++u) {
+        for (int tries = 0; tries < 80; ++tries) {
+          if (kind == AkPlaits) plaitsUnit(q, u, n); else vaultUnit(q, u, n);
+          if (suits(q, u, tag, on, quick)) break;
+        }
+        const float note = get(q, "pitch_", u);   // (in the patch's scale)
+        if (kind != AkPlaits || get(q, "model_", u) < 20.5f) set(q, "pitch_", fold(root + float(degree(r.range(-3, 8))), note - 6, note + 6.5f), u);
+        set(q, "active_", 1, u);
+      }
+      set(q, "global_gain", r.uni(-4, 0));
+      float most = -40;   // (the loudest as loud as what a modulator opens, the rest as far below it as they were drawn)
+      for (int u = 0; u < n; ++u) most = std::max(most, get(q, "gain_", u));
+      for (int u = 0; u < n; ++u) set(q, "gain_", get(q, "gain_", u) + 3 - most, u);
+    }
+    const int i = add(q);
+    if (manner == "beat") beat(i);
+    else if (manner == "line") line(i, 1, tag);
+    else if (manner == "weave") line(i, 2, tag);
+    else if (manner == "phrase") phrase(i);
+    else if (manner == "swell") swell(i);
+    else if (manner == "burst") burst(i);
+    else if (manner == "grain") grain(i);
+    else if (manner == "chop") chop(i);
+    else if (manner == "held") held(i);
+    else hits(i);
+    alive(i);
+    return i;
+  }
+  // Something for a module to work on, for the recipes that are one module's: any instrument, played, held only now and then.
+  int played() {
+    static const char *manners[] = {"hit", "hit", "beat", "beat", "line", "line", "weave", "phrase", "swell", "burst", "grain", "chop", "chop", "held"};
+    clock();
+    root = float(r.range(34, 60));
+    return softer(sound(-1, manners[r.pick(14)], ""));
+  }
+  int softer(int i) { auto &q = p.chain[size_t(i)]; set(q, "global_gain", get(q, "global_gain") - (recipe == ArRings || recipe == ArRingsSample || recipe == ArVibra || recipe == ArVibraSample ? 8 : recipe == ArFreeze || recipe == ArFreezeSample || recipe == Ar914Chase ? 0 : 3)); return i; }   // (the older recipes' modules expect less, resonators least)
+
+  // ---- what it goes through
+  int effect(int kind, const std::string &way) {
+    const auto is = [&](const char *w) { return way == w; };
+    int i = -1;
+    switch (kind) {
+      case AkComb:
+        i = add(comb(r.range(2, 6), is("low") ? 22 : 38, is("low") ? 50 : 94));
+        if (is("short")) { auto &q = p.chain[size_t(i)]; set(q, "decay_scale", r.uni(0.08f, 0.3f)); set(q, "drywet", r.uni(0.5f, 0.85f)); }
+        wireAll(mover(0.03f, 1), i, r.chance(0.5f) ? "inharmonicity" : "damping", r.uni(0.2f, 0.7f));
+        break;
+      case AkBand: i = add(band(r.range(2, 7))); wireAll(mover(0.05f, 2), i, "gain_", r.uni(0.2f, 0.6f)); break;
+      case AkPitch: i = add(pitch(r.range(1, 4), r.uni(0.35f, 0.7f))); wireAll(mover(0.03f, 0.6f), i, "window", r.uni(0.1f, 0.4f)); break;
+      case AkTime: {
+        const bool close = is("short");
+        const int n = close ? r.range(1, 3) : r.range(2, 6);
+        AtticProcessor q = time(n, close ? r.uni(0.35f, 0.6f) : r.uni(0.25f, 0.5f));
+        set(q, "delay_scale", 1);
+        for (int u = 0; u < n; ++u) set(q, "delay_", close ? r.logUni(0.006f, 0.09f) : std::min(1.5f, grid * float(r.range(1, 9))), u);
+        i = add(q);
+        wireAll(mover(0.05f, 1), i, r.chance(0.5f) ? "cutoff_" : "gain_", r.uni(0.15f, 0.5f));
+        break;
+      }
+      case AkGain: i = add(gain(r.uni(-24, -8))); wireAll(mover(0.05f, 0.8f), i, "muffle", r.uni(0.3f, 0.8f)); break;
+      case AkHole: {
+        static const char *algorithms[] = {"shores", "mecca", "cactus", "thermal", "mirage", "sky"};
+        int alg = -1;
+        for (int k = 0; k < 6; ++k) if (is(algorithms[k])) alg = k;
+        i = add(hole(alg, r.uni(0.35f, 0.65f)));
+        set(p.chain[size_t(i)], "regen", std::min(get(p.chain[size_t(i)], "regen"), 0.7f));
+        if (r.chance(0.4f)) wireAll(mover(0.05f, 1), i, "gain_", r.uni(0.2f, 0.6f));
+        break;
+      }
+      case AkClone: {
+        i = add(clone());
+        set(p.chain[size_t(i)], "tempo", std::round(std::clamp(60 / (grid * 4), 60.f, 200.f)));   // (a beat of four of the patch's steps)
+        if (r.chance(0.5f)) wireAll(mover(0.05f, 1), i, r.chance(0.5f) ? "pan_" : "selected_", r.uni(0.2f, 0.6f));
+        break;
+      }
+      case AkPhase: i = add(phase()); wireAll(mover(0.03f, 1), i, "depth_a_", r.uni(0.1f, 0.5f)); break;
+      case AkDist: i = add(dist()); wireAll(mover(0.05f, 2), i, r.chance(0.5f) ? "drive_" : "pitch_", r.uni(0.05f, 0.25f)); break;
+      case AkCrush: i = add(crush()); wireAll(mover(0.05f, 2), i, r.chance(0.6f) ? "rate_" : "bits_", r.uni(0.08f, 0.3f)); break;
+      case AkFilter: i = add(filter()); wireAll(mover(0.05f, 2), i, "pitch_", r.uni(0.08f, 0.35f)); break;
+      case AkShift: i = add(shift()); if (spare(1)) wireAll(agitation(0.02f, 0.5f), i, "hz_", r.uni(0.03f, 0.15f)); break;
+      case AkFreeze: {   // (freeze.full: what is held; else what comes in stays in front of it)
+        AtticProcessor q = freeze();
+        if (!is("full")) { set(q, "mix", r.uni(0.25f, 0.55f)); for (int u = 0; u < atticKind(AkFreeze).units; ++u) set(q, "smear_", std::min(get(q, "smear_", u), r.logUni(0.3f, 4)), u); }
+        i = add(q);
+        if (spare(1)) wireUnits(peak(0.3f, 3, r.uni(0.4f, 0.9f), r.range(1, 3), true), i, "freeze_", 1);   // moments caught
+        break;
+      }
+      case AkRings: {
+        i = add(rings());
+        auto &q = p.chain[size_t(i)];
+        if (get(q, "modes") > 24) set(q, "modes", r.chance(0.5f) ? 16.f : 24.f);   // (room for the rest of the chain)
+        if (is("short")) for (int u : unitsOn(i)) set(q, "damping_", r.uni(0.2f, 0.5f), u);
+        wireAll(mover(0.05f, 2), i, "brightness_", r.uni(0.15f, 0.5f));
+        break;
+      }
+      case AkWarps: i = add(warps()); wireAll(mover(0.05f, 2), i, r.chance(0.6f) ? "algo_" : "timbre_", r.uni(0.15f, 0.5f)); break;
+      case AkXr: {
+        static const char *characters[] = {"slap", "echo", "cloud", "looper", "oil"};
+        int character = r.pick(2);
+        for (int k = 0; k < 5; ++k) if (is(characters[k])) character = k;
+        i = add(xr(1, character));
+        if (r.chance(0.4f)) wireAll(mover(0.03f, 0.5f), i, "mix_", r.uni(0.1f, 0.3f));
+        break;
+      }
+      case AkMelt: i = add(melt()); set(p.chain[size_t(i)], "mix", r.uni(0.35f, 0.75f)); wireAll(mover(0.03f, 1), i, "freq_", r.uni(0.05f, 0.3f)); break;
+      case AkMince: i = add(mince()); set(p.chain[size_t(i)], "mix", r.uni(0.45f, 0.95f)); if (spare(3)) minceWork(i); break;
+      case AkVibra:
+        i = add(vibra());
+        if (is("short")) for (int u : unitsOn(i)) set(p.chain[size_t(i)], "decay_", r.logUni(0.06f, 0.5f), u);
+        wireAll(mover(0.05f, 2), i, "brightness_", r.uni(0.15f, 0.5f));
+        break;
+      case Ak914: i = add(bank()); wireAll(mover(0.05f, 3), i, "gain_", r.uni(0.15f, 0.5f)); break;
+      case AkGong: i = add(gong()); if (spare(2)) gongWork(i); break;
+      default: break;
+    }
+    return i;
+  }
+  int chase() {   // 914, its bands opened one after another
+    AtticProcessor q = bank(true);
+    set(q, "spread", 0); set(q, "mix", 1);
+    const int b = add(q);
+    if (spare(1)) wireUnits(peak(0.06f, 0.9f, r.uni(0.5f, 0.95f), r.range(1, 5), true), b, "gain_", r.uni(0.85f, 1));
+    else for (int u : unitsOn(b)) set(p.chain[size_t(b)], "gain_", 0, u);
+    return b;
+  }
+  int place() {   // a space at the end
+    const float x = r.uni(0, 1);
+    const int i = x < 0.3f ? effect(AkHole, "") : x < 0.48f ? effect(AkXr, r.chance(0.75f) ? "echo" : "slap") : x < 0.68f ? effect(AkTime, "")
+                : x < 0.8f ? effect(AkMelt, "") : x < 0.9f ? effect(AkPitch, "") : effect(AkXr, "cloud");
+    auto &q = p.chain[size_t(i)];
+    if (q.kind == AkXr) set(q, "mix", r.uni(0.4f, 0.8f)); else set(q, "mix", std::min(get(q, "mix"), r.uni(0.25f, 0.5f)));
+    return i;
+  }
+  static int stageKind(const std::string &name) {   // -1: none such. (`any`, `chase` and `room` are not modules)
+    static const struct { const char *name; int kind; } of[] = {
+      {"gen", AkGen}, {"plaits", AkPlaits}, {"syncla", AkSyncla}, {"gendyn", AkGendyn}, {"play", AkPlay}, {"comb", AkComb}, {"band", AkBand}, {"pitch", AkPitch}, {"time", AkTime},
+      {"gain", AkGain}, {"hole", AkHole}, {"clone", AkClone}, {"phase", AkPhase}, {"dist", AkDist}, {"crush", AkCrush}, {"filter", AkFilter}, {"shift", AkShift}, {"freeze", AkFreeze},
+      {"rings", AkRings}, {"warps", AkWarps}, {"xr", AkXr}, {"melt", AkMelt}, {"mince", AkMince}, {"vibra", AkVibra}, {"914", Ak914}, {"gong", AkGong}};
+    for (const auto &x : of) if (name == x.name) return x.kind;
+    return -1;
+  }
+  void stage(std::string word) {   // `gen.beat:metal`, `filter!`, `hole.sky`
+    bool steps = false;
+    if (!word.empty() && word.back() == '!') { steps = true; word.pop_back(); }
+    std::string tag, way;
+    if (const auto c = word.find(':'); c != std::string::npos) { tag = word.substr(c + 1); word.resize(c); }
+    if (const auto d = word.find('.'); d != std::string::npos) { way = word.substr(d + 1); word.resize(d); }
+    const int kind = stageKind(word);
+    int i = -1;
+    if (word == "any" || (kind >= 0 && atticIsSource(kind))) { sound(word == "any" ? -1 : kind, way.empty() ? "hit" : way, tag); return; }
+    if (word == "room") place();
+    else if (word == "chase") i = chase();
+    else i = effect(kind, way);
+    if (steps && i >= 0) stepped(i);
+  }
+  void fromBook(const char *score) {
+    clock();
+    root = float(r.range(34, 60));
+    std::string word;
+    for (const char *c = score;; ++c) {
+      if (*c && *c != ' ') { word += *c; continue; }
+      const bool maybe = !word.empty() && word[0] == '?';
+      if (maybe) word.erase(0, 1);
+      if (!word.empty() && !(maybe && r.chance(0.5f))) {
+        std::vector<std::string> one(1);
+        for (char x : word) { if (x == '|') one.emplace_back(); else one.back() += x; }
+        stage(one[size_t(r.pick(int(one.size())))]);
+      }
+      word.clear();
+      if (!*c) break;
+    }
+    p.outputGain = 0;
+  }
+
   // ---- the recipes ----
   void swarm() {   // GEN alone, many oscillators, polyadic agitations everywhere
     root = r.uni(40, 76);
@@ -1361,6 +1919,7 @@ struct Draw {
   // pulses and held chords give it something to catch.
   // DIST's and CRUSH's recipes: something rich to break (a chord, a bright cluster, struck pulses), or a sound.
   int brokenSource() {
+    if (r.chance(0.75f)) return played();
     root = r.uni(30, 72);
     const int kind = r.pick(3);
     if (kind == 0) {
@@ -1417,6 +1976,14 @@ struct Draw {
   }
   // The six after DIST and CRUSH: FILTER, SHIFT, FREEZE, RINGS, WARPS, XR, each with something to work on.
   int strikes() {   // struck noise-bright pulses: resonators' and freezes' food
+    if (r.chance(0.6f)) {   // (or anything else struck)
+      static const char *made[] = {"metal", "drum", "pluck", "bell", "noise"};
+      clock();
+      root = float(r.range(34, 60));
+      const char *manner = r.chance(0.5f) ? "hit" : r.chance(0.7f) ? "beat" : "burst";
+      const int kind = r.pick(4);
+      return softer(sound(kind == 0 ? AkGen : kind == 1 ? AkPlaits : kind == 2 ? AkSyncla : AkGendyn, manner, made[r.pick(5)]));
+    }
     root = r.uni(36, 72);
     const int g = add(gen(r.range(1, 4), 40, 100, true));
     set(p.chain[size_t(g)], "gain_noise", r.uni(-8, 0));
@@ -1425,6 +1992,12 @@ struct Draw {
     return g;
   }
   int sampleSource() {
+    if (r.chance(0.6f)) {   // (played, rather than left to run)
+      static const char *manners[] = {"hit", "beat", "line", "phrase", "swell", "grain", "chop"};
+      clock();
+      root = float(r.range(36, 60));
+      return softer(sound(AkPlay, manners[r.pick(7)], ""));
+    }
     root = r.uni(36, 72);
     const int q = add(play(r.range(1, 6)));
     if (r.chance(0.5f)) { const int a = agitation(0.03f, 0.4f); wireUnits(a, q, "start_", r.uni(0.02f, 0.15f)); }
@@ -1543,16 +2116,18 @@ struct Draw {
     tail(0.4f);
     p.outputGain = -4;
   }
-  // SYNCLA: its FM and its decays breathing, a level coming and going; its notes stay.
-  void synclaWork(int g) {
-    if (r.chance(0.7f)) { const int a = agitation(0.02f, 0.4f); wireUnits(a, g, "fm_", r.uni(0.15f, 0.45f), 0.05f); }
+  // SYNCLA, GENDYN: its FM, or its STEPS and now and then its TEAR, and its decays breathing, a level coming and going; its notes stay.
+  void vaultWork(int g) {
+    const bool walks = p.chain[size_t(g)].kind == AkGendyn;
+    if (r.chance(0.7f)) { const int a = agitation(0.02f, 0.4f); wireUnits(a, g, walks ? "steps_" : "fm_", r.uni(0.15f, 0.45f), 0.05f); }
+    if (walks && r.chance(0.25f)) { const int a = agitation(0.02f, 0.3f); wireUnits(a, g, "tear_", r.uni(0.05f, 0.25f), 0.05f); }
     if (r.chance(0.35f)) { const int a = agitation(0.02f, 0.3f); wireUnits(a, g, "decay_", r.uni(0.1f, 0.3f), 0.05f); }
     if (r.chance(0.35f)) { const int a = agitation(0.02f, 0.3f); wireUnits(a, g, "gain_", r.uni(0.1f, 0.3f), 0.05f); }
   }
-  void synclaRecipe() { root = float(r.range(36, 60)); synclaWork(add(syncla())); tail(0.4f); p.outputGain = -4; }
-  void synclaChain() {   // through one module, then now and then a space
+  void vaultRecipe(int kind) { root = float(r.range(36, 60)); vaultWork(add(instruments(kind))); tail(0.4f); p.outputGain = -4; }
+  void vaultChain(int kind) {   // through one module, then now and then a space
     root = float(r.range(36, 60));
-    synclaWork(add(syncla()));
+    vaultWork(add(instruments(kind)));
     switch (r.pick(8)) {
       case 0: add(comb(r.range(2, 6), 36, 90)); break;
       case 1: filterWork(add(filter())); break;
@@ -1572,12 +2147,12 @@ struct Draw {
   }
   void warpsRecipe() {   // two materials across the channels to play against each other
     brokenSource();
-    if (r.chance(0.6f)) add(gen(r.range(2, 6), 36, 96, false)); else strikes();
+    if (r.chance(0.25f)) add(gen(r.range(2, 6), 36, 96, false)); else if (r.chance(0.6f)) played(); else strikes();
     warpsWork(add(warps()));
     tail(0.3f);
     p.outputGain = -4;
   }
-  void warpsSample() { sampleSource(); if (r.chance(0.6f)) add(gen(r.range(2, 5), 36, 96, false)); warpsWork(add(warps())); tail(0.25f); p.outputGain = -6; }
+  void warpsSample() { sampleSource(); if (r.chance(0.2f)) add(gen(r.range(2, 5), 36, 96, false)); else if (r.chance(0.6f)) played(); warpsWork(add(warps())); tail(0.25f); p.outputGain = -6; }
   // XR: something to send into the long lines (phrases, struck pulses, a chord breathing, a sound), XR, and now and
   // then a slow hand on its TIME (the tape glides), its MIX or its PAN.
   void xrWork(int x) {
@@ -1645,7 +2220,7 @@ struct Draw {
   }
   void minceRecipe() {
     brokenSource();
-    if (r.chance(0.35f)) add(gen(r.range(2, 5), 36, 96, false));
+    if (r.chance(0.35f)) played();
     const bool sound = r.chance(0.2f) && soundPicker && !soundPicker(0).empty();
     minceWork(add(mince(sound)));
     tail(0.3f);
@@ -1707,6 +2282,7 @@ bool gongFits(const AtticBudget &b) { return b.cost >= 0.4f; }
 static bool recipeFits(int k, const AtticBudget &b) {
   if (k == ArSpace || k == ArSpaceSample) return spaceFits(b);
   if (k == ArGong || k == ArGongSample || k == ArGongFactory) return gongFits(b);
+  if (k >= ArBook && k < AtticRecipes && std::strstr(recipeBook[k - ArBook].score, "gong")) return gongFits(b);
   return true;
 }
 // Over budget: units switched off from the end of the costliest processor (never below one each) until it fits.
@@ -1715,9 +2291,9 @@ void fitBudget(AtticPatch &p, AtticBudget b = {}) {
   for (int guard = 0; guard < 256 && atticCost(p, b.channels) > b.cost; ++guard) {
     int worst = -1;
     float most = 0;
-    for (int pass = 0; pass < 2 && worst < 0; ++pass)   // (SYNCLA: two patches at once as long as anything else can give)
+    for (int pass = 0; pass < 2 && worst < 0; ++pass)   // (SYNCLA, GENDYN: two patches at once as long as anything else can give)
     for (size_t i = 0; i < p.chain.size(); ++i) {
-      if (!pass && p.chain[i].kind == AkSyncla && units(p.chain[i]) <= 2) continue;
+      if (!pass && atticIsVault(p.chain[i].kind) && units(p.chain[i]) <= 2) continue;
       if (p.chain[i].kind == AkGain || (units(p.chain[i]) <= 1 && !(p.chain[i].kind == AkGong && gongMics(p.chain[i]) > 1))) continue;
       AtticPatch one;
       one.chain.push_back(p.chain[i]);
@@ -1735,7 +2311,7 @@ void fitBudget(AtticPatch &p, AtticBudget b = {}) {
       if (get(q, "active_", u) > 0) { set(q, "active_", 0, u); break; }
   }
 }
-// How a source (GEN, PLAY, PLAITS, SYNCLA) after the start of the chain meets what reaches it, drawn (owner, build 174: a later GEN
+// How a source (GEN, PLAY, PLAITS, SYNCLA, GENDYN) after the start of the chain meets what reaches it, drawn (owner, build 174: a later GEN
 // all wet silenced everything before it). LAYER: both heard; RIDE: the GEN's level follows what reaches it (or ducks
 // under it), both heard; LEAD: mostly the new source, the chain still under it. Never all wet: nothing cut off.
 void connectSources(AtticPatch &p, Rng &r, int only = -1) {
@@ -1765,19 +2341,26 @@ void randomizeProcessor(AtticProcessor &q, Rng &r, float A) {
                                                     || std::strcmp(pd.id, "out") == 0 || (q.kind == AkMince && std::strstr(pd.id, "gain")))) continue;   // (their frames stay, a new size empties them; and ranges of 120 dB)
     if (q.kind == AkVibra && std::strcmp(pd.id, "model_") == 0) continue;   // (a variation keeps VIBRA's models)
     if (q.kind == AkPlaits && (std::strcmp(pd.id, "model_") == 0 || std::strcmp(pd.id, "harmonics_") == 0 || std::strcmp(pd.id, "transpose") == 0)) continue;   // (and PLAITS' models, with the chord, ratio or patch HARMONICS chose)
-    if (q.kind == AkSyncla && (std::strcmp(pd.id, "patch_") == 0 || std::strcmp(pd.id, "variant_") == 0 || std::strcmp(pd.id, "transpose") == 0)) continue;   // (and SYNCLA's patches)
+    if (atticIsVault(q.kind) && (std::strcmp(pd.id, "patch_") == 0 || std::strcmp(pd.id, "variant_") == 0 || std::strcmp(pd.id, "transpose") == 0)) continue;   // (and SYNCLA's and GENDYN's patches)
     if (q.kind == AkGong && (std::strcmp(pd.id, "pitch") == 0 || std::strcmp(pd.id, "dynamic") == 0 || std::strcmp(pd.id, "pillow") == 0
                              || std::strstr(pd.id, "_on") || std::strcmp(pd.id, "tail") == 0)) continue;   // (and GONG's responses: new ones are read from the card)
     if (q.kind == AkPlay && (std::strcmp(pd.id, "global_play") == 0 || std::strncmp(pd.id, "play_", 5) == 0)) continue;
     for (int u = 0; u < ((pd.flags & ApfUnit) ? d.units : 1); ++u) {
       const int sl = atticSlot(d, i, u);
+      if (std::strcmp(pd.id, "every_") == 0) {   // (half as often, half as often again ...: units struck in time stay in time. Never a swarm of strikes)
+        static const float by[] = {1, 1, 1, 0.5f, 0.75f, 1.5f, 2};
+        const float was = q.v[size_t(sl)], now = was * by[r.pick(7)];
+        if (now <= pd.max && now >= std::min(was, 0.3f * float(std::max(1, units(q))))) q.v[size_t(sl)] = now;
+        continue;
+      }
+      if (atticIsSource(q.kind) && std::strcmp(pd.id, "gain_") == 0 && q.v[size_t(sl)] <= pd.min) continue;   // (shut until its modulator opens it: it stays shut)
+      if (q.kind == AkGendyn && std::strcmp(pd.id, "tear_") == 0 && q.v[size_t(sl)] < 0.001f) continue;   // (GENDYN: what keeps its note keeps it)
       float n = atticToNorm(pd, q.v[size_t(sl)]) + r.uni(-A, A);
       if (n < 0) n = -n;
       if (n > 1) n = 2 - n;
       float v = atticFromNorm(pd, n);
       if (pd.flags & ApfBool) v = n >= 0.5f ? pd.max : pd.min;
-      if ((q.kind == AkPlaits || q.kind == AkSyncla) && std::strcmp(pd.id, "pitch_") == 0) v = std::round(v);
-      if ((q.kind == AkPlaits || q.kind == AkSyncla) && std::strcmp(pd.id, "every_") == 0) v = std::max(v, 0.3f * float(std::max(1, units(q))));   // (never a swarm of strikes)
+      if ((q.kind == AkPlaits || atticIsVault(q.kind)) && std::strcmp(pd.id, "pitch_") == 0) v = std::round(v);
       q.v[size_t(sl)] = v;
     }
   }
@@ -1794,7 +2377,42 @@ void randomizeModulator(AtticModulator &m, Rng &r, float A) {
     m.v[size_t(sl)] = atticFromNorm(pd, n);
   }
 }
+// What keeps time and what keeps the notes, in a patch that has a figure: the wire of STEPS into a source's pitch, and the LFO and
+// STEPS that strike a PEAK. A variation leaves their rates and depths alone, or they would fall apart and go out of tune.
+bool tunes(const AtticPatch &p, const AtticWire &w) {
+  if (w.toMod || w.source < 0 || size_t(w.source) >= p.mods.size() || w.target < 0 || size_t(w.target) >= p.chain.size() || p.mods[size_t(w.source)].kind != AmSteps) return false;
+  const int kind = p.chain[size_t(w.target)].kind;
+  if (!atticIsSource(kind)) return false;
+  const int at = slotOf(kind, Draw::pitchOf(kind));
+  return w.slot >= at && w.slot < at + atticKind(kind).units;
+}
+bool strikes(const AtticPatch &p, const AtticWire &w) {
+  if (!w.toMod || w.source < 0 || size_t(w.source) >= p.mods.size() || w.target < 0 || size_t(w.target) >= p.mods.size() || p.mods[size_t(w.target)].kind != AmPeak) return false;
+  return w.slot == atticSlot(atticModKindDef(AmPeak), atticParamIndex(atticModKindDef(AmPeak), "trigger"));
+}
+bool keepsTime(const AtticPatch &p, int m) {
+  for (const auto &w : p.wires) if (w.source == m && (tunes(p, w) || strikes(p, w))) return true;
+  return false;
+}
+void varyModulator(AtticPatch &p, int m, Rng &r, float A) {
+  if (!keepsTime(p, m)) { randomizeModulator(p.mods[size_t(m)], r, A); return; }
+  auto &q = p.mods[size_t(m)];
+  if (q.kind != AmSteps) return;
+  const auto &d = atticModKindDef(AmSteps);   // (the same steps, two of them in each other's place)
+  const int first = atticSlot(d, atticParamIndex(d, "step_1")), count = std::clamp(int(std::lround(q.v[size_t(atticSlot(d, atticParamIndex(d, "count")))])), 2, 8);
+  std::swap(q.v[size_t(first + r.pick(count))], q.v[size_t(first + r.pick(count))]);
+}
+void varyWires(AtticPatch &p, Rng &r) {   // depths too, in their own range (-2 .. 2 as 0 .. 1)
+  for (auto &w : p.wires) {
+    if (tunes(p, w) || strikes(p, w)) continue;
+    float n = (w.scale + 2) / 4 + r.uni(-RandomAmount, RandomAmount) * 0.5f;
+    if (n < 0) n = -n;
+    if (n > 1) n = 2 - n;
+    w.scale = n * 4 - 2;
+  }
+}
 void drawRecipe(Draw &d) {
+  if (d.recipe >= ArBook && d.recipe < AtticRecipes) { d.fromBook(recipeBook[d.recipe - ArBook].score); return; }
   switch (d.recipe) {
     case ArCascade: d.cascade(); break;
     case ArStrike: d.strike(); break;
@@ -1844,8 +2462,10 @@ void drawRecipe(Draw &d) {
     case ArGongFactory: d.gongFactoryRecipe(); break;
     case ArPlaits: d.plaitsRecipe(); break;
     case ArPlaitsChain: d.plaitsChain(); break;
-    case ArSyncla: d.synclaRecipe(); break;
-    case ArSynclaChain: d.synclaChain(); break;
+    case ArSyncla: d.vaultRecipe(AkSyncla); break;
+    case ArSynclaChain: d.vaultChain(AkSyncla); break;
+    case ArGendyn: d.vaultRecipe(AkGendyn); break;
+    case ArGendynChain: d.vaultChain(AkGendyn); break;
     default: d.swarm(); break;
   }
 }
@@ -1857,11 +2477,23 @@ bool atticLevel(AtticPatch &p, float *heard) {
   p.level = 0;
   float growth = 0;
   atticMeasure(p, rms, peak, 4, &growth);   // (measured with the output gain at 0 and no level)
-  if (rms > 100 || rms < -90 || peak > 40 || (growth > 3 && rms > -60)) { p.level = was; return false; }
-  float g = std::clamp(-20.f - rms, -18.f, 12.f);
+  if (rms < -90 && peak > -50) {   // nothing in the last two seconds, but something before: a gap, unless it never comes back
+    float top;
+    atticMeasure(p, rms, top, 7, &growth);
+    if (rms < 100) peak = std::max(peak, top);
+  }
+  if (rms > 100 || rms < -90 || peak > 40) { p.level = was; return false; }
+  if (growth > 3 && rms > -60) {   // louder at the end: a loop running away, or only a strike that fell there. Two seconds more tell
+    float later, top, more = 0;
+    atticMeasure(p, later, top, 6, &more);
+    if (later > 100 || top > 40 || (more > 3 && later > rms + 3)) { p.level = was; return false; }
+    rms = std::max(rms, later); peak = std::max(peak, top);
+  }
+  const float sparse = std::clamp(peak - rms - 12, 0.f, 10.f);   // (strikes with room between them: raised by their peaks, a mean over the gaps says little)
+  float g = std::clamp(-20.f - rms, -18.f, 12.f + sparse);
   if (peak + g > -1) g = std::max(-18.f, -1 - peak);
   p.level = g - p.outputGain;   // (the output gain stays the recipe's; the level makes up the rest)
-  if (heard) *heard = rms + g;
+  if (heard) *heard = std::max(rms, peak - 26) + g;
   return true;
 }
 constexpr float AudibleDb = -42;   // a new patch is at least this loud (the level aims at -20 dB RMS)
@@ -1941,50 +2573,131 @@ void atticMeasure(const AtticPatch &p, float &rmsDb, float &peakDb, double secon
 }
 
 const char *atticRecipeName(int k) {
+  if (k >= ArBook && k < AtticRecipes) return recipeBook[k - ArBook].name;
   static const char *n[] = {"SWARM", "CASCADE", "STRIKE", "CLOUD", "SEQUENCE", "TAPE", "RESONANT SAMPLE", "HOLE",
                             "HOLE DRONE", "HOLE HITS", "HOLE PAIR", "HOLE SAMPLE", "CLONE", "CLONE SAMPLE", "CLONE PAIR", "PHASE",
                             "PHASE SAMPLE", "SPACE", "SPACE SAMPLE", "DIST", "DIST SAMPLE", "CRUSH",
                             "CRUSH SAMPLE", "FILTER", "FILTER SAMPLE", "SHIFT", "SHIFT SAMPLE", "FREEZE", "FREEZE SAMPLE",
-                            "RINGS", "RINGS SAMPLE", "WARPS", "WARPS SAMPLE", "XR", "XR SAMPLE", "MELT", "MELT SAMPLE", "MINCE", "MINCE SAMPLE", "VIBRA", "VIBRA SAMPLE", "914", "914 SAMPLE", "914 CHASE", "GONG", "GONG SAMPLE", "GONG FACTORY", "PLAITS", "PLAITS CHAIN", "SYNCLA", "SYNCLA CHAIN"};
-  return n[std::clamp(k, 0, AtticRecipes - 1)];
+                            "RINGS", "RINGS SAMPLE", "WARPS", "WARPS SAMPLE", "XR", "XR SAMPLE", "MELT", "MELT SAMPLE", "MINCE", "MINCE SAMPLE", "VIBRA", "VIBRA SAMPLE", "914", "914 SAMPLE", "914 CHASE", "GONG", "GONG SAMPLE", "GONG FACTORY", "PLAITS", "PLAITS CHAIN", "SYNCLA", "SYNCLA CHAIN", "GENDYN", "GENDYN CHAIN"};
+  return n[std::clamp(k, 0, int(ArBook) - 1)];
 }
 bool atticRecipeReady(int k) {
   if ((k == ArSpace || k == ArSpaceSample) && !atticSpaceAvailable()) return false;   // (SpaceFields' data: the owner's Brick only)
   if (k == ArResonantSample || k == ArHoleSample || k == ArCloneSample || k == ArPhaseSample || k == ArSpaceSample || k == ArDistSample || k == ArCrushSample
       || k == ArFilterSample || k == ArShiftSample || k == ArFreezeSample || k == ArRingsSample || k == ArWarpsSample || k == ArXrSample || k == ArMeltSample || k == ArMinceSample || k == ArVibraSample || k == Ar914Sample || k == ArGongSample) return soundPicker && !soundPicker(0).empty();   // (sounds on the card)
+  if (k >= ArBook && k < AtticRecipes && std::strncmp(recipeBook[k - ArBook].score, "play", 4) == 0 && std::strncmp(recipeBook[k - ArBook].score, "plaits", 6) != 0) return atticSoundsAvailable();
   return k >= 0 && k < AtticRecipes;
 }
-
-AtticPatch atticDrawPatch(int &recipe, uint32_t seed, AtticBudget b) {
-  Rng r(seed);
-  if (recipe < 0 || recipe >= AtticRecipes || !atticRecipeReady(recipe)) {
-    int ready[AtticRecipes], n = 0;
-    for (int k = 0; k < AtticRecipes; ++k)   // (by chance: SPACE and GONG only where they fit, never in a PARLIAMENT seat)
-      if (atticRecipeReady(k) && recipeFits(k, b)) ready[n++] = k;
-    recipe = ready[r.pick(n)];
+int atticRecipeFamily(int k) {
+  if (k >= ArBook && k < AtticRecipes) return recipeBook[k - ArBook].family;
+  return k == ArSwarm || k == ArCascade || k == ArCloud || k == ArHoleDrone || k == ArPhase || k == ArSpace || k == ArSpaceSample ? AfDrones : AfStudies;
+}
+const char *atticFamilyName(int f) {
+  static const char *n[] = {"STRUCK", "RHYTHM", "LINES", "BROKEN", "GESTURE", "VOICES", "METALS", "GRAINS", "SOUNDS", "DUETS", "STUDIES", "DRONES"};
+  return n[std::clamp(f, 0, AtticFamilies - 1)];
+}
+bool atticRecipeReads(int k) {   // (the tests': every word of its score is one fromBook knows)
+  if (k < ArBook || k >= AtticRecipes) return false;
+  static const char *manners[] = {"hit", "beat", "line", "weave", "phrase", "swell", "burst", "grain", "chop", "held"};
+  std::string word;
+  bool first = true, ok = true;
+  auto judge = [&] {
+    if (word.empty()) return;
+    if (word[0] == '?') { ok = ok && !first; word.erase(0, 1); }
+    if (!word.empty() && word.back() == '!') word.pop_back();
+    if (const auto c = word.find(':'); c != std::string::npos) word.resize(c);
+    std::string way;
+    if (const auto d = word.find('.'); d != std::string::npos) { way = word.substr(d + 1); word.resize(d); }
+    const int kind = Draw::stageKind(word);
+    const bool source = word == "any" || (kind >= 0 && atticIsSource(kind));
+    ok = ok && (source || kind >= 0 || word == "room" || word == "chase") && (!first || source);
+    if (source) { bool known = false; for (const char *m : manners) known = known || way == m; ok = ok && (known || way.empty()); }
+    word.clear();
+  };
+  for (const char *c = recipeBook[k - ArBook].score;; ++c) {
+    if (*c && *c != ' ' && *c != '|') { word += *c; continue; }
+    judge();
+    if (*c != '|') first = false;
+    if (!*c) break;
   }
+  return ok;
+}
+namespace {
+// A recipe by chance: a family first (drones a few in a hundred), then one of its recipes. Not one of the last ones drawn, nor
+// the last two families, as long as there is another.
+int pickRecipe(Rng &r, const AtticBudget &b, const AtticPast &past) {
+  static const float share[AtticFamilies] = {12, 15, 14, 11, 11, 6, 7, 7, 11, 11, 8, 4};
+  for (int strict = 2; strict >= 0; --strict) {
+    std::vector<int> of[AtticFamilies];
+    for (int k = 0; k < AtticRecipes; ++k) {   // (SPACE and GONG only where they fit, never in a PARLIAMENT seat)
+      if (!atticRecipeReady(k) || !recipeFits(k, b)) continue;
+      if (strict > 0 && std::find(past.recipes.begin(), past.recipes.end(), k) != past.recipes.end()) continue;
+      of[atticRecipeFamily(k)].push_back(k);
+    }
+    float weight[AtticFamilies], sum = 0;
+    for (int f = 0; f < AtticFamilies; ++f) {
+      bool late = false;
+      for (size_t n = 0; n < 2 && n < past.recipes.size(); ++n) late = late || atticRecipeFamily(past.recipes[past.recipes.size() - 1 - n]) == f;
+      weight[f] = of[f].empty() || (strict > 1 && late) ? 0.f : share[f];
+      sum += weight[f];
+    }
+    if (sum <= 0) continue;
+    float at = r.uni(0, sum);
+    int last = -1;
+    for (int f = 0; f < AtticFamilies; ++f) {
+      if (weight[f] <= 0) continue;
+      last = f;
+      if ((at -= weight[f]) < 0) break;
+    }
+    return of[last][size_t(r.pick(int(of[last].size())))];
+  }
+  return ArStrike;
+}
+} // namespace
+
+AtticPatch atticDrawPatch(int &recipe, uint32_t seed, AtticBudget b, const AtticPast &past) {
+  Rng r(seed);
+  const bool any = recipe < 0 || recipe >= AtticRecipes || !atticRecipeReady(recipe);
+  // By chance: a few are drawn (not yet heard, so it costs nothing), and the one with the fewest of the modules there are now is taken.
+  AtticPatch first;
+  auto choose = [&] {
+    int fewest = 1 << 20;
+    for (int t = 0; t < (past.kinds.empty() ? 1 : 5) && fewest > 0; ++t) {
+      const int k = pickRecipe(r, b, past);
+      AtticPatch p;
+      Draw d{p, r, k};
+      drawRecipe(d);
+      int same = 0;
+      for (const auto &q : p.chain) same += int(std::count(past.kinds.begin(), past.kinds.end(), q.kind));
+      if (same < fewest) { fewest = same; recipe = k; first = std::move(p); }
+    }
+  };
+  if (any) choose();
   AtticPatch best, cheapest, quiet;float cheapestCost = 1e9f, quietAt = -1e9f;bool fits = false;
+  int bestOf = recipe, cheapestOf = recipe, quietOf = recipe;
   for (int attempt = 0; attempt < 12; ++attempt) {   // within the CPU budget, and heard: not silent, not running away
+    if (any && attempt > 0 && attempt % 4 == 0) choose();   // (this one will not: another)
     AtticPatch p;
-    Draw d{p, r, recipe};
-    drawRecipe(d);
+    if (any && attempt % 4 == 0) p = std::move(first);
+    else { Draw d{p, r, recipe}; drawRecipe(d); }
     connectSources(p, r);
     coverSpeakers(p, b.speakers, r.next(), -1);
     fitBudget(p, b);
     const float cost = atticCost(p, b.channels);
     if (cost > b.cost * 1.001f) {   // (a module that cannot be trimmed below the budget, a GONG in a seat: drawn again)
-      if (cost < cheapestCost) { cheapestCost = cost;cheapest = p; }
+      if (cost < cheapestCost) { cheapestCost = cost;cheapest = p;cheapestOf = recipe; }
       continue;
     }
     float heard = -1e9f;
     if (atticLevel(p, &heard)) {
       if (heard >= AudibleDb) return p;
-      if (heard > quietAt) { quietAt = heard;quiet = p; }   // (hardly there, even at its loudest: drawn again)
+      if (heard > quietAt) { quietAt = heard;quiet = p;quietOf = recipe; }   // (hardly there, even at its loudest: drawn again)
       continue;
     }
-    best = p;fits = true;
+    best = p;bestOf = recipe;fits = true;
   }
-  if (quietAt > -1e8f) return quiet;   // (the loudest there was)
+  if (quietAt > -1e8f) { recipe = quietOf; return quiet; }   // (the loudest there was)
+  recipe = fits ? bestOf : cheapestOf;
   if (!fits) best = cheapest;
   // none settled: the last one with its loops halved (TIME, PITCH and GAIN feedback, COMB decays)
   for (auto &q : best.chain) {
@@ -2005,15 +2718,10 @@ AtticPatch atticVaryModulators(const AtticPatch &p, int recipe, uint32_t seed) {
   return keepLoudness(p, [&](uint32_t t) {
     Rng r(seed + t * 0x9e3779b9u);
     AtticPatch q = p;
-    for (auto &m : q.mods) randomizeModulator(m, r, RandomAmount);
+    for (size_t m = 0; m < q.mods.size(); ++m) varyModulator(q, int(m), r, RandomAmount);
     for (size_t i = 0; i < q.chain.size(); ++i)   // (units added since the draw: the threads reach them too)
       for (int u = 0; u < atticKind(q.chain[i].kind).units; ++u) if (atticUnitOn(q.chain[i], u)) threadUnit(q, int(i), u, r);
-    for (auto &w : q.wires) {   // their depths, as atticVary moves them
-      float n = (w.scale + 2) / 4 + r.uni(-RandomAmount, RandomAmount) * 0.5f;
-      if (n < 0) n = -n;
-      if (n > 1) n = 2 - n;
-      w.scale = n * 4 - 2;
-    }
+    varyWires(q, r);
     return q;
   });
 }
@@ -2023,15 +2731,10 @@ AtticPatch atticVary(const AtticPatch &p, int recipe, uint32_t seed) {
     Rng r(seed + t * 0x9e3779b9u);
     AtticPatch q = p;
     for (auto &x : q.chain) randomizeProcessor(x, r, RandomAmount);
-    for (auto &m : q.mods) randomizeModulator(m, r, RandomAmount);
+    for (size_t m = 0; m < q.mods.size(); ++m) varyModulator(q, int(m), r, RandomAmount);
     for (size_t i = 0; i < q.chain.size(); ++i)   // (units added since the draw: the threads reach them too)
       for (int u = 0; u < atticKind(q.chain[i].kind).units; ++u) if (atticUnitOn(q.chain[i], u)) threadUnit(q, int(i), u, r);
-    for (auto &w : q.wires) {   // depths too, in their own range (-2 .. 2 as 0 .. 1)
-      float n = (w.scale + 2) / 4 + r.uni(-RandomAmount, RandomAmount) * 0.5f;
-      if (n < 0) n = -n;
-      if (n > 1) n = 2 - n;
-      w.scale = n * 4 - 2;
-    }
+    varyWires(q, r);
     return q;
   });
 }
@@ -2078,7 +2781,7 @@ void redrawProcessorOnce(AtticPatch &p, int recipe, int index, uint32_t seed, At
     case Ak914: fresh = d.bank(); break;
     case AkGong: fresh = d.gong(); break;
     case AkPlaits: fresh = d.plaits(); break;
-    case AkSyncla: fresh = d.syncla(); break;
+    case AkSyncla: case AkGendyn: fresh = d.instruments(kind); break;
     case AkPlay: fresh = d.play(r.range(2, 10)); break;
     default: fresh = d.gain(r.uni(-30, -6)); break;
   }
@@ -2098,21 +2801,79 @@ void redrawProcessorOnce(AtticPatch &p, int recipe, int index, uint32_t seed, At
       return pi >= 0 && !atticUnitOn(p.chain[size_t(index)], u);
     }), p.stick.end());
   }
-  // its wires: the old ones go; the donor's into it come along (mapped onto modulators of the same kind here)
+  // its wires: the old ones go; the donor's into it come along, with the modulators they come from. A plain one is mapped onto one
+  // of its kind here; what keeps time, or is moved by others, comes whole, with what moves it, in the place of one that moved only
+  // this processor, or beside the rest.
+  std::vector<char> fed(p.mods.size(), 0);   // (what moved it, at first hand or through another)
+  for (bool more = true; more;) {
+    more = false;
+    for (const auto &w : p.wires)
+      if (w.source >= 0 && size_t(w.source) < fed.size() && !fed[size_t(w.source)] && (w.toMod ? size_t(w.target) < fed.size() && fed[size_t(w.target)] : w.target == index)) { fed[size_t(w.source)] = 1; more = true; }
+  }
   p.wires.erase(std::remove_if(p.wires.begin(), p.wires.end(), [&](const AtticWire &w) { return !w.toMod && w.target == index; }), p.wires.end());
-  if (from >= 0)
+  for (bool more = true; more;) {   // (but not what moves something else as well)
+    more = false;
+    for (const auto &w : p.wires)
+      if (w.source >= 0 && size_t(w.source) < fed.size() && fed[size_t(w.source)] && !(w.toMod && size_t(w.target) < fed.size() && fed[size_t(w.target)])) { fed[size_t(w.source)] = 0; more = true; }
+  }
+  if (from >= 0) {
+    std::vector<int> brought(donor.mods.size(), -2);   // (-2: not asked for yet; -1: no place for it)
+    std::function<int(int)> bring = [&](int dm) {
+      int &at = brought[size_t(dm)];
+      if (at != -2) return at;
+      at = -1;
+      const auto &m = donor.mods[size_t(dm)];
+      bool whole = keepsTime(donor, dm);
+      for (const auto &w : donor.wires) whole = whole || (w.toMod && w.target == dm);
+      if (!whole)
+        for (size_t k = 0; k < p.mods.size(); ++k) if (p.mods[k].kind == m.kind && !(k < fed.size() && fed[k])) { at = int(k); if (r.chance(0.5f)) break; }
+      if (at >= 0) return at;
+      for (size_t k = 0; k < fed.size() && at < 0; ++k)
+        if (fed[k]) {
+          fed[k] = 0; at = int(k);
+          const int id = p.mods[k].id;
+          p.mods[k] = m; p.mods[k].id = id;
+          p.wires.erase(std::remove_if(p.wires.begin(), p.wires.end(), [&](const AtticWire &w) { return w.source == int(k) || (w.toMod && w.target == int(k)); }), p.wires.end());
+        }
+      if (at < 0 && int(p.mods.size()) < AtticModsMax) {
+        int id = 0;
+        for (const auto &x : p.mods) id = std::max(id, x.id);
+        p.mods.push_back(m); p.mods.back().id = id + 1; at = int(p.mods.size()) - 1;
+      }
+      if (at < 0) return at;
+      const int here = at;
+      for (const auto &w : donor.wires) {
+        if (!w.toMod || w.target != dm) continue;
+        const int src = bring(w.source);
+        if (src < 0 || src == here || int(p.wires.size()) >= AtticWiresMax) continue;
+        AtticWire x = w;
+        x.source = int8_t(src); x.target = int8_t(here);
+        p.wires.push_back(x);
+      }
+      return here;
+    };
     for (const auto &w : donor.wires) {
       if (w.toMod || w.target != from || stickHolds(p, index, w.slot)) continue;
-      const int kindM = donor.mods[size_t(w.source)].kind;
-      int src = -1;
-      for (size_t m = 0; m < p.mods.size(); ++m) if (p.mods[m].kind == kindM) { src = int(m); if (r.chance(0.5f)) break; }
-      if (src < 0 && int(p.mods.size()) < AtticModsMax) { p.mods.push_back(donor.mods[size_t(w.source)]); p.mods.back().id = int(p.mods.size()); src = int(p.mods.size()) - 1; }
+      const int src = bring(w.source);
       if (src < 0 || int(p.wires.size()) >= AtticWiresMax) continue;
       AtticWire x = w;
       x.source = int8_t(src);
       x.target = int8_t(index);
       p.wires.push_back(x);
     }
+  }
+  // a source drawn shut whose strikes found no place among the modulators: open, rather than never heard
+  if (atticIsSource(kind)) {
+    auto &q = p.chain[size_t(index)];
+    const int gi = paramIdx(kind, "gain_");
+    for (int u = 0; u < atticKind(kind).units; ++u) {
+      const int sl = slotOf(kind, "gain_", u);
+      if (!atticUnitOn(q, u) || gi < 0 || q.v[size_t(sl)] > atticKind(kind).params[gi].min || stickHolds(p, index, sl)) continue;
+      bool moved = false;
+      for (const auto &w : p.wires) moved = moved || (!w.toMod && w.target == index && w.slot == sl);
+      if (!moved) set(q, "gain_", kind == AkGen ? -12.f : -6.f, u);
+    }
+  }
   if (b.speakers > 2) { coverSpeakers(p, b.speakers, r.next(), index); fitBudget(p, b); }   // (its wires in: the new units get theirs)
 }
 void redrawModulatorOnce(AtticPatch &p, int recipe, int index, uint32_t seed);
@@ -2127,10 +2888,10 @@ bool atticReplaceProcessor(AtticPatch &p, int recipe, int index, uint32_t seed, 
   std::vector<int> kinds;
   if (kind >= 0 && kind < AtticKinds) { if (kind != was) kinds.push_back(kind); }   // (the picker: the owner's choice)
   else {
-    // AUTO: another kind in the same role: a source (GEN, PLAITS, SYNCLA, PLAY: PLAY only with sounds on the card) for a source, an
+    // AUTO: another kind in the same role: a source (GEN, PLAITS, SYNCLA, GENDYN, PLAY: PLAY only with sounds on the card) for a source, an
     // effect (COMB, BAND, PITCH, TIME, GAIN) for an effect
     const bool source = atticIsSource(was);
-    if (source) { for (int k : {AkGen, AkPlay, AkPlaits, AkSyncla}) if (k != was && (k != AkPlay || atticSoundsAvailable())) kinds.push_back(k); }
+    if (source) { for (int k : {AkGen, AkPlay, AkPlaits, AkSyncla, AkGendyn}) if (k != was && (k != AkPlay || atticSoundsAvailable())) kinds.push_back(k); }
     else for (int k : {AkComb, AkBand, AkPitch, AkTime, AkGain, AkHole, AkClone, AkPhase, AkSpace, AkDist, AkCrush, AkFilter, AkShift, AkFreeze, AkRings, AkWarps, AkXr, AkMelt, AkMince, AkVibra, Ak914, AkGong})
       if (k != was && (k != AkSpace || spaceFits(b)) && (k != AkGong || gongFits(b))) kinds.push_back(k);
   }
@@ -2175,7 +2936,7 @@ static void unitOfSlot(const AtticKindDef &D, int slot, int &param, int &unit) {
 // a modulator there is.
 static void threadUnit(AtticPatch &p, int index, int u, Rng &r, float chance) {
   const auto &D = atticKind(p.chain[size_t(index)].kind);
-  struct Group { int source, param; float sum; int n; bool has; };
+  struct Group { int source, param; float sum; int n; bool has, exact; };
   std::vector<Group> gs;
   for (const auto &w : p.wires) {
     if (w.toMod || w.target != index) continue;
@@ -2183,16 +2944,16 @@ static void threadUnit(AtticPatch &p, int index, int u, Rng &r, float chance) {
     if (pi < 0) continue;
     Group *g = nullptr;
     for (auto &x : gs) if (x.source == w.source && x.param == pi) g = &x;
-    if (!g) { gs.push_back({w.source, pi, 0, 0, false}); g = &gs.back(); }
+    if (!g) { gs.push_back({w.source, pi, 0, 0, false, tunes(p, w)}); g = &gs.back(); }
     g->sum += w.scale; ++g->n;
     if (wu == u) g->has = true;
   }
   for (const auto &g : gs) {
-    if (g.has || stickHolds(p, index, atticSlot(D, g.param, u)) || int(p.wires.size()) >= AtticWiresMax || !r.chance(chance)) continue;
+    if (g.has || stickHolds(p, index, atticSlot(D, g.param, u)) || int(p.wires.size()) >= AtticWiresMax || (!g.exact && !r.chance(chance))) continue;
     const float m = g.sum / float(g.n);
     AtticWire w;
     w.source = int8_t(g.source); w.target = int8_t(index); w.slot = int16_t(atticSlot(D, g.param, u));
-    w.scale = std::clamp(m + r.uni(-0.15f, 0.15f) * std::fabs(m), -2.f, 2.f);
+    w.scale = g.exact ? m : std::clamp(m + r.uni(-0.15f, 0.15f) * std::fabs(m), -2.f, 2.f);   // (a figure's notes: to the semitone)
     p.wires.push_back(w);
   }
   // none on its units: a modulator (one already on this module, else any) on the unit's level or place
@@ -2201,7 +2962,7 @@ static void threadUnit(AtticPatch &p, int index, int u, Rng &r, float chance) {
     for (const auto &w : p.wires) if (!w.toMod && w.target == index) here.push_back(w.source);
     const int m = here.empty() ? r.pick(int(p.mods.size())) : here[size_t(r.pick(int(here.size())))];
     const auto fp = atticFieldParams(p.chain[size_t(index)].kind);
-    const bool level = fp.y >= 0 && (fp.x < 0 || p.chain[size_t(index)].kind == AkPlaits || p.chain[size_t(index)].kind == AkSyncla || r.chance(0.6f));   // (PLAITS, SYNCLA: never their notes)
+    const bool level = fp.y >= 0 && (fp.x < 0 || p.chain[size_t(index)].kind == AkPlaits || atticIsVault(p.chain[size_t(index)].kind) || r.chance(0.6f));   // (PLAITS, SYNCLA, GENDYN: never their notes)
     const int pi = level ? fp.y : fp.x;
     if (pi < 0 || stickHolds(p, index, atticSlot(D, pi, u))) return;
     AtticWire w;
@@ -2240,11 +3001,11 @@ static void coverSpeakers(AtticPatch &p, int speakers, uint32_t seed, int only) 
         Draw fresh{scratch, r, int(ArPlaits)};
         fresh.root = get(x, "pitch_", from);
         fresh.plaitsUnit(x, u, want);
-      } else if (x.kind == AkSyncla) {   // (likewise a Synclavier with its own patch)
+      } else if (atticIsVault(x.kind)) {   // (likewise an instrument with its own patch)
         AtticPatch scratch;
         Draw fresh{scratch, r, int(ArSyncla)};
         fresh.root = get(x, "pitch_", from);
-        fresh.synclaUnit(x, u, want);
+        fresh.vaultUnit(x, u, want);
       } else if (fp.x >= 0) {   // its place moved a little: a voice of its own, not a copy
         const auto &px = D.params[fp.x];
         const size_t sl = size_t(atticSlot(D, fp.x, u));
@@ -2317,12 +3078,12 @@ bool atticAddUnit(AtticPatch &p, int recipe, int index, uint32_t seed, AtticBudg
       x.v[size_t(atticSlot(D, fp.y, u))] = v;
     }
     if (fp.spread >= 0) { const auto &ps = D.params[fp.spread]; x.v[size_t(atticSlot(D, fp.spread, u))] = atticFromNorm(ps, r.uni(0, 1)); }
-    if (kind == AkSyncla) {   // (a patch none of the units here has)
+    if (atticIsVault(kind)) {   // (a patch none of the units here has)
       auto had = [&] { for (int k : mine) if (std::lround(get(x, "patch_", k)) == std::lround(get(x, "patch_", u))) return true; return false; };
-      if (had()) { AtticPatch scratch; Draw other{scratch, r, int(ArSyncla)}; other.root = get(f, "pitch_", from); set(x, "active_", 0, u); other.synclaUnit(x, u, int(mine.size()) + 1); set(x, "active_", 1, u); }
+      if (had()) { AtticPatch scratch; Draw other{scratch, r, int(ArSyncla)}; other.root = get(f, "pitch_", from); set(x, "active_", 0, u); other.vaultUnit(x, u, int(mine.size()) + 1); set(x, "active_", 1, u); }
     }
-    if (kind == AkPlaits || kind == AkSyncla) {   // (the note drawn with its model or patch, moved by octaves and fifths till it stands clear; and strikes no closer for all the units there are now)
-      const float drawn = kind == AkSyncla ? std::round(get(f, "pitch_", from)) : get(f, "pitch_", from);
+    if (kind == AkPlaits || atticIsVault(kind)) {   // (the note drawn with its model or patch, moved by octaves and fifths till it stands clear; and strikes no closer for all the units there are now)
+      const float drawn = atticIsVault(kind) ? std::round(get(f, "pitch_", from)) : get(f, "pitch_", from);
       float at = drawn, far = -1;
       for (float by : {0.f, 12.f, -12.f, 7.f, -5.f, 19.f, -17.f, 24.f, -24.f, 5.f, -7.f}) {
         const float c = drawn + by;
@@ -2420,12 +3181,7 @@ void atticMoveProcessor(AtticPatch &p, int from, int to) {
 AtticPatch atticDrawPatchKinds(int &recipe, uint32_t seed, const std::vector<int> &kinds, AtticBudget b) {
   if (kinds.empty()) return atticDrawPatch(recipe, seed, b);
   Rng r(seed);
-  if (recipe < 0 || recipe >= AtticRecipes || !atticRecipeReady(recipe)) {
-    int ready[AtticRecipes], n = 0;
-    for (int k = 0; k < AtticRecipes; ++k)   // (by chance: SPACE and GONG only where they fit, never in a PARLIAMENT seat)
-      if (atticRecipeReady(k) && recipeFits(k, b)) ready[n++] = k;
-    recipe = ready[r.pick(n)];
-  }
+  if (recipe < 0 || recipe >= AtticRecipes || !atticRecipeReady(recipe)) recipe = pickRecipe(r, b, {});
   AtticPatch best;
   float bestHeard = -1e30f;
   for (int attempt = 0; attempt < 4; ++attempt) {   // each processor as the recipe draws its kind, modulators with it
@@ -2529,6 +3285,7 @@ std::vector<ThreadTarget> threadTargets(const AtticProcessor &q) {
     case Ak914: ts = {{"gain_", 0.2f, 0.6f, true}}; break;
     case AkPlaits: ts = {{"timbre_", 0.1f, 0.35f, false}, {"morph_", 0.1f, 0.35f, false}, {"decay_", 0.05f, 0.2f, false}, {"gain_", 0.3f, 0.8f, true}}; break;
     case AkSyncla: ts = {{"fm_", 0.15f, 0.5f, false}, {"decay_", 0.1f, 0.3f, false}, {"gain_", 0.3f, 0.8f, true}}; break;
+    case AkGendyn: ts = {{"steps_", 0.15f, 0.5f, false}, {"tear_", 0.05f, 0.25f, false}, {"gain_", 0.3f, 0.8f, true}}; break;
     case AkGong: ts = {{"drive_", 0.05f, 0.25f, false}, {"wet_", 0.03f, 0.12f, false}, {"modulation_", 0.1f, 0.3f, false}}; break;
     case AkSpace: ts = {{"reverb_mix_", 0.05f, 0.2f, false}, {"gain_", 0.2f, 0.6f, true}, {"pitch1_", 0.01f, 0.05f, false}}; break;
     default: ts = {{"gain", 0.2f, 0.6f, true}, {"muffle", 0.3f, 0.9f, false}, {"echo", 0.2f, 0.6f, false}}; break;
@@ -2595,6 +3352,7 @@ std::vector<const char *> stickExtras(int kind) {
     case Ak914: return {"transpose", "bandwidth", "mix"};
     case AkPlaits: return {"colour_", "output_", "spread_", "mix"};
     case AkSyncla: return {"length_", "spread_", "mix"};
+    case AkGendyn: return {"decay_", "length_", "spread_", "mix"};
     case AkGong: return {"mono_", "stereo_", "resonate_", "trip_speed_", "dry", "mix"};
     default: return {};
   }
@@ -2723,6 +3481,9 @@ constexpr float PlaitsUnitCost = 0.034f;
 // SYNCLA: a Synclavier of twelve voices a unit, timed on the Mac beside PLAITS (0.0025 of a core there): 0.0034 for the middle one of
 // its patches, 0.0056 for the dearest but one, struck close together with long decays. Scaled by PLAITS' cost on the Brick.
 constexpr float SynclaUnitCost = 0.046f;
+// GENDYN: two voices a unit, timed on the Mac beside SYNCLA, both struck close together with long notes: 0.0030 of a core for the middle
+// one against 0.0038, 0.0037 for the dearest against 0.0046. SYNCLA's cost scaled by that, with a margin. (Three voices: 0.0041.)
+constexpr float GendynUnitCost = 0.04f;
 static float pairs(const AtticProcessor &q, float C) {
   float n = 0;
   for (int u = 0; u < atticKind(q.kind).units; ++u) n += atticUnitOn(q, u);
@@ -2814,6 +3575,7 @@ float atticCost(const AtticPatch &p, int channels) {
         break;
       case AkPlaits: c += 0.002f + 0.0008f * C + n * (PlaitsUnitCost + 0.0002f * C); break;
       case AkSyncla: c += 0.002f + 0.0008f * C + n * (SynclaUnitCost + 0.0002f * C); break;
+      case AkGendyn: c += 0.002f + 0.0008f * C + n * (GendynUnitCost + 0.0002f * C); break;
       case AkPlay: c += 0.005f + 0.0015f * C + n * (0.0074f + 0.002f * C); break;
       case AkBand: c += 0.0148f * C + n * 0.002f; break;   // (one FFT per channel serves every band)
       case AkPitch: c += 0.004f + 0.002f * C + n * (0.005f + 0.0054f * C); break;

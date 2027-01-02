@@ -134,6 +134,7 @@ struct AtticEngine::Impl final : ParamSource {
       case AkGong: return makeGong();
       case AkPlaits: return makePlaits();
       case AkSyncla: return makeSyncla();
+      case AkGendyn: return makeGendyn();
       default: return nullptr;
     }
   }

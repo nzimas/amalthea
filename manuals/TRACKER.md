@@ -2,7 +2,7 @@
 
 TRACKER is a twelve-track generative tracker. Each track is a pattern of up to 16 steps in six columns, and each
 column has its own length, clock and direction, so columns of different lengths drift against each other. Each
-track has eighteen instrument slots, one synthesis engine each, two insert effect columns, and sends into a master
+track has twenty-one instrument slots, one synthesis engine each, two insert effect columns, and sends into a master
 chain of effects.
 
 Almost everything can be written by hand or drawn at random with X. Draws stay in the session's root and scale,
@@ -96,7 +96,7 @@ steps.
 
 ### INST
 
-INST cell holds the slot (1–18, or `--` for the track's own instrument) and, on a tab of its own, its
+INST cell holds the slot (1–21, or `--` for the track's own instrument) and, on a tab of its own, its
 CONDITION. **FUNC + tap X** on INST plays the track's instrument on the scale's root in octave 4, so you can hear a
 sound without writing a note.
 
@@ -271,7 +271,7 @@ between sessions.
 Up / down select row, left / right change it (Shift: larger steps), F1 / F2 change track. B again returns to the
 pattern.
 
-- **INSTRUMENT:** track's default slot, 1–19. When FIZMO, JD-990 or MORPHINE lacks its files, a notice says so.
+- **INSTRUMENT:** track's default slot, 1–21. When FIZMO, JD-990 or MORPHINE lacks its files, a notice says so.
 - **LENGTH:** 1–16 steps. Shortening keeps hidden notes.
 - **CLOCK:** 1/8, 1/4, 1/2, 1X, 2X or 4X of session's sixteenth-note clock.
 - **DIRECTION:** forward, reverse, ping-pong, pendulum, odd-even, rocking, cascade, pairs, blocks reverse, blocks
@@ -294,7 +294,7 @@ stay in step. A or Enter returns to the pattern.
 
 ## Instruments
 
-Each track has its own nineteen instrument slots, one engine each, so editing a sound on one track never changes
+Each track has its own twenty-one instrument slots, one engine each, so editing a sound on one track never changes
 another track.
 
 | Slot | Engine | Character |
@@ -318,12 +318,14 @@ another track.
 | 17 | JD-990 | Roland's four tones of sampled waves, with their own effects (8 families). **Needs files you supply** |
 | 18 | MORPHINE | Wavetable drums, with SYNTH and BASS for lines (72 recipes). **Needs a file you supply** |
 | 19 | ACXEL | Additive synthesizer of 1987, on up to 128 cells (16 families) |
+| 20 | GENDYN | Waves redrawn by chance each time they go round, with a pitch that holds (14 families) |
+| 21 | STEAMPIPE | Steam blown into a pipe: flutes, reeds, plucked strings, bells, drums (15 families) |
 
 How engines were ported, with sources and licences: [ENGINE-PORTS.md](app/docs/ENGINE-PORTS.md).
 
-### FIZMO, JD-990, MORPHINE and ACXEL
+### Instruments 16 to 21
 
-The first three read files from the SD card, which Amalthea doesn't contain:
+Three of them read files from the SD card, which Amalthea doesn't contain:
 
 | Instrument | Folder | What goes there |
 | --- | --- | --- |
@@ -334,12 +336,12 @@ The first three read files from the SD card, which Amalthea doesn't contain:
 Without its files an instrument is silent. Choosing it, in TRACK SETTINGS or in an INST cell, says what is missing: FIZMO NEEDS ITS TWO FILES, JD-990 NEEDS ITS FOUR FILES or
 MORPHINE NEEDS ITS WAVES. RECIPE reads NO FILES or NO WAVES.
 
-**FIZMO, JD-990 and ACXEL** play recipes of [VAULT](vault.html). Each track that uses one runs a whole synthesizer, so two tracks at most can have them, counting all three together. A
-third is silent, and TRACKER says so. ACXEL needs no file.
+**FIZMO, JD-990, ACXEL, GENDYN and STEAMPIPE** play recipes of [VAULT](vault.html). Each track that uses one runs a whole synthesizer, so two tracks at most can have them, counting all five together. A
+third is silent, and TRACKER says so. ACXEL, GENDYN and STEAMPIPE need no file.
 
 - Hold X on INST draws another of its sounds. It is made beside the music, and the old one plays until it is ready.
 - Chords, volume and sends work as on other instruments.
-- A track plays one sound of these three at a time. Row variations and SHUFFLE's TONE leave it as it is.
+- A track plays one sound of these five at a time. Row variations and SHUFFLE's TONE leave it as it is.
 
 **MORPHINE** plays on any number of tracks, all twelve at once if you want.
 
@@ -349,7 +351,7 @@ third is silent, and TRACKER says so. ACXEL needs no file.
 - Hold X on INST draws another sound from any recipe, or from the one chosen in [RECIPE](#recipe). FUNC + hold X varies each row's, and pitch stays.
 - Hold X on NOTE writes a rhythm for a drum, and a line for SYNTH and BASS.
 
-Shift + hold X on INST draws from the first fifteen instruments, and from MORPHINE too once its file is on the card. It never draws FIZMO, JD-990 or ACXEL.
+Shift + hold X on INST draws from the first fifteen instruments, and from MORPHINE too once its file is on the card. It never draws FIZMO, JD-990, ACXEL, GENDYN or STEAMPIPE.
 
 ### Row variations
 
@@ -363,7 +365,7 @@ the notes play exactly as written.
 - A track holds up to 16 distinct variations; later rows of a longer column reuse their instrument's.
 - Hold X on INST draws a new sound and clears the column's variations. ERASE, or another instrument, clears a row's.
 - Variations are saved with sessions and patterns.
-- FIZMO, JD-990 and ACXEL have no row variations.
+- FIZMO, JD-990, ACXEL, GENDYN and STEAMPIPE have no row variations.
 
 ## Effects
 

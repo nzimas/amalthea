@@ -2,7 +2,21 @@
 constexpr int NoGestures[] = {KfFirstWords, KfKnots, KfPopulations, KfOneChord, KfCause, KfGolden, KfFamilyTree, KfGenerations, KfCrowds};   // engines play no gestures of their own
 constexpr int NoManner[] = {KfFirstWords, KfKnots, KfPopulations, KfOneChord, KfCause, KfGolden, KfFamilyTree, KfGenerations, KfCrowds};
 constexpr int NoEngines[] = {KfCause};
-constexpr int NoEffects[] = {KfOneChord, KfGolden, KfFamilyTree};   // (and no written one)
-constexpr int NoDensity[] = {KfLongShadows, KfTwoMirrors, KfUnspoken, KfCallAndLight, KfLongSong, KfThreeChorales, KfDaybreak, KfVeil, KfPlainAnswer, KfFarAndNear, KfTears, KfFilling, KfBreaths, KfCellAndTag, KfCadence, KfOneTree, KfBreathAndStone, KfStations, KfShrinkingSilence, KfTurningWheel, KfStillPoints, KfTravellerAndStars, KfSongAndMachine, KfWhiteGround, KfSquare, KfFourStates, KfLitany, KfCloud, KfThreeDressings, KfComingToRest, KfDrift, KfStep, KfLongChord, KfSlowerBusier, KfSentences, KfOneMoreNote, KfMirrors, KfWheels, KfGroundPiece, KfTwoKeys, KfCalmAndTorrent};
-constexpr int NoComplexity[] = {KfCause, KfTwoMirrors, KfUnspoken, KfDaybreak, KfBoxes, KfPlainAnswer, KfFarAndNear, KfFilling, KfSelves, KfHeldNotes, KfBreathAndStone, KfShrinkingSilence, KfTurningWheel, KfStillPoints, KfBrokenArch, KfFourStates, KfLitany, KfDrift, KfLongChord, KfSentences, KfOneMoreNote, KfMirrors, KfTwoKeys};
-constexpr int WrittenSounds[SeanceForms - SeanceWrittenForms] = {3, 4, 4, 4, 4, 4, 4, 4, 4, 3, 4, 4, 3, 4, 1, 4, 4, 4, 4, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 3, 4, 2, 2, 2, 2, 4, 4, 3, 3, 4, 4, 4, 4};   // instruments that can be heard: its parts, four at most
+constexpr int WrittenSounds[SeanceStudyForms - SeanceWrittenForms] = {3, 4, 4, 4, 4, 4, 4, 4, 4, 3, 4, 4, 3, 4, 1, 4, 4, 4, 4, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 3, 4, 2, 2, 2, 2, 4, 4, 3, 3, 4, 4, 4, 4};   // instruments that can be heard: its parts, four at most
+// The studies, in their order: instruments that can be heard, ROOT, SCALE. (tests/seance_tests.cpp, "uses")
+struct StudyUse { int sounds; bool root, scale; }; constexpr StudyUse StudyUses[] = {
+  {2, 1, 0}, {2, 1, 1}, {2, 1, 0}, {2, 1, 0}, {2, 0, 0}, {0, 1, 1}, {2, 1, 0}, {2, 1, 0}, {2, 1, 0},
+  {0, 1, 0}, {2, 1, 1}, {2, 1, 0}, {2, 1, 0}, {2, 1, 0}, {2, 1, 0}, {0, 1, 0}, {2, 1, 0}, {2, 1, 0},
+  {2, 1, 0}, {2, 1, 0}, {2, 1, 1}, {2, 1, 0}, {2, 1, 0}, {2, 1, 0}, {2, 1, 0}, {2, 1, 0}, {2, 1, 0},
+  {2, 0, 0}, {2, 0, 0}, {2, 0, 0}, {2, 1, 0}, {2, 1, 0}, {2, 0, 0}, {2, 1, 1}, {2, 0, 0}, {2, 1, 0},
+  {2, 1, 0}, {2, 1, 0}, {2, 0, 0}, {2, 1, 0}, {2, 1, 0}, {2, 1, 0}, {2, 1, 0}, {2, 1, 0}, {2, 1, 0},
+  {2, 1, 0}, {2, 1, 0}, {2, 1, 0}, {2, 1, 0}, {2, 1, 0}, {2, 1, 0}, {2, 1, 0}, {0, 1, 0}, {2, 1, 0},
+  {2, 1, 0}, {4, 0, 0}, {4, 1, 1}, {4, 1, 1}, {0, 1, 1}, {0, 1, 1}, {0, 1, 1}, {0, 1, 1}, {0, 0, 0},
+  {0, 1, 1}, {0, 0, 0}, {0, 1, 1}, {0, 1, 0},
+  {2, 1, 0}, {2, 1, 0}, {2, 1, 0}, {0, 0, 0}, {0, 1, 0}, {0, 0, 0}, {2, 1, 0}, {2, 1, 1}, {0, 1, 0}, {2, 0, 0}, {2, 1, 0}, {2, 1, 0}, {2, 1, 0}, {2, 1, 0},
+  {2, 1, 0}, {2, 1, 0}, {2, 1, 0}, {2, 1, 0}, {2, 1, 0}, {2, 1, 0}, {2, 1, 0}, {2, 1, 0}, {2, 1, 0}, {2, 1, 0}, {2, 1, 0}, {2, 1, 0}, {2, 1, 0}, {2, 1, 0},
+  {2, 1, 0}, {2, 1, 0}, {2, 1, 0}, {2, 1, 0}, {2, 1, 0}, {2, 1, 0}, {2, 1, 0}, {2, 1, 0}, {2, 1, 0}, {2, 1, 0}, {2, 1, 0}, {2, 1, 0}, {2, 1, 0}, {2, 1, 0},
+  {2, 1, 0}, {2, 1, 0}, {2, 1, 0}, {2, 1, 0}, {2, 1, 0}, {2, 1, 0}, {2, 1, 0}, {2, 1, 0}, {2, 1, 0}, {2, 1, 0}, {2, 1, 0},
+  {2, 1, 0}, {2, 1, 0}, {2, 1, 0}, {2, 1, 0}, {2, 1, 0}, {2, 1, 0}, {2, 1, 0}, {2, 1, 0}, {2, 1, 0},
+  {2, 1, 0}};
+static_assert(sizeof StudyUses / sizeof *StudyUses == size_t(SeanceForms - SeanceStudyForms), "what each study uses");

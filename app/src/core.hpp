@@ -11,7 +11,7 @@
 #include <vector>
 #include <memory>
 namespace amalthea {
-constexpr int Tracks = 12, MaxRows = 256, Instruments = 19, PatternRows = 16, Columns = 6;
+constexpr int Tracks = 12, MaxRows = 256, Instruments = 21, PatternRows = 16, Columns = 6;
 // The event conditions a Project payload holds in place: INST, FX 1, FX 2, MOD 1 (MOD 2's come in
 // its own AMAL32 section).
 constexpr int EventConditionBytes=Tracks*MaxRows*4*2;
@@ -346,13 +346,13 @@ struct Track {
 };
 constexpr int MasterModules = 11, MasterParameters = 4;
 // Instrument slots retain their identity while the contained engine patch changes.
-constexpr int SynthEngines = 19;
-constexpr int FmDrumEngine = 11, ObradorEngine = 12, RingsEngine = 13, PlaitsEngine = 14, FizmoEngine = 15, Jd990Engine = 16, MorphineEngine = 17, AcxelEngine = 18;
-constexpr bool wholeEngine(int e){return e==FizmoEngine||e==Jd990Engine||e==AcxelEngine;}
-// FIZMO, JD-990 and ACXEL are a whole machine a track (tracker_vault.hpp): two tracks at once, and the first two need files on the card. So no draw brings them in: a random
+constexpr int SynthEngines = 21;
+constexpr int FmDrumEngine = 11, ObradorEngine = 12, RingsEngine = 13, PlaitsEngine = 14, FizmoEngine = 15, Jd990Engine = 16, MorphineEngine = 17, AcxelEngine = 18, GendynEngine = 19, SteamEngine = 20;
+constexpr bool wholeEngine(int e){return e==FizmoEngine||e==Jd990Engine||e==AcxelEngine||e==GendynEngine||e==SteamEngine;}
+// FIZMO, JD-990, ACXEL, GENDYN and STEAMPIPE are a whole machine a track (tracker_vault.hpp): two tracks at once, and the first two need files on the card. So no draw brings them in: a random
 // INSTRUMENT is one of those before it, as it always was; and MORPHINE (tracker_morphine.hpp), which any number of tracks play, once its waves are on the card.
 constexpr int DrawnInstruments = 15;
-constexpr int BankSlots = 15;   // the slots of a session's own layout, since AMAL26; the sixteenth follows at its end (AMAL38), the seventeenth after it (AMAL39), the eighteenth after that (AMAL40), the nineteenth last (AMAL41)
+constexpr int BankSlots = 15;   // the slots of a session's own layout, since AMAL26; the sixteenth follows at its end (AMAL38), the seventeenth after it (AMAL39), the eighteenth after that (AMAL40), the nineteenth (AMAL41), the twentieth (AMAL42), the twenty-first last (AMAL43)
 // Vascular / Noisferatu engines, and the Mutable Instruments RINGS and PLAITS, run in their own
 // native voice storage: one running instrument per track / slot / patch, retriggered by its notes.
 constexpr bool nativeEngine(int e){return (e>=6&&e<=10)||e==RingsEngine||e==PlaitsEngine||wholeEngine(e);}
@@ -777,8 +777,6 @@ struct Editor {
   void openSeance();
   std::shared_ptr<LifebloodSession> seanceLifeblood;   // as FIREFLIES'
   void seanceNetwork();void seanceInputs();std::string seanceInputName(int input)const;
-  bool seanceSticksHere()const;
-  bool seanceSticks(const std::array<float,4>&stick,double dt);
   // PARLIAMENT appliance (parliament_editor.cpp): eight SEATS, each a track of the TRACKER, DRUMATIC, GRANOLA or
   // ARSONIST, worked with that appliance's own pages. While a seat is open its appliance's mode is set too (the
   // TRACKER's is the editor's own pages) and the hosted states below are the appliances'; PARLIAMENT's controls

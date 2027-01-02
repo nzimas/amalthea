@@ -327,6 +327,7 @@ bool saveDrumatic(const DrumaticState &g, const LifebloodSession &network, const
       if (r.bt.seed) { o << "byteme " << k;writeBt(o, r.bt);o << '\n'; }
       if (r.mk.seed) { o << "mekanos " << k;writeMk(o, r.mk);o << '\n'; }
       if (r.mo.seed) { o << "morphine " << k;writeMo(o, r.mo);o << '\n'; }
+      if (r.th.seed) { o << "thrifty " << k;thriftyWrite(o, r.th);o << '\n'; }
     }
     for (int s = 0; s < DrumaticSnapshots; ++s) {
       if (!g.stored[size_t(s)]) continue;
@@ -342,6 +343,7 @@ bool saveDrumatic(const DrumaticState &g, const LifebloodSession &network, const
         if (n.row[size_t(k)].bt.seed) { o << "snapbyteme " << s << ' ' << k;writeBt(o, n.row[size_t(k)].bt);o << '\n'; }
         if (n.row[size_t(k)].mk.seed) { o << "snapmekanos " << s << ' ' << k;writeMk(o, n.row[size_t(k)].mk);o << '\n'; }
         if (n.row[size_t(k)].mo.seed) { o << "snapmorphine " << s << ' ' << k;writeMo(o, n.row[size_t(k)].mo);o << '\n'; }
+        if (n.row[size_t(k)].th.seed) { o << "snapthrifty " << s << ' ' << k;thriftyWrite(o, n.row[size_t(k)].th);o << '\n'; }
         o << "snaprowengine " << s << ' ' << k << ' ' << n.row[size_t(k)].engine << '\n';
       }
       o << "snaprows " << s << ' ' << n.rows << ' ' << int(n.bypass) << '\n';   // (build 139)
@@ -390,6 +392,7 @@ bool loadDrumatic(DrumaticState &g, LifebloodSession &network, const std::string
     else if (word == "byteme") { int k = -1; l >> k; if (k < 0 || k >= DrumaticRows || !readBt(l, r.row[size_t(k)].bt)) return damaged(); }
     else if (word == "mekanos") { int k = -1; l >> k; if (k < 0 || k >= DrumaticRows || !readMk(l, r.row[size_t(k)].mk)) return damaged(); }
     else if (word == "morphine") { int k = -1; l >> k; if (k < 0 || k >= DrumaticRows || !readMo(l, r.row[size_t(k)].mo)) return damaged(); }
+    else if (word == "thrifty") { int k = -1; l >> k; if (k < 0 || k >= DrumaticRows || !thriftyRead(l, r.row[size_t(k)].th)) return damaged(); }
     else if (word == "neural") { int k = -1; l >> k; if (k < 0 || k >= DrumaticRows || !readNe(l, r.row[size_t(k)].ne)) return damaged(); }
     else if (word == "gleetch") { int k = -1; l >> k; if (k < 0 || k >= DrumaticRows || !readGl(l, r.row[size_t(k)].gl)) return damaged(); }
     else if (word == "bdsm") { int k = -1; l >> k; if (k < 0 || k >= DrumaticRows || !readBd(l, r.row[size_t(k)].bd)) return damaged(); }
@@ -413,6 +416,7 @@ bool loadDrumatic(DrumaticState &g, LifebloodSession &network, const std::string
       else if (word == "snapbyteme") { int k = -1; l >> k; if (k < 0 || k >= DrumaticRows || !readBt(l, n.row[size_t(k)].bt)) return damaged(); }
       else if (word == "snapmekanos") { int k = -1; l >> k; if (k < 0 || k >= DrumaticRows || !readMk(l, n.row[size_t(k)].mk)) return damaged(); }
       else if (word == "snapmorphine") { int k = -1; l >> k; if (k < 0 || k >= DrumaticRows || !readMo(l, n.row[size_t(k)].mo)) return damaged(); }
+      else if (word == "snapthrifty") { int k = -1; l >> k; if (k < 0 || k >= DrumaticRows || !thriftyRead(l, n.row[size_t(k)].th)) return damaged(); }
       else if (word == "snapneural") { int k = -1; l >> k; if (k < 0 || k >= DrumaticRows || !readNe(l, n.row[size_t(k)].ne)) return damaged(); }
       else if (word == "snapgleetch") { int k = -1; l >> k; if (k < 0 || k >= DrumaticRows || !readGl(l, n.row[size_t(k)].gl)) return damaged(); }
       else if (word == "snapbdsm") { int k = -1; l >> k; if (k < 0 || k >= DrumaticRows || !readBd(l, n.row[size_t(k)].bd)) return damaged(); }

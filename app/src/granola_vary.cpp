@@ -22,6 +22,14 @@ float granolaVary(GranolaTrackState &t, uint32_t seed, int tempo) {
     t.name = granolaHumusName(t);
     return a;
   }
+  if (t.thrifty) {   // THRIFTY: its sounds and its supply, and far enough its rhythm
+    granolaThriftyVary(t, s, a);
+    return a;
+  }
+  if (t.luna) {   // LUNA: inside its recipe, as VAULT varies it
+    granolaLunaVary(t, s);
+    return a;
+  }
   if (t.knossos) {   // KNOSSOS: likewise, its sequencers too
     knossosVary(t.kno, s, a);
     t.name = granolaKnossosName(t);

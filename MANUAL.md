@@ -242,13 +242,13 @@ Each appliance has its own manual. [Appliances page](appliances.html) says what 
 | [LIFEBLOOD](lifeblood.html) | Generated network of effects |
 | [RECORDER](recorder.html) | Records, masters and exports takes |
 | [HARVESTER](harvester.html) | Finds sounds on the internet for sample archive |
-| [GRANOLA](granola.html) | Six-track granular instrument; a track can also take its sound from fifteen other SOURCEs, CHOWN, GARDEN, LYRA, KNOSSOS, METALBOX and CORPUS among them, and SYNTH has VAULT's synthesizers |
-| [DRUMATIC](drumatic.html) | Industrial drum machine of up to eight rows, in seven engines, MEKANOS and MORPHINE among them |
+| [GRANOLA](granola.html) | Six-track granular instrument; a track can also take its sound from seventeen other SOURCEs, CHOWN, GARDEN, LYRA, KNOSSOS, METALBOX, CORPUS, LUNA and THRIFTY among them, and SYNTH has VAULT's synthesizers |
+| [DRUMATIC](drumatic.html) | Industrial drum machine of up to eight rows, in eight engines, MEKANOS, MORPHINE and THRIFTY among them |
 | [ARSONIST](arsonist.html) | Generative band of eight members |
 | [ATTIC](attic.html) | Chain of modules (MELT, MINCE, VIBRA and 914 among them) moved by modulators, morphing between snapshots |
 | [PLEXUS](plexus.html) | Performance looper for what is played into it, with second player, AUTO |
 | [UNIVERSE](universe.html) | Modular system put together on the spot, which plays itself |
-| [VAULT](vault.html) | Classic synthesizers, played over MIDI or by their own sequence generator: CS-80, ARP 2600, BIOFIELD, SYNCLAVIER, WAVESTATION, VIRUS C, FS1R, K5000, VCS3, PLIANT, FIZMO, JD-990 and ACXEL |
+| [VAULT](vault.html) | Classic synthesizers, played over MIDI or by their own sequence generator: CS-80, ARP 2600, BIOFIELD, SYNCLAVIER, WAVESTATION, VIRUS C, FS1R, K5000, VCS3, PLIANT, FIZMO, JD-990, ACXEL, GENDYN, LUNA, STEAMPIPE and MASK1 |
 | [ORCHESTRA](orchestra.html) | Loop player: up to 64 seats with loops recorded from the other appliances |
 | [SEANCE](seance.html) | Electroacoustic pieces, composed and played by the appliance |
 | [FIREFLIES](fireflies.html) | One to eight pulses that hear each other: pull them together, let them go or push them apart |

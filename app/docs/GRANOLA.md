@@ -58,19 +58,19 @@ tracks with PITCH (and TUNE and FINE in TRACK SETTINGS). X never changes them.
 | ENTER (HUMUS) | The shown looper's LOOP footswitch; SHIFT + ENTER its STOP, SHIFT + FUNC + ENTER its CLEAR (SHIFT first: FUNC then SHIFT leaves), FUNC + ENTER a lock |
 | PLAY | Start / stop this track (a triangle on its tab while it plays) |
 | SHIFT + PLAY | Every track: stops them all if any plays, else starts them all |
-| X held | A new cloud for this track (LEVEL, TUNE and FINE kept); on a MANGLER track, a new mangle; on a BALLSY track, a new box (and the balls thrown again); on a FUGITIVE track, a new fugue (the heads start the subject again); on a BRICKLAYER track, a new sequence (from its first step); on a LILLIPUT track, the selected channel drawn anew; on a WEASEL track, the chosen module (in its PATCH, the pins); on a HOLOS track, the chosen module's values; on an ATOMSMASH track, the panel's part from its family's recipes (on MAKE: Glitchscaper's GUIDED make); on a CHOWN track, the cursor placed anew; on a TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS or KNOSSOS track, the panel's part from its family's recipes |
+| X held | A new cloud for this track (LEVEL, TUNE and FINE kept); on a MANGLER track, a new mangle; on a BALLSY track, a new box (and the balls thrown again); on a FUGITIVE track, a new fugue (the heads start the subject again); on a BRICKLAYER track, a new sequence (from its first step); on a LILLIPUT track, the selected channel drawn anew; on a WEASEL track, the chosen module (in its PATCH, the pins); on a HOLOS track, the chosen module's values; on an ATOMSMASH track, the panel's part from its family's recipes (on MAKE: Glitchscaper's GUIDED make); on a CHOWN track, the cursor placed anew; on a TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS or KNOSSOS track, the panel's part from its family's recipes; on a LUNA track, the section; on a THRIFTY track, the voice with its loop, or on SUPPLY the supply and the whole kit's rhythm |
 | X tapped (BRICKLAYER) | Plays the key chosen on the keyboard, or the note chosen in the sequence. Nothing is changed |
-| SHIFT + X held | (CORPUS) Another creature and a new line, locked parts kept. (SYNTH, METALBOX) A new sound, from any recipe, and a new line; the cloud kept. (LILLIPUT, WEASEL) A whole new patch, from any recipe. (HOLOS) A whole new synthesizer. (ATOMSMASH) A whole new channel, from any recipe. (CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS, KNOSSOS) A whole new patch, from any recipe |
+| SHIFT + X held | (CORPUS) Another creature and a new line, locked parts kept. (SYNTH, METALBOX) A new sound, from any recipe, and a new line; the cloud kept. (LILLIPUT, WEASEL) A whole new patch, from any recipe. (HOLOS) A whole new synthesizer. (ATOMSMASH) A whole new channel, from any recipe. (CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS, KNOSSOS, LUNA, THRIFTY) A whole new patch, from any recipe |
 | FUNC + X held | (FUNC: the rear right button.) A variation inside the recipe, on any track, whatever its MODE: HOLOS, WEASEL and LILLIPUT a new patch of the same recipe; the SYNTH (in GRAINS, BALLSY, FUGITIVE or BRICKLAYER) its sound and line (the box, the fugue or the sequence kept); a SAMPLE track its cloud or, MANGLER, its mangle. Each time it goes a different way and a different distance (on HOLOS always a sharp one); the popup names the recipe and says VARIATION. Also in TRACK SETTINGS. See Variations below |
 | A | The LFO page (A again returns): LFOS and MATRIX tabs (F1 / F2), the die top right. On the page, X held draws only the tab shown (NEW LFOS, or NEW MATRIX, routed from the LFOs there); the die draws both |
 | A held | The LFOs and their routes off, kept as they are; held again, on as they were (only the die replaces them). The LFO page shows OFF and draws them still |
-| B | TRACK SETTINGS, in four tabs, five on a CORPUS track (SHIFT + F1 / F2 between them; F1 / F2 alone still choose the track). SOURCE: SOURCE (SAMPLE / SYNTH / LILLIPUT / WEASEL / HOLOS / ATOMSMASH / CHOWN / TESTY / CIRCUITS / GARDEN / AUDREY / LYRA / HUMUS / KNOSSOS / METALBOX / CORPUS), ENGINE (a SYNTH track: HYBRID / RINGS / FIBER / ANIMA / RUSSOLO / OBRADOR and VAULT's machines), FAMILY (VAULT's machines), SAMPLE (the picker) or SYNTH (the recipe), MODE (GRAINS / MANGLER on a SAMPLE track, GRAINS / BALLSY / FUGITIVE / BRICKLAYER on a SYNTH, METALBOX or CORPUS track), CREATURE and CURATION (CORPUS), MIN LOOP (MANGLER), INPUT A and INPUT B (TESTY, CIRCUITS), INPUT (GARDEN, AUDREY, LYRA), INPUT 1, INPUT 2, SAMPLE 1 and SAMPLE 2 (HUMUS). TONE: TUNE, FINE, RING (not MANGLER), FILTER (OFF, LOW PASS, HIGH PASS, BAND PASS, NOTCH), CUTOFF (20 Hz to 20 kHz), RESONANCE. MIX: LEVEL, PAN, WIDTH, DELAY and REVERB sends. FADE: FADE IN and FADE OUT. PARENTS (CORPUS): each part's sample and its lock |
+| B | TRACK SETTINGS, in four tabs, five on a CORPUS track (SHIFT + F1 / F2 between them; F1 / F2 alone still choose the track). SOURCE: SOURCE (SAMPLE / SYNTH / LILLIPUT / WEASEL / HOLOS / ATOMSMASH / CHOWN / TESTY / CIRCUITS / GARDEN / AUDREY / LYRA / HUMUS / KNOSSOS / METALBOX / CORPUS / LUNA / THRIFTY), ENGINE (a SYNTH track: HYBRID / RINGS / FIBER / ANIMA / RUSSOLO / OBRADOR and VAULT's machines), FAMILY (VAULT's machines), SAMPLE (the picker) or SYNTH (the recipe), MODE (GRAINS / MANGLER on a SAMPLE track, GRAINS / BALLSY / FUGITIVE / BRICKLAYER on a SYNTH, METALBOX or CORPUS track), CREATURE and CURATION (CORPUS), MIN LOOP (MANGLER), INPUT A and INPUT B (TESTY, CIRCUITS), INPUT (GARDEN, AUDREY, LYRA), INPUT 1, INPUT 2, SAMPLE 1 and SAMPLE 2 (HUMUS). TONE: TUNE, FINE, RING (not MANGLER), FILTER (OFF, LOW PASS, HIGH PASS, BAND PASS, NOTCH), CUTOFF (20 Hz to 20 kHz), RESONANCE. MIX: LEVEL, PAN, WIDTH, DELAY and REVERB sends. FADE: FADE IN and FADE OUT. PARENTS (CORPUS): each part's sample and its lock |
 | B held | PERFORMANCE on / off (on the track page, in TRACK SETTINGS or on the LFO page; see below) |
 | Y | LIFEBLOOD over the six tracks |
 | Bottom-middle | SNAPSHOTS: the cross picks a slot, a tap loads, a hold stores |
 | SHIFT + bottom-middle | SESSIONS: a tap loads, a hold saves; ENTER opens the SESSION SETTINGS. The + above the slots (UP from the top row), ENTER: a new, blank session, as after a restart. Leaving GRANOLA and coming back also starts blank |
-| SHIFT + the cross | (LILLIPUT) Choose a channel: UP / DOWN within its rack, LEFT / RIGHT the other rack, the same row (see LILLIPUT). (WEASEL) Choose a module (see WEASEL). (HOLOS) Move along the rack, LEFT / RIGHT along a row, UP / DOWN the other row (see HOLOS). (ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, LYRA, HUMUS) LEFT / RIGHT: the panel. (AUDREY, KNOSSOS) The section that way on the panel |
-| SHIFT + UP / DOWN | OCTAVE (not on a LILLIPUT, WEASEL, HOLOS, AUDREY or KNOSSOS track): the track an octave up or down (−3 .. +3), whatever it plays (SAMPLE, MANGLER, SYNTH: the whole line), at once. A large overlay shows the arrow and the octave; the track's tab keeps a small badge (+1, −2) while it is moved. Sessions and snapshots keep it. |
+| SHIFT + the cross | (LILLIPUT) Choose a channel: UP / DOWN within its rack, LEFT / RIGHT the other rack, the same row (see LILLIPUT). (WEASEL) Choose a module (see WEASEL). (HOLOS) Move along the rack, LEFT / RIGHT along a row, UP / DOWN the other row (see HOLOS). (ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, LYRA, HUMUS) LEFT / RIGHT: the panel. (AUDREY, KNOSSOS, LUNA) The section that way on the panel. (THRIFTY) LEFT / RIGHT the SUPPLY or a voice, UP / DOWN the line of controls |
+| SHIFT + UP / DOWN | OCTAVE (not on a LILLIPUT, WEASEL, HOLOS, AUDREY, KNOSSOS, LUNA or THRIFTY track): the track an octave up or down (−3 .. +3), whatever it plays (SAMPLE, MANGLER, SYNTH: the whole line), at once. A large overlay shows the arrow and the octave; the track's tab keeps a small badge (+1, −2) while it is moved. Sessions and snapshots keep it. |
 | FUNC + bottom-middle | MIXER: a fader per track, opened on the track last shown. LEFT / RIGHT choose the track, UP / DOWN move its LEVEL (SHIFT ten times further); CANCEL, BACK or the gesture again returns. No MUTE, no SOLO, no edit. TRACK SETTINGS' MIX tab has the same LEVEL. Sessions saved with a track muted or soloed (up to build 196) load with every track heard |
 | SHIFT + A | The STUDIO recorder, armed / disarmed, as in the TRACKER (see below) |
 | FUNC then SHIFT | Leave, with the save prompt |
@@ -84,6 +84,7 @@ is drawn. ENTER again frees it. By hand it still turns.
 - SHIFT + ENTER locks the second parameter of a cell (WIDTH, TONE, PAN). A small padlock shows on the cell.
 - HOLOS: a locked knob holds its module. A draw that would replace that module leaves it in place.
 - KNOSSOS lights and HUMUS footswitches are played with ENTER, so FUNC + ENTER locks there. KNOSSOS buttons are not locked.
+- THRIFTY: HITS locked holds the voice's whole loop, and ROTATE its STEPS.
 - WEASEL: in the PATCH, ENTER locks a pin.
 - FUGITIVE: each head has its own locks.
 - BRICKLAYER: ENTER lays and takes out notes, so FUNC + ENTER on the notes or the keyboard locks the sequence as a whole.
@@ -971,9 +972,31 @@ led by one and told in pieces of others, or rough cuts. 19 recipes. Breeding run
 ready. CURATION ON offers the best three of several, OFF plays the first. FUNC + X draws one part anew, and PARENTS locks those to keep. It plays
 as the SYNTH does, by the cloud, BALLSY, FUGITIVE or BRICKLAYER. A saved session keeps its creatures on the card, about 3.3 MB each. See docs/CORPUS.md.
 
+## LUNA
+
+Neutral Labs' Luna: five square oscillators, gates, counters, shift registers and a multiplexer, patched with cables into three low-pass gates and two
+effects. The track page is VAULT's panel of it, worked by hand: ENTER on a socket takes a cable, arrows carry it, ENTER plugs it in. 109 recipes in nine
+families; RECIPE goes through them. Clocks keep the session's tempo. It plays in its own SCALE and ROOT. On the Brick Pro, SHIFT + the left stick moves
+CTL1 and CTL2 of its first effect.
+
+## THRIFTY
+
+DRUMATIC's eighth ENGINE on a track, whole: KICK, HAT, SNARE, BLIP and BASS, each with a loop of its own, all fed by one weak supply. A heavy kick leaves
+less for the next hat, so rhythm shapes the sound of the kit. The track page is its panel: SHIFT + LEFT / RIGHT the SUPPLY or a voice, UP / DOWN its
+controls, LEFT / RIGHT turn. It keeps the session's tempo (CLOCK: half to double), and BASS and BLIP its key; TUNE moves the whole kit. 45 recipes in
+eight families; RECIPE goes through them, KITS first.
+
+- X held: the voice chosen, sound and loop. On SUPPLY, the supply and the whole kit's rhythm, with the sounds kept.
+- FUNC + X held: a variation. A far one moves the rhythm too.
+- MOD MATRIX: THRIFT, TANK, SPREAD, GATE, POKE, TILT, MELT, COLOUR, THIRST. No pitch among them.
+- On the Brick Pro, SHIFT + the left stick: across THRIFT (right: the supply starves), up and down GATE. Its click strikes the voice chosen.
+
+Sessions keep it in `thrifty t` and `snapthrifty s t` lines. See docs/DRUMATIC.md, THRIFTY. Code: `src/granola_thrifty.{hpp,cpp}`, the panel shared
+with DRUMATIC in `src/thrifty_ui.cpp`; tests: `tests/granola_thrifty_tests.cpp`.
+
 ## VAULT's machines
 
-ENGINEs of the SYNTH, after OBRADOR: CS-80, ARP 2600 and whatever else VAULT's shelf holds. The list is VAULT's. They play as the other ENGINEs
+ENGINEs of the SYNTH, after OBRADOR: CS-80, ARP 2600 and whatever else VAULT's shelf holds, but for LUNA, a SOURCE of its own. The list is VAULT's. They play as the other ENGINEs
 do. MODE chooses:
 
 - **GRAINS:** a line in the key, rendered once through the machine, then read by the cloud. While it plays it costs what any cloud costs.
@@ -987,7 +1010,7 @@ A recipe's family decides the kind of line: pads, drones, basses, bells, leads, 
 sound that is silent in its register is played an octave or two higher. Each machine's patch waits while another ENGINE or SOURCE plays. Snapshots, sessions and
 undo hold every control of the tone, and the patches that wait.
 
-ACXEL's TUNING at KEY follows the session's ROOT and SCALE. It needs no file (docs/ACXEL.md).
+ACXEL's TUNING at KEY follows the session's ROOT and SCALE. It needs no file (docs/ACXEL.md). GENDYN's strands and leaps follow them too (docs/GENDYN.md). STEAMPIPE needs no file either.
 
 **Cost.** Of a Mac core, played live: CS-80 0.8% at most, ACXEL 0.9%, Synclavier 0.9%, ARP 2600 2.5%, Biofield 3.7%, Fizmo 4%, JD-990 5.4%. On the Brick it is not measured yet. Live, Biofield keeps
 to six voices; when all live machines together take 45% of the time, new notes are refused until there is room. Six tracks of GRAINS have no such limit.

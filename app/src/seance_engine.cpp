@@ -49,7 +49,7 @@ std::shared_ptr<SeanceCast> SeanceCast::make(const SeancePlan &p, int root, int 
   for (const auto &e : p.engines) {
     auto q = std::make_unique<Player>(); q->kind = e.kind; q->name = seanceWord(seanceEngineName(e)); int high = 127;
     if (e.kind == KkSynth) {
-      GranolaTrackState t; t.synth = true; const int metal = granolaEngines(); if (e.engine >= metal) { granolaTakeSynth(t, 1); granolaDrawSynthSound(t.syn, -1, e.seed); } else granolaTakeEngine(t, e.engine, e.seed);
+      GranolaTrackState t; t.synth = true; const int metal = granolaEngines(); const auto still = e.engine == seanceLuna() || e.engine == seanceSteam() ? seance_make::voiceMade(e, -1, e.seed) : seance_make::Voice{}; if (still.synth) t.syn = *still.synth; else if (e.engine >= metal) { granolaTakeSynth(t, 1); granolaDrawSynthSound(t.syn, -1, e.seed); } else granolaTakeEngine(t, e.engine, e.seed);
       for (const int m : {int(VmFizmo), int(VmJd990)}) if (e.engine == GranolaSynthChoices + m) { auto beats = [&] { return std::string(vaultRecipeFamily(m, t.syn.recipe)) == "RHYTHM" || std::string(vaultRecipeNameOf(m, t.syn.recipe)).find("RHYTHM") != std::string::npos; }; for (uint32_t k = 1; k < 40 && t.syn.tone && beats(); ++k) granolaDrawSynthSound(t.syn, -1, (e.seed + k * 2654435761u) | 1u); }   // (nothing here keeps time)
       if (!p.voices.empty()) if (const auto v = seance_make::voiceOf(e, seance_make::VkPitched)) t.syn = *v.synth;   // (from build 287: one that has been listened to)
       q->name = seanceWord(seanceEngineName(e)); q->recipe = seanceWord(granolaSynthRecipeName(t.syn)); q->synth = GranolaInstrument::make(t.syn, root, 1); q->low = std::clamp(48 + root + 12 * granolaSynthOctave(t.syn), 24, 84);

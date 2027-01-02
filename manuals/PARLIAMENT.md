@@ -33,7 +33,7 @@ each a separate engine. Any mix of appliances can fill the eight seats.
 What a new seat gets:
 
 - **TRACKER:** track's instrument drawn anew, then its notes.
-- **DRUMATIC:** random drum machine (HOLOS, BDSM, GLEETCH, NEURAL, BYTEME, MEKANOS or MORPHINE) and whole row from its
+- **DRUMATIC:** random drum machine (HOLOS, BDSM, GLEETCH, NEURAL, BYTEME, MEKANOS, MORPHINE or THRIFTY) and whole row from its
   recipes. MORPHINE is drawn only when [its file](drumatic.html#morphine) is on the card.
 - **GRANOLA:** source that needs no sample (SYNTH, LILLIPUT, WEASEL, HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS,
   GARDEN, AUDREY, LYRA, KNOSSOS, METALBOX or one of VAULT's synthesizers) and whole patch. A TESTY or CIRCUITS seat is drawn to play by itself, with nothing fed in. SOURCE can still be set

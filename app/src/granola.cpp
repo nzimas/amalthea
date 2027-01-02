@@ -207,7 +207,11 @@ int granolaSettingRows(const GranolaTrackState &t, std::array<int, GranolaSettin
       if (s != GsTape || (t.circuits ? t.crcA == TinSample || t.crcB == TinSample : t.tstA == TinSample || t.tstB == TinSample)) rows[size_t(n++)] = s;
     return n;
   }
-  if (t.chown || t.knossos) {   // CHOWN, KNOSSOS: the RECIPE (in SAMPLE's place), TUNE, the filter, the mix, the fades
+  if (t.luna) {   // LUNA: its RECIPE (in SAMPLE's place), the filter, the mix, the fades. (No TUNE: what it is tuned to stands on its panel)
+    for (int s : {int(GsSource), int(GsSample), int(GsFilter), int(GsCutoff), int(GsResonance), int(GsLevel), int(GsPan), int(GsWidth), int(GsDelay), int(GsReverb), int(GsOut), int(GsFadeIn), int(GsFadeOut)}) rows[size_t(n++)] = s;
+    return n;
+  }
+  if (t.chown || t.knossos || t.thrifty) {   // CHOWN, KNOSSOS, THRIFTY: the RECIPE (in SAMPLE's place), TUNE, the filter, the mix, the fades
     for (int s : {int(GsSource), int(GsSample), int(GsTune), int(GsFilter), int(GsCutoff), int(GsResonance), int(GsLevel), int(GsPan), int(GsWidth), int(GsDelay), int(GsReverb), int(GsOut), int(GsFadeIn), int(GsFadeOut)})
       { rows[size_t(n++)] = s;if (s == GsTune && t.knossos) rows[size_t(n++)] = GsFine; }
     return n;
@@ -639,6 +643,10 @@ const char *granolaDestName(int d, int play) {
   if (play == PlayAudrey && d >= 0 && d <= GdTone) return audreyMacroName(d);
   static_assert(GranolaKnossosDests == GdTone + 1, "KNOSSOS's macros are the first nine destinations");
   if (play == PlayKnossos && d >= 0 && d <= GdTone) return knossosMacroName(d);
+  static_assert(GranolaLunaDests == GdTone + 1, "LUNA's macros are the first nine destinations");
+  if (play == PlayLuna && d >= 0 && d <= GdTone) return granolaLunaMacroName(d);
+  static_assert(GranolaThriftyDests == GdTone + 1, "THRIFTY's macros are the first nine destinations");
+  if (play == PlayThrifty && d >= 0 && d <= GdTone) return granolaThriftyMacroName(d);
   static_assert(GranolaLyraDests == GdTone + 1, "LYRA's macros are the first nine destinations");
   if (play == PlayLyra && d >= 0 && d <= GdTone) return lyraMacroName(d);
   static_assert(GranolaHumusDests == GdTone + 1, "HUMUS's macros are the first nine destinations");

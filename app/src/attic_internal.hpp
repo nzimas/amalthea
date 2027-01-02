@@ -101,6 +101,7 @@ std::unique_ptr<Module> make914();
 std::unique_ptr<Module> makeGong();
 std::unique_ptr<Module> makePlaits();
 std::unique_ptr<Module> makeSyncla();
+std::unique_ptr<Module> makeGendyn();
 // SPACE (tools): its units' random source (the plug-in draws arc4random) and the reverb's rebuilds done in line, as the
 // reference emulates the plug-in's worker; for comparisons with ~/tools/sf_re.
 void atticSpaceTools(uint32_t (*rand)(void *), void *ctx, bool syncReverb);

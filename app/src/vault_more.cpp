@@ -3,9 +3,13 @@
 #include "vault_acxel.hpp"
 #include "vault_fizmo.hpp"
 #include "vault_fs1r.hpp"
+#include "vault_gendyn.hpp"
 #include "vault_jd990.hpp"
 #include "vault_k5000.hpp"
+#include "vault_luna.hpp"
+#include "vault_mask1.hpp"
 #include "vault_pliant.hpp"
+#include "vault_steam.hpp"
 #include "vault_vcs3.hpp"
 #include "vault_virus.hpp"
 #include "vault_wavestation.hpp"
@@ -19,5 +23,9 @@ static const VaultMore &pliantMore() { static const VaultMore m{vaultPliant, vau
 static const VaultMore &fizmoMore() { static const VaultMore m{vaultFizmo, vaultFizmoEngine, vaultFizmoPhrase, &vaultFizmoLook, fizmoThere, fizmoRecipeFaults}; return m; }
 static const VaultMore &jd990More() { static const VaultMore m{vaultJd990, vaultJd990Engine, vaultJd990Phrase, &vaultJd990Look, jd990There, jd990RecipeFaults}; return m; }
 static const VaultMore &acxelMore() { static const VaultMore m{vaultAcxel, vaultAcxelEngine, vaultAcxelPhrase, &vaultAcxelLook, acxelThere, acxelRecipeFaults}; return m; }
-const VaultMore *vaultMore(int k) { return k == VmWavestation - VmMore ? &vaultWavestationMore() : k == VmVirus - VmMore ? &virusMore() : k == VmFs1r - VmMore ? &fs1rMore() : k == VmK5000 - VmMore ? &k5000More() : k == VmVcs3 - VmMore ? &vcs3More() : k == VmPliant - VmMore ? &pliantMore() : k == VmFizmo - VmMore ? &fizmoMore() : k == VmJd990 - VmMore ? &jd990More() : k == VmAcxel - VmMore ? &acxelMore() : nullptr; }
+static const VaultMore &gendynMore() { static const VaultMore m{vaultGendyn, vaultGendynEngine, vaultGendynPhrase, &vaultGendynLook, gendynThere, gendynRecipeFaults}; return m; }
+static const VaultMore &lunaMore() { static const VaultMore m{vaultLuna, vaultLunaEngine, vaultLunaPhrase, &vaultLunaLook, lunaThere, lunaRecipeFaults}; return m; }
+static const VaultMore &steamMore() { static const VaultMore m{vaultSteam, vaultSteamEngine, vaultSteamPhrase, &vaultSteamLook, steamThere, steamRecipeFaults}; return m; }
+static const VaultMore &mask1More() { static const VaultMore m{vaultMask1, vaultMask1Engine, vaultMask1Phrase, &vaultMask1Look, mask1There, mask1RecipeFaults}; return m; }
+const VaultMore *vaultMore(int k) { return k == VmWavestation - VmMore ? &vaultWavestationMore() : k == VmVirus - VmMore ? &virusMore() : k == VmFs1r - VmMore ? &fs1rMore() : k == VmK5000 - VmMore ? &k5000More() : k == VmVcs3 - VmMore ? &vcs3More() : k == VmPliant - VmMore ? &pliantMore() : k == VmFizmo - VmMore ? &fizmoMore() : k == VmJd990 - VmMore ? &jd990More() : k == VmAcxel - VmMore ? &acxelMore() : k == VmGendyn - VmMore ? &gendynMore() : k == VmLuna - VmMore ? &lunaMore() : k == VmSteam - VmMore ? &steamMore() : k == VmMask1 - VmMore ? &mask1More() : nullptr; }
 } // namespace amalthea

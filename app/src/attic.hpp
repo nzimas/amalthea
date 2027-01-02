@@ -131,6 +131,7 @@ struct AtticState {
   bool sessionNew = false;
   std::array<uint8_t, AtticSessionSlots> sessionState{};
   uint64_t born = 0;
+  std::vector<int> drawn;     // the recipes SHIFT + X drew of late: the next keeps off them. Not saved
   AtticBudget budget;         // the CPU its draws may take (a PARLIAMENT seat: atticSeatBudget). Not saved: the host's
   // What the audio reports (the processor shown: each unit's x, y, size and spread as they move; the modulators).
   int channels = 2;
@@ -168,6 +169,7 @@ struct AtticDrawJob {
   int recipe = 0, index = 0;
   int choice = -1;            // AdReplace / AdAdd: the kind chosen, -1 a pick in the same role
   std::vector<int> kinds;     // AdNew: kinds to keep (none: a whole new chain)
+  std::vector<int> drawn;     // AdNew: the recipes drawn of late
   AtticBudget budget;
   uint32_t seed = 1;
   int routing = AtrRandom, channels = 2;   // (the processors drawn get their routes)

@@ -1184,7 +1184,7 @@ int main(int argc, char **argv) {
       check(std::memcmp(&t.lil.ch[3], &mine, sizeof mine) && !std::memcmp(&t.lil.ch[2], &others, sizeof others), "X held: the channel alone drawn anew");
       const uint32_t was = t.lilSeed;e.action(Action::ShiftDown);e.action(Action::RandomizeColumn);e.action(Action::ShiftUp);
       check(t.lilSeed != was, "SHIFT + X held: a whole patch");
-      e.action(Action::TrackSettings);g.setting = GsSource;for (int i = 0; i < 14; ++i) e.action(Action::Right);check(!t.lilliput && !t.synth && !t.weasel && !t.holos && !t.atom && !t.chown && !t.testy && !t.circuits && !t.garden && !t.audrey && !t.lyra && !t.humus && !t.knossos && t.lilSeed, "on (past WEASEL, HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS, KNOSSOS, METALBOX and VAULT) to SAMPLE: LILLIPUT kept for later"); }
+      e.action(Action::TrackSettings);g.setting = GsSource;for (int i = 0; i < 16; ++i) e.action(Action::Right);check(!t.lilliput && !t.synth && !t.weasel && !t.holos && !t.atom && !t.chown && !t.testy && !t.circuits && !t.garden && !t.audrey && !t.lyra && !t.humus && !t.knossos && !t.luna && t.lilSeed, "on (past WEASEL, HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS, KNOSSOS, METALBOX, CORPUS and LUNA) to SAMPLE: LILLIPUT kept for later"); }
   }
   // ---- WEASEL: the West Coast voice, eight modules and a pin matrix in one track
   {
@@ -1296,8 +1296,8 @@ int main(int argc, char **argv) {
       funcEnter(e);funcEnter(e);check(!g.wslPatch, "and FUNC + ENTER");
       const uint32_t was = t.wslSeed;e.action(Action::ShiftDown);e.action(Action::RandomizeColumn);e.action(Action::ShiftUp);
       check(t.wslSeed != was, "SHIFT + X held: a whole patch");
-      e.action(Action::TrackSettings);g.setting = GsSource;for (int i = 0; i < 13; ++i) e.action(Action::Right);check(!t.weasel && !t.synth && !t.lilliput && !t.holos && !t.atom && !t.chown && !t.testy && !t.circuits && !t.garden && !t.audrey && !t.lyra && !t.humus && !t.knossos && t.wslSeed, "on (past HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS, KNOSSOS, METALBOX and VAULT) to SAMPLE: WEASEL kept for later");
-      for (int i = 0; i < 13; ++i) e.action(Action::Left);check(t.weasel && t.name == wsl_family_name(t.wsl.family), "and back to it, as it was"); }
+      e.action(Action::TrackSettings);g.setting = GsSource;for (int i = 0; i < 15; ++i) e.action(Action::Right);check(!t.weasel && !t.synth && !t.lilliput && !t.holos && !t.atom && !t.chown && !t.testy && !t.circuits && !t.garden && !t.audrey && !t.lyra && !t.humus && !t.knossos && !t.luna && t.wslSeed, "on (past HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS, KNOSSOS, METALBOX, CORPUS and LUNA) to SAMPLE: WEASEL kept for later");
+      for (int i = 0; i < 15; ++i) e.action(Action::Left);check(t.weasel && t.name == wsl_family_name(t.wsl.family), "and back to it, as it was"); }
   }
   // ---- HOLOS: a whole synthesizer drawn from every engine's pieces, as a two-row rack
   {
@@ -1399,8 +1399,8 @@ int main(int argc, char **argv) {
         const uint64_t b0 = t.holBuild;funcEnter(e);check(t.holBuild != b0 && holosKindRole(t.hol.unit[size_t(u)].kind) == holosKindRole(kind), "FUNC + ENTER: another module of its kind"); }
       const uint32_t was = t.holSeed;e.action(Action::ShiftDown);e.action(Action::RandomizeColumn);e.action(Action::ShiftUp);
       check(t.holSeed != was, "SHIFT + X held: a whole new synthesizer");
-      e.action(Action::TrackSettings);g.setting = GsSource;for (int i = 0; i < 12; ++i) e.action(Action::Right);check(!t.holos && !t.weasel && !t.atom && !t.chown && !t.testy && !t.circuits && !t.garden && !t.audrey && !t.lyra && !t.humus && !t.knossos && t.holSeed, "on (past ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS, KNOSSOS, METALBOX and VAULT) to SAMPLE: HOLOS kept for later");
-      for (int i = 0; i < 12; ++i) e.action(Action::Left);check(t.holos && t.name == holosRecipeName(t.hol.recipe), "and back to it, as it was"); }
+      e.action(Action::TrackSettings);g.setting = GsSource;for (int i = 0; i < 14; ++i) e.action(Action::Right);check(!t.holos && !t.weasel && !t.atom && !t.chown && !t.testy && !t.circuits && !t.garden && !t.audrey && !t.lyra && !t.humus && !t.knossos && !t.luna && t.holSeed, "on (past ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS, KNOSSOS, METALBOX, CORPUS and LUNA) to SAMPLE: HOLOS kept for later");
+      for (int i = 0; i < 14; ++i) e.action(Action::Left);check(t.holos && t.name == holosRecipeName(t.hol.recipe), "and back to it, as it was"); }
   }
   // ---- the sends are the performer's: a track starts with none, and no draw of any SOURCE writes them (owner)
   {
@@ -1856,12 +1856,12 @@ int main(int argc, char **argv) {
     Editor e;e.openGranola();auto &g = *e.granola;g.tracks = GranolaTracks;auto &t = g.track[0];
     e.action(Action::TrackSettings);g.setting = GsSource;
     e.action(Action::Right);check(t.synth && !t.metalbox(), "(the SYNTH first)");const GranolaSynth synth = t.syn;e.action(Action::Left);
-    e.action(Action::Left);check(t.corpus() && e.noticeDetail == "CORPUS", "(CORPUS between SAMPLE and it)");const uint64_t serial = t.synthSerial;e.action(Action::Left);
+    e.action(Action::Left);check(t.thrifty && !t.synth, "(THRIFTY first)");e.action(Action::Left);check(t.luna && !t.synth, "(then LUNA)");e.action(Action::Left);check(t.corpus() && e.noticeDetail == "CORPUS", "(CORPUS between LUNA and it)");const uint64_t serial = t.synthSerial;e.action(Action::Left);
     check(t.metalbox() && t.synth && t.syn.seed && t.syn.lineSeed && t.synthSerial != serial && e.notice == "SOURCE" && e.noticeDetail == "METALBOX" && t.name == granolaSynthRecipeName(t.syn), "SOURCE: METALBOX, a recipe and a line drawn");
     const GranolaSynth kept = t.syn;
     e.action(Action::Left);check(t.knossos && !t.synth && !t.metalbox(), "LEFT: KNOSSOS before it");e.action(Action::Right);check(t.metalbox() && t.syn == kept, "and back to it, as it was");
-    e.action(Action::Right);check(t.corpus(), "RIGHT: CORPUS");e.action(Action::Right);check(!t.synth && e.noticeDetail == "SAMPLE", "RIGHT: SAMPLE");e.action(Action::Right);check(t.synth && !t.metalbox() && t.syn == synth, "then the SYNTH, its own patch untouched");
-    for (int m = 0; m < 3; ++m) e.action(Action::Left);check(t.metalbox() && t.syn == kept, "METALBOX again");
+    e.action(Action::Right);check(t.corpus(), "RIGHT: CORPUS");e.action(Action::Right);check(t.luna, "RIGHT: LUNA");e.action(Action::Right);check(t.thrifty, "RIGHT: THRIFTY");e.action(Action::Right);check(!t.synth && e.noticeDetail == "SAMPLE", "RIGHT: SAMPLE");e.action(Action::Right);check(t.synth && !t.metalbox() && t.syn == synth, "then the SYNTH, its own patch untouched");
+    for (int m = 0; m < 5; ++m) e.action(Action::Left);check(t.metalbox() && t.syn == kept, "METALBOX again");
     auto has = [&](int row) { std::array<int, GranolaSettings> rows{};const int n = granolaSettingRows(t, rows);for (int i = 0; i < n; ++i) if (rows[size_t(i)] == row) return true;return false; };
     check(has(GsSample) && has(GsMode) && has(GsTune) && !has(GsEngine), "its rows: RECIPE and MODE, no ENGINE");
     g.setting = GsSample;const int recipe = t.syn.recipe;e.action(Action::Right);check(t.metalbox() && t.syn.recipe == (recipe + 1) % granolaSynthRecipes(GeMetalbox) && e.notice == "RECIPE", "RECIPE steps through its own");
@@ -1870,7 +1870,7 @@ int main(int argc, char **argv) {
     t.syn.more = {11, 22, 33, 44, 55};   // (its values past the SYNTH's: saved, and in snapshots, with the rest)
     g.setting = GsMode;e.action(Action::Right);check(t.bouncing() && t.metalbox(), "MODE: BALLSY");e.action(Action::Right);check(t.fleeing() && t.metalbox(), "FUGITIVE");e.action(Action::Right);check(t.laying() && t.metalbox(), "BRICKLAYER");e.action(Action::Right);check(!t.ballsy && !t.fugitive && !t.bricks, "and GRAINS");
     const GranolaSynth now = t.syn;granolaStoreSnapshot(g, 3, nullptr);
-    g.setting = GsSource;for (int m = 0; m < 3; ++m) e.action(Action::Right);check(!t.metalbox() && t.synth && t.aside(1) && *t.aside(1) == now, "(the SYNTH, METALBOX aside)");
+    g.setting = GsSource;for (int m = 0; m < 5; ++m) e.action(Action::Right);check(!t.metalbox() && t.synth && t.aside(1) && *t.aside(1) == now, "(the SYNTH, METALBOX aside)");
     granolaRecallSnapshot(g, 3, nullptr);check(t.metalbox() && t.syn == now && t.aside(0) && *t.aside(0) == synth, "a snapshot holds METALBOX, and the SYNTH waiting behind it");
     auto dir = std::filesystem::temp_directory_path() / (std::string("granola-metalbox-test") + "-" + std::to_string(getpid()));std::filesystem::remove_all(dir);
     std::string error;LifebloodSession net;check(saveGranola(g, net, dir.string(), 0, error), "a session with METALBOX saves");
@@ -2178,8 +2178,8 @@ int main(int argc, char **argv) {
         g.atomPanel[0] = ApnSound;funcEnter(e);shot("atom-popup");e.notice.clear();
         e.action(Action::Session);e.action(Action::Enter);shot("atom-key");
         e.page = Page::GranolaTrack;e.notice.clear();t.playing = false; }
-      e.action(Action::TrackSettings);g.setting = GsSource;for (int i = 0; i < 11; ++i) e.action(Action::Right);check(!t.atom && !t.chown && !t.testy && !t.circuits && !t.garden && !t.audrey && !t.lyra && !t.humus && !t.knossos && t.atmSeed, "on (past CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS, KNOSSOS, METALBOX and VAULT) to SAMPLE: ATOMSMASH kept for later");
-      for (int i = 0; i < 11; ++i) e.action(Action::Left);check(t.atom && t.name == granolaAtomName(t), "and back (past them) to it, as it was"); }
+      e.action(Action::TrackSettings);g.setting = GsSource;for (int i = 0; i < 13; ++i) e.action(Action::Right);check(!t.atom && !t.chown && !t.testy && !t.circuits && !t.garden && !t.audrey && !t.lyra && !t.humus && !t.knossos && !t.luna && t.atmSeed, "on (past CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS, KNOSSOS, METALBOX, CORPUS and LUNA) to SAMPLE: ATOMSMASH kept for later");
+      for (int i = 0; i < 13; ++i) e.action(Action::Left);check(t.atom && t.name == granolaAtomName(t), "and back (past them) to it, as it was"); }
   }
   // ---- FUNC + X held: a variation inside the recipe, on every kind of track
   {
@@ -2954,7 +2954,7 @@ int main(int argc, char **argv) {
       check(t.play() == play, name);
       for (int v = 0; v < values; ++v) { t.locks.clear();granolaToggleLock(t, granolaLockOfCell(play, v));const auto was = patch.v[size_t(v)];draws();if (patch.v[size_t(v)] != was) fprintf(stderr, "%s, value %d\n", name, v);check(patch.v[size_t(v)] == was, "a locked value of an instrument is not drawn"); }
       t.locks.clear();const std::vector<float> was(std::begin(patch.v), std::end(patch.v));draws();check(std::vector<float>(std::begin(patch.v), std::end(patch.v)) != was, "without locks everything is"); };
-    auto only = [&](bool GranolaTrackState::*on) { t.path.clear();t.synth = t.lilliput = t.weasel = t.holos = t.atom = t.chown = t.testy = t.circuits = t.garden = t.audrey = t.lyra = t.humus = t.knossos = false;t.*on = true;t.locks.clear(); };
+    auto only = [&](bool GranolaTrackState::*on) { t.path.clear();t.synth = t.lilliput = t.weasel = t.holos = t.atom = t.chown = t.testy = t.circuits = t.garden = t.audrey = t.lyra = t.humus = t.knossos = t.luna = t.thrifty = false;t.*on = true;t.locks.clear(); };
     only(&GranolaTrackState::lyra);granolaLyraDraw(t, -1, 5);all("LYRA", PlayLyra, LyraValues, t.lyr);shot("locks-lyra");
     only(&GranolaTrackState::audrey);granolaAudreyDraw(t, -1, 5);all("AUDREY", PlayAudrey, AudreyValues, t.aud);
     g.audPanel[0] = ApLoop;for (int v = 0; v < AudreyValues; ++v) if (v % 2 == 0) granolaToggleLock(t, granolaLockOfCell(PlayAudrey, v));shot("locks-audrey");

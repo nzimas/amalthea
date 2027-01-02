@@ -4,6 +4,7 @@
 #include "core.hpp"
 #include "drumatic.hpp"
 #include "parliament.hpp"
+#include "thrifty_ui.hpp"
 #include "ui.hpp"
 #include <algorithm>
 #include <cmath>
@@ -436,6 +437,8 @@ void drawDrumaticUI(Canvas &c, const Editor &e) {
       centre(x + 6, y + ch - 38, cw - 12, morphineParamLabel(k), 24, quiet ? line : on ? bright : dim);
     }
   };
+  // ---- THRIFTY's panel (thrifty_ui.cpp; GRANOLA's too)
+  ThriftyLook thriftyLook{accent, hazard, bright, dim, panel, line, ink}; thriftyLook.playing = r.playing;
   auto gleetchPanel = [&] {
     const auto &gl = r.gl;const auto &gv = g.glView[size_t(sel)];
     const int section = std::clamp(int(g.glSection[size_t(sel)]), 0, GleetchSections - 1);
@@ -999,6 +1002,7 @@ void drawDrumaticUI(Canvas &c, const Editor &e) {
     else if (r.engine == DeByteme) bytemePanel();
     else if (r.engine == DeMekanos) mekanosPanel();
     else if (r.engine == DeMorphine) morphinePanel();
+    else if (r.engine == DeThrifty) thriftyPanel(c, r.th, g.thView[size_t(sel)], g.thSection[size_t(sel)], g.thCell[size_t(sel)][size_t(std::min<int>(g.thSection[size_t(sel)], ThriftySections - 1))], thriftyLook);
     else drawHolosRack(c, r.hol, g.view[size_t(sel)], g.holRow[size_t(sel)], g.holPanel[size_t(sel)], g.holCell[size_t(sel)], accent, wx, wy, ww, wh);
     // the foot: hazard ends, the recipe's name, the bar's four beats
     stripes(24, 712, 60, 44); stripes(940, 712, 60, 44);
@@ -1085,7 +1089,18 @@ popups:
       int l[MorphineCells];const int ln = morphineSectionControls(r.mo, sc, l);
       if (ln) { const int k = l[std::clamp(int(g.moCell[size_t(sel)][size_t(sc)]), 0, ln - 1)]; if (e.notice == morphineParamName(k)) mok = k; }
     }
-    if (mok >= 0) {
+    int thk = -1;   // and of THRIFTY's
+    if (detail && r.engine == DeThrifty && e.page == Page::DrumaticRow) {
+      const int sc = std::clamp(int(g.thSection[size_t(sel)]), 0, ThriftySections - 1);
+      int l[ThriftyCells];const int ln = thriftySectionControls(sc, l), k = l[std::clamp(int(g.thCell[size_t(sel)][size_t(sc)]), 0, ln - 1)];
+      if (e.notice == thriftyParamName(k)) thk = k;
+    }
+    if (thk >= 0) {
+      text(60, y + 34, 900, e.notice, 40, dim);
+      text(60, y + 84, 900, e.noticeDetail, 96, bright);
+      thriftyPopupBar(c, r.th, thk, thriftyLook, 60, y + 214, 904, 30);
+    }
+    else if (mok >= 0) {
       text(60, y + 34, 900, e.notice, 40, dim);
       text(60, y + 84, 900, e.noticeDetail, e.noticeDetail.size() > 12 ? 72 : 96, bright);
       const int bx = 60, by = y + 214, bw = 904, bh = 30, choices = morphineParamListed(mok) ? morphineParamMax(mok) + 1 : 0;

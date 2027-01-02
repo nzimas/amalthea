@@ -234,14 +234,14 @@ std::string atticValueText(const AtticParamDef &p, float v) {
                               "HARMONIC", "WAVETABLE", "CHORDS", "SPEECH", "SWARM", "NOISE", "PARTICLE", "STRING", "MODAL", "KICK", "SNARE", "HI-HAT"};
     return n[std::clamp(int(std::lround(v)), 0, 23)];
   }
-  if (std::strcmp(id, "patch_") == 0) return atticSynclaPatch(int(std::lround(v)));   // SYNCLA's
+  if (std::strcmp(id, "patch_") == 0) return atticVaultPatch(p.max == AtticGendynPatches - 1 ? AkGendyn : AkSyncla, int(std::lround(v)));
   if (std::strcmp(id, "variant_") == 0) { const int k = int(std::lround(v)); return k <= 0 ? "OFF" : std::to_string(k); }
   if (std::strcmp(id, "output_") == 0) {   // PLAITS' two jacks, and between them
     if (v < 0.01f) return "OUT";
     if (v > 0.99f) return "AUX";
     std::snprintf(b, sizeof b, "AUX %d%%", int(std::lround(v * 100))); return b;
   }
-  if (std::strcmp(id, "decay_") == 0 && p.max == 1) { std::snprintf(b, sizeof b, "%d%%", int(std::lround(v * 100))); return b; }   // (PLAITS' and SYNCLA's: a knob, no time)
+  if (std::strcmp(id, "decay_") == 0 && p.max == 1) { std::snprintf(b, sizeof b, "%d%%", int(std::lround(v * 100))); return b; }   // (PLAITS', SYNCLA's and GENDYN's: a knob, no time)
   if (std::strcmp(id, "model_") == 0) {   // VIBRA's
     static const char *n[] = {"KARPLUS", "STRING", "BAR", "TUNED BAR", "GLASS", "BOWL", "MEMBRANE", "BELL", "PLATE", "CLAMPED", "TUBE"};
     return n[std::clamp(int(std::lround(v)), 0, 10)];
@@ -363,7 +363,7 @@ int atticModuleSetting(int kind, const char **name) {
   const char *id = "mix";
   const char *word = "MIX";
   switch (kind) {
-    case AkGen: case AkPlay: case AkPlaits: case AkSyncla: id = "global_gain"; word = "LEVEL"; break;
+    case AkGen: case AkPlay: case AkPlaits: case AkSyncla: case AkGendyn: id = "global_gain"; word = "LEVEL"; break;
     case AkGain: id = "gain"; word = "LEVEL"; break;
     case AkComb: id = "drywet"; break;
     case AkClone: case AkPhase: case AkSpace: id = "level"; word = "LEVEL"; break;
@@ -399,7 +399,7 @@ int atticPickerKinds(bool mods, int *kinds) {
 }
 int atticKindGroup(int kind) {
   switch (kind) {
-    case AkGen: case AkPlaits: case AkSyncla: return AgGens;
+    case AkGen: case AkPlaits: case AkSyncla: case AkGendyn: return AgGens;
     case AkPlay: case AkHole: case AkFreeze: case AkMince: return AgHybrid;   // (PLAY: a sound from the card, or a take of what reaches it. MINCE: what reaches it, a sound from the card, or both. HOLE and FREEZE: what they hold goes on by itself)
     default: return AgFx;
   }
@@ -433,15 +433,12 @@ void AtticDrawJob::run() {
   switch (kind) {
     case AdNew: {
       if (!kinds.empty()) { int r = -1; patch = atticDrawPatchKinds(r, seed, kinds, budget); recipe = std::max(0, r); break; }
-      // AUTO: a new patch has new modules: a chain of the same kinds, in the same order, is drawn again (up to six)
-      auto chainOf = [](const AtticPatch &p) { std::vector<int> k; for (const auto &q : p.chain) k.push_back(q.kind); return k; };
-      const auto was = chainOf(patch);
-      AtticPatch drawn; int r = -1;
-      for (uint32_t t = 0; t < 6; ++t) {
-        r = -1; drawn = atticDrawPatch(r, seed + t * 0x9e3779b9u, budget);
-        if (chainOf(drawn) != was) break;
-      }
-      patch = std::move(drawn); recipe = std::max(0, r);
+      // AUTO: another kind of patch, of other modules than the one there is, as far as chance allows
+      AtticPast past;
+      past.recipes = drawn;
+      for (const auto &q : patch.chain) past.kinds.push_back(q.kind);
+      int r = -1;
+      patch = atticDrawPatch(r, seed, budget, past); recipe = std::max(0, r);
       break;
     }
     case AdVary: patch = atticVary(patch, recipe, seed); break;
@@ -487,7 +484,11 @@ bool Editor::atticLand() {
   g.recipe = job->recipe;
   g.selected = std::clamp(g.selected, 0, std::max(0, int(g.patch.chain.size()) - 1));
   g.modSelected = std::clamp(g.modSelected, 0, std::max(0, int(g.patch.mods.size()) - 1));
-  if (job->kind == AdNew) { g.row = std::min(g.row, 0); g.focus = 0; }
+  if (job->kind == AdNew) {
+    g.row = std::min(g.row, 0); g.focus = 0;
+    g.drawn.push_back(g.recipe);
+    if (g.drawn.size() > AtticPastRecipes) g.drawn.erase(g.drawn.begin());
+  }
   if (job->kind == AdNew || job->kind == AdVary) { g.row = std::min(g.row, 0); g.activeSnap = -1; }
   if (job->kind == AdModulators) g.activeSnap = -1;
   if (job->kind == AdAdd) { g.selected = std::max(0, int(g.patch.chain.size()) - 1); g.row = -1; }
@@ -813,7 +814,7 @@ void Editor::atticAction(Action a) {
     auto job = std::make_shared<AtticDrawJob>();
     job->patch = g.patch; job->recipe = g.recipe; job->born = g.born; job->budget = g.budget;
     job->routing = g.routing; job->channels = g.routeChannels;   // (the routes and the units drawn for the speakers there are)
-    if (shift && !shift2) { job->kind = AdNew; job->seed = fresh(0x6b43a9b5u); }   // SHIFT + X held: a whole new patch, any recipe
+    if (shift && !shift2) { job->kind = AdNew; job->drawn = g.drawn; if (job->drawn.empty()) job->drawn.push_back(g.recipe); job->seed = fresh(0x6b43a9b5u); }   // SHIFT + X held: a whole new patch, any recipe
     else if (shift2 && !shift) { job->kind = page == Page::AtticMods ? AdModulators : AdVary; job->seed = fresh(0x7feb352du); }   // FUNC + X held: a variation (on MODULATORS: the modulators only)
     else if (page == Page::AtticMods) {
       if (!mods || g.modSelected >= mods) { plain("NO MODULATORS", 800); return; }

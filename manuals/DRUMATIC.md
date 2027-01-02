@@ -2,7 +2,7 @@
 
 DRUMATIC is an industrial drum machine of up to eight rows. Each row is a whole drum voice with its own sequencer, and rows can follow and modulate each other. Rows sit side by side along the top of the screen as plates, and the selected row's panel fills the rest.
 
-Each row plays one of seven drum machines, its ENGINE: HOLOS, BDSM, GLEETCH, NEURAL, BYTEME, MEKANOS or MORPHINE. MORPHINE needs [a file you supply](#file-it-needs); the others need nothing. Any mix is allowed, for instance four NEURAL rows beside two HOLOS and two GLEETCH rows. Rows, their mix, LFOs, transport, snapshots, sessions and LIFEBLOOD work the same way whatever the engine.
+Each row plays one of eight drum machines, its ENGINE: HOLOS, BDSM, GLEETCH, NEURAL, BYTEME, MEKANOS, MORPHINE or THRIFTY. MORPHINE needs [a file you supply](#file-it-needs); the others need nothing. Any mix is allowed, for instance four NEURAL rows beside two HOLOS and two GLEETCH rows. Rows, their mix, LFOs, transport, snapshots, sessions and LIFEBLOOD work the same way whatever the engine.
 
 <img src="assets/screens/drumatic.png" width="1024" height="768" alt="DRUMATIC: eight drum rows as plates above one row's rack of modules and patch cables" loading="lazy">
 
@@ -68,7 +68,7 @@ A MEKANOS row has a fourth tab in ROW SETTINGS, ENGINE, between SOUND and RHYTHM
 
 The three X gestures work on row page and in ROW SETTINGS.
 
-Shift + hold B keeps what makes the module itself. A HOLOS module keeps its kind (SEQ keeps its tempo, LINK the row it listens to). A BDSM, GLEETCH, NEURAL, BYTEME, MEKANOS or MORPHINE section draws within ranges that always sound, and a rhythm section always gives another rhythm.
+Shift + hold B keeps what makes the module itself. A HOLOS module keeps its kind (SEQ keeps its tempo, LINK the row it listens to). A BDSM, GLEETCH, NEURAL, BYTEME, MEKANOS, MORPHINE or THRIFTY section draws within ranges that always sound, and a rhythm section always gives another rhythm.
 
 ## HOLOS
 
@@ -262,6 +262,36 @@ The waves are read when a row first plays MORPHINE, and take 64 MB of memory whi
 
 [TRACKER](tracker.html) plays MORPHINE too, from the same file.
 
+## THRIFTY
+
+Each row is a kit of five voices: KICK, HAT, SNARE, BLIP and BASS, each with a loop of its own. All five drink from one supply. A heavy kick leaves less for the hat after it, which thins out or doesn't speak at all. A gap lets the supply
+fill again, and the next hit is whole. In other words, rhythm shapes the sound of the kit. It is a rule and not chance, so a loop sounds the same each time round once the supply has settled.
+
+<img src="assets/screens/drumatic-thrifty.png" width="1024" height="768" alt="THRIFTY row: supply as a tank that empties and fills, five voices with curve, volts and loop, chosen voice's controls large beneath" loading="lazy">
+
+The supply is drawn as a tank, with a mark at its lowest of late. Beside it each voice shows the curve of its step, the volts it gets and its loop.
+
+| Part | Controls |
+| --- | --- |
+| SUPPLY | THRIFT (how slowly it fills: up to a second at the top), TANK (how much it holds), SPREAD (how far steps of a loop differ), CLOCK, VOLUME |
+| Every voice | ON, TUNE, LEVEL, and THIRST: how much it takes. A voice at LEVEL 0 isn't heard and still drinks |
+| Its colour | BODY for KICK, METAL for HAT, RATTLE for SNARE, FLUTTER for BLIP, BITE for BASS |
+| Its step | GATE (how long), TILT (falling, flat or rising), POKE (how many volts it asks for), MELT (curve breaks up), CHOP (switched on and off, from a buzz to repeats) |
+| Its loop | STEPS, HITS, ROTATE, TIME (how late in the step), CHANCE |
+
+| To | Do this |
+| --- | --- |
+| Supply or voice | Shift + left / right |
+| Line of controls above or below | Shift + up / down |
+| Choose control, turn it | Up / down, left / right |
+| Strike voice | Enter |
+
+Hold X draws new rhythm and keeps sounds. FUNC + hold X moves sounds and supply and keeps rhythm. Shift + hold X draws a whole new row from any THRIFTY recipe. Shift + hold B draws the supply, or the voice chosen.
+
+On LFO page a THRIFTY row's macros are THRIFT, TANK, TUNE, GATE, POKE, TILT, MELT, COLOUR and THIRST.
+
+There are 45 recipes. The fourteen under KICK are whole kits (POOR HOUSE, LAST COIN, COLD RADIATOR, DRIPPING TAP and others), and the rest leave room for rows beside them. It needs no file. [GRANOLA](granola.html#thrifty) has it as a SOURCE.
+
 ## ROW SETTINGS (B)
 
 **B** opens ROW SETTINGS for selected row; B again returns. There are three tabs, and four on a MEKANOS row. **Shift + F1 / F2** move between them, while F1 / F2 alone still choose the row. Up / down choose a row of the tab, left / right change it.
@@ -274,7 +304,7 @@ The waves are read when a row first plays MORPHINE, and take 64 MB of memory whi
 Some engines rename RHYTHM rows for their own sequencer:
 
 - In BDSM, CLOCK, LENGTH and SHIFT become TEMPO, STEPS and SKIPS.
-- In GLEETCH, BYTEME, MEKANOS and MORPHINE, LENGTH and SHIFT become STEPS and ROTATE. CLOCK of a MEKANOS or MORPHINE row is a ratio, 1/2X to 2X.
+- In GLEETCH, BYTEME, MEKANOS, MORPHINE and THRIFTY, LENGTH and SHIFT become STEPS and ROTATE. On a THRIFTY row they move all five loops at once. CLOCK of a MEKANOS, MORPHINE or THRIFTY row is a ratio, 1/2X to 2X.
 - NEURAL row has CLOCK, RESET (NEVER, or every 1, 2, 4 or 8 bars), THRESHOLDS (every threshold except neuron 1's moved one up or one down, for a sparser or denser pattern), SHIFT (pattern moved along) and SWING.
 
 <img src="assets/screens/drumatic-rhythm.png" width="1024" height="768" alt="ROW SETTINGS, RHYTHM: CLOCK, DIRECTION, LENGTH, SHIFT, SWING" loading="lazy">
@@ -341,7 +371,7 @@ Row plates show what is happening: number of the row whose steps a row is playin
 
 **Bank** opens SNAPSHOTS, 64 slots in eight rows of eight. Cross chooses a slot; tap Bank to recall it, hold Bank to store into it. Sessions saved with 32 snapshots open with them in the first 32 slots.
 
-A snapshot holds the whole machine: every row (its ENGINE, its patches of all seven engines, its loop, its LFOs and matrix, its OUT) with whether it plays, its mute and solo; rows shown; clock; key; effects; and LIFEBLOOD's network and whether it is bypassed. Whatever a HOLOS rack's SEQ has made up while playing is given back on recall. Recalling a snapshot starts and stops rows as they were, and rows still playing keep their place on the clock.
+A snapshot holds the whole machine: every row (its ENGINE, its patches of all eight engines, its loop, its LFOs and matrix, its OUT) with whether it plays, its mute and solo; rows shown; clock; key; effects; and LIFEBLOOD's network and whether it is bypassed. Whatever a HOLOS rack's SEQ has made up while playing is given back on recall. Recalling a snapshot starts and stops rows as they were, and rows still playing keep their place on the clock.
 
 ## Sessions (Shift + Bank)
 
@@ -415,4 +445,4 @@ DRUMATIC remembers its last thirty changes. **FUNC + F1** undoes the last one an
 
 ## DRUMATIC in PARLIAMENT
 
-A DRUMATIC row can also sit in a seat of [PARLIAMENT](parliament.html), which hosts several appliances at once and plays them at one tempo and in one key. Its drummer seats can draw MEKANOS too, and MORPHINE once its file is on the card. A seat keeps the house tempo rather than lifting it.
+A DRUMATIC row can also sit in a seat of [PARLIAMENT](parliament.html), which hosts several appliances at once and plays them at one tempo and in one key. Its drummer seats can draw MEKANOS and THRIFTY too, and MORPHINE once its file is on the card. A seat keeps the house tempo rather than lifting it.

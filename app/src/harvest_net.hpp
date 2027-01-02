@@ -30,6 +30,7 @@ public:
   const std::atomic<bool> *cancel = nullptr;
   int idleSeconds = 15;
   std::string agent;                               // the client's name; empty: HARVESTER's own
+  std::string within;                              // only this host and those under it, redirects too, and only over TLS; empty: anywhere
   void setDns(const std::vector<std::string> &servers);
   // GET with extra header lines ("Range: bytes=0-"). The body goes to `sink`, which returns false to
   // stop early. Redirects are followed (up to 12). True on 200 or 206, or when the sink stopped.

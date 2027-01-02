@@ -1,5 +1,6 @@
 // PARLIAMENT's session and seats (docs/PARLIAMENT.md): what a seat is, how a new one is drawn, how PARLIAMENT's
 // session is written into the appliances it hosts, and its SNAPSHOTS.
+#include "vault_luna.hpp"
 #include "parliament.hpp"
 #include "arsonist.hpp"
 #include "arsonist_gen.hpp"
@@ -191,11 +192,14 @@ void parliamentDrawSeat(Editor &e, int k, uint32_t seed) {
     case PkGranola: {   // a source that needs no sample (SYNTH, LILLIPUT, WEASEL, HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, KNOSSOS, METALBOX, VAULT's machines), a whole new patch (SHIFT + X); not CORPUS or HUMUS, which need some
       auto &g = *p.granola;auto &t = g.track[size_t(i)];
       const GranolaTrackState was = t;   // (what is locked on its page stays)
-      int source = 1 + int(seed % uint32_t(13 + vaultMachines()));   // (14 and on: VAULT's)
-      if (source >= 14 && !vaultThere(source - 14)) source = 14 + int(mixSeed(seed, 33) % uint32_t(VmMore));   // (it could not sound)
-      t.synth = source == 1 || source >= 13;t.lilliput = source == 2;t.weasel = source == 3;t.holos = source == 4;t.atom = source == 5;t.chown = source == 6;t.testy = source == 7;t.circuits = source == 8;t.garden = source == 9;t.audrey = source == 10;t.lyra = source == 11;t.knossos = source == 12;t.humus = false;   // (HUMUS needs something to loop: never drawn into an empty seat)
+      int source = 1 + int(seed % uint32_t(14 + vaultMachines()));   // (14 and on: VAULT's; the last: THRIFTY)
+      const bool thrifty = source == 14 + vaultMachines();
+      if (source >= 14 && !thrifty && !vaultThere(source - 14)) source = 14 + int(mixSeed(seed, 33) % uint32_t(VmMore));   // (it could not sound)
+      t.thrifty = thrifty;t.luna = source - 14 == VmLuna && !thrifty;t.synth = (source == 1 || source >= 13) && !t.luna && !thrifty;t.lilliput = source == 2;t.weasel = source == 3;t.holos = source == 4;t.atom = source == 5;t.chown = source == 6;t.testy = source == 7;t.circuits = source == 8;t.garden = source == 9;t.audrey = source == 10;t.lyra = source == 11;t.knossos = source == 12;t.humus = false;   // (HUMUS needs something to loop: never drawn into an empty seat)
       t.steps.clear();t.stepTicks = 0;
-      if (t.knossos) granolaKnossosDraw(t, -1, mixSeed(seed, 21));   // (likewise)
+      if (t.thrifty) granolaThriftyDraw(t, -1, mixSeed(seed, 23));   // (likewise)
+      else if (t.luna) granolaLunaDraw(t, -1, mixSeed(seed, 22));   // (VAULT's too, but a SOURCE of its own)
+      else if (t.knossos) granolaKnossosDraw(t, -1, mixSeed(seed, 21));   // (likewise)
       else if (t.lyra) granolaLyraDraw(t, -1, mixSeed(seed, 20));   // (likewise)
       else if (t.audrey) granolaAudreyDraw(t, -1, mixSeed(seed, 19));   // (likewise)
       else if (t.garden) granolaGardenDraw(t, -1, mixSeed(seed, 18));   // (likewise)
@@ -228,7 +232,7 @@ void parliamentDrawSeat(Editor &e, int k, uint32_t seed) {
       a->seed = mixSeed(seed, 53) | 1u;vaultDraw(a->patch, std::max(0, a->patch.machine), -1, a->seed);a->seq.targets = 0;++a->revision;
       break;
     }
-    case PkSeance: if (p.seance) { seanceBlank(*p.seance, mixSeed(seed, 61) | 1u);p.seance->mode = SmLive; } break;   // (a new piece)
+    case PkSeance: if (p.seance) { seanceBlank(*p.seance, mixSeed(seed, 61) | 1u); } break;   // (a new piece)
     case PkFireflies: {  // a whole new system from any recipe (FIREFLIES' SHIFT + X)
       auto &a = p.fireflies[size_t(i)]; if (!a) break;
       int r = -1; a->seed = mixSeed(seed, 56) | 1u; { const auto was = a->patch; a->patch = firefliesDraw(r, a->seed); firefliesMixerKept(a->patch, was); } a->selected = 0; ++a->revision;
@@ -293,6 +297,10 @@ bool parliamentDrawSeatPart(Editor &e, int k, bool sound, uint32_t seed) {
       } else if (t.humus) {   // a looper's panel, or a sharp variation
         if (sound) { humusVary(t.hum, mixSeed(seed, 45u), .75f); t.name = granolaHumusName(t); }
         else granolaHumusPart(t, seed % 2u ? KpLooper2 : KpLooper1, mixSeed(seed, 46u));
+      } else if (t.thrifty) {   // its rhythm, or its sounds and supply varied sharply
+        if (sound) thriftyVary(t.thr, mixSeed(seed, 48u), .75f); else thriftyDrawRhythm(t.thr, mixSeed(seed, 49u));
+      } else if (t.luna) {   // its counters, registers or gates, or a variation
+        const GranolaTrackState before = t;for (uint32_t k = 0; k < 6 && granolaSameLuna(before, t); ++k) if (sound) granolaLunaVary(t, mixSeed(seed, 47u + k)); else granolaLunaPart(t, 1 + int((seed + k) % 3u), mixSeed(seed, 57u + k));
       } else if (t.knossos) {   // its two sequencers, or a sharp variation
         if (sound) {   // (what it plays kept)
           const auto seq = t.kno.seq;knossosVary(t.kno, mixSeed(seed, 45u), .75f);
@@ -523,10 +531,10 @@ bool parliamentSync(Editor &e) {
   for (int i = 0; i < VaultRackTracks; ++i) if (auto &a = p.vault[size_t(i)]) { const int k = p.seatOf(PkVault, i); a->playing = k >= 0 && p.sounding(k); }
   // ---- FIREFLIES: each seated group plays while its seat sounds (the audio's gate keeps it to the bar)
   for (int i = 0; i < FirefliesRackTracks; ++i) if (auto &a = p.fireflies[size_t(i)]) { const int k = p.seatOf(PkFireflies, i); a->playing = k >= 0 && p.sounding(k); }
-  // ---- SEANCE: LIVE, in the session's key
+  // ---- SEANCE: in the session's key
   if (auto &a = p.seance; a && p.seatOf(PkSeance, 0) >= 0) {
     a->playing = p.sounding(p.seatOf(PkSeance, 0));
-    if (a->root != p.root || a->scale != p.scale || a->mode != SmLive) { a->root = p.root;a->scale = p.scale;a->mode = SmLive;++a->revision; }
+    if (a->root != p.root || a->scale != p.scale) { a->root = p.root;a->scale = p.scale;++a->revision; }
   }
   // ---- PLEXUS: each seated looper plays while its seat sounds
   for (int i = 0; i < PlexusRackTracks; ++i) {

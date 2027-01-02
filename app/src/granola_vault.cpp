@@ -2,6 +2,10 @@
 // VAULT's machines as ENGINEs of GRANOLA's SYNTH (granola_vault.hpp).
 #include "granola_vault.hpp"
 #include "vault_acxel.hpp"
+#include "vault_gendyn.hpp"
+#include "vault_luna.hpp"
+#include "vault_steam.hpp"
+#include "vault_mask1.hpp"
 #include "granola_synth.h"
 #include "granola_dsp.hpp"
 #include <algorithm>
@@ -41,7 +45,7 @@ int granolaVaultMachine(const GranolaSynth &s) { return s.engine == GeVault && s
 void granolaSetTone(GranolaSynth &s, VaultPatch p) { p.stick.clear(); p.stickTurn = 0; s.recipe = p.recipe; s.tone = std::make_shared<const VaultPatch>(std::move(p)); }
 int granolaVaultStyle(const GranolaSynth &s) {
   if (!s.tone) return GsyKeys;
-  const std::string f = vaultRecipeFamily(s.tone->machine, s.recipe); if (s.tone->machine == VmAcxel) { if (f == "STRUCK") return GsyMetal; if (f == "INNER RHYTHM") return GsyDrone; if (f == "SEQUENCES") return GsyPluck; } auto has = [&](std::initializer_list<const char *> l) { for (auto *w : l) if (f.find(w) != std::string::npos) return true; return false; };
+  const std::string f = vaultRecipeFamily(s.tone->machine, s.recipe); if (s.tone->machine == VmAcxel) { if (f == "STRUCK") return GsyMetal; if (f == "INNER RHYTHM") return GsyDrone; if (f == "SEQUENCES") return GsyPluck; } if (s.tone->machine == VmGendyn) { if (f == "TORN" || f == "SWARMS") return GsyTexture; if (f == "OSTINATI") return GsyDrone; if (f == "CHAINS") return GsyLead; } if (s.tone->machine == VmSteam) { if (f == "FLUTES" || f == "REEDS") return GsyLead; if (f == "WINDS" || f == "BROKEN") return GsyTexture; if (f == "STRUCK") return GsyMetal; } if (s.tone->machine == VmLuna && (f == "RHYTHM MACHINES" || f == "FIVE OVER FOUR" || f == "LOGIC NOISE")) return GsyTexture; if (s.tone->machine == VmMask1 && f == "WALKS") return riseOf(*s.tone) > .35f ? GsyPad : GsyLead; auto has = [&](std::initializer_list<const char *> l) { for (auto *w : l) if (f.find(w) != std::string::npos) return true; return false; };
   if (has({"BASS"})) return GsyBass; if (has({"DRONE", "PLAYS ITSELF"})) return GsyDrone; if (has({"PAD", "STRING", "VOICE", "CHOIR"})) return GsyPad;
   if (has({"BELL", "GLASS", "CHIME", "GONG", "PLATE", "METAL", "RING"})) return GsyBell; if (has({"LEAD", "SOLO", "WIND", "BRASS"})) return GsyLead;
   if (has({"PERCUSSION", "DRUM"})) return GsyMetal; if (has({"PLUCK", "FUNK", "SEQUENCE", "SAMPLE AND HOLD", "ARPEGGIO"})) return GsyPluck;

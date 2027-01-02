@@ -2,7 +2,7 @@
 
 GRANOLA is a granular instrument of up to six tracks. Each track plays a cloud of grains drawn from a sample on SD card, through a BODY of strings tuned to the session's key. The waveform is the main picture: it shows playhead, each grain as it starts, and lit stretch where grains may start.
 
-A track can also take its sound from a synthesizer instead of a sample. There are sixteen sources: SAMPLE, SYNTH (eight engines and [VAULT's synthesizers](#vaults-synthesizers)), LILLIPUT (no-input mixer), WEASEL (West Coast voice), HOLOS (whole synthesizer drawn as rack of modules), ATOMSMASH (glitch sequencer), CHOWN (clouds of short FM notes), TESTY (two signals joined by arithmetic), CIRCUITS (two feedback circuits played by touch), GARDEN (strings, contact microphones and processors), AUDREY (feedback drone), LYRA (eight-voice drone, played by touching its sensors), HUMUS (dual granular looper), KNOSSOS (oscillators and wavefolder with two generative sequencers), METALBOX (tuned percussion) and CORPUS (instruments bred out of your samples). TESTY, CIRCUITS, GARDEN, AUDREY and LYRA can also process the track's sample or other tracks, and HUMUS plays only what it is given. A SAMPLE track can also be played by MANGLER instead of grains, and a SYNTH, METALBOX or CORPUS track by BALLSY, FUGITIVE or BRICKLAYER. Each has its own section below.
+A track can also take its sound from a synthesizer instead of a sample. There are eighteen sources: SAMPLE, SYNTH (eight engines and [VAULT's synthesizers](#vaults-synthesizers)), LILLIPUT (no-input mixer), WEASEL (West Coast voice), HOLOS (whole synthesizer drawn as rack of modules), ATOMSMASH (glitch sequencer), CHOWN (clouds of short FM notes), TESTY (two signals joined by arithmetic), CIRCUITS (two feedback circuits played by touch), GARDEN (strings, contact microphones and processors), AUDREY (feedback drone), LYRA (eight-voice drone, played by touching its sensors), HUMUS (dual granular looper), KNOSSOS (oscillators and wavefolder with two generative sequencers), METALBOX (tuned percussion), CORPUS (instruments bred out of your samples), LUNA (logic gates and oscillators with patch cables) and THRIFTY (drum kit on one weak supply). TESTY, CIRCUITS, GARDEN, AUDREY and LYRA can also process the track's sample or other tracks, and HUMUS plays only what it is given. A SAMPLE track can also be played by MANGLER instead of grains, and a SYNTH, METALBOX or CORPUS track by BALLSY, FUGITIVE or BRICKLAYER. Each has its own section below.
 
 <img src="assets/screens/granola.png" width="1024" height="768" alt="GRANOLA: sample's waveform with its playhead and grains, and ten parameters as bars" loading="lazy">
 
@@ -71,8 +71,8 @@ Three cells hold a second parameter. Hold **Shift** and SPRAY becomes WIDTH, BOD
 
 X has three gestures. Each one draws from the track's recipes, never at random over every value. [Locked](#locks) parameters stay as they are.
 
-- **Hold X:** new cloud for the track (LEVEL, TUNE and FINE are kept). On MANGLER track it draws a new mangle, on BALLSY a new box, on FUGITIVE a new fugue, on BRICKLAYER a new sequence, on LILLIPUT the selected channel, on WEASEL and HOLOS the chosen module, on ATOMSMASH, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS and KNOSSOS the part on the panel shown, and on CHOWN the pad's cursor.
-- **Shift + hold X:** whole new patch from any recipe. On a SYNTH, METALBOX or CORPUS track that is a new sound and a new line; on LILLIPUT, WEASEL, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS and KNOSSOS a new patch; on HOLOS a new synthesizer. On SAMPLE track it acts as hold X.
+- **Hold X:** new cloud for the track (LEVEL, TUNE and FINE are kept). On MANGLER track it draws a new mangle, on BALLSY a new box, on FUGITIVE a new fugue, on BRICKLAYER a new sequence, on LILLIPUT the selected channel, on WEASEL and HOLOS the chosen module, on ATOMSMASH, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS, KNOSSOS and LUNA the part on the panel shown, on THRIFTY the voice chosen with its loop, and on CHOWN the pad's cursor.
+- **Shift + hold X:** whole new patch from any recipe. On a SYNTH, METALBOX or CORPUS track that is a new sound and a new line; on LILLIPUT, WEASEL, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS, KNOSSOS, LUNA and THRIFTY a new patch; on HOLOS a new synthesizer. On SAMPLE track it acts as hold X.
 - **FUNC + hold X:** variation inside the track's recipe, on any source (see Variations below).
 
 ## Locks
@@ -84,7 +84,8 @@ X has three gestures. Each one draws from the track's recipes, never at random o
 - **Shift + Enter** locks second parameter of a cell (WIDTH, TONE, PAN). A small padlock marks it.
 - LFOs that already move a locked parameter go on moving it, and no draw adds another.
 - On HOLOS a locked knob keeps its module too. In WEASEL's PATCH, Enter locks a pin. FUGITIVE has locks for each head.
-- On KNOSSOS lights and on HUMUS, Enter plays, so **FUNC + Enter** locks there.
+- On KNOSSOS lights and on HUMUS, Enter plays, so **FUNC + Enter** locks there. On a LUNA socket Enter takes a cable, and FUNC + Enter locks it too.
+- On THRIFTY, HITS locked holds a voice's whole loop.
 - A locked POSITION also keeps the playhead where it is when you hold X.
 
 Each track has its locks, a set for each SOURCE. Sessions, snapshots and undo keep them.
@@ -95,7 +96,7 @@ Each track has its locks, a set for each SOURCE. Sessions, snapshots and undo ke
 
 **B** opens TRACK SETTINGS for selected track; B again returns. The settings are in four tabs, five on a CORPUS track (PARENTS). **Shift + F1 / F2** move between tabs, while F1 / F2 alone still change track. Up / down choose row, left / right change it (Shift: ten times further).
 
-- **SOURCE:** SOURCE (SAMPLE, SYNTH, LILLIPUT, WEASEL, HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS, KNOSSOS, METALBOX or CORPUS), then what the source needs: ENGINE on SYNTH track, and FAMILY when it is one of VAULT's; SAMPLE, SYNTH or RECIPE; TAPE on WEASEL and ATOMSMASH; INPUT A, INPUT B and, when an input reads it, SAMPLE on TESTY and CIRCUITS; INPUT and, when it reads it, SAMPLE on GARDEN, AUDREY and LYRA; INPUT 1, INPUT 2, SAMPLE 1 and SAMPLE 2 on HUMUS; MODE (GRAINS or MANGLER on SAMPLE track, GRAINS, BALLSY, FUGITIVE or BRICKLAYER on SYNTH, METALBOX and CORPUS tracks); CREATURE and CURATION on CORPUS; MIN LOOP on MANGLER track.
+- **SOURCE:** SOURCE (SAMPLE, SYNTH, LILLIPUT, WEASEL, HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS, KNOSSOS, METALBOX, CORPUS, LUNA or THRIFTY), then what the source needs: ENGINE on SYNTH track, and FAMILY when it is one of VAULT's; SAMPLE, SYNTH or RECIPE; TAPE on WEASEL and ATOMSMASH; INPUT A, INPUT B and, when an input reads it, SAMPLE on TESTY and CIRCUITS; INPUT and, when it reads it, SAMPLE on GARDEN, AUDREY and LYRA; INPUT 1, INPUT 2, SAMPLE 1 and SAMPLE 2 on HUMUS; MODE (GRAINS or MANGLER on SAMPLE track, GRAINS, BALLSY, FUGITIVE or BRICKLAYER on SYNTH, METALBOX and CORPUS tracks); CREATURE and CURATION on CORPUS; MIN LOOP on MANGLER track.
 - **TONE:** TUNE (semitones, −24 to +24; Shift moves octave), FINE (cents, −50 to +50), RING (how long strings ring), and FILTER (OFF, LOW PASS, HIGH PASS, BAND PASS, NOTCH) with its CUTOFF and RESONANCE.
 - **MIX:** LEVEL, PAN, WIDTH, DELAY and REVERB sends, and OUT, channels the track plays on (see Speakers and outputs below). LEVEL is the same as track page's LEVEL and mixer's fader.
 - **FADE:** FADE IN and FADE OUT (see below).
@@ -855,9 +856,47 @@ Making one happens in the background. BREEDING and a bar show how far it is, and
 
 A saved session keeps its creatures on the SD card, in `AMALTHEA/CORPUS`, about 3.3 MB each. They come back the same if you add, change or delete samples later. Deleting a session leaves its creatures there.
 
+## LUNA
+
+Set SOURCE to LUNA and the track is [VAULT's LUNA](vault.html#luna): five square oscillators, gates, counters, shift registers and multiplexer, joined by patch cables.
+It is played live, not read by grains.
+
+<img src="assets/screens/granola-luna.png" width="1024" height="768" alt="LUNA track: panel with its cables, chosen socket's name and what it is fed by along the bottom" loading="lazy">
+
+The panel is the page, and slides under your hand.
+
+| To | Do this |
+| --- | --- |
+| Next control of the section | Up / down |
+| Turn it, or next output for a socket | Left / right |
+| Nearest section that way | Shift + cross |
+| Take a cable, plug it in | Enter on a socket, arrows, Enter |
+| Lock | Enter, or FUNC + Enter on a socket |
+| Section drawn anew | Hold X |
+| New patch from any recipe | Shift + hold X |
+| Variation in the recipe | FUNC + hold X |
+
+**Play** puts a finger on it. A recipe that goes by itself has its key held, and one made for keys plays its phrase round and round, in time. Phrases move with the session's ROOT, while oscillators are tuned by LUNA's own SCALE and
+ROOT on the panel. Clocks keep the session's tempo.
+
+MATRIX moves nine things, none of them a pitch: RELEASE of each channel, TILT, CTL1 and CTL2 of both effects, and FX MIX. On the Brick Pro, Shift + left stick moves CTL1 and CTL2 of the first effect. 109 recipes in nine families.
+
+## THRIFTY
+
+Set SOURCE to THRIFTY and the track is a whole drum kit: KICK, HAT, SNARE, BLIP and BASS, each with a loop of its own, all fed by one weak supply. A heavy kick leaves less for the next hat, so rhythm shapes the sound of the kit.
+It is [DRUMATIC's THRIFTY](drumatic.html#thrifty), where its controls are described, with the same panel and the same 45 recipes.
+
+<img src="assets/screens/granola-thrifty.png" width="1024" height="768" alt="THRIFTY track: supply as a tank, five voices with their curves and loops, kick's controls below" loading="lazy">
+
+- **Shift + left / right** go to the supply or a voice, up / down to a control, left / right turn it. Shift + up / down change the line of controls.
+- **Hold X** draws the voice chosen, sound and loop. On the supply it draws the supply and the whole kit's rhythm, and keeps the sounds.
+- It keeps the session's tempo, with CLOCK from half to double. BASS and BLIP play in its key. TUNE moves the whole kit.
+- MATRIX moves THRIFT, TANK, SPREAD, GATE, POKE, TILT, MELT, COLOUR and THIRST.
+- On the Brick Pro, Shift + left stick moves THRIFT across and GATE up and down, and its click strikes the voice chosen.
+
 ## VAULT's synthesizers
 
-CS-80, ARP 2600, BIOFIELD, SYNCLAVIER, WAVESTATION, VIRUS C, FS1R, K5000, VCS3, PLIANT, FIZMO, JD-990 and ACXEL, which [VAULT](vault.html) holds, are ENGINEs of SYNTH, after TURN. The first ten used to be SOURCEs of their own; saved sessions and snapshots play as before.
+CS-80, ARP 2600, BIOFIELD, SYNCLAVIER, WAVESTATION, VIRUS C, FS1R, K5000, VCS3, PLIANT, FIZMO, JD-990, ACXEL, GENDYN, STEAMPIPE and MASK1, which [VAULT](vault.html) holds, are ENGINEs of SYNTH, after TURN. The first ten used to be SOURCEs of their own; saved sessions and snapshots play as before. [LUNA](#luna) is a SOURCE of its own.
 
 - **MODE at grains:** the synthesizer plays a line in the session's key, once, and the cloud reads that recording. While it plays it costs what
   any cloud costs.
@@ -880,7 +919,7 @@ WAVESTATION, VIRUS C, FIZMO and JD-990 are silent until their files are on the S
 [WAVESTATION](vault.html#wavestation), [VIRUS C](vault.html#virus-c), [FIZMO](vault.html#fizmo) and [JD-990](vault.html#jd-990).
 JD-990's four ROMs can be obtained as dumps, or read from your own instrument.
 
-ACXEL needs no file. Its TUNING, set to KEY, follows session's ROOT and SCALE. Samples of your own are taken apart in VAULT alone.
+ACXEL, GENDYN, STEAMPIPE and MASK1 need no file. ACXEL's TUNING, set to KEY, follows session's ROOT and SCALE, and so do GENDYN's strands. Samples of your own are taken apart in VAULT alone.
 
 ## LFO page (A)
 
@@ -905,7 +944,7 @@ Hold **FUNC** and hold **X** for a variation: new patch inside the track's recip
 - A SYNTH or METALBOX track varies its sound and line; in BALLSY, FUGITIVE and BRICKLAYER the box, fugue or sequence stays.
 - CORPUS draws one part of its creature again.
 - ATOMSMASH moves towards another recipe of its family.
-- CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS and KNOSSOS vary their patch inside the recipe's family. A CHOWN variation always goes some way, never only a nudge.
+- CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS, KNOSSOS, LUNA and THRIFTY vary their patch inside the recipe's family. A CHOWN variation always goes some way, never only a nudge.
 - A SAMPLE track varies its cloud or, in MANGLER, its mangle.
 
 A variation keeps recipe, track's settings, its LFOs and its matrix.
@@ -948,7 +987,7 @@ The mixer has faders only: there is no MUTE, no SOLO and no edit mode. Sessions 
 
 A snapshot holds the whole machine as it was when stored:
 
-- every track: its sound and level, its sample or SYNTH with engine, recipe and melody, its LILLIPUT, WEASEL, HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS or KNOSSOS patch, its CORPUS creature, BRICKLAYER notes, locks, the TESTY, CIRCUITS, GARDEN, AUDREY, LYRA and HUMUS inputs (but not HUMUS's recorded loops), MODE, MIN LOOP, octave, OUT, right stick's targets and turn, and whether it plays;
+- every track: its sound and level, its sample or SYNTH with engine, recipe and melody, its LILLIPUT, WEASEL, HOLOS, ATOMSMASH, CHOWN, TESTY, CIRCUITS, GARDEN, AUDREY, LYRA, HUMUS, KNOSSOS, LUNA or THRIFTY patch, its CORPUS creature, BRICKLAYER notes, locks, the TESTY, CIRCUITS, GARDEN, AUDREY, LYRA and HUMUS inputs (but not HUMUS's recorded loops), MODE, MIN LOOP, octave, OUT, right stick's targets and turn, and whether it plays;
 - key and TEMPO;
 - delay, reverb and compressor;
 - whether LIFEBLOOD is on, and LIFEBLOOD's network with its settings.
@@ -1070,7 +1109,7 @@ With LIFEBLOOD playing (not bypassed), its OUT becomes six lanes, and lane 1 pla
 
 ## GRANOLA in PARLIAMENT
 
-A GRANOLA track can also sit in a seat of [PARLIAMENT](parliament.html), which hosts several appliances at once. A seat draws any source that needs no sample, ATOMSMASH, CHOWN, GARDEN, AUDREY, LYRA, KNOSSOS, METALBOX and SYNTH with VAULT's synthesizers among them. FUGITIVE, BRICKLAYER, ATOMSMASH, a synced TESTY LFO, a synced CIRCUITS MOTION, a synced GARDEN hand and KNOSSOS with SYNC on play at PARLIAMENT's tempo. With no sample chosen, an ATOMSMASH seat's LOOP and STREAM play NOISE. On a TESTY, CIRCUITS, GARDEN, AUDREY or LYRA seat, TRACK inputs are the other GRANOLA seats.
+A GRANOLA track can also sit in a seat of [PARLIAMENT](parliament.html), which hosts several appliances at once. A seat draws any source that needs no sample, ATOMSMASH, CHOWN, GARDEN, AUDREY, LYRA, KNOSSOS, METALBOX, LUNA, THRIFTY and SYNTH with VAULT's synthesizers among them. FUGITIVE, BRICKLAYER, ATOMSMASH, a synced TESTY LFO, a synced CIRCUITS MOTION, a synced GARDEN hand and KNOSSOS with SYNC on play at PARLIAMENT's tempo. With no sample chosen, an ATOMSMASH seat's LOOP and STREAM play NOISE. On a TESTY, CIRCUITS, GARDEN, AUDREY or LYRA seat, TRACK inputs are the other GRANOLA seats.
 
 ## On the Brick Pro
 
@@ -1078,7 +1117,7 @@ A GRANOLA track can also sit in a seat of [PARLIAMENT](parliament.html), which h
 
 Brick Pro's left stick is a DJ filter: turned like a knob, counter-clockwise is low pass and clockwise band pass, then high pass. Unlocked, it filters the whole of GRANOLA. Clicking the left stick locks it to the track chosen. The track is filtered before its sends, so its delay and reverb hear it filtered. Click again to unlock; leaving GRANOLA unlocks it too. The [manual](manual.html#dj-filter) has details.
 
-On a CHOWN, GARDEN, AUDREY, LYRA or KNOSSOS track page, holding Shift gives the left stick to the source, as its section describes, and its click with it. Let go of Shift and it is DJ filter again, from where it was.
+On a CHOWN, GARDEN, AUDREY, LYRA, KNOSSOS, LUNA or THRIFTY track page, holding Shift gives the left stick to the source, as its section describes, and its click with it. Let go of Shift and it is DJ filter again, from where it was.
 
 ### Right stick
 

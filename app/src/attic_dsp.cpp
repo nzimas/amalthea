@@ -42,7 +42,7 @@ struct FlushDenormals {
 
 // One continuous (or switch) value of the patch, as the audio moves it: a processor's slot (what 0), a modulator's (1), a
 // wire's depth (2), the patch's gains (3: input, output, level; dB).
-struct AtticEntry { int8_t what = 0; int16_t index = 0, slot = 0; const AtticParamDef *def = nullptr; bool sw = false, active = false, list = false; };   // list: VIBRA's and PLAITS' MODEL, SYNCLA's PATCH and VARIANT, a choice with nothing between two of them
+struct AtticEntry { int8_t what = 0; int16_t index = 0, slot = 0; const AtticParamDef *def = nullptr; bool sw = false, active = false, list = false; };   // list: VIBRA's and PLAITS' MODEL, SYNCLA's and GENDYN's PATCH and VARIANT, a choice with nothing between two of them
 
 struct AtticAudio::Packet {
   AtticPatch target, work;               // the patch asked for, laid out as the engine is; what the engine has now
@@ -87,7 +87,7 @@ void buildEntries(AtticAudio::Packet &p) {
         e.what = 0; e.index = int16_t(k); e.slot = int16_t(atticSlot(d, i, u)); e.def = &d.params[i];
         e.sw = d.params[i].flags & ApfBool; e.active = std::string(d.params[i].id).rfind("active", 0) == 0;
         e.list = (q.chain[k].kind == AkVibra || q.chain[k].kind == AkPlaits) && std::string(d.params[i].id) == "model_";
-        if (q.chain[k].kind == AkSyncla) e.list = std::string(d.params[i].id) == "patch_" || std::string(d.params[i].id) == "variant_";
+        if (atticIsVault(q.chain[k].kind)) e.list = std::string(d.params[i].id) == "patch_" || std::string(d.params[i].id) == "variant_";
         p.entries.push_back(e);
       }
   }
@@ -172,7 +172,7 @@ bool slidesPitch(int kind, const std::string &id) {
     case AkRings: return any({"pitch_", "transpose", "structure"});
     case AkVibra: return any({"pitch_", "transpose", "stiffness"});
     case AkPlaits: return any({"pitch_", "transpose", "harmonics_"});   // (HARMONICS: a ratio, a detune, a chord in some models)
-    case AkSyncla: return any({"pitch_", "transpose"});
+    case AkSyncla: case AkGendyn: return any({"pitch_", "transpose"});
     case Ak914: return any({"transpose"});
     case AkXr: return any({"time_"});
     case AkSpace: return any({"pitch1_", "pitch2_", "pitch3_", "rate1", "rate2", "rate3", "reverb_pitch"});

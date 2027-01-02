@@ -3,6 +3,8 @@
 #include "core.hpp"
 #include "granola.hpp"
 #include "granola_dsp.hpp"
+#include "granola_luna.hpp"
+#include "thrifty_ui.hpp"
 #include "granola_synth.h"
 #include "outbox.hpp"
 #include "parliament.hpp"
@@ -1752,6 +1754,15 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
   const auto &t = g.track[size_t(sel)];
   const bool popup = !e.notice.empty();
 
+  // THRIFTY's page: in GRANOLA's colours; a control locked, moved by an LFO (a wave) or by the right stick (a square)
+  ThriftyLook thriftyLook{accent, 0xf2c230, bright, dim, panel, line, ink};
+  thriftyLook.top = 104; thriftyLook.tall = 248; thriftyLook.low = 358; thriftyLook.high = 346; thriftyLook.playing = t.playing;
+  thriftyLook.mark = [&](int k, float x, float y, float w, float) {
+    const int d = granolaThriftyDestOfValue(k);
+    if (t.locked(granolaLockOfCell(PlayThrifty, k))) padlock(c, X(x + w - 36), X(y + 8), X(24));
+    if (d >= 0 && t.modulates(d)) for (int i = 0; i < 28; ++i) box(x + 12 + i, y + 14 + 5 * std::sin(i * .45f), 2, 3, bright);
+    if (granolaStickMoves(t, d)) box(x + 46, y + 10, 9, 9, 0xe8e8e8);
+  };
   // ---- track tabs: the number, big; a level bar beneath; the selected one filled.
   auto tabs = [&](int y) {
     if (e.hostSeat() >= 0) {   // a PARLIAMENT seat: its track alone, one band (its name, PLAY, its meter), no numbers
@@ -2073,7 +2084,7 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
       const bool filterOff = (r == GsCutoff || r == GsResonance) && t.filter == GfOff;
       box(24, y, 976, 90, on ? 0x2a2214 : panel);
       if (on) frame(24, y, 976, 90, 5, accent);
-      text(52, y + 22, 300, r >= GsPartA && r <= GsPartC ? corpusRoleName(t.heard ? t.heardRecipe : t.syn.recipe, r - GsPartA) : t.humus && r == GsTape ? "SAMPLE 1" : t.humus && r == GsInputA ? "INPUT 1" : t.humus && r == GsInputB ? "INPUT 2" : r == GsSample && (t.humus || t.lilliput || t.weasel || t.holos || t.atom || t.chown || t.testy || t.circuits || t.garden || t.audrey || t.lyra || t.knossos || t.metalbox() || t.corpus()) ? "RECIPE" : r == GsTape && (t.testy || t.circuits || t.garden || t.audrey || t.lyra) ? "SAMPLE" : r == GsInputA && (t.garden || t.audrey || t.lyra) ? "INPUT" : r == GsSample && t.synth ? "SYNTH" : granolaSettingName(r), 40, on ? accent : filterOff ? line : dim);
+      text(52, y + 22, 300, r >= GsPartA && r <= GsPartC ? corpusRoleName(t.heard ? t.heardRecipe : t.syn.recipe, r - GsPartA) : t.humus && r == GsTape ? "SAMPLE 1" : t.humus && r == GsInputA ? "INPUT 1" : t.humus && r == GsInputB ? "INPUT 2" : r == GsSample && (t.humus || t.lilliput || t.weasel || t.holos || t.atom || t.chown || t.testy || t.circuits || t.garden || t.audrey || t.lyra || t.knossos || t.luna || t.thrifty || t.metalbox() || t.corpus()) ? "RECIPE" : r == GsTape && (t.testy || t.circuits || t.garden || t.audrey || t.lyra) ? "SAMPLE" : r == GsInputA && (t.garden || t.audrey || t.lyra) ? "INPUT" : r == GsSample && t.synth ? "SYNTH" : granolaSettingName(r), 40, on ? accent : filterOff ? line : dim);
       std::string value;
       switch (r) {
       case GsSource: value = granolaSourceName(granolaSourceOf(t)); break;
@@ -2089,7 +2100,7 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
       case GsInputB: value = t.humus ? granolaHumusInputName(e, t.humB, true) : t.circuits ? granolaCircuitsInputName(e, t.crcB, true) : granolaTestyInputName(e, t.tstB, true); break;
       case GsMode: value = t.laying() ? "BRICKLAYER" : t.fleeing() ? "FUGITIVE" : t.bouncing() ? "BALLSY" : t.mangling() ? "MANGLER" : "GRAINS"; break;
       case GsEngine: value = granolaEngineName(granolaEngineOf(t.syn)); break;
-      case GsSample: value = t.knossos || t.humus || t.lilliput || t.weasel || t.holos || t.atom || t.chown || t.testy || t.circuits || t.garden || t.audrey || t.lyra ? t.name : t.synth ? granolaSynthRecipeName(t.syn) : t.name.empty() ? "EMPTY" : t.name; break;
+      case GsSample: value = t.thrifty || t.luna || t.knossos || t.humus || t.lilliput || t.weasel || t.holos || t.atom || t.chown || t.testy || t.circuits || t.garden || t.audrey || t.lyra ? t.name : t.synth ? granolaSynthRecipeName(t.syn) : t.name.empty() ? "EMPTY" : t.name; break;
       case GsTune: value = (t.tune > 0 ? "+" : "") + std::to_string(t.tune); break;
       case GsFine: value = (t.fine > 0 ? "+" : "") + std::to_string(t.fine); break;
       case GsLevel: value = granolaParamValue(GLevel, t.value[GLevel]); break;
@@ -2155,7 +2166,7 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
     // ---- the waveform
     // (KNOSSOS, AUDREY: the instrument's panel is the page, Face high and the screen wide; the strip beneath tells the control chosen)
     constexpr int Face = 596;
-    const bool whole = t.knossos || t.audrey;
+    const bool whole = t.knossos || t.audrey || t.luna || t.thrifty;
     const int wx = 24, wy = 104, ww = 976, wh = whole ? 660 : 340;
     box(wx, wy, ww, wh, panel);
     const auto &live = g.live[size_t(sel)];
@@ -2164,6 +2175,12 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
     else if (t.fleeing()) drawFugitive(c, g, sel, wx, wy, ww, wh);
     else if (t.bouncing()) drawBallsy(c, g, sel, wx, wy, ww, wh);
     else if (t.humus) drawHumus(c, e, g, sel, wx, wy, ww, wh);   // (its recipe's name in its title)
+    else if (t.thrifty) {
+      const int q = std::min<int>(g.thrSection[size_t(sel)], ThriftySections - 1);
+      thriftyPanel(c, t.thr, g.thrView[size_t(sel)], q, g.thrCell[size_t(sel)][size_t(q)], thriftyLook);
+      centre(wx + 80, wy + wh - 46, ww - 440, t.name, 30, dim);   // (the recipe's name, between PLAY and LB)
+    }
+    else if (t.luna) granolaLunaPanel(c, e, *e.granola, sel, wy, Face);
     else if (t.knossos) drawKnossos(c, *e.granola, sel, wy, Face);   // (its recipe's name along the bottom)
     else if (t.lyra) drawLyra(c, e, g, sel, wx, wy, ww, wh);   // (its recipe's name beneath the logo)
     else if (t.audrey) drawAudrey(c, e, g, sel, 0, wy, 1024, Face);   // (likewise)
@@ -2291,7 +2308,15 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
         box(bx + 30, by + 110, std::max(10, full * std::min<int>(100, g.corpus.progress[size_t(sel)]) / 100), 26, accent);
       }
     }
-    if (whole) {   // the strip: the control chosen, where it stands, a wave where an LFO moves it
+    if (t.thrifty) {}   // (its controls are their own strip)
+    else if (t.luna) {   // LUNA's strip: the control chosen; with a cable in hand the socket it goes to and the output it is over
+      const bool hand = g.lunCable >= 0;const int ce = hand ? g.lunCable : std::clamp(int(g.lunAt[size_t(sel)]), 0, granolaLunaCells() - 1), dest = granolaLunaDestOfValue(ce);const float bv = hand ? -1.f : granolaLunaBar(t, ce);
+      text(84, 714, 290, granolaLunaCellName(ce), 30, accent);
+      if (t.locked(granolaLockOfCell(PlayLuna, ce))) padlock(c, X(752), X(712), X(34));
+      if (dest >= 0 && t.modulates(dest)) for (int k = 0; k < 28; ++k) box(350 + k, 748 + 5 * std::sin(k * .45f), 2, 3, bright);
+      text(392, bv >= 0 ? 708 : 714, 336, hand ? granolaLunaOutName(g.lunCableAt) : granolaLunaCellText(t, ce), 34, hand ? accent : bright);
+      if (bv >= 0) { box(392, 754, 336, 6, line);box(392, 754, std::max(4.f, bv * 336), 6, accent); }
+    } else if (whole) {   // the strip: the control chosen, where it stands, a wave where an LFO moves it
       const int ce = t.knossos ? knossosChosen(g, sel) : audreyChosen(g, sel), dest = t.knossos ? granolaKnossosDestOfValue(ce) : granolaAudreyDestOfValue(ce);
       const bool knob = t.knossos ? ce < KnossosKnobs : audreySteps(ce) == 0;
       text(84, 714, 260, t.knossos ? knossosCellName(ce) : audreyValueName(ce), 32, accent);
@@ -2308,7 +2333,7 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
     // Playing: a triangle; stopped: a square (bottom-left of the waveform).
     if (t.playing) for (int r = 0; r < 36; ++r) box(wx + 18, wy + wh - 54 + r, 2 + (r < 18 ? r : 36 - r) * 1.3f, 1, accent);
     else box(wx + 18, wy + wh - 52, 30, 30, dim);
-    if (!t.lilliput && !t.weasel && !t.holos && !t.atom && !t.chown && !t.testy && !t.circuits && !t.garden && !t.audrey && !t.lyra && !t.humus && !t.knossos) {   // (LILLIPUT plays in no key; WEASEL's tiles, HOLOS's rack and ATOMSMASH's rings fill the top)
+    if (!t.lilliput && !t.weasel && !t.holos && !t.atom && !t.chown && !t.testy && !t.circuits && !t.garden && !t.audrey && !t.lyra && !t.humus && !t.knossos && !t.luna && !t.thrifty) {   // (LILLIPUT plays in no key; WEASEL's tiles, HOLOS's rack and ATOMSMASH's rings fill the top)
       const std::string key = std::string(granolaRootName(g.root)) + " " + scaleName(g.scale);
       text(wx + ww - 16 - int(key.size()) * 28 * 24 / 32, wy + 10, 420, key, 28, g.keySet ? dim : line);
     }
@@ -2669,7 +2694,7 @@ void drawGranolaUI(Canvas &c, const Editor &e) {
       const int mw = 976 / GranolaChownPanels;
       for (int k = 0; k < GranolaChownPanels; ++k) box(24 + k * mw, 752, mw - 10, 8, k == pn ? chownPanelColour(k) : line);
     }
-    if (!popup && !t.lilliput && !t.weasel && !t.holos && !t.atom && !t.chown && !t.testy && !t.circuits && !t.garden && !t.audrey && !t.lyra && !t.humus && !t.knossos)
+    if (!popup && !t.lilliput && !t.weasel && !t.holos && !t.atom && !t.chown && !t.testy && !t.circuits && !t.garden && !t.audrey && !t.lyra && !t.humus && !t.knossos && !t.luna && !t.thrifty)
       for (int cell = 0; cell < GranolaCells; ++cell) {
         const int own = granolaCellParam(cell, t.play());
         const int x = 24 + (cell % 5) * 198, y = 462 + (cell / 5) * 148, w = 188, h = 138;
@@ -2773,7 +2798,7 @@ popups:
   if (popup) {
     const bool detail = e.noticeDetailSerial == e.noticeSerial && !e.noticeDetail.empty();
     // (KNOSSOS, AUDREY: over the half of the panel the hand is not on, as in UNIVERSE)
-    const bool above = e.page == Page::GranolaTrack && ((t.knossos && knossosLow(g, sel)) || (t.audrey && audreyLow(g, sel)));
+    const bool above = e.page == Page::GranolaTrack && ((t.knossos && knossosLow(g, sel)) || (t.audrey && audreyLow(g, sel)) || (t.luna && granolaLunaLow(g, sel)) || t.thrifty);
     const int y = above ? 112 : e.page == Page::GranolaTrack ? 462 : 470, h = e.page == Page::GranolaTrack ? 286 : 280;
     box(24, y, 976, h, accent);
     box(30, y + 6, 964, h - 12, 0x14110c);
@@ -2877,6 +2902,18 @@ popups:
       box(bx, by, bw, bh, line);
       if (steps) { for (int k = 0; k < steps; ++k) box(bx + k * bw / steps + 2, by, bw / steps - 4, bh, k == t.hum.choice(ce) ? accent : 0x3a3428); }
       else box(bx, by, std::max(6.f, humusBar(t.hum, ce) * bw), bh, accent);
+    }
+    else if (bar && g.shown == GranolaThriftyShown && t.thrifty) {   // a THRIFTY control: its bar or its choices
+      const int q = std::min<int>(g.thrSection[size_t(sel)], ThriftySections - 1);int list[ThriftyCells];const int count = thriftySectionControls(q, list);
+      text(60, y + 24, 900, e.notice, 40, accent);
+      text(60, y + 74, 900, e.noticeDetail, 96, bright);
+      thriftyPopupBar(c, t.thr, list[std::clamp(int(g.thrCell[size_t(sel)][size_t(q)]), 0, count - 1)], thriftyLook, 60, y + 210, 904, 34);
+    }
+    else if (bar && g.shown == GranolaLunaShown && t.luna) {   // a LUNA control: its bar, if it is a knob
+      const float bv = granolaLunaBar(t, g.lunAt[size_t(sel)]);
+      text(60, y + 24, 900, e.notice, 40, accent);
+      text(60, y + 74, 900, e.noticeDetail, 96, bright);
+      if (bv >= 0) { box(60, y + 210, 904, 34, line);box(60, y + 210, std::max(6.f, bv * 904), 34, accent); }
     }
     else if (bar && g.shown == GranolaKnossosShown && t.knossos) {   // a KNOSSOS cell: its bar or its choices
       const int bx = 60, by = y + 210, bw = 904, bh = 34;
@@ -2992,7 +3029,7 @@ popups:
       else if (atomCentred(ce)) { box(bx + bw / 2 + std::min(0.f, (vv - .5f) * bw), by, std::max(6.f, std::fabs(vv - .5f) * bw), bh, accent); box(bx + bw / 2 - 2, by - 8, 4, bh + 16, dim); }
       else box(bx, by, std::max(6.f, vv * bw), bh, accent);
     }
-    else if (bar && g.shown != GranolaLilShown && g.shown != GranolaWslShown && g.shown != GranolaHolosShown && g.shown != GranolaAtomShown && g.shown != GranolaChownShown && g.shown != GranolaTestyShown && g.shown != GranolaCircuitsShown && g.shown != GranolaGardenShown && g.shown != GranolaAudreyShown && g.shown != GranolaLyraShown && g.shown != GranolaKnossosShown && g.shown != GranolaHumusShown) {
+    else if (bar && g.shown != GranolaLilShown && g.shown != GranolaWslShown && g.shown != GranolaHolosShown && g.shown != GranolaAtomShown && g.shown != GranolaChownShown && g.shown != GranolaTestyShown && g.shown != GranolaCircuitsShown && g.shown != GranolaGardenShown && g.shown != GranolaAudreyShown && g.shown != GranolaLyraShown && g.shown != GranolaKnossosShown && g.shown != GranolaLunaShown && g.shown != GranolaThriftyShown && g.shown != GranolaHumusShown) {
       const int p = g.shown;
       const float v = p == GranolaPanCell ? (t.pan + 1) / 2 : p == GranolaWidthCell ? t.width : p == BrLength ? granolaFugitiveValue(granolaBrickLength(t) - 1, BricksMax) : t.at(p);
       const bool centred = p == GranolaPanCell || p == GTone || p == GScan || p == GPitch || p == MgTravel || p == BySpin || p == BrClimb;

@@ -1,7 +1,7 @@
 # VAULT
 
 VAULT holds classic synthesizers, recreated, and one of our own. Each session is one of them, played over MIDI from a hardware sequencer or
-keyboard, or by VAULT's own sequence generator. There are thirteen on its shelf:
+keyboard, or by VAULT's own sequence generator. There are seventeen on its shelf:
 
 | Synthesizer | What it is | Voices | Recipes |
 | --- | --- | --- | --- |
@@ -18,9 +18,13 @@ keyboard, or by VAULT's own sequence generator. There are thirteen on its shelf:
 | [FIZMO](#fizmo) | Ensoniq, 1998: transwaves. **Needs a free update from its maker and a wave ROM you supply** | 48 | 228 |
 | [JD-990](#jd-990) | Roland, 1993: four tones of sampled waves. **Needs ROMs you supply** | 24 | 226 |
 | [ACXEL](#acxel) | Technos, 1987: additive, takes your samples apart | 8 | 285 |
+| [GENDYN](#gendyn) | After Iannis Xenakis's stochastic synthesis, 1991 | 8 | 224 |
+| [LUNA](#luna) | Neutral Labs, 2026: logic gates and square oscillators, with patch cables | 1 | 109 |
+| [STEAMPIPE](#steampipe) | Erica Synths, 2024: steam blown into a pipe | 8 | 138 |
+| [MASK1](#mask1) | Kodamo, 2022: one sine read through a mask of nine bits | 12 | 298 |
 
-CS-80, ARP 2600 and VCS3 follow figures in makers' manuals and schematics. PLIANT is our own design. ACXEL is built from published descriptions and recordings. SYNCLAVIER follows source code New England Digital's heirs
-published. Part of BIOFIELD's DSP is translated from an existing instrument's. WAVESTATION, VIRUS C, FS1R, K5000, FIZMO and JD-990 run or translate the makers' own programs, as far as those go, and each
+CS-80, ARP 2600 and VCS3 follow figures in makers' manuals and schematics. PLIANT is our own design. ACXEL is built from published descriptions and recordings, and GENDYN from published descriptions. SYNCLAVIER follows source code New England Digital's heirs
+published. Part of BIOFIELD's DSP is translated from an existing instrument's. WAVESTATION, VIRUS C, FS1R, K5000, FIZMO, JD-990 and MASK1 run or translate the makers' own programs, as far as those go, and each
 section says what is genuine and what is inferred. Each panel is laid out as on the instrument, on black.
 
 <img src="assets/screens/vault-panel.png" width="1024" height="768" alt="CS-80's panel: levers of VCO, VCF and VCA in two rows, sub oscillator, feet and tone selector below" loading="lazy">
@@ -35,7 +39,7 @@ section says what is genuine and what is inferred. Each panel is laid out as on 
 
 To play it from a sequencer, see [MIDI](#midi).
 
-<img src="assets/screens/vault-shelf.png" width="1024" height="768" alt="VAULT's shelf: PLIANT, four voices" loading="lazy">
+<img src="assets/screens/vault-shelf.png" width="1024" height="768" alt="VAULT's shelf: MASK1, twelve voices" loading="lazy">
 
 ## Panel
 
@@ -47,7 +51,7 @@ Performance levers rest at the top and are pulled down for more, as on the instr
 | Next control | Left / right |
 | Move it (faster when held) | Up / down |
 | Next place of a switch | Enter |
-| Take a cable in hand, on a jack of ARP 2600 | Enter (see [patch cables](#patch-cables)) |
+| Take a cable in hand, on a jack of ARP 2600 or LUNA | Enter (see [patch cables](#patch-cables)) |
 | Next section | SHIFT + left / right, or F1 / F2 |
 | Row above or below | FUNC + up / down |
 | Shift octave, three either way | SHIFT + up / down |
@@ -81,7 +85,7 @@ LEVEL, REVERB, DELAY, foot switches and MIDI settings are yours: no draw moves t
 
 CS-80 has 309 recipes in eighteen families, from brass, strings, keys and basses to drum sounds, drones and effects. ARP 2600 has 258
 of its own in seventeen, BIOFIELD 484 in eighteen, SYNCLAVIER 252 in fourteen, WAVESTATION 189 in twelve, VIRUS C 606 in nine, FS1R 594 in twenty,
-K5000 595 in fourteen, VCS3 277 in seventeen, PLIANT 214 in seventeen, FIZMO 228 in eight, JD-990 226 in eight and ACXEL 285 in sixteen. SHIFT + Y opens them:
+K5000 595 in fourteen, VCS3 277 in seventeen, PLIANT 214 in seventeen, FIZMO 228 in eight, JD-990 226 in eight, ACXEL 285 in sixteen, GENDYN 224 in fourteen, LUNA 109 in nine, STEAMPIPE 138 in fifteen and MASK1 298 in eleven. SHIFT + Y opens them:
 
 - Left / right, or F1 / F2, change the family. Up / down choose the recipe, five at a time with SHIFT.
 - Each is heard as you reach it, with **Play** on or over MIDI.
@@ -161,7 +165,7 @@ instrument definitions: [CS-80](app/docs/reference/VAULT-CS-80.oxiindef), [ARP 2
 [FS1R](app/docs/reference/VAULT-FS1R.oxiindef),
 [K5000](app/docs/reference/VAULT-K5000.oxiindef),
 [VCS3](app/docs/reference/VAULT-VCS3.oxiindef),
-[PLIANT](app/docs/reference/VAULT-PLIANT.oxiindef). FIZMO, JD-990 and ACXEL have none yet; the CC tab lists their controls.
+[PLIANT](app/docs/reference/VAULT-PLIANT.oxiindef). FIZMO, JD-990, ACXEL, GENDYN, LUNA, STEAMPIPE and MASK1 have none yet; the CC tab lists their controls.
 
 While MIDI comes in, the Brick does not power off by itself.
 
@@ -520,6 +524,78 @@ At their starting places these leave the original as it was.
 
 We had no instrument, manual or firmware: only published descriptions, photographs, and recordings of nine sounds before and after what is most likely an original. Cells that pile up at 13.7 kHz, and
 sound that changes about thirty times a second, come from those recordings. Ranges, curves and shapes of its 32 waves are ours. [Its technical page](app/docs/ACXEL.md) says what is known, inferred and new.
+
+## GENDYN
+
+GENDYN follows dynamic stochastic synthesis, which Iannis Xenakis programmed in 1991. A wave is a few points joined by lines. Each time it goes round, every point takes a random step in height and in
+length, between two barriers that throw it back. Narrow barriers and small steps give a tone that breathes, wide ones give noise. 224 recipes in fourteen families. It needs no file.
+
+<img src="assets/screens/vault-gendyn.png" width="1024" height="768" alt="GENDYN: wave of one strand as it stands, each point between its two barriers, controls in two rows below" loading="lazy">
+
+- **Pitch holds** while the wave goes on changing, because lengths are shares of the note's period. In 1991 pitch moved together with timbre. TEAR lets periods differ, up to noise.
+- **A note has up to four strands,** A, B, C and D, each a wave of its own. They sound together or one after another: in SERIES, by CHANCE, by WALK or by MARKOV chain.
+- **FIELDS** cuts each strand into stretches of sound and silence. LEAP moves a stretch by steps of the key, and KEEP TO holds lengths to note values.
+- **F1 / F2** go through the strands, FIELDS, VOICE, BODY and MOTION. **Enter** on a strand's knob goes to the same knob of the next strand.
+
+| On a strand | It is |
+| --- | --- |
+| POINTS | 2 to 24 |
+| SHAPE | What points begin as: eight with a name, 24 by chance |
+| LAW, STEP, WALLS | Heights: kind of chance, size of a step, distance between barriers |
+| LAW, STEP, SPREAD | The same for lengths |
+| JOIN | LINE, HOLD, ARC or SPIKE |
+| SYMMETRY | WHOLE, HOLLOW or MIRROR |
+| EVERY | Steps are taken every 1 to 64 periods |
+| CLOCK | Points fall anywhere, or on every 1, 2, 4, 8 or 16 samples, which is rougher |
+
+Filter, ring modulation, fold, envelope and motions are ours, and so are all recipes. [Its technical page](app/docs/GENDYN.md) says what is Xenakis's and what isn't.
+
+## LUNA
+
+Neutral Labs' Luna, of 2026: five square oscillators, logic gates, counter, two shift registers, multiplexer and three channels with low-pass gates, all joined by patch cables. Two effects follow.
+One voice, and 109 recipes in nine families. It needs no file.
+
+<img src="assets/screens/vault-luna.png" width="1024" height="768" alt="LUNA: sockets joined by coloured cables, lamps lit beside outputs, three channels on the right" loading="lazy">
+
+- **Every socket takes a cable,** as on [ARP 2600](#patch-cables): **Enter** picks one up, arrows carry it to an output, Enter plugs it in, Back puts it down. Lamps show what is high now.
+- **Hold a key and it plays by itself,** in time. Slow oscillators keep to note values, from 2 bars to 1/32. LOW OSC at FREE gives them back their own speed.
+- **Keys work its three pads.** KEYS chooses between ALL three, SPLIT and TURN, one after another. AFTER says how long its clocks go on once the last key is up.
+- **OSC 1 and 2 are tuned to a scale,** out of nine, some with 5, 7, 9, 15 or 17 notes to an octave.
+- **Thirteen effects** in two slots: drive, delay, reverb, filters, comb, crush, chorus and phaser. Two sequences have up to 64 steps each.
+- **X** on a socket draws another cable, hold X draws its section. A draw is kept only if something in it still sounds.
+
+We had no instrument. Its thirteen effects give the same result as the original's in all 37 cases we ran. How far TILT goes, how low-pass gates close and how loud knobs are is inferred.
+
+## STEAMPIPE
+
+Erica Synths' Steampipe, of 2024: a physical model of a pipe. Steam, which is pressure or noise, is blown in, goes round in a loop as long as one period, is bent on the way and pushed back.
+Eight voices, and 138 recipes in fifteen families, from flutes, organs and reeds to bells, drums and wind. It needs no file.
+
+<img src="assets/screens/vault-steampipe.png" width="1024" height="768" alt="STEAMPIPE: pipe in the middle with what goes round in it, steam coming in from the left" loading="lazy">
+
+- **PUSH** is how hard the pipe is driven back into itself, **RING** how long it goes on, **SOFT** how much each turn darkens. SPLIT cuts the pipe in two, OVERTONES moves partials off their places, END is OPEN or STOPPED.
+- **The picture is the pipe as it sounds.** A second page has five slow oscillators, free or in note values, and what wheel, pressure and slide move.
+- **Every draw is tuned before you hear it,** because nearly everything in a pipe moves its pitch. Turning a knob by hand retunes nothing.
+- **VOICES** is POLY, MONO or UNISON, all eight on one key.
+- It has no glide and no reverb of its own: VAULT's REVERB does that.
+
+Against the original's voice, over 380 notes, the difference lies about 57 dB below the sound in the middling case. A few plucked recipes are up to two thirds of a semitone off on some keys, as a real pipe or string can be.
+
+## MASK1
+
+Kodamo's MASK1, of 2022. A sine is stored as 512 steps, and a counter walks through them. MASK, a number from 0 to 511, says which of the counter's nine bits get through. Where one is missing the counter
+misses steps, repeats them or goes back, so one sine becomes hundreds of waves. Twelve voices, and 298 recipes in eleven families. It needs no file.
+
+<img src="assets/screens/vault-mask1.png" width="1024" height="768" alt="MASK1: wave of oscillator 1 as it stands, nine bits of its mask under it, knobs below" loading="lazy">
+
+- **Two such oscillators,** noise, two filters, four envelopes, two LFOs, one of four effects, and distortion at the end.
+- **The picture is the wave as it sounds,** over the nine bits that make it.
+- **WALK** lets a mask begin up to SETS OUT numbers away and go to its place: once, again and again, or there and back.
+- **F1 / F2** go through OSC 1, OSC 2, FILTER, ENVS, LFOS, EFFECTS and HAND. **Enter** goes to the same knob of the other oscillator, envelope or LFO.
+- **A new mask keeps the note.** Each has an octave of its own, and draws make up for it. Turn MASK by hand and the octave moves, as on the instrument.
+- Its delay, reverb, arpeggiator and portamento aren't there.
+
+Waves, envelopes, filters, LFOs and effects follow its own program, at its own rate. How its analogue output colours the sound isn't known.
 
 ## LIFEBLOOD, reverb and delay
 

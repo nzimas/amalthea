@@ -263,7 +263,7 @@ silent while muted. The controls on field are the ones above.
   straight to OUT stays on its channels, and an effect plays on the OUT of a track that feeds it, one of theirs when several do. The field
   shows a port for each OUT in use.
 - In SEANCE, recordings and electronic sounds are input 1 (SOUNDS) and engines are inputs 2 to 4, as many as the piece has. Each comes
-  out where SEANCE's SPEAKERS tab has it. It works in LIVE; a RENDERED piece plays without it.
+  out where SEANCE's SPEAKERS tab has it.
 - Bank opens LIFEBLOOD's snapshots and FUNC + Bank host's mixer. A plug-in has no sessions of its own: Shift +
   Bank opens its settings, and network, its settings and its snapshots are saved with the host's session.
 - Back or Home returns from LIFEBLOOD's inner pages to the field, and from the field to the host's main page.

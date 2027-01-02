@@ -119,6 +119,12 @@ void Editor::drumaticAction(Action a) {
       changed(); say(morphineSectionName(section), "RANDOM");
       return;
     }
+    if (r.engine == DeThrifty) {   // the supply, or a voice, drawn anew (the row's FEEL kept)
+      const int section = std::clamp(int(g.thSection[size_t(g.selected)]), 0, ThriftySections - 1);
+      thriftyDrawSection(r.th, section, fresh(0x2545f491u)); drumaticApplyFeel(r);
+      changed(); say(thriftySectionName(section), "RANDOM");
+      return;
+    }
     if (r.engine == DeMekanos) {   // the section drawn anew (the row's FEEL kept)
       const int section = std::clamp(int(g.mkSection[size_t(g.selected)]), 0, MekanosSections - 1);
       mekanosDrawSection(r.mk, section, fresh(0x2545f491u), g.selected); drumaticApplyFeel(r);
@@ -338,7 +344,7 @@ void Editor::drumaticAction(Action a) {
     if (a == Action::Enter && g.setting == DsRecipe) {   // ENTER on RECIPE: another row of the same recipe
       const int recipe = r.engine == DeBdsm ? (r.bd.seed ? int(r.bd.recipe) : -1) : r.engine == DeGleetch ? (r.gl.seed ? int(r.gl.recipe) : -1)
                        : r.engine == DeNeural ? (r.ne.seed ? int(r.ne.recipe) : -1) : r.engine == DeByteme ? (r.bt.seed ? int(r.bt.recipe) : -1)
-                       : r.engine == DeMekanos ? (r.mk.seed ? int(r.mk.recipe) : -1) : r.engine == DeMorphine ? (r.mo.seed ? int(r.mo.recipe) : -1) : r.hol.family == 1 ? int(r.hol.recipe) : -1;
+                       : r.engine == DeMekanos ? (r.mk.seed ? int(r.mk.recipe) : -1) : r.engine == DeMorphine ? (r.mo.seed ? int(r.mo.recipe) : -1) : r.engine == DeThrifty ? (r.th.seed ? int(r.th.recipe) : -1) : r.hol.family == 1 ? int(r.hol.recipe) : -1;
       drumaticDrawRow(g, g.selected, fresh(0x2545f491u), recipe);
       changed(); say("RECIPE", drumaticRowName(r)); return;
     }
@@ -537,6 +543,27 @@ void Editor::drumaticAction(Action a) {
     if (k == MqSteps || k == MqClock) morphineApplyFeel(r.mo, r.feel);   // (DENSITY: the same share)
     changed();
     say(morphineParamName(k), morphineParamText(r.mo, k));
+    return;
+  }
+  // ---- the ROW page: THRIFTY's panel: the SUPPLY and the five voices side by side, the chosen one's controls beneath
+  if (r.engine == DeThrifty) {
+    auto &section = g.thSection[size_t(g.selected)];
+    if (section >= ThriftySections) section = 0;
+    int list[ThriftyCells];const int count = thriftySectionControls(section, list);
+    auto &cell = g.thCell[size_t(g.selected)][size_t(section)];
+    if (cell >= count) cell = 0;
+    const int d = a == Action::Right ? 1 : a == Action::Left ? -1 : 0, k = list[cell];
+    if (a == Action::Enter) { ++r.bdTrigger; changed(); return; }   // TRIGGER: the voice chosen (the audio is told which with it)
+    if (shift && d) { section = uint8_t((section + d + ThriftySections) % ThriftySections); plain(thriftySectionName(section), 600); revision++; return; }
+    if (a == Action::Up || a == Action::Down) {   // (SHIFT: a whole line of a voice's controls)
+      const int by = shift && count > 5 ? 5 : 1;
+      cell = uint8_t((cell + (a == Action::Down ? by : count - by)) % count); revision++; return;
+    }
+    if (!d) return;
+    thriftyStep(r.th, k, d, false);
+    if (k == TqClock || (thriftyParamVoice(k) >= 0 && thriftyParamKind(k) == TvSteps)) thriftyApplyFeel(r.th, r.feel);   // (DENSITY: the same share)
+    changed();
+    say(thriftyParamName(k), thriftyParamText(r.th, k));
     return;
   }
   // ---- the ROW page: GLEETCH's panel: OSC, FILTER, AMP ENV, PITCH ENV above; OUT, RHYTHM, GLITCH below

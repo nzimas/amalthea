@@ -3,12 +3,16 @@
 // carries the time: a held sound in few of them, else calls, near silence, slow masses, grain, a place, two sources in turn.
 #include "seance.hpp"
 #include "granola.hpp"
+#include "seance_found.hpp"
 #include "seance_more.hpp"
 #include "seance_score.hpp"
 #include "seance_voice.hpp"
 #include "vault_fizmo.hpp"
+#include "vault_steam.hpp"
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <mutex>
 namespace amalthea {
 namespace {
 struct Dice {
@@ -17,6 +21,8 @@ struct Dice {
   float u(float a = 0, float b = 1) { return a + (b - a) * float(next()) / 4294967296.f; }
   int below(int n) { return n < 2 ? 0 : int(next() % uint32_t(n)); }
   bool chance(float p) { return u() < p; }
+  template <class T> T of(const std::vector<T> &v) { return v[size_t(below(int(v.size())))]; }
+  template <class T> void shuffle(std::vector<T> &v) { for (size_t k = v.size(); k > 1; --k) std::swap(v[k - 1], v[size_t(below(int(k)))]); }
 };
 struct Row { int part, join; float seconds, near, far, from, to, dark, light; };
 // near / far: 0 the source itself, 1 as far from it as it goes
@@ -72,36 +78,56 @@ const std::vector<Row> Forms[SeanceTableForms] = {
   /* ANATOMY */ {{KpSource, KjOver, 22, 0, 0, -3, -3, 18000, 18000}, {KpInside, KjOver, 44, 0, .3f, -5, -4, 8000, 8000}, {KpHalo, KjCut, 38, .3f, .6f, -6, -4, 6000, 9000}, {KpAir, KjOver, 32, .3f, .7f, -8, -7, 10000, 12000}, {KpDepths, KjCut, 42, .4f, .8f, -5, -4, 500, 700}, {KpShards, KjStrike, 26, 0, .3f, -3, 0, 14000, 14000}, {KpBare, KjOver, 36, 0, .3f, -6, -9, 10000, 8000}},
   /* WEATHER */ {{KpPlace, KjOver, 42, .4f, .8f, -8, -6, 3000, 6000}, {KpAir, KjOver, 36, .4f, .9f, -8, -6, 8000, 12000}, {KpTides, KjOver, 42, .3f, .7f, -6, -3, 3000, 7000}, {KpGrain, KjStrike, 36, .2f, .6f, -4, 1, 5000, 12000}, {KpTides, KjCut, 38, .4f, .8f, -4, -5, 6000, 2500}, {KpPlace, KjOver, 46, .6f, 1, -7, -14, 3500, 900}}};
 // The choices, in the order they came, so that a seed's piece stays the piece it was: GRANOLA's ENGINEs up to VAULT's PLIANT, METALBOX,
-// UNIVERSE, FIREFLIES, then what VAULT has had since (FIZMO, JD-990). An engine's own number is GRANOLA's; METALBOX's is the one after GRANOLA's last.
+// UNIVERSE, FIREFLIES, then what VAULT has had since (FIZMO, JD-990, LUNA, STEAMPIPE). An engine's own number is GRANOLA's; METALBOX's is the one after GRANOLA's last.
 constexpr int Before = GranolaSynthChoices + VmFizmo, First = Before + 1;   // First: the synths a plan has always drawn from, METALBOX the last
 int metalbox() { static const int n = granolaEngines(); return n; }
 int since() { return std::clamp(metalbox() - Before, 0, 2); }   // (FIZMO and JD-990. ACXEL is not SEANCE's: its pieces stay what they were)
+int lunaAt() { return First + 2 + since(); }   // (LUNA's choice)
+int steamAt() { return lunaAt() + 1; }   // (STEAMPIPE's: the last)
 }
+int seanceLuna() { return metalbox() + 1; }
+int seanceSteam() { static const int n = granolaMachineEngine(VmSteam); return n; }
 const char *seanceFormName(int f) { static const char *n[] = {"ARCH", "LOSS", "BLOCKS", "RITUAL", "TALK", "SPARE", "FLOOD", "PLACE", "FURNACE", "EROSION",
   "MICROSCOPE", "TECTONIC", "ANTIPHON", "CATHEDRAL", "SHATTER", "UNDERTOW", "GLASSHOUSE", "TRANSMISSION", "FRACTURE", "LABORATORY", "PALIMPSEST", "INTERIOR", "STORM", "VIGIL", "ABYSS", "PRISM", "COLLISION", "GHOSTS", "MIRAGE", "MONOLITH", "CONSTELLATION", "DEBRIS", "THRESHOLD", "RELIC", "MIGRATION", "ARCHIVE", "VACUUM", "ECLIPSE", "ORACLE", "TWO ROOMS", "AFTERMATH", "RADIO", "MANUSCRIPT", "FOUNDRY", "THAW", "LABYRINTH", "EMBERS", "SOLITUDE", "ANATOMY", "WEATHER",
   "HIDDEN CANON", "ONE TONE", "SUMS", "WORN AWAY", "ONE NOTE OPENS", "CROSSING", "SHADOWS", "NUMBERS", "SHEAVES", "HOURGLASS", "NEVER ARRIVES", "EIGHT STATES", "WINDOWS", "FIRST WORDS", "KNOTS", "POPULATIONS", "ONE CHORD", "CAUSE", "ROOM IN A ROOM", "MODULES", "TWO WORLDS",
   "RESTLESS", "GOLDEN", "ISLANDS", "SPARKS", "SLITS", "ORBITS", "SELF", "MUTATIONS", "SWITCHBOARD", "CREATURES", "FAMILY TREE", "NERVES", "GENERATIONS", "STATES", "CROWDS", "WEAR", "MACHINE ROOMS", "DRIVEN", "UNITS", "OTHER BODY",
   "LONG SHADOWS", "TWO MIRRORS", "UNSPOKEN WORDS", "CALL AND LIGHT", "LONG SONG", "CHORALE THREE TIMES", "BIRDS AT DAYBREAK", "VOICES IN BOXES", "VEIL", "PLAIN ANSWER", "FAR AND NEAR", "TEARS", "FILLING", "BREATHS", "SELVES", "CELL AND TAG", "CADENCE", "HELD NOTES",
-  "ONE TREE", "BREATH AND STONE", "STATIONS", "SHRINKING SILENCE", "TURNING WHEEL", "STILL POINTS", "BROKEN ARCH", "TRAVELLER AND STARS", "SONG AND MACHINE", "WHITE GROUND", "SQUARE", "FOUR STATES", "LITANY", "CLOUD", "THREE DRESSINGS", "COMING TO REST", "DRIFT", "STEP", "LONG CHORD", "SLOWER, BUSIER", "SENTENCES", "ONE MORE NOTE", "MIRRORS", "WHEELS", "GROUND", "TWO KEYS", "CALM AND TORRENT"}; static_assert(sizeof n / sizeof *n == SeanceForms, "a name a form"); return n[std::clamp(f, 0, SeanceForms - 1)]; }
+  "ONE TREE", "BREATH AND STONE", "STATIONS", "SHRINKING SILENCE", "TURNING WHEEL", "STILL POINTS", "BROKEN ARCH", "TRAVELLER AND STARS", "SONG AND MACHINE", "WHITE GROUND", "SQUARE", "FOUR STATES", "LITANY", "CLOUD", "THREE DRESSINGS", "COMING TO REST", "DRIFT", "STEP", "LONG CHORD", "SLOWER, BUSIER", "SENTENCES", "ONE MORE NOTE", "MIRRORS", "WHEELS", "GROUND", "TWO KEYS", "CALM AND TORRENT",
+  "HEARD AGAIN", "DOORS", "SCATTERED CHOIRS", "BEFORE ITSELF", "HARD CLIMB", "LATCH", "HALTS", "LEANING", "CUT TAILS", "CARRIER", "JUNCTION", "TEN PASSES", "GREAT ROOM", "OTHER MODE",
+  "DEAF COMPANY", "STANDING TONE", "TURNED TAPE", "NINE HANDS", "TWENTY METRES", "LATE GUEST", "ROUGH WEATHER", "RETURN POINT", "OTHER EAR", "LAST FIRST", "TWELVE LENGTHS", "SEATED ECHO",
+  "ONE FURTHER", "HAND ON", "FIVE SEVEN", "WRITTEN ECHO", "STEADY KEY", "ABSENT HAND", "SAME PHRASE", "THREE BOXES", "FAR SECONDS", "ONLY OPENINGS", "UNMOVED", "NOBODY PLAYING",
+  "MISSING STEPS", "SOFT ROOM", "ONE FINGER", "TWO HANDS", "LONGER ROUNDS", "OUTER NOTES", "BELL UNDONE", "EVENED OUT", "SAME WAVE", "STRETTO", "EVERY NOTE KEPT", "LAST THE THEME",
+  "ONE THIRD", "FOURTEEN TIMES", "SIXTEEN STEPS", "THREE COATS", "FEW THINGS", "SECOND SKIN", "TRANSPLANT", "EXCHANGE", "OTHER HANDS", "OTHER LIGHT", "STRATA", "PEALS", "PLACES",
+  "FALLING KEYS", "ONE KEY", "LOW KEYS", "TWO MACHINES",
+  "TWO AND A REST", "LEFT ON", "NOTCHES", "CARVED", "ONE WIRE", "FILLED INTERVAL", "TAKEN OVER", "SAME INSIDE",
+  "BOLT AND FELT", "EIGHT BY EIGHT", "PARTIALS OUT OF STEP", "BELLS THROUGH A SIEVE", "PATIENT MACHINE", "CANON FOR LUNGS", "CHORALE IN DUST", "HEAVY LIGHT",
+  "KNOTTED PULSE", "TWELVE LAMPS", "SWARM WITH A PSALM", "GROWING WEB", "STEEL PRAYER", "CROWD IN ORBIT", "SLOW DICE", "CRACKED HYMNAL",
+  "COUNTING IN COLOURS", "TIDES OF RATIOS", "HAMMER AND MOSS", "WINDOWS ON A LOOP", "SPOKEN BY METAL", "OLD MODE, NEW GRAVITY", "UNEVEN CHOIR", "THIN RITUAL",
+  "PENDULUM FIELD", "RUST ON A SCALE", "FOLDED PROCESSION", "LIGHT BY SUBTRACTION", "THREE CLOCKS, ONE LUNG", "ARITHMETIC OF BELLS", "LEANING TOWERS", "GRAMMAR OF EMBERS",
+  "DISTANT ENGINES, NEAR BREATH", "LATTICE WITH WEATHER",
+  "OPENED BY SPEECH", "TWO KINDS OF BREATH", "LENT TONE", "BEHIND AND BEFORE", "CROSSED LINES", "SAID UNTIL SUNG", "WHERE IT STOPPED", "CALM INSTRUCTION", "CUT TO PATTERN", "SIX CURVES", "TWELVE DIALS",
+  "THE READER LEADS", "ANYWHERE BETWEEN", "ONE HINGE", "ONE WORD LEFT", "SEVEN ROOMS", "MEETING POINTS", "BEFORE SIX", "NIGHT WALKER", "THREE PLANES", "STRONG AND FAINT"}; static_assert(sizeof n / sizeof *n == SeanceForms, "a name a form"); return n[std::clamp(f, 0, SeanceForms - 1)]; }
 const char *seanceMannerName(int m) { static const char *n[] = {"ACOUSMATIC", "CONCRETE", "SPECTRAL", "STUDIO", "LOWERCASE", "NOISE", "CHAMBER", "DEEP", "TAPE"}; static_assert(sizeof n / sizeof *n == SeanceManners, "a name a manner"); return n[std::clamp(m, 0, SeanceManners - 1)]; }
-const char *seancePartName(int p) { static const char *n[] = {"SOURCE", "DRIFT", "CALLS", "GATHERING", "CREST", "BARE", "TALK", "GRAIN", "TOLLS", "PLACE", "MASSES", "DUST", "INSIDE", "CLUSTER", "CHORALE", "SHARDS", "VOID", "HALO", "TIDES", "MIRROR", "SIGNALS", "STATIC", "RUPTURE", "SOLO", "DEPTHS", "AIR",
+const char *seancePartName(int p) { if (p >= KpStudied) return seanceStudyPart(p); static const char *n[] = {"SOURCE", "DRIFT", "CALLS", "GATHERING", "CREST", "BARE", "TALK", "GRAIN", "TOLLS", "PLACE", "MASSES", "DUST", "INSIDE", "CLUSTER", "CHORALE", "SHARDS", "VOID", "HALO", "TIDES", "MIRROR", "SIGNALS", "STATIC", "RUPTURE", "SOLO", "DEPTHS", "AIR",
   "CANON", "BREATHS", "SUMS", "WEARING", "ONE NOTE", "CROSSING", "SHADOWS", "TABLE", "SHEAVES", "GLASS", "PUSH", "STATES", "WINDOWS", "FIELD", "CUTS", "CREATURE", "GOLDEN",
   "FIRST WORDS", "TURNING", "AS IT WAS", "APART", "MEETING", "CROWDS", "NEARLY NONE", "MOST", "LINE", "BELL", "DISSOLVED", "LOW TONE", "STROKES", "UNDONE", "NO CAUSE", "WHAT RANG", "ROOM", "KIN", "SIBLING", "NERVES", "MATTER", "AS IT WAS",
-  "VOICES", "HOME", "ALONE", "TOGETHER", "WORDS", "CALL", "ANSWER", "LIGHT", "SONG", "THEIR OWN TIME", "FAR", "NEAR", "CHORDS", "UNEASY", "BIRDS", "FLOOR BELOW", "QUESTION", "DROPS", "LEAVING", "FILLING", "TUNES INSIDE", "OTHER HANDS", "FEWER", "WAVES", "ARCH", "QUICK", "SLOW", "GATHERS", "TAG", "ROWS", "WEAVE", "REFRAIN", "STARS", "MACHINE", "MIDDLE", "FIGURE", "ANOTHER PLACE", "LONGER BARS", "SENTENCES", "WHEEL", "GROUND", "CALM", "TORRENT"}; static_assert(sizeof n / sizeof *n == SeanceParts, "a name a kind of section"); return n[std::clamp(p, 0, SeanceParts - 1)]; }
-int seanceEngineChoices() { return First + 2 + since(); }
+  "VOICES", "HOME", "ALONE", "TOGETHER", "WORDS", "CALL", "ANSWER", "LIGHT", "SONG", "THEIR OWN TIME", "FAR", "NEAR", "CHORDS", "UNEASY", "BIRDS", "FLOOR BELOW", "QUESTION", "DROPS", "LEAVING", "FILLING", "TUNES INSIDE", "OTHER HANDS", "FEWER", "WAVES", "ARCH", "QUICK", "SLOW", "GATHERS", "TAG", "ROWS", "WEAVE", "REFRAIN", "STARS", "MACHINE", "MIDDLE", "FIGURE", "ANOTHER PLACE", "LONGER BARS", "SENTENCES", "WHEEL", "GROUND", "CALM", "TORRENT"}; static_assert(sizeof n / sizeof *n == KpStudied, "a name a kind of section"); return n[std::clamp(p, 0, SeanceParts - 1)]; }
+int seanceEngineChoices() { return steamAt() + 1; }
 int seanceEngineChoicesFirst() { return First + 2; }
-SeanceEngine seanceEngineAt(int c, uint32_t seed) { c = std::clamp(c, 0, seanceEngineChoices() - 1); seed = seed ? seed : 1; return c < Before ? SeanceEngine{KkSynth, c, seed} : c == Before ? SeanceEngine{KkSynth, metalbox(), seed} : c < First + 2 ? SeanceEngine{KkUniverse + c - First, 0, seed} : SeanceEngine{KkSynth, Before + c - First - 2, seed}; }
-int seanceEngineChoice(const SeanceEngine &e) { return e.kind != KkSynth ? First + e.kind - KkUniverse : e.engine >= metalbox() ? Before : e.engine < Before ? std::max(0, e.engine) : First + 2 + e.engine - Before; }
+SeanceEngine seanceEngineAt(int c, uint32_t seed) { c = std::clamp(c, 0, seanceEngineChoices() - 1); seed = seed ? seed : 1; return c == steamAt() ? SeanceEngine{KkSynth, seanceSteam(), seed} : c == lunaAt() ? SeanceEngine{KkSynth, seanceLuna(), seed} : c < Before ? SeanceEngine{KkSynth, c, seed} : c == Before ? SeanceEngine{KkSynth, metalbox(), seed} : c < First + 2 ? SeanceEngine{KkUniverse + c - First, 0, seed} : SeanceEngine{KkSynth, Before + c - First - 2, seed}; }
+int seanceEngineChoice(const SeanceEngine &e) { return e.kind != KkSynth ? First + e.kind - KkUniverse : e.engine == seanceSteam() ? steamAt() : e.engine == seanceLuna() ? lunaAt() : e.engine >= metalbox() ? Before : e.engine < Before ? std::max(0, e.engine) : First + 2 + e.engine - Before; }
 bool seanceEngineThere(const SeanceEngine &e) { return e.kind != KkSynth || e.engine >= metalbox() || granolaEngineThere(e.engine); }
-std::string seanceEngineName(const SeanceEngine &e) { return e.kind == KkUniverse ? "UNIVERSE" : e.kind == KkFireflies ? "FIREFLIES" : e.engine >= metalbox() ? "METALBOX" : granolaEngineName(e.engine); }
+std::string seanceEngineName(const SeanceEngine &e) { return e.kind == KkUniverse ? "UNIVERSE" : e.kind == KkFireflies ? "FIREFLIES" : e.engine == seanceLuna() ? "LUNA" : e.engine >= metalbox() ? "METALBOX" : granolaEngineName(e.engine); }
 float seanceSeconds(const SeanceSection &s, const SeanceSteer &q) { if (seancePulsed(s.part)) { const float round = std::max(1.f, s.dark) * 256 / 44100; return std::max(1.f, std::round(std::clamp(s.seconds * q.length, 8.f, 200.f) / round)) * round; } return s.part == KpSource ? s.seconds : seanceProcess(s.part) ? std::clamp(s.seconds * q.length, 8.f, 200.f) : std::clamp(s.seconds * q.length, 12.f, 180.f); }
 
 // What came after a plan's own choices takes a synth's place now and then, as often as any synth is drawn. Dice of its own: all else in the
 // piece is what the seed has always drawn, and all of it is where the newcomer cannot sound.
 void seanceLater(SeancePlan &p) {
   Dice d(p.seed ^ 0x4649f5a1u);
-  auto newcomer = [](const SeanceEngine &e) { return e.kind == KkSynth && e.engine >= Before && e.engine < Before + since(); };   // (one never takes another's place)
+  auto newcomer = [](const SeanceEngine &e) { return e.kind == KkSynth && ((e.engine >= Before && e.engine < Before + since()) || e.engine == seanceLuna() || e.engine == seanceSteam()); };   // (one never takes another's place)
   for (int k = 0; k < since(); ++k) for (auto &e : p.engines) { const bool turn = e.kind != KkUniverse && !newcomer(e) && d.chance(1.f / float(First + 2 + k)); const uint32_t seed = d.next() | 1u; if (turn && granolaEngineThere(Before + k)) { e = {KkSynth, Before + k, seed}; break; } }
+  for (auto &e : p.engines) { const bool turn = e.kind != KkUniverse && !newcomer(e) && d.chance(1.f / float(First + 2 + since())); const uint32_t seed = d.next() | 1u; if (turn) { e = {KkSynth, seanceLuna(), seed}; break; } }   // (LUNA, after them: what they take is what they took)
+  Dice s(p.seed ^ 0x53544541u); for (auto &e : p.engines) { const bool turn = e.kind != KkUniverse && !newcomer(e) && s.chance(1.f / float(First + 3 + since())); const uint32_t seed = s.next() | 1u; if (turn) { e = {KkSynth, seanceSteam(), seed}; break; } }   // (STEAMPIPE, after her, by dice of its own)
 }
 // The packs on the card: an instrument of a piece now and then gives its place to one of them. As many instruments as before, everything else as
 // the seed has always drawn it; and all of it is as it was where there are no packs. Noises and prepared strings are for the manners that listen closely.
@@ -121,16 +147,45 @@ void voices(SeancePlan &p, const std::vector<int> &lately) {
   bag.insert(bag.end(), late.begin(), late.end()); if (bag.empty()) return;
   auto next = [&](bool holds) { size_t k = 0; if (holds) while (k < bag.size() && !seance_make::hasKind(seanceEngineAt(bag[k], 1), seance_make::VkLong)) ++k; if (k >= bag.size()) k = 0; const int c = bag[k]; bag.erase(bag.begin() + long(k)); bag.push_back(c); return seanceEngineAt(c, d.next() | 1u); };   // (three of its four timbres can hold a note)
   for (int k = 0; k < SeanceMostVoices; ++k) p.voices.push_back(next(k < 3));
-  if (seanceElectronicForm(p.form)) { for (int k = 0; k < 2; ++k) p.engines.push_back(next(false)); for (auto &s : p.sections) s.lead = d.below(2); }   // (and two for gestures)
+  if (seanceElectronicForm(p.form) && !seanceStudyForm(p.form)) { for (int k = 0; k < 2; ++k) p.engines.push_back(next(false)); for (auto &s : p.sections) s.lead = d.below(2); }   // (and two for gestures)
+}
+// FIZMO's and JD-990's notes alone, each in several timbres; neither here: plain tones
+void keyedVoices(SeancePlan &p) { Dice d(p.seed ^ 0x2c1b3c6du); std::vector<int> there; for (int k = 0; k < since(); ++k) if (granolaEngineThere(Before + k)) there.push_back(Before + k); if (there.empty()) return; d.shuffle(there); for (int k = 0; k < SeanceMostVoices; ++k) p.voices.push_back({KkSynth, there[size_t(k) % there.size()], d.next() | 1u}); }
+// Which form, when none is asked for: four in ten of the first fifty (-1: drawn() draws it), three with a process, not quite three without recordings,
+// the rest with a pulse. Studies are not quite half of the second, and three in ten of the third: whatever is newer, the older ones stay as likely as any. One piece in ten is a hybrid
+int anyForm(uint32_t seed, bool studies) {
+  Dice f(seed ^ 0x91e10da5u); const float r = f.u(); if (r <= .4f) return -1; const bool process = r < .7f; const int old = process ? SeanceTableForms + f.below(SeanceElectronicForms - SeanceTableForms) : SeanceElectronicForms + f.below(SeanceWrittenForms - SeanceElectronicForms); if (!studies) return old;
+  Dice d(seed ^ 0x71c94b2fu); if (Dice(seed ^ 0x3b1d77c5u).chance(.1f)) return KfHybrids + d.below(KfLastHybrid - KfHybrids + 1); const bool pulse = d.chance(.1f), study = d.chance(process ? .45f : .3f); if (!pulse && !study) return old; std::vector<int> v; for (int k = SeanceStudyForms; k < SeanceForms; ++k) if (k < KfHybrids && seanceFormThere(k) && seancePulseForm(k) == pulse && (pulse || seanceElectronicForm(k) != process)) v.push_back(k); return d.of(v);
 }
 }
+// ---- found sounds. Which there are changes as they are collected; a piece that is drawn has its own by name, and keeps them
+namespace {
+std::shared_ptr<const std::array<bool, KfLastFound - KfFound + 1>> makeable() {   // asked again only when the store has changed
+  static std::mutex m; static uint64_t at = 0; static std::shared_ptr<const std::array<bool, KfLastFound - KfFound + 1>> v; const auto &store = seance_make::foundStore(); const uint64_t now = store.serial(); std::lock_guard<std::mutex> l(m);
+  if (!v || at != now) { auto o = std::make_shared<std::array<bool, KfLastFound - KfFound + 1>>(); for (size_t k = 0; k < o->size(); ++k) (*o)[k] = !store.choose(seance_make::foundSlots(KfFound + int(k)), 1).empty(); v = o; at = now; } return v; }
+constexpr float FoundShare = 1.f / 9, GuestShare = .4f;   // of all pieces, where there are sounds for them; of those of a form that may have a guest
+int foundForm(uint32_t seed) { const auto there = makeable(); std::vector<int> v; for (size_t k = 0; k < there->size(); ++k) if ((*there)[k]) v.push_back(KfFound + int(k)); if (v.empty()) return -1; Dice d(seed ^ 0x46a0d1b7u); return d.chance(FoundShare) ? d.of(v) : -1; }   // -1: none this time
+void finds(SeancePlan &p, const std::vector<seance_make::Slot> &slots, uint32_t seed) {
+  auto &store = seance_make::foundStore(); const auto got = store.choose(slots, seed);
+  for (size_t k = 0; k < got.size(); ++k) if (got[k]) { p.found.push_back({got[k]->id, slots[k].name, got[k]->title, got[k]->who}); store.hold(got[k]->id); } }
+void foundGuest(SeancePlan &p) {   // dice of its own: all else is what the seed has always drawn
+  Dice d(p.seed ^ 0x6f756e64u); if (!seanceGuestForm(p.form) || !d.chance(GuestShare)) return; auto may = seance_make::foundGuests(); d.shuffle(may); for (auto s : may) { s.must = true; finds(p, {s}, d.next()); if (!p.found.empty()) return; } }
+}
+int seance_make::foundForms() { const auto v = makeable(); return int(std::count(v->begin(), v->end(), true)); }
+const std::vector<seance_make::Slot> &seance_make::foundGuests() {
+  static const std::vector<Slot> v = {{"HARBOUR", "place", 25, "harbour|ferry|port"}, {"RAIL", "place", 25, "station|train|tram|metro"}, {"WATERS", "drone", 20, "river|sea|rain|canal"}, {"ICE", "sparse", 20, "ice|snow|glacier"}, {"MACHINERY", "drone", 20, "machine|factory|ventilation|generator"}, {"BELLS", "shot", 9, "bells|church bell|bell"},
+    {"DOOR", "shot", 6, "door|gate|metal"}, {"BIRDS", "place", 25, "birds|owl|geese|dawn chorus"}, {"INSECTS", "texture", 20, "crickets|cicadas|insects|frogs"}, {"HYDROPHONE", "place", 25, "hydrophone|underwater"}, {"WIRES", "drone", 20, "electromagnetic|transformer|hum|wires"}}; return v; }
+bool seanceGuestForm(int f) { for (int k : {int(KfCause), int(KfRoomInRoom), int(KfWindows), int(KfCutTails), int(KfDoors), int(KfHourglass), int(KfWornAway), int(KfHeardAgain), int(KfTenPasses), int(KfFewThings), int(KfModules), int(KfKnots), int(KfJunction), int(KfLateGuest)}) if (f == k) return true; return false; }
+std::vector<std::string> seanceFoundMissing(const SeancePlan &p) { std::vector<std::string> v; const auto &store = seance_make::foundStore(); if (p.found.empty() || (!store.place().empty() && !store.known())) return v; for (const auto &f : p.found) if (!store.named(f.id)) v.push_back(f.title.empty() ? f.slot : f.title); return v; }
+bool seanceFormThere(int f) { if (seanceFoundForm(f)) return (*makeable())[size_t(f - KfFound)]; if (!seanceKeyedForm(f)) return true; for (int k = 0; k < since(); ++k) if (granolaEngineThere(Before + k)) return true; return false; }
 SeancePlan seanceDraw(uint32_t seed, int form, int set, const std::vector<int> &lately) {
-  if (form < 0 && set < 0 && seanceAllSets() > seanceFirstPack()) { Dice w((seed ? seed : 1) ^ 0x3e77e2bu); if (w.chance(.25f)) { const auto p = seanceDrawWritten(seed, SeanceWrittenForms + w.below(SeanceForms - SeanceWrittenForms), -1); if (seanceWrittenThere(p)) return p; } }   // (a written piece one time in four, where its instruments are)
-  if (form >= SeanceWrittenForms) return seanceDrawWritten(seed, form, set); auto p = drawn(seed, form, set); if (set < 0 && !seanceElectronicForm(p.form)) guests(p); if (p.form >= SeanceTableForms) voices(p, lately); return p;
+  if (form < 0 && set < 0) form = foundForm(seed ? seed : 1); auto whole = [&](SeancePlan p) { if (seanceFoundForm(p.form)) finds(p, seance_make::foundSlots(p.form), p.seed ^ 0x736f756eu); else if (set < 0) foundGuest(p); return p; };
+  if (form < 0 && set < 0 && seanceAllSets() > seanceFirstPack()) { Dice w((seed ? seed : 1) ^ 0x3e77e2bu); if (w.chance(.25f)) { const auto p = seanceDrawWritten(seed, SeanceWrittenForms + w.below(SeanceStudyForms - SeanceWrittenForms), -1); if (seanceWrittenThere(p)) return p; } }   // (a written piece one time in four, where its instruments are)
+  if (form < 0) form = anyForm(seed, set < 0); if (seanceWrittenForm(form)) return seanceDrawWritten(seed, form, set); if (seanceStudyForm(form)) { auto p = seanceDrawStudy(seed, form, set); if (seanceKeyedForm(form)) keyedVoices(p); else voices(p, lately); return whole(std::move(p)); } auto p = drawn(seed, form, set); if (set < 0 && !seanceElectronicForm(p.form)) guests(p); if (p.form >= SeanceTableForms) voices(p, lately); return whole(std::move(p));
 }
+bool seanceNoted(int set) { if (seanceElectronic(set)) return false; if (set >= seanceFirstPack()) return seanceWrittenSet(set); const std::string n = seanceSetName(set); return n != "SKINS" && n != "CHAINS" && n != "WOOD"; }
 bool seanceHarpsichord(int set) { return set >= seanceFirstPack() && harpsichordNamed(seanceSetName(set)); }
 SeancePlan drawn(uint32_t seed, int form, int set) {
-  if (form < 0) { Dice f(seed ^ 0x91e10da5u); const float r = f.u(); if (r > .4f) form = r < .7f ? SeanceTableForms + f.below(SeanceElectronicForms - SeanceTableForms) : SeanceElectronicForms + f.below(SeanceWrittenForms - SeanceElectronicForms); }   // (four in ten are the first fifty, three of the others in ten have no recordings)
   if (form >= SeanceTableForms) return seanceDrawMore(seed, form, set);
   Dice d(seed); SeancePlan p; p.seed = seed ? seed : 1; p.form = form < 0 ? d.below(SeanceTableForms) : form; const int all = std::max(1, seanceSets());
   // its instruments: one now and then, mostly two or three, none twice
@@ -149,16 +204,20 @@ SeancePlan drawn(uint32_t seed, int form, int set) {
   return p;
 }
 std::string seanceSetNames(const SeancePlan &p, const char *between) { std::string s; for (int k : p.sets) s += (s.empty() ? "" : between) + std::string(seanceSetName(k)); return s; }
-std::vector<SeancePick> seancePicks(const SeancePlan &p, int root, int scale) {
-  if (p.form >= SeanceWrittenForms) return seanceWrittenPicks(p, root, scale);
+namespace { std::vector<SeancePick> picked(const SeancePlan &p, int root, int scale) {
+  if (seanceWrittenForm(p.form)) return seanceWrittenPicks(p, root, scale);
   std::vector<SeancePick> v; const int sets = int(p.sets.size()), most = sets < 2 ? 1 << 20 : sets == 2 ? 7 : sets == 3 ? 5 : 4; Dice d(p.seed ^ 0x3c6ef372u);
   // among engines a process has a sound or three, and two of the engines five each
+  if (seanceStudyForm(p.form) && seanceElectronicForm(p.form)) { for (int s : p.sets) if (seanceElectronic(s)) for (int k = 0; k < 3; ++k) v.push_back({s, k, Dice(p.seed ^ uint32_t((s - seanceSets()) * 64 + k + 1) * 0x9e3779b1u).next() | 1u}); if (!v.empty()) return v; }   // (engines and tones are what it is made of)
   int made = 0; for (int s : p.sets) made += seanceElectronic(s); const bool among = !p.voices.empty() && made && (seanceElectronicForm(p.form) || p.form == KfTwoWorlds); int turn = 0;
   for (int s : p.sets) { if (seanceElectronic(s) && among) { static const int some[3][4][3] = {{{0, 1, 2}}, {{0, 2, -1}, {1, 3, -1}}, {{0, -1, -1}, {2, -1, -1}, {1, -1, -1}, {3, -1, -1}}}; for (int k : some[std::min(made, 3) - 1][turn++ % 4]) if (k >= 0) v.push_back({s, k, Dice(p.seed ^ uint32_t((s - seanceSets()) * 64 + k + 1) * 0x9e3779b1u).next() | 1u}); continue; }
     if (seanceElectronic(s)) { const int many = std::min(SeanceMadeSounds, most); for (int k = 0; k < many; ++k) v.push_back({s, k, Dice(p.seed ^ uint32_t((s - seanceSets()) * 64 + k + 1) * 0x9e3779b1u).next() | 1u}); continue; }
     const int all = seanceSetSounds(s), many = std::min({all, most, seancePack(s) ? SeancePackSounds : all}), from = many < all ? d.below(all) : 0; for (int k = 0; k < many; ++k) v.push_back({s, (from + k * all / many) % all}); }   // (spread over the set: its ways of playing lie side by side in it)
   if (among) for (int n = 0; n < 2; ++n) { const int at = int(size_t(n + 4) % p.voices.size()); const auto &e = p.voices[size_t(at)]; for (int k = 0; k < 5; ++k) v.push_back({SeanceVoiceSets + at, k, Dice(e.seed ^ uint32_t(seanceEngineChoice(e) * 64 + k + 1) * 0x9e3779b1u).next() | 1u}); }
   return v;
+} }
+std::vector<SeancePick> seancePicks(const SeancePlan &p, int root, int scale) {   // .. and what was found for it, after them
+  auto v = picked(p, root, scale); for (size_t k = 0; k < p.found.size(); ++k) { uint32_t h = 2166136261u; for (char c : p.found[k].id + '|' + p.found[k].slot) h = (h ^ uint8_t(c)) * 16777619u; v.push_back({SeanceFoundSets, int(k), h | 1u}); } return v;
 }
 void seanceRedraw(SeancePlan &p, int k, uint32_t seed) {
   if (k < 0 || k >= int(p.sections.size())) return;
@@ -174,7 +233,7 @@ namespace {
 // What each kind of section does: gestures a second, what they are, and the bed it lies on
 enum { BdHold, BdCloud, BdBreath, BdPlace };
 struct Kind { float rate, strike, gesture, take, phrase, mass; int bed; float under; };
-const Kind Kinds[SeanceParts] = {
+const Kind Kinds[KpCanon] = {
   /* SOURCE */ {.16f, 0, 0, 1, 0, 0, BdHold, -15}, /* DRIFT */ {.08f, .08f, .05f, .42f, .45f, 0, BdHold, -2}, /* CALLS */ {.16f, .1f, .6f, .1f, .2f, 0, BdHold, -11}, /* GATHERING */ {.14f, .45f, .15f, .1f, .3f, 0, BdCloud, -6},
   /* CREST */ {.26f, .42f, .28f, 0, .2f, .1f, BdCloud, -6}, /* BARE */ {.13f, .15f, .1f, .45f, .3f, 0, BdHold, -15}, /* TALK */ {.3f, 0, 1, 0, 0, 0, BdHold, -13}, /* GRAIN */ {.09f, .15f, .4f, .1f, .35f, 0, BdCloud, -1},
   /* TOLLS */ {.14f, .78f, 0, .05f, .17f, 0, BdHold, -11}, /* PLACE */ {.1f, .15f, .35f, .25f, .25f, 0, BdPlace, -2}, /* MASSES */ {.1f, .1f, 0, .1f, .2f, .6f, BdHold, -4}, /* DUST */ {.07f, .05f, .3f, .4f, .25f, 0, BdBreath, -4},
@@ -209,7 +268,7 @@ std::vector<std::array<double, 2>> seanceHoles(const SeancePlan &p, int k, const
   for (const auto &t : p.turns) if (t.section == k && (t.kind == TnHole || t.kind == TnFreeze || t.kind == TnClearing || t.kind == TnRush)) v.push_back({{turnAt(t, T), turnTo(t, T)}}); return v;
 }
 std::vector<SeanceEvent> seanceCompose(const SeancePlan &p, int which, const SeanceSteer &q, const std::vector<std::shared_ptr<const SeanceSound>> &all, SeanceEntry entry, SeanceOwns *own) {
-  if (p.form >= SeanceWrittenForms) return seanceWrittenOut(p, which, q, all, entry, own);
+  if (p.form >= SeanceWrittenForms) { if (seanceStudyForm(p.form)) return seanceStudyOut(p, which, q, all, entry, own); return seanceWrittenOut(p, which, q, all, entry, own); }
   std::vector<SeanceEvent> out; const int sections = int(p.sections.size()); if (which < 0 || which >= sections || all.empty()) return out;
   const auto &s = p.sections[size_t(which)]; const Kind kind = kindOf(s.part, p.manner); Dice d(s.seed); const float T = seanceSeconds(s, q); const bool process = seanceProcess(s.part), last = which + 1 == sections, cold = entry.cold || which == 0, on = !last;   // on: something leads out of it
   // The piece's few sounds, chosen once. Every section lies on one of its held sounds and strikes one of its struck ones, in turn: so a

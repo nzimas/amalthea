@@ -26,13 +26,13 @@
 #endif
 extern "C" {
 #include "eng.h"
-extern const eng_t ENG_VAP, ENG_PERC, ENG_CHIP, ENG_FIBER, ENG_HIVE, ENG_OP4, ENG_ANIMA, ENG_RUSSOLO, ENG_BAYAREA, ENG_RESURGENT, ENG_CALIGULA, ENG_FMDRUM, ENG_OBRADOR, ENG_RINGS, ENG_PLAITS, ENG_FIZMO, ENG_JD990, ENG_MORPHINE, ENG_ACXEL;
+extern const eng_t ENG_VAP, ENG_PERC, ENG_CHIP, ENG_FIBER, ENG_HIVE, ENG_OP4, ENG_ANIMA, ENG_RUSSOLO, ENG_BAYAREA, ENG_RESURGENT, ENG_CALIGULA, ENG_FMDRUM, ENG_OBRADOR, ENG_RINGS, ENG_PLAITS, ENG_FIZMO, ENG_JD990, ENG_MORPHINE, ENG_ACXEL, ENG_GENDYN, ENG_STEAM;
 int32_t eng_bpm10 = 1200;
 void amalthea_patch(int, uint32_t, int32_t *);
 void amalthea_patch_variant(int, uint32_t, uint32_t, int32_t *);
 }
 namespace amalthea {
-static const eng_t *engines[] = {&ENG_VAP,&ENG_PERC,&ENG_CHIP,&ENG_FIBER,&ENG_HIVE,&ENG_OP4,&ENG_ANIMA,&ENG_RUSSOLO,&ENG_BAYAREA,&ENG_RESURGENT,&ENG_CALIGULA,&ENG_FMDRUM,&ENG_OBRADOR,&ENG_RINGS,&ENG_PLAITS,&ENG_FIZMO,&ENG_JD990,&ENG_MORPHINE,&ENG_ACXEL};
+static const eng_t *engines[] = {&ENG_VAP,&ENG_PERC,&ENG_CHIP,&ENG_FIBER,&ENG_HIVE,&ENG_OP4,&ENG_ANIMA,&ENG_RUSSOLO,&ENG_BAYAREA,&ENG_RESURGENT,&ENG_CALIGULA,&ENG_FMDRUM,&ENG_OBRADOR,&ENG_RINGS,&ENG_PLAITS,&ENG_FIZMO,&ENG_JD990,&ENG_MORPHINE,&ENG_ACXEL,&ENG_GENDYN,&ENG_STEAM};
 struct Audio::Impl {
   struct Patch {
     // Not cleared: there are some 2400 of these, 60 KB each, and most engines use little of theirs. Memory never written to is
@@ -154,7 +154,7 @@ struct Audio::Impl {
   // MORPHINE: whether its patches were cooked with its waves there (they level a sound by playing it), and whether a track plays it.
   bool preparedWaves = false, wavesWanted = false;
   std::vector<Voice> voices;
-  TrackerVault vault;   // FIZMO's, JD-990's and ACXEL's machines
+  TrackerVault vault;   // FIZMO's, JD-990's, ACXEL's, GENDYN's and STEAMPIPE's machines
   Project project;
   DeviceSettings device;
   std::array<bool,Tracks> audible=[] {std::array<bool,Tracks>a{};a.fill(true);return a;}();
@@ -642,7 +642,7 @@ struct Audio::Impl {
       // PERC is a whole kit in one voice (its pieces ring over each other inside it): a note
       // retriggers the track's kit voice instead of stacking another complete kit. MORPHINE likewise:
       // a new hit cuts the last one inside its voice, as the instrument does.
-      const bool kit=identity.engine==1||identity.engine==MorphineEngine,whole=wholeEngine(identity.engine);   // (FIZMO, JD-990 and ACXEL play chords by themselves: one voice for all their notes)
+      const bool kit=identity.engine==1||identity.engine==MorphineEngine,whole=wholeEngine(identity.engine);   // (FIZMO, JD-990, ACXEL, GENDYN and STEAMPIPE play chords by themselves: one voice for all their notes)
       const Patch *varied=variantPatch(t,instrument,variation);
       if(!varied)variation=0;   // (not prepared: the row plays the instrument as it is)
       if((nativeEngine(identity.engine)||kit)&&!preview)it=std::find_if(voices.begin(),voices.end(),[&](const Voice&v){return v.active&&!v.audition&&!v.fadeOut&&v.track==t&&v.instrumentSlot==instrument&&v.engine==identity.engine&&v.patchSeed==identity.seed&&v.variation==variation&&(whole||v.part==part);});

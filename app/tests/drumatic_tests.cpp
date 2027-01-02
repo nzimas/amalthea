@@ -67,6 +67,7 @@ static std::string rowDiff(const DrumaticRow &a, const DrumaticRow &b, float tol
   for (int i = 0; i < ByteLoopMax; ++i) { const auto &x = a.bt.step[size_t(i)], &y = b.bt.step[size_t(i)]; if (x.state != y.state || x.lock != y.lock || x.glide != y.glide) return "BYTEME's steps"; }
   if (a.mk != b.mk) return "the MEKANOS row (its kit, steps, BENT)";
   if (!(a.mo == b.mo)) return "the MORPHINE row";
+  if (!(a.th == b.th)) return "the THRIFTY row";
   if (!near(a.value[GLevel], b.value[GLevel], tol) || a.tune != b.tune || !near(a.pan, b.pan, tol) || !near(a.width, b.width, tol)) return "LEVEL, TUNE, PAN, WIDTH";
   if (a.filter != b.filter || !near(a.cutoff, b.cutoff, tol) || !near(a.resonance, b.resonance, tol)) return "the filter";
   if (!near(a.delay, b.delay, tol) || !near(a.reverb, b.reverb, tol)) return "the sends";
@@ -225,6 +226,7 @@ int main() {
           else if (e == DeNeural) x = neuralPlayedShare(r.ne);
           else if (e == DeByteme) x = __builtin_popcount(byteHits(r.bt, feelBreakShare(r.feel.density))) / double(byteLength(r.bt));
           else if (e == DeMorphine) { const auto h = morphineHitsOf(r.mo);x = __builtin_popcount(h.hits) / double(h.length) * std::max(1.f, morphineClockRatio(r.mo.v[MqClock])); }
+          else if (e == DeThrifty) x = thriftyPlayedShare(r.th);
           else { const auto h = mekanosHitsOf(r.mk);x = __builtin_popcount(h.hits) / double(h.length) * std::max(1.f, mekanosClockRatio(r.mk.v[MpClock])); }
           most = std::max(most, x);sum += x;++n;
         } }
@@ -552,7 +554,7 @@ int main() {
     for (int k = 0; k < DrumaticRows; ++k) {
       drumaticSetRowEngine(g, k, k % DrumaticEngines, 70 + uint32_t(k));
       for (int e2 = 0; e2 < DrumaticEngines; ++e2) if (e2 != k % DrumaticEngines) { auto t = g;drumaticSetRowEngine(t, k, e2, 80 + uint32_t(k));   // a patch of every engine in every row
-        g.row[size_t(k)].hol = t.row[size_t(k)].hol;g.row[size_t(k)].bd = t.row[size_t(k)].bd;g.row[size_t(k)].gl = t.row[size_t(k)].gl;g.row[size_t(k)].ne = t.row[size_t(k)].ne;g.row[size_t(k)].bt = t.row[size_t(k)].bt;g.row[size_t(k)].mk = t.row[size_t(k)].mk;g.row[size_t(k)].mo = t.row[size_t(k)].mo; }
+        g.row[size_t(k)].hol = t.row[size_t(k)].hol;g.row[size_t(k)].bd = t.row[size_t(k)].bd;g.row[size_t(k)].gl = t.row[size_t(k)].gl;g.row[size_t(k)].ne = t.row[size_t(k)].ne;g.row[size_t(k)].bt = t.row[size_t(k)].bt;g.row[size_t(k)].mk = t.row[size_t(k)].mk;g.row[size_t(k)].mo = t.row[size_t(k)].mo;g.row[size_t(k)].th = t.row[size_t(k)].th; }
       auto &r = g.row[size_t(k)];
       r.value[GLevel] = u();r.tune = int(u() * 48) - 24;r.pan = u() * 2 - 1;r.width = u();r.filter = int(u() * GranolaFilterModes);r.cutoff = u();r.resonance = u();
       r.delay = u();r.reverb = u();r.mute = u() < .5f;r.solo = u() < .3f;r.playing = u() < .6f;r.lfoOff = u() < .5f;
@@ -1371,6 +1373,35 @@ int main() {
     check(same, "the session holds each MORPHINE row");
     std::filesystem::remove_all(dir);
   }
+  // ================= THRIFTY (its curves, supply and voices by themselves: thrifty_tests)
+  {
+    Editor e;e.openDrumatic();auto &g = *e.drumatic;auto &r = g.row[0];
+    e.action(Action::TrackSettings);g.setting = DsEngine;
+    for (int k = 0; k < 7; ++k) e.action(Action::Right);
+    check(r.engine == DeThrifty && r.th.seed && e.noticeDetail == "THRIFTY", "ENGINE: THRIFTY, drawn");
+    { int on = 0;for (int v = 0; v < ThriftyVoices; ++v) on += r.th.of(v, TvOn) != 0;check(on >= 3, "the first row: a whole kit"); }
+    check(drumaticSettingName(DsLength, DeThrifty) == std::string("STEPS") && drumaticSettingName(DsShift, DeThrifty) == std::string("ROTATE"), "THRIFTY, RHYTHM: STEPS and ROTATE");
+    e.page = Page::DrumaticRow;g.thSection[0] = 0;g.thCell[0][0] = 0;
+    { r.th.v[TqTank] = 40;e.action(Action::Down);e.action(Action::Right);check(g.thCell[0][0] == 1 && r.th.v[TqTank] == 42 && e.notice == "TANK", "THRIFTY: DOWN, the next control; RIGHT turns it"); }
+    e.action(Action::ShiftDown);e.action(Action::Right);e.action(Action::Right);e.action(Action::Down);e.action(Action::ShiftUp);
+    check(g.thSection[0] == 2 && g.thCell[0][2] == 5, "THRIFTY: SHIFT + RIGHT, the next voice; SHIFT + DOWN, the next line");
+    { const auto hit = r.bdTrigger;e.action(Action::Enter);check(r.bdTrigger == hit + 1, "THRIFTY: ENTER, TRIGGER"); }
+    { const auto was = r.th;e.action(Action::LockParams);check(r.th != was && r.th.step == was.step && e.notice == "HAT", "THRIFTY: SHIFT + B held, the voice anew"); }
+    for (int s = 0; s < ThriftySections; ++s) { g.thSection[0] = uint8_t(s);Canvas c(1024, 768);drawUI(c, e, AudioStats{}); }
+    drumaticSetEngine(g, DeThrifty, 2026);g.playAll(true);
+    { DrumaticAudio a;a.activate(true);auto racks = racksOf(g);a.submit(g, racks);const auto o = run(a, 2);a.report(g);float p = 0;bool fine = true;for (float x : o) { fine &= std::isfinite(x);p = std::max(p, std::fabs(x)); }
+      printf("THRIFTY: a kit's peak %.3f, its first supply down to %.1f V\n", p, g.thView[0].lowest);check(fine && p > .01f && p <= .98f, "THRIFTY rows: heard, bounded");check(g.thView[0].longest > 0 && g.view[0].drumLength > 0, "THRIFTY: its panel and its plate are told"); }
+    drumaticStoreSnapshot(g, 2, nullptr);const ThriftyPatch kept = r.th;
+    drumaticSetEngine(g, DeHolos, 3);r.th = ThriftyPatch{};drumaticRecallSnapshot(g, 2, nullptr);
+    check(r.engine == DeThrifty && r.th == kept, "a snapshot holds the engine and the THRIFTY row");
+    const auto dir = std::filesystem::temp_directory_path() / (std::to_string(getpid()) + "-drumatic-thrifty-tests");
+    std::filesystem::remove_all(dir);std::string err;DrumaticState back;LifebloodSession net;
+    check(saveDrumatic(g, *e.drumaticLifeblood, dir.string(), 1, err) && loadDrumatic(back, net, dir.string(), 1, err), "a THRIFTY session saves and loads: " + err);
+    bool same = back.snapshots[2].row[0].engine == DeThrifty && back.snapshots[2].row[0].th == kept;
+    for (int k = 0; k < DrumaticRows; ++k) same &= back.row[size_t(k)].engine == g.row[size_t(k)].engine && back.row[size_t(k)].th == g.row[size_t(k)].th;
+    check(same, "the session holds each THRIFTY row");
+    std::filesystem::remove_all(dir);
+  }
   // ================= X held: NEW RHYTHM is always a new rhythm, in every engine (at least half the hits moved; the
   // owner heard one press in five come out nearly the same before build 137)
   {
@@ -1382,6 +1413,7 @@ int main() {
       if (r.engine == DeByteme) return unroll(byteHits(r.bt, feelBreakShare(r.feel.density)), byteLength(r.bt));
       if (r.engine == DeMekanos) { const auto h = mekanosHitsOf(r.mk); return unroll(h.hits, h.length); }
       if (r.engine == DeMorphine) { const auto h = morphineHitsOf(r.mo); return unroll(h.hits, h.length); }
+      if (r.engine == DeThrifty) { V v; for (int q = 0; q < ThriftyVoices; ++q) { int l = 0; const uint32_t m = thriftyVoiceHits(r.th, q, &l); const V u = unroll(m, l); v.insert(v.end(), u.begin(), u.end()); } return v; }
       if (r.engine == DeNeural) { uint8_t f[64]; neuralPattern(r.ne, f, 64); V v(64 * 7); for (int i = 0; i < 64; ++i) for (int n = 0; n < 7; ++n) v[size_t(n * 64 + i)] = f[i] >> n & 1; return v; }
       const auto &q = r.hol.unit[HuSeq]; if (q.kind != HkPattern) return V(64, 2); int l = 0; const uint32_t m = holosPatternHits(q, &l); return unroll(m, l);
     };
@@ -1504,6 +1536,11 @@ int main() {
     for (int s = 0; s < MorphineSections; ++s) { g.moSection[0] = uint8_t(s);g.moCell[0][size_t(s)] = 0;shot(std::string("morphine-") + std::to_string(s)); }
     g.moSection[0] = MsAmp;e.action(Action::Right);shot("morphine-popup");e.notice.clear();
     e.page = Page::DrumaticSettings;g.setting = DsEngine;shot("morphine-engine");
+    // THRIFTY
+    drumaticSetEngine(g, DeThrifty, 2026);g.playAll(true);a.submit(g, racks);run(a, 2.3);a.report(g);
+    e.page = Page::DrumaticRow;g.selected = 0;
+    for (int s = 0; s < ThriftySections; ++s) { g.thSection[0] = uint8_t(s);g.thCell[0][size_t(s)] = 0;shot(std::string("thrifty-") + std::to_string(s)); }
+    g.thSection[0] = 1;e.action(Action::Right);shot("thrifty-popup");e.notice.clear();
   }
   // ================= RECORDING: SHIFT + A arms the STUDIO recorder; a take holds the mix and a stem per row
   {

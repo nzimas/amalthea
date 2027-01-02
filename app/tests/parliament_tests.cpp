@@ -73,7 +73,7 @@ int main() {
   bool notes = false;for (auto &st : e.project.tracks[0].steps) notes |= st.note >= 0;
   check(notes, "its notes drawn");
   seat(e, 2, 2);check(p.seat[2].kind == PkGranola && p.seat[2].index == 0, "seat 3: GRANOLA track 1");
-  check(p.granola->track[0].synth || p.granola->track[0].knossos || p.granola->track[0].lilliput || p.granola->track[0].weasel || p.granola->track[0].holos || p.granola->track[0].atom || p.granola->track[0].chown || p.granola->track[0].testy || p.granola->track[0].circuits || p.granola->track[0].garden || p.granola->track[0].audrey || p.granola->track[0].lyra, "a source that needs no sample");
+  check(p.granola->track[0].synth || p.granola->track[0].thrifty || p.granola->track[0].luna || p.granola->track[0].knossos || p.granola->track[0].lilliput || p.granola->track[0].weasel || p.granola->track[0].holos || p.granola->track[0].atom || p.granola->track[0].chown || p.granola->track[0].testy || p.granola->track[0].circuits || p.granola->track[0].garden || p.granola->track[0].audrey || p.granola->track[0].lyra, "a source that needs no sample");
   { // ATOMSMASH in a seat: drawn among the others, its sequence and its tone drawn apart, at PARLIAMENT's tempo
     bool atom = false;for (uint32_t k = 0; k < 40 && !atom; ++k) { parliamentDrawSeat(e, 2, 1000 + k);atom = p.granola->track[0].atom; }
     check(atom && p.granola->track[0].atmSeed && parliamentSeatName(e, 2) == p.granola->track[0].name, "SHIFT + X held in a GRANOLA seat: ATOMSMASH among them");
@@ -323,7 +323,7 @@ int main() {
     check(q.seat[0].kind == PkArsonist && q.seat[0].index == 0, "the seat kept");
     // GRANOLA: a SYNTH line anew, its sound kept
     auto &g = q.granola->track[0];
-    g.synth = true;g.lilliput = g.weasel = g.holos = g.atom = g.chown = g.testy = g.circuits = g.garden = g.audrey = g.lyra = g.humus = g.knossos = false;
+    g.synth = true;g.lilliput = g.weasel = g.holos = g.atom = g.chown = g.testy = g.circuits = g.garden = g.audrey = g.lyra = g.humus = g.knossos = g.luna = g.thrifty = false;
     q.selected = 1;
     const auto synWas = g.syn;const int serial = g.synthSerial;
     a.action(Action::ShiftDown);a.action(Action::LockFxLfos);a.action(Action::ShiftUp);

@@ -20,7 +20,7 @@ std::string followText(const DrumaticRow &r) { return r.hol.unit[HuSeq].kind == 
 DrumaticRow::DrumaticRow() { reverb = 0; delay = 0; width = .6f; filter = GfOff; cutoff = .7f; resonance = .2f; }
 
 // ---------------------------------------------------------------- the draws
-const char *drumaticEngineName(int e) { return e == DeBdsm ? "BDSM" : e == DeGleetch ? "GLEETCH" : e == DeNeural ? "NEURAL" : e == DeByteme ? "BYTEME" : e == DeMekanos ? "MEKANOS" : e == DeMorphine ? "MORPHINE" : "HOLOS"; }
+const char *drumaticEngineName(int e) { return e == DeBdsm ? "BDSM" : e == DeGleetch ? "GLEETCH" : e == DeNeural ? "NEURAL" : e == DeByteme ? "BYTEME" : e == DeMekanos ? "MEKANOS" : e == DeMorphine ? "MORPHINE" : e == DeThrifty ? "THRIFTY" : "HOLOS"; }
 std::string drumaticRowName(const DrumaticRow &r) {
   if (r.engine == DeBdsm) return r.bd.seed ? bdsmRecipeName(r.bd.recipe) : "-";
   if (r.engine == DeGleetch) return r.gl.seed ? gleetchRecipeName(r.gl.recipe) : "-";
@@ -28,6 +28,7 @@ std::string drumaticRowName(const DrumaticRow &r) {
   if (r.engine == DeByteme) return r.bt.seed ? byteRecipeName(r.bt.recipe) : "-";
   if (r.engine == DeMekanos) return r.mk.seed ? mekanosRecipeName(r.mk.recipe) : "-";
   if (r.engine == DeMorphine) return r.mo.seed ? morphineRecipeName(r.mo.recipe) : "-";
+  if (r.engine == DeThrifty) return r.th.seed ? thriftyRecipeName(r.th.recipe) : "-";
   return r.name;
 }
 std::string drumaticMacroName(const DrumaticRow &r, int m) {
@@ -38,6 +39,7 @@ std::string drumaticMacroName(const DrumaticRow &r, int m) {
   case DeByteme: return byteMacroName(m);
   case DeMekanos: return mekanosMacroName(m);
   case DeMorphine: return morphineMacroName(m);
+  case DeThrifty: return thriftyMacroName(m);
   default: return holosMacroName(r.hol, m);
   }
 }
@@ -49,6 +51,7 @@ int drumaticRowRole(const DrumaticRow &r) {
   case DeByteme: return byteRecipeRole(r.bt.recipe);
   case DeMekanos: return mekanosRecipeRole(r.mk.recipe);
   case DeMorphine: return morphineRecipeRole(r.mo.recipe);
+  case DeThrifty: return thriftyRecipeRole(r.th.recipe);
   default: return r.hol.unit[HuVoice].kind == HkKick ? int(DrumKick) : int(DrumPerc);
   }
 }
@@ -98,6 +101,14 @@ void drawMorphineRow(DrumaticState &g, int k, uint32_t seed, int recipe) {
   morphineDrawRhythm(r.mo, rhythmSeed(seed), &r.feel);
   ++g.revision;
 }
+void drawThriftyRow(DrumaticState &g, int k, uint32_t seed, int recipe) {
+  auto &r = g.row[size_t(k)];
+  thriftyDraw(r.th, seed ? seed : 1, recipe);
+  if (feelStructured(r.feel.complexity, rhythmSeed(seed))) thriftyCalm(r.th);
+  thriftyDrawRhythm(r.th, rhythmSeed(seed), &r.feel);
+  g.thSection[size_t(k)] = 0;
+  ++g.revision;
+}
 // the engine's recipe of a role, and whether a row has ever been drawn in it
 int recipeOfRole(int engine, int role, uint32_t s) {
   switch (engine) {
@@ -107,11 +118,12 @@ int recipeOfRole(int engine, int role, uint32_t s) {
   case DeByteme: return byteRecipeOfRole(role, s);
   case DeMekanos: return mekanosRecipeOfRole(role, s);
   case DeMorphine: return morphineRecipeOfRole(role, s);
+  case DeThrifty: return thriftyRecipeOfRole(role, s);
   default: return holosDrumRecipeOfRole(role, s);
   }
 }
 bool drawnIn(const DrumaticRow &r, int engine) {
-  return engine == DeBdsm ? r.bd.seed != 0 : engine == DeGleetch ? r.gl.seed != 0 : engine == DeNeural ? r.ne.seed != 0 : engine == DeByteme ? r.bt.seed != 0 : engine == DeMekanos ? r.mk.seed != 0 : engine == DeMorphine ? r.mo.seed != 0 : r.seed != 0;
+  return engine == DeBdsm ? r.bd.seed != 0 : engine == DeGleetch ? r.gl.seed != 0 : engine == DeNeural ? r.ne.seed != 0 : engine == DeByteme ? r.bt.seed != 0 : engine == DeMekanos ? r.mk.seed != 0 : engine == DeMorphine ? r.mo.seed != 0 : engine == DeThrifty ? r.th.seed != 0 : r.seed != 0;
 }
 }
 void drumaticDrawRow(DrumaticState &g, int k, uint32_t seed, int recipe) {
@@ -123,6 +135,7 @@ void drumaticDrawRow(DrumaticState &g, int k, uint32_t seed, int recipe) {
   if (engine == DeByteme) { drawBytemeRow(g, k, seed, recipe); return; }
   if (engine == DeMekanos) { drawMekanosRow(g, k, seed, recipe); return; }
   if (engine == DeMorphine) { drawMorphineRow(g, k, seed, recipe); return; }
+  if (engine == DeThrifty) { drawThriftyRow(g, k, seed, recipe); return; }
   auto &r = g.row[size_t(k)];
   holosDrawDrum(r.hol, seed ? seed : 1, recipe, k);
   holosDrawRhythm(r.hol, rhythmSeed(seed), k, &r.feel);
@@ -204,6 +217,7 @@ void drumaticApplyFeel(DrumaticRow &r) {   // every engine's patch the row holds
   if (r.bt.seed) byteApplyFeel(r.bt, r.feel);
   if (r.mk.seed) mekanosApplyFeel(r.mk, r.feel);
   if (r.mo.seed) morphineApplyFeel(r.mo, r.feel);
+  if (r.th.seed) thriftyApplyFeel(r.th, r.feel);
 }
 void drumaticSyncLfos(DrumaticRow &r) { for (int l = 0; l < GranolaLfos; ++l) r.lfoDiv[size_t(l)] = uint8_t(holosSyncOfHz(r.lfo[size_t(l)].rate)); }
 void drumaticDrawRhythm(DrumaticState &g, int k, uint32_t seed) {
@@ -214,6 +228,7 @@ void drumaticDrawRhythm(DrumaticState &g, int k, uint32_t seed) {
   if (r.engine == DeByteme) { byteDrawRhythm(r.bt, seed, &r.feel); ++g.revision; return; }
   if (r.engine == DeMekanos) { mekanosDrawRhythm(r.mk, seed, &r.feel); ++g.revision; return; }
   if (r.engine == DeMorphine) { morphineDrawRhythm(r.mo, seed, &r.feel); ++g.revision; return; }
+  if (r.engine == DeThrifty) { thriftyDrawRhythm(r.th, seed, &r.feel); ++g.revision; return; }
   const HolosPatch was = r.hol;
   holosDrawRhythm(r.hol, seed, k, &r.feel);
   drumaticFitRows(g, k, seed ^ 0x2f6b1u);
@@ -230,6 +245,7 @@ void drumaticVary(DrumaticState &g, int k, uint32_t seed) {
     else if (r.engine == DeByteme) byteVary(r.bt, s ? s : 1, amount);
     else if (r.engine == DeMekanos) mekanosVary(r.mk, s ? s : 1, amount);
     else if (r.engine == DeMorphine) morphineVary(r.mo, s ? s : 1, amount);
+    else if (r.engine == DeThrifty) thriftyVary(r.th, s ? s : 1, amount);
     else neuralVary(r.ne, s ? s : 1, amount);
     drumaticApplyFeel(r);
     ++g.revision;
@@ -278,7 +294,7 @@ const char *drumaticSettingName(int s, int engine) {
   if (engine == DeGleetch) { if (s == DsLength) return "STEPS"; if (s == DsShift) return "ROTATE"; }
   if (engine == DeNeural) { if (s == DsDirection) return "RESET"; if (s == DsLength) return "THRESHOLDS"; }
   if (engine == DeByteme) { if (s == DsLength) return "STEPS"; if (s == DsShift) return "ROTATE"; }
-  if (engine == DeMekanos || engine == DeMorphine) { if (s == DsLength) return "STEPS"; if (s == DsShift) return "ROTATE"; }
+  if (engine == DeMekanos || engine == DeMorphine || engine == DeThrifty) { if (s == DsLength) return "STEPS"; if (s == DsShift) return "ROTATE"; }
   static const char *n[] = {"ENGINE", "RECIPE", "TUNE", "FILTER", "CUTOFF", "RESONANCE", "CLOCK", "DIRECTION", "LENGTH", "SHIFT", "SWING",
                             "DENSITY", "COMPLEXITY", "RATCHETS", "LEVEL", "PAN", "WIDTH", "DELAY", "REVERB", "OUT"};
   static_assert(sizeof n / sizeof *n == DrumaticSettings, "every setting named");
@@ -321,6 +337,13 @@ std::string drumaticSettingValue(const DrumaticRow &r, int s, int engine) {
     case DsClock: return morphineParamText(r.mo, MqClock);
     case DsLength: return morphineParamText(r.mo, MqSteps) + " STEPS";
     case DsShift: return morphineParamText(r.mo, MqRotate);
+    default: break;
+  }
+  if (engine == DeThrifty) switch (s) {
+    case DsRecipe: return drumaticRowName(r);
+    case DsClock: return thriftyParamText(r.th, TqClock);
+    case DsLength: return std::to_string(thriftyLongest(r.th)) + " STEPS";
+    case DsShift: return std::to_string(r.th.of(TkKick, TvRotate));
     default: break;
   }
   if (engine == DeGleetch) switch (s) {
@@ -384,6 +407,12 @@ float drumaticSettingBar(const DrumaticRow &r, int s, int engine) {
     case DsShift: return morphineBar(r.mo, MqRotate);
     default: break;
   }
+  if (engine == DeThrifty) switch (s) {
+    case DsClock: return -1;
+    case DsLength: return float(thriftyLongest(r.th) - 1) / float(ThriftyLoopMax - 1);
+    case DsShift: return thriftyBar(r.th, thriftyParam(TkKick, TvRotate));
+    default: break;
+  }
   if (engine == DeGleetch) switch (s) {
     case DsClock: return -1;
     case DsLength: return gleetchBar(r.gl, GpSteps);
@@ -445,6 +474,13 @@ void drumaticSettingStep(DrumaticRow &r, int s, int d, bool coarse, int row, uin
     case DsClock: morphineStep(r.mo, MqClock, d); return;
     case DsLength: morphineStep(r.mo, MqSteps, d, coarse); morphineApplyFeel(r.mo, r.feel); return;   // (DENSITY: the same share)
     case DsShift: { const int len = morphineLength(r.mo); morphineSet(r.mo, MqRotate, ((r.mo.v[MqRotate] + d) % len + len) % len); return; }
+    default: break;
+  }
+  if (engine == DeThrifty) switch (s) {
+    case DsRecipe: { const int n = thriftyRecipes(), to = ((r.th.seed ? r.th.recipe : 0) + d + n) % n; thriftyDraw(r.th, seed ? seed : 1, to); drumaticApplyFeel(r); return; }
+    case DsClock: thriftyStep(r.th, TqClock, d); thriftyApplyFeel(r.th, r.feel); return;
+    case DsLength: thriftyLengthen(r.th, d, coarse); thriftyApplyFeel(r.th, r.feel); return;   // (DENSITY: the same share)
+    case DsShift: thriftyTurn(r.th, d); return;
     default: break;
   }
   if (engine == DeGleetch) switch (s) {

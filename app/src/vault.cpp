@@ -113,7 +113,7 @@ void breed(VaultPatch &p, const VaultMachine &k, int r, uint32_t seed, Dice &d) 
   p = from; wander(k, p.v, d, .3f, .6f); if ((k.fine && !k.fine(p.v.data())) || (pins && !heard(p, want))) { p.v = from.v; wander(k, p.v, d, .08f, .4f); if ((k.fine && !k.fine(p.v.data())) || (pins && !heard(p, want))) p.v = from.v; } p.made = 1000 + (seed ^ seed >> 15) % 9000;
 }
 }
-void vaultDraw(VaultPatch &p, int machine, int recipe, uint32_t seed) {
+static void plainDraw(VaultPatch &p, int machine, int recipe, uint32_t seed) {
   const auto &k = vaultMachine(machine); if (!k.recipes) return; Dice d(seed); int r = recipe;
   if (r < 0) {   // a family first, so that the large ones do not drown the small
     std::vector<const char *> f; for (int i = 0; i < k.recipes; ++i) { bool had = false; for (auto *n : f) had |= std::string(n) == k.recipe[i].family; if (!had) f.push_back(k.recipe[i].family); }
@@ -122,7 +122,7 @@ void vaultDraw(VaultPatch &p, int machine, int recipe, uint32_t seed) {
   vaultRecall(p, machine, r); if (recipe < 0 && k.cross) { breed(p, k, r, seed, d); p.seed = seed; return; } p.seed = seed; const auto was = p.v; wander(k, p.v, d, .12f, .5f); if (k.fine && !k.fine(p.v.data())) p.v = was;
   if (matrix(k)) { VaultPatch plain = p; plain.v = was; const double want = loudness(plain); for (int tries = 0; tries < 3 && !heard(p, want); ++tries) { p.v = was; if (tries < 2) wander(k, p.v, d, .06f, .4f); if (k.fine && !k.fine(p.v.data())) p.v = was; } }
 }
-void vaultVary(VaultPatch &p, uint32_t seed) {
+static void plainVary(VaultPatch &p, uint32_t seed) {
   const auto &k = vaultMachine(p.machine); if (!k.params) return; Dice d(seed); p.seed = seed; const auto was = p.v; wander(k, p.v, d, .34f, .45f); if (k.fine && !k.fine(p.v.data())) p.v = was;
   if (d.f() < .4f && k.recipes) {   // at times a switch as a neighbour of its family has it
     std::vector<int> near; for (int i = 0; i < k.recipes; ++i) if (i != p.recipe && std::string(k.recipe[i].family) == k.recipe[std::clamp(p.recipe, 0, k.recipes - 1)].family) near.push_back(i);
@@ -131,7 +131,7 @@ void vaultVary(VaultPatch &p, uint32_t seed) {
   if (matrix(k)) { VaultPatch before = p; before.v = was; const double want = loudness(before); for (int tries = 0; tries < 4 && !heard(p, want); ++tries) { p.v = was; if (tries < 3) wander(k, p.v, d, .24f - .07f * float(tries), .4f); if (k.fine && !k.fine(p.v.data())) p.v = was; } }
   if (p.v == was) for (int q = 0; q < k.params; ++q) if (!k.param[q].steps && k.param[q].roam > 0 && p.v[size_t(q)] > 0) { p.v[size_t(q)] = std::clamp(p.v[size_t(q)] + (p.v[size_t(q)] > .5f ? -.1f : .1f), 0.f, 1.f); break; }
 }
-void vaultDrawSection(VaultPatch &p, int section, uint32_t seed) {
+static void plainDrawSection(VaultPatch &p, int section, uint32_t seed) {
   const auto &k = vaultMachine(p.machine); if (!k.recipes || section < 0 || section >= k.sections) return; Dice d(seed); const auto &s = k.section[section]; const auto was = p.v;
   if (k.redraw) {   // (its own way, as long as something is heard of it)
     const double want = loudness(p) * .3; VaultParents all; all.chance = [&d] { return d.f(); }; all.other = [&](bool family) { std::vector<int> near; if (family) for (int i = 0; i < k.recipes; ++i) if (i != p.recipe && std::string(k.recipe[i].family) == k.recipe[std::clamp(p.recipe, 0, k.recipes - 1)].family) near.push_back(i); return parsed(p.machine)[size_t(near.empty() ? d.of(k.recipes) : near[size_t(d.of(int(near.size())))])].data(); };
@@ -148,7 +148,7 @@ void vaultDrawSection(VaultPatch &p, int section, uint32_t seed) {
     for (int q = s.first; q < s.first + s.count; ++q) { if (k.param[q].roam > 0) { p.v[size_t(q)] = v[size_t(q)]; vaultMoved(p, q); } other |= std::fabs(p.v[size_t(q)] - was[size_t(q)]) > .03f; } if (!other) continue; if (!pins || heard(p, want)) break; if (++soft > 5) { p.v = was; break; } p.v = was;
   }
 }
-void vaultDrawParam(VaultPatch &p, int param, uint32_t seed) {
+static void plainDrawParam(VaultPatch &p, int param, uint32_t seed) {
   const auto &k = vaultMachine(p.machine); if (!k.recipes || param < 0 || param >= k.params) return; Dice d(seed); const auto &q = k.param[param]; float &x = p.v[size_t(param)]; const float was = x;
   if (k.redrawPin) { const auto had = p.v; VaultParents all; all.chance = [&d] { return d.f(); }; for (int tries = 0; tries < 16; ++tries) { p.v = had; if (!k.redrawPin(p.v.data(), param, all)) break; if (p.v != had && (!k.fine || k.fine(p.v.data()))) return; } p.v = had; }
   if (q.control == VcJack) { std::vector<float> f; for (auto &o : parsed(p.machine)) if (vaultPlace(q, o[size_t(param)]) != vaultPlace(q, x)) f.push_back(o[size_t(param)]); if (!f.empty() && d.f() < .65f) { x = f[size_t(d.of(int(f.size())))]; return; } }   // (a cable some recipe has there, or any)
@@ -158,6 +158,12 @@ void vaultDrawParam(VaultPatch &p, int param, uint32_t seed) {
   if (matrix(k)) { const double was2 = [&] { VaultPatch before = p; before.v[size_t(param)] = was; return loudness(before); }(); for (int tries = 0; tries < 5 && !heard(p, was2); ++tries) x = was + (x - was) * .6f; }   // (nearer to where it was, until it is heard)
   vaultMoved(p, param);
 }
+// A draw, then whatever the machine sets again after one
+static void tuned(VaultPatch &p, const float *was) { const auto &k = vaultMachine(p.machine); if (k.tuned) k.tuned(p.v.data(), was); }
+void vaultDraw(VaultPatch &p, int machine, int recipe, uint32_t seed) { plainDraw(p, machine, recipe, seed); tuned(p, nullptr); }
+void vaultVary(VaultPatch &p, uint32_t seed) { const auto was = p.v; plainVary(p, seed); tuned(p, was.data()); }
+void vaultDrawSection(VaultPatch &p, int section, uint32_t seed) { const auto was = p.v; plainDrawSection(p, section, seed); tuned(p, was.data()); }
+void vaultDrawParam(VaultPatch &p, int param, uint32_t seed) { const auto was = p.v; plainDrawParam(p, param, seed); const auto &k = vaultMachine(p.machine); if (param >= 0 && param < k.params && k.param[param].roam > 0) tuned(p, was.data()); }   // (not after the tuning itself)
 
 const char *vaultReverbName(int f) { static const char *const n[] = {"REVERB", "MIX", "DECAY", "PREDELAY", "WIDTH", "LOW", "HIGH"}; return n[std::clamp(f, 0, VaultReverbFields - 1)]; }
 int &vaultReverbField(VaultReverb &r, int f) { int *const v[] = {&r.level, &r.mix, &r.decay, &r.predelay, &r.width, &r.low, &r.high}; return *v[std::clamp(f, 0, VaultReverbFields - 1)]; }

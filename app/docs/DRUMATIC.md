@@ -23,11 +23,13 @@ Each row plays its own drum machine, its ENGINE
   locks. It is built after the idea of the Spherical Sound Society's ONO-SENDAI and aimed at the music Autechre have
   made since Confield, and Richard Devine's (see [MEKANOS](#mekanos) below);
 - **MORPHINE** (from build 285): the row is one wavetable drum voice of 22 structures, modeled after Sonicware's CyDrums (see
-  [MORPHINE](#morphine) below).
+  [MORPHINE](#morphine) below);
+- **THRIFTY**: the row is a kit of five voices that share one weak supply, so each hit changes what the next one sounds like
+  (see [THRIFTY](#thrifty) below).
 
 Each row keeps a patch of each engine, so switching back and forth loses nothing; switching to an engine the row never
 played draws it a patch. Any mix is allowed: four NEURAL rows beside two HOLOS and two GLEETCH rows, for instance.
-The rows, their mix, the LFOs, the transport, SNAPSHOTS, SESSIONS and LIFEBLOOD work the same way in all seven.
+The rows, their mix, the LFOs, the transport, SNAPSHOTS, SESSIONS and LIFEBLOOD work the same way in all eight.
 
 In HOLOS each row is a whole HOLOS rack:
 
@@ -128,6 +130,7 @@ ROW SETTINGS has three tabs:
       - NEURAL: the voices' average share of the pulses, reached by the thresholds (neuron 1's last, and never back to
         its old rate on X held), then the LIKELIHOODs.
       - MEKANOS and MORPHINE: HITS. The steps play by RANK, so a thinner pattern keeps its strongest hits.
+      - THRIFTY: each voice's HITS, the same way. More hits also drain the supply more.
     - COMPLEXITY: how often a bar plays up, over a few steps, the same in every engine (src/rhythm_feel.hpp).
       - It may stop and start again, skip ahead, loop the last steps, rush (twice as fast) or drag (half as fast).
       - Now and then a step drops out (less often, one is added), and the fourth bar may get a fill.
@@ -142,7 +145,7 @@ ROW SETTINGS has three tabs:
       - NEURAL: each neuron's RATCHET chance.
       - BDSM: new repeats inside the step (the Metal Fetishist has none of its own).
       - MEKANOS: ROLL, the odds that a step's roll plays. A RULE set to ROLL swaps the model instead.
-      - MORPHINE: repeats inside the step.
+      - MORPHINE and THRIFTY: repeats inside the step.
     - What COMPLEXITY drops or adds is learnt from the row (from build 276): each voice keeps what usually follows its last three steps, so a hit that
       always comes is rarely lost, and changes fall where the pattern goes both ways.
     - How hard hits are rises and falls smoothly over a few steps (`src/habits.hpp`). A bar's first beat never gives way, an accent hardly.
@@ -903,6 +906,76 @@ Cost, on a Mac core: 0.15 to 0.3% a voice, below 1% at worst. On the Brick it is
     use the real ones where `MORPHINE_WAVES` names their folder. In TRACKER: `src/tracker_morphine.{hpp,cpp}`, `tests/tracker_morphine_tests.cpp`.
 - **What it holds:** `morphine k` (and `snapmorphine s k` in a snapshot): recipe, seed, 118 values, then each step's rank, note and
   accent. An older build does not know the engine.
+
+## THRIFTY
+
+A THRIFTY row is a kit: KICK, HAT, SNARE, BLIP and BASS, each with a loop of its own. All five drink from one SUPPLY. A heavy
+kick leaves less for the hat after it, which thins out, loses some of its six oscillators or does not speak at all; a gap lets
+the supply fill again, and the next hit is whole. So the rhythm shapes the sound of the kit. It is a rule, not chance: the same
+loop sounds the same each time round once the supply has settled.
+
+The sequencer's step is that of Neutral Labs' Scrooge: GATE, POKE, TILT, MELT and CHOP make its curve in the same eight-bit
+sums, 2500 times a second, checked against its own program; TIME and CHANCE are its TIME and PROB. The voices, and the supply they share, are Amalthea's own. They are not
+Scrooge's circuit and do not claim to sound like it.
+
+### The panel
+
+The SUPPLY is a tank that empties and fills as the kit plays, with a mark at its lowest of late. Beside it each voice shows the
+curve of its step, the volts it is getting and its loop. The chosen one's controls are large beneath.
+
+- **SUPPLY:**
+  - THRIFT: how slowly it fills again. 0 is as good as a strong supply; at 96 it takes a third of a second, at 127 a second.
+  - TANK: how much it holds. A small one drops at once, a large one sags slowly.
+  - SPREAD: how far the steps of a loop differ from each other in GATE, TILT and MELT.
+  - CLOCK (1/2X to 2X) and VOLUME.
+- **Each voice:**
+  - ON, TUNE (semitones), LEVEL, and THIRST: how much it takes from the supply. At LEVEL 0 a voice is not heard and still drinks.
+  - A colour of its own: BODY (KICK), METAL (HAT), RATTLE (SNARE), FLUTTER (BLIP), BITE (BASS).
+  - GATE: how long. TILT: falling, flat (127) or rising. POKE: how many volts it asks for. MELT: the curve breaks up. CHOP: it
+    is switched on and off; low values are a buzz, high ones repeats.
+  - STEPS, HITS, ROTATE: its loop. TIME: how late in the step it plays. CHANCE: how often a hit is played at all.
+
+| Control | Does |
+|---------|------|
+| SHIFT + LEFT / RIGHT | the SUPPLY, or the voice |
+| UP / DOWN | the control |
+| SHIFT + UP / DOWN | the line of controls above or below |
+| LEFT / RIGHT | turn it |
+| ENTER | TRIGGER: the voice chosen (on SUPPLY, the kick) |
+| X held | a new rhythm (at least half the hits move); the sounds kept |
+| SHIFT + X held | a whole new row from any THRIFTY recipe |
+| FUNC + X held | a variation: the sounds and the supply moved, the rhythm kept |
+| SHIFT + B held | the SUPPLY, or the voice, drawn anew |
+
+On the RHYTHM tab STEPS and ROTATE move all five loops at once. The LFO macros are THRIFT, TANK, TUNE, GATE, POKE, TILT, MELT,
+COLOUR and THIRST. BASS and BLIP play in the session's key; no voice glides.
+
+### Recipes
+
+There are 45. A KICK recipe is a whole kit, so the first row of a session is one; the others leave room for the rows beside them.
+
+- KICK: POOR HOUSE, LAST COIN, PENNY PINCHER, COLD RADIATOR, CANDLE END, DRIPPING TAP, BREADLINE, SHORT CHANGE, LEAN YEARS,
+  PAWN SHOP, METER RUNNING, RED LETTER, TWO SHILLINGS, TIGHT FIST;
+- SNARE: RATTLE TIN, THIN WALL, DRY CUPBOARD, PAPER BAG, WET COAL;
+- HATS: LOOSE CHANGE, CHAIN PURSE, NICKEL, TIN ROOF, MOTH WINGS;
+- METAL: RADIATOR PIPE, GATE HINGE, COAL SCUTTLE, SPOON DRAWER;
+- NOISE: BAD WIRE, DAMP SOCKET, BROWNOUT, FUSE BOX;
+- PERC: COUNTING FRAME, WOODEN LEG, DOOR KNOCKER, MATCHBOX, CLOGS;
+- TEXTURE: FOG MONEY, LONG WINTER, FLICKERING LAMP, EMPTY SAFE;
+- PULSE: NIGHT WATCH, DEBT COLLECTOR, TREADMILL, GAS METER.
+
+Each draw plays itself once and sets VOLUME, so that recipes are about as loud as their role asks.
+
+### The code
+
+- **Files:** the circuit `src/thrifty_kit.hpp` (needs nothing else of Amalthea); the controls, recipes and draws
+  `src/thrifty.{hpp,cpp}`; the clock `src/thrifty_dsp.cpp`; tests `tests/thrifty_tests.cpp`, `tests/drumatic_tests.cpp`.
+- **The circuit:** seventeen Schmitt trigger oscillators, whose thresholds close in as their volts fall until they stall. Each is
+  tuned so that its pitch where it stalls is its pitch at ten volts. Squares with rounded corners at 88.2 kHz; volts every four frames.
+- **What it holds:** `thrifty k` (and `snapthrifty s k` in a snapshot): recipe, seed, the row's 5 values, then each voice's 15 and its
+  32 steps (rank, note, GATE, TILT, MELT, accent). An older build does not know the engine.
+- No files on the SD card.
+- It is also a SOURCE of GRANOLA ([GRANOLA.md](GRANOLA.md), THRIFTY).
 
 ## The audio
 

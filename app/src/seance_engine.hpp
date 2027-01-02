@@ -1,7 +1,7 @@
 #pragma once
 // SPDX-License-Identifier: GPL-3.0-or-later
-// SEANCE's engine (docs/SEANCE.md): a section's orders played by voices. The same for both MODEs: LIVE on the audio thread, with few
-// voices and its HOLDs (FFTs) worked out ahead by a helper thread; RENDERED off it, with many voices and a longer window, as fast as it goes.
+// SEANCE's engine (docs/SEANCE.md): a section's orders played by voices, on the audio thread, with few of them and its HOLDs (FFTs) worked
+// out ahead by a helper thread. A passage a section makes for itself (seance_more.cpp, heard()) is worked out off it, with many voices and a longer window.
 #include "seance.hpp"
 #include <atomic>
 #include <memory>
@@ -9,7 +9,7 @@
 namespace amalthea {
 class GranolaInstrument; class UniverseAudio; class MasterReverb; class PulseVoice; class PulseChain;
 struct SeanceLimits { int voices = 16, light = 12, holds = 4, grains = 14, effects = 4; bool ahead = true, deep = false; };   // light: voices more, for a process's own notes: a sound played from one place to another, which costs little. ahead: HOLDs are filled by another thread (tend)
-constexpr SeanceLimits SeanceLive{}, SeanceRendered{128, 0, 22, 40, 16, false, true};
+constexpr SeanceLimits SeanceLive{}, SeanceWorkedOut{128, 0, 22, 40, 16, false, true};
 constexpr int SeanceHeardFrames = 12 * 44100;
 
 // All a piece plays with: made off the audio thread, played on it. What each engine has just played is kept, twelve seconds round and
@@ -39,7 +39,7 @@ class SeancePlayer {
  public:
   explicit SeancePlayer(const SeanceLimits & = SeanceLive);
   ~SeancePlayer();
-  // audio thread (or the renderer's)
+  // audio thread (or a section's maker's)
   void begin(std::shared_ptr<const SeanceScore> &);   // from now; the one before comes back in its place, its voices ringing on
   void letGo(float seconds);                          // every voice fades
   void quiet();

@@ -98,4 +98,14 @@ private:
 // starts in the source (seconds), for the sidecar.
 struct Fetched { Pcm pcm; double offset = 0; std::string url, author, license, playing; };   // playing: a station's titles
 bool fetchCandidate(const SourceContext &, const Candidate &, HarvestMode, double seconds, Fetched &, std::string &error);
+
+// ---- what anybody may use (SEANCE's found sounds, docs/SEANCE.md): the Internet Archive alone, and of it only what is in the
+// public domain, under CC0 or under CC BY. HARVESTER itself does not use these.
+struct FreeSound { std::string id, title, who, licence, url; };   // licence, url: addresses
+bool freeLicence(const std::string &address);          // one of those three
+bool freeForAll(const std::string &words);             // false: a title or a subject that has no place in a piece (cruelty, hatred, sex, preaching, selling, music)
+std::string freeQuery(const std::string &kind, const std::string &term);   // kind: voice (term: a language, or a language and a subject), or anything else (a word for a place or a thing)
+std::vector<FreeSound> readFree(const Json &answer, const std::string &kind);   // what may be used of a search's answer
+std::vector<FreeSound> searchFree(const SourceContext &, const std::string &kind, const std::string &term, std::string &error);   // in no order
+bool fetchFree(const SourceContext &, FreeSound &, const std::string &kind, double seconds, Fetched &, std::string &error);   // looks at its page again, and fills in who made it
 } // namespace amalthea::harvest

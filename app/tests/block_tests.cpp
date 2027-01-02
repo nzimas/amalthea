@@ -186,7 +186,7 @@ int main(int argc, char **argv) {
   auto want = [&](const std::string &n) { return only.empty() || n.find(only) != std::string::npos; };
   auto go = [&](const std::string &n, int kind, const Setup &s) { if (want(n)) engine(n, kind, s, draws); };
   go("TRACKER", PkTracker, nullptr);
-  const char *drum[] = {"HOLOS", "BDSM", "GLEETCH", "NEURAL", "BYTEME", "MEKANOS", "MORPHINE"};
+  const char *drum[] = {"HOLOS", "BDSM", "GLEETCH", "NEURAL", "BYTEME", "MEKANOS", "MORPHINE", "THRIFTY"};
   for (int k = 0; k < DrumaticEngines; ++k) go(std::string("DRUMATIC ") + drum[k], PkDrumatic, [k](Hall &r, uint32_t d) { drumaticSetRowEngine(*r.p().drumatic, r.index, k, d); });
   // GRANOLA's sources
   using T = GranolaTrackState;auto source = [&](const std::string &n, std::function<void(T &, GranolaState &, uint32_t)> f) { go("GRANOLA " + n, PkGranola, [f](Hall &r, uint32_t d) { auto &g = *r.p().granola;auto &t = g.track[size_t(r.index)];t = T{};f(t, g, d);t.playing = true;++g.heads[size_t(r.index)];++g.revision; }); };
@@ -204,6 +204,8 @@ int main(int argc, char **argv) {
   source("GARDEN", [](T &t, GranolaState &, uint32_t d) { t.garden = true;granolaGardenDraw(t, -1, d); });
   source("AUDREY", [](T &t, GranolaState &, uint32_t d) { t.audrey = true;granolaAudreyDraw(t, -1, d); });
   source("KNOSSOS", [](T &t, GranolaState &, uint32_t d) { t.knossos = true;granolaKnossosDraw(t, -1, d); });
+  source("THRIFTY", [](T &t, GranolaState &, uint32_t d) { t.thrifty = true;granolaThriftyDraw(t, -1, d); });
+  source("LUNA", [](T &t, GranolaState &, uint32_t d) { t.luna = true;granolaLunaDraw(t, -1, d); });
   source("LYRA", [](T &t, GranolaState &, uint32_t d) { t.lyra = true;granolaLyraDraw(t, -1, d); });
   source("HUMUS", [](T &t, GranolaState &, uint32_t d) { t.humus = true;granolaHumusDraw(t, -1, d); });
   for (int e = 0; e < AeOff; ++e) go("ARSONIST " + std::to_string(e), PkArsonist, [e](Hall &r, uint32_t d) { auto &a = *r.p().arsonist;arsSetEngine(a, r.index, e, d);arsDrawSound(a, r.index, d + 1);arsDrawPart(a, a.riffSelected, r.index, d + 2);++a.revision; });

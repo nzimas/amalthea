@@ -5,6 +5,7 @@
 #include "seance_voice.hpp"
 #include "granola.hpp"
 #include "vault.hpp"
+#include "vault_luna.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -31,11 +32,11 @@ NoteTrait measure(const std::vector<float> &x, int key) {
 }
 }
 int main(int c, char **v) {
-  if (c < 2) { std::printf("%d\n", seanceEngineChoices()); return 0; } const auto e = seanceEngineAt(std::atoi(v[1]), 1); if (!playsNotes(e)) { std::fprintf(stderr, "%s: plays no notes, or its files are not there\n", seanceEngineName(e).c_str()); return 0; }
-  const bool vault = e.engine >= GranolaSynthChoices && e.engine < granolaEngines(); const int n = voiceRecipes(e), takes = std::max(1, vault ? n < 90 ? 2 : 1 : std::min(24, 120 / n)); int got = 0, count[5]{}; double dear = 0;
+  if (c < 2) { std::printf("%d\n", seanceEngineChoices()); return 0; } const auto e = seanceEngineAt(std::atoi(v[1]), 1); if (!playsNotes(e) && e.engine != seanceLuna() && e.engine != seanceSteam()) { std::fprintf(stderr, "%s: plays no notes, or its files are not there\n", seanceEngineName(e).c_str()); return 0; }
+  const int machine = e.engine == seanceLuna() ? int(VmLuna) : e.engine >= GranolaSynthChoices && e.engine < granolaEngines() ? granolaEngineMachine(e.engine) : -1; const bool vault = machine >= 0; const int n = voiceRecipes(e), takes = std::max(1, vault ? n < 90 ? 2 : 1 : std::min(24, 120 / n)); int got = 0, count[5]{}; double dear = 0;
   std::string name = seanceEngineName(e), id; for (char k : name) id += std::isalnum(static_cast<unsigned char>(k)) ? k : '_'; std::printf("constexpr Row Of_%s[] = {", id.c_str());
   for (int r = 0; r < n; ++r) for (int t = 0; t < takes; ++t) {
-    const auto s = voiceMade(e, r, (uint32_t(r + 1) * 2654435761u + uint32_t(t) * 40503u) | 1u); const std::string family = vault ? vaultRecipeFamily(e.engine - GranolaSynthChoices, r) : ""; if (!s || !steady(s.recipe) || !steady(family)) continue;
+    const auto s = voiceMade(e, r, (uint32_t(r + 1) * 2654435761u + uint32_t(t) * 40503u) | 1u); const std::string family = vault ? vaultRecipeFamily(machine, r) : ""; if (!s || !steady(s.recipe) || !steady(family)) continue;
     int kinds = 0; bool out = false, pitched = true, stays = true, struck = true, low = false; float least = 99; double spent = 0, seconds = 0;
     for (int key : {57, 45, 72, 33}) { const auto a = clock(); const auto x = perform(s, {{0, 4, key, .75f}}, 5.5f); spent += double(clock() - a) / CLOCKS_PER_SEC; seconds += 5.5; const auto m = measure(x, key); if (key == 33) { low = m.heard && m.pitched && m.t.siren <= .03f && m.beat <= .5f; continue; } if (!m.heard || m.t.siren > .03f || m.beat > .5f) { out = true; break; } const float there = lasts(x); pitched &= m.pitched; stays &= there > 3.9f; struck &= m.attack < .08f && there < 3.6f; least = std::min(least, there); }
     if (out) continue;
